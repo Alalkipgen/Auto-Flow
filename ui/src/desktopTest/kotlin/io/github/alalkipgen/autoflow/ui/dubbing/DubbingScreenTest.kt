@@ -296,6 +296,159 @@ class DubbingScreenTest {
         }
     }
 
+    /** D-110: Style's Sound card — the original louder between lines, background music added, its volume, ducked; Export lists both. */
+    @Test fun styleSoundCardDucksTheOriginalAndAddsMusicAtBothSizesAndLanguages() {
+        for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
+            runDesktopComposeUiTest(width = width, height = 760) {
+                val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+                val index = ProjectIndex(fs, "/app/projects.json")
+                val dir = "/p/Dub.autoflow"
+                val lock = io.github.alalkipgen.autoflow.core.recap.VoiceLock("gemini", "tts-a", "Kore", "my")
+                val doc = SubtitleDoc(source = "srt", nextId = 3, cues = listOf(
+                    SubtitleCue("c1", 1_000, 3_000, "We have to leave tonight.", textMy = "ဒီည ထွက်သွားရမယ်။"),
+                    SubtitleCue("c2", 4_000, 6_000, "Before the rain starts.", textMy = "မိုးမရွာခင် သွားရမယ်။")))
+                val created = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
+                val art = ArtifactStore(fs, dir)
+                val st = (art.put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(), ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
+                val rules = io.github.alalkipgen.autoflow.core.dubbing.DubRules
+                val takes = doc.cues.associate { c -> c.id to io.github.alalkipgen.autoflow.core.model.DubTake(
+                    (art.put("RIFF-${c.id}".encodeToByteArray(), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id,
+                    rules.takeKey(c, io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY, lock, null), 1_500) }
+                val tool = rules.approve(DubbingTool(lock = lock, takes = takes), 65_000, 600_000, doc, 1)!!
+                val p = (store.save(dir, created.copy(dubbing = tool, subtitles = SubtitlesTool(
+                    video = SourceVideo("source/movie.mp4", 9, 65_000, 1920, 1080, 25.0), current = st))) as CoreResult.Ok).value
+                current.set(OpenProject(dir, p))
+                val session = ProjectSession(fs, store, index, current)
+                val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
+                    null, MainScope(), probe = { null })
+                val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+                fs.createDirectories("/pick"); fs.writeDurably("/pick/Calm tune.mp3", byteArrayOf(1, 2, 3))
+                val picker = FakePicker(files = listOf("/pick/Calm tune.mp3"))
+                val export = DubExportModel(session, fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(DubExportModelTest.Queue(), scope), scope, picker = picker)
+                try {
+                    setContent {
+                        CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
+                            LocalUiFontFamily provides BurmeseTestFont.family) {
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                                player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
+                                voice = DubVoiceModel(session, null, null, scope, models = listOf("tts-a")), export = export)
+                        }
+                    }
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-next-STYLE").fetchSemanticsNodes().isNotEmpty() }
+                    onNodeWithTag("dub-next-STYLE").performMouseInput { click() }
+                    onNodeWithTag("dub-step-STYLE").assert(chosen)
+                    // D-110: Sound — the original louder between lines, background music added, its volume, ducked; Export lists both.
+                    val dubOf = { current.state.value!!.project.dubbing!! }
+                    onNodeWithTag("dub-sound-original").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.V3_DUB_LOWER.text(language, "percent" to 15)))
+                    onNodeWithTag("dub-original-duck").performScrollTo().assertIsOff().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().original.duck }
+                    onNodeWithTag("dub-music-options").assertDoesNotExist()
+                    picker.files = listOf("/pick/Calm tune.mp3")
+                    onNodeWithTag("dub-music-add").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().music != null }
+                    onNodeWithTag("dub-music-file").performScrollTo().assertTextEquals("Calm tune.mp3")
+                    onNodeWithTag("dub-music-notice").assertTextEquals(My.breakSyllables(UiText.BGM_SET.text(language, "name" to "Calm tune.mp3")))
+                    onNodeWithTag("dub-music-volume-Medium").performScrollTo().assert(chosen)
+                    onNodeWithTag("dub-music-volume-Loud").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().music!!.volume > 0.2 }
+                    onNodeWithTag("dub-music-duck").performScrollTo().assertIsOn()
+                    assertEquals(emptyList(), textFitProblems(width, font))
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04e-style-sound-$width-${language.name.lowercase()}.png"))
+                    onNodeWithTag("dub-next-EXPORT").performMouseInput { click() }
+                    onNodeWithTag("dub-export-original").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_ORIGINAL.text(language) + ": " +
+                        UiText.DUB_EXPORT_DUCKED.text(language, "original" to UiText.V3_DUB_LOWER.text(language, "percent" to 15))))
+                    onNodeWithTag("dub-export-music").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_EXPORT_MUSIC.text(language,
+                        "name" to "Calm tune.mp3", "volume" to UiText.LOUD.text(language))))
+                    onNodeWithTag("dub-export-go-style").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("dub-music-remove").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().music == null }
+                    onNodeWithTag("dub-original-duck").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { !dubOf().original.duck }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+    }
+
+    /** D-112: a Library Brand Kit's caption style and watermark set in one tap on Style, then this look saved as a Brand Kit. */
+    @Test fun styleBrandKitAppliesInOneTapAndSavesThisLookAtBothSizesAndLanguages() {
+        for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
+            runDesktopComposeUiTest(width = width, height = 760) {
+                val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+                val index = ProjectIndex(fs, "/app/projects.json")
+                val dir = "/p/Dub.autoflow"
+                val lock = io.github.alalkipgen.autoflow.core.recap.VoiceLock("gemini", "tts-a", "Kore", "my")
+                val doc = SubtitleDoc(source = "srt", nextId = 3, cues = listOf(
+                    SubtitleCue("c1", 1_000, 3_000, "We have to leave tonight.", textMy = "ဒီည ထွက်သွားရမယ်။"),
+                    SubtitleCue("c2", 4_000, 6_000, "Before the rain starts.", textMy = "မိုးမရွာခင် သွားရမယ်။")))
+                val created = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
+                val art = ArtifactStore(fs, dir)
+                val st = (art.put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(), ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
+                val rules = io.github.alalkipgen.autoflow.core.dubbing.DubRules
+                val takes = doc.cues.associate { c -> c.id to io.github.alalkipgen.autoflow.core.model.DubTake(
+                    (art.put("RIFF-${c.id}".encodeToByteArray(), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id,
+                    rules.takeKey(c, io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY, lock, null), 1_500) }
+                val tool = rules.approve(DubbingTool(lock = lock, takes = takes), 65_000, 600_000, doc, 1)!!
+                val p = (store.save(dir, created.copy(dubbing = tool, subtitles = SubtitlesTool(
+                    video = SourceVideo("source/movie.mp4", 9, 65_000, 1920, 1080, 25.0), current = st))) as CoreResult.Ok).value
+                current.set(OpenProject(dir, p))
+                val session = ProjectSession(fs, store, index, current)
+                val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
+                    null, MainScope(), probe = { null })
+                val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+                val png = java.io.ByteArrayOutputStream().also { ImageIO.write(java.awt.image.BufferedImage(40, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", it) }.toByteArray()
+                fs.createDirectories("/app/library/files"); fs.writeDurably("/app/library/files/bk_w.png", png)
+                val look = DubbingTool.DEFAULT_CAPTIONS.copy(size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, box = false)
+                val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(fs, "/app/library")
+                libraryStore.save(libraryStore.load().copy(brandKits = listOf(io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio",
+                    watermark = "files/bk_w.png", watermarkWidthPercent = 13,
+                    captionStyle = CoreJson.encodeToString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), look)))))
+                val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, scope, fs)
+                library.refresh()
+                val export = DubExportModel(session, fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(DubExportModelTest.Queue(), scope), scope, library = library)
+                try {
+                    setContent {
+                        CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
+                            LocalUiFontFamily provides BurmeseTestFont.family) {
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                                player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
+                                voice = DubVoiceModel(session, null, null, scope, models = listOf("tts-a")), export = export)
+                        }
+                    }
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-next-STYLE").fetchSemanticsNodes().isNotEmpty() }
+                    onNodeWithTag("dub-next-STYLE").performMouseInput { click() }
+                    onNodeWithTag("dub-step-STYLE").assert(chosen)
+                    val dubOf = { current.state.value!!.project.dubbing!! }
+                    val both = UiText.DUB_KIT_HAS_CAPTIONS.text(language) + " · " + UiText.DUB_KIT_HAS_WATERMARK.text(language)
+                    onNodeWithTag("dub-kit-has-bk1").performScrollTo().assertTextEquals(My.breakSyllables(both))
+                    onNodeWithTag("dub-kit-apply-bk1").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().watermark != null }
+                    assertEquals(look, dubOf().captionStyle)
+                    assertEquals(13, dubOf().watermark!!.widthPercent)
+                    onNodeWithTag("dub-kit-notice").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.DUB_KIT_APPLIED_SUBS_OFF.text(language, "name" to "Studio", "what" to both)))
+                    assertEquals(emptyList(), textFitProblems(width, font))
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04f-style-kit-$width-${language.name.lowercase()}.png"))
+                    // Save this look as a Brand Kit…: the name (the project's to start), then Save to Library.
+                    onNodeWithTag("dub-kit-save").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("dub-kit-save-name").performScrollTo()
+                    onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("dub-kit-save-name"))).assertTextContains("Dub").performTextReplacement("My look")
+                    onNodeWithTag("dub-kit-save-confirm").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { libraryStore.load().brandKits.size == 2 }
+                    assertEquals(13, libraryStore.load().brandKits.last().watermarkWidthPercent)
+                    onNodeWithTag("dub-kit-save-form").assertDoesNotExist()
+                    onNodeWithTag("dub-kit-notice").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.V3_LIBRARY_SAVED.text(language, "name" to "My look")))
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("My look").fetchSemanticsNodes().isNotEmpty() }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+    }
+
     @Test fun exportMixesStepByStepAndShowsTheFilesAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 760) {
@@ -322,7 +475,15 @@ class DubbingScreenTest {
                     null, MainScope(), probe = { null })
                 val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
                 val queue = DubExportModelTest.Queue()
-                val export = DubExportModel(session, fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(queue, scope), scope)
+                // D-108: Set watermark… picks a real PNG (the preview decodes and draws it).
+                val logo = java.io.ByteArrayOutputStream().also { out ->
+                    ImageIO.write(java.awt.image.BufferedImage(64, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB).apply {
+                        createGraphics().apply { color = java.awt.Color(0, 220, 120); fillRect(0, 0, 64, 32); dispose() }
+                    }, "png", out)
+                }.toByteArray()
+                fs.createDirectories("/pick"); fs.writeDurably("/pick/logo.png", logo)
+                val export = DubExportModel(session, fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(queue, scope), scope,
+                    picker = FakePicker(files = listOf("/pick/logo.png")))
                 try {
                     setContent {
                         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
@@ -356,6 +517,74 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { export.fit().lines == 2 }
                     onNodeWithTag("dub-burn-lines-2").assert(chosen)
                     assertEquals(emptyList(), textFitProblems(width, font))
+                    // D-106: Movie Recap's caption style on the Dubbing project (saved; the preview draws it).
+                    val styleOf = { current.state.value!!.project.dubbing!!.captionStyle }
+                    onNodeWithTag("dub-caption-preset-status").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.V3_CAPTION_PRESET_STATUS.text(language, "name" to UiText.V3_CAPTION_BOXED.text(language))))
+                    onNodeWithTag("dub-caption-preset-BOXED").assert(chosen)
+                    onNodeWithTag("dub-caption-outline-3").assertDoesNotExist() // the box has no outline
+                    onNodeWithTag("dub-caption-preset-OUTLINE").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { !styleOf().box && styleOf().strokeWidth == 3 }
+                    onNodeWithTag("dub-caption-outline-3").performScrollTo().assert(chosen)
+                    onNodeWithTag("dub-caption-colour-Yellow").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { styleOf().colour == "#FFE14D" }
+                    onNodeWithTag("dub-caption-preset-status")
+                        .assertTextEquals(My.breakSyllables(UiText.V3_CAPTION_PRESET_STATUS.text(language, "name" to UiText.V3_CAPTION_CUSTOM.text(language))))
+                    onNodeWithTag("dub-caption-outline-colour-Red").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { styleOf().strokeColour == "#FF4444" }
+                    onNodeWithTag("dub-burn-size-XL").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { styleOf().customSizeFactor == 1.4f }
+                    onNodeWithTag("dub-burn-size-MEDIUM").assert(!chosen)
+                    assertEquals(emptyList(), textFitProblems(width, font))
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04b-style-captions-$width-${language.name.lowercase()}.png"))
+                    onNodeWithTag("dub-caption-preset-BOXED").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("dub-burn-size-MEDIUM").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { styleOf() == io.github.alalkipgen.autoflow.core.model.DubbingTool.DEFAULT_CAPTIONS }
+                    // D-107: Hide things — the bottom strip blurred, one more box filled white; drawn on the preview, then removed.
+                    val masksOf = { current.state.value!!.project.dubbing!!.masks }
+                    onNodeWithTag("dub-preview-boxes").assertDoesNotExist()
+                    onNodeWithTag("dub-hide-BOTTOM").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { masksOf().map { it.kind } == listOf(io.github.alalkipgen.autoflow.core.model.DubMaskKind.BOTTOM) }
+                    onNodeWithTag("dub-hide-BOTTOM").assert(chosen)
+                    onNodeWithTag("dub-preview-boxes").assertExists()
+                    onNodeWithTag("dub-hide-captions-on-box").performScrollTo().assertIsOn()
+                    onNodeWithTag("dub-hide-add").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { masksOf().size == 2 }
+                    onNodeWithTag("dub-box-1-fill").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { masksOf()[1].fill == "#000000" }
+                    onNodeWithTag("dub-box-1-fill-White").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { masksOf()[1].fill == "#FFFFFF" }
+                    onNodeWithTag("dub-box-1-wider").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { masksOf()[1].rect[2] > .4f }
+                    onNodeWithTag("dub-hide-touch").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.MASK_GESTURE_HINT.text(language, "maskLabelp" to UiText.DUB_BOX_N.text(language, "n" to 1))))
+                    assertEquals(emptyList(), textFitProblems(width, font))
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04c-style-hide-$width-${language.name.lowercase()}.png"))
+                    onNodeWithTag("dub-box-1-remove").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("dub-hide-BOTTOM").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { masksOf().isEmpty() }
+                    onNodeWithTag("dub-preview-boxes").assertDoesNotExist()
+                    // D-108: Watermark — Set watermark…, its place; drawn on the preview; Remove.
+                    val markOf = { current.state.value!!.project.dubbing!!.watermark }
+                    onNodeWithTag("dub-preview-watermark").assertDoesNotExist()
+                    onNodeWithTag("dub-watermark-set").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { markOf() != null }
+                    onNodeWithTag("dub-watermark-file").performScrollTo().assertTextEquals(markOf()!!.file.substringAfterLast('/'))
+                    onNodeWithTag("dub-watermark-notice")
+                        .assertTextEquals(My.breakSyllables(UiText.WATERMARK_SET.text(language, "name" to markOf()!!.file.substringAfterLast('/'))))
+                    onNodeWithTag("dub-watermark-at-BOTTOM_RIGHT").performScrollTo().assert(chosen)
+                    onNodeWithTag("dub-watermark-at-TOP_LEFT").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { markOf()?.anchor == io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT }
+                    onNodeWithTag("dub-watermark-at-TOP_LEFT").assert(chosen)
+                    onNodeWithTag("watermark-width-value").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.WATERMARK_WIDTH_VALUE.text(language, "n" to 22)))
+                    onNodeWithTag("dub-preview-watermark").assertExists()
+                    assertEquals(emptyList(), textFitProblems(width, font))
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04d-style-watermark-$width-${language.name.lowercase()}.png"))
+                    onNodeWithTag("dub-watermark-remove").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { markOf() == null }
+                    onNodeWithTag("dub-preview-watermark").assertDoesNotExist()
+                    onNodeWithTag("dub-watermark-set").performScrollTo().assertIsDisplayed()
                     onNodeWithTag("dub-burn").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-burn-lines-1").fetchSemanticsNodes().isEmpty() }
                     onNodeWithTag("dub-burn").performScrollTo().performMouseInput { click() } // on again: Export says so
@@ -375,6 +604,16 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { !current.state.value!!.project.dubbing!!.burnSubtitles }
                     onNodeWithTag("dub-next-EXPORT").performMouseInput { click() }
                     onNodeWithTag("dub-export-burn").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_BURN_OFF.text(language)))
+                    // D-111: Video size — Original (1920×1080) chosen, 1080p not smaller (greyed out), 720p picked.
+                    onNodeWithTag("dub-size-0").performScrollTo().assert(chosen)
+                    onNodeWithTag("dub-size-1080").assertIsNotEnabled()
+                    onNodeWithTag("dub-size-note").assertTextEquals(My.breakSyllables(UiText.DUB_SIZE_KEPT.text(language)))
+                    onNodeWithTag("dub-size-720").performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { current.state.value!!.project.dubbing!!.size == 720 }
+                    onNodeWithTag("dub-size-720").assert(chosen)
+                    onNodeWithTag("dub-size-note").assertTextEquals(My.breakSyllables(UiText.DUB_SIZE_SMALLER.text(language, "size" to "1280×720")))
+                    onNodeWithTag("dub-size-0").performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { current.state.value!!.project.dubbing!!.size == 0 }
                     onNodeWithTag("dub-save-wav").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { export.state.value.wav }
                     onNodeWithTag("dub-export-go").assertIsEnabled().performMouseInput { click() }

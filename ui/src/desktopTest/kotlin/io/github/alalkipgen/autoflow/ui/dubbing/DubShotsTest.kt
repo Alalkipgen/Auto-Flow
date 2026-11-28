@@ -90,7 +90,11 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         val queue = DubExportModelTest.Queue()
         var share: io.github.alalkipgen.autoflow.platform.FileShare? = null
         var tasksOn = true
-        val export by lazy { DubExportModel(f.session, f.fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(queue.takeIf { tasksOn }, scope), scope, share = share) }
+        /** D-112: the Library with the Brand Kits [kits] adds. */
+        val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(f.fs, "/app/library")
+        val library by lazy { io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, f.session, scope, f.fs) }
+        val export by lazy { DubExportModel(f.session, f.fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(queue.takeIf { tasksOn }, scope), scope,
+            share = share, library = library) }
         /** The stand-in decoder: a sunset picture (no VLC in the shots), paused at the seek; [failed] = it cannot play here. */
         var failed = false
         val player: io.github.alalkipgen.autoflow.ui.subtitles.SubtitlePlayer = { _, req, m, report ->
@@ -105,6 +109,44 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         private fun update(change: (io.github.alalkipgen.autoflow.core.model.Project) -> io.github.alalkipgen.autoflow.core.model.Project) {
             val open = f.session.open!!
             check(f.session.update(open.dir, open.project.id, change) is CoreResult.Ok)
+        }
+        /** The "AutoFlow" badge: a cyan PNG. */
+        fun badge(): ByteArray = java.io.ByteArrayOutputStream().also { out ->
+            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(180, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB).apply {
+                createGraphics().apply {
+                    setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+                    color = java.awt.Color(0x22, 0xD3, 0xEE); fillRoundRect(0, 0, 180, 64, 28, 28)
+                    color = java.awt.Color.WHITE; font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 32); drawString("AutoFlow", 18, 44)
+                    dispose()
+                }
+            }, "png", out)
+        }.toByteArray()
+        /** D-108: an "AutoFlow" badge (a cyan PNG) as the watermark at [anchor], Medium. */
+        fun watermark(anchor: io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor = io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.BOTTOM_RIGHT) {
+            val open = f.session.open!!
+            val png = badge()
+            f.fs.createDirectories(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library"))
+            f.fs.writeDurably(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library/watermark-demo.png"), png)
+            update { it.copy(dubbing = it.dubbing!!.copy(watermark = io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-demo.png", anchor))) }
+        }
+        /** D-110: the original louder between lines and "Rainy night.m4a" as the background music, Medium, lowered under the voice. */
+        fun sound() {
+            val open = f.session.open!!
+            f.fs.createDirectories(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library"))
+            f.fs.writeDurably(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library/music-demo.m4a"), byteArrayOf(1, 2, 3))
+            update { it.copy(dubbing = it.dubbing!!.copy(original = it.dubbing!!.original.copy(duck = true),
+                music = io.github.alalkipgen.autoflow.core.model.DubMusic("library/music-demo.m4a", "Rainy night.m4a"))) }
+        }
+        /** D-112: two Library Brand Kits — "Studio" (a caption style and the AutoFlow badge) and "Logo only". */
+        fun kits() {
+            f.fs.createDirectories("/app/library/files"); f.fs.writeDurably("/app/library/files/bk_w.png", badge())
+            val look = io.github.alalkipgen.autoflow.core.model.DubbingTool.DEFAULT_CAPTIONS.copy(size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L,
+                box = false, strokeWidth = 3)
+            libraryStore.save(libraryStore.load().copy(brandKits = listOf(
+                io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio", watermark = "files/bk_w.png", watermarkWidthPercent = 18,
+                    captionStyle = io.github.alalkipgen.autoflow.core.model.CoreJson.encodeToString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), look)),
+                io.github.alalkipgen.autoflow.core.library.BrandKit("bk2", "Logo only", logo = "files/bk_w.png"))))
+            library.refresh()
         }
         fun noVideo() = update { it.copy(subtitles = it.subtitles?.copy(video = null)) }
         fun noLines() = update { it.copy(subtitles = it.subtitles?.copy(current = null)) }
@@ -408,6 +450,8 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         shot("07-export", prep = ready) { toExport(); toExport("dub-export-checks") }
         shot("07-export-checks", prep = ready, only = "dub-export-checks|dub-export-options") { toExport(); toExport("dub-export-checks") }
         shot("07-export-options", prep = ready, only = "dub-export-options", tall = 3) { toExport(); toExport("dub-export-options") }
+        // D-111: Video size 720p chosen (the note says the size it makes).
+        shot("07-export-options-720p", prep = { ready(this); export.setVideoSize(720) }, only = "dub-export-options", tall = 3) { toExport(); toExport("dub-size-note") }
         shot("08-not-ready", prep = { approve(); voices(lock = NILAR, tone = "calm") }) { toExport(); toExport("dub-export-checks") }
         shot("08-not-ready-checks", prep = { approve(); voices(lock = NILAR, tone = "calm") }, only = "dub-export-checks|dub-export-blocks", tall = 3) {
             toExport(); toExport("dub-export-blocks")
@@ -465,6 +509,26 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
             toStyle(); toExport("dub-style-captions")
         }
         shot("07b-style-sticky", prep = ready, only = "sticky-action-bar") { toStyle() }
+        // D-107: Hide things on the video — the bottom strip blurred, the top-right logo and a white box; the preview shows them.
+        shot("07c-style-hide", prep = { ready(this); boxes(this) }, only = "dub-style-hide", tall = 4) { toStyle(); toExport("dub-style-hide") }
+        shot("07c-style-hide-preview", prep = { ready(this); boxes(this) }) { toStyle() }
+        // D-108: Watermark — the card with an image set (width, place), and the preview with the boxes and the watermark.
+        shot("07d-style-watermark", prep = { ready(this); watermark() }, only = "dub-style-watermark", tall = 3) { toStyle(); toExport("dub-style-watermark") }
+        shot("07d-style-watermark-preview", prep = { ready(this); boxes(this); watermark() }) { toStyle() }
+        // D-110: Sound — the original louder between lines, the background music with its volume and ducking.
+        shot("07e-style-sound", prep = { ready(this); sound() }, only = "dub-style-sound", tall = 3) { toStyle(); toExport("dub-style-sound") }
+        shot("07e-style-sound-empty", prep = ready, only = "dub-style-sound", tall = 3) { toStyle(); toExport("dub-style-sound") }
+        // D-112: the Brand Kit card — two kits, "Studio" applied (its notice); none yet with Save this look as a Brand Kit… open.
+        shot("07f-style-kit", prep = { ready(this); kits(); export.applyKit("bk1") }, only = "dub-style-kit", tall = 3) { toStyle(); toExport("dub-style-kit") }
+        shot("07f-style-kit-save", prep = ready, only = "dub-style-kit", tall = 3) { toStyle(); toExport("dub-style-kit"); click("dub-kit-save") }
+    }
+
+    /** D-107: three boxes — the bottom strip (blurred), the top-right logo corner and a custom box filled white (picked). */
+    private val boxes: Demo.() -> Unit = {
+        export.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.BOTTOM)
+        export.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.LOGO_TR)
+        export.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.CUSTOM)
+        export.fillBox(2, "#FFFFFF")
     }
 
     /**
@@ -483,6 +547,18 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         shot("12c-desktop-export-done", desktop = true, prep = { go(this); through(null) }) { click("dub-step-EXPORT") }
         shot("12c-desktop-export-blocked", desktop = true, prep = { approve(); voices(lock = NILAR, tone = "calm") }) { click("dub-step-EXPORT") }
         shot("12d-desktop-style-panes", desktop = true, prep = { go(this); export.setBurn(true) }) { click("dub-step-STYLE") }
+        shot("12e-desktop-style-boxes", desktop = true, prep = { go(this); export.setBurn(true); boxes(this) }) { click("dub-step-STYLE"); toExport("dub-style-hide") }
+        shot("12f-desktop-style-watermark", desktop = true, prep = { go(this); export.setBurn(true); boxes(this); watermark() }) {
+            click("dub-step-STYLE"); toExport("dub-style-watermark")
+        }
+        shot("12g-desktop-style-sound", desktop = true, prep = { go(this); export.setBurn(true); sound() }) {
+            click("dub-step-STYLE"); toExport("dub-style-sound")
+        }
+        shot("12i-desktop-style-kit", desktop = true, prep = { go(this); export.setBurn(true); kits(); export.applyKit("bk1") }) { click("dub-step-STYLE") }
+        // D-111: Export with 720p chosen (the size chips and the note under them).
+        shot("12h-desktop-export-720p", desktop = true, prep = { go(this); export.setBurn(true); export.setVideoSize(720) }) {
+            click("dub-step-EXPORT"); toExport("dub-size-note")
+        }
     }
 
     /**

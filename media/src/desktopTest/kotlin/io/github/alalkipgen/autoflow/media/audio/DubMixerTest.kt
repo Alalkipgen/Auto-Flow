@@ -1,6 +1,10 @@
 package io.github.alalkipgen.autoflow.media.audio
 
+import io.github.alalkipgen.autoflow.core.dubbing.DubSpan
+import io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor
 import io.github.alalkipgen.autoflow.media.render.BurnLook
+import io.github.alalkipgen.autoflow.media.render.DubMark
+import io.github.alalkipgen.autoflow.media.render.DubPicture
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.FontInfo
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
@@ -46,6 +50,85 @@ class DubMixerTest {
         assertTrue(burn[burn.indexOf("-filter_complex") + 1].startsWith("[0:v]ass=filename=a.ass:fontsdir=fonts[vout];"))
         assertTrue("libx264" in burn && "copy" !in burn)
         assertEquals(listOf("-f", "mp4", MediaTaskJob.PART), burn.takeLast(3), "a burned export is always mp4")
+    }
+
+    private fun graph(args: List<String>) = args[args.indexOf("-filter_complex") + 1]
+    private val fmt = "aformat=sample_rates=48000:channel_layouts=stereo"
+
+    @Test fun theSoundDucksAndAddsMusicOnlyWhenAsked() {
+        // D-110: no ducking, no music = the command of before
+        assertEquals(DubMixer.exportArgs("v.mp4", "v.wav", 6_000, 0.15, true, "mp4", "192k", DubPicture()),
+            DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.15), true, "mp4", "192k", DubPicture()))
+        val spans = listOf(DubSpan(1_000, 2_000), DubSpan(200, 900))
+        assertEquals("1-0.85*min(1,clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1)+clip(min((t+0.100)/0.300,(1.200-t)/0.300),0,1))",
+            DubMixer.envelope(spans, 0.15, 1.0, 300), "a line near 0 starts its fade before the video")
+        assertEquals("0.4", DubMixer.envelope(emptyList(), 0.1, 0.4, 300))
+
+        val ducked = DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.15, 1.0, spans.take(1), 300), true, "mp4", "192k", DubPicture())
+        assertEquals("[0:a]$fmt,volume='1-0.85*min(1,clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1))':eval=frame[orig];[1:a]$fmt[dub];" +
+            "[orig][dub]amix=inputs=2:duration=longest:normalize=0[aout]", graph(ducked))
+        assertEquals(listOf("-map", "0:v:0", "-c:v", "copy"), ducked.subList(ducked.indexOf("-filter_complex") + 2, ducked.indexOf("-filter_complex") + 6))
+
+        val bgm = DubBgm("library/music-0123456789ab.mp3", 0.18, 0.063)
+        val music = DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.15, spans = spans.take(1), music = bgm), true, "mp4", "192k", DubPicture())
+        assertEquals(listOf("-i", "v.mp4", "-i", "v.wav", "-stream_loop", "-1", "-i", bgm.file, "-filter_complex"),
+            music.subList(music.indexOf("-i"), music.indexOf("-filter_complex") + 1), "the music loops by the demuxer, as input 2")
+        assertEquals("[0:a]$fmt,volume=0.15[orig];[1:a]$fmt[dub];[2:a]$fmt,atrim=duration=6.000,asetpts=PTS-STARTPTS," +
+            "volume='0.18-0.117*min(1,clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1))':eval=frame,afade=t=in:st=0:d=1.500,afade=t=out:st=4.500:d=1.500[bgm];" +
+            "[orig][dub][bgm]amix=inputs=3:duration=longest:normalize=0[aout]", graph(music))
+
+        // with a watermark the music is input 3; Mute or a silent video leaves the voice and the music
+        val mark = DubPicture(mark = DubMark("library/w.png", 64, WatermarkAnchor.BOTTOM_RIGHT))
+        val both = DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.0, music = DubBgm("m.m4a", 0.3)), true, "mp4", "192k", mark)
+        assertEquals(listOf("-i", "v.mp4", "-i", "v.wav", "-i", "library/w.png", "-stream_loop", "-1", "-i", "m.m4a"),
+            both.subList(both.indexOf("-i"), both.indexOf("-filter_complex")))
+        assertTrue(graph(both).endsWith("[1:a]$fmt[dub];[3:a]$fmt,atrim=duration=6.000,asetpts=PTS-STARTPTS,volume=0.3," +
+            "afade=t=in:st=0:d=1.500,afade=t=out:st=4.500:d=1.500[bgm];[dub][bgm]amix=inputs=2:duration=longest:normalize=0[aout]"), graph(both))
+        assertTrue(graph(DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.15, 1.0, spans, 300, DubBgm("m.m4a", 0.3)), false, "mp4", "192k", DubPicture()))
+            .startsWith("[1:a]$fmt[dub];[2:a]"), "no sound in the video: no [0:a]")
+        assertTrue("afade" !in graph(DubMixer.exportArgs("v.mp4", "v.wav", 0, DubSound(0.0, music = DubBgm("m.m4a", 0.3)), true, "mp4", "192k", DubPicture())))
+    }
+
+    @Test fun realFfmpegDucksTheOriginalAndLoopsTheMusicUnderTheVoice() {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("DubMixerTest") ?: return
+        val dir = RealFfmpeg.tempDir("dub-duck")
+        try {
+            File(dir, "source").mkdirs(); File(dir, "library").mkdirs()
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=10", "-f", "lavfi",
+                "-i", "sine=f=300:d=10", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "source/v.mp4"), dir)
+            // a silent voice track, so what is heard is only the original or the music
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "10", "-c:a", "pcm_s16le", "voice.wav"), dir)
+            // 2 s of music: it must loop to the video's end
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "sine=f=500:d=2", "-c:a", "aac", "library/music-0123456789ab.m4a"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "color=c=red:s=32x32", "-frames:v", "1", "library/w.png"), dir)
+            fun export(name: String, sound: DubSound, picture: DubPicture = DubPicture()): FloatArray {
+                val out = File(dir, "exports/$name.mp4").also { it.parentFile.mkdirs() }
+                val args = DubMixer.exportArgs("source/v.mp4", "voice.wav", 10_000, sound, true, "mp4", "192k", picture, x264Preset = "ultrafast")
+                RealFfmpeg.ok(listOf(ffmpeg) + args.map { if (it == MediaTaskJob.PART) out.path else it }, dir)
+                assertTrue(abs(RealFfmpeg.durationMs(ffprobe, out) - 10_000) <= 100, name)
+                return RealFfmpeg.samples(ffmpeg, out, dir)
+            }
+            val spans = listOf(DubSpan(3_000, 4_000), DubSpan(6_000, 7_000))
+            val source = RealFfmpeg.samples(ffmpeg, File(dir, "source/v.mp4"), dir)
+            val full = RealFfmpeg.rms(source, 2_000, 2_800)
+            val orig = export("duck", DubSound(0.15, 1.0, spans, 100))
+            assertTrue(abs(RealFfmpeg.rms(orig, 2_000, 2_800) / full - 1.0) <= 0.05, "between lines the original is back up")
+            assertTrue(abs(RealFfmpeg.rms(orig, 3_200, 3_800) / full - 0.15) <= 0.03, "under the voice it is at 15 %")
+            assertTrue(abs(RealFfmpeg.rms(orig, 6_200, 6_800) / full - 0.15) <= 0.03)
+            assertTrue(abs(RealFfmpeg.rms(orig, 4_300, 5_700) / full - 1.0) <= 0.05)
+
+            val ref = RealFfmpeg.rms(RealFfmpeg.samples(ffmpeg, File(dir, "library/music-0123456789ab.m4a"), dir), 200, 1_800)
+            val mark = DubPicture(mark = DubMark("library/w.png", 32, WatermarkAnchor.BOTTOM_RIGHT))
+            val music = export("music", DubSound(0.0, spans = spans, rampMs = 100, music = DubBgm("library/music-0123456789ab.m4a", 0.5, 0.5 * 0.35)), mark)
+            assertTrue(abs(RealFfmpeg.rms(music, 2_000, 2_800) / ref - 0.5) <= 0.05, "the music at its volume: ${RealFfmpeg.rms(music, 2_000, 2_800) / ref}")
+            assertTrue(abs(RealFfmpeg.rms(music, 3_200, 3_800) / ref - 0.175) <= 0.03, "lower under the voice")
+            assertTrue(abs(RealFfmpeg.rms(music, 4_300, 5_700) / ref - 0.5) <= 0.05, "looped past its 2 s, back up between lines")
+            assertTrue(abs(RealFfmpeg.hz(music, 4_300, 5_700) - 500) < 40, "Mute: only the music between lines")
+            assertTrue(RealFfmpeg.rms(music, 0, 100) < RealFfmpeg.rms(music, 2_000, 2_100) / 4, "it fades in")
+            assertTrue(RealFfmpeg.rms(music, 9_900, 10_000) < RealFfmpeg.rms(music, 2_000, 2_100) / 4, "and out")
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test fun realFfmpegPutsEveryCueOnItsLineAndLowersOrMutesTheOriginal() {

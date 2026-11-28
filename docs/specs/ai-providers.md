@@ -40,7 +40,14 @@ Values are hints; the app must behave correctly if they are wrong.
   `chatbox.text` / `chatbox.transcribe` chains in `config/models.json`. 401 = bad key, 402 / out of points = stop,
   404 or a refused model = next model, 429 = rate limit, 5xx = retry. Chatbox calls are not counted in Gemini's
   daily usage. TTS stays Gemini / Edge.
+- Chatbox AI model and effort (D-109): Settings → AI & keys → Chatbox AI models lists the models Chatbox AI offers now
+  (`GET {chatbox.baseUrl}/models`, chat models only — embedding / image / speech models are left out) and lets the
+  owner pick the text model and the Transcribe model (AppSettings `chatboxTextModel` / `chatboxTranscribeModel`,
+  blank = "Default", the `config/models.json` chain). A picked model is tried first, then the chain. Effort
+  (`chatboxEffort`: Default / Low / Medium / High) is sent as `reasoning_effort`; Default sends nothing, and a model
+  that refuses it (400 naming reasoning / effort) is asked once more without it. Chatbox AI errors are
+  `{"error": {"code", "title", "detail"}}`; the app shows that detail ("HTTP 400: …"), not only the code.
 ```json
-"chatbox": { "baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash", "gpt-5-mini", "deepseek-chat"],
-             "transcribe": ["gemini-2.5-flash"], "keyUrl": "https://chatboxai.app/" }
+"chatbox": { "baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-3.8-flash", "gpt-6-luna", "deepseek-v4.1-flash"],
+             "transcribe": ["gemini-3.8-flash"], "keyUrl": "https://chatboxai.app/" }
 ```

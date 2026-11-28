@@ -31,6 +31,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class GeminiDiagnosticRun(val id: String, val label: UiText)
 
+/** D-109: the chat models Chatbox AI offers now (Settings → Choose model), while [loading], or why they could not be read. */
+data class ChatboxModelList(val ids: List<String> = emptyList(), val loading: Boolean = false, val problem: String? = null)
+
 /** Everything the Settings screen shows. [message] is the result of the last action. */
 data class SettingsUiState(
     val settings: AppSettings,
@@ -85,6 +88,8 @@ class SettingsModel(
     private val builtInFonts: BuiltInFonts? = null,
     /** F-4: one tiny Chatbox AI request with the saved license key; null = no Chatbox AI section. */
     private val testChatboxCall: (suspend () -> AiResult<Unit>)? = null,
+    /** D-109: Chatbox AI's chat models now (`GET /models`); null = no model list (choosing stays on models.json). */
+    private val chatboxModelsCall: (suspend () -> AiResult<List<String>>)? = null,
 ) {
     val appSettings: StateFlow<AppSettings> get() = settings.state
 
@@ -130,6 +135,38 @@ class SettingsModel(
     fun setTextService(service: String) = change { it.copy(textService = service) }
 
     fun setTranscribeService(service: String) = change { it.copy(transcribeService = service) }
+
+    /** D-109: the first `chatbox.text` / `chatbox.transcribe` model of models.json — used when none is picked. */
+    val chatboxDefaultTextModel: String get() = models.config.chatbox.text.firstOrNull().orEmpty()
+    val chatboxDefaultTranscribeModel: String get() = models.config.chatbox.transcribeModels.firstOrNull().orEmpty()
+
+    private val _chatboxModels = MutableStateFlow(ChatboxModelList())
+    val chatboxModels: StateFlow<ChatboxModelList> = _chatboxModels.asStateFlow()
+
+    /** D-109: reads the model list from Chatbox AI (no points are used); a failure keeps the last list and says why. */
+    suspend fun loadChatboxModels() {
+        val call = chatboxModelsCall ?: return
+        if (_chatboxModels.value.loading) return
+        _chatboxModels.value = _chatboxModels.value.copy(loading = true, problem = null)
+        val result = try { call() } catch (e: kotlinx.coroutines.CancellationException) {
+            _chatboxModels.value = _chatboxModels.value.copy(loading = false); throw e
+        }
+        _chatboxModels.value = when (result) {
+            is AiResult.Ok -> ChatboxModelList(result.value)
+            is AiResult.Failed -> _chatboxModels.value.copy(loading = false, problem = result.msg)
+            is AiResult.RateLimited -> _chatboxModels.value.copy(loading = false, problem = result.message.ifBlank { UiText.KEY_RATE_LIMIT.text(language()) })
+            is AiResult.Deferred -> _chatboxModels.value.copy(loading = false, problem = result.instruction)
+        }
+    }
+
+    /** D-109: the Chatbox AI model for text calls; blank = the models.json chain. */
+    fun setChatboxTextModel(id: String) = change { it.copy(chatboxTextModel = id.trim()) }
+
+    /** D-109: the Chatbox AI model for Transcribe; blank = the models.json chain. */
+    fun setChatboxTranscribeModel(id: String) = change { it.copy(chatboxTranscribeModel = id.trim()) }
+
+    /** D-109: `low` / `medium` / `high`, or blank = no `reasoning_effort` sent. */
+    fun setChatboxEffort(effort: String) = change { it.copy(chatboxEffort = effort.trim().lowercase()) }
 
     suspend fun testChatboxKey() = runDiagnostic(UiText.JOB_TEST_CHATBOX_KEY) {
         val call = testChatboxCall ?: return@runDiagnostic

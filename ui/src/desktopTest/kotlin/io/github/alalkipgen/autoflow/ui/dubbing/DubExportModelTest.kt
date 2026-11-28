@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.put
 import kotlin.test.*
 
 /** D-3b (specs/dubbing.md §2 Export, §6): pre-flight, the mix steps one after another, Lower / Mute, burn, .srt and .wav. */
@@ -95,8 +96,11 @@ class DubExportModelTest {
                 video = SourceVideo("source/movie.mp4", 9, 65_000, 1920, 1080, 25.0), current = st))) as CoreResult.Ok).value))
             if (withFont) { fs.createDirectories("/fonts"); fs.writeDurably("/fonts/noto.ttf", font); settings.update { it.copy(fontPaths = listOf("/fonts/noto.ttf")) } }
         }
+        val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(fs, "/app/library")
+        val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
+        val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
         val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
-            uiLanguage = { language })
+            uiLanguage = { language }, library = library, picker = picker)
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
     }
@@ -209,7 +213,8 @@ class DubExportModelTest {
         val (twoName, _) = assOf(5)
         assertTrue(twoName.endsWith("-dub-small-2l-long.ass"), twoName)
         assertTrue(f.queue.task(5).output != f.queue.task(2).output, "another choice makes another video")
-        assertEquals(BurnSize.SMALL, f.model.state.value.size, "the choice stays for the next export")
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionSize.S, f.session.open!!.project.dubbing!!.captionStyle.size,
+            "the choice stays in the project (D-106)")
     }
 
     @Test fun burningWithoutABurmeseFontSaysSo() {
@@ -218,5 +223,307 @@ class DubExportModelTest {
         assertNull(f.model.start(f.doc))
         assertTrue(f.queue.jobs.isEmpty())
         assertEquals(UiText.DUB_BURN_NO_FONT, f.model.state.value.notice?.key)
+    }
+
+    /** D-107: the boxes are saved in the project, the subtitles sit on the bottom box, and the export draws boxes then subtitles. */
+    @Test fun boxesAreSavedPreviewedAndDrawnUnderTheSubtitles() {
+        val f = Fixture(withFont = true)
+        f.model.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.BOTTOM)
+        f.model.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.CUSTOM)
+        assertEquals(1, f.model.state.value.box, "a new box is picked")
+        f.model.fillBox(1, "#ffffff")
+        f.model.setBlurStrength(io.github.alalkipgen.autoflow.core.recap.MaskStrength.LIGHT)
+        val tool = f.session.open!!.project.dubbing!!
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.model.DubMaskKind.BOTTOM, io.github.alalkipgen.autoflow.core.model.DubMaskKind.CUSTOM),
+            tool.masks.map { it.kind })
+        assertEquals(listOf(null, "#FFFFFF"), tool.masks.map { it.fill })
+        // Without subtitles the boxes alone make a new mp4 (the picture is no longer copied).
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        val plain = f.graph(2)
+        assertTrue(plain.startsWith("[0:v]split[dm0a][dm0b];") && "gblur=sigma=12[dm0c]" in plain && "color=0xFFFFFF@1:t=fill[dm1]" in plain &&
+            "[dm1]null[vout];" in plain, plain)
+        assertTrue(f.queue.task(2).output.endsWith(".mp4") && "libx264" in f.args(2) && "copy" !in f.args(2))
+        f.queue.done(2)
+        f.model.setBurn(true)
+        assertTrue(f.model.previewCaptions(f.session.open, f.doc).all { o -> o.centerY?.let { kotlin.math.abs(it - .885f) < 1e-4f } == true },
+            "the subtitles sit on the bottom box")
+        f.model.start(f.doc); f.queue.done(3); f.queue.done(4)
+        val burned = f.graph(5)
+        assertTrue(Regex("\\[dm1\\]ass=filename=[^;]*-y885\\.ass:fontsdir=[^;]*\\[vout\\];").containsMatchIn(burned), burned)
+        f.queue.done(5)
+        f.model.setCaptionsOnBox(false)
+        assertTrue(f.model.previewCaptions(f.session.open, f.doc).all { it.centerY == null }, "the usual place")
+        f.model.removeBox(0); f.model.removeBox(0)
+        assertEquals(emptyList(), f.model.masks())
+        assertNull(f.model.state.value.box)
+    }
+
+    /**
+     * D-108: Set watermark… copies the image into the project under a name made from its bytes (a new image = a new
+     * video); a Brand Kit's watermark or logo image can be used instead (only the image, and the kit's width). The export
+     * reads it as input 2 and draws it over the boxes, under the subtitles; a missing image stops it with a notice.
+     */
+    @Test fun watermarkIsSetFromAFileOrABrandKitAndDrawnOverTheBoxes() {
+        val f = Fixture(withFont = true)
+        val hex = io.github.alalkipgen.autoflow.core.hash.Sha256::hex
+        val png = byteArrayOf(1, 2, 3, 4)
+        f.fs.createDirectories("/pick"); f.fs.writeDurably("/pick/Logo.PNG", png)
+        f.picker.files = listOf("/pick/Logo.PNG")
+        assertNull(f.model.watermark())
+        f.model.importWatermark()
+        assertTrue(f.model.state.value.markOk, "${f.model.state.value.markNotice}")
+        val mark = f.model.watermark()!!
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-${hex(png).take(12)}.png"), mark)
+        assertContentEquals(png, f.fs.read("${f.dir}/${mark.file}"))
+        assertContentEquals(png, f.model.watermarkBytes(f.session.open))
+        f.model.setWatermarkWidth(80); f.model.setWatermarkAnchor(io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT)
+        assertEquals(55, f.model.watermark()!!.widthPercent, "at most 55 % (Recap's limit)")
+        // The export: the image is input 2, 55 % of 1920 = 1056 px, over the top strip, under the subtitles.
+        f.model.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.TOP)
+        f.model.setBurn(true)
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        val args = f.args(2)
+        assertEquals(mark.file, args[args.indexOf("-filter_complex") - 1])
+        assertEquals(3, args.count { it == "-i" })
+        val g = f.graph(2)
+        assertTrue(g.startsWith("[0:v]split[dm0a][dm0b];") && "[2:v]scale=1056:-2,format=yuva420p,colorchannelmixer=aa=0.75[dwi];" +
+            "[dm0][dwi]overlay=x=main_w*0.02:y=main_h*0.02[dw];[dw]ass=" in g, g)
+        f.queue.done(2)
+        // A Brand Kit's watermark, then its logo: only the image (and the kit's width for its watermark).
+        f.fs.createDirectories("/app/library/files")
+        f.fs.writeDurably("/app/library/files/bk_w.png", byteArrayOf(9, 9)); f.fs.writeDurably("/app/library/files/bk_l.jpg", byteArrayOf(7))
+        f.libraryStore.save(f.libraryStore.load().copy(brandKits = listOf(io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio",
+            logo = "files/bk_l.jpg", watermark = "files/bk_w.png", watermarkWidthPercent = 13))))
+        f.library.refresh()
+        assertEquals(listOf(DubKitImage("bk1", "Studio", false), DubKitImage("bk1", "Studio", true)), f.model.kitImages())
+        f.model.useKitImage("bk1", logo = false)
+        assertTrue(f.model.state.value.markOk, "${f.model.state.value.markNotice}")
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-${hex(byteArrayOf(9, 9)).take(12)}.png",
+            io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT, 13), f.model.watermark())
+        f.model.useKitImage("bk1", logo = true)
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-${hex(byteArrayOf(7)).take(12)}.jpg",
+            io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT, 13), f.model.watermark(), "a logo keeps the width and place")
+        assertEquals(DubbingTool.DEFAULT_CAPTIONS, f.model.style(), "the kit is not applied")
+        f.model.start(f.doc); f.queue.done(3); f.queue.done(4)
+        assertNotEquals(f.queue.task(2).output, f.queue.task(5).output, "another image, another video")
+        f.queue.done(5)
+        // The image is gone: the export says so instead of failing in FFmpeg.
+        f.session.update(f.dir, f.session.open!!.project.id) { p -> p.copy(dubbing = p.dubbing!!.copy(watermark = mark.copy(file = "library/gone.png"))) }
+        assertNull(f.model.start(f.doc))
+        assertEquals(UiText.DUB_WATERMARK_MISSING, f.model.state.value.notice?.key)
+        f.model.removeWatermark()
+        assertNull(f.model.watermark())
+        assertNull(f.model.state.value.markNotice)
+        f.picker.unsupported = true
+        f.model.importWatermark()
+        assertEquals(UiText.CHOOSE_FILES_UNAVAILABLE, f.model.state.value.markNotice?.key)
+    }
+
+    /**
+     * D-110: the original can come back up between lines, and background music (a file or the Library's) is copied into the
+     * project, looped under the dub and lowered while the voice speaks — the preview follows the same spans as the export.
+     */
+    @Test fun soundDucksTheOriginalAndAddsMusicFromAFileOrTheLibrary() {
+        val f = Fixture()
+        val hex = io.github.alalkipgen.autoflow.core.hash.Sha256::hex
+        val open = { f.session.open }
+        // the takes are 1 500 ms from each line: c1 1 000 → 2 500, c2 4 000 → 5 500 (1 500 ms apart: two spans)
+        assertEquals(emptyList(), f.model.previewSpans(open(), f.doc), "nothing ducks yet")
+        assertEquals(0.15f, f.model.previewOriginalAt(open(), emptyList(), 3_200))
+        f.model.setOriginalDuck(true)
+        assertTrue(f.session.open!!.project.dubbing!!.original.duck)
+        val spans = f.model.previewSpans(open(), f.doc)
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(1_000, 2_500), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(4_000, 5_500)), spans)
+        assertEquals(1f, f.model.previewOriginalAt(open(), spans, 3_200), "between lines: back up")
+        assertEquals(0.15f, f.model.previewOriginalAt(open(), spans, 1_500), 1e-6f, "under the voice: 15 %")
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        assertTrue("volume='1-0.85*min(1,clip(min((t-0.700)/0.300,(2.800-t)/0.300),0,1)+clip(min((t-3.700)/0.300,(5.800-t)/0.300),0,1))':eval=frame[orig]" in f.graph(2), f.graph(2))
+        assertEquals(2, f.args(2).count { it == "-i" }, "no music input yet")
+        f.queue.done(2)
+
+        // Add music… copies the chosen file under a name made from its bytes, at Medium, lowered under the voice.
+        val tune = byteArrayOf(5, 6, 7)
+        f.fs.createDirectories("/pick"); f.fs.writeDurably("/pick/Calm Tune.MP3", tune)
+        f.picker.files = listOf("/pick/Calm Tune.MP3")
+        f.model.importMusic()
+        assertTrue(f.model.state.value.soundOk, "${f.model.state.value.soundNotice}")
+        val music = f.model.music()!!
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubMusic("library/music-${hex(tune).take(12)}.mp3", "Calm Tune.MP3", 0.18, true), music)
+        assertContentEquals(tune, f.fs.read("${f.dir}/${music.file}"))
+        assertEquals("${f.dir}/${music.file}", f.model.previewMusicFile(open()))
+        assertEquals(0.18f, f.model.previewMusicAt(open(), spans, 3_200), 1e-6f)
+        assertEquals(0.063f, f.model.previewMusicAt(open(), spans, 1_500), 1e-6f)
+        f.model.setMusicVolume(0.3)
+        f.model.start(f.doc); f.queue.done(3); f.queue.done(4)
+        val args = f.args(5)
+        assertEquals(listOf("-stream_loop", "-1", "-i", music.file), args.subList(args.indexOf("-filter_complex") - 4, args.indexOf("-filter_complex")))
+        assertTrue("[2:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=duration=65.000,asetpts=PTS-STARTPTS,volume='0.3-0.195*min(1," in f.graph(5), f.graph(5))
+        assertTrue(f.graph(5).endsWith("[orig][dub][bgm]amix=inputs=3:duration=longest:normalize=0[aout]"))
+        assertNotEquals(f.queue.task(2).output, f.queue.task(5).output, "music makes another video")
+        f.queue.done(5)
+        // Not lowered under the voice, the original kept at 15 % throughout: constant levels.
+        f.model.setMusicDuck(false); f.model.setOriginalDuck(false)
+        assertEquals(emptyList(), f.model.previewSpans(open(), f.doc))
+        assertEquals(0.3f, f.model.previewMusicAt(open(), emptyList(), 1_500), 1e-6f)
+        f.model.start(f.doc); f.queue.done(6); f.queue.done(7)
+        assertTrue("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.15[orig]" in f.graph(8) && ",volume=0.3,afade=t=in:st=0:d=1.500," in f.graph(8), f.graph(8))
+        f.queue.done(8)
+
+        // From the Library: its file is copied in (the name it has there), keeping the volume and ducking chosen.
+        f.fs.createDirectories("/app/library/files"); f.fs.writeDurably("/app/library/files/m1.m4a", byteArrayOf(8, 8))
+        f.libraryStore.save(f.libraryStore.load().copy(music = listOf(io.github.alalkipgen.autoflow.core.library.MusicItem("m1", "Rain", "files/m1.m4a", 30_000))))
+        f.library.refresh()
+        assertEquals(listOf("m1"), f.model.libraryMusic().map { it.id })
+        f.model.useLibraryMusic("m1")
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubMusic("library/music-${hex(byteArrayOf(8, 8)).take(12)}.m4a", "Rain", 0.3, false), f.model.music())
+        // The file is gone: the export says so instead of failing in FFmpeg.
+        f.session.update(f.dir, f.session.open!!.project.id) { p -> p.copy(dubbing = p.dubbing!!.copy(music = p.dubbing!!.music!!.copy(file = "library/music-gone.m4a"))) }
+        assertNull(f.model.previewMusicFile(open()))
+        assertNull(f.model.start(f.doc))
+        assertEquals(UiText.DUB_MUSIC_MISSING, f.model.state.value.notice?.key)
+        f.model.removeMusic()
+        assertNull(f.model.music())
+        assertNull(f.model.state.value.soundNotice)
+        // Mute: the original is silent in the preview whatever the ducking.
+        f.session.update(f.dir, f.session.open!!.project.id) { p -> p.copy(dubbing = p.dubbing!!.copy(original = DubOriginal(DubOriginal.MUTE, 0.0, duck = true))) }
+        assertEquals(0f, f.model.previewOriginalAt(open(), spans, 3_200))
+        f.picker.unsupported = true
+        f.model.importMusic()
+        assertEquals(UiText.CHOOSE_FILES_UNAVAILABLE, f.model.state.value.soundNotice?.key)
+    }
+
+    /** D-111: 720p scales the finished picture (a new mp4); 1080p of a 1080p video keeps it as it is (the picture copied). */
+    @Test fun aSmallerVideoSizeScalesThePictureAndNeverEnlargesIt() {
+        val f = Fixture()
+        assertEquals(0, f.model.videoSize())
+        assertNull(f.model.outSize())
+        f.model.setVideoSize(1080)
+        assertEquals(1080, f.session.open!!.project.dubbing!!.size)
+        assertNull(f.model.outSize(), "1080p of a 1920 × 1080 video = its own size")
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        assertTrue("copy" in f.args(2) && "scale=" !in f.graph(2), "nothing drawn, not smaller: the picture copied")
+        f.queue.done(2)
+        f.model.setVideoSize(720)
+        assertEquals(1280 to 720, f.model.outSize())
+        f.model.start(f.doc); f.queue.done(3); f.queue.done(4)
+        assertTrue(f.graph(5).startsWith("[0:v]scale=1280:720[vout];") && "libx264" in f.args(5), f.graph(5))
+        assertTrue(f.queue.task(5).output.endsWith(".mp4"))
+        assertNotEquals(f.queue.task(2).output, f.queue.task(5).output, "another size, another video")
+        f.queue.done(5)
+        f.model.setVideoSize(480)
+        assertEquals(0, f.model.videoSize(), "only Original / 1080p / 720p")
+    }
+
+    /**
+     * D-112: a Brand Kit sets its caption style and its watermark (else its logo) image, at its width, in one tap; this
+     * look (caption style + watermark) is saved as a Brand Kit Movie Recap can use too.
+     */
+    @Test fun brandKitAppliesCaptionsAndWatermarkInOneTapAndSavesThisLook() {
+        val f = Fixture(withFont = true)
+        val hex = io.github.alalkipgen.autoflow.core.hash.Sha256::hex
+        val look = DubbingTool.DEFAULT_CAPTIONS.copy(size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, box = false, strokeWidth = 3)
+        f.fs.createDirectories("/app/library/files")
+        f.fs.writeDurably("/app/library/files/bk_w.png", byteArrayOf(9, 9)); f.fs.writeDurably("/app/library/files/bk_l.jpg", byteArrayOf(7))
+        f.libraryStore.save(f.libraryStore.load().copy(brandKits = listOf(
+            io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio", logo = "files/bk_l.jpg", watermark = "files/bk_w.png",
+                captionStyle = CoreJson.encodeToString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), look), watermarkWidthPercent = 13),
+            io.github.alalkipgen.autoflow.core.library.BrandKit("bk2", "Logo only", logo = "files/bk_l.jpg"),
+            io.github.alalkipgen.autoflow.core.library.BrandKit("bk3", "Colours", colours = listOf("#112233")))))
+        f.library.refresh()
+        assertEquals(listOf(DubKit("bk1", "Studio", true, true, false), DubKit("bk2", "Logo only", false, true, true), DubKit("bk3", "Colours", false, false, false)),
+            f.model.kits())
+        // One tap: the caption style and the kit's watermark (not its logo) at the kit's width; subtitles are off, so it says so.
+        f.model.applyKit("bk1")
+        assertEquals(look, f.model.style())
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-${hex(byteArrayOf(9, 9)).take(12)}.png",
+            io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.BOTTOM_RIGHT, 13), f.model.watermark())
+        assertContentEquals(byteArrayOf(9, 9), f.fs.read("${f.dir}/${f.model.watermark()!!.file}"))
+        assertEquals(UiText.DUB_KIT_APPLIED_SUBS_OFF, f.model.state.value.kitNotice?.key)
+        assertEquals("Caption style · Watermark", (f.model.state.value.kitNotice!!.arguments["what"] as io.github.alalkipgen.autoflow.ui.i18n.UiNotice).text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH))
+        assertTrue(f.model.state.value.kitOk)
+        // A logo-only kit: its logo becomes the watermark, the place and width chosen are kept, the caption style stays.
+        f.model.setWatermarkAnchor(io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT)
+        f.model.setBurn(true)
+        f.model.applyKit("bk2")
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-${hex(byteArrayOf(7)).take(12)}.jpg",
+            io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT, 13), f.model.watermark())
+        assertEquals(look, f.model.style())
+        assertEquals(UiText.DUB_KIT_APPLIED, f.model.state.value.kitNotice?.key)
+        // Nothing usable here: said, nothing changed.
+        f.model.applyKit("bk3")
+        assertEquals(UiText.DUB_KIT_NOTHING, f.model.state.value.kitNotice?.key)
+        assertFalse(f.model.state.value.kitOk)
+        assertEquals("library/watermark-${hex(byteArrayOf(7)).take(12)}.jpg", f.model.watermark()!!.file)
+        // The burn uses what the kit set.
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        assertEquals(f.model.watermark()!!.file, f.args(2)[f.args(2).indexOf("-filter_complex") - 1])
+        f.queue.done(2)
+        // Save this look as a Brand Kit…: the caption style and the watermark image with its width, in the Library.
+        f.model.saveKit("My dub look")
+        assertTrue(f.model.state.value.kitOk, "${f.model.state.value.kitNotice}")
+        val saved = f.libraryStore.load().brandKits.last()
+        assertEquals("My dub look", saved.name)
+        assertEquals(look, CoreJson.decodeFromString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), saved.captionStyle!!))
+        assertContentEquals(byteArrayOf(7), f.fs.read(f.library.assetPath(saved.watermark!!)))
+        assertEquals(13, saved.watermarkWidthPercent)
+        assertEquals(DubKit(saved.id, "My dub look", true, true, false), f.model.kits().last())
+        f.model.saveKit(" ")
+        assertEquals(UiText.V3_LIBRARY_NAME_REQUIRED, f.model.state.value.kitNotice?.key)
+    }
+
+    /**
+     * D-106: the caption style is saved in the project, the preview shows the overlays the burn writes, and each look /
+     * size is its own video; the default keeps the boxed white Medium and its old name.
+     */
+    @Test fun captionStyleIsSavedPreviewedAndBurned() {
+        val f = Fixture(withFont = true)
+        f.model.setBurn(true)
+        assertEquals(DubbingTool.DEFAULT_CAPTIONS, f.model.style())
+        assertTrue(f.model.previewCaptions(f.session.open, f.doc).all { it.box && it.color == "#FFFFFF" && it.strokeWidth == 0 })
+        f.model.setCaptionStyle { it.copy(colour = "#FFE14D", box = false, strokeWidth = 6, strokeColour = "#FF4444") }
+        val saved = f.session.open!!.project.dubbing!!.captionStyle
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionStyle(colour = "#FFE14D", strokeWidth = 6, strokeColour = "#FF4444"), saved)
+        val preview = f.model.previewCaptions(f.session.open, f.doc)
+        assertTrue(preview.isNotEmpty() && preview.all { !it.box && it.color == "#FFE14D" && it.strokeWidth == 6 && it.strokeColour == "#FF4444" })
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        val name = f.graph(2).substringAfter("filename=").substringBefore(":fontsdir")
+        assertTrue(Regex(".*-dub-medium-1l-short-[0-9a-f]{8}\\.ass").matches(name), name)
+        val ass = f.fs.read("${f.dir}/$name").decodeToString()
+        assertTrue("&H004DE1FF" in ass && "&H004444FF" in ass, ass)
+        assertEquals(preview.size, ass.lines().count { it.startsWith("Dialogue:") }, "the preview shows every part the burn draws")
+        f.queue.done(2)
+        f.model.setCustomSize(1.4f)
+        assertEquals(1.4f, f.model.style().customSizeFactor)
+        f.model.start(f.doc); f.queue.done(3); f.queue.done(4)
+        val big = f.graph(5).substringAfter("filename=").substringBefore(":fontsdir")
+        assertTrue(big.contains("-dub-x1.4-1l-short-"), big)
+        assertTrue(f.queue.task(5).output != f.queue.task(2).output, "another size makes another video")
+        f.queue.done(5)
+        f.model.setSize(BurnSize.LARGE)
+        assertEquals(null, f.model.style().customSizeFactor)
+        f.model.setCustomColour("12ab34"); assertEquals("#12AB34", f.model.style().customColour)
+        f.model.setCustomColour("zz"); assertEquals(null, f.model.style().customColour)
+        f.model.setCustomSize(9f); assertEquals(3f, f.model.style().customSizeFactor, "at most 3 × Medium")
+    }
+
+    /** D-106: Save caption style… keeps the Dubbing style in the Library; the preset applies back to a Dubbing project. */
+    @Test fun captionStyleIsSharedThroughTheLibrary() {
+        val f = Fixture()
+        f.model.setCaptionStyle { it.copy(colour = "#7FE7FF", box = false, strokeWidth = 3, customSizeFactor = 1.4f) }
+        f.model.saveCaptionStyle("Cyan outline")
+        assertTrue(f.model.state.value.styleOk, "${f.model.state.value.styleNotice}")
+        assertEquals(UiText.V3_LIBRARY_SAVED, f.model.state.value.styleNotice?.key)
+        val preset = f.libraryStore.load().presets.single()
+        assertEquals("Cyan outline", preset.name)
+        f.model.setCaptionStyle { DubbingTool.DEFAULT_CAPTIONS }
+        f.library.refresh(); f.library.applyPreset(preset.id)
+        assertTrue(f.library.state.value.messageOk, "${f.library.state.value.notice}")
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionStyle(colour = "#7FE7FF", strokeWidth = 3, customSizeFactor = 1.4f), f.model.style())
+        // A preset saved before D-106 (size / colour / box only) keeps the rest of the project's style.
+        f.libraryStore.save(f.libraryStore.load().copy(presets = listOf(io.github.alalkipgen.autoflow.core.library.Preset("old", "Old", io.github.alalkipgen.autoflow.core.library.PresetKind.CAPTION,
+            kotlinx.serialization.json.buildJsonObject { put("size", "S"); put("colour", "#FF4444"); put("box", true) }))))
+        f.library.refresh(); f.library.applyPreset("old")
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionStyle(size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.S, colour = "#FF4444", box = true,
+            strokeWidth = 3, customSizeFactor = 1.4f), f.model.style())
     }
 }

@@ -34,6 +34,8 @@ class GeminiTranscribeProvider(
     private val baseUrl: String = GeminiTextProvider.DEFAULT_BASE_URL,
     /** F-4: Chatbox AI sends the same prompts and audio as OpenAI-compatible chat completions (`input_audio`). */
     private val wire: JsonWire = GeminiJsonWire(http, baseUrl),
+    /** D-109: the model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
+    private val picked: () -> String? = { null },
 ) : TranscribeProvider {
     override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> {
         val key = apiKey()?.trim().orEmpty()
@@ -44,7 +46,7 @@ class GeminiTranscribeProvider(
         }
         val (prompt, schema) = if (lines.isEmpty()) transcribePrompt(lang) to SEGMENTS_SCHEMA else alignPrompt(lang, lines) to LINES_SCHEMA
         val body = wire.body(prompt, schema, system = null, temperature = null, media = mime to audio)
-        return chain.run<Transcript>(candidates) { model ->
+        return chain.run<Transcript>(models()) { model ->
             when (val a: Attempt<JsonElement> = wire.post(model, key, body)) {
                 is Attempt.Success -> {
                     val segments = if (lines.isEmpty()) segments(a.value) else aligned(a.value, lines)
@@ -77,7 +79,7 @@ class GeminiTranscribeProvider(
         }
         val body = wire.body(scenesPrompt(scenes, lang), SCENES_SCHEMA, system = null, temperature = null, media = mime to audio)
         var invalid = 0
-        return chain.run<List<List<TranscriptSegment>>>(candidates) { model ->
+        return chain.run<List<List<TranscriptSegment>>>(models()) { model ->
             when (val a: Attempt<JsonElement> = wire.post(model, key, body)) {
                 is Attempt.Success -> {
                     val lines = sceneLines(a.value, scenes)
@@ -94,6 +96,8 @@ class GeminiTranscribeProvider(
             }
         }
     }
+
+    private fun models(): List<String> = (listOfNotNull(picked()?.trim()?.takeIf { it.isNotEmpty() }) + candidates).distinct()
 
     companion object {
         /** Inline request data is limited to 20 MB; base64 adds a third. */

@@ -33,6 +33,12 @@ data class AppSettings(
     val textService: String = "gemini",
     /** F-4: `gemini` or `chatbox` — who answers Transcribe (audio) calls. */
     val transcribeService: String = "gemini",
+    /** D-109: the Chatbox AI model picked for text calls (tried before models.json's `chatbox.text`); blank = none. */
+    val chatboxTextModel: String = "",
+    /** D-109: the Chatbox AI model picked for Transcribe (before `chatbox.transcribe`); blank = none. */
+    val chatboxTranscribeModel: String = "",
+    /** D-109: Chatbox AI `reasoning_effort`: `low`, `medium`, `high`; blank = none sent (the model's own). */
+    val chatboxEffort: String = "",
 )
 
 /**
