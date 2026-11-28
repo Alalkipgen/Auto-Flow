@@ -14,7 +14,9 @@ re-checked at `8d092a0` (PR #216). Builds on [quick-tools.md](quick-tools.md) (t
   text, may be shortened, and any change needs the owner's approval before TTS (WorkflowRules gate in `:core`).
 - Original sound: **Lower** (constant `clipsVolume`, default `dubbing.originalVolume` = 15 %, Q-40) keeps music and
   effects and the original voices stay quietly audible; **Mute** (`clipsVolume = 0`) removes everything. The UI says
-  exactly this. "Remove only the voices" is never offered. Only audio is sent to Gemini, never video.
+  exactly this. "Remove only the voices" is never offered. Only audio is sent to Gemini, never video. With **Louder
+  between lines** (D-110, Lower only, on Style) the original is at that level only while the Burmese voice speaks and
+  back at `dubbing.betweenVolume` (100 %) between lines.
 
 ## 2. Steps and screens
 Existing `ProjectTopBar` six segments (D-105): **Video → Translate → Dub script → Voice → Style → Export**. A step
@@ -44,18 +46,25 @@ are refused at Video with `DUB_LIMIT`.
   The **Watermark** card (D-108): Set watermark… (png / jpg / webp, copied into the project as
   `library/watermark-<hash>.<ext>`) or a Brand Kit's watermark / logo image (only the image and the kit's width — the
   kit is not applied), Change… / Remove, width Small / Medium / Large / custom 5–55 % of the frame, place (four corners,
-  centre), Recap's 75 % opacity; over the boxes, under the subtitles (`DubbingTool.watermark`). Sticky: **Next:
-  Export** with Previous step.
+  centre), Recap's 75 % opacity; over the boxes, under the subtitles (`DubbingTool.watermark`). The **Sound** card
+  (D-110): the original sound chosen on Voice (Lower · n % or Mute) with **Louder between lines** (Lower only), then
+  Background music as in Movie Recap — Add music… (m4a / mp3 / wav / aac / ogg / opus, copied into the project as
+  `library/music-<hash>.<ext>`) or a Library music item, Change… / Remove, Quiet / Medium / Loud (Recap's 10 / 18 /
+  30 %) and **Lower the music while the Burmese voice speaks** (on by default: 35 % of its volume under the voice).
+  The music loops to the video's length with Recap's 1.5 s fades (`DubbingTool.music`); the preview plays it and the
+  ducked original at the same levels as the export. Sticky: **Next: Export** with Previous step.
 - **Export:** pre-flight blocks on any "too long", missing or old takes, or no Burmese font when burning. Options:
-  the original sound (chosen on Voice), Burmese subtitles in the video or only the `.srt` (chosen on Style, with Go to
-  Style), save the voice track as wav. Output mp4 + `.srt`; Done card Open · Share · Save
+  the original sound (chosen on Voice; "louder between lines" from Style), Burmese subtitles in the video or only the
+  `.srt`, the boxes, the watermark and the background music (chosen on Style, with Go to Style), save the voice track
+  as wav. Output mp4 + `.srt`; Done card Open · Share · Save
   to Gallery. Video stream copied when nothing is burned.
 
 ## 3. Data
 `Project.dubbing: DubbingTool?` (`@EncodeDefault(NEVER)`, D-78): `video: SourceVideo`, `subtitles` (`st` id),
-`scriptApproved{hash, at}`, `lock: VoiceLock?`, `tone`, `takes{cueId → au}`, `original{mode: LOWER|MUTE, volume}`,
-`burnSubtitles`, `captionStyle` (D-106), `masks[{kind, rect, fill}]`, `blurStrength`, `captionsOnBox` (D-107),
-`watermark{file, anchor, widthPercent}` (D-108).
+`scriptApproved{hash, at}`, `lock: VoiceLock?`, `tone`, `takes{cueId → au}`, `original{mode: LOWER|MUTE, volume,
+duck}` (`duck` D-110), `burnSubtitles`, `captionStyle` (D-106), `masks[{kind, rect, fill}]`, `blurStrength`,
+`captionsOnBox` (D-107), `watermark{file, anchor, widthPercent}` (D-108), `music{file, name, volume, duck}` (D-110).
+None of the Style fields is written while it keeps its default.
 `spokenMy` lives on the `st` cues.
 
 ## 4. Fit per line (picture fixed)
@@ -85,6 +94,13 @@ starts with fit speed factors; original at `clipsVolume`. Stem → mux with `-c:
 (`DubPicture`: blurred boxes split / crop / `gblur` / overlay and colour boxes `drawbox`, in the list's order, the
 watermark — its image the third input, `scale=W:-2,format=yuva420p,colorchannelmixer=aa=0.75`, `overlay` at its anchor —
 then the subtitles' `ass` — quick-tools.md §9). If D-0 shows input limits, pre-mix groups of `dubbing.stemGroup` cues into one cue.
+Ducking (D-110) follows the dub's own timeline, not a sidechain: each voiced line's span runs from its start to where
+its take stops at its fit speed (cut at its slot), spans closer than `dubbing.duckHoldMs` (1 s, or two ramps) are
+joined, and the level changes linearly over `dubbing.duckRampMs` (300 ms) just outside each span (`DubDuck`). The
+export gives the original `volume='<expression of t>':eval=frame` (its level under the voice, `betweenVolume` between)
+and the music — its own input after the watermark, `-stream_loop -1`, `atrim` to the video, the same curve between its
+volume and 35 % of it, `afade` in / out — then `amix … normalize=0`. Without ducking or music the command is the one
+of before. The preview sets the player's and the music's volume from the same `DubDuck.level`.
 
 ## 7. D-0 gate (owner's phone, before D-1)
 (a) S8 listening at 1.00–1.25× → chosen limit into `config/tools.json`. (b) Three 30–60 s clips through a debug-only
@@ -128,5 +144,4 @@ Reuse `V3_FITS`, `V3_TOO_LONG`, `V3_NO_VOICE`, `V3_SCRIPT_CHANGED`; Approve stay
 | JOB_DUB_TTS | Dub voices | Dubbing အသံ |
 
 ## 10. Later / not doing
-Later (Labs or v1.1): duck the original only while the dub speaks (sidechain on the original), per-speaker voices
-(needs speaker labels), vocal separation (Labs spike), voice clone (paid tier). Not doing: lip sync.
+Later (Labs or v1.1): per-speaker voices (needs speaker labels), vocal separation (Labs spike), voice clone (paid tier). Not doing: lip sync.
