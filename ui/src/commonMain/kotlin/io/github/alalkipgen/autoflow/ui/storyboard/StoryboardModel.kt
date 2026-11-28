@@ -47,6 +47,8 @@ data class StoryboardUiState(
     val missingScenes: Map<SceneLang, Int> = emptyMap(),
     /** P10-5 (D-116): the lyrics changed since this version was made ("Lyrics changed" banner), or null. */
     val lyricsStale: LyricsStale? = null,
+    /** P10-6 (D-117): the current version's cuts are estimated, not on synced lyric lines. */
+    val timingEstimated: Boolean = false,
     /** P10-4: shots with no English fields yet ("✨ English prompts"). */
     val missingEnglish: Int = 0,
 ) {
@@ -224,7 +226,8 @@ class StoryboardModel(
         val lyrics = session.readLyrics()
         val scene = LyricsLanguage.sceneLang(p.settings.sceneLang, p.currentStoryboard != null, lyrics)
         return StoryboardUiState(p.name, cards, versions, snapToBeat = p.settings.snapToBeat, sceneLang = scene,
-            lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene), missingEnglish = service.missingEnglish(), lyricsStale = service.lyricsChange())
+            lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene), missingEnglish = service.missingEnglish(), lyricsStale = service.lyricsChange(),
+            timingEstimated = service.timingEstimated())
     }
 
     companion object {

@@ -5,6 +5,9 @@ import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
 import io.github.alalkipgen.autoflow.core.lyrics.ShotLyrics
 import io.github.alalkipgen.autoflow.core.lyrics.LyricsChange
+import io.github.alalkipgen.autoflow.core.lyrics.LyricSync
+import io.github.alalkipgen.autoflow.core.lyrics.LyricTimings
+import io.github.alalkipgen.autoflow.core.workflow.SyncedSplitter
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardBrief
@@ -69,20 +72,26 @@ class StoryboardService(private val session: ProjectSession, private val generat
         }
         coroutineContext.ensureActive()
         if (!isCurrent(origin)) return projectChanged
-        val shots = when (val r = ShotSplitter.split(project.settings.durationMs, project.settings.clipMs, analysis.value.sections)) {
+        // P10-6 (D-117): with synced lyrics the sections and cuts follow the sung lines; otherwise estimated.
+        val synced = synced(lyrics)
+        val timedAnalysis = synced?.let { t -> AiResult.Ok(analysis.value.copy(sections = SyncedSplitter.sections(analysis.value.sections, t.lines,
+            project.settings.durationMs)), analysis.usage) } ?: analysis
+        val shots = when (val r = split(project, synced, analysis.value.sections)) {
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
         }
         report(UiNotice(UiText.JOB_STORYBOARD_BATCH, "n" to shots.size))
-        val specs = when (val r = generator.storyboard(brief, analysis.value, shots)) {
-            is AiResult.Ok -> r
+        val placed = synced?.let { ShotLyrics.attach(shots, lyrics, it, project.settings.durationMs).byShot }
+        val sung = synced?.let { sungNumbers(shots, lyrics, it) }
+        val specs = when (val r = generator.storyboard(brief, timedAnalysis.value, shots, sung = sung)) {
+            is AiResult.Ok -> if (placed == null) r else AiResult.Ok(r.value.map { it.copy(lyricsMy = placed[it.shot].orEmpty()) }, r.usage)
             else -> return failed(r)
         }
         coroutineContext.ensureActive()
         if (!isCurrent(origin)) return projectChanged
         // P10-1: the scene language used is kept, so a later regenerate writes the same language.
         val settled = project.copy(settings = project.settings.copy(sceneLang = brief.sceneLang))
-        return timedAiStage(AiTimingStage.SAVE) { saveGeneration(settled, shots, analysis, specs, LyricsChange.hashes(lyrics)) }
+        return timedAiStage(AiTimingStage.SAVE) { saveGeneration(settled, shots, timedAnalysis, specs, LyricsChange.hashes(lyrics), synced != null) }
     }
 
     /**
@@ -95,18 +104,19 @@ class StoryboardService(private val session: ProjectSession, private val generat
         val lyrics = session.readLyrics()
         val gate = WorkflowRules.canWriteStoryboard(project)
         if (!gate.allowed) return StoryboardResult.Blocked(gate.blockers)
-        val shots = when (val r = ShotSplitter.split(project.settings.durationMs, project.settings.clipMs)) {
+        val synced = synced(lyrics)
+        val shots = when (val r = split(project, synced, null)) {
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
         }
-        val attached = ShotLyrics.attach(shots, lyrics, session.readLyricTimings(), project.settings.durationMs)
+        val attached = ShotLyrics.attach(shots, lyrics, synced, project.settings.durationMs)
         val scene = LyricsLanguage.sceneLang(project.settings.sceneLang, project.currentStoryboard != null, lyrics)
         val main = LyricsLanguage.mainScene(scene, lyrics).takeIf { it == SceneLang.ENGLISH }
         val version = StoryboardVersion(shots = shots.map { s ->
             val text = attached.byShot[s.number].orEmpty()
             StoryboardShot(s.number, s.startMs, s.durationMs, s.section,
                 ShotSpec(shot = s.number, lyricsMy = text, sceneLang = main, lyricsEstimated = attached.estimated && text.isNotEmpty()))
-        }, lyricLines = LyricsChange.hashes(lyrics))
+        }, lyricLines = LyricsChange.hashes(lyrics), syncedTiming = synced != null)
         val artifacts = session.artifacts() ?: return noProject
         val sb = put(artifacts, CoreJson.encodeToString(StoryboardVersion.serializer(), version), ArtifactKind.STORYBOARD, provider = PROVIDER_USER)
             ?: return writeFailed
@@ -182,6 +192,30 @@ class StoryboardService(private val session: ProjectSession, private val generat
         return save(project)
     }
 
+    /** P10-6 (D-117): the current version's cuts are estimated (not on synced lyric lines) — labelled on the Shot sheet. */
+    fun timingEstimated(): Boolean {
+        val id = session.open?.project?.currentStoryboard ?: return false
+        return (session.readJson(id, StoryboardVersion.serializer()) as? CoreResult.Ok)?.value?.syncedTiming == false
+    }
+
+    /** The lyric timings when they were made for exactly these lyrics (P10-6), else null. */
+    private fun synced(lyrics: String) = session.readLyricTimings()?.takeIf { it.lines.isNotEmpty() && LyricSync.matches(it, lyrics) }
+
+    private fun split(project: Project, synced: LyricTimings?, sections: List<io.github.alalkipgen.autoflow.core.model.AnalysisSection>?) =
+        if (synced != null) SyncedSplitter.split(project.settings.durationMs, project.settings.clipMs, synced.lines, sections)
+        else ShotSplitter.split(project.settings.durationMs, project.settings.clipMs, sections)
+
+    /** Each shot's sung line numbers as numbered in the prompt, from the synced timings (a line goes where it overlaps most). */
+    private fun sungNumbers(shots: List<Shot>, lyrics: String, synced: LyricTimings): Map<Int, List<Int>> {
+        val numbers = LyricsLanguage.numbers(lyrics)
+        return shots.associate { shot ->
+            shot.number to synced.lines.indices.filter { i ->
+                val l = synced.lines[i]
+                shots.maxByOrNull { minOf(it.startMs + it.durationMs, l.endMs) - maxOf(it.startMs, l.startMs) }?.number == shot.number
+            }.mapNotNull { numbers.getOrNull(it) }
+        }
+    }
+
     /** The current version and the current lyrics laid on its shots, or null without lyric hashes. */
     private fun realigned(project: Project): Pair<StoryboardVersion, LyricsChange.Realigned>? {
         val id = project.currentStoryboard ?: return null
@@ -198,7 +232,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     private fun saveGeneration(project: Project, shots: List<Shot>, analysis: AiResult.Ok<SongAnalysis>,
-        specs: AiResult.Ok<List<ShotSpec>>, lyricLines: List<String>): StoryboardResult {
+        specs: AiResult.Ok<List<ShotSpec>>, lyricLines: List<String>, syncedTiming: Boolean): StoryboardResult {
         val artifacts = session.artifacts() ?: return noProject
         val an = put(artifacts, CoreJson.encodeToString(SongAnalysis.serializer(), analysis.value), ArtifactKind.ANALYSIS, model = analysis.usage?.model)
             ?: return writeFailed
@@ -206,6 +240,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
             analysis = an.id,
             shots = shots.zip(specs.value) { s, spec -> StoryboardShot(s.number, s.startMs, s.durationMs, s.section, spec) },
             lyricLines = lyricLines,
+            syncedTiming = syncedTiming,
         )
         val sb = put(artifacts, CoreJson.encodeToString(StoryboardVersion.serializer(), version), ArtifactKind.STORYBOARD, model = specs.usage?.model)
             ?: return writeFailed

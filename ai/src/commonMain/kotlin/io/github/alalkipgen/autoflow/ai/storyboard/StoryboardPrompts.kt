@@ -100,9 +100,12 @@ object StoryboardPrompts {
     }
 
     /** [notes]: the user's own `sceneMy` per shot number, to keep when regenerating. */
-    fun storyboardPrompt(brief: StoryboardBrief, analysisJson: String, shots: List<Shot>, notes: Map<Int, String>): String {
+    fun storyboardPrompt(brief: StoryboardBrief, analysisJson: String, shots: List<Shot>, notes: Map<Int, String>,
+        sung: Map<Int, List<Int>>? = null): String {
+        // P10-6 (D-117): with synced lyrics the app knows each shot's lines and says so.
         val list = shots.joinToString("\n") { s ->
-            "shot ${s.number}: ${timecode(s.startMs)}-${timecode(s.startMs + s.durationMs)}" + (s.section?.let { " $it" } ?: "")
+            "shot ${s.number}: ${timecode(s.startMs)}-${timecode(s.startMs + s.durationMs)}" + (s.section?.let { " $it" } ?: "") +
+                (sung?.let { m -> m[s.number].orEmpty().let { if (it.isEmpty()) " instrumental" else " lines ${it.joinToString(", ")}" } } ?: "")
         }
         val characters = if (brief.characters.isEmpty()) {
             "There are no named characters: describe people directly in the En fields and leave characters empty."
@@ -120,6 +123,7 @@ object StoryboardPrompts {
             appendLine(styleLines(brief))
             appendLine("Rules:")
             appendLine("- shot is the number above. lines: the numbers of the lyric lines sung during that shot ([] if instrumental).")
+            if (sung != null) appendLine("- The lines of each shot above come from synced timings: use exactly those lines.")
             appendLine("- sceneMy: one or two ${language(brief.mainScene)} sentences describing what we see.")
             if (brief.sceneLang == SceneLang.BOTH) appendLine("- sceneAltMy: the same scene in one or two ${language(other(brief.mainScene))} sentences.")
             appendLine("- subjectEn, actionEn, settingEn, cameraEn, moodEn, lightingEn: short English phrases for a video model.")

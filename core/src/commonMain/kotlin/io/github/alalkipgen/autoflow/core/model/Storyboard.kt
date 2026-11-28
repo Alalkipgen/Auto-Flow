@@ -23,6 +23,10 @@ data class StoryboardVersion(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricLines: List<String>? = null,
+    /** P10-6 (D-117): the cuts follow synced lyric lines (`SyncedSplitter`); false = estimated (labelled). Never written while false. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val syncedTiming: Boolean = false,
 ) {
     companion object {
         const val SCHEMA_VERSION = 1

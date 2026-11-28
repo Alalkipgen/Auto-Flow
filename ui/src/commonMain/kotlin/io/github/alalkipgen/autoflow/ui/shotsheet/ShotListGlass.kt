@@ -237,6 +237,8 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
             GlassButton(My.breakSyllables(tr(UiText.REGENERATE_ALL)), { confirming = true }, enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
         }
         SnapSwitch(state.snapToBeat) { if (!busy) model.setSnapToBeat(it) }
+        if (state.timingEstimated) GlassCallout(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.TIMING_ESTIMATED)), AutoFlowColors.Muted,
+            Modifier.testTag("timing-estimated"))
         state.lyricsStale?.let { LyricsChangedCard(it, model, busy, onNewVersion = { confirming = true }) }
         AddScenesCard(state, model, busy)
         // P10-4 (D-115): shots written by hand get their English fields on press, all in one request.

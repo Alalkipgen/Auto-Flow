@@ -219,6 +219,26 @@ class StoryboardServiceTest {
         project.shots.forEach { assertFalse(Stale.spec(project, it, session.lookup())) }
     }
 
+    /** P10-6 (D-117): synced lyrics = cuts on the sung lines and exact lyrics per shot; otherwise estimated (labelled). */
+    @Test
+    fun syncedLyricsDriveTheCutsAndTheLyrics() = runTest {
+        open(ProjectSettings(durationMs = 24_000, clipMs = 8_000))
+        session.writeLyrics("[Verse]\nမိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်\nပြန်လာခဲ့ပါ")
+        assertEquals(StoryboardResult.Done, service.generateAll())
+        assertTrue(service.timingEstimated(), "no sync = estimated")
+        val lines = listOf(io.github.alalkipgen.autoflow.core.lyrics.LyricLine("မိုးတွေရွာနေတယ်", 3_000, 9_000),
+            io.github.alalkipgen.autoflow.core.lyrics.LyricLine("မင်းကိုသတိရတယ်", 9_000, 15_000),
+            io.github.alalkipgen.autoflow.core.lyrics.LyricLine("ပြန်လာခဲ့ပါ", 15_000, 21_000))
+        session.saveLyricTimings(io.github.alalkipgen.autoflow.core.lyrics.LyricTimings(lines = lines))
+        assertEquals(StoryboardResult.Done, service.generateAll())
+        assertFalse(service.timingEstimated())
+        val starts = project.shots.map { it.startMs }
+        assertTrue(listOf(3_000L, 9_000L, 15_000L).all { it in starts }, "cuts on the sung lines: $starts")
+        assertTrue(project.shots.all { it.durationMs <= 8_000 })
+        assertEquals(lines.map { it.text }, project.shots.map { it.lyricsMy }.filter { it.isNotEmpty() }, "exact lyrics per shot")
+        assertTrue(project.shots.none { service.spec(it)!!.lyricsEstimated })
+    }
+
     /** P10-2: one language → Both = "✨ Add … scenes": only empty scenes are filled, in one request per language. */
     @Test
     fun addScenesFillsOnlyTheMissingLanguage() = runTest {

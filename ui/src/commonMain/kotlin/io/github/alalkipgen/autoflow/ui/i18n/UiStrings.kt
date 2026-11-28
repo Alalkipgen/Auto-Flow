@@ -877,6 +877,8 @@ enum class UiText(val en: String, val my: String?) {
     LYRICS_REWRITE_SHOT("Rewrite shot {n} too", "ပြကွက် {n} ကိုလည်း ပြန်ရေးမယ်"),
     LYRICS_UPDATING("Updating the captions…", "စာတန်းများ ပြင်နေသည်…"),
     LYRICS_REWRITING("Rewriting {n} shots…", "ပြကွက် {n} ခု ပြန်ရေးနေသည်…"),
+    TIMING_ESTIMATED("Shot timing is estimated from the lyrics. Sync the lyrics on Input, then make a new version for cuts on the sung lines.",
+        "ပြကွက်အချိန်များကို သီချင်းစာသားမှ ခန့်မှန်းထားသည်။ ထည့်သွင်း မှာ စာသား sync လုပ်ပြီး ဗားရှင်းအသစ်လုပ်လျှင် သီဆိုသည့်စာကြောင်းများပေါ်တွင် ဖြတ်မည်။"),
     SCENE_RESYNCING("Re-syncing the scene of shot {n}…", "ပြကွက် {n} ၏ စာသားကို ပြန်ညှိနေသည်…"),
     SCENE_ADDING("Adding scenes…", "ပြကွက်စာသားများ ထည့်နေသည်…"),
     ENGLISH_SCENE("English scene", "အင်္ဂလိပ်ပြကွက်စာသား"),

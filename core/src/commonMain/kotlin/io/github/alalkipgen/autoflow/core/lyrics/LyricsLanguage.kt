@@ -19,6 +19,20 @@ object LyricsLanguage {
         return numbers.filter { it in 1..all.size }.distinct().sorted().joinToString("\n") { all[it - 1] }
     }
 
+    /**
+     * P10-6: for each sung line ([LyricSync.lines], no section markers) its 1-based number in [numbered] (which counts
+     * every non-empty line), so synced line k can be named to a model.
+     */
+    fun numbers(lyrics: String): List<Int> {
+        val all = lines(lyrics)
+        var at = 0
+        return LyricSync.lines(lyrics).map { line ->
+            val i = (at until all.size).firstOrNull { all[it] == line } ?: at
+            at = i + 1
+            i + 1
+        }
+    }
+
     /** The lyrics' language by letters: English when Latin letters outnumber Myanmar ones, else Burmese (also empty). */
     fun detect(lyrics: String): SceneLang {
         val myanmar = lyrics.count { it in '\u1000'..'\u109F' }
