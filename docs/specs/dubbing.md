@@ -55,15 +55,17 @@ are refused at Video with `DUB_LIMIT`.
   ducked original at the same levels as the export. Sticky: **Next: Export** with Previous step.
 - **Export:** pre-flight blocks on any "too long", missing or old takes, or no Burmese font when burning. Options:
   the original sound (chosen on Voice; "louder between lines" from Style), Burmese subtitles in the video or only the
-  `.srt`, the boxes, the watermark and the background music (chosen on Style, with Go to Style), save the voice track
-  as wav. Output mp4 + `.srt`; Done card Open · Share · Save
+  `.srt`, the boxes, the watermark and the background music (chosen on Style, with Go to Style), **Video size**
+  (D-111: Original · W×H / 1080p / 720p by the short side, aspect kept; a size that is not smaller than the video is
+  greyed out; saved in the project as `DubbingTool.size`), save the voice track as wav. Output mp4 + `.srt`; Done card Open · Share · Save
   to Gallery. Video stream copied when nothing is burned.
 
 ## 3. Data
 `Project.dubbing: DubbingTool?` (`@EncodeDefault(NEVER)`, D-78): `video: SourceVideo`, `subtitles` (`st` id),
 `scriptApproved{hash, at}`, `lock: VoiceLock?`, `tone`, `takes{cueId → au}`, `original{mode: LOWER|MUTE, volume,
 duck}` (`duck` D-110), `burnSubtitles`, `captionStyle` (D-106), `masks[{kind, rect, fill}]`, `blurStrength`,
-`captionsOnBox` (D-107), `watermark{file, anchor, widthPercent}` (D-108), `music{file, name, volume, duck}` (D-110).
+`captionsOnBox` (D-107), `watermark{file, anchor, widthPercent}` (D-108), `music{file, name, volume, duck}` (D-110),
+`size` (D-111: the export's short side 1080 / 720, 0 = the video's own size).
 None of the Style fields is written while it keeps its default.
 `spokenMy` lives on the `st` cues.
 
@@ -101,6 +103,9 @@ export gives the original `volume='<expression of t>':eval=frame` (its level und
 and the music — its own input after the watermark, `-stream_loop -1`, `atrim` to the video, the same curve between its
 volume and 35 % of it, `afade` in / out — then `amix … normalize=0`. Without ducking or music the command is the one
 of before. The preview sets the player's and the music's volume from the same `DubDuck.level`.
+A smaller **Video size** (D-111, `DubSize`) adds `scale=W:H` at the very end of the picture chain (after the boxes,
+the watermark and the subtitles, which are all placed on the full frame), so their places stay exact; it always makes a
+new mp4 (libx264), never a larger picture than the video.
 
 ## 7. D-0 gate (owner's phone, before D-1)
 (a) S8 listening at 1.00–1.25× → chosen limit into `config/tools.json`. (b) Three 30–60 s clips through a debug-only
