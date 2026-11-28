@@ -50,6 +50,7 @@ import io.github.alalkipgen.autoflow.ui.components.GlassButton
 import io.github.alalkipgen.autoflow.ui.components.GlassDialog
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
+import io.github.alalkipgen.autoflow.ui.components.GlassSwitchRow
 import io.github.alalkipgen.autoflow.ui.components.GlassFact
 import io.github.alalkipgen.autoflow.ui.components.GlassIconButton
 import io.github.alalkipgen.autoflow.ui.components.GlassProgress
@@ -236,6 +237,7 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
             GlassButton(My.breakSyllables(tr(UiText.REGENERATE_ALL)), { confirming = true }, enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
         }
         SnapSwitch(state.snapToBeat) { if (!busy) model.setSnapToBeat(it) }
+        state.lyricsStale?.let { LyricsChangedCard(it, model, busy, onNewVersion = { confirming = true }) }
         AddScenesCard(state, model, busy)
         // P10-4 (D-115): shots written by hand get their English fields on press, all in one request.
         if (state.missingEnglish > 0) {
@@ -251,6 +253,43 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         val text = tr(UiText.STORYBOARD_REGENERATE_HINT, "version" to (state.versions.firstOrNull { it.current }?.label ?: tr(UiText.CURRENT_VERSION))) +
             if (downstream > 0) tr(UiText.STORYBOARD_DOWNSTREAM, "n" to downstream) else "."
         RegenerateAllDialog(text, onBack = { confirming = false }, onConfirm = { confirming = false; model.regenerateAll() })
+    }
+}
+
+/**
+ * P10-5 (D-116): "Lyrics changed — n lines, m shots affected" with Captions only (no AI) · ✨ Rewrite affected shots (asks
+ * first: approved / hand-edited shots are kept unless picked) · New version (the Regenerate all question). Nothing runs
+ * on its own.
+ */
+@Composable
+private fun LyricsChangedCard(stale: io.github.alalkipgen.autoflow.ui.storyboard.LyricsStale, model: StoryboardModel, busy: Boolean,
+    onNewVersion: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.LYRICS_CHANGED, "lines" to stale.lines, "shots" to stale.affected.size)),
+        AutoFlowColors.Stale, Modifier.testTag("lyrics-changed"))
+    WrapRow {
+        GlassButton(My.breakSyllables(tr(UiText.LYRICS_CAPTIONS_ONLY)), { model.applyLyrics() }, Modifier.testTag("lyrics-captions-only"),
+            enabled = !busy, small = true)
+        GlassButton(My.breakSyllables(tr(UiText.LYRICS_REWRITE)), { asking = true }, Modifier.testTag("lyrics-rewrite"),
+            enabled = !busy && stale.affected.isNotEmpty(), icon = AfIcons.Regular.MagicWand, small = true)
+        GlassButton(My.breakSyllables(tr(UiText.LYRICS_NEW_VERSION)), onNewVersion, Modifier.testTag("lyrics-new-version"),
+            enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
+    }
+    if (asking && !busy) {
+        var picked by remember(stale) { mutableStateOf(emptySet<Int>()) }
+        val rewrite = stale.affected.filter { it !in stale.kept || it in picked }.toSet()
+        val back = { asking = false }
+        GlassDialog(back, AfIcons.Fill.MagicWand, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.LYRICS_REWRITE_TITLE, "n" to rewrite.size)),
+            Modifier.testTag("confirm-lyrics-rewrite")) {
+            AfText(My.breakSyllables(tr(UiText.LYRICS_REWRITE_HINT)))
+            stale.kept.forEach { n ->
+                GlassSwitchRow(My.breakSyllables(tr(UiText.LYRICS_REWRITE_SHOT, "n" to n)), n in picked,
+                    { picked = if (it) picked + n else picked - n }, Modifier.testTag("lyrics-rewrite-shot-$n"))
+            }
+            GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), back, tag = "confirm-lyrics-rewrite-back"),
+                GlassDialogAction(My.breakSyllables(tr(UiText.LYRICS_REWRITE)), { asking = false; model.applyLyrics(rewrite) },
+                    ButtonKind.Primary, AfIcons.Regular.MagicWand, tag = "confirm-lyrics-rewrite-ok"))
+        }
     }
 }
 

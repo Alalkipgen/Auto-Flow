@@ -62,6 +62,13 @@ class WorkflowRulesTest {
         assertTrue(Stale.spec(project(fullShot, storyboard = sb2), fullShot, lookup))
     }
 
+    /** P10-5 (D-116): a version made for a lyric change carries the earlier version's specs — they stay fresh. */
+    @Test
+    fun aVersionThatCarriesTheEarlierOneKeepsItsSpecsFresh() {
+        record(sb2, Inputs.CARRIES to sb1.value)
+        assertFalse(Stale.spec(project(fullShot, storyboard = sb2), fullShot, lookup))
+    }
+
     @Test
     fun specOrGlobalStyleChangeMakesPromptStale() {
         record(sp2, Inputs.STORYBOARD to sb1.value)

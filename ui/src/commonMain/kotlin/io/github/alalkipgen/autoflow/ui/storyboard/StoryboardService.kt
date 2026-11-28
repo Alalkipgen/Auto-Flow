@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.model.SceneText
 import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
 import io.github.alalkipgen.autoflow.core.lyrics.ShotLyrics
+import io.github.alalkipgen.autoflow.core.lyrics.LyricsChange
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardBrief
@@ -32,6 +33,12 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
+
+/**
+ * P10-5 (D-116) "Lyrics changed — n lines, m shots affected": [kept] = affected shots that are approved or hand-edited,
+ * which "Rewrite affected shots" keeps unless the user picks them.
+ */
+data class LyricsStale(val lines: Int, val affected: List<Int>, val kept: List<Int>)
 
 /** Outcome of a storyboard action. Nothing in the project changes unless it is [Done]. */
 sealed interface StoryboardResult {
@@ -75,7 +82,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
         if (!isCurrent(origin)) return projectChanged
         // P10-1: the scene language used is kept, so a later regenerate writes the same language.
         val settled = project.copy(settings = project.settings.copy(sceneLang = brief.sceneLang))
-        return timedAiStage(AiTimingStage.SAVE) { saveGeneration(settled, shots, analysis, specs) }
+        return timedAiStage(AiTimingStage.SAVE) { saveGeneration(settled, shots, analysis, specs, LyricsChange.hashes(lyrics)) }
     }
 
     /**
@@ -99,7 +106,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
             val text = attached.byShot[s.number].orEmpty()
             StoryboardShot(s.number, s.startMs, s.durationMs, s.section,
                 ShotSpec(shot = s.number, lyricsMy = text, sceneLang = main, lyricsEstimated = attached.estimated && text.isNotEmpty()))
-        })
+        }, lyricLines = LyricsChange.hashes(lyrics))
         val artifacts = session.artifacts() ?: return noProject
         val sb = put(artifacts, CoreJson.encodeToString(StoryboardVersion.serializer(), version), ArtifactKind.STORYBOARD, provider = PROVIDER_USER)
             ?: return writeFailed
@@ -108,14 +115,97 @@ class StoryboardService(private val session: ProjectSession, private val generat
         return save(next)
     }
 
+    /**
+     * P10-5 (D-116): how the current lyrics differ from the ones the current version was made for, or null (no change,
+     * or a version made before lyric hashes were recorded). No AI; never changes anything.
+     */
+    fun lyricsChange(): LyricsStale? {
+        val project = session.open?.project ?: return null
+        val (version, realigned) = realigned(project) ?: return null
+        if (!realigned.diff.changed) return null
+        val lookup = session.lookup()
+        val kept = realigned.affected.filter { n ->
+            val shot = project.shots.firstOrNull { it.number == n } ?: return@filter false
+            shot.approvals.storyboard || (shot.spec?.let { lookup(it) }?.provider == PROVIDER_USER && spec(shot)?.let { scene(it) } != null)
+        }
+        return LyricsStale(realigned.diff.changedLines, realigned.affected, kept).takeIf { version.shots.isNotEmpty() }
+    }
+
+    /**
+     * P10-5 "Captions only" ([rewrite] empty, no AI) / "Rewrite affected shots" (one request for [rewrite]): a new
+     * storyboard version for the current lyrics — the current one is kept in the list. Every shot gets its new lyric
+     * lines; shots in [rewrite] get a new spec for them; the other shots keep their specs (lyrics-only changes keep the
+     * prompt fresh and the approval, D-114). Nothing is regenerated without the user's press.
+     */
+    suspend fun applyLyricsChange(rewrite: Set<Int> = emptySet()): StoryboardResult {
+        val origin = session.open ?: return noProject
+        var project = origin.project
+        val lyrics = session.readLyrics()
+        val old = project.currentStoryboard ?: return StoryboardResult.Failed("Generate the storyboard first")
+        val (version, realigned) = realigned(project) ?: return StoryboardResult.Done
+        val todo = project.shots.filter { it.number in rewrite }
+        val written: Map<Int, ShotSpec> = if (todo.isEmpty()) emptyMap() else {
+            val analysis = when (val r = analysis(project)) {
+                is CoreResult.Ok -> r.value
+                is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
+            }
+            val r = generator.storyboard(brief(project, lyrics), analysis, todo)
+            if (r !is AiResult.Ok) return failed(r)
+            coroutineContext.ensureActive()
+            if (!isCurrent(origin)) return projectChanged
+            r.value.associateBy { it.shot }
+        }
+        val next = project.shots.associate { shot ->
+            val before = spec(shot) ?: ShotSpec(shot = shot.number)
+            // Shots the change does not touch keep their spec exactly.
+            if (shot.number !in realigned.affected && shot.number !in written) return@associate shot.number to before
+            val text = realigned.lyrics[shot.number].orEmpty()
+            shot.number to (written[shot.number] ?: before).copy(shot = shot.number, lyricsMy = text,
+                lyricsEstimated = before.lyricsEstimated && text.isNotEmpty())
+        }
+        val artifacts = session.artifacts() ?: return noProject
+        val sb = put(artifacts, CoreJson.encodeToString(StoryboardVersion.serializer(), version.copy(
+            shots = version.shots.map { s -> s.copy(spec = next[s.number] ?: s.spec) }, lyricLines = LyricsChange.hashes(lyrics),
+        )), ArtifactKind.STORYBOARD, inputs = mapOf(Inputs.CARRIES to old.value), provider = if (todo.isEmpty()) PROVIDER_USER else PROVIDER_AI)
+            ?: return writeFailed
+        project = project.copy(storyboards = (project.storyboards + sb.id).distinct(), currentStoryboard = sb.id)
+        for (shot in origin.project.shots) {
+            val spec = next.getValue(shot.number)
+            val before = spec(shot)
+            if (spec == before) continue
+            val ai = shot.number in written
+            // A lyrics-only change keeps who made the spec (an AI scene is not "edited" by new captions).
+            val provider = if (ai) PROVIDER_AI else shot.spec?.let { session.lookup()(it) }?.provider ?: PROVIDER_USER
+            project = withNewSpec(project, project.shots.first { it.number == shot.number }, spec, provider, null,
+                sceneOnly = !ai && before != null) ?: return writeFailed
+        }
+        return save(project)
+    }
+
+    /** The current version and the current lyrics laid on its shots, or null without lyric hashes. */
+    private fun realigned(project: Project): Pair<StoryboardVersion, LyricsChange.Realigned>? {
+        val id = project.currentStoryboard ?: return null
+        val version = (session.readJson(id, StoryboardVersion.serializer()) as? CoreResult.Ok)?.value ?: return null
+        val old = version.lyricLines ?: return null
+        val shots = project.shots.map { it.number to (spec(it)?.lyricsMy ?: it.lyricsMy) }
+        val lyrics = session.readLyrics()
+        val realigned = LyricsChange.realign(shots, old, lyrics)
+        // Lyrics added to a storyboard made without any: placed as "✎ Write it myself" does (synced, else by length).
+        if (old.isNotEmpty() || !realigned.diff.changed) return version to realigned
+        val placed = ShotLyrics.attach(project.shots, lyrics, session.readLyricTimings(), project.settings.durationMs).byShot
+        return version to realigned.copy(lyrics = project.shots.associate { it.number to placed[it.number].orEmpty() },
+            affected = placed.keys.sorted())
+    }
+
     private fun saveGeneration(project: Project, shots: List<Shot>, analysis: AiResult.Ok<SongAnalysis>,
-        specs: AiResult.Ok<List<ShotSpec>>): StoryboardResult {
+        specs: AiResult.Ok<List<ShotSpec>>, lyricLines: List<String>): StoryboardResult {
         val artifacts = session.artifacts() ?: return noProject
         val an = put(artifacts, CoreJson.encodeToString(SongAnalysis.serializer(), analysis.value), ArtifactKind.ANALYSIS, model = analysis.usage?.model)
             ?: return writeFailed
         val version = StoryboardVersion(
             analysis = an.id,
             shots = shots.zip(specs.value) { s, spec -> StoryboardShot(s.number, s.startMs, s.durationMs, s.section, spec) },
+            lyricLines = lyricLines,
         )
         val sb = put(artifacts, CoreJson.encodeToString(StoryboardVersion.serializer(), version), ArtifactKind.STORYBOARD, model = specs.usage?.model)
             ?: return writeFailed

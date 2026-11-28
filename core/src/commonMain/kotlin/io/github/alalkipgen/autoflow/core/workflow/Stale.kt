@@ -24,6 +24,11 @@ object Inputs {
      * the spec it was made from; a prompt made from that spec stays fresh.
      */
     const val SCENE_OF = "sceneOf"
+    /**
+     * P10-5 (D-116): on a storyboard version made from the previous one for a lyric change, that version — the shots
+     * it carries over unchanged keep their specs, which are then not stale.
+     */
+    const val CARRIES = "carries"
 }
 
 /**
@@ -34,15 +39,19 @@ object Inputs {
  * stale, so downstream generation stays blocked until it is fixed.
  */
 object Stale {
-    fun spec(project: Project, shot: Shot, lookup: ArtifactLookup): Boolean =
-        mismatch(shot.spec, lookup, Inputs.STORYBOARD to project.currentStoryboard?.value)
+    fun spec(project: Project, shot: Shot, lookup: ArtifactLookup): Boolean {
+        // A version made for a lyric change carries the earlier version's specs (D-116).
+        val made = shot.spec?.let { lookup(it) }?.inputs?.get(Inputs.STORYBOARD)
+        val current = if (made != null && inChain(project.currentStoryboard, made, Inputs.CARRIES, lookup)) made else project.currentStoryboard?.value
+        return mismatch(shot.spec, lookup, Inputs.STORYBOARD to current)
+    }
 
     fun prompt(project: Project, shot: Shot, lookup: ArtifactLookup): Boolean {
         val recorded = shot.promptIr?.let { lookup(it) }?.inputs?.get(Inputs.CHARACTERS)
         val characters = recorded?.let { CharacterHash.input(project.characters, CharacterHash.tokens(it)) }
         // Scene-text-only changes (D-114) keep the prompt made from a spec earlier in their `sceneOf` chain.
         val made = shot.promptIr?.let { lookup(it) }?.inputs?.get(Inputs.SPEC)
-        val spec = if (made != null && inSceneChain(shot.spec, made, lookup)) made else shot.spec?.value
+        val spec = if (made != null && inChain(shot.spec, made, Inputs.SCENE_OF, lookup)) made else shot.spec?.value
         return mismatch(
             shot.promptIr, lookup, Inputs.SPEC to spec, Inputs.GLOBAL_STYLE to project.globalStyle.hash,
             Inputs.CHARACTERS to characters,
@@ -62,13 +71,16 @@ object Stale {
     fun any(project: Project, shot: Shot, lookup: ArtifactLookup): Boolean =
         spec(project, shot, lookup) || prompt(project, shot, lookup) || ref(shot, lookup) || video(shot, lookup)
 
-    /** True when [made] is [spec] or a spec it was made from by scene-text-only changes (bounded walk). */
-    private fun inSceneChain(spec: ArtifactId?, made: String, lookup: ArtifactLookup): Boolean {
-        var id = spec?.value
+    /**
+     * True when [made] is [start] or an artifact it was made from through [key] (bounded walk): `sceneOf` = a spec made
+     * by scene / lyric-text-only changes (D-114), `carries` = a storyboard version made for a lyric change (D-116).
+     */
+    private fun inChain(start: ArtifactId?, made: String, key: String, lookup: ArtifactLookup): Boolean {
+        var id = start?.value
         repeat(64) {
             if (id == null) return false
             if (id == made) return true
-            id = lookup(ArtifactId(id!!))?.inputs?.get(Inputs.SCENE_OF)
+            id = lookup(ArtifactId(id!!))?.inputs?.get(key)
         }
         return false
     }

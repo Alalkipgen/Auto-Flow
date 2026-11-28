@@ -176,6 +176,49 @@ class StoryboardServiceTest {
         assertEquals("မင်းကိုသတိရတယ်", service.spec(project.shots[1])!!.lyricsMy)
     }
 
+    /** P10-5 (D-116): a lyric change = a banner; Captions only (no AI) makes a new version that keeps approvals and prompts. */
+    @Test
+    fun captionsOnlyFollowsTheNewLyricsWithoutAi() = runTest {
+        open(ProjectSettings(durationMs = 16_000, clipMs = 8_000))
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်")
+        assertEquals(StoryboardResult.Done, service.generateAll())
+        assertEquals(null, service.lyricsChange())
+        val holder = project.shots.first { it.lyricsMy.contains("မင်းကိုသတိရတယ်") }.number
+        val expected = project.shots.first { it.number == holder }.lyricsMy.replace("မင်းကိုသတိရတယ်", "မင်းကို အမြဲသတိရတယ်")
+        assertEquals(StoryboardResult.Done, service.approve(holder))
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကို အမြဲသတိရတယ်")
+        val stale = assertNotNull(service.lyricsChange())
+        assertEquals(1, stale.lines)
+        assertEquals(listOf(holder), stale.affected)
+        assertEquals(listOf(holder), stale.kept, "approved shots are kept by default")
+        text.failing = true
+        assertEquals(StoryboardResult.Done, service.applyLyricsChange())
+        assertEquals(2, project.storyboards.size, "a new version; the old one stays")
+        val shot = project.shots.first { it.number == holder }
+        assertEquals(expected, shot.lyricsMy)
+        assertTrue(shot.approvals.storyboard, "captions only keeps the approval")
+        project.shots.forEach { assertFalse(Stale.spec(project, it, session.lookup()), "carried specs stay fresh") }
+        assertEquals(null, service.lyricsChange())
+    }
+
+    /** P10-5: Rewrite affected shots = one request for the picked shots; the others keep their specs. */
+    @Test
+    fun rewriteAffectedShotsRewritesOnlyThePickedOnes() = runTest {
+        open(ProjectSettings(durationMs = 16_000, clipMs = 8_000))
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်")
+        assertEquals(StoryboardResult.Done, service.generateAll())
+        val before = project.shots.associate { it.number to it.spec }
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်\nပြန်လာခဲ့ပါ")
+        val stale = assertNotNull(service.lyricsChange())
+        assertEquals(1, stale.affected.size)
+        val n = stale.affected.single()
+        assertEquals(StoryboardResult.Done, service.applyLyricsChange(setOf(n)))
+        assertTrue(project.shots.first { it.number == n }.lyricsMy.endsWith("ပြန်လာခဲ့ပါ"))
+        project.shots.filter { it.number != n }.forEach { assertEquals(before[it.number], it.spec, "untouched shots keep their spec") }
+        assertNotEquals(before[n], project.shots.first { it.number == n }.spec)
+        project.shots.forEach { assertFalse(Stale.spec(project, it, session.lookup())) }
+    }
+
     /** P10-2: one language → Both = "✨ Add … scenes": only empty scenes are filled, in one request per language. */
     @Test
     fun addScenesFillsOnlyTheMissingLanguage() = runTest {

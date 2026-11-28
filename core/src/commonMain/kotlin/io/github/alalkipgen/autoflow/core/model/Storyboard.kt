@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.core.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -14,6 +16,13 @@ data class StoryboardVersion(
     val schemaVersion: Int = SCHEMA_VERSION,
     val analysis: ArtifactId? = null,
     val shots: List<StoryboardShot>,
+    /**
+     * P10-5 (D-116): the lyrics this version was made for, one hash per sung line (`LyricsChange.hashes`), so a later
+     * lyric change can say which lines and shots it touches. Null for versions made before (never written while null).
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricLines: List<String>? = null,
 ) {
     companion object {
         const val SCHEMA_VERSION = 1
