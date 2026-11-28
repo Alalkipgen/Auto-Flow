@@ -372,6 +372,83 @@ class DubbingScreenTest {
         }
     }
 
+    /** D-112: a Library Brand Kit's caption style and watermark set in one tap on Style, then this look saved as a Brand Kit. */
+    @Test fun styleBrandKitAppliesInOneTapAndSavesThisLookAtBothSizesAndLanguages() {
+        for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
+            runDesktopComposeUiTest(width = width, height = 760) {
+                val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+                val index = ProjectIndex(fs, "/app/projects.json")
+                val dir = "/p/Dub.autoflow"
+                val lock = io.github.alalkipgen.autoflow.core.recap.VoiceLock("gemini", "tts-a", "Kore", "my")
+                val doc = SubtitleDoc(source = "srt", nextId = 3, cues = listOf(
+                    SubtitleCue("c1", 1_000, 3_000, "We have to leave tonight.", textMy = "ဒီည ထွက်သွားရမယ်။"),
+                    SubtitleCue("c2", 4_000, 6_000, "Before the rain starts.", textMy = "မိုးမရွာခင် သွားရမယ်။")))
+                val created = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
+                val art = ArtifactStore(fs, dir)
+                val st = (art.put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(), ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
+                val rules = io.github.alalkipgen.autoflow.core.dubbing.DubRules
+                val takes = doc.cues.associate { c -> c.id to io.github.alalkipgen.autoflow.core.model.DubTake(
+                    (art.put("RIFF-${c.id}".encodeToByteArray(), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id,
+                    rules.takeKey(c, io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY, lock, null), 1_500) }
+                val tool = rules.approve(DubbingTool(lock = lock, takes = takes), 65_000, 600_000, doc, 1)!!
+                val p = (store.save(dir, created.copy(dubbing = tool, subtitles = SubtitlesTool(
+                    video = SourceVideo("source/movie.mp4", 9, 65_000, 1920, 1080, 25.0), current = st))) as CoreResult.Ok).value
+                current.set(OpenProject(dir, p))
+                val session = ProjectSession(fs, store, index, current)
+                val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
+                    null, MainScope(), probe = { null })
+                val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+                val png = java.io.ByteArrayOutputStream().also { ImageIO.write(java.awt.image.BufferedImage(40, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", it) }.toByteArray()
+                fs.createDirectories("/app/library/files"); fs.writeDurably("/app/library/files/bk_w.png", png)
+                val look = DubbingTool.DEFAULT_CAPTIONS.copy(size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, box = false)
+                val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(fs, "/app/library")
+                libraryStore.save(libraryStore.load().copy(brandKits = listOf(io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio",
+                    watermark = "files/bk_w.png", watermarkWidthPercent = 13,
+                    captionStyle = CoreJson.encodeToString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), look)))))
+                val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, scope, fs)
+                library.refresh()
+                val export = DubExportModel(session, fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(DubExportModelTest.Queue(), scope), scope, library = library)
+                try {
+                    setContent {
+                        CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
+                            LocalUiFontFamily provides BurmeseTestFont.family) {
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                                player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
+                                voice = DubVoiceModel(session, null, null, scope, models = listOf("tts-a")), export = export)
+                        }
+                    }
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-next-STYLE").fetchSemanticsNodes().isNotEmpty() }
+                    onNodeWithTag("dub-next-STYLE").performMouseInput { click() }
+                    onNodeWithTag("dub-step-STYLE").assert(chosen)
+                    val dubOf = { current.state.value!!.project.dubbing!! }
+                    val both = UiText.DUB_KIT_HAS_CAPTIONS.text(language) + " · " + UiText.DUB_KIT_HAS_WATERMARK.text(language)
+                    onNodeWithTag("dub-kit-has-bk1").performScrollTo().assertTextEquals(My.breakSyllables(both))
+                    onNodeWithTag("dub-kit-apply-bk1").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().watermark != null }
+                    assertEquals(look, dubOf().captionStyle)
+                    assertEquals(13, dubOf().watermark!!.widthPercent)
+                    onNodeWithTag("dub-kit-notice").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.DUB_KIT_APPLIED_SUBS_OFF.text(language, "name" to "Studio", "what" to both)))
+                    assertEquals(emptyList(), textFitProblems(width, font))
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04f-style-kit-$width-${language.name.lowercase()}.png"))
+                    // Save this look as a Brand Kit…: the name (the project's to start), then Save to Library.
+                    onNodeWithTag("dub-kit-save").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("dub-kit-save-name").performScrollTo()
+                    onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("dub-kit-save-name"))).assertTextContains("Dub").performTextReplacement("My look")
+                    onNodeWithTag("dub-kit-save-confirm").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { libraryStore.load().brandKits.size == 2 }
+                    assertEquals(13, libraryStore.load().brandKits.last().watermarkWidthPercent)
+                    onNodeWithTag("dub-kit-save-form").assertDoesNotExist()
+                    onNodeWithTag("dub-kit-notice").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.V3_LIBRARY_SAVED.text(language, "name" to "My look")))
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("My look").fetchSemanticsNodes().isNotEmpty() }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+    }
+
     @Test fun exportMixesStepByStepAndShowsTheFilesAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 760) {

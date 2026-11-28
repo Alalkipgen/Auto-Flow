@@ -95,6 +95,20 @@ class LibraryModel(
     }
 
     /**
+     * Save a Brand Kit from another tool's look (D-112, Dubbing's Style): [captionStyle] and the image at [imagePath]
+     * (copied into the Library) as its watermark, at [widthPercent]. The same kind Movie Recap saves, so either can use it.
+     */
+    fun saveBrandKitFrom(name: String, captionStyle: CaptionStyle, imagePath: String?, widthPercent: Int?) {
+        if (name.isBlank()) return say(UiText.V3_LIBRARY_NAME_REQUIRED)
+        val id = savedId("bk")
+        val wm = imagePath?.let { p -> runCatching { store.copyAssetFromPath(p, id + "_" + p.substringAfterLast('/')) }.getOrNull() ?: return say(UiText.CANNOT_READ_FILE) }
+        val kit = BrandKit(id = id, name = name.trim(), watermark = wm, captionStyle = CoreJson.encodeToString(CaptionStyle.serializer(), captionStyle),
+            watermarkWidthPercent = widthPercent?.takeIf { wm != null })
+        val lib = store.load()
+        saveLibrary(lib.copy(brandKits = lib.brandKits + kit), UiNotice(UiText.V3_LIBRARY_SAVED, "name" to name.trim()))
+    }
+
+    /**
      * Apply a Brand Kit to the current project (5B-3, D-51):
      * - copies logo/watermark files into the project's `library/` folder
      * - restores `captionStyle` from the kit's JSON blob

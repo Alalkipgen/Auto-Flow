@@ -71,6 +71,9 @@ import kotlin.math.roundToInt
 /** A Brand Kit image Style can use as the watermark (D-108): the kit's watermark, or its logo when [logo]. */
 data class DubKitImage(val kitId: String, val name: String, val logo: Boolean)
 
+/** A Library Brand Kit on Style (D-112): whether it has a caption style and an image ([logo] = only a logo) to set here. */
+data class DubKit(val id: String, val name: String, val captions: Boolean, val image: Boolean, val logo: Boolean)
+
 /** A line on the preview's scrubber (Group 4 🆕-1): its number, its subtitle time and how it sounds now. */
 data class DubTick(val n: Int, val startMs: Long, val endMs: Long, val kind: DubTickKind, val voiceEndMs: Long = startMs)
 enum class DubTickKind { VOICED, NO_VOICE, TOO_LONG }
@@ -87,7 +90,9 @@ data class DubExportUi(val dir: String? = null, val wav: Boolean = false, val ru
     /** Style: what setting the watermark answered (set, or why not). */
     val markNotice: UiNotice? = null, val markOk: Boolean = false,
     /** Style: what setting the background music answered (set, or why not). */
-    val soundNotice: UiNotice? = null, val soundOk: Boolean = false)
+    val soundNotice: UiNotice? = null, val soundOk: Boolean = false,
+    /** Style: what applying or saving a Brand Kit answered. */
+    val kitNotice: UiNotice? = null, val kitOk: Boolean = false)
 
 /**
  * The Export step (specs/dubbing.md §2, §6): pre-flight ([DubExport.check]), then the [DubMixer] tasks one after
@@ -281,6 +286,64 @@ class DubExportModel(
     private fun markSaid(dir: String, notice: UiNotice?, ok: Boolean): Job? {
         _state.update { (if (it.dir == dir) it else DubExportUi(dir)).copy(markNotice = notice, markOk = ok) }
         return null
+    }
+
+    // ── Brand Kit (D-112) ──────────────────────────────────────────────────────────────────────────
+
+    /** The Library (its Brand Kits) as it changes, for the Brand Kit card; null = no Library here. */
+    val libraryState: StateFlow<io.github.alalkipgen.autoflow.ui.library.LibraryUiState>? get() = library?.state
+
+    /** The Library's Brand Kits and what one tap sets on this dub. */
+    fun kits(): List<DubKit> = library?.state?.value?.library?.brandKits.orEmpty().map { k ->
+        DubKit(k.id, k.name, kitStyle(k.captionStyle) != null, k.watermark != null || k.logo != null, k.watermark == null && k.logo != null)
+    }
+
+    private fun kitStyle(json: String?): CaptionStyle? =
+        json?.let { runCatching { io.github.alalkipgen.autoflow.core.model.CoreJson.decodeFromString(CaptionStyle.serializer(), it) }.getOrNull() }
+
+    /**
+     * Apply a Brand Kit in one tap (D-112): its caption style and its watermark image (else its logo), copied into the
+     * project, at the kit's width; the watermark's place is kept. Font, colours, layers, intro / outro are Movie Recap's.
+     */
+    fun applyKit(id: String) {
+        val dir = session.open?.dir ?: return
+        if (_state.value.busy) return
+        val lib = library ?: return kitSaid(dir, UiNotice(UiText.LIBRARY_UNAVAILABLE), false)
+        val kit = lib.state.value.library.brandKits.firstOrNull { it.id == id } ?: return kitSaid(dir, UiNotice(UiText.V3_LIBRARY_NOT_FOUND), false)
+        val style = kitStyle(kit.captionStyle)
+        val image = kit.watermark ?: kit.logo
+        val bytes = image?.let { runCatching { fs.read(lib.assetPath(it)) }.getOrNull()?.takeIf { b -> b.isNotEmpty() } }
+        val rel = bytes?.let { DubMarks.file(Sha256.hex(it), DubMarks.ext(image)) }
+        val wrote = rel != null && runCatching { fs.createDirectories(joinPath(dir, "library")); fs.writeDurably(joinPath(dir, rel), bytes!!) }.isSuccess
+        if (style == null && !wrote) return kitSaid(dir, UiNotice(UiText.DUB_KIT_NOTHING, "name" to kit.name), false)
+        val width = kit.watermarkWidthPercent.takeIf { kit.watermark != null }
+        setTool { t ->
+            t.copy(captionStyle = style ?: t.captionStyle, watermark = if (!wrote) t.watermark else DubWatermark(rel!!,
+                t.watermark?.anchor ?: WatermarkAnchor.BOTTOM_RIGHT,
+                DubMarks.width(width ?: t.watermark?.widthPercent ?: io.github.alalkipgen.autoflow.core.recap.WatermarkSize.MEDIUM)))
+        }
+        // What it set, said in the language on screen when shown (nested notices).
+        val parts = listOfNotNull(UiNotice(UiText.DUB_KIT_HAS_CAPTIONS).takeIf { style != null },
+            UiNotice(if (kit.watermark != null) UiText.DUB_KIT_HAS_WATERMARK else UiText.DUB_KIT_HAS_LOGO).takeIf { wrote })
+        val what = parts.singleOrNull() ?: UiNotice(UiText.DUB_KIT_BOTH, "a" to parts[0], "b" to parts[1])
+        val partial = (kit.captionStyle != null && style == null) || (image != null && !wrote)
+        val subsOff = style != null && session.open?.project?.dubbing?.burnSubtitles != true
+        val key = when { partial -> UiText.DUB_KIT_PARTIAL; subsOff -> UiText.DUB_KIT_APPLIED_SUBS_OFF; else -> UiText.DUB_KIT_APPLIED }
+        kitSaid(dir, UiNotice(key, "name" to kit.name, "what" to what), !partial)
+    }
+
+    /** Save this look as a Brand Kit… (D-112): the caption style and the watermark image (with its width) into the Library. */
+    fun saveKit(name: String) {
+        val open = session.open ?: return
+        val lib = library ?: return kitSaid(open.dir, UiNotice(UiText.LIBRARY_UNAVAILABLE), false)
+        val mark = open.project.dubbing?.watermark
+        lib.saveBrandKitFrom(name, style(open), mark?.let { joinPath(open.dir, it.file) }, mark?.widthPercent)
+        val answer = lib.state.value
+        kitSaid(open.dir, answer.notice ?: UiNotice(UiText.LIBRARY_UNAVAILABLE), answer.messageOk)
+    }
+
+    private fun kitSaid(dir: String, notice: UiNotice?, ok: Boolean) {
+        _state.update { (if (it.dir == dir) it else DubExportUi(dir)).copy(kitNotice = notice, kitOk = ok) }
     }
 
     // ── Sound (D-110) ──────────────────────────────────────────────────────────────────────────────

@@ -415,6 +415,63 @@ class DubExportModelTest {
     }
 
     /**
+     * D-112: a Brand Kit sets its caption style and its watermark (else its logo) image, at its width, in one tap; this
+     * look (caption style + watermark) is saved as a Brand Kit Movie Recap can use too.
+     */
+    @Test fun brandKitAppliesCaptionsAndWatermarkInOneTapAndSavesThisLook() {
+        val f = Fixture(withFont = true)
+        val hex = io.github.alalkipgen.autoflow.core.hash.Sha256::hex
+        val look = DubbingTool.DEFAULT_CAPTIONS.copy(size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, box = false, strokeWidth = 3)
+        f.fs.createDirectories("/app/library/files")
+        f.fs.writeDurably("/app/library/files/bk_w.png", byteArrayOf(9, 9)); f.fs.writeDurably("/app/library/files/bk_l.jpg", byteArrayOf(7))
+        f.libraryStore.save(f.libraryStore.load().copy(brandKits = listOf(
+            io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio", logo = "files/bk_l.jpg", watermark = "files/bk_w.png",
+                captionStyle = CoreJson.encodeToString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), look), watermarkWidthPercent = 13),
+            io.github.alalkipgen.autoflow.core.library.BrandKit("bk2", "Logo only", logo = "files/bk_l.jpg"),
+            io.github.alalkipgen.autoflow.core.library.BrandKit("bk3", "Colours", colours = listOf("#112233")))))
+        f.library.refresh()
+        assertEquals(listOf(DubKit("bk1", "Studio", true, true, false), DubKit("bk2", "Logo only", false, true, true), DubKit("bk3", "Colours", false, false, false)),
+            f.model.kits())
+        // One tap: the caption style and the kit's watermark (not its logo) at the kit's width; subtitles are off, so it says so.
+        f.model.applyKit("bk1")
+        assertEquals(look, f.model.style())
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-${hex(byteArrayOf(9, 9)).take(12)}.png",
+            io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.BOTTOM_RIGHT, 13), f.model.watermark())
+        assertContentEquals(byteArrayOf(9, 9), f.fs.read("${f.dir}/${f.model.watermark()!!.file}"))
+        assertEquals(UiText.DUB_KIT_APPLIED_SUBS_OFF, f.model.state.value.kitNotice?.key)
+        assertEquals("Caption style · Watermark", (f.model.state.value.kitNotice!!.arguments["what"] as io.github.alalkipgen.autoflow.ui.i18n.UiNotice).text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH))
+        assertTrue(f.model.state.value.kitOk)
+        // A logo-only kit: its logo becomes the watermark, the place and width chosen are kept, the caption style stays.
+        f.model.setWatermarkAnchor(io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT)
+        f.model.setBurn(true)
+        f.model.applyKit("bk2")
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-${hex(byteArrayOf(7)).take(12)}.jpg",
+            io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT, 13), f.model.watermark())
+        assertEquals(look, f.model.style())
+        assertEquals(UiText.DUB_KIT_APPLIED, f.model.state.value.kitNotice?.key)
+        // Nothing usable here: said, nothing changed.
+        f.model.applyKit("bk3")
+        assertEquals(UiText.DUB_KIT_NOTHING, f.model.state.value.kitNotice?.key)
+        assertFalse(f.model.state.value.kitOk)
+        assertEquals("library/watermark-${hex(byteArrayOf(7)).take(12)}.jpg", f.model.watermark()!!.file)
+        // The burn uses what the kit set.
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        assertEquals(f.model.watermark()!!.file, f.args(2)[f.args(2).indexOf("-filter_complex") - 1])
+        f.queue.done(2)
+        // Save this look as a Brand Kit…: the caption style and the watermark image with its width, in the Library.
+        f.model.saveKit("My dub look")
+        assertTrue(f.model.state.value.kitOk, "${f.model.state.value.kitNotice}")
+        val saved = f.libraryStore.load().brandKits.last()
+        assertEquals("My dub look", saved.name)
+        assertEquals(look, CoreJson.decodeFromString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), saved.captionStyle!!))
+        assertContentEquals(byteArrayOf(7), f.fs.read(f.library.assetPath(saved.watermark!!)))
+        assertEquals(13, saved.watermarkWidthPercent)
+        assertEquals(DubKit(saved.id, "My dub look", true, true, false), f.model.kits().last())
+        f.model.saveKit(" ")
+        assertEquals(UiText.V3_LIBRARY_NAME_REQUIRED, f.model.state.value.kitNotice?.key)
+    }
+
+    /**
      * D-106: the caption style is saved in the project, the preview shows the overlays the burn writes, and each look /
      * size is its own video; the default keeps the boxed white Medium and its old name.
      */
