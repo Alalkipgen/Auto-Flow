@@ -95,8 +95,16 @@ jobs:
       - name: ffmpeg for real UI QA fixtures (disposable runner only; never bundled)
         shell: pwsh
         run: |
-          choco install ffmpeg --version=7.0.2 -y --no-progress --limit-output
-          if ($LASTEXITCODE -ne 0) { throw "Pinned ffmpeg install failed" }
+          # The Chocolatey download sometimes fails on the runner (no test has run yet): try 3 times before failing the job.
+          $ok = $false
+          foreach ($try in 1..3) {
+            if ($try -eq 1) { choco install ffmpeg --version=7.0.2 -y --no-progress --limit-output }
+            else { choco install ffmpeg --version=7.0.2 -y --no-progress --limit-output --force }
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "Pinned ffmpeg install attempt $try failed (exit $LASTEXITCODE); retrying in 30 s"
+            Start-Sleep -Seconds 30
+          }
+          if (-not $ok) { throw "Pinned ffmpeg install failed after 3 attempts" }
           # Match Linux's pinned 7.0.2 major/minor. Use the real binaries, not Chocolatey process shims.
           $bin = Join-Path $env:ChocolateyInstall 'lib/ffmpeg/tools/ffmpeg/bin'
           if (!(Test-Path "$bin/ffmpeg.exe") -or !(Test-Path "$bin/ffprobe.exe")) { throw "Pinned ffmpeg binaries missing" }
