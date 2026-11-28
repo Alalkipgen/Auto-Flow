@@ -102,6 +102,47 @@ class SettingsModelTest {
         assertEquals("Gemini API ● No key · Flow ● Manual", status.current())
     }
 
+    /** D-109: Chatbox AI's model list is read on demand; the picked text / Transcribe model and Effort are saved in settings. */
+    @Test
+    fun chatboxModelsAreListedAndTheChoiceIsSaved() = runTest {
+        val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-3.8-flash", "gpt-6-luna"], "transcribe": ["gemini-3.8-flash"]}}"""
+        var reply: AiResult<List<String>> = AiResult.Failed("http_401", "Chatbox AI: The license key you entered does not exist.")
+        var calls = 0
+        val model = SettingsModel(settings, secrets, status, usage, loadModelConfig(fs, null) { json }, tools, picker,
+            { PlatformResult.Ok(Unit) }, { testResult }, testChatboxCall = { AiResult.Ok(Unit) },
+            chatboxModelsCall = { calls++; reply })
+        assertEquals("gemini-3.8-flash", model.chatboxDefaultTextModel)
+        assertEquals("gemini-3.8-flash", model.chatboxDefaultTranscribeModel)
+
+        model.loadChatboxModels()
+        assertEquals(ChatboxModelList(problem = "Chatbox AI: The license key you entered does not exist."), model.chatboxModels.value)
+        reply = AiResult.Ok(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5"))
+        model.loadChatboxModels()
+        assertEquals(ChatboxModelList(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5")), model.chatboxModels.value)
+        reply = AiResult.Failed("network", "Cannot reach Chatbox AI: offline")
+        model.loadChatboxModels()
+        assertEquals(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5"), model.chatboxModels.value.ids, "a failed refresh keeps the list")
+        assertEquals("Cannot reach Chatbox AI: offline", model.chatboxModels.value.problem)
+        assertEquals(3, calls)
+
+        model.setChatboxTextModel(" claude-haiku-5-5 ")
+        model.setChatboxTranscribeModel("gpt-6-luna")
+        model.setChatboxEffort("High")
+        assertEquals("claude-haiku-5-5", settings.state.value.chatboxTextModel)
+        assertEquals("gpt-6-luna", settings.state.value.chatboxTranscribeModel)
+        assertEquals("high", settings.state.value.chatboxEffort)
+        val host = AppAiHost(settings, secrets, { PlatformResult.Ok(Unit) }, { PlatformResult.Ok(Unit) })
+        assertEquals("claude-haiku-5-5", host.chatboxTextModel())
+        assertEquals("gpt-6-luna", host.chatboxTranscribeModel())
+        assertEquals("high", host.chatboxEffort())
+
+        model.setChatboxTextModel("")
+        model.setChatboxEffort("")
+        assertEquals("", settings.state.value.chatboxTextModel)
+        assertNull(host.chatboxTextModel(), "blank = models.json's chain")
+        assertNull(host.chatboxEffort(), "blank = no effort sent")
+    }
+
     @Test
     fun keyOnNonWindowsExplainsWhy() {
         val m = model(MemorySecureStorage(unsupported = true))

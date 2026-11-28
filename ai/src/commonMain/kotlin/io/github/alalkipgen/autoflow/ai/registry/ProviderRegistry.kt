@@ -57,6 +57,15 @@ interface AiHost {
 
     /** The Chatbox AI license key from SecureStorage; null or blank when not set. Never logged or persisted by :ai. */
     suspend fun chatboxKey(): String? = null
+
+    /** D-109: the Chatbox AI model picked in Settings for text calls, tried before `chatbox.text`; null = none picked. */
+    fun chatboxTextModel(): String? = null
+
+    /** D-109: the Chatbox AI model picked for Transcribe (it must take audio), tried before `chatbox.transcribe`. */
+    fun chatboxTranscribeModel(): String? = null
+
+    /** D-109: Chatbox AI `reasoning_effort` (`low` / `medium` / `high`); null = none sent (the model's own). */
+    fun chatboxEffort(): String? = null
 }
 
 /** Settings values of [AiHost.textService] / [AiHost.transcribeService]; anything else means Gemini. */
@@ -100,12 +109,14 @@ class ProviderRegistry(
             ModelChain(usage = usage),
         )
     }
-    private val chatboxWire by lazy { ChatCompletionsWire(http.value, config.chatbox.baseUrl) }
+    private val chatboxWire by lazy { ChatCompletionsWire(http.value, config.chatbox.baseUrl, effort = { host.chatboxEffort() }) }
     private val chatboxText by lazy {
-        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(), wire = chatboxWire)
+        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(), wire = chatboxWire,
+            picked = { host.chatboxTextModel() })
     }
     private val chatboxTranscribe by lazy {
-        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(), wire = chatboxWire)
+        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(), wire = chatboxWire,
+            picked = { host.chatboxTranscribeModel() })
     }
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }
     private val manualImage = ManualImageProvider(host::copyToClipboard, host::openUrl, config.image.manualUrl)
@@ -181,13 +192,19 @@ class ProviderRegistry(
         is AiResult.Deferred -> r
     }
 
-    /** Settings → Chatbox AI "Test" (F-4): one tiny request with the saved license key and the first `chatbox.text` model. */
+    /**
+     * Settings → Chatbox AI "Test" (F-4): one tiny request with the saved license key and the picked text model (D-109),
+     * else the first `chatbox.text` model.
+     */
     suspend fun testChatboxKey(): AiResult<Unit> = when (val r = chatboxText.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA)) {
         is AiResult.Ok -> AiResult.Ok(Unit, r.usage)
         is AiResult.RateLimited -> r
         is AiResult.Failed -> r
         is AiResult.Deferred -> r
     }
+
+    /** Settings → Chatbox AI → Choose model (D-109): the chat models Chatbox AI offers now, whatever the Fake/Real setting. */
+    suspend fun chatboxModels(): AiResult<List<String>> = chatboxWire.models(host.chatboxKey())
 
     /**
      * Settings → "Test Gemini TTS (S5)": speaks [TTS_TEST_TEXT] with the real Gemini TTS chain, whatever the

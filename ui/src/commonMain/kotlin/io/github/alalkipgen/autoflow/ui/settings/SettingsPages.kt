@@ -44,7 +44,9 @@ import io.github.alalkipgen.autoflow.ui.components.GlassCard
 import io.github.alalkipgen.autoflow.ui.components.GlassCardHeader
 import io.github.alalkipgen.autoflow.ui.components.GlassChoiceRow
 import io.github.alalkipgen.autoflow.ui.components.GlassCollapsible
+import io.github.alalkipgen.autoflow.ui.components.GlassDialog
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
+import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassEmptyRow
 import io.github.alalkipgen.autoflow.ui.components.GlassEqualButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassFieldRow
@@ -127,6 +129,7 @@ internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: Corouti
         GeminiKeyCard(state, model, scope)
         if (model.chatboxOffered) {
             ChatboxKeyCard(state, model, scope, chatboxModifier)
+            ChatboxModelCard(state, model, scope)
             ServicesCard(state, model)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,6 +216,94 @@ private fun KeyCard(title: String, icon: ImageVector, colour: Color, key: KeySta
         diagnostic()
         Hint(hint)
         extra()
+    }
+}
+
+/**
+ * D-109: which Chatbox AI model answers text calls and Transcribe (picked from the list Chatbox AI offers now, else
+ * models.json's first), and the `reasoning_effort` sent with them (Default = none).
+ */
+@Composable
+private fun ChatboxModelCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
+    var picking by remember { mutableStateOf<String?>(null) }
+    val s = state.settings
+    GlassCard(Modifier.testTag("settings-chatbox-models"), gap = 12.dp) {
+        GlassCardHeader(tr(UiText.CHATBOX_MODELS), { GlassRowTile(AfIcons.Regular.Cpu, AutoFlowColors.Cyan) })
+        ChatboxModelRow(tr(UiText.CHATBOX_TEXT_MODEL), s.chatboxTextModel, model.chatboxDefaultTextModel, "chatbox-text-model") { picking = "text" }
+        ChatboxModelRow(tr(UiText.CHATBOX_TRANSCRIBE_MODEL), s.chatboxTranscribeModel, model.chatboxDefaultTranscribeModel, "chatbox-transcribe-model") {
+            picking = "transcribe"
+        }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Hint(tr(UiText.CHATBOX_EFFORT))
+            val efforts = listOf("" to UiText.CHATBOX_EFFORT_DEFAULT, "low" to UiText.CHATBOX_EFFORT_LOW,
+                "medium" to UiText.CHATBOX_EFFORT_MEDIUM, "high" to UiText.CHATBOX_EFFORT_HIGH)
+            GlassSegmented(
+                efforts.map { (id, label) -> GlassSegment(tr(label), "chatbox-effort-${id.ifEmpty { "default" }}") },
+                selected = efforts.indexOfFirst { it.first == s.chatboxEffort }.coerceAtLeast(0),
+                onSelect = { model.setChatboxEffort(efforts[it].first) },
+                hug = true,
+            )
+        }
+        Hint(tr(UiText.CHATBOX_MODEL_HINT))
+    }
+    picking?.let { which ->
+        val transcribe = which == "transcribe"
+        ChatboxModelDialog(
+            current = if (transcribe) s.chatboxTranscribeModel else s.chatboxTextModel,
+            default = if (transcribe) model.chatboxDefaultTranscribeModel else model.chatboxDefaultTextModel,
+            model = model, scope = scope,
+            onPick = { id -> if (transcribe) model.setChatboxTranscribeModel(id) else model.setChatboxTextModel(id); picking = null },
+            onDismiss = { picking = null },
+        )
+    }
+}
+
+/** A picked model (or models.json's first, marked default) in a mono pill, and Change…. */
+@Composable
+private fun ChatboxModelRow(label: String, picked: String, default: String, tag: String, onChange: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Hint(label)
+        GlassFieldRow(
+            field = {
+                val shown = picked.ifBlank { tr(UiText.CHATBOX_MODEL_DEFAULT, "model" to default) }
+                GlassPill(shown, Modifier.testTag("$tag-value"), description = "$label: $shown")
+            },
+            actions = { GlassButton(tr(UiText.CHANGE), onChange, Modifier.testTag(tag), small = true) },
+        )
+    }
+}
+
+/**
+ * D-109: the chat models Chatbox AI offers now (read when the dialog opens), a search field, models.json's default
+ * first; a tap picks one. A failed read shows why and Retry.
+ */
+@Composable
+private fun ChatboxModelDialog(current: String, default: String, model: SettingsModel, scope: CoroutineScope, onPick: (String) -> Unit,
+    onDismiss: () -> Unit) {
+    val list by model.chatboxModels.collectAsState()
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { if (list.ids.isEmpty()) model.loadChatboxModels() }
+    GlassDialog(onDismiss, AfIcons.Regular.Cpu, AutoFlowColors.Cyan, tr(UiText.CHATBOX_MODEL_PICK_TITLE), Modifier.testTag("chatbox-model-dialog"),
+        footer = { GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), onDismiss, tag = "chatbox-model-cancel")) }) {
+        GlassTextField(query, { query = it }, tr(UiText.CHATBOX_MODELS_FILTER), Modifier.fillMaxWidth().testTag("chatbox-model-search"), mono = false)
+        when {
+            list.loading -> Hint(tr(UiText.CHATBOX_MODELS_LOADING), Modifier.testTag("chatbox-models-loading"))
+            list.problem != null -> {
+                Hint(list.problem.orEmpty(), Modifier.testTag("chatbox-models-problem"), colour = AutoFlowColors.Failed)
+                GlassButton(tr(UiText.RETRY), { scope.launch { model.loadChatboxModels() } }, Modifier.testTag("chatbox-models-retry"), small = true)
+            }
+        }
+        val q = query.trim()
+        val shown = list.ids.filter { q.isEmpty() || it.contains(q, ignoreCase = true) }
+        val rows = buildList<@Composable () -> Unit> {
+            if (default.isNotBlank() && q.isEmpty()) add {
+                GlassChoiceRow(tr(UiText.CHATBOX_MODEL_PICK_DEFAULT, "model" to default), current.isBlank(), { onPick("") },
+                    Modifier.testTag("chatbox-model-default"))
+            }
+            shown.forEach { id -> add { GlassChoiceRow(id, current == id, { onPick(id) }, Modifier.testTag("chatbox-model-$id")) } }
+        }
+        if (rows.isNotEmpty()) GlassSettingsList(rows, dividerStart = 14.dp)
+        else if (!list.loading && list.problem == null && list.ids.isNotEmpty()) Hint(tr(UiText.CHATBOX_MODELS_NONE, "query" to q))
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.chatbox
 
+import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
@@ -13,6 +14,7 @@ import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.plugins.onUpload
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -43,11 +45,14 @@ import kotlinx.serialization.json.putJsonObject
  * the license key as a Bearer token). The JSON Schema goes into the prompt and `response_format` asks for a JSON
  * object; a service that refuses `response_format` gets the same request once more without it. Audio goes in as
  * `input_audio` (base64 + format from the mime type). No temperature is sent: some models (GPT-5) take only their own.
+ * D-109: [effort] (Settings: low / medium / high, read per call) goes in as `reasoning_effort`; a model that refuses it
+ * gets the same request once more without it. [models] lists what the service offers now (`GET {baseUrl}/models`).
  */
 class ChatCompletionsWire(
     private val http: HttpClient,
     private val baseUrl: String,
     private val service: String = CHATBOX,
+    private val effort: () -> String? = { null },
 ) : JsonWire {
     override val noKey: String = "Add a $service license key in Settings"
 
@@ -56,11 +61,46 @@ class ChatCompletionsWire(
 
     override suspend fun post(model: String, key: String, body: String): Attempt<JsonElement> {
         if (baseUrl.isBlank()) return Attempt.Fatal("not_set_up", "$service is not set up in config/models.json (chatbox.baseUrl)")
-        val first = send(model, key, body)
-        if (first is Reply.Answer && first.status == 400 && FORMAT_REFUSED.containsMatchIn(first.text) && body.endsWith("$JSON_MODE}")) {
-            return finish(send(model, key, body.removeSuffix("$JSON_MODE}") + "}"), model)
+        var reasoning = effort()?.trim()?.lowercase()?.takeIf { it in EFFORTS }
+        var sent = body
+        var reply = send(model, key, sent, reasoning)
+        // At most one retry per refused extra: first the effort, then JSON mode.
+        while (reply is Reply.Answer && reply.status == 400) {
+            val refused = reply.text
+            reply = when {
+                reasoning != null && EFFORT_REFUSED.containsMatchIn(refused) -> { reasoning = null; send(model, key, sent, null) }
+                FORMAT_REFUSED.containsMatchIn(refused) && sent.endsWith("$JSON_MODE}") -> {
+                    sent = sent.removeSuffix("$JSON_MODE}") + "}"
+                    send(model, key, sent, reasoning)
+                }
+                else -> break
+            }
         }
-        return finish(first, model)
+        return finish(reply, model)
+    }
+
+    /**
+     * D-109: the chat models the service offers now (`GET {baseUrl}/models`, the key sent when there is one), without
+     * embedding, image and speech models; in the service's order.
+     */
+    suspend fun models(key: String?): AiResult<List<String>> {
+        if (baseUrl.isBlank()) return AiResult.Failed("not_set_up", "$service is not set up in config/models.json (chatbox.baseUrl)")
+        return try {
+            val response = http.get("${baseUrl.trimEnd('/')}/models") {
+                key?.trim()?.takeIf { it.isNotEmpty() }?.let { header(HttpHeaders.Authorization, "Bearer $it") }
+            }
+            val text = response.bodyAsText()
+            if (response.status.value != 200) {
+                return AiResult.Failed("http_${response.status.value}", errorText(response.status.value, parse(text)))
+            }
+            val ids = ((parse(text)?.get("data")) as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("id")?.trim() }
+            val chat = chatModels(ids)
+            if (chat.isEmpty()) AiResult.Failed("empty_response", "$service listed no chat models") else AiResult.Ok(chat)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AiResult.Failed("network", "Cannot reach $service: ${e.message ?: e::class.simpleName}")
+        }
     }
 
     private suspend fun finish(reply: Reply, model: String): Attempt<JsonElement> = when (reply) {
@@ -73,8 +113,9 @@ class ChatCompletionsWire(
         data class Failed(val attempt: Attempt<Nothing>) : Reply
     }
 
-    private suspend fun send(model: String, key: String, body: String): Reply {
-        val full = "{\"model\":${JsonPrimitive(model)}," + body.removePrefix("{")
+    private suspend fun send(model: String, key: String, body: String, effort: String?): Reply {
+        val extra = effort?.let { ",\"reasoning_effort\":${JsonPrimitive(it)}" }.orEmpty()
+        val full = "{\"model\":${JsonPrimitive(model)}$extra," + body.removePrefix("{")
         val trace = coroutineContext[AiRunTiming]
         val start = TimeSource.Monotonic.markNow()
         val first = MutableStateFlow(false)
@@ -123,10 +164,9 @@ class ChatCompletionsWire(
     internal fun classifyNow(status: Int, body: String, retryAfterMs: Long?, model: String): Attempt<JsonElement> {
         if (status == 200) return success(body, model)
         val root = parse(body)
-        val error = root?.get("error")
-        val message = ((error as? JsonObject)?.str("message") ?: (error as? JsonPrimitive)?.contentOrNull ?: root?.str("message"))
-            ?.takeIf { it.isNotBlank() } ?: "HTTP $status from $service"
-        val text = "$service: $message"
+        val text = errorText(status, root)
+        val code = ((root?.get("error") as? JsonObject)?.str("code")).orEmpty()
+        val message = "$code $text"
         return when {
             status == 401 -> Attempt.Fatal("invalid_api_key", text)
             status == 402 || (status == 403 || status == 429) && NO_POINTS.containsMatchIn(message) -> Attempt.Fatal("no_points", text)
@@ -139,6 +179,18 @@ class ChatCompletionsWire(
             status == 400 || status == 422 -> Attempt.Fatal("bad_request", text)
             else -> Attempt.Fatal("http_$status", text)
         }
+    }
+
+    /**
+     * "Chatbox AI: <why>" from an error answer: OpenAI's `error.message`, or Chatbox AI's own `error.detail` / `title`
+     * (e.g. `{"error":{"code":"license_not_found","detail":"The license key you entered does not exist…"}}`).
+     */
+    private fun errorText(status: Int, root: JsonObject?): String {
+        val error = root?.get("error")
+        val e = error as? JsonObject
+        val why = listOf(e?.str("message"), e?.str("detail"), e?.str("title"), (error as? JsonPrimitive)?.contentOrNull,
+            root?.str("message"), root?.str("detail")).firstOrNull { !it.isNullOrBlank() } ?: "HTTP $status from $service"
+        return "$service: $why"
     }
 
     private fun success(body: String, model: String): Attempt<JsonElement> {
@@ -163,6 +215,15 @@ class ChatCompletionsWire(
 
     companion object {
         const val CHATBOX = "Chatbox AI"
+
+        /** D-109: the `reasoning_effort` values Settings offers; anything else (or none) sends no effort. */
+        val EFFORTS = listOf("low", "medium", "high")
+
+        /** The chat models in [ids]: no embedding, image, speech or moderation models; blank and repeated ids dropped. */
+        fun chatModels(ids: List<String>): List<String> =
+            ids.map { it.trim() }.filter { it.isNotEmpty() && !NOT_CHAT.containsMatchIn(it) }.distinct()
+
+        private val NOT_CHAT = Regex("embedding|image|seedream|nano-banana|dall-e|tts|whisper|transcribe|moderation|rerank", RegexOption.IGNORE_CASE)
 
         /** Always the last key of [request], so a refused `response_format` can be cut off the built body. */
         private const val JSON_MODE = ",\"response_format\":{\"type\":\"json_object\"}"
@@ -212,6 +273,7 @@ class ChatCompletionsWire(
 
         private val FENCE = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
         private val FORMAT_REFUSED = Regex("response_format|json_object|json mode", RegexOption.IGNORE_CASE)
+        private val EFFORT_REFUSED = Regex("reasoning|effort", RegexOption.IGNORE_CASE)
         private val MODEL_REFUSED = Regex("model", RegexOption.IGNORE_CASE)
         private val NO_POINTS = Regex("insufficient|quota|points|credit|balance|expired|subscription", RegexOption.IGNORE_CASE)
         private val LENIENT = Json { ignoreUnknownKeys = true }

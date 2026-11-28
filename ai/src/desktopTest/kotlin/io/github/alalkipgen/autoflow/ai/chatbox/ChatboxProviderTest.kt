@@ -140,11 +140,15 @@ class ChatboxProviderTest {
     }
 
     private class Host(var text: String, var transcribe: String = AiService.GEMINI) : AiHost {
+        var textModel: String? = null
+        var effort: String? = null
         override fun useFakeProviders() = false
         override suspend fun apiKey() = "gemini-key"
         override suspend fun chatboxKey() = "LIC"
         override fun textService() = text
         override fun transcribeService() = transcribe
+        override fun chatboxTextModel() = textModel
+        override fun chatboxEffort() = effort
         override fun copyToClipboard(text: String) {}
         override fun openUrl(url: String) {}
     }
@@ -169,7 +173,97 @@ class ChatboxProviderTest {
         assertEquals("gemini-2.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertTrue("chatboxai" in sent.last().first)
         assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey())
+        // D-109: the model picked in Settings answers first, also for Test.
+        host.textModel = "gpt-6-luna"
+        assertEquals("gpt-6-luna", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        assertEquals("gpt-6-luna", assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey()).usage!!.model)
         registry.close()
+    }
+
+    /** D-109: Chatbox AI's own error answers (`error.detail`) are shown, and a refused model goes to the next one. */
+    @Test fun chatboxErrorDetailsAreShownAndARefusedModelFallsToTheNext() = runTest {
+        val wire = ChatCompletionsWire(http(), "https://x/v1")
+        fun c(status: Int, error: String) = wire.classifyNow(status, """{"error":$error}""", null, "m")
+        val license = assertIs<Attempt.Fatal>(c(401, """{"code":"license_not_found","detail":"The license key you entered does not exist.","status":401,"title":"License Not Found"}"""))
+        assertEquals("invalid_api_key", license.code)
+        assertEquals("Chatbox AI: The license key you entered does not exist.", license.msg)
+        val gone = assertIs<Attempt.Unavailable>(c(400, """{"code":"model_not_found","detail":"gemini-2.5-flash is not available","title":"Bad Request"}"""))
+        assertEquals("model_unavailable", gone.code)
+        assertEquals("Chatbox AI: gemini-2.5-flash is not available", gone.msg)
+        assertEquals("Chatbox AI: Bad Request", assertIs<Attempt.Fatal>(c(400, """{"code":"invalid_request","title":"Bad Request"}""")).msg)
+        assertEquals("Chatbox AI: HTTP 400 from Chatbox AI", assertIs<Attempt.Fatal>(wire.classifyNow(400, "", null, "m")).msg)
+
+        val r = text(400 to """{"error":{"code":"model_not_found","detail":"Unknown model"}}""", 200 to answer("""{"themeMy":"z"}""")).json("p", schema)
+        assertEquals("gpt-5-mini", assertIs<AiResult.Ok<*>>(r).usage!!.model)
+    }
+
+    /** D-109: Effort goes as `reasoning_effort`; a model that refuses it gets the request once more without it. */
+    @Test fun effortGoesAsReasoningEffortAndARefusedEffortIsSentOnceMoreWithoutIt() = runTest {
+        val client = http(
+            400 to """{"error":{"message":"Unsupported parameter: 'reasoning_effort' is not supported with this model."}}""",
+            400 to """{"error":{"message":"Unsupported parameter: response_format"}}""",
+            200 to answer("""{"themeMy":"e"}"""),
+        )
+        var effort: String? = "High"
+        val provider = GeminiTextProvider(client, { "LIC" }, listOf("gemini-3.8-flash"), wire = ChatCompletionsWire(client, "https://ai.chatboxai.app/v1", effort = { effort }))
+        assertEquals("e", ((assertIs<AiResult.Ok<*>>(provider.json("p", schema)).value) as JsonObject)["themeMy"]!!.jsonPrimitive.content)
+        val bodies = sent.map { Json.parseToJsonElement(it.second).jsonObject }
+        assertEquals(3, bodies.size)
+        assertEquals("high", bodies[0]["reasoning_effort"]!!.jsonPrimitive.content)
+        assertFalse("reasoning_effort" in bodies[1])
+        assertTrue("response_format" in bodies[1])
+        assertFalse("reasoning_effort" in bodies[2] || "response_format" in bodies[2])
+        assertTrue(bodies.all { it["model"]!!.jsonPrimitive.content == "gemini-3.8-flash" })
+
+        sent.clear()
+        effort = "max"
+        provider.json("p", schema)
+        assertFalse("reasoning_effort" in Json.parseToJsonElement(sent.first().second).jsonObject, "only low / medium / high are sent")
+    }
+
+    /** D-109: the model picked in Settings goes first, then models.json's chain, each once. */
+    @Test fun thePickedModelGoesFirstThenTheConfigChain() = runTest {
+        val client = http(404 to """{"error":{"message":"Not found"}}""")
+        var picked: String? = "gpt-6-luna"
+        val provider = GeminiTextProvider(client, { "LIC" }, listOf("gemini-2.5-flash", "gpt-5-mini"), ModelChain(RetryPolicy(baseDelayMs = 1)),
+            wire = ChatCompletionsWire(client, "https://ai.chatboxai.app/v1"), picked = { picked })
+        assertIs<AiResult.Failed>(provider.json("p", schema))
+        fun models() = sent.map { Json.parseToJsonElement(it.second).jsonObject["model"]!!.jsonPrimitive.content }
+        assertEquals(listOf("gpt-6-luna", "gemini-2.5-flash", "gpt-5-mini"), models())
+        sent.clear()
+        picked = " gpt-5-mini "
+        provider.json("p", schema)
+        assertEquals(listOf("gpt-5-mini", "gemini-2.5-flash"), models())
+    }
+
+    /** D-109: Choose model lists the chat models Chatbox AI offers now (`GET /models`), without image or embedding models. */
+    @Test fun modelsListsTheChatModelsChatboxOffersNow() = runTest {
+        val got = mutableListOf<Pair<String, String?>>()
+        var status = 200
+        val client = HttpClient(MockEngine) {
+            engine {
+                dispatcher = StandardTestDispatcher(testScheduler)
+                addHandler { req ->
+                    got += req.url.toString() to req.headers[HttpHeaders.Authorization]
+                    val body = if (status == 200) {
+                        """{"object":"list","data":[""" + listOf("chatboxai-4", "gemini-3.8-flash", "text-embedding-3-small", "gpt-image-2",
+                            "gemini-3.1-flash-image", "doubao-seedream-5-5", "gemini-nano-banana-2.1", "deepseek-v4-flash-vision", "gemini-3.8-flash")
+                            .joinToString(",") { """{"id":"$it","object":"model","owned_by":"chatbox-ai"}""" } + "]}"
+                    } else """{"error":{"code":"license_not_found","detail":"The license key you entered does not exist."}}"""
+                    respond(body, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            }
+        }
+        val wire = ChatCompletionsWire(client, "https://ai.chatboxai.app/v1/")
+        val r = assertIs<AiResult.Ok<List<String>>>(wire.models(" LIC "))
+        assertEquals(listOf("chatboxai-4", "gemini-3.8-flash", "deepseek-v4-flash-vision"), r.value)
+        assertEquals("https://ai.chatboxai.app/v1/models" to "Bearer LIC", got.single())
+        assertIs<AiResult.Ok<List<String>>>(wire.models(null))
+        assertEquals(null, got.last().second, "no key, no Authorization header")
+        status = 401
+        val failed = assertIs<AiResult.Failed>(wire.models("bad"))
+        assertEquals("Chatbox AI: The license key you entered does not exist.", failed.msg)
+        assertEquals("not_set_up", assertIs<AiResult.Failed>(ChatCompletionsWire(client, " ").models("LIC")).code)
     }
 
     @Test fun theBundledConfigSetsUpChatbox() {

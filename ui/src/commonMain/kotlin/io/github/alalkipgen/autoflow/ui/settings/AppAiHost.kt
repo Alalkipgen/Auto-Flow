@@ -40,6 +40,12 @@ class AppAiHost(
     override fun transcribeService(): String = settings.state.value.transcribeService
 
     override suspend fun chatboxKey(): String? = secrets.get(SecretNames.CHATBOX_LICENSE_KEY).getOrNull()?.takeIf { it.isNotBlank() }
+
+    override fun chatboxTextModel(): String? = settings.state.value.chatboxTextModel.takeIf { it.isNotBlank() }
+
+    override fun chatboxTranscribeModel(): String? = settings.state.value.chatboxTranscribeModel.takeIf { it.isNotBlank() }
+
+    override fun chatboxEffort(): String? = settings.state.value.chatboxEffort.takeIf { it.isNotBlank() }
 }
 
 enum class KeyState { SET, MISSING, UNREADABLE, UNSUPPORTED }
