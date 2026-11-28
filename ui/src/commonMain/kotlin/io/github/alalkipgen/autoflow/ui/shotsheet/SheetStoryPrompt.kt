@@ -104,6 +104,16 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
                     enabled = !busy, small = true)
             }
         }
+        // P10-8 (D-119): a hint only; "Rewrite this shot" opens the same New take question as Regenerate.
+        card.similarTo?.let { other ->
+            WrapRow(spacing = 6.dp) {
+                TonePill(AutoFlowColors.Amber, AfIcons.Fill.Warn, tr(UiText.SIMILAR_TO, "n" to other.toString().padStart(2, '0')),
+                    Modifier.testTag("sheet-story-similar"))
+                GlassButton(My.breakSyllables(tr(UiText.REWRITE_THIS_SHOT)), { asking = true }, Modifier.testTag("sheet-story-rewrite-similar"),
+                    enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
+            }
+            AfText(My.breakSyllables(tr(UiText.SIMILAR_HINT)), color = AutoFlowColors.Muted, type = AfType.Micro, weight = FontWeight.Normal)
+        }
         if (spec.lyricsEstimated) AfText(My.breakSyllables(tr(UiText.LYRICS_ESTIMATED)), Modifier.testTag("sheet-lyrics-estimated"),
             color = AutoFlowColors.Muted, type = AfType.Micro, weight = FontWeight.Normal)
         val tags = listOf(AfIcons.Regular.VideoCamera to spec.cameraEn, AfIcons.Regular.Smiley to spec.moodEn).filter { it.second.isNotBlank() }

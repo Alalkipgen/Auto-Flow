@@ -30,6 +30,8 @@ data class StoryCard(
     val stale: Boolean,
     /** The shot already has a prompt, reference image or video that a new spec would make stale. */
     val hasDownstream: Boolean,
+    /** P10-8 (D-119): the most similar other shot ([io.github.alalkipgen.autoflow.core.workflow.RepeatCheck]), a warning only. */
+    val similarTo: Int? = null,
 )
 
 data class StoryVersion(val id: ArtifactId, val label: String, val current: Boolean)
@@ -234,10 +236,11 @@ class StoryboardModel(
                 hasDownstream = hasDownstream(shot),
             )
         }
+        val similar = io.github.alalkipgen.autoflow.core.workflow.RepeatCheck.similar(cards.mapNotNull { c -> c.spec?.let { c.number to it } }.toMap())
         val versions = p.storyboards.mapIndexed { i, id -> StoryVersion(id, "v${i + 1}", id == p.currentStoryboard) }
         val lyrics = session.readLyrics()
         val scene = LyricsLanguage.sceneLang(p.settings.sceneLang, p.currentStoryboard != null, lyrics)
-        return StoryboardUiState(p.name, cards, versions, snapToBeat = p.settings.snapToBeat, sceneLang = scene,
+        return StoryboardUiState(p.name, cards.map { it.copy(similarTo = similar[it.number]) }, versions, snapToBeat = p.settings.snapToBeat, sceneLang = scene,
             lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene), missingEnglish = service.missingEnglish(), lyricsStale = service.lyricsChange(),
             timingEstimated = service.timingEstimated(), outline = service.outline())
     }
