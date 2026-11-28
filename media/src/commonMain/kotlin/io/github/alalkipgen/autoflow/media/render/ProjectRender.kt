@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.media.render
 import io.github.alalkipgen.autoflow.core.lyrics.LyricLine
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.Project
+import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
 /**
  * Project → [RenderGraph] / [RenderJob] for the Export screen (PLAN Q-09 b): one clip per shot in number order (the
@@ -10,13 +11,15 @@ import io.github.alalkipgen.autoflow.core.model.Project
  * clips' sound, each shot's `lyricsMy` at the bottom for that shot's time, and the ratio preset. Shots are joined
  * with cuts only, so the lyrics stay on their shots. No font = no lyric overlays (libass must not fall back to a
  * system font for Burmese, specs/render-graph.md). With synced line timings (PLAN Q-11, D-30) each line shows at its
- * own time instead.
+ * own time instead. Lyrics are fitted like burned subtitles (P10-3, D-91): at most [BurnFit.lines] lines of the fitting
+ * length on screen; a longer lyric is shown in parts one after another inside its own time, never mid-syllable.
  */
 object ProjectRender {
     /**
      * [videoFile] gives the file of an accepted video (absolute, or relative to the project folder) or null when it
      * is missing on disk; [songFile] likewise for the song; [font] is the font family for lyrics and cards.
      * [timings] (song time) replace the per-shot lyrics: one overlay per line, cut at the video's end.
+     * [fit] = lines on screen (null = [BurnFit.auto] for the frame); [maxChars] = the longest line for its length.
      */
     fun graph(
         project: Project,
@@ -25,6 +28,8 @@ object ProjectRender {
         videoFile: (ArtifactId) -> String?,
         font: String?,
         timings: List<LyricLine>? = null,
+        fit: BurnFit? = null,
+        maxChars: Int = DEFAULT_SHORT_CHARS,
     ): RenderGraph {
         val output = RenderPresets.of(project.settings.ratio, quality)
         val shots = project.shots.filter { it.durationMs > 0 }.sortedBy { it.number }
@@ -33,25 +38,25 @@ object ProjectRender {
             Clip(video, trimOutMs = shot.durationMs, label = if (video == null) pendingLabel(shot.number) else "")
         }
         val size = lyricSizePx(output)
-        val perLine = lineChars(output)
+        val lines = (fit ?: BurnFit.auto(output.width, output.height)).lines
         val total = shots.sumOf { it.durationMs }
-        val overlays = when {
+        val cues = when {
             font == null -> emptyList()
             !timings.isNullOrEmpty() -> timings.mapNotNull { line ->
-                val text = wrap(line.text, perLine)
                 val end = minOf(line.endMs, total)
-                if (text.isEmpty() || line.startMs < 0 || end <= line.startMs) null else Overlay(text, line.startMs, end, font, size, anim = Anim.FADE)
+                if (line.text.isBlank() || line.startMs < 0 || end <= line.startMs) null else SrtCue(line.startMs, end, clean(line.text))
             }
             else -> {
                 var start = 0L
                 shots.mapNotNull { shot ->
                     val from = start
                     start += shot.durationMs
-                    val text = wrap(shot.lyricsMy, perLine)
-                    if (text.isEmpty()) null else Overlay(text, from, from + shot.durationMs, font, size, anim = Anim.FADE)
+                    if (shot.lyricsMy.isBlank()) null else SrtCue(from, from + shot.durationMs, clean(shot.lyricsMy))
                 }
             }
         }
+        val overlays = if (font == null) emptyList()
+            else SubtitleBurn.parts(cues, output.width, size, maxChars, lines).map { Overlay(it.text, it.startMs, it.endMs, font, size, anim = Anim.FADE) }
         return RenderGraph(clips = clips, audio = songFile?.let { AudioTrack(it) }, overlays = overlays, output = output)
     }
 
@@ -67,9 +72,11 @@ object ProjectRender {
         outputName: String,
         title: String,
         timings: List<LyricLine>? = null,
+        fit: BurnFit? = null,
+        maxChars: Int = DEFAULT_SHORT_CHARS,
     ): RenderJob {
         val found = mutableMapOf<ArtifactId, String>()
-        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings)
+        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings, fit, maxChars)
         val files = graph.clips.mapNotNull { it.artifact }.distinct().mapNotNull { id -> found[id]?.let { id.value to it } }.toMap()
         return RenderJob(
             title = title,
@@ -95,24 +102,9 @@ object ProjectRender {
         else -> 40
     }
 
-    /**
-     * Keeps the lyric's own line breaks, trims blank lines, and breaks a line longer than [maxChars] at spaces
-     * (greedy). A line without spaces stays whole: Burmese often has none, and breaking inside a syllable cluster
-     * would corrupt it.
-     */
-    fun wrap(text: String, maxChars: Int): String = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        .flatMap { line ->
-            if (line.length <= maxChars) return@flatMap listOf(line)
-            val out = mutableListOf<String>()
-            var cur = ""
-            for (word in line.split(Regex("\\s+"))) {
-                cur = when {
-                    cur.isEmpty() -> word
-                    cur.length + 1 + word.length <= maxChars -> "$cur $word"
-                    else -> { out += cur; word }
-                }
-            }
-            if (cur.isNotEmpty()) out += cur
-            out
-        }.joinToString("\n")
+    /** `subtitles.shortCharsPerLine`'s default: the longest Short lyric line before the frame width limits it. */
+    const val DEFAULT_SHORT_CHARS = 30
+
+    /** The lyric's own lines, trimmed, blank lines dropped (their breaks are where parts are split first). */
+    fun clean(text: String): String = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
 }

@@ -155,7 +155,7 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel(get(), get(), getOrNull(), getOrNull(),
         lexicon = { get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon.value }, share = getOrNull(), scope = MainScope(),
         app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty()) }
-    single { ExportModel(get(), get(), get(), queue = getOrNull(), share = getOrNull(), battery = getOrNull(), scope = MainScope(), clipboard = getOrNull(), builtInFonts = getOrNull(), frames = getOrNull()) }
+    single { ExportModel(get(), get(), get(), queue = getOrNull(), share = getOrNull(), battery = getOrNull(), scope = MainScope(), clipboard = getOrNull(), builtInFonts = getOrNull(), frames = getOrNull(), config = get()) }
     single { io.github.alalkipgen.autoflow.ui.jobs.RenderHistory(get(), get<AppDirs>().root) }
     // DESIGN.md §9.5: row thumbnails, app cache only; they wait while an export runs.
     single { io.github.alalkipgen.autoflow.ui.media.MediaThumbnails(get(), get(), joinPath(get<AppDirs>().root, "cache/media-thumbnails-v1"),

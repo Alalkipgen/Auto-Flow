@@ -67,6 +67,10 @@ data class ProjectSettings(
     val imageModel: String = "ref:models.image.default",
     /** Storyboard "Snap cuts to beat" (Q-12, D-32): cuts move onto the nearest beat within ±250 ms. */
     val snapToBeat: Boolean = false,
+    /** Music Video lyric fit (P10-3): lines on screen 1 / 2, 0 = automatic by the frame (landscape 1, else 2). */
+    val lyricLines: Int = 0,
+    /** Music Video lyric line length: "SHORT" (`subtitles.shortCharsPerLine`) or "LONG" (`subtitles.maxCharsPerLine`). */
+    val lyricLength: String = "SHORT",
 )
 
 /** Model-bound visual style. [hash] (`gs_…`) is derived from the other fields when the project is saved. */

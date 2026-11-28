@@ -123,12 +123,61 @@ class ProjectRenderTest {
         assertEquals(40, ProjectRender.lineChars(RenderPresets.export(Ratio.R16_9)))
     }
 
+    private fun lyricProject(ratio: Ratio, lyrics: String) = project(ratio).copy(shots = listOf(Shot(1, 0, 8_000, lyricsMy = lyrics, acceptedVideo = v1)))
+
+    /** Every part: at most [lines] lines, each within the frame's fitting length, inside [from, to), one after another. */
+    private fun assertFits(overlays: List<Overlay>, lines: Int, chars: Int, from: Long, to: Long) {
+        assertTrue(overlays.isNotEmpty())
+        overlays.forEach { o ->
+            val shown = o.text.split('\n')
+            assertTrue(shown.size <= lines, "more than $lines lines: ${o.text}")
+            shown.forEach { assertTrue(it.length <= chars, "line longer than $chars: $it") }
+            assertTrue(o.startMs >= from && o.endMs <= to && o.endMs > o.startMs, "outside its time: $o")
+            assertEquals(72, o.sizePx)
+            assertEquals(Anim.FADE, o.anim)
+        }
+        overlays.zipWithNext().forEach { (a, b) -> assertEquals(a.endMs, b.startMs, "parts follow one another") }
+        assertEquals(from, overlays.first().startMs)
+        assertEquals(to, overlays.last().endMs)
+    }
+
     @Test
-    fun wrapBreaksLongLinesAtSpacesOnly() {
-        assertEquals("one two\nthree four\nfive", ProjectRender.wrap("one two three four five", 10))
-        val burmese = "မိုးတွေရွာနေတယ်မိုးတွေရွာနေတယ်မိုးတွေရွာနေတယ်"
-        assertEquals(burmese, ProjectRender.wrap(burmese, 10), "no spaces → never split inside the text")
-        assertEquals("a\nb", ProjectRender.wrap(" a \n\n b ", 10))
-        assertEquals("", ProjectRender.wrap(" \n ", 10))
+    fun fourLineShotLyricsNeverShowMoreLinesThanChosen() {
+        val lyrics = "the rain keeps falling on the empty street tonight\nand I keep walking where you used to wait for me\n" +
+            "every window holds a light that is not mine\nso I sing it to the night"
+        val chars = 22 // 1080 px wide at 72 px text: 1080 × 0.9 / (72 × 0.6)
+        listOf(1, 2).forEach { lines ->
+            val g = ProjectRender.graph(lyricProject(Ratio.R9_16, lyrics), Quality.EXPORT, null, { onDisk[it] }, font, fit = BurnFit(lines, BurnLength.SHORT))
+            assertFits(g.overlays, lines, chars, 0, 8_000)
+            assertEquals(lyrics.split(Regex("\\s+")), g.overlays.flatMap { it.text.split(Regex("\\s+")) }, "every word shown once, in order")
+        }
+        val auto = ProjectRender.graph(lyricProject(Ratio.R16_9, lyrics), Quality.EXPORT, null, { onDisk[it] }, font)
+        assertTrue(auto.overlays.all { !it.text.contains('\n') }, "landscape default: one line")
+        val long = ProjectRender.graph(lyricProject(Ratio.R16_9, lyrics), Quality.EXPORT, null, { onDisk[it] }, font,
+            fit = BurnFit(1, BurnLength.LONG), maxChars = 42)
+        assertTrue(long.overlays.size <= auto.overlays.size, "Long lines → no more parts")
+        assertTrue(long.overlays.any { it.text.length > 30 }, "Long = longer lines than Short")
+    }
+
+    @Test
+    fun burmeseWithoutSpacesBreaksOnlyBetweenSyllables() {
+        val burmese = "မိုးတွေရွာနေတယ်ညမှာတစ်ယောက်တည်းလမ်းလျှောက်နေတယ်မင်းကိုသတိရနေတယ်အမြဲတမ်း"
+        val g = ProjectRender.graph(lyricProject(Ratio.R9_16, burmese), Quality.EXPORT, null, { onDisk[it] }, font, fit = BurnFit(1, BurnLength.SHORT))
+        assertFits(g.overlays, 1, 22, 0, 8_000)
+        assertTrue(g.overlays.size > 1, "a long line is shown in parts")
+        assertEquals(burmese, g.overlays.joinToString("") { it.text.replace(" ", "") }, "nothing lost or repeated")
+        var at = 0
+        g.overlays.forEach { o ->
+            if (at > 0) assertTrue(CaptionChunks.isSyllableStart(burmese, at), "part starts mid-syllable at $at: ${o.text}")
+            at += o.text.length
+        }
+    }
+
+    @Test
+    fun syncedLinePartsStayInsideTheLinesTime() {
+        val line = "the rain keeps falling on the empty street tonight and I keep walking"
+        val g = ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font, listOf(LyricLine(line, 2_000, 7_000)),
+            fit = BurnFit(1, BurnLength.SHORT))
+        assertFits(g.overlays, 1, 22, 2_000, 7_000)
     }
 }

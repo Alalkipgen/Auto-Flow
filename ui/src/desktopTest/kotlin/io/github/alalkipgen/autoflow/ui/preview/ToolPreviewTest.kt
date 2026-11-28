@@ -1,5 +1,11 @@
 package io.github.alalkipgen.autoflow.ui.preview
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import io.github.alalkipgen.autoflow.media.render.BurnLength
+import io.github.alalkipgen.autoflow.media.render.BurnFit
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
@@ -228,6 +234,30 @@ class ToolPreviewTest {
         mainClock.advanceTimeBy(6_000)
         onNodeWithTag("mv-preview-play").assertContentDescriptionEquals(UiText.SUB_PLAY.text(UiLanguage.ENGLISH))
         assertTrue(runCatching { fs.list("$dir/exports") }.getOrDefault(emptyList()).isEmpty(), "nothing was rendered")
+    }
+
+    /** P10-3: the lyric fit chips under the picture are saved in the project and used by the preview (and the render). */
+    @Test fun theMusicPreviewLyricFitIsSavedInTheProject() = runDesktopComposeUiTest(width = 412, height = 1400) {
+        musicVideo()
+        val long = "မိုးတွေရွာနေတယ် ညမှာတစ်ယောက်တည်း လမ်းလျှောက်နေတယ်\nမင်းကိုသတိရနေတယ် အမြဲတမ်း\nနောက်တစ်ကြောင်း ရှိသေးတယ်"
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { if (it.number == 1) it.copy(lyricsMy = long) else it }) })
+        val m = model()
+        assertEquals(BurnFit(2, BurnLength.SHORT), m.lyricFit(), "9:16 default: two short lines")
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-lyric-fit").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-lyric-fit-lines-1").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        assertEquals(1, session.open!!.project.settings.lyricLines)
+        assertEquals(BurnFit(1, BurnLength.SHORT), m.lyricFit())
+        val overlays = assertNotNull(m.musicPreview()).graph.overlays
+        assertTrue(overlays.size > 1 && overlays.none { it.text.contains('\n') }, overlays.toString())
+        onNodeWithTag("mv-lyric-fit-length-LONG").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        assertEquals("LONG", session.open!!.project.settings.lyricLength)
     }
 
     /** 🆕-3: −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */

@@ -40,6 +40,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.recap.BigPlay
 import io.github.alalkipgen.autoflow.ui.recap.PlayCircle
 import io.github.alalkipgen.autoflow.ui.recap.PreviewTrack
+import io.github.alalkipgen.autoflow.ui.subtitles.BurnFitChips
 import io.github.alalkipgen.autoflow.ui.subtitles.BurnedCaption
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitlePlayer
 import io.github.alalkipgen.autoflow.ui.theme.AfType
@@ -64,8 +65,10 @@ import io.github.alalkipgen.autoflow.ui.theme.Tone
 internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
     val state by model.state.collectAsState()
     LaunchedEffect(model) { model.refresh() }
+    // P10-3: lines on screen × line length, saved in the project; the Export render uses the same fit.
+    var fit by remember(state.projectDir) { mutableStateOf(model.lyricFit()) }
     val preview = remember(state.projectDir, state.shots, state.accepted, state.durationMs, state.songFile, state.font,
-        state.lyricShots, state.syncedLines, state.timingOutdated) { model.musicPreview() } ?: return
+        state.lyricShots, state.syncedLines, state.timingOutdated, fit) { model.musicPreview() } ?: return
     val graph = preview.graph
     var hintOpen by rememberSaveable { mutableStateOf(false) }
     val title = tr(UiText.PROJECT_PAGE_PREVIEW)
@@ -148,6 +151,9 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
         Controls(bar, Modifier.padding(horizontal = 4.dp)) {
             GlassIconButton(AfIcons.Regular.CornersOut, tr(UiText.PREVIEW_FULLSCREEN), { fullscreen = true },
                 Modifier.testTag("mv-preview-fullscreen"), size = GlassShapes.IconButtonHeader)
+        }
+        Column(Modifier.fillMaxWidth().testTag("mv-lyric-fit"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BurnFitChips(fit, { model.setLyricFit(it); fit = model.lyricFit() }, "mv-lyric-fit", glass = true)
         }
         if (fullscreen) MvFullscreen(bar, aspect, picture) { fullscreen = false }
     }

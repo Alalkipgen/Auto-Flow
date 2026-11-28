@@ -19,7 +19,11 @@ import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
 import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.media.render.BatteryReader
+import io.github.alalkipgen.autoflow.media.render.BurnFit
+import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.ProjectRender
+import io.github.alalkipgen.autoflow.media.render.RenderPresets
+import io.github.alalkipgen.autoflow.ui.subtitles.maxChars
 import io.github.alalkipgen.autoflow.media.render.Quality
 import io.github.alalkipgen.autoflow.media.render.RenderJob
 import io.github.alalkipgen.autoflow.media.render.RenderGraph
@@ -171,6 +175,7 @@ class ExportModel(
     private val clipboard: io.github.alalkipgen.autoflow.platform.Clipboard? = null,
     private val builtInFonts: io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts? = null,
     frames: RecapFrames? = null,
+    private val config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig(),
 ) {
     /** The recap job and its Exact frames (D-42), the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
@@ -438,6 +443,7 @@ class ExportModel(
             outputName = joinPath(EXPORTS_DIR, name),
             title = "${open.project.name} · ${label(quality)}",
             timings = timings(),
+            fit = lyricFit(), maxChars = lyricFit().maxChars(config.subtitles),
         )
         val timeline = CoreJson.encodeToJsonElement(RenderGraph.serializer(), job.graph)
         (session.save(open.project.copy(timeline = timeline)) as? CoreResult.Err)?.let { return say(it.error.message) }
@@ -502,8 +508,29 @@ class ExportModel(
         if (isRecap(open.project)) return null
         val files = mutableMapOf<ArtifactId, String>()
         val graph = ProjectRender.graph(open.project, Quality.PREVIEW, session.songPath(),
-            { id -> videoFile(open, id)?.let { joinPath(open.dir, it) }?.also { files[id] = it } }, frames.font()?.family, timings())
+            { id -> videoFile(open, id)?.let { joinPath(open.dir, it) }?.also { files[id] = it } }, frames.font()?.family, timings(),
+            lyricFit(), lyricFit().maxChars(config.subtitles))
         return MusicPreview(graph, files, session.songPath()?.takeIf { fs.exists(it) })
+    }
+
+    /**
+     * P10-3: the Music Video lyric fit saved in the project settings — lines on screen (0 = [BurnFit.auto] for the
+     * ratio: landscape 1, else 2) and line length. Preview and Export use the same fit.
+     */
+    fun lyricFit(): BurnFit {
+        val s = session.open?.project?.settings ?: return BurnFit(2, BurnLength.SHORT)
+        val length = if (s.lyricLength == BurnLength.LONG.name) BurnLength.LONG else BurnLength.SHORT
+        if (s.lyricLines in 1..2) return BurnFit(s.lyricLines, length)
+        val out = RenderPresets.export(s.ratio)
+        return BurnFit.auto(out.width, out.height).copy(length = length)
+    }
+
+    /** Saves [fit] as the project's Music Video lyric fit (P10-3). */
+    fun setLyricFit(fit: BurnFit) {
+        val open = session.open ?: return
+        val settings = open.project.settings.copy(lyricLines = fit.lines.coerceIn(1, 2), lyricLength = fit.length.name)
+        if (settings == open.project.settings) return
+        (session.save(open.project.copy(settings = settings)) as? CoreResult.Err)?.let { say(it.error.message) }
     }
 
     /** The saved line timings when they still match the lyrics, else null (per-shot lyrics). */
