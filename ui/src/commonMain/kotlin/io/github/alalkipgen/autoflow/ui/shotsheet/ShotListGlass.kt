@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.BesideOrUnder
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
@@ -230,6 +231,7 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
             GlassButton(My.breakSyllables(tr(UiText.REGENERATE_ALL)), { confirming = true }, enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
         }
         SnapSwitch(state.snapToBeat) { if (!busy) model.setSnapToBeat(it) }
+        AddScenesCard(state, model, busy)
         val snapped by model.snapped.collectAsState()
         snapped?.let { SnapDoneCallout(it) }
     }
@@ -238,6 +240,33 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         val text = tr(UiText.STORYBOARD_REGENERATE_HINT, "version" to (state.versions.firstOrNull { it.current }?.label ?: tr(UiText.CURRENT_VERSION))) +
             if (downstream > 0) tr(UiText.STORYBOARD_DOWNSTREAM, "n" to downstream) else "."
         RegenerateAllDialog(text, onBack = { confirming = false }, onConfirm = { confirming = false; model.regenerateAll() })
+    }
+}
+
+/**
+ * P10-2 "✨ Add … scenes" (D-114): the project shows a language some shots have no scene in yet (one language → Both, or
+ * Burmese ↔ English). A confirm card with the shot count and one AI request per language; Add writes the scene texts only,
+ * Not now hides it until the missing set changes. Nothing runs before Add.
+ */
+@Composable
+private fun AddScenesCard(state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
+    val missing = state.missingScenes.filterValues { it > 0 }
+    var hidden by remember { mutableStateOf<Map<SceneLang, Int>?>(null) }
+    if (missing.isEmpty() || hidden == missing) return
+    val english = tr(UiText.SCENE_LANG_ENGLISH)
+    val burmese = tr(UiText.SCENE_LANG_BURMESE)
+    val lang = missing.keys.joinToString(" + ") { if (it == SceneLang.ENGLISH) english else burmese }
+    QuoteBox(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).testTag("sheet-add-scenes")) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AfText(My.breakSyllables(tr(UiText.SCENE_ADD_TITLE, "lang" to lang)), weight = FontWeight.Bold)
+            AfText(My.breakSyllables(tr(UiText.SCENE_ADD_HINT, "shots" to missing.values.max(), "requests" to missing.size)),
+                color = AutoFlowColors.Muted, type = AfType.Caption)
+            WrapRow {
+                GlassButton(My.breakSyllables(tr(UiText.SCENE_ADD)), { model.addScenes() }, Modifier.testTag("sheet-add-scenes-ok"),
+                    ButtonKind.Primary, enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
+                GlassButton(My.breakSyllables(tr(UiText.SCENE_NOT_NOW)), { hidden = missing }, Modifier.testTag("sheet-add-scenes-later"), small = true)
+            }
+        }
     }
 }
 

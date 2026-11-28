@@ -210,7 +210,7 @@ fun ShotSheetScreen(
                     ?.message(uiLanguage)?.let { SheetNotice(it) }
                 sbMessage?.let { SheetNotice(it) }
                 sbSnapped?.let { SnapDoneCallout(it) }
-                if (card != null) SheetStoryboard(card, storyboard, busy)
+                if (card != null) SheetStoryboard(card, sb, storyboard, busy)
                 else SheetNotice(tr(UiText.SHEET_NO_STORY_CARD))
             }
 

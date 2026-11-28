@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.storyboard
 
+import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.Project
@@ -38,6 +40,11 @@ data class StoryboardUiState(
     val versions: List<StoryVersion> = emptyList(),
     /** "Snap cuts to beat" (D-32). */
     val snapToBeat: Boolean = false,
+    /** P10-2 (D-114): the project's scene language (Burmese / English / Both) and the lyrics' own language (shown first). */
+    val sceneLang: SceneLang = SceneLang.BURMESE,
+    val lyricsLang: SceneLang = SceneLang.BURMESE,
+    /** Shots per shown language with no scene yet ("✨ Add … scenes"). */
+    val missingScenes: Map<SceneLang, Int> = emptyMap(),
 ) {
     val approvedCount: Int get() = cards.count { it.approved }
 }
@@ -120,6 +127,24 @@ class StoryboardModel(
         if (next == spec) StoryboardResult.Done else service.editSpec(number, next)
     }
 
+    /** P10-2 Shot sheet display toggle MY / EN / Both (no AI, nothing saved): which scenes a Both project shows. */
+    val sceneView = MutableStateFlow(SceneLang.BOTH)
+
+    /** P10-2 "✨ Re-sync": the out-of-date scene of shot [number] written again from the other one (one request). */
+    fun resync(number: Int): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Re-syncing shot #${number.toString().padStart(2, '0')}", UiNotice(UiText.SCENE_RESYNCING, "n" to number)) { resyncScene(number) }
+    }
+
+    /** P10-2 "✨ Add … scenes": every empty scene of the shown languages, one request per language. */
+    fun addScenes(): Boolean {
+        say(null)
+        val setting = current().sceneLang
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Adding scenes", UiNotice(UiText.SCENE_ADDING)) { addScenes(setting) }
+    }
+
     /** ↻ ပြန်ထုတ်မယ်: one AI request for shot [number]; [keepScene] keeps the Burmese scene. */
     fun regenerate(number: Int, keepScene: Boolean): Boolean {
         say(null)
@@ -164,7 +189,10 @@ class StoryboardModel(
             )
         }
         val versions = p.storyboards.mapIndexed { i, id -> StoryVersion(id, "v${i + 1}", id == p.currentStoryboard) }
-        return StoryboardUiState(p.name, cards, versions, snapToBeat = p.settings.snapToBeat)
+        val lyrics = session.readLyrics()
+        val scene = LyricsLanguage.sceneLang(p.settings.sceneLang, p.currentStoryboard != null, lyrics)
+        return StoryboardUiState(p.name, cards, versions, snapToBeat = p.settings.snapToBeat, sceneLang = scene,
+            lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene))
     }
 
     companion object {

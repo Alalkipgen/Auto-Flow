@@ -24,7 +24,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.collectAsState
+import io.github.alalkipgen.autoflow.core.model.SceneLang
+import io.github.alalkipgen.autoflow.core.model.SceneText
 import io.github.alalkipgen.autoflow.core.model.ShotSpec
+import io.github.alalkipgen.autoflow.ui.recap.RecapChip
+import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardUiState
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.AfTextField
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
@@ -69,12 +74,14 @@ internal fun StoryCard?.stepOutline(): Pair<Color?, androidx.compose.ui.unit.Dp>
  * card; Regenerate asks first in the New take dialog (🆕-5).
  */
 @Composable
-internal fun SheetStoryboard(card: StoryCard, model: StoryboardModel, busy: Boolean) {
+internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
     var editing by remember(card.number) { mutableStateOf(false) }
     var asking by remember(card.number) { mutableStateOf(false) }
+    val view by model.sceneView.collectAsState()
     val spec = card.spec
+    val langs = sceneOrder(state)
     if (editing && spec != null) {
-        SheetEditSpec(spec, onSave = { edited -> if (model.edit(card.number) { edited }) editing = false }, onBack = { editing = false })
+        SheetEditSpec(spec, langs, onSave = { edited -> if (model.edit(card.number) { edited }) editing = false }, onBack = { editing = false })
         return
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -86,7 +93,15 @@ internal fun SheetStoryboard(card: StoryCard, model: StoryboardModel, busy: Bool
     }
     if (spec == null) AfText(My.breakSyllables(tr(UiText.STORYBOARD_NO_SCENE)), color = AutoFlowColors.Muted)
     else {
-        AfText(My.breakSyllables(spec.sceneMy), size = 14.sp)
+        if (state.sceneLang == SceneLang.BOTH) SceneViewChips(view) { model.sceneView.value = it }
+        SheetScenes(spec, langs.filter { view == SceneLang.BOTH || state.sceneLang != SceneLang.BOTH || it == view })
+        spec.sceneOutOfDate?.takeIf { it in langs }?.let { stale ->
+            WrapRow(spacing = 6.dp) {
+                TonePill(AutoFlowColors.Stale, AfIcons.Fill.Warn, tr(UiText.SCENE_OUT_OF_DATE, "lang" to langName(stale)), Modifier.testTag("sheet-scene-out-of-date"))
+                GlassButton(My.breakSyllables(tr(UiText.SCENE_RESYNC)), { model.resync(card.number) }, Modifier.testTag("sheet-scene-resync"),
+                    enabled = !busy, small = true)
+            }
+        }
         val tags = listOf(AfIcons.Regular.VideoCamera to spec.cameraEn, AfIcons.Regular.Smiley to spec.moodEn).filter { it.second.isNotBlank() }
         if (tags.isNotEmpty()) WrapRow(spacing = 6.dp) { tags.forEach { (icon, text) -> TagPill(icon, text) } }
         WrapRow {
@@ -103,6 +118,39 @@ internal fun SheetStoryboard(card: StoryCard, model: StoryboardModel, busy: Bool
     if (asking && !busy) NewTakeDialog(card, onBack = { asking = false }) { keep ->
         asking = false
         model.regenerate(card.number, keepScene = keep)
+    }
+}
+
+/** P10-2: the shown scene languages, the lyrics' language first (Both = Burmese and English). */
+internal fun sceneOrder(state: StoryboardUiState): List<SceneLang> =
+    SceneText.shown(state.sceneLang).sortedBy { if (it == state.lyricsLang) 0 else 1 }
+
+@Composable
+private fun langName(lang: SceneLang): String = tr(if (lang == SceneLang.ENGLISH) UiText.SCENE_LANG_ENGLISH else UiText.SCENE_LANG_BURMESE)
+
+/**
+ * P10-2: the scenes in [langs] — the first 14 sp, the others muted 12.5 sp below; a language with no text yet is left
+ * out. When none of them has text (a one-language project whose scenes are in the other language) the saved scene shows.
+ */
+@Composable
+private fun SheetScenes(spec: ShotSpec, langs: List<SceneLang>) {
+    val texts = langs.map { it to SceneText.of(spec, it) }.filter { it.second.isNotBlank() }
+        .ifEmpty { listOf(SceneText.main(spec) to spec.sceneMy) }
+    texts.forEachIndexed { i, (lang, text) ->
+        val tag = "sheet-scene-" + if (lang == SceneLang.ENGLISH) "en" else "my"
+        if (i == 0) AfText(My.breakSyllables(text), Modifier.testTag(tag), size = 14.sp)
+        else AfText(My.breakSyllables(text), Modifier.testTag(tag), color = AutoFlowColors.Muted, size = 12.5.sp)
+    }
+}
+
+/** P10-2 display toggle MY / EN / Both (no AI, nothing saved). */
+@Composable
+private fun SceneViewChips(view: SceneLang, onPick: (SceneLang) -> Unit) {
+    WrapRow(Modifier.testTag("sheet-scene-view"), spacing = 6.dp) {
+        AfText(My.breakSyllables(tr(UiText.SCENE_VIEW)), color = AutoFlowColors.Muted, type = AfType.Micro, weight = FontWeight.Normal)
+        listOf(SceneLang.BURMESE to "MY", SceneLang.ENGLISH to "EN", SceneLang.BOTH to tr(UiText.SCENE_LANG_BOTH)).forEach { (lang, label) ->
+            RecapChip(label, view == lang, { onPick(lang) }, Modifier.testTag("sheet-scene-view-" + lang.name.lowercase()))
+        }
     }
 }
 
@@ -124,10 +172,17 @@ private fun TagPill(icon: ImageVector, text: String) {
  * `video-camera` · mood `smiley` · lighting `sun`); small Save primary `floppy-disk` · Back. Same fields and save as before.
  */
 @Composable
-private fun SheetEditSpec(spec: ShotSpec, onSave: (ShotSpec) -> Unit, onBack: () -> Unit) {
+private fun SheetEditSpec(spec: ShotSpec, langs: List<SceneLang>, onSave: (ShotSpec) -> Unit, onBack: () -> Unit) {
     var draft by remember(spec) { mutableStateOf(spec) }
     Column(Modifier.fillMaxWidth().testTag("sheet-story-form"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SheetField(null, tr(UiText.BURMESE_SCENE), draft.sceneMy, { draft = draft.copy(sceneMy = it) }, lines = 3)
+        // P10-2: one scene field per shown language (Both = both fields); saving marks an unchanged other scene out of date.
+        langs.forEach { lang ->
+            val english = lang == SceneLang.ENGLISH
+            Box(Modifier.testTag(if (english) "sheet-story-scene-en" else "sheet-story-scene-my")) {
+                SheetField(null, tr(if (english) UiText.ENGLISH_SCENE else UiText.BURMESE_SCENE), SceneText.of(draft, lang),
+                    { draft = SceneText.with(draft, lang, it) }, lines = 3)
+            }
+        }
         AfText(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_DETAILS)), size = 13.sp, bold = true)
         SheetField(AfIcons.Regular.User, tr(UiText.FIELD_SUBJECT), draft.subjectEn, { draft = draft.copy(subjectEn = it) })
         SheetField(AfIcons.Regular.PersonSimpleRun, tr(UiText.FIELD_ACTION), draft.actionEn, { draft = draft.copy(actionEn = it) })
@@ -137,7 +192,7 @@ private fun SheetEditSpec(spec: ShotSpec, onSave: (ShotSpec) -> Unit, onBack: ()
         SheetField(AfIcons.Regular.Sun, tr(UiText.FIELD_LIGHTING), draft.lightingEn, { draft = draft.copy(lightingEn = it) })
         WrapRow {
             GlassButton(My.breakSyllables(tr(UiText.SAVE)), { onSave(draft) }, Modifier.testTag("sheet-story-save"), ButtonKind.Primary,
-                enabled = draft.sceneMy.isNotBlank(), icon = AfIcons.Regular.FloppyDisk, small = true)
+                enabled = langs.any { SceneText.of(draft, it).isNotBlank() }, icon = AfIcons.Regular.FloppyDisk, small = true)
             GlassButton(My.breakSyllables(tr(UiText.BACK_PLAIN)), onBack, Modifier.testTag("sheet-story-form-back"), small = true)
         }
     }
