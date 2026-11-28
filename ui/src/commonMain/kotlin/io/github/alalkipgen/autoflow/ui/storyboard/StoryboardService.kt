@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.storyboard
 
+import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardBrief
@@ -69,7 +70,9 @@ class StoryboardService(private val session: ProjectSession, private val generat
         }
         coroutineContext.ensureActive()
         if (!isCurrent(origin)) return projectChanged
-        return timedAiStage(AiTimingStage.SAVE) { saveGeneration(project, shots, analysis, specs) }
+        // P10-1: the scene language used is kept, so a later regenerate writes the same language.
+        val settled = project.copy(settings = project.settings.copy(sceneLang = brief.sceneLang))
+        return timedAiStage(AiTimingStage.SAVE) { saveGeneration(settled, shots, analysis, specs) }
     }
 
     private fun saveGeneration(project: Project, shots: List<Shot>, analysis: AiResult.Ok<SongAnalysis>,
@@ -213,7 +216,8 @@ class StoryboardService(private val session: ProjectSession, private val generat
         is CoreResult.Err -> StoryboardResult.Failed(r.error.message)
     }
 
-    private fun brief(project: Project, lyrics: String) = StoryboardBrief(lyrics, project.settings, project.globalStyle, project.characters)
+    private fun brief(project: Project, lyrics: String) = StoryboardBrief(lyrics, project.settings, project.globalStyle, project.characters,
+        LyricsLanguage.sceneLang(project.settings.sceneLang, project.currentStoryboard != null, lyrics))
 
     private fun failed(r: AiResult<*>): StoryboardResult.Failed = StoryboardResult.Failed(
         when (r) {

@@ -78,7 +78,22 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricLength: String = "SHORT",
+    /**
+     * P10-1 (D-113): the language of the human-facing storyboard text (`sceneMy`, the analysis' `themeMy` …). Null = not
+     * chosen: Burmese once the project has a storyboard (old projects unchanged), else by the lyrics' language. Never
+     * written while null (D-78).
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sceneLang: SceneLang? = null,
 )
+
+/** The storyboard's scene language (P10-1, D-113). */
+@Serializable
+enum class SceneLang {
+    @SerialName("my") BURMESE,
+    @SerialName("en") ENGLISH,
+}
 
 /** Model-bound visual style. [hash] (`gs_…`) is derived from the other fields when the project is saved. */
 @Serializable

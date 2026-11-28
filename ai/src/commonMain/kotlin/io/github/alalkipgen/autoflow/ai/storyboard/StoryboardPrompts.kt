@@ -1,6 +1,8 @@
 package io.github.alalkipgen.autoflow.ai.storyboard
 
 import io.github.alalkipgen.autoflow.ai.JsonSchema
+import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.model.Section
 import io.github.alalkipgen.autoflow.core.model.Shot
 import io.github.alalkipgen.autoflow.core.model.StoryboardMode
@@ -13,11 +15,23 @@ import kotlinx.serialization.json.putJsonObject
 
 /** Prompts and structured-output schemas for the two storyboard stages (specs/prompt-compiler.md §1, spike S1). */
 object StoryboardPrompts {
-    /** S1 notes: ask for colloquial Burmese, and keep character tokens out of prose. */
+    /** S1 notes: ask for colloquial Burmese, and keep character tokens out of prose. Burmese scenes (the default). */
     const val SYSTEM = "You are a music-video director writing storyboards for AI video tools (Google Flow / Veo). " +
         "Fields ending in My are read by a Burmese user: write natural, colloquial Myanmar Unicode Burmese, the " +
         "everyday spoken register, not literary style. Fields ending in En are sent to image and video models: " +
-        "concise, concrete, visual English. Never put Burmese in En fields. Return only JSON that matches the schema."
+        "concise, concrete, visual English. Never put Burmese in En fields. Lyrics are never copied or translated: " +
+        "answer with lyric line numbers. Return only JSON that matches the schema."
+
+    /** English scenes (P10-1, D-113): `My` fields are the user's text in English. */
+    const val SYSTEM_ENGLISH = "You are a music-video director writing storyboards for AI video tools (Google Flow / Veo). " +
+        "Fields ending in My are read by the user: write natural, simple, everyday English. Fields ending in En are sent " +
+        "to image and video models: concise, concrete, visual English. Lyrics are never copied or translated: answer " +
+        "with lyric line numbers. Return only JSON that matches the schema."
+
+    /** The system prompt for the scene language. */
+    fun system(lang: SceneLang): String = if (lang == SceneLang.ENGLISH) SYSTEM_ENGLISH else SYSTEM
+
+    private fun language(lang: SceneLang) = if (lang == SceneLang.ENGLISH) "English" else "colloquial Burmese"
 
     val analysisSchema: JsonSchema = JsonSchema(
         obj(
@@ -28,7 +42,7 @@ object StoryboardPrompts {
                         put("type", "string")
                         putJsonArray("enum") { Section.entries.forEach { add(it.name) } }
                     },
-                    "startMs" to int(), "endMs" to int(), "lyricsMy" to str(),
+                    "startMs" to int(), "endMs" to int(), "lines" to arr(int()),
                 ),
             ),
             "motifsEn" to arr(str()), "paletteEn" to str(), "charactersMy" to arr(str()),
@@ -40,7 +54,7 @@ object StoryboardPrompts {
         obj(
             "shots" to arr(
                 obj(
-                    "shot" to int(), "sceneMy" to str(), "lyricsMy" to str(),
+                    "shot" to int(), "sceneMy" to str(), "lines" to arr(int()),
                     "subjectEn" to str(), "actionEn" to str(), "settingEn" to str(), "cameraEn" to str(),
                     "moodEn" to str(), "lightingEn" to str(), "characters" to arr(str()), "motifEn" to str(),
                     "transitionEn" to str(),
@@ -50,18 +64,24 @@ object StoryboardPrompts {
         ),
     )
 
+    /**
+     * The lyrics go as numbered lines ([LyricsLanguage.numbered]) and come back as line numbers (`lines`): the app puts
+     * the original lines into `lyricsMy`, in any language (P10-1, D-113).
+     */
     fun analysisPrompt(brief: StoryboardBrief): String = with(brief.settings) {
         // Lyrics are appended after trimIndent: their lines have no indent and would stop it from trimming.
         """
-        Analyse these Burmese song lyrics for a ${ratio.label} AI music video.
+        Analyse these song lyrics for a ${ratio.label} AI music video.
         Song length: ${timecode(durationMs)} ($durationMs ms). Shots are about ${clipMs / 1000} s each.
         STYLE
         Split the lyrics into sections (${Section.entries.joinToString { it.name }}) whose startMs/endMs run in order
-        from 0 to $durationMs; estimate the timings from the number of lines if needed.
-        motifsEn: 3 to 6 recurring visual motifs. paletteEn: one line. charactersMy: short Burmese descriptions of the
-        people in the story (empty for a pure performance or abstract video).
-        Lyrics:
-        """.trimIndent().replace("STYLE", styleLines(brief)) + "\n" + brief.lyricsMy.trim()
+        from 0 to $durationMs; estimate the timings from the number of lines if needed. lines: the numbers of the lyric
+        lines in each section.
+        themeMy, arcMy: LANGUAGE. motifsEn: 3 to 6 recurring visual motifs. paletteEn: one line. charactersMy: short
+        LANGUAGE descriptions of the people in the story (empty for a pure performance or abstract video).
+        Lyrics (numbered lines):
+        """.trimIndent().replace("STYLE", styleLines(brief)).replace("LANGUAGE", language(brief.sceneLang)) + "\n" +
+            LyricsLanguage.numbered(brief.lyricsMy)
     }
 
     /** [notes]: the user's own `sceneMy` per shot number, to keep when regenerating. */
@@ -84,8 +104,8 @@ object StoryboardPrompts {
             appendLine(list)
             appendLine(styleLines(brief))
             appendLine("Rules:")
-            appendLine("- shot is the number above. lyricsMy is the lyric sung during that shot (\"\" if instrumental).")
-            appendLine("- sceneMy: one or two colloquial Burmese sentences describing what we see.")
+            appendLine("- shot is the number above. lines: the numbers of the lyric lines sung during that shot ([] if instrumental).")
+            appendLine("- sceneMy: one or two ${language(brief.sceneLang)} sentences describing what we see.")
             appendLine("- subjectEn, actionEn, settingEn, cameraEn, moodEn, lightingEn: short English phrases for a video model.")
             appendLine("- motifEn: one motif from the analysis or \"\". transitionEn: cut, dissolve, match cut, whip pan…")
             appendLine("- $characters")
@@ -94,6 +114,8 @@ object StoryboardPrompts {
                 appendLine("The director already wrote these scenes. Keep their sceneMy and meaning, and write En fields that match:")
                 appendLine(noteLines)
             }
+            appendLine("Lyrics (numbered lines):")
+            appendLine(LyricsLanguage.numbered(brief.lyricsMy))
             appendLine("Analysis:")
             append(analysisJson)
         }

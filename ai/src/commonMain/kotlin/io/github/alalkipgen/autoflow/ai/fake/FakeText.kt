@@ -20,7 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Offline [TextProvider]: builds JSON that satisfies the given schema, deterministic from a hash of the inputs.
  * Keys ending in `My` get Burmese text and keys ending in `En` get English; `shot` counts 1..n inside arrays,
- * `startMs`/`endMs` are consecutive 10 s spans, and `characters` arrays are empty unless the schema requires items.
+ * `lines` (lyric line numbers) count 1..n, `startMs`/`endMs` are consecutive 10 s spans, and `characters` arrays are empty unless the schema requires items.
  * [failFirst] calls return `Failed("http_503")` to exercise error UI.
  */
 class FakeTextProvider(
@@ -68,6 +68,7 @@ internal class SchemaFaker(private val random: Random) {
             "integer", "number" -> JsonPrimitive(
                 when (key) {
                     "shot" -> index + 1L
+                    "lines" -> index + 1L
                     "startMs" -> index * 10_000L
                     "endMs" -> (index + 1) * 10_000L
                     else -> random.nextLong(0, 100)

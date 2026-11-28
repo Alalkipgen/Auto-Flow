@@ -5,6 +5,8 @@ import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardGenerator
+import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardPrompts
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.Mode
@@ -73,6 +75,32 @@ class StoryboardServiceTest {
             assertFalse(Stale.spec(p, shot, session.lookup()))
         }
         assertEquals(p, (store.open(dir) as CoreResult.Ok).value, "saved to disk")
+    }
+
+    /** P10-1 (D-113): English lyrics → English scenes asked for, the original lines as captions, the language kept. */
+    @Test
+    fun englishLyricsKeepTheirLinesAndTheSceneLanguageIsSaved() = runTest {
+        val systems = mutableListOf<String?>()
+        val fake = FakeTextProvider()
+        val recording = object : TextProvider {
+            override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+                systems += system
+                return fake.json(prompt, schema, system)
+            }
+        }
+        val englishService = StoryboardService(session, StoryboardGenerator(recording))
+        open()
+        val lines = listOf("Rain falls on the city", "I still remember you", "So I sing")
+        session.writeLyrics(lines.joinToString("\n"))
+        assertEquals(StoryboardResult.Done, englishService.generateAll())
+        assertEquals(SceneLang.ENGLISH, project.settings.sceneLang, "the language used is saved for later regenerates")
+        assertTrue(systems.all { it == StoryboardPrompts.SYSTEM_ENGLISH })
+        val captions = project.shots.flatMap { it.lyricsMy.split('\n') }.filter { it.isNotEmpty() }
+        assertTrue(captions.isNotEmpty() && captions.all { it in lines }, captions.toString())
+        assertTrue(project.shots.none { s -> s.lyricsMy.any { it in '\u1000'..'\u109F' } }, "English captions only")
+        systems.clear()
+        assertEquals(StoryboardResult.Done, englishService.regenerateShot(1))
+        assertTrue(systems.isNotEmpty() && systems.all { it == StoryboardPrompts.SYSTEM_ENGLISH }, "a regenerate keeps English")
     }
 
     @Test

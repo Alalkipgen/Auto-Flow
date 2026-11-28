@@ -84,8 +84,9 @@ class StoryboardGeneratorTest {
     fun promptsCarryTheBriefTimingsCharactersAndNotes() = runTest {
         val withHero = brief.copy(characters = listOf(Character("HERO", nameMy = "ကို", descriptionEn = "young man, 25")))
         val a = StoryboardPrompts.analysisPrompt(withHero)
-        assertTrue(a.startsWith("Analyse these Burmese song lyrics for a 9:16"))
-        assertTrue(a.endsWith("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်"))
+        assertTrue(a.startsWith("Analyse these song lyrics for a 9:16"), "language-neutral (P10-1)")
+        assertTrue(a.endsWith("Lyrics (numbered lines):\n1: မိုးတွေရွာနေတယ်\n2: မင်းကိုသတိရတယ်"))
+        assertTrue("colloquial Burmese descriptions of the" in a)
         assertTrue("Song style: ballad." in a)
         assertFalse(a.lines().any { it.startsWith(" ") }, "template is not indented")
 
@@ -95,5 +96,53 @@ class StoryboardGeneratorTest {
         assertTrue("shot 2: ကော်ဖီဆိုင်ထဲမှာ" in b)
         assertTrue("no named characters" in StoryboardPrompts.storyboardPrompt(brief, "{}", shots, emptyMap()))
         assertEquals("1:04.5", StoryboardPrompts.timecode(64_500))
+        assertTrue("lines: the numbers of the lyric lines" in b && "1: မိုးတွေရွာနေတယ်" in b)
+        assertTrue("one or two colloquial Burmese sentences" in b)
+    }
+
+    /** P10-1 (D-113): English lyrics → English scenes and the original English lines as each shot's lyrics. */
+    @Test
+    fun englishLyricsComeBackAsTheOriginalLinesByNumber() = runTest {
+        val english = StoryboardBrief("Rain falls on the city\n\n  I still remember you  \nSo I sing", ProjectSettings(durationMs = 24_000),
+            sceneLang = io.github.alalkipgen.autoflow.core.model.SceneLang.ENGLISH)
+        val analysisJson = """{"themeMy":"loss","arcMy":"a","sections":[{"type":"VERSE","startMs":0,"endMs":16000,"lines":[1,2]},
+            {"type":"CHORUS","startMs":16000,"endMs":24000,"lines":[3],"lyricsMy":"မိုးတွေ"}],"motifsEn":[],"paletteEn":"","charactersMy":[]}"""
+        fun shot(n: Int, lines: String) = """{"shot":$n,"sceneMy":"She walks","lines":$lines,"lyricsMy":"မိုးတွေရွာနေတယ်","subjectEn":"a woman",
+            "actionEn":"walks","settingEn":"street","cameraEn":"wide","moodEn":"sad","lightingEn":"blue","characters":[],"motifEn":"","transitionEn":"cut"}"""
+        val text = RecordingText(analysisJson, """{"shots":[${shot(1, "[2,1,1]")},${shot(2, "[9]")},${shot(3, "[3]")}]}""")
+        val gen = StoryboardGenerator(text)
+        val analysis = assertIs<AiResult.Ok<SongAnalysis>>(gen.analyze(english)).value
+        assertEquals(listOf("Rain falls on the city\nI still remember you", "So I sing"), analysis.sections.map { it.lyricsMy },
+            "the model's own lyricsMy is never used")
+        val specs = assertIs<AiResult.Ok<List<io.github.alalkipgen.autoflow.core.model.ShotSpec>>>(gen.storyboard(english, analysis, shots)).value
+        assertEquals(listOf("Rain falls on the city\nI still remember you", "", "So I sing"), specs.map { it.lyricsMy })
+        assertTrue(specs.none { s -> s.lyricsMy.any { it in '\u1000'..'\u109F' } }, "English lyrics → English captions only")
+        assertEquals(StoryboardPrompts.SYSTEM_ENGLISH, text.systems.first())
+        assertTrue("Analyse these song lyrics" in text.prompts.first() && "Burmese" !in text.prompts.first())
+        assertTrue("one or two English sentences" in text.prompts[1])
+    }
+
+    /** Burmese lyrics come back byte-identical, whatever the model would have written. */
+    @Test
+    fun burmeseLyricsStayByteIdentical() = runTest {
+        val lyrics = "မိုးတွေ ရွာနေတယ်\nမင်းကို သတိရတယ် ။"
+        val b = brief.copy(lyricsMy = lyrics)
+        val specs = assertIs<AiResult.Ok<List<io.github.alalkipgen.autoflow.core.model.ShotSpec>>>(
+            StoryboardGenerator(FakeTextProvider()).storyboard(b, SongAnalysis(), shots)).value
+        val lines = lyrics.lines()
+        assertTrue(specs.all { s -> s.lyricsMy.isEmpty() || s.lyricsMy.split('\n').all { it in lines } }, specs.map { it.lyricsMy }.toString())
+        assertTrue(specs.any { it.lyricsMy == lines[0] })
+    }
+}
+
+/** Answers each call with the next reply and records prompts and system prompts. */
+private class RecordingText(vararg replies: String) : TextProvider {
+    private val queue = ArrayDeque(replies.toList())
+    val prompts = mutableListOf<String>()
+    val systems = mutableListOf<String?>()
+
+    override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+        prompts += prompt; systems += system
+        return AiResult.Ok(Json.parseToJsonElement(queue.removeFirst()))
     }
 }

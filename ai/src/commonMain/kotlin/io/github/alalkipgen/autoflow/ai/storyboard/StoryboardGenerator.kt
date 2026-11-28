@@ -10,7 +10,12 @@ import io.github.alalkipgen.autoflow.core.model.ProjectSettings
 import io.github.alalkipgen.autoflow.core.model.Shot
 import io.github.alalkipgen.autoflow.core.model.ShotSpec
 import io.github.alalkipgen.autoflow.core.model.SongAnalysis
+import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -21,6 +26,8 @@ data class StoryboardBrief(
     val settings: ProjectSettings,
     val globalStyle: GlobalStyle = GlobalStyle(),
     val characters: List<Character> = emptyList(),
+    /** The language of the `My` fields (P10-1, D-113); the lyrics stay as written whatever it is. */
+    val sceneLang: SceneLang = SceneLang.BURMESE,
 )
 
 /**
@@ -30,8 +37,9 @@ data class StoryboardBrief(
  */
 class StoryboardGenerator(private val text: TextProvider) {
     suspend fun analyze(brief: StoryboardBrief): AiResult<SongAnalysis> =
-        call(StoryboardPrompts.analysisPrompt(brief), StoryboardPrompts.analysisSchema) { json ->
-            val a = lenient.decodeFromJsonElement(SongAnalysis.serializer(), json)
+        call(StoryboardPrompts.analysisPrompt(brief), StoryboardPrompts.analysisSchema, brief) { json ->
+            val sections = (json as JsonObject)["sections"]?.jsonArray?.map { withLyrics(it, brief.lyricsMy) }
+            val a = lenient.decodeFromJsonElement(SongAnalysis.serializer(), if (sections == null) json else JsonObject(json + ("sections" to JsonArray(sections))))
             val end = brief.settings.durationMs
             // Timings are estimates: keep sections inside the song, in order.
             a.copy(
@@ -50,10 +58,10 @@ class StoryboardGenerator(private val text: TextProvider) {
     ): AiResult<List<ShotSpec>> {
         val analysisJson = lenient.encodeToString(SongAnalysis.serializer(), analysis)
         val prompt = StoryboardPrompts.storyboardPrompt(brief, analysisJson, shots, notes)
-        return call(prompt, StoryboardPrompts.storyboardSchema(shots.size)) { json ->
+        return call(prompt, StoryboardPrompts.storyboardSchema(shots.size), brief) { json ->
             val items = (json as JsonObject)["shots"]?.jsonArray ?: error("missing \"shots\"")
             require(items.size == shots.size) { "expected ${shots.size} shots, got ${items.size}" }
-            val specs = items.map { lenient.decodeFromJsonElement(ShotSpec.serializer(), it) }
+            val specs = items.map { lenient.decodeFromJsonElement(ShotSpec.serializer(), withLyrics(it, brief.lyricsMy)) }
             val byNumber = specs.associateBy { it.shot }
             // Use the model's numbering when it is exactly the asked set; otherwise trust the order we asked for.
             val numbered = byNumber.size == shots.size && byNumber.keys == shots.map { it.number }.toSet()
@@ -61,11 +69,21 @@ class StoryboardGenerator(private val text: TextProvider) {
         }
     }
 
-    private suspend fun <T> call(prompt: String, schema: JsonSchema, decode: (JsonElement) -> T): AiResult<T> {
+    /**
+     * The model's `lines` (lyric line numbers) → `lyricsMy` = those original lines (P10-1, D-113). A `lyricsMy` the
+     * model wrote itself is never used: without `lines` the lyric stays empty.
+     */
+    private fun withLyrics(item: JsonElement, lyrics: String): JsonElement {
+        val obj = item as? JsonObject ?: return item
+        val numbers = (obj["lines"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }
+        return JsonObject(obj - "lines" - "lyricsMy" + ("lyricsMy" to JsonPrimitive(LyricsLanguage.text(lyrics, numbers))))
+    }
+
+    private suspend fun <T> call(prompt: String, schema: JsonSchema, brief: StoryboardBrief, decode: (JsonElement) -> T): AiResult<T> {
         var p = prompt
         var usage: Usage? = null
         repeat(2) { attempt ->
-            when (val r = text.json(p, schema, StoryboardPrompts.SYSTEM)) {
+            when (val r = text.json(p, schema, StoryboardPrompts.system(brief.sceneLang))) {
                 is AiResult.Ok -> {
                     usage = r.usage
                     val problem = try {

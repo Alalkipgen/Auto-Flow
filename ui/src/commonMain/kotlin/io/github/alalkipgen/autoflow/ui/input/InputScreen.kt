@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.input
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,8 @@ import kotlinx.coroutines.launch
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.model.Character
 import io.github.alalkipgen.autoflow.core.model.Ratio
+import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.model.StoryboardMode
 import io.github.alalkipgen.autoflow.core.workflow.ShotSplitter
 import io.github.alalkipgen.autoflow.ui.icons.AfIcon
@@ -222,6 +225,16 @@ internal fun VideoCard(state: InputUiState, model: InputModel, locked: Boolean) 
         }
         OptionGroup(tr(UiText.STORYBOARD_MODE)) {
             ChipRow(StoryboardMode.entries, { storyboardModeLabel(it, language) }, { it == s.storyboardMode }, model::setMode, locked)
+        }
+        // P10-1 (D-113): preselected by the lyrics' language until chosen; the lyrics themselves are never changed.
+        val scene = LyricsLanguage.sceneLang(s.sceneLang, state.hasStoryboard, state.lyrics)
+        val names = mapOf(SceneLang.BURMESE to tr(UiText.SCENE_LANG_BURMESE), SceneLang.ENGLISH to tr(UiText.SCENE_LANG_ENGLISH))
+        OptionGroup(tr(UiText.SCENE_LANGUAGE)) {
+            Box(Modifier.testTag("input-scene-lang")) {
+                ChipRow(SceneLang.entries, { names.getValue(it) },
+                    { it == scene }, model::setSceneLang, locked)
+            }
+            AfText(My.breakSyllables(tr(UiText.SCENE_LANG_HINT)), muted = true, size = 12.sp)
         }
     }
 }

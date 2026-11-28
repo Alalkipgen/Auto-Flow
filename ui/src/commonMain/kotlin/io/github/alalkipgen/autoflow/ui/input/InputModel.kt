@@ -8,6 +8,7 @@ import io.github.alalkipgen.autoflow.core.model.Project
 import io.github.alalkipgen.autoflow.core.prompt.CharacterBible
 import io.github.alalkipgen.autoflow.core.model.ProjectSettings
 import io.github.alalkipgen.autoflow.core.model.Ratio
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.model.StoryboardMode
 import io.github.alalkipgen.autoflow.core.workflow.Blocker
 import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
@@ -117,6 +118,8 @@ class InputModel(
     fun setRatio(ratio: Ratio) = chip { it.copy(ratio = ratio) }
     fun setClipMs(ms: Long) = chip { it.copy(clipMs = ms) }
     fun setMode(mode: StoryboardMode) = chip { it.copy(storyboardMode = mode) }
+    /** P10-1: the scene language of the next generate (the lyrics are never changed). */
+    fun setSceneLang(lang: SceneLang) = chip { it.copy(sceneLang = lang) }
     fun pickVideoStyle(style: String) = chip { it.copy(videoStyle = style) }
 
     /** Character Bible: a new row with a free token (CHAR1, CHAR2…) for the owner to rename. */
