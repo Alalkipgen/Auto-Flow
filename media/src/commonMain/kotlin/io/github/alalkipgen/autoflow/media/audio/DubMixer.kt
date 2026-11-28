@@ -12,6 +12,20 @@ import io.github.alalkipgen.autoflow.media.render.SubtitleBurn
  */
 data class DubCue(val file: String, val atMs: Long, val leadMs: Long, val maxMs: Long, val speed: Double = 1.0)
 
+/**
+ * Background music in a dub export (D-110): [file] looped to the video's length (`-stream_loop -1`, no memory buffer) at
+ * [volume] with Movie Recap's fades; [underVoice] = its level while the voice speaks (null = no ducking).
+ */
+data class DubBgm(val file: String, val volume: Double, val underVoice: Double? = null)
+
+/**
+ * The sound of a dub export (D-83, D-110): the original at [originalVolume] (0 = Mute) — or, with [betweenVolume], at
+ * [originalVolume] only in the voice [spans] and [betweenVolume] between them, with [rampMs] fades — under the voice,
+ * and the [music]. The spans are `DubDuck.merge`d already.
+ */
+data class DubSound(val originalVolume: Double, val betweenVolume: Double? = null,
+    val spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan> = emptyList(), val rampMs: Long = 300, val music: DubBgm? = null)
+
 /** The voice track as queue tasks: the stems, then the voice that mixes them (run in this order). */
 data class DubVoicePlan(val stems: List<MediaTaskJob>, val voice: MediaTaskJob) {
     val tasks: List<MediaTaskJob> get() = stems + voice
@@ -71,18 +85,63 @@ object DubMixer {
      * picture copied, as above. Subtitles only make the same command as before.
      */
     fun exportArgs(video: String, voice: String, totalMs: Long, originalVolume: Double, hasSound: Boolean, outExt: String, bitrate: String,
+        picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20): List<String> =
+        exportArgs(video, voice, totalMs, DubSound(originalVolume), hasSound, outExt, bitrate, picture, x264Preset, crf)
+
+    /**
+     * The export with its [sound] (D-110): the original constant or ducked in the voice spans (`volume` with a timeline
+     * expression, `eval=frame`), the voice, and the background music (its own input after the watermark's, looped by the
+     * demuxer, trimmed to the video, ducked the same way, faded in and out), mixed without normalising. Without
+     * ducking or music this is the command of before.
+     */
+    fun exportArgs(video: String, voice: String, totalMs: Long, sound: DubSound, hasSound: Boolean, outExt: String, bitrate: String,
         picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20): List<String> {
-        val sound = if (hasSound && originalVolume > 0)
-            "[0:a]$FORMAT,volume=${num(originalVolume)}[orig];[1:a]$FORMAT[dub];[orig][dub]amix=inputs=2:duration=longest:normalize=0[aout]"
-            else "[1:a]$FORMAT[aout]"
+        val musicInput = 2 + (if (picture.mark != null) 1 else 0)
+        val chains = mutableListOf<String>()
+        val mixed = mutableListOf<String>()
+        if (hasSound && (sound.originalVolume > 0 || (sound.betweenVolume ?: 0.0) > 0)) {
+            val level = sound.betweenVolume?.let { envelope(sound.spans, sound.originalVolume, it, sound.rampMs) }
+            chains += "[0:a]$FORMAT,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(sound.originalVolume)}"}[orig]"
+            mixed += "[orig]"
+        }
+        chains += "[1:a]$FORMAT[dub]"
+        mixed += "[dub]"
+        sound.music?.let { m ->
+            val level = m.underVoice?.let { envelope(sound.spans, it, m.volume, sound.rampMs) }
+            val fade = minOf(AudioFilters.BGM_FADE_MS, totalMs / 3)
+            val fades = if (fade > 0) ",afade=t=in:st=0:d=${sec(fade)},afade=t=out:st=${sec(totalMs - fade)}:d=${sec(fade)}" else ""
+            chains += "[$musicInput:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS," +
+                "${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(m.volume)}"}$fades[bgm]"
+            mixed += "[bgm]"
+        }
+        val audio = if (mixed.size == 1) "[1:a]$FORMAT[aout]"
+            else (chains + "${mixed.joinToString("")}amix=inputs=${mixed.size}:duration=longest:normalize=0[aout]").joinToString(";")
         val drawn = picture.drawn
         val pictureArgs = if (!drawn) listOf("-map", "0:v:0", "-c:v", "copy")
             else listOf("-map", "[vout]", "-c:v", "libx264", "-preset", x264Preset, "-crf", crf.toString(), "-pix_fmt", "yuv420p")
-        val graph = if (!drawn) sound else "${picture.chain()};$sound"
+        val graph = if (!drawn) audio else "${picture.chain()};$audio"
         val container = if (!drawn && outExt == "mkv") listOf("-f", "matroska") else listOf("-movflags", "+faststart", "-f", "mp4")
         val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty()
-        return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-i", voice) + mark + listOf("-filter_complex", graph) + pictureArgs +
+        val music = sound.music?.let { listOf("-stream_loop", "-1", "-i", it.file) }.orEmpty()
+        return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-i", voice) + mark + music + listOf("-filter_complex", graph) + pictureArgs +
             listOf("-map", "[aout]", "-c:a", "aac", "-b:a", bitrate, "-t", sec(totalMs)) + container + MediaTaskJob.PART
+    }
+
+    /**
+     * The level over time as an FFmpeg expression of `t` (seconds), the same curve as `DubDuck.level`: [between] minus
+     * (between − [under]) × the depth, where each span adds `clip(min((t−(start−ramp))/ramp, ((end+ramp)−t)/ramp), 0, 1)`
+     * (the spans are merged, so their ramps never overlap; the sum is capped at 1). No spans = [between].
+     */
+    fun envelope(spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>, under: Double, between: Double, rampMs: Long): String {
+        if (spans.isEmpty()) return num(between)
+        val ramp = io.github.alalkipgen.autoflow.core.dubbing.DubDuck.ramp(rampMs)
+        val r = sec(ramp)
+        val terms = spans.joinToString("+") { s ->
+            val a = s.startMs - ramp
+            val from = if (a < 0) "t+${sec(-a)}" else "t-${sec(a)}"
+            "clip(min(($from)/$r,(${sec(s.endMs + ramp)}-t)/$r),0,1)"
+        }
+        return "${num(between)}-${num(between - under)}*min(1,$terms)"
     }
 
     /** A short name for [args] (16 hex of their SHA-256): the same task, the same name. */

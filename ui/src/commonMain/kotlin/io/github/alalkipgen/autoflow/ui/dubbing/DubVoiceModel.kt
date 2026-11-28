@@ -86,7 +86,9 @@ class DubVoiceModel(
     val lowerVolume: Double get() = config.dubbing.originalVolume
 
     fun setOriginal(mode: String) = change {
-        it.copy(original = if (mode == DubOriginal.MUTE) DubOriginal(DubOriginal.MUTE, 0.0) else DubOriginal(DubOriginal.LOWER, config.dubbing.originalVolume))
+        // D-110: the Sound card's "Louder between lines" is kept across Mute and back.
+        it.copy(original = if (mode == DubOriginal.MUTE) DubOriginal(DubOriginal.MUTE, 0.0, it.original.duck)
+            else DubOriginal(DubOriginal.LOWER, config.dubbing.originalVolume, it.original.duck))
     }
 
     fun defaultLock(): VoiceLock? = models.firstOrNull()?.let { VoiceLock("gemini", it, "Charon", "my") }

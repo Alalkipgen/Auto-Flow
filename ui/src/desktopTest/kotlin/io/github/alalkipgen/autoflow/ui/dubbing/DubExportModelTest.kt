@@ -320,6 +320,79 @@ class DubExportModelTest {
     }
 
     /**
+     * D-110: the original can come back up between lines, and background music (a file or the Library's) is copied into the
+     * project, looped under the dub and lowered while the voice speaks — the preview follows the same spans as the export.
+     */
+    @Test fun soundDucksTheOriginalAndAddsMusicFromAFileOrTheLibrary() {
+        val f = Fixture()
+        val hex = io.github.alalkipgen.autoflow.core.hash.Sha256::hex
+        val open = { f.session.open }
+        // the takes are 1 500 ms from each line: c1 1 000 → 2 500, c2 4 000 → 5 500 (1 500 ms apart: two spans)
+        assertEquals(emptyList(), f.model.previewSpans(open(), f.doc), "nothing ducks yet")
+        assertEquals(0.15f, f.model.previewOriginalAt(open(), emptyList(), 3_200))
+        f.model.setOriginalDuck(true)
+        assertTrue(f.session.open!!.project.dubbing!!.original.duck)
+        val spans = f.model.previewSpans(open(), f.doc)
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(1_000, 2_500), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(4_000, 5_500)), spans)
+        assertEquals(1f, f.model.previewOriginalAt(open(), spans, 3_200), "between lines: back up")
+        assertEquals(0.15f, f.model.previewOriginalAt(open(), spans, 1_500), 1e-6f, "under the voice: 15 %")
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        assertTrue("volume='1-0.85*min(1,clip(min((t-0.700)/0.300,(2.800-t)/0.300),0,1)+clip(min((t-3.700)/0.300,(5.800-t)/0.300),0,1))':eval=frame[orig]" in f.graph(2), f.graph(2))
+        assertEquals(2, f.args(2).count { it == "-i" }, "no music input yet")
+        f.queue.done(2)
+
+        // Add music… copies the chosen file under a name made from its bytes, at Medium, lowered under the voice.
+        val tune = byteArrayOf(5, 6, 7)
+        f.fs.createDirectories("/pick"); f.fs.writeDurably("/pick/Calm Tune.MP3", tune)
+        f.picker.files = listOf("/pick/Calm Tune.MP3")
+        f.model.importMusic()
+        assertTrue(f.model.state.value.soundOk, "${f.model.state.value.soundNotice}")
+        val music = f.model.music()!!
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubMusic("library/music-${hex(tune).take(12)}.mp3", "Calm Tune.MP3", 0.18, true), music)
+        assertContentEquals(tune, f.fs.read("${f.dir}/${music.file}"))
+        assertEquals("${f.dir}/${music.file}", f.model.previewMusicFile(open()))
+        assertEquals(0.18f, f.model.previewMusicAt(open(), spans, 3_200), 1e-6f)
+        assertEquals(0.063f, f.model.previewMusicAt(open(), spans, 1_500), 1e-6f)
+        f.model.setMusicVolume(0.3)
+        f.model.start(f.doc); f.queue.done(3); f.queue.done(4)
+        val args = f.args(5)
+        assertEquals(listOf("-stream_loop", "-1", "-i", music.file), args.subList(args.indexOf("-filter_complex") - 4, args.indexOf("-filter_complex")))
+        assertTrue("[2:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=duration=65.000,asetpts=PTS-STARTPTS,volume='0.3-0.195*min(1," in f.graph(5), f.graph(5))
+        assertTrue(f.graph(5).endsWith("[orig][dub][bgm]amix=inputs=3:duration=longest:normalize=0[aout]"))
+        assertNotEquals(f.queue.task(2).output, f.queue.task(5).output, "music makes another video")
+        f.queue.done(5)
+        // Not lowered under the voice, the original kept at 15 % throughout: constant levels.
+        f.model.setMusicDuck(false); f.model.setOriginalDuck(false)
+        assertEquals(emptyList(), f.model.previewSpans(open(), f.doc))
+        assertEquals(0.3f, f.model.previewMusicAt(open(), emptyList(), 1_500), 1e-6f)
+        f.model.start(f.doc); f.queue.done(6); f.queue.done(7)
+        assertTrue("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.15[orig]" in f.graph(8) && ",volume=0.3,afade=t=in:st=0:d=1.500," in f.graph(8), f.graph(8))
+        f.queue.done(8)
+
+        // From the Library: its file is copied in (the name it has there), keeping the volume and ducking chosen.
+        f.fs.createDirectories("/app/library/files"); f.fs.writeDurably("/app/library/files/m1.m4a", byteArrayOf(8, 8))
+        f.libraryStore.save(f.libraryStore.load().copy(music = listOf(io.github.alalkipgen.autoflow.core.library.MusicItem("m1", "Rain", "files/m1.m4a", 30_000))))
+        f.library.refresh()
+        assertEquals(listOf("m1"), f.model.libraryMusic().map { it.id })
+        f.model.useLibraryMusic("m1")
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubMusic("library/music-${hex(byteArrayOf(8, 8)).take(12)}.m4a", "Rain", 0.3, false), f.model.music())
+        // The file is gone: the export says so instead of failing in FFmpeg.
+        f.session.update(f.dir, f.session.open!!.project.id) { p -> p.copy(dubbing = p.dubbing!!.copy(music = p.dubbing!!.music!!.copy(file = "library/music-gone.m4a"))) }
+        assertNull(f.model.previewMusicFile(open()))
+        assertNull(f.model.start(f.doc))
+        assertEquals(UiText.DUB_MUSIC_MISSING, f.model.state.value.notice?.key)
+        f.model.removeMusic()
+        assertNull(f.model.music())
+        assertNull(f.model.state.value.soundNotice)
+        // Mute: the original is silent in the preview whatever the ducking.
+        f.session.update(f.dir, f.session.open!!.project.id) { p -> p.copy(dubbing = p.dubbing!!.copy(original = DubOriginal(DubOriginal.MUTE, 0.0, duck = true))) }
+        assertEquals(0f, f.model.previewOriginalAt(open(), spans, 3_200))
+        f.picker.unsupported = true
+        f.model.importMusic()
+        assertEquals(UiText.CHOOSE_FILES_UNAVAILABLE, f.model.state.value.soundNotice?.key)
+    }
+
+    /**
      * D-106: the caption style is saved in the project, the preview shows the overlays the burn writes, and each look /
      * size is its own video; the default keeps the boxed white Medium and its old name.
      */

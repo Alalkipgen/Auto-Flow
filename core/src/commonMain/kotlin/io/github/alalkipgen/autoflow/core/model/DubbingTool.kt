@@ -23,10 +23,19 @@ data class DubApproval(val hash: String, val at: Long)
 @SerialName("DubTake")
 data class DubTake(val au: ArtifactId, val key: String, val ms: Long, val leadMs: Long = 0)
 
-/** Original sound under the dub (D-83): [LOWER] to [volume] (music and effects stay) or [MUTE] (everything goes). */
+/**
+ * Original sound under the dub (D-83): [LOWER] to [volume] (music and effects stay) or [MUTE] (everything goes). [duck]
+ * (D-110, Lower only): [volume] only while the Burmese voice speaks, back up to `dubbing.betweenVolume` between lines.
+ */
 @Serializable
 @SerialName("DubOriginal")
-data class DubOriginal(val mode: String = LOWER, val volume: Double = 0.15) {
+data class DubOriginal(
+    val mode: String = LOWER,
+    val volume: Double = 0.15,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val duck: Boolean = false,
+) {
     companion object {
         const val LOWER = "lower"
         const val MUTE = "mute"
@@ -72,14 +81,23 @@ data class DubWatermark(
 )
 
 /**
+ * Background music under the dub (D-110): the audio [file] (project-relative, `library/music-<hash>.<ext>`, chosen or
+ * taken from the Library; [name] = the name it had), looped to the video's length at [volume] with Movie Recap's fades,
+ * and lowered to `DubDuck.MUSIC_UNDER_VOICE` of it while the Burmese voice speaks when [duck].
+ */
+@Serializable
+@SerialName("DubMusic")
+data class DubMusic(val file: String, val name: String = "", val volume: Double = 0.18, val duck: Boolean = true)
+
+/**
  * `project.dubbing` of a [Mode.DUBBING] project (specs/dubbing.md §3, D-83). The video and the current `st` version live
  * in `project.subtitles` as in a Subtitles project (D-88), so Video / Translate reuse the Subtitles screens; the
  * spoken lines (`spokenMy`) live on the `st` cues. [takes]: cue id → its [DubTake] (D-2). [captionStyle]: how the burned
  * Burmese subtitles look (D-106, Movie Recap's [CaptionStyle]; the default = the boxed white Medium of before, and a
  * project that keeps it writes nothing new). [masks]: the blur / colour boxes over the video's own subtitles, logos and
  * other things (D-107), blurred at [blurStrength]; [captionsOnBox] = the Burmese subtitles sit on the lowest box in the
- * lower half (the old subtitles' band). [watermark]: the image on every frame (D-108), null = none. None of these is
- * written while it keeps its default.
+ * lower half (the old subtitles' band). [watermark]: the image on every frame (D-108), null = none. [music]: the
+ * background music (D-110), null = none. None of these is written while it keeps its default.
  */
 @Serializable
 @SerialName("DubbingTool")
@@ -106,6 +124,9 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val watermark: DubWatermark? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val music: DubMusic? = null,
 ) {
     companion object {
         /** The burned subtitles before D-106: white, Medium, on the see-through dark box. */

@@ -56,8 +56,10 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                 val original = tool?.original ?: DubOriginal()
                 val mute = original.mode == DubOriginal.MUTE
                 val percent = kotlin.math.round(original.volume * 100).toInt()
+                val level = if (mute) tr(UiText.V3_DUB_MUTE) else tr(UiText.V3_DUB_LOWER, "percent" to percent)
+                // D-110: lowered only while the Burmese voice speaks (chosen on Style).
                 GlassFact(if (mute) AfIcons.Regular.SpeakerMuted else AfIcons.Regular.SpeakerLow,
-                    My.breakSyllables(tr(UiText.DUB_ORIGINAL) + ": " + (if (mute) tr(UiText.V3_DUB_MUTE) else tr(UiText.V3_DUB_LOWER, "percent" to percent))),
+                    My.breakSyllables(tr(UiText.DUB_ORIGINAL) + ": " + (if (!mute && original.duck) tr(UiText.DUB_EXPORT_DUCKED, "original" to level) else level)),
                     textModifier = Modifier.testTag("dub-export-original"))
                 Divider()
                 // D-105: the Burmese subtitles (and D-107 the boxes) are chosen on Style; here only what was chosen, and the way back there.
@@ -73,6 +75,11 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                 GlassFact(AfIcons.Regular.Image, My.breakSyllables(if (mark != null) tr(UiText.DUB_EXPORT_WATERMARK, "where" to mark.anchor.uiLabel(),
                     "n" to io.github.alalkipgen.autoflow.core.dubbing.DubMarks.width(mark.widthPercent)) else tr(UiText.DUB_EXPORT_NO_WATERMARK)),
                     textModifier = Modifier.testTag("dub-export-watermark"))
+                // D-110: the background music chosen on Style, and how loud.
+                val music = tool?.music
+                GlassFact(AfIcons.Regular.MusicNote, My.breakSyllables(if (music != null) tr(UiText.DUB_EXPORT_MUSIC,
+                    "name" to music.name.ifBlank { music.file.substringAfterLast('/') }, "volume" to bgmVolumeLabel(music.volume))
+                    else tr(UiText.DUB_EXPORT_NO_MUSIC)), textModifier = Modifier.testTag("dub-export-music"))
                 GlassButton(My.breakSyllables(tr(UiText.DUB_GO_TO, "step" to tr(UiText.DUB_STEP_STYLE))), { go(DubStep.STYLE) },
                     Modifier.padding(start = 25.dp).testTag("dub-export-go-style"), icon = DubStep.STYLE.icon,
                     trailingIcon = AfIcons.Regular.ArrowRight, enabled = !s.busy)

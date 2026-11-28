@@ -296,6 +296,82 @@ class DubbingScreenTest {
         }
     }
 
+    /** D-110: Style's Sound card — the original louder between lines, background music added, its volume, ducked; Export lists both. */
+    @Test fun styleSoundCardDucksTheOriginalAndAddsMusicAtBothSizesAndLanguages() {
+        for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
+            runDesktopComposeUiTest(width = width, height = 760) {
+                val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+                val index = ProjectIndex(fs, "/app/projects.json")
+                val dir = "/p/Dub.autoflow"
+                val lock = io.github.alalkipgen.autoflow.core.recap.VoiceLock("gemini", "tts-a", "Kore", "my")
+                val doc = SubtitleDoc(source = "srt", nextId = 3, cues = listOf(
+                    SubtitleCue("c1", 1_000, 3_000, "We have to leave tonight.", textMy = "ဒီည ထွက်သွားရမယ်။"),
+                    SubtitleCue("c2", 4_000, 6_000, "Before the rain starts.", textMy = "မိုးမရွာခင် သွားရမယ်။")))
+                val created = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
+                val art = ArtifactStore(fs, dir)
+                val st = (art.put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(), ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
+                val rules = io.github.alalkipgen.autoflow.core.dubbing.DubRules
+                val takes = doc.cues.associate { c -> c.id to io.github.alalkipgen.autoflow.core.model.DubTake(
+                    (art.put("RIFF-${c.id}".encodeToByteArray(), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id,
+                    rules.takeKey(c, io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY, lock, null), 1_500) }
+                val tool = rules.approve(DubbingTool(lock = lock, takes = takes), 65_000, 600_000, doc, 1)!!
+                val p = (store.save(dir, created.copy(dubbing = tool, subtitles = SubtitlesTool(
+                    video = SourceVideo("source/movie.mp4", 9, 65_000, 1920, 1080, 25.0), current = st))) as CoreResult.Ok).value
+                current.set(OpenProject(dir, p))
+                val session = ProjectSession(fs, store, index, current)
+                val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
+                    null, MainScope(), probe = { null })
+                val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+                fs.createDirectories("/pick"); fs.writeDurably("/pick/Calm tune.mp3", byteArrayOf(1, 2, 3))
+                val picker = FakePicker(files = listOf("/pick/Calm tune.mp3"))
+                val export = DubExportModel(session, fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(DubExportModelTest.Queue(), scope), scope, picker = picker)
+                try {
+                    setContent {
+                        CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
+                            LocalUiFontFamily provides BurmeseTestFont.family) {
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                                player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
+                                voice = DubVoiceModel(session, null, null, scope, models = listOf("tts-a")), export = export)
+                        }
+                    }
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-next-STYLE").fetchSemanticsNodes().isNotEmpty() }
+                    onNodeWithTag("dub-next-STYLE").performMouseInput { click() }
+                    onNodeWithTag("dub-step-STYLE").assert(chosen)
+                    // D-110: Sound — the original louder between lines, background music added, its volume, ducked; Export lists both.
+                    val dubOf = { current.state.value!!.project.dubbing!! }
+                    onNodeWithTag("dub-sound-original").performScrollTo()
+                        .assertTextEquals(My.breakSyllables(UiText.V3_DUB_LOWER.text(language, "percent" to 15)))
+                    onNodeWithTag("dub-original-duck").performScrollTo().assertIsOff().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().original.duck }
+                    onNodeWithTag("dub-music-options").assertDoesNotExist()
+                    picker.files = listOf("/pick/Calm tune.mp3")
+                    onNodeWithTag("dub-music-add").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().music != null }
+                    onNodeWithTag("dub-music-file").performScrollTo().assertTextEquals("Calm tune.mp3")
+                    onNodeWithTag("dub-music-notice").assertTextEquals(My.breakSyllables(UiText.BGM_SET.text(language, "name" to "Calm tune.mp3")))
+                    onNodeWithTag("dub-music-volume-Medium").performScrollTo().assert(chosen)
+                    onNodeWithTag("dub-music-volume-Loud").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().music!!.volume > 0.2 }
+                    onNodeWithTag("dub-music-duck").performScrollTo().assertIsOn()
+                    assertEquals(emptyList(), textFitProblems(width, font))
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04e-style-sound-$width-${language.name.lowercase()}.png"))
+                    onNodeWithTag("dub-next-EXPORT").performMouseInput { click() }
+                    onNodeWithTag("dub-export-original").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_ORIGINAL.text(language) + ": " +
+                        UiText.DUB_EXPORT_DUCKED.text(language, "original" to UiText.V3_DUB_LOWER.text(language, "percent" to 15))))
+                    onNodeWithTag("dub-export-music").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_EXPORT_MUSIC.text(language,
+                        "name" to "Calm tune.mp3", "volume" to UiText.LOUD.text(language))))
+                    onNodeWithTag("dub-export-go-style").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("dub-music-remove").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { dubOf().music == null }
+                    onNodeWithTag("dub-original-duck").performScrollTo().performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { !dubOf().original.duck }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+    }
+
     @Test fun exportMixesStepByStepAndShowsTheFilesAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 760) {

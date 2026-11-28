@@ -123,6 +123,14 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
             f.fs.writeDurably(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library/watermark-demo.png"), png)
             update { it.copy(dubbing = it.dubbing!!.copy(watermark = io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-demo.png", anchor))) }
         }
+        /** D-110: the original louder between lines and "Rainy night.m4a" as the background music, Medium, lowered under the voice. */
+        fun sound() {
+            val open = f.session.open!!
+            f.fs.createDirectories(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library"))
+            f.fs.writeDurably(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library/music-demo.m4a"), byteArrayOf(1, 2, 3))
+            update { it.copy(dubbing = it.dubbing!!.copy(original = it.dubbing!!.original.copy(duck = true),
+                music = io.github.alalkipgen.autoflow.core.model.DubMusic("library/music-demo.m4a", "Rainy night.m4a"))) }
+        }
         fun noVideo() = update { it.copy(subtitles = it.subtitles?.copy(video = null)) }
         fun noLines() = update { it.copy(subtitles = it.subtitles?.copy(current = null)) }
         fun approve() { script.open(); check(script.approve()) }
@@ -488,6 +496,9 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         // D-108: Watermark — the card with an image set (width, place), and the preview with the boxes and the watermark.
         shot("07d-style-watermark", prep = { ready(this); watermark() }, only = "dub-style-watermark", tall = 3) { toStyle(); toExport("dub-style-watermark") }
         shot("07d-style-watermark-preview", prep = { ready(this); boxes(this); watermark() }) { toStyle() }
+        // D-110: Sound — the original louder between lines, the background music with its volume and ducking.
+        shot("07e-style-sound", prep = { ready(this); sound() }, only = "dub-style-sound", tall = 3) { toStyle(); toExport("dub-style-sound") }
+        shot("07e-style-sound-empty", prep = ready, only = "dub-style-sound", tall = 3) { toStyle(); toExport("dub-style-sound") }
     }
 
     /** D-107: three boxes — the bottom strip (blurred), the top-right logo corner and a custom box filled white (picked). */
@@ -517,6 +528,9 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         shot("12e-desktop-style-boxes", desktop = true, prep = { go(this); export.setBurn(true); boxes(this) }) { click("dub-step-STYLE"); toExport("dub-style-hide") }
         shot("12f-desktop-style-watermark", desktop = true, prep = { go(this); export.setBurn(true); boxes(this); watermark() }) {
             click("dub-step-STYLE"); toExport("dub-style-watermark")
+        }
+        shot("12g-desktop-style-sound", desktop = true, prep = { go(this); export.setBurn(true); sound() }) {
+            click("dub-step-STYLE"); toExport("dub-style-sound")
         }
     }
 

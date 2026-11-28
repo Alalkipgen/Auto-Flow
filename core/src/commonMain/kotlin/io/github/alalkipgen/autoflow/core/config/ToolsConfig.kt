@@ -70,6 +70,11 @@ data class ToolsConfig(
         val originalVolume: Double = 0.15,
         val maxSourceMs: Long = 600_000,
         val stemGroup: Int = 50,
+        /** D-110: the original sound between lines when it is lowered only while the voice speaks. */
+        val betweenVolume: Double = 1.0,
+        /** D-110: ducking fades this long, and lines closer than [duckHoldMs] stay down together. */
+        val duckRampMs: Long = 300,
+        val duckHoldMs: Long = 1_000,
     )
 
     companion object {

@@ -84,6 +84,14 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
     val markImage = remember(open.dir, mark?.file) {
         export.watermarkBytes(open)?.let { runCatching { io.github.alalkipgen.autoflow.ui.components.decodeImage(it) }.getOrNull() }
     }
+    // D-110: the original ducked in the voice spans, and the background music, as the export mixes them.
+    val spans = remember(open.dir, open.project, doc) { export.previewSpans(open, doc) }
+    val musicFile = remember(open.dir, open.project) { export.previewMusicFile(open) }
+    val originalLevel = export.previewOriginalAt(open, spans, playhead.positionMs).coerceIn(0f, 1f)
+    if (musicFile != null) key(musicFile) {
+        io.github.alalkipgen.autoflow.ui.recap.PreviewTrack(musicFile, playhead.positionMs, playhead.playing, 1f,
+            export.previewMusicAt(open, spans, playhead.positionMs), loop = true)
+    }
     val path = joinPath(open.dir, video.file)
     var hintOpen by rememberSaveable { mutableStateOf(false) }
     var failed by remember(path) { mutableStateOf(false) }
@@ -103,7 +111,7 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
     val picture: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.then(editing), contentAlignment = Alignment.BottomCenter) {
             player(path, MovieRequest(playhead.seekMs, playhead.revision, playing = playhead.playing, muted = export.previewOriginal(open) <= 0f,
-                volume = export.previewOriginal(open).coerceIn(0f, 1f)), Modifier.fillMaxSize()) { if (!playhead.report(it)) failed = true }
+                volume = originalLevel), Modifier.fillMaxSize()) { if (!playhead.report(it)) failed = true }
             if (masks.isNotEmpty()) DubBoxes(masks, picked, draft, edit, Modifier.matchParentSize())
             if (mark != null && markImage != null) DubWatermarkImage(mark, markImage, Modifier.matchParentSize())
             BurnedCaption(burned, playhead.positionMs, video.height, "dub-burned-line")

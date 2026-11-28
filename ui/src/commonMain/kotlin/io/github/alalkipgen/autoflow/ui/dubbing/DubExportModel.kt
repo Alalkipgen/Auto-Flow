@@ -1,15 +1,18 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
+import io.github.alalkipgen.autoflow.core.dubbing.DubDuck
 import io.github.alalkipgen.autoflow.core.dubbing.DubExport
 import io.github.alalkipgen.autoflow.core.dubbing.DubExportCheck
 import io.github.alalkipgen.autoflow.core.dubbing.DubMarks
 import io.github.alalkipgen.autoflow.core.dubbing.DubMasks
+import io.github.alalkipgen.autoflow.core.dubbing.DubSpan
 import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.DubMask
 import io.github.alalkipgen.autoflow.core.model.DubMaskKind
+import io.github.alalkipgen.autoflow.core.model.DubMusic
 import io.github.alalkipgen.autoflow.core.model.DubOriginal
 import io.github.alalkipgen.autoflow.core.model.DubWatermark
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
@@ -24,8 +27,10 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.core.subtitles.TextChoice
+import io.github.alalkipgen.autoflow.media.audio.DubBgm
 import io.github.alalkipgen.autoflow.media.audio.DubCue
 import io.github.alalkipgen.autoflow.media.audio.DubMixer
+import io.github.alalkipgen.autoflow.media.audio.DubSound
 import io.github.alalkipgen.autoflow.media.audio.VideoSound
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.BurnFit
@@ -50,6 +55,7 @@ import io.github.alalkipgen.autoflow.ui.media.MediaTaskRun
 import io.github.alalkipgen.autoflow.ui.media.MediaTasks
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.shell.DUBBING_SCREEN
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -78,7 +84,9 @@ data class DubExportUi(val dir: String? = null, val wav: Boolean = false, val ru
     /** Style: the blur / colour box picked on the preview or in its card (index in `masks`), null = none. */
     val box: Int? = null,
     /** Style: what setting the watermark answered (set, or why not). */
-    val markNotice: UiNotice? = null, val markOk: Boolean = false)
+    val markNotice: UiNotice? = null, val markOk: Boolean = false,
+    /** Style: what setting the background music answered (set, or why not). */
+    val soundNotice: UiNotice? = null, val soundOk: Boolean = false)
 
 /**
  * The Export step (specs/dubbing.md §2, §6): pre-flight ([DubExport.check]), then the [DubMixer] tasks one after
@@ -274,6 +282,99 @@ class DubExportModel(
         return null
     }
 
+    // ── Sound (D-110) ──────────────────────────────────────────────────────────────────────────────
+
+    /** Lower the original only while the Burmese voice speaks (back up between lines); Lower only. */
+    fun setOriginalDuck(on: Boolean) = setTool { it.copy(original = it.original.copy(duck = on)) }
+
+    /** The background music (D-110), saved in the project; null = none. */
+    fun music(open: OpenProject? = session.open): DubMusic? = open?.project?.dubbing?.music
+
+    /** The Library's music (Use … copies the file into the project). */
+    fun libraryMusic(): List<io.github.alalkipgen.autoflow.core.library.MusicItem> = library?.state?.value?.library?.music.orEmpty()
+
+    /** Add music… (D-110): an audio file chosen with the picker, copied into the project as `library/music-<hash>.<ext>`. */
+    fun importMusic(): Job? {
+        val dir = session.open?.dir ?: return null
+        val p = picker ?: return soundSaid(dir, UiNotice(UiText.CHOOSE_FILES_UNAVAILABLE), false)
+        if (_state.value.busy) return null
+        return scope.launch {
+            val from = when (val r = p.pickFiles(UiText.PICK_RECAP_MUSIC.text(uiLanguage()), RecapModel.AUDIO_EXTENSIONS)) {
+                is PlatformResult.Ok -> r.value.firstOrNull() ?: return@launch
+                is PlatformResult.Failed -> { soundSaid(dir, UiNotice(UiText.DUB_MUSIC_SAVE_FAILED, "detail" to r.reason), false); return@launch }
+                is PlatformResult.Unsupported -> { soundSaid(dir, UiNotice(UiText.CHOOSE_FILES_UNAVAILABLE), false); return@launch }
+            }
+            val bytes = session.readFile(from)?.takeIf { it.isNotEmpty() }
+            if (bytes == null) { soundSaid(dir, UiNotice(UiText.MUSIC_UNREADABLE), false); return@launch }
+            setMusicFile(dir, bytes, audioExt(from), from.substringAfterLast('/').substringAfterLast('\\'))
+        }
+    }
+
+    /** Use a Library music item as this dub's background music (its file is copied into the project). */
+    fun useLibraryMusic(id: String) {
+        val dir = session.open?.dir ?: return
+        val lib = library ?: run { soundSaid(dir, UiNotice(UiText.LIBRARY_UNAVAILABLE), false); return }
+        val item = libraryMusic().firstOrNull { it.id == id } ?: run { soundSaid(dir, UiNotice(UiText.V3_LIBRARY_NOT_FOUND), false); return }
+        val bytes = runCatching { fs.read(lib.assetPath(item.file)) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: run { soundSaid(dir, UiNotice(UiText.MUSIC_UNREADABLE), false); return }
+        setMusicFile(dir, bytes, audioExt(item.file), item.name)
+    }
+
+    private fun setMusicFile(dir: String, bytes: ByteArray, ext: String, name: String) {
+        if (session.open?.dir != dir || _state.value.busy) return
+        val rel = DubDuck.musicFile(Sha256.hex(bytes), ext)
+        val failed = runCatching { fs.createDirectories(joinPath(dir, "library")); fs.writeDurably(joinPath(dir, rel), bytes) }.exceptionOrNull()
+        if (failed != null) { soundSaid(dir, UiNotice(UiText.DUB_MUSIC_SAVE_FAILED, "detail" to failed.message), false); return }
+        setTool { t -> t.copy(music = DubMusic(rel, name, t.music?.volume ?: DEFAULT_MUSIC_VOLUME, t.music?.duck ?: true)) }
+        soundSaid(dir, UiNotice(UiText.BGM_SET, "name" to name.ifBlank { rel.substringAfterLast('/') }), true)
+    }
+
+    fun removeMusic() = setTool { it.copy(music = null) }.also { session.open?.dir?.let { d -> soundSaid(d, null, false) } }
+
+    fun setMusicVolume(volume: Double) = setTool { t -> t.copy(music = t.music?.copy(volume = volume.coerceIn(0.0, 1.0))) }
+
+    fun setMusicDuck(on: Boolean) = setTool { t -> t.copy(music = t.music?.copy(duck = on)) }
+
+    private fun soundSaid(dir: String, notice: UiNotice?, ok: Boolean): Job? {
+        _state.update { (if (it.dir == dir) it else DubExportUi(dir)).copy(soundNotice = notice, soundOk = ok) }
+        return null
+    }
+
+    private fun audioExt(path: String): String =
+        path.substringAfterLast('.', "m4a").lowercase().takeIf { it in RecapModel.AUDIO_EXTENSIONS } ?: "m4a"
+
+    /** D-110: the voice spans the ducking follows (merged as the export merges them); none when nothing ducks. */
+    fun previewSpans(open: OpenProject?, doc: SubtitleDoc): List<DubSpan> {
+        val tool = open?.project?.dubbing ?: return emptyList()
+        val video = open.project.subtitles?.video ?: return emptyList()
+        return spans(tool, doc, video.durationMs)
+    }
+
+    private fun spans(tool: DubbingTool, doc: SubtitleDoc, videoMs: Long): List<DubSpan> {
+        val ducks = (tool.original.mode != DubOriginal.MUTE && tool.original.duck) || tool.music?.duck == true
+        if (!ducks) return emptyList()
+        val c = config.dubbing
+        return DubDuck.merge(DubDuck.voiceSpans(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon()), c.duckHoldMs, c.duckRampMs)
+    }
+
+    /** D-110: the movie's own sound at [atMs] in the preview, 0–1: constant, or ducked in [spans] as the export does. */
+    fun previewOriginalAt(open: OpenProject?, spans: List<DubSpan>, atMs: Long): Float {
+        val o = open?.project?.dubbing?.original ?: return DubOriginal().volume.toFloat()
+        if (o.mode == DubOriginal.MUTE) return 0f
+        if (!o.duck) return o.volume.toFloat()
+        return DubDuck.level(atMs, spans, o.volume, config.dubbing.betweenVolume, config.dubbing.duckRampMs).toFloat()
+    }
+
+    /** D-110: the background music's file (absolute) for the preview, null = none or gone. */
+    fun previewMusicFile(open: OpenProject?): String? = open?.project?.dubbing?.music?.let { joinPath(open.dir, it.file) }?.takeIf { fs.exists(it) }
+
+    /** D-110: the music's level at [atMs] in the preview, as the export mixes it. */
+    fun previewMusicAt(open: OpenProject?, spans: List<DubSpan>, atMs: Long): Float {
+        val m = open?.project?.dubbing?.music ?: return 0f
+        if (!m.duck) return m.volume.toFloat()
+        return DubDuck.level(atMs, spans, m.volume * DubDuck.MUSIC_UNDER_VOICE, m.volume, config.dubbing.duckRampMs).toFloat()
+    }
+
     /** Burned subtitles' lines on screen and line length (this export only). */
     fun setFit(fit: BurnFit) = edit { it.copy(fit = fit) }
 
@@ -376,8 +477,15 @@ class DubExportModel(
         // D-107 / D-108: the boxes, the watermark, then the subtitles; nothing drawn = the picture copied as before.
         val picture = DubPicture(tool.masks, DubMasks.sigma(tool.blurStrength, video.height.takeIf { it > 0 } ?: 1080), ass, RecapFrames.FONTS_DIR, mark)
         val ext = if (picture.drawn) "mp4" else VideoSound.videoExt(video.file.substringAfterLast('.', "mp4"))
-        val volume = if (tool.original.mode == DubOriginal.MUTE) 0.0 else tool.original.volume
-        val args = DubMixer.exportArgs(video.file, voice.voice.output, video.durationMs, volume, video.hasAudio, ext, config.tts.m4aBitrate,
+        // D-110: the original (ducked in the voice spans when asked) and the background music, whose file must still be here.
+        val mute = tool.original.mode == DubOriginal.MUTE
+        val music = tool.music?.let { m ->
+            if (!fs.exists(joinPath(open.dir, m.file))) return say(open.dir, UiNotice(UiText.DUB_MUSIC_MISSING))
+            DubBgm(m.file, m.volume, if (m.duck) m.volume * DubDuck.MUSIC_UNDER_VOICE else null)
+        }
+        val sound = DubSound(if (mute) 0.0 else tool.original.volume, if (!mute && tool.original.duck) config.dubbing.betweenVolume else null,
+            spans(tool, doc, video.durationMs), config.dubbing.duckRampMs, music)
+        val args = DubMixer.exportArgs(video.file, voice.voice.output, video.durationMs, sound, video.hasAudio, ext, config.tts.m4aBitrate,
             picture, config.burn.x264Preset, config.burn.crf)
         val all = voice.tasks + listOfNotNull(keep) + MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
@@ -461,7 +569,11 @@ class DubExportModel(
         return null
     }
 
-    private companion object { const val MP4 = "video/mp4" }
+    private companion object {
+        const val MP4 = "video/mp4"
+        /** Movie Recap's Medium music volume (`RecapModel.BGM_VOLUMES`). */
+        const val DEFAULT_MUSIC_VOLUME = 0.18
+    }
 }
 
 /** Dubbing caption style helpers (D-106): the hex check, and the parts of the burn's name. */

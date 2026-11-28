@@ -19,7 +19,7 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassColors
  * the Burmese subtitles in the picture: the switch, then (D-106) their caption style — look, colour, outline, box — and
  * size, lines and line length, and Save caption style… (the `.srt` is always saved too). Hide things on the video (D-107):
  * blur / colour boxes, edited in the card or on the preview. Watermark (D-108): an image or a Brand Kit's watermark / logo
- * image, its width and place (specs/dubbing.md §2).
+ * image, its width and place. Sound (D-110): the original louder between lines, and background music (specs/dubbing.md §2).
  * Phone: the preview scrolls with the options; desktop (from 840 dp): the options on the left, the preview on the right.
  * The sticky bar is Next: Export with Previous step (Voice).
  */
@@ -50,6 +50,7 @@ internal fun StyleStep(model: DubExportModel, open: OpenProject?, go: (DubStep) 
             }
             open?.let { DubHideCard(model, it, idle, s.box, burn) }
             open?.let { DubWatermarkCard(model, it, idle, s.markNotice, s.markOk) }
+            open?.let { DubSoundCard(model, it, idle, s.soundNotice, s.soundOk) }
         } }
     Column(if (wide) Modifier.fillMaxSize() else Modifier.widthIn(max = 900.dp).fillMaxSize()) {
         if (wide) DubPanes({ options(Modifier.fillMaxSize()) }, { preview() }, Modifier.weight(1f))
