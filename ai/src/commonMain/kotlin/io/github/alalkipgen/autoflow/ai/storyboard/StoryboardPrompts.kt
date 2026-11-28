@@ -60,7 +60,7 @@ object StoryboardPrompts {
                     "startMs" to int(), "endMs" to int(), "lines" to arr(int()),
                 ),
             ),
-            "motifsEn" to arr(str()), "paletteEn" to str(), "charactersMy" to arr(str()),
+            "motifsEn" to arr(str()), "paletteEn" to str(), "charactersMy" to arr(str()), "outlineMy" to arr(str()),
         ),
     )
 
@@ -94,14 +94,20 @@ object StoryboardPrompts {
         lines in each section.
         themeMy, arcMy: LANGUAGE. motifsEn: 3 to 6 recurring visual motifs. paletteEn: one line. charactersMy: short
         LANGUAGE descriptions of the people in the story (empty for a pure performance or abstract video).
+        outlineMy: the story outline, one short LANGUAGE line per section in the same order: what that part is for, where
+        it happens and its motif. The story moves on in every section; a returning chorus keeps its motif but changes
+        the action, the situation or the meaning.
         Lyrics (numbered lines):
         """.trimIndent().replace("STYLE", styleLines(brief)).replace("LANGUAGE", language(brief.mainScene)) + "\n" +
             LyricsLanguage.numbered(brief.lyricsMy)
     }
 
-    /** [notes]: the user's own `sceneMy` per shot number, to keep when regenerating. */
+    /**
+     * [notes]: the user's own `sceneMy` per shot number, to keep when regenerating. [others] (P10-7, D-118): the rest
+     * of the storyboard (shot number → its scene) when only some shots are rewritten; the asked shots' neighbours are marked.
+     */
     fun storyboardPrompt(brief: StoryboardBrief, analysisJson: String, shots: List<Shot>, notes: Map<Int, String>,
-        sung: Map<Int, List<Int>>? = null): String {
+        sung: Map<Int, List<Int>>? = null, others: Map<Int, String> = emptyMap(), outline: Boolean = false): String {
         // P10-6 (D-117): with synced lyrics the app knows each shot's lines and says so.
         val list = shots.joinToString("\n") { s ->
             "shot ${s.number}: ${timecode(s.startMs)}-${timecode(s.startMs + s.durationMs)}" + (s.section?.let { " $it" } ?: "") +
@@ -129,7 +135,20 @@ object StoryboardPrompts {
             appendLine("- subjectEn, actionEn, settingEn, cameraEn, moodEn, lightingEn: short English phrases for a video model.")
             appendLine("- motifEn: one motif from the analysis or \"\". transitionEn: cut, dissolve, match cut, whip pan…")
             appendLine("- $characters")
+            // P10-7 (D-118): story rules.
+            appendLine("- Every shot moves the story on: never the same action in the same place twice.")
+            appendLine("- A returning chorus keeps its motif but changes the action, the situation or the meaning.")
+            appendLine("- The characters and the global style stay the same in every shot.")
+            if (outline) appendLine("- Follow the story outline (outlineMy in the analysis): the shots of each section tell its line.")
             appendLine("Global style (the app adds it to every prompt; do not repeat it): $style.")
+            if (others.isNotEmpty()) {
+                val asked = shots.map { it.number }.toSet()
+                appendLine("The rest of the storyboard (fit between the neighbours and do not repeat another shot):")
+                others.entries.sortedBy { it.key }.forEach { (n, scene) ->
+                    val near = (n - 1 in asked || n + 1 in asked) && n !in asked
+                    appendLine("shot $n" + (if (near) " (neighbour)" else "") + ": " + scene.replace('\n', ' ').trim())
+                }
+            }
             if (noteLines.isNotEmpty()) {
                 appendLine("The director already wrote these scenes. Keep their sceneMy and meaning, and write En fields that match:")
                 appendLine(noteLines)
@@ -152,7 +171,10 @@ object StoryboardPrompts {
 
     private fun styleLines(brief: StoryboardBrief): String = with(brief.settings) {
         "Song style: ${songStyle.ifBlank { "not given" }}. Video style: ${videoStyle.ifBlank { "not given" }}. " +
-            "Mood/colour: ${mood.ifBlank { "not given" }}. Storyboard mode: $storyboardMode (${describe(storyboardMode)})."
+            "Mood/colour: ${mood.ifBlank { "not given" }}. Storyboard mode: $storyboardMode (${describe(storyboardMode)})." +
+            // P10-7 (D-118): the user's optional idea and what to avoid.
+            mvIdea.takeIf { it.isNotBlank() }?.let { " MV idea from the director: ${it.trim()}." }.orEmpty() +
+            avoid.takeIf { it.isNotBlank() }?.let { " Avoid: ${it.trim()}." }.orEmpty()
     }
 
     private fun describe(mode: StoryboardMode) = when (mode) {

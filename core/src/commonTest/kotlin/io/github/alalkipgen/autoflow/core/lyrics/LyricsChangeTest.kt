@@ -45,4 +45,18 @@ class LyricsChangeTest {
         assertEquals("Chorus line", r.lyrics[4])
         assertTrue(r.diff.changed)
     }
+
+    /** A line sung across a cut is in both shots; a lyric change elsewhere keeps it in both. */
+    @Test
+    fun aLineAcrossACutStaysInBothShots() {
+        val lyrics = "Rain falls\nI miss you\nChorus line"
+        val across = listOf(1 to "Rain falls", 2 to "Rain falls\nI miss you", 3 to "Chorus line")
+        val r = LyricsChange.realign(across, LyricsChange.hashes(lyrics), "Rain falls\nI miss you\nChorus line, louder")
+        assertEquals(mapOf(1 to "Rain falls", 2 to "Rain falls\nI miss you", 3 to "Chorus line, louder"), r.lyrics)
+        assertEquals(listOf(3), r.affected)
+        val repeated = listOf(1 to "Chorus line", 2 to "Chorus line")
+        val twice = LyricsChange.realign(repeated, LyricsChange.hashes("Chorus line\nChorus line"), "Chorus line\nChorus line")
+        assertEquals(mapOf(1 to "Chorus line", 2 to "Chorus line"), twice.lyrics, "a repeated line is still two lines")
+    }
+
 }

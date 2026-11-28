@@ -60,9 +60,12 @@ class StoryboardGenerator(private val text: TextProvider) {
         notes: Map<Int, String> = emptyMap(),
         /** P10-6: each shot's lyric line numbers (1-based, as numbered in the prompt) from synced timings, or null. */
         sung: Map<Int, List<Int>>? = null,
+        /** P10-7 (D-118): the rest of the storyboard (shot number → scene) when rewriting only some shots. */
+        others: Map<Int, String> = emptyMap(),
     ): AiResult<List<ShotSpec>> {
         val analysisJson = lenient.encodeToString(SongAnalysis.serializer(), analysis)
-        val prompt = StoryboardPrompts.storyboardPrompt(brief, analysisJson, shots, notes, sung)
+        val prompt = StoryboardPrompts.storyboardPrompt(brief, analysisJson, shots, notes, sung, others - shots.map { it.number }.toSet(),
+            outline = analysis.outlineMy.any { it.isNotBlank() })
         return call(prompt, StoryboardPrompts.storyboardSchema(shots.size, brief.sceneLang == SceneLang.BOTH), brief) { json ->
             val items = (json as JsonObject)["shots"]?.jsonArray ?: error("missing \"shots\"")
             require(items.size == shots.size) { "expected ${shots.size} shots, got ${items.size}" }

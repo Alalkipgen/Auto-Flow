@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.core.model.SceneLang
+import io.github.alalkipgen.autoflow.ui.components.AfTextField
+import io.github.alalkipgen.autoflow.ui.components.GlassCollapsible
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.BesideOrUnder
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
@@ -215,6 +217,7 @@ internal fun AllShotsRow(open: Boolean, onToggle: () -> Unit, content: @Composab
 @Composable
 internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
     var confirming by remember { mutableStateOf(false) }
+    var fromOutline by remember { mutableStateOf(false) }
     InnerGlassCard(null, null, Modifier.testTag("all-shots-storyboard")) {
         BesideOrUnder(
             lead = { SoftTile(AfIcons.Fill.Film, AutoFlowColors.Purple, size = 26.dp) },
@@ -234,12 +237,13 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         WrapRow {
             GlassButton(My.breakSyllables(tr(UiText.APPROVE_ALL)), { model.approveAll() }, kind = ButtonKind.Primary,
                 enabled = !busy && state.approvedCount < state.cards.size, icon = AfIcons.Regular.Checks, small = true)
-            GlassButton(My.breakSyllables(tr(UiText.REGENERATE_ALL)), { confirming = true }, enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
+            GlassButton(My.breakSyllables(tr(UiText.REGENERATE_ALL)), { fromOutline = false; confirming = true }, enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
         }
         SnapSwitch(state.snapToBeat) { if (!busy) model.setSnapToBeat(it) }
         if (state.timingEstimated) GlassCallout(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.TIMING_ESTIMATED)), AutoFlowColors.Muted,
             Modifier.testTag("timing-estimated"))
-        state.lyricsStale?.let { LyricsChangedCard(it, model, busy, onNewVersion = { confirming = true }) }
+        state.lyricsStale?.let { LyricsChangedCard(it, model, busy, onNewVersion = { fromOutline = false; confirming = true }) }
+        if (state.cards.isNotEmpty()) OutlineBox(state, model, busy, onWrite = { fromOutline = true; confirming = true })
         AddScenesCard(state, model, busy)
         // P10-4 (D-115): shots written by hand get their English fields on press, all in one request.
         if (state.missingEnglish > 0) {
@@ -254,7 +258,39 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         val downstream = state.cards.count { it.hasDownstream }
         val text = tr(UiText.STORYBOARD_REGENERATE_HINT, "version" to (state.versions.firstOrNull { it.current }?.label ?: tr(UiText.CURRENT_VERSION))) +
             if (downstream > 0) tr(UiText.STORYBOARD_DOWNSTREAM, "n" to downstream) else "."
-        RegenerateAllDialog(text, onBack = { confirming = false }, onConfirm = { confirming = false; model.regenerateAll() })
+        RegenerateAllDialog(text, onBack = { confirming = false }, onConfirm = {
+            confirming = false
+            if (fromOutline) model.writeFromOutline() else model.regenerateAll()
+        })
+    }
+}
+
+/**
+ * P10-7 (D-118): the story outline (one line per section) in a collapsed box — edited as text and saved without AI;
+ * "Write shots from the outline" makes a new version from it (the Regenerate all question first), with no new analysis.
+ */
+@Composable
+private fun OutlineBox(state: StoryboardUiState, model: StoryboardModel, busy: Boolean, onWrite: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var draft by remember(state.outline) { mutableStateOf(state.outline.joinToString("\n")) }
+    GlassCollapsible(tr(UiText.STORY_OUTLINE), open, { open = !open }, Modifier.testTag("sheet-outline")) {
+        if (state.outline.isEmpty()) {
+            AfText(My.breakSyllables(tr(UiText.STORY_OUTLINE_EMPTY)), Modifier.testTag("sheet-outline-empty"), color = AutoFlowColors.Muted,
+                type = AfType.Caption)
+        } else {
+            AfText(My.breakSyllables(tr(UiText.STORY_OUTLINE_HINT)), color = AutoFlowColors.Muted, type = AfType.Caption)
+            AfTextField(draft, { draft = it }, tr(UiText.STORY_OUTLINE), Modifier.fillMaxWidth().testTag("sheet-outline-text"),
+                lines = maxOf(3, state.outline.size), mono = false, enabled = !busy, glass = true, showPlaceholder = false)
+            val lines = draft.lines()
+            val changed = lines.map { it.trim() }.filter { it.isNotEmpty() } != state.outline
+            WrapRow {
+                GlassButton(My.breakSyllables(tr(UiText.SAVE)), { model.editOutline(lines) }, Modifier.testTag("sheet-outline-save"),
+                    enabled = !busy && changed, small = true)
+                GlassButton(My.breakSyllables(tr(UiText.STORY_OUTLINE_WRITE)), { if (!changed || model.editOutline(lines)) onWrite() },
+                    Modifier.testTag("sheet-outline-write"), ButtonKind.Primary, enabled = !busy && lines.any { it.isNotBlank() },
+                    icon = AfIcons.Regular.MagicWand, small = true)
+            }
+        }
     }
 }
 

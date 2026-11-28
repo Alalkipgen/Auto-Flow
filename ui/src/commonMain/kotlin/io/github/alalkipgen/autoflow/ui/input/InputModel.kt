@@ -114,6 +114,9 @@ class InputModel(
     fun setSongStyle(text: String) = draft { it.copy(settings = it.settings.copy(songStyle = text)) }
     fun setVideoStyle(text: String) = draft { it.copy(settings = it.settings.copy(videoStyle = text)) }
     fun setMood(text: String) = draft { it.copy(settings = it.settings.copy(mood = text)) }
+    /** P10-7 (D-118): optional story idea and what to avoid, sent with the storyboard prompts. */
+    fun setMvIdea(text: String) = draft { it.copy(settings = it.settings.copy(mvIdea = text)) }
+    fun setAvoid(text: String) = draft { it.copy(settings = it.settings.copy(avoid = text)) }
 
     fun setRatio(ratio: Ratio) = chip { it.copy(ratio = ratio) }
     fun setClipMs(ms: Long) = chip { it.copy(clipMs = ms) }

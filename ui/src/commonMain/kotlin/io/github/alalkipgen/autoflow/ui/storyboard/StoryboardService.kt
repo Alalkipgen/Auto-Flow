@@ -72,6 +72,48 @@ class StoryboardService(private val session: ProjectSession, private val generat
         }
         coroutineContext.ensureActive()
         if (!isCurrent(origin)) return projectChanged
+        return generateFrom(origin, lyrics, analysis, report)
+    }
+
+    /** P10-7 (D-118): the analysis' story outline, one line per section (empty without an analysis or an outline). */
+    fun outline(): List<String> {
+        val project = session.open?.project ?: return emptyList()
+        return (analysis(project) as? CoreResult.Ok)?.value?.outlineMy.orEmpty()
+    }
+
+    /** P10-7: the user's edited outline, saved as a new analysis (provider user); nothing else changes, no AI call. */
+    fun editOutline(lines: List<String>): StoryboardResult {
+        val project = session.open?.project ?: return noProject
+        val current = (analysis(project) as? CoreResult.Ok)?.value ?: return StoryboardResult.Failed("The analysis could not be read")
+        val outline = lines.map { it.trim() }.filter { it.isNotEmpty() }
+        if (outline == current.outlineMy) return StoryboardResult.Done
+        val artifacts = session.artifacts() ?: return noProject
+        val an = put(artifacts, CoreJson.encodeToString(SongAnalysis.serializer(), current.copy(outlineMy = outline)), ArtifactKind.ANALYSIS,
+            provider = PROVIDER_USER) ?: return writeFailed
+        return save(project.copy(analysis = an.id))
+    }
+
+    /**
+     * P10-7 "Write shots from the outline" (D-118): a new storyboard version from the saved analysis and its (edited)
+     * outline — the analysis request is skipped. Same gates and result as [generateAll].
+     */
+    suspend fun writeFromOutline(report: (UiNotice) -> Unit = {}): StoryboardResult {
+        val origin = session.open ?: return noProject
+        val project = origin.project
+        val lyrics = session.readLyrics()
+        val gate = WorkflowRules.canGenerateStoryboard(project, lyrics)
+        if (!gate.allowed) return StoryboardResult.Blocked(gate.blockers)
+        val analysis = when (val r = analysis(project)) {
+            is CoreResult.Ok -> r.value.takeIf { project.analysis != null } ?: return generateAll(report)
+            is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
+        }
+        return generateFrom(origin, lyrics, AiResult.Ok(analysis), report)
+    }
+
+    private suspend fun generateFrom(origin: OpenProject, lyrics: String, analysis: AiResult.Ok<SongAnalysis>,
+        report: (UiNotice) -> Unit): StoryboardResult {
+        val project = origin.project
+        val brief = brief(project, lyrics)
         // P10-6 (D-117): with synced lyrics the sections and cuts follow the sung lines; otherwise estimated.
         val synced = synced(lyrics)
         val timedAnalysis = synced?.let { t -> AiResult.Ok(analysis.value.copy(sections = SyncedSplitter.sections(analysis.value.sections, t.lines,
@@ -260,7 +302,9 @@ class StoryboardService(private val session: ProjectSession, private val generat
         }
         val old = spec(shot)
         val notes = if (keepScene) old?.sceneMy?.takeIf { it.isNotBlank() }?.let { mapOf(number to it) }.orEmpty() else emptyMap()
-        return when (val r = generator.storyboard(brief(project, session.readLyrics()), analysis, listOf(shot), notes)) {
+        // P10-7 (D-118): the new take sees its neighbours and the scene list, so it fits the story and repeats nothing.
+        val others = project.shots.filter { it.number != number }.mapNotNull { s -> spec(s)?.let(::summary)?.let { s.number to it } }.toMap()
+        return when (val r = generator.storyboard(brief(project, session.readLyrics()), analysis, listOf(shot), notes, others = others)) {
             is AiResult.Ok -> {
                 // Keep my scene: both scene texts stay exactly as they were (P10-2).
                 val spec = r.value.single().let { s ->
@@ -336,6 +380,9 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     private fun hasEnglish(spec: ShotSpec) = listOf(spec.subjectEn, spec.actionEn, spec.settingEn).any { it.isNotBlank() }
+
+    private fun summary(spec: ShotSpec): String? =
+        scene(spec) ?: listOf(spec.actionEn, spec.settingEn).filter { it.isNotBlank() }.joinToString(", ").ifEmpty { null }
 
     private fun scene(spec: ShotSpec): String? = listOf(spec.sceneMy, spec.sceneAltMy).firstOrNull { it.isNotBlank() }
 

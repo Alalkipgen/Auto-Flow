@@ -49,6 +49,8 @@ data class StoryboardUiState(
     val lyricsStale: LyricsStale? = null,
     /** P10-6 (D-117): the current version's cuts are estimated, not on synced lyric lines. */
     val timingEstimated: Boolean = false,
+    /** P10-7 (D-118): the story outline from the analysis, one line per section (empty = none). */
+    val outline: List<String> = emptyList(),
     /** P10-4: shots with no English fields yet ("✨ English prompts"). */
     val missingEnglish: Int = 0,
 ) {
@@ -193,6 +195,16 @@ class StoryboardModel(
             InputModel.GENERATE_LABEL, UiNotice(UiText.GENERATING_STORYBOARD)) { report -> generateAll(report) }
     }
 
+    /** P10-7: save the edited outline (no AI). */
+    fun editOutline(lines: List<String>) = quick { service.editOutline(lines) }
+
+    /** P10-7 "Write shots from the outline": a new version from the saved analysis; one AI request. */
+    fun writeFromOutline(): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            InputModel.GENERATE_LABEL, UiNotice(UiText.GENERATING_STORYBOARD)) { report -> writeFromOutline(report) }
+    }
+
     private fun quick(action: () -> StoryboardResult): Boolean {
         if (jobs.busy) {
             say("Wait for “${jobs.state.value.running}” to finish.")
@@ -227,7 +239,7 @@ class StoryboardModel(
         val scene = LyricsLanguage.sceneLang(p.settings.sceneLang, p.currentStoryboard != null, lyrics)
         return StoryboardUiState(p.name, cards, versions, snapToBeat = p.settings.snapToBeat, sceneLang = scene,
             lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene), missingEnglish = service.missingEnglish(), lyricsStale = service.lyricsChange(),
-            timingEstimated = service.timingEstimated())
+            timingEstimated = service.timingEstimated(), outline = service.outline())
     }
 
     companion object {

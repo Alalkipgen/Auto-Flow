@@ -86,6 +86,14 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneLang: SceneLang? = null,
+    /** P10-7 (D-118): the user's optional "MV idea" for the storyboard. Never written while blank. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val mvIdea: String = "",
+    /** P10-7 (D-118): what the storyboard should avoid ("Avoid"). Never written while blank. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val avoid: String = "",
 )
 
 /**

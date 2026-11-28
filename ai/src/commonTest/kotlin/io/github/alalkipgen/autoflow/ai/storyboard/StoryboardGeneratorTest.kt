@@ -133,6 +133,27 @@ class StoryboardGeneratorTest {
         assertTrue(specs.all { s -> s.lyricsMy.isEmpty() || s.lyricsMy.split('\n').all { it in lines } }, specs.map { it.lyricsMy }.toString())
         assertTrue(specs.any { it.lyricsMy == lines[0] })
     }
+    /** P10-7 (D-118): the outline comes from the same analysis request; the story rules, idea and neighbours reach the prompt. */
+    @Test
+    fun outlineIdeaAndNeighboursReachThePrompts() = runTest {
+        val idea = brief.copy(settings = brief.settings.copy(mvIdea = "a girl waits for a bus", avoid = "crying"))
+        val analysisJson = """{"themeMy":"a","arcMy":"b","sections":[{"type":"VERSE","startMs":0,"endMs":24000,"lines":[1,2]}],
+            "motifsEn":[],"paletteEn":"","charactersMy":[],"outlineMy":["ဘတ်စ်ကားမှတ်တိုင်မှာ စောင့်တယ်"]}"""
+        val text = RecordingText(analysisJson, """{"shots":[${spec(2)}]}""")
+        val gen = StoryboardGenerator(text)
+        val analysis = assertIs<AiResult.Ok<SongAnalysis>>(gen.analyze(idea)).value
+        assertEquals(listOf("ဘတ်စ်ကားမှတ်တိုင်မှာ စောင့်တယ်"), analysis.outlineMy)
+        assertTrue("outlineMy" in StoryboardPrompts.analysisSchema.json.toString() && "outlineMy: the story outline" in text.prompts[0])
+        assertTrue("MV idea from the director: a girl waits for a bus. Avoid: crying." in text.prompts[0])
+        gen.storyboard(idea, analysis, listOf(shots[1]), others = mapOf(1 to "မှတ်တိုင်", 2 to "old", 3 to "ကားလာ", 7 to "ပြန်"))
+        val b = text.prompts[1]
+        assertTrue("shot 1 (neighbour): မှတ်တိုင်" in b && "shot 3 (neighbour): ကားလာ" in b && "shot 7: ပြန်" in b)
+        assertFalse("shot 2: old" in b, "the asked shot is not listed as another")
+        assertTrue("Every shot moves the story on" in b && "returning chorus keeps its motif" in b && "Follow the story outline" in b)
+        assertTrue("Avoid: crying." in b)
+        assertFalse("Follow the story outline" in StoryboardPrompts.storyboardPrompt(brief, "{}", shots, emptyMap()))
+        assertFalse("MV idea" in StoryboardPrompts.analysisPrompt(brief), "blank idea → no line")
+    }
 }
 
 /** P10-2 (D-114): Both in one request, and the scene-only request behind "✨ Re-sync" / "✨ Add … scenes". */
@@ -175,6 +196,7 @@ class StoryboardBothTest {
         val fake = StoryboardGenerator(FakeTextProvider()).scenes(both, listOf(1 to "x", 2 to "y"), io.github.alalkipgen.autoflow.core.model.SceneLang.BURMESE)
         assertEquals(setOf(1, 2), assertIs<AiResult.Ok<Map<Int, String>>>(fake).value.keys)
     }
+
 }
 
 /** Answers each call with the next reply and records prompts and system prompts. */

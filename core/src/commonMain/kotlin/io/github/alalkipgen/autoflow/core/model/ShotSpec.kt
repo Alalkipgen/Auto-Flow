@@ -65,6 +65,13 @@ data class SongAnalysis(
     val motifsEn: List<String> = emptyList(),
     val paletteEn: String = "",
     val charactersMy: List<String> = emptyList(),
+    /**
+     * P10-7 (D-118): the story outline, one short line per section (purpose, location, motif), from the same analysis
+     * request. The user may edit it before "Write shots from the outline". Never written while empty.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val outlineMy: List<String> = emptyList(),
 ) {
     companion object {
         const val SCHEMA_VERSION = 1

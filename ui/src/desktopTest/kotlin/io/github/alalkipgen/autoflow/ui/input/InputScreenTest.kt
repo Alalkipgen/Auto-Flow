@@ -181,6 +181,20 @@ class InputScreenTest {
         onNodeWithTag("confirm-suggest-timings-send").assertIsEnabled()
     }
 
+    /** P10-7 (D-118): the optional MV idea and Avoid are saved with the draft. */
+    @Test
+    fun mvIdeaAndAvoidAreSaved() = runComposeUiTest {
+        open()
+        var shown by mutableStateOf(true)
+        setContent { if (shown) InputScreen(InputModel(session, jobs), jobs, onGenerated = {}) else AfText("elsewhere") }
+        onNodeWithContentDescription("MV idea", substring = true).performScrollTo().performTextInput("a girl waits for a bus")
+        onNodeWithContentDescription("Avoid", substring = true).performScrollTo().performTextInput("crying")
+        shown = false
+        waitForIdle()
+        assertEquals("a girl waits for a bus", onDisk().settings.mvIdea)
+        assertEquals("crying", onDisk().settings.avoid)
+    }
+
     @Test
     fun leavingTheScreenSavesTheDraft() = runComposeUiTest {
         open()

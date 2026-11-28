@@ -35,8 +35,9 @@ import kotlinx.serialization.json.JsonElement
 /** Delegates to the fake, but [failing] makes every call fail like a 503 that outlasted the retries. */
 private class SwitchableText(private val fake: TextProvider = FakeTextProvider()) : TextProvider {
     var failing = false
+    val prompts = mutableListOf<String>()
     override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
-        if (failing) AiResult.Failed("http_503", "Model overloaded") else fake.json(prompt, schema, system)
+        if (failing) AiResult.Failed("http_503", "Model overloaded") else fake.json(prompt, schema, system).also { prompts += prompt }
 }
 
 class StoryboardServiceTest {
@@ -332,4 +333,33 @@ class StoryboardServiceTest {
         assertEquals(v1.shots.map { it.spec }, project.shots.map { it.spec }, "same spec ids again (content-addressed)")
         assertIs<StoryboardResult.Failed>(service.regenerateShot(9))
     }
+
+    /** P10-7 (D-118): the outline comes with the analysis, is edited without AI, and "Write shots from the outline" skips the analysis. */
+    @Test
+    fun outlineIsEditableAndDrivesANewVersionWithoutAnotherAnalysis() = runTest {
+        open()
+        assertIs<CoreResult.Ok<Unit>>(session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်"))
+        assertEquals(StoryboardResult.Done, service.generateAll())
+        assertTrue(service.outline().isNotEmpty(), "the fake analysis has an outline")
+        val before = project
+        text.prompts.clear()
+        assertEquals(StoryboardResult.Done, service.editOutline(listOf(" မှတ်တိုင်မှာ စောင့်တယ် ", "", "ကားပေါ်တက်တယ်")))
+        assertTrue(text.prompts.isEmpty(), "editing is no AI call")
+        assertEquals(listOf("မှတ်တိုင်မှာ စောင့်တယ်", "ကားပေါ်တက်တယ်"), service.outline())
+        assertNotEquals(before.analysis, project.analysis)
+        assertEquals("user", session.lookup()(project.analysis!!)?.provider, "saved as the user's")
+        assertEquals(before.currentStoryboard, project.currentStoryboard, "the shots are untouched")
+
+        assertEquals(StoryboardResult.Done, service.writeFromOutline())
+        assertEquals(1, text.prompts.size, "only the storyboard request")
+        assertTrue("Follow the story outline" in text.prompts.single() && "ကားပေါ်တက်တယ်" in text.prompts.single())
+        assertNotEquals(before.currentStoryboard, project.currentStoryboard)
+        assertEquals(listOf("မှတ်တိုင်မှာ စောင့်တယ်", "ကားပေါ်တက်တယ်"), service.outline(), "the edited outline is kept")
+
+        text.prompts.clear()
+        val third = service.spec(project.shots[2])!!.sceneMy
+        assertEquals(StoryboardResult.Done, service.regenerateShot(2))
+        assertTrue("shot 3 (neighbour): $third" in text.prompts.single(), "one take sees its neighbours and the scene list")
+    }
+
 }
