@@ -52,6 +52,40 @@ class DubPictureTest {
         assertFalse("-loop" in args, "one picture, held by overlay (no endless input)")
     }
 
+    /** D-111: a smaller size scales the finished picture last (boxes, watermark and subtitles keep their place). */
+    @Test fun aSmallerSizeScalesTheFinishedPictureLast() {
+        assertEquals("[0:v]ass=filename=a.ass:fontsdir=fonts,scale=1280:720[vout]", DubPicture(ass = "a.ass", fontsDir = "fonts", size = 1280 to 720).chain())
+        assertEquals("[0:v]drawbox=x=iw*0.76:y=ih*0.03:w=iw*0.22:h=ih*0.13:color=0xFF0000@1:t=fill[dm0];[dm0]scale=720:1280[vout]",
+            DubPicture(listOf(red), size = 720 to 1280).chain())
+        assertEquals("[0:v]scale=1280:720[vout]", DubPicture(size = 1280 to 720).chain())
+        val args = DubMixer.exportArgs("v.mkv", "v.wav", 6_000, 0.15, true, "mkv", "192k", DubPicture(size = 1280 to 720))
+        assertTrue("libx264" in args && "copy" !in args && args.takeLast(3) == listOf("-f", "mp4", MediaTaskJob.PART), "a smaller size makes a new mp4")
+        assertFalse(DubPicture().drawn)
+    }
+
+    @Test fun realFfmpegMakesTheSmallerSizeWithEveryFrame() {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("DubPictureTest") ?: return
+        val dir = RealFfmpeg.tempDir("dub-size")
+        try {
+            File(dir, "source").mkdirs()
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=2", "-f", "lavfi",
+                "-i", "sine=f=300:d=2", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "source/v.mp4"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "sine=f=800:d=2:sample_rate=48000", "-ac", "2",
+                "-c:a", "pcm_s16le", "voice.wav"), dir)
+            val out = File(dir, "out.mp4")
+            val args = DubMixer.exportArgs("source/v.mp4", "voice.wav", 2_000, 0.15, true, "mp4", "192k", DubPicture(listOf(red), size = 160 to 90),
+                x264Preset = "ultrafast")
+            RealFfmpeg.ok(listOf(ffmpeg) + args.map { if (it == MediaTaskJob.PART) out.path else it }, dir)
+            val streams = RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries",
+                "stream=width,height,nb_read_frames", "-of", "csv=p=0", out.path)).second.trim()
+            assertEquals("160,90,50", streams, "160 × 90, every frame of the 2 s at 25 fps")
+            val (r, g, b) = RealFfmpeg.rgb(RealFfmpeg.frame(ffmpeg, out, 1_000, dir), 150, 8)
+            assertTrue(r > 200 && g < 60 && b < 60, "the colour box keeps its place: $r $g $b")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     /**
      * The watermark on every frame to the end with FFmpeg 7 / 8 / 9 (a still image and the movie meet in `overlay`, as in
      * the #340 BACKGROUND fix): a 64 px image, its left half see-through, its right half green at 75 %.

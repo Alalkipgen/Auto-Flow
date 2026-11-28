@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.core.dubbing.DubExport
 import io.github.alalkipgen.autoflow.core.dubbing.DubExportCheck
 import io.github.alalkipgen.autoflow.core.dubbing.DubMarks
 import io.github.alalkipgen.autoflow.core.dubbing.DubMasks
+import io.github.alalkipgen.autoflow.core.dubbing.DubSize
 import io.github.alalkipgen.autoflow.core.dubbing.DubSpan
 import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.io.FileSystem
@@ -375,6 +376,19 @@ class DubExportModel(
         return DubDuck.level(atMs, spans, m.volume * DubDuck.MUSIC_UNDER_VOICE, m.volume, config.dubbing.duckRampMs).toFloat()
     }
 
+    // ── Video size (D-111) ─────────────────────────────────────────────────────────────────────────
+
+    /** The export's short side (`DubSize`: 0 = the video's own size, 1080, 720), saved in the project. */
+    fun videoSize(open: OpenProject? = session.open): Int = open?.project?.dubbing?.size ?: DubSize.ORIGINAL
+
+    fun setVideoSize(shortSide: Int) = setTool { it.copy(size = shortSide.takeIf { s -> s in DubSize.CHOICES } ?: DubSize.ORIGINAL) }
+
+    /** The export's width × height for the chosen size, null = the video's own size (also when the choice is not smaller). */
+    fun outSize(open: OpenProject? = session.open): Pair<Int, Int>? {
+        val video = open?.project?.subtitles?.video ?: return null
+        return DubSize.of(video.width, video.height, videoSize(open))
+    }
+
     /** Burned subtitles' lines on screen and line length (this export only). */
     fun setFit(fit: BurnFit) = edit { it.copy(fit = fit) }
 
@@ -475,7 +489,9 @@ class DubExportModel(
             DubMark(w.file, DubMarks.widthPx(w.widthPercent, video.width.takeIf { it > 0 } ?: 1280), w.anchor)
         }
         // D-107 / D-108: the boxes, the watermark, then the subtitles; nothing drawn = the picture copied as before.
-        val picture = DubPicture(tool.masks, DubMasks.sigma(tool.blurStrength, video.height.takeIf { it > 0 } ?: 1080), ass, RecapFrames.FONTS_DIR, mark)
+        // D-111: a smaller size scales the finished picture last (never larger than the video).
+        val picture = DubPicture(tool.masks, DubMasks.sigma(tool.blurStrength, video.height.takeIf { it > 0 } ?: 1080), ass, RecapFrames.FONTS_DIR, mark,
+            DubSize.of(video.width, video.height, tool.size))
         val ext = if (picture.drawn) "mp4" else VideoSound.videoExt(video.file.substringAfterLast('.', "mp4"))
         // D-110: the original (ducked in the voice spans when asked) and the background music, whose file must still be here.
         val mute = tool.original.mode == DubOriginal.MUTE

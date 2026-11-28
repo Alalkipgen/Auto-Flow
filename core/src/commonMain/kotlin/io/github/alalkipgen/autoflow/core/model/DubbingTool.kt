@@ -97,7 +97,8 @@ data class DubMusic(val file: String, val name: String = "", val volume: Double 
  * project that keeps it writes nothing new). [masks]: the blur / colour boxes over the video's own subtitles, logos and
  * other things (D-107), blurred at [blurStrength]; [captionsOnBox] = the Burmese subtitles sit on the lowest box in the
  * lower half (the old subtitles' band). [watermark]: the image on every frame (D-108), null = none. [music]: the
- * background music (D-110), null = none. None of these is written while it keeps its default.
+ * background music (D-110), null = none. [size]: the export's short side (D-111, `DubSize`: 1080 / 720), 0 = the
+ * video's own size. None of these is written while it keeps its default.
  */
 @Serializable
 @SerialName("DubbingTool")
@@ -127,6 +128,9 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val music: DubMusic? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val size: Int = 0,
 ) {
     companion object {
         /** The burned subtitles before D-106: white, Medium, on the see-through dark box. */

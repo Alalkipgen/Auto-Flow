@@ -433,6 +433,8 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         shot("07-export", prep = ready) { toExport(); toExport("dub-export-checks") }
         shot("07-export-checks", prep = ready, only = "dub-export-checks|dub-export-options") { toExport(); toExport("dub-export-checks") }
         shot("07-export-options", prep = ready, only = "dub-export-options", tall = 3) { toExport(); toExport("dub-export-options") }
+        // D-111: Video size 720p chosen (the note says the size it makes).
+        shot("07-export-options-720p", prep = { ready(this); export.setVideoSize(720) }, only = "dub-export-options", tall = 3) { toExport(); toExport("dub-size-note") }
         shot("08-not-ready", prep = { approve(); voices(lock = NILAR, tone = "calm") }) { toExport(); toExport("dub-export-checks") }
         shot("08-not-ready-checks", prep = { approve(); voices(lock = NILAR, tone = "calm") }, only = "dub-export-checks|dub-export-blocks", tall = 3) {
             toExport(); toExport("dub-export-blocks")
@@ -531,6 +533,10 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         }
         shot("12g-desktop-style-sound", desktop = true, prep = { go(this); export.setBurn(true); sound() }) {
             click("dub-step-STYLE"); toExport("dub-style-sound")
+        }
+        // D-111: Export with 720p chosen (the size chips and the note under them).
+        shot("12h-desktop-export-720p", desktop = true, prep = { go(this); export.setBurn(true); export.setVideoSize(720) }) {
+            click("dub-step-EXPORT"); toExport("dub-size-note")
         }
     }
 

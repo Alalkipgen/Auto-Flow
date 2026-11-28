@@ -527,6 +527,16 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { !current.state.value!!.project.dubbing!!.burnSubtitles }
                     onNodeWithTag("dub-next-EXPORT").performMouseInput { click() }
                     onNodeWithTag("dub-export-burn").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_BURN_OFF.text(language)))
+                    // D-111: Video size — Original (1920×1080) chosen, 1080p not smaller (greyed out), 720p picked.
+                    onNodeWithTag("dub-size-0").performScrollTo().assert(chosen)
+                    onNodeWithTag("dub-size-1080").assertIsNotEnabled()
+                    onNodeWithTag("dub-size-note").assertTextEquals(My.breakSyllables(UiText.DUB_SIZE_KEPT.text(language)))
+                    onNodeWithTag("dub-size-720").performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { current.state.value!!.project.dubbing!!.size == 720 }
+                    onNodeWithTag("dub-size-720").assert(chosen)
+                    onNodeWithTag("dub-size-note").assertTextEquals(My.breakSyllables(UiText.DUB_SIZE_SMALLER.text(language, "size" to "1280×720")))
+                    onNodeWithTag("dub-size-0").performMouseInput { click() }
+                    waitUntil(timeoutMillis = 5_000) { current.state.value!!.project.dubbing!!.size == 0 }
                     onNodeWithTag("dub-save-wav").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { export.state.value.wav }
                     onNodeWithTag("dub-export-go").assertIsEnabled().performMouseInput { click() }

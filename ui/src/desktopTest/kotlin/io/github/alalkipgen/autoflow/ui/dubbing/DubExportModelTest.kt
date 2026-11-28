@@ -392,6 +392,28 @@ class DubExportModelTest {
         assertEquals(UiText.CHOOSE_FILES_UNAVAILABLE, f.model.state.value.soundNotice?.key)
     }
 
+    /** D-111: 720p scales the finished picture (a new mp4); 1080p of a 1080p video keeps it as it is (the picture copied). */
+    @Test fun aSmallerVideoSizeScalesThePictureAndNeverEnlargesIt() {
+        val f = Fixture()
+        assertEquals(0, f.model.videoSize())
+        assertNull(f.model.outSize())
+        f.model.setVideoSize(1080)
+        assertEquals(1080, f.session.open!!.project.dubbing!!.size)
+        assertNull(f.model.outSize(), "1080p of a 1920 × 1080 video = its own size")
+        f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
+        assertTrue("copy" in f.args(2) && "scale=" !in f.graph(2), "nothing drawn, not smaller: the picture copied")
+        f.queue.done(2)
+        f.model.setVideoSize(720)
+        assertEquals(1280 to 720, f.model.outSize())
+        f.model.start(f.doc); f.queue.done(3); f.queue.done(4)
+        assertTrue(f.graph(5).startsWith("[0:v]scale=1280:720[vout];") && "libx264" in f.args(5), f.graph(5))
+        assertTrue(f.queue.task(5).output.endsWith(".mp4"))
+        assertNotEquals(f.queue.task(2).output, f.queue.task(5).output, "another size, another video")
+        f.queue.done(5)
+        f.model.setVideoSize(480)
+        assertEquals(0, f.model.videoSize(), "only Original / 1080p / 720p")
+    }
+
     /**
      * D-106: the caption style is saved in the project, the preview shows the overlays the burn writes, and each look /
      * size is its own video; the default keeps the boxed white Medium and its old name.

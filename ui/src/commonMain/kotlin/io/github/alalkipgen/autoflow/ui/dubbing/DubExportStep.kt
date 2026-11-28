@@ -84,6 +84,9 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                     Modifier.padding(start = 25.dp).testTag("dub-export-go-style"), icon = DubStep.STYLE.icon,
                     trailingIcon = AfIcons.Regular.ArrowRight, enabled = !s.busy)
                 Divider()
+                // D-111: Original · 1080p · 720p (short side); a size that is not smaller than the video is greyed out.
+                open?.let { o -> o.project.subtitles?.video?.let { v -> DubSizeChoice(model, o, v.width, v.height, !s.busy) } }
+                Divider()
                 GlassSwitchRow(My.breakSyllables(tr(UiText.DUB_SAVE_WAV)), s.wav, { model.setWav(it) }, Modifier.testTag("dub-save-wav"),
                     icon = AfIcons.Regular.FileAudio, enabled = !s.busy)
                 GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.DUB_EXPORT_KEEPS)), colour = AutoFlowColors.Muted, caption = true)
@@ -114,6 +117,31 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
             caption = if (blocked) My.breakSyllables(tr(UiText.V3_DUB_EXPORT_REASON)) else null,
             captionIcon = if (blocked) AfIcons.Regular.Warn else null, captionColour = if (blocked) AutoFlowColors.Amber else null,
             captionTag = if (blocked) "dub-export-reason" else null)
+    }
+}
+
+/**
+ * Video size (D-111, specs/dubbing.md §2 Export): Original · W×H, 1080p, 720p as chips (short side, aspect kept); a
+ * choice that would not make the video smaller is greyed out. Saved in the project, so a render package keeps it.
+ */
+@Composable
+private fun DubSizeChoice(model: DubExportModel, open: OpenProject, width: Int, height: Int, enabled: Boolean) {
+    val chosen = model.videoSize(open).takeIf { io.github.alalkipgen.autoflow.core.dubbing.DubSize.smaller(width, height, it) }
+        ?: io.github.alalkipgen.autoflow.core.dubbing.DubSize.ORIGINAL
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AfText(My.breakSyllables(tr(UiText.DUB_VIDEO_SIZE)), type = AfType.Caption, muted = true)
+        WrapRow {
+            io.github.alalkipgen.autoflow.core.dubbing.DubSize.CHOICES.forEach { side ->
+                val label = if (side == io.github.alalkipgen.autoflow.core.dubbing.DubSize.ORIGINAL)
+                    tr(UiText.DUB_SIZE_ORIGINAL, "size" to (if (width > 0 && height > 0) "$width×$height" else "—")) else "${side}p"
+                val can = side == io.github.alalkipgen.autoflow.core.dubbing.DubSize.ORIGINAL ||
+                    io.github.alalkipgen.autoflow.core.dubbing.DubSize.smaller(width, height, side)
+                io.github.alalkipgen.autoflow.ui.recap.RecapChip(My.breakSyllables(label), chosen == side, { if (enabled && can) model.setVideoSize(side) },
+                    Modifier.testTag("dub-size-$side"), enabled = enabled && can)
+            }
+        }
+        AfText(My.breakSyllables(model.outSize(open)?.let { (w, h) -> tr(UiText.DUB_SIZE_SMALLER, "size" to "$w×$h") } ?: tr(UiText.DUB_SIZE_KEPT)),
+            Modifier.testTag("dub-size-note"), type = AfType.Caption, muted = true)
     }
 }
 

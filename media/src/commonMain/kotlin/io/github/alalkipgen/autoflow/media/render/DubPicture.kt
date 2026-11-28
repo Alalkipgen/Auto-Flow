@@ -14,17 +14,18 @@ data class DubMark(val file: String, val widthPx: Int, val anchor: WatermarkAnch
 /**
  * What a dub draws on the video's picture (D-107 / D-108, specs/dubbing.md §2 Style), in this order so the Burmese
  * subtitles stay on top: the blur / colour boxes ([masks], blurred at [sigma] px), the watermark ([mark]), then the
- * subtitles ([ass], fonts in [fontsDir]). Nothing drawn = the picture is copied as it is.
+ * subtitles ([ass], fonts in [fontsDir]). [size] (D-111): the whole picture scaled to this width × height last, so every
+ * box, the watermark and the subtitles keep their place. Nothing drawn and no [size] = the picture is copied as it is.
  */
 data class DubPicture(val masks: List<DubMask> = emptyList(), val sigma: Int = 32, val ass: String? = null, val fontsDir: String = "",
-    val mark: DubMark? = null) {
-    val drawn: Boolean get() = masks.isNotEmpty() || ass != null || mark != null
+    val mark: DubMark? = null, val size: Pair<Int, Int>? = null) {
+    val drawn: Boolean get() = masks.isNotEmpty() || ass != null || mark != null || size != null
 
     /**
      * The video chain from `[0:v]` to `[vout]`. A blurred box = split, crop the box (0–1 of the picture), `gblur`,
      * overlay it back (as Movie Recap's boxes); a colour box = `drawbox … t=fill`. The watermark = input [markInput]
      * scaled, made see-through and overlaid at its anchor (as Recap's IMAGE layer). Subtitles only = the burn's chain as
-     * before (`[0:v]ass=…[vout]`).
+     * before (`[0:v]ass=…[vout]`). A [size] adds `scale=W:H` at the end of the last step.
      */
     fun chain(markInput: Int = 2): String {
         val parts = mutableListOf<String>()
@@ -44,7 +45,12 @@ data class DubPicture(val masks: List<DubMask> = emptyList(), val sigma: Int = 3
             parts += "[$cur][dwi]overlay=x=${DubMarks.overlayX(m.anchor)}:y=${DubMarks.overlayY(m.anchor)}[dw]"
             cur = "dw"
         }
-        parts += if (ass != null) "[$cur]${SubtitleBurn.filter(ass, fontsDir)}[vout]" else "[$cur]null[vout]"
+        val scale = size?.let { (w, h) -> "scale=$w:$h" }
+        parts += when {
+            ass != null -> "[$cur]${SubtitleBurn.filter(ass, fontsDir)}${scale?.let { ",$it" }.orEmpty()}[vout]"
+            scale != null -> "[$cur]$scale[vout]"
+            else -> "[$cur]null[vout]"
+        }
         return parts.joinToString(";")
     }
 
