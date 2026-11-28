@@ -153,9 +153,14 @@ internal fun FilterEmptyBox() = DashedNote(AfIcons.Duotone.Funnel, AutoFlowColor
 
 /** No storyboard yet (sample 06): the Duotone film slate, STORYBOARD_EMPTY and the primary Go to Input (pencil-simple-line). */
 @Composable
-internal fun NoStoryboardBox(onGoToInput: () -> Unit) =
+internal fun NoStoryboardBox(onGoToInput: () -> Unit, onWrite: (() -> Unit)? = null) =
     DashedNote(AfIcons.Duotone.Film, AutoFlowColors.Purple, tr(UiText.STORYBOARD_EMPTY), "shot-sheet-empty") {
-        GlassButton(tr(UiText.GO_INPUT), onGoToInput, kind = ButtonKind.Primary, icon = AfIcons.Regular.PencilLine)
+        WrapRow {
+            GlassButton(tr(UiText.GO_INPUT), onGoToInput, kind = ButtonKind.Primary, icon = AfIcons.Regular.PencilLine)
+            // P10-4 (D-115): empty shots with the lyrics attached, no AI.
+            onWrite?.let { GlassButton(My.breakSyllables(tr(UiText.WRITE_MYSELF)), it, Modifier.testTag("shot-sheet-write-myself"),
+                icon = AfIcons.Regular.NotePencil) }
+        }
     }
 
 /** No project open (as Input, sample 02): the Duotone folder and OPEN_PROJECT_FIRST. */

@@ -41,6 +41,13 @@ data class ShotSpec(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneOutOfDate: SceneLang? = null,
+    /**
+     * P10-4 (D-115): [lyricsMy] was placed by line length, not by synced timings ("✎ Write it myself" without lyric
+     * sync) — shown as estimated. Never written while false.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricsEstimated: Boolean = false,
 ) {
     companion object {
         const val SCHEMA_VERSION = 1

@@ -203,6 +203,15 @@ class InputModel(
         ) { report -> generateAll(report) }
     }
 
+    /** P10-4 "✎ Write it myself": saves, then makes empty shots with the lyrics attached (no AI); [onDone] after it. */
+    fun writeItMyself(onDone: () -> Unit): Boolean {
+        if (!save() || _state.value.blockers.any { it != Blocker.EMPTY_LYRICS }) return false
+        return jobs.run(WRITE_LABEL, onDone = {
+            _state.value = load().copy(message = null, notice = null)
+            if (it == StoryboardResult.Done) onDone()
+        }) { writeItMyself() }
+    }
+
     private fun chip(edit: (ProjectSettings) -> ProjectSettings) {
         draft { it.copy(settings = edit(it.settings)) }
         save()
@@ -246,6 +255,7 @@ class InputModel(
 
     companion object {
         const val GENERATE_LABEL = "Generating the storyboard"
+        const val WRITE_LABEL = "Making empty shots"
         const val PICK_SONG_TITLE = "Import song"
         const val NO_PICKER = "File picker not available on this platform yet"
         const val SONG_NO_LENGTH = "Song imported, but its length could not be read. Type the duration (m:ss)."

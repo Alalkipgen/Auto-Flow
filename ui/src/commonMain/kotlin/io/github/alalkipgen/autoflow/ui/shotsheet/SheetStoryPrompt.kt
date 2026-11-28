@@ -102,6 +102,8 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
                     enabled = !busy, small = true)
             }
         }
+        if (spec.lyricsEstimated) AfText(My.breakSyllables(tr(UiText.LYRICS_ESTIMATED)), Modifier.testTag("sheet-lyrics-estimated"),
+            color = AutoFlowColors.Muted, type = AfType.Micro, weight = FontWeight.Normal)
         val tags = listOf(AfIcons.Regular.VideoCamera to spec.cameraEn, AfIcons.Regular.Smiley to spec.moodEn).filter { it.second.isNotBlank() }
         if (tags.isNotEmpty()) WrapRow(spacing = 6.dp) { tags.forEach { (icon, text) -> TagPill(icon, text) } }
         WrapRow {
@@ -192,7 +194,7 @@ private fun SheetEditSpec(spec: ShotSpec, langs: List<SceneLang>, onSave: (ShotS
         SheetField(AfIcons.Regular.Sun, tr(UiText.FIELD_LIGHTING), draft.lightingEn, { draft = draft.copy(lightingEn = it) })
         WrapRow {
             GlassButton(My.breakSyllables(tr(UiText.SAVE)), { onSave(draft) }, Modifier.testTag("sheet-story-save"), ButtonKind.Primary,
-                enabled = langs.any { SceneText.of(draft, it).isNotBlank() }, icon = AfIcons.Regular.FloppyDisk, small = true)
+                icon = AfIcons.Regular.FloppyDisk, small = true)
             GlassButton(My.breakSyllables(tr(UiText.BACK_PLAIN)), onBack, Modifier.testTag("sheet-story-form-back"), small = true)
         }
     }

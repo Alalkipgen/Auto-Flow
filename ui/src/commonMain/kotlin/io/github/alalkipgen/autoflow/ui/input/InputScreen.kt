@@ -123,7 +123,8 @@ fun InputScreen(model: InputModel, jobs: StoryboardJobs, onGenerated: () -> Unit
         state.songFile?.let { LyricSyncCard(model, it, locked, job) }
         VideoCard(state, model, locked)
         CharactersCard(state, model, locked)
-        GenerateCard(state, job, jobs, model.openProject, onStart = { model.generate { if (open.value) goOn() } })
+        GenerateCard(state, job, jobs, model.openProject, onStart = { model.generate { if (open.value) goOn() } },
+            onWrite = { model.writeItMyself { if (open.value) goOn() } })
     }
 }
 
@@ -336,8 +337,9 @@ private fun <T> ChipRow(items: List<T>, label: (T) -> String, selected: (T) -> B
  */
 @Composable
 internal fun GenerateCard(state: InputUiState, job: JobState, jobs: StoryboardJobs,
-    open: io.github.alalkipgen.autoflow.ui.projects.OpenProject?, onStart: () -> Unit) {
+    open: io.github.alalkipgen.autoflow.ui.projects.OpenProject?, onStart: () -> Unit, onWrite: () -> Unit = {}) {
     var confirming by remember { mutableStateOf(false) }
+    var writing by remember { mutableStateOf(false) }
     val running = job.running
     val language = LocalUiLanguage.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,9 +351,27 @@ internal fun GenerateCard(state: InputUiState, job: JobState, jobs: StoryboardJo
                 else GlassCallout(AfIcons.Fill.XCircle, it, AutoFlowColors.Failed, Modifier.testTag("generate-error"))
             }
         }
-        GlassButton(tr(UiText.GENERATE_STORYBOARD), { jobs.clearLast(); confirming = true },
-            if (LocalCompact.current) Modifier.fillMaxWidth() else Modifier, ButtonKind.Primary,
-            enabled = state.blockers.isEmpty() && running == null, icon = AfIcons.Regular.Spark)
+        WrapRow {
+            GlassButton(tr(UiText.GENERATE_STORYBOARD), { jobs.clearLast(); confirming = true },
+                if (LocalCompact.current) Modifier.fillMaxWidth() else Modifier, ButtonKind.Primary,
+                enabled = state.blockers.isEmpty() && running == null, icon = AfIcons.Regular.Spark)
+            // P10-4 (D-115): no AI, so the lyrics are optional; a new version (old kept) asks first.
+            GlassButton(My.breakSyllables(tr(UiText.WRITE_MYSELF)), { jobs.clearLast(); if (state.hasStoryboard) writing = true else onWrite() },
+                (if (LocalCompact.current) Modifier.fillMaxWidth() else Modifier).testTag("input-write-myself"),
+                enabled = state.blockers.all { it == io.github.alalkipgen.autoflow.core.workflow.Blocker.EMPTY_LYRICS } && running == null,
+                icon = AfIcons.Regular.PencilLine)
+        }
+        AfText(My.breakSyllables(tr(UiText.WRITE_MYSELF_HINT)), muted = true, size = 12.sp)
+    }
+    if (writing && running == null) {
+        val back = { writing = false }
+        GlassDialog(back, AfIcons.Fill.PencilLine, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.NEW_STORYBOARD_VERSION)),
+            Modifier.testTag("confirm-write-myself")) {
+            AfText(My.breakSyllables(tr(UiText.WRITE_MYSELF_NEW_VERSION)))
+            GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), back, tag = "confirm-write-myself-back"),
+                GlassDialogAction(My.breakSyllables(tr(UiText.WRITE_MYSELF)), { writing = false; onWrite() }, ButtonKind.Primary,
+                    tag = "confirm-write-myself-ok"))
+        }
     }
     if (confirming && running == null) {
         val back = { confirming = false }

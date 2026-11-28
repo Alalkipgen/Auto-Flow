@@ -119,7 +119,7 @@ fun ShotSheetScreen(
     if (shotsState.projectName == null) { Box(Modifier.padding(screenPadding)) { NoProjectNote() }; return }
     val rows = shotsState.rows
     if (rows.isEmpty()) {
-        Column(Modifier.fillMaxWidth().paneScroll(rememberScrollState()).padding(screenPadding)) { NoStoryboardBox(onGoToInput) }
+        Column(Modifier.fillMaxWidth().paneScroll(rememberScrollState()).padding(screenPadding)) { NoStoryboardBox(onGoToInput) { storyboard.writeItMyself() } }
         return
     }
     val selected = shotsState.selected?.takeIf { n -> rows.any { it.number == n } } ?: rows.first().number

@@ -130,6 +130,26 @@ class StoryboardServiceTest {
         assertNotEquals(approved.spec, synced.spec)
     }
 
+    /** P10-4 (D-115): "✎ Write it myself" = empty shots with the original lyrics, no AI call, lyrics optional. */
+    @Test
+    fun writeItMyselfMakesEmptyShotsWithoutAi() = runTest {
+        open()
+        text.failing = true // any AI call would fail the action
+        assertEquals(StoryboardResult.Done, service.writeItMyself(), "no lyrics needed")
+        assertEquals(4, project.shots.size)
+        assertTrue(project.shots.all { service.spec(it)!!.let { s -> s.sceneMy.isBlank() && s.subjectEn.isBlank() && s.lyricsMy.isBlank() } })
+        assertEquals(null, project.analysis)
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်")
+        assertEquals(StoryboardResult.Done, service.writeItMyself())
+        assertEquals(2, project.storyboards.size, "a new version; the old one is kept")
+        val specs = project.shots.map { service.spec(it)!! }
+        assertEquals(listOf("မိုးတွေရွာနေတယ်", "မင်းကိုသတိရတယ်"), specs.map { it.lyricsMy }.filter { it.isNotEmpty() })
+        assertTrue(specs.filter { it.lyricsMy.isNotEmpty() }.all { it.lyricsEstimated }, "no sync = estimated")
+        assertEquals(specs.map { it.lyricsMy }, project.shots.map { it.lyricsMy })
+        assertEquals(SceneLang.BURMESE, project.settings.sceneLang)
+        assertTrue(project.shots.none { it.approvals.storyboard })
+    }
+
     /** P10-2: one language → Both = "✨ Add … scenes": only empty scenes are filled, in one request per language. */
     @Test
     fun addScenesFillsOnlyTheMissingLanguage() = runTest {

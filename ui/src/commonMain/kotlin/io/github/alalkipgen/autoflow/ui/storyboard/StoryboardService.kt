@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.storyboard
 import io.github.alalkipgen.autoflow.core.model.SceneText
 import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
+import io.github.alalkipgen.autoflow.core.lyrics.ShotLyrics
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardBrief
@@ -75,6 +76,36 @@ class StoryboardService(private val session: ProjectSession, private val generat
         // P10-1: the scene language used is kept, so a later regenerate writes the same language.
         val settled = project.copy(settings = project.settings.copy(sceneLang = brief.sceneLang))
         return timedAiStage(AiTimingStage.SAVE) { saveGeneration(settled, shots, analysis, specs) }
+    }
+
+    /**
+     * P10-4 "✎ Write it myself" (D-115): a new storyboard version with empty scenes and no AI call — `ShotSplitter` shots
+     * from the song and clip length, each with its original lyrics ([ShotLyrics]: synced = exact, else estimated and
+     * marked). Lyrics are optional; the user writes the scenes, and "✨ English prompt" fills the English fields later.
+     */
+    fun writeItMyself(): StoryboardResult {
+        val project = session.open?.project ?: return noProject
+        val lyrics = session.readLyrics()
+        val gate = WorkflowRules.canWriteStoryboard(project)
+        if (!gate.allowed) return StoryboardResult.Blocked(gate.blockers)
+        val shots = when (val r = ShotSplitter.split(project.settings.durationMs, project.settings.clipMs)) {
+            is CoreResult.Ok -> r.value
+            is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
+        }
+        val attached = ShotLyrics.attach(shots, lyrics, session.readLyricTimings(), project.settings.durationMs)
+        val scene = LyricsLanguage.sceneLang(project.settings.sceneLang, project.currentStoryboard != null, lyrics)
+        val main = LyricsLanguage.mainScene(scene, lyrics).takeIf { it == SceneLang.ENGLISH }
+        val version = StoryboardVersion(shots = shots.map { s ->
+            val text = attached.byShot[s.number].orEmpty()
+            StoryboardShot(s.number, s.startMs, s.durationMs, s.section,
+                ShotSpec(shot = s.number, lyricsMy = text, sceneLang = main, lyricsEstimated = attached.estimated && text.isNotEmpty()))
+        })
+        val artifacts = session.artifacts() ?: return noProject
+        val sb = put(artifacts, CoreJson.encodeToString(StoryboardVersion.serializer(), version), ArtifactKind.STORYBOARD, provider = PROVIDER_USER)
+            ?: return writeFailed
+        val settled = project.copy(settings = project.settings.copy(sceneLang = scene))
+        val next = applyVersion(settled, artifacts, sb.id, version, model = null, provider = PROVIDER_USER) ?: return writeFailed
+        return save(next)
     }
 
     private fun saveGeneration(project: Project, shots: List<Shot>, analysis: AiResult.Ok<SongAnalysis>,
@@ -239,12 +270,13 @@ class StoryboardService(private val session: ProjectSession, private val generat
      * Shots follow the version's timings; existing shots keep their downstream pointers. Specs are content-addressed,
      * so a spec identical to one from another version keeps that version's `storyboard` input (rare; shows as stale).
      */
-    private fun applyVersion(project: Project, artifacts: ArtifactStore, sb: ArtifactId, version: StoryboardVersion, model: String?): Project? {
+    private fun applyVersion(project: Project, artifacts: ArtifactStore, sb: ArtifactId, version: StoryboardVersion, model: String?,
+        provider: String? = PROVIDER_AI): Project? {
         val old = project.shots.associateBy { it.number }
         val shots = version.shots.map { s ->
             val spec = s.spec.copy(shot = s.number)
             val sp = put(artifacts, CoreJson.encodeToString(ShotSpec.serializer(), spec), ArtifactKind.SHOT_SPEC, s.number,
-                mapOf(Inputs.STORYBOARD to sb.value), model = model) ?: return null
+                mapOf(Inputs.STORYBOARD to sb.value), provider, model) ?: return null
             val base = old[s.number] ?: Shot(number = s.number, startMs = s.startMs, durationMs = s.durationMs)
             withSpec(base.copy(startMs = s.startMs, durationMs = s.durationMs, section = s.section), spec, sp.id)
         }

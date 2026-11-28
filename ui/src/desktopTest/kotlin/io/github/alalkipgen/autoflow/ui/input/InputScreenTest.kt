@@ -94,6 +94,34 @@ class InputScreenTest {
         assertEquals(4, onDisk().shots.size)
     }
 
+    /** P10-4 (D-115): "✎ Write it myself" needs no lyrics and no AI; with a storyboard it asks first (new version). */
+    @Test
+    fun writeItMyselfMakesEmptyShotsAndAsksBeforeANewVersion() = runComposeUiTest {
+        open()
+        var generated = 0
+        setContent { InputScreen(InputModel(session, jobs), jobs, onGenerated = { generated++ }) }
+        onNodeWithTag("input-write-myself").performScrollTo().assertIsNotEnabled()
+        onNodeWithContentDescription("Duration (m:ss)").performTextInput("0:30")
+        waitForIdle()
+        onNodeWithText(UiText.GENERATE_STORYBOARD.en).assertIsNotEnabled()
+        onNodeWithTag("input-write-myself").performScrollTo().assertIsEnabled().performClick()
+        waitForIdle()
+        assertEquals(1, generated)
+        assertEquals(4, onDisk().shots.size)
+        assertEquals(null, onDisk().analysis, "no AI analysis")
+        onNodeWithTag("input-write-myself").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("confirm-write-myself-back").performClick()
+        waitForIdle()
+        assertEquals(1, onDisk().storyboards.size, "Back changes nothing")
+        onNodeWithContentDescription("Lyrics", substring = true).performTextInput("မိုးတွေရွာနေတယ်")
+        onNodeWithTag("input-write-myself").performScrollTo().performClick()
+        onNodeWithTag("confirm-write-myself-ok").performClick()
+        waitForIdle()
+        assertEquals(2, generated)
+        assertEquals(2, onDisk().storyboards.size, "the old version is kept")
+    }
+
     @Test
     fun aRunningJobLocksTheFormAndCanBeCancelled() = runComposeUiTest {
         open()

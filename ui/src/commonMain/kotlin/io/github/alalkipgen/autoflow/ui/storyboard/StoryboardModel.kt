@@ -87,6 +87,8 @@ class StoryboardModel(
 
     fun approve(number: Int, approved: Boolean = true) = quick { service.approve(number, approved) }
     fun approveAll() = quick { service.approveAll() }
+    /** P10-4 "✎ Write it myself": empty shots with their lyrics, no AI (a new version when one exists). */
+    fun writeItMyself() = quick { service.writeItMyself() }
     fun switchVersion(id: ArtifactId) = quick { service.switchVersion(id) }
 
     /**
