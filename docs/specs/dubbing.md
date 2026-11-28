@@ -33,7 +33,12 @@ are refused at Video with `DUB_LIMIT`.
   line · Shorten (Gemini)). Chips: Fits · Uses the pause · Faster ×N · +N s too long · No voice yet · Script changed.
   Sticky: Speak n lines (confirm card) → **Next: Style**. Shorten shows old/new side by side; Use → spoken line changes →
   needs approval again → ↻.
-- **Style (D-105):** how the dubbed video looks; desktop: options left, preview right. The Captions card — burn
+- **Style (D-105):** how the dubbed video looks; desktop: options left, preview right. First the **Brand Kit** card
+  (D-112): each Library Brand Kit with what it sets here (Caption style · Watermark, or its logo as the watermark) and
+  **Apply** — one tap sets the kit's caption style and its watermark image (else its logo, copied into the project) at
+  the kit's width, the place kept; a kit's font, colours, layers and intro / outro stay Movie Recap's — then **Save
+  this look as a Brand Kit…** (name, Save to Library: the caption style and the watermark with its width, shared with
+  Recap). The Captions card — burn
   Burmese subtitles (`textMy`; the `.srt` is always saved) in Movie Recap's caption look (D-106): presets Clean /
   Boxed / Outline, colour (swatches or custom `#RRGGBB`), outline width and colour, box, size Small / Medium / Large /
   XL or custom 0.5–3 ×, Lines on screen 1 / 2 and Line length Short / Long (by default from the frame — D-91), and
@@ -44,8 +49,8 @@ are refused at Video with `DUB_LIMIT`.
   strength Light / Strong; Put my captions on the bottom box (Burmese subtitles centred on the lowest box in the lower
   half). Stored in the project (`DubbingTool.masks`), 0–1 of the video's frame, so the preview and the export match.
   The **Watermark** card (D-108): Set watermark… (png / jpg / webp, copied into the project as
-  `library/watermark-<hash>.<ext>`) or a Brand Kit's watermark / logo image (only the image and the kit's width — the
-  kit is not applied), Change… / Remove, width Small / Medium / Large / custom 5–55 % of the frame, place (four corners,
+  `library/watermark-<hash>.<ext>`) or a Brand Kit's watermark / logo image (only the image and the kit's width; the
+  Brand Kit card applies the whole kit), Change… / Remove, width Small / Medium / Large / custom 5–55 % of the frame, place (four corners,
   centre), Recap's 75 % opacity; over the boxes, under the subtitles (`DubbingTool.watermark`). The **Sound** card
   (D-110): the original sound chosen on Voice (Lower · n % or Mute) with **Louder between lines** (Lower only), then
   Background music as in Movie Recap — Add music… (m4a / mp3 / wav / aac / ogg / opus, copied into the project as
@@ -145,6 +150,8 @@ Reuse `V3_FITS`, `V3_TOO_LONG`, `V3_NO_VOICE`, `V3_SCRIPT_CHANGED`; Approve stay
 | DUB_EXPORT_BOXES | Boxes over the picture: {n} | ပုံပေါ်က ဘောင်: {n} ခု |
 | DUB_WATERMARK_FROM_KIT / DUB_KIT_WATERMARK / DUB_KIT_LOGO | From a Brand Kit / {name} · watermark / {name} · logo | Brand Kit ထဲက / {name} · ရေစာ / {name} · logo |
 | DUB_EXPORT_WATERMARK | Watermark: {where}, {n}% wide | ရေစာ: {where}၊ အကျယ် {n}% |
+| DUB_KIT_APPLY / DUB_KIT_SAVE | Apply / Save this look as a Brand Kit… | သုံးမယ် / ဒီပုံစံကို Brand Kit အဖြစ် သိမ်းမယ်… |
+| DUB_KIT_APPLIED | Brand Kit “{name}” applied: {what}. | Brand Kit “{name}” ကို သုံးပြီးပါပြီ: {what}။ |
 | DUB_LIMIT | Dubbing works with videos up to {minutes} min for now. | Dubbing က လောလောဆယ် {minutes} မိနစ်အထိ ဗီဒီယိုတွေနဲ့ပဲ ရပါတယ်။ |
 | JOB_DUB_TTS | Dub voices | Dubbing အသံ |
 
