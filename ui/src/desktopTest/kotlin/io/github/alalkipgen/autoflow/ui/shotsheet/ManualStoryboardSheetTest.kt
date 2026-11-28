@@ -1,9 +1,12 @@
 package io.github.alalkipgen.autoflow.ui.shotsheet
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardGenerator
@@ -70,5 +73,46 @@ class ManualStoryboardSheetTest {
         waitForIdle()
         onNodeWithTag("sheet-story-form").assertDoesNotExist()
         assertTrue(service.spec(project.shots[0])!!.sceneMy.isBlank())
+    }
+
+    /**
+     * P10-4 done-when: with fake providers and no API key, Input → Shot sheet → clip prompt — write it myself, write the
+     * scene, the missing English prompt is flagged in the Prompt step, "✨ English prompt", approve, compile.
+     */
+    @Test
+    fun inputToShotSheetToClipPromptWithoutAnalysis() = runDesktopComposeUiTest(width = 1100, height = 1400) {
+        val p = (store.create(dir, "Rain", Mode.MUSIC_VIDEO, ProjectSettings(durationMs = 16_000, clipMs = 8_000)) as CoreResult.Ok).value
+        current.set(OpenProject(dir, p))
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်")
+        var onSheet by androidx.compose.runtime.mutableStateOf(false)
+        val input = io.github.alalkipgen.autoflow.ui.input.InputModel(session, jobs)
+        setContent {
+            if (!onSheet) io.github.alalkipgen.autoflow.ui.input.InputScreen(input, jobs, onGenerated = { onSheet = true })
+            else ShotSheetScreen(storyboard, jobs, ShotsModel(session), refs, handoff, readBytes = { runCatching { fs.read(it) }.getOrNull() },
+                windowWidthDp = 1100f, onGoToInput = {})
+        }
+        onNodeWithTag("input-write-myself").performScrollTo().performClick()
+        waitForIdle()
+        assertTrue(onSheet)
+        assertEquals(null, project.analysis)
+        onNodeWithTag("sheet-english-all").assertExists()
+        onNodeWithTag("sheet-prompt-no-english").performScrollTo().assertExists()
+        onNodeWithTag("sheet-story-edit").performScrollTo().performClick()
+        waitForIdle()
+        onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("sheet-story-scene-my")))
+            .performTextReplacement("ညမှာ မိုးရွာတယ်")
+        onNodeWithTag("sheet-story-save").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("sheet-prompt-english").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 10_000) { jobs.state.value.running == null && service.spec(project.shots[0])!!.subjectEn.isNotBlank() }
+        waitForIdle()
+        assertEquals("ညမှာ မိုးရွာတယ်", service.spec(project.shots[0])!!.sceneMy)
+        onNodeWithTag("sheet-prompt-no-english").assertDoesNotExist()
+        onNodeWithTag("sheet-story-approve").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("sheet-prompt-compile").performScrollTo().performClick()
+        waitForIdle()
+        assertTrue(project.shots[0].promptIr != null, "the clip prompt is made")
+        onNodeWithTag("sheet-prompt-text").assertExists()
     }
 }

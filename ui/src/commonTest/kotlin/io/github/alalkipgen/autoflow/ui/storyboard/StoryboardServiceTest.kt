@@ -150,6 +150,32 @@ class StoryboardServiceTest {
         assertTrue(project.shots.none { it.approvals.storyboard })
     }
 
+    /** P10-4 (D-115): "✨ English prompt" without an analysis keeps the hand-written scene and the original lyrics. */
+    @Test
+    fun englishPromptAndTranslateWorkOnAHandWrittenStoryboard() = runTest {
+        open(ProjectSettings(durationMs = 16_000, clipMs = 8_000, sceneLang = SceneLang.BOTH))
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်")
+        assertEquals(StoryboardResult.Done, service.writeItMyself())
+        assertEquals(2, service.missingEnglish())
+        val first = project.shots[0]
+        assertEquals(StoryboardResult.Done, service.editSpec(1, service.spec(first)!!.copy(sceneMy = "ညမှာ မိုးရွာတယ်")))
+        assertEquals(StoryboardResult.Done, service.englishPrompt(listOf(1)))
+        val spec = service.spec(project.shots[0])!!
+        assertEquals("ညမှာ မိုးရွာတယ်", spec.sceneMy, "the user's scene stays")
+        assertEquals("မိုးတွေရွာနေတယ်", spec.lyricsMy, "the original lyrics stay")
+        assertTrue(spec.lyricsEstimated)
+        assertTrue(spec.subjectEn.isNotBlank())
+        assertEquals(1, service.missingEnglish())
+        assertEquals(StoryboardResult.Done, service.translateScene(1))
+        val translated = service.spec(project.shots[0])!!
+        assertEquals("ညမှာ မိုးရွာတယ်", translated.sceneMy)
+        assertTrue(translated.sceneAltMy.isNotBlank(), "Translate fills the other language")
+        assertEquals(spec.subjectEn, translated.subjectEn)
+        assertEquals(StoryboardResult.Done, service.englishPrompt())
+        assertEquals(0, service.missingEnglish(), "all = every shot without English fields")
+        assertEquals("မင်းကိုသတိရတယ်", service.spec(project.shots[1])!!.lyricsMy)
+    }
+
     /** P10-2: one language → Both = "✨ Add … scenes": only empty scenes are filled, in one request per language. */
     @Test
     fun addScenesFillsOnlyTheMissingLanguage() = runTest {

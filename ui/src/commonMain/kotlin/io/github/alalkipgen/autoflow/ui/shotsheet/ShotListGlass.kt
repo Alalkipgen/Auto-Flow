@@ -237,6 +237,12 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         }
         SnapSwitch(state.snapToBeat) { if (!busy) model.setSnapToBeat(it) }
         AddScenesCard(state, model, busy)
+        // P10-4 (D-115): shots written by hand get their English fields on press, all in one request.
+        if (state.missingEnglish > 0) {
+            GlassButton(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_ALL, "n" to state.missingEnglish)), { model.englishPrompt() },
+                Modifier.testTag("sheet-english-all"), enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
+            AfText(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_HINT)), color = AutoFlowColors.Muted, type = AfType.Caption)
+        }
         val snapped by model.snapped.collectAsState()
         snapped?.let { SnapDoneCallout(it) }
     }

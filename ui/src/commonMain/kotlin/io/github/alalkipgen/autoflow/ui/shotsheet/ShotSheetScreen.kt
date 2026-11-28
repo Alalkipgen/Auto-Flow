@@ -216,7 +216,7 @@ fun ShotSheetScreen(
 
             StepCard(SheetStep.PROMPT, steps[1]) {
                 shotsState.actionError?.let { SheetNotice(it) }
-                if (detail != null) SheetPrompt(detail, shots) else AfText("…", muted = true)
+                if (detail != null) SheetPrompt(detail, shots, busy) { storyboard.englishPrompt(detail.number) } else AfText("…", muted = true)
             }
 
             StepCard(SheetStep.REFS, steps[2]) {

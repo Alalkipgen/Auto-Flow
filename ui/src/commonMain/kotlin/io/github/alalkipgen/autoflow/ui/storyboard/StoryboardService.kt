@@ -128,8 +128,8 @@ class StoryboardService(private val session: ProjectSession, private val generat
         val origin = session.open ?: return noProject
         val project = origin.project
         val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
-        val analysisId = project.analysis ?: return StoryboardResult.Failed("Generate the storyboard first")
-        val analysis = when (val r = session.readJson(analysisId, SongAnalysis.serializer())) {
+        // P10-4 (D-115): a written-by-hand storyboard has no analysis; the request then works from the lyrics and scenes.
+        val analysis = when (val r = analysis(project)) {
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
         }
@@ -149,6 +149,74 @@ class StoryboardService(private val session: ProjectSession, private val generat
             else -> failed(r)
         }
     }
+
+    /**
+     * P10-4 "✨ English prompt" (D-115): the English fields of shots [numbers] (null = every shot without them) written
+     * from their scenes in one request — the scenes and the shot's original lyrics stay exactly as they are. Works without
+     * an analysis. A shot with no scene yet gets one written too (nothing of the user's is replaced).
+     */
+    suspend fun englishPrompt(numbers: List<Int>? = null): StoryboardResult {
+        val origin = session.open ?: return noProject
+        var project = origin.project
+        val targets = project.shots.filter { shot -> numbers?.contains(shot.number) ?: spec(shot).let { it == null || !hasEnglish(it) } }
+        if (targets.isEmpty()) return StoryboardResult.Done
+        val analysis = when (val r = analysis(project)) {
+            is CoreResult.Ok -> r.value
+            is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
+        }
+        val old = targets.associate { it.number to spec(it) }
+        val notes = old.mapNotNull { (n, s) -> s?.let { scene(it) }?.let { n to it } }.toMap()
+        val r = generator.storyboard(brief(project, session.readLyrics()), analysis, targets, notes)
+        if (r !is AiResult.Ok) return failed(r)
+        coroutineContext.ensureActive()
+        if (!isCurrent(origin)) return projectChanged
+        for (written in r.value) {
+            val shot = project.shots.first { it.number == written.shot }
+            val before = old[written.shot]
+            val kept = when {
+                before == null -> written
+                scene(before) == null -> written.copy(lyricsMy = before.lyricsMy, lyricsEstimated = before.lyricsEstimated)
+                else -> written.copy(sceneMy = before.sceneMy, sceneAltMy = before.sceneAltMy, sceneLang = before.sceneLang,
+                    sceneOutOfDate = before.sceneOutOfDate, lyricsMy = before.lyricsMy, lyricsEstimated = before.lyricsEstimated)
+            }
+            project = withNewSpec(project, shot, kept, PROVIDER_AI, r.usage?.model) ?: return writeFailed
+        }
+        return timedAiStage(AiTimingStage.SAVE) { save(project) }
+    }
+
+    /** P10-4: shots whose spec has no English fields yet ("✨ English prompts", flagged before making clips; no AI). */
+    fun missingEnglish(): Int = session.open?.project?.shots.orEmpty().count { shot -> spec(shot)?.let { !hasEnglish(it) } == true }
+
+    /**
+     * P10-4 "✨ Translate" (D-115): shot [number] has a scene in one language only; the other is written from it — that
+     * shot only, one request, scene text only (the prompt stays fresh and the approval stays).
+     */
+    suspend fun translateScene(number: Int): StoryboardResult {
+        val origin = session.open ?: return noProject
+        val project = origin.project
+        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
+        val spec = spec(shot) ?: return StoryboardResult.Failed("No scene for shot $number")
+        val langs = listOf(SceneLang.BURMESE, SceneLang.ENGLISH)
+        val from = langs.singleOrNull { SceneText.of(spec, it).isNotBlank() } ?: return StoryboardResult.Done
+        val to = SceneText.other(from)
+        return when (val r = generator.scenes(brief(project, session.readLyrics()), listOf(number to SceneText.of(spec, from)), to)) {
+            is AiResult.Ok -> {
+                coroutineContext.ensureActive()
+                if (!isCurrent(origin)) return projectChanged
+                replaceSpec(project, shot, SceneText.with(spec, to, r.value.getValue(number)), provider = PROVIDER_AI, model = r.usage?.model,
+                    sceneOnly = true)
+            }
+            else -> failed(r)
+        }
+    }
+
+    private fun hasEnglish(spec: ShotSpec) = listOf(spec.subjectEn, spec.actionEn, spec.settingEn).any { it.isNotBlank() }
+
+    private fun scene(spec: ShotSpec): String? = listOf(spec.sceneMy, spec.sceneAltMy).firstOrNull { it.isNotBlank() }
+
+    /** The project's analysis, or an empty one for a storyboard written by hand (P10-4). */
+    private fun analysis(project: Project): CoreResult<SongAnalysis> =
+        project.analysis?.let { session.readJson(it, SongAnalysis.serializer()) } ?: CoreResult.Ok(SongAnalysis())
 
     /**
      * Saves the user's edit of [spec] (scenes and/or English fields) as a new `sp` artifact. With both scenes, editing one

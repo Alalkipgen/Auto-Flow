@@ -94,6 +94,8 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
     if (spec == null) AfText(My.breakSyllables(tr(UiText.STORYBOARD_NO_SCENE)), color = AutoFlowColors.Muted)
     else {
         if (state.sceneLang == SceneLang.BOTH) SceneViewChips(view) { model.sceneView.value = it }
+        val noEnglish = listOf(spec.subjectEn, spec.actionEn, spec.settingEn).all { it.isBlank() }
+        val oneScene = listOf(spec.sceneMy, spec.sceneAltMy).count { it.isNotBlank() } == 1
         SheetScenes(spec, langs.filter { view == SceneLang.BOTH || state.sceneLang != SceneLang.BOTH || it == view })
         spec.sceneOutOfDate?.takeIf { it in langs }?.let { stale ->
             WrapRow(spacing = 6.dp) {
@@ -107,6 +109,11 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
         val tags = listOf(AfIcons.Regular.VideoCamera to spec.cameraEn, AfIcons.Regular.Smiley to spec.moodEn).filter { it.second.isNotBlank() }
         if (tags.isNotEmpty()) WrapRow(spacing = 6.dp) { tags.forEach { (icon, text) -> TagPill(icon, text) } }
         WrapRow {
+            // P10-4 (D-115): on press only — the English fields from the scene, or the other scene from this one.
+            if (noEnglish) GlassButton(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_ONE)), { model.englishPrompt(card.number) },
+                Modifier.testTag("sheet-story-english"), enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
+            if (oneScene && state.sceneLang == SceneLang.BOTH) GlassButton(My.breakSyllables(tr(UiText.SCENE_TRANSLATE)),
+                { model.translate(card.number) }, Modifier.testTag("sheet-scene-translate"), enabled = !busy, small = true)
             GlassButton(My.breakSyllables(tr(UiText.EDIT)), { editing = true }, Modifier.testTag("sheet-story-edit"), enabled = !busy,
                 icon = AfIcons.Regular.Edit, small = true)
             GlassButton(My.breakSyllables(tr(UiText.REGENERATE)), { asking = true }, Modifier.testTag("sheet-story-regenerate"), enabled = !busy,
@@ -239,10 +246,17 @@ private fun NewTakeDialog(card: StoryCard, onBack: () -> Unit, onConfirm: (keepS
  * `x-circle` callout; the workflow gate (storyboard not approved) and no storyboard = amber `lock-simple` callouts.
  */
 @Composable
-internal fun SheetPrompt(detail: ShotDetail, model: ShotsModel) {
+internal fun SheetPrompt(detail: ShotDetail, model: ShotsModel, busy: Boolean = false, onEnglish: (() -> Unit)? = null) {
     var asking by remember(detail.number) { mutableStateOf(false) }
     val prompt = detail.promptText
+    val noEnglish = detail.spec?.let { s -> listOf(s.subjectEn, s.actionEn, s.settingEn).all { it.isBlank() } } == true
     when {
+        // P10-4 (D-115): a scene written by hand has no English fields yet — flagged here, where the clip prompt is made.
+        prompt == null && noEnglish && onEnglish != null -> {
+            GlassCallout(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.NO_ENGLISH_PROMPT)), AutoFlowColors.Amber, Modifier.testTag("sheet-prompt-no-english"))
+            GlassButton(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_ONE)), onEnglish, Modifier.testTag("sheet-prompt-english"), ButtonKind.Primary,
+                enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
+        }
         prompt != null -> {
             AfText(My.breakSyllables(tr(UiText.FLOW_PROMPT)), color = AutoFlowColors.Muted, type = AfType.Micro, weight = FontWeight.Normal)
             QuoteBox(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).testTag("sheet-prompt-text")) {

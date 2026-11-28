@@ -45,6 +45,8 @@ data class StoryboardUiState(
     val lyricsLang: SceneLang = SceneLang.BURMESE,
     /** Shots per shown language with no scene yet ("✨ Add … scenes"). */
     val missingScenes: Map<SceneLang, Int> = emptyMap(),
+    /** P10-4: shots with no English fields yet ("✨ English prompts"). */
+    val missingEnglish: Int = 0,
 ) {
     val approvedCount: Int get() = cards.count { it.approved }
 }
@@ -139,6 +141,20 @@ class StoryboardModel(
             "Re-syncing shot #${number.toString().padStart(2, '0')}", UiNotice(UiText.SCENE_RESYNCING, "n" to number)) { resyncScene(number) }
     }
 
+    /** P10-4 "✨ English prompt" (D-115): shot [number], or every shot without English fields (null); one request. */
+    fun englishPrompt(number: Int? = null): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Writing English prompts", UiNotice(UiText.WRITING_ENGLISH)) { englishPrompt(number?.let { listOf(it) }) }
+    }
+
+    /** P10-4 "✨ Translate": the missing scene of shot [number] written from the other one (one request). */
+    fun translate(number: Int): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Translating shot #${number.toString().padStart(2, '0')}", UiNotice(UiText.SCENE_TRANSLATING, "n" to number)) { translateScene(number) }
+    }
+
     /** P10-2 "✨ Add … scenes": every empty scene of the shown languages, one request per language. */
     fun addScenes(): Boolean {
         say(null)
@@ -194,7 +210,7 @@ class StoryboardModel(
         val lyrics = session.readLyrics()
         val scene = LyricsLanguage.sceneLang(p.settings.sceneLang, p.currentStoryboard != null, lyrics)
         return StoryboardUiState(p.name, cards, versions, snapToBeat = p.settings.snapToBeat, sceneLang = scene,
-            lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene))
+            lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene), missingEnglish = service.missingEnglish())
     }
 
     companion object {
