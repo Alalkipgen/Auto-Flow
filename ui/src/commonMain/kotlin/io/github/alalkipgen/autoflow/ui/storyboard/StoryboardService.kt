@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.storyboard
 
+import io.github.alalkipgen.autoflow.core.model.SceneText
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
@@ -100,10 +102,15 @@ class StoryboardService(private val session: ProjectSession, private val generat
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
         }
-        val notes = if (keepScene) spec(shot)?.sceneMy?.takeIf { it.isNotBlank() }?.let { mapOf(number to it) }.orEmpty() else emptyMap()
+        val old = spec(shot)
+        val notes = if (keepScene) old?.sceneMy?.takeIf { it.isNotBlank() }?.let { mapOf(number to it) }.orEmpty() else emptyMap()
         return when (val r = generator.storyboard(brief(project, session.readLyrics()), analysis, listOf(shot), notes)) {
             is AiResult.Ok -> {
-                val spec = r.value.single().let { s -> notes[number]?.let { s.copy(sceneMy = it) } ?: s }
+                // Keep my scene: both scene texts stay exactly as they were (P10-2).
+                val spec = r.value.single().let { s ->
+                    if (notes.isEmpty() || old == null) s
+                    else s.copy(sceneMy = old.sceneMy, sceneAltMy = old.sceneAltMy, sceneLang = old.sceneLang, sceneOutOfDate = old.sceneOutOfDate)
+                }
                 coroutineContext.ensureActive()
                 if (!isCurrent(origin)) return projectChanged
                 timedAiStage(AiTimingStage.SAVE) { replaceSpec(project, shot, spec, provider = PROVIDER_AI, model = r.usage?.model) }
@@ -112,11 +119,70 @@ class StoryboardService(private val session: ProjectSession, private val generat
         }
     }
 
-    /** Saves the user's edit of [spec] (Burmese scene and/or English fields) as a new `sp` artifact. */
+    /**
+     * Saves the user's edit of [spec] (scenes and/or English fields) as a new `sp` artifact. With both scenes, editing one
+     * marks the other out of date ([SceneText.edit]); nothing is translated until "✨ Re-sync" is pressed.
+     */
     fun editSpec(number: Int, spec: ShotSpec): StoryboardResult {
         val project = session.open?.project ?: return noProject
         val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
-        return replaceSpec(project, shot, spec, provider = PROVIDER_USER, model = null)
+        val marked = spec(shot)?.let { SceneText.edit(it, spec) } ?: spec
+        return replaceSpec(project, shot, marked, provider = PROVIDER_USER, model = null)
+    }
+
+    /**
+     * P10-2 "✨ Re-sync" (D-114): the out-of-date scene of shot [number] written again from the other one — that shot only,
+     * one request, scene text only (the prompt stays fresh and the approval stays).
+     */
+    suspend fun resyncScene(number: Int): StoryboardResult {
+        val origin = session.open ?: return noProject
+        val project = origin.project
+        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
+        val spec = spec(shot) ?: return StoryboardResult.Failed("No scene for shot $number")
+        val stale = spec.sceneOutOfDate ?: return StoryboardResult.Done
+        val source = SceneText.of(spec, SceneText.other(stale)).takeIf { it.isNotBlank() } ?: return StoryboardResult.Done
+        return when (val r = generator.scenes(brief(project, session.readLyrics()), listOf(number to source), stale)) {
+            is AiResult.Ok -> {
+                coroutineContext.ensureActive()
+                if (!isCurrent(origin)) return projectChanged
+                val next = SceneText.with(spec, stale, r.value.getValue(number)).copy(sceneOutOfDate = null)
+                replaceSpec(project, shot, next, provider = PROVIDER_AI, model = r.usage?.model, sceneOnly = true)
+            }
+            else -> failed(r)
+        }
+    }
+
+    /** P10-2: shots per language with no scene in it yet, for the "✨ Add … scenes" card (no AI). */
+    fun missingScenes(setting: SceneLang): Map<SceneLang, Int> {
+        val project = session.open?.project ?: return emptyMap()
+        return project.shots.mapNotNull { spec(it) }.flatMap { SceneText.missing(it, setting) }.groupingBy { it }.eachCount()
+    }
+
+    /**
+     * P10-2 "✨ Add … scenes" (D-114): the project shows [setting] (saved), and every shot missing a scene in a shown
+     * language gets it written from its other scene — one request per language, scene texts only (prompts stay fresh,
+     * approvals stay). An approved or edited scene is never rewritten: only empty ones are filled.
+     */
+    suspend fun addScenes(setting: SceneLang): StoryboardResult {
+        val origin = session.open ?: return noProject
+        var project = origin.project.let { it.copy(settings = it.settings.copy(sceneLang = setting)) }
+        val specs = project.shots.mapNotNull { shot -> spec(shot)?.let { shot to it } }
+        val brief = brief(project, session.readLyrics())
+        for (lang in SceneText.shown(setting)) {
+            val todo = specs.filter { (_, s) -> SceneText.of(s, lang).isBlank() && SceneText.of(s, SceneText.other(lang)).isNotBlank() }
+            if (todo.isEmpty()) continue
+            val r = generator.scenes(brief, todo.map { (shot, s) -> shot.number to SceneText.of(s, SceneText.other(lang)) }, lang)
+            if (r !is AiResult.Ok) return failed(r)
+            coroutineContext.ensureActive()
+            if (!isCurrent(origin)) return projectChanged
+            for ((shot, s) in todo) {
+                val current = project.shots.first { it.number == shot.number }
+                val base = spec(current) ?: s
+                project = withNewSpec(project, current, SceneText.with(base, lang, r.value.getValue(shot.number)), PROVIDER_AI, r.usage?.model,
+                    sceneOnly = true) ?: return writeFailed
+            }
+        }
+        return save(project)
     }
 
     /** ✓ Approve / un-approve one shot. Approving follows `WorkflowRules.approveAll` eligibility (spec present, not stale). */
@@ -190,20 +256,32 @@ class StoryboardService(private val session: ProjectSession, private val generat
 
     private fun timings(version: StoryboardVersion) = version.shots.associate { it.number to (it.startMs to it.durationMs) }
 
-    private fun replaceSpec(project: Project, shot: Shot, spec: ShotSpec, provider: String, model: String?): StoryboardResult {
-        val artifacts = session.artifacts() ?: return noProject
-        val inputs = project.currentStoryboard?.let { mapOf(Inputs.STORYBOARD to it.value) }.orEmpty()
-        val fixed = spec.copy(shot = shot.number)
-        val sp = put(artifacts, CoreJson.encodeToString(ShotSpec.serializer(), fixed), ArtifactKind.SHOT_SPEC, shot.number, inputs, provider, model)
-            ?: return writeFailed
-        return save(project.copy(shots = project.shots.map { if (it.number == shot.number) withSpec(it, fixed, sp.id) else it }))
+    private fun replaceSpec(project: Project, shot: Shot, spec: ShotSpec, provider: String, model: String?, sceneOnly: Boolean = false): StoryboardResult {
+        if (session.artifacts() == null) return noProject
+        return withNewSpec(project, shot, spec, provider, model, sceneOnly)?.let { save(it) } ?: writeFailed
     }
 
-    /** D-21: a different spec id clears this shot's storyboard approval; everything downstream is kept. */
-    private fun withSpec(shot: Shot, spec: ShotSpec, id: ArtifactId): Shot = shot.copy(
+    /**
+     * [project] with [shot] pointing at a new `sp` artifact for [spec] (written, not saved); null when it cannot be
+     * written. [sceneOnly] = [spec] differs from the shot's spec only in its scene texts (D-114): the new spec records it
+     * as `sceneOf`, so the prompt made from it stays fresh, and the shot keeps its approval.
+     */
+    private fun withNewSpec(project: Project, shot: Shot, spec: ShotSpec, provider: String, model: String?, sceneOnly: Boolean = false): Project? {
+        val artifacts = session.artifacts() ?: return null
+        val sceneOf = if (sceneOnly) shot.spec?.value else null
+        val inputs = project.currentStoryboard?.let { mapOf(Inputs.STORYBOARD to it.value) }.orEmpty() +
+            (sceneOf?.let { mapOf(Inputs.SCENE_OF to it) } ?: emptyMap())
+        val fixed = spec.copy(shot = shot.number)
+        val sp = put(artifacts, CoreJson.encodeToString(ShotSpec.serializer(), fixed), ArtifactKind.SHOT_SPEC, shot.number, inputs, provider, model)
+            ?: return null
+        return project.copy(shots = project.shots.map { if (it.number == shot.number) withSpec(it, fixed, sp.id, keepApproval = sceneOf != null) else it })
+    }
+
+    /** D-21: a different spec id clears this shot's storyboard approval (not for a scene-text-only change); downstream is kept. */
+    private fun withSpec(shot: Shot, spec: ShotSpec, id: ArtifactId, keepApproval: Boolean = false): Shot = shot.copy(
         spec = id,
         lyricsMy = spec.lyricsMy,
-        approvals = if (shot.spec == id) shot.approvals else shot.approvals.copy(storyboard = false),
+        approvals = if (shot.spec == id || keepApproval) shot.approvals else shot.approvals.copy(storyboard = false),
     )
 
     private fun put(

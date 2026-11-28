@@ -135,6 +135,48 @@ class StoryboardGeneratorTest {
     }
 }
 
+/** P10-2 (D-114): Both in one request, and the scene-only request behind "✨ Re-sync" / "✨ Add … scenes". */
+class StoryboardBothTest {
+    private val both = StoryboardBrief("Rain falls on the city\nI still remember you", ProjectSettings(durationMs = 16_000),
+        sceneLang = io.github.alalkipgen.autoflow.core.model.SceneLang.BOTH)
+    private val shots = listOf(Shot(1, 0, 8_000), Shot(2, 8_000, 8_000))
+
+    @Test
+    fun bothScenesComeInOneRequestWithTheLyricsLanguageFirst() = runTest {
+        fun shot(n: Int) = """{"shot":$n,"sceneMy":"She walks","sceneAltMy":"သူမ လမ်းလျှောက်","lines":[$n],"subjectEn":"a woman",
+            "actionEn":"walks","settingEn":"street","cameraEn":"wide","moodEn":"sad","lightingEn":"blue","characters":[],"motifEn":"","transitionEn":"cut"}"""
+        val text = RecordingText("""{"shots":[${shot(1)},${shot(2)}]}""")
+        val specs = assertIs<AiResult.Ok<List<io.github.alalkipgen.autoflow.core.model.ShotSpec>>>(
+            StoryboardGenerator(text).storyboard(both, SongAnalysis(), shots)).value
+        assertEquals(1, text.prompts.size, "no extra request")
+        assertTrue(specs.all { it.sceneLang == io.github.alalkipgen.autoflow.core.model.SceneLang.ENGLISH && it.sceneAltMy == "သူမ လမ်းလျှောက်" })
+        assertEquals(listOf("Rain falls on the city", "I still remember you"), specs.map { it.lyricsMy })
+        assertTrue("- sceneAltMy: the same scene in one or two colloquial Burmese sentences." in text.prompts.single())
+        assertTrue("sceneMy is written in English and sceneAltMy is the same scene in Burmese" in text.systems.single()!!)
+        val schema = StoryboardPrompts.storyboardSchema(2, both = true).json.toString()
+        assertTrue("sceneAltMy" in schema && "sceneAltMy" !in StoryboardPrompts.storyboardSchema(2).json.toString())
+    }
+
+    @Test
+    fun aOneLanguageAnswerNeverKeepsASecondScene() = runTest {
+        val specs = assertIs<AiResult.Ok<List<io.github.alalkipgen.autoflow.core.model.ShotSpec>>>(
+            StoryboardGenerator(FakeTextProvider()).storyboard(both.copy(sceneLang = io.github.alalkipgen.autoflow.core.model.SceneLang.BURMESE),
+                SongAnalysis(), shots)).value
+        assertTrue(specs.all { it.sceneAltMy.isEmpty() && it.sceneLang == null })
+    }
+
+    @Test
+    fun scenesAreWrittenInTheOtherLanguageByShotNumber() = runTest {
+        val text = RecordingText("""{"scenes":[{"shot":1,"sceneMy":"သူမ လမ်းလျှောက်"},{"shot":2,"sceneMy":"မိုးရွာ"}]}""")
+        val r = StoryboardGenerator(text).scenes(both, listOf(3 to "She walks", 5 to "Rain\nfalls"), io.github.alalkipgen.autoflow.core.model.SceneLang.BURMESE)
+        assertEquals(mapOf(3 to "သူမ လမ်းလျှောက်", 5 to "မိုးရွာ"), assertIs<AiResult.Ok<Map<Int, String>>>(r).value)
+        assertTrue(text.prompts.single().startsWith("Write each storyboard scene below in colloquial Burmese"))
+        assertTrue("shot 5: Rain falls" in text.prompts.single())
+        val fake = StoryboardGenerator(FakeTextProvider()).scenes(both, listOf(1 to "x", 2 to "y"), io.github.alalkipgen.autoflow.core.model.SceneLang.BURMESE)
+        assertEquals(setOf(1, 2), assertIs<AiResult.Ok<Map<Int, String>>>(fake).value.keys)
+    }
+}
+
 /** Answers each call with the next reply and records prompts and system prompts. */
 private class RecordingText(vararg replies: String) : TextProvider {
     private val queue = ArrayDeque(replies.toList())

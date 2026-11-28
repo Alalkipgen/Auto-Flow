@@ -24,7 +24,11 @@ class LyricsLanguageTest {
         assertEquals(SceneLang.ENGLISH, LyricsLanguage.detect("Rain falls\nI remember"))
         assertEquals(SceneLang.BURMESE, LyricsLanguage.detect("မိုးတွေရွာနေတယ်\nmy love"))
         assertEquals(SceneLang.BURMESE, LyricsLanguage.detect(""))
-        assertEquals(SceneLang.ENGLISH, LyricsLanguage.sceneLang(null, hasStoryboard = false, lyrics = "Rain falls"))
+        assertEquals(SceneLang.BOTH, LyricsLanguage.sceneLang(null, hasStoryboard = false, lyrics = "Rain falls"), "English song → Both (P10-2)")
+        assertEquals(SceneLang.BURMESE, LyricsLanguage.sceneLang(null, hasStoryboard = false, lyrics = "မိုးတွေရွာနေတယ် OK"), "Burmese song → Burmese")
+        assertEquals(SceneLang.BOTH, LyricsLanguage.defaultScene("မိုးတွေရွာနေတယ်\nI remember you, my love"), "mixed → Both")
+        assertEquals(SceneLang.ENGLISH, LyricsLanguage.mainScene(SceneLang.BOTH, "Rain falls"))
+        assertEquals(SceneLang.BURMESE, LyricsLanguage.mainScene(SceneLang.BOTH, "မိုးတွေရွာနေတယ်"))
         assertEquals(SceneLang.BURMESE, LyricsLanguage.sceneLang(null, hasStoryboard = true, lyrics = "Rain falls"), "old projects unchanged")
         assertEquals(SceneLang.ENGLISH, LyricsLanguage.sceneLang(SceneLang.ENGLISH, hasStoryboard = true, lyrics = "မိုး"))
     }

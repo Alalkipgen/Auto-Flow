@@ -93,14 +93,58 @@ class StoryboardServiceTest {
         val lines = listOf("Rain falls on the city", "I still remember you", "So I sing")
         session.writeLyrics(lines.joinToString("\n"))
         assertEquals(StoryboardResult.Done, englishService.generateAll())
-        assertEquals(SceneLang.ENGLISH, project.settings.sceneLang, "the language used is saved for later regenerates")
-        assertTrue(systems.all { it == StoryboardPrompts.SYSTEM_ENGLISH })
+        assertEquals(SceneLang.BOTH, project.settings.sceneLang, "English song → Both (P10-2); saved for later regenerates")
+        assertTrue(systems.all { it == StoryboardPrompts.systemBoth(SceneLang.ENGLISH) })
+        assertTrue(project.shots.all { s -> service.spec(s)!!.let { it.sceneLang == SceneLang.ENGLISH && it.sceneAltMy.isNotBlank() } })
         val captions = project.shots.flatMap { it.lyricsMy.split('\n') }.filter { it.isNotEmpty() }
         assertTrue(captions.isNotEmpty() && captions.all { it in lines }, captions.toString())
         assertTrue(project.shots.none { s -> s.lyricsMy.any { it in '\u1000'..'\u109F' } }, "English captions only")
         systems.clear()
         assertEquals(StoryboardResult.Done, englishService.regenerateShot(1))
-        assertTrue(systems.isNotEmpty() && systems.all { it == StoryboardPrompts.SYSTEM_ENGLISH }, "a regenerate keeps English")
+        assertTrue(systems.isNotEmpty() && systems.all { it == StoryboardPrompts.systemBoth(SceneLang.ENGLISH) }, "a regenerate keeps the language")
+    }
+
+    /** P10-2 (D-114): editing one scene marks the other out of date; "✨ Re-sync" rewrites only it, the prompt and approval stay. */
+    @Test
+    fun editMarksTheOtherSceneAndResyncFixesOnlyThatShot() = runTest {
+        open(ProjectSettings(durationMs = 16_000, clipMs = 8_000, sceneLang = SceneLang.BOTH))
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်")
+        assertEquals(StoryboardResult.Done, service.generateAll())
+        val shot = project.shots.first()
+        val before = service.spec(shot)!!
+        assertTrue(before.sceneAltMy.isNotBlank(), "Both: the second scene came in the same request")
+        assertEquals(StoryboardResult.Done, service.editSpec(1, before.copy(sceneMy = "ညမှာ မိုးရွာတယ်")))
+        val edited = service.spec(project.shots.first())!!
+        assertEquals(SceneLang.ENGLISH, edited.sceneOutOfDate)
+        val otherShot = project.shots[1].spec
+        assertEquals(StoryboardResult.Done, service.approve(1))
+        val approved = project.shots.first()
+        assertEquals(StoryboardResult.Done, service.resyncScene(1))
+        val synced = project.shots.first()
+        val spec = service.spec(synced)!!
+        assertEquals(null, spec.sceneOutOfDate)
+        assertEquals("ညမှာ မိုးရွာတယ်", spec.sceneMy)
+        assertTrue(synced.approvals.storyboard, "a scene-only change keeps the approval")
+        assertEquals(edited.copy(sceneAltMy = spec.sceneAltMy, sceneOutOfDate = null), spec, "only the out-of-date scene changed")
+        assertEquals(otherShot, project.shots[1].spec, "that shot only")
+        assertNotEquals(approved.spec, synced.spec)
+    }
+
+    /** P10-2: one language → Both = "✨ Add … scenes": only empty scenes are filled, in one request per language. */
+    @Test
+    fun addScenesFillsOnlyTheMissingLanguage() = runTest {
+        open()
+        session.writeLyrics("မိုးတွေရွာနေတယ်\nမင်းကိုသတိရတယ်")
+        assertEquals(StoryboardResult.Done, service.generateAll())
+        assertEquals(SceneLang.BURMESE, project.settings.sceneLang)
+        val scenes = project.shots.map { service.spec(it)!!.sceneMy }
+        assertEquals(mapOf(SceneLang.ENGLISH to project.shots.size), service.missingScenes(SceneLang.BOTH))
+        assertEquals(StoryboardResult.Done, service.addScenes(SceneLang.BOTH))
+        assertEquals(SceneLang.BOTH, project.settings.sceneLang)
+        assertEquals(scenes, project.shots.map { service.spec(it)!!.sceneMy }, "the Burmese scenes are untouched")
+        assertTrue(project.shots.all { service.spec(it)!!.sceneAltMy.isNotBlank() })
+        assertEquals(emptyMap(), service.missingScenes(SceneLang.BOTH))
+        project.shots.forEach { assertFalse(Stale.spec(project, it, session.lookup())) }
     }
 
     @Test

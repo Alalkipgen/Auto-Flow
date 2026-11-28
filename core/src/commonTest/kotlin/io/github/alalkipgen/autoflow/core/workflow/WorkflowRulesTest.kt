@@ -80,6 +80,18 @@ class WorkflowRulesTest {
         assertTrue(Stale.video(newRef, lookup))
     }
 
+    /** P10-2 (D-114): specs made by scene-text-only changes (`sceneOf` chain) keep the prompt fresh; another spec does not. */
+    @Test
+    fun sceneTextOnlySpecsKeepThePromptFresh() {
+        val sp3 = ArtifactId("sp_333333333335")
+        record(sp2, Inputs.STORYBOARD to sb1.value, Inputs.SCENE_OF to sp.value)
+        record(sp3, Inputs.STORYBOARD to sb1.value, Inputs.SCENE_OF to sp2.value)
+        assertFalse(Stale.prompt(project(fullShot), fullShot.copy(spec = sp2), lookup))
+        assertFalse(Stale.prompt(project(fullShot), fullShot.copy(spec = sp3), lookup), "a chain of scene changes")
+        val other = ArtifactId("sp_333333333336").also { record(it, Inputs.STORYBOARD to sb1.value) }
+        assertTrue(Stale.prompt(project(fullShot), fullShot.copy(spec = other), lookup))
+    }
+
     @Test
     fun nullPointersAreNotStaleButMissingSidecarsAre() {
         val empty = Shot(number = 1, startMs = 0, durationMs = 8_000)

@@ -26,9 +26,12 @@ data class StoryboardBrief(
     val settings: ProjectSettings,
     val globalStyle: GlobalStyle = GlobalStyle(),
     val characters: List<Character> = emptyList(),
-    /** The language of the `My` fields (P10-1, D-113); the lyrics stay as written whatever it is. */
+    /** The language of the `My` fields (P10-1, D-113) or Both (P10-2, D-114); the lyrics stay as written whatever it is. */
     val sceneLang: SceneLang = SceneLang.BURMESE,
-)
+) {
+    /** The language of `sceneMy` and the analysis' `My` fields: one language = itself, Both = the lyrics' language. */
+    val mainScene: SceneLang get() = LyricsLanguage.mainScene(sceneLang, lyricsMy)
+}
 
 /**
  * Stage A (analysis) and Stage B (one [ShotSpec] per shot) on any [TextProvider] (specs/prompt-compiler.md §1).
@@ -58,14 +61,21 @@ class StoryboardGenerator(private val text: TextProvider) {
     ): AiResult<List<ShotSpec>> {
         val analysisJson = lenient.encodeToString(SongAnalysis.serializer(), analysis)
         val prompt = StoryboardPrompts.storyboardPrompt(brief, analysisJson, shots, notes)
-        return call(prompt, StoryboardPrompts.storyboardSchema(shots.size), brief) { json ->
+        return call(prompt, StoryboardPrompts.storyboardSchema(shots.size, brief.sceneLang == SceneLang.BOTH), brief) { json ->
             val items = (json as JsonObject)["shots"]?.jsonArray ?: error("missing \"shots\"")
             require(items.size == shots.size) { "expected ${shots.size} shots, got ${items.size}" }
             val specs = items.map { lenient.decodeFromJsonElement(ShotSpec.serializer(), withLyrics(it, brief.lyricsMy)) }
             val byNumber = specs.associateBy { it.shot }
             // Use the model's numbering when it is exactly the asked set; otherwise trust the order we asked for.
             val numbered = byNumber.size == shots.size && byNumber.keys == shots.map { it.number }.toSet()
-            shots.mapIndexed { i, shot -> (if (numbered) byNumber.getValue(shot.number) else specs[i]).copy(shot = shot.number) }
+            // sceneLang = the language of sceneMy (null = Burmese, as before); sceneAltMy only with Both.
+            val stamp = brief.mainScene.takeIf { it == SceneLang.ENGLISH }
+            shots.mapIndexed { i, shot ->
+                (if (numbered) byNumber.getValue(shot.number) else specs[i]).let { s ->
+                    s.copy(shot = shot.number, sceneLang = stamp, sceneAltMy = if (brief.sceneLang == SceneLang.BOTH) s.sceneAltMy else "",
+                        sceneOutOfDate = null)
+                }
+            }
         }
     }
 
@@ -79,11 +89,24 @@ class StoryboardGenerator(private val text: TextProvider) {
         return JsonObject(obj - "lines" - "lyricsMy" + ("lyricsMy" to JsonPrimitive(LyricsLanguage.text(lyrics, numbers))))
     }
 
+    /**
+     * "✨ Re-sync" / "✨ Add … scenes" (P10-2, D-114): [scenes] (shot number → scene) written in [to], in the same
+     * order. Only on the user's press, and only scene texts — the English model fields are untouched.
+     */
+    suspend fun scenes(brief: StoryboardBrief, scenes: List<Pair<Int, String>>, to: SceneLang): AiResult<Map<Int, String>> =
+        call(StoryboardPrompts.scenesPrompt(scenes, to), StoryboardPrompts.scenesSchema(scenes.size), brief) { json ->
+            val items = (json as JsonObject)["scenes"]?.jsonArray ?: error("missing \"scenes\"")
+            require(items.size == scenes.size) { "expected ${scenes.size} scenes, got ${items.size}" }
+            val texts = items.map { (it as JsonObject)["sceneMy"]?.let { v -> (v as JsonPrimitive).content }.orEmpty().trim() }
+            require(texts.none { it.isEmpty() }) { "an empty scene" }
+            scenes.mapIndexed { i, (n, _) -> n to texts[i] }.toMap()
+        }
+
     private suspend fun <T> call(prompt: String, schema: JsonSchema, brief: StoryboardBrief, decode: (JsonElement) -> T): AiResult<T> {
         var p = prompt
         var usage: Usage? = null
         repeat(2) { attempt ->
-            when (val r = text.json(p, schema, StoryboardPrompts.system(brief.sceneLang))) {
+            when (val r = text.json(p, schema, StoryboardPrompts.system(brief))) {
                 is AiResult.Ok -> {
                     usage = r.usage
                     val problem = try {

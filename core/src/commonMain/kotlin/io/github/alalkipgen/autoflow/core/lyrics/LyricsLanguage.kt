@@ -26,7 +26,21 @@ object LyricsLanguage {
         return if (latin > myanmar) SceneLang.ENGLISH else SceneLang.BURMESE
     }
 
+    /**
+     * The scene language for new lyrics (P10-2, D-114): Burmese-only lyrics → Burmese; English or mixed lyrics → Both
+     * (mixed = the smaller script has at least 15 % of the letters).
+     */
+    fun defaultScene(lyrics: String): SceneLang {
+        val myanmar = lyrics.count { it in '\u1000'..'\u109F' }
+        val latin = lyrics.count { it in 'a'..'z' || it in 'A'..'Z' }
+        return if (myanmar > 0 && latin * 100 < (myanmar + latin) * 15) SceneLang.BURMESE
+            else if (myanmar == 0 && latin == 0) SceneLang.BURMESE else SceneLang.BOTH
+    }
+
     /** The scene language in use: the chosen one, else Burmese with a storyboard already made, else by the lyrics. */
     fun sceneLang(chosen: SceneLang?, hasStoryboard: Boolean, lyrics: String): SceneLang =
-        chosen ?: if (hasStoryboard) SceneLang.BURMESE else detect(lyrics)
+        chosen ?: if (hasStoryboard) SceneLang.BURMESE else defaultScene(lyrics)
+
+    /** The language written in `sceneMy` for [setting]: one language = itself; Both = the lyrics' language. */
+    fun mainScene(setting: SceneLang, lyrics: String): SceneLang = if (setting == SceneLang.BOTH) detect(lyrics) else setting
 }

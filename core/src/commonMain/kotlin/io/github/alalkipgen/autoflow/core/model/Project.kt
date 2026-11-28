@@ -79,20 +79,24 @@ data class ProjectSettings(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricLength: String = "SHORT",
     /**
-     * P10-1 (D-113): the language of the human-facing storyboard text (`sceneMy`, the analysis' `themeMy` …). Null = not
-     * chosen: Burmese once the project has a storyboard (old projects unchanged), else by the lyrics' language. Never
-     * written while null (D-78).
+     * P10-1 (D-113): the language of the human-facing storyboard text (`sceneMy`, the analysis' `themeMy` …), or Both
+     * (P10-2, D-114). Null = not chosen: Burmese once the project has a storyboard (old projects unchanged), else by the
+     * lyrics ([io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage.defaultScene]). Never written while null (D-78).
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneLang: SceneLang? = null,
 )
 
-/** The storyboard's scene language (P10-1, D-113). */
+/**
+ * The storyboard's scene language (P10-1, D-113): Burmese, English, or [BOTH] (P10-2, D-114: each shot has a scene in
+ * each language — the lyrics' language in `sceneMy`, the other in `sceneAltMy`). A [ShotSpec.sceneLang] is never BOTH.
+ */
 @Serializable
 enum class SceneLang {
     @SerialName("my") BURMESE,
     @SerialName("en") ENGLISH,
+    @SerialName("both") BOTH,
 }
 
 /** Model-bound visual style. [hash] (`gs_…`) is derived from the other fields when the project is saved. */

@@ -28,8 +28,23 @@ object StoryboardPrompts {
         "to image and video models: concise, concrete, visual English. Lyrics are never copied or translated: answer " +
         "with lyric line numbers. Return only JSON that matches the schema."
 
-    /** The system prompt for the scene language. */
-    fun system(lang: SceneLang): String = if (lang == SceneLang.ENGLISH) SYSTEM_ENGLISH else SYSTEM
+    /** Both (P10-2, D-114): `sceneMy` in [main], `sceneAltMy` the same scene in the other language. */
+    fun systemBoth(main: SceneLang): String = "You are a music-video director writing storyboards for AI video tools (Google Flow / Veo). " +
+        "Fields ending in My are read by the user. sceneMy is written in ${name(main)} and sceneAltMy is the same scene " +
+        "in ${name(other(main))}; every other My field is in ${name(main)}. Burmese means natural, colloquial Myanmar Unicode " +
+        "Burmese, the everyday spoken register; English means simple, everyday English. Fields ending in En are sent to " +
+        "image and video models: concise, concrete, visual English. Lyrics are never copied or translated: answer with " +
+        "lyric line numbers. Return only JSON that matches the schema."
+
+    /** The system prompt for the brief's scene language. */
+    fun system(brief: StoryboardBrief): String = when {
+        brief.sceneLang == SceneLang.BOTH -> systemBoth(brief.mainScene)
+        brief.mainScene == SceneLang.ENGLISH -> SYSTEM_ENGLISH
+        else -> SYSTEM
+    }
+
+    private fun name(lang: SceneLang) = if (lang == SceneLang.ENGLISH) "English" else "Burmese"
+    private fun other(lang: SceneLang) = if (lang == SceneLang.ENGLISH) SceneLang.BURMESE else SceneLang.ENGLISH
 
     private fun language(lang: SceneLang) = if (lang == SceneLang.ENGLISH) "English" else "colloquial Burmese"
 
@@ -50,11 +65,11 @@ object StoryboardPrompts {
     )
 
     /** An object with exactly [count] shots: models follow object roots more reliably than bare arrays. */
-    fun storyboardSchema(count: Int): JsonSchema = JsonSchema(
+    fun storyboardSchema(count: Int, both: Boolean = false): JsonSchema = JsonSchema(
         obj(
             "shots" to arr(
                 obj(
-                    "shot" to int(), "sceneMy" to str(), "lines" to arr(int()),
+                    "shot" to int(), "sceneMy" to str(), *(if (both) arrayOf("sceneAltMy" to str()) else emptyArray()), "lines" to arr(int()),
                     "subjectEn" to str(), "actionEn" to str(), "settingEn" to str(), "cameraEn" to str(),
                     "moodEn" to str(), "lightingEn" to str(), "characters" to arr(str()), "motifEn" to str(),
                     "transitionEn" to str(),
@@ -80,7 +95,7 @@ object StoryboardPrompts {
         themeMy, arcMy: LANGUAGE. motifsEn: 3 to 6 recurring visual motifs. paletteEn: one line. charactersMy: short
         LANGUAGE descriptions of the people in the story (empty for a pure performance or abstract video).
         Lyrics (numbered lines):
-        """.trimIndent().replace("STYLE", styleLines(brief)).replace("LANGUAGE", language(brief.sceneLang)) + "\n" +
+        """.trimIndent().replace("STYLE", styleLines(brief)).replace("LANGUAGE", language(brief.mainScene)) + "\n" +
             LyricsLanguage.numbered(brief.lyricsMy)
     }
 
@@ -105,7 +120,8 @@ object StoryboardPrompts {
             appendLine(styleLines(brief))
             appendLine("Rules:")
             appendLine("- shot is the number above. lines: the numbers of the lyric lines sung during that shot ([] if instrumental).")
-            appendLine("- sceneMy: one or two ${language(brief.sceneLang)} sentences describing what we see.")
+            appendLine("- sceneMy: one or two ${language(brief.mainScene)} sentences describing what we see.")
+            if (brief.sceneLang == SceneLang.BOTH) appendLine("- sceneAltMy: the same scene in one or two ${language(other(brief.mainScene))} sentences.")
             appendLine("- subjectEn, actionEn, settingEn, cameraEn, moodEn, lightingEn: short English phrases for a video model.")
             appendLine("- motifEn: one motif from the analysis or \"\". transitionEn: cut, dissolve, match cut, whip pan…")
             appendLine("- $characters")
@@ -120,6 +136,15 @@ object StoryboardPrompts {
             append(analysisJson)
         }
     }
+
+    /** "✨ Re-sync" / "✨ Add … scenes" (P10-2, D-114): one scene per shot, written in [to]; on the user's press only. */
+    fun scenesSchema(count: Int): JsonSchema = JsonSchema(obj("scenes" to arr(obj("shot" to int(), "sceneMy" to str()), min = count, max = count)))
+
+    fun scenesPrompt(scenes: List<Pair<Int, String>>, to: SceneLang): String = buildString {
+        appendLine("Write each storyboard scene below in ${language(to)} for the user to read: one or two sentences with the same")
+        appendLine("meaning, the same order and the same shot numbers. Keep {{TOKENS}} exactly as they are.")
+        scenes.forEach { (n, text) -> appendLine("shot $n: ${text.replace('\n', ' ').trim()}") }
+    }.trimEnd()
 
     private fun styleLines(brief: StoryboardBrief): String = with(brief.settings) {
         "Song style: ${songStyle.ifBlank { "not given" }}. Video style: ${videoStyle.ifBlank { "not given" }}. " +

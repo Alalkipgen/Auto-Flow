@@ -226,9 +226,10 @@ internal fun VideoCard(state: InputUiState, model: InputModel, locked: Boolean) 
         OptionGroup(tr(UiText.STORYBOARD_MODE)) {
             ChipRow(StoryboardMode.entries, { storyboardModeLabel(it, language) }, { it == s.storyboardMode }, model::setMode, locked)
         }
-        // P10-1 (D-113): preselected by the lyrics' language until chosen; the lyrics themselves are never changed.
+        // P10-1 / P10-2 (D-113, D-114): preselected by the lyrics' language until chosen; the lyrics themselves are never changed.
         val scene = LyricsLanguage.sceneLang(s.sceneLang, state.hasStoryboard, state.lyrics)
-        val names = mapOf(SceneLang.BURMESE to tr(UiText.SCENE_LANG_BURMESE), SceneLang.ENGLISH to tr(UiText.SCENE_LANG_ENGLISH))
+        val names = mapOf(SceneLang.BURMESE to tr(UiText.SCENE_LANG_BURMESE), SceneLang.ENGLISH to tr(UiText.SCENE_LANG_ENGLISH),
+            SceneLang.BOTH to tr(UiText.SCENE_LANG_BOTH))
         OptionGroup(tr(UiText.SCENE_LANGUAGE)) {
             Box(Modifier.testTag("input-scene-lang")) {
                 ChipRow(SceneLang.entries, { names.getValue(it) },

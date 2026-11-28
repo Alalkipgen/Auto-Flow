@@ -852,6 +852,7 @@ enum class UiText(val en: String, val my: String?) {
     SCENE_LANGUAGE("Scene language", "ပြကွက်စာသား ဘာသာစကား"),
     SCENE_LANG_BURMESE("Burmese", "မြန်မာ"),
     SCENE_LANG_ENGLISH("English", "အင်္ဂလိပ်"),
+    SCENE_LANG_BOTH("Both", "နှစ်ဘာသာလုံး"),
     SCENE_LANG_HINT("The lyrics always stay as you wrote them; this is only for the scene text.", "သီချင်းစာသားကို ရေးထားသည့်အတိုင်း အမြဲထားသည်။ ဒါက ပြကွက်စာသားအတွက်သာ ဖြစ်သည်။"),
     FILE_PICK_FAILED("File pick failed: {detail}", "ဖိုင်ရွေးမှု မအောင်မြင်ပါ: {detail}"),
     INPUT_NO_PICKER("File picker not available on this platform yet", "ဒီ platform တွင် ဖိုင်ရွေးစနစ် မရှိသေးပါ"),
