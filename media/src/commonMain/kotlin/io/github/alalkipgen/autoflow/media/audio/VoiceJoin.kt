@@ -28,7 +28,7 @@ object VoiceJoin {
 
     /** m4a (AAC) of the joined wav [source] (relative to the project folder), spec §9 "Sound only". */
     fun m4aArgs(source: String, bitrate: String): List<String> =
-        listOf("-y", "-nostdin", "-i", source, "-vn", "-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", "mp4", MediaTaskJob.PART)
+        listOf("-y", "-nostdin", "-i", source, "-vn", "-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", M4A_MUXER, MediaTaskJob.PART)
 
     /** `<project>-voice-<id>.<ext>`: letters, digits and Burmese kept, the rest `-`. */
     fun fileName(project: String, joined: String, ext: String): String {

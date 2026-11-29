@@ -479,12 +479,12 @@ class DubExportModel(
     }
 
     /** After Done: play, share, Save to Gallery (phone) or Open folder (desktop) — the finished file only. */
-    fun open() = done()?.let { result(share?.open(it, MP4) ?: unsupported(it)) }
-    fun share(title: String) = done()?.let { result(share?.share(it, MP4, title) ?: unsupported(it)) }
+    fun open() = done()?.let { result(share?.open(it, mime(it)) ?: unsupported(it)) }
+    fun share(title: String) = done()?.let { result(share?.share(it, mime(it), title) ?: unsupported(it)) }
     fun openFolder() = done()?.let { result(share?.openFolder(it.substringBeforeLast('/')) ?: unsupported(it)) }
     suspend fun saveToGallery() {
         val path = done() ?: return
-        when (val r = share?.saveToGallery(path, MP4, path.substringAfterLast('/')) ?: unsupported(path)) {
+        when (val r = share?.saveToGallery(path, mime(path), path.substringAfterLast('/')) ?: unsupported(path)) {
             is PlatformResult.Ok -> say(_state.value.dir.orEmpty(), UiNotice(UiText.EXPORT_GALLERY_SAVED, "path" to r.value), ok = true)
             else -> result(r)
         }
@@ -542,8 +542,10 @@ class DubExportModel(
         return null
     }
 
+    /** mp4 or mkv (a dub that keeps a Matroska picture) by the file (D-125), so the gallery keeps the name. */
+    private fun mime(path: String) = io.github.alalkipgen.autoflow.core.io.MediaTypes.mimeOf(path)
+
     private companion object {
-        const val MP4 = "video/mp4"
         /** Movie Recap's Medium music volume (`RecapModel.BGM_VOLUMES`). */
         const val DEFAULT_MUSIC_VOLUME = 0.18
     }

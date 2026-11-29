@@ -98,6 +98,32 @@ class VoiceExportTest {
         assertEquals("This app cannot make audio files here.", export.state.value.notice?.arguments?.get("detail"))
     }
 
+    /** D-125: Save to Music publishes a wav as `audio/x-wav` (Android's own type, so MediaStore keeps `.wav`). */
+    @Test fun saveToMusicPublishesTheWavWithAndroidsType() = runBlocking {
+        val fs = InMemoryFileSystem(); val dir = "/p/Voice.autoflow"
+        val (session, _) = project(fs, dir)
+        val calls = mutableListOf<String>()
+        val share = object : io.github.alalkipgen.autoflow.platform.FileShare {
+            override fun open(path: String, mime: String) = io.github.alalkipgen.autoflow.platform.PlatformResult.Ok(Unit)
+            override fun share(path: String, mime: String, title: String) =
+                io.github.alalkipgen.autoflow.platform.PlatformResult.Ok(Unit).also { calls += "share $mime" }
+            override suspend fun saveToMusic(path: String, mime: String, displayName: String) =
+                io.github.alalkipgen.autoflow.platform.PlatformResult.Ok("Music/AutoFlow/$displayName").also { calls += "music $mime $displayName" }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val export = VoiceExportModel(session, fs, MediaTasks(null, scope), config, share, scope)
+            val path = export.saveWav()!!
+            export.share("t")
+            export.saveToMusic()
+            withTimeout(5_000) { while (calls.size < 2) delay(10) }
+            assertEquals(listOf("share audio/x-wav", "music audio/x-wav ${path.substringAfterLast('/')}"), calls)
+            assertFalse(export.isVideo(path)); assertTrue(export.isVideo("/p/exports/a-sound-x.mkv"))
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test fun notEveryPartVoicedSavesNothing() {
         val fs = InMemoryFileSystem(); val dir = "/p/Voice.autoflow"
         val (session, store) = project(fs, dir, voiced = 1)
@@ -160,7 +186,8 @@ class VoiceExportTest {
             assertIs<RenderState.Done>(tasks.run(run.id)!!.state, tasks.run(run.id)!!.state.toString())
             val out = File(export.ready()!!)
             assertTrue(out.name.endsWith(".m4a") && out.parentFile.name == "exports" && out.length() > 0, out.path)
-            assertEquals("ftyp", String(out.readBytes().copyOfRange(4, 8)), "an mp4 container")
+            // D-125: an audio m4a (brand "M4A "), not the isom brand of a video that phones listed in their video player.
+            assertEquals("ftypM4A ", String(out.readBytes().copyOfRange(4, 12)), "an audio m4a")
         } finally {
             scope.cancel()
             tmp.deleteRecursively()

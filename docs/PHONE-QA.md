@@ -315,6 +315,7 @@ Use a disposable synthetic project/restore, not an owner's irreplaceable media. 
 
 - With every part voiced the bottom bar shows **Save m4a** and **Save wav** (while a part is not voiced it shows Speak instead).
 - **Save wav**: "Saved: …/exports/<name>-voice-….wav" at once; listen to it — parts in order with a short pause, no clicks, nothing cut.
+- (D-125) **Save to Music** on the wav and on the m4a: both appear in `Music/AutoFlow` with their own names (`.wav` / `.m4a`); the phone's video player does not list the m4a; Music Video → Input → Import song picks that m4a (and the wav).
 - **Save m4a**: "Making the m4a: n%" with Cancel (also in Jobs as "Save m4a"); then the file path. Cancel leaves no m4a.
 - Phone: **Share…** opens the share sheet; **Save to Music** puts it in Music/AutoFlow (check a music app sees it). Windows: **Open folder…** shows the exports folder.
 

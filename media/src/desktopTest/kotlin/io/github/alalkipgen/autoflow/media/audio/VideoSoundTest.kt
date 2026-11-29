@@ -11,7 +11,7 @@ import kotlin.test.*
 class VideoSoundTest {
     @Test fun goldenCommands() {
         assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-i", "source/movie.mp4", "-vn", "-map", "0:a:0", "-c:a", "copy",
-            "-movflags", "+faststart", "-f", "mp4", "{part}"), VideoSound.soundOnlyArgs("source/movie.mp4", "aac", "m4a", "160k"))
+            "-movflags", "+faststart", "-f", "ipod", "{part}"), VideoSound.soundOnlyArgs("source/movie.mp4", "aac", "m4a", "160k"))
         assertEquals(listOf("-c:a", "aac", "-b:a", "160k"), VideoSound.soundOnlyArgs("v.mkv", "opus", "m4a", "160k").subList(8, 12))
         assertEquals(listOf("-c:a", "pcm_s16le", "-f", "wav", "{part}"), VideoSound.soundOnlyArgs("v.mkv", "aac", "wav", "160k").takeLast(5))
         assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-i", "v.mp4", "-i", "a.m4a", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
@@ -46,6 +46,13 @@ class VideoSoundTest {
             val sound = make(VideoSound.soundOnlyArgs(video.path, "aac", "m4a", "160k"), File(dir, "sound.m4a"))
             assertEquals(listOf("audio"), RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", sound.path)).second.trim().lines())
             assertTrue(abs(audioMs(sound) - 4_000) <= 100, "sound only keeps the length")
+            // D-125: an audio m4a (brand "M4A "), not the isom brand of a video that phones listed in their video player.
+            assertEquals("ftypM4A ", sound.readBytes().copyOfRange(4, 12).decodeToString())
+            val encoded = make(VideoSound.soundOnlyArgs(video.path, "opus", "m4a", "160k"), File(dir, "encoded.m4a"))
+            assertEquals("ftypM4A ", encoded.readBytes().copyOfRange(4, 12).decodeToString())
+            val wav = make(VideoSound.soundOnlyArgs(video.path, "aac", "wav", "160k"), File(dir, "sound.wav"))
+            assertEquals("RIFF", wav.readBytes().copyOfRange(0, 4).decodeToString())
+            assertTrue(abs(audioMs(wav) - 4_000) <= 100, "a wav keeps the length")
 
             for ((name, audio) in listOf("padded" to short, "cut" to long)) {
                 val out = make(VideoSound.replaceArgs(video.path, audio.path, 4_000, "mp4", "160k"), File(dir, "$name.mp4"))

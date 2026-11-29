@@ -19,8 +19,8 @@ object VideoSound {
     fun soundOnlyArgs(video: String, audioCodec: String?, format: String, bitrate: String): List<String> {
         val encode = when {
             format == "wav" -> listOf("-c:a", "pcm_s16le", "-f", "wav")
-            audioCodec == "aac" -> listOf("-c:a", "copy", "-movflags", "+faststart", "-f", "mp4")
-            else -> listOf("-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", "mp4")
+            audioCodec == "aac" -> listOf("-c:a", "copy", "-movflags", "+faststart", "-f", M4A_MUXER)
+            else -> listOf("-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", M4A_MUXER)
         }
         return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-vn", "-map", "0:a:0") + encode + MediaTaskJob.PART
     }

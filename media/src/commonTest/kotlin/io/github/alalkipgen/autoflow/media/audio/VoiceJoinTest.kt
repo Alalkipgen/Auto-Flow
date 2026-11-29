@@ -25,7 +25,7 @@ class VoiceJoinTest {
     }
 
     @Test fun m4aArgsAndFileNames() {
-        assertEquals(listOf("-y", "-nostdin", "-i", "artifacts/au_x.wav", "-vn", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "mp4",
+        assertEquals(listOf("-y", "-nostdin", "-i", "artifacts/au_x.wav", "-vn", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "ipod",
             MediaTaskJob.PART), VoiceJoin.m4aArgs("artifacts/au_x.wav", "160k"))
         assertEquals("Voice-2026-11-20-10-00-voice-0123456789ab.m4a", VoiceJoin.fileName("Voice · 2026-11-20 10:00", "au_0123456789ab", "m4a"))
         assertEquals("မင်္ဂလာ-voice-0123456789ab.wav", VoiceJoin.fileName("မင်္ဂလာ!", "au_0123456789ab", "wav"))

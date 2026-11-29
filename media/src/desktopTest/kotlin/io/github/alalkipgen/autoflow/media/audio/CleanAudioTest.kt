@@ -35,7 +35,7 @@ class CleanAudioTest {
         val graph = preview[preview.indexOf("-filter_complex") + 1]
         assertTrue("atrim=start=4.825000,asetpts" in graph && "concat=n=2" in graph && "end=6" !in graph, graph)
         assertTrue(graph.endsWith("${AudioFilters.loudnormSinglePass()},aresample=48000[out]"), graph)
-        assertEquals(listOf("-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "mp4", "after.m4a"), preview.takeLast(9))
+        assertEquals(listOf("-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "ipod", "after.m4a"), preview.takeLast(9))
         val none = CleanAudio.args("a.wav", CleanChoice(true, true, false), listOf(0.0 to null), null, "wav", "160k", "o.wav")
         assertEquals("[0:a]${AudioFilters.voicePolish()},aresample=48000[out]", none[none.indexOf("-filter_complex") + 1], "nothing to cut")
         assertFailsWith<IllegalArgumentException> { CleanAudio.args("a.wav", CleanChoice(false, false, false), null, null, "wav", "160k", "o.wav") }

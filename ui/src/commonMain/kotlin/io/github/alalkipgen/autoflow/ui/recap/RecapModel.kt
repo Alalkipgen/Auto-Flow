@@ -1732,7 +1732,8 @@ class RecapModel(
 
         /** Look chips (spec §6). */
         val LOOKS = listOf(Look.MIRROR to "Mirror", Look.ZOOM to "Zoom 10 %", Look.FILL to "Fill frame", Look.WARM to "Warm")
-        val AUDIO_EXTENSIONS = setOf("m4a", "mp3", "wav", "aac", "ogg", "opus")
+        /** Narration and music: the shared audio list (D-125; flac too). */
+        val AUDIO_EXTENSIONS: Set<String> = io.github.alalkipgen.autoflow.core.io.MediaTypes.AUDIO_EXTENSIONS
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp")
 
         /** Gemini prebuilt voices offered as chips (name to Gemini's own description). */
