@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -114,6 +115,10 @@ data class RecapExport(
 )
 
 /** F-6: the Music Video preview — the render graph, the accepted videos by artifact (absolute) and the song file. */
+/** P10-10 (D-121): the Music Video watermark / Brand Kit cards' last answers, for project [dir]. */
+data class MvBrandUi(val dir: String? = null, val markNotice: UiNotice? = null, val markOk: Boolean = false,
+    val kitNotice: UiNotice? = null, val kitOk: Boolean = false)
+
 internal data class MusicPreview(val graph: RenderGraph, val files: Map<ArtifactId, String>, val song: String?)
 
 /** What the Export screen shows (PLAN Q-09 c). [unavailable] = this app cannot render here (no render queue). */
@@ -176,7 +181,11 @@ class ExportModel(
     private val builtInFonts: io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts? = null,
     frames: RecapFrames? = null,
     private val config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig(),
-) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor {
+    /** P10-10 (D-121): the Brand Kits, the image picker and the UI language for the watermark and Brand Kit cards. */
+    private val library: io.github.alalkipgen.autoflow.ui.library.LibraryModel? = null,
+    private val picker: io.github.alalkipgen.autoflow.platform.FilePicker? = null,
+    private val uiLanguage: () -> io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH },
+) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor {
     /** The recap job and its Exact frames (D-42), the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
 
@@ -443,7 +452,7 @@ class ExportModel(
             outputName = joinPath(EXPORTS_DIR, name),
             title = "${open.project.name} · ${label(quality)}",
             timings = timings(),
-            fit = lyricFit(), maxChars = lyricFit().maxChars(config.subtitles),
+            fit = lyricFit(), maxChars = lyricFit().maxChars(config.subtitles), markAspect = markAspect(open),
         )
         val timeline = CoreJson.encodeToJsonElement(RenderGraph.serializer(), job.graph)
         (session.save(open.project.copy(timeline = timeline)) as? CoreResult.Err)?.let { return say(it.error.message) }
@@ -509,7 +518,7 @@ class ExportModel(
         val files = mutableMapOf<ArtifactId, String>()
         val graph = ProjectRender.graph(open.project, Quality.PREVIEW, session.songPath(),
             { id -> videoFile(open, id)?.let { joinPath(open.dir, it) }?.also { files[id] = it } }, frames.font()?.family, timings(),
-            lyricFit(), lyricFit().maxChars(config.subtitles))
+            lyricFit(), lyricFit().maxChars(config.subtitles), markAspect(open))
         return MusicPreview(graph, files, session.songPath()?.takeIf { fs.exists(it) })
     }
 
@@ -557,6 +566,33 @@ class ExportModel(
         (session.save(open.project.copy(settings = settings)) as? CoreResult.Err)?.let { say(it.error.message); return }
         _lyricLook.value++
     }
+
+    // ── P10-10 (D-121): watermark and Brand Kit, the Dubbing cards' actions saved in `settings.mvWatermark` ──────
+
+    private val _brand = MutableStateFlow(MvBrandUi())
+    /** What the watermark / Brand Kit cards last answered, for the open project. */
+    val brand: StateFlow<MvBrandUi> = _brand.asStateFlow()
+    override val brandSession: ProjectSession get() = session
+    override val brandFs: FileSystem get() = fs
+    override val brandLibrary get() = library
+    override val brandPicker get() = picker
+    override val brandScope: CoroutineScope get() = scope
+    override fun brandLanguage() = uiLanguage()
+    override fun watermark(open: OpenProject?): io.github.alalkipgen.autoflow.core.model.DubWatermark? = open?.project?.settings?.mvWatermark
+    override fun writeMark(f: (io.github.alalkipgen.autoflow.core.model.DubWatermark?) -> io.github.alalkipgen.autoflow.core.model.DubWatermark?) =
+        saveSettings { it.copy(mvWatermark = f(it.mvWatermark)) }
+    override fun brandStyle(open: OpenProject) = open.project.settings.lyricStyle ?: io.github.alalkipgen.autoflow.core.recap.CaptionStyle()
+    override fun writeKitStyle(style: io.github.alalkipgen.autoflow.core.recap.CaptionStyle?, mark: io.github.alalkipgen.autoflow.core.model.DubWatermark?) =
+        saveSettings { it.copy(lyricStyle = style ?: it.lyricStyle, mvWatermark = mark ?: it.mvWatermark) }
+    override fun markSaid(dir: String, notice: UiNotice?, ok: Boolean) =
+        _brand.update { (if (it.dir == dir) it else MvBrandUi(dir)).copy(markNotice = notice, markOk = ok) }
+    override fun kitSaid(dir: String, notice: UiNotice?, ok: Boolean) =
+        _brand.update { (if (it.dir == dir) it else MvBrandUi(dir)).copy(kitNotice = notice, kitOk = ok) }
+
+    /** The watermark image's height / width (1 until it can be read), so preview and export place it the same. */
+    private fun markAspect(open: OpenProject): Float = watermarkBytes(open)?.let { b ->
+        runCatching { io.github.alalkipgen.autoflow.ui.components.decodeImage(b) }.getOrNull()?.takeIf { it.width > 0 }?.let { it.height.toFloat() / it.width }
+    } ?: 1f
 
     /** The saved line timings when they still match the lyrics, else null (per-shot lyrics). */
     private fun timings(): List<LyricLine>? =

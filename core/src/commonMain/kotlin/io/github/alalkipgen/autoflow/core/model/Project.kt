@@ -105,6 +105,13 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricPosition: LyricPosition = LyricPosition.BOTTOM,
+    /**
+     * P10-10 (D-121): the Music Video watermark / logo — the Dubbing watermark (an image copied into the project's
+     * `library/`, its corner and width), drawn inside the safe area. Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val mvWatermark: DubWatermark? = null,
 )
 
 /** P10-9 (D-120): the Music Video lyrics' place in the frame. */

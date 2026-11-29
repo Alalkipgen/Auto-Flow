@@ -292,6 +292,62 @@ class ToolPreviewTest {
         onNodeWithTag("mv-safe-area").assertExists()
     }
 
+    /** A [w] × [h] PNG, so the watermark's own aspect is known. */
+    private fun png(w: Int, h: Int): ByteArray = java.io.ByteArrayOutputStream().also {
+        javax.imageio.ImageIO.write(java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", it)
+    }.toByteArray()
+
+    /**
+     * P10-10 (D-121): Style & Preview has the Dubbing Brand Kit and Watermark cards; Apply sets the kit's lyric style and
+     * its watermark in the Music Video settings, drawn on the preview and in the export inside the safe area at the
+     * image's own aspect; a corner and Remove are saved at once.
+     */
+    @Test fun theMusicBrandKitAndWatermarkAreSavedAndDrawnInsideTheSafeArea() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(fs, "/app/library")
+        val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), fs)
+        fs.createDirectories("/app/library/files")
+        fs.writeDurably("/app/library/files/bk_w.png", png(40, 20))
+        val yellow = io.github.alalkipgen.autoflow.core.recap.CaptionStyle(colour = "#FFE14D")
+        libraryStore.save(libraryStore.load().copy(brandKits = listOf(io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio",
+            watermark = "files/bk_w.png", watermarkWidthPercent = 13,
+            captionStyle = io.github.alalkipgen.autoflow.core.model.CoreJson.encodeToString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), yellow)))))
+        library.refresh()
+        val m = ExportModel(session, settings, fs, null, null, BatteryReader { BatteryReading(80, charging = false) }, MainScope(), library = library)
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-style-kit").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-style-watermark").assertExists()
+        onNodeWithTag("mv-watermark-set").assertExists()
+        onNodeWithTag("mv-preview-watermark").assertDoesNotExist()
+        onNodeWithTag("mv-kit-apply-bk1").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals("#FFE14D", s.lyricStyle?.effectiveColour)
+        val mark = assertNotNull(s.mvWatermark)
+        assertEquals(13, mark.widthPercent)
+        assertTrue(fs.exists("$dir/${mark.file}"), "the image is copied into the project")
+        onNodeWithTag("mv-kit-notice").assertExists()
+        val g = assertNotNull(m.musicPreview()).graph
+        val layer = g.layers.single()
+        assertEquals(mark.file, layer.params.image)
+        assertEquals(0.13f * g.output.width * 0.5f / g.output.height, layer.rect[3], 0.001f, "the image's own aspect (20 / 40)")
+        assertTrue(layer.rect[1] + layer.rect[3] <= 1f - io.github.alalkipgen.autoflow.media.render.SafeArea.TALL.bottom + 0.001f)
+        onNodeWithTag("mv-preview-watermark").assertExists()
+        onNodeWithTag("mv-watermark-at-TOP_LEFT").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT, session.open!!.project.settings.mvWatermark?.anchor)
+        assertEquals(io.github.alalkipgen.autoflow.media.render.SafeArea.TALL.side, assertNotNull(m.musicPreview()).graph.layers.single().rect[0], 0.001f)
+        onNodeWithTag("mv-watermark-remove").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertNull(session.open!!.project.settings.mvWatermark)
+        assertTrue(assertNotNull(m.musicPreview()).graph.layers.isEmpty())
+        onNodeWithTag("mv-preview-watermark").assertDoesNotExist()
+    }
+
     /** 🆕-3: −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */
     @Test fun theMusicPreviewSeeksFiveSecondsJumpsToAShotAndOpensFullscreen() = runDesktopComposeUiTest(width = 412, height = 860) {
         musicVideo()

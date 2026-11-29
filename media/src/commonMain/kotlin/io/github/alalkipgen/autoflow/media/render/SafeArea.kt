@@ -1,6 +1,8 @@
 package io.github.alalkipgen.autoflow.media.render
 
+import io.github.alalkipgen.autoflow.core.dubbing.DubMarks
 import io.github.alalkipgen.autoflow.core.model.LyricPosition
+import io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor
 
 /**
  * P10-9 (D-120): the part of the frame that stays clear of the apps' buttons and captions. A tall frame (9:16) keeps
@@ -34,6 +36,28 @@ object SafeArea {
             LyricPosition.MIDDLE -> 0.5f
             LyricPosition.TOP -> insets.top + half
         }
+    }
+
+    /**
+     * P10-10 (D-121): the watermark's rect (x, y, w, h in 0–1) at [anchor], [widthPercent] of the frame's width, inside
+     * the safe area. The image keeps its own aspect: [aspect] = its height / width (1 = square until it is known); the
+     * export draws it from the rect's top-left corner, the preview the same.
+     */
+    fun markRect(anchor: WatermarkAnchor, widthPercent: Int, output: Output, aspect: Float = 1f): List<Float> {
+        val insets = of(output)
+        val w = DubMarks.width(widthPercent) / 100f
+        val h = if (output.height > 0) w * output.width * aspect.coerceAtLeast(0f) / output.height else 0f
+        val x = when (anchor) {
+            WatermarkAnchor.TOP_LEFT, WatermarkAnchor.BOTTOM_LEFT -> insets.side
+            WatermarkAnchor.TOP_RIGHT, WatermarkAnchor.BOTTOM_RIGHT -> 1f - insets.side - w
+            WatermarkAnchor.CENTER -> (1f - w) / 2f
+        }
+        val y = when (anchor) {
+            WatermarkAnchor.TOP_LEFT, WatermarkAnchor.TOP_RIGHT -> insets.top
+            WatermarkAnchor.BOTTOM_LEFT, WatermarkAnchor.BOTTOM_RIGHT -> 1f - insets.bottom - h
+            WatermarkAnchor.CENTER -> (1f - h) / 2f
+        }
+        return listOf(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), w, h)
     }
 
     /** A line's height as a share of the font size (libass draws about 1.2–1.3). */

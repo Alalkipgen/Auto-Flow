@@ -211,4 +211,25 @@ class ProjectRenderTest {
         assertEquals(0.5f, SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE, wide.output, 2, 40, false))
     }
 
+    /** P10-10 (D-121): the watermark is one IMAGE layer over the whole video, inside the 9:16 safe area at any corner. */
+    @Test
+    fun theWatermarkIsAnImageLayerInsideTheSafeArea() {
+        assertTrue(ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font).layers.isEmpty())
+        io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.entries.forEach { a ->
+            val marked = project().let { p -> p.copy(settings = p.settings.copy(mvWatermark =
+                io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-ab.png", a, 22))) }
+            val g = ProjectRender.graph(marked, Quality.EXPORT, null, { onDisk[it] }, font, markAspect = 0.5f)
+            val layer = g.layers.single()
+            assertEquals(io.github.alalkipgen.autoflow.core.recap.LayerType.IMAGE, layer.type)
+            assertEquals("library/watermark-ab.png", layer.params.image)
+            assertEquals(0L, layer.fromMs); assertNull(layer.toMs)
+            val (x, y, w, h) = layer.rect
+            assertEquals(0.22f, w, 0.001f)
+            assertEquals(0.22f * g.output.width * 0.5f / g.output.height, h, 0.001f)
+            assertTrue(x >= SafeArea.TALL.side - 0.001f || a == io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.CENTER, "$a x=$x")
+            assertTrue(x + w <= 1f - SafeArea.TALL.side + 0.001f, "$a right edge")
+            assertTrue(y >= SafeArea.TALL.top - 0.001f && y + h <= 1f - SafeArea.TALL.bottom + 0.001f, "$a y=$y h=$h")
+        }
+    }
+
 }

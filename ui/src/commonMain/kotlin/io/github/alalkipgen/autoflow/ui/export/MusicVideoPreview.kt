@@ -69,6 +69,11 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
     var fit by remember(state.projectDir) { mutableStateOf(model.lyricFit()) }
     // P10-9 (D-120): the lyric style and place are saved in the project; the preview redraws the render's own overlays.
     val look by model.lyricLook.collectAsState()
+    val project by model.projects.collectAsState()
+    val brand by model.brand.collectAsState()
+    val markImage = remember(look, state.projectDir) {
+        model.watermarkBytes(project)?.let { runCatching { io.github.alalkipgen.autoflow.ui.components.decodeImage(it) }.getOrNull() }
+    }
     var showSafe by rememberSaveable { mutableStateOf(false) }
     val preview = remember(state.projectDir, state.shots, state.accepted, state.durationMs, state.songFile, state.font,
         state.lyricShots, state.syncedLines, state.timingOutdated, fit, look) { model.musicPreview() } ?: return
@@ -132,6 +137,8 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
                         if (it.phase == MoviePhase.FAILED) failed = failed + file
                     }
                 } else PendingCard(if (file != null) My.breakSyllables(tr(UiText.SUB_PREVIEW_UNAVAILABLE)) else clip.label.ifBlank { "—" })
+                val mark = graph.layers.firstOrNull { it.id == "watermark" }
+                if (mark != null && markImage != null) MvWatermark(mark.rect, markImage)
                 if (showSafe) SafeAreaGuide(io.github.alalkipgen.autoflow.media.render.SafeArea.of(graph.output))
                 BurnedCaption(graph.overlays, positionMs, graph.output.height, "mv-preview-lyric")
                 if (!playing && video) Box(Modifier.testTag("mv-preview-big-play")) { BigPlay(bar.toggle) }
@@ -160,7 +167,25 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
             BurnFitChips(fit, { model.setLyricFit(it); fit = model.lyricFit() }, "mv-lyric-fit", glass = true)
         }
         MvLyricStyle(model, look, state.projectDir, showSafe) { showSafe = it }
+        // P10-10 (D-121): the Dubbing Brand Kit and Watermark cards, saved in this project's settings.
+        project?.let { o ->
+            val said = brand.takeIf { it.dir == o.dir } ?: MvBrandUi()
+            io.github.alalkipgen.autoflow.ui.dubbing.DubBrandKitCard(model, o, true, said.kitNotice, said.kitOk, tag = "mv",
+                hint = UiText.MV_KIT_HINT, none = UiText.MV_KIT_NONE)
+            io.github.alalkipgen.autoflow.ui.dubbing.DubWatermarkCard(model, o, true, said.markNotice, said.markOk, tag = "mv",
+                hint = UiText.MV_WATERMARK_HINT)
+        }
         if (fullscreen) MvFullscreen(bar, aspect, picture) { fullscreen = false }
+    }
+}
+
+/** P10-10 (D-121): the watermark where the export draws it — the rect's top-left, its width, the image's own aspect. */
+@Composable
+private fun BoxScope.MvWatermark(rect: List<Float>, image: androidx.compose.ui.graphics.ImageBitmap) {
+    BoxWithConstraints(Modifier.matchParentSize().testTag("mv-preview-watermark")) {
+        val (x, y, w, h) = rect
+        androidx.compose.foundation.Image(image, null, Modifier.offset(maxWidth * x, maxHeight * y).size(maxWidth * w, maxHeight * h),
+            alpha = io.github.alalkipgen.autoflow.core.dubbing.DubMarks.OPACITY, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
     }
 }
 

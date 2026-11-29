@@ -1,9 +1,13 @@
 package io.github.alalkipgen.autoflow.media.render
 
+import io.github.alalkipgen.autoflow.core.dubbing.DubMarks
 import io.github.alalkipgen.autoflow.core.lyrics.LyricLine
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.Project
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
+import io.github.alalkipgen.autoflow.core.recap.Layer
+import io.github.alalkipgen.autoflow.core.recap.LayerParams
+import io.github.alalkipgen.autoflow.core.recap.LayerType
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
 /**
@@ -21,6 +25,7 @@ object ProjectRender {
      * is missing on disk; [songFile] likewise for the song; [font] is the font family for lyrics and cards.
      * [timings] (song time) replace the per-shot lyrics: one overlay per line, cut at the video's end.
      * [fit] = lines on screen (null = [BurnFit.auto] for the frame); [maxChars] = the longest line for its length.
+     * [markAspect] = the watermark image's height / width (P10-10, so a bottom logo sits inside the safe area).
      */
     fun graph(
         project: Project,
@@ -31,6 +36,7 @@ object ProjectRender {
         timings: List<LyricLine>? = null,
         fit: BurnFit? = null,
         maxChars: Int = DEFAULT_SHORT_CHARS,
+        markAspect: Float = 1f,
     ): RenderGraph {
         val output = RenderPresets.of(project.settings.ratio, quality)
         val shots = project.shots.filter { it.durationMs > 0 }.sortedBy { it.number }
@@ -64,7 +70,12 @@ object ProjectRender {
                     centerY = SafeArea.lyricCenterY(project.settings.lyricPosition, output, it.text.lines().size, size, style.box),
                     box = style.box, strokeWidth = style.strokeWidth, strokeColour = style.strokeColour)
             }
-        return RenderGraph(clips = clips, audio = songFile?.let { AudioTrack(it) }, overlays = overlays, output = output)
+        // P10-10 (D-121): the watermark / logo over the whole video, inside the safe area (a project path, as Recap's).
+        val layers = listOfNotNull(project.settings.mvWatermark?.let { m ->
+            Layer(id = "watermark", type = LayerType.IMAGE, rect = SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect),
+                fromMs = 0, toMs = null, params = LayerParams(image = m.file, opacity = DubMarks.OPACITY))
+        })
+        return RenderGraph(clips = clips, audio = songFile?.let { AudioTrack(it) }, overlays = overlays, output = output, layers = layers)
     }
 
     /** The queued render: [graph] plus the accepted-video files it uses (keyed by artifact id). */
@@ -81,9 +92,10 @@ object ProjectRender {
         timings: List<LyricLine>? = null,
         fit: BurnFit? = null,
         maxChars: Int = DEFAULT_SHORT_CHARS,
+        markAspect: Float = 1f,
     ): RenderJob {
         val found = mutableMapOf<ArtifactId, String>()
-        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings, fit, maxChars)
+        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings, fit, maxChars, markAspect)
         val files = graph.clips.mapNotNull { it.artifact }.distinct().mapNotNull { id -> found[id]?.let { id.value to it } }.toMap()
         return RenderJob(
             title = title,
