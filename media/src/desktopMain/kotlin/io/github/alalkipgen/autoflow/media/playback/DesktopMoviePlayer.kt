@@ -103,9 +103,9 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
                 // RV32 is BGRX, NOT premultiplied BGRA. Its unused X byte may be zero. Normalize only our
                 // copy, or nested offscreen Compose compositing can add the background through transparent RGB.
                 for (alpha in 3 until bytes.size step 4) bytes[alpha] = 0xFF.toByte()
-                pausedSeek?.let { check ->
-                    // libVLC showing the paused picture from BEFORE the seek again is not the seek's frame.
-                    if (bytes.contentEquals(check.stale)) return
+                pausedSeek?.let { wait ->
+                    // Before the confirming seek libVLC may show a picture from before the seek: keep it back.
+                    if (wait.confirmedAt == 0L) { wait.held(width, height, bufferFormat.width * 4, bytes); return }
                     pausedSeek = null
                 }
                 if (!closed) mutableFrames.value = MovieFrame(width, height, bufferFormat.width * 4, bytes, serial.incrementAndGet())
@@ -129,22 +129,27 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
     }
 
     /**
-     * D-134: libVLC 3 sometimes answers a seek made while paused with only the old paused picture (reproduced on CI:
-     * paused just after a keyframe, then seeking back into the previous group of pictures), although its clock
-     * already reports the target. Until a different picture arrives, that old picture is not published, and the seek
-     * is sent again every [RESEEK_MS] (at most [RESEEKS] times; a repeated seek has always shown the right picture).
-     * A target that really looks the same (a still shot) is published after that.
+     * D-134: a seek made right after Pause, into another group of pictures, can make libVLC 3 report the target while
+     * showing a picture from BEFORE the seek, once, and nothing after (CI probe: 15 of 15 seeks made at once after the
+     * PAUSED event from 4.05 s back to 3.5 s; a second seek always showed the right picture). So a paused seek more
+     * than one frame away is sent twice: pictures are kept back until the confirming seek (sent from the 40 ms
+     * [snapshot] poll, [CONFIRM_MS] after the first picture or [CONFIRM_LATEST_MS] after the seek), whose picture is
+     * published. Play or the next seek ends the wait; the next seek publishes a kept picture first, so a paused
+     * scrub still moves.
      */
     override fun seek(positionMs: Long) = control {
         val target = positionMs.coerceAtLeast(0)
         if (!started) { pendingSeek = target; return@control }
-        val shown = mutableFrames.value
         val pausedAt = player.status().time()
+        pausedSeek?.let { previous -> pausedSeek = null; previous.kept?.let(::publish) }
         player.controls().setTime(target)
-        pausedSeek = if (phase == MoviePhase.PAUSED && shown != null && abs(pausedAt - target) > SAME_PICTURE_MS) {
-            PausedSeek(target, shown, System.nanoTime())
-        } else null
+        pausedSeek = if (phase == MoviePhase.PAUSED && abs(pausedAt - target) > SAME_PICTURE_MS) PausedSeek(target, System.nanoTime()) else null
     }
+
+    private fun publish(frame: MovieFrame) {
+        if (!closed) mutableFrames.value = frame.copy(serial = serial.incrementAndGet())
+    }
+
     override fun setRate(rate: Float) = control {
         check(rate.isFinite() && rate in 0.1f..4f) { "Invalid playback speed" }
         pendingRate = rate
@@ -162,17 +167,16 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
                 pendingSeek?.let { player.controls().setTime(it) }
                 pendingSeek = null
             }
-            pausedSeek?.let { check ->
-                if (phase != MoviePhase.PAUSED) pausedSeek = null
-                else if (System.nanoTime() - check.sentAt >= RESEEK_MS * 1_000_000) {
-                    if (check.resent < RESEEKS) {
-                        player.controls().setTime(check.targetMs)
-                        check.sentAt = System.nanoTime(); check.resent++
-                    } else {
-                        // Still the same picture after every retry: the target looks like it (a still shot).
-                        pausedSeek = null
-                        mutableFrames.value = check.frame.copy(serial = serial.incrementAndGet())
+            pausedSeek?.let { wait ->
+                val now = System.nanoTime()
+                when {
+                    phase != MoviePhase.PAUSED -> pausedSeek = null
+                    wait.confirmedAt == 0L -> if ((wait.kept != null && now - wait.sentAt >= CONFIRM_MS * 1_000_000) || now - wait.sentAt >= CONFIRM_LATEST_MS * 1_000_000) {
+                        player.controls().setTime(wait.targetMs)
+                        wait.confirmedAt = now
                     }
+                    // No picture for the confirming seek: show the kept one rather than nothing.
+                    now - wait.confirmedAt >= GIVE_UP_MS * 1_000_000 -> { pausedSeek = null; wait.kept?.let(::publish) }
                 }
             }
             MovieSnapshot(player.status().time().coerceAtLeast(0), player.status().length().coerceAtLeast(0), phase, problem)
@@ -182,16 +186,20 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
         if (!closed && phase != MoviePhase.FAILED) try { block() } catch (e: Throwable) { fail(e) }
         Unit
     }
-    private class PausedSeek(val targetMs: Long, val frame: MovieFrame, @Volatile var sentAt: Long) {
-        val stale: ByteArray get() = frame.bgra
-        @Volatile var resent = 0
+    /** A paused seek waiting for its confirming seek's picture (D-134). Times are [System.nanoTime]. */
+    private class PausedSeek(val targetMs: Long, val sentAt: Long) {
+        @Volatile var confirmedAt = 0L
+        @Volatile var kept: MovieFrame? = null
+            private set
+        fun held(width: Int, height: Int, rowBytes: Int, bytes: ByteArray) { kept = MovieFrame(width, height, rowBytes, bytes, 0) }
     }
 
     private companion object {
         /** Closer than one frame at 25 fps: the paused picture already is the target's. */
         const val SAME_PICTURE_MS = 40L
-        const val RESEEK_MS = 300L
-        const val RESEEKS = 3
+        const val CONFIRM_MS = 60L
+        const val CONFIRM_LATEST_MS = 250L
+        const val GIVE_UP_MS = 400L
     }
 
     private fun fail(e: Throwable) { problem = "VLC playback failed (${e.javaClass.simpleName}). Still / Exact frame remain available."; phase = MoviePhase.FAILED }
