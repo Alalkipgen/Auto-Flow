@@ -256,6 +256,42 @@ class ProjectRenderTest {
         assertTrue(only.any { "မိုးတွေရွာနေတယ်" in it }, "a line with no translation stays in its original")
     }
 
+    /** P10-11b (D-124): the title and end cards over the first / last 3 s, 1.4× the lyrics, centred; none without a font. */
+    @Test
+    fun titleAndEndCardsShowAtTheStartAndTheEnd() {
+        val p = project().let { it.copy(settings = it.settings.copy(titleCard = "  Rain  ", endCard = "Thanks for watching")) }
+        val g = ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, font)
+        val size = kotlin.math.round(ProjectRender.lyricSizePx(g.output) * 1.4).toInt()
+        val title = g.overlays.single { it.text == "Rain" }
+        assertEquals(Triple(0L, 3_000L, size), Triple(title.startMs, title.endMs, title.sizePx))
+        assertEquals(0.5f, title.centerY)
+        val end = g.overlays.single { it.text.startsWith("Thanks") }
+        assertEquals(18_000L to 21_000L, end.startMs to end.endMs)
+        val middle = ProjectRender.graph(p.copy(settings = p.settings.copy(lyricPosition = io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE)),
+            Quality.EXPORT, null, { onDisk[it] }, font).overlays.single { it.text == "Rain" }
+        assertTrue(middle.centerY!! < 0.3f, "lyrics in the middle → the card goes to the top")
+        assertTrue(ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, null).overlays.isEmpty())
+        assertEquals(ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font).overlays.size + 2, g.overlays.size)
+    }
+
+    /** P10-11b (D-124): line karaoke — with synced timings the next line shows dimmed under the sung one; without, nothing changes. */
+    @Test
+    fun karaokeShowsTheNextLineDimmedBelow() {
+        val timings = listOf(LyricLine("one", 0, 2_000), LyricLine("two", 2_000, 4_000), LyricLine("three", 12_000, 14_000))
+        val p = project(Ratio.R16_9).let { it.copy(settings = it.settings.copy(karaoke = true)) }
+        val g = ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, font, timings)
+        val atStart = g.overlays.filter { it.startMs == 0L }
+        assertEquals(listOf("one", "two"), atStart.map { it.text })
+        assertEquals(listOf("#FFFFFF", "#8CFFFFFF"), atStart.map { it.color })
+        assertTrue(atStart[0].centerY!! < atStart[1].centerY!!, "the next line is below")
+        assertTrue(atStart[1].centerY!! + atStart[1].sizePx * SafeArea.LINE_HEIGHT / 2f / g.output.height <= 1f - SafeArea.OTHER.bottom + 0.01f)
+        assertEquals(listOf("two"), g.overlays.filter { it.startMs == 2_000L }.map { it.text }, "\"three\" is 8 s later: not shown early")
+        val off = ProjectRender.graph(p.copy(settings = p.settings.copy(karaoke = false)), Quality.EXPORT, null, { onDisk[it] }, font, timings)
+        assertEquals(3, off.overlays.size)
+        assertEquals(ProjectRender.graph(project(Ratio.R16_9), Quality.EXPORT, null, { onDisk[it] }, font).overlays,
+            ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, font).overlays, "without timings karaoke changes nothing")
+    }
+
     /** P10-10 (D-121): the watermark is one IMAGE layer over the whole video, inside the 9:16 safe area at any corner. */
     @Test
     fun theWatermarkIsAnImageLayerInsideTheSafeArea() {

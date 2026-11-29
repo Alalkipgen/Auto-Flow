@@ -138,6 +138,17 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val captionLangs: io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs = io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.ORIGINAL,
+    /** P10-11b (D-124): a title card over the video's first seconds and an end card over its last ("" = none). */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val titleCard: String = "",
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val endCard: String = "",
+    /** P10-11b (D-124): line karaoke — with synced timings the next line waits, dimmed, under the line being sung. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val karaoke: Boolean = false,
 )
 
 /** P10-9 (D-120): the Music Video lyrics' place in the frame. */

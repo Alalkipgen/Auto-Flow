@@ -570,6 +570,10 @@ class ExportModel(
     fun setSongVolume(volume: Double) = saveSettings { it.copy(songVolume = volume.coerceIn(0.0, 2.0)) }
     fun setSectionDissolve(on: Boolean) = saveSettings { it.copy(sectionDissolve = on) }
 
+    /** P10-11b (D-124): the title / end card's text (trimmed; "" = none) and line karaoke, saved in the project. */
+    fun setCards(title: String, end: String) = saveSettings { it.copy(titleCard = title.trim(), endCard = end.trim()) }
+    fun setKaraoke(on: Boolean) = saveSettings { it.copy(karaoke = on) }
+
     private fun saveSettings(f: (io.github.alalkipgen.autoflow.core.model.ProjectSettings) -> io.github.alalkipgen.autoflow.core.model.ProjectSettings) {
         val open = session.open ?: return
         val settings = f(open.project.settings)

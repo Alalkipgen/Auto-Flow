@@ -27,8 +27,15 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
  * or centred at the overlay's `centerY` (on a blur band). The `.ass` never wraps by itself, so neither does this.
  */
 @Composable
-internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, videoHeight: Int, tag: String) {
-    val o = overlays.lastOrNull { positionMs >= it.startMs && positionMs < it.endMs } ?: return
+internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, videoHeight: Int, tag: String, all: Boolean = false) {
+    val active = overlays.filter { positionMs >= it.startMs && positionMs < it.endMs }
+    // P10-11b (D-124): [all] draws every overlay shown at once (the karaoke's next line, a title card), as the render does.
+    if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoHeight, if (i == 0) tag else "$tag-$i") }
+    else active.lastOrNull()?.let { BurnedOverlay(it, videoHeight, tag) }
+}
+
+@Composable
+private fun BoxScope.BurnedOverlay(o: Overlay, videoHeight: Int, tag: String) {
     BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.BottomCenter) {
         val density = LocalDensity.current
         val scale = constraints.maxHeight.toFloat() / videoHeight.takeIf { it > 0 }.let { it ?: 1080 }

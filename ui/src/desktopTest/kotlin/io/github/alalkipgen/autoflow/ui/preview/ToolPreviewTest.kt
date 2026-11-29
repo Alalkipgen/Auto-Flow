@@ -389,6 +389,36 @@ class ToolPreviewTest {
         onNodeWithTag("mv-volume-50").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected"))
     }
 
+    /** P10-11b (D-124): the title / end cards are saved with Save and drawn with the lyric; karaoke waits for synced timings. */
+    @Test fun theMusicTitleCardIsSavedAndDrawnAndKaraokeNeedsTimings() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-cards").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-title-card").assertDoesNotExist()
+        onNodeWithTag("mv-cards").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-cards-save").assertIsNotEnabled()
+        onNode(hasContentDescription(UiText.MV_TITLE_CARD.text(UiLanguage.ENGLISH)) and hasAnyAncestor(hasTestTag("mv-title-card")))
+            .performClick().performTextReplacement("  Rain Song ")
+        waitForIdle()
+        onNodeWithTag("mv-cards-save").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals("Rain Song" to "", s.titleCard to s.endCard)
+        val g = assertNotNull(m.musicPreview()).graph
+        assertEquals(listOf("Rain Song"), g.overlays.filter { it.startMs == 0L && it.endMs == 3_000L }.map { it.text })
+        // At 0:00 the lyric and the title card are both drawn, as the export burns them.
+        onNode(hasText("Rain Song") and hasAnyAncestor(hasTestTag("mv-preview-lyric-1"))).assertExists()
+        onNode(hasText("မိုး", substring = true) and hasAnyAncestor(hasTestTag("mv-preview-lyric"))).assertExists()
+        onNodeWithTag("mv-karaoke").assertIsNotEnabled()
+        onNode(hasText(My.breakSyllables(UiText.MV_KARAOKE_NEEDS_TIMING.text(UiLanguage.ENGLISH)))).assertExists()
+    }
+
     /** Answers every translate batch with "MY " + each line, counting the requests and the lines sent. */
     private class FakeTranslateText : io.github.alalkipgen.autoflow.ai.TextProvider {
         val sent = mutableListOf<String>()

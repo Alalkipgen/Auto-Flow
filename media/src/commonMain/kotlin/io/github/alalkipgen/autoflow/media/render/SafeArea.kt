@@ -39,6 +39,18 @@ object SafeArea {
     }
 
     /**
+     * P10-11b (D-124): like [lyricCenterY] but always a height — the bottom of a frame that is not tall uses the
+     * burn's own bottom margin — for blocks placed against each other (the karaoke's next line, the cards).
+     */
+    fun blockCenterY(position: LyricPosition, output: Output, lines: Int, sizePx: Int, box: Boolean): Float =
+        lyricCenterY(position, output, lines, sizePx, box)
+            ?: (1f - of(output).bottom - blockHeight(output, lines, sizePx, box) / 2f)
+
+    /** A block of [lines] lines of [sizePx] as a share of the frame's height (with the box's padding). */
+    fun blockHeight(output: Output, lines: Int, sizePx: Int, box: Boolean): Float =
+        if (output.height <= 0) 0f else (lines.coerceAtLeast(1) * sizePx * LINE_HEIGHT + if (box) sizePx / 3f else 0f) / output.height
+
+    /**
      * P10-10 (D-121): the watermark's rect (x, y, w, h in 0–1) at [anchor], [widthPercent] of the frame's width, inside
      * the safe area. The image keeps its own aspect: [aspect] = its height / width (1 = square until it is known); the
      * export draws it from the rect's top-left corner, the preview the same.

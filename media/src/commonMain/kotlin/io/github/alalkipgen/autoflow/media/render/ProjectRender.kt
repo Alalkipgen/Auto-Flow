@@ -71,12 +71,38 @@ object ProjectRender {
                 }
             }
         }
-        val overlays = if (font == null) emptyList()
-            else SubtitleBurn.parts(cues, SafeArea.width(output), size, maxChars, lines).map {
-                Overlay(it.text, it.startMs, it.endMs, font, size, color = style.effectiveColour, anim = Anim.FADE,
-                    centerY = SafeArea.lyricCenterY(project.settings.lyricPosition, output, it.text.lines().size, size, style.box),
-                    box = style.box, strokeWidth = style.strokeWidth, strokeColour = style.strokeColour)
-            }
+        val position = project.settings.lyricPosition
+        fun overlay(c: SrtCue, px: Int, centerY: Float?, colour: String = style.effectiveColour) = Overlay(c.text, c.startMs, c.endMs,
+            font!!, px, color = colour, anim = Anim.FADE, centerY = centerY, box = style.box, strokeWidth = style.strokeWidth,
+            strokeColour = style.strokeColour)
+        val parts = if (font == null) emptyList() else SubtitleBurn.parts(cues, SafeArea.width(output), size, maxChars, lines)
+        // P10-11b (D-124): line karaoke (synced timings only) — the next part, dimmed, waits under the part being sung.
+        val karaoke = project.settings.karaoke && !timings.isNullOrEmpty()
+        val lyricOverlays = parts.flatMapIndexed { i, c ->
+            val next = parts.getOrNull(i + 1)?.takeIf { karaoke && it.startMs - c.endMs <= KARAOKE_GAP_MS }
+            val n = c.text.lines().size
+            if (next == null) return@flatMapIndexed listOf(overlay(c, size, SafeArea.lyricCenterY(position, output, n, size, style.box)))
+            val m = next.text.lines().size
+            val both = SafeArea.blockHeight(output, n + m, size, style.box)
+            val top = SafeArea.blockCenterY(position, output, n + m, size, style.box) - both / 2f
+            val own = SafeArea.blockHeight(output, n, size, style.box)
+            listOf(overlay(c, size, top + own / 2f),
+                overlay(c.copy(text = next.text), size, top + own + (both - own) / 2f, KARAOKE_DIM + style.effectiveColour.removePrefix("#")))
+        }
+        // P10-11b (D-124): the title card over the first seconds, the end card over the last, 1.4× the lyrics, centred
+        // (at the top when the lyrics are in the middle).
+        val cardMs = minOf(CARD_MS, total / 2)
+        val cardSize = kotlin.math.round(size * CARD_SCALE).toInt()
+        val cardCues = listOfNotNull(
+            project.settings.titleCard.trim().takeIf { it.isNotEmpty() }?.let { SrtCue(0, cardMs, clean(it)) },
+            project.settings.endCard.trim().takeIf { it.isNotEmpty() }?.let { SrtCue(total - cardMs, total, clean(it)) },
+        ).takeIf { font != null && cardMs > 0 }.orEmpty()
+        val cards = SubtitleBurn.parts(cardCues, SafeArea.width(output), cardSize, maxChars, CARD_LINES).map { c ->
+            val n = c.text.lines().size
+            overlay(c, cardSize, if (position == io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE)
+                SafeArea.blockCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, output, n, cardSize, style.box) else 0.5f)
+        }
+        val overlays = lyricOverlays + cards
         // P10-10 (D-121): the watermark / logo over the whole video, inside the safe area (a project path, as Recap's).
         val layers = listOfNotNull(project.settings.mvWatermark?.let { m ->
             Layer(id = "watermark", type = LayerType.IMAGE, rect = SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect),
@@ -90,6 +116,15 @@ object ProjectRender {
         }
         return RenderGraph(clips = clips, audio = audio, overlays = overlays, output = output, layers = layers)
     }
+
+    /** P10-11b (D-124): a card's time (at most half the video), size (× the lyrics') and lines. */
+    const val CARD_MS = 3_000L
+    const val CARD_SCALE = 1.4
+    const val CARD_LINES = 3
+
+    /** P10-11b (D-124): the karaoke's next line shows only when it follows within this; its colour's alpha (≈ 55 %). */
+    const val KARAOKE_GAP_MS = 5_000L
+    const val KARAOKE_DIM = "#8C"
 
     /** P10-10b (D-122): the dissolve at a section change (at most half the new shot). */
     const val DISSOLVE_MS = 500L

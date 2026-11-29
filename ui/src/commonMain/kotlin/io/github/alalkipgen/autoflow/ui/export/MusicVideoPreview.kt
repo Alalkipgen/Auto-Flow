@@ -141,7 +141,7 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
                 val mark = graph.layers.firstOrNull { it.id == "watermark" }
                 if (mark != null && markImage != null) MvWatermark(mark.rect, markImage)
                 if (showSafe) SafeAreaGuide(io.github.alalkipgen.autoflow.media.render.SafeArea.of(graph.output))
-                BurnedCaption(graph.overlays, positionMs, graph.output.height, "mv-preview-lyric")
+                BurnedCaption(graph.overlays, positionMs, graph.output.height, "mv-preview-lyric", all = true)
                 if (!playing && video) Box(Modifier.testTag("mv-preview-big-play")) { BigPlay(bar.toggle) }
             }
         }
@@ -172,6 +172,7 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
         }
         MvLyricStyle(model, look, state.projectDir, showSafe) { showSafe = it }
         captions?.let { MvCaptionLangs(it, project) }
+        MvCards(model, look, state.projectDir, state.syncedLines > 0)
         MvSongSound(model, look, state.projectDir)
         // P10-10 (D-121): the Dubbing Brand Kit and Watermark cards, saved in this project's settings.
         project?.let { o ->
@@ -246,6 +247,30 @@ private fun MvSongSound(model: ExportModel, look: Int, projectKey: String?) {
         GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SECTION_DISSOLVE)), s.sectionDissolve, { model.setSectionDissolve(it) },
             Modifier.testTag("mv-dissolve"))
         AfText(My.breakSyllables(tr(UiText.MV_SECTION_DISSOLVE_HINT)), muted = true, size = 12.sp)
+    }
+}
+
+/**
+ * P10-11b (D-124): the title card and end card (plain text, saved with Save; empty = none) and line karaoke (only with
+ * synced timings — the next line waits dimmed under the sung one). The preview and the export draw them the same.
+ */
+@Composable
+private fun MvCards(model: ExportModel, look: Int, projectKey: String?, synced: Boolean) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val s = remember(look, projectKey) { model.songSound() }
+    var title by remember(look, projectKey) { mutableStateOf(s.titleCard) }
+    var end by remember(look, projectKey) { mutableStateOf(s.endCard) }
+    GlassCollapsible(tr(UiText.MV_CARDS), open, { open = !open }, Modifier.testTag("mv-cards")) {
+        io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.MV_TITLE_CARD))
+        AfTextField(title, { title = it }, tr(UiText.MV_TITLE_CARD), Modifier.fillMaxWidth().testTag("mv-title-card"), mono = false, glass = true)
+        io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.MV_END_CARD))
+        AfTextField(end, { end = it }, tr(UiText.MV_END_CARD), Modifier.fillMaxWidth().testTag("mv-end-card"), mono = false, glass = true)
+        AfText(My.breakSyllables(tr(UiText.MV_CARDS_HINT)), muted = true, size = 12.sp)
+        GlassButton(tr(UiText.SAVE), { model.setCards(title, end) }, Modifier.testTag("mv-cards-save"), small = true,
+            enabled = title.trim() != s.titleCard || end.trim() != s.endCard)
+        GlassSwitchRow(My.breakSyllables(tr(UiText.MV_KARAOKE)), s.karaoke && synced, { model.setKaraoke(it) },
+            Modifier.testTag("mv-karaoke"), enabled = synced)
+        AfText(My.breakSyllables(tr(if (synced) UiText.MV_KARAOKE_HINT else UiText.MV_KARAOKE_NEEDS_TIMING)), muted = true, size = 12.sp)
     }
 }
 
