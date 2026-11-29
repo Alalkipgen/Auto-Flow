@@ -48,6 +48,7 @@ import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
@@ -451,7 +452,8 @@ class DubbingScreenTest {
 
     @Test fun exportMixesStepByStepAndShowsTheFilesAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
-            runDesktopComposeUiTest(width = width, height = 760) {
+            // A long screen walk: the default 1 min test timeout was hit on a busy CI runner (UncompletedCoroutinesError, D-125).
+            runDesktopComposeUiTest(width = width, height = 760, testTimeout = 3.minutes) {
                 val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
                 val index = ProjectIndex(fs, "/app/projects.json")
                 val dir = "/p/Dub.autoflow"

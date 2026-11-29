@@ -69,7 +69,7 @@ object CleanAudio {
                 ranges.indices.joinToString(";") { "[k$it]${trim(ranges[it])}[c$it]" } + ";" +
                 ranges.indices.joinToString("") { "[c$it]" } + "concat=n=${ranges.size}:v=0:a=1,$chain[out]"
         }
-        val encode = if (format == "m4a") listOf("-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", "mp4")
+        val encode = if (format == "m4a") listOf("-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", M4A_MUXER)
             else listOf("-c:a", "pcm_s16le", "-f", "wav")
         return listOf("-hide_banner", "-y", "-nostdin") + (limit?.let { listOf("-t", secs(it)) } ?: emptyList()) +
             listOf("-i", input, "-vn", "-filter_complex", graph, "-map", "[out]") + encode + output

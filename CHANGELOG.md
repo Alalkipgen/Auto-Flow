@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Audio files** (D-125): Voice & Audio's saved `.m4a` files are real sound files now — phones no longer list them as videos, and they can be picked again as a song; Save to Music keeps a `.wav` as `.wav`. On Android, Clean up sound's picker shows sound files as well as videos, a file from an app that gives no file name is still accepted, and a file of the wrong type says which types fit. Movie Recap and Dubbing music also take `.flac`.
 - **Dubbing Brand Kit** (D-112): Style starts with a Brand Kit card — **Apply** sets a Brand Kit's caption style and watermark (or logo) on the dub in one tap, and **Save this look as a Brand Kit…** keeps this dub's caption style and watermark in the Library for the next dub or a Movie Recap.
 - **Dubbing video size** (D-111): Export can make the dubbed video at 1080p or 720p instead of its own size — a smaller file that is quicker to send and upload. A size larger than the video is never offered.
 - **Dubbing sound** (D-110): Style has a Sound card — **Louder between lines** keeps the original sound quiet only while the Burmese voice speaks and brings it back up between lines, and **Background music** (your own file or one from the Library, Quiet / Medium / Loud) plays under the whole video and gets quieter while the voice speaks. The preview plays it the way the export will.

@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.io.FileSystem
+import io.github.alalkipgen.autoflow.core.io.MediaTypes
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
@@ -132,12 +133,11 @@ class VoiceExportModel(
 
     private fun file(dir: String, id: ArtifactId): String? =
         ArtifactStore(fs, dir).get(id).getOrNull()?.let { joinPath(joinPath(dir, ArtifactStore.ARTIFACTS_DIR), it.file) }
-    private fun mime(path: String) = when (path.substringAfterLast('.')) {
-        "m4a" -> "audio/mp4"; "mp4" -> "video/mp4"; "mkv" -> "video/x-matroska"; else -> "audio/wav"
-    }
+    /** The shared table (D-125): wav = `audio/x-wav`, Android's own name, so Save to Music keeps `<name>.wav`. */
+    private fun mime(path: String) = MediaTypes.mimeOf(path)
 
     /** A Video sound result (Replace / Add): Save to Gallery instead of Music. */
-    fun isVideo(path: String?) = path?.substringAfterLast('.') in setOf("mp4", "mkv")
+    fun isVideo(path: String?) = path != null && MediaTypes.isVideo(path.substringAfterLast('/').substringAfterLast('.', ""))
     private fun unsupported(path: String) = PlatformResult.Unsupported("The file is in $path")
     private fun result(r: PlatformResult<Unit>) = when (r) {
         is PlatformResult.Ok -> keep(null)

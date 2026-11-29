@@ -293,9 +293,9 @@ class ProjectSession(
         const val CACHE_DIR = ".cache"
         const val SONG_NAME = "song"
         const val BEATS_FILE = "beats.json"
-        val SONG_EXTENSIONS = setOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "flac")
+        val SONG_EXTENSIONS: Set<String> = io.github.alalkipgen.autoflow.core.io.MediaTypes.AUDIO_EXTENSIONS
         const val MOVIE_NAME = "movie"
-        val MOVIE_EXTENSIONS = setOf("mp4", "mkv", "mov", "webm", "m4v")
+        val MOVIE_EXTENSIONS: Set<String> = io.github.alalkipgen.autoflow.core.io.MediaTypes.VIDEO_EXTENSIONS
 
         fun isMovieName(name: String) =
             name.substringBeforeLast('.', "") == MOVIE_NAME && name.substringAfterLast('.').lowercase() in MOVIE_EXTENSIONS

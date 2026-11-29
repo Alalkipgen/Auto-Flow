@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import io.github.alalkipgen.autoflow.platform.FileShare
 import io.github.alalkipgen.autoflow.platform.PlatformResult
@@ -75,7 +76,7 @@ class AndroidFileShare(private val context: Context) : FileShare {
         val where = when (to) { Shared.DOWNLOADS -> "Downloads"; Shared.MUSIC -> "Music"; Shared.MOVIES -> "the gallery" }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.MIME_TYPE, storeMime(displayName, mime))
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -100,6 +101,17 @@ class AndroidFileShare(private val context: Context) : FileShare {
             delete(uri)
             PlatformResult.Failed("Saving to $where failed: ${e.message ?: e::class.simpleName}")
         }
+    }
+
+    /**
+     * The MIME type MediaStore gets (D-125): the phone's own name for the file's extension when it is the same kind
+     * (`wav` = `audio/x-wav` on Android, not `audio/wav`), so MediaStore keeps `<name>.<ext>` and files it as sound or
+     * video as asked; else [mime].
+     */
+    private fun storeMime(displayName: String, mime: String): String {
+        val ext = displayName.substringAfterLast('.', "").lowercase()
+        val own = if (ext.isEmpty()) null else MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+        return own?.takeIf { it.substringBefore('/') == mime.substringBefore('/') } ?: mime
     }
 
     private fun shownName(uri: Uri): String? = try {

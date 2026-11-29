@@ -48,13 +48,13 @@ class MainActivity : ComponentActivity() {
         voiceRecorder.onPermissionResult(granted)
     }
 
-    // Single-file picker (image/video import)
-    private val singlePick = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        filePicker.onResult(listOfNotNull(uri))
+    // Single-file picker (image / video / audio import; several type filters at once, D-125)
+    private val singlePick = registerForActivityResult(PickContent(multiple = false)) { uris ->
+        filePicker.onResult(uris)
     }
 
-    // Multi-file picker (future use)
-    private val multiPick = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+    // Multi-file picker (fonts)
+    private val multiPick = registerForActivityResult(PickContent(multiple = true)) { uris ->
         filePicker.onResult(uris)
     }
 
@@ -67,13 +67,8 @@ class MainActivity : ComponentActivity() {
             io.github.alalkipgen.autoflow.platform.AppExit { finishAffinity() }
         )
         filePicker.launchPickIntent = { _, extensions, multiple ->
-            val mime = when {
-                extensions.any { it in setOf("mp4", "mov") } && extensions.any { it in setOf("png", "jpg", "jpeg") } -> "*/*"
-                extensions.any { it in setOf("mp4", "mov") } -> "video/*"
-                extensions.any { it in setOf("png", "jpg", "jpeg") } -> "image/*"
-                extensions.any { it in setOf("mp3", "m4a", "wav", "aac", "ogg", "opus") } -> "audio/*"
-                else -> "*/*"
-            }
+            // audio/* for a song, video/* for a movie, both for Clean up sound, */* for zip / srt / fonts (D-125).
+            val mime = io.github.alalkipgen.autoflow.core.io.MediaTypes.pickerFilters(extensions)
             if (multiple) multiPick.launch(mime) else singlePick.launch(mime)
         }
         voiceRecorder.requestPermission = { micPermission.launch(android.Manifest.permission.RECORD_AUDIO) }
