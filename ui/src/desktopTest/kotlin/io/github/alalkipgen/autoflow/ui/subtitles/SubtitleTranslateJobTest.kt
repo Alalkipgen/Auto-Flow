@@ -29,17 +29,22 @@ import io.github.alalkipgen.autoflow.ui.jobs.RecapJobProcessor
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -57,6 +62,10 @@ import kotlinx.serialization.json.addJsonObject
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubtitleTranslateJobTest {
+    // CI flake (PR #365): a job-state update resumed a collector on Dispatchers.Main while no Main was set in this JVM.
+    @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
+    @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
+
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)
     private val session = ProjectSession(fs, store, ProjectIndex(fs, "/h/projects.json"), CurrentProject())
