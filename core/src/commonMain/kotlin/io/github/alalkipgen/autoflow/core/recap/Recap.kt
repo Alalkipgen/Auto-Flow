@@ -70,6 +70,18 @@ data class Recap(
         const val DEFAULT_TTS_VOICE = "Charon"
         const val MOVIE_VOLUME_LOW = 0.2
         val TARGETS_MS = listOf(60_000L, 180_000L, 300_000L, 600_000L)
+
+        /** D-129: a Custom target length is whole minutes, 1 … 999 (16 h 39 min — no practical limit for a movie recap). */
+        const val MAX_CUSTOM_MINUTES = 999L
+
+        /** The digits of a typed minutes value (Myanmar digits ၀–၉ become 0–9; anything else is dropped), at most 3. */
+        fun minutesDigits(typed: String): String =
+            typed.mapNotNull { c -> when (c) { in '0'..'9' -> c; in '\u1040'..'\u1049' -> '0' + (c - '\u1040'); else -> null } }
+                .joinToString("").take(MAX_CUSTOM_MINUTES.toString().length)
+
+        /** The Custom target (D-129) for typed [minutes] (read through [minutesDigits]); null while it is empty or 0. */
+        fun customTargetMs(minutes: String): Long? =
+            minutesDigits(minutes).toLongOrNull()?.takeIf { it in 1..MAX_CUSTOM_MINUTES }?.let { it * 60_000 }
     }
 }
 

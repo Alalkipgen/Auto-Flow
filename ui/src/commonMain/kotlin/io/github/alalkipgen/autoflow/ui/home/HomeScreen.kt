@@ -33,6 +33,7 @@ import io.github.alalkipgen.autoflow.ui.icons.afTooltip
 import io.github.alalkipgen.autoflow.ui.jobs.*
 import io.github.alalkipgen.autoflow.ui.media.MediaThumbnails
 import io.github.alalkipgen.autoflow.ui.projects.ProjectEntry
+import io.github.alalkipgen.autoflow.ui.recap.TargetLengthPicker
 import io.github.alalkipgen.autoflow.ui.theme.*
 
 /** Transient wizard state only; the existing Quick Recap engine owns creation and approval. */
@@ -357,11 +358,10 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
             WizardStep.LENGTH -> {
                 WizardHead(step)
                 WizardLabel(tr(UiText.LENGTH))
-                WrapRow {
-                    listOf(60_000L, 180_000L, 300_000L, 600_000L).map { it to My.minutes(it / 60_000) }.forEach { (ms, label) ->
-                        GlassFilterChip(label, targetMs == ms, { targetMs = ms })
-                    }
-                }
+                // D-129: 1 / 3 / 5 / 10 min or Custom (whole minutes, no practical limit).
+                TargetLengthPicker(targetMs, { targetMs = it }, "quick-length", { label, selected, onClick, m ->
+                    GlassFilterChip(label, selected, onClick, m)
+                })
                 WizardButtons(tr(UiText.CANCEL), null, { step = WizardStep.IDLE }) {
                     GlassButton(My.breakSyllables(tr(UiText.HOME_NEXT_STYLE)), { step = WizardStep.STYLE }, it.testTag("quick-next-style"),
                         kind = ButtonKind.Primary, trailingIcon = AfIcons.Regular.ArrowRight)

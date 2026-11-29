@@ -180,10 +180,9 @@ internal fun SourcePicks(model: RecapModel, state: RecapUiState, recap: RecapV2)
         }
         val idle = !state.busy && state.recording == null
         AfText(tr(UiText.TARGET_LENGTH), size = 14.sp, bold = true)
-        WrapRow { Recap.TARGETS_MS.forEach { target ->
-            RecapChip(tr(UiText.TARGET_MINUTES, "t60000" to target / 60_000), recap.targetMs == target, { model.setTarget(target) },
-                Modifier.testTag("source-target-$target"), enabled = idle)
-        } }
+        TargetLengthPicker(recap.targetMs, model::setTarget, "source-target", { label, selected, onClick, m ->
+            RecapChip(label, selected, onClick, m, enabled = idle)
+        }, enabled = idle, key = state.projectDir)
         AfText(tr(UiText.SCENES_PICKED, "size" to recap.picked.size, "pickedMs" to RecapModel.clock(recap.pickedMs),
             "targetMs" to RecapModel.clock(recap.targetMs)), color = if (Scenes.offTarget(recap.toV1())) AutoFlowColors.Amber else null)
         var pickedOnly by remember(state.projectDir) { mutableStateOf(false) }
