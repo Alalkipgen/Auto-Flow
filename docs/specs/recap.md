@@ -73,6 +73,11 @@ the narration with captions. Everything runs offline except the two optional Gem
   (`output_truncated`) or times out is halved; a single scene that still does not fit fails. Finished parts are kept
   in `.cache/script-draft.json` (keyed by the request's SHA-256) and the next ✨ Write script of the same request
   continues from them; the Story is only replaced when every scene has a text.
+- Part size from the measured pace (D-135): every timed answer is kept in `~/.autoflow/script-pace.json` (model,
+  seconds of scenes, latency). Once measured, parts are sized so one request takes about `targetSeconds` (50 s):
+  `(target − 11 s) / pace`, 120–900 s of scenes; a recap within the single limit stays one request only while it is
+  predicted to take ≤ 1.5 × target. After each answer the parts still to ask are cut again; after a halved part they
+  are left as they are. Without a measurement `chunkSeconds` is used.
 - **✎ Write it myself** creates a script with empty segments. Each segment is editable (Save writes a new `rs`).
 - **✓ Approve script** is allowed only for a current (not outdated) script with no blank segment (RecapRules).
 

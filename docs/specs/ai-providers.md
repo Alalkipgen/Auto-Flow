@@ -20,13 +20,15 @@ sealed interface AiResult<T> { data class Ok<T>(val value:T, val usage:Usage?):A
 - `config/models.json`:
 ```json
 { "text":  { "candidates": ["gemini-3.5-flash", "..."],
-             "recapScript": { "singleMaxSeconds": 600, "chunkSeconds": 300, "contextBlocks": 2 } },
+             "recapScript": { "singleMaxSeconds": 600, "chunkSeconds": 300, "contextBlocks": 2, "targetSeconds": 50 } },
   "image": { "provider": "manual", "ratios": ["16:9","9:16","1:1","4:5"] },
   "tts":   { "candidates": ["gemini-3.8-flash-tts", "..."], "burmese": true, "replication": "unavailable" },
   "flow":  { "creditsHint": { "fast": 20, "quality": 100 }, "url": "https://labs.google/fx/tools/flow" } }
 ```
-Values are hints; the app must behave correctly if they are wrong (`recapScript` is clamped to 60–3600 s, 60–1800 s
-and 0–6 blocks; D-133, recap.md §4).
+Values are hints; the app must behave correctly if they are wrong (`recapScript` is clamped to 60–3600 s, 60–1800 s,
+0–6 blocks and a 20–100 s request target; D-133, D-135, recap.md §4).
+- `ScriptPace` (D-135): ✨ Write script's request time per second of picked scenes, per model, from `Usage.latencyMs`
+  of real answers, persisted in `~/.autoflow/script-pace.json` (advisory; a broken file means "not measured yet").
 - Cut-off answers (D-133): Gemini `finishReason: MAX_TOKENS` / Chatbox AI `finish_reason: length` without text or
   without complete JSON is `Attempt.Fatal("output_truncated")` — never retried, since the same request would be cut
   off again; the caller splits the work instead. `Usage.thoughtTokens` records `thoughtsTokenCount` /

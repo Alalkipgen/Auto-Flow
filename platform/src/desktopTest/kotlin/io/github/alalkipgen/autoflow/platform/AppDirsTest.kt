@@ -12,6 +12,7 @@ class AppDirsTest {
         assertEquals("C:/Users/Aung/.autoflow/settings.json", dirs.settings)
         assertEquals("C:/Users/Aung/.autoflow/secrets.bin", dirs.secrets)
         assertEquals("C:/Users/Aung/.autoflow/usage.json", dirs.usage)
+        assertEquals("C:/Users/Aung/.autoflow/script-pace.json", dirs.scriptPace)
     }
 
     @Test

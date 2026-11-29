@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
+import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
 import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.core.recap.RecapHookStyle
@@ -78,8 +79,10 @@ class RecapScriptGeneratorTest {
 
         companion object {
             fun scenes(prompt: String): List<Int> = Regex("""(?m)^scene (\d+):""").findAll(prompt).map { it.groupValues[1].toInt() }.toList()
-            fun Ok(scenes: List<Int>): AiResult<JsonElement> =
-                AiResult.Ok(Json.parseToJsonElement("""{"segments":[${scenes.joinToString(",") { """{"scene":$it,"textMy":"t$it"}""" }}]}"""))
+            fun Ok(scenes: List<Int>, ms: Long = 0): AiResult<JsonElement> = AiResult.Ok(
+                Json.parseToJsonElement("""{"segments":[${scenes.joinToString(",") { """{"scene":$it,"textMy":"t$it"}""" }}]}"""),
+                if (ms > 0) Usage("m", latencyMs = ms) else null,
+            )
         }
     }
 
@@ -234,5 +237,52 @@ class RecapScriptGeneratorTest {
         val r = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(FakeTextProvider(), RecapScriptChunking(chunkSeconds = 120)).write(long(9)))
         assertEquals(9, r.value.size)
         assertTrue(r.value.all { it.isNotBlank() })
+    }
+
+    // D-135: parts sized from the measured pace.
+
+    @Test
+    fun aMeasuredFastPaceMeansFewerLargerParts() = runTest {
+        val pace = ScriptPace().apply { record("m", 600, 35_000) } // 40 ms per second → 900 s parts
+        val text = Fn()
+        assertEquals(20, assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text, pace = pace).write(long(20))).value.size)
+        assertEquals(listOf(listOf(1, 2, 3, 4, 5, 6, 7, 8, 9), (10..18).toList(), listOf(19, 20)), text.prompts.map(Fn::scenes))
+    }
+
+    @Test
+    fun aMeasuredSlowPaceSendsEvenAShortRecapInSmallParts() = runTest {
+        val pace = ScriptPace().apply { record("m", 300, 71_000) } // 200 ms per second: 600 s ≈ 131 s, too slow for one
+        val text = Fn()
+        assertEquals(6, assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text, pace = pace).write(long(6))).value.size)
+        assertEquals((1..6).map { listOf(it) }, text.prompts.map(Fn::scenes)) // 195 s parts: one 100 s scene each
+        assertFalse(RecapPrompts.prompt(long(6)) in text.prompts)
+    }
+
+    @Test
+    fun theRestIsCutAgainAfterTheFirstTimedAnswer() = runTest {
+        val pace = ScriptPace()
+        val text = Fn { p, _ -> Fn.Ok(Fn.scenes(p), ms = 23_000) } // 300 s in 23 s → 40 ms per second
+        val progress = mutableListOf<Pair<Int, Int>>()
+        val r = RecapScriptGenerator(text, pace = pace).write(long(30)) { _, part, parts -> progress += part to parts }
+        assertEquals(30, assertIs<AiResult.Ok<List<String>>>(r).value.size)
+        assertEquals(listOf(1..3, 4..12, 13..21, 22..30), text.prompts.map { Fn.scenes(it).let { s -> s.first()..s.last() } })
+        assertEquals(listOf(1 to 4, 2 to 4, 3 to 4, 4 to 4), progress)
+        assertEquals(16.0, pace.msPerSecond()) // 4 × (23 − 11 s) / 3000 s: the bigger parts were quick too
+    }
+
+    @Test
+    fun afterAHalvedPartTheRestIsNotCutAgain() = runTest {
+        val text = Fn { p, calls -> if (calls == 1) truncated else Fn.Ok(Fn.scenes(p), ms = 12_000) }
+        assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text).write(long(9)))
+        assertEquals(listOf(listOf(1, 2, 3), listOf(1), listOf(2, 3), listOf(4, 5, 6), listOf(7, 8, 9)), text.prompts.map(Fn::scenes))
+    }
+
+    @Test
+    fun aTimedSingleAnswerTeachesThePace() = runTest {
+        val pace = ScriptPace()
+        assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(Fn { p, _ -> Fn.Ok(Fn.scenes(p), ms = 41_000) }, pace = pace).write(long(3)))
+        assertEquals(100.0, pace.msPerSecond())
+        assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(FakeTextProvider(), pace = pace).write(long(3)))
+        assertEquals(100.0, pace.msPerSecond()) // fake answers teach nothing
     }
 }
