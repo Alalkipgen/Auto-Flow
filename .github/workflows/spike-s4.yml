@@ -56,7 +56,7 @@ jobs:
           out=spikes/s4-burmese-rendering/evidence/methods/$TAG; rm -rf "$out"
           FONTS_DIR=s4fonts OUT="$out" SKIA_DIR="$PWD/s4skia" bash spikes/s4-burmese-rendering/methods/run.sh
           cat "$out/ffmpeg-info.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "s4-${{ env.TAG }}", path: "spikes/s4-burmese-rendering/evidence/methods/${{ env.TAG }}" }
 
@@ -67,9 +67,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rm -rf spikes/s4-burmese-rendering/evidence/methods
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: s4-linux, path: spikes/s4-burmese-rendering/evidence/methods/linux }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: s4-windows, path: spikes/s4-burmese-rendering/evidence/methods/windows }
       - name: Contact sheets (rows - Windows Noto, Windows Pyidaungsu, Linux Noto, Linux Pyidaungsu; crop y 760-1240)
         run: |
