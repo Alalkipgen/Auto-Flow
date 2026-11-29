@@ -751,12 +751,24 @@ class RecapModel(
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)
         var terminal = AiJobState.CANCELLED
-        busyNotice(UiNotice(UiText.SCRIPT_WRITING))
+        // D-133: finished parts of an earlier run of exactly this request continue; any change starts over.
+        val draftKey = RecapScriptDrafts.key(brief)
+        val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
+        var kept = resume.size
+        busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to picked.size))
         _state.value = _state.value.copy(scriptRunId = run.id)
         return scope.launch {
             try {
                 trace.stage(AiTimingStage.RESPONSE)
-                val r = withContext(trace) { gen.write(brief) }
+                val r = withContext(trace) {
+                    gen.write(brief, resume) { done, part, parts ->
+                        RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
+                        kept = done.size
+                        if (_state.value.scriptRunId == run.id) {
+                            busyNotice(UiNotice(UiText.SCRIPT_WRITING_PARTS, "done" to part, "parts" to parts), progress = part.toDouble() / parts)
+                        }
+                    }
+                }
                 val current = session.open
                 if (current?.dir != origin.dir || current.project.id != origin.project.id || _state.value.scriptRunId != run.id) return@launch
                 when (r) {
@@ -772,10 +784,15 @@ class RecapModel(
                             saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks))
                         } }
                         terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
+                        if (saved) RecapScriptDrafts.clear(fs, origin.dir)
                         doneNotice(if (saved) UiNotice(UiText.SCRIPT_WRITTEN, "n" to blocks.size) else null, ok = saved)
                     }
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
-                    is AiResult.Failed -> { terminal = AiJobState.FAILED; doneNotice(UiNotice(UiText.GEMINI_DETAIL, "detail" to r.msg)) }
+                    is AiResult.Failed -> {
+                        terminal = AiJobState.FAILED
+                        doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to r.msg, "done" to kept, "total" to picked.size)
+                            else UiNotice(UiText.GEMINI_DETAIL, "detail" to r.msg))
+                    }
                     is AiResult.Deferred -> { terminal = AiJobState.PAUSED; done(r.instruction) }
                 }
             } finally {

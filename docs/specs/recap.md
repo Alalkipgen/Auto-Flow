@@ -63,8 +63,16 @@ the narration with captions. Everything runs offline except the two optional Gem
   and for each picked scene its time, length and the subtitle lines inside it (≤ 600 characters per scene), and
   asks for Burmese narration that takes about the scene's length to read (≈ 4 Burmese syllables per second).
   Style chips: **Plain** (neutral storytelling) · **Commentary** (adds short reactions/opinions, recap-channel
-  style). Output schema `{segments:[{textMy}]}` with exactly one item per scene; a wrong count is retried once,
-  then fails ("invalid_output"), like the storyboard.
+  style). Output schema `{segments:[{scene, textMy}]}` without `minItems` / `maxItems` (D-133): every requested
+  scene number exactly once, in any order, no unknown / duplicate number, no blank text; otherwise retried once with
+  the problem, then fails ("invalid_output"), like the storyboard.
+- Long recaps (D-133): up to `text.recapScript.singleMaxSeconds` (600 s) of picked scenes is one request; longer
+  ones go in consecutive parts of ≤ `chunkSeconds` (300 s; a longer scene alone) with the summary, names, global
+  scene numbers, opening / continuing / last instruction and the last `contextBlocks` (2) texts. The hook goes only
+  to the part with scene 1; the credit line is appended once by the app. A part that is cut off at the output limit
+  (`output_truncated`) or times out is halved; a single scene that still does not fit fails. Finished parts are kept
+  in `.cache/script-draft.json` (keyed by the request's SHA-256) and the next ✨ Write script of the same request
+  continues from them; the Story is only replaced when every scene has a text.
 - **✎ Write it myself** creates a script with empty segments. Each segment is editable (Save writes a new `rs`).
 - **✓ Approve script** is allowed only for a current (not outdated) script with no blank segment (RecapRules).
 

@@ -23,7 +23,10 @@ val aiModule = module {
     single<TtsProvider> { get<ProviderRegistry>().tts }
     single<TranscribeProvider> { get<ProviderRegistry>().transcribe }
     single { StoryboardGenerator(get()) }
-    single { io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator(get()) }
+    single {
+        io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator(get(),
+            get<io.github.alalkipgen.autoflow.ai.config.ModelConfig>().text.recapScript)
+    }
     single { io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(get()) }
     single { io.github.alalkipgen.autoflow.ai.dubbing.DubShortener(get()) }
 }

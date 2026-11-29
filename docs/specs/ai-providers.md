@@ -19,12 +19,18 @@ sealed interface AiResult<T> { data class Ok<T>(val value:T, val usage:Usage?):A
 - `UsageCounter`: per-model requests/day persisted in `~/.autoflow/usage.json`; UI shows "today: n requests".
 - `config/models.json`:
 ```json
-{ "text":  { "candidates": ["gemini-3.5-flash", "..."] },
+{ "text":  { "candidates": ["gemini-3.5-flash", "..."],
+             "recapScript": { "singleMaxSeconds": 600, "chunkSeconds": 300, "contextBlocks": 2 } },
   "image": { "provider": "manual", "ratios": ["16:9","9:16","1:1","4:5"] },
   "tts":   { "candidates": ["gemini-3.8-flash-tts", "..."], "burmese": true, "replication": "unavailable" },
   "flow":  { "creditsHint": { "fast": 20, "quality": 100 }, "url": "https://labs.google/fx/tools/flow" } }
 ```
-Values are hints; the app must behave correctly if they are wrong.
+Values are hints; the app must behave correctly if they are wrong (`recapScript` is clamped to 60–3600 s, 60–1800 s
+and 0–6 blocks; D-133, recap.md §4).
+- Cut-off answers (D-133): Gemini `finishReason: MAX_TOKENS` / Chatbox AI `finish_reason: length` without text or
+  without complete JSON is `Attempt.Fatal("output_truncated")` — never retried, since the same request would be cut
+  off again; the caller splits the work instead. `Usage.thoughtTokens` records `thoughtsTokenCount` /
+  `completion_tokens_details.reasoning_tokens` (thinking shares the output limit).
 - `GeminiTtsProvider` (D-34): `generateContent` with `responseModalities: ["AUDIO"]`, one prebuilt voice
   (`speechConfig.voiceConfig.voice` on Gemini 3.8 TTS with `speech_metadata.style`; `prebuiltVoiceConfig.voiceName`
   on older models), `tts.candidates` tried in order (old `tts.default` when there is no list). The answer is always

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.chatbox
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.SceneSpan
@@ -116,6 +117,13 @@ class ChatboxProviderTest {
         assertEquals("Chatbox AI: Invalid license", assertIs<Attempt.Fatal>(c(401, "Invalid license")).msg)
         assertEquals("blocked", assertIs<Attempt.Fatal>(wire.classifyNow(200, """{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}""", null, "m")).code)
         assertIs<Attempt.Transient>(wire.classifyNow(200, answer("not json at all"), null, "m"))
+        // D-133: cut off at the output limit = Fatal output_truncated (the caller splits the request), not a retry.
+        fun cut(content: String) = """{"choices":[{"message":{"content":${JsonPrimitive(content)}},"finish_reason":"length"}]}"""
+        assertEquals(AiCodes.OUTPUT_TRUNCATED, assertIs<Attempt.Fatal>(wire.classifyNow(200, cut("""{"segments":[{"scene":1,"""), null, "m")).code)
+        assertEquals(AiCodes.OUTPUT_TRUNCATED, assertIs<Attempt.Fatal>(wire.classifyNow(200, cut(""), null, "m")).code)
+        val reasoned = """{"choices":[{"message":{"content":"{}"},"finish_reason":"stop"}],""" +
+            """"usage":{"prompt_tokens":4,"completion_tokens":9,"completion_tokens_details":{"reasoning_tokens":6}}}"""
+        assertEquals(6, assertIs<Attempt.Success<*>>(wire.classifyNow(200, reasoned, null, "m")).thoughtTokens)
     }
 
     @Test fun aBusyFirstModelFallsToTheNext() = runTest {

@@ -38,16 +38,20 @@ class FakeTextProvider(
             return AiResult.Failed("http_503", "Fake: model overloaded")
         }
         val seed = fakeSeed(system.orEmpty(), prompt, schema.json.toString())
-        val value = SchemaFaker(Random(seed)).value(schema.json, key = "", index = 0)
+        // D-133: the recap script schema has no array bounds; answer exactly the scenes the prompt lists.
+        val scenes = SCENE_LINE.findAll(prompt).map { it.groupValues[1].toLong() }.toList()
+        val value = SchemaFaker(Random(seed), scenes).value(schema.json, key = "", index = 0)
         return AiResult.Ok(value, Usage(model = MODEL, latencyMs = delayMs))
     }
 
     companion object {
         const val MODEL = "fake-text"
+        private val SCENE_LINE = Regex("""(?m)^scene (\d+):""")
     }
 }
 
-internal class SchemaFaker(private val random: Random) {
+/** [scenes]: the scene numbers an array of `{scene, …}` items must answer, in order (no `minItems` needed). */
+internal class SchemaFaker(private val random: Random, private val scenes: List<Long> = emptyList()) {
     fun value(schema: JsonObject, key: String, index: Int): JsonElement {
         schema["enum"]?.jsonArray?.let { options -> if (options.isNotEmpty()) return options[random.nextInt(options.size)] }
         return when (typeOf(schema)) {
@@ -58,8 +62,10 @@ internal class SchemaFaker(private val random: Random) {
                 val item = schema["items"] as? JsonObject ?: JsonObject(emptyMap())
                 val min = schema["minItems"]?.jsonPrimitive?.intOrNull
                 val max = schema["maxItems"]?.jsonPrimitive?.intOrNull
+                val sceneItems = scenes.isNotEmpty() && (item["properties"] as? JsonObject)?.containsKey("scene") == true
                 val n = when {
                     min != null -> min
+                    sceneItems -> scenes.size
                     key == "characters" -> 0
                     else -> minOf(max ?: 3, 1 + random.nextInt(3))
                 }
@@ -69,6 +75,7 @@ internal class SchemaFaker(private val random: Random) {
                 when (key) {
                     "shot" -> index + 1L
                     "lines" -> index + 1L
+                    "scene" -> scenes.getOrNull(index) ?: (index + 1L)
                     "startMs" -> index * 10_000L
                     "endMs" -> (index + 1) * 10_000L
                     else -> random.nextLong(0, 100)

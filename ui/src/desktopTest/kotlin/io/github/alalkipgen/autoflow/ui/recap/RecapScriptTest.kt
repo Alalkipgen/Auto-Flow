@@ -1,5 +1,8 @@
 package io.github.alalkipgen.autoflow.ui.recap
 
+import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.JsonSchema
+import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator
 import io.github.alalkipgen.autoflow.core.CoreResult
@@ -25,6 +28,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /** Movie Recap slice (b): summary, subtitles, Gemini / manual script, edit, approve (docs/specs/recap.md §4). */
 class RecapScriptTest {
@@ -103,5 +108,60 @@ class RecapScriptTest {
         m.saveSegment(1, "ခ")
         assertTrue(m.approveScript())
         assertEquals(0, text.calls)
+    }
+    /** Answers every scene a prompt lists with "t<n>", except the calls [fail] picks. */
+    private class Parts(var fail: (call: Int) -> AiResult<JsonElement>? = { null }) : TextProvider {
+        val asked = mutableListOf<List<Int>>()
+        override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+            val scenes = Regex("""(?m)^scene (\d+):""").findAll(prompt).map { it.groupValues[1].toInt() }.toList()
+            asked += scenes
+            fail(asked.size)?.let { return it }
+            return AiResult.Ok(Json.parseToJsonElement("""{"segments":[${scenes.joinToString(",") { """{"scene":$it,"textMy":"t$it"}""" }}]}"""))
+        }
+    }
+
+    /** Seven picked scenes of 100 s: longer than one request (D-133), so three parts of three, three and one. */
+    private fun openLong() {
+        val p = (store.create("/p/R.autoflow", "R", Mode.MOVIE_RECAP) as CoreResult.Ok).value
+        val scenes = List(7) { RecapScene(it * 100_000L, (it + 1) * 100_000L, picked = true) }
+        current.set(OpenProject("/p/R.autoflow", p.copy(recap = RecapV2(rightsConfirmed = true, movie = RecapMovie("source/movie.mp4", 9, 700_000), scenes = scenes))))
+    }
+
+    @Test
+    fun aLongScriptKeepsFinishedPartsAfterAFailureAndContinuesFromThem() = runTest {
+        openLong()
+        val parts = Parts { call -> if (call == 2) AiResult.Failed("blocked", "Answer blocked: SAFETY") else null }
+        val m = RecapModel(session, fs, null, picker, this, RecapScriptGenerator(parts))
+        m.setSummary("A long day.")
+        m.writeScript()!!.join()
+        // The Story is only replaced once every scene has a text; the finished part is kept on disk.
+        assertTrue(m.state.value.story?.blocks.orEmpty().none { it.textMy.isNotBlank() })
+        assertEquals("Gemini: Answer blocked: SAFETY — 3 of 7 scenes are kept. ✨ Write script continues from there.", m.state.value.message)
+        assertTrue(fs.exists("/p/R.autoflow/.cache/script-draft.json"))
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6)), parts.asked)
+
+        parts.fail = { null }
+        m.writeScript()!!.join()
+        assertEquals(listOf(listOf(4, 5, 6), listOf(7)), parts.asked.drop(2))
+        val story = assertNotNull(m.state.value.story)
+        assertEquals((1..7).map { "t$it" }, story.blocks.map { it.textMy })
+        // Done: the next run asks again for everything.
+        m.writeScript()!!.join()
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7)), parts.asked.drop(4))
+    }
+
+    @Test
+    fun aChangedRequestDoesNotReuseTheKeptParts() = runTest {
+        openLong()
+        val parts = Parts { call -> if (call == 2) AiResult.RateLimited(60_000L) else null }
+        val m = RecapModel(session, fs, null, picker, this, RecapScriptGenerator(parts))
+        m.setSummary("A long day.")
+        m.writeScript()!!.join()
+        assertTrue(m.state.value.story?.blocks.orEmpty().none { it.textMy.isNotBlank() })
+        parts.fail = { null }
+        m.setSummary("A different day.")
+        m.writeScript()!!.join()
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7)), parts.asked.drop(2))
+        assertEquals(7, assertNotNull(m.state.value.story).blocks.size)
     }
 }

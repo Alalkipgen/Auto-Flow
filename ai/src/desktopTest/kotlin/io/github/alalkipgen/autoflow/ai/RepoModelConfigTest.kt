@@ -22,5 +22,8 @@ class RepoModelConfigTest {
         assertEquals(listOf("Thiha", "Nilar"), config.tts.edge.voicesFor("my").map { it.name })
         assertEquals(20, config.tts.edge.rpm, "F-3: Edge keeps its own pace, not Gemini's 3 rpm")
         assertTrue(config.tts.candidates.none { it.id == config.tts.edge.model })
+        // D-133: the shipped split for ✨ Write script is the safe default.
+        assertEquals(config.text.recapScript, config.text.recapScript.safe())
+        assertEquals(600, config.text.recapScript.singleMaxSeconds)
     }
 }

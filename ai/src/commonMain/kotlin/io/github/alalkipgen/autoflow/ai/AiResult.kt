@@ -14,6 +14,18 @@ sealed interface AiResult<out T> {
     data class Deferred(val instruction: String) : AiResult<Nothing>
 }
 
+/** Machine codes shared by providers and callers (specs/ai-providers.md). */
+object AiCodes {
+    /**
+     * D-133: the answer stopped at the model's output limit (Gemini `finishReason=MAX_TOKENS`, OpenAI-compatible
+     * `finish_reason=length`). Not retried: the same request would be cut off again; the caller asks for less.
+     */
+    const val OUTPUT_TRUNCATED = "output_truncated"
+
+    /** No answer within the attempt time limit (ModelChain / HTTP timeout). */
+    const val TIMEOUT = "timeout"
+}
+
 /** What a successful call cost. [model] is the model id that answered (after fallbacks). */
 data class Usage(
     val model: String,
@@ -21,4 +33,6 @@ data class Usage(
     val latencyMs: Long = 0,
     val promptTokens: Int? = null,
     val outputTokens: Int? = null,
+    /** D-133: thinking tokens reported separately by the API (they count against the output limit). */
+    val thoughtTokens: Int? = null,
 )

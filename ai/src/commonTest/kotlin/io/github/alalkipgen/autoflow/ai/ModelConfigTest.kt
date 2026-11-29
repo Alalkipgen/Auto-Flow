@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ai
 import io.github.alalkipgen.autoflow.ai.config.ImageMode
 import io.github.alalkipgen.autoflow.ai.config.ModelCapability
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
+import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,6 +30,15 @@ class ModelConfigTest {
         assertEquals(listOf("m-tts"), c.tts.chainFor("my"))
         assertEquals(listOf("m-tts"), c.tts.chainFor("en"))
         assertTrue(c.tts.chainFor("fr").isEmpty())
+    }
+
+    @Test
+    fun recapScriptChunkingHasDefaultsAndIsClamped() {
+        assertEquals(RecapScriptChunking(600, 300, 2), parse("{}").text.recapScript)
+        val c = parse("""{ "text": { "candidates": ["a"], "recapScript": { "chunkSeconds": 5, "contextBlocks": 40 } } }""")
+        assertEquals(RecapScriptChunking(600, 5, 40), c.text.recapScript)
+        assertEquals(RecapScriptChunking(600, 60, 6), c.text.recapScript.safe())
+        assertEquals(RecapScriptChunking(3_600, 1_800, 0), RecapScriptChunking(99_999, 99_999, -1).safe())
     }
 
     @Test

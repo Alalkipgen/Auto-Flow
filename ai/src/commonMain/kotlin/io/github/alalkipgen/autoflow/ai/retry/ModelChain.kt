@@ -22,7 +22,7 @@ data class RetryPolicy(
 
 /** One request to one model, classified for [ModelChain]. Providers map HTTP results onto these. */
 sealed interface Attempt<out T> {
-    data class Success<out T>(val value: T, val promptTokens: Int? = null, val outputTokens: Int? = null) : Attempt<T>
+    data class Success<out T>(val value: T, val promptTokens: Int? = null, val outputTokens: Int? = null, val thoughtTokens: Int? = null) : Attempt<T>
 
     /** 500/503 or an unusable answer: retry the same model with backoff. */
     data class Transient(val code: String, val msg: String) : Attempt<Nothing>
@@ -33,7 +33,7 @@ sealed interface Attempt<out T> {
     /** Model missing, retired or not allowed for this key: go to the next candidate at once. */
     data class Unavailable(val code: String, val msg: String) : Attempt<Nothing>
 
-    /** Bad key, bad request, blocked content, no network: stop; another model will not help. */
+    /** Bad key, bad request, blocked content, no network, an answer cut off at the output limit: stop; another model will not help. */
     data class Fatal(val code: String, val msg: String) : Attempt<Nothing>
 }
 
@@ -63,7 +63,7 @@ class ModelChain(
                 when (outcome) {
                     is Attempt.Success -> return AiResult.Ok(
                         outcome.value,
-                        Usage(model, attempts, mark.elapsedNow().inWholeMilliseconds, outcome.promptTokens, outcome.outputTokens),
+                        Usage(model, attempts, mark.elapsedNow().inWholeMilliseconds, outcome.promptTokens, outcome.outputTokens, outcome.thoughtTokens),
                     )
                     is Attempt.Fatal -> return AiResult.Failed(outcome.code, outcome.msg)
                     is Attempt.Unavailable -> {
