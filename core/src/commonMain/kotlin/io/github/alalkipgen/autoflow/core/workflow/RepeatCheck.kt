@@ -16,12 +16,16 @@ object RepeatCheck {
         "under", "is", "are", "her", "his", "their", "its", "up", "down", "while", "as", "through", "toward", "towards",
     )
 
+    // Braces escaped: Android's ICU regex rejects a bare `}` (the JVM accepts it) — a crash on Android only.
+    private val TOKEN = Regex("\\{\\{[^}]*\\}\\}")
+    private val NON_WORD = Regex("[^a-z0-9]+")
+
     /** The words compared for [spec]; empty when it has no English fields. */
     fun words(spec: ShotSpec): Set<String> =
         listOf(spec.subjectEn, spec.actionEn, spec.settingEn).joinToString(" ")
-            .replace(Regex("\\{\\{[^}]*}}"), " ")
+            .replace(TOKEN, " ")
             .lowercase()
-            .split(Regex("[^a-z0-9]+"))
+            .split(NON_WORD)
             .map { stem(it) }
             .filter { it.length > 1 && it !in small }
             .toSet()
