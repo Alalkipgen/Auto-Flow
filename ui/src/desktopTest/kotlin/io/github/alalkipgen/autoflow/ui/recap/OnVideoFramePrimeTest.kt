@@ -64,6 +64,43 @@ class OnVideoFramePrimeTest {
         assertFalse(delivered.observe(snapshot(3500, MoviePhase.PAUSED), request.copy(seekRevision = 2)).acceptsFrame(request.copy(seekRevision = 2)))
     }
 
+    @Test fun theOldPausedPictureShownAgainCannotCompleteThePausedSeek() {
+        // D-134: libVLC can report the target while still showing the picture from before the seek.
+        val next = request.copy(seekRevision = 2)
+        val seeking = LayerEditFramePrime(request).pausing().seeking(next, stale = 7)
+        val old = seeking.delivered(next, 7).observe(snapshot(3500, MoviePhase.PAUSED), next, 40)
+        assertFalse(old.frameReceived)
+        assertFalse(old.acceptsFrame(next), "the same picture as before the seek is not the seek's frame")
+        assertTrue(old.delivered(next, 8).acceptsFrame(next), "a different picture is")
+        assertTrue(seeking.delivered(next, null).frameReceived, "no print (no old picture to compare) keeps the old rule")
+        assertTrue(LayerEditFramePrime(next, LayerEditFramePrime.Stage.SEEKING).delivered(next, 7).frameReceived)
+        assertTrue(LayerEditFramePrime(request).delivered(request, 7).frameReceived, "only a paused seek compares pictures")
+    }
+
+    @Test fun aStillShotIsShownAfterHoldingAtTheTarget() {
+        val seeking = LayerEditFramePrime(request, LayerEditFramePrime.Stage.SEEKING, stale = 7).delivered(request, 7)
+        val paused = snapshot(3500, MoviePhase.PAUSED)
+        val early = seeking.observe(paused, request, 600)
+        assertFalse(early.acceptsHeldFrame(request, hasFrame = true))
+        val held = early.observe(paused, request, 600)
+        assertEquals(1_200, held.heldMs)
+        assertTrue(held.acceptsHeldFrame(request, hasFrame = true))
+        assertFalse(held.acceptsHeldFrame(request, hasFrame = false))
+        assertEquals(0, held.observe(snapshot(4000, MoviePhase.PAUSED), request, 600).heldMs, "away from the target the wait restarts")
+        val other = request.copy(seekRevision = 2)
+        assertFalse(held.observe(paused, other, 600).acceptsHeldFrame(other, hasFrame = true), "a new seek waits again")
+        assertFalse(LayerEditFramePrime(request).pausing().observe(paused, request, 5_000).acceptsHeldFrame(request, true))
+    }
+
+    @Test fun picturePrintsTellPicturesApart() {
+        val a = androidx.compose.ui.graphics.ImageBitmap(4, 3)
+        val b = androidx.compose.ui.graphics.ImageBitmap(4, 3)
+        assertEquals(LayerEditFramePrime.print(a), LayerEditFramePrime.print(b))
+        androidx.compose.ui.graphics.Canvas(b).drawRect(0f, 0f, 2f, 2f, androidx.compose.ui.graphics.Paint().apply { color = androidx.compose.ui.graphics.Color.Green })
+        assertNotEquals(LayerEditFramePrime.print(a), LayerEditFramePrime.print(b))
+        assertNotEquals(LayerEditFramePrime.print(a), LayerEditFramePrime.print(androidx.compose.ui.graphics.ImageBitmap(3, 4)))
+    }
+
     @Test fun eofHoldRequiresTheRealTerminalFrameAndAnActualEofRequest() {
         val ended = snapshot(9960, MoviePhase.ENDED)
         assertFalse(LayerEditFramePrime(request).acceptsEndedFrame(ended, true))
