@@ -29,6 +29,7 @@ import org.junit.runners.Parameterized
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlin.test.*
 
 @RunWith(Parameterized::class)
@@ -79,6 +80,13 @@ class HomeScreenTest(val width: Int, val font: Float, val language: UiLanguage, 
         onNodeWithTag("home-job-0").assertExists()
         onNodeWithTag("home-quick-start").performScrollTo().assertIsDisplayed()
         assertTrue(onNodeWithTag("home-quick-start").fetchSemanticsNode().boundsInRoot.height >= 48)
+        // D-126: the phone-column hero is as wide as Continue and Create (the ≥ 900 dp desktop row shares it with Jobs).
+        if (width < 900) {
+            val edges = listOf("home-quick", "home-continue").map { tag ->
+                onNodeWithTag(tag).fetchSemanticsNode().let { it.positionInRoot.x to it.positionInRoot.x + it.size.width }
+            }
+            assertTrue(abs(edges[0].first - edges[1].first) < 1f && abs(edges[0].second - edges[1].second) < 1f, "hero edges = Continue: $edges")
+        }
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
         assertContentEquals(before, File(fixture.dir, "project.json").readBytes())
         onNodeWithTag("home-header").performScrollTo().assertIsDisplayed()
