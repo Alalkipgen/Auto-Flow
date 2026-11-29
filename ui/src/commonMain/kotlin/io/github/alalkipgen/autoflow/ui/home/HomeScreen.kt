@@ -94,9 +94,8 @@ fun HomeScreen(
                 HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"), { SeeAll(onViewJobs, "home-view-jobs") }) {
                     running.take(AfDesktop.HomeJobs).forEachIndexed { i, row -> jobCard(i, row) }
                 }
-            } else QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide,
-                // Phone: the hero is 84 % of the column, centred (Exact UI v4); desktop: the full row.
-                if (wide) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(HeroWidth).align(Alignment.CenterHorizontally))
+            // Phone and desktop: the hero spans the column, edge to edge with Continue and Create (owner, D-126).
+            } else QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide)
             val latest = recent.maxByOrNull { it.lastOpenedAt }
             if (latest == null) AfText(My.breakSyllables(tr(UiText.HOME_EMPTY)), muted = true)
             else HomeSection(tr(UiText.V3_CONTINUE), Modifier.testTag("home-continue"), { SeeAll(onOpenProjects, "home-all-projects") }) {
@@ -132,8 +131,6 @@ fun HomeScreen(
     }
 }
 
-/** The phone hero's share of the column width (Exact UI v4). */
-private const val HeroWidth = .84f
 
 private typealias Tile = @Composable (Modifier, stacked: Boolean) -> Unit
 
