@@ -67,11 +67,14 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
     LaunchedEffect(model) { model.refresh() }
     // P10-3: lines on screen × line length, saved in the project; the Export render uses the same fit.
     var fit by remember(state.projectDir) { mutableStateOf(model.lyricFit()) }
+    // P10-9 (D-120): the lyric style and place are saved in the project; the preview redraws the render's own overlays.
+    val look by model.lyricLook.collectAsState()
+    var showSafe by rememberSaveable { mutableStateOf(false) }
     val preview = remember(state.projectDir, state.shots, state.accepted, state.durationMs, state.songFile, state.font,
-        state.lyricShots, state.syncedLines, state.timingOutdated, fit) { model.musicPreview() } ?: return
+        state.lyricShots, state.syncedLines, state.timingOutdated, fit, look) { model.musicPreview() } ?: return
     val graph = preview.graph
     var hintOpen by rememberSaveable { mutableStateOf(false) }
-    val title = tr(UiText.PROJECT_PAGE_PREVIEW)
+    val title = tr(UiText.MV_STYLE_PREVIEW)
     GlassCard(Modifier.testTag("mv-preview-card"), tint = GlassColors.ExportBlue, tintAlpha = GlassColors.TintMvPreview, gap = 10.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SoftTile(AfIcons.Fill.MonitorPlay, GlassColors.ExportBlue, size = 30.dp)
@@ -129,6 +132,7 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
                         if (it.phase == MoviePhase.FAILED) failed = failed + file
                     }
                 } else PendingCard(if (file != null) My.breakSyllables(tr(UiText.SUB_PREVIEW_UNAVAILABLE)) else clip.label.ifBlank { "—" })
+                if (showSafe) SafeAreaGuide(io.github.alalkipgen.autoflow.media.render.SafeArea.of(graph.output))
                 BurnedCaption(graph.overlays, positionMs, graph.output.height, "mv-preview-lyric")
                 if (!playing && video) Box(Modifier.testTag("mv-preview-big-play")) { BigPlay(bar.toggle) }
             }
@@ -155,7 +159,43 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
         Column(Modifier.fillMaxWidth().testTag("mv-lyric-fit"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             BurnFitChips(fit, { model.setLyricFit(it); fit = model.lyricFit() }, "mv-lyric-fit", glass = true)
         }
+        MvLyricStyle(model, look, state.projectDir, showSafe) { showSafe = it }
         if (fullscreen) MvFullscreen(bar, aspect, picture) { fullscreen = false }
+    }
+}
+
+/**
+ * P10-9 (D-120): the lyric style in a collapsed box — the Recap / Dubbing caption look and size (the same options and
+ * saved style), Bottom / Middle / Top, and the safe-area guide. Every change is saved and drawn on the preview at once.
+ */
+@Composable
+private fun MvLyricStyle(model: ExportModel, look: Int, projectKey: String?, showSafe: Boolean, onSafe: (Boolean) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val style = remember(look, projectKey) { model.currentStyle() }
+    val position = remember(look, projectKey) { model.lyricPosition() }
+    GlassCollapsible(tr(UiText.MV_LYRIC_STYLE), open, { open = !open }, Modifier.testTag("mv-lyric-style")) {
+        io.github.alalkipgen.autoflow.ui.dubbing.DubCaptionLook(model, style, true, projectKey, tag = "mv")
+        io.github.alalkipgen.autoflow.ui.dubbing.DubCaptionSize(model, style, true, projectKey, tag = "mv")
+        io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.POSITION))
+        WrapRow {
+            listOf(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM to UiText.MV_LYRIC_BOTTOM,
+                io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE to UiText.MV_LYRIC_MIDDLE,
+                io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP to UiText.MV_LYRIC_TOP).forEach { (p, label) ->
+                io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip(tr(label), position == p, { model.setLyricPosition(p) }, "mv-lyric-pos-${p.name}", true)
+            }
+        }
+        GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SAFE_AREA)), showSafe, onSafe, Modifier.testTag("mv-safe-area-toggle"))
+        AfText(My.breakSyllables(tr(UiText.MV_SAFE_AREA_HINT)), muted = true, size = 12.sp)
+    }
+}
+
+/** P10-9: the safe area drawn on the picture (a thin dashed-look frame); lyrics are always placed inside it. */
+@Composable
+private fun BoxScope.SafeAreaGuide(insets: io.github.alalkipgen.autoflow.media.render.SafeArea.Insets) {
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        Box(Modifier.padding(start = maxWidth * insets.side, end = maxWidth * insets.side, top = maxHeight * insets.top,
+            bottom = maxHeight * insets.bottom).fillMaxSize().border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape(4.dp))
+            .testTag("mv-safe-area"))
     }
 }
 

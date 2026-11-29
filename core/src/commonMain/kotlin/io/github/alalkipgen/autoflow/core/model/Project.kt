@@ -94,7 +94,26 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val avoid: String = "",
+    /**
+     * P10-9 (D-120): the Music Video lyric style — the Recap / Dubbing caption style (size, colour, outline or box).
+     * null = white with the automatic outline, as before. Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricStyle: io.github.alalkipgen.autoflow.core.recap.CaptionStyle? = null,
+    /** P10-9 (D-120): where the lyrics sit, always inside the safe area. Never written while BOTTOM. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricPosition: LyricPosition = LyricPosition.BOTTOM,
 )
+
+/** P10-9 (D-120): the Music Video lyrics' place in the frame. */
+@Serializable
+enum class LyricPosition {
+    @SerialName("bottom") BOTTOM,
+    @SerialName("middle") MIDDLE,
+    @SerialName("top") TOP,
+}
 
 /**
  * The storyboard's scene language (P10-1, D-113): Burmese, English, or [BOTH] (P10-2, D-114: each shot has a scene in

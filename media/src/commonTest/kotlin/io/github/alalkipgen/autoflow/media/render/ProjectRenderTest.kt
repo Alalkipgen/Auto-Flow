@@ -33,6 +33,10 @@ class ProjectRenderTest {
         ),
     )
 
+    /** P10-9 (D-120): a 9:16 lyric of [lines] lines sits above the apps' bottom 20 %. */
+    private fun tallBottom(lines: Int) = SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM,
+        RenderPresets.export(Ratio.R9_16), lines, 72, false)
+
     @Test
     fun shotsBecomeClipsInOrderWithPlaceholdersSongAndLyrics() {
         val g = ProjectRender.graph(project(), Quality.EXPORT, "source/song.mp3", { onDisk[it] }, font)
@@ -50,8 +54,8 @@ class ProjectRenderTest {
         assertEquals(RenderPresets.export(Ratio.R9_16), g.output)
         assertEquals(
             listOf(
-                Overlay("မိုးတွေရွာနေတယ်\nည", 0, 8_000, font, 72, anim = Anim.FADE),
-                Overlay("နောက်ဆုံး", 16_000, 21_000, font, 72, anim = Anim.FADE),
+                Overlay("မိုးတွေရွာနေတယ်\nည", 0, 8_000, font, 72, anim = Anim.FADE, centerY = tallBottom(2)),
+                Overlay("နောက်ဆုံး", 16_000, 21_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
             ),
             g.overlays,
         )
@@ -69,9 +73,9 @@ class ProjectRenderTest {
         val g = ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font, timings)
         assertEquals(
             listOf(
-                Overlay("မိုးတွေ", 1_200, 4_000, font, 72, anim = Anim.FADE),
-                Overlay("ည", 9_500, 15_000, font, 72, anim = Anim.FADE),
-                Overlay("နောက်ဆုံး", 19_000, 21_000, font, 72, anim = Anim.FADE),
+                Overlay("မိုးတွေ", 1_200, 4_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
+                Overlay("ည", 9_500, 15_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
+                Overlay("နောက်ဆုံး", 19_000, 21_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
             ),
             g.overlays,
             "per-line times replace per-shot lyrics; empty spans and lines after the end are dropped",
@@ -180,4 +184,31 @@ class ProjectRenderTest {
             fit = BurnFit(1, BurnLength.SHORT))
         assertFits(g.overlays, 1, 22, 2_000, 7_000)
     }
+
+    /** P10-9 (D-120): the project's lyric style reaches every overlay; lyrics stay inside the safe area. */
+    @Test
+    fun lyricStyleAndPositionStayInsideTheSafeArea() {
+        val styled = project().let { p ->
+            p.copy(settings = p.settings.copy(lyricStyle = io.github.alalkipgen.autoflow.core.recap.CaptionStyle(
+                size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, colour = "#FFE14D", box = true)))
+        }
+        val g = ProjectRender.graph(styled, Quality.EXPORT, null, { onDisk[it] }, font)
+        val base = ProjectRender.lyricSizePx(g.output)
+        assertTrue(g.overlays.isNotEmpty())
+        g.overlays.forEach { o ->
+            assertEquals("#FFE14D", o.color)
+            assertTrue(o.box)
+            assertEquals(kotlin.math.round(base * 1.2).toInt(), o.sizePx)
+            val bottom = o.centerY!! + o.text.lines().size * o.sizePx * SafeArea.LINE_HEIGHT / 2f / g.output.height
+            assertTrue(bottom <= 1f - SafeArea.TALL.bottom + 0.02f, "a 9:16 lyric stays above the apps' bottom 20 %")
+        }
+        val top = ProjectRender.graph(styled.copy(settings = styled.settings.copy(lyricPosition = io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP)),
+            Quality.EXPORT, null, { onDisk[it] }, font)
+        top.overlays.forEach { o -> assertTrue(o.centerY!! - o.sizePx * SafeArea.LINE_HEIGHT / 2f / top.output.height >= SafeArea.TALL.top - 0.01f) }
+        // Wide frames without a style render exactly as before: white, automatic outline, the renderer's bottom margin.
+        val wide = ProjectRender.graph(project(Ratio.R16_9), Quality.EXPORT, null, { onDisk[it] }, font)
+        wide.overlays.forEach { o -> assertEquals(null, o.centerY); assertEquals("#FFFFFF", o.color); assertEquals(false, o.box) }
+        assertEquals(0.5f, SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE, wide.output, 2, 40, false))
+    }
+
 }

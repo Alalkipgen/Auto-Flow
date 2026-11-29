@@ -176,7 +176,7 @@ class ExportModel(
     private val builtInFonts: io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts? = null,
     frames: RecapFrames? = null,
     private val config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig(),
-) {
+) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor {
     /** The recap job and its Exact frames (D-42), the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
 
@@ -531,6 +531,31 @@ class ExportModel(
         val settings = open.project.settings.copy(lyricLines = fit.lines.coerceIn(1, 2), lyricLength = fit.length.name)
         if (settings == open.project.settings) return
         (session.save(open.project.copy(settings = settings)) as? CoreResult.Err)?.let { say(it.error.message) }
+    }
+
+    private val _lyricLook = MutableStateFlow(0)
+    /** P10-9: counts lyric style / position changes, so Style & Preview redraws with the saved look. */
+    val lyricLook: StateFlow<Int> = _lyricLook.asStateFlow()
+
+    /** P10-9 (D-120): the Music Video lyric style saved in the project (white with an outline until chosen). */
+    override fun currentStyle(): io.github.alalkipgen.autoflow.core.recap.CaptionStyle =
+        session.open?.project?.settings?.lyricStyle ?: io.github.alalkipgen.autoflow.core.recap.CaptionStyle()
+
+    override fun setCaptionStyle(f: (io.github.alalkipgen.autoflow.core.recap.CaptionStyle) -> io.github.alalkipgen.autoflow.core.recap.CaptionStyle) =
+        saveSettings { it.copy(lyricStyle = f(currentStyle())) }
+
+    fun lyricPosition(): io.github.alalkipgen.autoflow.core.model.LyricPosition =
+        session.open?.project?.settings?.lyricPosition ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM
+
+    /** P10-9: Bottom / Middle / Top — always inside the safe area. */
+    fun setLyricPosition(position: io.github.alalkipgen.autoflow.core.model.LyricPosition) = saveSettings { it.copy(lyricPosition = position) }
+
+    private fun saveSettings(f: (io.github.alalkipgen.autoflow.core.model.ProjectSettings) -> io.github.alalkipgen.autoflow.core.model.ProjectSettings) {
+        val open = session.open ?: return
+        val settings = f(open.project.settings)
+        if (settings == open.project.settings) return
+        (session.save(open.project.copy(settings = settings)) as? CoreResult.Err)?.let { say(it.error.message); return }
+        _lyricLook.value++
     }
 
     /** The saved line timings when they still match the lyrics, else null (per-shot lyrics). */

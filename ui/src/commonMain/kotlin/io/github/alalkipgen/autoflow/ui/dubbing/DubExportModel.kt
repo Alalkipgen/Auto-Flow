@@ -115,7 +115,7 @@ class DubExportModel(
     private val library: LibraryModel? = null,
     /** Set watermark… chooses the image (D-108). */
     private val picker: FilePicker? = null,
-) {
+) : CaptionStyleEditor {
     private val _state = MutableStateFlow(DubExportUi())
     val state: StateFlow<DubExportUi> = _state.asStateFlow()
     val runs: StateFlow<List<MediaTaskRun>> get() = tasks.runs
@@ -140,8 +140,10 @@ class DubExportModel(
     /** How the burned subtitles look (D-106): saved in the project (`captionStyle`); the default = boxed white Medium. */
     fun style(open: OpenProject? = session.open): CaptionStyle = open?.project?.dubbing?.captionStyle ?: DubbingTool.DEFAULT_CAPTIONS
 
+    override fun currentStyle(): CaptionStyle = style()
+
     /** A new caption style for the open project (saved); none while an export runs. */
-    fun setCaptionStyle(f: (CaptionStyle) -> CaptionStyle) {
+    override fun setCaptionStyle(f: (CaptionStyle) -> CaptionStyle) {
         val open = session.open ?: return
         if (_state.value.busy) return
         session.update(open.dir, open.project.id) { p ->
@@ -150,17 +152,7 @@ class DubExportModel(
         }
     }
 
-    /** Burned subtitles' text size Small / Medium / Large (saved in the caption style; clears a custom factor). */
-    fun setSize(size: BurnSize) = setCaptionStyle {
-        it.copy(size = when (size) { BurnSize.SMALL -> CaptionSize.S; BurnSize.MEDIUM -> CaptionSize.M; BurnSize.LARGE -> CaptionSize.L },
-            customSizeFactor = null)
-    }
-
-    /** A free `#RRGGBB` colour (null or not a colour = back to the chosen one). */
-    fun setCustomColour(hex: String?) = setCaptionStyle { it.copy(customColour = CaptionStyles.hex(hex)) }
-
-    /** A custom size factor, 0.5–3.0 (null or not a number = back to Small / Medium / Large). */
-    fun setCustomSize(factor: Float?) = setCaptionStyle { it.copy(customSizeFactor = factor?.takeIf { f -> f.isFinite() }?.coerceIn(0.5f, 3f)) }
+    // setSize / setCustomColour / setCustomSize: CaptionStyleEditor (shared with the Music Video lyrics, P10-9).
 
     /**
      * Save caption style… (D-106): the open project's caption style into the Library as a caption preset, the same

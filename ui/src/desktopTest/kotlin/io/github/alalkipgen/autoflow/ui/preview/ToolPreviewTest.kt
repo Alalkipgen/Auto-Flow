@@ -260,6 +260,38 @@ class ToolPreviewTest {
         assertEquals("LONG", session.open!!.project.settings.lyricLength)
     }
 
+    /** P10-9 (D-120): Style & Preview — the lyric style and place are saved and the preview draws the render's overlays. */
+    @Test fun theMusicLyricStyleIsSavedAndDrawnInsideTheSafeArea() = runDesktopComposeUiTest(width = 412, height = 1800) {
+        musicVideo()
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-lyric-style").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Style & Preview").assertExists()
+        onNodeWithTag("mv-caption-look").assertDoesNotExist()
+        onNodeWithTag("mv-lyric-style").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-caption-colour-Yellow").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-burn-size-LARGE").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-lyric-pos-TOP").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals("#FFE14D", s.lyricStyle?.effectiveColour)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, s.lyricStyle?.size)
+        assertEquals(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, s.lyricPosition)
+        val graph = assertNotNull(m.musicPreview()).graph
+        assertTrue(graph.overlays.isNotEmpty() && graph.overlays.all { it.color == "#FFE14D" && (it.centerY ?: 1f) < 0.5f }, graph.overlays.toString())
+        onNodeWithTag("mv-safe-area").assertDoesNotExist()
+        onNodeWithTag("mv-safe-area-toggle").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-safe-area").assertExists()
+    }
+
     /** 🆕-3: −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */
     @Test fun theMusicPreviewSeeksFiveSecondsJumpsToAShotAndOpensFullscreen() = runDesktopComposeUiTest(width = 412, height = 860) {
         musicVideo()

@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.media.render
 import io.github.alalkipgen.autoflow.core.lyrics.LyricLine
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.Project
+import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
 /**
@@ -37,7 +38,9 @@ object ProjectRender {
             val video = shot.acceptedVideo?.takeIf { videoFile(it) != null }
             Clip(video, trimOutMs = shot.durationMs, label = if (video == null) pendingLabel(shot.number) else "")
         }
-        val size = lyricSizePx(output)
+        // P10-9 (D-120): the project's lyric style and place; the preview draws these same overlays.
+        val style = project.settings.lyricStyle ?: CaptionStyle()
+        val size = kotlin.math.round(lyricSizePx(output) * style.effectiveSizeFactor).toInt()
         val lines = (fit ?: BurnFit.auto(output.width, output.height)).lines
         val total = shots.sumOf { it.durationMs }
         val cues = when {
@@ -56,7 +59,11 @@ object ProjectRender {
             }
         }
         val overlays = if (font == null) emptyList()
-            else SubtitleBurn.parts(cues, output.width, size, maxChars, lines).map { Overlay(it.text, it.startMs, it.endMs, font, size, anim = Anim.FADE) }
+            else SubtitleBurn.parts(cues, SafeArea.width(output), size, maxChars, lines).map {
+                Overlay(it.text, it.startMs, it.endMs, font, size, color = style.effectiveColour, anim = Anim.FADE,
+                    centerY = SafeArea.lyricCenterY(project.settings.lyricPosition, output, it.text.lines().size, size, style.box),
+                    box = style.box, strokeWidth = style.strokeWidth, strokeColour = style.strokeColour)
+            }
         return RenderGraph(clips = clips, audio = songFile?.let { AudioTrack(it) }, overlays = overlays, output = output)
     }
 
