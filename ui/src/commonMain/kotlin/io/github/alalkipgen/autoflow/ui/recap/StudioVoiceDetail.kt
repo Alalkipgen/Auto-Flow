@@ -183,6 +183,5 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
             AfText(request.spoken, Modifier.testTag("voice-block-confirm-text"))
         }
         GlassFact(AfIcons.Regular.Info, tr(UiText.V3_ONE_VOICE_REQUEST), colour = AutoFlowColors.Muted, caption = true)
-        GlassFact(AfIcons.Regular.ClockCounterClockwise, tr(UiText.V3_NEW_TAKE_EFFECT), colour = AutoFlowColors.Muted, caption = true)
     }
 }

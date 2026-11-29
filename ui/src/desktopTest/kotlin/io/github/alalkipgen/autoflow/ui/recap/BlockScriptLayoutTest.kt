@@ -51,9 +51,12 @@ class BlockScriptLayoutTest(val width: Int, val font: Float, val language: UiLan
             onNodeWithContentDescription(UiText.V3_CAPTION_TEXT.text(language)).performTextReplacement("ပြင်ထားသော်လည်း မသိမ်းပါ")
             onNodeWithTag("block-spoken-input").performScrollTo().assertIsDisplayed().performMouseInput { click() }
             onNodeWithContentDescription(UiText.V3_SPOKEN_OVERRIDE.text(language)).performTextReplacement("အသံထွက် မူကြမ်း")
-            onNode(hasContentDescription(UiText.V3_MORE_OPTIONS.text(language)) and hasAnyAncestor(hasTestTag("block-script-form"))).performScrollTo().assertIsDisplayed().performMouseInput { click() }
-            onNodeWithText(UiText.V3_SPOKEN_HINT.text(language)).performScrollTo().assertIsDisplayed()
-            onNode(hasContentDescription(UiText.V3_MORE_OPTIONS.text(language)) and hasAnyAncestor(hasTestTag("block-script-form"))).performScrollTo().performMouseInput { click() }
+            // UI clean-up 3 (D-130): the spoken-override rule lives behind the label's ⓘ, not in a More options card.
+            onNode(hasContentDescription(UiText.V3_MORE_OPTIONS.text(language)) and hasAnyAncestor(hasTestTag("block-script-form"))).assertDoesNotExist()
+            onNodeWithTag("block-spoken-info").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+            onNodeWithText(My.breakSyllables(UiText.V3_SPOKEN_HINT.text(language))).assertIsDisplayed()
+            onNodeWithTag("info-close").performMouseInput { click() }
+            onNodeWithTag("info-dialog").assertDoesNotExist()
             onNodeWithContentDescription(UiText.V3_SPOKEN_OVERRIDE.text(language)).performScrollTo().assertIsDisplayed()
             assertEquals(emptyList(), textFitProblems(width, font))
             val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "block-script").apply { mkdirs() }

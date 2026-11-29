@@ -84,13 +84,17 @@ internal fun BlockClipsCard(model: RecapModel, state: RecapUiState, block: Recap
                                 GlassButton(tr(UiText.REMOVE), { replace(i, emptyList()) }, Modifier.testTag("clip-remove-$i"), ButtonKind.Danger,
                                     enabled = idle && rows.size > 1, icon = AfIcons.Regular.Trash, small = true)
                             }
-                            GlassFact(AfIcons.Regular.Info, tr(UiText.V3_CLIP_MERGE_HINT), colour = AutoFlowColors.Muted, caption = true)
-                            GlassFact(AfIcons.Regular.Info, tr(UiText.V3_CLIPS_NOTE), colour = AutoFlowColors.Muted, caption = true)
                         }
                     }
                 }
-                WrapRow { GlassButton(tr(UiText.V3_CLIP_ADD), { rows = rows + ClipRangeInput() }, Modifier.testTag("clip-add"), enabled = idle,
-                    icon = AfIcons.Regular.Plus) }
+                // UI clean-up 3 (D-130): the clip rules behind one ⓘ beside Add clip (they repeated under every clip).
+                WrapRow {
+                    GlassButton(tr(UiText.V3_CLIP_ADD), { rows = rows + ClipRangeInput() }, Modifier.testTag("clip-add"), enabled = idle,
+                        icon = AfIcons.Regular.Plus)
+                    GlassInfoButton(tr(UiText.V3_CLIPS), Modifier.testTag("clip-info")) {
+                        InfoParagraph(tr(UiText.V3_CLIP_MERGE_HINT)); InfoParagraph(tr(UiText.V3_CLIPS_NOTE))
+                    }
+                }
                 if (!valid) GlassCallout(AfIcons.Fill.Warn, tr(UiText.V3_CLIP_INVALID), AutoFlowColors.Amber)
                 edit.problem?.let { GlassCallout(AfIcons.Fill.Warn, it.text(LocalUiLanguage.current), AutoFlowColors.Amber,
                     textModifier = Modifier.testTag("block-clips-problem")) }

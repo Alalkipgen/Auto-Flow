@@ -139,7 +139,9 @@ internal fun SourceMovieCard(state: RecapUiState, recap: RecapV2, idle: Boolean,
 /** Split (density options, scan hint, Find scenes) and Scan result (Group 2 A §2 / D 19 · 3–4); [threshold] is the picked density. */
 @Composable
 internal fun SourceSplitCards(model: RecapModel, recap: RecapV2, idle: Boolean, threshold: Int, onThreshold: (Int) -> Unit) {
-    SectionCard(My.breakSyllables(tr(UiText.V3_SPLIT_MOVIE)), tile = RecapTiles.Split) {
+    // UI clean-up 3 (D-130): the scan rule behind the card's ⓘ instead of a caption above Find scenes.
+    SectionCard(My.breakSyllables(tr(UiText.V3_SPLIT_MOVIE)), tile = RecapTiles.Split, info = { InfoParagraph(tr(UiText.V3_SCAN_HINT)) },
+        infoTag = "source-split-info") {
         listOf(Triple(Scenes.THRESHOLD_FEWER, UiText.FEWER_SCENES, UiText.V3_DENSITY_FEWER),
             Triple(Scenes.THRESHOLD_NORMAL, UiText.NORMAL, UiText.V3_DENSITY_NORMAL),
             Triple(Scenes.THRESHOLD_MORE, UiText.MORE_SCENES, UiText.V3_DENSITY_MORE)).forEach { (value, title, hint) ->
@@ -147,7 +149,6 @@ internal fun SourceSplitCards(model: RecapModel, recap: RecapV2, idle: Boolean, 
                 Modifier.fillMaxWidth().testTag("source-density-$value"),
                 recommended = value == Scenes.THRESHOLD_NORMAL, enabled = idle, radio = true)
         }
-        GlassFact(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.V3_SCAN_HINT)), colour = AutoFlowColors.Muted, caption = true)
         GlassButton(tr(if (recap.scenes.isEmpty()) UiText.FIND_SCENES else UiText.FIND_SCENES_AGAIN),
             { model.findScenes(threshold) }, Modifier.testTag("source-scan"), enabled = idle && RecapRulesV2.canFindScenes(recap).allowed,
             icon = AfIcons.Regular.Search)

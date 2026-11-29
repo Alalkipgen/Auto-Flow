@@ -193,7 +193,6 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
         // Group 2 C 13e: the glass dialog (microphone tile), the hint as an info row, Cancel | Start (play).
         GlassDialog(model::cancelSpeakAll, AfIcons.Fill.Microphone, GlassColors.RecapPink, tr(UiText.V3_VOICE_REMAINING, "n" to confirmation.count)) {
             AfText(tr(UiText.V3_VOICE_REQUESTS, "n" to confirmation.count))
-            GlassFact(AfIcons.Regular.Info, tr(UiText.SPEAK_ALL_HINT), colour = AutoFlowColors.Muted, caption = true)
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), model::cancelSpeakAll, tag = "voice-confirm-cancel"),
                 GlassDialogAction(tr(UiText.START_PLAY), { model.speakAll(confirmed = true) }, ButtonKind.Primary, AfIcons.Fill.Play,
                     idle && gate.allowed, "voice-confirm"))
