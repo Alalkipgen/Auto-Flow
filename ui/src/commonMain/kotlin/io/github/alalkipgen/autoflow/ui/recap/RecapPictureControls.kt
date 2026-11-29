@@ -619,7 +619,7 @@ private fun ExactFrameContent(model: RecapModel, enabled: Boolean) {
                     scope.launch { try { result = model.exactFrame(at) } finally { working = false } }
                 }
             }, enabled = !working && enabled, icon = AfIcons.Regular.Image)
-            GlassInfoButton(tr(UiText.EXACT_FRAME), Modifier.testTag("exact-frame-info")) { InfoParagraph(tr(UiText.EXACT_FRAME_HINT)) }
+            GlassInfoButton(tr(UiText.EXACT_FRAME_INFO), Modifier.testTag("exact-frame-info")) { InfoParagraph(tr(UiText.EXACT_FRAME_HINT)) }
         }
         if (!enabled) AfText(tr(UiText.V3_LAYER_DRAFT_PREVIEW), muted = true)
         when (val r = result.takeIf { enabled }) {

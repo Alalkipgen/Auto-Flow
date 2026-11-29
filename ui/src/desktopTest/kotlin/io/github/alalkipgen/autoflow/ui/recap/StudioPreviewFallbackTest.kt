@@ -76,6 +76,8 @@ class StudioPreviewFallbackTest {
                 onNode(hasContentDescription(UiText.EXACT_FRAME_DESCRIPTION.text(language)) and hasAnyAncestor(hasTestTag("recap-top-preview")) and !hasClickAction())
                     .assertIsDisplayed()
             } else {
+                // UI clean-up 3 (D-130): the card's ⓘ has its own name, so only the still is described "Exact frame".
+                onNodeWithTag("exact-frame-info").assertContentDescriptionEquals(UiText.EXACT_FRAME_INFO.text(language))
                 waitUntil(timeoutMillis = 30_000) { onAllNodesWithContentDescription(UiText.EXACT_FRAME_DESCRIPTION.text(language)).fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithContentDescription(UiText.EXACT_FRAME_DESCRIPTION.text(language)).performScrollTo().assertIsDisplayed()
                 onNodeWithText("${UiText.EXACT_FRAME.text(language)} · 4.0 s").performScrollTo().assertIsDisplayed()

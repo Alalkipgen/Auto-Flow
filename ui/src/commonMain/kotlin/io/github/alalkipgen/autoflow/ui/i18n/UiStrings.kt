@@ -503,6 +503,8 @@ enum class UiText(val en: String, val my: String?) {
     MASK_GESTURE_HINT("{maskLabelp}: drag to move · pinch or use the mouse wheel to resize", "{maskLabelp}: ဆွဲပြီး ရွှေ့ပါ · လက်နှစ်ချောင်းနဲ့ ချုံ့ချဲ့ ဒါမှမဟုတ် mouse wheel နဲ့ အရွယ်ပြောင်းပါ"),
     MASK_TOUCH_HINT("Touch a box to move or resize it.", "ရွှေ့ဖို့ ဒါမှမဟုတ် အရွယ်ပြောင်းဖို့ ဘောင်တစ်ခုကို ထိပါ။"),
     EXACT_FRAME_HINT("A still made by the export pipeline — exactly as it will appear in the video.", "ထုတ်ယူမှုကိုယ်တိုင် လုပ်တဲ့ ပုံတစ်ပုံ — ဗွီဒီယိုမှာ တကယ် ပေါ်မယ့်အတိုင်း။"),
+    // The Exact frame ⓘ: its own name, so it is not a second "Exact frame" beside the button and the still.
+    EXACT_FRAME_INFO("About exact frames", "အတိအကျ ပုံ အကြောင်း"),
     RENDERING("Rendering…", "Render လုပ်နေတယ်…"),
     LAYER_BLUR("Blur", "မှုန်ဝါး"),
     LAYER_IMAGE("Image", "ပုံ"),
