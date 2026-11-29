@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Cleaner Library** (D-128): the explanations under each section moved behind one ⓘ button next to the "Library" title. "All" no longer lists empty Voices, Pronunciation, Music or Fonts sections (their chips still open them). A Brand Kit shows its watermark picture and "Caption style · Watermark" instead of a long file name, and the button reads "Save as Brand Kit…". Saving a kit again no longer makes its file names longer.
 - **Cleaner Home** (D-127): Home no longer shows the AI provider line while AI works — only a small warning when AI is not ready (tap it to open Settings). The greeting under "Auto Flow" and the "tools in a project" note are gone, and Continue editing shows its progress bar once a shot is accepted.
 - **Home Quick Recap card** (D-126): on a phone the Quick Recap card is now as wide as Continue editing and Create, so the three line up edge to edge. The desktop Home is unchanged.
 - **Audio files** (D-125): Voice & Audio's saved `.m4a` files are real sound files now — phones no longer list them as videos, and they can be picked again as a song; Save to Music keeps a `.wav` as `.wav`. On Android, Clean up sound's picker shows sound files as well as videos, a file from an app that gives no file name is still accepted, and a file of the wrong type says which types fit. Movie Recap and Dubbing music also take `.flac`.
