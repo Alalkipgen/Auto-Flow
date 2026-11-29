@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.recap
 
+import kotlin.math.abs
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import androidx.compose.foundation.background
@@ -111,7 +112,10 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                 PreviewMoviePlayback(source.path, decoderCommand, Modifier.fillMaxSize(), source.vlcDir,
                     frameSize = IntSize(movie.width, movie.height), onFrame = {
                         frame = it
-                        val prime = editFramePrime?.delivered(command)
+                        val waiting = editFramePrime
+                        // D-134: only while a paused seek waits for its picture is the bitmap compared with the old one.
+                        val print = if (waiting?.stage == LayerEditFramePrime.Stage.SEEKING && waiting.stale != null) LayerEditFramePrime.print(it) else null
+                        val prime = waiting?.delivered(command, print)
                         editFramePrime = prime
                         if (prime?.acceptsFrame(command) == true) {
                             if (prime.warming) {
@@ -131,11 +135,14 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                         prime.isPaused(snapshot) -> {
                             // Seek only AFTER the native PAUSED event, not concurrently with first Play.
                             clock.seek(clock.positionMs)
+                            // D-134: the paused picture, so the same picture shown again is not taken as the seek's.
+                            val stale = frame?.takeIf { abs(snapshot.positionMs - clock.request.sourceMs) > 40 }?.let { LayerEditFramePrime.print(it) }
                             frame = null
-                            prime.seeking(clock.request)
+                            prime.seeking(clock.request, stale)
                         }
-                        else -> prime.observe(snapshot, command).let { observed ->
-                            if (observed.stage == LayerEditFramePrime.Stage.SEEKING && observed.acceptsFrame(command)) null else observed
+                        else -> prime.observe(snapshot, command, elapsed).let { observed ->
+                            if (observed.stage == LayerEditFramePrime.Stage.SEEKING &&
+                                (observed.acceptsFrame(command) || observed.acceptsHeldFrame(command, frame != null))) null else observed
                         }
                     }
                     refresh++

@@ -64,6 +64,79 @@ class DesktopMoviePlayerTest {
         } finally { dir.deleteRecursively() }
     }
 
+    /**
+     * D-134 (CI probe: 15 of 15 before the fix): paused just after the 4 s keyframe, a paused seek made at once back to
+     * 3.5 s made libVLC report 3500 but show a picture from before the seek. The target picture must arrive, and no
+     * other picture may be published after the seek. Also paused later (4.5 s) and seeking 30 ms after the pause.
+     */
+    @Test fun aPausedSeekBackIntoThePreviousPictureGroupShowsTheTargetPicture() {
+        val (ffmpeg, _) = RealFfmpeg.orSkip("DesktopMoviePlayerTest")
+            ?: throw AssumptionViolatedException("ffmpeg / ffprobe unavailable")
+        val dir = Files.createTempDirectory("af-vlc-paused-seek").toFile()
+        val file = File(dir, "patches.mp4")
+        try {
+            // Top-left patch: red 0-2 s, green 2-4 s, blue 4-6 s; one keyframe a second.
+            val patches = listOf("0xff0000", "0x00ff00", "0x0000ff").mapIndexed { i, c ->
+                "drawbox=x=0:y=0:w=80:h=60:color=$c:t=fill:enable='gte(t,${i * 2})*lt(t,${i * 2 + 2})'" }.joinToString(",")
+            RealFfmpeg.ok(listOf(ffmpeg, "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25", "-t", "6",
+                "-vf", patches, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "25", file.path))
+            val cases = listOf(4_050L to 0L, 4_050L to 0L, 4_050L to 0L, 4_500L to 0L, 4_500L to 30L, 4_050L to 30L)
+            val latency = mutableListOf<Long>()
+            cases.forEachIndexed { trial, (pauseFrom, delay) ->
+                val opened = DesktopMoviePlayer.open(file.path, System.getenv("AUTOFLOW_VLC_DIR"))
+                if (opened is MovieOpen.Unavailable) {
+                    if (System.getenv("AUTOFLOW_EXPECT_VLC") == "1") fail(opened.reason)
+                    throw AssumptionViolatedException("No compatible separately installed VLC: ${opened.reason}")
+                }
+                val player = (opened as MovieOpen.Ready).player
+                try {
+                    player.seek(3_500); player.setPlaying(true)
+                    awaitFast("playing into the blue range") { player.snapshot().let { it.phase == MoviePhase.PLAYING && it.positionMs >= pauseFrom } && player.frames.value != null }
+                    player.setPlaying(false)
+                    awaitFast("paused") { player.snapshot().phase == MoviePhase.PAUSED }
+                    if (delay > 0) Thread.sleep(delay)
+                    val before = player.frames.value?.serial ?: 0
+                    player.seek(3_500)
+                    val start = System.nanoTime()
+                    val seen = mutableListOf<String>()
+                    var last = before
+                    var lastPoll = 0L
+                    while (System.nanoTime() - start < 3_000_000_000L && seen.lastOrNull() != "G") {
+                        // Like the UI: a snapshot every 40 ms (the confirming seek is sent from there).
+                        if (System.nanoTime() - lastPoll >= 40_000_000L) { lastPoll = System.nanoTime(); player.snapshot() }
+                        val f = player.frames.value
+                        if (f != null && f.serial != last) { last = f.serial; seen += patch(f) }
+                        Thread.sleep(3)
+                    }
+                    latency += (System.nanoTime() - start) / 1_000_000
+                    assertEquals("G", seen.lastOrNull(), "trial $trial ($pauseFrom ms, +$delay ms): pictures after the seek: $seen")
+                    assertEquals(listOf("G"), seen, "trial $trial: only the seek's own picture is published after it")
+                    assertTrue(abs(player.snapshot().positionMs - 3_500) < 250)
+                } finally { player.close() }
+            }
+            println("PLAYBACK_EVIDENCE: paused seek 4.05/4.5 s -> 3.5 s shows only the 3.5 s picture; latency ms $latency")
+        } finally { dir.deleteRecursively() }
+    }
+
+    private fun awaitFast(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 15_000_000_000L
+        while (!condition() && System.nanoTime() < end) Thread.sleep(5)
+        assertTrue(condition(), "Timed out: $what")
+    }
+
+    /** Colour of the top-left patch (R / G / B), "?" otherwise. */
+    private fun patch(f: MovieFrame?): String {
+        if (f == null) return "-"
+        val i = (f.height / 10) * f.rowBytes + (f.width / 10) * 4
+        val b = f.bgra[i].toInt() and 255; val g = f.bgra[i + 1].toInt() and 255; val r = f.bgra[i + 2].toInt() and 255
+        return when {
+            r > 180 && g < 70 && b < 70 -> "R"
+            r < 70 && g > 180 && b < 70 -> "G"
+            r < 70 && g < 70 && b > 180 -> "B"
+            else -> "?"
+        }
+    }
+
     private fun await(what: String, condition: () -> Boolean) {
         val end = System.nanoTime() + 15_000_000_000L
         while (!condition() && System.nanoTime() < end) Thread.sleep(30)
