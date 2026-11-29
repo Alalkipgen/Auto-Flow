@@ -80,11 +80,14 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
     val project by model.state.collectAsState()
     DisposableEffect(project.projectDir) { onDispose { editor.cancel() } }
     val card: @Composable (@Composable ColumnScope.() -> Unit) -> Unit = { body ->
-        if (studio) TileCard(tr(UiText.NATIVE_LAYERS_CARD), RecapTiles.Layers, Modifier.testTag("native-layers"), content = body)
-        else AfCard(tr(UiText.NATIVE_LAYERS_CARD), Modifier.testTag("native-layers"), content = body)
+        // UI clean-up 3 (D-130): the drawing-order rule behind the card's ⓘ.
+        val info: @Composable () -> Unit = {
+            GlassInfoButton(tr(UiText.NATIVE_LAYERS_CARD), Modifier.testTag("layers-info")) { InfoParagraph(tr(UiText.LAYER_ORDER_HINT)) }
+        }
+        if (studio) TileCard(tr(UiText.NATIVE_LAYERS_CARD), RecapTiles.Layers, Modifier.testTag("native-layers"), action = info, content = body)
+        else AfCard(tr(UiText.NATIVE_LAYERS_CARD), Modifier.testTag("native-layers"), headerAction = info, content = body)
     }
     card {
-        AfText(tr(UiText.LAYER_ORDER_HINT), muted = true, type = if (studio) AfType.Caption else null)
         // Studio (Group 2 A §2): small glass buttons with a plus icon (not "+ " in the label); rows = type tile · "n · type" · pencil.
         if (state.draft == null) WrapRow {
             LayerType.entries.forEach { type ->

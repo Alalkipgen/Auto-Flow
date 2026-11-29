@@ -151,22 +151,30 @@ class CardTile(val icon: ImageVector, val colour: Color)
 /**
  * A titled card whose body folds with the header button (+ / −, or with a [tile] the glass card of Group 2 A §2:
  * tile · title · caret-up / caret-down); the button's description is the [title] and its state the fold.
+ * [info] (UI clean-up, D-130): the section's rules behind one ⓘ ([GlassInfoButton], tag [infoTag]) before the fold button.
  */
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, initiallyExpanded: Boolean = true, tile: CardTile? = null,
-    content: @Composable ColumnScope.() -> Unit) {
+    info: (@Composable ColumnScope.() -> Unit)? = null, infoTag: String = "section-info", content: @Composable ColumnScope.() -> Unit) {
     var expanded by remember(title) { mutableStateOf(initiallyExpanded) }
     val expansionLabel = tr(if (expanded) UiText.V3_EXPANDED else UiText.V3_COLLAPSED)
     val fold = Modifier.semantics {
         contentDescription = title
         stateDescription = expansionLabel
     }
-    if (tile != null) TileCard(title, tile, modifier, action = {
+    val actions: @Composable (@Composable () -> Unit) -> Unit = { foldButton ->
+        if (info == null) foldButton()
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassInfoButton(title, Modifier.testTag(infoTag), content = info)
+            foldButton()
+        }
+    }
+    if (tile != null) TileCard(title, tile, modifier, action = { actions {
         GlassIconButton(if (expanded) AfIcons.Regular.CaretUp else AfIcons.Regular.CaretDown, title, { expanded = !expanded }, fold)
-    }) { if (expanded) content() }
-    else AfCard(title, modifier, headerAction = {
+    } }) { if (expanded) content() }
+    else AfCard(title, modifier, headerAction = { actions {
         AfButton(if (expanded) "−" else "+", { expanded = !expanded }, fold)
-    }) { if (expanded) content() }
+    } }) { if (expanded) content() }
 }
 
 /**

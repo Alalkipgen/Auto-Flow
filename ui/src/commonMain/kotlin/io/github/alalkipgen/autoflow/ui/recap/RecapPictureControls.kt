@@ -459,8 +459,6 @@ private fun MaskPreview(recap: RecapV2, model: RecapModel, glass: Boolean = fals
     val story by model.state.collectAsState()
     val caption = previewCaption(recap, story.story, output)
     var selected by remember { mutableStateOf<MaskPreset?>(null) }
-    if (glass) AfText(tr(UiText.MASK_PLACEMENT_HINT), muted = true, type = AfType.Caption)
-    else AfText(tr(UiText.MASK_PLACEMENT_HINT), muted = true, size = 12.sp)
     // The box under the fingers while a gesture runs; saved (and cleared) when they lift.
     var draft by remember { mutableStateOf<Pair<MaskPreset, List<Float>>?>(null) }
     val current by rememberUpdatedState(masks)
@@ -612,14 +610,17 @@ private fun ExactFrameContent(model: RecapModel, enabled: Boolean) {
     var working by remember { mutableStateOf(false) }
     // The button names the card (a title would repeat "Exact frame"); its image icon replaces the old 🎯 title.
     AfCard {
-        AfText(tr(UiText.EXACT_FRAME_HINT), muted = true, size = 12.sp)
-        AfButton(if (working) tr(UiText.RENDERING) else tr(UiText.EXACT_FRAME), {
-            if (!working) {
-                working = true
-                val at = model.previewSource.currentPosition()
-                scope.launch { try { result = model.exactFrame(at) } finally { working = false } }
-            }
-        }, enabled = !working && enabled, icon = AfIcons.Regular.Image)
+        // UI clean-up 3 (D-130): what an exact frame is, behind an ⓘ beside the button.
+        WrapRow {
+            AfButton(if (working) tr(UiText.RENDERING) else tr(UiText.EXACT_FRAME), {
+                if (!working) {
+                    working = true
+                    val at = model.previewSource.currentPosition()
+                    scope.launch { try { result = model.exactFrame(at) } finally { working = false } }
+                }
+            }, enabled = !working && enabled, icon = AfIcons.Regular.Image)
+            GlassInfoButton(tr(UiText.EXACT_FRAME_INFO), Modifier.testTag("exact-frame-info")) { InfoParagraph(tr(UiText.EXACT_FRAME_HINT)) }
+        }
         if (!enabled) AfText(tr(UiText.V3_LAYER_DRAFT_PREVIEW), muted = true)
         when (val r = result.takeIf { enabled }) {
             is io.github.alalkipgen.autoflow.ui.export.RecapFrames.Result.Ok -> {

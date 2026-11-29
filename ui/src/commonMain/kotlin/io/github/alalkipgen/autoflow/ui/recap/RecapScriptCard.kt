@@ -77,7 +77,6 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             SourceSubtitles(model, state, recap)
             TranscribeSection(model, state, recap, pinnedRun = pinnedRun)
         }
-        if (studioOptions) SourceHint(true, tr(UiText.V3_STORY_WRITING_HINT))
         AfText(tr(UiText.STYLE), muted = true, size = 12.sp)
         WrapRow {
             Chip(tr(UiText.STYLE_PLAIN), (if (studioOptions) style else recap.style) == RecapStyle.PLAIN) { style = RecapStyle.PLAIN; model.setStyle(style) }

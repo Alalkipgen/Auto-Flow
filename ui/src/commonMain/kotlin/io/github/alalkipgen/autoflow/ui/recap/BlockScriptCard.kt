@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.recap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -49,13 +50,13 @@ internal fun BlockScriptCard(model: RecapModel, state: RecapUiState, block: Reca
                 AfText(tr(UiText.V3_CAPTION_TEXT), bold = true)
                 AfTextField(text, { text = it }, tr(UiText.V3_CAPTION_TEXT), Modifier.fillMaxWidth().testTag("block-script-input"), lines = 4,
                     mono = false, enabled = idle, glass = true)
-                AfText(tr(UiText.V3_SPOKEN_OVERRIDE), bold = true)
+                // UI clean-up 3 (D-130): the label's ⓘ holds the rule (the help line and a More options card repeated it).
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AfText(tr(UiText.V3_SPOKEN_OVERRIDE), Modifier.weight(1f, fill = false), bold = true)
+                    GlassInfoButton(tr(UiText.V3_SPOKEN_INFO), Modifier.testTag("block-spoken-info")) { InfoParagraph(tr(UiText.V3_SPOKEN_HINT)) }
+                }
                 AfTextField(spoken, { spoken = it }, tr(UiText.V3_SPOKEN_OVERRIDE), Modifier.fillMaxWidth().testTag("block-spoken-input"), lines = 3,
                     mono = false, enabled = idle, glass = true)
-                GlassFact(AfIcons.Regular.Info, tr(UiText.V3_SPOKEN_HELP), colour = AutoFlowColors.Muted, caption = true)
-                SectionCard(tr(UiText.V3_MORE_OPTIONS), initiallyExpanded = false, tile = RecapTiles.MoreOptions) {
-                    GlassFact(AfIcons.Regular.Info, tr(UiText.V3_SPOKEN_HINT), colour = AutoFlowColors.Muted, caption = true)
-                }
                 edit.problem?.let { GlassCallout(AfIcons.Fill.Warn, it.text(LocalUiLanguage.current), AutoFlowColors.Amber,
                     textModifier = Modifier.testTag("block-script-problem")) }
             }

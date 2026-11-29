@@ -168,7 +168,10 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                     }
                     refresh++
                 }, player = player)
-        } else AfCard(tr(UiText.TIMELINE_CARD)) {
+        } else AfCard(tr(UiText.TIMELINE_CARD), headerAction = if (source.timeline.voice.isNotEmpty() || source.music != null) { {
+            // UI clean-up 3 (D-130): what Play plays and what only the render adds, behind the card's ⓘ.
+            GlassInfoButton(tr(UiText.TIMELINE_CARD), Modifier.testTag("timeline-sound-hint")) { InfoParagraph(tr(UiText.PREVIEW_SOUND_HINT)) }
+        } } else null) {
             AfText(tr(if (studio) UiText.V3_TIMELINE_SCOPE else UiText.TIMELINE_HINT), muted = true, size = 12.sp)
             if (enabled && problem == null) {
                 player(Modifier.widthIn(max = 420.dp * (output.width.toFloat() / output.height)).fillMaxWidth().aspectRatio(output.width.toFloat() / output.height))
@@ -198,10 +201,6 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                 AfButton(tr(UiText.FORWARD_FIVE_SECONDS), { clock.seek(clock.positionMs + 5_000); refresh++ }, Modifier.testTag("timeline-forward"))
                 AfButton(tr(UiText.CLOSE_PLAYER), { enabled = false; editFramePrime = null; frame = null; clock.setPlaying(false); refresh++ }, Modifier.testTag("timeline-close"), enabled = enabled,
                     icon = AfIcons.Regular.Close)
-            }
-            // Below the controls, so the picture, scrubber and Play keep their place.
-            if (source.timeline.voice.isNotEmpty() || source.music != null) {
-                AfText(My.breakSyllables(tr(UiText.PREVIEW_SOUND_HINT)), Modifier.testTag("timeline-sound-hint"), muted = true, size = 12.sp)
             }
             if (studio) SectionCard(tr(UiText.V3_DIAGNOSTICS), Modifier.testTag("timeline-diagnostics"), initiallyExpanded = false) {
                 AfText(tr(UiText.TIMELINE_HINT), muted = true, size = 12.sp)

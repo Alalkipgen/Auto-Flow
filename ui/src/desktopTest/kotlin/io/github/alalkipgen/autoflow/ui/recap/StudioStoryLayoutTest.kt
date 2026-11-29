@@ -81,7 +81,6 @@ class StudioStoryLayoutTest(val width: Int, val font: Float, val language: UiLan
                     "first block title must fit (desktop: before any scroll), including OS fallback/font2")
                 capture("list")
                 onNodeWithContentDescription(My.breakSyllables(UiText.V3_STORY_OPTIONS.text(language))).performScrollTo().assertIsDisplayed().performMouseInput { click() }
-                onNodeWithText(My.breakSyllables(UiText.V3_STORY_WRITING_HINT.text(language))).performScrollTo().assertIsDisplayed()
                 onNodeWithText(UiText.REGISTER_WRITTEN.text(language)).performScrollTo().assertIsDisplayed().performMouseInput { click() }
                 onNodeWithText(UiText.REGISTER_WRITTEN.text(language))
                     .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))

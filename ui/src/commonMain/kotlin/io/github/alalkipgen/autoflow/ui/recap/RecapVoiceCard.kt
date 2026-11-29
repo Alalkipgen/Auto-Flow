@@ -63,7 +63,6 @@ internal fun VoiceCard(model: RecapModel, state: RecapUiState, recap: RecapV2, b
             } else {
                 AfButton(tr(UiText.SPEAK_ALL), { model.speakAll() }, kind = ButtonKind.Primary, enabled = idle, icon = AfIcons.Regular.Volume)
             }
-            AfText(tr(UiText.SPEAK_ALL_HINT), muted = true, size = 12.sp)
         }
         val voiced = script.segments.indices.count { state.currentTake(it) != null }
         AfText(tr(UiText.SCENES_VOICED, "voiced" to (voiced), "size" to (script.segments.size)), bold = true, color = if (voiced == script.segments.size) AutoFlowColors.Green else null)

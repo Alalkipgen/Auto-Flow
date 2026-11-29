@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Cleaner Movie Recap** (D-130): long notes under Split, movie clips, the speak-as field, layers, Exact frame and the preview moved behind small ⓘ buttons; notes that only repeated what the screen shows are gone. Errors, empty states and cost confirmations stay.
 - **Custom recap length** (D-129): Movie Recap's target length has a **Custom** chip after 1 / 3 / 5 / 10 min — type any whole number of minutes (up to 999) for a long recap. It works on the Source step, in Classic Recap and in Home's Quick Recap.
 - **Cleaner Library** (D-128): the explanations under each section moved behind one ⓘ button next to the "Library" title. "All" no longer lists empty Voices, Pronunciation, Music or Fonts sections (their chips still open them). A Brand Kit shows its watermark picture and "Caption style · Watermark" instead of a long file name, and the button reads "Save as Brand Kit…". Saving a kit again no longer makes its file names longer.
 - **Cleaner Home** (D-127): Home no longer shows the AI provider line while AI works — only a small warning when AI is not ready (tap it to open Settings). The greeting under "Auto Flow" and the "tools in a project" note are gone, and Continue editing shows its progress bar once a shot is accepted.
