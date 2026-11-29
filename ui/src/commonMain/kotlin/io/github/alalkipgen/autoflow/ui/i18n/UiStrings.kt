@@ -1119,6 +1119,10 @@ enum class UiText(val en: String, val my: String?) {
     RECORDING_READ("● Recording #{n}… read: {text}", "● အသံ #{n} သွင်းနေသည်… ဖတ်ရန်: {text}"),
     TRANSCRIBING_PICKED("Transcribing picked scenes…", "ရွေးထားသော ဇာတ်ကွက်များမှ အသံကို စာသား ထုတ်နေသည်…"),
     SCRIPT_WRITING("Gemini is writing the script…", "Gemini က ဇာတ်ညွှန်း ရေးနေသည်…"),
+    // D-133: a long recap is written in parts; finished parts are kept in `.cache/script-draft.json`.
+    SCRIPT_WRITING_PARTS("Gemini is writing the script in parts… {done} of {parts} done.", "Gemini က ဇာတ်ညွှန်းကို အပိုင်းလိုက် ရေးနေသည်… {parts} ပိုင်းမှာ {done} ပိုင်း ပြီးပြီ။"),
+    SCRIPT_RESUMING("Gemini is continuing the script: {done} of {total} scenes were already written.", "Gemini က ဇာတ်ညွှန်း ဆက်ရေးနေသည်: ပြကွက် {total} ခုမှာ {done} ခု ရေးပြီးသား။"),
+    SCRIPT_PARTS_KEPT("Gemini: {detail} — {done} of {total} scenes are kept. ✨ Write script continues from there.", "Gemini: {detail} — ပြကွက် {total} ခုမှာ {done} ခုကို သိမ်းထားသည်။ ✨ ဇာတ်လမ်း ရေးမယ် ကို ပြန်နှိပ်ရင် ဆက်ရေးမည်။"),
     TRANSCRIBE_PROGRESS("Transcribing: request {n} of {total}…", "အသံမှစာသား ထုတ်နေသည်: တောင်းဆိုမှု {n}/{total}…"),
     TRANSCRIBE_JOBS_PROGRESS("Transcribing: request {n} of {total}… (Jobs)", "အသံမှစာသား ထုတ်နေသည်: တောင်းဆိုမှု {n}/{total}… (အလုပ်များ)"),
     VOICE_PROGRESS("Speaking #{scene} ({n} of {total})…", "အသံ #{scene} ထုတ်နေသည် ({n}/{total})…"),

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.gemini
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +24,20 @@ class GeminiWireTest {
         assertEquals("blocked", assertIs<Attempt.Fatal>(GeminiWire.classify(200, """{"promptFeedback":{"blockReason":"SAFETY"}}""")).code)
         val safety = """{"candidates":[{"content":{"parts":[]},"finishReason":"SAFETY"}]}"""
         assertEquals("blocked", assertIs<Attempt.Fatal>(GeminiWire.classify(200, safety)).code)
+    }
+
+    @Test
+    fun anAnswerCutOffAtTheOutputLimitIsFatalNotRetried() {
+        // D-133: retrying a MAX_TOKENS answer only repeats the same cost; the caller splits the request instead.
+        val cut = """{"candidates":[{"content":{"parts":[{"text":"{\"segments\":[{\"scene\":1,"}]},"finishReason":"MAX_TOKENS"}]}"""
+        assertEquals(AiCodes.OUTPUT_TRUNCATED, assertIs<Attempt.Fatal>(GeminiWire.classify(200, cut)).code)
+        val thoughtOnly = """{"candidates":[{"content":{"parts":[{"text":"…","thought":true}]},"finishReason":"MAX_TOKENS"}]}"""
+        assertEquals(AiCodes.OUTPUT_TRUNCATED, assertIs<Attempt.Fatal>(GeminiWire.classify(200, thoughtOnly)).code)
+        // Complete JSON that happens to end at the limit is still used.
+        val whole = """{"candidates":[{"content":{"parts":[{"text":"{\"a\":1}"}]},"finishReason":"MAX_TOKENS"}],""" +
+            """"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"thoughtsTokenCount":7}}"""
+        val ok = assertIs<Attempt.Success<*>>(GeminiWire.classify(200, whole))
+        assertEquals(Triple(10, 5, 7), Triple(ok.promptTokens, ok.outputTokens, ok.thoughtTokens))
     }
 
     @Test

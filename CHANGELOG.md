@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Long recap scripts** (D-133): ✨ Write script now writes a long recap (more than 10 min of picked scenes) in parts of about 5 min, each told the story so far, instead of one huge request that could be cut off or time out. A part that is too long is split again by itself. If Gemini stops half way, the finished scenes are kept and the next ✨ Write script continues from them; the Story only changes when every scene has its text. Answers are matched by scene number, so a reordered answer is fine and a missing or doubled scene is caught. Works the same on Android, Windows and Linux.
 - **Keyboard shortcuts behind ⌨** (D-132): on a computer the shortcut lines under Movie Recap, Dubbing and the Music Video shot sheet are now one small keyboard button that lists the keys. The Render package and Chatbox AI model notes moved behind ⓘ.
 - **Cleaner Dubbing, Subtitles and Music Video** (D-131): the long notes under Hide things, Sound, Export options, Line length, Safe area, Section dissolve, Title / end cards, Scene language, Characters and the story outline moved behind small ⓘ buttons. "Karaoke needs synced timings" and other states stay on screen.
 - **Cleaner Movie Recap** (D-130): long notes under Split, movie clips, the speak-as field, layers, Exact frame and the preview moved behind small ⓘ buttons; notes that only repeated what the screen shows are gone. Errors, empty states and cost confirmations stay.

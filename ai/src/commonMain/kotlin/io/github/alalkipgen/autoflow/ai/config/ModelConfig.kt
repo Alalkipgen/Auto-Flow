@@ -64,7 +64,27 @@ data class ChatboxConfig(
 /** Stage model chain: tried in order at every stage call (D-15). The first entry is the default. */
 @Serializable
 @SerialName("TextModels")
-data class TextModels(val candidates: List<String> = emptyList())
+data class TextModels(
+    val candidates: List<String> = emptyList(),
+    /** D-133: how ✨ Write script splits a long recap into parts (hints; clamped by [RecapScriptChunking.safe]). */
+    val recapScript: RecapScriptChunking = RecapScriptChunking(),
+)
+
+/**
+ * D-133. A recap whose picked scenes last at most [singleMaxSeconds] is written in one request (as before);
+ * a longer one in consecutive parts of at most [chunkSeconds] of scenes, each told the last [contextBlocks]
+ * finished texts. A part cut off at the output limit or timed out is halved and asked again.
+ */
+@Serializable
+@SerialName("RecapScriptChunking")
+data class RecapScriptChunking(
+    val singleMaxSeconds: Int = 600,
+    val chunkSeconds: Int = 300,
+    val contextBlocks: Int = 2,
+) {
+    /** Wrong or extreme file values never make a request per scene or one request for a whole feature film. */
+    fun safe() = RecapScriptChunking(singleMaxSeconds.coerceIn(60, 3_600), chunkSeconds.coerceIn(60, 1_800), contextBlocks.coerceIn(0, 6))
+}
 
 /** [provider]: `"manual"` (D-14, default) or `"gemini"` (capability-gated by a quota probe). */
 @Serializable

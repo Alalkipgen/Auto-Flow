@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.gemini
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
@@ -199,13 +200,18 @@ internal object GeminiWire {
             .mapNotNull { it.str("text") }
             .joinToString("")
         val finish = candidate.str("finishReason")
+        // D-133: cut off at the output limit (thinking counts too). Retrying the same request only repeats the cost.
+        val truncated = finish == "MAX_TOKENS"
         if (text.isBlank()) {
             return if (finish in BLOCKING_FINISH) Attempt.Fatal("blocked", "Answer blocked: $finish")
+            else if (truncated) Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "Gemini used its whole output limit before answering (finishReason=MAX_TOKENS)")
             else Attempt.Transient("empty_response", "Gemini returned no text (finishReason=$finish)")
         }
-        val value = parseElement(text) ?: return Attempt.Transient("invalid_json", "Model output is not valid JSON (finishReason=$finish)")
+        val value = parseElement(text) ?: return if (truncated) {
+            Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "Gemini's answer was cut off at its output limit (finishReason=MAX_TOKENS)")
+        } else Attempt.Transient("invalid_json", "Model output is not valid JSON (finishReason=$finish)")
         val usage = root.obj("usageMetadata")
-        return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"))
+        return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), usage?.int("thoughtsTokenCount"))
     }
 
     /** `RetryInfo.retryDelay` ("37s", "1.5s") in ms; null when absent. */

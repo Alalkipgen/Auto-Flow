@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.chatbox
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
@@ -204,13 +205,19 @@ class ChatCompletionsWire(
             is JsonArray -> content.mapNotNull { (it as? JsonObject)?.takeIf { p -> p.str("type") in setOf(null, "text", "output_text") }?.str("text") }.joinToString("")
             else -> ""
         }
+        // D-133: cut off at the output limit (reasoning counts too). Retrying the same request only repeats the cost.
+        val truncated = finish == "length"
         if (text.isBlank()) {
             return if (finish == "content_filter") Attempt.Fatal("blocked", "Answer blocked: content_filter")
+            else if (truncated) Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "$service used its whole output limit before answering (finish_reason=length)")
             else Attempt.Transient("empty_response", "$service returned no text (finish_reason=$finish)")
         }
-        val value = jsonIn(text) ?: return Attempt.Transient("invalid_json", "Model output is not valid JSON (finish_reason=$finish)")
+        val value = jsonIn(text) ?: return if (truncated) {
+            Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "$service's answer was cut off at its output limit (finish_reason=length)")
+        } else Attempt.Transient("invalid_json", "Model output is not valid JSON (finish_reason=$finish)")
         val usage = root["usage"] as? JsonObject
-        return Attempt.Success(value, usage?.int("prompt_tokens"), usage?.int("completion_tokens"))
+        val reasoning = (usage?.get("completion_tokens_details") as? JsonObject)?.int("reasoning_tokens")
+        return Attempt.Success(value, usage?.int("prompt_tokens"), usage?.int("completion_tokens"), reasoning)
     }
 
     companion object {

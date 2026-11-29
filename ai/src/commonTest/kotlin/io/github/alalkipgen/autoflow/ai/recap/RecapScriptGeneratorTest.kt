@@ -1,19 +1,26 @@
 package io.github.alalkipgen.autoflow.ai.recap
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
+import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
 import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
+import io.github.alalkipgen.autoflow.core.recap.RecapHookStyle
 import io.github.alalkipgen.autoflow.core.recap.RecapStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
-/** docs/specs/recap.md §4: one Burmese text per picked scene; a wrong count is retried once, then invalid_output. */
+/**
+ * docs/specs/recap.md §4: one Burmese text per picked scene; a wrong count is retried once, then invalid_output.
+ * D-133: answers are matched by scene number; long recaps go in parts that carry context, halve when cut off, resume.
+ */
 class RecapScriptGeneratorTest {
     private class Scripted(vararg replies: String) : TextProvider {
         private val queue = replies.toMutableList()
@@ -60,5 +67,172 @@ class RecapScriptGeneratorTest {
     fun fakeProviderGivesOneTextPerScene() = runTest {
         val r = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(FakeTextProvider()).write(brief))
         assertEquals(2, r.value.size)
+    }
+    /** Answers with [reply] per prompt; by default every scene the prompt lists, texts "t<n>". */
+    private class Fn(val reply: (prompt: String, calls: Int) -> AiResult<JsonElement> = { p, _ -> Ok(scenes(p)) }) : TextProvider {
+        val prompts = mutableListOf<String>()
+        override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+            prompts += prompt
+            return reply(prompt, prompts.size)
+        }
+
+        companion object {
+            fun scenes(prompt: String): List<Int> = Regex("""(?m)^scene (\d+):""").findAll(prompt).map { it.groupValues[1].toInt() }.toList()
+            fun Ok(scenes: List<Int>): AiResult<JsonElement> =
+                AiResult.Ok(Json.parseToJsonElement("""{"segments":[${scenes.joinToString(",") { """{"scene":$it,"textMy":"t$it"}""" }}]}"""))
+        }
+    }
+
+    /** [count] scenes of [seconds] each, back to back. */
+    private fun long(count: Int, seconds: Int = 100, credit: String = "", hook: RecapHookStyle = RecapHookStyle.DEFAULT) = brief.copy(
+        scenes = List(count) { SceneBrief(it * seconds * 1000L, (it + 1) * seconds * 1000L) },
+        creditLine = credit,
+        hookStyle = hook,
+    )
+
+    private val truncated = AiResult.Failed(AiCodes.OUTPUT_TRUNCATED, "cut off")
+
+    @Test
+    fun answersAreMatchedBySceneNumberInAnyOrder() = runTest {
+        val text = Scripted("""{"segments":[{"scene":2,"textMy":"ခ"},{"scene":1,"textMy":"က"}]}""")
+        assertEquals(listOf("က", "ခ"), assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text).write(brief)).value)
+        assertEquals(1, text.prompts.size)
+    }
+
+    @Test
+    fun aDuplicateOrUnknownSceneIsRetriedThenFails() = runTest {
+        val text = Scripted("""{"segments":[{"scene":1,"textMy":"က"},{"scene":1,"textMy":"ခ"}]}""", """{"segments":[{"scene":1,"textMy":"က"},{"scene":3,"textMy":"ခ"}]}""")
+        val r = assertIs<AiResult.Failed>(RecapScriptGenerator(text).write(brief))
+        assertEquals(RecapScriptGenerator.INVALID_OUTPUT, r.code)
+        assertTrue("scene 1 appears twice" in text.prompts[1], text.prompts[1])
+        assertTrue("exactly one segment for each of scenes 1..2" in text.prompts[1])
+        assertTrue("scene 3 was not asked for" in r.msg, r.msg)
+    }
+
+    @Test
+    fun theSchemaHasNoArrayBounds() {
+        val schema = RecapPrompts.schema().json.toString()
+        assertFalse("minItems" in schema || "maxItems" in schema, schema)
+        assertTrue("\"scene\"" in schema && "\"textMy\"" in schema)
+    }
+
+    @Test
+    fun partsAreConsecutiveRunsAndALongSceneStandsAlone() {
+        assertEquals(listOf(0..2, 3..5, 6..6), RecapPrompts.parts(long(7).scenes, 300))
+        val mixed = listOf(SceneBrief(0, 100_000), SceneBrief(100_000, 500_000), SceneBrief(500_000, 600_000))
+        assertEquals(listOf(0..0, 1..1, 2..2), RecapPrompts.parts(mixed, 300))
+        assertEquals(listOf(0..1), RecapPrompts.parts(long(2).scenes, 300))
+    }
+
+    @Test
+    fun aRecapUpToTheSingleLimitIsOneRequestWithTheOldPrompt() = runTest {
+        val b = long(6) // 600 s
+        val text = Fn()
+        assertEquals(6, assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text).write(b)).value.size)
+        assertEquals(listOf(RecapPrompts.prompt(b)), text.prompts)
+    }
+
+    @Test
+    fun aLongRecapIsWrittenInPartsWithContextHookOnceAndCreditOnce() = runTest {
+        val b = long(7, credit = "ကား — Rain မှ", hook = RecapHookStyle.QUESTION)
+        val text = Fn()
+        val progress = mutableListOf<Triple<Int, Int, Int>>()
+        val r = assertIs<AiResult.Ok<List<String>>>(
+            RecapScriptGenerator(text).write(b) { done, part, parts -> progress += Triple(done.size, part, parts) },
+        )
+        assertEquals(listOf("t1", "t2", "t3", "t4", "t5", "t6", "t7\nကား — Rain မှ"), r.value)
+        assertEquals(listOf(Triple(3, 1, 3), Triple(6, 2, 3), Triple(7, 3, 3)), progress)
+        assertEquals(3, text.prompts.size)
+        val (first, middle, last) = text.prompts
+        assertTrue("scenes 1 to 3 of 7" in first && "This is the opening" in first && "Hook for segment 1" in first, first)
+        assertTrue("A boy waits for his friend." in first && "A boy waits for his friend." in last)
+        assertTrue("scenes 4 to 6 of 7" in middle && "continues the previous one" in middle, middle)
+        assertTrue("The narration so far ended with:\nt2\nt3\nScenes:" in middle, middle)
+        assertTrue("scenes 7 to 7 of 7" in last && "This is the last part" in last && "ended with:\nt5\nt6\n" in last, last)
+        assertTrue(text.prompts.none { "Credit" in it || "ကား — Rain မှ" in it })
+        assertTrue(text.prompts.drop(1).none { "Hook for segment 1" in it })
+        assertEquals(listOf(4, 5, 6), Fn.scenes(middle))
+    }
+
+    @Test
+    fun aPartCutOffOrTimedOutIsHalved() = runTest {
+        // Only up to two scenes fit one answer; one of the halves also times out once.
+        var timedOut = false
+        val text = Fn { p, _ ->
+            val scenes = Fn.scenes(p)
+            when {
+                scenes.size > 2 -> truncated
+                scenes == listOf(5, 6) && !timedOut -> { timedOut = true; AiResult.Failed(AiCodes.TIMEOUT, "slow") }
+                else -> Fn.Ok(scenes)
+            }
+        }
+        val r = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text).write(long(7)))
+        assertEquals((1..7).map { "t$it" }, r.value)
+        assertTrue(timedOut)
+        assertEquals(
+            listOf(listOf(1, 2, 3), listOf(1), listOf(2, 3), listOf(4, 5, 6), listOf(4), listOf(5, 6), listOf(5), listOf(6), listOf(7)),
+            text.prompts.map(Fn::scenes),
+        )
+    }
+
+    @Test
+    fun aSingleSceneThatIsCutOffFails() = runTest {
+        val r = assertIs<AiResult.Failed>(RecapScriptGenerator(Fn { _, _ -> truncated }).write(long(1, seconds = 700)))
+        assertEquals(AiCodes.OUTPUT_TRUNCATED, r.code)
+        val short = assertIs<AiResult.Failed>(RecapScriptGenerator(Fn { _, _ -> truncated }).write(long(1, seconds = 30)))
+        assertEquals(AiCodes.OUTPUT_TRUNCATED, short.code)
+    }
+
+    @Test
+    fun aCutOffSingleAnswerFallsBackToHalvesNotTheSameSpan() = runTest {
+        val text = Fn { p, calls -> if (calls == 1) truncated else Fn.Ok(Fn.scenes(p)) }
+        val r = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text).write(long(4, seconds = 60)))
+        assertEquals(listOf("t1", "t2", "t3", "t4"), r.value)
+        assertEquals(listOf(listOf(1, 2, 3, 4), listOf(1, 2), listOf(3, 4)), text.prompts.map(Fn::scenes))
+        assertTrue("scenes 1 to 2 of 4" in text.prompts[1])
+    }
+
+    @Test
+    fun otherFailuresAndRateLimitsStopAndKeepTheFinishedParts() = runTest {
+        var kept = emptyMap<Int, String>()
+        val limited = Fn { p, calls -> if (calls == 2) AiResult.RateLimited(30_000L) else Fn.Ok(Fn.scenes(p)) }
+        assertIs<AiResult.RateLimited>(RecapScriptGenerator(limited).write(long(7)) { done, _, _ -> kept = done })
+        assertEquals(mapOf(0 to "t1", 1 to "t2", 2 to "t3"), kept)
+        assertEquals(2, limited.prompts.size)
+        val blocked = Fn { _, _ -> AiResult.Failed("blocked", "no") }
+        assertEquals("blocked", assertIs<AiResult.Failed>(RecapScriptGenerator(blocked).write(long(7))).code)
+        assertEquals(1, blocked.prompts.size)
+    }
+
+    @Test
+    fun aResumedRunAsksOnlyForTheMissingScenes() = runTest {
+        val text = Fn()
+        val r = assertIs<AiResult.Ok<List<String>>>(
+            RecapScriptGenerator(text).write(long(7, credit = "c"), resume = mapOf(0 to "r1", 1 to "r2", 2 to "r3", 4 to "r5", 99 to "x", 3 to " ")),
+        )
+        assertEquals(listOf("r1", "r2", "r3", "t4", "r5", "t6", "t7\nc"), r.value)
+        assertEquals(listOf(listOf(4), listOf(6), listOf(7)), text.prompts.map(Fn::scenes))
+        assertTrue("ended with:\nr2\nr3\n" in text.prompts[0], text.prompts[0])
+        // A short recap with a kept text also resumes instead of asking for everything again.
+        val shortText = Fn()
+        val s = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(shortText).write(brief, resume = mapOf(0 to "က")))
+        assertEquals(listOf("က", "t2"), s.value)
+        assertTrue("scenes 2 to 2 of 2" in shortText.prompts.single() && "This is the last part" in shortText.prompts.single())
+    }
+
+    @Test
+    fun chunkingSettingsAreClamped() = runTest {
+        val text = Fn()
+        RecapScriptGenerator(text, RecapScriptChunking(singleMaxSeconds = 1, chunkSeconds = 1, contextBlocks = 99)).write(long(7))
+        // 60 s minimum single limit and chunk: every 100 s scene is its own part; context capped at 6.
+        assertEquals(7, text.prompts.size)
+        assertTrue("ended with:\nt1\nt2\nt3\nt4\nt5\nt6\nScenes:" in text.prompts[6], text.prompts[6])
+    }
+
+    @Test
+    fun fakeProviderAnswersTheScenesEachPartLists() = runTest {
+        val r = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(FakeTextProvider(), RecapScriptChunking(chunkSeconds = 120)).write(long(9)))
+        assertEquals(9, r.value.size)
+        assertTrue(r.value.all { it.isNotBlank() })
     }
 }
