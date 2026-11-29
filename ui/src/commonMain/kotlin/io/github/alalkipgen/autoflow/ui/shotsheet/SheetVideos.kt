@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.core.model.Pass
 import io.github.alalkipgen.autoflow.ui.components.AfText
+import io.github.alalkipgen.autoflow.ui.components.ShortcutsButton
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
 import io.github.alalkipgen.autoflow.ui.components.GlassButton
 import io.github.alalkipgen.autoflow.ui.components.GlassCallout
@@ -169,10 +170,9 @@ internal fun SheetMediaPane(number: Int, row: HandoffRow?, model: FlowHandoffMod
                     onClick = if (row.shownVideo != null) ({ model.playVideo(row.number) }) else null)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AfIcon(AfIcons.Regular.Keyboard, Modifier.padding(top = 2.dp), tint = AutoFlowColors.Muted, size = 16.dp)
-            AfText(My.breakSyllables(tr(UiText.V3_MV_SHORTCUTS_HINT)), Modifier.weight(1f).testTag("shortcuts-hint"), color = AutoFlowColors.Muted,
-                type = AfType.Caption)
+        // UI clean-up 5 (D-132): the keys behind one ⌨ button, not a caption line.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.End) {
+            ShortcutsButton(tr(UiText.V3_MV_SHORTCUTS_HINT), Modifier.testTag("shortcuts-hint"))
         }
     }
 }

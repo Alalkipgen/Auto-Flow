@@ -1268,6 +1268,7 @@ enum class UiText(val en: String, val my: String?) {
     V3_CHAR_NO_ENGLISH("{token} has no English description: shots that use it will not compile.", "{token} တွင် English ဖော်ပြချက် မရှိပါ — ၎င်းကို သုံးသော shot များကို စုစည်း၍ မရပါ။"),
     V3_MV_SHOT_LIST("Shot list", "Shot စာရင်း"),
     V3_MV_MANUAL_HINT("Manual Flow handoff · import the video in step 4", "Flow သို့ ကိုယ်တိုင် ပို့ရန် · ဗွီဒီယိုကို အဆင့် 4 မှာ ထည့်ပါ"),
+    V3_SHORTCUTS_TITLE("Keyboard shortcuts", "ကီးဘုတ် ဖြတ်လမ်းများ"),
     V3_SHORTCUTS_HINT("Click background for keys: Space play / pause · ← / → previous / next block", "နောက်ခံကို နှိပ်ပြီး ကီးသုံးပါ: Space ဖွင့် / ခဏရပ် · ← / → ယခင် / နောက် အပိုင်း"),
     V3_MV_SHORTCUTS_HINT("Click background for keys: ← / → previous / next shot", "နောက်ခံကို နှိပ်ပြီး ကီးသုံးပါ: ← / → ယခင် / နောက် shot"),
     V3_DUB_PREVIEW_SCOPE("{n} voices + subtitles · no render", "အသံ {n} ကြောင်း + စာတန်း · Render မလုပ်"),

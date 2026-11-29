@@ -106,7 +106,10 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RecapTimelinePreview(model, blockId = detail?.block?.id, studio = true)
                     ExactFrameCard(model)
-                    AfText(My.breakSyllables(tr(UiText.V3_SHORTCUTS_HINT)), Modifier.testTag("shortcuts-hint"), muted = true)
+                    // UI clean-up 5 (D-132): the keys behind one ⌨ button at the end of the pane, not a caption line.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        ShortcutsButton(tr(UiText.V3_SHORTCUTS_HINT), Modifier.testTag("shortcuts-hint"))
+                    }
                 }
             }, previewPage = false)
         }

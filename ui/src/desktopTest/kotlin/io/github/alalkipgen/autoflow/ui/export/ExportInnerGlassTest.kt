@@ -196,7 +196,9 @@ class ExportInnerGlassTest {
                 onNode(hasTestTag("publish-thumb-share") and inState(4)).assertIsNotEnabled()
 
                 // 23 · 5–8: Render package.
-                onNode(hasText(My.breakSyllables(text(UiText.PACKAGE_HINT))) and inState(5)).assertExists()
+                // UI clean-up 5 (D-132): what a package is lives behind the card's ⓘ, not on it.
+                onAllNodes(hasText(My.breakSyllables(text(UiText.PACKAGE_HINT))) and inState(5)).assertCountEquals(0)
+                onNode(hasTestTag("render-package-info") and inState(5)).assertExists()
                 icons("render-package-make", 5).assertCountEquals(1)
                 onNode(hasTestTag("render-package-make") and inState(5)).performSemanticsAction(SemanticsActions.OnClick)
                 onAllNodes(hasTestTag("render-package-make") and inState(6)).assertCountEquals(0)
