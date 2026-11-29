@@ -58,21 +58,22 @@ class LibraryListTest(val width: Int, val font: Float, val language: UiLanguage)
             fun t(key: UiText, vararg args: Pair<String, Any?>) = key.text(language, *args)
             fun inRow(tag: String, matcher: SemanticsMatcher) = onNode(matcher and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
             fun chip(key: UiText) = onNode(hasText(t(key)) and hasAnyAncestor(hasTestTag("library-categories")))
-            // Header: the title and the copy hint; the old jump line is gone.
+            // Header: the title and ⓘ (D-128) — the copy hint is in its dialog, not on the screen; the old jump line is gone.
             onNodeWithTag("library-heading").assertTextEquals(t(UiText.LIBRARY))
-            onNode(hasText(My.breakSyllables(t(UiText.LIBRARY_COPY_HINT, "APPLY" to t(UiText.APPLY)))) and hasAnyAncestor(hasTestTag("library-header")))
-                .assertIsDisplayed()
+            val copyHint = My.breakSyllables(t(UiText.LIBRARY_COPY_HINT, "APPLY" to t(UiText.APPLY)))
+            onNodeWithText(copyHint).assertDoesNotExist()
+            onNode(hasTestTag("library-info") and hasAnyAncestor(hasTestTag("library-header"))).assertIsDisplayed()
             onNodeWithText(t(UiText.V3_LIBRARY_JUMP)).assertDoesNotExist()
             // "All" + six chips with their counts (1 kit, 1 voice, 1 lexicon entry, 1 music, 1 font, 3 presets = 8).
             chip(UiText.PROJECTS_FILTER_ALL).assert(hasText("8"))
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
             listOf(UiText.V3_LIBRARY_KITS to 1, UiText.V3_LIBRARY_VOICES to 1, UiText.V3_LIBRARY_LEXICON to 1, UiText.V3_LIBRARY_MUSIC to 1,
                 UiText.V3_LIBRARY_FONTS to 1, UiText.V3_LIBRARY_PRESETS to 3).forEach { (key, n) -> chip(key).assert(hasText("$n")) }
-            // Brand kit: colour swatch (its colours as the description), "Caption style: saved · Watermark: <file>", Apply.
-            inRow("library-kit-kit", hasTestTag("library-kit-swatch"))
-                .assertContentDescriptionEquals(t(UiText.LIBRARY_COLOURS, "joinToString" to "#FFFF00"))
-            inRow("library-kit-kit", hasText(My.breakSyllables(t(UiText.LIBRARY_CAPTION_SAVED) + " · " +
-                t(UiText.LIBRARY_WATERMARK, "name" to "qa-watermark.png")))).assertExists()
+            // Brand kit (D-128): its watermark as the row picture, "Caption style · Watermark" (no file name), Apply.
+            inRow("library-kit-kit", hasTestTag("library-kit-watermark")).assertExists()
+            inRow("library-kit-kit", hasTestTag("library-kit-swatch")).assertDoesNotExist()
+            inRow("library-kit-kit", hasText(My.breakSyllables(t(UiText.LIBRARY_CAPTION_SAVED) + " · " + t(UiText.LIBRARY_WATERMARK)))).assertExists()
+            onNode(hasText("qa-watermark.png", substring = true)).assertDoesNotExist()
             onNodeWithText(t(UiText.LIBRARY_COLOURS, "joinToString" to "#FFFF00")).assertDoesNotExist()
             // Voice: provider · model · voice · lang. Music: the duration as m:ss. Presets: kind labels, Apply or Planned.
             inRow("library-voice-voice", hasText("qa · offline-fixture · fixture · my")).assertExists()
@@ -84,7 +85,8 @@ class LibraryListTest(val width: Int, val font: Float, val language: UiLanguage)
             inRow("library-preset-export", hasTestTag("status-PLANNED")).assertExists()
             onNodeWithTag("library-apply-preset-style").assertDoesNotExist()
             onNodeWithTag("library-apply-preset-caption").assertExists()
-            onNodeWithTag("library-preset-unsupported").assertExists()
+            // The Planned chip is the only sign (D-128): no "only caption presets" note.
+            onNode(hasText(My.breakSyllables(t(UiText.V3_LIBRARY_PRESET_UNSUPPORTED)))).assertDoesNotExist()
             // Lexicon: written → spoken in the lexicon card.
             inRow("library-lexicon-0", hasText("ရေးပုံ")).assertExists()
             inRow("library-lexicon-0", hasText(My.breakSyllables("အသံထွက်"))).assertExists()
@@ -123,6 +125,17 @@ class LibraryListTest(val width: Int, val font: Float, val language: UiLanguage)
             }
             chip(UiText.PROJECTS_FILTER_ALL).performScrollTo().performMouseInput { moveTo(center); click(); exit() }
             tags.forEach { onNodeWithTag(it).assertExists() }
+            // ⓘ opens the copy rules — the general one and one per section — and Close shuts it.
+            onNodeWithTag("library-info").performScrollTo().performMouseInput { moveTo(center); click(); exit() }
+            onNode(hasText(copyHint) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+            listOf(UiText.V3_LIBRARY_KIT_SCOPE, UiText.LIBRARY_LEXICON_HINT, UiText.V3_LIBRARY_MUSIC_COPY_HINT).forEach {
+                onNode(hasText(My.breakSyllables(t(it))) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+            }
+            onNode(hasText(My.breakSyllables(t(UiText.V3_LIBRARY_FONT_COPY_HINT, "APPLY" to t(UiText.APPLY)))) and hasAnyAncestor(hasTestTag("info-dialog")))
+                .assertExists()
+            assertEquals(emptyList(), textFitProblems(width, font, strict = true), "info dialog")
+            onNodeWithTag("info-close").performScrollTo().performMouseInput { moveTo(center); click(); exit() }
+            onNodeWithTag("info-dialog").assertDoesNotExist()
         }
     }
 }
@@ -184,6 +197,7 @@ class LibraryEdgeCasesTest {
             onNodeWithTag("library-heading").assertIsDisplayed()
             onNodeWithTag("library-categories").assertDoesNotExist()
             onNode(has(t(UiText.LIBRARY_COPY_HINT))).assertDoesNotExist()
+            onNodeWithTag("library-info").assertDoesNotExist()
             hints.forEach { onNode(has(t(it))).assertDoesNotExist() }
             LibrarySection.entries.forEachIndexed { i, section ->
                 onNode(has(t(section.chip)) and isHeading() and hasAnyAncestor(hasTestTag(section.tag))).performScrollTo().assertIsDisplayed()
@@ -206,8 +220,11 @@ class LibraryEdgeCasesTest {
         }
     }
 
-    /** One empty section among filled ones: only its label and empty row (no hint), its chip shows 0; the others keep their hints. */
-    @Test fun oneEmptySectionAmongFilledShowsItsLabelAndEmptyRowOnly() = phones.forEach { (font, language) ->
+    /**
+     * One empty section among filled ones (D-128): "All" skips it (nothing to tap there) and shows no hint lines; its
+     * chip shows 0 and, selected, the section with its empty row.
+     */
+    @Test fun anEmptySectionAmongFilledHidesInAllAndShowsUnderItsChip() = phones.forEach { (font, language) ->
         runDesktopComposeUiTest(width = 360, height = 760) {
             val (model, scope) = model(Library(brandKits = listOf(BrandKit("k", "QA kit", colours = listOf("#FF0000"))),
                 voices = listOf(SavedVoice("v", "Voice", VoiceLock("p", "m", "v", "my"))), lexicon = listOf(LexiconEntry("AI", "အေအိုင်")),
@@ -217,12 +234,11 @@ class LibraryEdgeCasesTest {
             fun chip(key: UiText) = onNode(hasText(t(key)) and hasAnyAncestor(hasTestTag("library-categories")))
             chip(UiText.PROJECTS_FILTER_ALL).assert(hasText("5"))
             chip(UiText.V3_LIBRARY_MUSIC).assert(hasText("0"))
-            onNode(has(t(UiText.V3_LIBRARY_MUSIC)) and isHeading()).performScrollTo().assertIsDisplayed()
-            onNode(has(t(UiText.LIBRARY_MUSIC_EMPTY)) and hasAnyAncestor(hasTestTag("library-empty-music"))).performScrollTo().assertIsDisplayed()
-            onNode(has(t(UiText.V3_LIBRARY_MUSIC_COPY_HINT))).assertDoesNotExist()
-            listOf("kits", "voices", "lexicon", "fonts", "presets").forEach { onNodeWithTag("library-empty-$it").assertDoesNotExist() }
-            listOf(UiText.V3_LIBRARY_KIT_SCOPE, UiText.LIBRARY_LEXICON_HINT, UiText.V3_LIBRARY_FONT_COPY_HINT).forEach { onNode(has(t(it))).assertExists() }
-            onNode(has(t(UiText.LIBRARY_COPY_HINT))).assertExists()
+            onNodeWithTag("library-music").assertDoesNotExist()
+            listOf("kits", "voices", "lexicon", "fonts", "presets").forEach { onNodeWithTag("library-$it").assertExists() }
+            listOf("kits", "voices", "lexicon", "music", "fonts", "presets").forEach { onNodeWithTag("library-empty-$it").assertDoesNotExist() }
+            (hints + UiText.LIBRARY_COPY_HINT).forEach { onNode(has(t(it))).assertDoesNotExist() }
+            onNodeWithTag("library-info").assertIsDisplayed()
             assertEquals(emptyList(), textFitProblems(360, font, strict = true), "$font ${language.code}")
             // The Music chip: no label, the empty row; a TalkBack heading names the section.
             onNodeWithTag("library-categories").performScrollTo()
@@ -257,7 +273,10 @@ class LibraryEdgeCasesTest {
             onNodeWithText(UiText.SAVE.en).performScrollTo().performMouseInput { moveTo(center); click(); exit() }
             assertEquals("selected", onNode(hasText(UiText.PROJECTS_FILTER_ALL.en) and hasAnyAncestor(hasTestTag("library-categories")))
                 .fetchSemanticsNode().config[SemanticsProperties.StateDescription])
-            LibrarySection.entries.forEach { onNodeWithTag(it.tag).assertExists() }
+            // All: Brand Kits (with the new kit) and Presets (its Save); the empty sections without an action are skipped (D-128).
+            LibrarySection.entries.forEach {
+                if (it == LibrarySection.KITS || it == LibrarySection.PRESETS) onNodeWithTag(it.tag).assertExists() else onNodeWithTag(it.tag).assertDoesNotExist()
+            }
             onNodeWithText("QA first kit").assertExists()
         }
     }

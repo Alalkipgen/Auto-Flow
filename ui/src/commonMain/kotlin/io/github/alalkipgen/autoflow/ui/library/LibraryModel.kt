@@ -54,6 +54,9 @@ class LibraryModel(
     /** Where a Library file (`files/…`, e.g. a Brand Kit's watermark) is, to read it (Dubbing's watermark, D-108). */
     fun assetPath(relative: String): String = store.assetPath(relative)
 
+    /** A Library file's bytes (a Brand Kit's watermark for its row picture, D-128); null when it cannot be read. */
+    fun assetBytes(relative: String): ByteArray? = fs?.let { f -> runCatching { f.read(store.assetPath(relative)) }.getOrNull() }
+
     // ── Brand Kit ───────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -68,7 +71,7 @@ class LibraryModel(
         // Copy logo / watermark files from the project's library folder into the Library's files dir.
         fun copyIfExists(relative: String): String? {
             val src = joinPath(open.dir, relative)
-            return runCatching { store.copyAssetFromPath(src, id + "_" + relative.substringAfterLast('/')) }.getOrNull()
+            return runCatching { store.copyAssetFromPath(src, kitFileName(id, relative)) }.getOrNull()
         }
         val logoRel = copyIfExists("library/logo.png") ?: copyIfExists("library/logo.jpg")
         // Also try the watermark file from recap.visual.watermarkFile (D-54)
@@ -101,7 +104,7 @@ class LibraryModel(
     fun saveBrandKitFrom(name: String, captionStyle: CaptionStyle, imagePath: String?, widthPercent: Int?) {
         if (name.isBlank()) return say(UiText.V3_LIBRARY_NAME_REQUIRED)
         val id = savedId("bk")
-        val wm = imagePath?.let { p -> runCatching { store.copyAssetFromPath(p, id + "_" + p.substringAfterLast('/')) }.getOrNull() ?: return say(UiText.CANNOT_READ_FILE) }
+        val wm = imagePath?.let { p -> runCatching { store.copyAssetFromPath(p, kitFileName(id, p)) }.getOrNull() ?: return say(UiText.CANNOT_READ_FILE) }
         val kit = BrandKit(id = id, name = name.trim(), watermark = wm, captionStyle = CoreJson.encodeToString(CaptionStyle.serializer(), captionStyle),
             watermarkWidthPercent = widthPercent?.takeIf { wm != null })
         val lib = store.load()
@@ -284,6 +287,7 @@ class LibraryModel(
     @OptIn(ExperimentalUuidApi::class)
     private fun savedId(prefix: String) = "${prefix}_${Uuid.random()}"
 
+
     private fun saveLibrary(library: Library, success: UiNotice) {
         runCatching { store.save(library); refresh() }
             .onSuccess { say(success, ok = true) }
@@ -294,4 +298,17 @@ class LibraryModel(
     private fun say(notice: UiNotice, ok: Boolean = false) {
         _state.value = _state.value.copy(message = notice.text(UiLanguage.ENGLISH), notice = notice, messageOk = ok)
     }
+}
+
+/** The `bk_<id>_` prefixes a Brand Kit file name gets each time it is saved (a uuid id, or an older numeric one). */
+private val KitFilePrefix = Regex("^(bk_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{10,})_)+")
+
+/**
+ * A Brand Kit file's name in the Library (D-128): the kit's [id] + the source file's name without the `bk_<id>_`
+ * prefixes it already carries — applying a kit copies `bk_A_watermark.png` into the project and saving it again gave
+ * `bk_B_bk_A_watermark.png`. An empty rest keeps the original name.
+ */
+internal fun kitFileName(id: String, source: String): String {
+    val name = source.substringAfterLast('/').substringAfterLast('\\')
+    return id + "_" + name.replace(KitFilePrefix, "").ifEmpty { name }
 }

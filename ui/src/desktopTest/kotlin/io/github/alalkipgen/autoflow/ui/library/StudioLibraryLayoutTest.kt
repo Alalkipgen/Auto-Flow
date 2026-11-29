@@ -141,11 +141,11 @@ class LibraryActionsPointerTest {
             text(UiText.LIBRARY_SAVE_PRESET)
             onNodeWithContentDescription(UiText.LIBRARY_PRESET_NAME.en).performScrollTo().performTextReplacement("QA pointer caption")
             text(UiText.SAVE); assertTrue(f.libraryStore.load().presets.any { it.name == "QA pointer caption" })
-            // Step 1 = the kit (its 44 dp swatch, name, "Brand Kits"); a tap outside closes it and deletes nothing.
+            // Step 1 = the kit (its 44 dp watermark picture, name, "Brand Kits"); a tap outside closes it and deletes nothing.
             onNodeWithText(f.kit.name).performScrollTo().performTouchInput { longClick() }
             onNodeWithTag("glass-dialog-title").assertTextEquals(f.kit.name)
             onNodeWithTag("glass-dialog-subtitle").assertTextEquals(UiText.V3_LIBRARY_KITS.en)
-            onNode(hasTestTag("library-kit-swatch") and hasAnyAncestor(hasTestTag("glass-dialog-lead"))).assertWidthIsEqualTo(44.dp)
+            onNode(hasTestTag("library-kit-watermark") and hasAnyAncestor(hasTestTag("glass-dialog-lead"))).assertWidthIsEqualTo(44.dp)
             onAllNodes(isRoot())[1].performMouseInput { click(androidx.compose.ui.geometry.Offset(5f, 5f)) }
             onNodeWithTag("glass-dialog").assertDoesNotExist()
             assertTrue(f.libraryStore.load().brandKits.any { it.id == "kit" })

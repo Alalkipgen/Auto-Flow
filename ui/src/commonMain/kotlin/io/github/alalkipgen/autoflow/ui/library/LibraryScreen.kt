@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.library
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -45,11 +47,13 @@ internal enum class LibrarySection(val chip: UiText, val tag: String, val colour
 }
 
 /**
- * Library (P9-16, Exact UI v4 glass): the title and copy hint, filter chips ("All" + the six sections with their
- * counts — a chip shows only its section, "All" every section) and the six sections, each its label (the chip's name;
- * with one chip selected only a TalkBack heading), its hint, a glass list tinted in the section colour (the lexicon a
- * card of small rows) and its save action. An empty section: no hint, one small empty row (Library follow-up README
- * §1–2). An empty Library: no chips and no copy hint, every section with its label. [focusLexicon] (Settings →
+ * Library (P9-16, Exact UI v4 glass; UI clean-up 2, D-128): the title with one ⓘ (the copy rules of every section in a
+ * dialog, instead of hint lines on the screen), filter chips ("All" + the six sections with their counts — a chip
+ * shows only its section) and the sections, each its label (the chip's name; with one chip selected only a TalkBack
+ * heading), a glass list tinted in the section colour (the lexicon a card of small rows) and its save action. "All"
+ * skips an empty section that has nothing to tap (Voices, Pronunciation, Music, Fonts); Brand Kits and Presets stay
+ * for their Save button, and a chip still shows its empty section with its empty row. An empty Library: no chips and
+ * no ⓘ, every section with its label and empty row (Library follow-up README §1–2). [focusLexicon] (Settings →
  * Pronunciation) selects the Lexicon chip — in an empty Library it brings Lexicon into view. An open kit / preset name
  * draft survives filtering.
  */
@@ -68,7 +72,9 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
         LibrarySection.FONTS to library.fonts.size, LibrarySection.PRESETS to library.presets.size)
     // An empty Library shows every section (with its label) and no chips, whatever chip was selected.
     val empty = counts.values.all { it == 0 }
-    fun shown(section: LibrarySection) = empty || filter == null || filter == section
+    // D-128: "All" skips an empty section without a save action; Brand Kits and Presets keep their Save button.
+    fun shown(section: LibrarySection) = empty || filter == section ||
+        (filter == null && (counts.getValue(section) > 0 || section == LibrarySection.KITS || section == LibrarySection.PRESETS))
     val names = LibrarySection.entries.associateWith { tr(it.chip) }
     fun label(section: LibrarySection) = names.getValue(section).takeIf { empty || filter == null }
     LaunchedEffect(focusLexicon, empty) { if (focusLexicon && empty) { withFrameNanos { }; lexicon.bringIntoView() } }
@@ -78,9 +84,10 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         GlassScrollColumn(Modifier.widthIn(max = AfSize.ContentMax).fillMaxSize().imePadding().testTag("library-content"),
             PaddingValues(screenPadding), Arrangement.spacedBy(GlassShapes.SectionGap), rememberScrollState()) {
-            Column(Modifier.testTag("library-header"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AfText(tr(UiText.LIBRARY), Modifier.testTag("library-heading"), type = AfType.ScreenTitle)
-                if (!empty) Hint(tr(UiText.LIBRARY_COPY_HINT, "APPLY" to tr(UiText.APPLY)))
+            Row(Modifier.fillMaxWidth().testTag("library-header"), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AfSpace.S)) {
+                AfText(tr(UiText.LIBRARY), Modifier.weight(1f).testTag("library-heading"), type = AfType.ScreenTitle)
+                if (!empty) LibraryInfo()
             }
             val sections = LibrarySection.entries
             if (!empty) {
@@ -110,7 +117,7 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
 }
 
 /**
- * A section: its [label] (14 sp bold, a heading) and, 8 dp apart, its hint, list and actions. Without a label (one chip
+ * A section: its [label] (14 sp bold, a heading) and, 8 dp apart, its list and actions. Without a label (one chip
  * selected: the chip names it) the section is a TalkBack heading with its name — nothing drawn.
  */
 @Composable
@@ -139,7 +146,7 @@ private fun EmptyRow(section: LibrarySection, text: UiText) {
     }
 }
 
-/** A Muted caption (section hints, empty texts). */
+/** A Muted caption (empty texts, the lexicon's "… more"). */
 @Composable
 private fun Hint(text: String, modifier: Modifier = Modifier) =
     AfText(My.breakSyllables(text), modifier, color = AutoFlowColors.Muted, type = AfType.Caption)
@@ -169,17 +176,17 @@ private fun BrandKitsSection(items: List<BrandKit>, model: LibraryModel, label: 
     onName: (String?) -> Unit) {
     val defaultName = tr(UiText.V3_LIBRARY_DEFAULT_KIT)
     Section(LibrarySection.KITS, label) {
-        if (items.isNotEmpty()) Hint(tr(UiText.V3_LIBRARY_KIT_SCOPE))
         if (items.isNotEmpty()) GlassList(items, GlassColors.LibraryKits, { it.id }) { kit ->
             val tag = "library-kit-${kit.id}"
             val apply = { model.applyBrandKit(kit.id); Unit }
             CardRemoval(tag, UiText.CARD_DELETE, tr(UiText.LIBRARY_DELETE_KIT, "name" to kit.name),
                 UiText.LIBRARY_DELETE_KEEPS_STYLE, { { model.deleteBrandKit(kit.id) } }, apply, name = kit.name,
-                caption = tr(UiText.V3_LIBRARY_KITS), leading = { KitSwatch(kit.colours, GlassShapes.DialogTile) }) { context ->
+                caption = tr(UiText.V3_LIBRARY_KITS), leading = { KitBadge(kit, model, GlassShapes.DialogTile) }) { context ->
+                // D-128: what the kit holds, not its file names; the watermark itself is the row's picture.
                 val parts = listOfNotNull(tr(UiText.LIBRARY_CAPTION_SAVED).takeIf { kit.captionStyle != null },
-                    kit.watermark?.let { tr(UiText.LIBRARY_WATERMARK, "name" to it.substringAfterLast('/')) })
+                    tr(UiText.LIBRARY_WATERMARK).takeIf { kit.watermark != null })
                 GlassListRow(kit.name, Modifier.testTag(tag).then(context), parts.joinToString(" · ").ifEmpty { null },
-                    leading = { KitSwatch(kit.colours) }) { RowAction(tr(UiText.APPLY), apply, "library-apply-kit-${kit.id}") }
+                    leading = { KitBadge(kit, model) }) { RowAction(tr(UiText.APPLY), apply, "library-apply-kit-${kit.id}") }
             }
         }
         SaveAction(tr(UiText.LIBRARY_SAVE_KIT)) { onName(defaultName) }
@@ -213,6 +220,41 @@ private fun KitSwatch(colours: List<String>, size: Dp = GlassShapes.ListTile) {
     }
 }
 
+/**
+ * A Brand Kit's picture (D-128): its watermark (or logo) image, fitted with a small inset on a 34 dp (44 in the delete
+ * dialog) tile in the kit's first colour (else a faint glass fill), 1 dp White .18 border, tag `library-kit-watermark`;
+ * the colour [KitSwatch] when the kit has no image or it cannot be read.
+ */
+@Composable
+private fun KitBadge(kit: BrandKit, model: LibraryModel, size: Dp = GlassShapes.ListTile) {
+    val file = kit.watermark ?: kit.logo
+    val image = remember(file) { file?.let { f -> model.assetBytes(f)?.let { runCatching { decodeImage(it) }.getOrNull() } } }
+        ?: return KitSwatch(kit.colours, size)
+    val shape = if (size == GlassShapes.ListTile) GlassShapes.Tile else RoundedCornerShape(SwatchRadius * (size / GlassShapes.ListTile))
+    Box(Modifier.size(size).testTag("library-kit-watermark").clip(shape)
+        .background(kit.colours.firstNotNullOfOrNull(::kitColour) ?: GlassColors.EmptyRowFill)
+        .border(AutoFlowShapes.Border, GlassColors.SwatchBorder, shape).padding(size / 10),
+        contentAlignment = Alignment.Center) {
+        Image(image, tr(UiText.LIBRARY_WATERMARK), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    }
+}
+
+/**
+ * The Library's ⓘ (D-128): what Apply and Copy do — the general copy rule, then one paragraph per section that has a
+ * rule (Brand Kits, Pronunciation, Music, Fonts), in place of the hint lines the screen showed before.
+ */
+@Composable
+private fun LibraryInfo() {
+    val apply = tr(UiText.APPLY)
+    GlassInfoButton(tr(UiText.LIBRARY), Modifier.testTag("library-info")) {
+        InfoParagraph(tr(UiText.LIBRARY_COPY_HINT, "APPLY" to apply))
+        InfoParagraph(tr(UiText.V3_LIBRARY_KIT_SCOPE), tr(UiText.V3_LIBRARY_KITS))
+        InfoParagraph(tr(UiText.LIBRARY_LEXICON_HINT), tr(UiText.V3_LIBRARY_LEXICON))
+        InfoParagraph(tr(UiText.V3_LIBRARY_MUSIC_COPY_HINT), tr(UiText.V3_LIBRARY_MUSIC))
+        InfoParagraph(tr(UiText.V3_LIBRARY_FONT_COPY_HINT, "APPLY" to apply), tr(UiText.V3_LIBRARY_FONTS))
+    }
+}
+
 @Composable
 private fun VoicesSection(items: List<SavedVoice>, model: LibraryModel, label: String?) {
     Section(LibrarySection.VOICES, label) {
@@ -230,7 +272,6 @@ private fun VoicesSection(items: List<SavedVoice>, model: LibraryModel, label: S
 @Composable
 private fun LexiconSection(items: List<LexiconEntry>, label: String?, modifier: Modifier) {
     Section(LibrarySection.LEXICON, label, modifier) {
-        if (items.isNotEmpty()) Hint(tr(UiText.LIBRARY_LEXICON_HINT))
         if (items.isEmpty()) EmptyRow(LibrarySection.LEXICON, UiText.LIBRARY_LEXICON_EMPTY) else LexiconCard(items.take(10))
         if (items.size > 10) Hint(tr(UiText.LIBRARY_MORE, "size10" to (items.size - 10)), Modifier.testTag("library-lexicon-more"))
     }
@@ -271,7 +312,6 @@ private fun LexiconCard(items: List<LexiconEntry>) {
 @Composable
 private fun MusicSection(items: List<MusicItem>, model: LibraryModel, label: String?) {
     Section(LibrarySection.MUSIC, label) {
-        if (items.isNotEmpty()) Hint(tr(UiText.V3_LIBRARY_MUSIC_COPY_HINT))
         if (items.isEmpty()) EmptyRow(LibrarySection.MUSIC, UiText.LIBRARY_MUSIC_EMPTY)
         else GlassList(items, GlassColors.LibraryMusic, { it.id }) { music ->
             // The duration as m:ss, like a thumbnail's badge; none when unknown.
@@ -286,7 +326,6 @@ private fun MusicSection(items: List<MusicItem>, model: LibraryModel, label: Str
 @Composable
 private fun FontsSection(items: List<FontItem>, model: LibraryModel, label: String?) {
     Section(LibrarySection.FONTS, label) {
-        if (items.isNotEmpty()) Hint(tr(UiText.V3_LIBRARY_FONT_COPY_HINT, "APPLY" to tr(UiText.APPLY)))
         if (items.isEmpty()) EmptyRow(LibrarySection.FONTS, UiText.LIBRARY_FONTS_EMPTY)
         else GlassList(items, GlassColors.LibraryFonts, { it.id }) { font ->
             GlassListRow(font.name, Modifier.testTag("library-font-${font.id}"),
@@ -325,13 +364,12 @@ private fun PresetsSection(items: List<Preset>, model: LibraryModel, label: Stri
                 leading = { SoftTile(preset.kind.icon(), GlassColors.LibraryPresets, size = GlassShapes.DialogTile) }) { context ->
                 GlassListRow(preset.name, Modifier.testTag(tag).then(context), tr(preset.kind.label()),
                     leading = { SoftTile(preset.kind.icon(), GlassColors.LibraryPresets, size = GlassShapes.ListTile) }) {
-                    // Style / export presets cannot be applied here yet: a Planned chip, no disabled button.
+                    // Style / export presets cannot be applied here yet: the Planned chip says so (no extra note, D-128).
                     if (supported) RowAction(tr(UiText.APPLY), apply, "library-apply-preset-${preset.id}")
                     else StatusChip(StudioStatus.PLANNED)
                 }
             }
         }
-        if (items.any { it.kind != PresetKind.CAPTION }) Hint(tr(UiText.V3_LIBRARY_PRESET_UNSUPPORTED), Modifier.testTag("library-preset-unsupported"))
         SaveAction(tr(UiText.LIBRARY_SAVE_PRESET)) { onName(defaultName) }
         if (name != null) NameDraft(name, tr(UiText.LIBRARY_PRESET_NAME), onName) { model.saveCaptionPreset(it); onSaved() }
     }
