@@ -58,8 +58,8 @@ fun characterProblemText(line: String, language: UiLanguage): String {
     return line
 }
 
-private val CHAR_DUP_TOKEN = Regex("""(\{\{.+}}) is used by more than one character\.""")
-private val CHAR_NO_ENGLISH = Regex("""(\{\{.+}}) has no English description: shots that use it will not compile\.""")
+private val CHAR_DUP_TOKEN = Regex("""(\{\{.+\}\}) is used by more than one character\.""")
+private val CHAR_NO_ENGLISH = Regex("""(\{\{.+\}\}) has no English description: shots that use it will not compile\.""")
 
 /**
  * Input screen logic. Chips save at once; text fields save on [save] (the screen calls it when it closes and before
