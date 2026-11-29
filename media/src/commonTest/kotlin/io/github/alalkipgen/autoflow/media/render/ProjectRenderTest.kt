@@ -242,6 +242,20 @@ class ProjectRenderTest {
         assertTrue("xfade=transition=fade:duration=0.500:offset=8.000" in filter, filter)
     }
 
+    /** P10-11 (D-123): captions in the original, both languages (the translation under each line) or the translation only. */
+    @Test
+    fun captionsShowTheChosenLanguages() {
+        val tr = listOf(io.github.alalkipgen.autoflow.core.lyrics.LyricTranslation("နောက်ဆုံး", "The last"))
+        fun texts(langs: io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs) = project().let { p ->
+            ProjectRender.graph(p.copy(lyricTranslations = tr, settings = p.settings.copy(captionLangs = langs)), Quality.EXPORT, null, { onDisk[it] }, font)
+        }.overlays.map { it.text }
+        assertTrue("နောက်ဆုံး" in texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.ORIGINAL))
+        assertTrue("နောက်ဆုံး\nThe last" in texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.BOTH), "${texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.BOTH)}")
+        val only = texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.TRANSLATION)
+        assertTrue("The last" in only && only.none { "နောက်ဆုံး" in it }, "$only")
+        assertTrue(only.any { "မိုးတွေရွာနေတယ်" in it }, "a line with no translation stays in its original")
+    }
+
     /** P10-10 (D-121): the watermark is one IMAGE layer over the whole video, inside the 9:16 safe area at any corner. */
     @Test
     fun theWatermarkIsAnImageLayerInsideTheSafeArea() {

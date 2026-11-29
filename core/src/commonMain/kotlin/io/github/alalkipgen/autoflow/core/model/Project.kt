@@ -43,6 +43,10 @@ data class Project(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val dubbing: DubbingTool? = null,
+    /** P10-11 (D-123): the lyric lines' Burmese for the captions, by original line; never written while empty. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricTranslations: List<io.github.alalkipgen.autoflow.core.lyrics.LyricTranslation> = emptyList(),
 ) {
     companion object {
         const val SCHEMA_VERSION = 2
@@ -130,6 +134,10 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sectionDissolve: Boolean = false,
+    /** P10-11 (D-123): the captions' languages — the original lyrics (default), original + Burmese, or Burmese only. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val captionLangs: io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs = io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.ORIGINAL,
 )
 
 /** P10-9 (D-120): the Music Video lyrics' place in the frame. */

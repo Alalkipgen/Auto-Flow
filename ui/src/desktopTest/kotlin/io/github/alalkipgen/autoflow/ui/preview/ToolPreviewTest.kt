@@ -389,6 +389,76 @@ class ToolPreviewTest {
         onNodeWithTag("mv-volume-50").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected"))
     }
 
+    /** Answers every translate batch with "MY " + each line, counting the requests and the lines sent. */
+    private class FakeTranslateText : io.github.alalkipgen.autoflow.ai.TextProvider {
+        val sent = mutableListOf<String>()
+        override suspend fun json(prompt: String, schema: io.github.alalkipgen.autoflow.ai.JsonSchema, system: String?):
+            io.github.alalkipgen.autoflow.ai.AiResult<kotlinx.serialization.json.JsonElement> {
+            val lines = kotlinx.serialization.json.Json.parseToJsonElement(prompt).let { (it as kotlinx.serialization.json.JsonObject)["lines"] as kotlinx.serialization.json.JsonArray }
+            val out = kotlinx.serialization.json.buildJsonObject {
+                put("lines", kotlinx.serialization.json.JsonArray(lines.map { l ->
+                    val o = l as kotlinx.serialization.json.JsonObject
+                    val text = (o["text"] as kotlinx.serialization.json.JsonPrimitive).content
+                    sent += text
+                    kotlinx.serialization.json.buildJsonObject { put("id", o["id"]!!); put("textMy", kotlinx.serialization.json.JsonPrimitive("MY $text")) }
+                }))
+            }
+            return io.github.alalkipgen.autoflow.ai.AiResult.Ok(out)
+        }
+    }
+
+    /**
+     * P10-11 (D-123): Caption languages — choosing Original + Burmese opens the confirm card (no AI call), Translate sends
+     * only lines without Burmese, the captions show both; a changed lyric line is the only one sent again.
+     */
+    @Test fun theMusicCaptionsTranslateOnlyAfterTheConfirmCardAndOnlyNewLines() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        session.writeLyrics("Rain on the window\nI wait for you")
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { s ->
+            s.copy(lyricsMy = if (s.number == 1) "Rain on the window" else "I wait for you") }) })
+        val text = FakeTranslateText()
+        val c = io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel(session, io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(text),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m, c) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-caption-langs").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-caption-langs").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-captions-BOTH").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.BOTH, session.open!!.project.settings.captionLangs)
+        assertTrue(text.sent.isEmpty(), "no AI call before the confirm card")
+        onNodeWithTag("mv-translate-card").assertExists()
+        onNodeWithTag("mv-translate-confirm").performScrollTo().performMouseInput { click() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-translate-notice").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("Rain on the window", "I wait for you"), text.sent)
+        assertEquals(2, session.open!!.project.lyricTranslations.size)
+        waitForIdle()
+        val g = assertNotNull(m.musicPreview()).graph
+        assertTrue(g.overlays.any { it.text.startsWith("Rain on the window\nMY Rain on the") }, g.overlays.map { it.text }.toString())
+        // A lyric change: only the changed line has no Burmese; it is the only line sent.
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { s -> if (s.number == 2) s.copy(lyricsMy = "Still here") else s }) })
+        waitForIdle()
+        onNodeWithTag("mv-captions-missing").assertExists()
+        onNodeWithTag("mv-translate").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-translate-confirm").performScrollTo().performMouseInput { click() }
+        waitUntil(timeoutMillis = 5_000) { session.open!!.project.lyricTranslations.size == 3 }
+        assertEquals(listOf("Rain on the window", "I wait for you", "Still here"), text.sent)
+        // Burmese only uses the translations; Original goes back without any call.
+        onNodeWithTag("mv-captions-TRANSLATION").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertTrue(assertNotNull(m.musicPreview()).graph.overlays.all { it.text.startsWith("MY ") })
+        onNodeWithTag("mv-captions-ORIGINAL").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(3, text.sent.size)
+        assertTrue(assertNotNull(m.musicPreview()).graph.overlays.none { "MY " in it.text })
+    }
+
     /** 🆕-3: −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */
     @Test fun theMusicPreviewSeeksFiveSecondsJumpsToAShotAndOpensFullscreen() = runDesktopComposeUiTest(width = 412, height = 860) {
         musicVideo()

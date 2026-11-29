@@ -62,7 +62,7 @@ import io.github.alalkipgen.autoflow.ui.theme.Tone
  * there; the clock, song and lyrics stay the same). Empty = the dashed box.
  */
 @Composable
-internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
+internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = null, player: SubtitlePlayer) {
     val state by model.state.collectAsState()
     LaunchedEffect(model) { model.refresh() }
     // P10-3: lines on screen × line length, saved in the project; the Export render uses the same fit.
@@ -76,7 +76,8 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
     }
     var showSafe by rememberSaveable { mutableStateOf(false) }
     val preview = remember(state.projectDir, state.shots, state.accepted, state.durationMs, state.songFile, state.font,
-        state.lyricShots, state.syncedLines, state.timingOutdated, fit, look) { model.musicPreview() } ?: return
+        state.lyricShots, state.syncedLines, state.timingOutdated, fit, look, project?.project?.lyricTranslations,
+        project?.project?.settings?.captionLangs) { model.musicPreview() } ?: return
     val graph = preview.graph
     var hintOpen by rememberSaveable { mutableStateOf(false) }
     val title = tr(UiText.MV_STYLE_PREVIEW)
@@ -170,6 +171,7 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
             BurnFitChips(fit, { model.setLyricFit(it); fit = model.lyricFit() }, "mv-lyric-fit", glass = true)
         }
         MvLyricStyle(model, look, state.projectDir, showSafe) { showSafe = it }
+        captions?.let { MvCaptionLangs(it, project) }
         MvSongSound(model, look, state.projectDir)
         // P10-10 (D-121): the Dubbing Brand Kit and Watermark cards, saved in this project's settings.
         project?.let { o ->

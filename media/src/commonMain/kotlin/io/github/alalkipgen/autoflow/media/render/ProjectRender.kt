@@ -1,7 +1,9 @@
 package io.github.alalkipgen.autoflow.media.render
 
 import io.github.alalkipgen.autoflow.core.dubbing.DubMarks
+import io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs
 import io.github.alalkipgen.autoflow.core.lyrics.LyricLine
+import io.github.alalkipgen.autoflow.core.lyrics.LyricTranslations
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.Project
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
@@ -47,20 +49,25 @@ object ProjectRender {
         // P10-9 (D-120): the project's lyric style and place; the preview draws these same overlays.
         val style = project.settings.lyricStyle ?: CaptionStyle()
         val size = kotlin.math.round(lyricSizePx(output) * style.effectiveSizeFactor).toInt()
-        val lines = (fit ?: BurnFit.auto(output.width, output.height)).lines
+        // P10-11 (D-123): the captions' languages; two languages = room for each line's translation under it.
+        val langs = project.settings.captionLangs
+        val translated = LyricTranslations.map(project.lyricTranslations)
+        val lines = (fit ?: BurnFit.auto(output.width, output.height)).lines * (if (langs == CaptionLangs.BOTH) 2 else 1)
         val total = shots.sumOf { it.durationMs }
         val cues = when {
             font == null -> emptyList()
             !timings.isNullOrEmpty() -> timings.mapNotNull { line ->
                 val end = minOf(line.endMs, total)
-                if (line.text.isBlank() || line.startMs < 0 || end <= line.startMs) null else SrtCue(line.startMs, end, clean(line.text))
+                if (line.text.isBlank() || line.startMs < 0 || end <= line.startMs) null
+                    else SrtCue(line.startMs, end, LyricTranslations.caption(clean(line.text), langs, translated))
             }
             else -> {
                 var start = 0L
                 shots.mapNotNull { shot ->
                     val from = start
                     start += shot.durationMs
-                    if (shot.lyricsMy.isBlank()) null else SrtCue(from, from + shot.durationMs, clean(shot.lyricsMy))
+                    if (shot.lyricsMy.isBlank()) null
+                    else SrtCue(from, from + shot.durationMs, LyricTranslations.caption(clean(shot.lyricsMy), langs, translated))
                 }
             }
         }
