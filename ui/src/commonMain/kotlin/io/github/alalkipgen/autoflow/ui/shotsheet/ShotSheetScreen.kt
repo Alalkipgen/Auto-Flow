@@ -119,7 +119,7 @@ fun ShotSheetScreen(
     if (shotsState.projectName == null) { Box(Modifier.padding(screenPadding)) { NoProjectNote() }; return }
     val rows = shotsState.rows
     if (rows.isEmpty()) {
-        Column(Modifier.fillMaxWidth().paneScroll(rememberScrollState()).padding(screenPadding)) { NoStoryboardBox(onGoToInput) }
+        Column(Modifier.fillMaxWidth().paneScroll(rememberScrollState()).padding(screenPadding)) { NoStoryboardBox(onGoToInput) { storyboard.writeItMyself() } }
         return
     }
     val selected = shotsState.selected?.takeIf { n -> rows.any { it.number == n } } ?: rows.first().number
@@ -210,13 +210,13 @@ fun ShotSheetScreen(
                     ?.message(uiLanguage)?.let { SheetNotice(it) }
                 sbMessage?.let { SheetNotice(it) }
                 sbSnapped?.let { SnapDoneCallout(it) }
-                if (card != null) SheetStoryboard(card, storyboard, busy)
+                if (card != null) SheetStoryboard(card, sb, storyboard, busy)
                 else SheetNotice(tr(UiText.SHEET_NO_STORY_CARD))
             }
 
             StepCard(SheetStep.PROMPT, steps[1]) {
                 shotsState.actionError?.let { SheetNotice(it) }
-                if (detail != null) SheetPrompt(detail, shots) else AfText("…", muted = true)
+                if (detail != null) SheetPrompt(detail, shots, busy) { storyboard.englishPrompt(detail.number) } else AfText("…", muted = true)
             }
 
             StepCard(SheetStep.REFS, steps[2]) {

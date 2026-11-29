@@ -33,6 +33,10 @@ class ProjectRenderTest {
         ),
     )
 
+    /** P10-9 (D-120): a 9:16 lyric of [lines] lines sits above the apps' bottom 20 %. */
+    private fun tallBottom(lines: Int) = SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM,
+        RenderPresets.export(Ratio.R9_16), lines, 72, false)
+
     @Test
     fun shotsBecomeClipsInOrderWithPlaceholdersSongAndLyrics() {
         val g = ProjectRender.graph(project(), Quality.EXPORT, "source/song.mp3", { onDisk[it] }, font)
@@ -50,8 +54,8 @@ class ProjectRenderTest {
         assertEquals(RenderPresets.export(Ratio.R9_16), g.output)
         assertEquals(
             listOf(
-                Overlay("မိုးတွေရွာနေတယ်\nည", 0, 8_000, font, 72, anim = Anim.FADE),
-                Overlay("နောက်ဆုံး", 16_000, 21_000, font, 72, anim = Anim.FADE),
+                Overlay("မိုးတွေရွာနေတယ်\nည", 0, 8_000, font, 72, anim = Anim.FADE, centerY = tallBottom(2)),
+                Overlay("နောက်ဆုံး", 16_000, 21_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
             ),
             g.overlays,
         )
@@ -69,9 +73,9 @@ class ProjectRenderTest {
         val g = ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font, timings)
         assertEquals(
             listOf(
-                Overlay("မိုးတွေ", 1_200, 4_000, font, 72, anim = Anim.FADE),
-                Overlay("ည", 9_500, 15_000, font, 72, anim = Anim.FADE),
-                Overlay("နောက်ဆုံး", 19_000, 21_000, font, 72, anim = Anim.FADE),
+                Overlay("မိုးတွေ", 1_200, 4_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
+                Overlay("ည", 9_500, 15_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
+                Overlay("နောက်ဆုံး", 19_000, 21_000, font, 72, anim = Anim.FADE, centerY = tallBottom(1)),
             ),
             g.overlays,
             "per-line times replace per-shot lyrics; empty spans and lines after the end are dropped",
@@ -123,12 +127,190 @@ class ProjectRenderTest {
         assertEquals(40, ProjectRender.lineChars(RenderPresets.export(Ratio.R16_9)))
     }
 
-    @Test
-    fun wrapBreaksLongLinesAtSpacesOnly() {
-        assertEquals("one two\nthree four\nfive", ProjectRender.wrap("one two three four five", 10))
-        val burmese = "မိုးတွေရွာနေတယ်မိုးတွေရွာနေတယ်မိုးတွေရွာနေတယ်"
-        assertEquals(burmese, ProjectRender.wrap(burmese, 10), "no spaces → never split inside the text")
-        assertEquals("a\nb", ProjectRender.wrap(" a \n\n b ", 10))
-        assertEquals("", ProjectRender.wrap(" \n ", 10))
+    private fun lyricProject(ratio: Ratio, lyrics: String) = project(ratio).copy(shots = listOf(Shot(1, 0, 8_000, lyricsMy = lyrics, acceptedVideo = v1)))
+
+    /** Every part: at most [lines] lines, each within the frame's fitting length, inside [from, to), one after another. */
+    private fun assertFits(overlays: List<Overlay>, lines: Int, chars: Int, from: Long, to: Long) {
+        assertTrue(overlays.isNotEmpty())
+        overlays.forEach { o ->
+            val shown = o.text.split('\n')
+            assertTrue(shown.size <= lines, "more than $lines lines: ${o.text}")
+            shown.forEach { assertTrue(it.length <= chars, "line longer than $chars: $it") }
+            assertTrue(o.startMs >= from && o.endMs <= to && o.endMs > o.startMs, "outside its time: $o")
+            assertEquals(72, o.sizePx)
+            assertEquals(Anim.FADE, o.anim)
+        }
+        overlays.zipWithNext().forEach { (a, b) -> assertEquals(a.endMs, b.startMs, "parts follow one another") }
+        assertEquals(from, overlays.first().startMs)
+        assertEquals(to, overlays.last().endMs)
     }
+
+    @Test
+    fun fourLineShotLyricsNeverShowMoreLinesThanChosen() {
+        val lyrics = "the rain keeps falling on the empty street tonight\nand I keep walking where you used to wait for me\n" +
+            "every window holds a light that is not mine\nso I sing it to the night"
+        val chars = 22 // 1080 px wide at 72 px text: 1080 × 0.9 / (72 × 0.6)
+        listOf(1, 2).forEach { lines ->
+            val g = ProjectRender.graph(lyricProject(Ratio.R9_16, lyrics), Quality.EXPORT, null, { onDisk[it] }, font, fit = BurnFit(lines, BurnLength.SHORT))
+            assertFits(g.overlays, lines, chars, 0, 8_000)
+            assertEquals(lyrics.split(Regex("\\s+")), g.overlays.flatMap { it.text.split(Regex("\\s+")) }, "every word shown once, in order")
+        }
+        val auto = ProjectRender.graph(lyricProject(Ratio.R16_9, lyrics), Quality.EXPORT, null, { onDisk[it] }, font)
+        assertTrue(auto.overlays.all { !it.text.contains('\n') }, "landscape default: one line")
+        val long = ProjectRender.graph(lyricProject(Ratio.R16_9, lyrics), Quality.EXPORT, null, { onDisk[it] }, font,
+            fit = BurnFit(1, BurnLength.LONG), maxChars = 42)
+        assertTrue(long.overlays.size <= auto.overlays.size, "Long lines → no more parts")
+        assertTrue(long.overlays.any { it.text.length > 30 }, "Long = longer lines than Short")
+    }
+
+    @Test
+    fun burmeseWithoutSpacesBreaksOnlyBetweenSyllables() {
+        val burmese = "မိုးတွေရွာနေတယ်ညမှာတစ်ယောက်တည်းလမ်းလျှောက်နေတယ်မင်းကိုသတိရနေတယ်အမြဲတမ်း"
+        val g = ProjectRender.graph(lyricProject(Ratio.R9_16, burmese), Quality.EXPORT, null, { onDisk[it] }, font, fit = BurnFit(1, BurnLength.SHORT))
+        assertFits(g.overlays, 1, 22, 0, 8_000)
+        assertTrue(g.overlays.size > 1, "a long line is shown in parts")
+        assertEquals(burmese, g.overlays.joinToString("") { it.text.replace(" ", "") }, "nothing lost or repeated")
+        var at = 0
+        g.overlays.forEach { o ->
+            if (at > 0) assertTrue(CaptionChunks.isSyllableStart(burmese, at), "part starts mid-syllable at $at: ${o.text}")
+            at += o.text.length
+        }
+    }
+
+    @Test
+    fun syncedLinePartsStayInsideTheLinesTime() {
+        val line = "the rain keeps falling on the empty street tonight and I keep walking"
+        val g = ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font, listOf(LyricLine(line, 2_000, 7_000)),
+            fit = BurnFit(1, BurnLength.SHORT))
+        assertFits(g.overlays, 1, 22, 2_000, 7_000)
+    }
+
+    /** P10-9 (D-120): the project's lyric style reaches every overlay; lyrics stay inside the safe area. */
+    @Test
+    fun lyricStyleAndPositionStayInsideTheSafeArea() {
+        val styled = project().let { p ->
+            p.copy(settings = p.settings.copy(lyricStyle = io.github.alalkipgen.autoflow.core.recap.CaptionStyle(
+                size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, colour = "#FFE14D", box = true)))
+        }
+        val g = ProjectRender.graph(styled, Quality.EXPORT, null, { onDisk[it] }, font)
+        val base = ProjectRender.lyricSizePx(g.output)
+        assertTrue(g.overlays.isNotEmpty())
+        g.overlays.forEach { o ->
+            assertEquals("#FFE14D", o.color)
+            assertTrue(o.box)
+            assertEquals(kotlin.math.round(base * 1.2).toInt(), o.sizePx)
+            val bottom = o.centerY!! + o.text.lines().size * o.sizePx * SafeArea.LINE_HEIGHT / 2f / g.output.height
+            assertTrue(bottom <= 1f - SafeArea.TALL.bottom + 0.02f, "a 9:16 lyric stays above the apps' bottom 20 %")
+        }
+        val top = ProjectRender.graph(styled.copy(settings = styled.settings.copy(lyricPosition = io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP)),
+            Quality.EXPORT, null, { onDisk[it] }, font)
+        top.overlays.forEach { o -> assertTrue(o.centerY!! - o.sizePx * SafeArea.LINE_HEIGHT / 2f / top.output.height >= SafeArea.TALL.top - 0.01f) }
+        // Wide frames without a style render exactly as before: white, automatic outline, the renderer's bottom margin.
+        val wide = ProjectRender.graph(project(Ratio.R16_9), Quality.EXPORT, null, { onDisk[it] }, font)
+        wide.overlays.forEach { o -> assertEquals(null, o.centerY); assertEquals("#FFFFFF", o.color); assertEquals(false, o.box) }
+        assertEquals(0.5f, SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE, wide.output, 2, 40, false))
+    }
+
+    /**
+     * P10-10b (D-122): the song's fades and volume go to its audio chain; a section change dissolves for 0.5 s while
+     * every shot keeps its start (the shot before is held longer) and the video keeps its length.
+     */
+    @Test
+    fun songSoundAndSectionDissolveKeepTheTiming() {
+        val plain = ProjectRender.graph(project(), Quality.EXPORT, "source/song.mp3", { onDisk[it] }, font)
+        assertEquals(AudioTrack("source/song.mp3"), plain.audio)
+        assertTrue(plain.clips.all { it.transition == Transition.CUT })
+        val p = project().let { p ->
+            p.copy(settings = p.settings.copy(songFadeInMs = 2_000, songFadeOutMs = 3_000, songVolume = 0.5, sectionDissolve = true),
+                shots = p.shots.map { s -> s.copy(section = if (s.number == 1) io.github.alalkipgen.autoflow.core.model.Section.VERSE
+                    else io.github.alalkipgen.autoflow.core.model.Section.CHORUS) })
+        }
+        val g = ProjectRender.graph(p, Quality.EXPORT, "source/song.mp3", { onDisk[it] }, font)
+        assertEquals(AudioTrack("source/song.mp3", fadeInMs = 2_000, fadeOutMs = 3_000, volume = 0.5), g.audio)
+        assertEquals(listOf(8_500L, 8_000L, 5_000L), g.clips.map { it.durationMs }, "shot 1 is held 0.5 s into the dissolve")
+        assertEquals(listOf(Transition.CUT, Transition.CROSSFADE, Transition.CUT), g.clips.map { it.transition }, "only verse → chorus")
+        assertEquals(21_000, g.durationMs, "the video keeps its length")
+        assertEquals(plain.overlays.map { it.startMs }, g.overlays.map { it.startMs }, "the lyrics keep their times")
+        val env = RenderCompiler.Env(
+            resolve = { id -> onDisk[id]?.let { RenderCompiler.ClipMedia(it, hasAudio = true) } },
+            songPath = "source/song.mp3", assPath = "x.ass", fontsDir = ".cache/fonts", outputPath = "x.part.mp4", placeholderFont = font,
+        )
+        val ok = assertIs<RenderCompiler.Compiled.Ok>(RenderCompiler.compile(g, env))
+        assertEquals(21_000, ok.durationMs)
+        val filter = ok.args[ok.args.indexOf("-filter_complex") + 1]
+        assertTrue(",volume=0.5,afade=t=in:st=0.000:d=2.000,afade=t=out:st=18.000:d=3.000" in filter, filter)
+        assertTrue("xfade=transition=fade:duration=0.500:offset=8.000" in filter, filter)
+    }
+
+    /** P10-11 (D-123): captions in the original, both languages (the translation under each line) or the translation only. */
+    @Test
+    fun captionsShowTheChosenLanguages() {
+        val tr = listOf(io.github.alalkipgen.autoflow.core.lyrics.LyricTranslation("နောက်ဆုံး", "The last"))
+        fun texts(langs: io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs) = project().let { p ->
+            ProjectRender.graph(p.copy(lyricTranslations = tr, settings = p.settings.copy(captionLangs = langs)), Quality.EXPORT, null, { onDisk[it] }, font)
+        }.overlays.map { it.text }
+        assertTrue("နောက်ဆုံး" in texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.ORIGINAL))
+        assertTrue("နောက်ဆုံး\nThe last" in texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.BOTH), "${texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.BOTH)}")
+        val only = texts(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.TRANSLATION)
+        assertTrue("The last" in only && only.none { "နောက်ဆုံး" in it }, "$only")
+        assertTrue(only.any { "မိုးတွေရွာနေတယ်" in it }, "a line with no translation stays in its original")
+    }
+
+    /** P10-11b (D-124): the title and end cards over the first / last 3 s, 1.4× the lyrics, centred; none without a font. */
+    @Test
+    fun titleAndEndCardsShowAtTheStartAndTheEnd() {
+        val p = project().let { it.copy(settings = it.settings.copy(titleCard = "  Rain  ", endCard = "Thanks for watching")) }
+        val g = ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, font)
+        val size = kotlin.math.round(ProjectRender.lyricSizePx(g.output) * 1.4).toInt()
+        val title = g.overlays.single { it.text == "Rain" }
+        assertEquals(Triple(0L, 3_000L, size), Triple(title.startMs, title.endMs, title.sizePx))
+        assertEquals(0.5f, title.centerY)
+        val end = g.overlays.single { it.text.startsWith("Thanks") }
+        assertEquals(18_000L to 21_000L, end.startMs to end.endMs)
+        val middle = ProjectRender.graph(p.copy(settings = p.settings.copy(lyricPosition = io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE)),
+            Quality.EXPORT, null, { onDisk[it] }, font).overlays.single { it.text == "Rain" }
+        assertTrue(middle.centerY!! < 0.3f, "lyrics in the middle → the card goes to the top")
+        assertTrue(ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, null).overlays.isEmpty())
+        assertEquals(ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font).overlays.size + 2, g.overlays.size)
+    }
+
+    /** P10-11b (D-124): line karaoke — with synced timings the next line shows dimmed under the sung one; without, nothing changes. */
+    @Test
+    fun karaokeShowsTheNextLineDimmedBelow() {
+        val timings = listOf(LyricLine("one", 0, 2_000), LyricLine("two", 2_000, 4_000), LyricLine("three", 12_000, 14_000))
+        val p = project(Ratio.R16_9).let { it.copy(settings = it.settings.copy(karaoke = true)) }
+        val g = ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, font, timings)
+        val atStart = g.overlays.filter { it.startMs == 0L }
+        assertEquals(listOf("one", "two"), atStart.map { it.text })
+        assertEquals(listOf("#FFFFFF", "#8CFFFFFF"), atStart.map { it.color })
+        assertTrue(atStart[0].centerY!! < atStart[1].centerY!!, "the next line is below")
+        assertTrue(atStart[1].centerY!! + atStart[1].sizePx * SafeArea.LINE_HEIGHT / 2f / g.output.height <= 1f - SafeArea.OTHER.bottom + 0.01f)
+        assertEquals(listOf("two"), g.overlays.filter { it.startMs == 2_000L }.map { it.text }, "\"three\" is 8 s later: not shown early")
+        val off = ProjectRender.graph(p.copy(settings = p.settings.copy(karaoke = false)), Quality.EXPORT, null, { onDisk[it] }, font, timings)
+        assertEquals(3, off.overlays.size)
+        assertEquals(ProjectRender.graph(project(Ratio.R16_9), Quality.EXPORT, null, { onDisk[it] }, font).overlays,
+            ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, font).overlays, "without timings karaoke changes nothing")
+    }
+
+    /** P10-10 (D-121): the watermark is one IMAGE layer over the whole video, inside the 9:16 safe area at any corner. */
+    @Test
+    fun theWatermarkIsAnImageLayerInsideTheSafeArea() {
+        assertTrue(ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font).layers.isEmpty())
+        io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.entries.forEach { a ->
+            val marked = project().let { p -> p.copy(settings = p.settings.copy(mvWatermark =
+                io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-ab.png", a, 22))) }
+            val g = ProjectRender.graph(marked, Quality.EXPORT, null, { onDisk[it] }, font, markAspect = 0.5f)
+            val layer = g.layers.single()
+            assertEquals(io.github.alalkipgen.autoflow.core.recap.LayerType.IMAGE, layer.type)
+            assertEquals("library/watermark-ab.png", layer.params.image)
+            assertEquals(0L, layer.fromMs); assertNull(layer.toMs)
+            val (x, y, w, h) = layer.rect
+            assertEquals(0.22f, w, 0.001f)
+            assertEquals(0.22f * g.output.width * 0.5f / g.output.height, h, 0.001f)
+            assertTrue(x >= SafeArea.TALL.side - 0.001f || a == io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.CENTER, "$a x=$x")
+            assertTrue(x + w <= 1f - SafeArea.TALL.side + 0.001f, "$a right edge")
+            assertTrue(y >= SafeArea.TALL.top - 0.001f && y + h <= 1f - SafeArea.TALL.bottom + 0.001f, "$a y=$y h=$h")
+        }
+    }
+
 }

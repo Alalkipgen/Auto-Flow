@@ -8,6 +8,7 @@ import io.github.alalkipgen.autoflow.core.model.Project
 import io.github.alalkipgen.autoflow.core.prompt.CharacterBible
 import io.github.alalkipgen.autoflow.core.model.ProjectSettings
 import io.github.alalkipgen.autoflow.core.model.Ratio
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.core.model.StoryboardMode
 import io.github.alalkipgen.autoflow.core.workflow.Blocker
 import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
@@ -57,8 +58,8 @@ fun characterProblemText(line: String, language: UiLanguage): String {
     return line
 }
 
-private val CHAR_DUP_TOKEN = Regex("""(\{\{.+}}) is used by more than one character\.""")
-private val CHAR_NO_ENGLISH = Regex("""(\{\{.+}}) has no English description: shots that use it will not compile\.""")
+private val CHAR_DUP_TOKEN = Regex("""(\{\{.+\}\}) is used by more than one character\.""")
+private val CHAR_NO_ENGLISH = Regex("""(\{\{.+\}\}) has no English description: shots that use it will not compile\.""")
 
 /**
  * Input screen logic. Chips save at once; text fields save on [save] (the screen calls it when it closes and before
@@ -113,10 +114,15 @@ class InputModel(
     fun setSongStyle(text: String) = draft { it.copy(settings = it.settings.copy(songStyle = text)) }
     fun setVideoStyle(text: String) = draft { it.copy(settings = it.settings.copy(videoStyle = text)) }
     fun setMood(text: String) = draft { it.copy(settings = it.settings.copy(mood = text)) }
+    /** P10-7 (D-118): optional story idea and what to avoid, sent with the storyboard prompts. */
+    fun setMvIdea(text: String) = draft { it.copy(settings = it.settings.copy(mvIdea = text)) }
+    fun setAvoid(text: String) = draft { it.copy(settings = it.settings.copy(avoid = text)) }
 
     fun setRatio(ratio: Ratio) = chip { it.copy(ratio = ratio) }
     fun setClipMs(ms: Long) = chip { it.copy(clipMs = ms) }
     fun setMode(mode: StoryboardMode) = chip { it.copy(storyboardMode = mode) }
+    /** P10-1: the scene language of the next generate (the lyrics are never changed). */
+    fun setSceneLang(lang: SceneLang) = chip { it.copy(sceneLang = lang) }
     fun pickVideoStyle(style: String) = chip { it.copy(videoStyle = style) }
 
     /** Character Bible: a new row with a free token (CHAR1, CHAR2…) for the owner to rename. */
@@ -200,6 +206,15 @@ class InputModel(
         ) { report -> generateAll(report) }
     }
 
+    /** P10-4 "✎ Write it myself": saves, then makes empty shots with the lyrics attached (no AI); [onDone] after it. */
+    fun writeItMyself(onDone: () -> Unit): Boolean {
+        if (!save() || _state.value.blockers.any { it != Blocker.EMPTY_LYRICS }) return false
+        return jobs.run(WRITE_LABEL, onDone = {
+            _state.value = load().copy(message = null, notice = null)
+            if (it == StoryboardResult.Done) onDone()
+        }) { writeItMyself() }
+    }
+
     private fun chip(edit: (ProjectSettings) -> ProjectSettings) {
         draft { it.copy(settings = edit(it.settings)) }
         save()
@@ -243,6 +258,7 @@ class InputModel(
 
     companion object {
         const val GENERATE_LABEL = "Generating the storyboard"
+        const val WRITE_LABEL = "Making empty shots"
         const val PICK_SONG_TITLE = "Import song"
         const val NO_PICKER = "File picker not available on this platform yet"
         const val SONG_NO_LENGTH = "Song imported, but its length could not be read. Type the duration (m:ss)."

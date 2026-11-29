@@ -85,8 +85,11 @@ object SubtitleBurn {
 
     private fun px(height: Int, share: Double) = maxOf(12, (height * share).roundToInt())
 
-    /** The shown cues (split into parts of [maxLines]) with every line at most [fit] characters for [px] text. */
-    private fun parts(cues: List<SrtCue>, width: Int, px: Int, maxChars: Int, maxLines: Int): List<SrtCue> {
+    /**
+     * The shown cues (split into parts of [maxLines], each inside its cue's time) with every line at most the fitting
+     * characters for [px] text ([fitChars]); never broken inside a Burmese syllable. Music Video lyrics use it too (P10-3).
+     */
+    fun parts(cues: List<SrtCue>, width: Int, px: Int, maxChars: Int, maxLines: Int): List<SrtCue> {
         val fit = fit(width, px, maxChars)
         val shown = cues.filter { it.text.isNotBlank() && it.endMs > it.startMs }
         val parts = if (maxLines > 0) CaptionChunks.split(shown, fit, maxLines).filter { it.text.isNotBlank() && it.endMs > it.startMs } else shown

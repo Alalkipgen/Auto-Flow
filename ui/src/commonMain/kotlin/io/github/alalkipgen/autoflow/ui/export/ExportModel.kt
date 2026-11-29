@@ -19,7 +19,11 @@ import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
 import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.media.render.BatteryReader
+import io.github.alalkipgen.autoflow.media.render.BurnFit
+import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.ProjectRender
+import io.github.alalkipgen.autoflow.media.render.RenderPresets
+import io.github.alalkipgen.autoflow.ui.subtitles.maxChars
 import io.github.alalkipgen.autoflow.media.render.Quality
 import io.github.alalkipgen.autoflow.media.render.RenderJob
 import io.github.alalkipgen.autoflow.media.render.RenderGraph
@@ -39,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -110,6 +115,13 @@ data class RecapExport(
 )
 
 /** F-6: the Music Video preview — the render graph, the accepted videos by artifact (absolute) and the song file. */
+/** P10-10b (D-122): the longest song fade offered (the render also keeps each fade within half the video). */
+const val MAX_FADE_MS = 5_000
+
+/** P10-10 (D-121): the Music Video watermark / Brand Kit cards' last answers, for project [dir]. */
+data class MvBrandUi(val dir: String? = null, val markNotice: UiNotice? = null, val markOk: Boolean = false,
+    val kitNotice: UiNotice? = null, val kitOk: Boolean = false)
+
 internal data class MusicPreview(val graph: RenderGraph, val files: Map<ArtifactId, String>, val song: String?)
 
 /** What the Export screen shows (PLAN Q-09 c). [unavailable] = this app cannot render here (no render queue). */
@@ -171,7 +183,12 @@ class ExportModel(
     private val clipboard: io.github.alalkipgen.autoflow.platform.Clipboard? = null,
     private val builtInFonts: io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts? = null,
     frames: RecapFrames? = null,
-) {
+    private val config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig(),
+    /** P10-10 (D-121): the Brand Kits, the image picker and the UI language for the watermark and Brand Kit cards. */
+    private val library: io.github.alalkipgen.autoflow.ui.library.LibraryModel? = null,
+    private val picker: io.github.alalkipgen.autoflow.platform.FilePicker? = null,
+    private val uiLanguage: () -> io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH },
+) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor {
     /** The recap job and its Exact frames (D-42), the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
 
@@ -438,6 +455,7 @@ class ExportModel(
             outputName = joinPath(EXPORTS_DIR, name),
             title = "${open.project.name} · ${label(quality)}",
             timings = timings(),
+            fit = lyricFit(), maxChars = lyricFit().maxChars(config.subtitles), markAspect = markAspect(open),
         )
         val timeline = CoreJson.encodeToJsonElement(RenderGraph.serializer(), job.graph)
         (session.save(open.project.copy(timeline = timeline)) as? CoreResult.Err)?.let { return say(it.error.message) }
@@ -502,9 +520,94 @@ class ExportModel(
         if (isRecap(open.project)) return null
         val files = mutableMapOf<ArtifactId, String>()
         val graph = ProjectRender.graph(open.project, Quality.PREVIEW, session.songPath(),
-            { id -> videoFile(open, id)?.let { joinPath(open.dir, it) }?.also { files[id] = it } }, frames.font()?.family, timings())
+            { id -> videoFile(open, id)?.let { joinPath(open.dir, it) }?.also { files[id] = it } }, frames.font()?.family, timings(),
+            lyricFit(), lyricFit().maxChars(config.subtitles), markAspect(open))
         return MusicPreview(graph, files, session.songPath()?.takeIf { fs.exists(it) })
     }
+
+    /**
+     * P10-3: the Music Video lyric fit saved in the project settings — lines on screen (0 = [BurnFit.auto] for the
+     * ratio: landscape 1, else 2) and line length. Preview and Export use the same fit.
+     */
+    fun lyricFit(): BurnFit {
+        val s = session.open?.project?.settings ?: return BurnFit(2, BurnLength.SHORT)
+        val length = if (s.lyricLength == BurnLength.LONG.name) BurnLength.LONG else BurnLength.SHORT
+        if (s.lyricLines in 1..2) return BurnFit(s.lyricLines, length)
+        val out = RenderPresets.export(s.ratio)
+        return BurnFit.auto(out.width, out.height).copy(length = length)
+    }
+
+    /** Saves [fit] as the project's Music Video lyric fit (P10-3). */
+    fun setLyricFit(fit: BurnFit) {
+        val open = session.open ?: return
+        val settings = open.project.settings.copy(lyricLines = fit.lines.coerceIn(1, 2), lyricLength = fit.length.name)
+        if (settings == open.project.settings) return
+        (session.save(open.project.copy(settings = settings)) as? CoreResult.Err)?.let { say(it.error.message) }
+    }
+
+    private val _lyricLook = MutableStateFlow(0)
+    /** P10-9: counts lyric style / position changes, so Style & Preview redraws with the saved look. */
+    val lyricLook: StateFlow<Int> = _lyricLook.asStateFlow()
+
+    /** P10-9 (D-120): the Music Video lyric style saved in the project (white with an outline until chosen). */
+    override fun currentStyle(): io.github.alalkipgen.autoflow.core.recap.CaptionStyle =
+        session.open?.project?.settings?.lyricStyle ?: io.github.alalkipgen.autoflow.core.recap.CaptionStyle()
+
+    override fun setCaptionStyle(f: (io.github.alalkipgen.autoflow.core.recap.CaptionStyle) -> io.github.alalkipgen.autoflow.core.recap.CaptionStyle) =
+        saveSettings { it.copy(lyricStyle = f(currentStyle())) }
+
+    fun lyricPosition(): io.github.alalkipgen.autoflow.core.model.LyricPosition =
+        session.open?.project?.settings?.lyricPosition ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM
+
+    /** P10-9: Bottom / Middle / Top — always inside the safe area. */
+    fun setLyricPosition(position: io.github.alalkipgen.autoflow.core.model.LyricPosition) = saveSettings { it.copy(lyricPosition = position) }
+
+    /** P10-10b (D-122): the song's fade in / out, volume and the section dissolve, saved in the project. */
+    fun songSound(): io.github.alalkipgen.autoflow.core.model.ProjectSettings =
+        session.open?.project?.settings ?: io.github.alalkipgen.autoflow.core.model.ProjectSettings()
+    fun setSongFadeIn(ms: Int) = saveSettings { it.copy(songFadeInMs = ms.coerceIn(0, MAX_FADE_MS)) }
+    fun setSongFadeOut(ms: Int) = saveSettings { it.copy(songFadeOutMs = ms.coerceIn(0, MAX_FADE_MS)) }
+    fun setSongVolume(volume: Double) = saveSettings { it.copy(songVolume = volume.coerceIn(0.0, 2.0)) }
+    fun setSectionDissolve(on: Boolean) = saveSettings { it.copy(sectionDissolve = on) }
+
+    /** P10-11b (D-124): the title / end card's text (trimmed; "" = none) and line karaoke, saved in the project. */
+    fun setCards(title: String, end: String) = saveSettings { it.copy(titleCard = title.trim(), endCard = end.trim()) }
+    fun setKaraoke(on: Boolean) = saveSettings { it.copy(karaoke = on) }
+
+    private fun saveSettings(f: (io.github.alalkipgen.autoflow.core.model.ProjectSettings) -> io.github.alalkipgen.autoflow.core.model.ProjectSettings) {
+        val open = session.open ?: return
+        val settings = f(open.project.settings)
+        if (settings == open.project.settings) return
+        (session.save(open.project.copy(settings = settings)) as? CoreResult.Err)?.let { say(it.error.message); return }
+        _lyricLook.value++
+    }
+
+    // ── P10-10 (D-121): watermark and Brand Kit, the Dubbing cards' actions saved in `settings.mvWatermark` ──────
+
+    private val _brand = MutableStateFlow(MvBrandUi())
+    /** What the watermark / Brand Kit cards last answered, for the open project. */
+    val brand: StateFlow<MvBrandUi> = _brand.asStateFlow()
+    override val brandSession: ProjectSession get() = session
+    override val brandFs: FileSystem get() = fs
+    override val brandLibrary get() = library
+    override val brandPicker get() = picker
+    override val brandScope: CoroutineScope get() = scope
+    override fun brandLanguage() = uiLanguage()
+    override fun watermark(open: OpenProject?): io.github.alalkipgen.autoflow.core.model.DubWatermark? = open?.project?.settings?.mvWatermark
+    override fun writeMark(f: (io.github.alalkipgen.autoflow.core.model.DubWatermark?) -> io.github.alalkipgen.autoflow.core.model.DubWatermark?) =
+        saveSettings { it.copy(mvWatermark = f(it.mvWatermark)) }
+    override fun brandStyle(open: OpenProject) = open.project.settings.lyricStyle ?: io.github.alalkipgen.autoflow.core.recap.CaptionStyle()
+    override fun writeKitStyle(style: io.github.alalkipgen.autoflow.core.recap.CaptionStyle?, mark: io.github.alalkipgen.autoflow.core.model.DubWatermark?) =
+        saveSettings { it.copy(lyricStyle = style ?: it.lyricStyle, mvWatermark = mark ?: it.mvWatermark) }
+    override fun markSaid(dir: String, notice: UiNotice?, ok: Boolean) =
+        _brand.update { (if (it.dir == dir) it else MvBrandUi(dir)).copy(markNotice = notice, markOk = ok) }
+    override fun kitSaid(dir: String, notice: UiNotice?, ok: Boolean) =
+        _brand.update { (if (it.dir == dir) it else MvBrandUi(dir)).copy(kitNotice = notice, kitOk = ok) }
+
+    /** The watermark image's height / width (1 until it can be read), so preview and export place it the same. */
+    private fun markAspect(open: OpenProject): Float = watermarkBytes(open)?.let { b ->
+        runCatching { io.github.alalkipgen.autoflow.ui.components.decodeImage(b) }.getOrNull()?.takeIf { it.width > 0 }?.let { it.height.toFloat() / it.width }
+    } ?: 1f
 
     /** The saved line timings when they still match the lyrics, else null (per-shot lyrics). */
     private fun timings(): List<LyricLine>? =

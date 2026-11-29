@@ -598,14 +598,14 @@ private fun V2ProjectScreen(screen: String, windowWidthDp: Float,
         MV_PREVIEW -> {
             val model = koinInject<io.github.alalkipgen.autoflow.ui.export.ExportModel>()
             Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()).padding(screenPadding).testTag("mv-preview-page")) {
-                io.github.alalkipgen.autoflow.ui.export.MusicVideoPreview(model, io.github.alalkipgen.autoflow.ui.subtitles.moviePlayer(model.previewVlcDir()))
+                io.github.alalkipgen.autoflow.ui.export.MusicVideoPreview(model, koinInject<io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel>(), io.github.alalkipgen.autoflow.ui.subtitles.moviePlayer(model.previewVlcDir()))
             }
         }
         "Export" -> {
             val model = koinInject<io.github.alalkipgen.autoflow.ui.export.ExportModel>()
             // Group 3 H (🆕-4): the glass Export cards over a sticky Preview 540p / Export 1080p bar.
             io.github.alalkipgen.autoflow.ui.export.MusicVideoExportScreen(model, livePreview = {
-                io.github.alalkipgen.autoflow.ui.export.MusicVideoPreview(model, io.github.alalkipgen.autoflow.ui.subtitles.moviePlayer(model.previewVlcDir()))
+                io.github.alalkipgen.autoflow.ui.export.MusicVideoPreview(model, koinInject<io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel>(), io.github.alalkipgen.autoflow.ui.subtitles.moviePlayer(model.previewVlcDir()))
             })
         }
         else -> ScreenPlaceholder(screen)

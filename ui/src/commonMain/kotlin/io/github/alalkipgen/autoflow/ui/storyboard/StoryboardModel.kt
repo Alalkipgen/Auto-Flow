@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.storyboard
 
+import io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage
+import io.github.alalkipgen.autoflow.core.model.SceneLang
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.Project
@@ -28,6 +30,8 @@ data class StoryCard(
     val stale: Boolean,
     /** The shot already has a prompt, reference image or video that a new spec would make stale. */
     val hasDownstream: Boolean,
+    /** P10-8 (D-119): the most similar other shot ([io.github.alalkipgen.autoflow.core.workflow.RepeatCheck]), a warning only. */
+    val similarTo: Int? = null,
 )
 
 data class StoryVersion(val id: ArtifactId, val label: String, val current: Boolean)
@@ -38,6 +42,19 @@ data class StoryboardUiState(
     val versions: List<StoryVersion> = emptyList(),
     /** "Snap cuts to beat" (D-32). */
     val snapToBeat: Boolean = false,
+    /** P10-2 (D-114): the project's scene language (Burmese / English / Both) and the lyrics' own language (shown first). */
+    val sceneLang: SceneLang = SceneLang.BURMESE,
+    val lyricsLang: SceneLang = SceneLang.BURMESE,
+    /** Shots per shown language with no scene yet ("✨ Add … scenes"). */
+    val missingScenes: Map<SceneLang, Int> = emptyMap(),
+    /** P10-5 (D-116): the lyrics changed since this version was made ("Lyrics changed" banner), or null. */
+    val lyricsStale: LyricsStale? = null,
+    /** P10-6 (D-117): the current version's cuts are estimated, not on synced lyric lines. */
+    val timingEstimated: Boolean = false,
+    /** P10-7 (D-118): the story outline from the analysis, one line per section (empty = none). */
+    val outline: List<String> = emptyList(),
+    /** P10-4: shots with no English fields yet ("✨ English prompts"). */
+    val missingEnglish: Int = 0,
 ) {
     val approvedCount: Int get() = cards.count { it.approved }
 }
@@ -80,6 +97,8 @@ class StoryboardModel(
 
     fun approve(number: Int, approved: Boolean = true) = quick { service.approve(number, approved) }
     fun approveAll() = quick { service.approveAll() }
+    /** P10-4 "✎ Write it myself": empty shots with their lyrics, no AI (a new version when one exists). */
+    fun writeItMyself() = quick { service.writeItMyself() }
     fun switchVersion(id: ArtifactId) = quick { service.switchVersion(id) }
 
     /**
@@ -120,6 +139,50 @@ class StoryboardModel(
         if (next == spec) StoryboardResult.Done else service.editSpec(number, next)
     }
 
+    /** P10-2 Shot sheet display toggle MY / EN / Both (no AI, nothing saved): which scenes a Both project shows. */
+    val sceneView = MutableStateFlow(SceneLang.BOTH)
+
+    /** P10-2 "✨ Re-sync": the out-of-date scene of shot [number] written again from the other one (one request). */
+    fun resync(number: Int): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Re-syncing shot #${number.toString().padStart(2, '0')}", UiNotice(UiText.SCENE_RESYNCING, "n" to number)) { resyncScene(number) }
+    }
+
+    /**
+     * P10-5 (D-116) "Captions only" ([rewrite] empty, no AI) / "✨ Rewrite affected shots" ([rewrite] = the shots to
+     * write again, one request): a new version for the changed lyrics; the current one stays in the list.
+     */
+    fun applyLyrics(rewrite: Set<Int> = emptySet()): Boolean {
+        say(null)
+        val open = session.open ?: return false
+        if (rewrite.isEmpty()) return jobs.run("Updating the captions", notice = UiNotice(UiText.LYRICS_UPDATING)) { applyLyricsChange() }
+        return jobs.runGemini(open, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET, "Rewriting ${rewrite.size} shots",
+            UiNotice(UiText.LYRICS_REWRITING, "n" to rewrite.size)) { applyLyricsChange(rewrite) }
+    }
+
+    /** P10-4 "✨ English prompt" (D-115): shot [number], or every shot without English fields (null); one request. */
+    fun englishPrompt(number: Int? = null): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Writing English prompts", UiNotice(UiText.WRITING_ENGLISH)) { englishPrompt(number?.let { listOf(it) }) }
+    }
+
+    /** P10-4 "✨ Translate": the missing scene of shot [number] written from the other one (one request). */
+    fun translate(number: Int): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Translating shot #${number.toString().padStart(2, '0')}", UiNotice(UiText.SCENE_TRANSLATING, "n" to number)) { translateScene(number) }
+    }
+
+    /** P10-2 "✨ Add … scenes": every empty scene of the shown languages, one request per language. */
+    fun addScenes(): Boolean {
+        say(null)
+        val setting = current().sceneLang
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            "Adding scenes", UiNotice(UiText.SCENE_ADDING)) { addScenes(setting) }
+    }
+
     /** ↻ ပြန်ထုတ်မယ်: one AI request for shot [number]; [keepScene] keeps the Burmese scene. */
     fun regenerate(number: Int, keepScene: Boolean): Boolean {
         say(null)
@@ -132,6 +195,16 @@ class StoryboardModel(
         say(null)
         return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
             InputModel.GENERATE_LABEL, UiNotice(UiText.GENERATING_STORYBOARD)) { report -> generateAll(report) }
+    }
+
+    /** P10-7: save the edited outline (no AI). */
+    fun editOutline(lines: List<String>) = quick { service.editOutline(lines) }
+
+    /** P10-7 "Write shots from the outline": a new version from the saved analysis; one AI request. */
+    fun writeFromOutline(): Boolean {
+        say(null)
+        return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
+            InputModel.GENERATE_LABEL, UiNotice(UiText.GENERATING_STORYBOARD)) { report -> writeFromOutline(report) }
     }
 
     private fun quick(action: () -> StoryboardResult): Boolean {
@@ -163,8 +236,13 @@ class StoryboardModel(
                 hasDownstream = hasDownstream(shot),
             )
         }
+        val similar = io.github.alalkipgen.autoflow.core.workflow.RepeatCheck.similar(cards.mapNotNull { c -> c.spec?.let { c.number to it } }.toMap())
         val versions = p.storyboards.mapIndexed { i, id -> StoryVersion(id, "v${i + 1}", id == p.currentStoryboard) }
-        return StoryboardUiState(p.name, cards, versions, snapToBeat = p.settings.snapToBeat)
+        val lyrics = session.readLyrics()
+        val scene = LyricsLanguage.sceneLang(p.settings.sceneLang, p.currentStoryboard != null, lyrics)
+        return StoryboardUiState(p.name, cards.map { it.copy(similarTo = similar[it.number]) }, versions, snapToBeat = p.settings.snapToBeat, sceneLang = scene,
+            lyricsLang = LyricsLanguage.detect(lyrics), missingScenes = service.missingScenes(scene), missingEnglish = service.missingEnglish(), lyricsStale = service.lyricsChange(),
+            timingEstimated = service.timingEstimated(), outline = service.outline())
     }
 
     companion object {

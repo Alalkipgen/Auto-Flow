@@ -62,6 +62,13 @@ class WorkflowRulesTest {
         assertTrue(Stale.spec(project(fullShot, storyboard = sb2), fullShot, lookup))
     }
 
+    /** P10-5 (D-116): a version made for a lyric change carries the earlier version's specs — they stay fresh. */
+    @Test
+    fun aVersionThatCarriesTheEarlierOneKeepsItsSpecsFresh() {
+        record(sb2, Inputs.CARRIES to sb1.value)
+        assertFalse(Stale.spec(project(fullShot, storyboard = sb2), fullShot, lookup))
+    }
+
     @Test
     fun specOrGlobalStyleChangeMakesPromptStale() {
         record(sp2, Inputs.STORYBOARD to sb1.value)
@@ -78,6 +85,18 @@ class WorkflowRulesTest {
         val newRef = fullShot.copy(chosenRef = otherRef)
         assertFalse(Stale.ref(newRef, lookup))
         assertTrue(Stale.video(newRef, lookup))
+    }
+
+    /** P10-2 (D-114): specs made by scene-text-only changes (`sceneOf` chain) keep the prompt fresh; another spec does not. */
+    @Test
+    fun sceneTextOnlySpecsKeepThePromptFresh() {
+        val sp3 = ArtifactId("sp_333333333335")
+        record(sp2, Inputs.STORYBOARD to sb1.value, Inputs.SCENE_OF to sp.value)
+        record(sp3, Inputs.STORYBOARD to sb1.value, Inputs.SCENE_OF to sp2.value)
+        assertFalse(Stale.prompt(project(fullShot), fullShot.copy(spec = sp2), lookup))
+        assertFalse(Stale.prompt(project(fullShot), fullShot.copy(spec = sp3), lookup), "a chain of scene changes")
+        val other = ArtifactId("sp_333333333336").also { record(it, Inputs.STORYBOARD to sb1.value) }
+        assertTrue(Stale.prompt(project(fullShot), fullShot.copy(spec = other), lookup))
     }
 
     @Test

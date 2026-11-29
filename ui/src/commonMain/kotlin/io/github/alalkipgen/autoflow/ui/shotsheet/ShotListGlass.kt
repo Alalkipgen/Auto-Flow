@@ -40,6 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.alalkipgen.autoflow.core.model.SceneLang
+import io.github.alalkipgen.autoflow.ui.components.AfTextField
+import io.github.alalkipgen.autoflow.ui.components.GlassCollapsible
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.BesideOrUnder
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
@@ -49,6 +52,7 @@ import io.github.alalkipgen.autoflow.ui.components.GlassButton
 import io.github.alalkipgen.autoflow.ui.components.GlassDialog
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
+import io.github.alalkipgen.autoflow.ui.components.GlassSwitchRow
 import io.github.alalkipgen.autoflow.ui.components.GlassFact
 import io.github.alalkipgen.autoflow.ui.components.GlassIconButton
 import io.github.alalkipgen.autoflow.ui.components.GlassProgress
@@ -152,9 +156,14 @@ internal fun FilterEmptyBox() = DashedNote(AfIcons.Duotone.Funnel, AutoFlowColor
 
 /** No storyboard yet (sample 06): the Duotone film slate, STORYBOARD_EMPTY and the primary Go to Input (pencil-simple-line). */
 @Composable
-internal fun NoStoryboardBox(onGoToInput: () -> Unit) =
+internal fun NoStoryboardBox(onGoToInput: () -> Unit, onWrite: (() -> Unit)? = null) =
     DashedNote(AfIcons.Duotone.Film, AutoFlowColors.Purple, tr(UiText.STORYBOARD_EMPTY), "shot-sheet-empty") {
-        GlassButton(tr(UiText.GO_INPUT), onGoToInput, kind = ButtonKind.Primary, icon = AfIcons.Regular.PencilLine)
+        WrapRow {
+            GlassButton(tr(UiText.GO_INPUT), onGoToInput, kind = ButtonKind.Primary, icon = AfIcons.Regular.PencilLine)
+            // P10-4 (D-115): empty shots with the lyrics attached, no AI.
+            onWrite?.let { GlassButton(My.breakSyllables(tr(UiText.WRITE_MYSELF)), it, Modifier.testTag("shot-sheet-write-myself"),
+                icon = AfIcons.Regular.NotePencil) }
+        }
     }
 
 /** No project open (as Input, sample 02): the Duotone folder and OPEN_PROJECT_FIRST. */
@@ -208,6 +217,7 @@ internal fun AllShotsRow(open: Boolean, onToggle: () -> Unit, content: @Composab
 @Composable
 internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
     var confirming by remember { mutableStateOf(false) }
+    var fromOutline by remember { mutableStateOf(false) }
     InnerGlassCard(null, null, Modifier.testTag("all-shots-storyboard")) {
         BesideOrUnder(
             lead = { SoftTile(AfIcons.Fill.Film, AutoFlowColors.Purple, size = 26.dp) },
@@ -227,9 +237,20 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         WrapRow {
             GlassButton(My.breakSyllables(tr(UiText.APPROVE_ALL)), { model.approveAll() }, kind = ButtonKind.Primary,
                 enabled = !busy && state.approvedCount < state.cards.size, icon = AfIcons.Regular.Checks, small = true)
-            GlassButton(My.breakSyllables(tr(UiText.REGENERATE_ALL)), { confirming = true }, enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
+            GlassButton(My.breakSyllables(tr(UiText.REGENERATE_ALL)), { fromOutline = false; confirming = true }, enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
         }
         SnapSwitch(state.snapToBeat) { if (!busy) model.setSnapToBeat(it) }
+        if (state.timingEstimated) GlassCallout(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.TIMING_ESTIMATED)), AutoFlowColors.Muted,
+            Modifier.testTag("timing-estimated"))
+        state.lyricsStale?.let { LyricsChangedCard(it, model, busy, onNewVersion = { fromOutline = false; confirming = true }) }
+        if (state.cards.isNotEmpty()) OutlineBox(state, model, busy, onWrite = { fromOutline = true; confirming = true })
+        AddScenesCard(state, model, busy)
+        // P10-4 (D-115): shots written by hand get their English fields on press, all in one request.
+        if (state.missingEnglish > 0) {
+            GlassButton(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_ALL, "n" to state.missingEnglish)), { model.englishPrompt() },
+                Modifier.testTag("sheet-english-all"), enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
+            AfText(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_HINT)), color = AutoFlowColors.Muted, type = AfType.Caption)
+        }
         val snapped by model.snapped.collectAsState()
         snapped?.let { SnapDoneCallout(it) }
     }
@@ -237,7 +258,103 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         val downstream = state.cards.count { it.hasDownstream }
         val text = tr(UiText.STORYBOARD_REGENERATE_HINT, "version" to (state.versions.firstOrNull { it.current }?.label ?: tr(UiText.CURRENT_VERSION))) +
             if (downstream > 0) tr(UiText.STORYBOARD_DOWNSTREAM, "n" to downstream) else "."
-        RegenerateAllDialog(text, onBack = { confirming = false }, onConfirm = { confirming = false; model.regenerateAll() })
+        RegenerateAllDialog(text, onBack = { confirming = false }, onConfirm = {
+            confirming = false
+            if (fromOutline) model.writeFromOutline() else model.regenerateAll()
+        })
+    }
+}
+
+/**
+ * P10-7 (D-118): the story outline (one line per section) in a collapsed box — edited as text and saved without AI;
+ * "Write shots from the outline" makes a new version from it (the Regenerate all question first), with no new analysis.
+ */
+@Composable
+private fun OutlineBox(state: StoryboardUiState, model: StoryboardModel, busy: Boolean, onWrite: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var draft by remember(state.outline) { mutableStateOf(state.outline.joinToString("\n")) }
+    GlassCollapsible(tr(UiText.STORY_OUTLINE), open, { open = !open }, Modifier.testTag("sheet-outline")) {
+        if (state.outline.isEmpty()) {
+            AfText(My.breakSyllables(tr(UiText.STORY_OUTLINE_EMPTY)), Modifier.testTag("sheet-outline-empty"), color = AutoFlowColors.Muted,
+                type = AfType.Caption)
+        } else {
+            AfText(My.breakSyllables(tr(UiText.STORY_OUTLINE_HINT)), color = AutoFlowColors.Muted, type = AfType.Caption)
+            AfTextField(draft, { draft = it }, tr(UiText.STORY_OUTLINE), Modifier.fillMaxWidth().testTag("sheet-outline-text"),
+                lines = maxOf(3, state.outline.size), mono = false, enabled = !busy, glass = true, showPlaceholder = false)
+            val lines = draft.lines()
+            val changed = lines.map { it.trim() }.filter { it.isNotEmpty() } != state.outline
+            WrapRow {
+                GlassButton(My.breakSyllables(tr(UiText.SAVE)), { model.editOutline(lines) }, Modifier.testTag("sheet-outline-save"),
+                    enabled = !busy && changed, small = true)
+                GlassButton(My.breakSyllables(tr(UiText.STORY_OUTLINE_WRITE)), { if (!changed || model.editOutline(lines)) onWrite() },
+                    Modifier.testTag("sheet-outline-write"), ButtonKind.Primary, enabled = !busy && lines.any { it.isNotBlank() },
+                    icon = AfIcons.Regular.MagicWand, small = true)
+            }
+        }
+    }
+}
+
+/**
+ * P10-5 (D-116): "Lyrics changed — n lines, m shots affected" with Captions only (no AI) · ✨ Rewrite affected shots (asks
+ * first: approved / hand-edited shots are kept unless picked) · New version (the Regenerate all question). Nothing runs
+ * on its own.
+ */
+@Composable
+private fun LyricsChangedCard(stale: io.github.alalkipgen.autoflow.ui.storyboard.LyricsStale, model: StoryboardModel, busy: Boolean,
+    onNewVersion: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.LYRICS_CHANGED, "lines" to stale.lines, "shots" to stale.affected.size)),
+        AutoFlowColors.Stale, Modifier.testTag("lyrics-changed"))
+    WrapRow {
+        GlassButton(My.breakSyllables(tr(UiText.LYRICS_CAPTIONS_ONLY)), { model.applyLyrics() }, Modifier.testTag("lyrics-captions-only"),
+            enabled = !busy, small = true)
+        GlassButton(My.breakSyllables(tr(UiText.LYRICS_REWRITE)), { asking = true }, Modifier.testTag("lyrics-rewrite"),
+            enabled = !busy && stale.affected.isNotEmpty(), icon = AfIcons.Regular.MagicWand, small = true)
+        GlassButton(My.breakSyllables(tr(UiText.LYRICS_NEW_VERSION)), onNewVersion, Modifier.testTag("lyrics-new-version"),
+            enabled = !busy, icon = AfIcons.Regular.Redo, small = true)
+    }
+    if (asking && !busy) {
+        var picked by remember(stale) { mutableStateOf(emptySet<Int>()) }
+        val rewrite = stale.affected.filter { it !in stale.kept || it in picked }.toSet()
+        val back = { asking = false }
+        GlassDialog(back, AfIcons.Fill.MagicWand, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.LYRICS_REWRITE_TITLE, "n" to rewrite.size)),
+            Modifier.testTag("confirm-lyrics-rewrite")) {
+            AfText(My.breakSyllables(tr(UiText.LYRICS_REWRITE_HINT)))
+            stale.kept.forEach { n ->
+                GlassSwitchRow(My.breakSyllables(tr(UiText.LYRICS_REWRITE_SHOT, "n" to n)), n in picked,
+                    { picked = if (it) picked + n else picked - n }, Modifier.testTag("lyrics-rewrite-shot-$n"))
+            }
+            GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), back, tag = "confirm-lyrics-rewrite-back"),
+                GlassDialogAction(My.breakSyllables(tr(UiText.LYRICS_REWRITE)), { asking = false; model.applyLyrics(rewrite) },
+                    ButtonKind.Primary, AfIcons.Regular.MagicWand, tag = "confirm-lyrics-rewrite-ok"))
+        }
+    }
+}
+
+/**
+ * P10-2 "✨ Add … scenes" (D-114): the project shows a language some shots have no scene in yet (one language → Both, or
+ * Burmese ↔ English). A confirm card with the shot count and one AI request per language; Add writes the scene texts only,
+ * Not now hides it until the missing set changes. Nothing runs before Add.
+ */
+@Composable
+private fun AddScenesCard(state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
+    val missing = state.missingScenes.filterValues { it > 0 }
+    var hidden by remember { mutableStateOf<Map<SceneLang, Int>?>(null) }
+    if (missing.isEmpty() || hidden == missing) return
+    val english = tr(UiText.SCENE_LANG_ENGLISH)
+    val burmese = tr(UiText.SCENE_LANG_BURMESE)
+    val lang = missing.keys.joinToString(" + ") { if (it == SceneLang.ENGLISH) english else burmese }
+    QuoteBox(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).testTag("sheet-add-scenes")) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AfText(My.breakSyllables(tr(UiText.SCENE_ADD_TITLE, "lang" to lang)), weight = FontWeight.Bold)
+            AfText(My.breakSyllables(tr(UiText.SCENE_ADD_HINT, "shots" to missing.values.max(), "requests" to missing.size)),
+                color = AutoFlowColors.Muted, type = AfType.Caption)
+            WrapRow {
+                GlassButton(My.breakSyllables(tr(UiText.SCENE_ADD)), { model.addScenes() }, Modifier.testTag("sheet-add-scenes-ok"),
+                    ButtonKind.Primary, enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
+                GlassButton(My.breakSyllables(tr(UiText.SCENE_NOT_NOW)), { hidden = missing }, Modifier.testTag("sheet-add-scenes-later"), small = true)
+            }
+        }
     }
 }
 

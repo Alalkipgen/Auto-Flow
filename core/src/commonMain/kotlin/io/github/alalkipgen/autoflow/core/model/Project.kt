@@ -43,6 +43,10 @@ data class Project(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val dubbing: DubbingTool? = null,
+    /** P10-11 (D-123): the lyric lines' Burmese for the captions, by original line; never written while empty. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricTranslations: List<io.github.alalkipgen.autoflow.core.lyrics.LyricTranslation> = emptyList(),
 ) {
     companion object {
         const val SCHEMA_VERSION = 2
@@ -67,7 +71,104 @@ data class ProjectSettings(
     val imageModel: String = "ref:models.image.default",
     /** Storyboard "Snap cuts to beat" (Q-12, D-32): cuts move onto the nearest beat within ±250 ms. */
     val snapToBeat: Boolean = false,
+    /**
+     * Music Video lyric fit (P10-3): lines on screen 1 / 2, 0 = automatic by the frame (landscape 1, else 2). Never
+     * written while default, so other projects keep their bytes (D-78).
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricLines: Int = 0,
+    /** Music Video lyric line length: "SHORT" (`subtitles.shortCharsPerLine`) or "LONG" (`subtitles.maxCharsPerLine`). */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricLength: String = "SHORT",
+    /**
+     * P10-1 (D-113): the language of the human-facing storyboard text (`sceneMy`, the analysis' `themeMy` …), or Both
+     * (P10-2, D-114). Null = not chosen: Burmese once the project has a storyboard (old projects unchanged), else by the
+     * lyrics ([io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage.defaultScene]). Never written while null (D-78).
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sceneLang: SceneLang? = null,
+    /** P10-7 (D-118): the user's optional "MV idea" for the storyboard. Never written while blank. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val mvIdea: String = "",
+    /** P10-7 (D-118): what the storyboard should avoid ("Avoid"). Never written while blank. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val avoid: String = "",
+    /**
+     * P10-9 (D-120): the Music Video lyric style — the Recap / Dubbing caption style (size, colour, outline or box).
+     * null = white with the automatic outline, as before. Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricStyle: io.github.alalkipgen.autoflow.core.recap.CaptionStyle? = null,
+    /** P10-9 (D-120): where the lyrics sit, always inside the safe area. Never written while BOTTOM. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricPosition: LyricPosition = LyricPosition.BOTTOM,
+    /**
+     * P10-10 (D-121): the Music Video watermark / logo — the Dubbing watermark (an image copied into the project's
+     * `library/`, its corner and width), drawn inside the safe area. Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val mvWatermark: DubWatermark? = null,
+    /** P10-10b (D-122): the song's fade in / out at the video's start / end, in ms (0 = none). Never written while 0. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val songFadeInMs: Int = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val songFadeOutMs: Int = 0,
+    /** P10-10b (D-122): the song's volume (1.0 = as it is). Never written while 1.0. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val songVolume: Double = 1.0,
+    /**
+     * P10-10b (D-122): a short dissolve where the song's section changes (verse → chorus …) instead of a cut; every
+     * shot still starts at its own song time. Never written while false.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sectionDissolve: Boolean = false,
+    /** P10-11 (D-123): the captions' languages — the original lyrics (default), original + Burmese, or Burmese only. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val captionLangs: io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs = io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.ORIGINAL,
+    /** P10-11b (D-124): a title card over the video's first seconds and an end card over its last ("" = none). */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val titleCard: String = "",
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val endCard: String = "",
+    /** P10-11b (D-124): line karaoke — with synced timings the next line waits, dimmed, under the line being sung. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val karaoke: Boolean = false,
 )
+
+/** P10-9 (D-120): the Music Video lyrics' place in the frame. */
+@Serializable
+enum class LyricPosition {
+    @SerialName("bottom") BOTTOM,
+    @SerialName("middle") MIDDLE,
+    @SerialName("top") TOP,
+}
+
+/**
+ * The storyboard's scene language (P10-1, D-113): Burmese, English, or [BOTH] (P10-2, D-114: each shot has a scene in
+ * each language — the lyrics' language in `sceneMy`, the other in `sceneAltMy`). A [ShotSpec.sceneLang] is never BOTH.
+ */
+@Serializable
+enum class SceneLang {
+    @SerialName("my") BURMESE,
+    @SerialName("en") ENGLISH,
+    @SerialName("both") BOTH,
+}
 
 /** Model-bound visual style. [hash] (`gs_…`) is derived from the other fields when the project is saved. */
 @Serializable

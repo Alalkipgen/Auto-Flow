@@ -1,5 +1,11 @@
 package io.github.alalkipgen.autoflow.ui.preview
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import io.github.alalkipgen.autoflow.media.render.BurnLength
+import io.github.alalkipgen.autoflow.media.render.BurnFit
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
@@ -228,6 +234,259 @@ class ToolPreviewTest {
         mainClock.advanceTimeBy(6_000)
         onNodeWithTag("mv-preview-play").assertContentDescriptionEquals(UiText.SUB_PLAY.text(UiLanguage.ENGLISH))
         assertTrue(runCatching { fs.list("$dir/exports") }.getOrDefault(emptyList()).isEmpty(), "nothing was rendered")
+    }
+
+    /** P10-3: the lyric fit chips under the picture are saved in the project and used by the preview (and the render). */
+    @Test fun theMusicPreviewLyricFitIsSavedInTheProject() = runDesktopComposeUiTest(width = 412, height = 1400) {
+        musicVideo()
+        val long = "မိုးတွေရွာနေတယ် ညမှာတစ်ယောက်တည်း လမ်းလျှောက်နေတယ်\nမင်းကိုသတိရနေတယ် အမြဲတမ်း\nနောက်တစ်ကြောင်း ရှိသေးတယ်"
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { if (it.number == 1) it.copy(lyricsMy = long) else it }) })
+        val m = model()
+        assertEquals(BurnFit(2, BurnLength.SHORT), m.lyricFit(), "9:16 default: two short lines")
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-lyric-fit").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-lyric-fit-lines-1").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        assertEquals(1, session.open!!.project.settings.lyricLines)
+        assertEquals(BurnFit(1, BurnLength.SHORT), m.lyricFit())
+        val overlays = assertNotNull(m.musicPreview()).graph.overlays
+        assertTrue(overlays.size > 1 && overlays.none { it.text.contains('\n') }, overlays.toString())
+        onNodeWithTag("mv-lyric-fit-length-LONG").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        assertEquals("LONG", session.open!!.project.settings.lyricLength)
+    }
+
+    /** P10-9 (D-120): Style & Preview — the lyric style and place are saved and the preview draws the render's overlays. */
+    @Test fun theMusicLyricStyleIsSavedAndDrawnInsideTheSafeArea() = runDesktopComposeUiTest(width = 412, height = 1800) {
+        musicVideo()
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-lyric-style").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Style & Preview").assertExists()
+        onNodeWithTag("mv-caption-look").assertDoesNotExist()
+        onNodeWithTag("mv-lyric-style").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-caption-colour-Yellow").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-burn-size-LARGE").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-lyric-pos-TOP").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals("#FFE14D", s.lyricStyle?.effectiveColour)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, s.lyricStyle?.size)
+        assertEquals(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, s.lyricPosition)
+        val graph = assertNotNull(m.musicPreview()).graph
+        assertTrue(graph.overlays.isNotEmpty() && graph.overlays.all { it.color == "#FFE14D" && (it.centerY ?: 1f) < 0.5f }, graph.overlays.toString())
+        onNodeWithTag("mv-safe-area").assertDoesNotExist()
+        onNodeWithTag("mv-safe-area-toggle").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-safe-area").assertExists()
+    }
+
+    /** A [w] × [h] PNG, so the watermark's own aspect is known. */
+    private fun png(w: Int, h: Int): ByteArray = java.io.ByteArrayOutputStream().also {
+        javax.imageio.ImageIO.write(java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", it)
+    }.toByteArray()
+
+    /**
+     * P10-10 (D-121): Style & Preview has the Dubbing Brand Kit and Watermark cards; Apply sets the kit's lyric style and
+     * its watermark in the Music Video settings, drawn on the preview and in the export inside the safe area at the
+     * image's own aspect; a corner and Remove are saved at once.
+     */
+    @Test fun theMusicBrandKitAndWatermarkAreSavedAndDrawnInsideTheSafeArea() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(fs, "/app/library")
+        val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), fs)
+        fs.createDirectories("/app/library/files")
+        fs.writeDurably("/app/library/files/bk_w.png", png(40, 20))
+        val yellow = io.github.alalkipgen.autoflow.core.recap.CaptionStyle(colour = "#FFE14D")
+        libraryStore.save(libraryStore.load().copy(brandKits = listOf(io.github.alalkipgen.autoflow.core.library.BrandKit("bk1", "Studio",
+            watermark = "files/bk_w.png", watermarkWidthPercent = 13,
+            captionStyle = io.github.alalkipgen.autoflow.core.model.CoreJson.encodeToString(io.github.alalkipgen.autoflow.core.recap.CaptionStyle.serializer(), yellow)))))
+        library.refresh()
+        val m = ExportModel(session, settings, fs, null, null, BatteryReader { BatteryReading(80, charging = false) }, MainScope(), library = library)
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-style-kit").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-style-watermark").assertExists()
+        onNodeWithTag("mv-watermark-set").assertExists()
+        onNodeWithTag("mv-preview-watermark").assertDoesNotExist()
+        onNodeWithTag("mv-kit-apply-bk1").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals("#FFE14D", s.lyricStyle?.effectiveColour)
+        val mark = assertNotNull(s.mvWatermark)
+        assertEquals(13, mark.widthPercent)
+        assertTrue(fs.exists("$dir/${mark.file}"), "the image is copied into the project")
+        onNodeWithTag("mv-kit-notice").assertExists()
+        val g = assertNotNull(m.musicPreview()).graph
+        val layer = g.layers.single()
+        assertEquals(mark.file, layer.params.image)
+        assertEquals(0.13f * g.output.width * 0.5f / g.output.height, layer.rect[3], 0.001f, "the image's own aspect (20 / 40)")
+        assertTrue(layer.rect[1] + layer.rect[3] <= 1f - io.github.alalkipgen.autoflow.media.render.SafeArea.TALL.bottom + 0.001f)
+        onNodeWithTag("mv-preview-watermark").assertExists()
+        onNodeWithTag("mv-watermark-at-TOP_LEFT").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.TOP_LEFT, session.open!!.project.settings.mvWatermark?.anchor)
+        assertEquals(io.github.alalkipgen.autoflow.media.render.SafeArea.TALL.side, assertNotNull(m.musicPreview()).graph.layers.single().rect[0], 0.001f)
+        onNodeWithTag("mv-watermark-remove").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertNull(session.open!!.project.settings.mvWatermark)
+        assertTrue(assertNotNull(m.musicPreview()).graph.layers.isEmpty())
+        onNodeWithTag("mv-preview-watermark").assertDoesNotExist()
+    }
+
+    /**
+     * P10-10b (D-122): Song & transitions saves the fades, the volume and the section dissolve; the preview's graph mixes
+     * them like the export, and its clock starts a dissolving shot on its own song time.
+     */
+    @Test fun theMusicSongSoundAndDissolveAreSavedAndPlayedByThePreview() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { s -> s.copy(section =
+            if (s.number == 1) io.github.alalkipgen.autoflow.core.model.Section.VERSE else io.github.alalkipgen.autoflow.core.model.Section.CHORUS) }) })
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-song-sound").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-fade-in-0").assertDoesNotExist()
+        onNodeWithTag("mv-song-sound").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-fade-in-2000").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-fade-out-3000").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-volume-50").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-dissolve").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals(listOf(2_000, 3_000), listOf(s.songFadeInMs, s.songFadeOutMs))
+        assertEquals(0.5, s.songVolume)
+        assertTrue(s.sectionDissolve)
+        val g = assertNotNull(m.musicPreview()).graph
+        assertEquals(io.github.alalkipgen.autoflow.media.render.AudioTrack(g.audio!!.file, fadeInMs = 2_000, fadeOutMs = 3_000, volume = 0.5), g.audio)
+        assertEquals(io.github.alalkipgen.autoflow.media.render.Transition.CROSSFADE, g.clips[1].transition)
+        assertEquals(listOf(0L, 8_000L), MusicPreviewClock.starts(g.clips), "shot 2 still starts at 0:08")
+        assertEquals(13_000, g.durationMs)
+        assertEquals(0.5f, MusicPreviewClock.fade(1_000, 13_000, 2_000, 3_000), 0.001f)
+        assertEquals(1f, MusicPreviewClock.fade(5_000, 13_000, 2_000, 3_000), 0.001f)
+        assertEquals(0f, MusicPreviewClock.fade(13_000, 13_000, 2_000, 3_000), 0.001f)
+        onNodeWithTag("mv-volume-50").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected"))
+    }
+
+    /** P10-11b (D-124): the title / end cards are saved with Save and drawn with the lyric; karaoke waits for synced timings. */
+    @Test fun theMusicTitleCardIsSavedAndDrawnAndKaraokeNeedsTimings() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-cards").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-title-card").assertDoesNotExist()
+        onNodeWithTag("mv-cards").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-cards-save").assertIsNotEnabled()
+        onNode(hasContentDescription(UiText.MV_TITLE_CARD.text(UiLanguage.ENGLISH)) and hasAnyAncestor(hasTestTag("mv-title-card")))
+            .performClick().performTextReplacement("  Rain Song ")
+        waitForIdle()
+        onNodeWithTag("mv-cards-save").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals("Rain Song" to "", s.titleCard to s.endCard)
+        val g = assertNotNull(m.musicPreview()).graph
+        assertEquals(listOf("Rain Song"), g.overlays.filter { it.startMs == 0L && it.endMs == 3_000L }.map { it.text })
+        // At 0:00 the lyric and the title card are both drawn, as the export burns them.
+        onNode(hasText("Rain Song") and hasAnyAncestor(hasTestTag("mv-preview-lyric-1"))).assertExists()
+        onNode(hasText("မိုး", substring = true) and hasAnyAncestor(hasTestTag("mv-preview-lyric"))).assertExists()
+        onNodeWithTag("mv-karaoke").assertIsNotEnabled()
+        onNode(hasText(My.breakSyllables(UiText.MV_KARAOKE_NEEDS_TIMING.text(UiLanguage.ENGLISH)))).assertExists()
+    }
+
+    /** Answers every translate batch with "MY " + each line, counting the requests and the lines sent. */
+    private class FakeTranslateText : io.github.alalkipgen.autoflow.ai.TextProvider {
+        val sent = mutableListOf<String>()
+        override suspend fun json(prompt: String, schema: io.github.alalkipgen.autoflow.ai.JsonSchema, system: String?):
+            io.github.alalkipgen.autoflow.ai.AiResult<kotlinx.serialization.json.JsonElement> {
+            val lines = kotlinx.serialization.json.Json.parseToJsonElement(prompt).let { (it as kotlinx.serialization.json.JsonObject)["lines"] as kotlinx.serialization.json.JsonArray }
+            val out = kotlinx.serialization.json.buildJsonObject {
+                put("lines", kotlinx.serialization.json.JsonArray(lines.map { l ->
+                    val o = l as kotlinx.serialization.json.JsonObject
+                    val text = (o["text"] as kotlinx.serialization.json.JsonPrimitive).content
+                    sent += text
+                    kotlinx.serialization.json.buildJsonObject { put("id", o["id"]!!); put("textMy", kotlinx.serialization.json.JsonPrimitive("MY $text")) }
+                }))
+            }
+            return io.github.alalkipgen.autoflow.ai.AiResult.Ok(out)
+        }
+    }
+
+    /**
+     * P10-11 (D-123): Caption languages — choosing Original + Burmese opens the confirm card (no AI call), Translate sends
+     * only lines without Burmese, the captions show both; a changed lyric line is the only one sent again.
+     */
+    @Test fun theMusicCaptionsTranslateOnlyAfterTheConfirmCardAndOnlyNewLines() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        session.writeLyrics("Rain on the window\nI wait for you")
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { s ->
+            s.copy(lyricsMy = if (s.number == 1) "Rain on the window" else "I wait for you") }) })
+        val text = FakeTranslateText()
+        val c = io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel(session, io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(text),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m, c) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-caption-langs").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-caption-langs").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-captions-BOTH").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.BOTH, session.open!!.project.settings.captionLangs)
+        assertTrue(text.sent.isEmpty(), "no AI call before the confirm card")
+        onNodeWithTag("mv-translate-card").assertExists()
+        onNodeWithTag("mv-translate-confirm").performScrollTo().performMouseInput { click() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-translate-notice").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("Rain on the window", "I wait for you"), text.sent)
+        assertEquals(2, session.open!!.project.lyricTranslations.size)
+        waitForIdle()
+        val g = assertNotNull(m.musicPreview()).graph
+        assertTrue(g.overlays.any { it.text.startsWith("Rain on the window\nMY Rain on the") }, g.overlays.map { it.text }.toString())
+        // A lyric change: only the changed line has no Burmese; it is the only line sent.
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { s -> if (s.number == 2) s.copy(lyricsMy = "Still here") else s }) })
+        waitForIdle()
+        onNodeWithTag("mv-captions-missing").assertExists()
+        onNodeWithTag("mv-translate").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-translate-confirm").performScrollTo().performMouseInput { click() }
+        waitUntil(timeoutMillis = 5_000) { session.open!!.project.lyricTranslations.size == 3 }
+        assertEquals(listOf("Rain on the window", "I wait for you", "Still here"), text.sent)
+        // Burmese only uses the translations; Original goes back without any call.
+        onNodeWithTag("mv-captions-TRANSLATION").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertTrue(assertNotNull(m.musicPreview()).graph.overlays.all { it.text.startsWith("MY ") })
+        onNodeWithTag("mv-captions-ORIGINAL").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(3, text.sent.size)
+        assertTrue(assertNotNull(m.musicPreview()).graph.overlays.none { "MY " in it.text })
     }
 
     /** 🆕-3: −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */

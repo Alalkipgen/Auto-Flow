@@ -1,8 +1,16 @@
 package io.github.alalkipgen.autoflow.media.render
 
+import io.github.alalkipgen.autoflow.core.dubbing.DubMarks
+import io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs
 import io.github.alalkipgen.autoflow.core.lyrics.LyricLine
+import io.github.alalkipgen.autoflow.core.lyrics.LyricTranslations
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.Project
+import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
+import io.github.alalkipgen.autoflow.core.recap.Layer
+import io.github.alalkipgen.autoflow.core.recap.LayerParams
+import io.github.alalkipgen.autoflow.core.recap.LayerType
+import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
 /**
  * Project → [RenderGraph] / [RenderJob] for the Export screen (PLAN Q-09 b): one clip per shot in number order (the
@@ -10,13 +18,16 @@ import io.github.alalkipgen.autoflow.core.model.Project
  * clips' sound, each shot's `lyricsMy` at the bottom for that shot's time, and the ratio preset. Shots are joined
  * with cuts only, so the lyrics stay on their shots. No font = no lyric overlays (libass must not fall back to a
  * system font for Burmese, specs/render-graph.md). With synced line timings (PLAN Q-11, D-30) each line shows at its
- * own time instead.
+ * own time instead. Lyrics are fitted like burned subtitles (P10-3, D-91): at most [BurnFit.lines] lines of the fitting
+ * length on screen; a longer lyric is shown in parts one after another inside its own time, never mid-syllable.
  */
 object ProjectRender {
     /**
      * [videoFile] gives the file of an accepted video (absolute, or relative to the project folder) or null when it
      * is missing on disk; [songFile] likewise for the song; [font] is the font family for lyrics and cards.
      * [timings] (song time) replace the per-shot lyrics: one overlay per line, cut at the video's end.
+     * [fit] = lines on screen (null = [BurnFit.auto] for the frame); [maxChars] = the longest line for its length.
+     * [markAspect] = the watermark image's height / width (P10-10, so a bottom logo sits inside the safe area).
      */
     fun graph(
         project: Project,
@@ -25,34 +36,117 @@ object ProjectRender {
         videoFile: (ArtifactId) -> String?,
         font: String?,
         timings: List<LyricLine>? = null,
+        fit: BurnFit? = null,
+        maxChars: Int = DEFAULT_SHORT_CHARS,
+        markAspect: Float = 1f,
     ): RenderGraph {
         val output = RenderPresets.of(project.settings.ratio, quality)
         val shots = project.shots.filter { it.durationMs > 0 }.sortedBy { it.number }
-        val clips = shots.map { shot ->
+        val clips = dissolve(shots, project.settings.sectionDissolve, shots.map { shot ->
             val video = shot.acceptedVideo?.takeIf { videoFile(it) != null }
             Clip(video, trimOutMs = shot.durationMs, label = if (video == null) pendingLabel(shot.number) else "")
-        }
-        val size = lyricSizePx(output)
-        val perLine = lineChars(output)
+        })
+        // P10-9 (D-120): the project's lyric style and place; the preview draws these same overlays.
+        val style = project.settings.lyricStyle ?: CaptionStyle()
+        val size = kotlin.math.round(lyricSizePx(output) * style.effectiveSizeFactor).toInt()
+        // P10-11 (D-123): the captions' languages; two languages = room for each line's translation under it.
+        val langs = project.settings.captionLangs
+        val translated = LyricTranslations.map(project.lyricTranslations)
+        val lines = (fit ?: BurnFit.auto(output.width, output.height)).lines * (if (langs == CaptionLangs.BOTH) 2 else 1)
         val total = shots.sumOf { it.durationMs }
-        val overlays = when {
+        val cues = when {
             font == null -> emptyList()
             !timings.isNullOrEmpty() -> timings.mapNotNull { line ->
-                val text = wrap(line.text, perLine)
                 val end = minOf(line.endMs, total)
-                if (text.isEmpty() || line.startMs < 0 || end <= line.startMs) null else Overlay(text, line.startMs, end, font, size, anim = Anim.FADE)
+                if (line.text.isBlank() || line.startMs < 0 || end <= line.startMs) null
+                    else SrtCue(line.startMs, end, LyricTranslations.caption(clean(line.text), langs, translated))
             }
             else -> {
                 var start = 0L
                 shots.mapNotNull { shot ->
                     val from = start
                     start += shot.durationMs
-                    val text = wrap(shot.lyricsMy, perLine)
-                    if (text.isEmpty()) null else Overlay(text, from, from + shot.durationMs, font, size, anim = Anim.FADE)
+                    if (shot.lyricsMy.isBlank()) null
+                    else SrtCue(from, from + shot.durationMs, LyricTranslations.caption(clean(shot.lyricsMy), langs, translated))
                 }
             }
         }
-        return RenderGraph(clips = clips, audio = songFile?.let { AudioTrack(it) }, overlays = overlays, output = output)
+        val position = project.settings.lyricPosition
+        fun overlay(c: SrtCue, px: Int, centerY: Float?, colour: String = style.effectiveColour) = Overlay(c.text, c.startMs, c.endMs,
+            font!!, px, color = colour, anim = Anim.FADE, centerY = centerY, box = style.box, strokeWidth = style.strokeWidth,
+            strokeColour = style.strokeColour)
+        val parts = if (font == null) emptyList() else SubtitleBurn.parts(cues, SafeArea.width(output), size, maxChars, lines)
+        // P10-11b (D-124): line karaoke (synced timings only) — the next part, dimmed, waits under the part being sung.
+        val karaoke = project.settings.karaoke && !timings.isNullOrEmpty()
+        val lyricOverlays = parts.flatMapIndexed { i, c ->
+            val next = parts.getOrNull(i + 1)?.takeIf { karaoke && it.startMs - c.endMs <= KARAOKE_GAP_MS }
+            val n = c.text.lines().size
+            if (next == null) return@flatMapIndexed listOf(overlay(c, size, SafeArea.lyricCenterY(position, output, n, size, style.box)))
+            val m = next.text.lines().size
+            val both = SafeArea.blockHeight(output, n + m, size, style.box)
+            val top = SafeArea.blockCenterY(position, output, n + m, size, style.box) - both / 2f
+            val own = SafeArea.blockHeight(output, n, size, style.box)
+            listOf(overlay(c, size, top + own / 2f),
+                overlay(c.copy(text = next.text), size, top + own + (both - own) / 2f, KARAOKE_DIM + style.effectiveColour.removePrefix("#")))
+        }
+        // P10-11b (D-124): the title card over the first seconds, the end card over the last, 1.4× the lyrics, centred
+        // (at the top when the lyrics are in the middle).
+        val cardMs = minOf(CARD_MS, total / 2)
+        val cardSize = kotlin.math.round(size * CARD_SCALE).toInt()
+        val cardCues = listOfNotNull(
+            project.settings.titleCard.trim().takeIf { it.isNotEmpty() }?.let { SrtCue(0, cardMs, clean(it)) },
+            project.settings.endCard.trim().takeIf { it.isNotEmpty() }?.let { SrtCue(total - cardMs, total, clean(it)) },
+        ).takeIf { font != null && cardMs > 0 }.orEmpty()
+        val cards = SubtitleBurn.parts(cardCues, SafeArea.width(output), cardSize, maxChars, CARD_LINES).map { c ->
+            val n = c.text.lines().size
+            overlay(c, cardSize, if (position == io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE)
+                SafeArea.blockCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, output, n, cardSize, style.box) else 0.5f)
+        }
+        val overlays = lyricOverlays + cards
+        // P10-10 (D-121): the watermark / logo over the whole video, inside the safe area (a project path, as Recap's).
+        val layers = listOfNotNull(project.settings.mvWatermark?.let { m ->
+            Layer(id = "watermark", type = LayerType.IMAGE, rect = SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect),
+                fromMs = 0, toMs = null, params = LayerParams(image = m.file, opacity = DubMarks.OPACITY))
+        })
+        // P10-10b (D-122): the song's fades (at most half the video each) and volume.
+        val settings = project.settings
+        val audio = songFile?.let {
+            AudioTrack(it, fadeInMs = settings.songFadeInMs.coerceIn(0, (total / 2).toInt()),
+                fadeOutMs = settings.songFadeOutMs.coerceIn(0, (total / 2).toInt()), volume = settings.songVolume.coerceIn(0.0, 4.0))
+        }
+        return RenderGraph(clips = clips, audio = audio, overlays = overlays, output = output, layers = layers)
+    }
+
+    /** P10-11b (D-124): a card's time (at most half the video), size (× the lyrics') and lines. */
+    const val CARD_MS = 3_000L
+    const val CARD_SCALE = 1.4
+    const val CARD_LINES = 3
+
+    /** P10-11b (D-124): the karaoke's next line shows only when it follows within this; its colour's alpha (≈ 55 %). */
+    const val KARAOKE_GAP_MS = 5_000L
+    const val KARAOKE_DIM = "#8C"
+
+    /** P10-10b (D-122): the dissolve at a section change (at most half the new shot). */
+    const val DISSOLVE_MS = 500L
+
+    /**
+     * P10-10b (D-122): when [on], a shot whose section differs from the one before starts with a [DISSOLVE_MS]
+     * crossfade; the shot before is held that much longer, so the crossfade overlaps it and every shot (and its
+     * lyrics) still starts at its own song time — the video's length does not change.
+     */
+    fun dissolve(shots: List<io.github.alalkipgen.autoflow.core.model.Shot>, on: Boolean, clips: List<Clip>): List<Clip> {
+        if (!on) return clips
+        val out = clips.toMutableList()
+        for (i in 1 until shots.size) {
+            val a = shots[i - 1].section
+            val b = shots[i].section
+            if (a == null || b == null || a == b) continue
+            val ms = minOf(DISSOLVE_MS, shots[i].durationMs / 2)
+            if (ms <= 0) continue
+            out[i - 1] = out[i - 1].copy(trimOutMs = out[i - 1].trimOutMs + ms)
+            out[i] = out[i].copy(transition = Transition.CROSSFADE, transitionMs = ms.toInt())
+        }
+        return out
     }
 
     /** The queued render: [graph] plus the accepted-video files it uses (keyed by artifact id). */
@@ -67,9 +161,12 @@ object ProjectRender {
         outputName: String,
         title: String,
         timings: List<LyricLine>? = null,
+        fit: BurnFit? = null,
+        maxChars: Int = DEFAULT_SHORT_CHARS,
+        markAspect: Float = 1f,
     ): RenderJob {
         val found = mutableMapOf<ArtifactId, String>()
-        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings)
+        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings, fit, maxChars, markAspect)
         val files = graph.clips.mapNotNull { it.artifact }.distinct().mapNotNull { id -> found[id]?.let { id.value to it } }.toMap()
         return RenderJob(
             title = title,
@@ -95,24 +192,9 @@ object ProjectRender {
         else -> 40
     }
 
-    /**
-     * Keeps the lyric's own line breaks, trims blank lines, and breaks a line longer than [maxChars] at spaces
-     * (greedy). A line without spaces stays whole: Burmese often has none, and breaking inside a syllable cluster
-     * would corrupt it.
-     */
-    fun wrap(text: String, maxChars: Int): String = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        .flatMap { line ->
-            if (line.length <= maxChars) return@flatMap listOf(line)
-            val out = mutableListOf<String>()
-            var cur = ""
-            for (word in line.split(Regex("\\s+"))) {
-                cur = when {
-                    cur.isEmpty() -> word
-                    cur.length + 1 + word.length <= maxChars -> "$cur $word"
-                    else -> { out += cur; word }
-                }
-            }
-            if (cur.isNotEmpty()) out += cur
-            out
-        }.joinToString("\n")
+    /** `subtitles.shortCharsPerLine`'s default: the longest Short lyric line before the frame width limits it. */
+    const val DEFAULT_SHORT_CHARS = 30
+
+    /** The lyric's own lines, trimmed, blank lines dropped (their breaks are where parts are split first). */
+    fun clean(text: String): String = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
 }

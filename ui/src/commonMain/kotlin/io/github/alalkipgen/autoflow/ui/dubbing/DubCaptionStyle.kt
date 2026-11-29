@@ -28,26 +28,47 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
+ * What the caption look / size options edit (P10-9, D-120): the Dubbing project's subtitles ([DubExportModel]) or the
+ * Music Video lyrics (`ExportModel`). Every change is saved in the project at once.
+ */
+interface CaptionStyleEditor {
+    fun currentStyle(): CaptionStyle
+    fun setCaptionStyle(f: (CaptionStyle) -> CaptionStyle)
+
+    /** Small / Medium / Large (clears a custom factor). */
+    fun setSize(size: BurnSize) = setCaptionStyle {
+        it.copy(size = when (size) { BurnSize.SMALL -> CaptionSize.S; BurnSize.MEDIUM -> CaptionSize.M; BurnSize.LARGE -> CaptionSize.L },
+            customSizeFactor = null)
+    }
+
+    /** A free `#RRGGBB` colour (null or not a colour = back to the chosen one). */
+    fun setCustomColour(hex: String?) = setCaptionStyle { it.copy(customColour = CaptionStyles.hex(hex)) }
+
+    /** A custom size factor, 0.5–3.0 (null or not a number = back to Small / Medium / Large). */
+    fun setCustomSize(factor: Float?) = setCaptionStyle { it.copy(customSizeFactor = factor?.takeIf { f -> f.isFinite() }?.coerceIn(0.5f, 3f)) }
+}
+
+/**
  * The caption style of the burned Burmese subtitles on Style (D-106): Movie Recap's caption choices on the Dubbing
  * project's own [CaptionStyle] (never RecapModel) — Clean / Boxed / Outline, the colour (swatches and a free `#RRGGBB`),
  * the outline width and colour (without the box), the dark box; then the size (Small / Medium / Large / XL and a free
  * factor). Every change is saved in the project and shown on the preview at once; the export burns the same overlays.
  */
 @Composable
-internal fun DubCaptionLook(model: DubExportModel, style: CaptionStyle, idle: Boolean, projectKey: String?) {
+internal fun DubCaptionLook(model: CaptionStyleEditor, style: CaptionStyle, idle: Boolean, projectKey: String?, tag: String = "dub") {
     var colourInput by remember(projectKey) { mutableStateOf(style.customColour ?: "") }
     // The look ignores the size (it has its own chips): Boxed at Large is still Boxed.
     val preset = matchingCaptionPreset(style.copy(size = CaptionSize.M, customSizeFactor = null))
-    InsetOptions(Modifier.testTag("dub-caption-look")) {
+    InsetOptions(Modifier.testTag("$tag-caption-look")) {
         DubOptionLabel(tr(UiText.V3_CAPTION_PRESETS))
         AfText(My.breakSyllables(tr(UiText.V3_CAPTION_PRESET_STATUS, "name" to tr(preset?.label ?: UiText.V3_CAPTION_CUSTOM))),
-            Modifier.testTag("dub-caption-preset-status"), type = AfType.Caption)
+            Modifier.testTag("$tag-caption-preset-status"), type = AfType.Caption)
         WrapRow {
             CaptionLookPreset.entries.forEach { p ->
                 DubOptionChip(tr(p.label), preset == p, {
                     // A look keeps the chosen size (the size has its own chips below).
                     model.setCaptionStyle { p.style.copy(size = it.size, customSizeFactor = it.customSizeFactor) }; colourInput = ""
-                }, "dub-caption-preset-${p.name}", idle)
+                }, "$tag-caption-preset-${p.name}", idle)
             }
         }
         DubOptionLabel(tr(UiText.COLOUR))
@@ -55,22 +76,22 @@ internal fun DubCaptionLook(model: DubExportModel, style: CaptionStyle, idle: Bo
             CaptionStyle.COLOURS.forEach { (name, hex) ->
                 RecapSwatchChip(colourPresetLabel(name), overlayColour(hex), style.customColour == null && style.colour.equals(hex, ignoreCase = true),
                     { model.setCaptionStyle { it.copy(colour = hex, customColour = null) }; colourInput = "" },
-                    Modifier.testTag("dub-caption-colour-$name"), enabled = idle)
+                    Modifier.testTag("$tag-caption-colour-$name"), enabled = idle)
             }
         }
         DubOptionLabel(tr(UiText.CUSTOM_COLOUR))
-        GlassFieldRow({ AfTextField(colourInput, { colourInput = it }, "#RRGGBB", Modifier.fillMaxWidth().testTag("dub-caption-custom-colour"),
+        GlassFieldRow({ AfTextField(colourInput, { colourInput = it }, "#RRGGBB", Modifier.fillMaxWidth().testTag("$tag-caption-custom-colour"),
                 enabled = idle, glass = true) }, {
-            GlassButton(tr(UiText.APPLY), { model.setCustomColour(colourInput.ifBlank { null }); colourInput = model.style().customColour ?: "" },
-                Modifier.testTag("dub-caption-colour-apply"), enabled = idle, small = true)
+            GlassButton(tr(UiText.APPLY), { model.setCustomColour(colourInput.ifBlank { null }); colourInput = model.currentStyle().customColour ?: "" },
+                Modifier.testTag("$tag-caption-colour-apply"), enabled = idle, small = true)
             if (style.customColour != null) GlassButton(tr(UiText.CLEAR), { model.setCustomColour(null); colourInput = "" },
-                Modifier.testTag("dub-caption-colour-clear"), enabled = idle, small = true)
+                Modifier.testTag("$tag-caption-colour-clear"), enabled = idle, small = true)
         })
         if (!style.box) {
             DubOptionLabel(tr(UiText.OUTLINE_WIDTH))
             WrapRow {
                 listOf(UiText.OFF to 0, UiText.THIN to 1, UiText.MEDIUM to 3, UiText.THICK to 6).forEach { (label, px) ->
-                    DubOptionChip(tr(label), style.strokeWidth == px, { model.setCaptionStyle { it.copy(strokeWidth = px) } }, "dub-caption-outline-$px", idle)
+                    DubOptionChip(tr(label), style.strokeWidth == px, { model.setCaptionStyle { it.copy(strokeWidth = px) } }, "$tag-caption-outline-$px", idle)
                 }
             }
             if (style.strokeWidth > 0) {
@@ -78,37 +99,37 @@ internal fun DubCaptionLook(model: DubExportModel, style: CaptionStyle, idle: Bo
                 WrapRow {
                     CaptionStyle.STROKE_COLOURS.forEach { (name, hex) ->
                         RecapSwatchChip(colourPresetLabel(name), overlayColour(hex), style.strokeColour.equals(hex, ignoreCase = true),
-                            { model.setCaptionStyle { it.copy(strokeColour = hex) } }, Modifier.testTag("dub-caption-outline-colour-$name"), enabled = idle)
+                            { model.setCaptionStyle { it.copy(strokeColour = hex) } }, Modifier.testTag("$tag-caption-outline-colour-$name"), enabled = idle)
                     }
                 }
             }
         }
         GlassSwitchRow(My.breakSyllables(tr(UiText.DARK_CAPTION_BOX)), style.box, { on -> model.setCaptionStyle { it.copy(box = on) } },
-            Modifier.testTag("dub-caption-box"), enabled = idle)
+            Modifier.testTag("$tag-caption-box"), enabled = idle)
     }
 }
 
 /** The size of the burned subtitles (D-106): Small / Medium / Large as before, XL, and a free factor (0.5–3.0 × Medium). */
 @Composable
-internal fun DubCaptionSize(model: DubExportModel, style: CaptionStyle, idle: Boolean, projectKey: String?) {
+internal fun DubCaptionSize(model: CaptionStyleEditor, style: CaptionStyle, idle: Boolean, projectKey: String?, tag: String = "dub") {
     var sizeInput by remember(projectKey) { mutableStateOf(style.customSizeFactor?.toString() ?: "") }
     DubOptionLabel(tr(UiText.SIZE))
     WrapRow {
         listOf(BurnSize.SMALL to CaptionSize.S, BurnSize.MEDIUM to CaptionSize.M, BurnSize.LARGE to CaptionSize.L).forEach { (burn, size) ->
             DubOptionChip(size.uiLabel(), style.customSizeFactor == null && style.size == size, { model.setSize(burn); sizeInput = "" },
-                "dub-burn-size-${burn.name}", idle)
+                "$tag-burn-size-${burn.name}", idle)
         }
         DubOptionChip(tr(UiText.V3_CAPTION_XL), style.customSizeFactor == CAPTION_XL_FACTOR, {
             model.setCaptionStyle(::captionExtraLarge); sizeInput = CAPTION_XL_FACTOR.toString()
-        }, "dub-burn-size-XL", idle)
+        }, "$tag-burn-size-XL", idle)
     }
     DubOptionLabel(tr(UiText.CUSTOM_SIZE_FACTOR))
-    GlassFieldRow({ AfTextField(sizeInput, { sizeInput = it }, tr(UiText.SIZE_FACTOR_EXAMPLE), Modifier.fillMaxWidth().testTag("dub-caption-custom-size"),
+    GlassFieldRow({ AfTextField(sizeInput, { sizeInput = it }, tr(UiText.SIZE_FACTOR_EXAMPLE), Modifier.fillMaxWidth().testTag("$tag-caption-custom-size"),
             enabled = idle, glass = true) }, {
-        GlassButton(tr(UiText.APPLY), { model.setCustomSize(sizeInput.toFloatOrNull()); sizeInput = model.style().customSizeFactor?.toString() ?: "" },
-            Modifier.testTag("dub-caption-size-apply"), enabled = idle, small = true)
+        GlassButton(tr(UiText.APPLY), { model.setCustomSize(sizeInput.toFloatOrNull()); sizeInput = model.currentStyle().customSizeFactor?.toString() ?: "" },
+            Modifier.testTag("$tag-caption-size-apply"), enabled = idle, small = true)
         if (style.customSizeFactor != null) GlassButton(tr(UiText.CLEAR), { model.setCustomSize(null); sizeInput = "" },
-            Modifier.testTag("dub-caption-size-clear"), enabled = idle, small = true)
+            Modifier.testTag("$tag-caption-size-clear"), enabled = idle, small = true)
     })
 }
 

@@ -94,6 +94,34 @@ class InputScreenTest {
         assertEquals(4, onDisk().shots.size)
     }
 
+    /** P10-4 (D-115): "✎ Write it myself" needs no lyrics and no AI; with a storyboard it asks first (new version). */
+    @Test
+    fun writeItMyselfMakesEmptyShotsAndAsksBeforeANewVersion() = runComposeUiTest {
+        open()
+        var generated = 0
+        setContent { InputScreen(InputModel(session, jobs), jobs, onGenerated = { generated++ }) }
+        onNodeWithTag("input-write-myself").performScrollTo().assertIsNotEnabled()
+        onNodeWithContentDescription("Duration (m:ss)").performTextInput("0:30")
+        waitForIdle()
+        onNodeWithText(UiText.GENERATE_STORYBOARD.en).assertIsNotEnabled()
+        onNodeWithTag("input-write-myself").performScrollTo().assertIsEnabled().performClick()
+        waitForIdle()
+        assertEquals(1, generated)
+        assertEquals(4, onDisk().shots.size)
+        assertEquals(null, onDisk().analysis, "no AI analysis")
+        onNodeWithTag("input-write-myself").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("confirm-write-myself-back").performClick()
+        waitForIdle()
+        assertEquals(1, onDisk().storyboards.size, "Back changes nothing")
+        onNodeWithContentDescription("Lyrics", substring = true).performTextInput("မိုးတွေရွာနေတယ်")
+        onNodeWithTag("input-write-myself").performScrollTo().performClick()
+        onNodeWithTag("confirm-write-myself-ok").performClick()
+        waitForIdle()
+        assertEquals(2, generated)
+        assertEquals(2, onDisk().storyboards.size, "the old version is kept")
+    }
+
     @Test
     fun aRunningJobLocksTheFormAndCanBeCancelled() = runComposeUiTest {
         open()
@@ -151,6 +179,20 @@ class InputScreenTest {
         assertEquals(null, jobs.state.value.gemini, "Back sends nothing")
         onNodeWithText(UiText.SUGGEST_TIMINGS.en).performScrollTo().performClick()
         onNodeWithTag("confirm-suggest-timings-send").assertIsEnabled()
+    }
+
+    /** P10-7 (D-118): the optional MV idea and Avoid are saved with the draft. */
+    @Test
+    fun mvIdeaAndAvoidAreSaved() = runComposeUiTest {
+        open()
+        var shown by mutableStateOf(true)
+        setContent { if (shown) InputScreen(InputModel(session, jobs), jobs, onGenerated = {}) else AfText("elsewhere") }
+        onNodeWithContentDescription("MV idea", substring = true).performScrollTo().performTextInput("a girl waits for a bus")
+        onNodeWithContentDescription("Avoid", substring = true).performScrollTo().performTextInput("crying")
+        shown = false
+        waitForIdle()
+        assertEquals("a girl waits for a bus", onDisk().settings.mvIdea)
+        assertEquals("crying", onDisk().settings.avoid)
     }
 
     @Test

@@ -36,6 +36,12 @@ object WorkflowRules {
         (project.settings.clipMs > 0) to Blocker.INVALID_CLIP_LENGTH,
     )
 
+    /** P10-4 "✎ Write it myself": no AI, so lyrics are optional; only the song length and clip length are needed. */
+    fun canWriteStoryboard(project: Project): Gate = Gate.of(
+        (project.settings.durationMs > 0) to Blocker.NO_DURATION,
+        (project.settings.clipMs > 0) to Blocker.INVALID_CLIP_LENGTH,
+    )
+
     fun canCompilePrompt(shot: Shot): Gate = Gate.of(
         (shot.spec != null) to Blocker.NO_SPEC,
         shot.approvals.storyboard to Blocker.STORYBOARD_NOT_APPROVED,
