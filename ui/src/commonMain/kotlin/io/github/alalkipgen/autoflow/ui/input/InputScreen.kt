@@ -53,6 +53,8 @@ import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassFilterChip
 import io.github.alalkipgen.autoflow.ui.components.GlassGroupLabel
 import io.github.alalkipgen.autoflow.ui.components.GlassIconButton
+import io.github.alalkipgen.autoflow.ui.components.GlassInfoButton
+import io.github.alalkipgen.autoflow.ui.components.InfoParagraph
 import io.github.alalkipgen.autoflow.ui.components.GlassProgress
 import io.github.alalkipgen.autoflow.ui.components.GlassScrollColumn
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
@@ -234,21 +236,26 @@ internal fun VideoCard(state: InputUiState, model: InputModel, locked: Boolean) 
         val scene = LyricsLanguage.sceneLang(s.sceneLang, state.hasStoryboard, state.lyrics)
         val names = mapOf(SceneLang.BURMESE to tr(UiText.SCENE_LANG_BURMESE), SceneLang.ENGLISH to tr(UiText.SCENE_LANG_ENGLISH),
             SceneLang.BOTH to tr(UiText.SCENE_LANG_BOTH))
-        OptionGroup(tr(UiText.SCENE_LANGUAGE)) {
+        // UI clean-up 4 (D-131): "the lyrics never change" lives behind the group's ⓘ.
+        OptionGroup(tr(UiText.SCENE_LANGUAGE), info = { InfoParagraph(tr(UiText.SCENE_LANG_HINT)) }, infoTag = "input-scene-lang-info") {
             Box(Modifier.testTag("input-scene-lang")) {
                 ChipRow(SceneLang.entries, { names.getValue(it) },
                     { it == scene }, model::setSceneLang, locked)
             }
-            AfText(My.breakSyllables(tr(UiText.SCENE_LANG_HINT)), muted = true, size = 12.sp)
         }
     }
 }
 
 /** A Muted group label (Group 1 `GroupLabel`) over its chips. */
 @Composable
-private fun OptionGroup(label: String, content: @Composable ColumnScope.() -> Unit) {
+private fun OptionGroup(label: String, info: (@Composable ColumnScope.() -> Unit)? = null, infoTag: String? = null,
+    content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassGroupLabel(label, Modifier.padding(top = 2.dp))
+        if (info == null) GlassGroupLabel(label, Modifier.padding(top = 2.dp))
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            GlassGroupLabel(label, Modifier.weight(1f, fill = false).padding(top = 2.dp))
+            GlassInfoButton(label, infoTag?.let { Modifier.testTag(it) } ?: Modifier, content = info)
+        }
         content()
     }
 }
@@ -257,8 +264,11 @@ private fun OptionGroup(label: String, content: @Composable ColumnScope.() -> Un
 @Composable
 internal fun CharactersCard(state: InputUiState, model: InputModel, locked: Boolean) {
     var removing by remember { mutableStateOf<Character?>(null) }
-    TileCard(tr(UiText.CHARACTERS), MvTiles.Characters, Modifier.dimmed(locked)) {
-        AfText(My.breakSyllables(tr(UiText.CHARACTERS_HELP)), color = AutoFlowColors.Muted, type = AfType.Caption)
+    // UI clean-up 4 (D-131): how characters work lives behind the card's ⓘ; the after-storyboard note stays (it is state).
+    val title = tr(UiText.CHARACTERS)
+    TileCard(title, MvTiles.Characters, Modifier.dimmed(locked), action = {
+        GlassInfoButton(title, Modifier.testTag("characters-info")) { InfoParagraph(tr(UiText.CHARACTERS_HELP)) }
+    }) {
         state.characters.forEachIndexed { i, c -> CharacterBox(i, c, model, locked, onRemove = { removing = c }) }
         GlassButton(tr(UiText.ADD_CHARACTER), model::addCharacter, enabled = !locked, icon = AfIcons.Regular.UserPlus)
         state.characterProblems.forEach {

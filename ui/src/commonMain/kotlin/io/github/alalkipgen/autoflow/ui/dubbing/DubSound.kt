@@ -33,7 +33,14 @@ internal fun DubSoundCard(model: DubExportModel, open: OpenProject, idle: Boolea
     val music = model.music(open)
     val library = remember(open.dir, open.project) { model.libraryMusic() }
     val language = LocalUiLanguage.current
-    TileCard(My.breakSyllables(tr(UiText.DUB_SOUND_CARD)), RecapTiles.Music, Modifier.testTag("dub-style-sound")) {
+    // UI clean-up 4 (D-131): how the original sound and the music play live behind the card's ⓘ.
+    val title = tr(UiText.DUB_SOUND_CARD)
+    TileCard(My.breakSyllables(title), RecapTiles.Music, Modifier.testTag("dub-style-sound"), action = {
+        GlassInfoButton(title, Modifier.testTag("dub-sound-info")) {
+            if (!mute) InfoParagraph(tr(UiText.DUB_ORIGINAL_DUCK_HINT, "percent" to percent), tr(UiText.DUB_ORIGINAL))
+            InfoParagraph(tr(UiText.DUB_MUSIC_HINT), tr(UiText.BACKGROUND_MUSIC))
+        }
+    }) {
         DubOptionLabel(tr(UiText.DUB_ORIGINAL))
         GlassFact(if (mute) AfIcons.Regular.SpeakerMuted else AfIcons.Regular.SpeakerLow,
             My.breakSyllables(if (mute) tr(UiText.V3_DUB_MUTE) else tr(UiText.V3_DUB_LOWER, "percent" to percent)),
@@ -42,7 +49,6 @@ internal fun DubSoundCard(model: DubExportModel, open: OpenProject, idle: Boolea
         else {
             GlassSwitchRow(My.breakSyllables(tr(UiText.DUB_ORIGINAL_DUCK)), original.duck, { model.setOriginalDuck(it) },
                 Modifier.testTag("dub-original-duck"), icon = AfIcons.Regular.Wave, enabled = idle)
-            AfText(My.breakSyllables(tr(UiText.DUB_ORIGINAL_DUCK_HINT, "percent" to percent)), muted = true, type = AfType.Caption)
         }
         GlassHairline()
         DubOptionLabel(tr(UiText.BACKGROUND_MUSIC))
@@ -84,7 +90,6 @@ internal fun DubSoundCard(model: DubExportModel, open: OpenProject, idle: Boolea
             GlassSwitchRow(My.breakSyllables(tr(UiText.DUB_MUSIC_DUCK)), music.duck, { model.setMusicDuck(it) }, Modifier.testTag("dub-music-duck"),
                 icon = AfIcons.Regular.SpeakerLow, enabled = idle)
         }
-        AfText(My.breakSyllables(tr(UiText.DUB_MUSIC_HINT)), muted = true, type = AfType.Caption)
         notice?.let {
             val tone = if (ok) AutoFlowColors.Green else AutoFlowColors.Amber
             GlassCallout(if (ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(language)), tone,

@@ -355,12 +355,22 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { dubOf().music!!.volume > 0.2 }
                     onNodeWithTag("dub-music-duck").performScrollTo().assertIsOn()
                     assertEquals(emptyList(), textFitProblems(width, font))
+                    // UI clean-up 4 (D-131): how the original sound and the music play is behind the card's ⓘ, not under it.
+                    onNodeWithText(My.breakSyllables(UiText.DUB_MUSIC_HINT.text(language))).assertDoesNotExist()
+                    onNodeWithTag("dub-sound-info").performScrollTo().performMouseInput { click() }
+                    onNodeWithText(My.breakSyllables(UiText.DUB_MUSIC_HINT.text(language))).performScrollTo().assertIsDisplayed()
+                    onNodeWithTag("info-close").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("info-dialog").assertDoesNotExist()
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "04e-style-sound-$width-${language.name.lowercase()}.png"))
                     onNodeWithTag("dub-next-EXPORT").performMouseInput { click() }
                     onNodeWithTag("dub-export-original").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_ORIGINAL.text(language) + ": " +
                         UiText.DUB_EXPORT_DUCKED.text(language, "original" to UiText.V3_DUB_LOWER.text(language, "percent" to 15))))
                     onNodeWithTag("dub-export-music").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_EXPORT_MUSIC.text(language,
                         "name" to "Calm tune.mp3", "volume" to UiText.LOUD.text(language))))
+                    onNodeWithTag("dub-export-info").performScrollTo().performMouseInput { click() }
+                    onNodeWithText(My.breakSyllables(UiText.DUB_EXPORT_KEEPS.text(language))).performScrollTo().assertIsDisplayed()
+                    onNodeWithTag("info-close").performScrollTo().performMouseInput { click() }
+                    onNodeWithTag("info-dialog").assertDoesNotExist()
                     onNodeWithTag("dub-export-go-style").performScrollTo().performMouseInput { click() }
                     onNodeWithTag("dub-music-remove").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { dubOf().music == null }

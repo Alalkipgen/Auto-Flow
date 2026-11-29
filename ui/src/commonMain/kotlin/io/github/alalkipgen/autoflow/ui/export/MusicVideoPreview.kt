@@ -216,8 +216,11 @@ private fun MvLyricStyle(model: ExportModel, look: Int, projectKey: String?, sho
                 io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip(tr(label), position == p, { model.setLyricPosition(p) }, "mv-lyric-pos-${p.name}", true)
             }
         }
-        GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SAFE_AREA)), showSafe, onSafe, Modifier.testTag("mv-safe-area-toggle"))
-        AfText(My.breakSyllables(tr(UiText.MV_SAFE_AREA_HINT)), muted = true, size = 12.sp)
+        // UI clean-up 4 (D-131): the rule lives behind ⓘ at the end of its switch row.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SAFE_AREA)), showSafe, onSafe, Modifier.weight(1f).testTag("mv-safe-area-toggle"))
+            GlassInfoButton(tr(UiText.MV_SAFE_AREA), Modifier.testTag("mv-safe-area-info")) { InfoParagraph(tr(UiText.MV_SAFE_AREA_HINT)) }
+        }
     }
 }
 
@@ -244,9 +247,11 @@ private fun MvSongSound(model: ExportModel, look: Int, projectKey: String?) {
                     { model.setSongVolume(pc / 100.0) }, "mv-volume-$pc", true)
             }
         }
-        GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SECTION_DISSOLVE)), s.sectionDissolve, { model.setSectionDissolve(it) },
-            Modifier.testTag("mv-dissolve"))
-        AfText(My.breakSyllables(tr(UiText.MV_SECTION_DISSOLVE_HINT)), muted = true, size = 12.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SECTION_DISSOLVE)), s.sectionDissolve, { model.setSectionDissolve(it) },
+                Modifier.weight(1f).testTag("mv-dissolve"))
+            GlassInfoButton(tr(UiText.MV_SECTION_DISSOLVE), Modifier.testTag("mv-dissolve-info")) { InfoParagraph(tr(UiText.MV_SECTION_DISSOLVE_HINT)) }
+        }
     }
 }
 
@@ -265,12 +270,18 @@ private fun MvCards(model: ExportModel, look: Int, projectKey: String?, synced: 
         AfTextField(title, { title = it }, tr(UiText.MV_TITLE_CARD), Modifier.fillMaxWidth().testTag("mv-title-card"), mono = false, glass = true)
         io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.MV_END_CARD))
         AfTextField(end, { end = it }, tr(UiText.MV_END_CARD), Modifier.fillMaxWidth().testTag("mv-end-card"), mono = false, glass = true)
-        AfText(My.breakSyllables(tr(UiText.MV_CARDS_HINT)), muted = true, size = 12.sp)
-        GlassButton(tr(UiText.SAVE), { model.setCards(title, end) }, Modifier.testTag("mv-cards-save"), small = true,
-            enabled = title.trim() != s.titleCard || end.trim() != s.endCard)
+        // UI clean-up 4 (D-131): one ⓘ for the box (where the cards show, how karaoke looks); "needs timing" stays on screen.
+        WrapRow {
+            GlassButton(tr(UiText.SAVE), { model.setCards(title, end) }, Modifier.testTag("mv-cards-save"), small = true,
+                enabled = title.trim() != s.titleCard || end.trim() != s.endCard)
+            GlassInfoButton(tr(UiText.MV_CARDS), Modifier.testTag("mv-cards-info")) {
+                InfoParagraph(tr(UiText.MV_CARDS_HINT), tr(UiText.MV_TITLE_CARD))
+                InfoParagraph(tr(UiText.MV_KARAOKE_HINT), tr(UiText.MV_KARAOKE))
+            }
+        }
         GlassSwitchRow(My.breakSyllables(tr(UiText.MV_KARAOKE)), s.karaoke && synced, { model.setKaraoke(it) },
             Modifier.testTag("mv-karaoke"), enabled = synced)
-        AfText(My.breakSyllables(tr(if (synced) UiText.MV_KARAOKE_HINT else UiText.MV_KARAOKE_NEEDS_TIMING)), muted = true, size = 12.sp)
+        if (!synced) AfText(My.breakSyllables(tr(UiText.MV_KARAOKE_NEEDS_TIMING)), muted = true, size = 12.sp)
     }
 }
 

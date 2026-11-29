@@ -51,8 +51,12 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!wide) preview() // F-6: scrolls with the step
             if (check != null) Checklist(check, spoken, go)
-            TileCard(My.breakSyllables(tr(UiText.DUB_STEP_EXPORT)), CardTile(AfIcons.Fill.SlidersHorizontal, AutoFlowColors.Purple),
-                Modifier.testTag("dub-export-options")) {
+            // UI clean-up 4 (D-131): when the picture is copied or made again lives behind the card's ⓘ.
+            val optionsTitle = tr(UiText.DUB_STEP_EXPORT)
+            TileCard(My.breakSyllables(optionsTitle), CardTile(AfIcons.Fill.SlidersHorizontal, AutoFlowColors.Purple),
+                Modifier.testTag("dub-export-options"), action = {
+                    GlassInfoButton(optionsTitle, Modifier.testTag("dub-export-info")) { InfoParagraph(tr(UiText.DUB_EXPORT_KEEPS)) }
+                }) {
                 val original = tool?.original ?: DubOriginal()
                 val mute = original.mode == DubOriginal.MUTE
                 val percent = kotlin.math.round(original.volume * 100).toInt()
@@ -89,7 +93,6 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                 Divider()
                 GlassSwitchRow(My.breakSyllables(tr(UiText.DUB_SAVE_WAV)), s.wav, { model.setWav(it) }, Modifier.testTag("dub-save-wav"),
                     icon = AfIcons.Regular.FileAudio, enabled = !s.busy)
-                GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.DUB_EXPORT_KEEPS)), colour = AutoFlowColors.Muted, caption = true)
             }
             if (run != null && !wide) Progress(model, s, run.kind, run.state)
             // F-7 (D-96): this export's choices and script in a render package, to render it elsewhere (the caption style,
