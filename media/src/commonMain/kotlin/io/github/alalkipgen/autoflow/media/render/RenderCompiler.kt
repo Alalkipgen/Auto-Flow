@@ -226,7 +226,8 @@ object RenderCompiler {
             val delay = if (a.offsetMs > 0) ",adelay=${a.offsetMs}|${a.offsetMs}" else ""
             val fadeIn = if (a.fadeInMs > 0) ",afade=t=in:st=${sec(maxOf(0, a.offsetMs))}:d=${sec(a.fadeInMs.toLong())}" else ""
             val fadeOut = if (a.fadeOutMs > 0) ",afade=t=out:st=${sec(maxOf(0, total - a.fadeOutMs))}:d=${sec(a.fadeOutMs.toLong())}" else ""
-            "[$s:a]$AUDIO_FORMAT$delay$fadeIn$fadeOut,apad=whole_dur=${sec(total)},atrim=duration=${sec(total)}"
+            val volume = if (a.volume != 1.0) ",volume=${a.volume.coerceIn(0.0, 4.0)}" else ""
+            "[$s:a]$AUDIO_FORMAT$delay$volume$fadeIn$fadeOut,apad=whole_dur=${sec(total)},atrim=duration=${sec(total)}"
         }
         // 5B-6 SmartFit SPEED: atempo filter — chain multiple atempos if factor > 2 (ffmpeg limit per filter).
         fun atempoChain(speed: Float): String {

@@ -112,6 +112,24 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val mvWatermark: DubWatermark? = null,
+    /** P10-10b (D-122): the song's fade in / out at the video's start / end, in ms (0 = none). Never written while 0. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val songFadeInMs: Int = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val songFadeOutMs: Int = 0,
+    /** P10-10b (D-122): the song's volume (1.0 = as it is). Never written while 1.0. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val songVolume: Double = 1.0,
+    /**
+     * P10-10b (D-122): a short dissolve where the song's section changes (verse → chorus …) instead of a cut; every
+     * shot still starts at its own song time. Never written while false.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sectionDissolve: Boolean = false,
 )
 
 /** P10-9 (D-120): the Music Video lyrics' place in the frame. */

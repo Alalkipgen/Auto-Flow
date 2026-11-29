@@ -348,6 +348,47 @@ class ToolPreviewTest {
         onNodeWithTag("mv-preview-watermark").assertDoesNotExist()
     }
 
+    /**
+     * P10-10b (D-122): Song & transitions saves the fades, the volume and the section dissolve; the preview's graph mixes
+     * them like the export, and its clock starts a dissolving shot on its own song time.
+     */
+    @Test fun theMusicSongSoundAndDissolveAreSavedAndPlayedByThePreview() = runDesktopComposeUiTest(width = 412, height = 2600) {
+        musicVideo()
+        session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { s -> s.copy(section =
+            if (s.number == 1) io.github.alalkipgen.autoflow.core.model.Section.VERSE else io.github.alalkipgen.autoflow.core.model.Section.CHORUS) }) })
+        val m = model()
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("mv-song-sound").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("mv-fade-in-0").assertDoesNotExist()
+        onNodeWithTag("mv-song-sound").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-fade-in-2000").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-fade-out-3000").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-volume-50").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-dissolve").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val s = session.open!!.project.settings
+        assertEquals(listOf(2_000, 3_000), listOf(s.songFadeInMs, s.songFadeOutMs))
+        assertEquals(0.5, s.songVolume)
+        assertTrue(s.sectionDissolve)
+        val g = assertNotNull(m.musicPreview()).graph
+        assertEquals(io.github.alalkipgen.autoflow.media.render.AudioTrack(g.audio!!.file, fadeInMs = 2_000, fadeOutMs = 3_000, volume = 0.5), g.audio)
+        assertEquals(io.github.alalkipgen.autoflow.media.render.Transition.CROSSFADE, g.clips[1].transition)
+        assertEquals(listOf(0L, 8_000L), MusicPreviewClock.starts(g.clips), "shot 2 still starts at 0:08")
+        assertEquals(13_000, g.durationMs)
+        assertEquals(0.5f, MusicPreviewClock.fade(1_000, 13_000, 2_000, 3_000), 0.001f)
+        assertEquals(1f, MusicPreviewClock.fade(5_000, 13_000, 2_000, 3_000), 0.001f)
+        assertEquals(0f, MusicPreviewClock.fade(13_000, 13_000, 2_000, 3_000), 0.001f)
+        onNodeWithTag("mv-volume-50").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected"))
+    }
+
     /** 🆕-3: −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */
     @Test fun theMusicPreviewSeeksFiveSecondsJumpsToAShotAndOpensFullscreen() = runDesktopComposeUiTest(width = 412, height = 860) {
         musicVideo()

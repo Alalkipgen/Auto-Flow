@@ -115,6 +115,9 @@ data class RecapExport(
 )
 
 /** F-6: the Music Video preview — the render graph, the accepted videos by artifact (absolute) and the song file. */
+/** P10-10b (D-122): the longest song fade offered (the render also keeps each fade within half the video). */
+const val MAX_FADE_MS = 5_000
+
 /** P10-10 (D-121): the Music Video watermark / Brand Kit cards' last answers, for project [dir]. */
 data class MvBrandUi(val dir: String? = null, val markNotice: UiNotice? = null, val markOk: Boolean = false,
     val kitNotice: UiNotice? = null, val kitOk: Boolean = false)
@@ -558,6 +561,14 @@ class ExportModel(
 
     /** P10-9: Bottom / Middle / Top — always inside the safe area. */
     fun setLyricPosition(position: io.github.alalkipgen.autoflow.core.model.LyricPosition) = saveSettings { it.copy(lyricPosition = position) }
+
+    /** P10-10b (D-122): the song's fade in / out, volume and the section dissolve, saved in the project. */
+    fun songSound(): io.github.alalkipgen.autoflow.core.model.ProjectSettings =
+        session.open?.project?.settings ?: io.github.alalkipgen.autoflow.core.model.ProjectSettings()
+    fun setSongFadeIn(ms: Int) = saveSettings { it.copy(songFadeInMs = ms.coerceIn(0, MAX_FADE_MS)) }
+    fun setSongFadeOut(ms: Int) = saveSettings { it.copy(songFadeOutMs = ms.coerceIn(0, MAX_FADE_MS)) }
+    fun setSongVolume(volume: Double) = saveSettings { it.copy(songVolume = volume.coerceIn(0.0, 2.0)) }
+    fun setSectionDissolve(on: Boolean) = saveSettings { it.copy(sectionDissolve = on) }
 
     private fun saveSettings(f: (io.github.alalkipgen.autoflow.core.model.ProjectSettings) -> io.github.alalkipgen.autoflow.core.model.ProjectSettings) {
         val open = session.open ?: return

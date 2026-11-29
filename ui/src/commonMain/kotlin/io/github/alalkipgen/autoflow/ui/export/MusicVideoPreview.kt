@@ -156,7 +156,10 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
                     .testTag("mv-preview-time"), mono = true, size = 11.5.sp, color = Color.White, weight = FontWeight.Bold)
             }
         }
-        preview.song?.let { song -> key(song) { PreviewTrack(song, positionMs, playing, 1f, 1f, loop = false) } }
+        // P10-10b (D-122): the song's volume and fades as the export mixes them (the preview cannot go above 100 %).
+        val sound = graph.audio
+        val gain = (sound?.volume?.toFloat() ?: 1f) * MusicPreviewClock.fade(positionMs, duration, sound?.fadeInMs ?: 0, sound?.fadeOutMs ?: 0)
+        preview.song?.let { song -> key(song) { PreviewTrack(song, positionMs, playing, 1f, gain.coerceIn(0f, 1f), loop = false) } }
         Scrubber(bar)
         ShotLine(bar, lyric)
         Controls(bar, Modifier.padding(horizontal = 4.dp)) {
@@ -167,6 +170,7 @@ internal fun MusicVideoPreview(model: ExportModel, player: SubtitlePlayer) {
             BurnFitChips(fit, { model.setLyricFit(it); fit = model.lyricFit() }, "mv-lyric-fit", glass = true)
         }
         MvLyricStyle(model, look, state.projectDir, showSafe) { showSafe = it }
+        MvSongSound(model, look, state.projectDir)
         // P10-10 (D-121): the Dubbing Brand Kit and Watermark cards, saved in this project's settings.
         project?.let { o ->
             val said = brand.takeIf { it.dir == o.dir } ?: MvBrandUi()
@@ -211,6 +215,35 @@ private fun MvLyricStyle(model: ExportModel, look: Int, projectKey: String?, sho
         }
         GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SAFE_AREA)), showSafe, onSafe, Modifier.testTag("mv-safe-area-toggle"))
         AfText(My.breakSyllables(tr(UiText.MV_SAFE_AREA_HINT)), muted = true, size = 12.sp)
+    }
+}
+
+/**
+ * P10-10b (D-122): the song in a collapsed box — fade in, fade out (Off / 1 / 2 / 3 s), volume (50–150 %) and a
+ * dissolve at section changes that keeps every shot on its song time. Saved at once; the preview plays it so.
+ */
+@Composable
+private fun MvSongSound(model: ExportModel, look: Int, projectKey: String?) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val s = remember(look, projectKey) { model.songSound() }
+    GlassCollapsible(tr(UiText.MV_SONG_SOUND), open, { open = !open }, Modifier.testTag("mv-song-sound")) {
+        val fades = listOf(0, 1_000, 2_000, 3_000)
+        val off = tr(UiText.MV_FADE_OFF)
+        fun label(ms: Int) = if (ms == 0) off else "${ms / 1000} s"
+        io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.MV_FADE_IN))
+        WrapRow { fades.forEach { ms -> io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip(label(ms), s.songFadeInMs == ms, { model.setSongFadeIn(ms) }, "mv-fade-in-$ms", true) } }
+        io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.MV_FADE_OUT))
+        WrapRow { fades.forEach { ms -> io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip(label(ms), s.songFadeOutMs == ms, { model.setSongFadeOut(ms) }, "mv-fade-out-$ms", true) } }
+        io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.MV_SONG_VOLUME))
+        WrapRow {
+            listOf(50, 75, 100, 125, 150).forEach { pc ->
+                io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip("$pc %", kotlin.math.round(s.songVolume * 100).toInt() == pc,
+                    { model.setSongVolume(pc / 100.0) }, "mv-volume-$pc", true)
+            }
+        }
+        GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SECTION_DISSOLVE)), s.sectionDissolve, { model.setSectionDissolve(it) },
+            Modifier.testTag("mv-dissolve"))
+        AfText(My.breakSyllables(tr(UiText.MV_SECTION_DISSOLVE_HINT)), muted = true, size = 12.sp)
     }
 }
 
@@ -373,6 +406,15 @@ private fun MvFullscreen(bar: MvBar, aspect: Float, picture: @Composable (Modifi
 
 /** Shots are joined with cuts only, so each clip starts where the one before it ends. */
 internal object MusicPreviewClock {
-    fun starts(clips: List<Clip>): List<Long> = clips.runningFold(0L) { at, c -> at + c.durationMs }.dropLast(1)
+    /** Each clip's start on the output clock: a crossfade (P10-10b dissolve) starts the clip that much earlier. */
+    fun starts(clips: List<Clip>): List<Long> =
+        clips.indices.runningFold(0L) { at, k -> at + clips[k].durationMs - (clips.getOrNull(k + 1)?.crossfadeMs ?: 0L) }.dropLast(1)
+
+    /** The song's fade in / out gain (0–1) at [positionMs] of a [durationMs] video, as FFmpeg's linear `afade`. */
+    fun fade(positionMs: Long, durationMs: Long, inMs: Int, outMs: Int): Float {
+        val a = if (inMs > 0) (positionMs.toFloat() / inMs).coerceIn(0f, 1f) else 1f
+        val b = if (outMs > 0) ((durationMs - positionMs).toFloat() / outMs).coerceIn(0f, 1f) else 1f
+        return minOf(a, b)
+    }
     fun index(starts: List<Long>, positionMs: Long): Int = starts.indexOfLast { it <= positionMs }.coerceAtLeast(0)
 }

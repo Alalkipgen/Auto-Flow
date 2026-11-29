@@ -91,6 +91,8 @@ data class AudioTrack(
     val fadeOutMs: Int = 0,
     val muteClips: Boolean = true,
     val clipsVolume: Double = 0.3,
+    /** The song's own volume (1.0 = as it is; P10-10b). */
+    val volume: Double = 1.0,
 )
 
 /**

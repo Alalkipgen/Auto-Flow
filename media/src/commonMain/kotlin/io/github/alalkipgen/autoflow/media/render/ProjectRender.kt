@@ -40,10 +40,10 @@ object ProjectRender {
     ): RenderGraph {
         val output = RenderPresets.of(project.settings.ratio, quality)
         val shots = project.shots.filter { it.durationMs > 0 }.sortedBy { it.number }
-        val clips = shots.map { shot ->
+        val clips = dissolve(shots, project.settings.sectionDissolve, shots.map { shot ->
             val video = shot.acceptedVideo?.takeIf { videoFile(it) != null }
             Clip(video, trimOutMs = shot.durationMs, label = if (video == null) pendingLabel(shot.number) else "")
-        }
+        })
         // P10-9 (D-120): the project's lyric style and place; the preview draws these same overlays.
         val style = project.settings.lyricStyle ?: CaptionStyle()
         val size = kotlin.math.round(lyricSizePx(output) * style.effectiveSizeFactor).toInt()
@@ -75,7 +75,36 @@ object ProjectRender {
             Layer(id = "watermark", type = LayerType.IMAGE, rect = SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect),
                 fromMs = 0, toMs = null, params = LayerParams(image = m.file, opacity = DubMarks.OPACITY))
         })
-        return RenderGraph(clips = clips, audio = songFile?.let { AudioTrack(it) }, overlays = overlays, output = output, layers = layers)
+        // P10-10b (D-122): the song's fades (at most half the video each) and volume.
+        val settings = project.settings
+        val audio = songFile?.let {
+            AudioTrack(it, fadeInMs = settings.songFadeInMs.coerceIn(0, (total / 2).toInt()),
+                fadeOutMs = settings.songFadeOutMs.coerceIn(0, (total / 2).toInt()), volume = settings.songVolume.coerceIn(0.0, 4.0))
+        }
+        return RenderGraph(clips = clips, audio = audio, overlays = overlays, output = output, layers = layers)
+    }
+
+    /** P10-10b (D-122): the dissolve at a section change (at most half the new shot). */
+    const val DISSOLVE_MS = 500L
+
+    /**
+     * P10-10b (D-122): when [on], a shot whose section differs from the one before starts with a [DISSOLVE_MS]
+     * crossfade; the shot before is held that much longer, so the crossfade overlaps it and every shot (and its
+     * lyrics) still starts at its own song time — the video's length does not change.
+     */
+    fun dissolve(shots: List<io.github.alalkipgen.autoflow.core.model.Shot>, on: Boolean, clips: List<Clip>): List<Clip> {
+        if (!on) return clips
+        val out = clips.toMutableList()
+        for (i in 1 until shots.size) {
+            val a = shots[i - 1].section
+            val b = shots[i].section
+            if (a == null || b == null || a == b) continue
+            val ms = minOf(DISSOLVE_MS, shots[i].durationMs / 2)
+            if (ms <= 0) continue
+            out[i - 1] = out[i - 1].copy(trimOutMs = out[i - 1].trimOutMs + ms)
+            out[i] = out[i].copy(transition = Transition.CROSSFADE, transitionMs = ms.toInt())
+        }
+        return out
     }
 
     /** The queued render: [graph] plus the accepted-video files it uses (keyed by artifact id). */

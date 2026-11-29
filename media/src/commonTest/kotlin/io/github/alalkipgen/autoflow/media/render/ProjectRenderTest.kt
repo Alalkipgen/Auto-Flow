@@ -211,6 +211,37 @@ class ProjectRenderTest {
         assertEquals(0.5f, SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE, wide.output, 2, 40, false))
     }
 
+    /**
+     * P10-10b (D-122): the song's fades and volume go to its audio chain; a section change dissolves for 0.5 s while
+     * every shot keeps its start (the shot before is held longer) and the video keeps its length.
+     */
+    @Test
+    fun songSoundAndSectionDissolveKeepTheTiming() {
+        val plain = ProjectRender.graph(project(), Quality.EXPORT, "source/song.mp3", { onDisk[it] }, font)
+        assertEquals(AudioTrack("source/song.mp3"), plain.audio)
+        assertTrue(plain.clips.all { it.transition == Transition.CUT })
+        val p = project().let { p ->
+            p.copy(settings = p.settings.copy(songFadeInMs = 2_000, songFadeOutMs = 3_000, songVolume = 0.5, sectionDissolve = true),
+                shots = p.shots.map { s -> s.copy(section = if (s.number == 1) io.github.alalkipgen.autoflow.core.model.Section.VERSE
+                    else io.github.alalkipgen.autoflow.core.model.Section.CHORUS) })
+        }
+        val g = ProjectRender.graph(p, Quality.EXPORT, "source/song.mp3", { onDisk[it] }, font)
+        assertEquals(AudioTrack("source/song.mp3", fadeInMs = 2_000, fadeOutMs = 3_000, volume = 0.5), g.audio)
+        assertEquals(listOf(8_500L, 8_000L, 5_000L), g.clips.map { it.durationMs }, "shot 1 is held 0.5 s into the dissolve")
+        assertEquals(listOf(Transition.CUT, Transition.CROSSFADE, Transition.CUT), g.clips.map { it.transition }, "only verse → chorus")
+        assertEquals(21_000, g.durationMs, "the video keeps its length")
+        assertEquals(plain.overlays.map { it.startMs }, g.overlays.map { it.startMs }, "the lyrics keep their times")
+        val env = RenderCompiler.Env(
+            resolve = { id -> onDisk[id]?.let { RenderCompiler.ClipMedia(it, hasAudio = true) } },
+            songPath = "source/song.mp3", assPath = "x.ass", fontsDir = ".cache/fonts", outputPath = "x.part.mp4", placeholderFont = font,
+        )
+        val ok = assertIs<RenderCompiler.Compiled.Ok>(RenderCompiler.compile(g, env))
+        assertEquals(21_000, ok.durationMs)
+        val filter = ok.args[ok.args.indexOf("-filter_complex") + 1]
+        assertTrue(",volume=0.5,afade=t=in:st=0.000:d=2.000,afade=t=out:st=18.000:d=3.000" in filter, filter)
+        assertTrue("xfade=transition=fade:duration=0.500:offset=8.000" in filter, filter)
+    }
+
     /** P10-10 (D-121): the watermark is one IMAGE layer over the whole video, inside the 9:16 safe area at any corner. */
     @Test
     fun theWatermarkIsAnImageLayerInsideTheSafeArea() {
