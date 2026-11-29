@@ -154,6 +154,7 @@ val SidebarSections: List<Pair<String, List<String>>> = listOf(
 fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     val model = koinInject<ProviderStatusModel>()
     val status by model.status.collectAsState(model.current())
+    val aiWarning by model.warning.collectAsState(model.currentWarning())
     val project by koinInject<CurrentProject>().state.collectAsState()
     val shell = koinInject<ShellModel>()
     val shellState by shell.state.collectAsState(shell.current())
@@ -237,7 +238,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.components.LocalMediaThumbnails provides mediaThumbnails) {
             if (features.studioV2) {
                 StudioV2App(
-                    status = status,
+                    aiWarning = aiWarning,
                     projectName = project?.project?.name,
                     windowWidthDp = maxWidth.value,
                     appInfo = appInfo,
@@ -305,7 +306,7 @@ fun v2ProjectScreens(recap: Boolean): List<String> =
  */
 @Composable
 private fun StudioV2App(
-    status: String,
+    aiWarning: String?,
     projectName: String?,
     windowWidthDp: Float,
     appInfo: AppInfo?,
@@ -387,7 +388,7 @@ private fun StudioV2App(
                         if (dashboard.createQuickRecap(targetMs, style)) openProjectScreen("Recap")
                     },
                     onOpenSettings = { nav = nav.copy(settings = true) },
-                    status = status,
+                    aiWarning = aiWarning,
                     notice = subtitlesState.notice?.takeIf { subtitlesState.dir == null }?.text(LocalUiLanguage.current)
                         ?: dashboardState.notice?.text(LocalUiLanguage.current) ?: dashboardState.message,
                     jobs = rows,

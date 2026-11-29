@@ -49,6 +49,32 @@ class ProviderStatusTest {
         assertEquals("Chatbox AI ● No key · Flow ● Manual", status.status.first())
     }
 
+    /** D-127: Home shows an AI line only when AI cannot run as set up — never "Flow ● Manual". */
+    @Test
+    fun homeWarningOnlyWhenAiIsNotReady() = runTest {
+        val settings = SettingsStore(fs, "/d/settings.json")
+        val secrets = MemorySecureStorage()
+        val model = ProviderStatusModel(settings, secrets)
+        assertEquals("AI ● Fake (offline)", model.warning.first())
+
+        settings.update { it.copy(useFakeProviders = false) }
+        assertEquals("Gemini API ● No key", model.warning.first())
+
+        secrets.put(SecretNames.GEMINI_API_KEY, "test-key-not-real")
+        model.refreshKey()
+        assertNull(model.warning.first())
+        assertNull(model.currentWarning())
+
+        settings.update { it.copy(textService = "chatbox") }
+        assertEquals("Chatbox AI ● No key", model.warning.first())
+        secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "LIC")
+        model.refreshKey()
+        assertNull(model.warning.first())
+
+        assertEquals("Gemini API ● Windows only", providerWarning(false, MemorySecureStorage(unsupported = true).geminiKeyState()))
+        assertEquals("Gemini API ● Key မရှိ", providerWarning(false, KeyState.UNREADABLE, io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
+    }
+
     @Test
     fun nonWindowsRealModeSaysWindowsOnly() {
         assertEquals("Gemini API ● Windows only · Flow ● Manual", providerStatus(false, MemorySecureStorage(unsupported = true).geminiKeyState()))

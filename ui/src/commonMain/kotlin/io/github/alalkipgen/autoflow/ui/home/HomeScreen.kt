@@ -52,7 +52,8 @@ fun HomeScreen(
     onQuickRecapStart: (targetMs: Long, style: RecapStyle) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
-    status: String? = null,
+    /** The AI warning (fake mode / no key, [providerWarning]); null = AI is ready and Home shows no AI line (D-127). */
+    aiWarning: String? = null,
     notice: String? = null,
     recent: List<ProjectEntry> = emptyList(),
     onOpenProject: (dir: String) -> Unit = {},
@@ -88,7 +89,11 @@ fun HomeScreen(
         GlassScrollColumn(Modifier.widthIn(max = if (wide) AfDesktop.HomeMax else AfSize.ContentMax).fillMaxSize().testTag("home-scroll"),
             PaddingValues(screenPadding), Arrangement.spacedBy(if (wide) AfDesktop.PaneGap else GlassShapes.SectionGap)) {
             HomeHeader(onOpenSettings)
-            status?.let { AfText(My.breakSyllables(it), muted = true) }
+            // D-127: no provider line while AI is ready; otherwise one warning button that opens Settings.
+            aiWarning?.let {
+                GlassButton(My.breakSyllables(it), onOpenSettings, Modifier.testTag("home-ai-warning"), icon = AfIcons.Regular.Warn,
+                    small = true, trailingIcon = AfIcons.Regular.CaretRight, accent = AutoFlowColors.WarningText)
+            }
             notice?.let { AfText(My.breakSyllables(it), color = AutoFlowColors.Failed) }
             if (wide && running.isNotEmpty()) HeroRow({ QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide = true) }) {
                 HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"), { SeeAll(onViewJobs, "home-view-jobs") }) {
@@ -113,15 +118,11 @@ fun HomeScreen(
                 tr(UiText.HOME_VOICE_CAPTION), onNewVoice, m.testTag("home-voice-tool"), stacked) }
             val subs: Tile = { m, stacked -> HomeTile(Mode.SUBTITLES, tr(UiText.V3_SUBTITLES),
                 tr(UiText.HOME_SUBS_CAPTION), onNewSubtitles, m.testTag("home-subtitles-tool"), stacked) }
-            val toolsNote = @Composable {
-                if (onNewVoice == null || onNewSubtitles == null) {
-                    AfText(My.breakSyllables(tr(UiText.V3_TOOLS_IN_PROJECT)), color = AutoFlowColors.Muted, type = AfType.Caption)
-                }
-            }
-            if (wide) HomeSection(tr(UiText.CREATE)) { TileGrid(5, listOf(recap, mv, dub, voice, subs)); toolsNote() }
+            // D-127: a tool that is off already says Planned on its tile, so no extra note under the tiles.
+            if (wide) HomeSection(tr(UiText.CREATE)) { TileGrid(5, listOf(recap, mv, dub, voice, subs)) }
             else {
                 HomeSection(tr(UiText.CREATE)) { TileGrid(3, listOf(recap, mv, dub)) }
-                HomeSection(tr(UiText.V3_QUICK_TOOLS)) { toolsNote(); TileGrid(2, listOf(voice, subs)) }
+                HomeSection(tr(UiText.V3_QUICK_TOOLS)) { TileGrid(2, listOf(voice, subs)) }
             }
             if (!wide && running.isNotEmpty()) HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"),
                 { SeeAll(onViewJobs, "home-view-jobs") }) {
@@ -152,17 +153,13 @@ private fun HeroRow(hero: @Composable () -> Unit, side: @Composable () -> Unit) 
     }
 }
 
-/** 44 dp filled spark tile, "Auto Flow" with the greeting, and the 40 dp glass gear (Settings). */
+/** 44 dp filled spark tile, "Auto Flow" and the 40 dp glass gear (Settings); no greeting line (D-127). */
 @Composable
 private fun HomeHeader(onOpenSettings: () -> Unit) {
-    // Top-aligned: with a large font the title and greeting grow to several lines and the tiles stay beside the title.
-    Row(Modifier.fillMaxWidth().testTag("home-header"), verticalAlignment = Alignment.Top,
+    Row(Modifier.fillMaxWidth().testTag("home-header"), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AfSpace.M)) {
         FilledTile(AfIcons.Fill.Spark, AutoFlowColors.PrimaryFill, size = AfSize.Tile)
-        Column(Modifier.weight(1f)) {
-            AfText(tr(UiText.V3_APP_NAME), type = AfType.ScreenTitle)
-            AfText(My.breakSyllables(tr(UiText.HOME_GREETING)), color = AutoFlowColors.Muted, type = AfType.Caption)
-        }
+        AfText(tr(UiText.V3_APP_NAME), Modifier.weight(1f), type = AfType.ScreenTitle)
         GlassIconButton(AfIcons.Regular.Gear, tr(UiText.SETTINGS_TITLE), onOpenSettings, Modifier.testTag("home-settings"),
             size = GlassShapes.IconButtonHeader)
     }
@@ -206,7 +203,8 @@ private fun ContinueCard(entry: ProjectEntry, step: String?, onOpen: (String) ->
             AfText(entry.name, Modifier.semantics { contentDescription = entry.name }, type = AfType.RowTitle, maxLines = 1, ellipsis = true)
             GlassModeChip(entry.mode, Modifier.testTag("home-mode-${entry.mode.name}"))
             step?.let { AfText(My.breakSyllables(it), Modifier.testTag("home-continue-step"), color = glassCaptionColour(art), type = AfType.Caption) }
-            if (entry.totalShots > 0) GlassProgress(entry.acceptedShots.coerceIn(0, entry.totalShots) / entry.totalShots.toFloat())
+            // D-127: an empty bar (nothing accepted yet) looks broken, so the bar starts with the first accepted shot.
+            if (entry.totalShots > 0 && entry.acceptedShots > 0) GlassProgress(entry.acceptedShots.coerceAtMost(entry.totalShots) / entry.totalShots.toFloat())
         }
     }
     // The whole card opens the project (a click layer under the content, so the texts stay separate nodes); the
@@ -263,7 +261,8 @@ private fun ContinueRow(entries: List<ProjectEntry>, step: String?, onOpen: (Str
                         if (i == 0) step?.let {
                             AfText(My.breakSyllables(it), Modifier.testTag("home-continue-step"), color = glassCaptionColour(art), type = AfType.Caption)
                         }
-                        if (entry.totalShots > 0) GlassProgress(entry.acceptedShots.coerceIn(0, entry.totalShots) / entry.totalShots.toFloat())
+                        // D-127: as on the phone, no empty bar before the first accepted shot.
+                        if (entry.totalShots > 0 && entry.acceptedShots > 0) GlassProgress(entry.acceptedShots.coerceAtMost(entry.totalShots) / entry.totalShots.toFloat())
                     }
                 }
             }
