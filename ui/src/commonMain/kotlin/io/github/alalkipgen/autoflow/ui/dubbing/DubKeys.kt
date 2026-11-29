@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.ui.components.AfText
+import io.github.alalkipgen.autoflow.ui.components.ShortcutsButton
 import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
@@ -82,9 +83,6 @@ internal fun FollowLineKeys(keys: DubLineKeys, list: LazyListState, index: Int?)
     }
 }
 
-/** The desktop hint row (🆕-6): `keyboard` + V3_DUB_SHORTCUTS, muted 12 sp, in the sticky bar's keys slot (`dub-shortcuts`). */
+/** The desktop keys (🆕-6; UI clean-up 5, D-132): one ⌨ button in the sticky bar's keys slot (`dub-shortcuts`) opens V3_DUB_SHORTCUTS. */
 @Composable
-internal fun DubShortcutsHint() = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    AfIcon(AfIcons.Regular.Keyboard, tint = AutoFlowColors.Muted, size = 16.dp)
-    AfText(My.breakSyllables(tr(UiText.V3_DUB_SHORTCUTS)), Modifier.testTag("dub-shortcuts"), muted = true, size = 12.sp)
-}
+internal fun DubShortcutsHint() = ShortcutsButton(tr(UiText.V3_DUB_SHORTCUTS), Modifier.testTag("dub-shortcuts"))

@@ -229,8 +229,8 @@ class DubDesktopPanesTest {
             try {
                 val h = Harness(scope)
                 run(h, language)
-                assertEquals(My.breakSyllables(UiText.V3_DUB_SHORTCUTS.text(language)), onNodeWithTag("dub-shortcuts").fetchSemanticsNode()
-                    .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text })
+                // UI clean-up 5 (D-132): the keys are one ⌨ button ("Keyboard shortcuts") in the bar, not a caption line.
+                onNodeWithTag("dub-shortcuts").assertContentDescriptionEquals(UiText.V3_SHORTCUTS_TITLE.text(language))
                 val host = onNodeWithTag("project-shortcuts").assertIsFocused()
                 onNodeWithTag("dub-voice-slot-c1").assertExists() // at first the too-long line
                 host.performKeyInput { pressKey(Key.DirectionDown) }; waitForIdle()

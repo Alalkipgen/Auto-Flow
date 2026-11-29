@@ -174,6 +174,13 @@ class SettingsScreenTest {
             chatboxModelsCall = { listed++; AiResult.Ok(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5")) })
         setContent { SettingsScreen(m) }
         open("chatbox")
+        // UI clean-up 5 (D-132): where the list comes from and what the plan allows is behind the card's ⓘ.
+        val planRule = io.github.alalkipgen.autoflow.ui.i18n.My.breakSyllables(UiText.CHATBOX_MODEL_HINT.en)
+        onAllNodesWithText(planRule).assertCountEquals(0)
+        onNodeWithTag("chatbox-models-info").performScrollTo().performMouseInput { click() }
+        onNodeWithText(planRule).assertExists()
+        onNodeWithTag("info-close").performScrollTo().performMouseInput { click() }
+        onNodeWithTag("info-dialog").assertDoesNotExist()
         onNodeWithTag("chatbox-text-model-value").performScrollTo().onChild().assertTextEquals("gemini-3.8-flash · default")
         onNodeWithTag("chatbox-text-model").performScrollTo().performMouseInput { click() }
         waitForIdle()

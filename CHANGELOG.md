@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Keyboard shortcuts behind ⌨** (D-132): on a computer the shortcut lines under Movie Recap, Dubbing and the Music Video shot sheet are now one small keyboard button that lists the keys. The Render package and Chatbox AI model notes moved behind ⓘ.
 - **Cleaner Dubbing, Subtitles and Music Video** (D-131): the long notes under Hide things, Sound, Export options, Line length, Safe area, Section dissolve, Title / end cards, Scene language, Characters and the story outline moved behind small ⓘ buttons. "Karaoke needs synced timings" and other states stay on screen.
 - **Cleaner Movie Recap** (D-130): long notes under Split, movie clips, the speak-as field, layers, Exact frame and the preview moved behind small ⓘ buttons; notes that only repeated what the screen shows are gone. Errors, empty states and cost confirmations stay.
 - **Custom recap length** (D-129): Movie Recap's target length has a **Custom** chip after 1 / 3 / 5 / 10 min — type any whole number of minutes (up to 999) for a long recap. It works on the Source step, in Classic Recap and in Home's Quick Recap.

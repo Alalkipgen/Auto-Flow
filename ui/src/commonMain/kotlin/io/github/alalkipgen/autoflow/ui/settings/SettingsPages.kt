@@ -35,6 +35,8 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.ui.components.AfCard
 import io.github.alalkipgen.autoflow.ui.components.AfText
+import io.github.alalkipgen.autoflow.ui.components.GlassInfoButton
+import io.github.alalkipgen.autoflow.ui.components.InfoParagraph
 import io.github.alalkipgen.autoflow.ui.components.AudioPlayButton
 import io.github.alalkipgen.autoflow.ui.components.BesideOrUnder
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
@@ -228,7 +230,10 @@ private fun ChatboxModelCard(state: SettingsUiState, model: SettingsModel, scope
     var picking by remember { mutableStateOf<String?>(null) }
     val s = state.settings
     GlassCard(Modifier.testTag("settings-chatbox-models"), gap = 12.dp) {
-        GlassCardHeader(tr(UiText.CHATBOX_MODELS), { GlassRowTile(AfIcons.Regular.Cpu, AutoFlowColors.Cyan) })
+        // UI clean-up 5 (D-132): where the list comes from and what the plan allows lives behind the header's ⓘ.
+        GlassCardHeader(tr(UiText.CHATBOX_MODELS), { GlassRowTile(AfIcons.Regular.Cpu, AutoFlowColors.Cyan) }, trailing = {
+            GlassInfoButton(tr(UiText.CHATBOX_MODELS), Modifier.testTag("chatbox-models-info")) { InfoParagraph(tr(UiText.CHATBOX_MODEL_HINT)) }
+        })
         ChatboxModelRow(tr(UiText.CHATBOX_TEXT_MODEL), s.chatboxTextModel, model.chatboxDefaultTextModel, "chatbox-text-model") { picking = "text" }
         ChatboxModelRow(tr(UiText.CHATBOX_TRANSCRIBE_MODEL), s.chatboxTranscribeModel, model.chatboxDefaultTranscribeModel, "chatbox-transcribe-model") {
             picking = "transcribe"
@@ -244,7 +249,6 @@ private fun ChatboxModelCard(state: SettingsUiState, model: SettingsModel, scope
                 hug = true,
             )
         }
-        Hint(tr(UiText.CHATBOX_MODEL_HINT))
     }
     picking?.let { which ->
         val transcribe = which == "transcribe"

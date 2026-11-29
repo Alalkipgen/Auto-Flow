@@ -297,7 +297,13 @@ class ShotSheetTest {
             .assertContentDescriptionEquals(UiText.REFERENCE_SHOT_DESCRIPTION.text(UiLanguage.BURMESE, "number" to 2))
         onNodeWithTag("sheet-media-video-frame").assertHasClickAction()
             .assertContentDescriptionEquals(UiText.VIDEO_SHOT_DESCRIPTION.text(UiLanguage.BURMESE, "number" to 2))
-        onNodeWithTag("shortcuts-hint").assertTextEquals(my.breakSyllables(UiText.V3_MV_SHORTCUTS_HINT.text(UiLanguage.BURMESE)))
+        // UI clean-up 5 (D-132): the keys behind one ⌨ button; its dialog lists them.
+        onNodeWithTag("shortcuts-hint").assertContentDescriptionEquals(UiText.V3_SHORTCUTS_TITLE.text(UiLanguage.BURMESE)).performMouseInput { click() }
+        waitForIdle()
+        onNodeWithText(my.breakSyllables(UiText.V3_MV_SHORTCUTS_HINT.text(UiLanguage.BURMESE))).assertIsDisplayed()
+        onNodeWithTag("info-close").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("info-dialog").assertDoesNotExist()
 
         // Saved in the project file; the other shots were not touched.
         val saved = (store.open("/p/Rain.autoflow") as CoreResult.Ok).value

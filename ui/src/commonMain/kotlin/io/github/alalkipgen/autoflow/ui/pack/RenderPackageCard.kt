@@ -15,6 +15,7 @@ import io.github.alalkipgen.autoflow.ui.components.CardTile
 import io.github.alalkipgen.autoflow.ui.components.JobCard
 import io.github.alalkipgen.autoflow.ui.components.StudioStatus
 import io.github.alalkipgen.autoflow.ui.components.SectionCard
+import io.github.alalkipgen.autoflow.ui.components.InfoParagraph
 import io.github.alalkipgen.autoflow.ui.components.WrapRow
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
@@ -46,10 +47,11 @@ fun RenderPackageCard(plan: () -> RenderPlan, modifier: Modifier = Modifier, til
 @Composable
 internal fun RenderPackageContent(s: RenderPackageUi, sharesFiles: Boolean, onPack: () -> Unit, onShare: (String) -> Unit,
     onOpenFolder: () -> Unit, modifier: Modifier = Modifier, tile: CardTile? = null, initiallyExpanded: Boolean = false) {
-    SectionCard(tr(UiText.PACKAGE_TITLE), modifier.testTag("render-package"), initiallyExpanded = initiallyExpanded, tile = tile) {
+    // UI clean-up 5 (D-132): what a package is and where it opens lives behind the section's ⓘ.
+    SectionCard(tr(UiText.PACKAGE_TITLE), modifier.testTag("render-package"), initiallyExpanded = initiallyExpanded, tile = tile,
+        info = { InfoParagraph(tr(UiText.PACKAGE_HINT)) }, infoTag = "render-package-info") {
         val title = tr(UiText.PACKAGE_TITLE)
         if (tile != null) {
-            GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.PACKAGE_HINT)), colour = AutoFlowColors.Muted, caption = true)
             if (s.busy) JobCard(title, StudioStatus.RUNNING, tr(UiText.PACKAGE_MAKING, "percent" to (s.progress * 100).toInt()),
                 Modifier.testTag("render-package-busy"), progress = s.progress, tile = tile)
             else GlassButton(My.breakSyllables(tr(UiText.PACKAGE_MAKE)), onPack, Modifier.testTag("render-package-make"), icon = AfIcons.Regular.Box, small = true)
@@ -66,7 +68,6 @@ internal fun RenderPackageContent(s: RenderPackageUi, sharesFiles: Boolean, onPa
             }
             return@SectionCard
         }
-        AfText(My.breakSyllables(tr(UiText.PACKAGE_HINT)), muted = true)
         if (s.busy) JobCard(title, StudioStatus.RUNNING,
             My.breakSyllables(tr(UiText.PACKAGE_MAKING, "percent" to (s.progress * 100).toInt())), Modifier.testTag("render-package-busy"),
             progress = s.progress)
