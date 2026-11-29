@@ -21,7 +21,7 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=540x960:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 10 \
             -c:v libx264 -pix_fmt yuv420p -g 30 -c:a aac -shortest sample.mp4
           ls -l sample.mp4
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: sample, path: sample.mp4 }
 
   linux:
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v6
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: sample, path: spikes/fixtures }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libvlc-dev vlc-plugin-base vlc-plugin-video-output xvfb libgl1 libgl1-mesa-dri
       - name: Run S3 (automated)
@@ -48,7 +48,7 @@ jobs:
             echo "## Linux system libVLC (not bundled on Linux; for reference)"
             du -sh /usr/lib/x86_64-linux-gnu/vlc/plugins /usr/lib/x86_64-linux-gnu/libvlc*.so* 2>/dev/null
           } > spikes/s3-vlcj-playback/results/linux/sizes.txt 2>&1 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: results-linux, path: spikes/s3-vlcj-playback/results/linux }
 
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v6
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: sample, path: spikes/fixtures }
       - name: Portable VLC (win64 zip) + trimmed copy
         run: |
@@ -91,7 +91,7 @@ jobs:
           S3_VLC_DIR="$VLC_MIN" timeout 600 ./gradlew -q -p spikes/s3-vlcj-playback run 2>&1 | tee spikes/s3-vlcj-playback/results/windows-min/run.log || true
       - name: JAR sizes
         run: ./gradlew -q -p spikes/s3-vlcj-playback depSizes >> spikes/s3-vlcj-playback/results/windows/sizes.txt 2>&1 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-windows
@@ -106,9 +106,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rm -rf spikes/s3-vlcj-playback/results
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: results-linux, path: spikes/s3-vlcj-playback/results/linux }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: results-windows, path: spikes/s3-vlcj-playback/results }
       - run: |
           git config user.name "github-actions[bot]"

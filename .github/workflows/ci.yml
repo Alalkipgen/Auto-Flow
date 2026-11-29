@@ -39,7 +39,7 @@ jobs:
       - name: Fresh executed / failed / skipped counts
         if: always()
         run: python tools/ci-test-summary.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: linux-check-evidence
@@ -71,10 +71,10 @@ jobs:
       - name: Command-line render (F-7, D-96) exit codes and the Linux app as a download
         env: { SMOKE_OUT: "${{ runner.temp }}/desktop-smoke" }
         run: bash tools/linux-app-package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: desktop-smoke, path: "${{ runner.temp }}/desktop-smoke", if-no-files-found: warn, retention-days: 30 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "${{ env.LINUX_APP }}", path: "${{ runner.temp }}/linux-app", if-no-files-found: error, retention-days: 30 }
 
   windows:
@@ -115,14 +115,14 @@ jobs:
       - name: ":ui tests on Windows (Myanmar font fallback, screenshots)"
         env: { AUTOFLOW_EXPECT_MYANMAR_FONT: "1", AUTOFLOW_EXPECT_FFMPEG: "1", AUTOFLOW_SCREENSHOTS_DIR: "${{ github.workspace }}/ui/build/screenshots" }
         run: ./gradlew :ui:desktopTest
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: windows-screenshots, path: ui/build/screenshots, if-no-files-found: warn }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         # Actual executed/skip counts remain available for successful runs too.
         if: always()
         with: { name: windows-test-results, path: "*/build/test-results/**/*.xml", if-no-files-found: warn, retention-days: 30 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         # Preserve actual Compose/ffmpeg pixels, commands and failure inputs for platform diagnosis.
         if: always()
         with:
@@ -223,10 +223,10 @@ jobs:
         shell: pwsh
         env: { AUTOFLOW_DISPOSABLE_RUNNER: "1" }
         run: pwsh -NoProfile -File tools/windows-installer-smoke.ps1 -Exe $env:EXE -OutDir $env:SMOKE_DIR -ExpectedVersion $env:EXE_VERSION
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: windows-installer-smoke, path: "${{ env.SMOKE_DIR }}", if-no-files-found: warn }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         # Only an EXE that passed the install/launch/uninstall check is offered for download.
         with: { name: "${{ env.EXE_ARTIFACT }}", path: "${{ env.DIST_DIR }}", if-no-files-found: error, retention-days: 30 }
 
@@ -255,7 +255,7 @@ jobs:
         run: chmod +x gradlew && ./gradlew :app-android:testDebugUnitTest
       - name: ffmpeg for Android (D-23) — restore the cached build
         id: ffmpeg-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with: { path: build/ffmpeg-android/out, key: "ffmpeg-android-${{ hashFiles('tools/ffmpeg-android/**') }}" }
       - name: ffmpeg for Android — build from pinned sources (cache miss only, ~25 min)
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
@@ -267,7 +267,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
       - name: ffmpeg for Android — save the build
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with: { path: build/ffmpeg-android/out, key: "ffmpeg-android-${{ hashFiles('tools/ffmpeg-android/**') }}" }
       - name: Bundle ffmpeg into the APK
         run: |
@@ -316,7 +316,7 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-26" > /dev/null
           python3 tools/check-restore-android-api.py "$ANDROID_HOME/platforms/android-26/android.jar" platform/build/classes/kotlin/desktop/main
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: "${{ env.APK }}", path: apk-dist, if-no-files-found: error, retention-days: 30 }
       - name: Android lint and executable restore instrumentation build (device run separate)
         env:
@@ -367,7 +367,7 @@ jobs:
       - name: Real playback executed / failed / skipped counts
         if: always()
         run: python tools/ci-test-summary.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: desktop-playback-evidence
