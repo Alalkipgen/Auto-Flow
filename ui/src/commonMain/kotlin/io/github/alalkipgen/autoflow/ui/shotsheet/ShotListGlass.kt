@@ -55,6 +55,8 @@ import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassSwitchRow
 import io.github.alalkipgen.autoflow.ui.components.GlassFact
 import io.github.alalkipgen.autoflow.ui.components.GlassIconButton
+import io.github.alalkipgen.autoflow.ui.components.GlassInfoButton
+import io.github.alalkipgen.autoflow.ui.components.InfoParagraph
 import io.github.alalkipgen.autoflow.ui.components.GlassProgress
 import io.github.alalkipgen.autoflow.ui.components.GlassSectionType
 import io.github.alalkipgen.autoflow.ui.components.GlassSwitch
@@ -278,7 +280,6 @@ private fun OutlineBox(state: StoryboardUiState, model: StoryboardModel, busy: B
             AfText(My.breakSyllables(tr(UiText.STORY_OUTLINE_EMPTY)), Modifier.testTag("sheet-outline-empty"), color = AutoFlowColors.Muted,
                 type = AfType.Caption)
         } else {
-            AfText(My.breakSyllables(tr(UiText.STORY_OUTLINE_HINT)), color = AutoFlowColors.Muted, type = AfType.Caption)
             AfTextField(draft, { draft = it }, tr(UiText.STORY_OUTLINE), Modifier.fillMaxWidth().testTag("sheet-outline-text"),
                 lines = maxOf(3, state.outline.size), mono = false, enabled = !busy, glass = true, showPlaceholder = false)
             val lines = draft.lines()
@@ -289,6 +290,8 @@ private fun OutlineBox(state: StoryboardUiState, model: StoryboardModel, busy: B
                 GlassButton(My.breakSyllables(tr(UiText.STORY_OUTLINE_WRITE)), { if (!changed || model.editOutline(lines)) onWrite() },
                     Modifier.testTag("sheet-outline-write"), ButtonKind.Primary, enabled = !busy && lines.any { it.isNotBlank() },
                     icon = AfIcons.Regular.MagicWand, small = true)
+                // UI clean-up 4 (D-131): how the outline is used lives behind ⓘ.
+                GlassInfoButton(tr(UiText.STORY_OUTLINE), Modifier.testTag("sheet-outline-info")) { InfoParagraph(tr(UiText.STORY_OUTLINE_HINT)) }
             }
         }
     }

@@ -1701,6 +1701,7 @@ enum class UiText(val en: String, val my: String?) {
     BURN_PREVIEW_HINT("Preview before Make video (no render): the subtitles as they will be burned. Each choice below changes it at once.",
         "Make video မလုပ်ခင် ကြိုကြည့်ခြင်း (Render မလုပ်ပါ)။ ထည့်မယ့်ပုံစံအတိုင်း စာတန်းကို ပြထားတယ်။ အောက်က ရွေးချယ်မှုတိုင်းက ချက်ချင်း ပြောင်းပေးမယ်။"),
     BURN_FIT_HINT("A longer line is shown in parts, one after another. Landscape starts at 1 short line so the picture stays clear.", "ရှည်တဲ့ စာကြောင်းကို အပိုင်းလိုက် တစ်ခုပြီးတစ်ခု ပြမယ်။ အလျားလိုက် ဗီဒီယိုမှာ ပုံရိပ် မကွယ်အောင် စာကြောင်းတို ၁ ကြောင်းနဲ့ စမယ်။"),
+    BURN_FIT_INFO("How long lines show", "စာကြောင်းရှည် ပြပုံ"),
     DUB_SAVE_WAV("Also save the voice track (.wav)", "အသံ track ကိုလည်း (.wav) သိမ်းမယ်"),
     DUB_EXPORT_KEEPS("With nothing drawn on it at its own size the picture is copied as it is (no quality loss). With Burmese subtitles, boxes, a watermark or a smaller size a new video is made, which takes longer.", "ဘာမှ မဆွဲဘဲ မူရင်း အရွယ်ဆိုရင် ပုံရိပ်ကို မူရင်းအတိုင်း ကူးမယ် (အရည်အသွေး မကျ)။ မြန်မာ စာတန်း၊ ဘောင်၊ ရေစာ (သို့) အရွယ် သေးရင် ဗီဒီယို အသစ် ထုတ်ရလို့ ပိုကြာမယ်။"),
     DUB_VIDEO_SIZE("Video size", "ဗီဒီယို အရွယ်"),

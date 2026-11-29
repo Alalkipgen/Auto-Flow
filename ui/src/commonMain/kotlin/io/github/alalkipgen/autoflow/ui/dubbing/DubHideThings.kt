@@ -54,8 +54,11 @@ internal fun DubHideCard(model: DubExportModel, open: OpenProject, idle: Boolean
     val tool = open.project.dubbing
     val masks = tool?.masks.orEmpty()
     val language = LocalUiLanguage.current
-    TileCard(My.breakSyllables(tr(UiText.DUB_HIDE_CARD)), RecapTiles.HideThings, Modifier.testTag("dub-style-hide")) {
-        AfText(My.breakSyllables(tr(UiText.DUB_HIDE_HINT)), muted = true, type = AfType.Caption)
+    // UI clean-up 4 (D-131): the rule lives behind the card's ⓘ.
+    val title = tr(UiText.DUB_HIDE_CARD)
+    TileCard(My.breakSyllables(title), RecapTiles.HideThings, Modifier.testTag("dub-style-hide"), action = {
+        GlassInfoButton(title, Modifier.testTag("dub-hide-info")) { InfoParagraph(tr(UiText.DUB_HIDE_HINT)) }
+    }) {
         WrapRow {
             DubMaskKind.entries.filter { it != DubMaskKind.CUSTOM }.forEach { k ->
                 DubOptionChip(dubMaskLabel(k, language), masks.any { it.kind == k }, { model.toggleBox(k) }, "dub-hide-${k.name}", idle)

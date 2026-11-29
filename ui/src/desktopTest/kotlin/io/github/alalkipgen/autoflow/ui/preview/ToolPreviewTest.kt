@@ -417,6 +417,12 @@ class ToolPreviewTest {
         onNode(hasText("မိုး", substring = true) and hasAnyAncestor(hasTestTag("mv-preview-lyric"))).assertExists()
         onNodeWithTag("mv-karaoke").assertIsNotEnabled()
         onNode(hasText(My.breakSyllables(UiText.MV_KARAOKE_NEEDS_TIMING.text(UiLanguage.ENGLISH)))).assertExists()
+        // UI clean-up 4 (D-131): where the cards show and how karaoke looks are behind the box's one ⓘ.
+        onNode(hasText(My.breakSyllables(UiText.MV_CARDS_HINT.text(UiLanguage.ENGLISH)))).assertDoesNotExist()
+        onNodeWithTag("mv-cards-info").performScrollTo().performMouseInput { click() }
+        onNode(hasText(My.breakSyllables(UiText.MV_KARAOKE_HINT.text(UiLanguage.ENGLISH)))).performScrollTo().assertIsDisplayed()
+        onNodeWithTag("info-close").performScrollTo().performMouseInput { click() }
+        onNodeWithTag("info-dialog").assertDoesNotExist()
     }
 
     /** Answers every translate batch with "MY " + each line, counting the requests and the lines sent. */

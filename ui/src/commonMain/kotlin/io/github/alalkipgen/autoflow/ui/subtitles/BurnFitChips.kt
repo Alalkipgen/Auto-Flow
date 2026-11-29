@@ -43,13 +43,13 @@ internal fun BurnFitChips(fit: BurnFit, onFit: (BurnFit) -> Unit, tag: String, e
         }
     }
     Label(tr(UiText.BURN_LINE_LENGTH), glass)
+    // UI clean-up 4 (D-131): how a long line is shown lives behind ⓘ after the length chips.
     WrapRow {
         listOf(BurnLength.SHORT to UiText.BURN_SHORT, BurnLength.LONG to UiText.BURN_LONG).forEach { (l, label) ->
             Chip(tr(label), fit.length == l, { onFit(fit.copy(length = l)) }, "$tag-length-${l.name}", enabled, glass)
         }
+        GlassInfoButton(tr(UiText.BURN_FIT_INFO), Modifier.testTag("$tag-fit-info")) { InfoParagraph(tr(UiText.BURN_FIT_HINT)) }
     }
-    if (glass) AfText(My.breakSyllables(tr(UiText.BURN_FIT_HINT)), muted = true, size = 12.sp)
-    else AfText(My.breakSyllables(tr(UiText.BURN_FIT_HINT)), muted = true)
 }
 
 /** A group's label: Muted (glass: 12 sp, Group 1 `GroupLabel` size). */
