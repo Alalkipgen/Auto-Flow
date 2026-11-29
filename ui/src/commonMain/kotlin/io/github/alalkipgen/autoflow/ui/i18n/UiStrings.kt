@@ -1362,7 +1362,6 @@ enum class UiText(val en: String, val my: String?) {
     V3_QUICK_TOOLS("Quick tools", "အမြန် ကိရိယာများ"),
     V3_VOICE_AUDIO("Voice & Audio", "အသံ"),
     V3_SUBTITLES("Subtitles", "စာတန်းထိုး"),
-    V3_TOOLS_IN_PROJECT("Standalone tool planned; existing controls are inside projects.", "သီးသန့် ကိရိယာကို နောက်မှ ထည့်မယ်။ လက်ရှိ ကိရိယာများကို ပရောဂျက်ထဲမှာ သုံးနိုင်တယ်။"),
     LOCK_TOOL_PROJECT("This screen is for Music Video and Movie Recap projects.", "ဒီ screen က Music Video နဲ့ Movie Recap project တွေအတွက်ပါ။"),
     SUBTITLES_PICK_VIDEO("Choose a video for subtitles", "စာတန်းထိုးမယ့် ဗီဒီယို ရွေးပါ"),
     SUBTITLES_VIDEO("Video", "ဗီဒီယို"),
@@ -1777,7 +1776,6 @@ enum class UiText(val en: String, val my: String?) {
     PACKAGE_OPENED("Opened from the package: {name}", "Package ကနေ ဖွင့်ပြီး: {name}"),
     PACKAGE_NO_PROJECT("This zip has no Auto Flow project.", "ဒီ zip ထဲမှာ Auto Flow project မရှိဘူး။"),
     // P9-8 Home (DESIGN.md §9.7): greeting, hero, "All ›" links, Resume and the create / tool tile captions.
-    HOME_GREETING("Hello · What will you make today?", "မင်္ဂလာပါ · ဒီနေ့ ဘာ ဖန်တီးမလဲ"),
     HOME_QUICK_CHIP("Quick", "အမြန်"),
     HOME_HERO_TITLE("Movie Recap in one flow", "Movie Recap တစ်ဆက်တည်း လုပ်မယ်"),
     HOME_SEE_ALL("All", "အားလုံး"),

@@ -275,7 +275,7 @@ Home additions for owner copy review:
 | `V3_QUICK_TOOLS` | Quick tools | အမြန် ကိရိယာများ |
 | `V3_VOICE_AUDIO` | Voice & Audio | အသံ |
 | `V3_SUBTITLES` | Subtitles | စာတန်းထိုး |
-| `V3_TOOLS_IN_PROJECT` | Standalone tool planned; existing controls are inside projects. | သီးသန့် ကိရိယာကို နောက်မှ ထည့်မယ်။ လက်ရှိ ကိရိယာများကို ပရောဂျက်ထဲမှာ သုံးနိုင်တယ်။ |
+| `V3_TOOLS_IN_PROJECT` *(removed, D-127)* | Standalone tool planned; existing controls are inside projects. | သီးသန့် ကိရိယာကို နောက်မှ ထည့်မယ်။ လက်ရှိ ကိရိယာများကို ပရောဂျက်ထဲမှာ သုံးနိုင်တယ်။ |
 | `V3_VIEW_JOBS` | View jobs → | အလုပ်များ ကြည့်မယ် → |
 
 ### Settings implementation checkpoint (PR-2b)
