@@ -264,6 +264,7 @@ fun AfSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modif
  * never echoes a saved secret). [lines] > 1 makes it multiline with that minimum height; [mono] off for prose.
  * [showPlaceholder] off = a labelled field (the label above it names it; Group 3 B): an empty field shows nothing.
  * [multiline] = line breaks allowed (it grows past [lines]); by default only when [lines] > 1 (Group 5 B: a 1-line-high desktop field).
+ * [number] asks the phone for its number pad (the caller still filters what is typed).
  */
 @Composable
 fun AfTextField(
@@ -279,6 +280,7 @@ fun AfTextField(
     error: Boolean = false,
     showPlaceholder: Boolean = true,
     multiline: Boolean = lines > 1,
+    number: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = if (glass) GlassShapes.Field else ControlShape
@@ -311,7 +313,12 @@ fun AfTextField(
             cursorBrush = SolidColor(AutoFlowColors.Cyan),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             // A password keyboard: no suggestions, so the phone's keyboard does not learn the API key.
-            keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false) else KeyboardOptions.Default,
+            // [number] (D-129): the phone shows its number pad.
+            keyboardOptions = when {
+                secret -> KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                number -> KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false)
+                else -> KeyboardOptions.Default
+            },
         )
     }
 }

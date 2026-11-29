@@ -146,9 +146,8 @@ internal fun ScenesCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             return@AfCard
         }
         AfText(tr(UiText.TARGET_LENGTH), muted = true, size = 12.sp)
-        WrapRow {
-            Recap.TARGETS_MS.forEach { t -> AfChip(tr(UiText.TARGET_MINUTES, "t60000" to (t / 60_000)), recap.targetMs == t, { model.setTarget(t) }) }
-        }
+        TargetLengthPicker(recap.targetMs, model::setTarget, "recap-target", { label, selected, onClick, m -> AfChip(label, selected, onClick, m) },
+            glass = false, key = state.projectDir)
         val off = Scenes.offTarget(recap.toV1())
         AfText(tr(UiText.SCENES_PICKED, "size" to (recap.picked.size), "pickedMs" to (clock(recap.pickedMs)), "targetMs" to (clock(recap.targetMs))),
             color = if (off) AutoFlowColors.Amber else null, bold = true)
