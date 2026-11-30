@@ -71,6 +71,8 @@ tasks.named<ProcessResources>("processResources") {
     from(rootProject.layout.projectDirectory.file("config/tools.json")) { into("config") }
     // config/speech.json (P11-5): numbers-as-words units and currency, as /config/speech.json.
     from(rootProject.layout.projectDirectory.file("config/speech.json")) { into("config") }
+    // config/audio-check.json (P11-2): AudioCheck thresholds, as /config/audio-check.json.
+    from(rootProject.layout.projectDirectory.file("config/audio-check.json")) { into("config") }
     // Built-in Burmese fonts (D-49), as /config/fonts/*.ttf.
     from(decodeBuiltInFonts) { into("config/fonts") }
     from(writeBuildIdentity) { into("config") }
