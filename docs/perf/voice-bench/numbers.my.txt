@@ -1,0 +1,8 @@
+# Numbers gate (P11-5, next-level §6.2): five lines written for the gate, one per line, in this order — a year, money,
+# a percentage, a decimal, a large number. The gate speaks each line twice (digits as written, then numbers as words
+# with the P11-5 converter) and compares read-back errors on the number spans. Lines starting with # are ignored.
+ဒီဇာတ်ကားကို ၂၀၂၃ ခုနှစ်မှာ ပထမဆုံး ပြသခဲ့ပါတယ်။
+လက်မှတ်တစ်စောင်ကို ၃,၅၀၀ ကျပ်နဲ့ ရောင်းပါတယ်။
+ကြည့်ရှုသူ ၇၅% က ဒီဇာတ်ကားကို ကြိုက်ကြပါတယ်။
+သူ့ရဲ့ အရပ်က ၅.၈ ပေ ရှိပါတယ်။
+ဒီဗီဒီယိုကို လူ ၁,၂၅၀,၀၀၀ ကြည့်ပြီးပါပြီ။
