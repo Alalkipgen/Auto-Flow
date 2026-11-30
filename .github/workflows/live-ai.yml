@@ -1,10 +1,17 @@
-# Opt-in live Gemini test (one free-tier request), no PC needed. Needs the repository secret GEMINI_API_KEY
-# (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow"), or by pushing
-# a change to .github/live-ai-run.txt. Normal CI (ci.yml) stays on fake providers only.
+# Opt-in live AI tests and benches, no PC needed. Needs the repository secret GEMINI_API_KEY
+# (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
+# or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini).
+# Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens (next-level §6.6).
 name: Live AI test
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · the others come with later phases"
+        type: choice
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench]
+        default: gemini
   push:
     paths: [.github/live-ai-run.txt]
 
@@ -13,17 +20,47 @@ concurrency: live-ai
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Benches speak, slow down and read back many takes at a paced request rate; one request needs far less.
+    timeout-minutes: 120
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      AUTOFLOW_BENCH_MAX_TOKENS: "250000"
     steps:
       - name: Require the secret (otherwise the test would skip and look green)
         run: '[ -n "$GEMINI_API_KEY" ] || { echo "::error::Add the repository secret GEMINI_API_KEY first"; exit 1; }'
       - uses: actions/checkout@v7
+      - name: Pick the suite
+        id: suite
+        env: { INPUT_SUITE: "${{ github.event.inputs.suite }}" }
+        run: |
+          s="$INPUT_SUITE"
+          if [ -z "$s" ] && [ -f .github/live-ai-run.txt ]; then s=$(sed -n 's/^suite *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]'); fi
+          s="${s:-gemini}"
+          case "$s" in
+            gemini) t='*GeminiLiveTest*' ;;
+            voice-bench) t='*VoiceBenchLiveTest*' ;;
+            lyric-timing) t='*LyricTimingLiveTest*' ;;
+            *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
+          esac
+          echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v6
-      - name: GeminiLiveTest
-        run: chmod +x gradlew && ./gradlew :ai:desktopTest -PliveAi=true --tests '*GeminiLiveTest*'
+      - name: ffmpeg for the benches
+        if: steps.suite.outputs.suite != 'gemini'
+        timeout-minutes: 10
+        run: bash tools/ci-ffmpeg.sh
+      - name: Live test (${{ steps.suite.outputs.suite }})
+        run: chmod +x gradlew && ./gradlew :ai:desktopTest -PliveAi=true --tests '${{ steps.suite.outputs.tests }}'
       - name: Fail if the live test was skipped
-        run: '! grep -rq "GeminiLiveTest skipped" ai/build/test-results/desktopTest/'
+        run: '! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/'
+      - name: Upload the report
+        if: always() && steps.suite.outputs.suite != 'gemini'
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-ai-${{ steps.suite.outputs.suite }}
+          path: |
+            ai/build/voice-bench/
+            ai/build/lyric-timing/
+            !ai/build/**/*.pcm
+          if-no-files-found: ignore
