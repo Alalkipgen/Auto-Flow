@@ -8,7 +8,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -71,6 +71,15 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
     val idle = s.offer == null && translating == null
     val playhead = remember(s.dir) { Playhead() }
     val live = cues.indexOfFirst { playhead.positionMs >= it.startMs && playhead.positionMs < it.endMs }
+    // P11-6b: lint on the Burmese lines (the rules about what is on screen); "Only lines with warnings" filters the list.
+    val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
+    val lint = remember(cues, lintChecks) {
+        lintChecks?.check(cues.mapNotNull { c -> c.textMy?.takeIf { it.isNotBlank() }?.let { io.github.alalkipgen.autoflow.core.text.LintLine(c.id, it) } },
+            rules = io.github.alalkipgen.autoflow.ui.quality.LintChecks.SUBTITLE_RULES).orEmpty()
+    }
+    var onlyLint by remember(s.dir) { mutableStateOf(false) }
+    val shown = cues.withIndex().filter { !onlyLint || it.value.id in lint }
+    fun row(i: Int) = 1 + shown.indexOfFirst { it.index == i }.coerceAtLeast(0)
     var scrolledAt by remember { mutableLongStateOf(0L) }
     var following by remember { mutableStateOf(false) }
     val wide = windowWidthDp() >= WIDE_DP
@@ -78,13 +87,13 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
     LaunchedEffect(live, playhead.playing) {
         if (playhead.playing && live >= 0 && nowMs() - scrolledAt > FOLLOW_PAUSE_MS) {
             following = true
-            try { list.animateScrollToItem(1 + live) } finally { following = false }
+            try { list.animateScrollToItem(row(live)) } finally { following = false }
         }
     }
     fun goTo(i: Int) {
         val c = cues.getOrNull(i) ?: return
         editor.select(c.id); playhead.seek(c.startMs)
-        scope.launch { list.animateScrollToItem(1 + i) }
+        scope.launch { list.animateScrollToItem(row(i)) }
     }
     val onKey: (KeyEvent) -> Boolean = onKey@{ e ->
         if (e.type != KeyEventType.KeyDown || !idle) return@onKey false
@@ -135,8 +144,9 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                         GlassSegmented(TextChoice.entries.map { GlassSegment(tr(viewLabel(it)), "subtitles-view-${it.name}") },
                             TextChoice.entries.indexOf(s.view), { editor.setView(TextChoice.entries[it]) }, hug = true)
                         if (s.issues.isNotEmpty()) IssuesChip(My.breakSyllables(tr(UiText.SUB_TO_CHECK, "n" to s.issues.size))) {
-                            editor.nextIssue()?.let { id -> scope.launch { list.animateScrollToItem(1 + cues.indexOfFirst { it.id == id }.coerceAtLeast(0)) } }
+                            editor.nextIssue()?.let { id -> scope.launch { list.animateScrollToItem(row(cues.indexOfFirst { it.id == id })) } }
                         }
+                        if (lintChecks != null) io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "subtitles-lint-only")
                     }
                     WrapRow(spacing = 10.dp) {
                         GlassButton(My.breakSyllables(tr(UiText.SUB_CHANGE_SOURCE)), onChangeSource, Modifier.testTag("subtitles-change-source"),
@@ -147,11 +157,14 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                     if (shifting && idle) ShiftCard(editor, cues.indexOfFirst { it.id == s.selected }.takeIf { it >= 0 })
                 }
             }
-            itemsIndexed(cues, key = { _, c -> c.id }) { i, c ->
+            items(shown, key = { it.value.id }) { (i, c) ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CueRow(i + 1, c, s.view, s.issues[c.id], s.selected == c.id, i == live, editing == c.id, idle, editor.config,
                         onTap = { editor.select(c.id); playhead.seek(c.startMs) },
-                        onEdit = { editing = if (editing == c.id) null else c.id; editor.select(c.id) })
+                        onEdit = { editing = if (editing == c.id) null else c.id; editor.select(c.id) }) {
+                        io.github.alalkipgen.autoflow.ui.quality.LintPill(lint[c.id], "subtitles-lint-${c.id}",
+                            fix = { f -> c.textMy?.let { f.apply(it) }?.takeIf { idle } }) { _, text -> editor.edit { SubtitleOps.setTextMy(it, c.id, text) } }
+                    }
                     if (!wide && editing == c.id && idle) panel(i, c)
                 }
             }
@@ -307,7 +320,7 @@ private fun RestoreCard(offer: DraftFile, editor: SubtitleEditorModel) {
  */
 @Composable
 private fun CueRow(n: Int, c: SubtitleCue, view: TextChoice, issues: Set<CueIssue>?, selected: Boolean, live: Boolean, editing: Boolean, idle: Boolean,
-    config: ToolsConfig, onTap: () -> Unit, onEdit: () -> Unit) {
+    config: ToolsConfig, onTap: () -> Unit, onEdit: () -> Unit, lint: @Composable () -> Unit = {}) {
     val dur = ((c.endMs - c.startMs) / 100) / 10.0
     val tone = when { issues.isNullOrEmpty() -> null; CueIssue.NOT_TRANSLATED in issues -> Tone.Error; else -> Tone.Warning }
     GlassCard(Modifier.testTag("subtitles-cue-${c.id}"), attention = tone, onClick = onTap,
@@ -323,6 +336,7 @@ private fun CueRow(n: Int, c: SubtitleCue, view: TextChoice, issues: Set<CueIssu
                     ToneChip(issueText(it, config), if (untranslated) Tone.Error else Tone.Warning, Modifier.testTag("subtitles-issue-${c.id}-${it.name}"),
                         AfIcons.Fill.Warn.takeIf { !untranslated })
                 }
+                lint()
             }
             GlassIconButton(AfIcons.Regular.Edit, tr(UiText.SUB_EDIT_LINE), onEdit, Modifier.testTag("subtitles-cue-edit-${c.id}"),
                 size = GlassShapes.IconButtonHeader, selected = editing, enabled = idle)

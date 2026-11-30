@@ -1854,6 +1854,22 @@ enum class UiText(val en: String, val my: String?) {
     NUMBERS_WORDS("Read numbers as words", "နံပါတ်တွေကို စကားလုံးနဲ့ ဖတ်"),
     NUMBERS_WORDS_INFO("2025 or 5,000 is spoken as words; captions keep the digits. Takes with numbers then need a new voice.",
         "၂၀၂၅ ၊ ၅,၀၀၀ လို နံပါတ်တွေကို စကားလုံးနဲ့ ဖတ်တယ်၊ စာတန်းမှာ မူရင်းအတိုင်း ပြတယ်။ နံပါတ်ပါတဲ့ အသံတွေ ပြန်ထုတ်ရမယ်။"),
+
+    // P11-6b — Burmese lint (next-level §6.3, Appendix A; the rest are ours).
+    LINT_TITLE("Text check", "စာ စစ်ချက်"),
+    LINT_LATIN("English letters in the spoken text", "အသံဖတ်စာထဲ အင်္ဂလိပ်စာလုံး ပါနေတယ်"),
+    LINT_SCRIPT("Letters from another language", "အခြားဘာသာ စာလုံး ပါနေတယ်"),
+    LINT_ZAWGYI("Looks like Zawgyi, not Unicode", "ဇော်ဂျီ ဖြစ်ပုံရတယ်၊ ယူနီကုဒ် မဟုတ်ဘူး"),
+    LINT_ENDING("Same ending {n} lines in a row", "အဆုံးသတ် {n} ကြောင်း ဆက်တိုက် တူနေတယ်"),
+    LINT_META("Talks about the video (“{p}”)", "ဗီဒီယိုအကြောင်း ပြောနေတယ် (“{p}”)"),
+    LINT_LONG("Too long for its time", "အချိန်နဲ့ မဆံ့ဘူး"),
+    NUMBERS_ASK("Say “{w}”?", "“{w}” လို့ ဖတ်မလား။"),
+    LINT_EMPTY("Empty line", "စာကြောင်း အလွတ်"),
+    LINT_REPEAT("Same text as the line before", "အပေါ်က စာကြောင်းနဲ့ တူနေတယ်"),
+    LINT_QUOTE("Direct quote marks in reported speech", "ပြန်ပြောပုံ စာထဲမှာ မျက်တောင်အဖွင့်အပိတ် ပါနေတယ်"),
+    LINT_FORMAT("Stray symbols (* # _ [ ])", "မလိုတဲ့ သင်္ကေတ (* # _ [ ]) ပါနေတယ်"),
+    LINT_ONLY("Only lines with warnings", "သတိပေးချက်ပါတဲ့ စာကြောင်းများသာ"),
+    FIX_PREVIEW("Preview fix", "ပြင်ပုံ ကြည့်မယ်"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

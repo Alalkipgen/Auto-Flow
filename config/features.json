@@ -19,6 +19,7 @@
   "quality": {
     "audioCheck": true,
     "readBack": true,
-    "numbersAsWords": true
+    "numbersAsWords": true,
+    "lint": true
   }
 }
