@@ -12,6 +12,8 @@ import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.Lexicon
+import io.github.alalkipgen.autoflow.core.recap.LexiconEntry
+import io.github.alalkipgen.autoflow.core.recap.LexiconSuggest
 import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.core.dubbing.DubRules
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
@@ -35,6 +37,9 @@ data class LibraryUiState(
     val notice: UiNotice? = null,
     /** Lexicon indices with the "Matches changed" mark for the open project (P11-1, next-level §6.1); read time only. */
     val lexiconChanged: Set<Int> = emptySet(),
+    /** The open project's texts for ✨ Suggest pronunciations (P11-7): what TTS reads before the Lexicon, and the transcript. */
+    val speechTexts: List<String> = emptyList(),
+    val transcriptTexts: List<String> = emptyList(),
 )
 
 /**
@@ -57,8 +62,9 @@ class LibraryModel(
 
     fun refresh() {
         val library = store.load()
+        val (speech, transcript) = projectTexts()
         _state.value = _state.value.copy(library = library,
-            lexiconChanged = Lexicon(library.lexicon.toList()).matchesChanged(projectSpeechTexts()))
+            lexiconChanged = Lexicon(library.lexicon.toList()).matchesChanged(speech), speechTexts = speech, transcriptTexts = transcript)
     }
 
     // ── Lexicon (P11-1, next-level §6.1) ────────────────────────────────────────────────────────
@@ -75,17 +81,37 @@ class LibraryModel(
             .onFailure { say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
     }
 
-    /** What the open project sends to TTS before the Lexicon: Recap blocks (speak-as or text) and the current subtitle cues. */
-    private fun projectSpeechTexts(): List<String> {
-        val open = session.open ?: return emptyList()
-        val files = fs ?: return emptyList()
+    /** Confirms the suggested entry at [index] (P11-7): TTS uses it from now on; takes whose spoken text changed show ⚠ Stale. */
+    fun confirmLexicon(index: Int) = changeLexicon(UiText.CONFIRMED) { LexiconSuggest.confirm(it, index) }
+
+    /** Rejects (removes) the entry at [index]. */
+    fun rejectLexicon(index: Int) = changeLexicon(null) { LexiconSuggest.reject(it, index) }
+
+    /** Saves the user's [spoken] form for the entry at [index]; a suggestion stays suggested until Confirm. */
+    fun editLexicon(index: Int, spoken: String) = changeLexicon(null) { LexiconSuggest.edit(it, index, spoken) }
+
+    private fun changeLexicon(done: UiText?, change: (List<LexiconEntry>) -> List<LexiconEntry>?) {
+        val lib = store.load()
+        val next = change(lib.lexicon) ?: return say(UiText.V3_LIBRARY_NOT_FOUND)
+        runCatching { store.save(lib.copy(lexicon = next)) }
+            .onSuccess { refresh(); done?.let { say(UiNotice(it), ok = true) } }
+            .onFailure { say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
+    }
+
+    /**
+     * The open project's texts: what it sends to TTS before the Lexicon (Recap blocks — speak-as or text — and the current
+     * subtitle cues) and its transcript (the cues' original text).
+     */
+    private fun projectTexts(): Pair<List<String>, List<String>> {
+        val open = session.open ?: return emptyList<String>() to emptyList()
+        val files = fs ?: return emptyList<String>() to emptyList()
         val artifacts = ArtifactStore(files, open.dir)
         fun bytes(id: ArtifactId?): String? = id?.let { (artifacts.readBytes(it) as? CoreResult.Ok)?.value?.decodeToString() }
         val blocks = bytes(open.project.recap?.story)?.let { runCatching { CoreJson.decodeFromString(RecapStory.serializer(), it) }.getOrNull() }
             ?.blocks.orEmpty().map { it.speakMy?.takeIf { s -> s.isNotBlank() } ?: it.textMy }
         val cues = bytes(open.project.subtitles?.current)?.let { runCatching { CoreJson.decodeFromString(SubtitleDoc.serializer(), it) }.getOrNull() }
-            ?.cues.orEmpty().map { DubRules.spoken(it) }
-        return blocks + cues
+            ?.cues.orEmpty()
+        return blocks + cues.map { DubRules.spoken(it) } to cues.map { it.text }
     }
 
     /** Where a Library file (`files/…`, e.g. a Brand Kit's watermark) is, to read it (Dubbing's watermark, D-108). */

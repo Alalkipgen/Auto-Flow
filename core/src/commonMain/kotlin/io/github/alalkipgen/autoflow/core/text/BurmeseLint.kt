@@ -10,6 +10,9 @@ data class LintLine(val id: String, val display: String, val speech: String = di
 /** Project choices lint needs: L7 runs only while numbers-as-words is on, L9 only for reported-speech narration. */
 data class LintOptions(val numbersAsWords: Boolean = false, val reportedSpeech: Boolean = false)
 
+/** L1's word: Latin letters with ' ’ . - inside (Coca-Cola, don't); ✨ Suggest pronunciations (P11-7) looks for the same words. */
+val LATIN_WORD = Regex("[A-Za-z]+(?:['’.-][A-Za-z]+)*")
+
 /** The rules of next-level §6.3 (L11 pronoun pairs come with Phase 12 speakers). */
 enum class LintRule(val code: String) {
     LATIN("L1"), OTHER_SCRIPT("L2"), ZAWGYI("L3"), SAME_ENDING("L4"), META_TALK("L5"), TOO_LONG("L6"), NUMBER("L7"),
@@ -90,7 +93,7 @@ class BurmeseLint(private val config: LintConfig = LintConfig(), private val num
 
     // L1: Latin letters left in the speech text after the Lexicon → add a pronunciation (P11-7 suggests one).
     private fun latin(line: LintLine): List<LintFinding> =
-        Regex("[A-Za-z]+(?:['’.-][A-Za-z]+)*").findAll(line.speech).map { m ->
+        LATIN_WORD.findAll(line.speech).map { m ->
             finding(line, LintRule.LATIN, LintField.SPEECH, m.range.first, m.range.last + 1, "lint_latin", LintSeverity.WARN, LintFix.AI, params = mapOf("p" to m.value))
         }.toList()
 
