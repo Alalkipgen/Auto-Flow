@@ -24,7 +24,7 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
     val open by model.previewSource.projects.collectAsState()
     val recap = state.recap ?: return
     if (open?.dir != state.projectDir || open?.project?.recap != recap) return
-    val rows = remember(state) { voiceBlockViews(state) }
+    val rows = remember(state) { voiceBlockViews(state, model.smartFit) }
     var selectedId by remember(state.projectDir) { mutableStateOf<String?>(null) }
     var playing by remember(state.projectDir) { mutableStateOf<String?>(null) }
     val detail = rows.firstOrNull { it.block.id == selectedId }

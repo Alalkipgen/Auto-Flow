@@ -28,10 +28,11 @@ internal data class VoiceBlockView(val index: Int, val block: RecapBlock, val fi
     val status: StudioStatus, val deltaMs: Long?, val voiced: Boolean, val attention: Boolean)
 
 /** Uses native block IDs, all clip ranges, selected takes and the live pronunciation snapshot. */
-internal fun voiceBlockViews(state: RecapUiState): List<VoiceBlockView> {
+internal fun voiceBlockViews(state: RecapUiState, fit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig =
+    io.github.alalkipgen.autoflow.core.recap.SmartFitConfig()): List<VoiceBlockView> {
     val recap = state.recap ?: return emptyList()
     val story = state.story ?: return emptyList()
-    return RecapFit.rows(recap, story, state.lexicon).map { row ->
+    return RecapFit.rows(recap, story, state.lexicon, fit).map { row ->
         val block = story.blocks[row.segment]
         val take = state.currentTake(row.segment)
         // Include the renderer's existing 400 ms tail and selected Fit speed, not a guessed source duration.
@@ -53,7 +54,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
     val open by model.previewSource.projects.collectAsState()
     val recap = state.recap ?: return
     if (open?.dir != state.projectDir || open?.project?.recap != recap) return
-    val rows = remember(state) { voiceBlockViews(state) }
+    val rows = remember(state) { voiceBlockViews(state, model.smartFit) }
     var selected by remember(state.projectDir) { mutableStateOf<VoiceSelection?>(null) }
     var filter by remember(state.projectDir) { mutableIntStateOf(0) }
     var playing by remember(state.projectDir) { mutableStateOf<String?>(null) }

@@ -131,7 +131,7 @@ internal fun StudioStyleScreen(model: RecapModel, windowWidthDp: Float, navigati
 @Composable
 private fun StyleTimingControls(model: RecapModel, state: RecapUiState, recap: RecapV2, idle: Boolean) {
     val story = state.story ?: return
-    val rows = RecapFit.rows(recap, story, state.lexicon)
+    val rows = RecapFit.rows(recap, story, state.lexicon, model.smartFit)
     // Group 2 C 15: the timing box = an inner glass card (timer tile, the footer as its title); each row = status icon + "n · label";
     // a long run-on row gets the Smart Fit choices in an amber inset box.
     InnerGlassCard(fitFooter(recap, rows, LocalUiLanguage.current), RecapTiles.Timing) {

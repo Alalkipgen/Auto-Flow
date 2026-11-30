@@ -83,7 +83,7 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
         }
         story!!
         // v2 rows (audit F07): by block id, every clip of a block, the chosen take.
-        val rows = RecapFit.rows(recap, story, state.lexicon)
+        val rows = RecapFit.rows(recap, story, state.lexicon, model.smartFit)
         rows.forEach { row ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AfText("${row.segment + 1}", muted = true, mono = true)
@@ -133,7 +133,8 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
 @Composable
 internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, row: FitRow, enabled: Boolean = true, showOverrunHint: Boolean = true,
     glass: Boolean = false) {
-    val current = recap.fitChoice(block) ?: FitChoice.EXTEND
+    // A saved SPEED without a speed-up allowed plays as run-on (RecapFit.rows), so it shows as "Extend".
+    val current = (recap.fitChoice(block) ?: FitChoice.EXTEND).let { if (it == FitChoice.SPEED && !model.smartFit.canSpeedUp) FitChoice.EXTEND else it }
     if (showOverrunHint) {
         if (glass) AfText(tr(UiText.FIT_ACTIONS, "overMs" to seconds(row.overMs)), muted = true, type = AfType.Caption)
         else AfText(tr(UiText.FIT_ACTIONS, "overMs" to seconds(row.overMs)), muted = true, size = 11.sp)
@@ -141,7 +142,8 @@ internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, r
     WrapRow {
         listOf(FitChoice.EXTEND to UiText.FIT_EXTEND, FitChoice.NEXT_RANGE to UiText.FIT_NEXT_RANGE,
             FitChoice.SPEED to UiText.FIT_SPEED, FitChoice.SLOW_VIDEO to UiText.FIT_SLOW_VIDEO,
-            FitChoice.FREEZE to UiText.FIT_FREEZE).forEach { (choice, text) ->
+            FitChoice.FREEZE to UiText.FIT_FREEZE).filter { it.first != FitChoice.SPEED || model.smartFit.canSpeedUp }.forEach { (choice, text) ->
+            // P11-4b: "Speed up voice" only while config/tools.json allows a speed-up (the Voice Bench: 1.0 = none).
             // [glass] (block detail, Group 2 C 11): glass filter chips.
             if (glass) RecapChip(tr(text), current == choice, { model.setFitChoice(block, choice) }, enabled = enabled)
             else AfChip(tr(text), current == choice, onClick = { model.setFitChoice(block, choice) }, enabled = enabled)

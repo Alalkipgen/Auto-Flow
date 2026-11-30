@@ -1,7 +1,8 @@
 # Opt-in live AI tests and benches, no PC needed. Needs the repository secret GEMINI_API_KEY
 # (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
 # or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini); for the
-# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the P11-5 numbers gate).
+# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the P11-5 numbers gate). `key = second`
+# uses the optional secret GEMINI_API_KEY_2 instead (a second free key has its own daily limits).
 # Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens (next-level §6.6).
 name: Live AI test
 
@@ -22,6 +23,11 @@ on:
         description: "voice-bench numbers gate: the voice to use (empty = today's default voice)"
         type: string
         default: ""
+      key:
+        description: "primary = secret GEMINI_API_KEY · second = secret GEMINI_API_KEY_2"
+        type: choice
+        options: [primary, second]
+        default: primary
   push:
     paths: [.github/live-ai-run.txt]
 
@@ -33,23 +39,27 @@ jobs:
     # Benches speak, slow down and read back many takes at a paced request rate; one request needs far less.
     timeout-minutes: 120
     env:
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      KEY_PRIMARY: ${{ secrets.GEMINI_API_KEY }}
+      KEY_SECOND: ${{ secrets.GEMINI_API_KEY_2 }}
       AUTOFLOW_BENCH_MAX_TOKENS: "250000"
     steps:
-      - name: Require the secret (otherwise the test would skip and look green)
-        run: '[ -n "$GEMINI_API_KEY" ] || { echo "::error::Add the repository secret GEMINI_API_KEY first"; exit 1; }'
       - uses: actions/checkout@v7
-      - name: Pick the suite
+      - name: Pick the suite and the key
         id: suite
-        env: { INPUT_SUITE: "${{ github.event.inputs.suite }}", INPUT_PART: "${{ github.event.inputs.part }}", INPUT_VOICE: "${{ github.event.inputs.numbers_voice }}" }
+        env: { INPUT_SUITE: "${{ github.event.inputs.suite }}", INPUT_PART: "${{ github.event.inputs.part }}", INPUT_VOICE: "${{ github.event.inputs.numbers_voice }}", INPUT_KEY: "${{ github.event.inputs.key }}" }
         run: |
-          s="$INPUT_SUITE"; p="$INPUT_PART"; v="$INPUT_VOICE"
+          s="$INPUT_SUITE"; p="$INPUT_PART"; v="$INPUT_VOICE"; k="$INPUT_KEY"
           if [ -z "$s" ] && [ -f .github/live-ai-run.txt ]; then
             s=$(sed -n 's/^suite *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
             p=$(sed -n 's/^part *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
             v=$(sed -n 's/^numbers_voice *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
+            k=$(sed -n 's/^key *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
           fi
           s="${s:-gemini}"
+          # Require the secret (otherwise the test would skip and look green).
+          if [ "$k" = second ]; then key="$KEY_SECOND"; name=GEMINI_API_KEY_2; else key="$KEY_PRIMARY"; name=GEMINI_API_KEY; fi
+          [ -n "$key" ] || { echo "::error::Add the repository secret $name first"; exit 1; }
+          echo "GEMINI_API_KEY=$key" >> "$GITHUB_ENV"
           echo "AUTOFLOW_BENCH_PART=${p:-all}" >> "$GITHUB_ENV"; echo "AUTOFLOW_BENCH_NUMBERS_VOICE=$v" >> "$GITHUB_ENV"
           case "$s" in
             gemini) t='*GeminiLiveTest*' ;;

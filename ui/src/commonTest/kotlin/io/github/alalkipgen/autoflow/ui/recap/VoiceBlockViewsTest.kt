@@ -30,10 +30,13 @@ class VoiceBlockViewsTest {
         val original = take(blocks[0], "au_one", 4_500)
         val recap = RecapV2(takes = listOf(original), fit = mapOf("multi" to FitChoice.SPEED.name))
         val state = RecapUiState(recap = recap, story = story)
-        assertEquals(StudioStatus.FITS, voiceBlockViews(state)[0].status)
-        assertEquals(StudioStatus.NO_VOICE, voiceBlockViews(state)[1].status)
+        val speedUp = SmartFitConfig(maxVoiceSpeed = 1.25f) // 4.9 s into 4 s needs 1.225×
+        assertEquals(StudioStatus.FITS, voiceBlockViews(state, speedUp)[0].status)
+        assertEquals(StudioStatus.NO_VOICE, voiceBlockViews(state, speedUp)[1].status)
+        // P11-4b: the shipped limit (Voice Bench, 1.0×) allows no speed-up, so the block still runs on.
+        assertEquals(voiceBlockViews(state.copy(recap = recap.copy(fit = emptyMap())))[0].status, voiceBlockViews(state)[0].status)
         val changed = state.copy(lexicon = Lexicon(listOf(LexiconEntry("first", "changed"))))
-        val stale = voiceBlockViews(changed)[0]
+        val stale = voiceBlockViews(changed, speedUp)[0]
         assertEquals(StudioStatus.SCRIPT_CHANGED, stale.status)
         assertFalse(stale.voiced)
         assertTrue(stale.attention)

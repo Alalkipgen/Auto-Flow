@@ -39,7 +39,10 @@ class StudioVoiceLayoutTest(val width: Int, val font: Float, val language: UiLan
         val fs = JvmFs(); val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val model = RecapModel(ProjectSession(fs, ProjectStore(fs), ProjectIndex(fs,
-            File(fixture.dir.parentFile, "index-$width-$font-${language.code}-$bundled.json").path), current), fs, null, null, scope)
+            File(fixture.dir.parentFile, "index-$width-$font-${language.code}-$bundled.json").path), current), fs, null, null, scope,
+            // P11-4b: "Speed up voice" is offered only above the Voice Bench default (1.0×); the wide cases allow one.
+            smartFit = if (width == 1440) io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(maxVoiceSpeed = 1.25f)
+                else io.github.alalkipgen.autoflow.core.recap.SmartFitConfig())
         var back = 0; var next = 0; var classic = 0
         val navigation = RecapNavigation({ back++ }, { next++ }, { classic++ })
         try {
@@ -65,7 +68,9 @@ class StudioVoiceLayoutTest(val width: Int, val font: Float, val language: UiLan
             val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "voice").apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "03-voice-$width-${language.code}-$font-$bundled.png"))
             onNodeWithTag("voice-fit-0").performScrollTo().assertIsDisplayed().performMouseInput { click() }
-            onNodeWithText(UiText.FIT_SPEED.text(language)).performScrollTo().assertIsDisplayed()
+            onNodeWithText(UiText.FIT_SLOW_VIDEO.text(language)).performScrollTo().assertIsDisplayed()
+            if (width == 1440) onNodeWithText(UiText.FIT_SPEED.text(language)).performScrollTo().assertIsDisplayed()
+            else onNodeWithText(UiText.FIT_SPEED.text(language)).assertDoesNotExist()
             onNodeWithTag("project-back").assertIsDisplayed().performMouseInput { click() }
             onNodeWithTag("voice-open-0").performScrollTo().assertIsDisplayed().performMouseInput { click() }
             onNodeWithTag("project-back").assertIsDisplayed().performMouseInput { click() }

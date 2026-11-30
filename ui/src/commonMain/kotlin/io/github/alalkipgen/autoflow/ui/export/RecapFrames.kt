@@ -50,6 +50,8 @@ class RecapFrames(
     /** The Library snapshot used by preview, Exact frames, export and their stale checks. */
     val lexicon: StateFlow<Lexicon>? = null,
     private val previewCacheDir: String? = null,
+    /** Smart Fit limits from `config/tools.json` (P11-4b): the same fit as the screens. */
+    private val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
 ) {
     private val lock = Mutex()
     private val posterLock = Mutex()
@@ -154,6 +156,7 @@ class RecapFrames(
             // Layer images are artifacts (`im_…`, spec §4); the watermark is a project path the runner finds itself.
             imageFile = { id -> ArtifactId(id).takeIf { it.isWellFormed }?.let { artifactFile(open, it) } },
             lexicon = lexicon?.value ?: Lexicon.EMPTY,
+            fit = smartFit,
         )
     }
 

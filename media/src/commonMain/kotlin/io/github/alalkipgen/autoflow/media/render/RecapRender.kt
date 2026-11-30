@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScript
 import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.core.recap.RecapV2
 import io.github.alalkipgen.autoflow.core.recap.RecapVisuals
+import io.github.alalkipgen.autoflow.core.recap.SmartFitConfig
 import io.github.alalkipgen.autoflow.core.recap.Srt
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import io.github.alalkipgen.autoflow.core.recap.VoiceTake
@@ -46,10 +47,11 @@ object RecapRender {
         font: String?,
         bgmFile: String? = null,
         lexicon: Lexicon = Lexicon.EMPTY,
+        fit: SmartFitConfig = SmartFitConfig(),
     ): RenderGraph {
         val movie = requireNotNull(recap.movie) { "no movie" }
         val output = outputFor(recap, ratio, quality)
-        val layout = layout(recap, story, takeFile, lexicon)
+        val layout = layout(recap, story, takeFile, lexicon, fit)
         // Every clip of every block in order; 5B-6 SmartFit: slowFactor on the clips (SLOW_VIDEO), speedFactor on
         // the voice (SPEED).
         val clips = layout.flatMap { p -> p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow) } }
@@ -101,8 +103,9 @@ object RecapRender {
         takeFile: (BlockTake) -> String?,
         output: Output,
         lexicon: Lexicon = Lexicon.EMPTY,
+        fit: SmartFitConfig = SmartFitConfig(),
     ): RecapTimeline {
-        val placed = layout(recap, story, takeFile, lexicon)
+        val placed = layout(recap, story, takeFile, lexicon, fit)
         val duration = recap.movie?.durationMs ?: 0
         val clips = placed.flatMap { p ->
             var at = p.startMs
@@ -214,8 +217,9 @@ object RecapRender {
         bgmFile: String? = null,
         lexicon: Lexicon = Lexicon.EMPTY,
         imageFile: (String) -> String? = { null },
+        fit: SmartFitConfig = SmartFitConfig(),
     ): RenderJob {
-        val graph = graph(recap, story, ratio, quality, takeFile, font, bgmFile, lexicon)
+        val graph = graph(recap, story, ratio, quality, takeFile, font, bgmFile, lexicon, fit)
         return RenderJob(
             title = title,
             graph = graph,
@@ -224,7 +228,7 @@ object RecapRender {
             files = graph.layers.mapNotNull { it.params.image }.distinct().mapNotNull { id -> imageFile(id)?.let { id to it } }.toMap(),
             fontsDir = fontsDir,
             outputName = outputName,
-            srt = Srt.write(captions(recap, story, takeFile, graph.output, lexicon)),
+            srt = Srt.write(captions(recap, story, takeFile, graph.output, lexicon, fit)),
         )
     }
 
@@ -252,8 +256,9 @@ object RecapRender {
      * edges when `captions.chunkEdits` has valid ones for the block (F05) — one after the other. The same cues are
      * burned in and written to `.srt`.
      */
-    fun captions(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, output: Output, lexicon: Lexicon = Lexicon.EMPTY): List<SrtCue> =
-        captions(layout(recap, story, takeFile, lexicon), recap, story, output)
+    fun captions(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, output: Output, lexicon: Lexicon = Lexicon.EMPTY,
+        fit: SmartFitConfig = SmartFitConfig()): List<SrtCue> =
+        captions(layout(recap, story, takeFile, lexicon, fit), recap, story, output)
 
     private fun captions(layout: List<Placed>, recap: RecapV2, story: RecapStory, output: Output): List<SrtCue> {
         val chars = lineChars(output, recap.captionStyle)
@@ -296,9 +301,9 @@ object RecapRender {
      * ranges that fill [FitRow.clipMs]: every clip of the block in order; a run-on extends the last clip past its end
      * (the movie runs on; past the movie end the last frame holds); SLOW_VIDEO stretches each clip by 1 / slow.
      */
-    private fun layout(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, lexicon: Lexicon): List<Placed> {
+    private fun layout(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, lexicon: Lexicon, fit: SmartFitConfig): List<Placed> {
         var at = 0L
-        return RecapFit.rows(recap, story, lexicon).map { row ->
+        return RecapFit.rows(recap, story, lexicon, fit).map { row ->
             val block = story.blocks[row.segment]
             val voiced = RecapRulesV2.currentTake(recap, block, lexicon)?.let { t -> takeFile(t)?.let { Voiced(t, it) } }
             // A take that cannot be found plays as "No voice": the block alone.

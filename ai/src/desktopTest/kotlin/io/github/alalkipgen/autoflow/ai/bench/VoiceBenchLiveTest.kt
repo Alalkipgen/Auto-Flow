@@ -50,7 +50,8 @@ class VoiceBenchLiveTest {
         if (!part("voices")) { println("Voice Bench: the voices part was not picked (AUTOFLOW_BENCH_PART)"); return }
         val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
         val sentences = File("../docs/perf/voice-bench/sentences.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-        val out = File("build/voice-bench").apply { deleteRecursively(); mkdirs() }
+        // Absolute: AudioMeasure runs ffmpeg inside the work folder, where a relative path is not found.
+        val out = File("build/voice-bench").absoluteFile.apply { deleteRecursively(); mkdirs() }
         val takesDir = File(out, "takes").apply { mkdirs() }
         val cap = System.getenv("AUTOFLOW_BENCH_MAX_TOKENS")?.toLongOrNull()?.coerceAtMost(300_000) ?: 250_000
         val only = System.getenv("AUTOFLOW_BENCH_VOICES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
@@ -102,12 +103,18 @@ class VoiceBenchLiveTest {
             }
         }
         http.close(); edgeSocket.close()
+        notes += "Gemini tokens (upper estimate where the answer gave no usage): $spent of the $cap cap."
+        val bench = report(takes, sentences, out, notes)
+        assertTrue(bench.any { it.cer != null }, "nothing was read back: " + notes.joinToString(" "))
+    }
+
+    /** AudioCheck findings (each voice against its own median take at 1.00×), the decision, CSV, `voice-bench.md`, PNGs. */
+    private fun report(takes: List<Take>, sentences: List<String>, out: File, notes: List<String>): List<BenchTake> {
         val medians = takes.groupBy { it.voice }.mapValues { (_, ts) -> AudioCheck.median(ts.filter { it.speed == 1.0 }.mapNotNull { it.metrics?.lufs }) }
         val bench = takes.map { t ->
             val findings = t.metrics?.let { AudioCheck.findings(it, medianLufs = medians[t.voice]).map { f -> f.kind.name } } ?: listOf("NOT_MEASURED")
             BenchTake(t.voice, t.sentence, t.speed, t.metrics?.durationSec ?: 0.0, t.cer, findings)
         }
-        notes += "Gemini tokens (upper estimate where the answer gave no usage): $spent of the $cap cap."
         val decision = VoiceBenchReport.decide(bench, CURRENT_VOICE)
         File(out, "voice-bench.csv").writeText(VoiceBenchReport.csv(bench))
         File(out, "voice-bench.md").writeText(VoiceBenchReport.markdown(bench, decision, CURRENT_VOICE, LocalDate.now().toString(), notes))
@@ -115,7 +122,36 @@ class VoiceBenchLiveTest {
             BenchIo.waveforms(sentences.indices.map { i -> VoiceBenchReport.SPEEDS.map { s -> ts.firstOrNull { it.sentence == i + 1 && it.speed == s }?.file } }, File(out, "$v.png"))
         }
         println(File(out, "voice-bench.md").readText())
-        assertTrue(bench.any { it.cer != null }, "nothing was read back: " + notes.joinToString(" "))
+        return bench
+    }
+
+    /**
+     * Scores a finished run again from its artifact, with no request: AUTOFLOW_BENCH_RESCORE = the downloaded
+     * `voice-bench` folder (CSV, `voice-bench.md`, `takes/`). AudioCheck is measured again on the same takes; the CER
+     * comes from the run's CSV; the run's "no take" notes are kept, shortened. Needs ffmpeg. Output: `ai/build/voice-bench/`.
+     */
+    @Test
+    fun rescore() {
+        val dir = System.getenv("AUTOFLOW_BENCH_RESCORE")?.trim()?.takeIf { it.isNotEmpty() }?.let { File(it).absoluteFile }
+            ?: run { println("Voice Bench rescore: AUTOFLOW_BENCH_RESCORE is not set"); return }
+        val sentences = File("../docs/perf/voice-bench/sentences.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        val out = File("build/voice-bench").absoluteFile.apply { deleteRecursively(); mkdirs() }
+        val notes = mutableListOf("Scored again from ${System.getenv("AUTOFLOW_BENCH_RESCORE_RUN") ?: "a finished run"}: AudioCheck measured on the run's takes, CER from its read-back.")
+        val noTake = Regex("""^- (\S+) sentence (\d+): no take \((\w+)""")
+        File(dir, "voice-bench.md").takeIf { it.isFile }?.readLines()?.forEach { l -> noTake.find(l)?.let { m -> notes += "${m.groupValues[1]} sentence ${m.groupValues[2]}: no take (${m.groupValues[3]})." } }
+        val takes = File(dir, "voice-bench.csv").readLines().drop(1).filter { it.isNotBlank() }.map { it.split(',') }.mapNotNull { c ->
+            val file = File(dir, "takes/${c[0]}-${c[1]}-${c[2]}.wav")
+            if (file.isFile) Take(c[0], c[1].toInt(), c[2].toDouble(), file, cer = c[4].toDoubleOrNull()) else null.also { notes += "${file.name}: missing." }
+        }
+        val measure = AudioMeasure(BenchIo.tools, BenchIo.ffmpeg, BenchIo.fs)
+        runBlocking(Dispatchers.IO) {
+            for (t in takes) {
+                val m = measure.measure(t.file.path, out.path, 120_000, syllables = AudioCheck.syllables(sentences[t.sentence - 1]))
+                t.metrics = (m as? AudioMeasure.Result.Measured)?.metrics ?: null.also { notes += "${t.file.name}: not measured ($m)." }
+            }
+        }
+        val bench = report(takes, sentences, out, notes)
+        assertTrue(bench.none { "NOT_MEASURED" in it.findings }, "every take is measured: " + notes.joinToString(" "))
     }
 
     /**
@@ -135,7 +171,7 @@ class VoiceBenchLiveTest {
         val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
         val numbers = NumberSpeech(SpeechConfig.parse(File("../config/speech.json").readText()).numbers)
         val lines = File("../docs/perf/voice-bench/numbers.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-        val out = File("build/voice-bench-numbers").apply { deleteRecursively(); mkdirs() }
+        val out = File("build/voice-bench-numbers").absoluteFile.apply { deleteRecursively(); mkdirs() }
         val voice = System.getenv("AUTOFLOW_BENCH_NUMBERS_VOICE")?.trim()?.takeIf { it.isNotEmpty() } ?: CURRENT_VOICE
         val edgeId = config.tts.edge.voicesFor("my").firstOrNull { it.name == voice }?.id
         val notes = mutableListOf<String>()

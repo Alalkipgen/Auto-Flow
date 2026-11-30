@@ -30,7 +30,8 @@ class TimelineSpeedFfmpegTest {
             val r = RecapV2(movie = RecapMovie("movie.mp4", 1, 8000, 320, 180, false), takes = listOf(ta, tb),
                 fit = mapOf(a.id to FitChoice.SPEED.name), audio = RecapAudio(movieVolume = 0.0, polish = false, loudness = false))
             val job = RecapRender.job(r, story, Ratio.R16_9, dir.path, Quality.PREVIEW,
-                { if (it.block == a.id) "a.wav" else "b.wav" }, family, "fonts", "exports/speed", "test")
+                { if (it.block == a.id) "a.wav" else "b.wav" }, family, "fonts", "exports/speed", "test",
+                fit = SmartFitConfig(maxVoiceSpeed = 1.5f))
             assertIs<RenderState.Done>(runBlocking { RealFfmpeg.runner(ffmpeg, ffprobe).run(job) })
             val mp4 = File(dir, "exports/speed.mp4")
             val measured = listOf(100L, 600L, 2050L, 2500L, 3400L).associateWith { at ->

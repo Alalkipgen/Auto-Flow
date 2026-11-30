@@ -91,10 +91,10 @@ object RecapFit {
      * v2 rows (audit F07): one per story block, in story order; the scene is the block's clips together, the take
      * is [RecapRulesV2.currentTake] (chosen, else newest, when not stale) and the choice is `recap.fit[block.id]`.
      */
-    fun rows(recap: RecapV2, story: RecapStory, lexicon: Lexicon = Lexicon.EMPTY, maxVoiceSpeed: Float = 1.5f, maxVideoSlow: Float = 0.7f): List<FitRow> =
+    fun rows(recap: RecapV2, story: RecapStory, lexicon: Lexicon = Lexicon.EMPTY, fit: SmartFitConfig = SmartFitConfig()): List<FitRow> =
         story.blocks.mapIndexed { i, b ->
             row(i, b.durationMs, RecapRulesV2.currentTake(recap, b, lexicon)?.durationMs, recap.fitChoice(b.id),
-                RecapRulesV2.isStale(recap, b, lexicon), maxVoiceSpeed, maxVideoSlow).copy(block = b.id)
+                RecapRulesV2.isStale(recap, b, lexicon), fit.maxVoiceSpeed, fit.maxVideoSlow).copy(block = b.id)
         }
 
     private fun row(i: Int, scene: Long, takeMs: Long?, choice: FitChoice?, stale: Boolean, maxVoiceSpeed: Float, maxVideoSlow: Float): FitRow =
@@ -103,11 +103,13 @@ object RecapFit {
                 val want = maxOf(scene, takeMs + TAIL_MS)
                 val runsOn = want > scene
                 when {
-                    // 5B-6 SmartFit SPEED: speed up voice to fit in the scene.
-                    runsOn && choice == FitChoice.SPEED && takeMs > 0 -> {
+                    // 5B-6 SmartFit SPEED: speed up voice to fit in the scene, at most [maxVoiceSpeed]; what is still
+                    // too long runs on (P11-4b). At 1.0× there is no speed-up, so the choice acts as EXTEND.
+                    runsOn && choice == FitChoice.SPEED && takeMs > 0 && maxVoiceSpeed > 1.0f -> {
                         val rawSpeed = (takeMs + TAIL_MS).toFloat() / scene.toFloat()
-                        val speed = rawSpeed.coerceIn(1.0f, maxVoiceSpeed.coerceAtLeast(1.01f))
-                        FitRow(i, scene, takeMs, scene, FitStatus.FITS, voiceSpeed = speed)
+                        if (rawSpeed <= maxVoiceSpeed) FitRow(i, scene, takeMs, scene, FitStatus.FITS, voiceSpeed = rawSpeed.coerceAtLeast(1.0f))
+                        else FitRow(i, scene, takeMs, kotlin.math.ceil((takeMs + TAIL_MS) / maxVoiceSpeed.toDouble()).toLong(), FitStatus.RUNS_ON,
+                            voiceSpeed = maxVoiceSpeed)
                     }
                     // 5B-6 SmartFit SLOW_VIDEO: slow down the picture so it fills the take duration.
                     runsOn && choice == FitChoice.SLOW_VIDEO && scene > 0 -> {

@@ -223,6 +223,8 @@ class RecapModel(
     private val uiLanguage: () -> UiLanguage = { UiLanguage.ENGLISH },
     /** Rebuildable app cache outside every project; null keeps time-only rows in hosts without a cache. */
     thumbnailCacheDir: String? = null,
+    /** Smart Fit limits from `config/tools.json` (P11-4b, D-149); every fit row, the preview and the render use them. */
+    val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
 ) {
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
@@ -246,7 +248,7 @@ class RecapModel(
     val layerEditor = RecapLayerEditor(session, fs, picker, scope, uiLanguage = uiLanguage, changed = ::refresh)
     val blockEditor = RecapBlockEditor(session, fs, changed = ::refresh)
     val voiceInspector = RecapVoiceInspector(session, fs, { pronunciation }) { speak(it) }
-    val previewSource = RecapPreviewSource(session, fs, media)
+    val previewSource = RecapPreviewSource(session, fs, media, smartFit)
     internal val sceneThumbnails = RecapThumbnails(fs, media, thumbnailCacheDir)
     internal val takeWaveforms = RecapTakeWaveforms(fs, media, thumbnailCacheDir?.let { joinPath(it, "take-waveforms-v1") })
     internal fun thumbnailSource(state: RecapUiState): RecapThumbnails.Source? = session.open?.takeIf {
