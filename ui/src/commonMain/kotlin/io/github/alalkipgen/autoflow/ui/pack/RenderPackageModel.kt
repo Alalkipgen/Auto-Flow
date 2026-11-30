@@ -118,7 +118,7 @@ class RenderPackageModel(
         if (job?.isActive == true) return
         val font = frames?.font(open.dir)
         val fontPath = font?.let { "${RecapFrames.PACKAGED_FONTS_DIR}/${it.fileName}" }
-        val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().entries)
+        val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed)
         val extras = listOfNotNull(
             PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), full).encodeToByteArray()),
             font?.let { PackageFile(fontPath!!, it.bytes) },

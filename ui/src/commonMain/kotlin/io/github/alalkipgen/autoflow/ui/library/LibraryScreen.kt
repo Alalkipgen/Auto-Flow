@@ -26,7 +26,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.core.library.*
+import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.LexiconEntry
+import io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestButton
+import io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions
+import io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.icons.AfIcon
@@ -101,7 +105,7 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
             }
             if (shown(LibrarySection.VOICES)) VoicesSection(library.voices, model, label(LibrarySection.VOICES))
             if (shown(LibrarySection.LEXICON)) {
-                LexiconSection(library.lexicon, state.lexiconChanged, model, label(LibrarySection.LEXICON), Modifier.bringIntoViewRequester(lexicon))
+                LexiconSection(library.lexicon, state, model, label(LibrarySection.LEXICON), Modifier.bringIntoViewRequester(lexicon))
             }
             if (shown(LibrarySection.MUSIC)) MusicSection(library.music, model, label(LibrarySection.MUSIC))
             if (shown(LibrarySection.FONTS)) FontsSection(library.fonts, model, label(LibrarySection.FONTS))
@@ -269,11 +273,24 @@ private fun VoicesSection(items: List<SavedVoice>, model: LibraryModel, label: S
     }
 }
 
+/**
+ * The Lexicon section. With ✨ Suggest pronunciations (P11-7, flag `quality.lexiconSuggest`) its button comes first —
+ * shown while the open project has words to suggest — and suggested entries are listed first, each with the Suggested
+ * pill and Confirm / Edit / Reject.
+ */
 @Composable
-private fun LexiconSection(items: List<LexiconEntry>, changed: Set<Int>, model: LibraryModel, label: String?, modifier: Modifier) {
+private fun LexiconSection(items: List<LexiconEntry>, state: LibraryUiState, model: LibraryModel, label: String?, modifier: Modifier,
+    suggestions: LexiconSuggestions? = LocalLexiconSuggestions.current) {
+    if (suggestions != null) LaunchedEffect(suggestions) { model.refresh() }
     Section(LibrarySection.LEXICON, label, modifier) {
+        if (suggestions != null) {
+            val plan = remember(items, state.speechTexts, state.transcriptTexts) {
+                suggestions.plan(state.speechTexts, state.transcriptTexts, Lexicon(items))
+            }
+            LexiconSuggestButton(suggestions, plan, model::refresh)
+        }
         if (items.isEmpty()) EmptyRow(LibrarySection.LEXICON, UiText.LIBRARY_LEXICON_EMPTY)
-        else LexiconCard(items.take(10), changed, model::setLexiconInside)
+        else LexiconCard(items.withIndex().sortedBy { it.value.suggested != true }.take(10), state.lexiconChanged, model)
         if (items.size > 10) Hint(tr(UiText.LIBRARY_MORE, "size10" to (items.size - 10)), Modifier.testTag("library-lexicon-more"))
     }
 }
@@ -287,7 +304,10 @@ private fun LexiconSection(items: List<LexiconEntry>, changed: Set<Int>, model: 
  * Keep whole words. Either choice saves the entry and removes the mark.
  */
 @Composable
-private fun LexiconCard(items: List<LexiconEntry>, changed: Set<Int>, onInside: (Int, Boolean) -> Unit) {
+private fun LexiconCard(shown: List<IndexedValue<LexiconEntry>>, changed: Set<Int>, model: LibraryModel) {
+    val items = shown.map { it.value }
+    var editing by remember { mutableStateOf<Int?>(null) }
+    var draft by remember { mutableStateOf("") }
     val density = LocalDensity.current
     val style = afTextStyle(AutoFlowColors.Text, AfType.RowTitle.size, AfType.RowTitle.weight, LocalUiFontFamily.current,
         AfType.RowTitle.numbers)
@@ -296,7 +316,7 @@ private fun LexiconCard(items: List<LexiconEntry>, changed: Set<Int>, onInside: 
     val written = with(density) { minOf(GlassShapes.LexiconWritten * fontScale, maxOf(GlassShapes.LexiconWritten, (widest + 1).toDp())) }
     GlassCard(Modifier.testTag("library-lexicon-card"), tint = GlassColors.LibraryVoices, tintAlpha = GlassColors.TintLexicon,
         padding = PaddingValues(GlassShapes.LexiconPadding), gap = GlassShapes.LexiconGap) {
-        items.forEachIndexed { i, entry ->
+        shown.forEach { (i, entry) ->
             Column(verticalArrangement = Arrangement.spacedBy(AfSpace.Xs)) {
             Row(Modifier.fillMaxWidth().clip(GlassShapes.LexiconRow).background(GlassColors.LexiconRowFill)
                 .padding(horizontal = GlassShapes.LexiconGap, vertical = AfSpace.Xs).testTag("library-lexicon-$i"),
@@ -309,11 +329,27 @@ private fun LexiconCard(items: List<LexiconEntry>, changed: Set<Int>, onInside: 
                 }
                 AfText(My.breakSyllables(entry.spoken), Modifier.weight(1f), color = GlassColors.LexiconSpoken, type = AfType.Body)
             }
-            GlassSwitchRow(tr(UiText.LEX_INSIDE), entry.inside == true, { onInside(i, it) }, Modifier.testTag("library-lexicon-inside-$i"))
+            if (entry.suggested == true) {
+                if (editing == i) GlassFieldRow({ GlassTextField(draft, { draft = it }, entry.spoken, Modifier.fillMaxWidth().testTag("library-lexicon-field-$i"), mono = false) }, {
+                    GlassButton(tr(UiText.SAVE), { model.editLexicon(i, draft); editing = null }, Modifier.testTag("library-lexicon-save-$i"),
+                        kind = ButtonKind.Primary, enabled = draft.isNotBlank(), small = true)
+                    GlassButton(tr(UiText.CANCEL), { editing = null }, Modifier.testTag("library-lexicon-cancel-$i"), small = true)
+                })
+                else FlowRow(Modifier.fillMaxWidth().testTag("library-lexicon-suggested-$i"),
+                    horizontalArrangement = Arrangement.spacedBy(AfSpace.S), verticalArrangement = Arrangement.spacedBy(AfSpace.Xs)) {
+                    GlassPill(tr(UiText.SUGGESTED), Modifier.align(Alignment.CenterVertically))
+                    GlassButton(tr(UiText.LEX_CONFIRM), { model.confirmLexicon(i) }, Modifier.testTag("library-lexicon-confirm-$i"),
+                        kind = ButtonKind.Primary, icon = AfIcons.Regular.Check, small = true)
+                    GlassButton(tr(UiText.EDIT), { draft = entry.spoken; editing = i }, Modifier.testTag("library-lexicon-edit-$i"),
+                        icon = AfIcons.Regular.PencilLine, small = true)
+                    GlassButton(tr(UiText.LEX_REJECT), { model.rejectLexicon(i) }, Modifier.testTag("library-lexicon-reject-$i"),
+                        icon = AfIcons.Regular.Close, small = true)
+                }
+            } else GlassSwitchRow(tr(UiText.LEX_INSIDE), entry.inside == true, { model.setLexiconInside(i, it) }, Modifier.testTag("library-lexicon-inside-$i"))
             if (i in changed) FlowRow(Modifier.fillMaxWidth().testTag("library-lexicon-changed-$i"),
                 horizontalArrangement = Arrangement.spacedBy(AfSpace.S), verticalArrangement = Arrangement.spacedBy(AfSpace.Xs)) {
                 GlassPill(tr(UiText.LEX_CHANGED), Modifier.align(Alignment.CenterVertically))
-                GlassButton(tr(UiText.LEX_KEEP), { onInside(i, false) }, Modifier.testTag("library-lexicon-keep-$i"))
+                GlassButton(tr(UiText.LEX_KEEP), { model.setLexiconInside(i, false) }, Modifier.testTag("library-lexicon-keep-$i"))
             }
             }
         }

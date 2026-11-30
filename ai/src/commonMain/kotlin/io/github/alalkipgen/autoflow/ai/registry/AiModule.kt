@@ -31,4 +31,5 @@ val aiModule = module {
     single { io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(get()) }
     single { io.github.alalkipgen.autoflow.ai.dubbing.DubShortener(get()) }
     single { io.github.alalkipgen.autoflow.ai.lint.LintFixer(get()) }
+    single { io.github.alalkipgen.autoflow.ai.lexicon.LexiconSuggester(get()) }
 }

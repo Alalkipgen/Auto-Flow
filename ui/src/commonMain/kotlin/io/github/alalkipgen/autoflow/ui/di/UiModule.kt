@@ -90,6 +90,10 @@ val uiModule = module {
         // P11-6c: ✨ Fix flagged lines (one ID-locked request, suggestions applied per line).
         io.github.alalkipgen.autoflow.ui.quality.LintFixes(getOrNull<io.github.alalkipgen.autoflow.ai.lint.LintFixer>(), MainScope(),
             getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates())) }
+    // P11-7: ✨ Suggest pronunciations (flag quality.lexiconSuggest): the starter list first, then one approved request.
+    single { io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions(get(), getOrNull<io.github.alalkipgen.autoflow.ai.lexicon.LexiconSuggester>(),
+        io.github.alalkipgen.autoflow.core.config.LexiconStarter.parse(getOrNull<BundledConfig>()?.configJson("lexicon-starter.json")), MainScope(),
+        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
     // P11-2b: AudioCheck pills (shown while flag quality.audioCheck is on); thresholds from config/audio-check.json.
     single { io.github.alalkipgen.autoflow.ui.quality.AudioChecks(get(), getOrNull<MediaTools>(),
         io.github.alalkipgen.autoflow.core.config.AudioCheckConfig.parse(getOrNull<BundledConfig>()?.configJson("audio-check.json"))) }

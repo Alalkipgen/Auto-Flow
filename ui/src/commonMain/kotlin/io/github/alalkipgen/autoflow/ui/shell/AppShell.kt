@@ -172,6 +172,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val readBacks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.ReadBacks>() }
     val speechLexicon = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>() }
     val lintChecks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LintChecks>() }
+    val lexiconSuggestions = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions>() }
     val currentProject = koinInject<CurrentProject>()
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
@@ -243,7 +244,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks provides audioChecks?.takeIf { features.quality.audioCheck },
             io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks?.takeIf { features.quality.readBack },
             io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon?.takeIf { features.quality.numbersAsWords },
-            io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks?.takeIf { features.quality.lint }) {
+            io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks?.takeIf { features.quality.lint },
+            io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions?.takeIf { features.quality.lexiconSuggest }) {
             if (features.studioV2) {
                 StudioV2App(
                     aiWarning = aiWarning,

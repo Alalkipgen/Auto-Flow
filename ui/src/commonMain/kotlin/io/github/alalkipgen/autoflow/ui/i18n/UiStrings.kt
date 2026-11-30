@@ -1881,6 +1881,19 @@ enum class UiText(val en: String, val my: String?) {
     LINT_FIX_CHANGED("The line changed since; not applied", "စာကြောင်း ပြောင်းသွားပြီမို့ မထည့်ဘူး"),
     LINT_FIX_NOT_FIXED("{n} lines not fixed: {e}", "{n} ကြောင်း မပြင်နိုင်ဘူး: {e}"),
     LINT_FIX_SAME("The AI kept the lines as they were.", "AI က စာကြောင်းတွေကို မူလအတိုင်း ထားခဲ့တယ်။"),
+    // P11-7: ✨ Suggest pronunciations — suggested Lexicon entries the user confirms, edits or rejects.
+    SUGGESTED("Suggested", "အကြံပြုထား"),
+    CONFIRMED("Confirmed", "အတည်ပြုပြီး"),
+    LEX_SUGGEST("✨ Suggest pronunciations", "✨ အသံထွက် အကြံပြုခိုင်းမယ်"),
+    LEX_SUGGEST_WORDS("{n} English words are sent with their line, nothing else", "အင်္ဂလိပ် စကားလုံး {n} လုံးနဲ့ သူတို့ပါတဲ့ စာကြောင်းပဲ ပို့မယ်"),
+    LEX_SUGGEST_STARTER("{n} found in the starter list (no request)", "စတင်စာရင်းထဲမှာ {n} လုံး တွေ့တယ် (request မလိုဘူး)"),
+    LEX_SUGGEST_INFO("Suggestions are saved as Suggested. TTS uses one only after you confirm it.",
+        "အကြံပြုချက်တွေကို “အကြံပြုထား” အဖြစ် သိမ်းမယ်။ အတည်ပြုမှ TTS က သုံးမယ်။"),
+    LEX_SUGGEST_RUNNING("Suggesting pronunciations…", "အသံထွက် အကြံပြုနေတယ်…"),
+    LEX_SUGGEST_DONE("{n} suggestions added. Confirm them below.", "အကြံပြုချက် {n} ခု ထည့်ပြီး။ အောက်မှာ အတည်ပြုပါ။"),
+    LEX_SUGGEST_NONE("{n} words without a suggestion: {e}", "{n} လုံး အကြံပြုချက် မရဘူး: {e}"),
+    LEX_CONFIRM("Confirm", "အတည်ပြုမယ်"),
+    LEX_REJECT("Reject", "ပယ်မယ်"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

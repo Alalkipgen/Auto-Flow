@@ -38,6 +38,7 @@ data class FeatureFlags(
         QUALITY_READ_BACK to quality.readBack,
         QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
         QUALITY_LINT to quality.lint,
+        QUALITY_LEXICON_SUGGEST to quality.lexiconSuggest,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -59,7 +60,8 @@ data class FeatureFlags(
                 edgeVoices = v("labs.edgeVoices", labs.edgeVoices),
             ),
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
-                numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint)),
+                numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
+                lexiconSuggest = v(QUALITY_LEXICON_SUGGEST, quality.lexiconSuggest)),
         )
     }
 
@@ -74,6 +76,7 @@ data class FeatureFlags(
         const val QUALITY_READ_BACK = "quality.readBack"
         const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
         const val QUALITY_LINT = "quality.lint"
+        const val QUALITY_LEXICON_SUGGEST = "quality.lexiconSuggest"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -126,4 +129,6 @@ data class Quality(
     val numbersAsWords: Boolean = false,
     /** P11-6b: Burmese lint pills and "Only lines with warnings" on Recap Story, Dub script and Subtitles (warn only). */
     val lint: Boolean = false,
+    /** P11-7: ✨ Suggest pronunciations in Library → Pronunciation (every run asks first; entries stay Suggested until confirmed). */
+    val lexiconSuggest: Boolean = false,
 )

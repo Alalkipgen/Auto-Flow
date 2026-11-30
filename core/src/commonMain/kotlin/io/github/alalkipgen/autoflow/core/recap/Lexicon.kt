@@ -25,12 +25,13 @@ data class Lexicon(
      * replaced text is not scanned again (so `A → AB` cannot loop). Blank entries are ignored. An entry matches only
      * as a whole word ([LexiconEntry.inside] `false` or `null`): a Latin edge (A–Z, a–z, 0–9) must not touch another
      * Latin letter or digit, and a Myanmar edge must lie on a syllable boundary ([BurmeseSyllables]); `inside = true`
-     * matches anywhere, as before P11-1. Case handling is unchanged (exact).
+     * matches anywhere, as before P11-1. Case handling is unchanged (exact). A [LexiconEntry.suggested] entry is never
+     * used until the user confirms it (P11-7, R7).
      */
     fun apply(text: String): String = entries(text).let { numbers?.speak(it) ?: it }
 
     private fun entries(text: String): String {
-        val usable = entries.filter { it.written.isNotEmpty() }.sortedByDescending { it.written.length }
+        val usable = entries.filter { it.written.isNotEmpty() && it.suggested != true }.sortedByDescending { it.written.length }
         if (usable.isEmpty() || text.isEmpty()) return text
         val out = StringBuilder(text.length)
         var i = 0
@@ -51,7 +52,7 @@ data class Lexicon(
      */
     fun matchesChanged(texts: List<String>): Set<Int> = entries.indices.filter { i ->
         val entry = entries[i]
-        if (entry.inside != null || entry.written.isEmpty()) return@filter false
+        if (entry.inside != null || entry.written.isEmpty() || entry.suggested == true) return@filter false
         val anywhere = copy(entries = entries.toMutableList().also { it[i] = entry.copy(inside = true) })
         texts.any { it.contains(entry.written) && anywhere.apply(it) != apply(it) }
     }.toSet()
@@ -59,15 +60,20 @@ data class Lexicon(
     companion object {
         val EMPTY = Lexicon()
     }
+
+    /** The entries TTS uses: not [LexiconEntry.suggested]. */
+    val confirmed: List<LexiconEntry> get() = entries.filter { it.suggested != true }
 }
 
 /**
  * One pronunciation fix. [inside] (P11-1, optional, no migration): `true` = also replaced inside words (the old
  * anywhere-match); `false` = whole words only; `null` = saved before P11-1 and not reviewed yet — matched like `false`.
+ * [suggested] (P11-7, optional): `true` = made by ✨ Suggest pronunciations or the starter list and not confirmed yet —
+ * shown in the Library, never spoken; `null` / `false` = the user's own or confirmed entry.
  */
 @Serializable
 @SerialName("LexiconEntry")
-data class LexiconEntry(val written: String, val spoken: String, val inside: Boolean? = null)
+data class LexiconEntry(val written: String, val spoken: String, val inside: Boolean? = null, val suggested: Boolean? = null)
 
 /** The §6.1 edge rules. */
 internal object LexiconMatch {
