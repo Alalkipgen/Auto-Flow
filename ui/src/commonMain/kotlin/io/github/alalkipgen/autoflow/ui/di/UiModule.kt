@@ -117,6 +117,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions(get(), getOrNull<io.github.alalkipgen.autoflow.ai.lexicon.LexiconSuggester>(),
         io.github.alalkipgen.autoflow.core.config.LexiconStarter.parse(getOrNull<BundledConfig>()?.configJson("lexicon-starter.json")), MainScope(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+    // P11-13: the timing strip's sound levels (shown while flag quality.timingByEye is on).
+    single { io.github.alalkipgen.autoflow.ui.quality.TimingStrips(get(), getOrNull<MediaTools>(), joinPath(get<AppDirs>().root, "cache/timing-strip")) }
     // P11-2b: AudioCheck pills (shown while flag quality.audioCheck is on); thresholds from config/audio-check.json.
     single { io.github.alalkipgen.autoflow.ui.quality.AudioChecks(get(), getOrNull<MediaTools>(),
         io.github.alalkipgen.autoflow.core.config.AudioCheckConfig.parse(getOrNull<BundledConfig>()?.configJson("audio-check.json"))) }

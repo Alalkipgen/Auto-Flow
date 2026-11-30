@@ -101,6 +101,7 @@ internal fun LyricSyncCard(model: InputModel, songFile: String, locked: Boolean,
         if (sync == null) {
             TimingStatusBody(state, running, locked, onSync = { model.startSync() }, onSuggest = { confirming = true },
                 onClear = { model.sync.clear() })
+            if (state.status == TimingStatus.SYNCED && !running) LyricTimingStrip(model, state)
         } else {
             val path = remember(songFile) { model.songPath() }
             val player = path?.let { rememberSongPlayer(it) }
@@ -113,6 +114,35 @@ internal fun LyricSyncCard(model: InputModel, songFile: String, locked: Boolean,
     }
     if (confirming && !locked) {
         SuggestTimingsDialog(onBack = { confirming = false }, onSend = { confirming = false; scope.launch { model.suggestTimings() } })
+    }
+}
+
+/**
+ * P11-13: one saved line at a time with the sound around it ([TimingStrip], flag quality.timingByEye) and Previous / Next,
+ * so a tap that landed early or late shows without listening. Read-only; Sync again re-taps.
+ */
+@Composable
+private fun LyricTimingStrip(model: InputModel, state: LyricSyncUiState) {
+    if (io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips.current == null) return
+    val lines = remember(state) { model.sync.savedLines() }
+    val song = remember(state) { model.songPath() }
+    LyricTimingStripBody(lines, song)
+}
+
+@Composable
+internal fun LyricTimingStripBody(lines: List<io.github.alalkipgen.autoflow.core.lyrics.LyricLine>, song: String?) {
+    if (lines.isEmpty() || io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips.current == null) return
+    var at by remember(lines) { mutableStateOf(0) }
+    val i = at.coerceIn(0, lines.lastIndex)
+    val l = lines[i]
+    AfText("${i + 1} / ${lines.size} · ${l.text}", Modifier.testTag("lyric-timing-strip-line"), muted = true, size = 12.sp)
+    io.github.alalkipgen.autoflow.ui.quality.TimingStrip(song, io.github.alalkipgen.autoflow.core.audio.TimingView.Line(l.startMs, l.endMs),
+        listOfNotNull(lines.getOrNull(i - 1), lines.getOrNull(i + 1)).map { io.github.alalkipgen.autoflow.core.audio.TimingView.Line(it.startMs, it.endMs) })
+    WrapRow {
+        GlassButton(My.breakSyllables(tr(UiText.SUB_PREV_LINE)), { at = i - 1 }, Modifier.testTag("lyric-timing-strip-prev"), enabled = i > 0,
+            icon = AfIcons.Regular.CaretLeft, small = true)
+        GlassButton(My.breakSyllables(tr(UiText.SUB_NEXT_LINE)), { at = i + 1 }, Modifier.testTag("lyric-timing-strip-next"), enabled = i < lines.lastIndex,
+            trailingIcon = AfIcons.Regular.CaretRight, small = true)
     }
 }
 

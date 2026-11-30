@@ -41,6 +41,7 @@ data class FeatureFlags(
         QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
         QUALITY_LINT to quality.lint,
         QUALITY_LEXICON_SUGGEST to quality.lexiconSuggest,
+        QUALITY_TIMING_BY_EYE to quality.timingByEye,
         PROMPTS_V2 to prompts.v2,
         PROMPTS_PRESETS to prompts.presets,
         PROMPTS_STORY_MEMORY to prompts.storyMemory,
@@ -66,7 +67,7 @@ data class FeatureFlags(
             ),
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
-                lexiconSuggest = v(QUALITY_LEXICON_SUGGEST, quality.lexiconSuggest)),
+                lexiconSuggest = v(QUALITY_LEXICON_SUGGEST, quality.lexiconSuggest), timingByEye = v(QUALITY_TIMING_BY_EYE, quality.timingByEye)),
             prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2), presets = v(PROMPTS_PRESETS, prompts.presets),
                 storyMemory = v(PROMPTS_STORY_MEMORY, prompts.storyMemory)),
         )
@@ -84,6 +85,7 @@ data class FeatureFlags(
         const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
         const val QUALITY_LINT = "quality.lint"
         const val QUALITY_LEXICON_SUGGEST = "quality.lexiconSuggest"
+        const val QUALITY_TIMING_BY_EYE = "quality.timingByEye"
         const val PROMPTS_V2 = "prompts.v2"
         const val PROMPTS_PRESETS = "prompts.presets"
         const val PROMPTS_STORY_MEMORY = "prompts.storyMemory"
@@ -141,6 +143,8 @@ data class Quality(
     val lint: Boolean = false,
     /** P11-7: ✨ Suggest pronunciations in Library → Pronunciation (every run asks first; entries stay Suggested until confirmed). */
     val lexiconSuggest: Boolean = false,
+    /** P11-13 (D-160): the timing strip — measured speech bars and line marks — in the Subtitles line editor and MV lyrics timing. */
+    val timingByEye: Boolean = false,
 )
 
 /**

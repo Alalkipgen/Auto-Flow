@@ -116,7 +116,8 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
     fun panel(i: Int, c: SubtitleCue) = EditPanel(i + 1, c, editor, playhead,
         onPrev = cues.getOrNull(i - 1)?.let { p -> { editing = p.id; editor.select(p.id) } },
         onNext = cues.getOrNull(i + 1)?.let { n -> { editing = n.id; editor.select(n.id) } },
-        wide = wide, onClose = { editing = null })
+        wide = wide, onClose = { editing = null }, source = path, totalMs = video.durationMs,
+        others = listOfNotNull(cues.getOrNull(i - 1), cues.getOrNull(i + 1)).map { io.github.alalkipgen.autoflow.core.audio.TimingView.Line(it.startMs, it.endMs) })
     val preview: @Composable () -> Unit = {
         // Group 5 G: the preview card; 🆕-2 its seek bar = the cue strip (tap / drag seeks, never retimes); the desktop has
         // the time in the controls row (H 1), a phone on the video.
@@ -378,7 +379,8 @@ private fun IssuesChip(text: String, onClick: () -> Unit) {
  */
 @Composable
 private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playhead: Playhead, onPrev: (() -> Unit)?, onNext: (() -> Unit)?,
-    wide: Boolean, onClose: () -> Unit) {
+    wide: Boolean, onClose: () -> Unit, source: String? = null, totalMs: Long? = null,
+    others: List<io.github.alalkipgen.autoflow.core.audio.TimingView.Line> = emptyList()) {
     var text by remember(c.id, c.text) { mutableStateOf(c.text) }
     var my by remember(c.id, c.textMy) { mutableStateOf(c.textMy.orEmpty()) }
     var start by remember(c.id, c.startMs) { mutableStateOf(TimeText.show(c.startMs)) }
@@ -422,6 +424,9 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
                 startRow(Modifier.weight(1f)); endRow(Modifier.weight(1f))
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { startRow(Modifier); endRow(Modifier) }
         }
+        // P11-13: the sound around the line's saved times (flag quality.timingByEye).
+        io.github.alalkipgen.autoflow.ui.quality.TimingStrip(source, io.github.alalkipgen.autoflow.core.audio.TimingView.Line(c.startMs, c.endMs),
+            others, totalMs)
         GlassHairline()
         WrapRow(spacing = 8.dp) {
             GlassButton(My.breakSyllables(tr(UiText.SUB_SPLIT)), { commit(); editor.splitAt(c.id, playhead.positionMs.takeIf { playhead.inside(c) }) },
