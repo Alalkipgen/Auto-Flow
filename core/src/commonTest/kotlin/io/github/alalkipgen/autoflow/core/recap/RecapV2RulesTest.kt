@@ -57,7 +57,8 @@ class RecapV2RulesTest {
             takes = listOf(take(b, "va_b00000000000", 2_500)),
             fit = mapOf(b.id to FitChoice.SPEED.name),
         )
-        val rows = RecapFit.rows(r, story)
+        val speedUp = SmartFitConfig(maxVoiceSpeed = 1.5f, maxVideoSlow = 0.7f)
+        val rows = RecapFit.rows(r, story, fit = speedUp)
         assertEquals(listOf("b_a", "b_b"), rows.map { it.block })
         assertEquals(3_000, rows[0].sceneMs, "both clips of the block: 1 s + 2 s")
         assertEquals(FitStatus.NO_VOICE, rows[0].status)
@@ -65,12 +66,28 @@ class RecapV2RulesTest {
         assertEquals(FitStatus.FITS, rows[1].status)
         assertTrue(rows[1].voiceSpeed > 1f)
         // The same choice stays with b when the blocks are reordered.
-        val swapped = RecapFit.rows(r, story.copy(blocks = listOf(b, a)))
+        val swapped = RecapFit.rows(r, story.copy(blocks = listOf(b, a)), fit = speedUp)
         assertEquals("b_b", swapped[0].block)
         assertTrue(swapped[0].voiceSpeed > 1f)
         assertEquals(1f, swapped[1].voiceSpeed)
         assertEquals(FitChoice.SPEED, r.fitChoice(b.id))
         assertNull(r.fitChoice(a.id))
+    }
+
+    /** P11-4b (D-149): SPEED never goes past the configured limit; what is still too long runs on. */
+    @Test fun speedIsCappedByTheConfigAndTheRestRunsOn() {
+        val r = recap.copy(takes = listOf(take(b, "va_b00000000000", 2_500)), fit = mapOf(b.id to FitChoice.SPEED.name))
+        // 2.5 s + 0.4 s tail into a 2 s block needs 1.45×.
+        val capped = RecapFit.rows(r, story, fit = SmartFitConfig(maxVoiceSpeed = 1.25f))[1]
+        assertEquals(FitStatus.RUNS_ON, capped.status)
+        assertEquals(1.25f, capped.voiceSpeed)
+        assertEquals(2_320, capped.clipMs, "2.9 s at 1.25× = 2.32 s")
+        // The default (Voice Bench: 1.0×) has no speed-up: the saved SPEED plays exactly like no choice.
+        val plain = RecapFit.rows(r, story)[1]
+        assertEquals(RecapFit.rows(r.copy(fit = emptyMap()), story)[1], plain)
+        assertEquals(FitStatus.RUNS_ON, plain.status)
+        assertEquals(1f, plain.voiceSpeed)
+        assertEquals(2_900, plain.clipMs)
     }
 
     @Test fun canRenderUsesTheTakeThatPlays() {

@@ -14,8 +14,10 @@ class RecapTimelineTest {
     private val out = RenderPresets.preview(Ratio.R16_9)
     private fun take(block: RecapBlock, ms: Long, tag: String = "0123456789ab") =
         BlockTake(block.id, ArtifactId("au_$tag"), TakeSource.RECORDED, durationMs = ms, spokenHash = SpokenText.hash(block))
-    private fun timeline(recap: RecapV2, story: RecapStory = this.story, exists: Boolean = true) =
-        RecapRender.timeline(recap, story, { "artifacts/${it.audio}.wav".takeIf { exists } }, out)
+    /** A speed-up limit above the Voice Bench default (1.0×), so the SPEED mechanism has room to work. */
+    private val speedUp = SmartFitConfig(maxVoiceSpeed = 1.5f)
+    private fun timeline(recap: RecapV2, story: RecapStory = this.story, exists: Boolean = true, fit: SmartFitConfig = SmartFitConfig()) =
+        RecapRender.timeline(recap, story, { "artifacts/${it.audio}.wav".takeIf { exists } }, out, fit = fit)
 
     @Test fun disjointAndRepeatedRangesUseOutputTimeAndStableBlockIdentity() {
         val r = RecapV2(movie = movie)
@@ -48,23 +50,27 @@ class RecapTimelineTest {
     @Test fun voiceCuesAreTheExportGraphsCues() {
         val chosen = take(a, 6_000); val other = take(b, 1_500, "abcdef012345")
         val r = RecapV2(movie = movie, takes = listOf(chosen, other), fit = mapOf(a.id to FitChoice.SPEED.name))
-        val t = timeline(r)
-        val graph = RecapRender.graph(r, story, Ratio.R16_9, Quality.PREVIEW, { "artifacts/${it.audio}.wav" }, "Pyidaungsu")
+        val t = timeline(r, fit = speedUp)
+        val graph = RecapRender.graph(r, story, Ratio.R16_9, Quality.PREVIEW, { "artifacts/${it.audio}.wav" }, "Pyidaungsu", fit = speedUp)
         assertEquals(graph.voice!!.cues, t.voice)
         assertEquals(listOf(RecapFit.LEAD_MS, t.clips.first { it.blockId == b.id }.outputFromMs + RecapFit.LEAD_MS), t.voice.map { it.startMs })
         assertTrue(t.voice.first().speedFactor > 1f)
         assertNull(t.voiceAt(RecapFit.LEAD_MS - 1))
         assertEquals(t.voice[0], t.voiceAt(RecapFit.LEAD_MS))
         assertEquals(t.voice[1], t.voiceAt(t.durationMs - 1))
-        assertEquals(emptyList(), timeline(r, exists = false).voice, "a missing take is not played")
+        assertEquals(emptyList(), timeline(r, exists = false, fit = speedUp).voice, "a missing take is not played")
+        // With the default limits the same project plays the take at 1× (the block runs on), preview and export alike.
+        val plain = timeline(r)
+        assertEquals(RecapRender.graph(r, story, Ratio.R16_9, Quality.PREVIEW, { "artifacts/${it.audio}.wav" }, "Pyidaungsu").voice!!.cues, plain.voice)
+        assertEquals(1f, plain.voice.first().speedFactor)
     }
 
     @Test fun speedMapsPersistedCaptionEdgesIntoTheOutputWithoutChangingSourceClips() {
         val take = take(a, 6_000)
         val r = RecapV2(movie = movie, takes = listOf(take), fit = mapOf(a.id to FitChoice.SPEED.name),
             captions = RecapCaptions(chunkEdits = mapOf(a.id to listOf(0, 6_000))))
-        val t = timeline(r)
-        val speed = RecapFit.rows(r, story).first().voiceSpeed
+        val t = timeline(r, fit = speedUp)
+        val speed = RecapFit.rows(r, story, fit = speedUp).first().voiceSpeed
         assertTrue(speed > 1f)
         assertEquals(7_000L, t.durationMs)
         assertEquals(200L, t.captions.first().startMs)

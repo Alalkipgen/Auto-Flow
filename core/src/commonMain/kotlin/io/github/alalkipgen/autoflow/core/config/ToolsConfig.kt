@@ -22,6 +22,8 @@ data class ToolsConfig(
     val clean: Clean = Clean(),
     val dubbing: Dubbing = Dubbing(),
     val readBack: ReadBack = ReadBack(),
+    /** Recap Smart Fit limits (P11-4b, D-149, Voice Bench §6.6). */
+    val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
 ) {
     @Serializable
     data class Transcribe(

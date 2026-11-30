@@ -25,11 +25,11 @@ object PreflightCheck {
     /**
      * Runs all pre-flight checks for [recap] and its [story] (v2, audit F07: by block, with the chosen takes).
      */
-    fun check(recap: RecapV2, story: RecapStory?, lexicon: Lexicon = Lexicon.EMPTY): List<Item> {
+    fun check(recap: RecapV2, story: RecapStory?, lexicon: Lexicon = Lexicon.EMPTY, fit: SmartFitConfig = SmartFitConfig()): List<Item> {
         val items = mutableListOf<Item>()
         if (story == null) return items  // script not approved; blockers shown elsewhere
 
-        val rows = RecapFit.rows(recap, story, lexicon)
+        val rows = RecapFit.rows(recap, story, lexicon, fit)
 
         // 1. Segments with no voice at all
         val unvoiced = rows.count { it.takeMs == null }

@@ -2,7 +2,9 @@ package io.github.alalkipgen.autoflow.core.recap
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SmartFitTest {
 
@@ -30,9 +32,12 @@ class SmartFitTest {
     @Test
     fun smartFitConfig_defaults() {
         val cfg = SmartFitConfig()
+        // The Voice Bench limits (P11-4b, D-149): no voice speed-up, the picture down to 0.8×.
         assertEquals(1.0f, cfg.maxVoiceSpeed)
-        assertEquals(1.0f, cfg.maxVideoSlow)
+        assertEquals(0.8f, cfg.maxVideoSlow)
         assertEquals(350, cfg.silenceGapMs)
+        assertFalse(cfg.canSpeedUp)
+        assertTrue(SmartFitConfig(maxVoiceSpeed = 1.05f).canSpeedUp)
     }
 
     @Test

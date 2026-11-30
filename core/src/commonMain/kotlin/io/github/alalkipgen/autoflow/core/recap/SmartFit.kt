@@ -28,11 +28,16 @@ enum class FitChoice {
 }
 
 /**
- * Smart Fit config from `config/recap.json` (studio-v2.md §8).
- * 1.0 = disabled (no speed-up / no slow-down) until spike S8.
+ * Smart Fit limits — the `smartFit` section of `config/tools.json`, read via `ToolsConfig` (P11-4b, D-149). The
+ * values are the Voice Bench's (next-level §6.6): no voice speed-up passed its rule (1.0 = "Speed up voice" is not
+ * offered), the picture may slow to 0.8×. [silenceGapMs] is the pause Smart Fit leaves between voice parts.
  */
+@Serializable
 data class SmartFitConfig(
     val maxVoiceSpeed: Float = 1.0f,
-    val maxVideoSlow: Float = 1.0f,
+    val maxVideoSlow: Float = 0.8f,
     val silenceGapMs: Int = 350,
-)
+) {
+    /** "Speed up voice" can do something only above 1.0×. */
+    val canSpeedUp: Boolean get() = maxVoiceSpeed > 1.0f
+}

@@ -491,7 +491,7 @@ class ExportModel(
         // v2 rules (audit F07): fit rows by block id with every clip and the chosen take — what the render plays.
         val lexicon = frames.lexicon?.value ?: io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY
         val gate = RecapRulesV2.canRender(recap, story, lexicon)
-        val rows = story?.takeIf { RecapRulesV2.isCurrent(recap, it) }?.let { RecapFit.rows(recap, it, lexicon) }.orEmpty()
+        val rows = story?.takeIf { RecapRulesV2.isCurrent(recap, it) }?.let { RecapFit.rows(recap, it, lexicon, config.smartFit) }.orEmpty()
         return RecapExport(
             segments = rows.size,
             voiced = rows.count { it.takeMs != null },
@@ -503,7 +503,7 @@ class ExportModel(
             blocker = gate.blockers.firstOrNull()?.text() ?: if (recap.movie == null) "Import the movie first (Movie Recap → 1 · Movie)." else null,
             quality = recap.quality,
             publishKit = recap.publishKit ?: PublishKit(),
-            preflight = PreflightCheck.check(recap, story, lexicon),
+            preflight = PreflightCheck.check(recap, story, lexicon, config.smartFit),
             workflowBlocker = gate.blockers.firstOrNull(),
             chapters = if (rows.isEmpty() || story == null) emptyList()
             else PublishKitText.chaptersFromBlocks(rows.map { it.clipMs }, story.blocks.map { it.textMy }),
