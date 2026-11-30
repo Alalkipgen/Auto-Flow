@@ -113,6 +113,7 @@ class SpeakerPassTest {
         val r = assertIs<AiResult.Ok<SpeakerPass.Outcome>>(SpeakerPass(FakeTranscribeProvider()).run(abc, clips, emptyList())).value
         assertEquals(mapOf("a" to "S1", "b" to "S2", "c" to "S1"), r.lines)
         assertEquals(listOf(CastGender.MALE, CastGender.FEMALE), r.speakers.map { it.gender })
+        assertEquals(mapOf("a" to "line 1", "b" to "line 2", "c" to "line 3"), r.heard)
         assertIs<AiResult.Failed>(SpeakerPass(FakeTranscribeProvider()).run(abc, clips - "b", emptyList()))
     }
 }

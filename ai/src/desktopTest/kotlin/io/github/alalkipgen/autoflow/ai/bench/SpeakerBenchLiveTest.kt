@@ -88,7 +88,7 @@ class SpeakerBenchLiveTest {
                             r.value.usage?.attempts?.let { attempts += it }
                             spent += r.value.usage?.let { (it.promptTokens ?: 0).toLong() + (it.outputTokens ?: 0) + (it.thoughtTokens ?: 0) }?.takeIf { it > 0 } ?: (est * r.value.requests)
                             answers.append(m.clip.name).append(" part ").append(ci + 1).append(": ").append(r.value.lines).append(" unresolved=")
-                                .append(r.value.unresolved).append(" speakers=").append(r.value.speakers).append('\n')
+                                .append(r.value.unresolved).append(" speakers=").append(r.value.speakers).append(" heard=").append(r.value.heard).append('\n')
                         }
                         else -> { notes += "${m.clip.name} part ${ci + 1}: no answer ($r)."; unresolved += chunk.lines.size; requests++; spent += est }
                     }

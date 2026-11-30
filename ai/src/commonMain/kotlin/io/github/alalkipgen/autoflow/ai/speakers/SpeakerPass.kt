@@ -30,13 +30,14 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
     /**
      * One request's result: each line id → its speaker id, or null for "unsure"; [speakers] = the known ones plus the
      * new ones these lines used; [samples] = the voice samples so far (one per speaker); [unresolved] = line id → why it
-     * still has no usable answer (never guessed).
+     * still has no usable answer (never guessed); [heard] = the words the model heard in each answered line's clip.
      */
     class Outcome(
         val speakers: List<KnownSpeaker>,
         val lines: Map<String, String?>,
         val unresolved: Map<String, String>,
         val samples: List<VoiceSample>,
+        val heard: Map<String, String>,
         val usage: Usage?,
         val requests: Int,
     )
@@ -56,8 +57,9 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
         val byNumber = chunk.lines.withIndex().associate { (i, l) -> (i + 1).toString() to l }
         val registry = known.associateBy { it.id }.toMutableMap()
         val lineGender = mutableMapOf<String, CastGender>()
+        val heard = mutableMapOf<String, String>()
         val rules = IdRules(checks = listOf { n, speaker -> check(speaker, registry[speaker], lineGender[n], n) })
-        val r = repair.run(byNumber.keys.toList(), rules, decode = { lineGender.clear(); decode(it, registry, lineGender) }) { ids, problems ->
+        val r = repair.run(byNumber.keys.toList(), rules, decode = { lineGender.clear(); decode(it, registry, lineGender, heard) }) { ids, problems ->
             val lines = ids.map { n -> SpeakerLineIn(n.toInt(), clips[byNumber.getValue(n).id] ?: ByteArray(0), mime) }
             val note = if (problems.isEmpty()) null else IdRepair.repairNote(ids, problems)
             val sent = samples.filter { it.speakerId in registry }
@@ -69,7 +71,8 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
                 val keep = lines.values.filterNotNull().toSet() + known.map { it.id }
                 val speakers = registry.values.filter { it.id in keep }.sortedWith(compareBy({ it.id.drop(1).toIntOrNull() ?: Int.MAX_VALUE }, { it.id }))
                 val unresolved = r.value.unresolved.mapKeys { (n, _) -> byNumber.getValue(n).id }
-                AiResult.Ok(Outcome(speakers, lines, unresolved, samples(samples, speakers, chunk, lines, clips, mime), r.value.usage, r.value.requests), r.value.usage)
+                val words = heard.filterKeys { it in r.value.texts }.mapKeys { (n, _) -> byNumber.getValue(n).id }
+                AiResult.Ok(Outcome(speakers, lines, unresolved, samples(samples, speakers, chunk, lines, clips, mime), words, r.value.usage, r.value.requests), r.value.usage)
             }
             is AiResult.Failed -> r
             is AiResult.RateLimited -> r
@@ -89,7 +92,12 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
      * The answer's lines as (n, speaker) and their voice genders; its speakers join [registry]: a new id is added, a
      * known one keeps what it has (a confirmed one never changes; an unknown gender or age may be filled in).
      */
-    private fun decode(value: JsonElement, registry: MutableMap<String, KnownSpeaker>, lineGender: MutableMap<String, CastGender>): List<IdItem> {
+    private fun decode(
+        value: JsonElement,
+        registry: MutableMap<String, KnownSpeaker>,
+        lineGender: MutableMap<String, CastGender>,
+        heard: MutableMap<String, String>,
+    ): List<IdItem> {
         val o = value as? JsonObject ?: throw IllegalArgumentException("not an object")
         (o["speakers"] as? JsonArray)?.forEach { item ->
             val s = item as? JsonObject ?: return@forEach
@@ -113,7 +121,7 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
             val l = item as? JsonObject
             val n = l?.str("n")?.toDoubleOrNull()?.takeIf { it % 1.0 == 0.0 }?.toInt()?.toString()
             val speaker = l?.str("speaker")?.let { if (it.equals(SpeakerPrompt.UNSURE, ignoreCase = true)) SpeakerPrompt.UNSURE else it.uppercase() }
-            if (n != null) lineGender[n] = gender(l.str("gender"))
+            if (n != null) { lineGender[n] = gender(l.str("gender")); l.str("heard")?.takeIf { it.isNotEmpty() }?.let { heard[n] = it.take(MAX_HEARD) } }
             IdItem(n, speaker)
         }
     }
@@ -136,6 +144,7 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
         const val SAMPLE_MS = 3_000L
 
         private const val MAX_VOICE = 160
+        private const val MAX_HEARD = 400
         private val ID = Regex("S[1-9][0-9]{0,2}")
 
         /**

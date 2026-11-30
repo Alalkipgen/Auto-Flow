@@ -39,8 +39,8 @@ class SpeakerRequest(
  * Speaker pass prompt v1 (next-level §8, D-162). The request is: each known speaker's voice sample between its
  * markers, each line's sound between its markers, then [text] = [INSTRUCTIONS] (versioned word for word in
  * `docs/prompts/speaker-pass.md`) + the known speakers + the line numbers + a repair note. No words of the lines are
- * sent: who speaks is told by the voice. The answer `{"speakers":[{id, gender, age, voice}], "lines":[{n, speaker,
- * gender}]}` is checked by [SpeakerPass].
+ * sent: who speaks is told by the voice. The answer `{"lines":[{n, heard, gender, speaker}], "speakers":[{id, gender,
+ * age, voice}]}` — in that order, so each line's voice is judged before its speaker is named — is checked by [SpeakerPass].
  */
 object SpeakerPrompt {
     const val UNSURE = "unsure"
@@ -48,10 +48,10 @@ object SpeakerPrompt {
     val INSTRUCTIONS: String = """
         Each numbered clip above is one spoken line of a film or video, in the order they are said, between its markers (--- START OF LINE n --- and --- END OF LINE n ---). Say who speaks each line.
         Rules:
-        1. Listen to the voice in each clip and compare it with the other clips and with the known speakers' voice samples (--- VOICE OF Sn ---). Judge only by the voice (pitch, timbre, accent), never by the order of the lines: one person often says several lines in a row, and people do not simply take turns.
-        2. Use a known speaker's id for their voice. Give a new id (the next free S number) only to a voice that is none of them.
-        3. For every line, also give the gender of the voice in that clip (MALE, FEMALE or UNKNOWN).
-        4. For every speaker you use, give the gender (MALE, FEMALE or UNKNOWN), the age group (CHILD, ADULT, ELDER or UNKNOWN) and a short English description of the voice that helps to recognise it later.
+        1. For every line, in this order: write the words you hear in its clip (heard), give the gender of that voice (MALE, FEMALE or UNKNOWN), then say who speaks it (speaker).
+        2. Decide who speaks by comparing the voice with the other clips and with the known speakers' voice samples (--- VOICE OF Sn ---): pitch, timbre, accent. Never decide by the order of the lines: one person often says several lines in a row, and people do not simply take turns.
+        3. Use a known speaker's id for their voice. Give a new id (the next free S number) only to a voice that is none of them.
+        4. Then, for every speaker you used, give the gender (MALE, FEMALE or UNKNOWN), the age group (CHILD, ADULT, ELDER or UNKNOWN) and a short English description of the voice that helps to recognise it later.
         5. When you cannot tell who says a line (too short, overlapping or noisy), answer "unsure" for it instead of guessing.
         6. Answer every line number exactly once.
     """.trimIndent()
@@ -86,12 +86,12 @@ object SpeakerPrompt {
 
     val SCHEMA = JsonSchema(
         Json.parseToJsonElement(
-            """{"type":"object","properties":{"speakers":{"type":"array","items":{"type":"object","properties":{""" +
-                """"id":{"type":"string"},"gender":{"type":"string","enum":["MALE","FEMALE","UNKNOWN"]},""" +
-                """"age":{"type":"string","enum":["CHILD","ADULT","ELDER","UNKNOWN"]},"voice":{"type":"string"}},""" +
-                """"required":["id","gender","age","voice"]}},"lines":{"type":"array","items":{"type":"object","properties":{""" +
-                """"n":{"type":"integer"},"speaker":{"type":"string"},"gender":{"type":"string","enum":["MALE","FEMALE","UNKNOWN"]}},""" +
-                """"required":["n","speaker","gender"]}}},"required":["speakers","lines"]}""",
+            """{"type":"object","properties":{"lines":{"type":"array","items":{"type":"object","properties":{""" +
+                """"n":{"type":"integer"},"heard":{"type":"string"},"gender":{"type":"string","enum":["MALE","FEMALE","UNKNOWN"]},""" +
+                """"speaker":{"type":"string"}},"required":["n","heard","gender","speaker"]}},""" +
+                """"speakers":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},""" +
+                """"gender":{"type":"string","enum":["MALE","FEMALE","UNKNOWN"]},"age":{"type":"string","enum":["CHILD","ADULT","ELDER","UNKNOWN"]},""" +
+                """"voice":{"type":"string"}},"required":["id","gender","age","voice"]}}},"required":["lines","speakers"]}""",
         ).jsonObject,
     )
 }

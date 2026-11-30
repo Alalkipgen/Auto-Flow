@@ -8,7 +8,8 @@
   text: the rules below, a language hint, the **known speakers** (id, gender, age group, the name only when the user
   confirmed it, the voice description an earlier answer gave), the line numbers and, in a repair round, the note of
   §6.7. The words of the lines are **not** sent: who speaks is told by the voice.
-- **Answer:** `{"speakers":[{"id","gender","age","voice"}],"lines":[{"n","speaker","gender"}]}` with a JSON schema. Checked
+- **Answer:** `{"lines":[{"n","heard","gender","speaker"}],"speakers":[{"id","gender","age","voice"}]}` with a JSON schema,
+  in that order: each line's words and voice gender come before its speaker is named. Checked
   in code (`ai/speakers/SpeakerPass`): every line once; its speaker a listed id or `unsure`; the line's voice gender
   not against its speaker's. Repair asks only the invalid lines (≤ 2 rounds); the rest stays unresolved. A confirmed
   speaker is never changed. All answers are suggestions (R7).
@@ -20,10 +21,10 @@
 ```text
 Each numbered clip above is one spoken line of a film or video, in the order they are said, between its markers (--- START OF LINE n --- and --- END OF LINE n ---). Say who speaks each line.
 Rules:
-1. Listen to the voice in each clip and compare it with the other clips and with the known speakers' voice samples (--- VOICE OF Sn ---). Judge only by the voice (pitch, timbre, accent), never by the order of the lines: one person often says several lines in a row, and people do not simply take turns.
-2. Use a known speaker's id for their voice. Give a new id (the next free S number) only to a voice that is none of them.
-3. For every line, also give the gender of the voice in that clip (MALE, FEMALE or UNKNOWN).
-4. For every speaker you use, give the gender (MALE, FEMALE or UNKNOWN), the age group (CHILD, ADULT, ELDER or UNKNOWN) and a short English description of the voice that helps to recognise it later.
+1. For every line, in this order: write the words you hear in its clip (heard), give the gender of that voice (MALE, FEMALE or UNKNOWN), then say who speaks it (speaker).
+2. Decide who speaks by comparing the voice with the other clips and with the known speakers' voice samples (--- VOICE OF Sn ---): pitch, timbre, accent. Never decide by the order of the lines: one person often says several lines in a row, and people do not simply take turns.
+3. Use a known speaker's id for their voice. Give a new id (the next free S number) only to a voice that is none of them.
+4. Then, for every speaker you used, give the gender (MALE, FEMALE or UNKNOWN), the age group (CHILD, ADULT, ELDER or UNKNOWN) and a short English description of the voice that helps to recognise it later.
 5. When you cannot tell who says a line (too short, overlapping or noisy), answer "unsure" for it instead of guessing.
 6. Answer every line number exactly once.
 ```
@@ -34,5 +35,7 @@ Rules:
   each line's time and words; the model mostly gave the speakers in turns (S1, S2, S1, …) — see
   `docs/perf/speaker-bench.md`. One clip per line, without words, makes it compare voices.
 - A voice sample per known speaker carries them from one request to the next by sound, not only by a description.
-- The line's own voice gender, checked against its speaker's in code, catches a line given to the wrong person.
+- The line's own voice gender, checked against its speaker's in code, catches a line given to the wrong person. The
+  second try asked it after the speaker and the model only repeated the speaker's gender; now the words heard and the
+  gender come first, the speaker last (structured answers are written in schema order).
 - `unsure` instead of a guess: an unsure line is shown for the user to pick (P12-3); a wrong guess is not.

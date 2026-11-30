@@ -159,7 +159,7 @@ class FakeTranscribeProvider(
                     }
                 }
                 putJsonArray("lines") {
-                    request.lines.forEach { l -> val id = ids[(l.n - 1).mod(ids.size)]; addJsonObject { put("n", l.n); put("speaker", id); put("gender", genders.getValue(id)) } }
+                    request.lines.forEach { l -> val id = ids[(l.n - 1).mod(ids.size)]; addJsonObject { put("n", l.n); put("heard", "line ${l.n}"); put("gender", genders.getValue(id)); put("speaker", id) } }
                 }
             }
         }
