@@ -12,6 +12,7 @@ import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.codec.Wav
+import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -74,6 +75,8 @@ class FakeTranscribeProvider(
     private val fallbackDurationMs: Long = 30_000,
     /** P11-3: what read-back hears in a clip; null = a fixture line. */
     private val readBack: (ReadClip) -> String? = { null },
+    /** P12-0: the speaker-pass answer for a request; null = [fakeSpeakers]. */
+    private val speakers: (SpeakerRequest) -> JsonElement? = { null },
 ) : TranscribeProvider {
     var calls: Int = 0
         private set
@@ -133,7 +136,32 @@ class FakeTranscribeProvider(
         return AiResult.Ok(answer, Usage(model = MODEL, latencyMs = delayMs))
     }
 
+    /** Offline speaker pass (P12-0): [speakers]'s answer, else [fakeSpeakers]. */
+    override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> {
+        calls++
+        if (delayMs > 0) delay(delayMs)
+        if (request.lines.isEmpty() || request.lines.any { it.audio.isEmpty() }) return AiResult.Failed("empty_audio", "Audio is empty")
+        return AiResult.Ok(speakers(request) ?: fakeSpeakers(request), Usage(model = MODEL, latencyMs = delayMs))
+    }
+
     companion object {
         const val MODEL = "fake-transcribe"
+
+        /** Two speakers taking turns, line by line: the known ones (else S1 male, S2 female); each line's gender is its speaker's. */
+        fun fakeSpeakers(request: SpeakerRequest): JsonElement {
+            val ids = request.known.map { it.id }.ifEmpty { listOf("S1", "S2") }
+            val genders = request.known.associate { it.id to it.gender.name }.ifEmpty { mapOf("S1" to "MALE", "S2" to "FEMALE") }
+            return buildJsonObject {
+                putJsonArray("speakers") {
+                    if (request.known.isEmpty()) {
+                        addJsonObject { put("id", "S1"); put("gender", "MALE"); put("age", "ADULT"); put("voice", "fake low voice") }
+                        addJsonObject { put("id", "S2"); put("gender", "FEMALE"); put("age", "ADULT"); put("voice", "fake high voice") }
+                    }
+                }
+                putJsonArray("lines") {
+                    request.lines.forEach { l -> val id = ids[(l.n - 1).mod(ids.size)]; addJsonObject { put("n", l.n); put("heard", "line ${l.n}"); put("gender", genders.getValue(id)); put("speaker", id) } }
+                }
+            }
+        }
     }
 }

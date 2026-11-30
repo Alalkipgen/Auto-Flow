@@ -1,0 +1,25 @@
+# Speaker bench clip 3 (P12-0) — written for this bench (R12). Truth = the name before ":".
+# English, four speakers: a man, two women and a girl.
+@lang en
+@voice RYAN en-GB-RyanNeural MALE ADULT
+@voice SONIA en-GB-SoniaNeural FEMALE ADULT
+@voice ARIA en-US-AriaNeural FEMALE ADULT
+@voice LILY en-US-AnaNeural FEMALE CHILD
+LILY: Mum, can we see the dinosaurs first?
+SONIA: After lunch, sweetheart.
+LILY: But they close at three!
+RYAN: They close at five. I checked.
+ARIA: Hi! Sorry I'm late. The train stopped twice.
+SONIA: Don't worry, we only just sat down.
+RYAN: Do you want a sandwich? There's cheese or chicken.
+ARIA: Chicken, please. I'm starving.
+LILY: Auntie, do you like dinosaurs?
+ARIA: I love them. The big one with the long neck is my favourite.
+LILY: That's a diplodocus.
+LILY: It ate plants, not people.
+RYAN: She's been reading about them all week.
+SONIA: Every night. Even under the blanket with a torch.
+ARIA: Good. Reading under the blanket is the best kind of reading.
+SONIA: Don't encourage her.
+RYAN: Right, everyone finished? Let's go.
+LILY: Dinosaurs!

@@ -1,0 +1,22 @@
+# Speaker bench clip 2 (P12-0) — written for this bench (R12). Truth = the name before ":".
+# Chinese, three speakers: two men and a woman.
+@lang zh
+@voice WANG zh-CN-YunjianNeural MALE ADULT
+@voice CHEN zh-CN-YunxiNeural MALE ADULT
+@voice MEI zh-CN-XiaoxiaoNeural FEMALE ADULT
+WANG: 货今天早上到了吗？
+CHEN: 到了，但是少了两箱。
+WANG: 少了两箱？谁签的字？
+CHEN: 是我签的。当时太忙了，没有数。
+MEI: 别怪他，司机催得很急。
+WANG: 美美，你当时也在吗？
+MEI: 在。我拍了照片，可以对一下。
+CHEN: 照片里能看到箱子上的号码。
+WANG: 好。马上给供应商打电话。
+MEI: 我来打吧，我认识他们的经理。
+WANG: 行。小陈，你去仓库再数一遍。
+CHEN: 现在就去。
+CHEN: 要是还少，我自己赔。
+WANG: 不用你赔，先把事情弄清楚。
+MEI: 经理说下午再送两箱过来。
+WANG: 那就好。今天大家辛苦了。

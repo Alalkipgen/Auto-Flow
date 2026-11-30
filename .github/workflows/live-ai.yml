@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = prompt v1 vs v2 (P11-8b) · the others come with later phases"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = prompt v1 vs v2 (P11-8b) · speaker-bench = P12-0 · watch-bench comes with Phase 13"
         type: choice
         options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench]
         default: gemini
@@ -66,6 +66,7 @@ jobs:
             voice-bench) t='*VoiceBenchLiveTest*' ;;
             lyric-timing) t='*LyricTimingLiveTest*' ;;
             prompt-eval) t='*PromptEvalLiveTest*' ;;
+            speaker-bench) t='*SpeakerBenchLiveTest*' ;;
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -90,5 +91,6 @@ jobs:
             ai/build/voice-bench-numbers/
             ai/build/lyric-timing/
             ai/build/prompt-eval/
+            ai/build/speaker-bench/
             !ai/build/**/*.pcm
           if-no-files-found: ignore
