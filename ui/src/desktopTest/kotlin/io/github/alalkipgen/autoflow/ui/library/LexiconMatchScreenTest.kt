@@ -38,6 +38,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /** Library → Lexicon: "Also inside words" and the "Matches changed" mark (P11-1, next-level §6.1). */
+@OptIn(ExperimentalTestApi::class)
 class LexiconMatchScreenTest {
     private val entries = listOf(LexiconEntry("Ann", "အန်"), LexiconEntry("NASA", "နာဆာ"))
 
