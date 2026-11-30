@@ -2005,6 +2005,17 @@ enum class UiText(val en: String, val my: String?) {
     AUDIT_PRONOUN("Pronoun does not fit the speakers", "နာမ်စားက ပြောသူတွေနဲ့ မကိုက်ဘူး"),
     AUDIT_LATIN("English letters left in the line", "အင်္ဂလိပ်စာလုံး ကျန်နေတယ်"),
     AUDIT_LENGTH("Too long for the time on screen", "ပြချိန်အတွက် ရှည်လွန်းတယ်"),
+    // P12-5 dub coverage in the Export pre-flight (labs.speakerDub): measured from the timelines and AudioCheck; warn only.
+    COVERAGE_TITLE("Dub coverage", "အသံသွင်း ပြည့်စုံမှု"),
+    COVERAGE_DUBBED("Every spoken line of the original has a dub line", "မူရင်းမှာ ပြောတဲ့ စာကြောင်းတိုင်းမှာ အသံသွင်းစာ ရှိတယ်"),
+    COVERAGE_NOT_DUBBED("{n} spoken lines have no dub line: {lines}", "ပြောထားတဲ့ စာကြောင်း {n} ကြောင်းမှာ အသံသွင်းစာ မရှိဘူး: {lines}"),
+    COVERAGE_NO_OVERLAP("No two voices overlap", "အသံနှစ်ခု မထပ်ဘူး"),
+    COVERAGE_OVERLAP("{n} voices run into the next one (up to {s} s): {lines}", "အသံ {n} ခုက နောက်အသံနဲ့ ထပ်နေတယ် (အများဆုံး {s} စက္ကန့်): {lines}"),
+    COVERAGE_NO_LEAK("The original voice stays down under the dub", "မူရင်းအသံက အသံသွင်းအောက်မှာ တိုးနေတယ်"),
+    COVERAGE_LEAK("The original voice comes back up in {n} lines ({s} s in all): {lines}",
+        "မူရင်းအသံက စာကြောင်း {n} ကြောင်းမှာ ပြန်ကျယ်လာတယ် (စုစုပေါင်း {s} စက္ကန့်): {lines}"),
+    COVERAGE_MEASURED("Measured from the timeline; {m} of {n} voices placed by AudioCheck. Warnings only.",
+        "timeline ကနေ တိုင်းထားတယ်၊ အသံ {n} ခုထဲက {m} ခုကို AudioCheck နဲ့ နေရာချထားတယ်။ သတိပေးချက်သာ။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

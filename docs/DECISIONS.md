@@ -512,3 +512,17 @@ and a changed line — or one that got a speaker — is asked again. The dialog 
 were checked before and the token range. Alternatives rejected: auditing on every Translate (pays for lines the user
 never voices; the user starts it); applying clean answers automatically (R5); a free-form critique (unbounded; not
 checkable by code).
+
+### D-169 — Dub coverage is measured from the timelines and AudioCheck; the duck is padded with speakers on (P12-5, 2026-11-30; next-level §8)
+With `labs.speakerDub` the Export step's pre-flight has a **Dub coverage** card (warn only; the checklist still decides
+Make the dubbed video): (1) every spoken line of the original — its text without sound tags (`[…]`, `(…)`, ♪) still has
+letters or digits — has a dub voice in the mix; (2) no voice runs into another by more than `dubbing.maxOverlapMs`
+(50 ms), each voice placed exactly as the mix places it and, once its take is measured, narrowed by AudioCheck's lead and
+tail silences (so a take's quiet tail is not an overlap); (3) only while the original is lowered under the voice (Lower +
+duck), the dubbed lines where the original is heard back up for `dubbing.minLeakMs` (300 ms) or more — measured against
+the mix's own duck spans, not a guess (a line without a voice is reported once, as not dubbed). The duck spans themselves are padded −`duckPadStartMs` 150 / +`duckPadEndMs` 250
+(`config/tools.json`) while the flag is on, in the preview and the export alike (`DubDuck.spans`); with the flag off they
+stay byte-for-byte as before. AudioCheck results are read from `.cache/audio-check/`; the takes are asked of the local
+AudioCheck only when `quality.audioCheck` is on — nothing is sent or paid for. Alternatives rejected: blocking the
+export on a finding (a short leak may be wanted; the owner decides); listening / an AI pass (the timelines and AudioCheck
+answer it exactly); padding for every project at once (changes existing dubs before the bench says the values are right).

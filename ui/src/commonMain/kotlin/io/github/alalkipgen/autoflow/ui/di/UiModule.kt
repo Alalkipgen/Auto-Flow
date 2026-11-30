@@ -165,7 +165,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakersModel(get(), getOrNull(), getOrNull(), MainScope(), fs = get(), script = get()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubExportModel(get(), get(), get(), MainScope(), frames = getOrNull(), config = get(),
         share = getOrNull(), lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
-        uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, library = getOrNull(), picker = getOrNull()) }
+        uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, library = getOrNull(), picker = getOrNull(),
+        speakerDub = { speakerDubOn() }) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel(get(), getOrNull(), getOrNull(), MainScope(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         models = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.chainFor("my").orEmpty(),
