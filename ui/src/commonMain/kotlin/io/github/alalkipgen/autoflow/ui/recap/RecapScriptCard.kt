@@ -29,6 +29,10 @@ import io.github.alalkipgen.autoflow.core.recap.RecapRegister
 import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
 import io.github.alalkipgen.autoflow.core.recap.RecapSegment
 import io.github.alalkipgen.autoflow.core.recap.RecapStyle
+import io.github.alalkipgen.autoflow.core.recap.ScriptCategory
+import io.github.alalkipgen.autoflow.core.recap.ScriptPreset
+import io.github.alalkipgen.autoflow.core.recap.ScriptTelling
+import io.github.alalkipgen.autoflow.core.recap.ScriptTone
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.alalkipgen.autoflow.ui.components.AfButton
 import io.github.alalkipgen.autoflow.ui.components.GlassButton
@@ -98,6 +102,25 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                     io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.ACTION -> tr(UiText.HOOK_ACTION)
                 }
                 Chip(label, recap.hookStyle == hook) { model.setHookStyle(hook) }
+            }
+        }
+        // P11-8c presets (D-155): Content · Tone · Telling; "AI decides" = no instruction (flag prompts.presets).
+        if (model.presetsOn) {
+            val preset = recap.preset ?: ScriptPreset()
+            AfText(tr(UiText.SCRIPT_CONTENT), muted = true, size = 12.sp)
+            WrapRow(Modifier.testTag("preset-category")) {
+                Chip(tr(UiText.HOOK_DEFAULT), preset.category == null) { model.setPreset(preset.copy(category = null)) }
+                ScriptCategory.entries.forEach { c -> Chip(tr(c.label()), preset.category == c) { model.setPreset(preset.copy(category = c)) } }
+            }
+            AfText(tr(UiText.SCRIPT_TONE), muted = true, size = 12.sp)
+            WrapRow(Modifier.testTag("preset-tone")) {
+                Chip(tr(UiText.HOOK_DEFAULT), preset.tone == null) { model.setPreset(preset.copy(tone = null)) }
+                ScriptTone.entries.forEach { t -> Chip(tr(t.label()), preset.tone == t) { model.setPreset(preset.copy(tone = t)) } }
+            }
+            AfText(tr(UiText.SCRIPT_TELLING), muted = true, size = 12.sp)
+            WrapRow(Modifier.testTag("preset-telling")) {
+                Chip(tr(UiText.HOOK_DEFAULT), preset.telling == null) { model.setPreset(preset.copy(telling = null)) }
+                ScriptTelling.entries.forEach { t -> Chip(tr(t.label()), preset.telling == t) { model.setPreset(preset.copy(telling = t)) } }
             }
         }
         // Credit line (5B-7)
@@ -344,4 +367,26 @@ private fun SourceButton(glass: Boolean, text: String, onClick: () -> Unit, modi
     kind: ButtonKind = ButtonKind.Secondary, enabled: Boolean = true, icon: ImageVector? = null, small: Boolean = false) {
     if (glass) GlassButton(text, onClick, modifier, kind = kind, enabled = enabled, icon = icon, small = small)
     else AfButton(text, onClick, modifier, kind = kind, enabled = enabled, icon = icon)
+}
+
+/** P11-8c: the chip label of each preset part (EN + MY in [UiText]). */
+internal fun ScriptCategory.label(): UiText = when (this) {
+    ScriptCategory.MOVIE_SERIES -> UiText.CATEGORY_MOVIE_SERIES
+    ScriptCategory.ANIME -> UiText.CATEGORY_ANIME
+    ScriptCategory.DOCUMENTARY -> UiText.CATEGORY_DOCUMENTARY
+    ScriptCategory.SCIENCE_HISTORY -> UiText.CATEGORY_SCIENCE_HISTORY
+    ScriptCategory.DIY_COOKING -> UiText.CATEGORY_DIY_COOKING
+    ScriptCategory.MYSTERY -> UiText.CATEGORY_MYSTERY
+}
+
+internal fun ScriptTone.label(): UiText = when (this) {
+    ScriptTone.CASUAL -> UiText.TONE_CASUAL
+    ScriptTone.DOCUMENTARY -> UiText.TONE_DOCUMENTARY
+    ScriptTone.DRAMATIC_HOOK -> UiText.TONE_DRAMATIC_HOOK
+}
+
+internal fun ScriptTelling.label(): UiText = when (this) {
+    ScriptTelling.TO_THE_POINT -> UiText.TELLING_TO_THE_POINT
+    ScriptTelling.MEDIUM -> UiText.TELLING_MEDIUM
+    ScriptTelling.CONDENSED -> UiText.TELLING_CONDENSED
 }

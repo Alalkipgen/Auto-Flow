@@ -49,6 +49,8 @@ data class RecapBrief(
      * Example: "ကား — The Avengers (2012) မှ". Empty = no credit.
      */
     val creditLine: String = "",
+    /** P11-8c: Category × Tone × Telling modules (D-155); empty = no preset lines, the prompt of before. */
+    val preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset = io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
 )
 
 /**
@@ -342,6 +344,8 @@ object RecapPrompts {
                     "Register: formal written Burmese — grammatically complete sentences, as used in books or news."
             },
         )
+        // P11-8c: the chosen preset modules, after Style and Register, in every prompt (one request or each part).
+        io.github.alalkipgen.autoflow.ai.prompts.ScriptPresetPrompts.lines(brief.preset).forEach { appendLine(it) }
         if (v2 == null) appendLine("Each textMy must take about the scene's length to read aloud (about $SYLLABLES_PER_SECOND Burmese syllables per second); never much longer.")
         else appendLine("Each textMy must fit its scene read aloud: at most ${v2.rate} Burmese syllables per second, so at most the syllables given for its scene.")
     }
