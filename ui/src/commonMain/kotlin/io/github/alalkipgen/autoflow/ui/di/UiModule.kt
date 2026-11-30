@@ -152,7 +152,8 @@ val uiModule = module {
         edgeRpm = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakJob(get(), get(), getOrNull(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
-        edgeRpm = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm) }
+        edgeRpm = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
+        speakerDub = { speakerDubOn() }) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubShortenModel(getOrNull(), MainScope()) }
     // P12-2: ✨ Find speakers (flag labs.speakerDub; every run asks first) with the transcription provider, ffmpeg and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
@@ -170,7 +171,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel(get(), getOrNull(), getOrNull(), MainScope(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         models = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.chainFor("my").orEmpty(),
-        edgeVoices = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.offeredWith(getOrNull(), getOrNull(), getOrNull())) }
+        edgeVoices = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.offeredWith(getOrNull(), getOrNull(), getOrNull()),
+        speakerDub = { speakerDubOn() }) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakModel(get(), getOrNull(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceExportModel(get(), get(), get(), get(), getOrNull(), MainScope()) }
     single {

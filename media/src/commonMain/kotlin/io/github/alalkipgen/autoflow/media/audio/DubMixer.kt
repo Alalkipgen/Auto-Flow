@@ -8,9 +8,10 @@ import io.github.alalkipgen.autoflow.media.render.SubtitleBurn
 /**
  * One dub line for [DubMixer]: take [file] (relative to the project folder or absolute) placed at [atMs] with its
  * first [leadMs] of silence skipped, at [speed] (`atempo` only above 1.0), cut at [maxMs] (its slot) so it never
- * reaches the next line.
+ * reaches the next line. [gainDb] (P12-6, D-170): the take's level change when a dub has several voices
+ * (`DubLevels`); 0 = none, and the chain is exactly as before.
  */
-data class DubCue(val file: String, val atMs: Long, val leadMs: Long, val maxMs: Long, val speed: Double = 1.0)
+data class DubCue(val file: String, val atMs: Long, val leadMs: Long, val maxMs: Long, val speed: Double = 1.0, val gainDb: Double = 0.0)
 
 /**
  * Background music in a dub export (D-110): [file] looped to the video's length (`-stream_loop -1`, no memory buffer) at
@@ -49,7 +50,8 @@ object DubMixer {
     /** One cue's filter chain from input [input] to [label]. */
     fun chain(input: Int, c: DubCue, label: String): String {
         val tempo = if (c.speed > 1.0) ",atempo=${num(c.speed.coerceAtMost(2.0))}" else ""
-        return "[$input:a]$FORMAT,atrim=start=${sec(c.leadMs.coerceAtLeast(0))},asetpts=PTS-STARTPTS$tempo," +
+        val gain = if (c.gainDb != 0.0) ",volume=${num(c.gainDb)}dB" else ""
+        return "[$input:a]$FORMAT$gain,atrim=start=${sec(c.leadMs.coerceAtLeast(0))},asetpts=PTS-STARTPTS$tempo," +
             "atrim=duration=${sec(c.maxMs.coerceAtLeast(1))},adelay=${c.atMs.coerceAtLeast(0)}:all=1[$label]"
     }
 

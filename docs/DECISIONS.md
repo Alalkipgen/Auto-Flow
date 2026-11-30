@@ -526,3 +526,26 @@ stay byte-for-byte as before. AudioCheck results are read from `.cache/audio-che
 AudioCheck only when `quality.audioCheck` is on — nothing is sent or paid for. Alternatives rejected: blocking the
 export on a finding (a short leak may be wanted; the owner decides); listening / an AI pass (the timelines and AudioCheck
 answer it exactly); padding for every project at once (changes existing dubs before the bench says the values are right).
+
+### D-170 — Multi-voice dubbing: each speaker's voice in the take key, one job at the slowest pace, voices evened by BS.1770 (P12-6, 2026-11-30; next-level §8)
+With `labs.speakerDub` on, a Dub line is spoken in its speaker's voice (`DubSpeaker.voice`; no speaker, an unknown one or
+one without a voice = the project's `lock`). The voice is part of the take key, so a take is current only for the voice
+that now says its line: changing one speaker's voice re-speaks exactly that speaker's lines and nothing else. Speak stays
+one resumable `DUB_TTS` job per project (the confirm card first, items = lines, `<item>.json` saved before the take joins
+the project, so Resume never re-sends a spoken line); a line carries its own `VoiceLock` in `request.json` only when it
+is not the project voice, so a one-voice job is written exactly as before. The TTS router picks Edge or Gemini from each
+line's lock (its exact model, never another). A job with several voices runs at the slowest voice's rpm — one shared
+`RpmPacer` for the job — so neither provider gets more requests than its own limit (simpler and safer than two queues
+for a few dozen lines; the cost is that Edge lines wait at Gemini's pace in a mixed job). Export evens the voices: with
+two or more voices in the mix each voice's takes get one `volume=…dB` gain so the voice's median integrated loudness
+(ITU-R BS.1770-4, measured in-app from the take's PCM — K-weighting for any sample rate, 400 ms blocks every 100 ms,
+−70 LUFS / −10 LU gates; ±0.2 LU of the standard on a 1 kHz sine) meets the project voice's median (else the voice with
+the most lines), at most ±12 dB, gains under 0.5 dB left out, and never so far up that the voice's loudest take would
+clip (1 dB headroom). One voice = no gain = the same ffmpeg commands and file names as before. The preview plays the
+takes as they are (no gain). With the flag off every line keeps the project voice (`DubRules.oneVoice`, a view that is
+never saved), so a project spoken with several voices shows those lines as needing the project voice again — honest,
+nothing is deleted. Alternatives rejected: a queue per provider (more moving parts for little gain at this size);
+per-take loudness normalisation (would change one-voice dubs and flatten intended emphasis); `loudnorm` on the whole
+voice track (cannot fix one voice against another); measuring with ffmpeg per take (a process per line; the in-app
+measure is exact and fast). Exit gate (AudioCheck clean on the bench clips) is the owner's check; the flag stays off by
+default.

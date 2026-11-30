@@ -52,6 +52,8 @@ class DubVoiceModel(
     val models: List<String> = emptyList(),
     /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up, or flag `labs.edgeVoices` off). */
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
+    /** P12-6 (D-170): flag `labs.speakerDub` — each speaker's own voice counts only while it is on. */
+    private val speakerDub: () -> Boolean = { false },
 ) {
     private val _state = MutableStateFlow(DubVoiceUi())
 
@@ -59,13 +61,17 @@ class DubVoiceModel(
     fun minutes(n: Int, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Int =
         io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.minutes(n, speak?.rpm(lock)
             ?: io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(lock, io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm))
+
+    /** The confirm card's minutes: several voices go at the slowest one's pace (P12-6). */
+    fun minutes(request: DubSpeakRequest): Int = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.minutes(request.lines.size,
+        speak?.rpm(request) ?: request.voices.minOf { io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(it, io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm) })
     val state: StateFlow<DubVoiceUi> = _state.asStateFlow()
     val jobs: StateFlow<List<AiJob>> = runner?.jobs ?: MutableStateFlow(emptyList())
 
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? = list.lastOrNull { it.kind == AiJobKind.DUB_TTS && it.project == dir && it.state in OPEN }
 
     fun rows(open: OpenProject?, doc: SubtitleDoc): List<DubVoiceRow> {
-        val tool = open?.project?.dubbing
+        val tool = open?.project?.dubbing.let { if (speakerDub()) it else DubRules.oneVoice(it) }
         val slots = DubRules.slots(doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs)
         val lex = lexicon()
         return doc.cues.mapIndexed { i, c ->

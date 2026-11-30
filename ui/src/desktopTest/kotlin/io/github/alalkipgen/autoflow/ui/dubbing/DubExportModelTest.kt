@@ -131,6 +131,38 @@ class DubExportModelTest {
         assertTrue(measured.clean, measured.toString())
     }
 
+    /** P12-6 (D-170): with labs.speakerDub each speaker's voice is mixed and the quieter one is brought up to the project voice. */
+    @Test fun withSpeakerDubTwoVoicesAreMixedAtAnEvenLevelAndOffTheProjectVoiceIsNeeded() {
+        val puck = VoiceLock("gemini", "tts-a", "Puck", "my")
+        fun wav(amp: Double) = io.github.alalkipgen.autoflow.media.audio.PcmWav.encode(24_000,
+            FloatArray(24_000) { (amp * kotlin.math.sin(2 * kotlin.math.PI * 300 * it / 24_000)).toFloat() })
+        for (on in listOf(true, false)) {
+            val f = Fixture(speakerDub = on)
+            val doc = f.doc.copy(cues = f.doc.cues.mapIndexed { i, c -> c.copy(speaker = "S${i + 1}") })
+            val art = ArtifactStore(f.fs, f.dir)
+            val loud = (art.put(wav(0.4), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id
+            val quiet = (art.put(wav(0.16), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id
+            f.session.update(f.dir, f.session.open!!.project.id) { p -> p.copy(dubbing = p.dubbing!!.copy(
+                speakers = listOf(io.github.alalkipgen.autoflow.core.model.DubSpeaker("S1"), io.github.alalkipgen.autoflow.core.model.DubSpeaker("S2", voice = puck)),
+                takes = mapOf("c1" to DubTake(loud, DubRules.takeKey(doc.cues[0], Lexicon.EMPTY, f.lock, null), 1_000),
+                    "c2" to DubTake(quiet, DubRules.takeKey(doc.cues[1], Lexicon.EMPTY, puck, null), 1_000)))) }
+            if (!on) {
+                assertEquals(listOf("c2"), f.model.check(f.session.open, doc)!!.noVoice, "flag off: S2's line needs the project voice")
+                assertNull(f.model.start(doc))
+                continue
+            }
+            assertTrue(f.model.check(f.session.open, doc)!!.ok)
+            f.model.start(doc)
+            val g = f.graph(0)
+            assertTrue("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim" in g, "the project voice is left as it is: $g")
+            assertTrue("[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=8dB,atrim" in g, "0.16 against 0.4: 8 dB up: $g")
+        }
+        // one voice (the fixture as it is): the command of before, no level change
+        val one = Fixture(speakerDub = true)
+        one.model.start(one.doc)
+        assertFalse("volume" in one.graph(0))
+    }
+
     /** Group 4 §8.1: without the media tools the export says so in the owner's language (was an English-only text). */
     @Test fun noMediaToolsSaysSoInTheOwnersLanguage() {
         val f = Fixture(tasks = false)

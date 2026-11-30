@@ -124,8 +124,14 @@ class DubExportModel(
     val runs: StateFlow<List<MediaTaskRun>> get() = tasks.runs
     val sharesFiles: Boolean get() = share?.sharesFiles ?: false
 
+    /**
+     * The project's dub settings as the mix reads them (P12-6, D-170): each speaker's own voice counts only while
+     * `labs.speakerDub` is on; off = one voice for every line, as before. Edits always go to the project itself.
+     */
+    private fun mixTool(open: OpenProject?): DubbingTool? = open?.project?.dubbing.let { if (speakerDub()) it else DubRules.oneVoice(it) }
+
     fun check(open: OpenProject?, doc: SubtitleDoc): DubExportCheck? = open?.project?.subtitles?.video?.let {
-        DubExport.check(open.project.dubbing, doc, it.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
+        DubExport.check(mixTool(open), doc, it.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
     }
 
     /** The lines that have something to say (as [check] counts them): "All 40 lines have a voice" on the checklist. */
@@ -306,8 +312,8 @@ class DubExportModel(
 
     /** D-110: the voice spans the ducking follows (merged as the export merges them); none when nothing ducks. */
     fun previewSpans(open: OpenProject?, doc: SubtitleDoc): List<DubSpan> {
-        val tool = open?.project?.dubbing ?: return emptyList()
-        val video = open.project.subtitles?.video ?: return emptyList()
+        val tool = mixTool(open) ?: return emptyList()
+        val video = open?.project?.subtitles?.video ?: return emptyList()
         return spans(tool, doc, video.durationMs)
     }
 
@@ -326,14 +332,14 @@ class DubExportModel(
         if (!speakerDub()) return null
         val video = open?.project?.subtitles?.video ?: return null
         val cache = io.github.alalkipgen.autoflow.core.audio.AudioCheckCache(fs, open.dir)
-        return io.github.alalkipgen.autoflow.core.dubbing.DubCoverage.check(open.project.dubbing, doc, video.durationMs, config.dubbing, lexicon()) {
+        return io.github.alalkipgen.autoflow.core.dubbing.DubCoverage.check(mixTool(open), doc, video.durationMs, config.dubbing, lexicon()) {
             cache.get(it)?.metrics
         }
     }
 
     /** The current takes of [doc]'s voiced lines (what AudioCheck measures for [coverage]). */
     fun coverageTakes(open: OpenProject?, doc: SubtitleDoc): List<io.github.alalkipgen.autoflow.core.model.ArtifactId> {
-        val tool = open?.project?.dubbing ?: return emptyList()
+        val tool = mixTool(open) ?: return emptyList()
         val lex = lexicon()
         return doc.cues.mapNotNull { c -> DubRules.currentTake(tool, c, lex)?.au }
     }
@@ -387,7 +393,7 @@ class DubExportModel(
         val video = open?.project?.subtitles?.video ?: return emptyList()
         val store = session.artifacts()?.takeIf { session.open?.dir == open.dir } ?: return emptyList()
         val dir = joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR)
-        return DubExport.voiced(open.project.dubbing, doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
+        return DubExport.voiced(mixTool(open), doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
             .mapNotNull { l -> store.get(l.au).getOrNull()?.let { DubCue(joinPath(dir, it.file), l.atMs, l.leadMs, l.slotMs, l.speed) } }
             .filter { fs.exists(it.file) }
     }
@@ -398,7 +404,7 @@ class DubExportModel(
      * Read only (the same [DubRules] / [DubFit] the Voice step shows).
      */
     fun previewTicks(open: OpenProject?, doc: SubtitleDoc): List<DubTick> {
-        val tool = open?.project?.dubbing
+        val tool = mixTool(open)
         val slots = io.github.alalkipgen.autoflow.core.dubbing.DubRules.slots(doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs)
         val lex = lexicon()
         return doc.cues.mapIndexed { i, c ->
@@ -438,6 +444,22 @@ class DubExportModel(
     /** The run of the step going now, or the last one (it stays after it ends, so the card shows how). */
     fun current(): MediaTaskRun? = _state.value.runs.lastOrNull()?.let(tasks::run)
 
+    /**
+     * P12-6 (D-170): with two or more voices in the mix, each voice's gain so the voices sound equally loud
+     * (`DubLevels`, from each take's BS.1770 loudness and peak, read from its wav). One voice = no gains, as before.
+     */
+    private fun levels(tool: DubbingTool, doc: SubtitleDoc, lines: List<io.github.alalkipgen.autoflow.core.dubbing.DubMixLine>,
+        store: ArtifactStore): Map<String, Double> {
+        val cues = doc.cues.associateBy { it.id }
+        val voices = lines.mapNotNull { l -> cues[l.id]?.let { DubRules.lockFor(tool, it) }?.let { l to it } }
+        if (voices.map { it.second }.distinct().size < 2) return emptyMap()
+        return io.github.alalkipgen.autoflow.core.dubbing.DubLevels.gains(voices.map { (l, v) ->
+            val wav = store.readBytes(l.au).getOrNull()?.let { io.github.alalkipgen.autoflow.media.audio.PcmWav.parse(it) }
+            io.github.alalkipgen.autoflow.core.dubbing.DubLevel(l.id, v, wav?.let { io.github.alalkipgen.autoflow.media.audio.Loudness.integrated(it) },
+                wav?.let { io.github.alalkipgen.autoflow.media.audio.Loudness.peak(it) })
+        }, tool.lock)
+    }
+
     /** The finished video of the last start for the open project, else null. */
     fun done(): String? = _state.value.takeIf { it.dir == session.open?.dir && it.runs.size == it.total }?.let { (current()?.state as? RenderState.Done)?.output }
 
@@ -447,14 +469,15 @@ class DubExportModel(
         if (_state.value.busy) return null
         val open = session.open ?: return null
         val video = open.project.subtitles?.video ?: return null
-        val tool = open.project.dubbing ?: return null
+        val tool = mixTool(open) ?: return null
         if (!tasks.available) return say(open.dir, UiNotice(UiText.V3_DUB_CANNOT_MAKE)) // §8.1: in the owner's language
         val lines = DubExport.lines(tool, doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
             ?: return say(open.dir, UiNotice(UiText.DUB_EXPORT_NOT_READY))
         val store = session.artifacts() ?: return null
+        val gains = levels(tool, doc, lines, store)
         val cues = lines.map { l ->
             val file = store.get(l.au).getOrNull()?.file ?: return say(open.dir, UiNotice(UiText.DUB_EXPORT_NO_VOICE, "n" to 1))
-            DubCue("${ArtifactStore.ARTIFACTS_DIR}/$file", l.atMs, l.leadMs, l.slotMs, l.speed)
+            DubCue("${ArtifactStore.ARTIFACTS_DIR}/$file", l.atMs, l.leadMs, l.slotMs, l.speed, gains[l.id] ?: 0.0)
         }
         val base = SubtitleExport.fileName(open.project.name, TextChoice.BURMESE, open.project.subtitles?.current?.value.orEmpty(), "srt").removeSuffix(".srt")
         val group = config.dubbing.stemGroup

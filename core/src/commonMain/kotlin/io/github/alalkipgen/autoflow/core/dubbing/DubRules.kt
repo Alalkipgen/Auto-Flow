@@ -82,9 +82,33 @@ object DubRules {
     /** Take key of [cue] (spec §5): hash of [sayText], the voice lock and the tone — a take is current only while it matches. */
     fun takeKey(cue: SubtitleCue, lexicon: Lexicon, lock: VoiceLock?, tone: String?): String = VoiceTakes.key(sayText(cue, lexicon), lock, tone)
 
-    /** [cue]'s take when it is still current for [lexicon] and [tool]'s lock and tone; else null (a redo is needed). */
-    fun currentTake(tool: DubbingTool?, cue: SubtitleCue, lexicon: Lexicon): DubTake? =
-        tool?.takes?.get(cue.id)?.takeIf { tool.lock != null && it.key == takeKey(cue, lexicon, tool.lock, tool.tone) }
+    /**
+     * The voice that says [cue] (P12-6, D-170): its speaker's own voice (`DubSpeaker.voice`) when it has one, else the
+     * project's [DubbingTool.lock]. With no speakers, or speakers without voices, this is the project voice, as before.
+     */
+    fun lockFor(tool: DubbingTool?, cue: SubtitleCue): VoiceLock? =
+        cue.speaker?.let { s -> tool?.speakers?.firstOrNull { it.id == s }?.voice } ?: tool?.lock
+
+    /**
+     * [tool] as one voice for every line (`labs.speakerDub` off, D-170): the speakers' own voices are left out, so every
+     * line keeps the project voice as before. A view only — it is never saved; [tool] itself when nothing is left out.
+     */
+    fun oneVoice(tool: DubbingTool?): DubbingTool? =
+        if (tool == null || tool.speakers.none { it.voice != null }) tool else tool.copy(speakers = tool.speakers.map { it.copy(voice = null) })
+
+    /** The different voices [doc]'s spoken lines use under [tool] ([lockFor]), the project voice first when it is used. */
+    fun voices(tool: DubbingTool?, doc: SubtitleDoc, lexicon: Lexicon): List<VoiceLock> =
+        doc.cues.filter { sayText(it, lexicon).isNotEmpty() }.mapNotNull { lockFor(tool, it) }.distinct()
+            .sortedBy { if (it == tool?.lock) 0 else 1 }
+
+    /**
+     * [cue]'s take when it is still current for [lexicon], the voice that says it ([lockFor]) and [tool]'s tone; else
+     * null (a redo is needed). No project voice = no current take, as before.
+     */
+    fun currentTake(tool: DubbingTool?, cue: SubtitleCue, lexicon: Lexicon): DubTake? {
+        val lock = lockFor(tool, cue)
+        return tool?.takes?.get(cue.id)?.takeIf { tool.lock != null && lock != null && it.key == takeKey(cue, lexicon, lock, tool.tone) }
+    }
 
     /** Ids of the lines with no current take, in order: what Speak sends (lines that did not change are never re-spoken). */
     fun toSpeak(tool: DubbingTool?, doc: SubtitleDoc, lexicon: Lexicon): List<String> =
