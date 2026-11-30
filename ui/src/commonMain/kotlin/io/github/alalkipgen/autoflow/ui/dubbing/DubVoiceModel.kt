@@ -133,6 +133,9 @@ class DubVoiceModel(
     /** A take's loudness for the desktop waveform card (Group 4 H): null when its file is not plain 16-bit PCM. */
     fun takePeaks(take: ArtifactId): List<Float>? = session.artifacts()?.readBytes(take)?.getOrNull()?.let { wavePeaks(it) }
 
+    /** The open project's folder (AudioCheck's cache lives under it). */
+    fun projectDir(): String? = session.open?.dir
+
     fun takePath(take: ArtifactId): String? = session.artifacts()?.get(take)?.getOrNull()?.let {
         joinPath(joinPath(session.open?.dir ?: return null, ArtifactStore.ARTIFACTS_DIR), it.file)
     }

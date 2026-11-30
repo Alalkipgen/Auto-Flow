@@ -84,6 +84,10 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     val idle = job == null
     val s = all.takeIf { it.dir == dir } ?: DubVoiceUi()
     val rows = remember(open?.project, doc) { model.rows(open, doc) }
+    // P11-2b: every line's take is checked in the background (cached by its hash), for the pills and the median take.
+    val checks = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
+    val takeIds = remember(rows) { rows.mapNotNull { it.take?.au } }
+    LaunchedEffect(checks, dir, takeIds) { if (dir != null) checks?.requestArtifacts(dir, takeIds) }
     val missing = rows.count { it.take == null && it.spoken.isNotEmpty() }
     var playing by remember { mutableStateOf<String?>(null) }
     var filter by remember(dir) { mutableStateOf(DubLineFilter.ALL) }
@@ -196,6 +200,7 @@ private fun LineRow(model: DubVoiceModel, r: DubVoiceRow, idle: Boolean, playing
                 AfText("${TimeText.show(r.startMs)} → ${TimeText.show(r.endMs)}", muted = true, mono = true, size = 13.sp)
                 Spacer(Modifier.weight(1f))
                 FitPill(r, Modifier.testTag("dub-fit-${r.id}"))
+                LineAudio(model, r)
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -249,6 +254,7 @@ private fun DeskLineRow(model: DubVoiceModel, r: DubVoiceRow, selected: Boolean,
             }
             take?.let { AfText(My.breakSyllables(tr(UiText.DUB_TAKE, "s" to sec(it.ms))), Modifier.testTag("dub-take-${r.id}"), muted = true, size = 12.sp) }
             FitPill(r, Modifier.testTag("dub-fit-${r.id}"))
+            LineAudio(model, r)
             Box(Modifier.size(io.github.alalkipgen.autoflow.ui.theme.AfSize.Touch), contentAlignment = Alignment.Center) {
                 take?.let { t -> model.takePath(t.au)?.let { AudioPlayButton(it, playing, toggle, glass = true, glassIcon = AfIcons.Fill.Play) } }
             }
@@ -270,6 +276,17 @@ private fun DeskLineRow(model: DubVoiceModel, r: DubVoiceRow, selected: Boolean,
             }
         }
     }
+}
+
+/** The line's AudioCheck pill (P11-2b): its take against the project's median take; NO_FIT = the fit pill's Too long. */
+@Composable
+private fun LineAudio(model: DubVoiceModel, r: DubVoiceRow) {
+    val take = r.take ?: return
+    val dir = model.projectDir()
+    io.github.alalkipgen.autoflow.ui.quality.AudioCheckPill(dir, take.au.value, model.takePath(take.au), "dub-audio-${r.id}", findings = { c, m ->
+        c.findings(m, r.spoken.takeUnless { r.old }, dir?.let(c::medianLufs),
+            r.fit?.takeIf { it.kind == DubFitKind.TOO_LONG }?.let { it.overMs / 1000.0 })
+    })
 }
 
 @Composable

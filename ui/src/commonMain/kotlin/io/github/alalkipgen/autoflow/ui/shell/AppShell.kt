@@ -168,6 +168,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val appInfo = remember(koin) { koin.getOrNull<AppInfo>() }
     val renderPackages = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel>() }
     val mediaThumbnails = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.media.MediaThumbnails>() }
+    val audioChecks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.AudioChecks>() }
     val currentProject = koinInject<CurrentProject>()
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
@@ -235,7 +236,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
         }
         CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage provides io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(settings.uiLanguage), LocalCompact provides compact, LocalUiFontFamily provides uiFont,
             io.github.alalkipgen.autoflow.ui.pack.LocalRenderPackages provides renderPackages,
-            io.github.alalkipgen.autoflow.ui.components.LocalMediaThumbnails provides mediaThumbnails) {
+            io.github.alalkipgen.autoflow.ui.components.LocalMediaThumbnails provides mediaThumbnails,
+            io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks provides audioChecks?.takeIf { features.quality.audioCheck }) {
             if (features.studioV2) {
                 StudioV2App(
                     aiWarning = aiWarning,

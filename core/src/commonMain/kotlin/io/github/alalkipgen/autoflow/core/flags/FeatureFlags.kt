@@ -17,6 +17,8 @@ data class FeatureFlags(
     /** Phase 7 quick tools (D-84): a Home tile is enabled only when its flag is on and its route works. */
     val tools: Tools = Tools(),
     val labs: Labs = Labs(),
+    /** Phase 11 quality checks (next-level §7); each local check is on by default in the shipped file. */
+    val quality: Quality = Quality(),
 ) {
     /** Every flag by its override key: `studioV2`, `quickRecap`, `labs.voiceClone`, … */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
@@ -32,6 +34,7 @@ data class FeatureFlags(
         "labs.wordKaraoke" to labs.wordKaraoke,
         "labs.wholeMovieTranscribe" to labs.wholeMovieTranscribe,
         "labs.edgeVoices" to labs.edgeVoices,
+        QUALITY_AUDIO_CHECK to quality.audioCheck,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -52,6 +55,7 @@ data class FeatureFlags(
                 wholeMovieTranscribe = v("labs.wholeMovieTranscribe", labs.wholeMovieTranscribe),
                 edgeVoices = v("labs.edgeVoices", labs.edgeVoices),
             ),
+            quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck)),
         )
     }
 
@@ -62,6 +66,7 @@ data class FeatureFlags(
         const val TOOLS_SUBTITLES = "tools.subtitles"
         const val TOOLS_VOICE_AUDIO = "tools.voiceAudio"
         const val LABS_DUBBING = "labs.dubbing"
+        const val QUALITY_AUDIO_CHECK = "quality.audioCheck"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -99,4 +104,11 @@ data class Labs(
     val wordKaraoke: Boolean = false,
     val wholeMovieTranscribe: Boolean = false,
     val edgeVoices: Boolean = false,
+)
+
+/** Phase 11 checks without listening (D-136): [audioCheck] = AudioCheck pills on takes, dub lines and exports (P11-2b). */
+@Serializable
+@SerialName("Quality")
+data class Quality(
+    val audioCheck: Boolean = false,
 )
