@@ -51,7 +51,6 @@ class NumbersAsWordsTest {
     private val session = ProjectSession(fs, store, ProjectIndex(fs, "/h/projects.json"), current)
     private val dir = "/p/Voice.autoflow"
     private val library = MutableStateFlow(Lexicon(listOf(LexiconEntry("AF", "Auto Flow", inside = false))))
-    private val unconfined = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val lock = VoiceLock("gemini", "tts-a", "Kore", "my")
 
     init {
@@ -62,7 +61,7 @@ class NumbersAsWordsTest {
         current.set(OpenProject(dir, saved))
     }
 
-    private fun speech(enabled: Boolean = true) = SpeechLexicon(library, session, enabled = { enabled }, scope = unconfined)
+    private fun speech(enabled: Boolean = true) = SpeechLexicon(library, session, enabled = { enabled })
     private fun voice() = (store.open(dir) as CoreResult.Ok).value.voice!!
 
     @Test fun theSwitchSavesTheProjectAndAddsNumbersToItsSpeechTextOnly() {
