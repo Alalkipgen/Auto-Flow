@@ -137,19 +137,20 @@ class FakeTranscribeProvider(
     }
 
     /** Offline speaker pass (P12-0): [speakers]'s answer, else [fakeSpeakers]. */
-    override suspend fun speakerLines(audio: ByteArray, mime: String, request: SpeakerRequest): AiResult<JsonElement> {
+    override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> {
         calls++
         if (delayMs > 0) delay(delayMs)
-        if (audio.isEmpty()) return AiResult.Failed("empty_audio", "Audio is empty")
+        if (request.lines.isEmpty() || request.lines.any { it.audio.isEmpty() }) return AiResult.Failed("empty_audio", "Audio is empty")
         return AiResult.Ok(speakers(request) ?: fakeSpeakers(request), Usage(model = MODEL, latencyMs = delayMs))
     }
 
     companion object {
         const val MODEL = "fake-transcribe"
 
-        /** Two speakers taking turns, line by line: the known ones (else S1 male, S2 female). */
+        /** Two speakers taking turns, line by line: the known ones (else S1 male, S2 female); each line's gender is its speaker's. */
         fun fakeSpeakers(request: SpeakerRequest): JsonElement {
             val ids = request.known.map { it.id }.ifEmpty { listOf("S1", "S2") }
+            val genders = request.known.associate { it.id to it.gender.name }.ifEmpty { mapOf("S1" to "MALE", "S2" to "FEMALE") }
             return buildJsonObject {
                 putJsonArray("speakers") {
                     if (request.known.isEmpty()) {
@@ -157,7 +158,9 @@ class FakeTranscribeProvider(
                         addJsonObject { put("id", "S2"); put("gender", "FEMALE"); put("age", "ADULT"); put("voice", "fake high voice") }
                     }
                 }
-                putJsonArray("lines") { request.lines.forEach { l -> addJsonObject { put("n", l.n); put("speaker", ids[(l.n - 1).mod(ids.size)]) } } }
+                putJsonArray("lines") {
+                    request.lines.forEach { l -> val id = ids[(l.n - 1).mod(ids.size)]; addJsonObject { put("n", l.n); put("speaker", id); put("gender", genders.getValue(id)) } }
+                }
             }
         }
     }

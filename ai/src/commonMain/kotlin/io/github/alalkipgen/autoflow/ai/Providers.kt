@@ -55,11 +55,11 @@ interface TranscribeProvider {
         AiResult.Failed("unsupported", "This provider cannot read clips back")
 
     /**
-     * Speaker pass (P12-0 / P12-2, next-level §8): who speaks each line of [request] in [audio] (one chunk; the lines'
-     * times are in this audio). Ok = the raw answer `{"speakers":[…],"lines":[{"n","speaker"}]}`, checked by the caller
-     * (`ai/speakers/SpeakerPass`).
+     * Speaker pass (P12-0 / P12-2, next-level §8): who speaks each line of [request] (each line's own sound, the known
+     * speakers and their voice samples). Ok = the raw answer `{"speakers":[…],"lines":[{"n","speaker","gender"}]}`,
+     * checked by the caller (`ai/speakers/SpeakerPass`).
      */
-    suspend fun speakerLines(audio: ByteArray, mime: String, request: SpeakerRequest): AiResult<JsonElement> =
+    suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> =
         AiResult.Failed("unsupported", "This provider cannot tell speakers apart")
 }
 

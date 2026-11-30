@@ -2,31 +2,37 @@
 
 - **Version:** v1 (P12-0, next-level §8, D-162). Benched by P12-0 (`docs/perf/speaker-bench.md`); the Dubbing job
   (P12-2) sends the same request.
-- **Request:** one chunk of the source sound (lines spanning ≤ 60 s, plus 0.3 s each side, 16 kHz mono WAV, inline), then this
+- **Request:** the lines of up to 60 s of source (at most 30), each as its **own clip** (the line ± 0.15 s, 16 kHz mono
+  WAV, inline) between `--- START OF LINE n ---` and `--- END OF LINE n ---`; before them one **voice sample** per known
+  speaker (their earlier line closest to 3 s) between `--- VOICE OF Sn ---` and `--- END OF VOICE OF Sn ---`; then this
   text: the rules below, a language hint, the **known speakers** (id, gender, age group, the name only when the user
-  confirmed it, the voice description an earlier chunk gave), the chunk's **lines** (`n. start–end s: words`, seconds in
-  the chunk's audio) and, in a repair round, the note of §6.7.
-- **Answer:** `{"speakers":[{"id","gender","age","voice"}],"lines":[{"n","speaker"}]}` with a JSON schema; a speaker
-  is a listed id or `unsure`. Checked in code (`ai/speakers/SpeakerPass`): every line once, its speaker listed; repair
-  asks only the invalid lines (≤ 2 rounds); the rest stays unresolved. A confirmed speaker is never changed. All
-  answers are suggestions (R7).
+  confirmed it, the voice description an earlier answer gave), the line numbers and, in a repair round, the note of
+  §6.7. The words of the lines are **not** sent: who speaks is told by the voice.
+- **Answer:** `{"speakers":[{"id","gender","age","voice"}],"lines":[{"n","speaker","gender"}]}` with a JSON schema. Checked
+  in code (`ai/speakers/SpeakerPass`): every line once; its speaker a listed id or `unsure`; the line's voice gender
+  not against its speaker's. Repair asks only the invalid lines (≤ 2 rounds); the rest stays unresolved. A confirmed
+  speaker is never changed. All answers are suggestions (R7).
 - **Code:** `ai/speakers/SpeakerPrompt.INSTRUCTIONS`; `SpeakerPromptFileTest` checks that the block below is the
   code's text, word for word.
 
 ## Rules text
 
 ```text
-The audio is a part of a film or video. Below are its spoken lines, numbered, each with the seconds from the start of this audio when it is said and its words. Say who speaks each line.
+Each numbered clip above is one spoken line of a film or video, in the order they are said, between its markers (--- START OF LINE n --- and --- END OF LINE n ---). Say who speaks each line.
 Rules:
-1. Tell the speakers apart by their voices. The words and the order of the lines are only hints; one person often says several lines in a row.
-2. Use the ids under "Known speakers" for people who were heard before; their descriptions say how they sound. Give a new id (the next free S number) only to a voice that is none of them.
-3. For every speaker you use, give the gender (MALE, FEMALE or UNKNOWN), the age group (CHILD, ADULT, ELDER or UNKNOWN) and a short English description of the voice (pitch, tone, accent) that helps to recognise it later.
-4. When you cannot tell who says a line (too short, overlapping or noisy), answer "unsure" for it instead of guessing.
-5. Answer every line number exactly once.
+1. Listen to the voice in each clip and compare it with the other clips and with the known speakers' voice samples (--- VOICE OF Sn ---). Judge only by the voice (pitch, timbre, accent), never by the order of the lines: one person often says several lines in a row, and people do not simply take turns.
+2. Use a known speaker's id for their voice. Give a new id (the next free S number) only to a voice that is none of them.
+3. For every line, also give the gender of the voice in that clip (MALE, FEMALE or UNKNOWN).
+4. For every speaker you use, give the gender (MALE, FEMALE or UNKNOWN), the age group (CHILD, ADULT, ELDER or UNKNOWN) and a short English description of the voice that helps to recognise it later.
+5. When you cannot tell who says a line (too short, overlapping or noisy), answer "unsure" for it instead of guessing.
+6. Answer every line number exactly once.
 ```
 
 ## Why
 
-- Voices, not words: dubbing needs one voice per person, and a line's words rarely say who speaks.
-- Short voice descriptions carry a speaker from one chunk to the next without sending earlier audio again.
-- `unsure` instead of a guess: an unsure line is shown for the user to pick (P12-3), a wrong guess is not.
+- Voices, not words or turns: dubbing needs one voice per person. The first bench try sent the whole part's sound with
+  each line's time and words; the model mostly gave the speakers in turns (S1, S2, S1, …) — see
+  `docs/perf/speaker-bench.md`. One clip per line, without words, makes it compare voices.
+- A voice sample per known speaker carries them from one request to the next by sound, not only by a description.
+- The line's own voice gender, checked against its speaker's in code, catches a line given to the wrong person.
+- `unsure` instead of a guess: an unsure line is shown for the user to pick (P12-3); a wrong guess is not.

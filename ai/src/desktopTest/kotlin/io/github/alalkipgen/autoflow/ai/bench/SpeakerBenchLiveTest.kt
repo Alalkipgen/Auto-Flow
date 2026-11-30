@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.ai.edge.KtorEdgeSocket
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
 import io.github.alalkipgen.autoflow.ai.speakers.KnownSpeaker
 import io.github.alalkipgen.autoflow.ai.speakers.SpeakerPass
+import io.github.alalkipgen.autoflow.ai.speakers.VoiceSample
 import io.github.alalkipgen.autoflow.core.model.CastGender
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
 import io.ktor.client.HttpClient
@@ -27,8 +28,8 @@ import kotlinx.coroutines.runBlocking
 /**
  * Speaker bench (P12-0, next-level §8). Each script under `docs/perf/speaker-bench/` is spoken line by line with its
  * Edge voices (free, no key) and joined on a timeline with gaps and a little noise, so who speaks each line is known
- * without listening; then the speaker pass ([SpeakerPass], prompt v1) runs chunk by chunk with the speakers so far, as
- * the Dubbing job will (P12-2). Real requests: skipped unless `-PliveAi=true`; `AUTOFLOW_BENCH_PART=clips` only makes
+ * without listening; then the speaker pass ([SpeakerPass], prompt v1) runs part by part — each line's own sound, the
+ * speakers so far and one voice sample each — as the Dubbing job will (P12-2). Real requests: skipped unless `-PliveAi=true`; `AUTOFLOW_BENCH_PART=clips` only makes
  * the clips (no key). Gemini tokens are counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
  */
 class SpeakerBenchLiveTest {
@@ -64,19 +65,19 @@ class SpeakerBenchLiveTest {
         runBlocking(Dispatchers.IO) {
             clip@ for (m in made) {
                 var known = emptyList<KnownSpeaker>()
+                var samples = emptyList<VoiceSample>()
                 val speakerOf = mutableMapOf<String, String?>()
                 var unresolved = 0
                 for ((ci, chunk) in SpeakerPass.plan(m.lines, maxMs = CHUNK_MS).withIndex()) {
-                    val from = (chunk.startMs * RATE / 1000).toInt().coerceIn(0, m.pcm.size)
-                    val to = (chunk.endMs * RATE / 1000).toInt().coerceIn(from, m.pcm.size)
-                    val wav = Wav.pcm16Mono(m.pcm.copyOfRange(from, to), RATE)
-                    val est = rates.promptTokensPerRequest + 600 + chunk.lines.sumOf { it.text.length } +
-                        (rates.audioTokensPerSecond * (to - from) / RATE.toDouble() * rates.high).toLong()
+                    val clips = chunk.lines.associate { l -> l.id to cut(m.pcm, l.startMs - SpeakerPass.LINE_PAD_MS, l.endMs + SpeakerPass.LINE_PAD_MS) }
+                    val audioSec = (clips.values.sumOf { it.size } + samples.sumOf { it.audio.size }) / (2.0 * RATE)
+                    val est = rates.promptTokensPerRequest + 900 + 30L * chunk.lines.size + (rates.audioTokensPerSecond * audioSec * rates.high).toLong()
                     if (spent + est * (1 + 2) > cap) { notes += "Stopped at ${m.clip.name} part ${ci + 1}: the token cap ($cap) was near."; break@clip }
                     pacer.pace()
-                    when (val r = pass.run(wav, "audio/wav", chunk, known, m.clip.lang)) {
+                    when (val r = pass.run(chunk, clips, known, samples, m.clip.lang)) {
                         is AiResult.Ok -> {
                             known = r.value.speakers
+                            samples = r.value.samples
                             speakerOf.putAll(r.value.lines)
                             unresolved += r.value.unresolved.size
                             requests += r.value.requests
@@ -140,10 +141,16 @@ class SpeakerBenchLiveTest {
                     for (k in t.indices) if (at + k < total) pcm[at + k] = (pcm[at + k] + t[k]).coerceIn(-32768, 32767).toShort()
                 }
                 File(dir, "${c.name}.wav").writeBytes(Wav.pcm16Mono(pcm, RATE))
-                made += Made(c, pcm, c.lines.mapIndexed { i, (_, words) -> SpeakerPass.Line("L${i + 1}", times[i].first, times[i].second, words) })
+                made += Made(c, pcm, times.mapIndexed { i, (start, end) -> SpeakerPass.Line("L${i + 1}", start, end) })
             }
         } finally { socket.close() }
         return made
+    }
+
+    /** [pcm] from [fromMs] to [toMs] (kept inside the clip) as a 16 kHz mono WAV. */
+    private fun cut(pcm: ShortArray, fromMs: Long, toMs: Long): ByteArray {
+        val from = (fromMs * RATE / 1000).toInt().coerceIn(0, pcm.size)
+        return Wav.pcm16Mono(pcm.copyOfRange(from, (toMs * RATE / 1000).toInt().coerceIn(from, pcm.size)), RATE)
     }
 
     /** A take as 16 kHz mono samples (ffmpeg) without the voice's leading and trailing silence, or null. */
@@ -160,7 +167,7 @@ class SpeakerBenchLiveTest {
     companion object {
         private const val RATE = 16_000
 
-        /** Half the app's chunk ([SpeakerPass.DEFAULT_CHUNK_MS]): every clip has two or more parts, so speakers must carry over. */
+        /** Half the app's request span ([SpeakerPass.DEFAULT_CHUNK_MS]): every clip has two or more parts, so speakers must carry over. */
         private const val CHUNK_MS = 30_000L
 
         /** Light white noise, about −50 dBFS. */

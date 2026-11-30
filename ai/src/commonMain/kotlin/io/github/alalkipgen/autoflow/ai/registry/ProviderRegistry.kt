@@ -171,8 +171,7 @@ class ProviderRegistry(
         override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> =
             transcribeNow().readClips(clips, lang, note)
 
-        override suspend fun speakerLines(audio: ByteArray, mime: String, request: SpeakerRequest): AiResult<JsonElement> =
-            transcribeNow().speakerLines(audio, mime, request)
+        override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> = transcribeNow().speakerLines(request)
     }
 
     /** What the UI may offer right now. Fakes can do everything offline. */
