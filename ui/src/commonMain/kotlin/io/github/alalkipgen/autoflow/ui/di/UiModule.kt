@@ -81,7 +81,9 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon(get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon, get(),
         io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers),
         enabled = { io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
-            getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty()).quality.numbersAsWords }) }
+            getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty()).quality.numbersAsWords },
+        // On Main like RecapModel: a saved Library edit reaches the open screens in the same turn (stale marks, export).
+        scope = MainScope()) }
     // P11-2b: AudioCheck pills (shown while flag quality.audioCheck is on); thresholds from config/audio-check.json.
     single { io.github.alalkipgen.autoflow.ui.quality.AudioChecks(get(), getOrNull<MediaTools>(),
         io.github.alalkipgen.autoflow.core.config.AudioCheckConfig.parse(getOrNull<BundledConfig>()?.configJson("audio-check.json"))) }
