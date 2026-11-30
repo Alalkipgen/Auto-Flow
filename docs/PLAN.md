@@ -374,6 +374,8 @@ The full plan and shared contracts are in [next-level spec](specs/next-level.md)
 
 ### Phase 11 — Burmese quality and check without listening (spec §7)
 
+PR order (spec §11): P11-1 → P11-5a → P11-10 → P11-2 → P11-3 → P11-4 → P11-5b → P11-6 → P11-7 → P11-8 → P11-9 / P11-11 / P11-12 (P11-13 optional). Read-back needs the number converter and the shared validation helper first.
+
 **M1 Foundation**
 - [x] P11-0 `next-level-docs` — this docs PR, one commit per part.
 - [ ] P11-1 `lexicon-match` — boundary-correct matching (§6.1).
@@ -702,7 +704,7 @@ The full plan and shared contracts are in [next-level spec](specs/next-level.md)
 - 2026-11-29 Dubbing (D-111): Export's **Video size** — Original / 1080p / 720p by the short side (never larger than the video), saved in the project; the finished picture is scaled last so the boxes, watermark and subtitles keep their place.
 - 2026-11-29 Phase 10 plan (Music Video: lyrics-first storyboard, manual path, scene language incl. Both, caption fit 1 / 2 lines × Short / Long, lyric-change update, Style & Preview) added as docs (P10-0); Q-54.
 - 2026-11-30 Voice & Audio (D-125): saved `.m4a` files are sound files (`M4A ` brand, not a video's `isom`), so phones no longer list them as videos and the song picker takes them; Save to Music keeps `.wav` (`audio/x-wav`, the phone's own type); one media type table in `:core`; the Android picker works without a file name, explains a wrong type and offers audio and video for Clean up sound.
-- 2026-11-30 Phases 11–14 plan added as docs (P11-0); D-136, D-137, Q-55…Q-60; older items reconciled; aligned with the readiness audit (Lexicon change shown, numbers opt-in until measured, prompt v2 default after the owner's reading, budget limit, dates).
+- 2026-11-30 Phases 11–14 plan added as docs (P11-0); D-136, D-137, Q-55…Q-60; older items reconciled; aligned with the readiness audit (Lexicon change shown, numbers opt-in until measured, prompt v2 default after the owner's reading, budget limit, dates); PR order fixed (P11-5a and P11-10 before P11-3).
 
 
 ### Selected-take waveform — separate task 5 (in progress; stacked after PR196)

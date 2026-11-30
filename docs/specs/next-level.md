@@ -177,11 +177,11 @@ These starting values are hypotheses; the Voice Bench (§6.6) calibrates them. N
 
 ### 6.7 Shared AI validate / repair (P11-10)
 
-- Extract the scene-number validation of `RecapScriptGenerator` (D-133) into one helper: every expected ID exactly once, no unknown or duplicate IDs, no blank text, no L2 foreign script, lengths within bounds.
+- Extract the scene-number validation of `RecapScriptGenerator` (D-133) into one helper: every expected ID exactly once, no unknown or duplicate IDs, no blank text, no L2 foreign script (joins when P11-6a lands; the helper accepts extra line checks), lengths within bounds.
 - Repair asks again only for invalid IDs, at most 2 rounds; anything still invalid is shown to the user — never dropped, never invented.
 - Multi-clip audio requests use the §6.5 markers.
 - Refusals: `blockReason` / `finishReason` → one plain EN / MY notice; finished parts kept; choices "Skip this part" / "Edit the text and try again".
-- Users: Dubbing translation, Subtitles translation, read-back, speaker pass (P12-2), beat ledger (P13-3). Recap behaviour stays byte-identical (tests prove it).
+- Users: Dubbing translation, Subtitles translation, read-back, lint fixes (P11-6b), speaker pass (P12-2), beat ledger (P13-3). Recap behaviour stays byte-identical (tests prove it).
 
 ### 6.8 Story memory and speakers (P11-11, Phase 12)
 
@@ -242,7 +242,7 @@ A speaker → listener pair keeps one register through the project unless the us
 ### M2 Burmese speech and text
 
 **P11-5 `speech-numbers` (a/b)** — §6.2.
-- a: `MyNumberWords` + `NumberSpeech` + the fixture file; pure tests only.
+- a: `MyNumberWords` + `NumberSpeech` + the fixture file; pure tests only. Early in the §11 order: read-back (P11-3) and the bench use the converter.
 - b: plug into the effective speech text for Recap (`speakMy`), Dubbing (`spokenMy`) and Voice & Audio TTS; project switch "Read numbers as words", off by default (opt-in — Q-55); AMBIGUOUS → L7 chips with Preview → Apply. Tests: hashes and stale takes, queued and resumed TTS jobs, user override wins, captions unchanged, Android + desktop.
 - Default gate (after b): a Voice Bench run (§6.6) speaks `docs/perf/voice-bench/numbers.my.txt` (written by us: a year, money, a percentage, a decimal, a large number) twice — digits as written, and converted to words — and compares read-back errors on the number spans. New projects get the switch on by default only if the converted text has fewer number errors and no new AudioCheck findings with the default voice; DECISIONS line with the table. Existing projects are never switched on automatically.
 
@@ -262,7 +262,7 @@ A speaker → listener pair keeps one register through the project unless the us
 
 **P11-9 `adaptive-silence`** — the proven adaptive floor (§4) as a new `silence` section in `config/tools.json` (`mode`: fixed | adaptive): noise floor = 20th percentile of short-term level + 2.5 dB, clamped −37…−27 dB, min pause 0.65 s, min speech 0.45 s; fallback = today's −40 dB (`AudioFilters.SILENCE_THRESHOLD_DB` in `:media`). First user: transcription chunking (`MediaChunks`). `SilenceTrim` / Smart Fit keep −40 dB until the bench clips show no new AudioCheck findings. Tests: synthetic quiet speech, speech over a music bed, noise; every cut lies inside measured silence.
 
-**P11-10 `ai-validate-repair`** — §6.7.
+**P11-10 `ai-validate-repair`** — §6.7. Early in the §11 order: read-back (P11-3) and lint fixes (P11-6b) use the helper.
 
 **P11-11 `story-memory`** — the §6.8 CharacterBible part; Characters card fields in a `GlassCollapsible`; Suggested / Confirmed pills; recap parts and dub chunks get read-only context. Tests: confirmed vs suggested in prompts; old projects load unchanged.
 
@@ -338,17 +338,19 @@ Flow: source → low-res proxy → upload → **beat ledger (the user approves)*
 
 1. P11-0 (one docs PR; commits a → b → c)
 2. P11-1 `lexicon-match`
-3. P11-2a → P11-2b `audio-check`
-4. P11-3 `read-back`
-5. P11-4a `voice-bench` → bench run → P11-4b config numbers
-6. P11-5a → P11-5b `speech-numbers`
-7. P11-6a → P11-6b `burmese-lint`
-8. P11-7 `lexicon-suggest`
-9. P11-8a → P11-8b → P11-8c `prompt-v2`
-10. P11-9, P11-10, P11-11, P11-12 (P11-13 optional)
-11. Phase 12: P12-0 … P12-6
-12. Phase 13: P13-0 … P13-7 (P13-0 may run early)
-13. Phase 14 one item at a time; Track S alongside
+3. P11-5a `speech-numbers` converter — pure; read-back (P11-3) and the bench normalise numbers with it
+4. P11-10 `ai-validate-repair` — read-back, lint fixes (P11-6b) and later AI jobs use the shared helper
+5. P11-2a → P11-2b `audio-check`
+6. P11-3 `read-back`
+7. P11-4a `voice-bench` → bench run → P11-4b config numbers
+8. P11-5b `speech-numbers` integration → the numbers default gate (§7 P11-5)
+9. P11-6a → P11-6b `burmese-lint`
+10. P11-7 `lexicon-suggest`
+11. P11-8a → P11-8b → P11-8c `prompt-v2`
+12. P11-9, P11-11, P11-12 (P11-13 optional)
+13. Phase 12: P12-0 … P12-6
+14. Phase 13: P13-0 … P13-7 (P13-0 may run early)
+15. Phase 14 one item at a time; Track S alongside
 
 Size: Phase 11 ≈ 19 PRs (+1 optional) · Phase 12 ≈ 8 · Phase 13 ≈ 9.
 
