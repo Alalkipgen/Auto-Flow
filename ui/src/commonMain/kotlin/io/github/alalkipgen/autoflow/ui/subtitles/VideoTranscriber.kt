@@ -31,9 +31,8 @@ import io.github.alalkipgen.autoflow.core.subtitles.MediaChunks
 import io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
-import io.github.alalkipgen.autoflow.media.audio.AudioFilters
+import io.github.alalkipgen.autoflow.media.audio.PauseFinder
 import io.github.alalkipgen.autoflow.media.audio.SceneAudio
-import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
@@ -195,15 +194,18 @@ class VideoTranscriber(
         return SceneAudioCutter { movie, chunk, out, workDir -> SceneAudio(runner, ffmpeg).cut(movie, chunk, out, workDir) }
     }
 
-    /** `silencedetect` over the sound (spec §9: −35 dB, 0.4 s); null when ffmpeg is missing or fails. */
+    /**
+     * The pauses of the sound ([PauseFinder]): `silence.mode` fixed = `silencedetect` at −35 dB, 0.4 s (spec §9);
+     * adaptive (P11-9, D-156) = the floor measured from this sound, its scratch in `.cache`. Null when ffmpeg is missing or fails.
+     */
     private suspend fun findPauses(file: String, dir: String): List<MediaChunks.Pause>? = withContext(Dispatchers.Default) {
         val runner = media?.runner ?: return@withContext null
         val ffmpeg = media.ffmpeg() ?: return@withContext null
-        val r = runner.run(listOf(ffmpeg) + AudioFilters.silenceDetectArgs(file, PAUSE_MS, PAUSE_DB), dir, PAUSE_TIMEOUT_MS, keepOutput = true) {}
-        if (r !is ToolExec.Done || r.exitCode != 0) return@withContext null
-        AudioFilters.parseSilences(r.output).map { s ->
-            MediaChunks.Pause((s.start * 1000).toLong(), ((s.end ?: Double.MAX_VALUE / 2000) * 1000).toLong())
-        }
+        val cache = joinPath(dir, ProjectSession.CACHE_DIR)
+        if (config.silence.adaptive) runCatching { fs.createDirectories(cache) }
+        val found = PauseFinder(runner, ffmpeg, fs).find(file, dir, cache, PAUSE_TIMEOUT_MS, config.silence, PAUSE_DB, PAUSE_MS)
+            ?: return@withContext null
+        found.pauses.map { s -> MediaChunks.Pause((s.start * 1000).toLong(), ((s.end ?: Double.MAX_VALUE / 2000) * 1000).toLong()) }
     }
 
     companion object {

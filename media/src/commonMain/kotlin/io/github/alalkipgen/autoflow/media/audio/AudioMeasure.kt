@@ -63,11 +63,11 @@ class AudioMeasure(private val tools: ToolRunner, private val ffmpeg: String, pr
             listOf("-hide_banner", "-nostdin", "-nostats", "-i", input, "-vn", "-af",
                 "silencedetect=n=${c.silenceDb}dB:d=${secs(c.minPauseMs / 1000.0)},${AudioFilters.loudnormMeasure()}", "-f", "null", "-")
 
-        /** [lengthSec] seconds from [startSec] (null = to the end) as raw mono 48 kHz s16le at [output]. */
-        fun pcmArgs(input: String, output: String, startSec: Int, lengthSec: Int?): List<String> =
+        /** [lengthSec] seconds from [startSec] (null = to the end) as raw mono s16le at [rate] Hz at [output]. */
+        fun pcmArgs(input: String, output: String, startSec: Int, lengthSec: Int?, rate: Int = RATE): List<String> =
             listOf("-hide_banner", "-y", "-nostdin") + (if (startSec > 0) listOf("-ss", startSec.toString()) else emptyList()) +
                 listOf("-i", input) + (lengthSec?.let { listOf("-t", it.toString()) } ?: emptyList()) +
-                listOf("-vn", "-ac", "1", "-ar", RATE.toString(), "-c:a", "pcm_s16le", "-f", "s16le", output)
+                listOf("-vn", "-ac", "1", "-ar", rate.toString(), "-c:a", "pcm_s16le", "-f", "s16le", output)
 
         /** The measuring pass's log + the scanned samples → metrics (the scan's length is the exact duration). */
         fun metrics(log: String, scan: PcmScanner, c: AudioCheckConfig = AudioCheckConfig(), syllables: Int? = null, slotSec: Double? = null): AudioMetrics {

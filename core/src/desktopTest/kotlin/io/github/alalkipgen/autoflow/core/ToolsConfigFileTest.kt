@@ -24,6 +24,18 @@ class ToolsConfigFileTest {
     }
 
     @Test
+    fun theSilenceModeShipsFixedAndAdaptiveIsOptIn() {
+        val shipped = ToolsConfig.parse(File("../config/tools.json").readText()).silence
+        assertEquals(ToolsConfig.Silence.FIXED, shipped.mode)
+        assertTrue(!shipped.adaptive)
+        assertEquals(listOf(20.0, 2.5, -37.0, -27.0, 650.0, 450.0, 50.0), with(shipped) {
+            listOf(percentile.toDouble(), marginDb, floorMinDb, floorMaxDb, minPauseMs.toDouble(), minSpeechMs.toDouble(), frameMs.toDouble())
+        }, "the spec's floor: p20 + 2.5 dB within −37 … −27 dB, pauses ≥ 0.65 s, speech ≥ 0.45 s")
+        assertTrue(ToolsConfig.parse("""{ "silence": { "mode": "adaptive" } }""").silence.adaptive)
+        assertTrue(!ToolsConfig.parse("""{ "silence": { "mode": "loud" } }""").silence.adaptive, "an unknown mode is fixed")
+    }
+
+    @Test
     fun everyToneChipHasAStyleAndNoToneHasNone() {
         val tts = ToolsConfig.parse(File("../config/tools.json").readText()).tts
         for (tone in io.github.alalkipgen.autoflow.core.voice.VoiceTakes.TONES) assertTrue(!tts.style(tone).isNullOrBlank(), tone)
