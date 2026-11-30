@@ -107,6 +107,8 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val shortenOn = shorten != null && script != null && dir != null
+    // P12-2: the Speakers card while labs.speakerDub is on (phone: after Shorten; desktop: on the right after Speak).
+    val speakersOn = LocalDubSpeakers.current != null && dir != null
     // Desktop (Group 4 H): the selected line opens in place and its waveform shows on the right; at first the first too-long line.
     var selected by keys::selected
     val chosen = if (!wide) null else selected?.let { id -> rows.firstOrNull { it.id == id } }
@@ -126,6 +128,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
                 item(key = "speak") { Speak(model, s, job) }
             }
             if (shortenOn) item(key = "shorten") { Shorten(shorten!!, script!!, dir!!, rows, doc, idle, toScript) }
+            if (speakersOn && !wide) item(key = "speakers") { DubSpeakersCard(open, doc, idle) }
             item(key = "filters") {
                 val items = DubLineFilter.entries.map { f ->
                     val n = rows.count { f.has(it) }
@@ -167,6 +170,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
             chosen?.let { r -> LineWaveCard(r, remember(r.take?.au) { r.take?.let { model.takePeaks(it.au) } }) }
             Settings(model, open, idle)
             Speak(model, s, job)
+            if (speakersOn) DubSpeakersCard(open, doc, idle)
         }, Modifier.weight(1f))
         else lines(Modifier.fillMaxWidth().weight(1f))
         val n = rows.count { it.spoken.isNotEmpty() }

@@ -170,7 +170,7 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
             val added = speakers.filter { it.id !in have }.mapNotNull { s ->
                 chunk.lines.filter { lines[it.id] == s.id && clips[it.id]?.isNotEmpty() == true }
                     .minByOrNull { kotlin.math.abs(it.endMs - it.startMs - SAMPLE_MS) }
-                    ?.let { VoiceSample(s.id, clips.getValue(it.id), mime) }
+                    ?.let { VoiceSample(s.id, clips.getValue(it.id), mime, it.id) }
             }
             return old.filter { o -> speakers.any { it.id == o.speakerId } } + added
         }

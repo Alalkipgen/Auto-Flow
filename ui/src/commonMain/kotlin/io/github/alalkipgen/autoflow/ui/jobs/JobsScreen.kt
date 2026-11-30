@@ -88,7 +88,8 @@ val JobRow.group: JobGroup get() = when (status) {
     else -> JobGroup.FINISHED
 }
 
-internal fun AiJob.canResume() = kind in listOf(AiJobKind.TTS_ALL, AiJobKind.TRANSCRIBE, AiJobKind.MEDIA_TRANSCRIBE, AiJobKind.SUB_TRANSLATE, AiJobKind.TEXT_TTS, AiJobKind.DUB_TTS) &&
+internal fun AiJob.canResume() = kind in listOf(AiJobKind.TTS_ALL, AiJobKind.TRANSCRIBE, AiJobKind.MEDIA_TRANSCRIBE, AiJobKind.SUB_TRANSLATE, AiJobKind.TEXT_TTS, AiJobKind.DUB_TTS,
+    AiJobKind.DUB_SPEAKERS) &&
     state in listOf(AiJobState.PAUSED, AiJobState.FAILED) && items.isNotEmpty()
 
 internal val JobRow.identity get() = "${source.name}:${projectDir.orEmpty()}:${jobId.orEmpty()}"
@@ -132,7 +133,8 @@ fun jobRows(recap: RecapUiState?, render: ExportRun?, storyboard: JobState?, ai:
         val total = job.initialItemCount?.takeIf { it > 0 }
         val completed = total?.let { (it - job.items.size).coerceIn(0, it) }
         val clips = job.savedClips
-        val transcribe = job.kind == AiJobKind.TRANSCRIBE || job.kind == AiJobKind.MEDIA_TRANSCRIBE || job.kind == AiJobKind.SUB_TRANSLATE
+        val transcribe = job.kind == AiJobKind.TRANSCRIBE || job.kind == AiJobKind.MEDIA_TRANSCRIBE || job.kind == AiJobKind.SUB_TRANSLATE ||
+            job.kind == AiJobKind.DUB_SPEAKERS
         val multi = transcribe && total != null && total > 1
         val timed = transcribe || job.kind == AiJobKind.TTS_ALL || job.kind == AiJobKind.TEXT_TTS || job.kind == AiJobKind.DUB_TTS
         // The progress part only: the card names the project (title) and the kind, and shows the error on its own line.
@@ -186,6 +188,7 @@ internal fun aiKindLabel(kind: AiJobKind, language: UiLanguage = UiLanguage.ENGL
     AiJobKind.SUB_TRANSLATE -> UiText.JOB_SUB_TRANSLATE.text(language)
     AiJobKind.TEXT_TTS -> UiText.JOB_TEXT_TTS.text(language)
     AiJobKind.DUB_TTS -> UiText.JOB_DUB_TTS.text(language)
+    AiJobKind.DUB_SPEAKERS -> UiText.JOB_DUB_SPEAKERS.text(language)
     AiJobKind.QUICK_RECAP -> UiText.JOB_QUICK_RECAP.text(language)
     AiJobKind.PUBLISH_KIT -> "Publish Kit"
 }
@@ -479,7 +482,7 @@ private fun JobRow.icon(): ImageVector = when {
     source == JobSource.STORYBOARD -> AfIcons.Duotone.Music
     source == JobSource.RECAP_VOICE -> AfIcons.Duotone.Wave
     aiKind == AiJobKind.TTS_ALL || aiKind == AiJobKind.TEXT_TTS -> AfIcons.Duotone.Wave
-    aiKind == AiJobKind.DUB_TTS -> AfIcons.Duotone.Dub
+    aiKind == AiJobKind.DUB_TTS || aiKind == AiJobKind.DUB_SPEAKERS -> AfIcons.Duotone.Dub
     aiKind == AiJobKind.TRANSCRIBE || aiKind == AiJobKind.MEDIA_TRANSCRIBE || aiKind == AiJobKind.SUB_TRANSLATE -> AfIcons.Duotone.Subtitles
     aiKind != null -> AfIcons.Duotone.Spark
     else -> AfIcons.Duotone.Film
