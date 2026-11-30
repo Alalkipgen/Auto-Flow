@@ -128,7 +128,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
                 item(key = "speak") { Speak(model, s, job) }
             }
             if (shortenOn) item(key = "shorten") { Shorten(shorten!!, script!!, dir!!, rows, doc, idle, toScript) }
-            if (speakersOn && !wide) item(key = "speakers") { DubSpeakersCard(open, doc, idle) }
+            if (speakersOn && !wide) item(key = "speakers") { DubSpeakersCard(open, doc, idle, model) }
             item(key = "filters") {
                 val items = DubLineFilter.entries.map { f ->
                     val n = rows.count { f.has(it) }
@@ -170,7 +170,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
             chosen?.let { r -> LineWaveCard(r, remember(r.take?.au) { r.take?.let { model.takePeaks(it.au) } }) }
             Settings(model, open, idle)
             Speak(model, s, job)
-            if (speakersOn) DubSpeakersCard(open, doc, idle)
+            if (speakersOn) DubSpeakersCard(open, doc, idle, model)
         }, Modifier.weight(1f))
         else lines(Modifier.fillMaxWidth().weight(1f))
         val n = rows.count { it.spoken.isNotEmpty() }
