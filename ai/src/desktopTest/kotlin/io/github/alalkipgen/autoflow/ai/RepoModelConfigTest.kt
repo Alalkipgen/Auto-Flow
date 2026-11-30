@@ -25,5 +25,6 @@ class RepoModelConfigTest {
         // D-133: the shipped split for ✨ Write script is the safe default.
         assertEquals(config.text.recapScript, config.text.recapScript.safe())
         assertEquals(600, config.text.recapScript.singleMaxSeconds)
+        assertEquals(50, config.text.recapScript.targetSeconds)
     }
 }

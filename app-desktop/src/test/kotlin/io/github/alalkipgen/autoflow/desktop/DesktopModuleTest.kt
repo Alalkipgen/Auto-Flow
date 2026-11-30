@@ -3,6 +3,11 @@ package io.github.alalkipgen.autoflow.desktop
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
+import io.github.alalkipgen.autoflow.ai.recap.RecapBrief
+import io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator
+import io.github.alalkipgen.autoflow.ai.recap.SceneBrief
+import io.github.alalkipgen.autoflow.ai.recap.ScriptPace
+import io.github.alalkipgen.autoflow.core.recap.RecapStyle
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
 import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.ui.di.uiModule
@@ -57,5 +62,20 @@ class DesktopModuleTest {
         assertEquals(javaClass.getResource("/config/build.txt")!!.readText().trim(), info.version)
         assertTrue(info.version.startsWith("0.4.2 ("))
         assertNull(info.onVersionLongPress, "Android-only Self-test must not become an inert desktop action")
+    }
+
+    /** D-135 on Windows and Linux: the graph's ✨ Write script uses the pace kept in `~/.autoflow/script-pace.json`. */
+    @Test
+    fun recapScriptUsesThePaceKeptInTheAppFolder(): Unit = runBlocking {
+        app.koin.get<ScriptPace>().record("gemini-3.5-flash", 300, 71_000) // 200 ms per second of scenes
+        val file = java.io.File(app.koin.get<AppDirs>().scriptPace)
+        assertEquals(home.resolve("script-pace.json").toFile().canonicalPath, file.canonicalPath)
+        assertTrue(file.isFile)
+        // 600 s of scenes would be one request, but at this pace it would take ~131 s: parts of one 100 s scene each.
+        val brief = RecapBrief("Rain", "", RecapStyle.PLAIN, List(6) { SceneBrief(it * 100_000L, (it + 1) * 100_000L) })
+        val totals = mutableListOf<Int>()
+        val r = app.koin.get<RecapScriptGenerator>().write(brief) { _, _, parts -> totals += parts }
+        assertEquals(6, assertIs<AiResult.Ok<List<String>>>(r).value.size)
+        assertEquals(List(6) { 6 }, totals)
     }
 }

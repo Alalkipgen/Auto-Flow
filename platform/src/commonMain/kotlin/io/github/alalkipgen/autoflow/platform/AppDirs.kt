@@ -26,6 +26,9 @@ class AppDirs(root: String, projectsHome: String? = null) {
     /** Daily request counter (specs/ai-providers.md). */
     val usage: String get() = joinPath(root, "usage.json")
 
+    /** ✨ Write script speed per model (D-135), used to size long-recap parts. */
+    val scriptPace: String get() = joinPath(root, "script-pace.json")
+
     /** AI job files (`ai-jobs/<id>.json`), 5A-5. */
     val aiJobs: String get() = joinPath(root, "ai-jobs")
 

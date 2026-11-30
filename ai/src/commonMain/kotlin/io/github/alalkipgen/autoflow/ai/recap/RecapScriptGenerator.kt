@@ -56,8 +56,17 @@ data class RecapBrief(
  * order or shape is retried once with the error appended, then `Failed("invalid_output")`. A part cut off at the
  * output limit or timed out is halved and asked again; a 429 stops at once. Finished parts are reported through
  * `progress` so the caller can keep them and resume ([write] `resume`).
+ *
+ * D-135: every timed answer teaches [pace]; parts are then sized to the measured speed (the first part of a run that
+ * has no measurement yet uses `chunkSeconds`), the parts still to ask are cut again after each answer, and a recap
+ * within the single limit that is predicted to be too slow goes in parts. Once a part had to be halved in a run, the
+ * remaining parts are left as they are.
  */
-class RecapScriptGenerator(private val text: TextProvider, chunking: RecapScriptChunking = RecapScriptChunking()) {
+class RecapScriptGenerator(
+    private val text: TextProvider,
+    chunking: RecapScriptChunking = RecapScriptChunking(),
+    private val pace: ScriptPace = ScriptPace(),
+) {
     private val chunking = chunking.safe()
 
     /**
@@ -74,17 +83,22 @@ class RecapScriptGenerator(private val text: TextProvider, chunking: RecapScript
         val done = resume.filter { (i, t) -> i in 0 until n && t.isNotBlank() }.toMutableMap()
         var usage: Usage? = null
         var singleFailed = false
-        if (done.isEmpty() && RecapPrompts.seconds(brief.scenes) <= chunking.singleMaxSeconds) {
+        if (done.isEmpty() && ScriptPace.single(chunking, RecapPrompts.seconds(brief.scenes), pace.msPerSecond())) {
             when (val r = ask(RecapPrompts.prompt(brief), brief, 0 until n)) {
-                is AiResult.Ok -> return AiResult.Ok(List(n) { r.value.getValue(it) }, r.usage)
+                is AiResult.Ok -> {
+                    learn(r.usage, brief, 0 until n)
+                    return AiResult.Ok(List(n) { r.value.getValue(it) }, r.usage)
+                }
                 is AiResult.Failed -> if (!splittable(r) || n < 2) return r else singleFailed = true // too long for one answer: parts
                 is AiResult.RateLimited -> return r
                 is AiResult.Deferred -> return r
             }
         }
-        val queue = ArrayDeque(RecapPrompts.parts(brief.scenes, chunking.chunkSeconds).flatMap { part -> missingRuns(part, done) })
+        var chunk = ScriptPace.partSeconds(chunking, pace.msPerSecond())
+        val queue = ArrayDeque(RecapPrompts.parts(brief.scenes, chunk).flatMap { part -> missingRuns(part, done) })
         // The whole recap already failed as one answer: never ask for the same span again.
         if (singleFailed && queue.size == 1) queue.removeFirst().let { all -> queue.addAll(halves(all)) }
+        var resize = !singleFailed
         var finished = 0
         while (queue.isNotEmpty()) {
             val part = queue.removeFirst()
@@ -94,10 +108,19 @@ class RecapScriptGenerator(private val text: TextProvider, chunking: RecapScript
                     done.putAll(r.value)
                     usage = usage.plus(r.usage)
                     finished++
+                    learn(r.usage, brief, part)
+                    val next = ScriptPace.partSeconds(chunking, pace.msPerSecond())
+                    if (resize && next != chunk && queue.isNotEmpty()) {
+                        chunk = next
+                        val rest = queue.toList()
+                        queue.clear()
+                        queue.addAll(RecapPrompts.replan(brief.scenes, rest, chunk))
+                    }
                     progress?.invoke(done.toMap(), finished, finished + queue.size)
                 }
                 is AiResult.Failed -> {
                     if (!splittable(r) || part.count() < 2) return r
+                    resize = false
                     halves(part).reversed().forEach { queue.addFirst(it) }
                 }
                 is AiResult.RateLimited -> return r
@@ -149,6 +172,11 @@ class RecapScriptGenerator(private val text: TextProvider, chunking: RecapScript
             texts[number - 1] = t
         }
         return texts
+    }
+
+    /** D-135: time per second of scenes, from the attempt that answered. */
+    private suspend fun learn(u: Usage?, brief: RecapBrief, part: IntRange) {
+        if (u != null) pace.record(u.model, RecapPrompts.seconds(brief.scenes.slice(part)), u.latencyMs)
     }
 
     private fun halves(part: IntRange): List<IntRange> {
@@ -228,18 +256,32 @@ object RecapPrompts {
 
     fun seconds(scenes: List<SceneBrief>): Long = scenes.sumOf { seconds(it) }
 
-    /** D-133: consecutive scene runs (0-based) of at most [chunkSeconds] each; a longer scene is a part on its own. */
-    fun parts(scenes: List<SceneBrief>, chunkSeconds: Int): List<IntRange> {
+    /**
+     * D-133: consecutive scene runs (0-based) of at most [chunkSeconds] each; a longer scene is a part on its own.
+     * [within] limits the cut to those scenes (D-135 re-planning).
+     */
+    fun parts(scenes: List<SceneBrief>, chunkSeconds: Int, within: IntRange = scenes.indices): List<IntRange> {
         val parts = mutableListOf<IntRange>()
-        var start = 0
+        if (within.isEmpty()) return parts
+        var start = within.first
         var total = 0L
-        scenes.forEachIndexed { i, s ->
-            val sec = seconds(s)
+        for (i in within) {
+            val sec = seconds(scenes[i])
             if (i > start && total + sec > chunkSeconds) { parts += start until i; start = i; total = 0 }
             total += sec
         }
-        if (start < scenes.size) parts += start until scenes.size
+        parts += start..within.last
         return parts
+    }
+
+    /** D-135: the parts still to ask ([rest], in order) cut again at [chunkSeconds]; scenes already written stay gaps. */
+    fun replan(scenes: List<SceneBrief>, rest: List<IntRange>, chunkSeconds: Int): List<IntRange> {
+        val runs = mutableListOf<IntRange>()
+        rest.forEach { r ->
+            val last = runs.lastOrNull()
+            if (last != null && last.last + 1 == r.first) runs[runs.lastIndex] = last.first..r.last else runs += r
+        }
+        return runs.flatMap { parts(scenes, chunkSeconds, it) }
     }
 
     /**

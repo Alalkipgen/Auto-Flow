@@ -74,6 +74,10 @@ data class TextModels(
  * D-133. A recap whose picked scenes last at most [singleMaxSeconds] is written in one request (as before);
  * a longer one in consecutive parts of at most [chunkSeconds] of scenes, each told the last [contextBlocks]
  * finished texts. A part cut off at the output limit or timed out is halved and asked again.
+ *
+ * D-135: [chunkSeconds] is only the first guess. Once real answers are timed (`ScriptPace`), parts are sized so one
+ * request is predicted to take [targetSeconds] (well inside the 120 s attempt timeout), and a recap within
+ * [singleMaxSeconds] stays one request only while it is predicted to take at most 1.5 × [targetSeconds].
  */
 @Serializable
 @SerialName("RecapScriptChunking")
@@ -81,9 +85,15 @@ data class RecapScriptChunking(
     val singleMaxSeconds: Int = 600,
     val chunkSeconds: Int = 300,
     val contextBlocks: Int = 2,
+    val targetSeconds: Int = 50,
 ) {
     /** Wrong or extreme file values never make a request per scene or one request for a whole feature film. */
-    fun safe() = RecapScriptChunking(singleMaxSeconds.coerceIn(60, 3_600), chunkSeconds.coerceIn(60, 1_800), contextBlocks.coerceIn(0, 6))
+    fun safe() = RecapScriptChunking(
+        singleMaxSeconds.coerceIn(60, 3_600),
+        chunkSeconds.coerceIn(60, 1_800),
+        contextBlocks.coerceIn(0, 6),
+        targetSeconds.coerceIn(20, 100),
+    )
 }
 
 /** [provider]: `"manual"` (D-14, default) or `"gemini"` (capability-gated by a quota probe). */

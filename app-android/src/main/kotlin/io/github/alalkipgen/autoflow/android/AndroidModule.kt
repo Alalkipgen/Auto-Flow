@@ -36,10 +36,16 @@ import io.github.alalkipgen.autoflow.ui.settings.BundledConfig
 import java.io.File
 import org.koin.dsl.module
 
+/**
+ * App files under `filesDir/autoflow` (settings, usage, D-135 `script-pace.json` …); D-27: projects under the external
+ * files dir (no permission; the Backup card covers uninstalls), else under `filesDir`.
+ */
+internal fun androidAppDirs(filesDir: File, externalFilesDir: File?) =
+    AppDirs(File(filesDir, "autoflow").path, File(externalFilesDir ?: filesDir, "projects").path)
+
 /** Android platform bindings that `uiModule` and `aiModule` need (the Android side of `desktopModule`). */
 fun androidModule(app: Application) = module {
-    // D-27: projects under the external files dir (no permission; the Backup card covers uninstalls).
-    single { AppDirs(File(app.filesDir, "autoflow").path, File(app.getExternalFilesDir(null) ?: app.filesDir, "projects").path) }
+    single { androidAppDirs(app.filesDir, app.getExternalFilesDir(null)) }
     single<FileSystem> { JvmFs() }
     // D-25: secrets.bin sealed with an AES-256-GCM key in the Android Keystore.
     single<SecureStorage> { androidSecureStorage(get(), get()) }

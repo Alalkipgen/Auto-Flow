@@ -25,7 +25,8 @@ val aiModule = module {
     single { StoryboardGenerator(get()) }
     single {
         io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator(get(),
-            get<io.github.alalkipgen.autoflow.ai.config.ModelConfig>().text.recapScript)
+            get<io.github.alalkipgen.autoflow.ai.config.ModelConfig>().text.recapScript,
+            getOrNull<io.github.alalkipgen.autoflow.ai.recap.ScriptPace>() ?: io.github.alalkipgen.autoflow.ai.recap.ScriptPace())
     }
     single { io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(get()) }
     single { io.github.alalkipgen.autoflow.ai.dubbing.DubShortener(get()) }
