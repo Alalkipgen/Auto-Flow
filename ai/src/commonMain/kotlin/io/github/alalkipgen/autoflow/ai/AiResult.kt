@@ -24,6 +24,12 @@ object AiCodes {
 
     /** No answer within the attempt time limit (ModelChain / HTTP timeout). */
     const val TIMEOUT = "timeout"
+
+    /**
+     * P11-10: the provider declined the request or its answer (Gemini `blockReason` or a safety `finishReason`,
+     * OpenAI-compatible `content_filter`). Not retried; the caller keeps finished parts and shows one plain notice.
+     */
+    const val BLOCKED = "blocked"
 }
 
 /** What a successful call cost. [model] is the model id that answered (after fallbacks). */

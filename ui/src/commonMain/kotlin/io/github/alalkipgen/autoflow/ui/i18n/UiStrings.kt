@@ -1419,6 +1419,10 @@ enum class UiText(val en: String, val my: String?) {
     SUB_TRANSLATE_STOPPED("Stopped: {detail} {done} of {n} batches saved.", "ရပ်သွားတယ်: {detail} အစု {n} ခုမှာ {done} ခု သိမ်းပြီး။"),
     SUB_TRANSLATE_DONE("Done: {n} lines have Burmese. They are the new version; the old lines stay as the previous version.", "ပြီးပြီ: စာ {n} ကြောင်း မြန်မာလို ရပြီ။ ဗားရှင်း အသစ် ဖြစ်ပြီး အရင် စာကြောင်းတွေက ယခင် ဗားရှင်းအဖြစ် ကျန်မယ်။"),
     SUB_TRANSLATE_NOT_ALL("{n} lines not translated. The rest is kept.", "စာ {n} ကြောင်း မပြန်ရသေးပါ။ ကျန်တာတွေ သိမ်းထားတယ်။"),
+    // P11-10 (next-level §6.7): the AI declined part of the text (a safety block); finished parts are kept.
+    AI_REFUSED("The AI declined {n} lines. The rest is kept.", "AI က စာ {n} ကြောင်းကို မလုပ်ပေးပါ။ ကျန်တာတွေ သိမ်းထားတယ်။"),
+    AI_REFUSED_SKIP("Skip this part", "ဒီအပိုင်းကို ကျော်မယ်"),
+    AI_REFUSED_EDIT("Edit the text and try again", "စာကို ပြင်ပြီး ထပ်စမ်းမယ်"),
     SUB_TRANSLATE_NOTHING("Every line already has Burmese.", "စာကြောင်းတိုင်းမှာ မြန်မာစာ ရှိပြီးသားပါ။"),
     SUB_TRANSLATE_CANCELLED("Translate cancelled. Your subtitles did not change.", "ဘာသာပြန်တာ ပယ်ဖျက်ပြီး။ စာတန်းမှာ ဘာမှ မပြောင်းပါ။"),
     VA_CHOOSE("What do you want to do?", "ဘာလုပ်ချင်လဲ?"),

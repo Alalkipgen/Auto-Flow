@@ -7,6 +7,9 @@ import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
+import io.github.alalkipgen.autoflow.ai.validate.IdChecker
+import io.github.alalkipgen.autoflow.ai.validate.IdItem
+import io.github.alalkipgen.autoflow.ai.validate.IdProblem
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
 import io.github.alalkipgen.autoflow.core.recap.RecapStyle
@@ -161,17 +164,20 @@ class RecapScriptGenerator(
         val items = (json as JsonObject)["segments"]?.jsonArray ?: error("missing \"segments\"")
         val count = scenes.count()
         require(items.size == count) { "expected $count segments, got ${items.size}" }
-        val texts = mutableMapOf<Int, String>()
+        // P11-10: the shared ID rules (§6.7), stopping at the first problem with the same words as before (D-133).
+        val checker = IdChecker(scenes.map { (it + 1).toString() })
         items.forEach { item ->
             val o = item.jsonObject
-            val number = (o["scene"] as? JsonPrimitive)?.contentOrNull?.trim()?.toIntOrNull() ?: error("a segment has no scene number")
-            require(number - 1 in scenes) { "scene $number was not asked for (scenes ${scenes.first + 1}..${scenes.last + 1})" }
-            require(number - 1 !in texts) { "scene $number appears twice" }
-            val t = (o["textMy"] as? JsonPrimitive)?.contentOrNull?.trim()
-            require(!t.isNullOrEmpty()) { "scene $number has no textMy" }
-            texts[number - 1] = t
+            val number = (o["scene"] as? JsonPrimitive)?.contentOrNull?.trim()?.toIntOrNull()
+            val problem = checker.add(IdItem(number?.toString(), (o["textMy"] as? JsonPrimitive)?.contentOrNull)) ?: return@forEach
+            error(when (problem.kind) {
+                IdProblem.Kind.NO_ID -> "a segment has no scene number"
+                IdProblem.Kind.UNKNOWN -> "scene $number was not asked for (scenes ${scenes.first + 1}..${scenes.last + 1})"
+                IdProblem.Kind.DUPLICATE -> "scene $number appears twice"
+                else -> "scene $number has no textMy"
+            })
         }
-        return texts
+        return checker.result().valid.mapKeys { (id, _) -> id.toInt() - 1 }
     }
 
     /** D-135: time per second of scenes, from the attempt that answered. */

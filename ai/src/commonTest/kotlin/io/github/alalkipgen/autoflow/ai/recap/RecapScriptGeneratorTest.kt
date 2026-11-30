@@ -112,6 +112,27 @@ class RecapScriptGeneratorTest {
         assertTrue("scene 3 was not asked for" in r.msg, r.msg)
     }
 
+    /** P11-10: the shared ID rules leave Recap byte-identical — the same retry prompt, word for word, for every problem. */
+    @Test
+    fun theSharedRulesKeepEveryRetryPromptWordForWord() = runTest {
+        val good = """{"segments":[{"scene":1,"textMy":"က"},{"scene":2,"textMy":"ခ"}]}"""
+        val cases = mapOf(
+            """{"segments":[{"textMy":"က"},{"scene":2,"textMy":"ခ"}]}""" to "a segment has no scene number",
+            """{"segments":[{"scene":"x","textMy":"က"},{"scene":2,"textMy":"ခ"}]}""" to "a segment has no scene number",
+            """{"segments":[{"scene":1,"textMy":"က"},{"scene":3,"textMy":"ခ"}]}""" to "scene 3 was not asked for (scenes 1..2)",
+            """{"segments":[{"scene":2,"textMy":"က"},{"scene":"2","textMy":"ခ"}]}""" to "scene 2 appears twice",
+            """{"segments":[{"scene":1,"textMy":"  "},{"scene":2}]}""" to "scene 1 has no textMy",
+            """{"segments":[{"scene":1,"textMy":"က"}]}""" to "expected 2 segments, got 1",
+            """{"other":[]}""" to "missing \"segments\"",
+        )
+        for ((bad, problem) in cases) {
+            val text = Scripted(bad, good)
+            assertEquals(listOf("က", "ခ"), assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text).write(brief)).value, bad)
+            assertEquals(RecapPrompts.prompt(brief) + "\n\nYour previous output was invalid: $problem. Return only valid JSON that matches the schema, " +
+                "with exactly one segment for each of scenes 1..2.", text.prompts[1], bad)
+        }
+    }
+
     @Test
     fun theSchemaHasNoArrayBounds() {
         val schema = RecapPrompts.schema().json.toString()

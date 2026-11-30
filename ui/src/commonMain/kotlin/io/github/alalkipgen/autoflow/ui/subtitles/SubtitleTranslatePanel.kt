@@ -42,7 +42,12 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
             val green = s.ok && it.key != UiText.SUB_TRANSLATE_NOTHING // "every line already has Burmese" is amber (sample 08 piece 4)
             GlassCallout(if (green) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
                 if (green) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("subtitles-translate-notice"))
-            if (s.retry) GlassButton(My.breakSyllables(tr(UiText.RETRY)), { model.ask() }, Modifier.testTag("subtitles-translate-retry"),
+            // P11-10: the AI declined lines — skip them (they stay untranslated) or edit the text and send them again.
+            if (s.refused) WrapRow(Modifier.testTag("subtitles-translate-refused")) {
+                GlassButton(My.breakSyllables(tr(UiText.AI_REFUSED_SKIP)), { model.dismiss() }, Modifier.testTag("subtitles-translate-skip"), small = true)
+                GlassButton(My.breakSyllables(tr(UiText.AI_REFUSED_EDIT)), { model.ask() }, Modifier.testTag("subtitles-translate-edit"),
+                    kind = ButtonKind.Primary, icon = AfIcons.Regular.Redo, small = true)
+            } else if (s.retry) GlassButton(My.breakSyllables(tr(UiText.RETRY)), { model.ask() }, Modifier.testTag("subtitles-translate-retry"),
                 kind = ButtonKind.Primary, icon = AfIcons.Regular.Redo, small = true)
         }
     }

@@ -208,7 +208,7 @@ class ChatCompletionsWire(
         // D-133: cut off at the output limit (reasoning counts too). Retrying the same request only repeats the cost.
         val truncated = finish == "length"
         if (text.isBlank()) {
-            return if (finish == "content_filter") Attempt.Fatal("blocked", "Answer blocked: content_filter")
+            return if (finish == "content_filter") Attempt.Fatal(AiCodes.BLOCKED, "Answer blocked: content_filter")
             else if (truncated) Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "$service used its whole output limit before answering (finish_reason=length)")
             else Attempt.Transient("empty_response", "$service returned no text (finish_reason=$finish)")
         }

@@ -496,8 +496,9 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
             if (n == busyAt) return AiResult.RateLimited(null, "429 Resource exhausted")
             if (n == failAt) throw IllegalStateException(failWith)
             val ids = Json.parseToJsonElement(prompt.substringBefore("\n\n")).jsonObject["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
-            val out = if (ids.firstOrNull() == bad) ids.reversed() else ids
-            return AiResult.Ok(buildJsonObject { putJsonArray("lines") { out.forEach { id -> addJsonObject { put("id", id); put("textMy", "မြန်မာ $id") } } } },
+            // A batch starting at [bad] answers blank lines: unusable through the repair rounds (P11-10).
+            val blank = ids.firstOrNull() == bad
+            return AiResult.Ok(buildJsonObject { putJsonArray("lines") { ids.forEach { id -> addJsonObject { put("id", id); put("textMy", if (blank) " " else "မြန်မာ $id") } } } },
                 Usage("gemini-test"))
         }
     }

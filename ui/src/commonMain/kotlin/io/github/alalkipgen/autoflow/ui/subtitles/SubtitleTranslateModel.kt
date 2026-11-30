@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 data class SubtitleTranslateConfirm(val lines: Int, val requests: Int, val style: String, val names: List<TranslateName>, val replaceEdited: Boolean)
 
 data class SubtitleTranslateUi(val dir: String? = null, val confirm: SubtitleTranslateConfirm? = null, val notice: UiNotice? = null,
-    val ok: Boolean = false, val retry: Boolean = false)
+    val ok: Boolean = false, val retry: Boolean = false, val refused: Boolean = false)
 
 /**
  * Translate to Burmese in the Subtitles editor (specs/quick-tools.md §5, S-6b, D-81): the confirm card, then the
@@ -111,7 +111,8 @@ class SubtitleTranslateModel(
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
         when (end?.state) {
             AiJobState.DONE -> t.result(dir, id)?.let {
-                if (it.failed > 0) _state.value = SubtitleTranslateUi(dir, notice = UiNotice(UiText.SUB_TRANSLATE_NOT_ALL, "n" to it.failed), retry = true)
+                if (it.refused > 0) _state.value = SubtitleTranslateUi(dir, notice = UiNotice(UiText.AI_REFUSED, "n" to it.refused), retry = true, refused = true)
+                else if (it.failed > 0) _state.value = SubtitleTranslateUi(dir, notice = UiNotice(UiText.SUB_TRANSLATE_NOT_ALL, "n" to it.failed), retry = true)
                 else say(dir, UiNotice(UiText.SUB_TRANSLATE_DONE, "n" to it.translated), ok = true)
             }
             null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.SUB_TRANSLATE_CANCELLED))
