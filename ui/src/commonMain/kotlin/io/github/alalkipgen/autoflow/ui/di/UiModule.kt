@@ -82,6 +82,11 @@ val uiModule = module {
         io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers),
         enabled = { io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
             getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty()).quality.numbersAsWords }) }
+    // P11-6b: Burmese lint pills (shown while flag quality.lint is on); word lists from config/lint.json.
+    single { io.github.alalkipgen.autoflow.ui.quality.LintChecks(io.github.alalkipgen.autoflow.core.text.BurmeseLint(
+        io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")),
+        io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers)),
+        get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon) }
     // P11-2b: AudioCheck pills (shown while flag quality.audioCheck is on); thresholds from config/audio-check.json.
     single { io.github.alalkipgen.autoflow.ui.quality.AudioChecks(get(), getOrNull<MediaTools>(),
         io.github.alalkipgen.autoflow.core.config.AudioCheckConfig.parse(getOrNull<BundledConfig>()?.configJson("audio-check.json"))) }

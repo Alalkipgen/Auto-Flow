@@ -225,7 +225,17 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
     playhead: Playhead? = null, export: DubExportModel? = null, focus: String? = null, focused: () -> Unit = {},
     wide: Boolean = false, columns: Boolean = false, voice: DubVoiceModel? = null, keys: DubLineKeys = remember(open?.dir) { DubLineKeys() },
     edit: (String) -> Unit = {}, next: () -> Unit = {}, preview: @Composable () -> Unit = {}) {
-    val rows = remember(open?.project?.subtitles?.video, doc) { model.rows(open, doc) }
+    val all = remember(open?.project?.subtitles?.video, doc) { model.rows(open, doc) }
+    // P11-6b: lint on the subtitle text and the spoken line (after the Lexicon); "Only lines with warnings" filters the list.
+    val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
+    val lexicon = lintChecks?.lexicon?.collectAsState()?.value
+    val said = remember(doc, lexicon) { lexicon?.let { lex -> doc.cues.associate { it.id to io.github.alalkipgen.autoflow.core.dubbing.DubRules.sayText(it, lex) } }.orEmpty() }
+    val lint = remember(all, said, lintChecks) {
+        lintChecks?.check(all.map { io.github.alalkipgen.autoflow.core.text.LintLine(it.id, it.textMy, said[it.id] ?: it.spoken, it.slotMs / 1000.0) },
+            io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = lexicon?.numbers != null)).orEmpty()
+    }
+    var onlyLint by remember(open?.dir) { mutableStateOf(false) }
+    val rows = if (onlyLint) all.filter { it.id in lint } else all
     val list = rememberLazyListState()
     // 🆕-5: scroll the line asked for into view (item 0 is the preview on a phone); its row then focuses the field.
     LaunchedEffect(focus) { rows.indexOfFirst { it.id == focus }.takeIf { it >= 0 }?.let { list.scrollToItem(if (wide) it else it + 1) } }
@@ -235,7 +245,7 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
     // 🆕-2: the line under the preview's playhead (the chip's line) gets the playing outline; its head seeks there.
     val ticks = remember(open?.dir, open?.project, doc) { export?.previewTicks(open, doc) }
     val position = playhead?.positionMs
-    val playingN = position?.let { pos -> ticks?.let { DubPreviewClock.line(it, pos) } ?: rows.lastOrNull { pos >= it.startMs && pos < it.endMs }?.n }
+    val playingN = position?.let { pos -> ticks?.let { DubPreviewClock.line(it, pos) } ?: all.lastOrNull { pos >= it.startMs && pos < it.endMs }?.n }
     Column(if (wide) Modifier.fillMaxSize() else Modifier.widthIn(max = 900.dp).fillMaxSize()) {
         // Group 4 E: the notice as a callout — green check-circle when it went well; amber warning when it failed or asks
         // for more (Shorten's lines need a new approval and new takes). Same text, same tag. D-105: "Dub script approved."
@@ -245,6 +255,9 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
             GlassCallout(if (good) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
                 if (good) AutoFlowColors.Green else AutoFlowColors.Amber, Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp),
                 textModifier = Modifier.testTag("dub-notice"))
+        }
+        if (lintChecks != null) Box(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
+            io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "dub-lint-only")
         }
         val chosen = if (!wide) null else rows.firstOrNull { it.id == selected } ?: rows.firstOrNull()
         // 🆕-6: ↑ / ↓ move through these lines (the list has no preview item on desktop); Enter focuses the chosen line's field.
@@ -258,7 +271,12 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
             items(rows, key = { it.id }) { r ->
                 ScriptRow(r, { model.setSpoken(r.id, it) }, { model.useSubtitle(r.id) }, playing = r.n == playingN,
                     seek = playhead?.let { p -> { selected = r.id; p.seek(r.startMs) } } ?: if (wide) ({ selected = r.id }) else null,
-                    focus = r.id == focus, focused = focused, columns = columns, selected = r.id == chosen?.id)
+                    focus = r.id == focus, focused = focused, columns = columns, selected = r.id == chosen?.id) {
+                    // A fix here changes the spoken line only (the subtitle is edited in Subtitles).
+                    io.github.alalkipgen.autoflow.ui.quality.LintPill(lint[r.id], "dub-lint-${r.id}", fix = { f ->
+                        if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.SPEECH) io.github.alalkipgen.autoflow.ui.quality.lintFixIn(r.spoken, said[r.id] ?: r.spoken, f) else null
+                    }) { _, text -> model.setSpoken(r.id, text) }
+                }
             }
         } }
         if (wide) DubPanes({ lines(Modifier.fillMaxSize()) }, {
@@ -286,7 +304,7 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
  */
 @Composable
 private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -> Unit, playing: Boolean = false, seek: (() -> Unit)? = null,
-    focus: Boolean = false, focused: () -> Unit = {}, columns: Boolean = false, selected: Boolean = false) {
+    focus: Boolean = false, focused: () -> Unit = {}, columns: Boolean = false, selected: Boolean = false, lint: @Composable () -> Unit = {}) {
     var text by remember(r.id, r.spoken) { mutableStateOf(r.spoken) }
     val field = remember { FocusRequester() }
     LaunchedEffect(focus) { if (focus) { runCatching { field.requestFocus() }; focused() } }
@@ -309,7 +327,9 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AfIcon(AfIcons.Regular.Timer, tint = AutoFlowColors.Muted, size = 15.dp)
-                AfText(My.breakSyllables(tr(UiText.DUB_SLOT, "s" to (r.slotMs / 100) / 10.0)), Modifier.testTag("dub-slot-${r.id}"), muted = true, size = 12.sp)
+                AfText(My.breakSyllables(tr(UiText.DUB_SLOT, "s" to (r.slotMs / 100) / 10.0)), Modifier.testTag("dub-slot-${r.id}").weight(1f, fill = false),
+                    muted = true, size = 12.sp)
+                lint()
             }
         }
         val subtitle = @Composable {

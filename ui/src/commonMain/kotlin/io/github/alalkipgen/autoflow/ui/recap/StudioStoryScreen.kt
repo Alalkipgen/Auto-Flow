@@ -41,12 +41,21 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
         next = (if (detail == null) rows.firstOrNull() else rows.getOrNull(detail.index + 1))?.takeIf { state.recording == null }
             ?.let { n -> { selectedId = n.block.id } },
     )
+    // P11-6b: lint on each block's text and its speech (after the Lexicon), with its scene as the time it has.
+    val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
+    val lint = remember(rows, state.lexicon, lintChecks) {
+        lintChecks?.check(rows.map { r -> io.github.alalkipgen.autoflow.core.text.LintLine(r.block.id, r.block.textMy,
+            io.github.alalkipgen.autoflow.core.recap.SpokenText.of(r.block, state.lexicon), r.fit.sceneMs / 1000.0) },
+            io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = state.lexicon.numbers != null)).orEmpty()
+    }
+    var onlyLint by remember(state.projectDir) { mutableStateOf(false) }
     val blocks: @Composable () -> Unit = {
         AfText(tr(UiText.BLOCKS), size = 14.sp, bold = true)
+        if (lintChecks != null) io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "story-lint-only")
         // No blocks yet: the 30 dp duotone note-pencil box with the hint (Group 2 D 21).
         if (rows.isEmpty()) RecapEmptyBox(AfIcons.Duotone.NotePencil, GlassColors.RecapLavender, tr(UiText.WRITE_STORY_FIRST), size = 30.dp)
         val link = LocalTopPreviewLink.current
-        rows.forEach { row -> key(row.block.id) {
+        rows.filter { !onlyLint || it.block.id in lint }.forEach { row -> key(row.block.id) {
             BlockCard(row.index + 1, row.block.clips.joinToString(" · ") {
                 "${RecapModel.clock(it.inMs)}–${RecapModel.clock(it.outMs)}"
             }, row.block.textMy, row.status, { selectedId = row.block.id },
@@ -57,6 +66,18 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                 TakeVoiceLabel(recap.takeFor(row.block.id), recap.voiceLock, glass = true)
                 state.takeFiles[row.index]?.takeIf { row.voiced }?.let { file ->
                     AudioPlayButton(file, playing == row.block.id, { playing = if (playing == row.block.id) null else row.block.id }, glass = true)
+                }
+                val b = row.block
+                // Display fixes change the block text; speech fixes go to "Speak as" (captions keep the text, R6).
+                io.github.alalkipgen.autoflow.ui.quality.LintPill(lint[b.id], "story-lint-${b.id}", fix = { f ->
+                    if (!idle) null
+                    else if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.DISPLAY) f.apply(b.textMy)
+                    else io.github.alalkipgen.autoflow.ui.quality.lintFixIn(b.speakMy?.takeIf { it.isNotBlank() } ?: b.textMy,
+                        io.github.alalkipgen.autoflow.core.recap.SpokenText.of(b, state.lexicon), f)
+                }) { f, text ->
+                    model.blockEditor.edit(b.id)
+                    if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.DISPLAY) model.blockEditor.save(text, b.speakMy.orEmpty())
+                    else model.blockEditor.save(b.textMy, text)
                 }
             }
         } }
