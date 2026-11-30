@@ -1,0 +1,8 @@
+# Voice Bench (P11-4, next-level §6.6): five fixed Burmese sentences written for the bench, one per line, in this
+# order — a name, numbers, one long sentence, a question, a loanword. Lines starting with # are ignored. Changing a
+# sentence makes older bench results incomparable: note it in docs/perf/voice-bench.md.
+ဦးအောင်ကျော်မိုးက မနက်ဖြန် ရန်ကုန်ကို ပြန်လာမယ်လို့ ပြောပါတယ်။
+ဒီရုပ်ရှင်ကို ၂၀၂၄ ခုနှစ်မှာ ရိုက်ခဲ့ပြီး လက်မှတ်တစ်စောင်ကို ၅၀၀၀ ကျပ်နဲ့ ရောင်းပါတယ်။
+သူမဟာ ငယ်ငယ်ကတည်းက ရွာလေးမှာ အဘွားနဲ့အတူ နေခဲ့ပြီး မြို့ကြီးကို ရောက်တဲ့အခါ လူတွေရဲ့ ကြင်နာမှုနဲ့ ရက်စက်မှု နှစ်မျိုးလုံးကို တစ်ပြိုင်နက်တည်း တွေ့ခဲ့ရပါတယ်။
+မင်း ဘာကြောင့် ဒီအိမ်ကို တစ်ယောက်တည်း ပြန်လာခဲ့တာလဲ။
+သူက ကွန်ပျူတာနဲ့ အင်တာနက်ကို သုံးပြီး ဗီဒီယိုတွေကို တည်းဖြတ်ပါတယ်။

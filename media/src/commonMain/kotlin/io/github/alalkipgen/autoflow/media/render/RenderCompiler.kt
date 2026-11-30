@@ -230,14 +230,7 @@ object RenderCompiler {
             "[$s:a]$AUDIO_FORMAT$delay$volume$fadeIn$fadeOut,apad=whole_dur=${sec(total)},atrim=duration=${sec(total)}"
         }
         // 5B-6 SmartFit SPEED: atempo filter — chain multiple atempos if factor > 2 (ffmpeg limit per filter).
-        fun atempoChain(speed: Float): String {
-            if (speed <= 1.01f) return ""
-            val factors = mutableListOf<Float>()
-            var rem = speed
-            while (rem > 2.0f) { factors += 2.0f; rem /= 2.0f }
-            if (rem > 1.001f) factors += rem
-            return factors.joinToString(",") { f -> "atempo=${String.format("%.4f", f)}" } + ","
-        }
+        fun atempoChain(speed: Float): String = Atempo.chain(speed).let { if (it.isEmpty()) "" else "$it," }
         data class CueTuple(val inputIdx: Int, val startMs: Long, val speed: Float)
         val cues = voice?.cues.orEmpty().map { c -> CueTuple(input("-i", env.voicePath(c.file) ?: ""), c.startMs, c.speedFactor) }
         val musicInput = voice?.music?.let { m -> input("-i", env.voicePath(m.file) ?: "") }
