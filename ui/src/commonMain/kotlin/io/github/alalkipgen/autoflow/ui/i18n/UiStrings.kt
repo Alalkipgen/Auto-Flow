@@ -1811,6 +1811,10 @@ enum class UiText(val en: String, val my: String?) {
     KEY_NOT_SAVED_SHORT("Not saved", "မသိမ်းရသေး"),
     KEY_SAVE_AGAIN("Save again", "ပြန်သိမ်းပါ"),
     FLAGS_ON("{on} of {total} on", "{total} ခုအနက် {on} ခု ဖွင့်ထားသည်"),
+    // P11-1 Lexicon matching (next-level §6.1, Appendix A).
+    LEX_INSIDE("Also inside words", "စကားလုံးအတွင်းမှာပါ အစားထိုး"),
+    LEX_CHANGED("Matches changed", "အစားထိုးတဲ့နေရာ ပြောင်းသွားတယ်"),
+    LEX_KEEP("Keep whole words", "စကားလုံးအပြည့်ကိုပဲ အစားထိုး"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

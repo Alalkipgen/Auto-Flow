@@ -1,18 +1,22 @@
 package io.github.alalkipgen.autoflow.core.recap
 
+import io.github.alalkipgen.autoflow.core.text.BurmeseSyllables
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
  * Pronunciation fixes applied before TTS (5B-7, D-39): each [LexiconEntry.written] in the text is spoken as
- * [LexiconEntry.spoken]. Captions always show the written text.
+ * [LexiconEntry.spoken]. Captions always show the written text. Matching follows next-level §6.1 (P11-1, D-138).
  */
 @Serializable
 @SerialName("Lexicon")
 data class Lexicon(val entries: List<LexiconEntry> = emptyList()) {
     /**
      * [text] with every entry replaced, scanning left to right; at one position the longest matching entry wins, and
-     * replaced text is not scanned again (so `A → AB` cannot loop). Blank entries are ignored.
+     * replaced text is not scanned again (so `A → AB` cannot loop). Blank entries are ignored. An entry matches only
+     * as a whole word ([LexiconEntry.inside] `false` or `null`): a Latin edge (A–Z, a–z, 0–9) must not touch another
+     * Latin letter or digit, and a Myanmar edge must lie on a syllable boundary ([BurmeseSyllables]); `inside = true`
+     * matches anywhere, as before P11-1. Case handling is unchanged (exact).
      */
     fun apply(text: String): String {
         val usable = entries.filter { it.written.isNotEmpty() }.sortedByDescending { it.written.length }
@@ -20,7 +24,7 @@ data class Lexicon(val entries: List<LexiconEntry> = emptyList()) {
         val out = StringBuilder(text.length)
         var i = 0
         while (i < text.length) {
-            val hit = usable.firstOrNull { text.startsWith(it.written, i) }
+            val hit = usable.firstOrNull { text.startsWith(it.written, i) && LexiconMatch.fits(it, text, i) }
             if (hit == null) {
                 out.append(text[i]); i++
             } else {
@@ -30,14 +34,61 @@ data class Lexicon(val entries: List<LexiconEntry> = emptyList()) {
         return out.toString()
     }
 
+    /**
+     * Indices of entries saved before P11-1 (`inside == null`) whose matches in [texts] differ from the old
+     * anywhere-match — the "Matches changed" mark (§6.1). Computed at read time, never stored.
+     */
+    fun matchesChanged(texts: List<String>): Set<Int> = entries.indices.filter { i ->
+        val entry = entries[i]
+        if (entry.inside != null || entry.written.isEmpty()) return@filter false
+        val anywhere = Lexicon(entries.toMutableList().also { it[i] = entry.copy(inside = true) })
+        texts.any { it.contains(entry.written) && anywhere.apply(it) != apply(it) }
+    }.toSet()
+
     companion object {
         val EMPTY = Lexicon()
     }
 }
 
+/**
+ * One pronunciation fix. [inside] (P11-1, optional, no migration): `true` = also replaced inside words (the old
+ * anywhere-match); `false` = whole words only; `null` = saved before P11-1 and not reviewed yet — matched like `false`.
+ */
 @Serializable
 @SerialName("LexiconEntry")
-data class LexiconEntry(val written: String, val spoken: String)
+data class LexiconEntry(val written: String, val spoken: String, val inside: Boolean? = null)
+
+/** The §6.1 edge rules. */
+internal object LexiconMatch {
+    fun isLatin(c: Char): Boolean = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9'
+
+    /** [entry] found at [start] of [text] is a whole-word match (or the entry may match inside words). */
+    fun fits(entry: LexiconEntry, text: String, start: Int): Boolean {
+        if (entry.inside == true) return true
+        val end = start + entry.written.length
+        return edgeFits(entry.written.first(), text, start, start - 1) && edgeFits(entry.written.last(), text, end, end)
+    }
+
+    /**
+     * The edge at [at] (between `text[at - 1]` and `text[at]`) next to the entry's [edge] character; [outside] is the
+     * index of the text character just outside the match.
+     */
+    private fun edgeFits(edge: Char, text: String, at: Int, outside: Int): Boolean = when {
+        isLatin(edge) -> outside !in text.indices || !isLatin(text[outside])
+        BurmeseSyllables.isBurmese(edge) -> syllableBoundary(text, at)
+        else -> true
+    }
+
+    /** A syllable boundary at [at]: a text end, or the next character is not part of the syllable before it. */
+    fun syllableBoundary(text: CharSequence, at: Int): Boolean {
+        if (at <= 0 || at >= text.length) return true
+        val c = text[at]
+        if (!BurmeseSyllables.isBurmese(c) || !BurmeseSyllables.isBurmese(text[at - 1])) return true
+        if (c in '\u1000'..'\u102A' || c == '\u103F') return BurmeseSyllables.startsAt(text, at)
+        // A mark (vowel sign, medial, tone, asat, virama) belongs to the syllable before it; digits and ၊ ။ do not.
+        return !(c.category == CharCategory.NON_SPACING_MARK || c.category == CharCategory.COMBINING_SPACING_MARK)
+    }
+}
 
 /** What TTS speaks for a block, and the hash that marks its takes stale (studio-v2 §2). */
 object SpokenText {
