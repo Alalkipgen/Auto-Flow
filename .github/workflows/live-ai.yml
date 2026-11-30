@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · the others come with later phases"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = prompt v1 vs v2 (P11-8b) · the others come with later phases"
         type: choice
         options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench]
         default: gemini
@@ -65,6 +65,7 @@ jobs:
             gemini) t='*GeminiLiveTest*' ;;
             voice-bench) t='*VoiceBenchLiveTest*' ;;
             lyric-timing) t='*LyricTimingLiveTest*' ;;
+            prompt-eval) t='*PromptEvalLiveTest*' ;;
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -72,7 +73,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v6
       - name: ffmpeg for the benches
-        if: steps.suite.outputs.suite != 'gemini'
+        if: steps.suite.outputs.suite != 'gemini' && steps.suite.outputs.suite != 'prompt-eval'
         timeout-minutes: 10
         run: bash tools/ci-ffmpeg.sh
       - name: Live test (${{ steps.suite.outputs.suite }})
@@ -88,5 +89,6 @@ jobs:
             ai/build/voice-bench/
             ai/build/voice-bench-numbers/
             ai/build/lyric-timing/
+            ai/build/prompt-eval/
             !ai/build/**/*.pcm
           if-no-files-found: ignore
