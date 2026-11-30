@@ -51,7 +51,22 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
     var onlyLint by remember(state.projectDir) { mutableStateOf(false) }
     val blocks: @Composable () -> Unit = {
         AfText(tr(UiText.BLOCKS), size = 14.sp, bold = true)
-        if (lintChecks != null) io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "story-lint-only")
+        if (lintChecks != null) WrapRow {
+            io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "story-lint-only")
+            // P11-6c: display findings fix the block text, speech-only ones its "Speak as" (R6).
+            lintChecks.fixes?.let { fixes ->
+                val asks = remember(rows, lint) { rows.mapNotNull { r -> io.github.alalkipgen.autoflow.ui.quality.LintFixes.ask(r.block.id, r.index + 1, lint[r.block.id],
+                    r.block.textMy, r.block.speakMy?.takeIf { it.isNotBlank() } ?: r.block.textMy) } }
+                io.github.alalkipgen.autoflow.ui.quality.LintFixButton(fixes, "story:${state.projectDir}", asks, idle, "story-fix-ai") { fix ->
+                    val b = rows.firstOrNull { it.block.id == fix.id }?.block
+                    val now = if (fix.speech) b?.speakMy?.takeIf { it.isNotBlank() } ?: b?.textMy else b?.textMy
+                    if (b == null || now != fix.old) false else {
+                        model.blockEditor.edit(b.id)
+                        if (fix.speech) model.blockEditor.save(b.textMy, fix.new) else model.blockEditor.save(fix.new, b.speakMy.orEmpty())
+                    }
+                }
+            }
+        }
         // No blocks yet: the 30 dp duotone note-pencil box with the hint (Group 2 D 21).
         if (rows.isEmpty()) RecapEmptyBox(AfIcons.Duotone.NotePencil, GlassColors.RecapLavender, tr(UiText.WRITE_STORY_FIRST), size = 30.dp)
         val link = LocalTopPreviewLink.current

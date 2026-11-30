@@ -33,7 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
  * fix the user previews and applies. [lexicon] = what speech uses ([SpeechLexicon]): L1 looks after it, and L7 runs while it
  * reads numbers as words.
  */
-class LintChecks(private val lint: BurmeseLint = BurmeseLint(), val lexicon: StateFlow<Lexicon> = MutableStateFlow(Lexicon.EMPTY)) {
+class LintChecks(private val lint: BurmeseLint = BurmeseLint(), val lexicon: StateFlow<Lexicon> = MutableStateFlow(Lexicon.EMPTY),
+    /** ✨ Fix flagged lines (P11-6c); null = no AI fix offered. */
+    val fixes: LintFixes? = null) {
     /** Findings by line id; [rules] null = every rule. */
     fun check(lines: List<LintLine>, options: LintOptions = LintOptions(), rules: Set<LintRule>? = null): Map<String, List<LintFinding>> =
         lint.check(lines, options).filter { rules == null || it.rule in rules }.groupBy { it.lineId }

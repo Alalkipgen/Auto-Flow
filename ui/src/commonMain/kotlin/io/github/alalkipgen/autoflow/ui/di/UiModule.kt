@@ -86,7 +86,10 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.quality.LintChecks(io.github.alalkipgen.autoflow.core.text.BurmeseLint(
         io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")),
         io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers)),
-        get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon) }
+        get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon,
+        // P11-6c: ✨ Fix flagged lines (one ID-locked request, suggestions applied per line).
+        io.github.alalkipgen.autoflow.ui.quality.LintFixes(getOrNull<io.github.alalkipgen.autoflow.ai.lint.LintFixer>(), MainScope(),
+            getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates())) }
     // P11-2b: AudioCheck pills (shown while flag quality.audioCheck is on); thresholds from config/audio-check.json.
     single { io.github.alalkipgen.autoflow.ui.quality.AudioChecks(get(), getOrNull<MediaTools>(),
         io.github.alalkipgen.autoflow.core.config.AudioCheckConfig.parse(getOrNull<BundledConfig>()?.configJson("audio-check.json"))) }
