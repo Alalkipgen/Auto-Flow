@@ -31,5 +31,7 @@ val aiModule = module {
     single { io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(get()) }
     single { io.github.alalkipgen.autoflow.ai.dubbing.DubShortener(get()) }
     single { io.github.alalkipgen.autoflow.ai.lint.LintFixer(get()) }
+    // P12-4b: ✨ Check lines — the dub auditor (meaning, pronouns, Latin, length; suggestions only).
+    single { io.github.alalkipgen.autoflow.ai.dubbing.DubAuditor(get()) }
     single { io.github.alalkipgen.autoflow.ai.lexicon.LexiconSuggester(get()) }
 }
