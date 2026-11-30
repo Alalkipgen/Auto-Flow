@@ -54,6 +54,11 @@ private fun org.koin.core.scope.Scope.presetsOn(): Boolean =
     io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
         getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty()).prompts.presets
 
+/** P11-11b: flag `prompts.storyMemory` (Self-test → Preview features): the Characters card and the memory it feeds. */
+private fun org.koin.core.scope.Scope.storyMemoryOn(): Boolean =
+    io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
+        getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty()).prompts.storyMemory
+
 val uiModule = module {
     single { SettingsStore(get(), get<AppDirs>().settings) }
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
@@ -128,7 +133,7 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get()) }
-    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() }) }
+    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() }, storyMemory = { storyMemoryOn() }) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob(get(), get(), getOrNull(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         edgeRpm = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm) }
@@ -189,7 +194,8 @@ val uiModule = module {
     // Movie Recap (D-33): a single, so copying / finding scenes keeps going off-screen.
     // Exact frames (D-42): one recap job + still renderer shared by the Recap Style preview and Export.
     single { io.github.alalkipgen.autoflow.ui.export.RecapFrames(get(), get(), get(), media = getOrNull(), builtInFonts = getOrNull(), lexicon = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, previewCacheDir = joinPath(get<AppDirs>().root, "cache/export-preview"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit) }
-    single { io.github.alalkipgen.autoflow.ui.recap.RecapModel(get(), get(), get(), picker = getOrNull(), scope = MainScope(), generator = getOrNull(), tts = getOrNull(), recorder = getOrNull(), library = getOrNull(), frames = getOrNull(), jobs = getOrNull(), lexicons = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, modelConfig = get(), transcriber = getOrNull(), usage = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, thumbnailCacheDir = joinPath(get<AppDirs>().root, "cache/scene-thumbnails-v1"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, promptsV2 = { promptsV2() }, presets = { presetsOn() }) }
+    single { io.github.alalkipgen.autoflow.ui.recap.RecapModel(get(), get(), get(), picker = getOrNull(), scope = MainScope(), generator = getOrNull(), tts = getOrNull(), recorder = getOrNull(), library = getOrNull(), frames = getOrNull(), jobs = getOrNull(), lexicons = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, modelConfig = get(), transcriber = getOrNull(), usage = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, thumbnailCacheDir = joinPath(get<AppDirs>().root, "cache/scene-thumbnails-v1"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, promptsV2 = { promptsV2() }, presets = { presetsOn() }, storyMemory = { storyMemoryOn() }) }
+    single { io.github.alalkipgen.autoflow.ui.memory.StoryMemoryModel(get()) }
     // F-7 (D-96): render packages; the app modules bind RenderPackages (JvmRenderPackages on desktop and Android).
     single { io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel(get(), get(), getOrNull(), getOrNull(),
         lexicon = { get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon.value }, share = getOrNull(), scope = MainScope(),

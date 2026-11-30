@@ -43,6 +43,7 @@ data class FeatureFlags(
         QUALITY_LEXICON_SUGGEST to quality.lexiconSuggest,
         PROMPTS_V2 to prompts.v2,
         PROMPTS_PRESETS to prompts.presets,
+        PROMPTS_STORY_MEMORY to prompts.storyMemory,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -66,7 +67,8 @@ data class FeatureFlags(
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
                 lexiconSuggest = v(QUALITY_LEXICON_SUGGEST, quality.lexiconSuggest)),
-            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2), presets = v(PROMPTS_PRESETS, prompts.presets)),
+            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2), presets = v(PROMPTS_PRESETS, prompts.presets),
+                storyMemory = v(PROMPTS_STORY_MEMORY, prompts.storyMemory)),
         )
     }
 
@@ -84,6 +86,7 @@ data class FeatureFlags(
         const val QUALITY_LEXICON_SUGGEST = "quality.lexiconSuggest"
         const val PROMPTS_V2 = "prompts.v2"
         const val PROMPTS_PRESETS = "prompts.presets"
+        const val PROMPTS_STORY_MEMORY = "prompts.storyMemory"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -150,4 +153,6 @@ data class Prompts(
     val v2: Boolean = false,
     /** P11-8c: Content / Tone / Telling presets in the ✨ Write script options (each recap starts with none chosen). */
     val presets: Boolean = false,
+    /** P11-11 (D-157): the Characters card on Recap and Dubbing, and the story memory in their prompts. */
+    val storyMemory: Boolean = false,
 )
