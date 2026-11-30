@@ -1,6 +1,7 @@
 # Opt-in live AI tests and benches, no PC needed. Needs the repository secret GEMINI_API_KEY
 # (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
-# or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini).
+# or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini); for the
+# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the P11-5 numbers gate).
 # Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens (next-level §6.6).
 name: Live AI test
 
@@ -12,6 +13,15 @@ on:
         type: choice
         options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench]
         default: gemini
+      part:
+        description: "voice-bench only: all · voices (the §6.6 bench) · numbers (the P11-5 numbers gate)"
+        type: choice
+        options: [all, voices, numbers]
+        default: all
+      numbers_voice:
+        description: "voice-bench numbers gate: the voice to use (empty = today's default voice)"
+        type: string
+        default: ""
   push:
     paths: [.github/live-ai-run.txt]
 
@@ -31,11 +41,16 @@ jobs:
       - uses: actions/checkout@v7
       - name: Pick the suite
         id: suite
-        env: { INPUT_SUITE: "${{ github.event.inputs.suite }}" }
+        env: { INPUT_SUITE: "${{ github.event.inputs.suite }}", INPUT_PART: "${{ github.event.inputs.part }}", INPUT_VOICE: "${{ github.event.inputs.numbers_voice }}" }
         run: |
-          s="$INPUT_SUITE"
-          if [ -z "$s" ] && [ -f .github/live-ai-run.txt ]; then s=$(sed -n 's/^suite *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]'); fi
+          s="$INPUT_SUITE"; p="$INPUT_PART"; v="$INPUT_VOICE"
+          if [ -z "$s" ] && [ -f .github/live-ai-run.txt ]; then
+            s=$(sed -n 's/^suite *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
+            p=$(sed -n 's/^part *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
+            v=$(sed -n 's/^numbers_voice *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
+          fi
           s="${s:-gemini}"
+          echo "AUTOFLOW_BENCH_PART=${p:-all}" >> "$GITHUB_ENV"; echo "AUTOFLOW_BENCH_NUMBERS_VOICE=$v" >> "$GITHUB_ENV"
           case "$s" in
             gemini) t='*GeminiLiveTest*' ;;
             voice-bench) t='*VoiceBenchLiveTest*' ;;
@@ -61,6 +76,7 @@ jobs:
           name: live-ai-${{ steps.suite.outputs.suite }}
           path: |
             ai/build/voice-bench/
+            ai/build/voice-bench-numbers/
             ai/build/lyric-timing/
             !ai/build/**/*.pcm
           if-no-files-found: ignore

@@ -12,8 +12,10 @@ import io.github.alalkipgen.autoflow.ai.readback.ReadBackReader
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.core.audio.AudioCheck
 import io.github.alalkipgen.autoflow.core.audio.AudioMetrics
+import io.github.alalkipgen.autoflow.core.config.SpeechConfig
 import io.github.alalkipgen.autoflow.core.quality.ReadBackCompare
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
+import io.github.alalkipgen.autoflow.core.text.NumberSpeech
 import io.github.alalkipgen.autoflow.media.audio.AudioMeasure
 import io.github.alalkipgen.autoflow.media.render.Atempo
 import io.ktor.client.HttpClient
@@ -45,6 +47,7 @@ class VoiceBenchLiveTest {
             println("VoiceBenchLiveTest skipped (run with -PliveAi=true and GEMINI_API_KEY)")
             return
         }
+        if (!part("voices")) { println("Voice Bench: the voices part was not picked (AUTOFLOW_BENCH_PART)"); return }
         val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
         val sentences = File("../docs/perf/voice-bench/sentences.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         val out = File("build/voice-bench").apply { deleteRecursively(); mkdirs() }
@@ -114,6 +117,71 @@ class VoiceBenchLiveTest {
         println(File(out, "voice-bench.md").readText())
         assertTrue(bench.any { it.cer != null }, "nothing was read back: " + notes.joinToString(" "))
     }
+
+    /**
+     * The P11-5 numbers default gate (§6.2): [voice] speaks each line of `numbers.my.txt` with digits as written and
+     * with numbers as words; every take gets AudioCheck and a read-back; [NumbersGate] scores the number spans. The
+     * voice is AUTOFLOW_BENCH_NUMBERS_VOICE (the bench's default voice), else today's [CURRENT_VOICE]. Output:
+     * `ai/build/voice-bench-numbers/numbers-gate.md`. Ten short takes and one read-back request — far below the cap.
+     */
+    @Test
+    fun numbersGate() {
+        val key = System.getenv("GEMINI_API_KEY")
+        if (System.getProperty("autoflow.liveAi") != "true" || key.isNullOrBlank()) {
+            println("VoiceBenchLiveTest skipped (run with -PliveAi=true and GEMINI_API_KEY)")
+            return
+        }
+        if (!part("numbers")) { println("Voice Bench: the numbers part was not picked (AUTOFLOW_BENCH_PART)"); return }
+        val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
+        val numbers = NumberSpeech(SpeechConfig.parse(File("../config/speech.json").readText()).numbers)
+        val lines = File("../docs/perf/voice-bench/numbers.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+        val out = File("build/voice-bench-numbers").apply { deleteRecursively(); mkdirs() }
+        val voice = System.getenv("AUTOFLOW_BENCH_NUMBERS_VOICE")?.trim()?.takeIf { it.isNotEmpty() } ?: CURRENT_VOICE
+        val edgeId = config.tts.edge.voicesFor("my").firstOrNull { it.name == voice }?.id
+        val notes = mutableListOf<String>()
+        val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
+        val edgeSocket = KtorEdgeSocket()
+        val gemini = GeminiTtsProvider(http, { key }, config.tts.candidates)
+        val edge = EdgeTtsProvider(config.tts.edge, edgeSocket, BenchIo::mp3ToWav)
+        val reader = ReadBackReader(GeminiTranscribeProvider(http, { key }, config.text.candidates))
+        val pacer = RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 4)
+        val files = mutableMapOf<Pair<Int, NumbersGate.Variant>, File>()
+        val heard = mutableMapOf<Pair<Int, NumbersGate.Variant>, String>()
+        val findings = mutableMapOf<Pair<Int, NumbersGate.Variant>, List<String>>()
+        runBlocking(Dispatchers.IO) {
+            for ((i, line) in lines.withIndex()) for (v in NumbersGate.Variant.entries) {
+                val text = NumbersGate.text(line, v, numbers)
+                if (edgeId == null) pacer.pace()
+                val r = if (edgeId == null) gemini.speak(text, VoiceRef(voice), "my") else edge.speak(text, VoiceRef(edgeId), "my")
+                if (r !is AiResult.Ok) { notes += "line ${i + 1} ${v.name.lowercase()}: no take ($r)."; continue }
+                files[i + 1 to v] = File(out, "${i + 1}-${v.name.lowercase()}.wav").apply { writeBytes(r.value) }
+            }
+            val measure = AudioMeasure(BenchIo.tools, BenchIo.ffmpeg, BenchIo.fs)
+            val metrics = files.mapValues { (k, f) ->
+                val m = measure.measure(f.path, out.path, 120_000, syllables = AudioCheck.syllables(NumbersGate.text(lines[k.first - 1], k.second, numbers)))
+                (m as? AudioMeasure.Result.Measured)?.metrics ?: null.also { notes += "${f.name}: not measured ($m)." }
+            }
+            val median = AudioCheck.median(metrics.values.mapNotNull { it?.lufs })
+            metrics.forEach { (k, m) -> findings[k] = m?.let { AudioCheck.findings(it, medianLufs = median).map { f -> f.kind.name } } ?: listOf("NOT_MEASURED") }
+            val keys = files.keys.toList()
+            for (batch in keys.chunked(ReadBackReader.DEFAULT_CLIPS_PER_REQUEST)) {
+                pacer.pace()
+                val r = reader.read(batch.mapIndexed { k, key -> ReadClip(k + 1, files.getValue(key).readBytes()) })
+                if (r !is AiResult.Ok) { notes += "Read-back failed ($r)."; continue }
+                batch.forEachIndexed { k, key -> r.value.texts[k + 1]?.let { heard[key] = it } }
+                r.value.usage?.let { notes += "Read-back tokens: ${(it.promptTokens ?: 0) + (it.outputTokens ?: 0) + (it.thoughtTokens ?: 0)}." }
+            }
+        }
+        http.close(); edgeSocket.close()
+        val takes = files.keys.map { k -> GateTake(k.first, k.second, heard[k], findings[k].orEmpty()) }
+        val decision = NumbersGate.decide(lines, takes, numbers)
+        File(out, "numbers-gate.md").writeText(NumbersGate.markdown(lines, takes, decision, voice, LocalDate.now().toString(), notes, numbers))
+        println(File(out, "numbers-gate.md").readText())
+        assertTrue(heard.isNotEmpty(), "nothing was read back: " + notes.joinToString(" "))
+    }
+
+    /** AUTOFLOW_BENCH_PART: `all` (default), `voices` (the §6.6 bench) or `numbers` (the P11-5 gate). */
+    private fun part(name: String) = (System.getenv("AUTOFLOW_BENCH_PART")?.trim()?.ifEmpty { null } ?: "all").let { it == "all" || it == name }
 
     companion object {
         /** The Gemini voices the app offers (`RecapModel.TTS_VOICES`, same order). */
