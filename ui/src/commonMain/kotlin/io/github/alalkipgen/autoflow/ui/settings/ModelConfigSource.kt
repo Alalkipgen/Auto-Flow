@@ -14,6 +14,9 @@ fun interface BundledConfig {
     /** Returns the text of the bundled `config/tools.json` (D-84), or null if the file is not present. */
     fun toolsJson(): String? = null
 
+    /** Text of another bundled `config/<name>` (e.g. `audio-check.json`, P11-2b), or null if the app does not ship it. */
+    fun configJson(name: String): String? = null
+
     /** Bytes of a built-in font from `fonts/` ([BuiltInFonts.FILES]), or null when the app does not ship it. */
     fun bundledFont(name: String): ByteArray? = null
 }

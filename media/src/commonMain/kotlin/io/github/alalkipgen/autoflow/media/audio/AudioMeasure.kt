@@ -38,6 +38,7 @@ class AudioMeasure(private val tools: ToolRunner, private val ffmpeg: String, pr
             failure(decode, "reading the samples")?.let { return it }
             scanner.feed(fs.read(scratch))
         }
+        fs.writeDurably(scratch, ByteArray(0)) // the scratch stays, empty: FileSystem has no delete
         return Result.Measured(metrics(text, scanner, config, syllables, slotSec))
     }
 

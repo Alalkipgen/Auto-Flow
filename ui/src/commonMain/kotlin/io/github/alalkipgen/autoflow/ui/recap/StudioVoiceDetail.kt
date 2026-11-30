@@ -69,13 +69,17 @@ internal fun StudioVoiceDetail(model: RecapModel, state: RecapUiState, row: Voic
     SectionCard(tr(UiText.V3_FIX_TIMING), initiallyExpanded = showFit || row.status == StudioStatus.TIMING, tile = RecapTiles.FixTiming) {
         SmartFitChoices(model, recap, row.block.id, row.fit, !state.busy && state.recording == null, showOverrunHint = false, glass = true)
     }
-    StudioTakeHistory(model, state, row.block)
+    StudioTakeHistory(model, state, row.block, overSec = row.fit.takeIf { it.status == FitStatus.RUNS_ON }?.let { it.overMs / 1000.0 })
     state.script?.let { VoiceBlockCard(model, state, recap, it, row.index, {}, showBack = false, showScript = false, studio = true) }
 }
 
 @Composable
-private fun StudioTakeHistory(model: RecapModel, state: RecapUiState, block: RecapBlock) {
+private fun StudioTakeHistory(model: RecapModel, state: RecapUiState, block: RecapBlock, overSec: Double? = null) {
     val open by model.previewSource.projects.collectAsState()
+    // P11-2b: every selected take of the project is checked in the background, for the median take (QUIETER / LOUDER).
+    val checks = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
+    val chosen = remember(state.recap) { state.recap?.let { r -> r.takes.map { it.block }.distinct().mapNotNull { r.takeFor(it)?.audio } }.orEmpty() }
+    LaunchedEffect(checks, state.projectDir, chosen) { state.projectDir?.let { dir -> checks?.requestArtifacts(dir, chosen) } }
     val captured = open // Capture the immutable value during composition, not a live State delegate after IO starts.
     val density = LocalDensity.current
     var loadedHeight by remember(state.projectDir, block.id) { mutableStateOf(0.dp) }
@@ -119,6 +123,12 @@ private fun StudioTakeHistory(model: RecapModel, state: RecapUiState, block: Rec
                                     AfText(tr(UiText.V3_SELECTED), Modifier.semantics { selected = true }, color = GlassColors.RecapLavender, bold = true)
                                 }
                             }
+                            io.github.alalkipgen.autoflow.ui.quality.AudioCheckPill(state.projectDir, entry.take.audio.value, entry.file,
+                                "voice-take-audio-${entry.number}", findings = { c, m ->
+                                    val spoken = if (SpokenText.isStale(entry.take, block, state.lexicon)) null else SpokenText.of(block, state.lexicon)
+                                    c.findings(m, spoken, state.projectDir?.let { c.medianLufs(it, chosen.map { a -> a.value }) },
+                                        overSec.takeIf { entry.selected })
+                                }, extra = if (!entry.selected) null else ({ SelectedTakeWaveform(model, snapshot!!.first, entry) {} }))
                             entry.file?.let { Box(Modifier.testTag("voice-take-play-${entry.number}")) {
                                 AudioPlayButton(it, playing == entry.number, { playing = if (playing == entry.number) null else entry.number },
                                     glass = true, glassIcon = AfIcons.Fill.Play)

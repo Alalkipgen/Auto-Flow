@@ -383,6 +383,7 @@ private fun LastRenderStatus(last: LastRender, model: ExportModel, glass: Boolea
         GlassFact(AfIcons.Fill.CheckCircle, done, colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green, textModifier = Modifier.testTag("export-last"))
         MonoFact(AfIcons.Regular.FileVideo, "exports/${r.output}")
         r.loudness?.let { AfText(loudnessLine(it, LocalUiLanguage.current), Modifier.testTag("export-last-loudness"), muted = true, type = AfType.Caption) }
+        io.github.alalkipgen.autoflow.ui.quality.MixCheck(last.projectDir, last.output, "${r.durationMs}|${r.wallMs}", r.loudness?.targetLufs, "export-last-audio")
         WrapRow {
             GlassButton(tr(UiText.OPEN), { model.openLast(last) }, icon = AfIcons.Regular.ArrowSquareOut, small = true)
             GlassButton(tr(UiText.SHARE), { model.shareLast(last) }, icon = AfIcons.Regular.Share, small = true)
@@ -392,6 +393,7 @@ private fun LastRenderStatus(last: LastRender, model: ExportModel, glass: Boolea
     AfText(done, Modifier.testTag("export-last"), color = AutoFlowColors.Green)
     AfText("exports/${r.output}", muted = true, mono = true)
     r.loudness?.let { AfText(loudnessLine(it, LocalUiLanguage.current), Modifier.testTag("export-last-loudness"), muted = true, size = 11.sp) }
+    io.github.alalkipgen.autoflow.ui.quality.MixCheck(last.projectDir, last.output, "${r.durationMs}|${r.wallMs}", r.loudness?.targetLufs, "export-last-audio")
     WrapRow {
         AfButton(tr(UiText.OPEN), { model.openLast(last) })
         AfButton(tr(UiText.SHARE), { model.shareLast(last) })

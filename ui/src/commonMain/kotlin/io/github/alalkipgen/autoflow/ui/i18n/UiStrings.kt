@@ -1819,6 +1819,25 @@ enum class UiText(val en: String, val my: String?) {
     LEX_INSIDE("Also inside words", "စကားလုံးအတွင်းမှာပါ အစားထိုး"),
     LEX_CHANGED("Matches changed", "အစားထိုးတဲ့နေရာ ပြောင်းသွားတယ်"),
     LEX_KEEP("Keep whole words", "စကားလုံးအပြည့်ကိုပဲ အစားထိုး"),
+    // P11-2b AudioCheck (next-level Appendix A; PEAK / LEAD / TAIL / mix / rows are new, same voice).
+    AUDIO_CHECK("Audio check", "အသံစစ်ချက်"),
+    AUDIO_OK("Audio looks fine", "အသံ အဆင်ပြေတယ်"),
+    AUDIO_QUIETER("Quieter than the other takes", "တခြား take တွေထက် တိုးတယ်"),
+    AUDIO_LOUDER("Louder than the other takes", "တခြား take တွေထက် ကျယ်တယ်"),
+    AUDIO_CLIP("Distorted (clipping)", "အသံကွဲနေတယ်"),
+    AUDIO_PAUSE("Long pause inside ({s} s)", "ကြားမှာ ရပ်တာ ကြာတယ် ({s} စက္ကန့်)"),
+    AUDIO_CUT("The end may be cut off", "အဆုံးပိုင်း ပြတ်နေနိုင်တယ်"),
+    AUDIO_FAST("Very fast ({r} syllables/s)", "မြန်လွန်းတယ် (တစ်စက္ကန့် {r} လုံး)"),
+    AUDIO_SLOW("Very slow", "နှေးလွန်းတယ်"),
+    AUDIO_NOFIT("{s} s longer than its clip", "clip ထက် {s} စက္ကန့် ပိုရှည်တယ်"),
+    AUDIO_PEAK("Peak too high ({db} dBTP)", "အသံအမြင့်ဆုံးနေရာ ကျယ်လွန်းတယ် ({db} dBTP)"),
+    AUDIO_LEAD("Long silence at the start ({s} s)", "အစမှာ တိတ်နေတာ ကြာတယ် ({s} စက္ကန့်)"),
+    AUDIO_TAIL("Long silence at the end ({s} s)", "အဆုံးမှာ တိတ်နေတာ ကြာတယ် ({s} စက္ကန့်)"),
+    AUDIO_MIX_QUIETER("Quieter than the export target", "ထုတ်ရမယ့် အသံပမာဏထက် တိုးတယ်"),
+    AUDIO_MIX_LOUDER("Louder than the export target", "ထုတ်ရမယ့် အသံပမာဏထက် ကျယ်တယ်"),
+    AUDIO_LOUDNESS("Loudness", "အသံကျယ်မှု"),
+    AUDIO_PEAK_LEVEL("Peak", "အမြင့်ဆုံး အသံ"),
+    AUDIO_SECONDS("{s} s", "{s} စက္ကန့်"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }
