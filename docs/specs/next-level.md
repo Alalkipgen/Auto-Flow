@@ -12,10 +12,10 @@ The authoritative decision text is [D-136 and D-137](../DECISIONS.md): audio is 
 
 | # | Measure | How it is measured (no listening) | First target |
 |---|---|---|---|
-| M1 | Less fixing | lint findings per 100 lines on the prompt eval set; optional blind A/B reading by the owner | −50 % vs prompt v1; no new error types |
+| M1 | Less fixing | lint findings per 100 lines on the prompt eval set; meaning-drift audit; the owner's blind A/B reading (needed only to make `prompts.v2` the default, P11-8b) | −50 % vs prompt v1; no new error types; the owner prefers v2 or rates it equal |
 | M2 | Correct speech | read-back CER; digits / Latin letters left in the effective speech text | ≤ the voice's 1.00× baseline + 2 points; none left when the switches are on |
 | M3 | Fewer restarts | kill / restart tests at each job stage (AI part, TTS line, upload, render) | no finished part redone, no data lost |
-| M4 | Predictable cost | estimate range vs real `usageMetadata` | inside the range in ≥ 90 % of runs; budget never passed |
+| M4 | Predictable cost | estimate range vs real `usageMetadata` | inside the range in ≥ 90 % of runs; nothing sent once the budget would be passed (crash limit: §6.10) |
 | M5 | Clean audio | AudioCheck on reference renders | true peak ≤ −1.5 dBTP; loudness ± 1 LU of target; no long gaps or cut-offs; dub coverage 100 % |
 | M6 | Parity | per-platform tests + layout matrix | every card has Linux, Windows and Android evidence |
 
@@ -49,7 +49,7 @@ Never taken: key rotation, consumer-AI WebView automation, unofficial TikTok / Y
 - **R5 Warn → Preview → Apply.** Automatic text changes are suggestions with a before / after preview; nothing is applied silently; AI fixes only flagged lines, with approval. Lint never blocks a workflow.
 - **R6 Original text is never overwritten.** Display text (`text`, `textMy`) stays; speech goes through the effective speech text (`speakMy` / `spokenMy` → Lexicon → numbers) and its hash; user overrides win; captions keep digits.
 - **R7 Confirmed vs suggested.** AI-made names, spellings, speakers, genders and cast facts stay `suggested` until the user confirms; only confirmed facts are sent as locked context; memory is project-scoped.
-- **R8 AI hygiene.** Calls only via `:ai` with a Fake provider; JSON validated in code, repair only invalid IDs (≤ 2 rounds), the rest shown to the user (§6.7); prompts versioned in `docs/prompts/` with golden tests; live runs only via `-PliveAi` / `live-ai.yml`; cost as a range + approval before paid or large requests; budget never passed (§6.10); model names, limits and prices only in `config/models.json`.
+- **R8 AI hygiene.** Calls only via `:ai` with a Fake provider; JSON validated in code, repair only invalid IDs (≤ 2 rounds), the rest shown to the user (§6.7); prompts versioned in `docs/prompts/` with golden tests; live runs only via `-PliveAi` / `live-ai.yml`; cost as a range + approval before paid or large requests; nothing sent once the budget would be passed (§6.10); model names, limits and prices only in `config/models.json`.
 - **R9 Reuse first — these exist; extend, do not rebuild:**
   - speech text: `core/recap/Lexicon.kt` (effective text, spoken hash, stale takes), `core/dubbing/DubRules.kt` (`spokenMy`)
   - script validation, parts, resume: `ai/recap/RecapScriptGenerator.kt` (D-133, D-135)
@@ -77,16 +77,17 @@ Fixes the confirmed audit finding: entry `Ann → အန်` turns `Anna met Ann
 - **Latin entry** (`written` contains A–Z, a–z or 0–9): the character before and the character after the match must not be a Latin letter or digit. `Ann` matches in `Ann.` and `Ann's`, never in `Anna`. Case handling stays exactly as today.
 - **Myanmar entry:** the match must start and end on a syllable boundary from `BurmeseSyllables` — never inside a syllable. Burmese has no spaces; syllable boundaries are the safe form of "whole word".
 - **Mixed entry:** the Latin rule on a Latin edge, the syllable rule on a Myanmar edge.
-- Optional entry field `inside: Boolean = false` (no migration); `true` = the old anywhere-match for that entry only. Library → Pronunciation shows it as the switch "Also inside words".
-- The change flows through the existing spoken hash: affected takes show stale; nothing is re-voiced silently.
-- Tests: `Ann` / `Anna` / `Ann's` / `Ann.`; Myanmar punctuation `၊ ။`; syllable boundaries; longest match; non-recursion; `inside = true`; every existing `LexiconTest` case kept or rewritten with a one-line reason.
+- Optional entry field `inside: Boolean? = null` (no migration). `true` = the old anywhere-match for that entry only; `false` = the boundary rules above; `null` = an entry saved before P11-1 and not yet reviewed, matched like `false`. New or edited entries are saved with `true` or `false`. Library → Pronunciation shows the field as the switch "Also inside words".
+- Never silent: the boundary rules fix older entries too, so an entry with `inside = null` whose matches in the open project differ from the old anywhere-match (computed at read time, not stored) shows a "Matches changed" mark beside its switch, with Keep whole words (saves `false`); turning the switch on saves `true`. Either choice removes the mark.
+- The change flows through the existing spoken hash: affected takes show ⚠ Stale ("Lexicon changed", as in studio-v2); nothing is re-voiced automatically.
+- Tests: `Ann` / `Anna` / `Ann's` / `Ann.`; Myanmar punctuation `၊ ။`; syllable boundaries; longest match; non-recursion; `inside = true`; `inside = null` matches like `false` and is marked only when its matches differ; every existing `LexiconTest` case kept or rewritten with a one-line reason.
 
 ### 6.2 Speech numbers (P11-5)
 
 - `core/text/MyNumberWords` (pure Kotlin): integers 0 … 9,999,999. Digits သုည တစ် နှစ် သုံး လေး ငါး ခြောက် ခုနစ် ရှစ် ကိုး; places ဆယ် ရာ ထောင် သောင်း သိန်း သန်း; ဆယ် / ရာ / ထောင် take the creaky tone (ဆယ့် / ရာ့ / ထောင့်) when more digits follow; 10–19 are read without a leading တစ်. Decimal = ဒသမ, then the digits one by one. Myanmar digits ၀–၉ count as digits.
 - `NumberSpeech` classifies every number token:
   - **SAFE** → converted in the speech text: plain integers (`,` separators allowed), decimals, `%`, a number followed by a unit or counter word from `config/speech.json` (ကျပ်, ခုနှစ်, နှစ်, ရက်, လ, ယောက်, ခု, မိနစ်, စက္ကန့်, နာရီ …), currency symbols mapped in the same file ($ → ဒေါ်လာ).
-  - **AMBIGUOUS** → suggestion chip only: `1/2`, `2-1`, `10:30`, ranges like `5-10`, numbers ≥ 10,000,000, a leading `0`.
+  - **AMBIGUOUS** → suggestion chip only: `1/2`, `2-1`, `10:30`, ranges like `5-10`, numbers ≥ 10,000,000, a leading `0`, and dates — `30/11/2026`, `2026-11-30`, `30.11.2026` (a valid day and month with a four-digit year; matched before the SKIP version rule, so a dotted date is not skipped). A year followed by ခုနှစ် stays SAFE.
   - **SKIP** → never touched: URLs, e-mails, `#tags`, `@names`, versions with two or more dots, IDs mixing letters and digits (`A12`, `X-2000`), phone numbers (≥ 7 digits starting with `0`, `+` or `09`).
 - Fixtures: tests read `core/src/commonTest/resources/numbers/my-words.tsv`; the owner may correct any row.
 
@@ -104,6 +105,7 @@ Fixes the confirmed audit finding: entry `Ann → အန်` turns `Anna met Ann
 | ၅၀၀ ကျပ် | ငါးရာကျပ် |
 | v3.5.1 · 09-123456789 · A12 | unchanged (SKIP) |
 | 1/2 · 10:30 · 2-1 | unchanged + suggestion (AMBIGUOUS) |
+| 30/11/2026 · 2026-11-30 · 30.11.2026 | unchanged + suggestion (AMBIGUOUS, date) |
 
 - Effective speech text order: user override (`speakMy` / `spokenMy`) wins → Lexicon → numbers → hash. Lexicon runs first so entries containing digits (e.g. `COVID-19`) win.
 - Captions, subtitles, history and saved scripts keep the digits.
@@ -207,7 +209,8 @@ A speaker → listener pair keeps one register through the project unless the us
 
 - `CostEstimate` = tokens low–high, requests, upload bytes, time — from `config/models.json` (tokens per frame for the chosen media resolution, audio tokens per second, fps), shown as a range (× 0.8 … × 1.3), never as one exact price.
 - When the provider can count tokens before sending, use it to narrow the range. Record the real `usageMetadata` per run; keep a calibration table in `docs/perf/`.
-- Settings → AI: an optional budget per run (off by default) and a confirm above `ai.confirmTokensPerRun` (default 300 k). A run that would pass the budget stops before sending and asks.
+- Settings → AI: an optional budget per run (off by default) and a confirm above `ai.confirmTokensPerRun` (default 300 k). Before each request, the high end of its estimate plus the usage recorded so far is checked; a run that would pass the budget stops before sending and asks.
+- Limit: the budget cannot promise exactly-once billing. If the app dies after the provider accepted a request but before the answer was saved, the resumed job sends it again and both may be billed (the provider promises no idempotency; PHONE-QA). Docs and UI never claim more.
 - Study example (estimate only): 10 min at 1 fps ≈ 57 k tokens.
 
 ---
@@ -222,7 +225,7 @@ A speaker → listener pair keeps one register through the project unless the us
 - c: Reconcile without deleting history. 5C: Edge voices → done (D-86 / D-90); speaker-split dubbing → Phase 12; whole-movie transcription → cross-check D-80 (mark done only if Recap uses that path, else keep open with a note); voice clone, vocal separation, smart reframe, auto caption placement, word karaoke → Phase 14. S5 / S7 / S8 / S9 → "listening parts replaced by P11-4 (D-136)". PHONE-QA rows 6, 7 and 9: audio parts → AudioCheck / bench evidence; visual parts stay. Old CI-failure notes → "history, not a current blocker". ARCHITECTURE: Android renders too; persistent batch jobs (`AiJobStore`, WorkManager).
 - Done when: no code changes, links resolve, `./gradlew check` green.
 
-**P11-1 `lexicon-match`** — §6.1 in `core/recap/Lexicon.kt`; optional `inside` field; Library → Pronunciation switch "Also inside words" (`GlassSwitchRow`). Tests: the §6.1 list + stale takes (changed effective text → stale, unchanged → reused). DECISIONS line (next free D).
+**P11-1 `lexicon-match`** — §6.1 in `core/recap/Lexicon.kt`; optional `inside` field (`null` for older entries); Library → Pronunciation switch "Also inside words" (`GlassSwitchRow`) and the "Matches changed" mark with Keep whole words. Tests: the §6.1 list + stale takes (changed effective text → stale, unchanged → reused) + the mark (only on `null` entries whose matches differ; gone after either choice). Point the Lexicon line of `studio-v2.md` to the §6.1 rules. DECISIONS line (next free D).
 
 **P11-2 `audio-check` (a/b)** — the QA backbone that replaces listening.
 - a (`:core` + `:media`): §6.4 metrics, parsers, `config/audio-check.json`. Desktop tests on ffmpeg-generated synthetic audio (tone bursts with gaps, a clipped square wave, a −35 LUFS take, a signal cut mid-burst); Android command-graph tests (as D-135 did).
@@ -240,7 +243,8 @@ A speaker → listener pair keeps one register through the project unless the us
 
 **P11-5 `speech-numbers` (a/b)** — §6.2.
 - a: `MyNumberWords` + `NumberSpeech` + the fixture file; pure tests only.
-- b: plug into the effective speech text for Recap (`speakMy`), Dubbing (`spokenMy`) and Voice & Audio TTS; project switch "Read numbers as words" (new projects on, existing projects off — Q-55); AMBIGUOUS → L7 chips with Preview → Apply. Tests: hashes and stale takes, queued and resumed TTS jobs, user override wins, captions unchanged, Android + desktop.
+- b: plug into the effective speech text for Recap (`speakMy`), Dubbing (`spokenMy`) and Voice & Audio TTS; project switch "Read numbers as words", off by default (opt-in — Q-55); AMBIGUOUS → L7 chips with Preview → Apply. Tests: hashes and stale takes, queued and resumed TTS jobs, user override wins, captions unchanged, Android + desktop.
+- Default gate (after b): a Voice Bench run (§6.6) speaks `docs/perf/voice-bench/numbers.my.txt` (written by us: a year, money, a percentage, a decimal, a large number) twice — digits as written, and converted to words — and compares read-back errors on the number spans. New projects get the switch on by default only if the converted text has fewer number errors and no new AudioCheck findings with the default voice; DECISIONS line with the table. Existing projects are never switched on automatically.
 
 **P11-6 `burmese-lint` (a/b)** — §6.3.
 - a: `BurmeseLint` + `config/lint.json` + tests (each rule: hit, miss, edge).
@@ -250,7 +254,8 @@ A speaker → listener pair keeps one register through the project unless the us
 
 **P11-8 `prompt-v2` (a/b/c)**
 - a: a rule pack in our own words for Recap script, Dubbing translation and Subtitles translation; versioned `docs/prompts/*-v2.md`; golden tests; flag `prompts.v2` = off. Rules: one register per project (spoken or written); reported speech ("X က … လို့ ပြောတယ်"); no talk about the video; varied sentence endings; no Latin letters in speech (names via Lexicon / CharacterBible); nothing that is not in the source; one idea per sentence and ≤ `lint.maxSyllablesPerSecond` × slot; beats linked with connectors (ပြီးတော့ / ဒါပေမဲ့ / အဲဒီနောက် / ဒါကြောင့်); numbers stay digits (code converts them for speech).
-- b: `PromptEvalLiveTest` (suite = prompt-eval) on five eval transcripts (text fixtures written by us or public domain; no media) → v1 vs v2 outputs, lint counts, ID / name / number preservation, length vs target → `docs/perf/prompt-v2-eval.md` + a blind A/B reading sheet for the owner (optional, reading only). Turn `prompts.v2` on when lint findings fall ≥ 50 % with zero ID / name / number regressions.
+- b: `PromptEvalLiveTest` (suite = prompt-eval) on five eval transcripts (text fixtures written by us or public domain; no media) → v1 vs v2 outputs, lint counts, ID / name / number preservation, length vs target and a meaning-drift audit (one extra request per output listing facts added, dropped or changed against the source; JSON validated in code) → `docs/perf/prompt-v2-eval.md` + a blind A/B reading sheet for the owner (about 10 paired excerpts in random order; per pair A / B / same, plus a "meaning wrong" mark; reading only, 10–15 min).
+- Gate: lint findings fall ≥ 50 % with zero ID / name / number regressions and no more meaning-drift findings than v1 — required but not enough, because the v2 rules tell the model to avoid what lint counts. `prompts.v2` becomes the default only after the owner's reading prefers v2 or rates it equal, with no more "meaning wrong" marks than v1. Until then v1 stays the default and v2 is opt-in (Self-test → Preview features). The reading never blocks other cards (D-85).
 - c `script-presets`: prompt modules Category (Movie / Series, Anime, Documentary, Science / History, DIY / Cooking, Mystery) × Tone (Casual, Documentary, Dramatic hook) × Telling (To the point, Medium, Condensed) in the ✨ Write script options (`GlassSegmented` + `GlassFilterChip`); length stays the existing picker (D-129).
 
 ### M3 Robustness
@@ -265,7 +270,7 @@ A speaker → listener pair keeps one register through the project unless the us
 
 **P11-13 `timing-by-eye` (optional)** — a waveform with speech / silence bars and line markers in MV lyric timing and the Subtitles line editor, from AudioCheck silence data and the existing waveform code, so timing can be checked by eye on phone and desktop.
 
-**Phase 11 exit:** every card IMPLEMENTED + AUTOMATION_VERIFIED; the bench has run once and its numbers are in config; `quality.lint` and `quality.audioCheck` on; `prompts.v2` on only if its gate passed.
+**Phase 11 exit:** every card IMPLEMENTED + AUTOMATION_VERIFIED; the bench has run once and its numbers are in config; `quality.lint` and `quality.audioCheck` on; `prompts.v2` the default only if its P11-8b gate passed, including the owner's reading; otherwise opt-in.
 
 ---
 
@@ -366,8 +371,8 @@ CI:       6/6 green (run link)
 
 ## 13. Defaults the agents may use (PLAN Open Questions Q-55…Q-60; none blocks)
 
-- **Q-55** Numbers as words: on for new projects (SAFE only); off for existing projects until the owner switches it on.
-- **Q-56** Lexicon: boundary matching for every entry; the per-entry "Also inside words" switch for exceptions; affected takes show stale.
+- **Q-55** Numbers as words: off by default (opt-in per project; SAFE only). New projects get it on by default only after the P11-5 gate passes (DECISIONS line); existing projects are never switched on automatically.
+- **Q-56** Lexicon: boundary matching for every entry, older ones too; an older entry whose matches change shows "Matches changed" until the user keeps whole words or turns on "Also inside words"; affected takes show stale; nothing is re-voiced automatically.
 - **Q-57** Confirm above 300 k tokens per run; no budget cap until the owner sets one.
 - **Q-58** Speaker truth for P12-0: subtitles that name speakers, else labels the owner adds by watching.
 - **Q-59** Read-back thresholds 10 % / 25 % CER until the bench calibrates them per voice.
@@ -406,6 +411,8 @@ CI:       6/6 green (run link)
 | `suggested` | Suggested | အကြံပြုထား |
 | `confirmed` | Confirmed | အတည်ပြုပြီး |
 | `lex_inside` | Also inside words | စကားလုံးအတွင်းမှာပါ အစားထိုး |
+| `lex_changed` | Matches changed | အစားထိုးတဲ့နေရာ ပြောင်းသွားတယ် |
+| `lex_keep` | Keep whole words | စကားလုံးအပြည့်ကိုပဲ အစားထိုး |
 | `speaker` | Speaker | ပြောသူ |
 | `speakers_find` | ✨ Find speakers | ✨ ပြောသူ ခွဲရှာ |
 | `watch_mode` | Watch the video (AI sees the picture) | ဗီဒီယိုကို AI ကြည့်ခိုင်းမယ် (ပုံရိပ်ပါ) |

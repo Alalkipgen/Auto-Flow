@@ -382,10 +382,10 @@ The full plan and shared contracts are in [next-level spec](specs/next-level.md)
 - [ ] P11-4 `voice-bench` (a/b) — speech, speed and lyric timing (§6.6).
 
 **M2 Burmese speech and text**
-- [ ] P11-5 `speech-numbers` (a/b) — safe number speech (§6.2).
+- [ ] P11-5 `speech-numbers` (a/b) — safe number speech, opt-in until its bench gate passes (§6.2, §7).
 - [ ] P11-6 `burmese-lint` (a/b) — warnings and suggested fixes (§6.3).
 - [ ] P11-7 `lexicon-suggest` — confirmed pronunciation suggestions (§7).
-- [ ] P11-8 `prompt-v2` (a/b/c) — rule pack, evaluation and presets (§7).
+- [ ] P11-8 `prompt-v2` (a/b/c) — rule pack, evaluation and presets; v2 becomes the default only after the owner's blind reading (§7).
 
 **M3 Robustness**
 - [ ] P11-9 `adaptive-silence` — opt-in adaptive floor (§7).
@@ -440,8 +440,8 @@ The full plan and shared contracts are in [next-level spec](specs/next-level.md)
 - Q-54 Phase 10 (P10-2) field for the second human-facing scene: the `En` suffix is reserved for model-facing text (AGENTS.md §1). Default **`sceneMy` = the scene in the project's scene language (any language, like `lyricsMy` after P10-1), a new `sceneAltMy` = the other language when Both** — no rename, no migration.
 
 **Phases 11–14 defaults (2026-11-30; spec §13; none blocks)**
-- Q-55 Numbers as words: on for new projects (SAFE numbers only); existing projects off until the owner switches it on.
-- Q-56 Lexicon: boundary matching for every entry, with a per-entry “Also inside words” switch; affected takes show stale.
+- Q-55 Numbers as words: off by default (opt-in per project; SAFE numbers only); new projects get it on by default only after the P11-5 bench gate passes (DECISIONS line); existing projects are never switched on automatically.
+- Q-56 Lexicon: boundary matching for every entry, older ones too; an older entry whose matches change shows “Matches changed” until the user keeps whole words or turns on “Also inside words”; affected takes show stale; nothing is re-voiced automatically.
 - Q-57 Confirm above 300k tokens per run; no budget cap until the owner sets one.
 - Q-58 P12-0 speaker truth: subtitles that name speakers, else labels the owner adds by watching.
 - Q-59 Read-back thresholds 10% / 25% CER until the bench calibrates them per voice.
@@ -702,7 +702,7 @@ The full plan and shared contracts are in [next-level spec](specs/next-level.md)
 - 2026-11-29 Dubbing (D-111): Export's **Video size** — Original / 1080p / 720p by the short side (never larger than the video), saved in the project; the finished picture is scaled last so the boxes, watermark and subtitles keep their place.
 - 2026-11-29 Phase 10 plan (Music Video: lyrics-first storyboard, manual path, scene language incl. Both, caption fit 1 / 2 lines × Short / Long, lyric-change update, Style & Preview) added as docs (P10-0); Q-54.
 - 2026-11-30 Voice & Audio (D-125): saved `.m4a` files are sound files (`M4A ` brand, not a video's `isom`), so phones no longer list them as videos and the song picker takes them; Save to Music keeps `.wav` (`audio/x-wav`, the phone's own type); one media type table in `:core`; the Android picker works without a file name, explains a wrong type and offers audio and video for Clean up sound.
-- 2026-11-30 Phases 11–14 plan added as docs (P11-0); D-136, D-137, Q-55…Q-60; older items reconciled.
+- 2026-11-30 Phases 11–14 plan added as docs (P11-0); D-136, D-137, Q-55…Q-60; older items reconciled; aligned with the readiness audit (Lexicon change shown, numbers opt-in until measured, prompt v2 default after the owner's reading, budget limit, dates).
 
 
 ### Selected-take waveform — separate task 5 (in progress; stacked after PR196)

@@ -178,7 +178,7 @@ Execution (audit F11, the same on both platforms):
 - Apply = copy each file into the project (`im`, `au`, new kind `ft` font; project-format.md) + the values into
   `project.json`. Projects never reference library paths.
 - Lexicon: whole-word replacements, longest `written` first; an edit changes `spokenHash` → takes ⚠ Stale
-  ("Lexicon changed").
+  ("Lexicon changed"). 2026-11-30 (P11-0): the exact matching rules — Latin and Myanmar boundaries, the per-entry "Also inside words" switch — are in [next-level §6.1](next-level.md); the code follows them from P11-1.
 
 ## 7. Source: subtitles and scene transcription (D-43, D-44)
 - Tracks: `ffprobe -v error -select_streams s -show_entries stream=index,codec_name:stream_tags=language,title -of json`.
