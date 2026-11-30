@@ -147,6 +147,13 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                             editor.nextIssue()?.let { id -> scope.launch { list.animateScrollToItem(row(cues.indexOfFirst { it.id == id })) } }
                         }
                         if (lintChecks != null) io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "subtitles-lint-only")
+                        // P11-6c: here only L2 (another script) is for the AI; a fix changes the Burmese line.
+                        lintChecks?.fixes?.let { fixes ->
+                            val asks = remember(cues, lint) { cues.withIndex().mapNotNull { (i, c) -> c.textMy?.let { io.github.alalkipgen.autoflow.ui.quality.LintFixes.ask(c.id, i + 1, lint[c.id], it) } } }
+                            io.github.alalkipgen.autoflow.ui.quality.LintFixButton(fixes, "subtitles:${s.dir}", asks, idle, "subtitles-fix-ai") { fix ->
+                                cues.firstOrNull { it.id == fix.id }?.textMy == fix.old && editor.edit { SubtitleOps.setTextMy(it, fix.id, fix.new) }.let { true }
+                            }
+                        }
                     }
                     WrapRow(spacing = 10.dp) {
                         GlassButton(My.breakSyllables(tr(UiText.SUB_CHANGE_SOURCE)), onChangeSource, Modifier.testTag("subtitles-change-source"),

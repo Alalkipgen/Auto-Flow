@@ -1870,6 +1870,17 @@ enum class UiText(val en: String, val my: String?) {
     LINT_FORMAT("Stray symbols (* # _ [ ])", "မလိုတဲ့ သင်္ကေတ (* # _ [ ]) ပါနေတယ်"),
     LINT_ONLY("Only lines with warnings", "သတိပေးချက်ပါတဲ့ စာကြောင်းများသာ"),
     FIX_PREVIEW("Preview fix", "ပြင်ပုံ ကြည့်မယ်"),
+    // P11-6c ✨ Fix flagged lines (next-level Appendix A `fix_ai`; the rest are ours).
+    FIX_AI("✨ Fix flagged lines", "✨ သတိပေးထားတဲ့ စာကြောင်းတွေ ပြင်မယ်"),
+    LINT_FIX_LINES("{n} flagged lines are sent, nothing else", "သတိပေးထားတဲ့ စာကြောင်း {n} ကြောင်းပဲ ပို့မယ်"),
+    LINT_FIX_INFO("AI suggests new text for these lines only. Nothing changes until you apply a line.",
+        "AI က ဒီစာကြောင်းတွေအတွက်ပဲ စာအသစ် အကြံပြုမယ်။ တစ်ကြောင်းချင်း ထည့်သုံး မနှိပ်မချင်း ဘာမှ မပြောင်းဘူး။"),
+    LINT_FIX_RUNNING("Fixing flagged lines…", "သတိပေးထားတဲ့ စာကြောင်းတွေ ပြင်နေတယ်…"),
+    LINT_FIX_LINE("Line {n}", "စာကြောင်း {n}"),
+    LINT_FIX_APPLIED("Applied", "ထည့်သုံးပြီး"),
+    LINT_FIX_CHANGED("The line changed since; not applied", "စာကြောင်း ပြောင်းသွားပြီမို့ မထည့်ဘူး"),
+    LINT_FIX_NOT_FIXED("{n} lines not fixed: {e}", "{n} ကြောင်း မပြင်နိုင်ဘူး: {e}"),
+    LINT_FIX_SAME("The AI kept the lines as they were.", "AI က စာကြောင်းတွေကို မူလအတိုင်း ထားခဲ့တယ်။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

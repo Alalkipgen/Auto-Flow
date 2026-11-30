@@ -19,6 +19,8 @@ data class CostRates(
     val outputTokensPerSecond: Int = 12,
     val promptTokensPerRequest: Int = 300,
     val secondsPerRequest: Int = 20,
+    /** Tokens per character of Burmese text sent or returned (P11-6c; a written hypothesis like the others). */
+    val textTokensPerChar: Double = 1.0,
     val low: Double = 0.8,
     val high: Double = 1.3,
 )
@@ -42,6 +44,16 @@ data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests:
                 uploadBytes = clips.sumOf { it.second.coerceAtLeast(0) },
                 seconds = requests.toLong() * rates.secondsPerRequest,
             )
+        }
+
+        /**
+         * A text request (P11-6c ✨ Fix flagged lines): [chars] characters sent and about as many back, plus the
+         * prompt, in one request; repairs not included.
+         */
+        fun text(chars: Int, rates: CostRates = CostRates()): CostEstimate {
+            if (chars <= 0) return CostEstimate(0, 0, 0, 0, 0)
+            val tokens = 2 * chars * rates.textTokensPerChar + rates.promptTokensPerRequest
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), 1, 0, rates.secondsPerRequest.toLong())
         }
     }
 }

@@ -256,8 +256,18 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
                 if (good) AutoFlowColors.Green else AutoFlowColors.Amber, Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp),
                 textModifier = Modifier.testTag("dub-notice"))
         }
-        if (lintChecks != null) Box(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
+        if (lintChecks != null) WrapRow(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
             io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "dub-lint-only")
+            // P11-6c: ✨ Fix flagged lines works on the spoken line (what a fix here changes), so it is checked on its own.
+            lintChecks.fixes?.let { fixes ->
+                val asks = remember(all, said, lintChecks) {
+                    val spoken = lintChecks.check(all.map { io.github.alalkipgen.autoflow.core.text.LintLine(it.id, it.spoken, said[it.id] ?: it.spoken) })
+                    all.mapNotNull { r -> io.github.alalkipgen.autoflow.ui.quality.LintFixes.ask(r.id, r.n, spoken[r.id], r.spoken) }
+                }
+                io.github.alalkipgen.autoflow.ui.quality.LintFixButton(fixes, "dub:${open?.dir}", asks, true, "dub-fix-ai") { row ->
+                    all.firstOrNull { it.id == row.id }?.spoken == row.old && model.setSpoken(row.id, row.new)
+                }
+            }
         }
         val chosen = if (!wide) null else rows.firstOrNull { it.id == selected } ?: rows.firstOrNull()
         // 🆕-6: ↑ / ↓ move through these lines (the list has no preview item on desktop); Enter focuses the chosen line's field.
