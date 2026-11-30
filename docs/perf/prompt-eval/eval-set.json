@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "note": "P11-8b prompt eval set: five short transcripts written for this test (no media, no third-party text). Each item is one Recap script request (its scenes, with the lines inside them as dialogue) and one Dubbing / Subtitles translation batch (its lines).",
+  "items": [
+    {
+      "id": "t1", "title": "The Lighthouse Keeper", "category": "Movie / Series", "style": "PLAIN", "register": "SPOKEN", "translateStyle": "spoken",
+      "summary": "On a stormy night a young keeper, Mira, keeps an old lighthouse burning so a fishing boat can find the harbour.",
+      "names": [{ "from": "Mira", "my": "မီရာ" }, { "from": "Aung", "my": "အောင်" }],
+      "scenes": [[0, 20000], [20000, 40000], [40000, 60000], [60000, 80000]],
+      "lines": [
+        { "id": "l1", "startMs": 2000, "endMs": 5000, "text": "Mira, the storm will hit before midnight." },
+        { "id": "l2", "startMs": 6000, "endMs": 9000, "text": "Then we light the lamp at 9, like every night." },
+        { "id": "l3", "startMs": 22000, "endMs": 25000, "text": "The boat is still out there. Three fishermen." },
+        { "id": "l4", "startMs": 26000, "endMs": 30000, "text": "Aung, my father said this light never goes out." },
+        { "id": "l5", "startMs": 41000, "endMs": 44000, "text": "The generator is dead. We have 20 minutes of oil." },
+        { "id": "l6", "startMs": 45000, "endMs": 48000, "text": "Use the old mirrors. Turn them by hand." },
+        { "id": "l7", "startMs": 61000, "endMs": 64000, "text": "They made it. All 3 of them." },
+        { "id": "l8", "startMs": 65000, "endMs": 68000, "text": "You kept your promise, Mira." }
+      ]
+    },
+    {
+      "id": "t2", "title": "Sky Blade", "category": "Anime", "style": "COMMENTARY", "register": "SPOKEN", "translateStyle": "spoken",
+      "summary": "Kenta, a boy with a broken sword, must pass seven sky gates before the floating city falls.",
+      "names": [{ "from": "Kenta", "my": "ကင်တာ" }, { "from": "Rui", "my": "ရူအီ" }],
+      "scenes": [[0, 18000], [18000, 36000], [36000, 54000], [54000, 72000]],
+      "lines": [
+        { "id": "l1", "startMs": 1000, "endMs": 4000, "text": "The city has floated for 100 years. Tonight it falls." },
+        { "id": "l2", "startMs": 5000, "endMs": 8000, "text": "Kenta, your sword is broken. You can't fight." },
+        { "id": "l3", "startMs": 19000, "endMs": 22000, "text": "Seven gates. I only need to open seven gates." },
+        { "id": "l4", "startMs": 23000, "endMs": 26000, "text": "Rui, hold the bridge until I come back." },
+        { "id": "l5", "startMs": 37000, "endMs": 40000, "text": "Gate 6 is open! One more!" },
+        { "id": "l6", "startMs": 41000, "endMs": 44000, "text": "The last gate takes a promise, not a sword." },
+        { "id": "l7", "startMs": 55000, "endMs": 58000, "text": "I promise to protect this city." },
+        { "id": "l8", "startMs": 59000, "endMs": 62000, "text": "Look, Rui. The city is rising again." }
+      ]
+    },
+    {
+      "id": "t3", "title": "A Year in the Hive", "category": "Documentary", "style": "PLAIN", "register": "WRITTEN", "translateStyle": "formal",
+      "summary": "A beekeeper, Dr. Hla, follows one hive through a year and explains how the bees work together.",
+      "names": [{ "from": "Dr. Hla", "my": "ဒေါက်တာလှ" }],
+      "scenes": [[0, 20000], [20000, 40000], [40000, 60000], [60000, 80000]],
+      "lines": [
+        { "id": "l1", "startMs": 1000, "endMs": 5000, "text": "One hive can hold 60,000 bees in summer." },
+        { "id": "l2", "startMs": 6000, "endMs": 10000, "text": "There is only 1 queen, and she lays up to 2,000 eggs a day." },
+        { "id": "l3", "startMs": 21000, "endMs": 25000, "text": "A worker bee lives for about 6 weeks." },
+        { "id": "l4", "startMs": 26000, "endMs": 30000, "text": "Dr. Hla says the oldest workers fly the farthest." },
+        { "id": "l5", "startMs": 41000, "endMs": 45000, "text": "They search for flowers up to 3 kilometres away." },
+        { "id": "l6", "startMs": 46000, "endMs": 50000, "text": "A dance tells the others where the flowers are." },
+        { "id": "l7", "startMs": 61000, "endMs": 65000, "text": "In winter the bees cluster to keep the queen warm." },
+        { "id": "l8", "startMs": 66000, "endMs": 70000, "text": "By spring the hive is ready to grow again." }
+      ]
+    },
+    {
+      "id": "t4", "title": "The Missing Watch", "category": "Mystery", "style": "COMMENTARY", "register": "SPOKEN", "translateStyle": "spoken",
+      "summary": "Inspector Soe finds out who took a gold watch from room 204 of an old hotel.",
+      "names": [{ "from": "Soe", "my": "စိုး" }, { "from": "Daw Khin", "my": "ဒေါ်ခင်" }],
+      "scenes": [[0, 20000], [20000, 40000], [40000, 60000], [60000, 80000]],
+      "lines": [
+        { "id": "l1", "startMs": 2000, "endMs": 5000, "text": "The watch was in room 204 at 10:15." },
+        { "id": "l2", "startMs": 6000, "endMs": 9000, "text": "It was my husband's watch, from 1987." },
+        { "id": "l3", "startMs": 21000, "endMs": 24000, "text": "Daw Khin, who had the key that night?" },
+        { "id": "l4", "startMs": 25000, "endMs": 28000, "text": "Only the cleaner and me, Inspector Soe." },
+        { "id": "l5", "startMs": 41000, "endMs": 44000, "text": "The window was open. But it is the fourth floor." },
+        { "id": "l6", "startMs": 45000, "endMs": 48000, "text": "Then the thief never left the room." },
+        { "id": "l7", "startMs": 61000, "endMs": 64000, "text": "The watch is in your pocket, Daw Khin." },
+        { "id": "l8", "startMs": 65000, "endMs": 68000, "text": "I only wanted the insurance money." }
+      ]
+    },
+    {
+      "id": "t5", "title": "Grandma's Mohinga", "category": "DIY / Cooking", "style": "PLAIN", "register": "SPOKEN", "translateStyle": "spoken",
+      "summary": "Grandma Nu teaches her grandson to cook mohinga for the family, step by step.",
+      "names": [{ "from": "Grandma Nu", "my": "ဖွားဖွားနု" }],
+      "scenes": [[0, 20000], [20000, 40000], [40000, 60000], [60000, 80000]],
+      "lines": [
+        { "id": "l1", "startMs": 1000, "endMs": 4000, "text": "We need 500 grams of fish for 4 people." },
+        { "id": "l2", "startMs": 5000, "endMs": 8000, "text": "Grandma Nu always starts with 2 stalks of lemongrass." },
+        { "id": "l3", "startMs": 21000, "endMs": 24000, "text": "Boil the fish for 15 minutes, then take out the bones." },
+        { "id": "l4", "startMs": 25000, "endMs": 28000, "text": "Toast the rice flour until it smells like nuts." },
+        { "id": "l5", "startMs": 41000, "endMs": 44000, "text": "Now the soup cooks slowly for 45 minutes." },
+        { "id": "l6", "startMs": 45000, "endMs": 48000, "text": "Don't stir too much, or the fish breaks." },
+        { "id": "l7", "startMs": 61000, "endMs": 64000, "text": "Serve it with noodles, egg and crispy fritters." },
+        { "id": "l8", "startMs": 65000, "endMs": 68000, "text": "This is how my mother made it, Grandma Nu says." }
+      ]
+    }
+  ]
+}
