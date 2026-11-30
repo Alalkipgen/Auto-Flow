@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ai.gemini
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
+import io.github.alalkipgen.autoflow.ai.ReadClip
 import io.github.alalkipgen.autoflow.ai.SceneSpan
 import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.Transcript
@@ -9,6 +10,7 @@ import io.github.alalkipgen.autoflow.ai.TranscriptSegment
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
+import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.ktor.client.HttpClient
 import kotlin.math.roundToLong
 import kotlinx.serialization.json.JsonArray
@@ -97,6 +99,24 @@ class GeminiTranscribeProvider(
         }
     }
 
+    /**
+     * P11-3 read-back (§6.5): each clip inline between its marker texts, then the prompt; the raw answer is checked by
+     * `ai/readback` (every n once, repairs ask only the invalid clips). All clips together stay under [MAX_AUDIO_BYTES].
+     */
+    override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> {
+        val key = apiKey()?.trim().orEmpty()
+        if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
+        if (clips.isEmpty() || clips.any { it.audio.isEmpty() }) return AiResult.Failed("empty_audio", "Audio is empty")
+        val bytes = clips.sumOf { it.audio.size.toLong() }
+        if (bytes > MAX_AUDIO_BYTES) {
+            return AiResult.Failed("audio_too_big", "The clips are too big to send together (${bytes / 1_000_000} MB, at most ${MAX_AUDIO_BYTES / 1_000_000} MB)")
+        }
+        val parts = clips.flatMap { listOf(WirePart.Text(clipStart(it.n)), WirePart.Media(it.mime, it.audio), WirePart.Text(clipEnd(it.n))) } +
+            WirePart.Text(readBackPrompt(clips.map { it.n }, lang, note))
+        val body = wire.partsBody(parts, CLIPS_SCHEMA, system = null, temperature = null)
+        return chain.run(models()) { model -> wire.post(model, key, body) }
+    }
+
     private fun models(): List<String> = (listOfNotNull(picked()?.trim()?.takeIf { it.isNotEmpty() }) + candidates).distinct()
 
     companion object {
@@ -117,6 +137,24 @@ class GeminiTranscribeProvider(
             append("effects and silence are not lines: a scene without speech has an empty list. Answer every scene ")
             append("number exactly once.")
         }
+
+        fun clipStart(n: Int) = "--- START OF CLIP $n ---"
+        fun clipEnd(n: Int) = "--- END OF CLIP $n ---"
+
+        internal fun readBackPrompt(numbers: List<Int>, lang: String, note: String?): String = buildString {
+            append(if (numbers.size == 1) "The clip above is" else "The ${numbers.size} clips above are")
+            append(" generated speech, each between its markers (--- START OF CLIP n --- and --- END OF CLIP n ---). ")
+            append("The language is ").append(if (lang == "my") "Burmese (Myanmar script)" else lang).append(". ")
+            append("Write down exactly what is said in each clip, word for word, as you hear it: do not correct, complete, ")
+            append("shorten or translate it, and write numbers the way they are spoken. Answer every clip number exactly ")
+            append("once: ").append(numbers.joinToString(", ")).append('.')
+            if (!note.isNullOrBlank()) append("\n\n").append(note)
+        }
+
+        internal val CLIPS_SCHEMA = schema(
+            """{"type":"object","properties":{"clips":{"type":"array","items":{"type":"object","properties":{""" +
+                """"n":{"type":"integer"},"text":{"type":"string"}},"required":["n","text"]}}},"required":["clips"]}""",
+        )
 
         /** One decimal, rounded: 42_480 → "42.5". */
         private fun secs(ms: Long): String { val d = (ms + 50) / 100; return "${d / 10}.${d % 10}" }

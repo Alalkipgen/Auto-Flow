@@ -5,6 +5,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
+import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
 import io.github.alalkipgen.autoflow.core.recap.AiTimingSample
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
@@ -59,6 +60,9 @@ class ChatCompletionsWire(
 
     override fun body(prompt: String, schema: JsonSchema, system: String?, temperature: Double?, media: Pair<String, ByteArray>?): String =
         request(prompt, schema, system, media).toString()
+
+    override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?): String =
+        request(parts, schema, system).toString()
 
     override suspend fun post(model: String, key: String, body: String): Attempt<JsonElement> {
         if (baseUrl.isBlank()) return Attempt.Fatal("not_set_up", "$service is not set up in config/models.json (chatbox.baseUrl)")
@@ -253,6 +257,35 @@ class ChatCompletionsWire(
                                 }
                             }
                             addJsonObject { put("type", "text"); put("text", text) }
+                        }
+                    }
+                }
+            }
+            putJsonObject("response_format") { put("type", "json_object") }
+        }
+
+        /** P11-3: [parts] in order as `text` / `input_audio` content; the JSON Schema note follows the last text. */
+        internal fun request(parts: List<WirePart>, schema: JsonSchema, system: String?): JsonObject = buildJsonObject {
+            val last = parts.indexOfLast { it is WirePart.Text }
+            putJsonArray("messages") {
+                if (!system.isNullOrBlank()) addJsonObject { put("role", "system"); put("content", system) }
+                addJsonObject {
+                    put("role", "user")
+                    putJsonArray("content") {
+                        parts.forEachIndexed { i, part ->
+                            when (part) {
+                                is WirePart.Media -> addJsonObject {
+                                    put("type", "input_audio")
+                                    putJsonObject("input_audio") {
+                                        put("data", Base64.encode(part.bytes))
+                                        put("format", audioFormat(part.mime))
+                                    }
+                                }
+                                is WirePart.Text -> addJsonObject {
+                                    put("type", "text")
+                                    put("text", if (i == last) "${part.text}\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n${schema.json}" else part.text)
+                                }
+                            }
                         }
                     }
                 }

@@ -26,5 +26,7 @@ class RepoModelConfigTest {
         assertEquals(config.text.recapScript, config.text.recapScript.safe())
         assertEquals(600, config.text.recapScript.singleMaxSeconds)
         assertEquals(50, config.text.recapScript.targetSeconds)
+        // P11-3: the shipped cost rates are the built-in ones.
+        assertEquals(io.github.alalkipgen.autoflow.ai.usage.CostRates(), config.cost)
     }
 }

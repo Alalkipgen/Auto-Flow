@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ai.gemini
 import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
+import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
 import io.github.alalkipgen.autoflow.core.recap.AiTimingSample
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
@@ -42,7 +43,11 @@ import kotlinx.serialization.json.Json
 /** Gemini `generateContent` REST shapes: request building and response/error classification for [Attempt]. */
 internal object GeminiWire {
     /** [media] (mime type to bytes) goes inline before the prompt text (base64 `inlineData`). */
-    fun request(prompt: String, schema: JsonSchema, system: String?, temperature: Double?, media: Pair<String, ByteArray>? = null): JsonObject = buildJsonObject {
+    fun request(prompt: String, schema: JsonSchema, system: String?, temperature: Double?, media: Pair<String, ByteArray>? = null): JsonObject =
+        request(listOfNotNull(media?.let { WirePart.Media(it.first, it.second) }, WirePart.Text(prompt)), schema, system, temperature)
+
+    /** [parts] in order: text as `text`, media as base64 `inlineData` (P11-3: several clips between marker texts). */
+    fun request(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?): JsonObject = buildJsonObject {
         if (!system.isNullOrBlank()) {
             putJsonObject("systemInstruction") { putJsonArray("parts") { addJsonObject { put("text", system) } } }
         }
@@ -50,15 +55,15 @@ internal object GeminiWire {
             addJsonObject {
                 put("role", "user")
                 putJsonArray("parts") {
-                    if (media != null) {
-                        addJsonObject {
+                    for (part in parts) when (part) {
+                        is WirePart.Media -> addJsonObject {
                             putJsonObject("inlineData") {
-                                put("mimeType", media.first)
-                                put("data", Base64.encode(media.second))
+                                put("mimeType", part.mime)
+                                put("data", Base64.encode(part.bytes))
                             }
                         }
+                        is WirePart.Text -> addJsonObject { put("text", part.text) }
                     }
-                    addJsonObject { put("text", prompt) }
                 }
             }
         }
@@ -254,6 +259,9 @@ class GeminiJsonWire(private val http: HttpClient, private val baseUrl: String =
 
     override fun body(prompt: String, schema: JsonSchema, system: String?, temperature: Double?, media: Pair<String, ByteArray>?): String =
         GeminiWire.request(prompt, schema, system, temperature, media).toString()
+
+    override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?): String =
+        GeminiWire.request(parts, schema, system, temperature).toString()
 
     override suspend fun post(model: String, key: String, body: String): Attempt<JsonElement> = GeminiWire.post(http, baseUrl, model, key, body)
 }

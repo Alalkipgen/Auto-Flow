@@ -21,6 +21,7 @@ data class ToolsConfig(
     val burn: Burn = Burn(),
     val clean: Clean = Clean(),
     val dubbing: Dubbing = Dubbing(),
+    val readBack: ReadBack = ReadBack(),
 ) {
     @Serializable
     data class Transcribe(
@@ -76,6 +77,13 @@ data class ToolsConfig(
         val duckRampMs: Long = 300,
         val duckHoldMs: Long = 1_000,
     )
+
+    /**
+     * Read-back (P11-3, next-level §6.5): clips per transcription request, and the syllable error rates above which a
+     * take is DIFF / BAD (Q-59: 10 % / 25 % until the Voice Bench calibrates them per voice).
+     */
+    @Serializable
+    data class ReadBack(val clipsPerRequest: Int = 10, val diffCer: Double = 0.10, val badCer: Double = 0.25)
 
     companion object {
         const val SCHEMA_VERSION = 1
