@@ -138,6 +138,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
                 }
                 FilterChipRow(items, filter.ordinal, { filter = DubLineFilter.entries[it] }, Modifier.testTag("dub-filters"), glass = true)
             }
+            item(key = "numbers") { io.github.alalkipgen.autoflow.ui.quality.NumbersAsWordsRow("dub-numbers") }
             if (readClips.isNotEmpty()) item(key = "read-back") { io.github.alalkipgen.autoflow.ui.quality.ReadBackAll(dir, readClips, "dub-read-back-all") }
             if (shown.isEmpty()) item(key = "empty") {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp).testTag("dub-filter-empty"), horizontalAlignment = Alignment.CenterHorizontally,

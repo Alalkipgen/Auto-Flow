@@ -225,6 +225,7 @@ private fun TextTop(model: VoiceAudioModel, s: VoiceAudioUi, job: io.github.alal
     WrapRow {
         TONES.forEach { (id, label) -> GlassFilterChip(My.breakSyllables(tr(label)), s.tone == id, { model.setTone(id) }, Modifier.testTag("voice-tone-$id"), enabled = idle) }
     }
+    io.github.alalkipgen.autoflow.ui.quality.NumbersAsWordsRow("va-numbers")
 }
 
 /** Text → voice under the tone (or the right pane at ≥ 840 dp): the Speak and Save panels, then the parts card. */

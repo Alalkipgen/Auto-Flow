@@ -18,6 +18,7 @@
   },
   "quality": {
     "audioCheck": true,
-    "readBack": true
+    "readBack": true,
+    "numbersAsWords": true
   }
 }

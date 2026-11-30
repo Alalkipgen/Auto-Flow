@@ -1,8 +1,10 @@
 package io.github.alalkipgen.autoflow.core.recap
 
 import io.github.alalkipgen.autoflow.core.text.BurmeseSyllables
+import io.github.alalkipgen.autoflow.core.text.NumberSpeech
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Pronunciation fixes applied before TTS (5B-7, D-39): each [LexiconEntry.written] in the text is spoken as
@@ -10,7 +12,14 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 @SerialName("Lexicon")
-data class Lexicon(val entries: List<LexiconEntry> = emptyList()) {
+data class Lexicon(
+    val entries: List<LexiconEntry> = emptyList(),
+    /**
+     * P11-5b (D-146): set while the open project reads numbers as words — after the entries, SAFE numbers become
+     * Burmese words ([NumberSpeech.speak]). Never saved; part of the speech text, so its hash and stale takes follow.
+     */
+    @Transient val numbers: NumberSpeech? = null,
+) {
     /**
      * [text] with every entry replaced, scanning left to right; at one position the longest matching entry wins, and
      * replaced text is not scanned again (so `A → AB` cannot loop). Blank entries are ignored. An entry matches only
@@ -18,7 +27,9 @@ data class Lexicon(val entries: List<LexiconEntry> = emptyList()) {
      * Latin letter or digit, and a Myanmar edge must lie on a syllable boundary ([BurmeseSyllables]); `inside = true`
      * matches anywhere, as before P11-1. Case handling is unchanged (exact).
      */
-    fun apply(text: String): String {
+    fun apply(text: String): String = entries(text).let { numbers?.speak(it) ?: it }
+
+    private fun entries(text: String): String {
         val usable = entries.filter { it.written.isNotEmpty() }.sortedByDescending { it.written.length }
         if (usable.isEmpty() || text.isEmpty()) return text
         val out = StringBuilder(text.length)
@@ -41,7 +52,7 @@ data class Lexicon(val entries: List<LexiconEntry> = emptyList()) {
     fun matchesChanged(texts: List<String>): Set<Int> = entries.indices.filter { i ->
         val entry = entries[i]
         if (entry.inside != null || entry.written.isEmpty()) return@filter false
-        val anywhere = Lexicon(entries.toMutableList().also { it[i] = entry.copy(inside = true) })
+        val anywhere = copy(entries = entries.toMutableList().also { it[i] = entry.copy(inside = true) })
         texts.any { it.contains(entry.written) && anywhere.apply(it) != apply(it) }
     }.toSet()
 

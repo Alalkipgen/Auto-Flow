@@ -123,6 +123,14 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val songFadeOutMs: Int = 0,
+    /**
+     * P11-5b (D-146): "Read numbers as words" — SAFE numbers in the speech text (Recap, Dubbing, Voice & Audio) are
+     * spoken as Burmese words; captions keep the digits. Off by default (opt-in until its bench gate passes, Q-55);
+     * existing projects are never switched on. Never written while false.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val numbersAsWords: Boolean = false,
     /** P10-10b (D-122): the song's volume (1.0 = as it is). Never written while 1.0. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
