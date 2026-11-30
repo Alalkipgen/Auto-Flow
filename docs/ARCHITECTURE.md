@@ -6,7 +6,7 @@
 3. **Approval is domain logic.** `WorkflowRules` in `:core` decides what may happen. UI never bypasses it.
 4. **Stale is computed, not stored.** Every generated artifact records the artifact ids/hashes it was derived from. "Stale" = pointer mismatch at read time. No cascade updates.
 5. **Video is manual.** Flow has no API. The app prepares, tracks, and ingests; the human generates.
-6. **Windows renders. Android reviews.**
+6. **Every platform renders.** Android, Windows and Linux share the `:media` compiler and ffmpeg (D-22, D-23); Android renders through `WorkManagerRenderQueue` / `RenderWorker`. This supersedes “Windows renders. Android reviews.” (2026-11-30, P11-0).
 7. **Everything runs with fakes.** No network needed for dev/test.
 
 ## 2. Modules
@@ -17,7 +17,7 @@
 :platform    JvmFs (core FileSystem on java.nio, D-18) · secure storage (DPAPI, D-19) · file pickers · open-URL · clipboard · app dirs
 :ui          Compose Multiplatform screens + ViewModels (shared)
 :app-desktop Compose Desktop entry, jpackage EXE installer (per-user, unsigned; Q-01 / D-66)
-:app-android Android entry, bundled ffmpeg (D-23), share-sheet receiver, WorkManager render worker, Self-test (1F, D-22)
+:app-android Android entry, bundled ffmpeg (D-23), share-sheet receiver, WorkManager render worker and `AiWorker`, Self-test (1F, D-22)
 spikes/      throwaway experiments (not in main build)
 ```
 Dependency direction: `app-* → ui → (core, ai, media, platform)`; `ai → core`; `media → core`; `platform → core` (D-18). `:core` depends on nothing but kotlinx.
@@ -66,7 +66,7 @@ User accepts (draft/final)
 `isStale(shot.promptIr)` = `artifact(promptIr).inputs["spec"] != shot.spec` or `inputs["globalStyle"] != hash(project.globalStyle)`. Same pattern for refs (depend on promptIr) and videos (depend on promptIr + chosenRef). Pure function; unit-tested.
 
 ## 6. Concurrency & jobs
-Only short API jobs exist (text/image/TTS). A small in-process `JobRunner` with per-provider concurrency = 1, exponential backoff on 429/5xx, and a persisted daily counter (`~/.autoflow/usage.json`). No long-poll video jobs.
+Short calls go through `:ai` with backoff and a persisted `UsageCounter` (`~/.autoflow/usage.json`). Persistent resumable batch jobs use `AiJob` / `AiJobKind` (TTS_ALL, TRANSCRIBE, QUICK_RECAP, PUBLISH_KIT, SCRIPT, MEDIA_TRANSCRIBE, SUB_TRANSLATE, TEXT_TTS, DUB_TTS), `AiJobStore` in `AppDirs.aiJobs` and `AiJobRunner`: `DesktopAiJobRunner` on desktop, or Android `AiWorker` on WorkManager. `RpmPacer` paces calls. On resume, a job continues its remaining items; finished items are retained. No long-poll video jobs. (2026-11-30, P11-0.)
 
 ## 7. Persistence & sync
 - `project.json` atomic writes; artifacts write-once.

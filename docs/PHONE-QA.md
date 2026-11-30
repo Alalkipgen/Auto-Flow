@@ -1,5 +1,7 @@
 # One consolidated Studio v2 phone-QA session
 
+2026-11-30 (P11-0 / D-136): listening parts are replaced by AudioCheck, read-back and Voice Bench ([spec §6.4–§6.6](specs/next-level.md)); skip listening on the phone. Visual and device-behaviour checks remain optional and retain their own PHONE_PENDING status. Automation is not claimed until its evidence lands.
+
 Status: **owner-reported narrow PASS on build 595 / c2cd1e0; UI v3 regression PHONE_PENDING**. All other acceptance rows remain pending/deferred.
 Run this once after the combined QA APK is ready, not after every milestone. JVM tests, Compose desktop screenshots,
 fake providers, simulated executor reconstruction and emulator runs do **not** close these rows.
@@ -91,7 +93,7 @@ Record actual final SHA, enabled flags, APK/EXE filenames, binary hashes and art
    movie with audio, two picked scenes, an approved story and narration takes. Keep a separate disposable MV project
    with at least three shots, two reference images and two imported video versions of a shot.
 3. Default to fake providers. No paid/live Gemini calls were authorized for automated testing. The owner may opt into
-   their real key for the existing listening checks; record model, request count and account quota, never the key.
+   their real key for authorized machine checks if desired; record model, request count and account quota, never the key. No listening is required (D-136).
 4. Use Settings → long-press version → Self-test → Preview features for the intended QA overrides. Record flags,
    reopen the app and verify them again. Do not enable Labs/Azure for this session.
 5. Keep normal screen recording or written notes where possible. Store only synthetic/disposable fixtures in shared evidence.
@@ -115,11 +117,11 @@ Record actual final SHA, enabled flags, APK/EXE filenames, binary hashes and art
 | 4h | **On-video Style layers (brief §7.2).** On the real phone, scroll to the actual output preview; select BLUR/IMAGE/TEXT, move, corner-resize and pinch in 16:9/9:16/1:1, letterbox and Mirror/Zoom/Fill. IMAGE keeps aspect and uses width; BG/BORDER cannot move/resize. Check ≥48dp uncovered targets and × removes only the reference. Numeric/% fields and handles share the same draft; invalid text blocks handles/Save, Save retains stable IDs/order/timing and same paused output time; Discard/Back/project switch write nothing. Compare same-time saved preview, real Exact Frame and completed output at ±2% geometry; captions last. Missing native frame/assets must not get fake editable handles. EN/MY, bundled/system fallback and font1/1.3/2 require owner review. Automated component/static tests and installed-VLC CI do not satisfy this row. | PHONE_PENDING |
 
 | 5 | Transcribe picked scenes: confirmation shows selected requests and today's usage; cancel/retry/resume/partial failure do not mix projects or skip required output. Never whole-movie transcription. | PHONE_PENDING |
-| 6 | S8 Smart Fit: listen at 1.00/1.05/1.10/1.15/1.20/1.25×, view video at 0.9/0.8×; record tolerable Burmese limits, artifacts unchanged. Existing longer-take/CaptionChunks fit checks included. | PHONE_PENDING |
-| 7 | Existing S5/S9 Burmese speech (five agreed sentences) and S7 real-song lyric timing (target ≈0.5 s); record returned model/intelligibility/timing. Azure comparison NOT authorized/NOT RUN; replication paid-tier is not required. | PHONE_PENDING |
+| 6 | S8 speech speed is measured by Voice Bench P11-4 (D-136), not by listening. Picture checks at 0.9 / 0.8× and longer-take/CaptionChunks fit checks remain visual and optional; artifacts unchanged. | PHONE_PENDING for optional visual checks; speech AUTOMATION_VERIFIED when bench evidence lands |
+| 7 | S5/S9 Burmese speech and S7 lyric timing move to Voice Bench P11-4 (D-136), not listening. Azure comparison remains unauthorized; paid-tier replication is not required. S7 remains open if a suitable licensed song is unavailable or the timing threshold is not met. | AUTOMATION_VERIFIED when the corresponding report meets its criterion |
 | 8 | MV Shot sheet: storyboard edit/approval, English prompt stays English, Ref A/B, manual Flow open/copy/import only. Save/reopen, select older/newer version, accept three videos without losing history or selected version. | PHONE_PENDING |
 | 8b | **Classic screens kept one release (5B-13).** Music Video project bar → "အဆင့်ဟောင်းများ" opens the old Storyboard / Shots / References / Flow Handoff screens with the same data; Back goes classic screen → အဆင့်ဟောင်းများ → Shot စာရွက် → list. Recap → "Recap ပုံစံဟောင်း" opens Classic Recap on the same project. Changes made in either place show in the other. | PHONE_PENDING |
-| 9 | Export audio/BGM/ducking, two-pass loudness vs clearly visible fallback note after completion/reopen, Exact Frame thumbnail, readable Publish Kit frame+title JPEG, existing text copy/share and Save to Gallery. | PHONE_PENDING |
+| 9 | Export audio/BGM/ducking and loudness are measured by AudioCheck mix check P11-2b (D-136). Check visible fallback note after completion/reopen, Exact Frame thumbnail, readable Publish Kit frame+title JPEG, text copy/share and Save to Gallery visually. | PHONE_PENDING for visual/device checks; audio AUTOMATION_VERIFIED when evidence lands |
 | 10 | Back up disposable project, Restore through Android system picker to a new destination; referenced artifacts/approvals/takes survive. Collision/corruption tests must not overwrite existing projects. Check share-sheet import → Inbox too. | Historical fixture restore FAIL on `4e95a7b` / code `559`; fixture restore PASS reported on `c2cd1e0` / code `595`. Broader backup/collision/corruption checks PHONE_PENDING |
 | 11a | Real WorkManager Speak All partially complete → background/screen-off/Doze → completion or truthful PAUSED. Shared queue/pacing/notifications observed. | PHONE_PENDING |
 | 11b | OS kills app process during an item/checkpoint; reopen/resume real WorkManager chain. Completed local outputs reconciled, no duplicate saved takes, false DONE or skipped incomplete items. Record actual kill mechanism and request count. | PHONE_PENDING |
@@ -314,7 +316,7 @@ Use a disposable synthetic project/restore, not an owner's irreplaceable media. 
 ### V-1f — Save the voice (phone + Windows, PHONE_PENDING)
 
 - With every part voiced the bottom bar shows **Save m4a** and **Save wav** (while a part is not voiced it shows Speak instead).
-- **Save wav**: "Saved: …/exports/<name>-voice-….wav" at once; listen to it — parts in order with a short pause, no clicks, nothing cut.
+- **Save wav**: "Saved: …/exports/<name>-voice-….wav" at once; check order, pauses and cut-offs using AudioCheck / Voice Bench, not by ear (2026-11-30 P11-0 / D-136).
 - (D-125) **Save to Music** on the wav and on the m4a: both appear in `Music/AutoFlow` with their own names (`.wav` / `.m4a`); the phone's video player does not list the m4a; Music Video → Input → Import song picks that m4a (and the wav).
 - **Save m4a**: "Making the m4a: n%" with Cancel (also in Jobs as "Save m4a"); then the file path. Cancel leaves no m4a.
 - Phone: **Share…** opens the share sheet; **Save to Music** puts it in Music/AutoFlow (check a music app sees it). Windows: **Open folder…** shows the exports folder.
@@ -328,7 +330,7 @@ Use a disposable synthetic project/restore, not an owner's irreplaceable media. 
 - Home → Voice & Audio → **Clean up sound** opens the file picker at once; Cancel creates nothing. Pick a noisy voice recording (m4a / mp3 / wav) or a video.
 - "Copying the file into the project…", then the file name and length. For a video: "A video gives its sound only…".
 - Three chips (all on): Shorten long pauses · Reduce noise · Even loudness (−14 LUFS). The last one on cannot be turned off.
-- **Before / After (first 30 s)**: "Listening to the sound…", then ▶ Before and ▶ After — After should have shorter pauses, less hiss, and a steady level.
+- **Before / After (first 30 s)**: check the controls visually; assess pauses, noise and level via AudioCheck, not by ear (2026-11-30 P11-0 / D-136).
 - **Save m4a** / **Save wav**: "Cleaning the sound: n%" with Cancel (Jobs shows "Clean up sound"); then the file in exports, Share / Save to Music (phone) or Open folder (Windows). Play it in another app.
 
 ### V-3a — Video sound commands (nothing to press yet)
@@ -346,7 +348,7 @@ Use a disposable synthetic project/restore, not an owner's irreplaceable media. 
 
 ### D-0 — Dubbing spikes (PHONE_PENDING, nothing on screen)
 
-- Nothing new on screen. Phone parts of D-0 wait for the owner whenever convenient (D-85): (a) S8 — listen to one Burmese line at 1.00 / 1.10 / 1.25× and say the fastest that still sounds natural (sets `dubbing.maxVoiceSpeed`); (b) three 30–60 s clips through Dubbing once D-2 ships — per-line time, any "busy" pauses, naturalness. Until then Dubbing uses 1.0× and 10 min.
+- Nothing new on screen. 2026-11-30 (P11-0 / D-136): S8 speed is measured by Voice Bench P11-4, not by ear; 1.0× remains until the measured limit lands. The 10 min length default remains (Q-41); visual / device checks are optional and do not block (D-85).
 
 ### D-1a — Dubbing data and rules (nothing to press yet)
 

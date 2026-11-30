@@ -221,7 +221,7 @@ Every new `UiText` key has EN and MY with identical placeholders (catalog tests)
 - **S-B:** 10–20 min video without subtitles: real counts on the confirm card; kill resumes without resending finished
   chunks; every line gets Burmese; editing an original marks only its translation; burned Burmese export.
 - **V:** 2,000-character Burmese text with names, numbers, English → parts → redo one → m4a/wav play elsewhere; noisy
-  file cleaned; sound saved, replaced, overlaid; video not re-encoded. Spike S9 (Gemini vs Edge, D-86) whenever the owner listens.
+  file cleaned; sound saved, replaced, overlaid; video not re-encoded. Spike S9 (Gemini vs Edge, D-86): 2026-11-30 (P11-0 / D-136), measured by Voice Bench P11-4 ([§6.6](next-level.md)), not by listening.
 
 ## 12. Proposed UiText (owner checks the Burmese)
 Reuse: `IMPORT_SUBTITLES`, `SAVE_GALLERY`, `SHARE`, `CANCEL`, `TRANSCRIBE_USED_TODAY`, `MOVIE_NO_SOUND_TO_TRANSCRIBE`,
