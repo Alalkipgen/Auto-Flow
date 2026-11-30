@@ -90,6 +90,37 @@ data class DubWatermark(
 data class DubMusic(val file: String, val name: String = "", val volume: Double = 0.18, val duck: Boolean = true)
 
 /**
+ * A person who speaks in a dub (P12-1, next-level §6.8, D-163): [id] `S1`, `S2`… (what `SubtitleCue.speaker` holds),
+ * [nameMy] the name shown to the user (any language; empty = only the id), [gender] and [ageGroup] (pick the Burmese
+ * pronouns, P12-4), [voice] the TTS voice for this person's lines (§6.8 `voiceId`, kept as a full [VoiceLock] so every
+ * line keeps the voice-lock rule, D-35; null = the project's [DubbingTool.lock]), [castId] the story-memory character
+ * (P001…) when linked. [confirmed]: false while it is the speaker pass's suggestion (R7), true once the user checked it.
+ * Model-facing, never shown: [voiceEn] = the model's short description of the voice, [sampleCue] = the cue whose sound
+ * is sent as this voice's sample in later requests (P12-2). The optional fields are never written while unset.
+ */
+@Serializable
+@SerialName("DubSpeaker")
+data class DubSpeaker(
+    val id: String,
+    val nameMy: String = "",
+    val gender: CastGender = CastGender.UNKNOWN,
+    val ageGroup: CastAge = CastAge.UNKNOWN,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val voice: VoiceLock? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val castId: String? = null,
+    val confirmed: Boolean = false,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val voiceEn: String = "",
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sampleCue: String? = null,
+)
+
+/**
  * `project.dubbing` of a [Mode.DUBBING] project (specs/dubbing.md §3, D-83). The video and the current `st` version live
  * in `project.subtitles` as in a Subtitles project (D-88), so Video / Translate reuse the Subtitles screens; the
  * spoken lines (`spokenMy`) live on the `st` cues. [takes]: cue id → its [DubTake] (D-2). [captionStyle]: how the burned
@@ -98,7 +129,8 @@ data class DubMusic(val file: String, val name: String = "", val volume: Double 
  * other things (D-107), blurred at [blurStrength]; [captionsOnBox] = the Burmese subtitles sit on the lowest box in the
  * lower half (the old subtitles' band). [watermark]: the image on every frame (D-108), null = none. [music]: the
  * background music (D-110), null = none. [size]: the export's short side (D-111, `DubSize`: 1080 / 720), 0 = the
- * video's own size. None of these is written while it keeps its default.
+ * video's own size. [speakers] (P12-1): who speaks the lines (`SubtitleCue.speaker` = a [DubSpeaker.id]), in id
+ * order; empty = one voice for every line, as before. None of these is written while it keeps its default.
  */
 @Serializable
 @SerialName("DubbingTool")
@@ -131,6 +163,9 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val size: Int = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val speakers: List<DubSpeaker> = emptyList(),
 ) {
     companion object {
         /** The burned subtitles before D-106: white, Medium, on the see-through dark box. */
