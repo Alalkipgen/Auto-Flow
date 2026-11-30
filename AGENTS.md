@@ -82,7 +82,7 @@ var projectScreen by remember { mutableStateOf<String?>(null) }
 - `FitChoice` enum + `SmartFitConfig` in `:core/recap/SmartFit.kt`
 - `Recap.fit: Map<Int, FitChoice>` — keyed by scene index
 - `RecapFitCard` renders fit choices for RUNS_ON rows
-- Actual audio processing (silenceremove + atempo) is device spike S8
+- Actual audio processing (silenceremove + atempo) is device spike S8; speed limits come from the Voice Bench (D-136, docs/specs/next-level.md §6.6)
 
 ### Quick Recap
 - `QuickRecap` + `QuickRecapStage` in `:core/recap/QuickRecap.kt`

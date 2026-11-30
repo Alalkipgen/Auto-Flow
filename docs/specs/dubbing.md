@@ -113,6 +113,8 @@ the watermark and the subtitles, which are all placed on the full frame), so the
 new mp4 (libx264), never a larger picture than the video.
 
 ## 7. D-0 gate (owner's phone, before D-1)
+2026-11-30 (P11-0 / D-136): S8 listening below is replaced by Voice Bench P11-4 ([§6.6](next-level.md)); speed stays 1.0 until the bench sets the limit. Phone visual / device checks remain optional.
+
 (a) S8 listening at 1.00–1.25× → chosen limit into `config/tools.json`. (b) Three 30–60 s clips through a debug-only
 path: per-line TTS time, request count, 429/retries, regenerating one line, naturalness — from `AiJob.timings`.
 (c) Renders with 50/150/300 cues on phone and CI. Report in `docs/perf/`; the owner sets the v1 maximum length and
