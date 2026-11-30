@@ -8,6 +8,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers
+import io.github.alalkipgen.autoflow.core.model.CastAge
+import io.github.alalkipgen.autoflow.core.model.CastGender
+import io.github.alalkipgen.autoflow.core.model.DubSpeaker
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
@@ -46,6 +49,11 @@ class DubSpeakersModel(
     private val job: DubSpeakerJob?,
     private val runner: AiJobRunner?,
     private val scope: CoroutineScope,
+    /** For the user's edits (P12-3): each is a new `st` version and / or the speakers list, in one `project.json` write. */
+    private val fs: io.github.alalkipgen.autoflow.core.io.FileSystem? = null,
+    private val clock: kotlin.time.Clock = kotlin.time.Clock.System,
+    /** Shown a line edit's new version at once ([DubScriptModel.adopt]). */
+    private val script: DubScriptModel? = null,
 ) {
     private val _state = MutableStateFlow(DubSpeakersUi())
     val state: StateFlow<DubSpeakersUi> = _state.asStateFlow()
@@ -98,6 +106,58 @@ class DubSpeakersModel(
     fun cancel(job: AiJob): Job? {
         val r = runner ?: return null
         return scope.launch { r.cancel(job.id); say(job.project, UiNotice(UiText.DUB_SPEAKERS_CANCELLED)) }
+    }
+
+    /** The open project's speakers in id order. */
+    fun speakers(open: OpenProject?): List<DubSpeaker> = DubSpeakers.sorted(open?.project?.dubbing?.speakers.orEmpty())
+
+    /** Line [cue] is said by [speaker] (null = nobody): the user's choice, confirmed. */
+    fun assign(cue: String, speaker: String?): Boolean = edit { d, s -> d.line(cue) { DubSpeakers.assign(it, speaker) } to s }
+
+    /** Line [cue]'s suggestion is right (unsure → nobody). */
+    fun confirmLine(cue: String): Boolean = edit { d, s -> d.line(cue) { DubSpeakers.confirm(it) } to s }
+
+    /** Splits line [cue] off to a new speaker (the user's, confirmed); its id, or null when nothing was saved. */
+    fun newSpeakerFor(cue: String): String? {
+        var id: String? = null
+        val ok = edit { d, s -> DubSpeakers.added(s).let { n -> id = n.id; d.line(cue) { DubSpeakers.assign(it, n.id) } to s + n } }
+        return id.takeIf { ok }
+    }
+
+    fun rename(id: String, name: String): Boolean = speaker(id) { it.copy(nameMy = name.trim()) }
+    fun setGender(id: String, gender: CastGender): Boolean = speaker(id) { it.copy(gender = gender) }
+    fun setAge(id: String, age: CastAge): Boolean = speaker(id) { it.copy(ageGroup = age) }
+    fun confirmSpeaker(id: String): Boolean = speaker(id) { it.copy(confirmed = true) }
+
+    /** Every suggested line of [id] confirmed. */
+    fun confirmLines(id: String): Boolean = edit { d, s -> DubSpeakers.confirmLines(d, id) to s }
+
+    /** [from] is [into]: its lines move there and it leaves the list ([DubSpeakers.merge]). */
+    fun merge(from: String, into: String): Boolean = edit { d, s -> DubSpeakers.merge(d, s, from, into) }
+
+    private fun speaker(id: String, f: (DubSpeaker) -> DubSpeaker): Boolean = edit { d, s -> d to s.map { if (it.id == id) f(it) else it } }
+
+    private fun SubtitleDoc.line(id: String, f: (io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue) -> io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue) =
+        copy(cues = cues.map { if (it.id == id) f(it) else it })
+
+    /** One edit of the open project's lines and speakers: a new `st` version only when a line changed; one write. */
+    private fun edit(f: (SubtitleDoc, List<DubSpeaker>) -> Pair<SubtitleDoc, List<DubSpeaker>>?): Boolean {
+        val fs = fs ?: return false
+        val open = session.open ?: return false
+        val versions = io.github.alalkipgen.autoflow.ui.subtitles.SubtitleVersions(session, fs, clock)
+        val doc = open.project.subtitles?.current?.let { versions.read(open.dir, it) } ?: return false
+        val speakers = open.project.dubbing?.speakers.orEmpty()
+        val (d, s) = f(doc, speakers) ?: return false
+        if (d == doc && s == speakers) return true
+        val with: (io.github.alalkipgen.autoflow.core.model.Project) -> io.github.alalkipgen.autoflow.core.model.Project = { p ->
+            p.copy(dubbing = (p.dubbing ?: io.github.alalkipgen.autoflow.core.model.DubbingTool()).copy(speakers = DubSpeakers.sorted(s)))
+        }
+        val r = if (d == doc) session.update(open.dir, open.project.id, with)
+            else versions.save(open.dir, d, with).also { if (it is io.github.alalkipgen.autoflow.core.CoreResult.Ok) script?.adopt(open.dir, it.value.first, it.value.second) }
+        return when (r) {
+            is io.github.alalkipgen.autoflow.core.CoreResult.Ok -> true
+            is io.github.alalkipgen.autoflow.core.CoreResult.Err -> false.also { say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message)) }
+        }
     }
 
     private suspend fun follow(r: AiJobRunner, dir: String, id: String) {

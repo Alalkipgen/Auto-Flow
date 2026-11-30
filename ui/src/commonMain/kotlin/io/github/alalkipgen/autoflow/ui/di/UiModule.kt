@@ -151,7 +151,7 @@ val uiModule = module {
     // P12-2: ✨ Find speakers (flag labs.speakerDub; every run asks first) with the transcription provider, ffmpeg and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
         getOrNull<MediaTools>(), getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
-    single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakersModel(get(), getOrNull(), getOrNull(), MainScope()) }
+    single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakersModel(get(), getOrNull(), getOrNull(), MainScope(), fs = get(), script = get()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubExportModel(get(), get(), get(), MainScope(), frames = getOrNull(), config = get(),
         share = getOrNull(), lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, library = getOrNull(), picker = getOrNull()) }

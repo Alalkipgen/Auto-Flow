@@ -235,7 +235,14 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
             io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = lexicon?.numbers != null)).orEmpty()
     }
     var onlyLint by remember(open?.dir) { mutableStateOf(false) }
-    val rows = if (onlyLint) all.filter { it.id in lint } else all
+    // P12-3a: "To check n" shows only the lines whose speaker needs the user.
+    var onlySpeaker by remember(open?.dir) { mutableStateOf(false) }
+    val speakersOn = LocalDubSpeakers.current != null
+    val check = remember(doc, open?.project?.dubbing?.speakers, speakersOn) {
+        if (!speakersOn) emptySet() else io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers.toCheck(doc.cues, open?.project?.dubbing?.speakers.orEmpty())
+            .map { it.id }.toSet()
+    }
+    val rows = all.filter { (!onlyLint || it.id in lint) && (!onlySpeaker || !speakersOn || it.id in check) }
     val list = rememberLazyListState()
     // 🆕-5: scroll the line asked for into view (item 0 is the preview on a phone); its row then focuses the field.
     LaunchedEffect(focus) { rows.indexOfFirst { it.id == focus }.takeIf { it >= 0 }?.let { list.scrollToItem(if (wide) it else it + 1) } }
@@ -269,6 +276,9 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
                 }
             }
         }
+        if (speakersOn) Box(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
+            SpeakerTools(open, doc, onlySpeaker) { onlySpeaker = !onlySpeaker }
+        }
         val chosen = if (!wide) null else rows.firstOrNull { it.id == selected } ?: rows.firstOrNull()
         // 🆕-6: ↑ / ↓ move through these lines (the list has no preview item on desktop); Enter focuses the chosen line's field.
         if (wide) {
@@ -281,7 +291,8 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
             items(rows, key = { it.id }) { r ->
                 ScriptRow(r, { model.setSpoken(r.id, it) }, { model.useSubtitle(r.id) }, playing = r.n == playingN,
                     seek = playhead?.let { p -> { selected = r.id; p.seek(r.startMs) } } ?: if (wide) ({ selected = r.id }) else null,
-                    focus = r.id == focus, focused = focused, columns = columns, selected = r.id == chosen?.id) {
+                    focus = r.id == focus, focused = focused, columns = columns, selected = r.id == chosen?.id,
+                    speaker = { SpeakerPill(r, open, doc) }) {
                     // A fix here changes the spoken line only (the subtitle is edited in Subtitles).
                     io.github.alalkipgen.autoflow.ui.quality.LintPill(lint[r.id], "dub-lint-${r.id}", fix = { f ->
                         if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.SPEECH) io.github.alalkipgen.autoflow.ui.quality.lintFixIn(r.spoken, said[r.id] ?: r.spoken, f) else null
@@ -314,7 +325,8 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
  */
 @Composable
 private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -> Unit, playing: Boolean = false, seek: (() -> Unit)? = null,
-    focus: Boolean = false, focused: () -> Unit = {}, columns: Boolean = false, selected: Boolean = false, lint: @Composable () -> Unit = {}) {
+    focus: Boolean = false, focused: () -> Unit = {}, columns: Boolean = false, selected: Boolean = false,
+    speaker: @Composable () -> Unit = {}, lint: @Composable () -> Unit = {}) {
     var text by remember(r.id, r.spoken) { mutableStateOf(r.spoken) }
     val field = remember { FocusRequester() }
     LaunchedEffect(focus) { if (focus) { runCatching { field.requestFocus() }; focused() } }
@@ -342,6 +354,7 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
                 lint()
             }
         }
+        speaker() // P12-3a: who says it (flag labs.speakerDub)
         val subtitle = @Composable {
             AfText(My.breakSyllables(tr(UiText.DUB_SUBTITLE)), muted = true, size = 12.sp)
             val box = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)

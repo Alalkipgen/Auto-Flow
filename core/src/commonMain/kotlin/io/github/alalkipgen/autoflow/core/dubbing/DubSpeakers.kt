@@ -1,8 +1,11 @@
 package io.github.alalkipgen.autoflow.core.dubbing
 
+import io.github.alalkipgen.autoflow.core.model.CastAge
+import io.github.alalkipgen.autoflow.core.model.CastGender
 import io.github.alalkipgen.autoflow.core.model.DubSpeaker
 import io.github.alalkipgen.autoflow.core.subtitles.SpeakerConfidence
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
+import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 
 /**
  * Rules for a dub's speakers (P12-1, next-level §6.8, D-163): ids, how sure a line's speaker is, and how many lines each
@@ -44,4 +47,47 @@ object DubSpeakers {
             conf == SpeakerConfidence.SUGGESTED || conf == SpeakerConfidence.UNSURE || (c.speaker != null && c.speaker !in ids)
         }
     }
+
+    /** A speaker the user adds (P12-3, splitting a voice off): the next id, confirmed, nothing else known yet. */
+    fun added(speakers: List<DubSpeaker>): DubSpeaker = DubSpeaker(nextId(speakers), confirmed = true)
+
+    /**
+     * [cue]'s speaker as the user sees it now: a suggested speaker becomes confirmed; "unsure" becomes "nobody" (no
+     * speaker, nothing to check); a confirmed or empty line is returned as it is.
+     */
+    fun confirm(cue: SubtitleCue): SubtitleCue = when (confidence(cue)) {
+        SpeakerConfidence.SUGGESTED -> cue.copy(speakerConfidence = SpeakerConfidence.CONFIRMED)
+        SpeakerConfidence.UNSURE -> cue.copy(speaker = null, speakerConfidence = null)
+        else -> cue
+    }
+
+    /** Every suggested line of speaker [id] in [doc] confirmed (the speaker card's "Confirm n lines"). */
+    fun confirmLines(doc: SubtitleDoc, id: String): SubtitleDoc =
+        doc.copy(cues = doc.cues.map { if (it.speaker == id && confidence(it) == SpeakerConfidence.SUGGESTED) confirm(it) else it })
+
+    /**
+     * [from] and [into] are one person: [from]'s lines go to [into] (each as sure as it was) and [from] leaves the list;
+     * [into] keeps what it has and takes [from]'s name, gender, age, voice, cast id and sample only where it has none;
+     * confirmed when either was. Null when either is missing or they are the same.
+     */
+    fun merge(doc: SubtitleDoc, speakers: List<DubSpeaker>, from: String, into: String): Pair<SubtitleDoc, List<DubSpeaker>>? {
+        if (from == into) return null
+        val a = speakers.firstOrNull { it.id == from } ?: return null
+        val b = speakers.firstOrNull { it.id == into } ?: return null
+        val merged = b.copy(
+            nameMy = b.nameMy.ifBlank { a.nameMy },
+            gender = if (b.gender == CastGender.UNKNOWN) a.gender else b.gender,
+            ageGroup = if (b.ageGroup == CastAge.UNKNOWN) a.ageGroup else b.ageGroup,
+            voice = b.voice ?: a.voice,
+            castId = b.castId ?: a.castId,
+            confirmed = b.confirmed || a.confirmed,
+            voiceEn = b.voiceEn.ifBlank { a.voiceEn },
+            sampleCue = b.sampleCue ?: a.sampleCue,
+        )
+        val cues = doc.cues.map { if (it.speaker == from) it.copy(speaker = into) else it }
+        return doc.copy(cues = cues) to sorted(speakers.filter { it.id != from }.map { if (it.id == into) merged else it })
+    }
+
+    /** What the user sees for speaker [s]: their name, else their id. */
+    fun label(s: DubSpeaker): String = s.nameMy.trim().ifBlank { s.id }
 }
