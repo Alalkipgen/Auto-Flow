@@ -1,0 +1,189 @@
+package io.github.alalkipgen.autoflow.ui.dubbing
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
+import io.github.alalkipgen.autoflow.ui.components.*
+import io.github.alalkipgen.autoflow.ui.i18n.*
+import io.github.alalkipgen.autoflow.ui.icons.AfIcons
+import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
+import io.github.alalkipgen.autoflow.ui.projects.OpenProject
+import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.quality.grouped
+import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** The Speakers card's state of project [dir]: the confirm card ([confirm] + its cost range) or the last notice. */
+data class DubSpeakersUi(val dir: String? = null, val confirm: DubSpeakerRequest? = null, val estimate: CostEstimate? = null,
+    val notice: UiNotice? = null, val ok: Boolean = false)
+
+/** What the card says now: speakers in `dubbing.speakers`, lines whose speaker needs the user, lines Find speakers would ask about. */
+data class DubSpeakersSummary(val speakers: Int, val toCheck: Int, val asked: Int)
+
+/**
+ * Find speakers (P12-2, flag `labs.speakerDub`): the confirm card with the cost range (nothing is sent without Start), then
+ * a resumable DUB_SPEAKERS job on the app's runner ([DubSpeakerJob]). Its answers are suggestions only: the user confirms
+ * each speaker (P12-3).
+ */
+class DubSpeakersModel(
+    private val session: ProjectSession,
+    private val job: DubSpeakerJob?,
+    private val runner: AiJobRunner?,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(DubSpeakersUi())
+    val state: StateFlow<DubSpeakersUi> = _state.asStateFlow()
+    val jobs: StateFlow<List<AiJob>> = runner?.jobs ?: MutableStateFlow(emptyList())
+    val available: Boolean get() = job?.available == true && runner != null
+
+    fun jobOf(dir: String?, list: List<AiJob>): AiJob? = list.lastOrNull { it.kind == AiJobKind.DUB_SPEAKERS && it.project == dir && it.state in OPEN }
+
+    fun summary(open: OpenProject?, doc: SubtitleDoc): DubSpeakersSummary {
+        val speakers = open?.project?.dubbing?.speakers.orEmpty()
+        return DubSpeakersSummary(speakers.size, DubSpeakers.toCheck(doc.cues, speakers).size, DubSpeakerJob.asked(doc).size)
+    }
+
+    /** ✨ Find speakers: the confirm card with what would be sent and its cost range; nothing is sent yet. */
+    fun ask(): Job? {
+        val open = session.open ?: return null
+        val t = job?.takeIf { available } ?: return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_UNAVAILABLE))
+        if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
+        when (t.blocker(open.dir)) {
+            null -> Unit
+            DubSpeakerJob.Blocker.NO_SOUND -> return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_NO_SOUND))
+            DubSpeakerJob.Blocker.ALL_CONFIRMED -> return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_ALL_CONFIRMED), ok = true)
+            else -> return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_NO_LINES))
+        }
+        val request = t.plan(open.dir) ?: return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_NO_LINES))
+        _state.value = DubSpeakersUi(open.dir, confirm = request, estimate = t.estimate(request))
+        return null
+    }
+
+    fun dismiss() { _state.value = DubSpeakersUi(_state.value.dir) }
+
+    fun start(): Job? {
+        val s = _state.value
+        val c = s.confirm ?: return null
+        val dir = s.dir ?: return null
+        val t = job ?: return null
+        val r = runner ?: return null
+        _state.value = DubSpeakersUi(dir)
+        return scope.launch { follow(r, dir, t.enqueue(r, dir, c)) }
+    }
+
+    /** Sends only the parts not saved yet. */
+    fun resume(job: AiJob): Job? {
+        val r = runner ?: return null
+        _state.value = DubSpeakersUi(job.project)
+        return scope.launch { follow(r, job.project, r.enqueue(job)) }
+    }
+
+    /** Stops the job; nothing joins the project. */
+    fun cancel(job: AiJob): Job? {
+        val r = runner ?: return null
+        return scope.launch { r.cancel(job.id); say(job.project, UiNotice(UiText.DUB_SPEAKERS_CANCELLED)) }
+    }
+
+    private suspend fun follow(r: AiJobRunner, dir: String, id: String) {
+        val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
+        when (end?.state) {
+            AiJobState.DONE -> job?.result(dir, id)?.let {
+                say(dir, UiNotice(UiText.DUB_SPEAKERS_DONE, "n" to it.speakers, "s" to it.suggested, "u" to it.unsure), ok = true)
+            }
+            null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.DUB_SPEAKERS_CANCELLED))
+            else -> Unit // PAUSED / FAILED: the card says why and offers Resume
+        }
+    }
+
+    private fun say(dir: String, notice: UiNotice, ok: Boolean = false): Job? { _state.value = DubSpeakersUi(dir, notice = notice, ok = ok); return null }
+
+    companion object {
+        private val ACTIVE = setOf(AiJobState.QUEUED, AiJobState.RUNNING)
+        private val OPEN = ACTIVE + setOf(AiJobState.PAUSED, AiJobState.FAILED)
+    }
+}
+
+/** The Speakers card's model while `labs.speakerDub` is on (AppShell); null hides the card. */
+val LocalDubSpeakers = staticCompositionLocalOf<DubSpeakersModel?> { null }
+
+/**
+ * The Voice step's Speakers card (P12-2): "{n} speakers · {m} lines to check" and ✨ Find speakers, which first shows the
+ * confirm dialog with the cost range and what is sent; while the job runs its progress, Resume and Cancel. Hidden while
+ * [LocalDubSpeakers] is null (flag off).
+ */
+@Composable
+internal fun DubSpeakersCard(open: OpenProject?, doc: SubtitleDoc, idle: Boolean) {
+    val model = LocalDubSpeakers.current ?: return
+    val dir = open?.dir ?: return
+    val all by model.state.collectAsState()
+    val jobs by model.jobs.collectAsState()
+    val job = model.jobOf(dir, jobs)
+    val s = all.takeIf { it.dir == dir } ?: DubSpeakersUi()
+    val sum = remember(open.project, doc) { model.summary(open, doc) }
+    val tile = CardTile(AfIcons.Regular.UsersThree, AutoFlowColors.Purple)
+    if (job != null) {
+        ToolAiJobCard(job, Modifier.testTag("dub-speakers-job"), tile = tile) {
+            val n = maxOf(job.initialItemCount ?: 0, job.items.size)
+            val done = n - job.items.size
+            val text = when (job.state) {
+                AiJobState.PAUSED -> tr(UiText.DUB_SPEAKERS_PAUSED, "done" to done, "n" to n) + (job.error?.let { " $it" } ?: "")
+                AiJobState.FAILED -> tr(UiText.DUB_SPEAKERS_STOPPED, "detail" to (job.error ?: ""), "done" to done, "n" to n)
+                else -> tr(UiText.DUB_SPEAKERS_PROGRESS, "k" to minOf(done + 1, n), "n" to n)
+            }
+            if (job.state == AiJobState.FAILED) GlassCallout(AfIcons.Fill.XCircle, My.breakSyllables(text), AutoFlowColors.Failed,
+                textModifier = Modifier.testTag("dub-speakers-progress"))
+            else AfText(My.breakSyllables(text), Modifier.testTag("dub-speakers-progress"), size = 15.sp)
+            WrapRow {
+                if (job.state == AiJobState.PAUSED || job.state == AiJobState.FAILED) GlassButton(My.breakSyllables(tr(UiText.V3_RESUME_REMAINING,
+                    "n" to job.items.size)), { model.resume(job) }, Modifier.testTag("dub-speakers-resume"), kind = ButtonKind.Primary, icon = AfIcons.Fill.Play)
+                GlassButton(My.breakSyllables(tr(UiText.CANCEL)), { model.cancel(job) }, Modifier.testTag("dub-speakers-cancel"), kind = ButtonKind.Danger,
+                    icon = AfIcons.Regular.Close)
+            }
+        }
+        return
+    }
+    TileCard(My.breakSyllables(tr(UiText.DUB_SPEAKERS)), tile, Modifier.testTag("dub-speakers-card")) {
+        AfText(My.breakSyllables(if (sum.speakers == 0 && sum.toCheck == 0) tr(UiText.DUB_SPEAKERS_NONE)
+            else tr(UiText.DUB_SPEAKERS_SUMMARY, "n" to sum.speakers, "m" to sum.toCheck)), Modifier.testTag("dub-speakers-summary"), size = 14.sp)
+        s.notice?.let {
+            GlassCallout(if (s.ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
+                if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("dub-speakers-notice"))
+        }
+        if (sum.asked > 0) GlassButton(My.breakSyllables(tr(UiText.DUB_SPEAKERS_FIND)), { model.ask() }, Modifier.testTag("dub-speakers-find"),
+            enabled = idle && model.available && s.confirm == null, icon = AfIcons.Regular.Spark)
+    }
+    s.confirm?.let { c -> FindDialog(model, c, s.estimate) }
+}
+
+/** The confirm card of ✨ Find speakers: the lines and parts, the cost range, and that only each line's sound is sent. */
+@Composable
+private fun FindDialog(model: DubSpeakersModel, c: DubSpeakerRequest, e: CostEstimate?) {
+    GlassDialog({ model.dismiss() }, AfIcons.Regular.UsersThree, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.DUB_SPEAKERS_FIND)),
+        Modifier.testTag("dub-speakers-dialog"), footer = {
+            GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { model.dismiss() }, tag = "dub-speakers-dialog-cancel"),
+                GlassDialogAction(tr(UiText.START), { model.start() }, ButtonKind.Primary, tag = "dub-speakers-start"))
+        }) {
+        GlassFact(AfIcons.Regular.UsersThree, tr(UiText.DUB_SPEAKERS_ASK, "n" to c.parts.sumOf { it.lines.size }, "known" to c.known.size),
+            textModifier = Modifier.testTag("dub-speakers-lines"))
+        GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens),
+            "n" to e.requests), textModifier = Modifier.testTag("dub-speakers-cost"))
+        GlassFact(AfIcons.Regular.Info, tr(UiText.DUB_SPEAKERS_INFO), caption = true, colour = AutoFlowColors.Muted,
+            textModifier = Modifier.testTag("dub-speakers-info"))
+    }
+}

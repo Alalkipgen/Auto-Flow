@@ -47,6 +47,8 @@ enum class AiJobKind {
     @SerialName("TEXT_TTS") TEXT_TTS,
     /** Dub voices of a Dubbing project (D-2): items = cue ids, one take per line. */
     @SerialName("DUB_TTS") DUB_TTS,
+    /** Who speaks each line of a Dubbing project (P12-2, next-level §8): items = parts `p<n>`, in order. */
+    @SerialName("DUB_SPEAKERS") DUB_SPEAKERS,
 }
 
 @Serializable

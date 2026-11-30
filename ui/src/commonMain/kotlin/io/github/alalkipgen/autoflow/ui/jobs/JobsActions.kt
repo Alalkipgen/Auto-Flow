@@ -144,7 +144,7 @@ fun openJobProject(row: JobRow, dashboard: DashboardModel, current: CurrentProje
             AiJobKind.MEDIA_TRANSCRIBE, AiJobKind.SUB_TRANSLATE ->
                 if (current.state.value?.project?.mode == io.github.alalkipgen.autoflow.core.model.Mode.DUBBING) DUBBING_SCREEN else SUBTITLES_SCREEN
             AiJobKind.TEXT_TTS -> io.github.alalkipgen.autoflow.ui.shell.VOICE_SCREEN
-            AiJobKind.DUB_TTS -> DUBBING_SCREEN
+            AiJobKind.DUB_TTS, AiJobKind.DUB_SPEAKERS -> DUBBING_SCREEN
             else -> "Recap"
         }
         JobSource.RECAP, JobSource.RECAP_VOICE -> "Recap"

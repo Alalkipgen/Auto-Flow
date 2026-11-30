@@ -47,6 +47,25 @@ data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests:
         }
 
         /**
+         * The speaker pass (P12-2, next-level §8): one request per part, given as (sound ms sent — the lines' clips and the
+         * voice samples —, lines). Per request the prompt and the rules (~[SPEAKER_RULES_TOKENS]); per line the words
+         * heard, the gender and the speaker (~[SPEAKER_LINE_TOKENS], thinking included). Calibrated on the P12-0 bench
+         * (`docs/perf/speaker-bench.md`: 6 requests, 48 lines ≈ 14 000 tokens); repairs not included.
+         */
+        fun speakerPass(parts: List<Pair<Long, Int>>, uploadBytes: Long = 0, rates: CostRates = CostRates()): CostEstimate {
+            if (parts.isEmpty()) return CostEstimate(0, 0, 0, 0, 0)
+            val audioSeconds = parts.sumOf { it.first.coerceAtLeast(0) } / 1000.0
+            val lines = parts.sumOf { it.second.coerceAtLeast(0) }
+            val tokens = audioSeconds * rates.audioTokensPerSecond + lines * SPEAKER_LINE_TOKENS +
+                parts.size * (rates.promptTokensPerRequest + SPEAKER_RULES_TOKENS)
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), parts.size, uploadBytes,
+                parts.size.toLong() * rates.secondsPerRequest)
+        }
+
+        const val SPEAKER_LINE_TOKENS = 60
+        const val SPEAKER_RULES_TOKENS = 700
+
+        /**
          * A text request (P11-6c ✨ Fix flagged lines): [chars] characters sent and about as many back, plus the
          * prompt, in one request; repairs not included.
          */

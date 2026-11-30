@@ -10,8 +10,11 @@ import kotlinx.serialization.json.jsonObject
 /** One line of a speaker-pass request: its number [n] in the request and its own sound (the line, a little padded). */
 class SpeakerLineIn(val n: Int, val audio: ByteArray, val mime: String = "audio/wav")
 
-/** A known speaker's voice: one of their earlier lines, sent so a later request can compare voices, not descriptions. */
-class VoiceSample(val speakerId: String, val audio: ByteArray, val mime: String = "audio/wav")
+/**
+ * A known speaker's voice: one of their earlier lines, sent so a later request can compare voices, not descriptions;
+ * [lineId] = that line's id (a cue id), so a resumed job can cut it again (P12-2).
+ */
+class VoiceSample(val speakerId: String, val audio: ByteArray, val mime: String = "audio/wav", val lineId: String? = null)
 
 /**
  * A speaker already heard (an earlier request) or set by the user: [id] S1…, [voice] a short English description of how
