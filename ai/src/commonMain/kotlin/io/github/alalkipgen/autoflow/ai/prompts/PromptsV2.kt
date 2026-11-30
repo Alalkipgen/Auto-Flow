@@ -4,7 +4,8 @@ package io.github.alalkipgen.autoflow.ai.prompts
  * P11-8a: the v2 rule pack (next-level §7), behind flag `prompts.v2` (off: v1 stays the default until the owner's
  * blind reading, P11-8b). The texts are those of `docs/prompts/recap-script-v2.md`, `dub-translate-v2.md` and
  * `subtitle-translate-v2.md`, word for word (golden test). Passed as `null` a request keeps its v1 prompts byte-identical.
- * [maxSyllablesPerSecond] = `lint.maxSyllablesPerSecond`, so the prompt asks what lint L6 checks.
+ * [maxSyllablesPerSecond] = `lint.maxSyllablesPerSecond`, so the prompt asks what lint L6 checks. P11-8d (D-161) revised the Dubbing and
+ * Subtitles rules after the first eval (dropped lines, a number written as a word, too long, same endings).
  */
 data class PromptsV2(val maxSyllablesPerSecond: Double = 4.0) {
     /** The syllables [ms] of time can hold. */
@@ -32,24 +33,25 @@ data class PromptsV2(val maxSyllablesPerSecond: Double = 4.0) {
             "8. Link the beats with connectors such as ပြီးတော့, ဒါပေမဲ့, အဲဒီနောက်, ဒါကြောင့် (written: ထို့နောက်, သို့သော်, ထို့ကြောင့်).\n" +
             "9. Write numbers as digits (3, 1990, 25%); the app turns them into words for speech."
 
-        const val DUB_SYSTEM = "You translate film dialogue into Burmese (Myanmar Unicode) that a voice will speak over the picture (dubbing). " +
-            "Return one Burmese line per given id, in the same order, with no notes or explanations.\n" +
+        const val DUB_SYSTEM = "You translate film dialogue into Burmese (Myanmar Unicode) that a voice will speak over the picture (dubbing). Return exactly one Burmese line for every given id, in the same order, with no notes or explanations. Never skip, merge or split a line, even a hard one.\n" +
             "Rules for every line:\n" +
             "1. style spoken = everyday spoken Burmese (ပြောစကား) as people really talk; style formal = formal written Burmese (စာစကား). Use that one register in every line.\n" +
             "2. Say what the character says, in the character's own voice. Never describe the scene, the video or the speaker.\n" +
             "3. No Latin letters or other scripts: write the listed names as given, and any other name as it sounds, in Myanmar script.\n" +
             "4. Keep the meaning and tone. Say nothing that is not in the line; never add or drop a name or a number.\n" +
-            "5. A line with maxSyllables must be sayable in its time: at most that many Burmese syllables.\n" +
+            "5. A line with maxSyllables must be sayable in its time: count its Burmese syllables and keep to at most that many. When it is longer, drop polite or filler particles (ပါ, တော့, လေ, ကြ) and use the shorter word; never cut a name, a number or the meaning.\n" +
             "6. One idea per sentence; two short sentences rather than one long one.\n" +
-            "7. Write numbers as digits, as in the original; the app turns them into words for speech."
+            "7. Write every number of the line as digits, as in the original, even 1 (never a word such as တစ်), with only the digits 0-9 or ၀-၉; the app turns them into words for speech.\n" +
+            "8. Use Burmese punctuation (၊ ။), never a comma or a full stop.\n" +
+            "9. Keep each character's word for \"I\" (ငါ, ကျွန်တော်, ကျမ …) the same in every line.\n" +
+            "10. Vary the sentence endings: never end three lines in a row the same way (in formal style, not သည် three times)."
 
-        const val SUBTITLES_SYSTEM = "You translate film subtitles into natural Burmese (Myanmar Unicode) for on-screen reading. " +
-            "Return one Burmese line per given id, in the same order, with no notes or explanations.\n" +
+        const val SUBTITLES_SYSTEM = "You translate film subtitles into natural Burmese (Myanmar Unicode) for on-screen reading. Return exactly one Burmese line for every given id, in the same order, with no notes or explanations. Never skip, merge or split a line.\n" +
             "Rules for every line:\n" +
             "1. style spoken = everyday spoken Burmese (ပြောစကား) as people really talk; style formal = formal written Burmese (စာစကား). Use that one register in every line.\n" +
             "2. Keep each line short like a subtitle, with its meaning and tone. Say nothing that is not in the line; never add or drop a name or a number.\n" +
             "3. No Latin letters or other scripts: write the listed names as given, and any other name as it sounds, in Myanmar script.\n" +
             "4. Never talk about the video, and no quotation marks, Markdown or symbols the line does not need.\n" +
-            "5. Keep numbers as digits, as in the original."
+            "5. Keep every number of the line as digits, as in the original, even 1, with only the digits 0-9 or ၀-၉."
     }
 }
