@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ui.quality
 
 import io.github.alalkipgen.autoflow.core.audio.*
 import io.github.alalkipgen.autoflow.core.config.AudioCheckConfig
+import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
@@ -96,6 +97,9 @@ class AudioChecks(private val fs: FileSystem, private val media: MediaTools?, va
         const val TIMEOUT_MS = 10 * 60_000L
         /** The hash prefix of an export's mix check. */
         const val MIX = "mix-"
+
+        /** The AudioCheck hash of an export's mix: its [file] and a [stamp] of that render (exports are not artifacts). */
+        fun mixHash(file: String, stamp: String): String = MIX + Sha256.hex("$file|$stamp".encodeToByteArray()).take(24)
 
         /** One finding in plain words (next-level Appendix A). */
         fun text(f: AudioFinding, language: UiLanguage, mix: Boolean = false): String {

@@ -62,4 +62,39 @@ class PreflightCheckTest {
         val items = PreflightCheck.check(recap, script)
         assertTrue(items.any { "longer than the clip" in it.message && it.kind == PreflightCheck.Kind.WARNING })
     }
+
+    // P11-12: the quality items — one per check, its lines in story order, warn only.
+    private val story3 = RecapStory(source = "manual", blocks = listOf("a", "b", "c").map { RecapBlock(it, listOf(RecapClip(0, 1_000)), "t") })
+
+    @Test
+    fun qualityItemsCarryTheirLinesInStoryOrder() {
+        val items = PreflightCheck.quality(story3, PreflightCheck.Quality(
+            lint = mapOf("c" to 2, "a" to 1, "b" to 0), numbers = mapOf("b" to 3), audio = mapOf("a" to 1, "gone" to 4),
+            readBack = mapOf("a" to true, "b" to false, "c" to null), mix = 2))
+        assertEquals(listOf(PreflightCheck.Reason.LINT, PreflightCheck.Reason.NUMBERS, PreflightCheck.Reason.AUDIO, PreflightCheck.Reason.READ_BACK,
+            PreflightCheck.Reason.NOT_READ_BACK, PreflightCheck.Reason.MIX), items.map { it.reason })
+        val (lint, numbers, audio, readBack, unread, mix) = items
+        assertEquals(listOf(PreflightCheck.Line(1, "a"), PreflightCheck.Line(3, "c")), lint.lines)
+        assertEquals(2, lint.count)
+        assertEquals("2 lines with writing warnings (lint).", lint.message)
+        assertEquals(3 to listOf(2), numbers.count to numbers.lines.map { it.n })
+        assertEquals(1 to listOf(1), audio.count to audio.lines.map { it.n }, "a block no longer in the story is not reported")
+        assertEquals(listOf("a"), readBack.lines.map { it.block })
+        assertEquals(PreflightCheck.Kind.INFO, unread.kind)
+        assertEquals(1, unread.count)
+        assertTrue(unread.lines.isEmpty())
+        assertEquals(2, mix.count)
+        assertEquals(null, mix.fix)
+        assertEquals(listOf("Script", "Script", "Voice", "Voice", "Voice", null), items.map { it.fix })
+        assertTrue(items.none { it.kind == PreflightCheck.Kind.BLOCKER }, "warn only")
+    }
+
+    @Test
+    fun qualityWithNothingFoundAddsNothing() {
+        assertTrue(PreflightCheck.quality(story3, PreflightCheck.Quality()).isEmpty())
+        assertTrue(PreflightCheck.quality(story3, PreflightCheck.Quality(lint = mapOf("a" to 0), numbers = emptyMap(), audio = mapOf("b" to 0),
+            readBack = mapOf("a" to false), mix = 0)).isEmpty())
+    }
+
+    private operator fun <T> List<T>.component6(): T = this[5]
 }

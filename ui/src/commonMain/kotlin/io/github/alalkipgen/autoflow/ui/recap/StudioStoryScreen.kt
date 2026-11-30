@@ -26,6 +26,9 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
     if (open?.dir != state.projectDir || open?.project?.recap != recap) return
     val rows = remember(state) { voiceBlockViews(state, model.smartFit) }
     var selectedId by remember(state.projectDir) { mutableStateOf<String?>(null) }
+    // P11-12: a pre-flight finding's line opens that block here.
+    val pending by model.pendingBlock.collectAsState()
+    LaunchedEffect(pending, rows) { pending?.takeIf { id -> rows.any { it.block.id == id } }?.let { selectedId = it; model.tookBlock(it) } }
     var playing by remember(state.projectDir) { mutableStateOf<String?>(null) }
     val detail = rows.firstOrNull { it.block.id == selectedId }
     val wide = windowWidthDp >= 840f

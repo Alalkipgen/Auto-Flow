@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.core.audio.AudioCheck
 import io.github.alalkipgen.autoflow.core.audio.AudioFinding
-import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.audio.AudioMetrics
 import io.github.alalkipgen.autoflow.core.quality.ReadBackFinding
 import io.github.alalkipgen.autoflow.ui.components.*
@@ -88,7 +87,7 @@ internal fun AudioCheckPill(projectDir: String?, hash: String, file: String?, ta
 @Composable
 internal fun MixCheck(projectDir: String?, file: String?, stamp: String, targetLufs: Double?, tag: String) {
     if (file == null) return
-    val hash = remember(file, stamp) { AudioChecks.MIX + Sha256.hex("$file|$stamp".encodeToByteArray()).take(24) }
+    val hash = remember(file, stamp) { AudioChecks.mixHash(file, stamp) }
     AudioCheckPill(projectDir, hash, file, tag, mix = true, labelled = true, findings = { c, m ->
         c.findings(m, mix = true, targetLufs = targetLufs ?: AudioCheck.DEFAULT_TARGET_LUFS)
     })

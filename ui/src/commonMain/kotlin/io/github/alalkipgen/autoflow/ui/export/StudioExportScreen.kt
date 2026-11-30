@@ -43,6 +43,8 @@ fun StudioExportScreen(model: ExportModel, recapModel: RecapModel, windowWidthDp
                         AfText(tr(UiText.SHELL_EXPORT_HINT), muted = true)
                     }
                 }, editor = { ExportScreen(model, studio = true, onPreflightFix = onPreflightFix,
+                    // P11-12: a finding's line opens that block on the step (Recap's pending block, then the step).
+                    onPreflightLine = onPreflightFix?.let { fix -> { step, block -> recapModel.openBlock(block); fix(step) } },
                     livePreview = phonePreview) },
                     preview = { Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RecapTimelinePreview(recapModel, studio = true)

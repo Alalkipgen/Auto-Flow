@@ -37,7 +37,8 @@ import java.util.Base64
 import javax.imageio.ImageIO
 import kotlin.test.*
 
-internal class ExportHarness : AutoCloseable {
+/** [quality] (P11-12) = the pre-flight quality checks of the model, built on the harness file system; null = none. */
+internal class ExportHarness(quality: ((JvmFs) -> PreflightQuality)? = null) : AutoCloseable {
     val root = Files.createTempDirectory("uiv3-export").toFile()
     val fixture = QaRecapFixture.create(root)
     val fs = JvmFs()
@@ -86,7 +87,7 @@ internal class ExportHarness : AutoCloseable {
                 PlatformResult.Ok(displayName).also { shared += "gallery:$path" }
         }
         val clipboard = object : Clipboard { override fun copyText(text: String) = PlatformResult.Ok(Unit).also { copied += text } }
-        model = ExportModel(session, settings, fs, queue, share, null, scope, clipboard, frames = frames)
+        model = ExportModel(session, settings, fs, queue, share, null, scope, clipboard, frames = frames, quality = quality?.invoke(fs))
         recap = RecapModel(session, fs, media, null, scope, frames = frames)
     }
     fun bytes() = fixture.dir.walkTopDown().filter { it.isFile }.associate {

@@ -235,6 +235,13 @@ class RecapModel(
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
     private val _state = MutableStateFlow(RecapUiState())
+
+    /** P11-12: a block the next Story / Voice step opens (a pre-flight finding's line); taken once, then null. */
+    private val _pendingBlock = MutableStateFlow<String?>(null)
+    val pendingBlock: StateFlow<String?> = _pendingBlock.asStateFlow()
+    fun openBlock(id: String?) { _pendingBlock.value = id }
+    /** The step that showed [id] takes it, so going back and forth later does not reopen it. */
+    fun tookBlock(id: String) { _pendingBlock.compareAndSet(id, null) }
     val state: StateFlow<RecapUiState> = _state.asStateFlow()
     private val voiceRuns = MutableStateFlow<List<RecapVoiceRun>>(emptyList())
     internal val foregroundVoiceRuns = voiceRuns.asStateFlow()

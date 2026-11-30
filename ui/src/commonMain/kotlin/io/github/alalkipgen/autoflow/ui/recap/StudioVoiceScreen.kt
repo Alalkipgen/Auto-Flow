@@ -56,6 +56,9 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
     if (open?.dir != state.projectDir || open?.project?.recap != recap) return
     val rows = remember(state) { voiceBlockViews(state, model.smartFit) }
     var selected by remember(state.projectDir) { mutableStateOf<VoiceSelection?>(null) }
+    // P11-12: a pre-flight finding's line opens that block here.
+    val pending by model.pendingBlock.collectAsState()
+    LaunchedEffect(pending, rows) { pending?.takeIf { id -> rows.any { it.block.id == id } }?.let { selected = VoiceSelection(it); model.tookBlock(it) } }
     var filter by remember(state.projectDir) { mutableIntStateOf(0) }
     var playing by remember(state.projectDir) { mutableStateOf<String?>(null) }
     val detail = rows.firstOrNull { it.block.id == selected?.id }

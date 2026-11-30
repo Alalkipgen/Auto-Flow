@@ -42,6 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -188,6 +189,8 @@ class ExportModel(
     private val library: io.github.alalkipgen.autoflow.ui.library.LibraryModel? = null,
     private val picker: io.github.alalkipgen.autoflow.platform.FilePicker? = null,
     private val uiLanguage: () -> io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH },
+    /** P11-12: the quality checks in the pre-flight report (warn only); null = none. */
+    private val quality: PreflightQuality? = null,
 ) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor {
     /** The recap job and its Exact frames (D-42), the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
@@ -200,6 +203,8 @@ class ExportModel(
     init {
         refresh()
         this.frames.lexicon?.let { changes -> scope.launch { changes.collect { refresh() } } }
+        // P11-12: a take measured or read back meanwhile updates the report (at most one refresh per 300 ms burst).
+        quality?.let { q -> scope.launch { q.changes.collectLatest { kotlinx.coroutines.delay(300); refresh() } } }
     }
 
     /** Re-reads the open project, the song, the font and the battery (the screen calls it when it opens). */
@@ -270,6 +275,11 @@ class ExportModel(
     }
 
     /** The Preview and Export of [dir] that left a matching result record (absent, stale or damaged ones are skipped). */
+    /** P11-12: the mix of the last export (else the last preview), for its AudioCheck in the pre-flight. */
+    private fun lastMix(dir: String): PreflightQuality.Mix? = lastRenders(dir).let { l -> l.firstOrNull { it.quality == Quality.EXPORT } ?: l.firstOrNull() }
+        ?.let { PreflightQuality.Mix(io.github.alalkipgen.autoflow.ui.quality.AudioChecks.mixHash(it.output, "${it.result.durationMs}|${it.result.wallMs}"),
+            it.result.loudness?.targetLufs) }
+
     private fun lastRenders(dir: String): List<LastRender> = listOf(Quality.PREVIEW to PREVIEW_NAME, Quality.EXPORT to EXPORT_NAME).mapNotNull { (q, name) ->
         val mp4 = joinPath(joinPath(dir, EXPORTS_DIR), "$name.mp4")
         runCatching { RenderResult.read(fs, mp4) }.getOrNull()?.let { LastRender(dir, q, mp4, it) }
@@ -503,7 +513,8 @@ class ExportModel(
             blocker = gate.blockers.firstOrNull()?.text() ?: if (recap.movie == null) "Import the movie first (Movie Recap → 1 · Movie)." else null,
             quality = recap.quality,
             publishKit = recap.publishKit ?: PublishKit(),
-            preflight = PreflightCheck.check(recap, story, lexicon, config.smartFit),
+            preflight = PreflightCheck.check(recap, story, lexicon, config.smartFit,
+                story?.let { quality?.of(open.dir, recap, it, lexicon, config.smartFit, lastMix(open.dir)) } ?: PreflightCheck.Quality()),
             workflowBlocker = gate.blockers.firstOrNull(),
             chapters = if (rows.isEmpty() || story == null) emptyList()
             else PublishKitText.chaptersFromBlocks(rows.map { it.clipMs }, story.blocks.map { it.textMy }),
