@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "takeLu": 3.0,
+  "exportLu": 1.0,
+  "maxTruePeakDb": -1.0,
+  "minClippedRuns": 1,
+  "maxPauseSec": 1.2,
+  "maxLeadSec": 0.6,
+  "maxTailSec": 1.0,
+  "minTailSec": 0.06,
+  "cutOffRate": 9.0,
+  "minRate": 2.0,
+  "maxRate": 7.0,
+  "silenceDb": -40,
+  "minPauseMs": 50
+}
