@@ -53,6 +53,10 @@ class SubtitleTranslateJob(
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
     /** P11-11b: flag `prompts.storyMemory` — off = no story memory in the chunks. */
     private val storyMemory: () -> Boolean = { true },
+    /** P12-4: flag `labs.speakerDub` — on = a Dubbing project's speakers and the pronoun table reach every chunk. */
+    private val speakerDub: () -> Boolean = { false },
+    /** P12-4: `config/pronouns.json` (the table and the listener gap). */
+    private val pronouns: io.github.alalkipgen.autoflow.core.text.BurmesePronouns = io.github.alalkipgen.autoflow.core.text.BurmesePronouns(),
 ) {
     /** What Translate would send from version [base]: [lines] in [batches] (one request each). */
     data class Plan(val base: ArtifactId, val lines: Int, val batches: List<List<String>>) {
@@ -80,12 +84,16 @@ class SubtitleTranslateJob(
         val prompts = promptsV2()?.let { if (project.dubbing != null) PromptsV2.DUB else PromptsV2.SUBTITLES }
         // P11-11: a Dubbing project's characters reach every chunk as read-only story memory (D-157).
         val memory = project.dubbing?.takeIf { storyMemory() }?.let { StoryMemory.facts(project.characters, withNames = true) }?.takeUnless { it.isEmpty }
-        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts, memory)
+        // P12-4: who says each line to whom, with the pronoun table, taken now and kept with the job (§6.8).
+        val cast = project.dubbing?.takeIf { speakerDub() }?.speakers?.takeIf { it.isNotEmpty() }?.let { speakers ->
+            read(dir, plan.base)?.let { io.github.alalkipgen.autoflow.core.dubbing.DubCast.of(it, speakers, project.characters, pronouns) }
+        }
+        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts, memory, cast)
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
         fs.writeDurably(joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST),
             CoreJson.encodeToString(TranslateRequest.serializer(), request).encodeToByteArray())
         val items = plan.batches.map(SubtitleTranslate::item)
-        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts, memory?.toString()))
+        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts, memory?.toString(), cast?.toString()))
             .joinToString("|").encodeToByteArray())
         return runner.enqueue(AiJob(id, AiJobKind.SUB_TRANSLATE, dir, items, rpm = RPM, inputKey = key))
     }
@@ -105,7 +113,7 @@ class SubtitleTranslateJob(
             val context = SubtitleTranslate.context(base, ids.first(), request.contextLines).map { it.text to it.textMy }
             val brief = TranslateBrief(base.lang, request.style, request.names.map { it.from to it.my }, context, lines.map { it.id to it.text },
                 speech = request.prompts == PromptsV2.DUB, slotsMs = lines.associate { it.id to it.endMs - it.startMs },
-                memory = request.memory ?: StoryFacts())
+                memory = request.memory ?: StoryFacts(), cast = request.cast)
             val v2 = request.prompts?.let { promptsV2() ?: PromptsV2() }
             val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = t.translate(brief, v2)) {
                 is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },

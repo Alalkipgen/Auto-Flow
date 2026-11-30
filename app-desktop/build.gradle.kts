@@ -75,6 +75,8 @@ tasks.named<ProcessResources>("processResources") {
     from(rootProject.layout.projectDirectory.file("config/audio-check.json")) { into("config") }
     // config/lint.json (P11-6): Burmese lint word lists and limits, as /config/lint.json.
     from(rootProject.layout.projectDirectory.file("config/lint.json")) { into("config") }
+    // config/pronouns.json (P12-4): the Burmese pronoun table and lint L11's words, as /config/pronouns.json.
+    from(rootProject.layout.projectDirectory.file("config/pronouns.json")) { into("config") }
     // config/lexicon-starter.json (P11-7): the starter pronunciations ✨ Suggest pronunciations offers first.
     from(rootProject.layout.projectDirectory.file("config/lexicon-starter.json")) { into("config") }
     // Built-in Burmese fonts (D-49), as /config/fonts/*.ttf.

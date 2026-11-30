@@ -36,6 +36,9 @@ import kotlinx.coroutines.flow.StateFlow
 class LintChecks(private val lint: BurmeseLint = BurmeseLint(), val lexicon: StateFlow<Lexicon> = MutableStateFlow(Lexicon.EMPTY),
     /** ✨ Fix flagged lines (P11-6c); null = no AI fix offered. */
     val fixes: LintFixes? = null) {
+    /** P12-4: L11's words and the listener gap (`config/pronouns.json`). */
+    val pronouns: io.github.alalkipgen.autoflow.core.text.BurmesePronouns get() = lint.pronouns
+
     /** Findings by line id; [rules] null = every rule. */
     fun check(lines: List<LintLine>, options: LintOptions = LintOptions(), rules: Set<LintRule>? = null): Map<String, List<LintFinding>> =
         lint.check(lines, options).filter { rules == null || it.rule in rules }.groupBy { it.lineId }
@@ -57,6 +60,11 @@ class LintChecks(private val lint: BurmeseLint = BurmeseLint(), val lexicon: Sta
                 LintRule.REPEAT -> (if (f.messageKey == "lint_empty") UiText.LINT_EMPTY else UiText.LINT_REPEAT).text(language)
                 LintRule.QUOTE -> UiText.LINT_QUOTE.text(language)
                 LintRule.FORMATTING -> UiText.LINT_FORMAT.text(language)
+                LintRule.PRONOUN -> when {
+                    f.messageKey != "lint_pronoun_gender" -> UiText.LINT_PRONOUN_PAIR
+                    p["g"] == "MALE" -> UiText.LINT_PRONOUN_MAN
+                    else -> UiText.LINT_PRONOUN_WOMAN
+                }.text(language, "p" to (p["p"] ?: ""), "w" to (p["w"] ?: ""))
             }
         }
     }

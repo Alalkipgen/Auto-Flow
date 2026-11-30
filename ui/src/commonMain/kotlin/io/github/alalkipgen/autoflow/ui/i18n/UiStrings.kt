@@ -1961,6 +1961,10 @@ enum class UiText(val en: String, val my: String?) {
     LINT_REPEAT("Same text as the line before", "အပေါ်က စာကြောင်းနဲ့ တူနေတယ်"),
     LINT_QUOTE("Direct quote marks in reported speech", "ပြန်ပြောပုံ စာထဲမှာ မျက်တောင်အဖွင့်အပိတ် ပါနေတယ်"),
     LINT_FORMAT("Stray symbols (* # _ [ ])", "မလိုတဲ့ သင်္ကေတ (* # _ [ ]) ပါနေတယ်"),
+    // P12-4 L11 (dub lines with speakers): a pair switching register, or the other gender's "I".
+    LINT_PRONOUN_PAIR("“{p}” here, but “{w}” to the same person in other lines", "ဒီမှာ “{p}” လို့ သုံးထားပေမဲ့ တခြားစာကြောင်းတွေမှာ ဒီလူကို “{w}” လို့ ပြောထားတယ်"),
+    LINT_PRONOUN_MAN("“{p}” is a woman's “I”; this speaker is a man (“{w}”)", "“{p}” က အမျိုးသမီးတွေ ကိုယ့်ကိုယ်ကို ခေါ်တဲ့ စကားပါ၊ ဒီပြောသူက အမျိုးသား (“{w}”)"),
+    LINT_PRONOUN_WOMAN("“{p}” is a man's “I”; this speaker is a woman (“{w}”)", "“{p}” က အမျိုးသားတွေ ကိုယ့်ကိုယ်ကို ခေါ်တဲ့ စကားပါ၊ ဒီပြောသူက အမျိုးသမီး (“{w}”)"),
     LINT_ONLY("Only lines with warnings", "သတိပေးချက်ပါတဲ့ စာကြောင်းများသာ"),
     FIX_PREVIEW("Preview fix", "ပြင်ပုံ ကြည့်မယ်"),
     // P11-6c ✨ Fix flagged lines (next-level Appendix A `fix_ai`; the rest are ours).

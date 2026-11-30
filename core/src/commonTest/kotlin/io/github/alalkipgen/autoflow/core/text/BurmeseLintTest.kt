@@ -121,4 +121,41 @@ class BurmeseLintTest {
         assertEquals(listOf(LintRule.LATIN, LintRule.LATIN, LintRule.OTHER_SCRIPT, LintRule.FORMATTING, LintRule.REPEAT), f)
         assertEquals(emptyList(), rules(line("မောင်မောင်က ဈေးကို သွားတယ်။", id = "1"), line("ပြီးတော့ ငါး ဝယ်ခဲ့ပါတယ်။", id = "2")))
     }
+
+    // P12-4 (§6.8): L11 on the speech text of dub lines with speakers.
+    private fun said(id: String, text: String, speaker: String?, listener: String?, gender: io.github.alalkipgen.autoflow.core.model.CastGender =
+        io.github.alalkipgen.autoflow.core.model.CastGender.UNKNOWN) = LintLine(id, text, speaker = speaker, listener = listener, gender = gender)
+
+    @Test fun l11APairLeavingItsRegisterIsFlagged() {
+        val lines = arrayOf(
+            said("1", "ကျွန်တော် သွားမယ်", "S1", "S2"),
+            said("2", "ဟုတ်ကဲ့", "S2", "S1"),
+            said("3", "ခင်ဗျား လာမလား", "S1", "S2"),
+            said("4", "ငါ မသွားဘူး", "S1", "S2"),
+        )
+        val hit = only(LintRule.PRONOUN, *lines)
+        assertEquals(listOf("4"), hit.map { it.lineId })
+        assertEquals("lint_pronoun_pair", hit.single().messageKey)
+        assertEquals(mapOf("p" to "ငါ", "w" to "ကျွန်တော်", "n" to "2", "g" to "UNKNOWN"), hit.single().params, "the pair's own word for I")
+        assertEquals(LintField.SPEECH, hit.single().field)
+        assertEquals(LintFix.AI, hit.single().fix)
+        assertEquals("ငါ", "ငါ မသွားဘူး".substring(hit.single().start, hit.single().end))
+        // Miss: the same words without speakers, or a line said to someone else, are not a pair switch.
+        assertEquals(emptyList(), only(LintRule.PRONOUN, *lines.map { it.copy(speaker = null, listener = null) }.toTypedArray()))
+        assertEquals(emptyList(), only(LintRule.PRONOUN, *lines.dropLast(1).toTypedArray(), said("4", "ငါ မသွားဘူး", "S1", "S3")))
+        // Edge: ငါး (fish) is no pronoun.
+        assertEquals(emptyList(), only(LintRule.PRONOUN, *lines.dropLast(1).toTypedArray(), said("4", "ငါး ဝယ်မယ်", "S1", "S2")))
+    }
+
+    @Test fun l11AConfirmedMansLineWithAWomansIWarns() {
+        val man = io.github.alalkipgen.autoflow.core.model.CastGender.MALE
+        val hit = only(LintRule.PRONOUN, said("1", "ကျွန်မ မသိဘူး", "S1", null, man))
+        assertEquals("lint_pronoun_gender", hit.single().messageKey)
+        assertEquals(LintSeverity.WARN, hit.single().severity)
+        assertEquals(mapOf("p" to "ကျွန်မ", "w" to "ကျွန်တော်", "g" to "MALE"), hit.single().params)
+        assertEquals(emptyList(), only(LintRule.PRONOUN, said("1", "ကျွန်တော် မသိဘူး", "S1", null, man)))
+        assertEquals(emptyList(), only(LintRule.PRONOUN, said("1", "ကျွန်မ မသိဘူး", "S1", null)), "gender not confirmed")
+        // Edge: words both genders use (ငါ, ကျွန်ုပ်) and "you" are never a gender finding.
+        assertEquals(emptyList(), only(LintRule.PRONOUN, said("1", "ငါ ရှင့်ကို ကျွန်ုပ် မသိဘူး", "S1", null, man)))
+    }
 }

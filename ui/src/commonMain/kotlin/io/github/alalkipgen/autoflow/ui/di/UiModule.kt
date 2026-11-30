@@ -64,6 +64,9 @@ private fun org.koin.core.scope.Scope.storyMemoryOn(): Boolean =
     io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
         getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty()).prompts.storyMemory
 
+/** P12-4: flag `labs.speakerDub` (Self-test → Preview features): the speakers and pronoun table in Dubbing translation. */
+private fun org.koin.core.scope.Scope.speakerDubOn(): Boolean = flags().labs.speakerDub
+
 val uiModule = module {
     single { SettingsStore(get(), get<AppDirs>().settings) }
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
@@ -108,7 +111,9 @@ val uiModule = module {
     // P11-6b: Burmese lint pills (shown while flag quality.lint is on); word lists from config/lint.json.
     single { io.github.alalkipgen.autoflow.ui.quality.LintChecks(io.github.alalkipgen.autoflow.core.text.BurmeseLint(
         io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")),
-        io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers)),
+        io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers),
+        // P12-4: L11 pronoun pairs (dub lines with speakers) from config/pronouns.json.
+        io.github.alalkipgen.autoflow.core.config.PronounConfig.parse(getOrNull<BundledConfig>()?.configJson("pronouns.json"))),
         get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon,
         // P11-6c: ✨ Fix flagged lines (one ID-locked request, suggestions applied per line).
         io.github.alalkipgen.autoflow.ui.quality.LintFixes(getOrNull<io.github.alalkipgen.autoflow.ai.lint.LintFixer>(), MainScope(),
@@ -140,7 +145,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get()) }
-    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() }, storyMemory = { storyMemoryOn() }) }
+    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() }, storyMemory = { storyMemoryOn() },
+        speakerDub = { speakerDubOn() }, pronouns = get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob(get(), get(), getOrNull(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         edgeRpm = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm) }
