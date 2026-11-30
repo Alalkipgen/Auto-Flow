@@ -385,6 +385,7 @@ PR order (spec §11): P11-1 → P11-5a → P11-10 → P11-2 → P11-3 → P11-4 
 
 **M2 Burmese speech and text**
 - [ ] P11-5 `speech-numbers` (a/b) — safe number speech, opt-in until its bench gate passes (§6.2, §7).
+  - [x] P11-5a — **IMPLEMENTED** (D-139): `MyNumberWords` (0 … 9,999,999, creaky ဆယ့် / ရာ့ / ထောင့် before more digits, 10–19 without တစ်, decimals with ဒသမ, Myanmar digits) and `NumberSpeech` (SAFE / AMBIGUOUS with a suggestion / SKIP) + `config/speech.json` (units, currency, percent) + `core/src/commonTest/resources/numbers/my-words.tsv` (43 rows, the owner may correct any). Pure; nothing calls it yet (P11-5b plugs it into speech). Tests: `NumberSpeechTest`, `SpeechConfigFileTest`.
 - [ ] P11-6 `burmese-lint` (a/b) — warnings and suggested fixes (§6.3).
 - [ ] P11-7 `lexicon-suggest` — confirmed pronunciation suggestions (§7).
 - [ ] P11-8 `prompt-v2` (a/b/c) — rule pack, evaluation and presets; v2 becomes the default only after the owner's blind reading (§7).
