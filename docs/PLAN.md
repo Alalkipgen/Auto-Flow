@@ -378,7 +378,7 @@ PR order (spec §11): P11-1 → P11-5a → P11-10 → P11-2 → P11-3 → P11-4 
 
 **M1 Foundation**
 - [x] P11-0 `next-level-docs` — this docs PR, one commit per part.
-- [ ] P11-1 `lexicon-match` — boundary-correct matching (§6.1).
+- [x] P11-1 `lexicon-match` — boundary-correct matching (§6.1). **IMPLEMENTED** (D-138): whole-word matching (Latin edges, Myanmar syllable boundaries, mixed entries), optional `inside` (`null` = before P11-1, matched like `false`), Library → Lexicon "Also inside words" switch and the "Matches changed" mark with Keep whole words (open project: Recap blocks + current subtitle cues). Tests: `LexiconTest` (+6, one case rewritten with its reason), `LexiconMatchScreenTest` (mark, both choices, layout matrix). AUTOMATION_VERIFIED when the 6 CI jobs are green; phone check optional (D-85).
 - [ ] P11-2 `audio-check` (a/b) — machine metrics and UI (§6.4).
 - [ ] P11-3 `read-back` — transcription comparison (§6.5).
 - [ ] P11-4 `voice-bench` (a/b) — speech, speed and lyric timing (§6.6).

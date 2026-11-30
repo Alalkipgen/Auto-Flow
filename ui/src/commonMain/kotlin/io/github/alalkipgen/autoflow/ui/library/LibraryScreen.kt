@@ -101,7 +101,7 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
             }
             if (shown(LibrarySection.VOICES)) VoicesSection(library.voices, model, label(LibrarySection.VOICES))
             if (shown(LibrarySection.LEXICON)) {
-                LexiconSection(library.lexicon, label(LibrarySection.LEXICON), Modifier.bringIntoViewRequester(lexicon))
+                LexiconSection(library.lexicon, state.lexiconChanged, model, label(LibrarySection.LEXICON), Modifier.bringIntoViewRequester(lexicon))
             }
             if (shown(LibrarySection.MUSIC)) MusicSection(library.music, model, label(LibrarySection.MUSIC))
             if (shown(LibrarySection.FONTS)) FontsSection(library.fonts, model, label(LibrarySection.FONTS))
@@ -270,9 +270,10 @@ private fun VoicesSection(items: List<SavedVoice>, model: LibraryModel, label: S
 }
 
 @Composable
-private fun LexiconSection(items: List<LexiconEntry>, label: String?, modifier: Modifier) {
+private fun LexiconSection(items: List<LexiconEntry>, changed: Set<Int>, model: LibraryModel, label: String?, modifier: Modifier) {
     Section(LibrarySection.LEXICON, label, modifier) {
-        if (items.isEmpty()) EmptyRow(LibrarySection.LEXICON, UiText.LIBRARY_LEXICON_EMPTY) else LexiconCard(items.take(10))
+        if (items.isEmpty()) EmptyRow(LibrarySection.LEXICON, UiText.LIBRARY_LEXICON_EMPTY)
+        else LexiconCard(items.take(10), changed, model::setLexiconInside)
         if (items.size > 10) Hint(tr(UiText.LIBRARY_MORE, "size10" to (items.size - 10)), Modifier.testTag("library-lexicon-more"))
     }
 }
@@ -281,10 +282,12 @@ private fun LexiconSection(items: List<LexiconEntry>, label: String?, modifier: 
  * The lexicon: one glass card (padding 10, Voices tint .16) of small rows (radius 10, White .04, padding 6 × 4, gap
  * 6): the written form on one line in an 84 dp column (the full form as its description), a Muted `arrow-right`, the
  * spoken form in lavender (wraps). With larger text the column grows to the widest written form, at most 84 dp × the
- * font scale, so the spoken forms keep their room.
+ * font scale, so the spoken forms keep their room. Under each row (P11-1, next-level §6.1): the "Also inside words" switch
+ * and, for an entry saved before P11-1 whose matches in the open project changed, the "Matches changed" mark with
+ * Keep whole words. Either choice saves the entry and removes the mark.
  */
 @Composable
-private fun LexiconCard(items: List<LexiconEntry>) {
+private fun LexiconCard(items: List<LexiconEntry>, changed: Set<Int>, onInside: (Int, Boolean) -> Unit) {
     val density = LocalDensity.current
     val style = afTextStyle(AutoFlowColors.Text, AfType.RowTitle.size, AfType.RowTitle.weight, LocalUiFontFamily.current,
         AfType.RowTitle.numbers)
@@ -294,6 +297,7 @@ private fun LexiconCard(items: List<LexiconEntry>) {
     GlassCard(Modifier.testTag("library-lexicon-card"), tint = GlassColors.LibraryVoices, tintAlpha = GlassColors.TintLexicon,
         padding = PaddingValues(GlassShapes.LexiconPadding), gap = GlassShapes.LexiconGap) {
         items.forEachIndexed { i, entry ->
+            Column(verticalArrangement = Arrangement.spacedBy(AfSpace.Xs)) {
             Row(Modifier.fillMaxWidth().clip(GlassShapes.LexiconRow).background(GlassColors.LexiconRowFill)
                 .padding(horizontal = GlassShapes.LexiconGap, vertical = AfSpace.Xs).testTag("library-lexicon-$i"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GlassShapes.LexiconGap)) {
@@ -304,6 +308,13 @@ private fun LexiconCard(items: List<LexiconEntry>) {
                     AfIcon(AfIcons.Regular.Back, Modifier.graphicsLayer { scaleX = -1f }, tint = AutoFlowColors.Muted, size = 14.dp)
                 }
                 AfText(My.breakSyllables(entry.spoken), Modifier.weight(1f), color = GlassColors.LexiconSpoken, type = AfType.Body)
+            }
+            GlassSwitchRow(tr(UiText.LEX_INSIDE), entry.inside == true, { onInside(i, it) }, Modifier.testTag("library-lexicon-inside-$i"))
+            if (i in changed) FlowRow(Modifier.fillMaxWidth().testTag("library-lexicon-changed-$i"),
+                horizontalArrangement = Arrangement.spacedBy(AfSpace.S), verticalArrangement = Arrangement.spacedBy(AfSpace.Xs)) {
+                GlassPill(tr(UiText.LEX_CHANGED), Modifier.align(Alignment.CenterVertically))
+                GlassButton(tr(UiText.LEX_KEEP), { onInside(i, false) }, Modifier.testTag("library-lexicon-keep-$i"))
+            }
             }
         }
     }

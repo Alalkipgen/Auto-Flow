@@ -11,6 +11,12 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
+import io.github.alalkipgen.autoflow.core.recap.Lexicon
+import io.github.alalkipgen.autoflow.core.recap.RecapStory
+import io.github.alalkipgen.autoflow.core.dubbing.DubRules
+import io.github.alalkipgen.autoflow.core.model.ArtifactId
+import io.github.alalkipgen.autoflow.core.store.ArtifactStore
+import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +33,8 @@ data class LibraryUiState(
     val message: String? = null,
     val messageOk: Boolean = false,
     val notice: UiNotice? = null,
+    /** Lexicon indices with the "Matches changed" mark for the open project (P11-1, next-level §6.1); read time only. */
+    val lexiconChanged: Set<Int> = emptySet(),
 )
 
 /**
@@ -48,7 +56,36 @@ class LibraryModel(
     }
 
     fun refresh() {
-        _state.value = _state.value.copy(library = store.load())
+        val library = store.load()
+        _state.value = _state.value.copy(library = library,
+            lexiconChanged = Lexicon(library.lexicon.toList()).matchesChanged(projectSpeechTexts()))
+    }
+
+    // ── Lexicon (P11-1, next-level §6.1) ────────────────────────────────────────────────────────
+
+    /**
+     * Saves "Also inside words" for the entry at [index]: `true` = also inside words, `false` = whole words only (Keep
+     * whole words). Either choice removes the "Matches changed" mark; takes whose spoken text changed show ⚠ Stale.
+     */
+    fun setLexiconInside(index: Int, inside: Boolean) {
+        val lib = store.load()
+        val entry = lib.lexicon.getOrNull(index) ?: return say(UiText.V3_LIBRARY_NOT_FOUND)
+        runCatching { store.save(lib.copy(lexicon = lib.lexicon.toMutableList().also { it[index] = entry.copy(inside = inside) })) }
+            .onSuccess { refresh() }
+            .onFailure { say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
+    }
+
+    /** What the open project sends to TTS before the Lexicon: Recap blocks (speak-as or text) and the current subtitle cues. */
+    private fun projectSpeechTexts(): List<String> {
+        val open = session.open ?: return emptyList()
+        val files = fs ?: return emptyList()
+        val artifacts = ArtifactStore(files, open.dir)
+        fun bytes(id: ArtifactId?): String? = id?.let { (artifacts.readBytes(it) as? CoreResult.Ok)?.value?.decodeToString() }
+        val blocks = bytes(open.project.recap?.story)?.let { runCatching { CoreJson.decodeFromString(RecapStory.serializer(), it) }.getOrNull() }
+            ?.blocks.orEmpty().map { it.speakMy?.takeIf { s -> s.isNotBlank() } ?: it.textMy }
+        val cues = bytes(open.project.subtitles?.current)?.let { runCatching { CoreJson.decodeFromString(SubtitleDoc.serializer(), it) }.getOrNull() }
+            ?.cues.orEmpty().map { DubRules.spoken(it) }
+        return blocks + cues
     }
 
     /** Where a Library file (`files/…`, e.g. a Brand Kit's watermark) is, to read it (Dubbing's watermark, D-108). */
