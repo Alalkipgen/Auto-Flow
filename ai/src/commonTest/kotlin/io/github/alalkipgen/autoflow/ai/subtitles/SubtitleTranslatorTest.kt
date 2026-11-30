@@ -77,6 +77,17 @@ class SubtitleTranslatorTest {
         assertEquals(3, bad.prompts.size)
     }
 
+    // P11-6a (§6.3 L2 joins the §6.7 rules): a line left in another script is asked again with the reason.
+    @Test fun aLineWithLettersFromAnotherScriptIsAskedAgain() = runTest {
+        val p = Scripted(ok("""{"lines":[{"id":"c3","textMy":"ဒီည ထွက်ရမယ်။"},{"id":"c4","textMy":"米拉၊ အခုပဲ!"}]}"""),
+            ok("""{"lines":[{"id":"c4","textMy":"မီရာ၊ အခုပဲ!"}]}"""))
+        assertEquals(listOf("c3" to "ဒီည ထွက်ရမယ်။", "c4" to "မီရာ၊ အခုပဲ!"), assertIs<AiResult.Ok<List<Pair<String, String>>>>(SubtitleTranslator(p).translate(brief)).value)
+        assertTrue(p.prompts[1].contains("id c4: it has letters from another script (\"米拉\"); write it in Burmese"), p.prompts[1])
+        val latin = Scripted(ok("""{"lines":[{"id":"c3","textMy":"ဒီည Netflix ကြည့်မယ်"},{"id":"c4","textMy":"Mira!"}]}"""))
+        assertEquals(2, assertIs<AiResult.Ok<List<Pair<String, String>>>>(SubtitleTranslator(latin).translate(brief)).value.size, "Latin is lint L1, not L2")
+        assertEquals(1, latin.prompts.size)
+    }
+
     @Test fun busyIsReturnedWithoutRetryAndTheFakeFitsTheSchema() = runTest {
         val busy = Scripted(AiResult.Failed("http_503", "overloaded"))
         assertEquals(AiResult.Failed("http_503", "overloaded"), SubtitleTranslator(busy).translate(brief))
