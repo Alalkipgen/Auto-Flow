@@ -101,6 +101,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
                     ?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(take.audio.value, file, it) }
             }
         }
+        io.github.alalkipgen.autoflow.ui.quality.NumbersAsWordsRow("voice-numbers")
         io.github.alalkipgen.autoflow.ui.quality.ReadBackAll(state.projectDir, readClips, "voice-read-back-all")
         gate.blockers.firstOrNull()?.let { AfText(it.text(LocalUiLanguage.current), muted = true) }
         if (rows.isEmpty()) AfText(tr(UiText.WRITE_STORY_FIRST), muted = true)

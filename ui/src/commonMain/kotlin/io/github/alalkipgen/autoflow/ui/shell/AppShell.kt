@@ -170,6 +170,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val mediaThumbnails = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.media.MediaThumbnails>() }
     val audioChecks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.AudioChecks>() }
     val readBacks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.ReadBacks>() }
+    val speechLexicon = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>() }
     val currentProject = koinInject<CurrentProject>()
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
@@ -239,7 +240,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.pack.LocalRenderPackages provides renderPackages,
             io.github.alalkipgen.autoflow.ui.components.LocalMediaThumbnails provides mediaThumbnails,
             io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks provides audioChecks?.takeIf { features.quality.audioCheck },
-            io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks?.takeIf { features.quality.readBack }) {
+            io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks?.takeIf { features.quality.readBack },
+            io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon?.takeIf { features.quality.numbersAsWords }) {
             if (features.studioV2) {
                 StudioV2App(
                     aiWarning = aiWarning,

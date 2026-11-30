@@ -1850,6 +1850,10 @@ enum class UiText(val en: String, val my: String?) {
     READ_BACK_UNREAD("{n} not read back: {e}", "{n} ခု ပြန်မဖတ်နိုင်ဘူး: {e}"),
     READ_BACK_DIFFER("{n} differ from the text", "{n} ခု စာနဲ့ ကွဲနေတယ်"),
     READ_BACK_LEGEND("Crossed out: not heard · underlined: heard but not in the text", "ခြစ်ထားတာ: မကြားရဘူး · မျဉ်းသားထားတာ: ကြားရပေမဲ့ စာထဲမပါဘူး"),
+    // P11-5b numbers as words (next-level Appendix A `numbers_words` + its hint).
+    NUMBERS_WORDS("Read numbers as words", "နံပါတ်တွေကို စကားလုံးနဲ့ ဖတ်"),
+    NUMBERS_WORDS_INFO("2025 or 5,000 is spoken as words; captions keep the digits. Takes with numbers then need a new voice.",
+        "၂၀၂၅ ၊ ၅,၀၀၀ လို နံပါတ်တွေကို စကားလုံးနဲ့ ဖတ်တယ်၊ စာတန်းမှာ မူရင်းအတိုင်း ပြတယ်။ နံပါတ်ပါတဲ့ အသံတွေ ပြန်ထုတ်ရမယ်။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

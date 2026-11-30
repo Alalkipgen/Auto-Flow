@@ -55,6 +55,8 @@ class VoiceAudioModel(
     private val offsetMs: (Long) -> Int = ::localOffsetMs,
     private val saveDelayMs: Long = 800,
     private val library: LibraryStore? = null,
+    /** P11-5b: the speech Lexicon (numbers as words when the project has it on); null = the library's. */
+    private val speech: (() -> Lexicon)? = null,
     /** Burmese-capable TTS models (`config/models.json`), first = default. */
     val models: List<String> = emptyList(),
     /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up, or flag `labs.edgeVoices` off). */
@@ -68,7 +70,7 @@ class VoiceAudioModel(
     /** The voice as last saved; rows are planned from it so a part typed away and back keeps its take. */
     private var saved: VoiceTool = VoiceTool()
     private val maxChars get() = config.tts.maxCharsPerPart
-    private fun lexicon() = library?.lexicon?.value ?: Lexicon.EMPTY
+    private fun lexicon() = speech?.invoke() ?: library?.lexicon?.value ?: Lexicon.EMPTY
 
     /** Home tile: the chooser; nothing is created yet. */
     fun begin() { flush(); freshOver = session.open?.dir; _state.value = VoiceAudioUi(fresh = true) }

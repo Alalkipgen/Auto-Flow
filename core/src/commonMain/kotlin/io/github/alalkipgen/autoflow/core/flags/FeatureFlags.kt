@@ -36,6 +36,7 @@ data class FeatureFlags(
         "labs.edgeVoices" to labs.edgeVoices,
         QUALITY_AUDIO_CHECK to quality.audioCheck,
         QUALITY_READ_BACK to quality.readBack,
+        QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -56,7 +57,8 @@ data class FeatureFlags(
                 wholeMovieTranscribe = v("labs.wholeMovieTranscribe", labs.wholeMovieTranscribe),
                 edgeVoices = v("labs.edgeVoices", labs.edgeVoices),
             ),
-            quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack)),
+            quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
+                numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords)),
         )
     }
 
@@ -69,6 +71,7 @@ data class FeatureFlags(
         const val LABS_DUBBING = "labs.dubbing"
         const val QUALITY_AUDIO_CHECK = "quality.audioCheck"
         const val QUALITY_READ_BACK = "quality.readBack"
+        const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -110,11 +113,13 @@ data class Labs(
 
 /**
  * Phase 11 checks without listening (D-136): [audioCheck] = AudioCheck pills on takes, dub lines and exports (P11-2b);
- * [readBack] = ✨ Read back in the take dialog and on the Voice step (P11-3b; every run still asks first).
+ * [readBack] = ✨ Read back in the take dialog and on the Voice step (P11-3b; every run still asks first);
+ * [numbersAsWords] = the project switch "Read numbers as words" on the Voice steps (P11-5b; each project stays off until switched on).
  */
 @Serializable
 @SerialName("Quality")
 data class Quality(
     val audioCheck: Boolean = false,
     val readBack: Boolean = false,
+    val numbersAsWords: Boolean = false,
 )
