@@ -24,13 +24,16 @@ internal val ThumbnailGate = Mutex()
 class MediaThumbnails(private val fs: FileSystem, private val media: MediaTools?, private val cacheDir: String?,
     private val busy: () -> Boolean = { false }) {
     /** [file] inside the project / library folder [dir] (or absolute); [revision] changes when that item is saved again. */
-    data class Source(val dir: String, val file: String, val revision: String = "", val durationMs: Long? = null) {
+    data class Source(val dir: String, val file: String, val revision: String = "", val durationMs: Long? = null,
+        /** A chosen time (P12-3: the frame where a Dub line starts); null = the row thumbnail's time below. */
+        val at: Long? = null) {
         val path: String get() = if (file.startsWith("/") || file.getOrNull(1) == ':') file else joinPath(dir, file)
         val image: Boolean get() = file.substringAfterLast('.').lowercase() in IMAGES
 
         /** 10 % of the duration, clamped to 1–60 s and never past the middle; an image = its only frame; unknown = 1 s. */
         val atMs: Long get() = when {
             image -> 0
+            at != null -> at.coerceAtLeast(0)
             durationMs == null || durationMs <= 0 -> 1_000
             else -> (durationMs / 10).coerceIn(1_000, 60_000).coerceAtMost(durationMs / 2)
         }

@@ -19,7 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** One Dub script row (specs/dubbing.md §2): number, times, slot, subtitle text and the spoken line. */
 data class DubScriptRow(val n: Int, val id: String, val startMs: Long, val endMs: Long, val slotMs: Long,
-    val textMy: String, val spoken: String, val own: Boolean)
+    val textMy: String, val spoken: String, val own: Boolean, val speaker: String? = null,
+    val speakerConfidence: io.github.alalkipgen.autoflow.core.subtitles.SpeakerConfidence? = null)
 
 /** [dir]'s current `st` as Dub script rows; [notice] is the last result line. */
 data class DubScriptUi(val dir: String? = null, val base: io.github.alalkipgen.autoflow.core.model.ArtifactId? = null, val doc: SubtitleDoc? = null,
@@ -65,8 +66,19 @@ class DubScriptModel(private val session: ProjectSession, fs: FileSystem, privat
     fun rows(open: OpenProject?, doc: SubtitleDoc): List<DubScriptRow> {
         val slots = DubRules.slots(doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs)
         return doc.cues.mapIndexed { i, c ->
-            DubScriptRow(i + 1, c.id, c.startMs, c.endMs, slots[i], c.textMy?.trim().orEmpty(), DubRules.spoken(c), c.spokenMy != null)
+            DubScriptRow(i + 1, c.id, c.startMs, c.endMs, slots[i], c.textMy?.trim().orEmpty(), DubRules.spoken(c), c.spokenMy != null,
+                c.speaker, io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers.confidence(c))
         }
+    }
+
+    /**
+     * A new `st` version saved elsewhere (P12-3: a speaker edit) shown at once, so the Dub script neither blinks nor loses
+     * its place (scroll, filters, an open dialog) while [open] would read it again.
+     */
+    fun adopt(dir: String, base: io.github.alalkipgen.autoflow.core.model.ArtifactId, doc: SubtitleDoc) {
+        if (session.open?.dir != dir || session.open?.project?.subtitles?.current != base) return
+        val known = _state.value.takeIf { it.dir == dir }
+        _state.value = DubScriptUi(dir, base, doc, known?.notice, known?.ok ?: false)
     }
 
     /** Sets line [id]'s spoken line (blank or equal to the subtitle text = follow it); unchanged text saves nothing. */

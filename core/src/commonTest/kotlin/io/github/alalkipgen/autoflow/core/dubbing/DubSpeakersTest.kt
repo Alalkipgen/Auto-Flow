@@ -94,4 +94,32 @@ class DubSpeakersTest {
         val merged = (SubtitleOps.merge(doc, "c1") as Edit.Done).doc
         assertEquals("S2", merged.cues.single().speaker)
     }
+
+    @Test fun confirmMergeAndAddAreTheUsersEdits() {
+        val doc = SubtitleDoc(source = "srt", nextId = 5, cues = listOf(
+            SubtitleCue("c1", 0, 1_000, "A", speaker = "S1", speakerConfidence = SpeakerConfidence.SUGGESTED),
+            SubtitleCue("c2", 1_000, 2_000, "B", speaker = null, speakerConfidence = SpeakerConfidence.UNSURE),
+            SubtitleCue("c3", 2_000, 3_000, "C", speaker = "S2", speakerConfidence = SpeakerConfidence.SUGGESTED),
+            SubtitleCue("c4", 3_000, 4_000, "D", speaker = "S2"),
+        ))
+        // One line: suggested → confirmed; unsure → nobody; confirmed and empty lines stay.
+        assertEquals(SpeakerConfidence.CONFIRMED, DubSpeakers.confirm(doc.cues[0]).speakerConfidence)
+        assertEquals(null to null, DubSpeakers.confirm(doc.cues[1]).let { it.speaker to it.speakerConfidence })
+        assertEquals(doc.cues[3], DubSpeakers.confirm(doc.cues[3]))
+        // All suggested lines of one speaker.
+        val s2 = DubSpeakers.confirmLines(doc, "S2")
+        assertEquals(listOf(SpeakerConfidence.SUGGESTED, SpeakerConfidence.UNSURE, SpeakerConfidence.CONFIRMED, null), s2.cues.map { it.speakerConfidence })
+        // Merge S1 into S2: S1's lines move (still suggested), S2 keeps its facts and fills its gaps from S1.
+        val speakers = listOf(DubSpeaker("S1", "မြ", CastGender.FEMALE, CastAge.ELDER, confirmed = true, sampleCue = "c1"),
+            DubSpeaker("S2", gender = CastGender.MALE, voiceEn = "low"))
+        val (merged, left) = DubSpeakers.merge(doc, speakers, "S1", "S2")!!
+        assertEquals(listOf("S2", null, "S2", "S2"), merged.cues.map { it.speaker })
+        assertEquals(SpeakerConfidence.SUGGESTED, merged.cues[0].speakerConfidence)
+        assertEquals(listOf(DubSpeaker("S2", "မြ", CastGender.MALE, CastAge.ELDER, confirmed = true, voiceEn = "low", sampleCue = "c1")), left)
+        assertNull(DubSpeakers.merge(doc, speakers, "S1", "S1"))
+        assertNull(DubSpeakers.merge(doc, speakers, "S1", "S9"))
+        // A speaker the user adds: the next id, confirmed; the label is the name, else the id.
+        assertEquals(DubSpeaker("S3", confirmed = true), DubSpeakers.added(speakers))
+        assertEquals(listOf("မြ", "S2"), speakers.map { DubSpeakers.label(it) })
+    }
 }

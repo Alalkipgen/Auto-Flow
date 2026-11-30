@@ -22,9 +22,11 @@ internal class SubtitleVersions(private val session: ProjectSession, private val
 
     /**
      * Saves [doc] after the current version (`derivedFrom`) and points `project.subtitles.current` at it. In a Dubbing
-     * project the same write clears the Dub script approval when the spoken lines changed (`DubRules.afterEdit`).
+     * project the same write clears the Dub script approval when the spoken lines changed (`DubRules.afterEdit`); [also]
+     * changes the rest of that same write (P12-3: the dub's speakers with their lines).
      */
-    fun save(dir: String, doc: SubtitleDoc): CoreResult<Pair<ArtifactId, SubtitleDoc>> {
+    fun save(dir: String, doc: SubtitleDoc, also: (io.github.alalkipgen.autoflow.core.model.Project) -> io.github.alalkipgen.autoflow.core.model.Project = { it }):
+        CoreResult<Pair<ArtifactId, SubtitleDoc>> {
         val open = session.open?.takeIf { it.dir == dir } ?: return CoreResult.Err(CoreError.InvalidInput(ProjectSession.OTHER_PROJECT))
         val next = doc.copy(derivedFrom = open.project.subtitles?.current)
         val bytes = CoreJson.encodeToString(SubtitleDoc.serializer(), next).encodeToByteArray()
@@ -33,7 +35,7 @@ internal class SubtitleVersions(private val session: ProjectSession, private val
             is CoreResult.Err -> return r
         }
         return when (val r = session.update(dir, open.project.id) {
-            it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).copy(current = id), dubbing = it.dubbing?.let { d -> DubRules.afterEdit(d, next) })
+            also(it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).copy(current = id), dubbing = it.dubbing?.let { d -> DubRules.afterEdit(d, next) }))
         }) {
             is CoreResult.Ok -> CoreResult.Ok(id to next)
             is CoreResult.Err -> r
