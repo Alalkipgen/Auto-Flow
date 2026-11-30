@@ -147,6 +147,20 @@ class ChatboxProviderTest {
         assertEquals("mp3", ChatCompletionsWire.audioFormat("audio/mpeg"))
     }
 
+    @Test fun readBackSendsEveryClipBetweenItsMarkersAndTheSchemaAfterThePrompt() = runTest {
+        val client = http(200 to answer("""{"clips":[{"n":1,"text":"က"},{"n":2,"text":"ခ"}]}"""))
+        val provider = GeminiTranscribeProvider(client, { "LIC" }, listOf("gemini-2.5-flash"), wire = ChatCompletionsWire(client, "https://ai.chatboxai.app/v1"))
+        val r = provider.readClips(listOf(io.github.alalkipgen.autoflow.ai.ReadClip(1, byteArrayOf(1, 2, 3)), io.github.alalkipgen.autoflow.ai.ReadClip(2, byteArrayOf(4), "audio/mpeg")), "my")
+        assertEquals(2, assertIs<AiResult.Ok<kotlinx.serialization.json.JsonElement>>(r).value.jsonObject["clips"]!!.jsonArray.size)
+        val parts = Json.parseToJsonElement(sent.single().second).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonArray
+        assertEquals(listOf("text", "input_audio", "text", "text", "input_audio", "text", "text"), parts.map { it.jsonObject["type"]!!.jsonPrimitive.content })
+        assertEquals("--- START OF CLIP 2 ---", parts[3].jsonObject["text"]!!.jsonPrimitive.content)
+        assertEquals("mp3", parts[4].jsonObject["input_audio"]!!.jsonObject["format"]!!.jsonPrimitive.content)
+        val prompt = parts.last().jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue("Burmese" in prompt && prompt.endsWith(GeminiTranscribeProvider.CLIPS_SCHEMA.json.toString()), prompt)
+        assertEquals("--- END OF CLIP 1 ---", parts[2].jsonObject["text"]!!.jsonPrimitive.content, "only the last text carries the schema")
+    }
+
     private class Host(var text: String, var transcribe: String = AiService.GEMINI) : AiHost {
         var textModel: String? = null
         var effort: String? = null

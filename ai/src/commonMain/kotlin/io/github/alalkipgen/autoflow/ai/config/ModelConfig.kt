@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ai.config
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Availability
+import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -20,6 +21,8 @@ data class ModelConfig(
     val flow: FlowHints = FlowHints(),
     /** F-4 (D-93): the second AI service for text and transcription, paid with a Chatbox AI license key. */
     val chatbox: ChatboxConfig = ChatboxConfig(),
+    /** P11-3 / next-level §6.10: rates for the cost range shown before a run. */
+    val cost: CostRates = CostRates(),
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }

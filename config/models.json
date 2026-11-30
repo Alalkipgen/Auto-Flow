@@ -30,5 +30,6 @@
     "text": ["gemini-3.8-flash", "gpt-6-luna", "deepseek-v4.1-flash"],
     "transcribe": ["gemini-3.8-flash"],
     "keyUrl": "https://chatboxai.app/"
-  }
+  },
+  "cost": { "audioTokensPerSecond": 32, "outputTokensPerSecond": 12, "promptTokensPerRequest": 300, "secondsPerRequest": 20, "low": 0.8, "high": 1.3 }
 }

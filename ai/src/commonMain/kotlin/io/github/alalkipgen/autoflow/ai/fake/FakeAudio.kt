@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ai.fake
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Availability
+import io.github.alalkipgen.autoflow.ai.ReadClip
 import io.github.alalkipgen.autoflow.ai.SceneSpan
 import io.github.alalkipgen.autoflow.ai.Transcript
 import io.github.alalkipgen.autoflow.ai.TranscriptSegment
@@ -15,6 +16,11 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * Offline [TtsProvider]: a quiet sine tone as 16-bit mono WAV, [msPerChar] per character (0.5–30 s),
@@ -66,6 +72,8 @@ class FakeTranscribeProvider(
     private val lines: List<String> = emptyList(),
     private val segmentMs: Long = 4_000,
     private val fallbackDurationMs: Long = 30_000,
+    /** P11-3: what read-back hears in a clip; null = a fixture line. */
+    private val readBack: (ReadClip) -> String? = { null },
 ) : TranscribeProvider {
     var calls: Int = 0
         private set
@@ -109,6 +117,20 @@ class FakeTranscribeProvider(
                 .map { start -> TranscriptSegment(start, minOf(s.endMs, start + step), pool[n++ % pool.size]) }.toList()
         }
         return AiResult.Ok(perScene, Usage(model = MODEL, latencyMs = delayMs))
+    }
+
+    /** Offline read-back (P11-3): every clip once, its text from [readBack] or a fixture line. */
+    override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> {
+        calls++
+        if (delayMs > 0) delay(delayMs)
+        if (clips.isEmpty() || clips.any { it.audio.isEmpty() }) return AiResult.Failed("empty_audio", "Audio is empty")
+        val pool = this.lines.ifEmpty { FakeFixtures.pool(lang) }
+        val answer = buildJsonObject {
+            putJsonArray("clips") {
+                clips.forEach { c -> addJsonObject { put("n", c.n); put("text", readBack(c) ?: pool[(c.n - 1).mod(pool.size)]) } }
+            }
+        }
+        return AiResult.Ok(answer, Usage(model = MODEL, latencyMs = delayMs))
     }
 
     companion object {

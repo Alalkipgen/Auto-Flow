@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Availability
 import io.github.alalkipgen.autoflow.ai.ImageProvider
 import io.github.alalkipgen.autoflow.ai.JsonSchema
+import io.github.alalkipgen.autoflow.ai.ReadClip
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.Transcript
 import io.github.alalkipgen.autoflow.ai.SceneSpan
@@ -165,6 +166,9 @@ class ProviderRegistry(
 
         override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> =
             transcribeNow().transcribeScenes(audio, mime, scenes, lang)
+
+        override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> =
+            transcribeNow().readClips(clips, lang, note)
     }
 
     /** What the UI may offer right now. Fakes can do everything offline. */

@@ -60,6 +60,27 @@ class GeminiTranscribeProviderTest {
     )
 
     @Test
+    fun readBackSendsEachClipInlineBetweenItsMarkersAndReturnsTheRawAnswer() = runTest {
+        val reply = answer("""{"clips":[{"n":2,"text":"ခ"},{"n":1,"text":"က"}]}""")
+        val clips = listOf(io.github.alalkipgen.autoflow.ai.ReadClip(1, byteArrayOf(1)), io.github.alalkipgen.autoflow.ai.ReadClip(2, byteArrayOf(2, 2)))
+        val r = provider(reply).readClips(clips, "my", note = "Answer again only for these ids: 2.")
+        val value = assertIs<AiResult.Ok<kotlinx.serialization.json.JsonElement>>(r).value
+        assertEquals("ခ", value.jsonObject.getValue("clips").jsonArray[0].jsonObject.getValue("text").jsonPrimitive.content)
+        val body = Json.parseToJsonElement((requests.single().body as TextContent).text).jsonObject
+        val parts = body.getValue("contents").jsonArray[0].jsonObject.getValue("parts").jsonArray
+        assertEquals("--- START OF CLIP 1 ---", parts[0].jsonObject.getValue("text").jsonPrimitive.content)
+        assertContentEquals(byteArrayOf(1), Base64.decode(parts[1].jsonObject.getValue("inlineData").jsonObject.getValue("data").jsonPrimitive.content))
+        assertEquals("--- END OF CLIP 1 ---", parts[2].jsonObject.getValue("text").jsonPrimitive.content)
+        assertEquals("--- START OF CLIP 2 ---", parts[3].jsonObject.getValue("text").jsonPrimitive.content)
+        assertEquals("--- END OF CLIP 2 ---", parts[5].jsonObject.getValue("text").jsonPrimitive.content)
+        val prompt = parts[6].jsonObject.getValue("text").jsonPrimitive.content
+        assertTrue("Burmese" in prompt && "1, 2." in prompt && prompt.endsWith("Answer again only for these ids: 2."), prompt)
+        assertEquals(GeminiTranscribeProvider.CLIPS_SCHEMA.json, body.getValue("generationConfig").jsonObject.getValue("responseJsonSchema"))
+        assertIs<AiResult.Failed>(provider(reply).readClips(listOf(io.github.alalkipgen.autoflow.ai.ReadClip(1, ByteArray(0))), "my"))
+        assertEquals(1, requests.size, "empty audio is not sent")
+    }
+
+    @Test
     fun alignsEveryLineAndSendsTheAudioInline() = runTest {
         val audio = byteArrayOf(82, 73, 70, 70, 1, 2, 3)
         val reply = answer("""{"lines":[{"line":2,"start":4.5,"end":7},{"line":1,"start":1.2,"end":4.0},{"line":3,"start":9,"end":8}]}""")

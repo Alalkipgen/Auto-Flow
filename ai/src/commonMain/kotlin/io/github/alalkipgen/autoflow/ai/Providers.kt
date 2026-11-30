@@ -44,7 +44,18 @@ interface TranscribeProvider {
      */
     suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String? = null): AiResult<List<List<TranscriptSegment>>> =
         AiResult.Failed("unsupported", "This provider cannot transcribe scenes")
+
+    /**
+     * Read-back (P11-3, next-level §6.5): what is said in each clip, word for word, in [lang] (pinned, not detected).
+     * Each clip goes between `--- START OF CLIP n ---` and `--- END OF CLIP n ---`; Ok = the raw answer
+     * `{"clips":[{"n":1,"text":"…"}]}`, checked by the caller (`ai/readback`). [note]: what a repair round asks again.
+     */
+    suspend fun readClips(clips: List<ReadClip>, lang: String, note: String? = null): AiResult<JsonElement> =
+        AiResult.Failed("unsupported", "This provider cannot read clips back")
 }
+
+/** One clip of a [TranscribeProvider.readClips] request: its number [n] in that request, its audio and mime type. */
+class ReadClip(val n: Int, val audio: ByteArray, val mime: String = "audio/wav")
 
 /** One scene of a [TranscribeProvider.transcribeScenes] request, in the request audio's time. */
 data class SceneSpan(val startMs: Long, val endMs: Long)
