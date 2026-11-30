@@ -38,6 +38,8 @@ data class TranslateBrief(
     val speech: Boolean = false,
     /** P11-8a: id → the line's time in ms; v2 Dubbing asks at most `lint.maxSyllablesPerSecond` × that many syllables. */
     val slotsMs: Map<String, Long> = emptyMap(),
+    /** P11-11: the project's story memory (Dubbing; D-157); empty = no `storyMemory`, the prompt of before. */
+    val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
 )
 
 /**
@@ -57,7 +59,8 @@ class SubtitleTranslator(private val text: TextProvider) {
         val r = IdRepair().run(brief.lines.map { it.first }, rules, { timedAiStage(AiTimingStage.PARSE) { items(it) } }) { ids, problems ->
             val p = if (problems.isEmpty()) prompt(brief, v2)
             else prompt(brief.copy(lines = brief.lines.filter { it.first in ids }), v2) + "\n\n" + IdRepair.repairNote(ids, problems)
-            text.json(p, schema(ids.size), when { v2 == null -> system(brief.style); brief.speech -> PromptsV2.DUB_SYSTEM; else -> PromptsV2.SUBTITLES_SYSTEM })
+            text.json(p, schema(ids.size), when { v2 == null -> system(brief.style); brief.speech -> PromptsV2.DUB_SYSTEM; else -> PromptsV2.SUBTITLES_SYSTEM } +
+                if (brief.memory.isEmpty) "" else MEMORY_RULE)
         }
         return when (r) {
             is AiResult.Ok -> if (r.value.texts.isEmpty()) {
@@ -80,10 +83,19 @@ class SubtitleTranslator(private val text: TextProvider) {
             "Keep each line short like a subtitle and keep its meaning and tone. Use the given Burmese for the listed names. " +
             "Keep numbers as they are. Return one Burmese line per given id, in the same order, with no notes or explanations."
 
+        /** P11-11 (D-157): appended to the system text only while the request has a story memory. */
+        const val MEMORY_RULE = " storyMemory is read-only context about the characters: storyMemory.confirmed are locked facts " +
+            "(use those Burmese names exactly; keep gender, age and relations in how they speak and are spoken to); " +
+            "storyMemory.suggested are unconfirmed hints that may be wrong — never state them as fact."
+
         fun prompt(brief: TranslateBrief, v2: PromptsV2? = null): String = buildJsonObject {
             put("lang", brief.lang ?: "unknown")
             put("style", brief.style)
             putJsonArray("names") { brief.names.forEach { (from, my) -> addJsonObject { put("from", from); put("my", my) } } }
+            if (!brief.memory.isEmpty) putJsonObject("storyMemory") {
+                putJsonArray("confirmed") { brief.memory.confirmed.forEach { add(it) } }
+                putJsonArray("suggested") { brief.memory.suggested.forEach { add(it) } }
+            }
             putJsonArray("context") { brief.context.forEach { (t, my) -> addJsonObject { put("text", t); my?.let { put("textMy", it) } } } }
             putJsonArray("lines") {
                 brief.lines.forEach { (id, t) ->

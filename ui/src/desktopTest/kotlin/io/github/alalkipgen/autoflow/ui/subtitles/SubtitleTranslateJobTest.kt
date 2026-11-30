@@ -141,6 +141,32 @@ class SubtitleTranslateJobTest {
         scope.cancel()
     }
 
+    // P11-11 (D-157): a Dubbing project's characters reach every chunk as story memory; a Subtitles project sends none.
+    @Test fun aDubbingJobCarriesTheStoryMemoryItStartedWith() = runTest {
+        val (scope, r) = runner()
+        val cast = listOf(io.github.alalkipgen.autoflow.core.model.Character("MIRA", "မီရာ"),
+            io.github.alalkipgen.autoflow.core.model.Character("BOSS", "ဘော့စ်", confirmed = false))
+        store.save(dir, (store.open(dir) as CoreResult.Ok).value.copy(characters = cast))
+        job.enqueue(r, dir, job.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
+        advanceUntilIdle()
+        assertTrue(sent.isNotEmpty() && sent.none { "storyMemory" in it }, "Subtitles: no story memory")
+        store.save(dir, (store.open(dir) as CoreResult.Ok).value.copy(dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool()))
+        val before = sent.size
+        job.enqueue(r, dir, job.plan(dir, true)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), true)
+        // The memory is kept with the job: a change after it started does not reach its chunks.
+        store.save(dir, (store.open(dir) as CoreResult.Ok).value.copy(characters = emptyList()))
+        advanceUntilIdle()
+        val dub = sent.drop(before)
+        assertTrue(dub.isNotEmpty())
+        dub.forEach { s ->
+            val story = s["storyMemory"]!!.jsonObject
+            assertEquals(listOf("မီရာ (MIRA)"), story["confirmed"]!!.jsonArray.map { it.jsonPrimitive.content })
+            assertEquals(listOf("ဘော့စ် (BOSS)"), story["suggested"]!!.jsonArray.map { it.jsonPrimitive.content })
+        }
+        assertTrue(systems.last()!!.endsWith(SubtitleTranslator.MEMORY_RULE))
+        scope.cancel()
+    }
+
     @Test fun translatesNewLinesInBatchesWithContextIntoOneNewVersion() = runTest {
         val plan = job.plan(dir, replaceEdited = false)!!
         assertEquals(listOf(listOf("c1", "c3"), listOf("c5")), plan.batches, "c2 has fresh Burmese, c4 was typed by hand")

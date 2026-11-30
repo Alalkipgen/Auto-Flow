@@ -23,6 +23,10 @@ data class TranslateRequest(
     val batches: List<List<String>>,
     /** P11-8a: null = the v1 prompts; `dub-v2` / `subtitles-v2` = the v2 rule pack chosen when the job started. */
     val prompts: String? = null,
+    /** P11-11 (D-157): a Dubbing project's story memory when the job started; never written while there is none. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts? = null,
 )
 
 /** The Burmese of one line and the [myFrom] stamp of the original it was made from. */
