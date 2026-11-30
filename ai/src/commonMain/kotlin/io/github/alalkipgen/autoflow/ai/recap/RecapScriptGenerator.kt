@@ -12,6 +12,7 @@ import io.github.alalkipgen.autoflow.ai.validate.IdItem
 import io.github.alalkipgen.autoflow.ai.validate.IdProblem
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
+import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.core.recap.RecapStyle
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -75,10 +76,12 @@ class RecapScriptGenerator(
     /**
      * [resume]: texts by 0-based scene index kept from an earlier run of the same brief (only the rest is asked for).
      * [progress]: after each finished part, every text so far, the finished part count and the current part total.
+     * [v2]: the P11-8a rule pack (flag `prompts.v2`); null = the v1 prompts, byte-identical.
      */
     suspend fun write(
         brief: RecapBrief,
         resume: Map<Int, String> = emptyMap(),
+        v2: PromptsV2? = null,
         progress: (suspend (done: Map<Int, String>, part: Int, parts: Int) -> Unit)? = null,
     ): AiResult<List<String>> {
         val n = brief.scenes.size
@@ -87,7 +90,7 @@ class RecapScriptGenerator(
         var usage: Usage? = null
         var singleFailed = false
         if (done.isEmpty() && ScriptPace.single(chunking, RecapPrompts.seconds(brief.scenes), pace.msPerSecond())) {
-            when (val r = ask(RecapPrompts.prompt(brief), brief, 0 until n)) {
+            when (val r = ask(RecapPrompts.prompt(brief, v2), v2, 0 until n)) {
                 is AiResult.Ok -> {
                     learn(r.usage, brief, 0 until n)
                     return AiResult.Ok(List(n) { r.value.getValue(it) }, r.usage)
@@ -105,8 +108,8 @@ class RecapScriptGenerator(
         var finished = 0
         while (queue.isNotEmpty()) {
             val part = queue.removeFirst()
-            val prompt = RecapPrompts.partPrompt(brief, part, previous(done, part.first), chunking.contextBlocks)
-            when (val r = ask(prompt, brief, part)) {
+            val prompt = RecapPrompts.partPrompt(brief, part, previous(done, part.first), chunking.contextBlocks, v2)
+            when (val r = ask(prompt, v2, part)) {
                 is AiResult.Ok -> {
                     done.putAll(r.value)
                     usage = usage.plus(r.usage)
@@ -137,10 +140,10 @@ class RecapScriptGenerator(
     }
 
     /** One request for [scenes] (0-based indexes): retried once with the problem, like the storyboard. */
-    private suspend fun ask(base: String, brief: RecapBrief, scenes: IntRange): AiResult<Map<Int, String>> {
+    private suspend fun ask(base: String, v2: PromptsV2?, scenes: IntRange): AiResult<Map<Int, String>> {
         var p = base
         repeat(2) { attempt ->
-            when (val r = text.json(p, RecapPrompts.schema(), RecapPrompts.SYSTEM)) {
+            when (val r = text.json(p, RecapPrompts.schema(), if (v2 == null) RecapPrompts.SYSTEM else PromptsV2.RECAP_SYSTEM)) {
                 is AiResult.Ok -> {
                     val problem = try {
                         return AiResult.Ok(timedAiStage(AiTimingStage.PARSE) { decode(r.value, scenes) }, r.usage)
@@ -294,11 +297,11 @@ object RecapPrompts {
      * D-133: the prompt for one part ([part] = 0-based scene indexes). Scene numbers stay those of the whole recap;
      * [previous] = the last finished texts before it. The hook only reaches the part with scene 1; no credit here.
      */
-    fun partPrompt(brief: RecapBrief, part: IntRange, previous: List<String>, contextBlocks: Int = previous.size): String = buildString {
+    fun partPrompt(brief: RecapBrief, part: IntRange, previous: List<String>, contextBlocks: Int = previous.size, v2: PromptsV2? = null): String = buildString {
         val last = part.last == brief.scenes.size - 1
         appendLine("Write part of the narration of a recap of the movie \"${brief.title}\": scenes ${part.first + 1} to ${part.last + 1} " +
             "of ${brief.scenes.size}, ${part.count()} segment(s), one per scene below, in this order.")
-        styleLines(brief)
+        styleLines(brief, v2)
         appendLine("The segments together must tell the story in order; do not repeat the same sentence. scene = the number below.")
         appendLine(
             when {
@@ -309,7 +312,7 @@ object RecapPrompts {
             },
         )
         names(brief)
-        if (part.first == 0) hook(brief)
+        if (part.first == 0) hook(brief, v2)
         summary(brief)
         val context = previous.takeLast(contextBlocks)
         if (context.isNotEmpty()) {
@@ -317,14 +320,17 @@ object RecapPrompts {
             context.forEach { appendLine(it.trim()) }
         }
         appendLine("Scenes:")
-        part.forEach { i -> scene(i, brief.scenes[i]) }
+        part.forEach { i -> scene(i, brief.scenes[i], v2) }
     }
 
-    private fun StringBuilder.styleLines(brief: RecapBrief) {
+    private fun StringBuilder.styleLines(brief: RecapBrief, v2: PromptsV2?) {
         appendLine(
             when (brief.style) {
                 RecapStyle.PLAIN -> "Style: neutral storytelling — tell what happens and why it matters, like a calm narrator."
-                RecapStyle.COMMENTARY -> "Style: commentary — tell what happens and add short reactions and opinions (surprise, humour, " +
+                // P11-8a: v2 never talks to the viewer (rule 3).
+                RecapStyle.COMMENTARY -> if (v2 != null) "Style: commentary — tell what happens and add short reactions (surprise, humour) " +
+                    "about the story, never about the video, like a popular recap channel. Keep it respectful."
+                else "Style: commentary — tell what happens and add short reactions and opinions (surprise, humour, " +
                     "what the viewer should notice), like a popular recap channel. Keep it respectful."
             },
         )
@@ -336,7 +342,8 @@ object RecapPrompts {
                     "Register: formal written Burmese — grammatically complete sentences, as used in books or news."
             },
         )
-        appendLine("Each textMy must take about the scene's length to read aloud (about $SYLLABLES_PER_SECOND Burmese syllables per second); never much longer.")
+        if (v2 == null) appendLine("Each textMy must take about the scene's length to read aloud (about $SYLLABLES_PER_SECOND Burmese syllables per second); never much longer.")
+        else appendLine("Each textMy must fit its scene read aloud: at most ${v2.rate} Burmese syllables per second, so at most the syllables given for its scene.")
     }
 
     private fun StringBuilder.names(brief: RecapBrief) {
@@ -346,11 +353,12 @@ object RecapPrompts {
         }
     }
 
-    private fun StringBuilder.hook(brief: RecapBrief) {
+    private fun StringBuilder.hook(brief: RecapBrief, v2: PromptsV2?) {
         if (brief.hookStyle != io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.DEFAULT) {
             val hookInstruction = when (brief.hookStyle) {
                 io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.QUESTION -> "Open segment 1 with a question that teases the main conflict — do not reveal the answer yet."
-                io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.QUOTE -> "Open segment 1 with a memorable quote or line of dialogue from the movie."
+                io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.QUOTE -> if (v2 != null) "Open segment 1 with a memorable line from the movie, retold as reported speech."
+                else "Open segment 1 with a memorable quote or line of dialogue from the movie."
                 io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.ACTION -> "Open segment 1 by dropping straight into the action with no setup or introduction."
                 io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.DEFAULT -> ""
             }
@@ -365,25 +373,26 @@ object RecapPrompts {
         }
     }
 
-    private fun StringBuilder.scene(i: Int, s: SceneBrief) {
+    private fun StringBuilder.scene(i: Int, s: SceneBrief, v2: PromptsV2? = null) {
         val sec = seconds(s)
-        append("scene ${i + 1}: ${clock(s.startMs)}-${clock(s.endMs)} ($sec s, about ${sec * SYLLABLES_PER_SECOND} syllables)")
+        val budget = if (v2 == null) "about ${sec * SYLLABLES_PER_SECOND}" else "at most ${v2.syllables(s.endMs - s.startMs)}"
+        append("scene ${i + 1}: ${clock(s.startMs)}-${clock(s.endMs)} ($sec s, $budget syllables)")
         appendLine(if (s.dialogue.isBlank()) "" else " — dialogue: ${s.dialogue}")
     }
 
     /** The one-request prompt (unchanged by D-133 for recaps of at most `singleMaxSeconds`). */
-    fun prompt(brief: RecapBrief): String = buildString {
+    fun prompt(brief: RecapBrief, v2: PromptsV2? = null): String = buildString {
         appendLine("Write the narration of a recap of the movie \"${brief.title}\": ${brief.scenes.size} segment(s), one per scene below, in this order.")
-        styleLines(brief)
+        styleLines(brief, v2)
         appendLine("The segments together must tell the story in order; do not repeat the same sentence. scene = the number below.")
         names(brief)
-        hook(brief)
+        hook(brief, v2)
         if (brief.creditLine.isNotBlank()) {
             appendLine("Credit: append this exact text at the very end of the last segment's textMy (after a line break): ${brief.creditLine}")
         }
         summary(brief)
         appendLine("Scenes:")
-        brief.scenes.forEachIndexed { i, s -> scene(i, s) }
+        brief.scenes.forEachIndexed { i, s -> scene(i, s, v2) }
     }
 
     private fun clock(ms: Long): String {

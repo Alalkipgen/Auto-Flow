@@ -20,7 +20,9 @@ internal object RecapScriptDrafts {
     const val FILE = "script-draft.json"
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun key(brief: RecapBrief): String = Sha256.hex(brief.toString().encodeToByteArray())
+    /** P11-8a: a v2 run never resumes a v1 draft (or the other way); the v1 key is unchanged. */
+    fun key(brief: RecapBrief, v2: io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = null): String =
+        Sha256.hex((brief.toString() + (v2?.let { "|$it" } ?: "")).encodeToByteArray())
 
     private fun path(dir: String) = joinPath(joinPath(dir, ProjectSession.CACHE_DIR), FILE)
 

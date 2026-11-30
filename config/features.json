@@ -22,5 +22,8 @@
     "numbersAsWords": true,
     "lint": true,
     "lexiconSuggest": true
+  },
+  "prompts": {
+    "v2": false
   }
 }

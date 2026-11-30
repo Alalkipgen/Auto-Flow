@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
+import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
@@ -112,7 +113,9 @@ class RecapScriptTest {
     /** Answers every scene a prompt lists with "t<n>", except the calls [fail] picks. */
     private class Parts(var fail: (call: Int) -> AiResult<JsonElement>? = { null }) : TextProvider {
         val asked = mutableListOf<List<Int>>()
+        val systems = mutableListOf<String?>(); val prompts = mutableListOf<String>()
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+            systems += system; prompts += prompt
             val scenes = Regex("""(?m)^scene (\d+):""").findAll(prompt).map { it.groupValues[1].toInt() }.toList()
             asked += scenes
             fail(asked.size)?.let { return it }
@@ -163,5 +166,28 @@ class RecapScriptTest {
         m.writeScript()!!.join()
         assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7)), parts.asked.drop(2))
         assertEquals(7, assertNotNull(m.state.value.story).blocks.size)
+    }
+
+    @Test
+    fun promptsV2WritesWithTheRulePackMarksTheStoryAndNeverMixesDraftsWithV1() = runTest {
+        openLong()
+        val parts = Parts { call -> if (call == 2) AiResult.RateLimited(60_000L) else null }
+        var v2: PromptsV2? = PromptsV2()
+        val m = RecapModel(session, fs, null, picker, this, RecapScriptGenerator(parts), promptsV2 = { v2 })
+        m.setSummary("A long day.")
+        m.writeScript()!!.join()
+        assertEquals(PromptsV2.RECAP_SYSTEM, parts.systems.first())
+        assertTrue("(100 s, at most 400 syllables)" in parts.prompts.first(), parts.prompts.first())
+        // The flag goes off: v1 asks every scene again instead of resuming the v2 part.
+        v2 = null
+        parts.fail = { null }
+        m.writeScript()!!.join()
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7)), parts.asked.drop(2))
+        assertEquals(io.github.alalkipgen.autoflow.ai.recap.RecapPrompts.SYSTEM, parts.systems.last())
+        assertNull(assertNotNull(m.state.value.story).prompts)
+        v2 = PromptsV2()
+        m.writeScript()!!.join()
+        assertEquals(PromptsV2.VERSION, assertNotNull(m.state.value.story).prompts, "L9 checks a v2 story")
+        assertEquals(PromptsV2.RECAP_SYSTEM, parts.systems.last())
     }
 }

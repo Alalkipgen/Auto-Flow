@@ -3,6 +3,8 @@ package io.github.alalkipgen.autoflow.core.recap
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import kotlin.time.Instant
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -22,6 +24,10 @@ data class RecapStory(
     val style: RecapStyle = RecapStyle.PLAIN,
     val register: RecapRegister = RecapRegister.SPOKEN,
     val blocks: List<RecapBlock>,
+    /** P11-8a: `v2` when ✨ Write script used the v2 rule pack (reported speech, so lint L9 checks it); null = v1 or by hand. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val prompts: String? = null,
 ) {
     val durationMs: Long get() = blocks.sumOf { it.durationMs }
 

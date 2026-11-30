@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator
 import io.github.alalkipgen.autoflow.ai.subtitles.TranslateBrief
 import io.github.alalkipgen.autoflow.core.CoreResult
@@ -46,6 +47,8 @@ class SubtitleTranslateJob(
     private val translator: SubtitleTranslator?,
     private val config: ToolsConfig = ToolsConfig(),
     private val clock: Clock = Clock.System,
+    /** P11-8a: the v2 rule pack while flag `prompts.v2` is on (chosen when a job starts); null = the v1 prompts. */
+    private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
 ) {
     /** What Translate would send from version [base]: [lines] in [batches] (one request each). */
     data class Plan(val base: ArtifactId, val lines: Int, val batches: List<List<String>>) {
@@ -69,12 +72,14 @@ class SubtitleTranslateJob(
     suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, style: String, names: List<TranslateName>, replaceEdited: Boolean): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "st-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
-        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches)
+        // P11-8a: a Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
+        val prompts = promptsV2()?.let { if (project.dubbing != null) PromptsV2.DUB else PromptsV2.SUBTITLES }
+        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts)
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
         fs.writeDurably(joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST),
             CoreJson.encodeToString(TranslateRequest.serializer(), request).encodeToByteArray())
         val items = plan.batches.map(SubtitleTranslate::item)
-        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items)
+        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts))
             .joinToString("|").encodeToByteArray())
         return runner.enqueue(AiJob(id, AiJobKind.SUB_TRANSLATE, dir, items, rpm = RPM, inputKey = key))
     }
@@ -92,8 +97,10 @@ class SubtitleTranslateJob(
             val byId = base.cues.associateBy { it.id }
             val lines = ids.mapNotNull { byId[it] }.filter { it.text.isNotBlank() }
             val context = SubtitleTranslate.context(base, ids.first(), request.contextLines).map { it.text to it.textMy }
-            val brief = TranslateBrief(base.lang, request.style, request.names.map { it.from to it.my }, context, lines.map { it.id to it.text })
-            val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = t.translate(brief)) {
+            val brief = TranslateBrief(base.lang, request.style, request.names.map { it.from to it.my }, context, lines.map { it.id to it.text },
+                speech = request.prompts == PromptsV2.DUB, slotsMs = lines.associate { it.id to it.endMs - it.startMs })
+            val v2 = request.prompts?.let { promptsV2() ?: PromptsV2() }
+            val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = t.translate(brief, v2)) {
                 is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },
                     unresolved = lines.map { it.id } - r.value.map { it.first }.toSet())
                 is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")

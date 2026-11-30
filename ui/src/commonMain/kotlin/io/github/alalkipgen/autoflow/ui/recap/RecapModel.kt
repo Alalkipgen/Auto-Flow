@@ -225,6 +225,8 @@ class RecapModel(
     thumbnailCacheDir: String? = null,
     /** Smart Fit limits from `config/tools.json` (P11-4b, D-149); every fit row, the preview and the render use them. */
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
+    /** P11-8a: the v2 rule pack while flag `prompts.v2` is on (read at each ✨ Write script); null = the v1 prompts. */
+    private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
 ) {
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
@@ -754,7 +756,8 @@ class RecapModel(
         val trace = AiRunTiming(id = run.id)
         var terminal = AiJobState.CANCELLED
         // D-133: finished parts of an earlier run of exactly this request continue; any change starts over.
-        val draftKey = RecapScriptDrafts.key(brief)
+        val v2 = promptsV2()
+        val draftKey = RecapScriptDrafts.key(brief, v2)
         val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
         var kept = resume.size
         busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to picked.size))
@@ -763,7 +766,7 @@ class RecapModel(
             try {
                 trace.stage(AiTimingStage.RESPONSE)
                 val r = withContext(trace) {
-                    gen.write(brief, resume) { done, part, parts ->
+                    gen.write(brief, resume, v2) { done, part, parts ->
                         RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
                         kept = done.size
                         if (_state.value.scriptRunId == run.id) {
@@ -783,7 +786,8 @@ class RecapModel(
                             )
                         }
                         val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
-                            saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks))
+                            saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
+                                prompts = v2?.let { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION }))
                         } }
                         terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)

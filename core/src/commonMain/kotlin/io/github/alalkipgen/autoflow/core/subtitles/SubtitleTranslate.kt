@@ -21,6 +21,8 @@ data class TranslateRequest(
     val replaceEdited: Boolean = false,
     val contextLines: Int = 5,
     val batches: List<List<String>>,
+    /** P11-8a: null = the v1 prompts; `dub-v2` / `subtitles-v2` = the v2 rule pack chosen when the job started. */
+    val prompts: String? = null,
 )
 
 /** The Burmese of one line and the [myFrom] stamp of the original it was made from. */
