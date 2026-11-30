@@ -27,6 +27,19 @@ object BurmeseSyllables {
         return true
     }
 
+    /**
+     * A syllable boundary at [at] (P11-1, P11-5): a text end, a change between Burmese and other text, or a Burmese
+     * character that is not part of the syllable before it. Marks (vowel signs, medials, tones, asat, virama) belong
+     * to the syllable before them; Myanmar digits and ၊ ။ do not.
+     */
+    fun isBoundary(text: CharSequence, at: Int): Boolean {
+        if (at <= 0 || at >= text.length) return true
+        val c = text[at]
+        if (!isBurmese(c) || !isBurmese(text[at - 1])) return true
+        if (c in '\u1000'..'\u102A' || c == '\u103F') return startsAt(text, at)
+        return !isMark(c)
+    }
+
     private fun isMark(c: Char) =
         isBurmese(c) && (c.category == CharCategory.NON_SPACING_MARK || c.category == CharCategory.COMBINING_SPACING_MARK)
 }

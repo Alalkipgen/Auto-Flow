@@ -79,15 +79,8 @@ internal object LexiconMatch {
         else -> true
     }
 
-    /** A syllable boundary at [at]: a text end, or the next character is not part of the syllable before it. */
-    fun syllableBoundary(text: CharSequence, at: Int): Boolean {
-        if (at <= 0 || at >= text.length) return true
-        val c = text[at]
-        if (!BurmeseSyllables.isBurmese(c) || !BurmeseSyllables.isBurmese(text[at - 1])) return true
-        if (c in '\u1000'..'\u102A' || c == '\u103F') return BurmeseSyllables.startsAt(text, at)
-        // A mark (vowel sign, medial, tone, asat, virama) belongs to the syllable before it; digits and ၊ ။ do not.
-        return !(c.category == CharCategory.NON_SPACING_MARK || c.category == CharCategory.COMBINING_SPACING_MARK)
-    }
+    /** A syllable boundary at [at] (shared with numbers-as-words: [BurmeseSyllables.isBoundary]). */
+    fun syllableBoundary(text: CharSequence, at: Int): Boolean = BurmeseSyllables.isBoundary(text, at)
 }
 
 /** What TTS speaks for a block, and the hash that marks its takes stale (studio-v2 §2). */

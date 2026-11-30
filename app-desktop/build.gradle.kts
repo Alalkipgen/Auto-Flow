@@ -69,6 +69,8 @@ tasks.named<ProcessResources>("processResources") {
     from(rootProject.layout.projectDirectory.file("config/features.json")) { into("config") }
     // config/tools.json (D-84): Phase 7 tool tunables, as /config/tools.json.
     from(rootProject.layout.projectDirectory.file("config/tools.json")) { into("config") }
+    // config/speech.json (P11-5): numbers-as-words units and currency, as /config/speech.json.
+    from(rootProject.layout.projectDirectory.file("config/speech.json")) { into("config") }
     // Built-in Burmese fonts (D-49), as /config/fonts/*.ttf.
     from(decodeBuiltInFonts) { into("config/fonts") }
     from(writeBuildIdentity) { into("config") }
