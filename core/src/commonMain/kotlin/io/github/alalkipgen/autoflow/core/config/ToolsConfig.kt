@@ -24,6 +24,8 @@ data class ToolsConfig(
     val readBack: ReadBack = ReadBack(),
     /** Recap Smart Fit limits (P11-4b, D-149, Voice Bench §6.6). */
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
+    /** Pause finding (P11-9, D-156). */
+    val silence: Silence = Silence(),
 ) {
     @Serializable
     data class Transcribe(
@@ -86,6 +88,32 @@ data class ToolsConfig(
      */
     @Serializable
     data class ReadBack(val clipsPerRequest: Int = 10, val diffCer: Double = 0.10, val badCer: Double = 0.25)
+
+    /**
+     * Pause finding (P11-9, next-level §7, D-156). [mode] `fixed` (shipped) = each tool's own threshold, as before;
+     * `adaptive` = the floor from the sound itself ([io.github.alalkipgen.autoflow.core.audio.AdaptiveSilence]:
+     * [percentile]th percentile of the [frameMs] levels + [marginDb], clamped [floorMinDb] … [floorMaxDb]; pauses of at
+     * least [minPauseMs], sounds shorter than [minSpeechMs] are not speech). First user: transcription chunking;
+     * SilenceTrim and Smart Fit keep −40 dB either way. An unknown mode is `fixed`.
+     */
+    @Serializable
+    data class Silence(
+        val mode: String = FIXED,
+        val percentile: Int = 20,
+        val marginDb: Double = 2.5,
+        val floorMinDb: Double = -37.0,
+        val floorMaxDb: Double = -27.0,
+        val minPauseMs: Long = 650,
+        val minSpeechMs: Long = 450,
+        val frameMs: Int = 50,
+    ) {
+        val adaptive: Boolean get() = mode == ADAPTIVE
+
+        companion object {
+            const val FIXED = "fixed"
+            const val ADAPTIVE = "adaptive"
+        }
+    }
 
     companion object {
         const val SCHEMA_VERSION = 1
