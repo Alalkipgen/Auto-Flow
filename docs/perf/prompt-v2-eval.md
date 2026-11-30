@@ -12,7 +12,7 @@ Run 2026-11-30 on `docs/perf/prompt-eval/eval-set.json` (5 transcripts × Recap 
 
 Compared: 15 v1 / v2 pairs; 0 left out because the token cap was reached.
 
-**Machine gate failed.** `prompts.v2` stays opt-in (Self-test → Preview features): it becomes the default only when this gate passes **and** the owner's blind reading (`prompt-v2-reading.md`) prefers v2 or rates it equal with no more "meaning wrong" marks than v1. Owner reading: **PENDING**.
+**Machine gate failed.** `prompts.v2` stays opt-in (Self-test → Preview features): it becomes the default only when this gate passes **and** the owner's blind reading (`prompt-v2-reading.md`) prefers v2 or rates it equal with no more "meaning wrong" marks than v1. Owner reading (2026-11-30): "B is mostly fine" — no per-pair marks; B is v2 in 6 of the 10 pairs (1, 6–10), so the reading leans to v2. The agent's own text reading (not a listening check) found v1 better in 5 pairs, v2 in 3, 2 the same: v2 kept closer to the Recap scenes, but its Dubbing dropped a line (pair 7) and mixed digit forms, punctuation and the word for "I". The gate stays failed on the machine checks; P11-8d (D-161) revised the v2 Dubbing and Subtitles rules and re-ran the eval (`prompt-v2-eval-2.md`).
 
 ## Lint findings by task and rule
 
