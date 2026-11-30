@@ -16,7 +16,7 @@ class SpeakerBenchTest {
 
     @Test
     fun theThreeBenchScriptsParse() {
-        val clips = File("../docs/perf/speaker-bench").listFiles { f -> f.extension == "txt" }.orEmpty().sortedBy { it.name }
+        val clips = File("../docs/perf/speaker-bench").listFiles { f -> f.name.startsWith("clip-") && f.extension == "txt" }.orEmpty().sortedBy { it.name }
             .map { SpeakerBench.parse(it.nameWithoutExtension, it.readText()) }
         assertEquals(listOf("clip-1", "clip-2", "clip-3"), clips.map { it.name })
         assertEquals(listOf(2, 3, 4), clips.map { it.voices.size })

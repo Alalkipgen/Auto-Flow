@@ -26,7 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * Speaker bench (P12-0, next-level §8). Each script under `docs/perf/speaker-bench/` is spoken line by line with its
+ * Speaker bench (P12-0, next-level §8). Each script `docs/perf/speaker-bench/clip-*.txt` is spoken line by line with its
  * Edge voices (free, no key) and joined on a timeline with gaps and a little noise, so who speaks each line is known
  * without listening; then the speaker pass ([SpeakerPass], prompt v1) runs part by part — each line's own sound, the
  * speakers so far and one voice sample each — as the Dubbing job will (P12-2). Real requests: skipped unless `-PliveAi=true`; `AUTOFLOW_BENCH_PART=clips` only makes
@@ -44,7 +44,7 @@ class SpeakerBenchLiveTest {
             return
         }
         val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
-        val clips = File("../docs/perf/speaker-bench").listFiles { f -> f.extension == "txt" }.orEmpty().sortedBy { it.name }
+        val clips = File("../docs/perf/speaker-bench").listFiles { f -> f.name.startsWith("clip-") && f.extension == "txt" }.orEmpty().sortedBy { it.name }
             .map { SpeakerBench.parse(it.nameWithoutExtension, it.readText()) }
         val out = File("build/speaker-bench").absoluteFile.apply { deleteRecursively(); mkdirs() }
         val notes = mutableListOf<String>()
