@@ -56,7 +56,7 @@ interface TranscribeProvider {
 
     /**
      * Speaker pass (P12-0 / P12-2, next-level §8): who speaks each line of [request] (each line's own sound, the known
-     * speakers and their voice samples). Ok = the raw answer `{"speakers":[…],"lines":[{"n","speaker","gender"}]}`,
+     * speakers and their voice samples). Ok = the raw answer `{"lines":[{"n","heard","gender","speaker"}],"speakers":[{"id","gender","age","voice"}]}`,
      * checked by the caller (`ai/speakers/SpeakerPass`).
      */
     suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> =

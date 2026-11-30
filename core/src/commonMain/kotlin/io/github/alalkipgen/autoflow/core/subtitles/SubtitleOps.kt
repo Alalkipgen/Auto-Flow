@@ -76,7 +76,8 @@ object SubtitleOps {
         val myAt = myCut?.takeIf { my != null && it in 1 until my.length }
         val first = c.copy(endMs = atMs, text = c.text.take(cut).trim(), textMy = if (myAt != null) my!!.take(myAt).trim() else my)
         val second = SubtitleCue("c${doc.nextId}", atMs, c.endMs, c.text.drop(cut).trim(),
-            textMy = myAt?.let { my!!.drop(it).trim() }, myFrom = myAt?.let { c.myFrom }, myEdited = myAt != null && c.myEdited)
+            textMy = myAt?.let { my!!.drop(it).trim() }, myFrom = myAt?.let { c.myFrom }, myEdited = myAt != null && c.myEdited,
+            speaker = c.speaker, speakerConfidence = c.speakerConfidence) // the same person says both halves (P12-1)
         val cues = doc.cues.toMutableList().apply { this[i] = first; add(i + 1, second) }
         return Edit.Done(doc.copy(nextId = doc.nextId + 1, cues = cues))
     }

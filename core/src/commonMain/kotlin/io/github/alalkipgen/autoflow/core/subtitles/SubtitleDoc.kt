@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.core.subtitles
 
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -48,9 +50,22 @@ data class SubtitleCue(
     val myEdited: Boolean = false,
     /** Dubbing only (D-83). */
     val spokenMy: String? = null,
-    /** Reserved, empty in v1. */
+    /** Dubbing (P12-1, §6.8): who says the line — a `DubSpeaker.id` (S1…) of `project.dubbing.speakers`; null = not known. */
     val speaker: String? = null,
+    /**
+     * How [speaker] was set (P12-1): [SpeakerConfidence.SUGGESTED] by the speaker pass, [SpeakerConfidence.UNSURE] the
+     * pass could not tell ([speaker] null), [SpeakerConfidence.CONFIRMED] by the user. Null = nothing said (a [speaker]
+     * without it was set by hand and counts as confirmed). Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val speakerConfidence: SpeakerConfidence? = null,
 )
+
+/** How sure a cue's speaker is (P12-1, R7): only [CONFIRMED] speakers count as facts. */
+@Serializable
+@SerialName("SpeakerConfidence")
+enum class SpeakerConfidence { @SerialName("SUGGESTED") SUGGESTED, @SerialName("UNSURE") UNSURE, @SerialName("CONFIRMED") CONFIRMED }
 
 /** First 8 hex of SHA-256 of [text] — the `myFrom` stamp. */
 fun myHash(text: String): String = Sha256.hex(text.encodeToByteArray()).take(8)
