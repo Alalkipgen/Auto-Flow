@@ -39,3 +39,5 @@ Rules:
   second try asked it after the speaker and the model only repeated the speaker's gender; now the words heard and the
   gender come first, the speaker last (structured answers are written in schema order).
 - `unsure` instead of a guess: an unsure line is shown for the user to pick (P12-3); a wrong guess is not.
+- Bench result after four tries (`docs/perf/speaker-bench.md`): speaker 88 %, gender 65 % — the gate (85 % / 90 %) is not
+  passed, so `labs.speakerDub` stays off by default and the user confirms each speaker's gender (P12-3).
