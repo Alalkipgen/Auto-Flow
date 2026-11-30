@@ -229,6 +229,8 @@ class RecapModel(
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
     /** P11-8c: flag `prompts.presets` — the Content / Tone / Telling presets in the Writing options and in the prompt. */
     private val presets: () -> Boolean = { false },
+    /** P11-11b: flag `prompts.storyMemory` — off = the script prompt gets no story memory (names stay locked). */
+    private val storyMemory: () -> Boolean = { true },
 ) {
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
@@ -762,7 +764,8 @@ class RecapModel(
             creditLine = recap.creditLine,
             // P11-8c: presets reach the prompt only while flag `prompts.presets` is on.
             preset = recap.preset?.takeIf { presets() } ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
-            memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
+            memory = if (storyMemory()) io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters)
+                else io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
         )
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)

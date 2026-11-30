@@ -25,6 +25,7 @@
   },
   "prompts": {
     "v2": false,
-    "presets": true
+    "presets": true,
+    "storyMemory": true
   }
 }

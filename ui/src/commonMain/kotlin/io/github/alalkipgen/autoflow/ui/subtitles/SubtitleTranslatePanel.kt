@@ -51,6 +51,11 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
                 kind = ButtonKind.Primary, icon = AfIcons.Regular.Redo, small = true)
         }
     }
+    // P11-11b (D-157): a Dubbing project's Characters card — the story memory every translation chunk reads.
+    io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory.current?.let { memory ->
+        val open by memory.open.collectAsState()
+        if (open?.dir == dir && open?.project?.dubbing != null) io.github.alalkipgen.autoflow.ui.memory.StoryMemoryCard(memory, enabled = job == null)
+    }
 }
 
 /**

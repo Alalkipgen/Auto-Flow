@@ -123,6 +123,10 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                 ScriptTelling.entries.forEach { t -> Chip(tr(t.label()), preset.telling == t) { model.setPreset(preset.copy(telling = t)) } }
             }
         }
+        // P11-11b (D-157): the Characters card — the story memory every script part reads (flag prompts.storyMemory).
+        io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory.current?.let {
+            io.github.alalkipgen.autoflow.ui.memory.StoryMemoryCard(it, enabled = !state.busy)
+        }
         // Credit line (5B-7)
         AfText(tr(UiText.SOURCE_CREDIT_LINE), muted = true, size = 12.sp)
         var creditDraft by remember(state.projectDir, recap.creditLine) { mutableStateOf(recap.creditLine) }
