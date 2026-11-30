@@ -87,6 +87,10 @@ val uiModule = module {
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
             dubMaxMs = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().dubbing.maxSourceMs)
     }
+    // P11-3b: ✨ Read back (flag quality.readBack; every run asks first) with the transcription provider and the cost rates.
+    single { io.github.alalkipgen.autoflow.ui.quality.ReadBacks(get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
+        get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().readBack,
+        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
     // config/tools.json (D-84): Phase 7 tunables; the defaults when the app does not ship the file.
     single { io.github.alalkipgen.autoflow.core.config.ToolsConfig.parse(get<BundledConfig>().toolsJson()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleEditorModel(get(), get(), MainScope(), config = get()) }

@@ -88,6 +88,15 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     val checks = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
     val takeIds = remember(rows) { rows.mapNotNull { it.take?.au } }
     LaunchedEffect(checks, dir, takeIds) { if (dir != null) checks?.requestArtifacts(dir, takeIds) }
+    // P11-3b: "Read back all" offers every voiced line whose take still matches its text.
+    val readBacks = io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks.current
+    val readClips = remember(rows, readBacks) {
+        if (readBacks == null) emptyList() else rows.mapNotNull { r ->
+            val t = r.take ?: return@mapNotNull null
+            val f = model.takePath(t.au) ?: return@mapNotNull null
+            r.spoken.takeUnless { r.old }?.takeIf { it.isNotBlank() }?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(t.au.value, f, it) }
+        }
+    }
     val missing = rows.count { it.take == null && it.spoken.isNotEmpty() }
     var playing by remember { mutableStateOf<String?>(null) }
     var filter by remember(dir) { mutableStateOf(DubLineFilter.ALL) }
@@ -129,6 +138,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
                 }
                 FilterChipRow(items, filter.ordinal, { filter = DubLineFilter.entries[it] }, Modifier.testTag("dub-filters"), glass = true)
             }
+            if (readClips.isNotEmpty()) item(key = "read-back") { io.github.alalkipgen.autoflow.ui.quality.ReadBackAll(dir, readClips, "dub-read-back-all") }
             if (shown.isEmpty()) item(key = "empty") {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp).testTag("dub-filter-empty"), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -283,10 +293,11 @@ private fun DeskLineRow(model: DubVoiceModel, r: DubVoiceRow, selected: Boolean,
 private fun LineAudio(model: DubVoiceModel, r: DubVoiceRow) {
     val take = r.take ?: return
     val dir = model.projectDir()
-    io.github.alalkipgen.autoflow.ui.quality.AudioCheckPill(dir, take.au.value, model.takePath(take.au), "dub-audio-${r.id}", findings = { c, m ->
+    val file = model.takePath(take.au)
+    io.github.alalkipgen.autoflow.ui.quality.AudioCheckPill(dir, take.au.value, file, "dub-audio-${r.id}", findings = { c, m ->
         c.findings(m, r.spoken.takeUnless { r.old }, dir?.let(c::medianLufs),
             r.fit?.takeIf { it.kind == DubFitKind.TOO_LONG }?.let { it.overMs / 1000.0 })
-    })
+    }, readBack = file?.let { f -> r.spoken.takeUnless { r.old }?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(take.au.value, f, it) } })
 }
 
 @Composable

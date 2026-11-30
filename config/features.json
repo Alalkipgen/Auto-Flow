@@ -17,6 +17,7 @@
     "edgeVoices": true
   },
   "quality": {
-    "audioCheck": true
+    "audioCheck": true,
+    "readBack": true
   }
 }

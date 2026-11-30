@@ -123,12 +123,13 @@ private fun StudioTakeHistory(model: RecapModel, state: RecapUiState, block: Rec
                                     AfText(tr(UiText.V3_SELECTED), Modifier.semantics { selected = true }, color = GlassColors.RecapLavender, bold = true)
                                 }
                             }
+                            val spoken = if (SpokenText.isStale(entry.take, block, state.lexicon)) null else SpokenText.of(block, state.lexicon)
                             io.github.alalkipgen.autoflow.ui.quality.AudioCheckPill(state.projectDir, entry.take.audio.value, entry.file,
                                 "voice-take-audio-${entry.number}", findings = { c, m ->
-                                    val spoken = if (SpokenText.isStale(entry.take, block, state.lexicon)) null else SpokenText.of(block, state.lexicon)
                                     c.findings(m, spoken, state.projectDir?.let { c.medianLufs(it, chosen.map { a -> a.value }) },
                                         overSec.takeIf { entry.selected })
-                                }, extra = if (!entry.selected) null else ({ SelectedTakeWaveform(model, snapshot!!.first, entry) {} }))
+                                }, readBack = entry.file?.let { f -> spoken?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(entry.take.audio.value, f, it) } },
+                                extra = if (!entry.selected) null else ({ SelectedTakeWaveform(model, snapshot!!.first, entry) {} }))
                             entry.file?.let { Box(Modifier.testTag("voice-take-play-${entry.number}")) {
                                 AudioPlayButton(it, playing == entry.number, { playing = if (playing == entry.number) null else entry.number },
                                     glass = true, glassIcon = AfIcons.Fill.Play)

@@ -1838,6 +1838,18 @@ enum class UiText(val en: String, val my: String?) {
     AUDIO_LOUDNESS("Loudness", "အသံကျယ်မှု"),
     AUDIO_PEAK_LEVEL("Peak", "အမြင့်ဆုံး အသံ"),
     AUDIO_SECONDS("{s} s", "{s} စက္ကန့်"),
+    // P11-3b read-back (next-level Appendix A + the run's own lines).
+    READ_BACK("✨ Read back", "✨ ပြန်ဖတ်စစ်"),
+    READ_BACK_INFO("AI writes down what the voice says and compares it with the text. It is a check, not a guarantee.",
+        "အသံက ဘာပြောလဲကို AI က စာပြန်ချပြီး မူရင်းစာနဲ့ တိုက်စစ်တယ်။ အာမခံချက် မဟုတ်ဘဲ စစ်ချက်တစ်ခုပါ။"),
+    READ_BACK_SAME("Matches the text", "စာနဲ့ ကိုက်တယ်"),
+    READ_BACK_DIFF("{p} % different", "{p} % ကွဲနေတယ်"),
+    COST_RANGE("About {lo}–{hi} tokens · {n} requests", "token {lo}–{hi} ခန့် · request {n} ခု"),
+    READ_BACK_ALL("✨ Read back all", "✨ အားလုံး ပြန်ဖတ်စစ်"),
+    READ_BACK_RUNNING("Reading back… {done}/{total}", "ပြန်ဖတ်စစ်နေတယ်… {done}/{total}"),
+    READ_BACK_UNREAD("{n} not read back: {e}", "{n} ခု ပြန်မဖတ်နိုင်ဘူး: {e}"),
+    READ_BACK_DIFFER("{n} differ from the text", "{n} ခု စာနဲ့ ကွဲနေတယ်"),
+    READ_BACK_LEGEND("Crossed out: not heard · underlined: heard but not in the text", "ခြစ်ထားတာ: မကြားရဘူး · မျဉ်းသားထားတာ: ကြားရပေမဲ့ စာထဲမပါဘူး"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }
