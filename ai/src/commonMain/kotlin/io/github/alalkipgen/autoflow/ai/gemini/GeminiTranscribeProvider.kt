@@ -11,6 +11,8 @@ import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
+import io.github.alalkipgen.autoflow.ai.speakers.SpeakerPrompt
+import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.ktor.client.HttpClient
 import kotlin.math.roundToLong
 import kotlinx.serialization.json.JsonArray
@@ -114,6 +116,18 @@ class GeminiTranscribeProvider(
         val parts = clips.flatMap { listOf(WirePart.Text(clipStart(it.n)), WirePart.Media(it.mime, it.audio), WirePart.Text(clipEnd(it.n))) } +
             WirePart.Text(readBackPrompt(clips.map { it.n }, lang, note))
         val body = wire.partsBody(parts, CLIPS_SCHEMA, system = null, temperature = null)
+        return chain.run(models()) { model -> wire.post(model, key, body) }
+    }
+
+    /** P12-0 / P12-2 speaker pass: the chunk's audio inline, then [SpeakerPrompt.text]; the caller checks the answer. */
+    override suspend fun speakerLines(audio: ByteArray, mime: String, request: SpeakerRequest): AiResult<JsonElement> {
+        val key = apiKey()?.trim().orEmpty()
+        if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
+        if (audio.isEmpty()) return AiResult.Failed("empty_audio", "Audio is empty")
+        if (audio.size > MAX_AUDIO_BYTES) {
+            return AiResult.Failed("audio_too_big", "The part is too big to send (${audio.size / 1_000_000} MB, at most ${MAX_AUDIO_BYTES / 1_000_000} MB)")
+        }
+        val body = wire.partsBody(listOf(WirePart.Media(mime, audio), WirePart.Text(SpeakerPrompt.text(request))), SpeakerPrompt.SCHEMA, system = null, temperature = null)
         return chain.run(models()) { model -> wire.post(model, key, body) }
     }
 

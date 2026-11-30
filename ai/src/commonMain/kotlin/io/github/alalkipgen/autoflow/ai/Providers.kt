@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai
 
+import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import kotlin.jvm.JvmInline
 import kotlinx.serialization.json.JsonElement
@@ -52,6 +53,14 @@ interface TranscribeProvider {
      */
     suspend fun readClips(clips: List<ReadClip>, lang: String, note: String? = null): AiResult<JsonElement> =
         AiResult.Failed("unsupported", "This provider cannot read clips back")
+
+    /**
+     * Speaker pass (P12-0 / P12-2, next-level §8): who speaks each line of [request] in [audio] (one chunk; the lines'
+     * times are in this audio). Ok = the raw answer `{"speakers":[…],"lines":[{"n","speaker"}]}`, checked by the caller
+     * (`ai/speakers/SpeakerPass`).
+     */
+    suspend fun speakerLines(audio: ByteArray, mime: String, request: SpeakerRequest): AiResult<JsonElement> =
+        AiResult.Failed("unsupported", "This provider cannot tell speakers apart")
 }
 
 /** One clip of a [TranscribeProvider.readClips] request: its number [n] in that request, its audio and mime type. */

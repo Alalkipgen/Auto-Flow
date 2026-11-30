@@ -29,6 +29,7 @@ import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTtsProvider
 import io.github.alalkipgen.autoflow.ai.manual.ManualImageProvider
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
+import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.ktor.client.HttpClient
@@ -169,6 +170,9 @@ class ProviderRegistry(
 
         override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> =
             transcribeNow().readClips(clips, lang, note)
+
+        override suspend fun speakerLines(audio: ByteArray, mime: String, request: SpeakerRequest): AiResult<JsonElement> =
+            transcribeNow().speakerLines(audio, mime, request)
     }
 
     /** What the UI may offer right now. Fakes can do everything offline. */

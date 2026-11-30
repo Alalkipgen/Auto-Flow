@@ -1,0 +1,19 @@
+# Speaker bench clip 1 (P12-0) — written for this bench (R12). Truth = the name before ":".
+# English, two speakers: a man and a woman.
+@lang en
+@voice MARK en-US-GuyNeural MALE ADULT
+@voice ANNA en-US-JennyNeural FEMALE ADULT
+MARK: Did you lock the back door before we left?
+ANNA: I thought you did.
+MARK: No, I was carrying the bags.
+MARK: The keys were in your hand the whole time.
+ANNA: Fine. We can turn around at the next exit.
+MARK: It's twenty minutes back.
+ANNA: Then we'll be twenty minutes late. Your mother will understand.
+MARK: She won't.
+ANNA: Call her and tell her it was my idea.
+MARK: Really?
+ANNA: Yes. She likes me more than you anyway.
+MARK: That's not true.
+MARK: Okay, maybe it's a little true.
+ANNA: Look, there's the exit. Slow down.
