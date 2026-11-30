@@ -129,6 +129,23 @@ class DubSpeakersModel(
     fun setAge(id: String, age: CastAge): Boolean = speaker(id) { it.copy(ageGroup = age) }
     fun confirmSpeaker(id: String): Boolean = speaker(id) { it.copy(confirmed = true) }
 
+    /** Speaker [id] speaks with [lock] (null = the project voice): saved now; Speak uses it from P12-6 (multi-voice). */
+    fun setVoice(id: String, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Boolean = speaker(id) { it.copy(voice = lock) }
+
+    /**
+     * Every speaker without a voice whose gender is known gets [SpeakerVoices.byGender], in one write; how many got one
+     * (-1 = not saved).
+     */
+    fun voicesByGender(project: io.github.alalkipgen.autoflow.core.recap.VoiceLock?, edge: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig?,
+        models: List<String>): Int {
+        var n = 0
+        val ok = edit { d, s ->
+            n = 0
+            d to s.map { sp -> if (sp.voice != null) sp else SpeakerVoices.byGender(sp.gender, project, edge, models)?.let { n++; sp.copy(voice = it) } ?: sp }
+        }
+        return if (ok) n else -1
+    }
+
     /** Every suggested line of [id] confirmed. */
     fun confirmLines(id: String): Boolean = edit { d, s -> DubSpeakers.confirmLines(d, id) to s }
 
@@ -188,7 +205,7 @@ val LocalDubSpeakers = staticCompositionLocalOf<DubSpeakersModel?> { null }
  * [LocalDubSpeakers] is null (flag off).
  */
 @Composable
-internal fun DubSpeakersCard(open: OpenProject?, doc: SubtitleDoc, idle: Boolean) {
+internal fun DubSpeakersCard(open: OpenProject?, doc: SubtitleDoc, idle: Boolean, voice: DubVoiceModel? = null) {
     val model = LocalDubSpeakers.current ?: return
     val dir = open?.dir ?: return
     val all by model.state.collectAsState()
@@ -227,6 +244,7 @@ internal fun DubSpeakersCard(open: OpenProject?, doc: SubtitleDoc, idle: Boolean
         }
         if (sum.asked > 0) GlassButton(My.breakSyllables(tr(UiText.DUB_SPEAKERS_FIND)), { model.ask() }, Modifier.testTag("dub-speakers-find"),
             enabled = idle && model.available && s.confirm == null, icon = AfIcons.Regular.Spark)
+        SpeakerVoicesSection(model, open, voice, idle)
     }
     s.confirm?.let { c -> FindDialog(model, c, s.estimate) }
 }
