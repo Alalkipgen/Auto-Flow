@@ -746,9 +746,8 @@ class RecapModel(
         if (_state.value.busy) return null
         val picked = RecapRulesV2.pickedScenes(recap)
         val characters = project()?.characters.orEmpty()
-        val names = characters.mapNotNull { c ->
-            if (c.nameMy.isBlank()) null else "${c.nameMy} (${c.token})"
-        }
+        // P11-11 (D-157): confirmed names stay the locked names list; other facts and suggested entries are story memory.
+        val names = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.lockedNames(characters)
         val brief = RecapBrief(
             title = project()?.name.orEmpty(),
             summary = summary,
@@ -763,6 +762,7 @@ class RecapModel(
             creditLine = recap.creditLine,
             // P11-8c: presets reach the prompt only while flag `prompts.presets` is on.
             preset = recap.preset?.takeIf { presets() } ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
+            memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
         )
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)

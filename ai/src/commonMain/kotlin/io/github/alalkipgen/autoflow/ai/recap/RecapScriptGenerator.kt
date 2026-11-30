@@ -50,7 +50,8 @@ data class RecapBrief(
      */
     val creditLine: String = "",
     /** P11-8c: Category × Tone × Telling modules (D-155); empty = no preset lines, the prompt of before. */
-    val preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset = io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
+    val preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset = io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),    /** P11-11: the story memory beyond the names (D-157); empty = no memory lines, the prompt of before. */
+    val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
 )
 
 /**
@@ -355,6 +356,8 @@ object RecapPrompts {
             appendLine("Character names (use exactly these spellings in textMy, never invent alternatives):")
             appendLine(brief.names.joinToString(", "))
         }
+        // P11-11: read-only story memory in the one request and every part — confirmed facts locked, suggested ones hints.
+        io.github.alalkipgen.autoflow.core.prompt.StoryMemory.promptLines(brief.memory).forEach { appendLine(it) }
     }
 
     private fun StringBuilder.hook(brief: RecapBrief, v2: PromptsV2?) {

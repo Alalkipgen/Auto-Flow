@@ -33,8 +33,10 @@ object CharacterBible {
 
     /** The bible as saved: blank rows dropped, tokens normalized, texts trimmed. */
     fun clean(characters: List<Character>): List<Character> = characters.filterNot(::blank).map {
-        it.copy(token = normalizeToken(it.token), nameMy = it.nameMy.trim(), descriptionEn = it.descriptionEn.trim())
+        it.copy(token = normalizeToken(it.token), nameMy = it.nameMy.trim(), descriptionEn = it.descriptionEn.trim(),
+            castId = it.castId?.trim()?.ifEmpty { null }, relationsMy = it.relationsMy?.trim()?.ifEmpty { null })
     }
 
-    private fun blank(c: Character) = c.token.isBlank() && c.nameMy.isBlank() && c.descriptionEn.isBlank() && c.refImages.isEmpty()
+    private fun blank(c: Character) = c.token.isBlank() && c.nameMy.isBlank() && c.descriptionEn.isBlank() && c.refImages.isEmpty() &&
+        c.relationsMy.isNullOrBlank()
 }

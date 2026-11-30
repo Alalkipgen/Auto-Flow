@@ -15,6 +15,8 @@ import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
+import io.github.alalkipgen.autoflow.core.prompt.StoryFacts
+import io.github.alalkipgen.autoflow.core.prompt.StoryMemory
 import io.github.alalkipgen.autoflow.core.recap.AiItemPaused
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
@@ -74,12 +76,14 @@ class SubtitleTranslateJob(
         val id = "st-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         // P11-8a: a Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
         val prompts = promptsV2()?.let { if (project.dubbing != null) PromptsV2.DUB else PromptsV2.SUBTITLES }
-        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts)
+        // P11-11: a Dubbing project's characters reach every chunk as read-only story memory (D-157).
+        val memory = project.dubbing?.let { StoryMemory.facts(project.characters, withNames = true) }?.takeUnless { it.isEmpty }
+        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts, memory)
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
         fs.writeDurably(joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST),
             CoreJson.encodeToString(TranslateRequest.serializer(), request).encodeToByteArray())
         val items = plan.batches.map(SubtitleTranslate::item)
-        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts))
+        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts, memory?.toString()))
             .joinToString("|").encodeToByteArray())
         return runner.enqueue(AiJob(id, AiJobKind.SUB_TRANSLATE, dir, items, rpm = RPM, inputKey = key))
     }
@@ -98,7 +102,8 @@ class SubtitleTranslateJob(
             val lines = ids.mapNotNull { byId[it] }.filter { it.text.isNotBlank() }
             val context = SubtitleTranslate.context(base, ids.first(), request.contextLines).map { it.text to it.textMy }
             val brief = TranslateBrief(base.lang, request.style, request.names.map { it.from to it.my }, context, lines.map { it.id to it.text },
-                speech = request.prompts == PromptsV2.DUB, slotsMs = lines.associate { it.id to it.endMs - it.startMs })
+                speech = request.prompts == PromptsV2.DUB, slotsMs = lines.associate { it.id to it.endMs - it.startMs },
+                memory = request.memory ?: StoryFacts())
             val v2 = request.prompts?.let { promptsV2() ?: PromptsV2() }
             val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = t.translate(brief, v2)) {
                 is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },

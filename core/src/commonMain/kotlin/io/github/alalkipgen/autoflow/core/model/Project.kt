@@ -190,15 +190,37 @@ data class GlobalStyle(
     val hash: String = "",
 )
 
-/** [token] is referenced as `{{TOKEN}}` in `*En` fields; [descriptionEn] replaces it at compile time. */
+/**
+ * [token] is referenced as `{{TOKEN}}` in `*En` fields; [descriptionEn] replaces it at compile time.
+ *
+ * P11-11 story memory (next-level §6.8, D-157): [castId] (P001…), [gender], [ageGroup] and [relationsMy] are optional
+ * and never written while unset, so older projects keep their bytes. [confirmed] = false for an entry the AI made (a
+ * hint until the owner confirms it); everything the owner typed is confirmed, and a confirmed [nameMy] is locked —
+ * prompts give it as the one spelling ([io.github.alalkipgen.autoflow.core.prompt.StoryMemory]).
+ */
 @Serializable
 @SerialName("Character")
+@OptIn(ExperimentalSerializationApi::class)
 data class Character(
     val token: String,
     val nameMy: String = "",
     val descriptionEn: String = "",
     val refImages: List<ArtifactId> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val castId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val gender: CastGender? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val ageGroup: CastAge? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val relationsMy: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val confirmed: Boolean = true,
 )
+
+/** P11-11 (§6.8): who a character is, for the story memory; UNKNOWN = not said. */
+@Serializable
+@SerialName("CastGender")
+enum class CastGender { @SerialName("MALE") MALE, @SerialName("FEMALE") FEMALE, @SerialName("UNKNOWN") UNKNOWN }
+
+@Serializable
+@SerialName("CastAge")
+enum class CastAge { @SerialName("CHILD") CHILD, @SerialName("ADULT") ADULT, @SerialName("ELDER") ELDER, @SerialName("UNKNOWN") UNKNOWN }
 
 @Serializable
 @SerialName("Shot")
