@@ -50,7 +50,8 @@ class VoiceBenchLiveTest {
         if (!part("voices")) { println("Voice Bench: the voices part was not picked (AUTOFLOW_BENCH_PART)"); return }
         val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
         val sentences = File("../docs/perf/voice-bench/sentences.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-        val out = File("build/voice-bench").apply { deleteRecursively(); mkdirs() }
+        // Absolute: AudioMeasure runs ffmpeg inside the work folder, where a relative path is not found.
+        val out = File("build/voice-bench").absoluteFile.apply { deleteRecursively(); mkdirs() }
         val takesDir = File(out, "takes").apply { mkdirs() }
         val cap = System.getenv("AUTOFLOW_BENCH_MAX_TOKENS")?.toLongOrNull()?.coerceAtMost(300_000) ?: 250_000
         val only = System.getenv("AUTOFLOW_BENCH_VOICES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
@@ -135,7 +136,7 @@ class VoiceBenchLiveTest {
         val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
         val numbers = NumberSpeech(SpeechConfig.parse(File("../config/speech.json").readText()).numbers)
         val lines = File("../docs/perf/voice-bench/numbers.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-        val out = File("build/voice-bench-numbers").apply { deleteRecursively(); mkdirs() }
+        val out = File("build/voice-bench-numbers").absoluteFile.apply { deleteRecursively(); mkdirs() }
         val voice = System.getenv("AUTOFLOW_BENCH_NUMBERS_VOICE")?.trim()?.takeIf { it.isNotEmpty() } ?: CURRENT_VOICE
         val edgeId = config.tts.edge.voicesFor("my").firstOrNull { it.name == voice }?.id
         val notes = mutableListOf<String>()
