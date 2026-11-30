@@ -19,6 +19,8 @@ data class FeatureFlags(
     val labs: Labs = Labs(),
     /** Phase 11 quality checks (next-level §7); each local check is on by default in the shipped file. */
     val quality: Quality = Quality(),
+    /** P11-8a: the v2 prompt rule pack (opt-in until the owner's blind reading, P11-8b). */
+    val prompts: Prompts = Prompts(),
 ) {
     /** Every flag by its override key: `studioV2`, `quickRecap`, `labs.voiceClone`, … */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
@@ -39,6 +41,7 @@ data class FeatureFlags(
         QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
         QUALITY_LINT to quality.lint,
         QUALITY_LEXICON_SUGGEST to quality.lexiconSuggest,
+        PROMPTS_V2 to prompts.v2,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -62,6 +65,7 @@ data class FeatureFlags(
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
                 lexiconSuggest = v(QUALITY_LEXICON_SUGGEST, quality.lexiconSuggest)),
+            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2)),
         )
     }
 
@@ -77,6 +81,7 @@ data class FeatureFlags(
         const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
         const val QUALITY_LINT = "quality.lint"
         const val QUALITY_LEXICON_SUGGEST = "quality.lexiconSuggest"
+        const val PROMPTS_V2 = "prompts.v2"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -132,3 +137,11 @@ data class Quality(
     /** P11-7: ✨ Suggest pronunciations in Library → Pronunciation (every run asks first; entries stay Suggested until confirmed). */
     val lexiconSuggest: Boolean = false,
 )
+
+/**
+ * P11-8a: [v2] = Recap script, Dubbing and Subtitles translation use the v2 rule pack (the `docs/prompts` v2 files). Off in
+ * the shipped file: it becomes the default only after the P11-8b gate and the owner's blind reading.
+ */
+@Serializable
+@SerialName("Prompts")
+data class Prompts(val v2: Boolean = false)

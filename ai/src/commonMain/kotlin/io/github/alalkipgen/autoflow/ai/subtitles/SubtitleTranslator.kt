@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ai.subtitles
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
+import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.ai.validate.IdItem
 import io.github.alalkipgen.autoflow.ai.validate.IdRepair
 import io.github.alalkipgen.autoflow.ai.validate.IdRules
@@ -33,6 +34,10 @@ data class TranslateBrief(
     val context: List<Pair<String, String?>> = emptyList(),
     /** id → original text. */
     val lines: List<Pair<String, String>>,
+    /** P11-8a: Dubbing (spoken over the picture) rather than on-screen subtitles; only the v2 prompts differ. */
+    val speech: Boolean = false,
+    /** P11-8a: id → the line's time in ms; v2 Dubbing asks at most `lint.maxSyllablesPerSecond` × that many syllables. */
+    val slotsMs: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -44,14 +49,15 @@ data class TranslateBrief(
  * returned as they are.
  */
 class SubtitleTranslator(private val text: TextProvider) {
-    suspend fun translate(brief: TranslateBrief): AiResult<List<Pair<String, String>>> {
+    /** [v2]: the P11-8a rule pack (flag `prompts.v2`); null = the v1 prompts, byte-identical. */
+    suspend fun translate(brief: TranslateBrief, v2: PromptsV2? = null): AiResult<List<Pair<String, String>>> {
         val originals = brief.lines.toMap()
         // P11-6a: lint L2 joins the shared rules (§6.7) — a line with letters of another script is asked again.
         val rules = IdRules(maxLength = { id -> originals[id]?.let { maxLength(it) } }, checks = listOf { _, t -> LINT.otherScriptProblem(t) })
         val r = IdRepair().run(brief.lines.map { it.first }, rules, { timedAiStage(AiTimingStage.PARSE) { items(it) } }) { ids, problems ->
-            val p = if (problems.isEmpty()) prompt(brief)
-            else prompt(brief.copy(lines = brief.lines.filter { it.first in ids })) + "\n\n" + IdRepair.repairNote(ids, problems)
-            text.json(p, schema(ids.size), system(brief.style))
+            val p = if (problems.isEmpty()) prompt(brief, v2)
+            else prompt(brief.copy(lines = brief.lines.filter { it.first in ids }), v2) + "\n\n" + IdRepair.repairNote(ids, problems)
+            text.json(p, schema(ids.size), when { v2 == null -> system(brief.style); brief.speech -> PromptsV2.DUB_SYSTEM; else -> PromptsV2.SUBTITLES_SYSTEM })
         }
         return when (r) {
             is AiResult.Ok -> if (r.value.texts.isEmpty()) {
@@ -74,12 +80,19 @@ class SubtitleTranslator(private val text: TextProvider) {
             "Keep each line short like a subtitle and keep its meaning and tone. Use the given Burmese for the listed names. " +
             "Keep numbers as they are. Return one Burmese line per given id, in the same order, with no notes or explanations."
 
-        fun prompt(brief: TranslateBrief): String = buildJsonObject {
+        fun prompt(brief: TranslateBrief, v2: PromptsV2? = null): String = buildJsonObject {
             put("lang", brief.lang ?: "unknown")
             put("style", brief.style)
             putJsonArray("names") { brief.names.forEach { (from, my) -> addJsonObject { put("from", from); put("my", my) } } }
             putJsonArray("context") { brief.context.forEach { (t, my) -> addJsonObject { put("text", t); my?.let { put("textMy", it) } } } }
-            putJsonArray("lines") { brief.lines.forEach { (id, t) -> addJsonObject { put("id", id); put("text", t) } } }
+            putJsonArray("lines") {
+                brief.lines.forEach { (id, t) ->
+                    addJsonObject {
+                        put("id", id); put("text", t)
+                        if (v2 != null && brief.speech) brief.slotsMs[id]?.let { put("maxSyllables", v2.syllables(it)) }
+                    }
+                }
+            }
         }.toString()
 
         fun schema(count: Int): JsonSchema = JsonSchema(buildJsonObject {

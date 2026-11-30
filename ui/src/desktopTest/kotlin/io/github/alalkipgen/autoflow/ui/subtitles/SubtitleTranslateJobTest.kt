@@ -5,6 +5,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
@@ -79,6 +80,7 @@ class SubtitleTranslateJobTest {
      * always answered blank, [busy] requests get 503, [blocked] ones a safety block.
      */
     private val sent = mutableListOf<kotlinx.serialization.json.JsonObject>()
+    private val systems = mutableListOf<String?>()
     private val bad = mutableSetOf<Int>()
     private val blankIds = mutableSetOf<String>()
     private val busy = mutableSetOf<Int>()
@@ -86,7 +88,7 @@ class SubtitleTranslateJobTest {
     private val text = object : TextProvider {
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
             val input = Json.parseToJsonElement(prompt.substringBefore("\n\n")).jsonObject
-            sent += input
+            sent += input; systems += system
             val n = sent.size
             if (n in busy) return AiResult.Failed("http_503", "overloaded")
             if (n in blocked) return AiResult.Failed(AiCodes.BLOCKED, "Answer blocked: SAFETY")
@@ -118,9 +120,25 @@ class SubtitleTranslateJobTest {
 
     private val job = SubtitleTranslateJob(session, fs, SubtitleTranslator(text), config)
 
-    private fun TestScope.runner(): Pair<CoroutineScope, DesktopAiJobRunner> {
+    private fun TestScope.runner(j: SubtitleTranslateJob = job): Pair<CoroutineScope, DesktopAiJobRunner> {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
-        return scope to DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { job }), pacer = { RpmPacer(1_000) })
+        return scope to DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { j }), pacer = { RpmPacer(1_000) })
+    }
+
+    @Test fun promptsV2PicksTheSubtitlesOrDubbingRulesWhenTheJobStarts() = runTest {
+        val v2Job = SubtitleTranslateJob(session, fs, SubtitleTranslator(text), config, promptsV2 = { PromptsV2() })
+        val (scope, r) = runner(v2Job)
+        v2Job.enqueue(r, dir, v2Job.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
+        advanceUntilIdle()
+        assertEquals<List<String?>>(listOf(PromptsV2.SUBTITLES_SYSTEM, PromptsV2.SUBTITLES_SYSTEM), systems)
+        assertTrue(sent.all { s -> s["lines"]!!.jsonArray.none { "maxSyllables" in it.jsonObject } }, "subtitles are read, not spoken")
+        // A Dubbing project's lines are spoken over the picture: each says how many syllables its time holds.
+        store.save(dir, (store.open(dir) as CoreResult.Ok).value.copy(dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool()))
+        v2Job.enqueue(r, dir, v2Job.plan(dir, true)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), true)
+        advanceUntilIdle()
+        assertEquals(PromptsV2.DUB_SYSTEM, systems.last())
+        assertEquals(listOf(4L), sent.last()["lines"]!!.jsonArray.map { it.jsonObject["maxSyllables"]!!.jsonPrimitive.content.toLong() })
+        scope.cancel()
     }
 
     @Test fun translatesNewLinesInBatchesWithContextIntoOneNewVersion() = runTest {
