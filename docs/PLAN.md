@@ -364,6 +364,58 @@ Rules for this phase:
 - Later (not in Phase 10): word-level karaoke · blur (only for own footage) · paste a storyboard · a pending shot shown as its reference image with Ken Burns · automatic update on lyric changes · AI story review.
 - Owner defaults (2026-11-29): scene language as in P10-2; captions = original lyrics only; caption fit auto (1 / 2 lines), Short; on a lyric change a banner only, approved and edited shots kept; outline collapsed; MV Classic screens get no new features.
 
+## Phases 11–14 — Next Level (owner approved 2026-11-30)
+
+The full plan and shared contracts are in [next-level spec](specs/next-level.md); owner decisions D-136 / D-137 and defaults Q-55…Q-60 apply. M1–M6 measure less fixing, correct speech, fewer restarts, predictable cost, clean audio, and three-platform parity (spec §3).
+
+**Rules (spec §5):** R1 existing Glass UI; R2 EN/MY strings and layout matrix; R3 Android / Windows / Linux in one PR; R4 no listening; R5 Warn → Preview → Apply; R6 retain original text; R7 confirmed facts distinct from suggestions; R8 validated, cost-approved AI with fakes and versioned prompts; R9 reuse existing code; R10 separate implementation, automation and phone status; R11 flags and backwards-compatible data; R12 independently written material and synthetic / licensed fixtures.
+
+### Phase 11 — Burmese quality and check without listening (spec §7)
+
+**M1 Foundation**
+- [x] P11-0 `next-level-docs` — this docs PR, one commit per part.
+- [ ] P11-1 `lexicon-match` — boundary-correct matching (§6.1).
+- [ ] P11-2 `audio-check` (a/b) — machine metrics and UI (§6.4).
+- [ ] P11-3 `read-back` — transcription comparison (§6.5).
+- [ ] P11-4 `voice-bench` (a/b) — speech, speed and lyric timing (§6.6).
+
+**M2 Burmese speech and text**
+- [ ] P11-5 `speech-numbers` (a/b) — safe number speech (§6.2).
+- [ ] P11-6 `burmese-lint` (a/b) — warnings and suggested fixes (§6.3).
+- [ ] P11-7 `lexicon-suggest` — confirmed pronunciation suggestions (§7).
+- [ ] P11-8 `prompt-v2` (a/b/c) — rule pack, evaluation and presets (§7).
+
+**M3 Robustness**
+- [ ] P11-9 `adaptive-silence` — opt-in adaptive floor (§7).
+- [ ] P11-10 `ai-validate-repair` — shared validation and bounded repairs (§6.7).
+- [ ] P11-11 `story-memory` — confirmed project-scoped context (§6.8).
+- [ ] P11-12 `preflight-quality` — quality warnings (§7).
+- [ ] P11-13 `timing-by-eye` — optional timing visualization (§7).
+
+### Phase 12 — Speaker-aware Dubbing (spec §8)
+- [ ] P12-0 `speaker-bench` — benchmark first.
+- [ ] P12-1 `speaker-data` — registry and cue fields.
+- [ ] P12-2 `speaker-pass` — resumable suggestions.
+- [ ] P12-3 `speaker-ui` (a/b) — confirm, edit and assign voices.
+- [ ] P12-4 `pronoun-rules` — context and consistency.
+- [ ] P12-5 `dub-coverage` — coverage and overlap checks.
+- [ ] P12-6 `multi-voice-mix` — resumable per-speaker TTS and mixing.
+
+### Phase 13 — Watch Mode Recap (spec §9)
+- [ ] P13-0 `watch-bench` — accuracy, token and cost evidence.
+- [ ] P13-1 `watch-proxy` — low-resolution proxy.
+- [ ] P13-2 `gemini-files` — resumable upload and cleanup.
+- [ ] P13-3 `beat-ledger` (a/b) — editable ledger with approval gate.
+- [ ] P13-4 `story-script` — anchored, resumable story and script.
+- [ ] P13-5 `clip-matcher` — validated clip selection.
+- [ ] P13-6 `watch-confirm` — cost and upload confirmation.
+- [ ] P13-7 `watch-quick` — gated Quick Recap option.
+
+### Phase 14 — Labs and Track S (spec §10)
+- [ ] N-9 OCR subtitles; N-10 offline Whisper; N-11 RNNoise; N-12 highlights; N-13 audiobook; N-14 manual AI path; N-15 Gemini Live API; N-16 official publish; N-17 deferred 5C Labs; N-18 elder voice style. Each needs its own spike, flag and three-platform evidence.
+- [x] S-1 documentation reconciliation (P11-0c).
+- [ ] S-2 end-to-end tests; S-3 reference renders and AudioCheck reports; S-4 release notes and stable tag only on owner go-ahead.
+
 ## Open Questions
 - ~~Q-36 Phase 7 phone QA~~ Resolved (owner, 2026-11-20) → D-85: no fixed phone-QA schedule; the owner checks whenever he wants and the agent never waits for a phone test.
 - Phase 7 owner answers (2026-11-20): Q-14 resolved (b) — no Azure (no key), add Edge TTS instead (D-86). Q-37…Q-40, Q-43, Q-44 use the defaults below; Q-41/Q-42 keep their defaults (10 min, 1.0×) until the owner decides later.
@@ -384,6 +436,14 @@ Rules for this phase:
 - Q-52 Phone check after M2, M3 and M4, or only at the end? Default **after each milestone**, never blocking (D-85).
 - Q-53 Desktop window: native title bar or a custom one? Default **native** (D-103); the bar in mockup 3 is only a picture.
 - Q-54 Phase 10 (P10-2) field for the second human-facing scene: the `En` suffix is reserved for model-facing text (AGENTS.md §1). Default **`sceneMy` = the scene in the project's scene language (any language, like `lyricsMy` after P10-1), a new `sceneAltMy` = the other language when Both** — no rename, no migration.
+
+**Phases 11–14 defaults (2026-11-30; spec §13; none blocks)**
+- Q-55 Numbers as words: on for new projects (SAFE numbers only); existing projects off until the owner switches it on.
+- Q-56 Lexicon: boundary matching for every entry, with a per-entry “Also inside words” switch; affected takes show stale.
+- Q-57 Confirm above 300k tokens per run; no budget cap until the owner sets one.
+- Q-58 P12-0 speaker truth: subtitles that name speakers, else labels the owner adds by watching.
+- Q-59 Read-back thresholds 10% / 25% CER until the bench calibrates them per voice.
+- Q-60 Stable 1.0 tag only when the owner says go.
 - Q-43 Quick-tool projects in Projects: default **shown with a mode chip**. Blocks S-1 presentation only.
 - Q-44 Zawgyi `.srt` (S-2): no detector exists in the repo. Default: S-2 detects likely Zawgyi with a small in-house check and warns, without converting. "Convert to Unicode" needs a conversion table (a new dependency or ported rules) → a DECISIONS line and the owner's yes first. Q-14 is resolved (D-86).
 - F3 inline progress: the storyboard generator sends a whole-shot batch and provides no streamed shot counts. Show two logical stages, not a guessed shot percentage. Foreground requests are not resumed after process death.
@@ -640,6 +700,7 @@ Rules for this phase:
 - 2026-11-29 Dubbing (D-111): Export's **Video size** — Original / 1080p / 720p by the short side (never larger than the video), saved in the project; the finished picture is scaled last so the boxes, watermark and subtitles keep their place.
 - 2026-11-29 Phase 10 plan (Music Video: lyrics-first storyboard, manual path, scene language incl. Both, caption fit 1 / 2 lines × Short / Long, lyric-change update, Style & Preview) added as docs (P10-0); Q-54.
 - 2026-11-30 Voice & Audio (D-125): saved `.m4a` files are sound files (`M4A ` brand, not a video's `isom`), so phones no longer list them as videos and the song picker takes them; Save to Music keeps `.wav` (`audio/x-wav`, the phone's own type); one media type table in `:core`; the Android picker works without a file name, explains a wrong type and offers audio and video for Clean up sound.
+- 2026-11-30 Phases 11–14 plan added as docs (P11-0); D-136, D-137, Q-55…Q-60; older items reconciled.
 
 
 ### Selected-take waveform — separate task 5 (in progress; stacked after PR196)
