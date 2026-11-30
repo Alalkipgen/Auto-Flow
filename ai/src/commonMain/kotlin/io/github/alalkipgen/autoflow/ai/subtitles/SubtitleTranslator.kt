@@ -4,10 +4,11 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.validate.IdItem
-import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
-import io.github.alalkipgen.autoflow.core.recap.timedAiStage
 import io.github.alalkipgen.autoflow.ai.validate.IdRepair
 import io.github.alalkipgen.autoflow.ai.validate.IdRules
+import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
+import io.github.alalkipgen.autoflow.core.recap.timedAiStage
+import io.github.alalkipgen.autoflow.core.text.BurmeseLint
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -39,13 +40,14 @@ data class TranslateBrief(
  * by id (P11-10, §6.7): each asked id once, no unknown or duplicate ids, non-empty text of a sane length. Lines that
  * are not usable are asked again on their own, with the reasons, at most twice ([IdRepair]); the answer holds every
  * usable line in the asked order and never a made-up one — lines still missing stay untranslated for the caller to
- * show. When no line is usable the batch fails alone (`Failed("invalid_output")`); busy / failed first requests are
+ * show. A line with letters of another script (lint L2, P11-6a) is not usable. When no line is usable the batch fails alone (`Failed("invalid_output")`); busy / failed first requests are
  * returned as they are.
  */
 class SubtitleTranslator(private val text: TextProvider) {
     suspend fun translate(brief: TranslateBrief): AiResult<List<Pair<String, String>>> {
         val originals = brief.lines.toMap()
-        val rules = IdRules(maxLength = { id -> originals[id]?.let { maxLength(it) } })
+        // P11-6a: lint L2 joins the shared rules (§6.7) — a line with letters of another script is asked again.
+        val rules = IdRules(maxLength = { id -> originals[id]?.let { maxLength(it) } }, checks = listOf { _, t -> LINT.otherScriptProblem(t) })
         val r = IdRepair().run(brief.lines.map { it.first }, rules, { timedAiStage(AiTimingStage.PARSE) { items(it) } }) { ids, problems ->
             val p = if (problems.isEmpty()) prompt(brief)
             else prompt(brief.copy(lines = brief.lines.filter { it.first in ids })) + "\n\n" + IdRepair.repairNote(ids, problems)
@@ -63,6 +65,7 @@ class SubtitleTranslator(private val text: TextProvider) {
 
     companion object {
         const val INVALID_OUTPUT = "invalid_output"
+        private val LINT = BurmeseLint()
         const val STYLE_SPOKEN = "spoken"
         const val STYLE_FORMAL = "formal"
 
