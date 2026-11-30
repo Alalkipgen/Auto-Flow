@@ -98,5 +98,11 @@ fun preflightMessage(item: PreflightCheck.Item, language: UiLanguage): String = 
     PreflightCheck.Reason.STALE -> UiText.PREFLIGHT_STALE.text(language, "n" to item.count)
     PreflightCheck.Reason.RUNS_ON -> UiText.PREFLIGHT_RUNS_ON.text(language, "n" to item.count)
     PreflightCheck.Reason.RIGHTS -> UiText.PREFLIGHT_RIGHTS.text(language)
+    PreflightCheck.Reason.LINT -> UiText.PREFLIGHT_LINT.text(language, "n" to item.count)
+    PreflightCheck.Reason.NUMBERS -> UiText.PREFLIGHT_NUMBERS.text(language, "n" to item.count)
+    PreflightCheck.Reason.AUDIO -> UiText.PREFLIGHT_AUDIO.text(language, "n" to item.count)
+    PreflightCheck.Reason.READ_BACK -> UiText.PREFLIGHT_READ_BACK.text(language, "n" to item.count)
+    PreflightCheck.Reason.NOT_READ_BACK -> UiText.PREFLIGHT_NOT_READ_BACK.text(language, "n" to item.count)
+    PreflightCheck.Reason.MIX -> UiText.PREFLIGHT_MIX.text(language, "n" to item.count)
     PreflightCheck.Reason.UNKNOWN -> UiText.RESULT_DETAIL.text(language, "detail" to item.message)
 }

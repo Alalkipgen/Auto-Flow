@@ -90,6 +90,8 @@ internal const val LOUDNESS = "အသံကျယ်မှု"
 @Composable
 fun ExportScreen(model: ExportModel, modifier: Modifier = Modifier, studio: Boolean = false,
     onPreflightFix: ((RecapStep) -> Unit)? = null,
+    /** P11-12: opens one line of a pre-flight finding (its step, then that block); null = the step only. */
+    onPreflightLine: ((RecapStep, String) -> Unit)? = null,
     /** F-5: the Movie Recap live preview above the render controls (phone Export step); F-6: the Music Video one. */
     livePreview: (@Composable () -> Unit)? = null,
 ) {
@@ -99,6 +101,10 @@ fun ExportScreen(model: ExportModel, modifier: Modifier = Modifier, studio: Bool
     val fix: ((io.github.alalkipgen.autoflow.core.recap.PreflightCheck.Item, RecapStep) -> Unit)? =
         if (studio && onPreflightFix != null) { item, step ->
             if (preflightNavigationAllowed(model, displayed, item) && preflightStep(item) == step) onPreflightFix(step)
+        } else null
+    val line: ((io.github.alalkipgen.autoflow.core.recap.PreflightCheck.Item, RecapStep, String) -> Unit)? =
+        if (studio && onPreflightLine != null) { item, step, block ->
+            if (preflightNavigationAllowed(model, displayed, item) && preflightStep(item) == step && item.lines.any { it.block == block }) onPreflightLine(step, block)
         } else null
     LaunchedEffect(model, open?.dir, open?.project?.id) { model.refresh() }
     Column(
@@ -135,7 +141,7 @@ fun ExportScreen(model: ExportModel, modifier: Modifier = Modifier, studio: Bool
                 AfText(tr(UiText.LYRICS_TIMING_STALE), color = AutoFlowColors.Amber)
             }
         }
-        if (studio && recap != null && recap.preflight.isNotEmpty()) PreflightCard(recap.preflight, fix, !state.busy, glass = true)
+        if (studio && recap != null && recap.preflight.isNotEmpty()) PreflightCard(recap.preflight, fix, !state.busy, glass = true, onLine = line)
         if (!studio || state.run != null || state.lastRenders.isNotEmpty() ||
             state.unavailable != null || state.lowBattery || state.message != null) RenderCard(state, model, studio)
         // Pre-flight (5B-9): blockers and warnings shown before export
@@ -718,15 +724,30 @@ private fun PublishThumbSection(kit: PublishKit, thumb: PublishThumb?, model: Ex
  * Pre-flight checklist card (5B-9, studio-v2.md §9): blockers and warnings shown before export.
  * Native Fix uses core's destination; Classic/no-router callers remain an honest read-only report.
  */
+/** P11-12: how many line buttons a pre-flight finding shows before "+n more". */
+private const val PREFLIGHT_LINES = 6
+
 @Composable
 internal fun PreflightCard(items: List<io.github.alalkipgen.autoflow.core.recap.PreflightCheck.Item>,
     onFix: ((io.github.alalkipgen.autoflow.core.recap.PreflightCheck.Item, RecapStep) -> Unit)? = null,
     enabled: Boolean = true, glass: Boolean = false,
+    onLine: ((io.github.alalkipgen.autoflow.core.recap.PreflightCheck.Item, RecapStep, String) -> Unit)? = null,
 ) {
     ExportCard(tr(UiText.PREFLIGHT), ExportTiles.Preflight, glass, Modifier.testTag("preflight-report")) {
         items.forEachIndexed { index, item ->
             val message = preflightMessage(item, LocalUiLanguage.current)
-            val fix: (@Composable (Modifier) -> Unit)? = if (onFix != null) preflightStep(item)?.let { step -> { modifier ->
+            // P11-12: a finding with lines offers each line (the first few, then "+n more") instead of the step.
+            val lines: (@Composable (Modifier) -> Unit)? = if (onLine == null || item.lines.isEmpty()) null else preflightStep(item)?.let { step -> { modifier ->
+                WrapRow(modifier.testTag("preflight-lines-${item.reason.name}")) {
+                    item.lines.take(PREFLIGHT_LINES).forEach { l ->
+                        GlassButton(tr(UiText.PREFLIGHT_LINE, "n" to l.n), { onLine(item, step, l.block) },
+                            Modifier.testTag("preflight-line-${item.reason.name}-${l.n}"), enabled = enabled, icon = AfIcons.Regular.Wrench, small = true)
+                    }
+                    if (item.lines.size > PREFLIGHT_LINES) AfText(tr(UiText.PREFLIGHT_MORE, "n" to (item.lines.size - PREFLIGHT_LINES)),
+                        Modifier.align(androidx.compose.ui.Alignment.CenterVertically), muted = true, type = AfType.Caption)
+                }
+            } }
+            val fix: (@Composable (Modifier) -> Unit)? = lines ?: if (onFix != null) preflightStep(item)?.let { step -> { modifier ->
                 val label = tr(UiText.V3_PREFLIGHT_FIX, "step" to tr(step.textKey))
                 val tag = Modifier.testTag("preflight-fix-${item.reason.name}-$index")
                 if (glass) GlassButton(label, { onFix(item, step) }, modifier.then(tag), enabled = enabled, icon = AfIcons.Regular.Wrench)

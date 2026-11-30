@@ -54,6 +54,11 @@ private fun org.koin.core.scope.Scope.presetsOn(): Boolean =
     io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
         getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty()).prompts.presets
 
+/** The feature flags now: the shipped `config/features.json` with the owner's Preview features overrides. */
+private fun org.koin.core.scope.Scope.flags(): io.github.alalkipgen.autoflow.core.flags.FeatureFlags =
+    io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
+        getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty())
+
 /** P11-11b: flag `prompts.storyMemory` (Self-test → Preview features): the Characters card and the memory it feeds. */
 private fun org.koin.core.scope.Scope.storyMemoryOn(): Boolean =
     io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
@@ -202,7 +207,12 @@ val uiModule = module {
         app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty()) }
     single { io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel(get(), getOrNull(), MainScope(), config = get()) }
     single { ExportModel(get(), get(), get(), queue = getOrNull(), share = getOrNull(), battery = getOrNull(), scope = MainScope(), clipboard = getOrNull(), builtInFonts = getOrNull(), frames = getOrNull(), config = get(),
-        library = getOrNull(), picker = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
+        library = getOrNull(), picker = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
+        // P11-12: lint, AudioCheck and read-back in the pre-flight, each while its flag is on.
+        quality = io.github.alalkipgen.autoflow.ui.export.PreflightQuality(get(),
+            lint = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.LintChecks>()?.takeIf { flags().quality.lint } },
+            audio = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.AudioChecks>()?.takeIf { flags().quality.audioCheck } },
+            readBack = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.ReadBacks>()?.takeIf { flags().quality.readBack } })) }
     single { io.github.alalkipgen.autoflow.ui.jobs.RenderHistory(get(), get<AppDirs>().root) }
     // DESIGN.md §9.5: row thumbnails, app cache only; they wait while an export runs.
     single { io.github.alalkipgen.autoflow.ui.media.MediaThumbnails(get(), get(), joinPath(get<AppDirs>().root, "cache/media-thumbnails-v1"),
