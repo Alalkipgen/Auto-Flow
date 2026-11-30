@@ -21,7 +21,8 @@
     "readBack": true,
     "numbersAsWords": true,
     "lint": true,
-    "lexiconSuggest": true
+    "lexiconSuggest": true,
+    "timingByEye": true
   },
   "prompts": {
     "v2": false,

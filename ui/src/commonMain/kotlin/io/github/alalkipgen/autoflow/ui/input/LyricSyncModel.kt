@@ -68,6 +68,9 @@ class LyricSyncModel(
         )
     }
 
+    /** The saved timings' lines (P11-13's timing strip), none when there are no timings. */
+    fun savedLines(): List<io.github.alalkipgen.autoflow.core.lyrics.LyricLine> = session.readLyricTimings()?.lines.orEmpty()
+
     /** Opens the panel for the lines of [lyrics]; false (with a message) when there is nothing to sync. */
     fun start(lyrics: String): Boolean {
         val lines = LyricSync.lines(lyrics)
