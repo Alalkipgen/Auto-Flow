@@ -27,6 +27,10 @@ data class TranslateRequest(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts? = null,
+    /** P12-4: a Dubbing project's speakers when the job started (flag `labs.speakerDub`); never written while there are none. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val cast: TranslateCast? = null,
 )
 
 /** The Burmese of one line and the [myFrom] stamp of the original it was made from. */

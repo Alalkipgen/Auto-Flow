@@ -2,10 +2,24 @@ package io.github.alalkipgen.autoflow.core.text
 
 import io.github.alalkipgen.autoflow.core.audio.AudioCheck
 import io.github.alalkipgen.autoflow.core.config.LintConfig
+import io.github.alalkipgen.autoflow.core.config.PronounConfig
+import io.github.alalkipgen.autoflow.core.model.CastGender
 import io.github.alalkipgen.autoflow.core.subtitles.Zawgyi
 
-/** One line to check: [display] = what is shown (`text` / `textMy`), [speech] = the effective speech text (after the Lexicon and numbers). */
-data class LintLine(val id: String, val display: String, val speech: String = display, val slotSec: Double? = null)
+/**
+ * One line to check: [display] = what is shown (`text` / `textMy`), [speech] = the effective speech text (after the
+ * Lexicon and numbers). P12-4 (L11, dub lines only): [speaker] / [listener] = who says it to whom (speaker ids, null =
+ * not known), [gender] = the speaker's when the user confirmed it.
+ */
+data class LintLine(
+    val id: String,
+    val display: String,
+    val speech: String = display,
+    val slotSec: Double? = null,
+    val speaker: String? = null,
+    val listener: String? = null,
+    val gender: CastGender = CastGender.UNKNOWN,
+)
 
 /** Project choices lint needs: L7 runs only while numbers-as-words is on, L9 only for reported-speech narration. */
 data class LintOptions(val numbersAsWords: Boolean = false, val reportedSpeech: Boolean = false)
@@ -13,10 +27,10 @@ data class LintOptions(val numbersAsWords: Boolean = false, val reportedSpeech: 
 /** L1's word: Latin letters with ' ’ . - inside (Coca-Cola, don't); ✨ Suggest pronunciations (P11-7) looks for the same words. */
 val LATIN_WORD = Regex("[A-Za-z]+(?:['’.-][A-Za-z]+)*")
 
-/** The rules of next-level §6.3 (L11 pronoun pairs come with Phase 12 speakers). */
+/** The rules of next-level §6.3; L11 (P12-4) needs the dub lines' speakers. */
 enum class LintRule(val code: String) {
     LATIN("L1"), OTHER_SCRIPT("L2"), ZAWGYI("L3"), SAME_ENDING("L4"), META_TALK("L5"), TOO_LONG("L6"), NUMBER("L7"),
-    REPEAT("L8"), QUOTE("L9"), FORMATTING("L10"),
+    REPEAT("L8"), QUOTE("L9"), FORMATTING("L10"), PRONOUN("L11"),
 }
 
 enum class LintField { DISPLAY, SPEECH }
@@ -54,12 +68,20 @@ data class LintFinding(
  * `config/lint.json`. Checks the display text and the effective speech text of each line and returns findings in
  * line order, then rule order. Nothing here changes a text; P11-6b shows the findings as chips.
  */
-class BurmeseLint(private val config: LintConfig = LintConfig(), private val numbers: NumberSpeech = NumberSpeech()) {
+class BurmeseLint(
+    private val config: LintConfig = LintConfig(),
+    private val numbers: NumberSpeech = NumberSpeech(),
+    pronounConfig: PronounConfig = PronounConfig(),
+) {
     private val endings = config.endings.filter { it.isNotBlank() }.sortedByDescending { it.length }
+
+    /** L11's words (`config/pronouns.json`); the Dub script also takes its listener gap from here. */
+    val pronouns = BurmesePronouns(pronounConfig)
 
     fun check(lines: List<LintLine>, options: LintOptions = LintOptions()): List<LintFinding> {
         val endingOf = lines.map { ending(it.display) }
         val runs = sameEndingRuns(endingOf)
+        val pronounsOf = pronounFindings(lines)
         return lines.flatMapIndexed { i, line ->
             buildList {
                 addAll(latin(line))
@@ -76,6 +98,7 @@ class BurmeseLint(private val config: LintConfig = LintConfig(), private val num
                 repeat(line, lines.getOrNull(i - 1))?.let { add(it) }
                 if (options.reportedSpeech) quote(line)?.let { add(it) }
                 addAll(formatting(line))
+                pronounsOf[i]?.let { addAll(it) }
             }
         }
     }
@@ -200,6 +223,39 @@ class BurmeseLint(private val config: LintConfig = LintConfig(), private val num
         }
         return listOfNotNull(one(LintField.DISPLAY, line.display), if (line.speech == line.display) null else one(LintField.SPEECH, line.speech))
     }
+
+    /**
+     * L11 (P12-4, §6.8) on the speech text — the words the dub voice says — of the lines with a [LintLine.speaker]: a
+     * confirmed man's line with a woman's "I" (ကျွန်မ) or the other way round (warn), and a speaker → listener pair
+     * leaving the register most of its lines keep (info; [BurmesePronouns.registers]). [LintFinding.params]: `p` = the
+     * word, `w` = the word to use (the pair's own word for that person, else the table's), `n` = the pair's lines in
+     * its register, `g` = the speaker's gender.
+     */
+    private fun pronounFindings(lines: List<LintLine>): Map<Int, List<LintFinding>> {
+        if (lines.none { it.speaker != null }) return emptyMap()
+        val registers = pronouns.registers(lines.map { PronounLine(it.id, it.speech, it.speaker, it.listener) })
+        return lines.indices.associateWith { i ->
+            val line = lines[i]
+            val speaker = line.speaker ?: return@associateWith emptyList()
+            val pair = line.listener?.takeIf { it != speaker }?.let { registers[SpeakerPair(speaker, it)] }
+            pronouns.find(line.speech).mapNotNull { h ->
+                when {
+                    h.person == PronounPerson.I && h.gender != null && line.gender != CastGender.UNKNOWN && h.gender != line.gender ->
+                        finding(line, LintRule.PRONOUN, LintField.SPEECH, h.start, h.end, "lint_pronoun_gender", LintSeverity.WARN, LintFix.AI,
+                            params = mapOf("p" to h.word, "w" to (pronouns.word(line.gender, h.person, h.register) ?: ""), "g" to line.gender.name))
+                    pair != null && h.register != pair.register ->
+                        finding(line, LintRule.PRONOUN, LintField.SPEECH, h.start, h.end, "lint_pronoun_pair", LintSeverity.INFO, LintFix.AI,
+                            params = mapOf("p" to h.word, "w" to expected(h, line.gender, pair), "n" to "${pair.lines}", "g" to line.gender.name))
+                    else -> null
+                }
+            }
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    /** The word the pair uses for [h]'s person in its register, else the table's for [gender], else the pair's first word. */
+    private fun expected(h: PronounHit, gender: CastGender, pair: PairRegister): String =
+        pair.words.firstOrNull { w -> pronouns.find(w).firstOrNull()?.person == h.person }
+            ?: pronouns.word(gender, h.person, pair.register) ?: pair.words.firstOrNull().orEmpty()
 
     private fun finding(line: LintLine, rule: LintRule, field: LintField, start: Int, end: Int, key: String, severity: LintSeverity, fix: LintFix,
         suggestion: String? = null, params: Map<String, String> = emptyMap()) = LintFinding(line.id, rule, field, start, end, key, severity, fix, suggestion, params)

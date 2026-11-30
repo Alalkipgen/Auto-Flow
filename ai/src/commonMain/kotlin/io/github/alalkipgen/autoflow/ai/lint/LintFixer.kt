@@ -96,6 +96,11 @@ class LintFixer(private val text: TextProvider) {
             LintRule.SAME_ENDING -> "the same sentence ending as the lines around it (${f.params["n"].orEmpty()} in a row): end it another way"
             LintRule.META_TALK -> "talks about the video itself (\"${f.params["p"].orEmpty()}\"): tell what happens instead"
             LintRule.QUOTE -> "direct-quote marks in reported speech: retell it without quote marks"
+            // P12-4 L11: keep the speaker's gender and the pair's one register (§6.8).
+            LintRule.PRONOUN -> if (f.messageKey == "lint_pronoun_gender")
+                "\"${f.params["p"].orEmpty()}\" is the other gender's word for \"I\"; the speaker is ${if (f.params["g"] == "MALE") "a man" else "a woman"}: use ${f.params["w"].orEmpty()}"
+            else "\"${f.params["p"].orEmpty()}\" switches register: the other lines from this speaker to the same listener use \"${f.params["w"].orEmpty()}\"; " +
+                "keep that register (the words for I and you, and the polite particles)"
             else -> null
         }
     }

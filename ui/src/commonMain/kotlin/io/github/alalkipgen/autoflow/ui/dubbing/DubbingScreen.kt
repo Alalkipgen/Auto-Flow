@@ -230,14 +230,22 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
     val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
     val lexicon = lintChecks?.lexicon?.collectAsState()?.value
     val said = remember(doc, lexicon) { lexicon?.let { lex -> doc.cues.associate { it.id to io.github.alalkipgen.autoflow.core.dubbing.DubRules.sayText(it, lex) } }.orEmpty() }
-    val lint = remember(all, said, lintChecks) {
-        lintChecks?.check(all.map { io.github.alalkipgen.autoflow.core.text.LintLine(it.id, it.textMy, said[it.id] ?: it.spoken, it.slotMs / 1000.0) },
-            io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = lexicon?.numbers != null)).orEmpty()
-    }
-    var onlyLint by remember(open?.dir) { mutableStateOf(false) }
     // P12-3a: "To check n" shows only the lines whose speaker needs the user.
     var onlySpeaker by remember(open?.dir) { mutableStateOf(false) }
     val speakersOn = LocalDubSpeakers.current != null
+    // P12-4 (L11): who says each line to whom, and the speaker's gender once the user confirmed it.
+    val cast = remember(doc, open?.project?.dubbing?.speakers, open?.project?.characters, speakersOn, lintChecks) {
+        if (!speakersOn || lintChecks == null) emptyMap() else lintCast(doc, open?.project, lintChecks.pronouns)
+    }
+    fun lintLine(r: DubScriptRow, display: String) = cast[r.id].let { c ->
+        io.github.alalkipgen.autoflow.core.text.LintLine(r.id, display, said[r.id] ?: r.spoken, r.slotMs / 1000.0, c?.speaker, c?.listener,
+            c?.gender ?: io.github.alalkipgen.autoflow.core.model.CastGender.UNKNOWN)
+    }
+    val lint = remember(all, said, lintChecks, cast) {
+        lintChecks?.check(all.map { lintLine(it, it.textMy) },
+            io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = lexicon?.numbers != null)).orEmpty()
+    }
+    var onlyLint by remember(open?.dir) { mutableStateOf(false) }
     val check = remember(doc, open?.project?.dubbing?.speakers, speakersOn) {
         if (!speakersOn) emptySet() else io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers.toCheck(doc.cues, open?.project?.dubbing?.speakers.orEmpty())
             .map { it.id }.toSet()
@@ -267,8 +275,8 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
             io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "dub-lint-only")
             // P11-6c: ✨ Fix flagged lines works on the spoken line (what a fix here changes), so it is checked on its own.
             lintChecks.fixes?.let { fixes ->
-                val asks = remember(all, said, lintChecks) {
-                    val spoken = lintChecks.check(all.map { io.github.alalkipgen.autoflow.core.text.LintLine(it.id, it.spoken, said[it.id] ?: it.spoken) })
+                val asks = remember(all, said, lintChecks, cast) {
+                    val spoken = lintChecks.check(all.map { lintLine(it, it.spoken).copy(slotSec = null) })
                     all.mapNotNull { r -> io.github.alalkipgen.autoflow.ui.quality.LintFixes.ask(r.id, r.n, spoken[r.id], r.spoken) }
                 }
                 io.github.alalkipgen.autoflow.ui.quality.LintFixButton(fixes, "dub:${open?.dir}", asks, true, "dub-fix-ai") { row ->
@@ -386,4 +394,15 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
             }
         }
     }
+}
+
+/** P12-4 (L11): line id → its speaker, listener and the speaker's gender when confirmed ([DubCast], §6.8). */
+internal data class LintCast(val speaker: String, val listener: String?, val gender: io.github.alalkipgen.autoflow.core.model.CastGender)
+
+internal fun lintCast(doc: io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc, project: io.github.alalkipgen.autoflow.core.model.Project?,
+    pronouns: io.github.alalkipgen.autoflow.core.text.BurmesePronouns): Map<String, LintCast> {
+    val cast = io.github.alalkipgen.autoflow.core.dubbing.DubCast.of(doc, project?.dubbing?.speakers.orEmpty(), project?.characters.orEmpty(), pronouns)
+        ?: return emptyMap()
+    val gender = cast.speakers.associate { it.id to (if (it.confirmed) it.gender else io.github.alalkipgen.autoflow.core.model.CastGender.UNKNOWN) }
+    return cast.lines.mapValues { (_, l) -> LintCast(l.speaker, l.listener, gender[l.speaker] ?: io.github.alalkipgen.autoflow.core.model.CastGender.UNKNOWN) }
 }

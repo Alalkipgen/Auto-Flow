@@ -9,6 +9,10 @@ import io.github.alalkipgen.autoflow.ai.validate.IdRepair
 import io.github.alalkipgen.autoflow.ai.validate.IdRules
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
+import io.github.alalkipgen.autoflow.core.config.PronounWords
+import io.github.alalkipgen.autoflow.core.model.CastAge
+import io.github.alalkipgen.autoflow.core.model.CastGender
+import io.github.alalkipgen.autoflow.core.subtitles.TranslateCast
 import io.github.alalkipgen.autoflow.core.text.BurmeseLint
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -40,7 +44,12 @@ data class TranslateBrief(
     val slotsMs: Map<String, Long> = emptyMap(),
     /** P11-11: the project's story memory (Dubbing; D-157); empty = no `storyMemory`, the prompt of before. */
     val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
-)
+    /** P12-4: who says each line to whom (Dubbing, flag `labs.speakerDub`); null or none of [lines] = the prompt of before. */
+    val cast: TranslateCast? = null,
+) {
+    /** The cast's part for these lines: null when none of them has a speaker. */
+    val castHere: TranslateCast? get() = cast?.takeIf { c -> lines.any { it.first in c.lines } }
+}
 
 /**
  * Subtitle lines to natural Burmese on any [TextProvider] (D-81): line-aligned JSON `{lines:[{id, textMy}]}`, matched
@@ -60,7 +69,7 @@ class SubtitleTranslator(private val text: TextProvider) {
             val p = if (problems.isEmpty()) prompt(brief, v2)
             else prompt(brief.copy(lines = brief.lines.filter { it.first in ids }), v2) + "\n\n" + IdRepair.repairNote(ids, problems)
             text.json(p, schema(ids.size), when { v2 == null -> system(brief.style); brief.speech -> PromptsV2.DUB_SYSTEM; else -> PromptsV2.SUBTITLES_SYSTEM } +
-                if (brief.memory.isEmpty) "" else MEMORY_RULE)
+                (if (brief.memory.isEmpty) "" else MEMORY_RULE) + (if (brief.castHere == null) "" else CAST_RULE))
         }
         return when (r) {
             is AiResult.Ok -> if (r.value.texts.isEmpty()) {
@@ -88,6 +97,13 @@ class SubtitleTranslator(private val text: TextProvider) {
             "(use those Burmese names exactly; keep gender, age and relations in how they speak and are spoken to); " +
             "storyMemory.suggested are unconfirmed hints that may be wrong — never state them as fact."
 
+        /** P12-4 (§6.8): appended to the system text only while some line of the request has a speaker. */
+        const val CAST_RULE = " speakers says who talks: a line's speaker and listener are ids in speakers (confirmed false = " +
+            "a suggestion that may be wrong). Choose the Burmese words for \"I\" and \"you\" from pronouns by the speaker's " +
+            "gender: polite to elders, strangers and anyone the speaker respects; close between friends and close family, and to " +
+            "someone younger. A speaker of unknown gender gets no word for \"I\" or \"you\": use the name or the role instead. " +
+            "A speaker → listener pair keeps one register in every line; pairs gives the register a pair already has."
+
         fun prompt(brief: TranslateBrief, v2: PromptsV2? = null): String = buildJsonObject {
             put("lang", brief.lang ?: "unknown")
             put("style", brief.style)
@@ -96,16 +112,49 @@ class SubtitleTranslator(private val text: TextProvider) {
                 putJsonArray("confirmed") { brief.memory.confirmed.forEach { add(it) } }
                 putJsonArray("suggested") { brief.memory.suggested.forEach { add(it) } }
             }
+            val cast = brief.castHere
+            if (cast != null) cast(cast, brief.lines.map { it.first })
             putJsonArray("context") { brief.context.forEach { (t, my) -> addJsonObject { put("text", t); my?.let { put("textMy", it) } } } }
             putJsonArray("lines") {
                 brief.lines.forEach { (id, t) ->
                     addJsonObject {
                         put("id", id); put("text", t)
                         if (v2 != null && brief.speech) brief.slotsMs[id]?.let { put("maxSyllables", v2.syllables(it)) }
+                        cast?.lines?.get(id)?.let { l -> put("speaker", l.speaker); l.listener?.let { put("listener", it) } }
                     }
                 }
             }
         }.toString()
+
+        /** P12-4: the speakers of [ids] (and their listeners), the pronoun table and the pairs among them. */
+        private fun kotlinx.serialization.json.JsonObjectBuilder.cast(cast: TranslateCast, ids: List<String>) {
+            val here = ids.mapNotNull { cast.lines[it] }
+            val named = here.flatMap { listOfNotNull(it.speaker, it.listener) }.toSet()
+            val pairs = here.filter { it.listener != null }.map { it.speaker to it.listener!! }.toSet()
+            putJsonArray("speakers") {
+                cast.speakers.filter { it.id in named }.forEach { s ->
+                    addJsonObject {
+                        put("id", s.id); if (s.nameMy.isNotBlank()) put("name", s.nameMy)
+                        put("gender", gender(s.gender)); put("age", age(s.ageGroup))
+                        s.relationsMy?.let { put("relations", it) }
+                        put("confirmed", s.confirmed)
+                    }
+                }
+            }
+            putJsonObject("pronouns") { putJsonObject("male") { words(cast.male) }; putJsonObject("female") { words(cast.female) } }
+            val known = cast.pairs.filter { (it.speaker to it.listener) in pairs }
+            if (known.isNotEmpty()) putJsonArray("pairs") {
+                known.forEach { p -> addJsonObject { put("speaker", p.speaker); put("listener", p.listener); put("register", p.register.name.lowercase()) } }
+            }
+        }
+
+        private fun kotlinx.serialization.json.JsonObjectBuilder.words(w: PronounWords) {
+            putJsonObject("I") { w.iPolite.firstOrNull()?.let { put("polite", it) }; w.iClose.firstOrNull()?.let { put("close", it) } }
+            putJsonObject("you") { w.youPolite.firstOrNull()?.let { put("polite", it) }; w.youClose.firstOrNull()?.let { put("close", it) } }
+        }
+
+        private fun gender(g: CastGender) = when (g) { CastGender.MALE -> "male"; CastGender.FEMALE -> "female"; CastGender.UNKNOWN -> "unknown" }
+        private fun age(a: CastAge) = when (a) { CastAge.CHILD -> "child"; CastAge.ADULT -> "adult"; CastAge.ELDER -> "elder"; CastAge.UNKNOWN -> "unknown" }
 
         fun schema(count: Int): JsonSchema = JsonSchema(buildJsonObject {
             put("type", "object")

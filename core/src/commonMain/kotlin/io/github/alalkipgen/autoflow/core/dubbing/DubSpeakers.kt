@@ -88,6 +88,30 @@ object DubSpeakers {
         return doc.copy(cues = cues) to sorted(speakers.filter { it.id != from }.map { if (it.id == into) merged else it })
     }
 
+    /**
+     * Who each line is said to (P12-4, §6.8): cue id → the listener's speaker id = the speaker of the nearest line
+     * before or after it said by someone else, at most [gapMs] away (the gap between the two lines; a tie goes to the
+     * line before — a line usually answers the one before it). Lines without a speaker, "unsure" ones, and lines with
+     * nobody else near have none.
+     */
+    fun listeners(cues: List<SubtitleCue>, gapMs: Long): Map<String, String> {
+        val said = cues.filter { it.speaker != null && confidence(it) != SpeakerConfidence.UNSURE }.sortedBy { it.startMs }
+        val out = mutableMapOf<String, String>()
+        said.forEachIndexed { i, c ->
+            val before = (i - 1 downTo 0).firstOrNull { said[it].speaker != c.speaker }?.let { said[it] }
+            val after = (i + 1 until said.size).firstOrNull { said[it].speaker != c.speaker }?.let { said[it] }
+            val gapBefore = before?.let { (c.startMs - it.endMs).coerceAtLeast(0) }
+            val gapAfter = after?.let { (it.startMs - c.endMs).coerceAtLeast(0) }
+            val near = when {
+                gapBefore != null && (gapAfter == null || gapBefore <= gapAfter) -> before.takeIf { gapBefore <= gapMs }
+                gapAfter != null -> after.takeIf { gapAfter <= gapMs }
+                else -> null
+            }
+            near?.speaker?.let { out[c.id] = it }
+        }
+        return out
+    }
+
     /** What the user sees for speaker [s]: their name, else their id. */
     fun label(s: DubSpeaker): String = s.nameMy.trim().ifBlank { s.id }
 }
