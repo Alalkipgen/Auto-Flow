@@ -92,6 +92,16 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
             tr(UiText.V3_ATTENTION_COUNT, "n" to rows.count { it.attention }),
             tr(UiText.V3_VOICED_COUNT, "n" to rows.count { it.voiced }))
         WrapRow { labels.forEachIndexed { i, label -> RecapChip(label, i == filter, { filter = i }) } }
+        // P11-3b: "Read back all" offers every selected take that still matches its block's text.
+        val readClips = remember(state, rows) {
+            rows.mapNotNull { row ->
+                val take = recap.takeFor(row.block.id) ?: return@mapNotNull null
+                val file = state.takeFiles[row.index]?.takeIf { row.voiced } ?: return@mapNotNull null
+                SpokenText.of(row.block, state.lexicon).takeIf { it.isNotBlank() && !SpokenText.isStale(take, row.block, state.lexicon) }
+                    ?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(take.audio.value, file, it) }
+            }
+        }
+        io.github.alalkipgen.autoflow.ui.quality.ReadBackAll(state.projectDir, readClips, "voice-read-back-all")
         gate.blockers.firstOrNull()?.let { AfText(it.text(LocalUiLanguage.current), muted = true) }
         if (rows.isEmpty()) AfText(tr(UiText.WRITE_STORY_FIRST), muted = true)
         val link = LocalTopPreviewLink.current

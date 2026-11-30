@@ -9,7 +9,7 @@
 ├─ inbox/                drop zone for Flow downloads; files moved out after attach
 ├─ exports/              rendered outputs
 ├─ packages/             exported shot packages / batch sheets
-└─ .cache/               proxies, thumbnails, script-draft.json (D-133), audio-check/ (D-141) (safe to delete)
+└─ .cache/               proxies, thumbnails, script-draft.json (D-133), audio-check/ (D-141), read-back/ (D-144) (safe to delete)
 ```
 
 ## 1. Artifact naming
