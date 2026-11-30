@@ -54,7 +54,10 @@ class SpeakerBenchLiveTest {
         val cap = System.getenv("AUTOFLOW_BENCH_MAX_TOKENS")?.toLongOrNull()?.coerceAtMost(300_000) ?: 250_000
         val rates = config.cost
         val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
-        val pass = SpeakerPass(GeminiTranscribeProvider(http, { key }, config.text.candidates))
+        // AUTOFLOW_BENCH_MODELS (comma-separated) pins the models to try; default = the app's list.
+        val candidates = System.getenv("AUTOFLOW_BENCH_MODELS")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.ifEmpty { null } ?: config.text.candidates
+        val pass = SpeakerPass(GeminiTranscribeProvider(http, { key }, candidates))
+        val attempts = mutableListOf<Int>()
         val pacer = RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 4)
         var spent = 0L
         var requests = 0
@@ -82,6 +85,7 @@ class SpeakerBenchLiveTest {
                             unresolved += r.value.unresolved.size
                             requests += r.value.requests
                             r.value.usage?.model?.let { models += it }
+                            r.value.usage?.attempts?.let { attempts += it }
                             spent += r.value.usage?.let { (it.promptTokens ?: 0).toLong() + (it.outputTokens ?: 0) + (it.thoughtTokens ?: 0) }?.takeIf { it > 0 } ?: (est * r.value.requests)
                             answers.append(m.clip.name).append(" part ").append(ci + 1).append(": ").append(r.value.lines).append(" unresolved=")
                                 .append(r.value.unresolved).append(" speakers=").append(r.value.speakers).append('\n')
@@ -105,6 +109,7 @@ class SpeakerBenchLiveTest {
         notes += "Clips: the bench scripts spoken by Edge voices (one voice per person) on a timeline with gaps and light noise — " +
             "clean studio voices, easier than a film's sound with music and effects; real-film accuracy shows when the user confirms speakers (P12-3)."
         notes += "Parts of at most ${CHUNK_MS / 1000} s of lines (the app uses ${SpeakerPass.DEFAULT_CHUNK_MS / 1000} s): speakers carry over between parts in every clip — the harder case."
+        notes += "Models tried in order: ${candidates.joinToString()}; tries per answered request: ${attempts.joinToString().ifEmpty { "–" }} (more than 1 = an earlier model was busy or at its limit)."
         notes += "Models that answered: ${models.joinToString().ifEmpty { "none" }}; $requests requests; Gemini tokens (upper estimate where the answer gave no usage): $spent of the $cap cap."
         File(out, "answers.txt").writeText(answers.toString())
         val md = SpeakerBench.markdown(scores, perLine, LocalDate.now().toString(), models.joinToString().ifEmpty { "none" }, notes)
