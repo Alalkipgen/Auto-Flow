@@ -24,6 +24,7 @@
     "lexiconSuggest": true
   },
   "prompts": {
-    "v2": false
+    "v2": false,
+    "presets": true
   }
 }

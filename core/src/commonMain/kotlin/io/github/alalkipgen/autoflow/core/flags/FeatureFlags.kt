@@ -42,6 +42,7 @@ data class FeatureFlags(
         QUALITY_LINT to quality.lint,
         QUALITY_LEXICON_SUGGEST to quality.lexiconSuggest,
         PROMPTS_V2 to prompts.v2,
+        PROMPTS_PRESETS to prompts.presets,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -65,7 +66,7 @@ data class FeatureFlags(
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
                 lexiconSuggest = v(QUALITY_LEXICON_SUGGEST, quality.lexiconSuggest)),
-            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2)),
+            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2), presets = v(PROMPTS_PRESETS, prompts.presets)),
         )
     }
 
@@ -82,6 +83,7 @@ data class FeatureFlags(
         const val QUALITY_LINT = "quality.lint"
         const val QUALITY_LEXICON_SUGGEST = "quality.lexiconSuggest"
         const val PROMPTS_V2 = "prompts.v2"
+        const val PROMPTS_PRESETS = "prompts.presets"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -144,4 +146,8 @@ data class Quality(
  */
 @Serializable
 @SerialName("Prompts")
-data class Prompts(val v2: Boolean = false)
+data class Prompts(
+    val v2: Boolean = false,
+    /** P11-8c: Content / Tone / Telling presets in the ✨ Write script options (each recap starts with none chosen). */
+    val presets: Boolean = false,
+)

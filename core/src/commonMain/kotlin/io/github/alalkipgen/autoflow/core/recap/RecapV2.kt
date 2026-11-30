@@ -176,6 +176,10 @@ data class RecapV2(
     val hookStyle: RecapHookStyle = RecapHookStyle.DEFAULT,
     /** Credit / source line appended to the last block (5B-7). Empty = no credit. */
     val creditLine: String = "",
+    /** P11-8c: ✨ Write script presets (D-155); null = none chosen. Never written while null — older projects load unchanged. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val preset: ScriptPreset? = null,
 ) {
     /** Convenience: whether captions are burned (delegates to [captions]). */
     val burnCaptions: Boolean get() = captions.burn

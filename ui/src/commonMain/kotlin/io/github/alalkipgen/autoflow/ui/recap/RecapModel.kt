@@ -227,6 +227,8 @@ class RecapModel(
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
     /** P11-8a: the v2 rule pack while flag `prompts.v2` is on (read at each ✨ Write script); null = the v1 prompts. */
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
+    /** P11-8c: flag `prompts.presets` — the Content / Tone / Telling presets in the Writing options and in the prompt. */
+    private val presets: () -> Boolean = { false },
 ) {
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
@@ -716,6 +718,14 @@ class RecapModel(
         update { it.copy(hookStyle = hook) }
     }
 
+    /** P11-8c: whether the Writing options offer the ✨ Write script presets (flag `prompts.presets`). */
+    val presetsOn: Boolean get() = presets()
+
+    /** P11-8c: the recap's presets (D-155); an empty one is saved as none. Persisted to [RecapV2.preset]. */
+    fun setPreset(preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset) {
+        update { it.copy(preset = preset.takeUnless { p -> p.isEmpty }) }
+    }
+
     /** Credit / source line appended to the last block (5B-7). Persisted to [RecapV2.creditLine]. */
     fun setCreditLine(credit: String) {
         update { it.copy(creditLine = credit) }
@@ -751,6 +761,8 @@ class RecapModel(
             names = names,
             hookStyle = recap.hookStyle,
             creditLine = recap.creditLine,
+            // P11-8c: presets reach the prompt only while flag `prompts.presets` is on.
+            preset = recap.preset?.takeIf { presets() } ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
         )
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)
