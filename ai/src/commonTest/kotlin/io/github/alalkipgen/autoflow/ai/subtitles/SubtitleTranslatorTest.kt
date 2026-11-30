@@ -46,21 +46,35 @@ class SubtitleTranslatorTest {
         assertTrue(SubtitleTranslator.system(SubtitleTranslator.STYLE_FORMAL).contains("formal written Burmese"))
     }
 
-    @Test fun wrongIdsAreAskedAgainOnceWithTheReasonThenTheBatchFails() = runTest {
-        val swapped = ok("""{"lines":[{"id":"c4","textMy":"a"},{"id":"c3","textMy":"b"}]}""")
-        val fixed = ok("""{"lines":[{"id":"c3","textMy":"a"},{"id":"c4","textMy":"b"}]}""")
-        val again = Scripted(swapped, fixed)
-        assertIs<AiResult.Ok<*>>(SubtitleTranslator(again).translate(brief))
-        assertTrue(again.prompts[1].contains("line 1 has id c4, expected c3"), again.prompts[1])
+    // P11-10 (§6.7, D-140): lines are matched by id and only unusable lines are asked again (at most two rounds); the
+    // usable ones are kept, nothing is invented, and a batch with no usable line still fails alone.
+    @Test fun onlyUnusableLinesAreAskedAgainWithTheReasonAtMostTwiceThenTheBatchFails() = runTest {
+        val swapped = Scripted(ok("""{"lines":[{"id":"c4","textMy":"b"},{"id":"c3","textMy":"a"}]}"""))
+        assertEquals(AiResult.Ok(listOf("c3" to "a", "c4" to "b"), Usage("t")), SubtitleTranslator(swapped).translate(brief), "matched by id")
+        assertEquals(1, swapped.prompts.size)
 
         val empty = ok("""{"lines":[{"id":"c3","textMy":"a"},{"id":"c4","textMy":"  "}]}""")
-        val short = ok("""{"lines":[{"id":"c3","textMy":"a"}]}""")
-        val bad = Scripted(empty, short)
-        val r = SubtitleTranslator(bad).translate(brief)
-        assertIs<AiResult.Failed>(r)
+        val again = Scripted(empty, ok("""{"lines":[{"id":"c4","textMy":"b"}]}"""))
+        assertEquals(listOf("c3" to "a", "c4" to "b"), assertIs<AiResult.Ok<List<Pair<String, String>>>>(SubtitleTranslator(again).translate(brief)).value)
+        val repair = again.prompts[1]
+        assertTrue(repair.endsWith("\n\nYour previous answer had problems: id c4 has no text. Answer again only for these ids: c4."), repair)
+        val resent = Json.parseToJsonElement(repair.substringBefore("\n\n")).jsonObject
+        assertEquals(listOf("c4"), resent["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }, "only the unusable line")
+        assertEquals(2, resent["context"]!!.jsonArray.size, "with the same context")
+
+        val stubborn = Scripted(empty, ok("""{"lines":[{"id":"c9","textMy":"x"}]}"""), ok("""{"lines":[]}"""), ok("""{"lines":[{"id":"c4","textMy":"late"}]}"""))
+        assertEquals(listOf("c3" to "a"), assertIs<AiResult.Ok<List<Pair<String, String>>>>(SubtitleTranslator(stubborn).translate(brief)).value,
+            "still unusable after two rounds: c4 stays untranslated, never made up")
+        assertEquals(3, stubborn.prompts.size)
+        assertTrue(stubborn.prompts[2].contains("id c9 was not asked for; id c4 is missing"), stubborn.prompts[2])
+
+        val runaway = "က".repeat(SubtitleTranslator.maxLength("Mira, now!") + 1)
+        val blank = ok("""{"lines":[{"id":"c3","textMy":" "},{"id":"c4","textMy":"$runaway"}]}""")
+        val bad = Scripted(blank, blank, blank)
+        val r = assertIs<AiResult.Failed>(SubtitleTranslator(bad).translate(brief))
         assertEquals(SubtitleTranslator.INVALID_OUTPUT, r.code)
-        assertTrue(r.msg.contains("expected 2 lines, got 1"), r.msg)
-        assertTrue(bad.prompts[1].contains("line c4 has no textMy"))
+        assertTrue(r.msg.contains("id c3 has no text") && r.msg.contains("too long"), r.msg)
+        assertEquals(3, bad.prompts.size)
     }
 
     @Test fun busyIsReturnedWithoutRetryAndTheFakeFitsTheSchema() = runTest {

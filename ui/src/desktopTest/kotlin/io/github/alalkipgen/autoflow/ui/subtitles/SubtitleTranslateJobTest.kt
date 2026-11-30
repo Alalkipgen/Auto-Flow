@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
@@ -73,19 +74,25 @@ class SubtitleTranslateJobTest {
     private val dir = "/p/Film.autoflow"
     private val config = ToolsConfig(translate = ToolsConfig.Translate(batchLines = 2, contextLines = 1))
 
-    /** Every request's input JSON; [bad] request numbers answer with swapped ids, [busy] ones with 503. */
+    /**
+     * Every request's input JSON; [bad] request numbers answer every line blank (unusable, P11-10), [blankIds] are
+     * always answered blank, [busy] requests get 503, [blocked] ones a safety block.
+     */
     private val sent = mutableListOf<kotlinx.serialization.json.JsonObject>()
     private val bad = mutableSetOf<Int>()
+    private val blankIds = mutableSetOf<String>()
     private val busy = mutableSetOf<Int>()
+    private val blocked = mutableSetOf<Int>()
     private val text = object : TextProvider {
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
             val input = Json.parseToJsonElement(prompt.substringBefore("\n\n")).jsonObject
             sent += input
             val n = sent.size
             if (n in busy) return AiResult.Failed("http_503", "overloaded")
+            if (n in blocked) return AiResult.Failed(AiCodes.BLOCKED, "Answer blocked: SAFETY")
             val lines = input["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content to it.jsonObject["text"]!!.jsonPrimitive.content }
-                .let { if (n in bad) it.reversed() else it }
-            return AiResult.Ok(buildJsonObject { putJsonArray("lines") { lines.forEach { (id, t) -> addJsonObject { put("id", id); put("textMy", "MY:$t") } } } }, Usage("t"))
+            return AiResult.Ok(buildJsonObject { putJsonArray("lines") { lines.forEach { (id, t) ->
+                addJsonObject { put("id", id); put("textMy", if (n in bad || id in blankIds) " " else "MY:$t") } } } }, Usage("t"))
         }
     }
 
@@ -146,15 +153,41 @@ class SubtitleTranslateJobTest {
     }
 
     @Test fun anUnusableBatchFailsAloneAndRetryIsOnlyItsLines() = runTest {
-        bad += setOf(1, 2) // batch 1 answers with swapped ids twice
+        bad += setOf(1, 2, 3) // batch 1 stays unusable through its two repair rounds (P11-10)
         val (scope, r) = runner()
         val id = job.enqueue(r, dir, job.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
         advanceUntilIdle()
         assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
-        assertEquals(3, sent.size, "one retry for the bad batch, then the next batch")
+        assertEquals(4, sent.size, "two repair rounds for the bad batch, then the next batch")
         assertEquals(SubtitleTranslateJob.Result(1, 2), job.result(dir, id))
         assertEquals(listOf(null, "နှစ်", null, "ကိုယ်ပြင်", "MY:Five"), doc().cues.map { it.textMy })
         assertEquals(listOf(listOf("c1", "c3")), job.plan(dir, false)!!.batches, "Retry = the lines not translated")
+        scope.cancel()
+    }
+
+    @Test fun onlyTheUnusableLineIsAskedAgainAndOneThatStaysUnusableIsCountedNotMadeUp() = runTest {
+        blankIds += "c3"
+        val (scope, r) = runner()
+        val id = job.enqueue(r, dir, job.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(listOf(listOf("c1", "c3"), listOf("c3"), listOf("c3"), listOf("c5")),
+            sent.map { s -> s["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content } }, "repairs ask c3 alone, twice at most")
+        assertEquals(SubtitleTranslateJob.Result(2, 1), job.result(dir, id))
+        assertEquals(listOf("MY:One", "နှစ်", null, "ကိုယ်ပြင်", "MY:Five"), doc().cues.map { it.textMy })
+        assertEquals(listOf(listOf("c3")), job.plan(dir, false)!!.batches, "Retry = the line not translated")
+        scope.cancel()
+    }
+
+    @Test fun aDeclinedBatchIsKeptApartAndTheOthersGoOn() = runTest {
+        blocked += 1
+        val (scope, r) = runner()
+        val id = job.enqueue(r, dir, job.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(2, sent.size, "a safety block is not asked again")
+        assertEquals(SubtitleTranslateJob.Result(1, 2, refused = 2), job.result(dir, id))
+        assertEquals(listOf(null, "နှစ်", null, "ကိုယ်ပြင်", "MY:Five"), doc().cues.map { it.textMy })
         scope.cancel()
     }
 

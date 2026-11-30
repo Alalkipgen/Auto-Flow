@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
 import io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator
@@ -34,8 +35,9 @@ import kotlin.time.Clock
 /**
  * Translate to Burmese of a Subtitles project (S-6, D-81, spec §7–§8): a resumable SUB_TRANSLATE job of the project
  * folder. Each item is one batch of `translate.batchLines` lines of the version it started from, sent with the lines
- * before it as context; the answer is saved to `.cache/jobs/<job>/b<id>.json` and never sent again. A batch whose
- * answer stays unusable after one retry is saved as failed and the others go on. When every batch is saved, the
+ * before it as context; the answer is saved to `.cache/jobs/<job>/b<id>.json` and never sent again. Lines still
+ * unusable after the repair rounds (P11-10) stay untranslated and are counted; a batch with no usable line, or one the
+ * AI declined, is saved as failed and the others go on. When every batch is saved, the
  * Burmese joins the current version as one new `st` (only lines whose original did not change since).
  */
 class SubtitleTranslateJob(
@@ -50,9 +52,9 @@ class SubtitleTranslateJob(
         val requests: Int get() = batches.size
     }
 
-    /** How a finished job ended: lines that got Burmese, lines whose batch failed. */
+    /** How a finished job ended: lines that got Burmese, lines not translated, and of those the lines the AI declined. */
     @Serializable
-    data class Result(val translated: Int, val failed: Int)
+    data class Result(val translated: Int, val failed: Int, val refused: Int = 0)
 
     val available: Boolean get() = translator != null
 
@@ -92,11 +94,13 @@ class SubtitleTranslateJob(
             val context = SubtitleTranslate.context(base, ids.first(), request.contextLines).map { it.text to it.textMy }
             val brief = TranslateBrief(base.lang, request.style, request.names.map { it.from to it.my }, context, lines.map { it.id to it.text })
             val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = t.translate(brief)) {
-                is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) })
+                is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },
+                    unresolved = lines.map { it.id } - r.value.map { it.first }.toSet())
                 is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
                 is AiResult.Failed -> when {
                     r.isBusy() -> throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.")
                     r.code == SubtitleTranslator.INVALID_OUTPUT -> TranslatedBatch(failed = r.msg)
+                    r.code == AiCodes.BLOCKED -> TranslatedBatch(failed = r.msg, refused = true) // P11-10: the rest goes on
                     else -> error("Gemini: ${r.msg}")
                 }
                 is AiResult.Deferred -> error(r.instruction)
@@ -123,7 +127,8 @@ class SubtitleTranslateJob(
             ids to CoreJson.decodeFromString(TranslatedBatch.serializer(), text)
         }
         val lines = saved.flatMap { it.second.lines }
-        val failed = saved.filter { it.second.failed != null }.sumOf { it.first.size }
+        val failed = saved.sumOf { (ids, b) -> if (b.failed != null) ids.size else b.unresolved.size }
+        val refused = saved.filter { it.second.refused }.sumOf { it.first.size }
         var translated = 0
         if (lines.isNotEmpty()) {
             val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
@@ -144,7 +149,7 @@ class SubtitleTranslateJob(
             problem?.let { error(it) }
             (updated as? CoreResult.Err)?.let { error(it.error.message) }
         }
-        fs.writeDurably(joinPath(folder, VideoTranscriber.RESULT), CoreJson.encodeToString(Result.serializer(), Result(translated, failed)).encodeToByteArray())
+        fs.writeDurably(joinPath(folder, VideoTranscriber.RESULT), CoreJson.encodeToString(Result.serializer(), Result(translated, failed, refused)).encodeToByteArray())
     }
 
     private fun request(dir: String, jobId: String): TranslateRequest? = runCatching {

@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
@@ -87,6 +88,7 @@ class SubtitleTranslateTest {
         val config = ToolsConfig(translate = ToolsConfig.Translate(batchLines = 2, contextLines = 1))
         val sent = mutableListOf<JsonObject>()
         val bad = mutableSetOf<Int>()
+        val blocked = mutableSetOf<Int>()
         var gate: Pair<Int, CompletableDeferred<Unit>>? = null
         val text = object : TextProvider {
             override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
@@ -94,9 +96,10 @@ class SubtitleTranslateTest {
                 sent += input
                 val n = sent.size
                 gate?.takeIf { it.first == n }?.second?.await()
+                if (n in blocked) return AiResult.Failed(AiCodes.BLOCKED, "Answer blocked: SAFETY")
                 val lines = input["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content to it.jsonObject["text"]!!.jsonPrimitive.content }
-                    .let { if (n in bad) it.reversed() else it }
-                return AiResult.Ok(buildJsonObject { putJsonArray("lines") { lines.forEach { (id, t) -> addJsonObject { put("id", id); put("textMy", "MY:$t") } } } }, Usage("t"))
+                // [bad] requests answer every line blank: unusable, so asked again (P11-10).
+                return AiResult.Ok(buildJsonObject { putJsonArray("lines") { lines.forEach { (id, t) -> addJsonObject { put("id", id); put("textMy", if (n in bad) " " else "MY:$t") } } } }, Usage("t"))
             }
         }
         val old = run {
@@ -188,7 +191,7 @@ class SubtitleTranslateTest {
 
     @Test fun aFailedBatchSaysHowManyAndRetrySendsOnlyThose() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture()
-        f.bad += setOf(1, 2) // the first batch stays unusable after its one retry
+        f.bad += setOf(1, 2, 3) // the first batch stays unusable after its two repair rounds (P11-10)
         show(f)
         waitTag("subtitles-translate")
         press("subtitles-translate")
@@ -205,6 +208,42 @@ class SubtitleTranslateTest {
         assertEquals(listOf("MY:One", "MY:Two", "MY:Three", "ကိုယ်ပြင်"), f.doc().cues.map { it.textMy })
         assertEquals(2, f.jobs.loadAll().size)
         f.runScope.cancel()
+    }
+
+    /** P11-10: the AI declined a batch — one plain notice; Skip keeps the rest, Edit and try again offers only those lines. */
+    @Test fun aDeclinedBatchSaysSoAndOffersSkipOrEditAndTryAgain() {
+        for (language in UiLanguage.entries) for (font in listOf(1f, 2f)) runDesktopComposeUiTest(width = 360, height = 900) {
+            val f = Fixture()
+            f.blocked += 1
+            show(f, language, font)
+            waitTag("subtitles-translate")
+            press("subtitles-translate")
+            waitTag("subtitles-translate-start")
+            tap("subtitles-translate-start")
+            waitTag("subtitles-translate-refused")
+            onNodeWithTag("subtitles-translate-notice").assertTextEquals(My.breakSyllables(UiText.AI_REFUSED.text(language, "n" to 2)))
+            onNodeWithTag("subtitles-translate-retry").assertDoesNotExist()
+            assertEquals(listOf(null, null, "MY:Three", "ကိုယ်ပြင်"), f.doc().cues.map { it.textMy }, "the finished batch is kept")
+            assertEquals(emptyList(), textFitProblems(360, font, strict = true), "$font × $language declined")
+            tap("subtitles-translate-edit")
+            waitTag("subtitles-translate-facts")
+            if (language == UiLanguage.ENGLISH) onNodeWithTag("subtitles-translate-facts").assertTextEquals("Translate 2 lines: 1 Gemini requests.")
+            f.runScope.cancel()
+        }
+        runDesktopComposeUiTest(width = 412, height = 900) {
+            val f = Fixture()
+            f.blocked += 1
+            show(f)
+            waitTag("subtitles-translate")
+            press("subtitles-translate")
+            waitTag("subtitles-translate-start")
+            tap("subtitles-translate-start")
+            waitTag("subtitles-translate-skip")
+            tap("subtitles-translate-skip")
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-translate-notice").fetchSemanticsNodes().isEmpty() }
+            assertEquals(1, f.jobs.loadAll().size, "Skip sends nothing")
+            f.runScope.cancel()
+        }
     }
 
     @Test fun cancelKeepsTheSubtitlesAndEditingComesBack() = runDesktopComposeUiTest(width = 412, height = 900) {

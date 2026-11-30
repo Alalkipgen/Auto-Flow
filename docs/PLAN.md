@@ -392,7 +392,7 @@ PR order (spec §11): P11-1 → P11-5a → P11-10 → P11-2 → P11-3 → P11-4 
 
 **M3 Robustness**
 - [ ] P11-9 `adaptive-silence` — opt-in adaptive floor (§7).
-- [ ] P11-10 `ai-validate-repair` — shared validation and bounded repairs (§6.7).
+- [x] P11-10 `ai-validate-repair` — shared validation and bounded repairs (§6.7). **IMPLEMENTED** (D-140): `ai/validate` — `IdChecker` (each asked ID once, no unknown / duplicate IDs, no blank text, a length limit and extra line checks — lint joins in P11-6a) and `IdRepair` (repairs ask only the invalid IDs, at most 2 rounds; the rest is returned as unresolved, never dropped or invented). Recap uses the checker with its D-133 words (byte-identical: golden test of every retry prompt). Subtitles / Dubbing translation and MV captions: lines matched by ID, unusable lines asked again on their own, lines still unusable stay untranslated and are counted ("{n} lines not translated" + Retry). Refusals (`AiCodes.BLOCKED`): the batch is kept apart, the others go on, one plain EN / MY notice with "Skip this part" / "Edit the text and try again". Multi-clip markers join with read-back (P11-3). Tests: `IdRepairTest`, `RecapScriptGeneratorTest` (+1), `SubtitleTranslatorTest` (one case rewritten), `SubtitleTranslateJobTest` (+2, fake updated), `SubtitleTranslateTest` (+1 with layout matrix). AUTOMATION_VERIFIED when the 6 CI jobs are green.
 - [ ] P11-11 `story-memory` — confirmed project-scoped context (§6.8).
 - [ ] P11-12 `preflight-quality` — quality warnings (§7).
 - [ ] P11-13 `timing-by-eye` — optional timing visualization (§7).

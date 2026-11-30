@@ -3,8 +3,11 @@ package io.github.alalkipgen.autoflow.ai.subtitles
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
+import io.github.alalkipgen.autoflow.ai.validate.IdItem
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
+import io.github.alalkipgen.autoflow.ai.validate.IdRepair
+import io.github.alalkipgen.autoflow.ai.validate.IdRules
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -13,7 +16,6 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -33,31 +35,30 @@ data class TranslateBrief(
 )
 
 /**
- * Subtitle lines to natural Burmese on any [TextProvider] (D-81): line-aligned JSON `{lines:[{id, textMy}]}`. Valid =
- * the same ids, each once, in order, non-empty text. Invalid output is asked again once with the reason, then the
- * batch fails alone (`Failed("invalid_output")`); busy / failed requests are returned as they are.
+ * Subtitle lines to natural Burmese on any [TextProvider] (D-81): line-aligned JSON `{lines:[{id, textMy}]}`, matched
+ * by id (P11-10, §6.7): each asked id once, no unknown or duplicate ids, non-empty text of a sane length. Lines that
+ * are not usable are asked again on their own, with the reasons, at most twice ([IdRepair]); the answer holds every
+ * usable line in the asked order and never a made-up one — lines still missing stay untranslated for the caller to
+ * show. When no line is usable the batch fails alone (`Failed("invalid_output")`); busy / failed first requests are
+ * returned as they are.
  */
 class SubtitleTranslator(private val text: TextProvider) {
     suspend fun translate(brief: TranslateBrief): AiResult<List<Pair<String, String>>> {
-        val base = prompt(brief)
-        var p = base
-        repeat(2) { attempt ->
-            when (val r = text.json(p, schema(brief.lines.size), system(brief.style))) {
-                is AiResult.Ok -> {
-                    val problem = try {
-                        return AiResult.Ok(timedAiStage(AiTimingStage.PARSE) { decode(r.value, brief.lines.map { it.first }) }, r.usage)
-                    } catch (e: Exception) {
-                        e.message ?: "invalid output"
-                    }
-                    if (attempt == 1) return AiResult.Failed(INVALID_OUTPUT, "The model returned unusable lines twice: $problem")
-                    p = "$base\n\nYour previous output was invalid: $problem. Return only valid JSON that matches the schema."
-                }
-                is AiResult.RateLimited -> return r
-                is AiResult.Failed -> return r
-                is AiResult.Deferred -> return r
-            }
+        val originals = brief.lines.toMap()
+        val rules = IdRules(maxLength = { id -> originals[id]?.let { maxLength(it) } })
+        val r = IdRepair().run(brief.lines.map { it.first }, rules, { timedAiStage(AiTimingStage.PARSE) { items(it) } }) { ids, problems ->
+            val p = if (problems.isEmpty()) prompt(brief)
+            else prompt(brief.copy(lines = brief.lines.filter { it.first in ids })) + "\n\n" + IdRepair.repairNote(ids, problems)
+            text.json(p, schema(ids.size), system(brief.style))
         }
-        return AiResult.Failed(INVALID_OUTPUT, "unreachable")
+        return when (r) {
+            is AiResult.Ok -> if (r.value.texts.isEmpty()) {
+                AiResult.Failed(INVALID_OUTPUT, "The model returned no usable lines: " + r.value.unresolved.values.distinct().joinToString("; "))
+            } else AiResult.Ok(r.value.texts.toList(), r.value.usage)
+            is AiResult.RateLimited -> r
+            is AiResult.Failed -> r
+            is AiResult.Deferred -> r
+        }
     }
 
     companion object {
@@ -96,16 +97,15 @@ class SubtitleTranslator(private val text: TextProvider) {
             putJsonArray("required") { add("lines") }
         })
 
-        /** The answer's lines when they are exactly [ids] in order with text; else why not. */
-        fun decode(json: JsonElement, ids: List<String>): List<Pair<String, String>> {
+        /** A translation longer than this is a runaway answer, not a subtitle (§6.7 length bounds). */
+        fun maxLength(original: String): Int = 8 * original.length + 80
+
+        /** The answer's items, in answer order; throws when it is not `{lines:[…]}`. */
+        fun items(json: JsonElement): List<IdItem> {
             val items = (json as? JsonObject)?.get("lines")?.jsonArray ?: error("missing \"lines\"")
-            require(items.size == ids.size) { "expected ${ids.size} lines, got ${items.size}" }
-            return items.mapIndexed { i, item ->
-                val id = (item.jsonObject["id"] as? JsonPrimitive)?.contentOrNull
-                require(id == ids[i]) { "line ${i + 1} has id ${id ?: "none"}, expected ${ids[i]} (same ids, in order)" }
-                val my = (item.jsonObject["textMy"] as? JsonPrimitive)?.contentOrNull?.trim()
-                require(!my.isNullOrEmpty()) { "line ${ids[i]} has no textMy" }
-                id to my
+            return items.map { item ->
+                val o = item as? JsonObject
+                IdItem((o?.get("id") as? JsonPrimitive)?.contentOrNull, (o?.get("textMy") as? JsonPrimitive)?.contentOrNull)
             }
         }
     }

@@ -28,10 +28,19 @@ data class TranslateRequest(
 @SerialName("TranslatedLine")
 data class TranslatedLine(val id: String, val textMy: String, val myFrom: String)
 
-/** A saved batch (`b<id>.json`): its lines, or why the model's answer could not be used ([failed]; the batch failed alone). */
+/**
+ * A saved batch (`b<id>.json`): its lines, or why the model's answer could not be used ([failed]; the batch failed
+ * alone). P11-10: [unresolved] = ids still unusable after the repair rounds (they stay untranslated); [refused] = the
+ * AI declined the batch (a safety block), shown as its own notice.
+ */
 @Serializable
 @SerialName("TranslatedBatch")
-data class TranslatedBatch(val lines: List<TranslatedLine> = emptyList(), val failed: String? = null)
+data class TranslatedBatch(
+    val lines: List<TranslatedLine> = emptyList(),
+    val failed: String? = null,
+    val unresolved: List<String> = emptyList(),
+    val refused: Boolean = false,
+)
 
 /** Which lines Translate sends and how its answer joins a version (specs/quick-tools.md §5 Translate, §7, D-81); pure. */
 object SubtitleTranslate {

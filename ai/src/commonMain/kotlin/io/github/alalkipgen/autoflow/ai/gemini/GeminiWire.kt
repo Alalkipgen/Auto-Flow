@@ -171,7 +171,7 @@ internal object GeminiWire {
         val candidate = (root["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
         val blocked = root.obj("promptFeedback")?.str("blockReason")
         if (candidate == null) {
-            return if (blocked != null) Attempt.Fatal("blocked", "Prompt blocked: $blocked")
+            return if (blocked != null) Attempt.Fatal(AiCodes.BLOCKED, "Prompt blocked: $blocked")
             else Attempt.Transient("empty_response", "Gemini returned no candidates")
         }
         val data = (candidate.obj("content")?.get("parts") as? JsonArray).orEmpty()
@@ -179,7 +179,7 @@ internal object GeminiWire {
             .firstOrNull { !it.str("data").isNullOrEmpty() }
         val finish = candidate.str("finishReason")
         if (data == null) {
-            return if (finish in BLOCKING_FINISH) Attempt.Fatal("blocked", "Answer blocked: $finish")
+            return if (finish in BLOCKING_FINISH) Attempt.Fatal(AiCodes.BLOCKED, "Answer blocked: $finish")
             else Attempt.Transient("empty_response", "Gemini returned no audio (finishReason=$finish)")
         }
         val usage = root.obj("usageMetadata")
@@ -191,7 +191,7 @@ internal object GeminiWire {
         val candidate = (root["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
         val blocked = root.obj("promptFeedback")?.str("blockReason")
         if (candidate == null) {
-            return if (blocked != null) Attempt.Fatal("blocked", "Prompt blocked: $blocked")
+            return if (blocked != null) Attempt.Fatal(AiCodes.BLOCKED, "Prompt blocked: $blocked")
             else Attempt.Transient("empty_response", "Gemini returned no candidates")
         }
         val text = (candidate.obj("content")?.get("parts") as? JsonArray).orEmpty()
@@ -203,7 +203,7 @@ internal object GeminiWire {
         // D-133: cut off at the output limit (thinking counts too). Retrying the same request only repeats the cost.
         val truncated = finish == "MAX_TOKENS"
         if (text.isBlank()) {
-            return if (finish in BLOCKING_FINISH) Attempt.Fatal("blocked", "Answer blocked: $finish")
+            return if (finish in BLOCKING_FINISH) Attempt.Fatal(AiCodes.BLOCKED, "Answer blocked: $finish")
             else if (truncated) Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "Gemini used its whole output limit before answering (finishReason=MAX_TOKENS)")
             else Attempt.Transient("empty_response", "Gemini returned no text (finishReason=$finish)")
         }
