@@ -39,7 +39,8 @@ class GeminiWatchThinkingTest {
 
     private fun ok(text: String, thoughts: Int = 120) =
         """{"candidates":[{"content":{"parts":[{"text":${JsonPrimitive(text)}}]},"finishReason":"STOP"}],
-           "usageMetadata":{"promptTokenCount":5000,"candidatesTokenCount":600,"thoughtsTokenCount":$thoughts}}"""
+           "usageMetadata":{"promptTokenCount":5000,"candidatesTokenCount":600,"thoughtsTokenCount":$thoughts,
+             "promptTokensDetails":[{"modality":"TEXT","tokenCount":600},{"modality":"VIDEO","tokenCount":3630},{"modality":"AUDIO","tokenCount":770}]}}"""
 
     /** Answers in turn; a model in [missing] answers 404 (the chain goes on to the next model). */
     private fun TestScope.provider(candidates: List<String>, thinking: ((String) -> WatchThinking)?, answers: List<String>, missing: Set<String> = emptySet()): GeminiWatchProvider {
@@ -75,6 +76,7 @@ class GeminiWatchThinkingTest {
         assertTrue("thinkingConfig" !in config(sent.single().second))
         assertNull(r.usage?.thinking)
         assertEquals(120, r.usage?.thoughtTokens)
+        assertEquals(mapOf("TEXT" to 600, "VIDEO" to 3_630, "AUDIO" to 770), r.usage?.promptByModality, "P13-0b T4a: the prompt by modality")
     }
 
     @Test

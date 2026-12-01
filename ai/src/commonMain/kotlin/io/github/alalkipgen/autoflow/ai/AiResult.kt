@@ -43,4 +43,6 @@ data class Usage(
     val thoughtTokens: Int? = null,
     /** P13-0b T1: the thinking setting this request asked for (a watch request with the lever on); null = none was sent. */
     val thinking: String? = null,
+    /** P13-0b T4a: [promptTokens] by modality (TEXT, VIDEO, AUDIO …) when Gemini reported `promptTokensDetails`. */
+    val promptByModality: Map<String, Int>? = null,
 )

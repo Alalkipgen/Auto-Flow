@@ -35,5 +35,9 @@
              "chunkBytes": 8388608, "activeTimeoutSeconds": 300, "pollSeconds": 5, "expiryMarginMinutes": 60,
              "levers": { "thinking": false, "repairByKind": false, "edgeByFps": false },
              "thinking": { "gemini-3.5-flash": "minimal", "gemini-flash-latest": "low", "gemini-3.5-flash-lite": "minimal" } },
-  "cost": { "audioTokensPerSecond": 32, "outputTokensPerSecond": 12, "promptTokensPerRequest": 300, "secondsPerRequest": 20, "textTokensPerChar": 1.0, "low": 0.8, "high": 1.3 }
+  "cost": { "audioTokensPerSecond": 32, "outputTokensPerSecond": 12, "promptTokensPerRequest": 300, "secondsPerRequest": 20, "textTokensPerChar": 1.0, "low": 0.8, "high": 1.3 },
+  "prices": { "asOf": "2026-12-01", "source": "https://ai.google.dev/gemini-api/docs/pricing", "tier": "paid (the free tier is free of charge)",
+              "note": "Flash (3.6 / 3.8): these rates through 2026-12-31, then 1.50 input / 7.50 output from 2027-01-01. Output includes thinking.",
+              "usdPerMillion": { "gemini-3.5-flash": { "input": 0.75, "output": 3.75 }, "gemini-flash-latest": { "input": 0.75, "output": 3.75 },
+                                 "gemini-3.5-flash-lite": { "input": 0.30, "output": 2.50 } } }
 }
