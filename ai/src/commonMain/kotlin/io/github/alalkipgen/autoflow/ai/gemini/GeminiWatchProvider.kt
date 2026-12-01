@@ -33,12 +33,22 @@ class GeminiWatchProvider(
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (!wire.readsFiles) return AiResult.Failed("unsupported", "This AI service cannot watch an uploaded video")
-        val parts = listOf(video, WirePart.Text(prompt))
+        return send(key, listOf(video, WirePart.Text(prompt)), schema, system, mediaResolution)
+    }
+
+    /** P13-0b T2: a beat repair without the video — the same models and thinking, no file and no media resolution. */
+    override suspend fun ask(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+        val key = apiKey()?.trim().orEmpty()
+        if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
+        return send(key, listOf(WirePart.Text(prompt)), schema, system, null)
+    }
+
+    private suspend fun send(key: String, parts: List<WirePart>, schema: JsonSchema, system: String?, resolution: String?): AiResult<JsonElement> {
         val pick = thinking ?: run {
-            val body = wire.partsBody(parts, schema, system, temperature, mediaResolution)
+            val body = wire.partsBody(parts, schema, system, temperature, resolution)
             return chain.run(candidates) { model -> wire.post(model, key, body) }
         }
-        val r = chain.run(candidates) { model -> wire.post(model, key, wire.partsBody(parts, schema, system, temperature, mediaResolution, pick(model))) }
+        val r = chain.run(candidates) { model -> wire.post(model, key, wire.partsBody(parts, schema, system, temperature, resolution, pick(model))) }
         return if (r is AiResult.Ok) r.copy(usage = r.usage?.let { it.copy(thinking = pick(it.model).label) }) else r
     }
 }

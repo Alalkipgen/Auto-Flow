@@ -15,16 +15,28 @@ import kotlinx.serialization.json.putJsonArray
 /**
  * Offline [WatchProvider] (P13-0): for a window it answers one 8-second beat every 10 seconds from 1 s after the window's
  * start, in film time, types in turn VISUAL, DIALOGUE, MIXED, with Burmese visuals — deterministic, so a whole Watch
- * Mode run can be tested without a key. [answers] overrides the answer per call (raw JSON text), for repair tests.
+ * Mode run can be tested without a key. [answers] overrides the answer per call (raw JSON text, video and text-only
+ * calls in the order sent), for repair tests; a text-only call without one answers no beats.
  */
 class FakeWatchProvider(private val answers: List<String> = emptyList()) : WatchProvider {
     /** Each call's window and prompt, for tests. */
     val calls = mutableListOf<Pair<WirePart.FileRef, String>>()
 
+    /** P13-0b T2: each text-only call's prompt, for tests. */
+    val texts = mutableListOf<String>()
+
+    private var sent = 0
+
+    override suspend fun ask(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+        texts += prompt
+        return AiResult.Ok(kotlinx.serialization.json.Json.parseToJsonElement(answers.getOrNull(sent++) ?: """{"beats":[]}"""),
+            Usage("fake-watch", promptTokens = 800, outputTokens = 200))
+    }
+
     override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
         calls += video to prompt
         val usage = Usage("fake-watch", promptTokens = 5_000, outputTokens = 600)
-        answers.getOrNull(calls.size - 1)?.let { return AiResult.Ok(kotlinx.serialization.json.Json.parseToJsonElement(it), usage) }
+        answers.getOrNull(sent++)?.let { return AiResult.Ok(kotlinx.serialization.json.Json.parseToJsonElement(it), usage) }
         val start = video.startMs ?: 0L
         val end = video.endMs ?: (start + 55_000)
         return AiResult.Ok(buildJsonObject {

@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ai.watch
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.config.WatchLevers
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.ai.validate.IdRepair
@@ -24,68 +25,92 @@ import kotlinx.serialization.json.doubleOrNull
  * reported, never guessed. An answer that gave every time from the window's start instead of the film's is moved once.
  * Before each repair request [allow] is asked with the requests this window sent so far and the tokens they used (null
  * when the provider reported none) — P13-6, the §6.10 budget: false = no more requests; the beats still invalid are left
- * out, saying so.
+ * out, saying so. With [WatchLevers.repairByKind] (P13-0b T2, off by default) a repair is sent by what it needs: what
+ * code can fix without changing the meaning is fixed with no request ([Outcome.fixed]); a round whose problems all need
+ * no picture or sound ([BeatRules.Problem.needsVideo] false) is one text-only request ([WatchRepairPrompt]); any other
+ * round sends the window's video again, for all the beats still invalid, as before.
  */
-class BeatLedgerPass(private val provider: WatchProvider, private val rounds: Int = IdRepair.MAX_ROUNDS) {
+class BeatLedgerPass(private val provider: WatchProvider, private val rounds: Int = IdRepair.MAX_ROUNDS, private val levers: WatchLevers = WatchLevers()) {
     /**
      * One window's result: [beats] valid, cut to the window, in time order (numbered B001… within the window until
      * [BeatRules.merge] numbers the ledger); [unresolved] = beat n → why it was left out (0 = the whole answer);
      * [shifted] = the times were moved from window time to film time; [calls] = each request this window sent, in order
-     * (P13-0b T1: its model, tokens and the thinking it asked for, as the provider reported them).
+     * (P13-0b T1: its model, tokens and the thinking it asked for, as the provider reported them); [fixed] = beat n → what
+     * code fixed in it with no request (P13-0b T2; 0 = the whole answer).
      */
     class Outcome(val beats: List<Beat>, val unresolved: Map<Int, String>, val shifted: Boolean, val usage: Usage?, val requests: Int,
-        val calls: List<Call> = emptyList())
+        val calls: List<Call> = emptyList(), val fixed: Map<Int, String> = emptyMap())
 
-    /** One request of a window: [round] 0 = the first, 1… = the repairs; [usage] as the provider reported it (null = none). */
-    data class Call(val round: Int, val usage: Usage?)
+    /**
+     * One request of a window: [round] 0 = the first, 1… = the repairs; [usage] as the provider reported it (null = none);
+     * [repair] how a repair was sent (null = the first request).
+     */
+    data class Call(val round: Int, val usage: Usage?, val repair: Repair? = null)
+
+    /** P13-0b T2: how a beat was repaired — in CODE (no request), by TEXT only (no video) or with the window's VIDEO again. */
+    enum class Repair { CODE, TEXT, VIDEO }
 
     suspend fun run(video: RemoteFile, window: BeatWindow, fps: Double, cast: List<CastHint> = emptyList(), earlier: List<Beat> = emptyList(),
         allow: (requests: Int, tokens: Long?) -> Boolean = { _, _ -> true }): AiResult<Outcome> {
         val ref = WirePart.FileRef(video.mime, video.uri, window.startMs, window.endMs, fps)
         val known = cast.map { it.id }.toSet()
         val good = mutableMapOf<Int, Beat>()
+        val seen = mutableMapOf<Int, Beat>()
         var problems = emptyMap<Int, String>()
+        var needVideo = emptySet<Int>()
         var shape: String? = null
         var shift: Long? = null
         var usage: Usage? = null
         var requests = 0
         val calls = mutableListOf<Call>()
+        val fixed = mutableMapOf<Int, String>()
         var stopped = false
         while (requests <= rounds) {
             if (requests > 0 && !allow(requests, usage.tokens())) { stopped = true; break }
-            val note = when {
-                requests == 0 -> null
-                shape != null -> WatchLedgerPrompt.shapeNote(shape)
-                else -> WatchLedgerPrompt.repairNote(problems)
+            val textOnly = levers.repairByKind && requests > 0 && shape == null && problems.keys.none { it in needVideo }
+            val r = if (textOnly) provider.ask(WatchRepairPrompt.text(window, seen, problems), WatchLedgerPrompt.SCHEMA) else {
+                val note = when {
+                    requests == 0 -> null
+                    shape != null -> WatchLedgerPrompt.shapeNote(shape)
+                    else -> WatchLedgerPrompt.repairNote(problems)
+                }
+                provider.watch(ref, WatchLedgerPrompt.text(window, cast, earlier, note), WatchLedgerPrompt.SCHEMA)
             }
-            val r = provider.watch(ref, WatchLedgerPrompt.text(window, cast, earlier, note), WatchLedgerPrompt.SCHEMA)
             if (r !is AiResult.Ok) {
                 if (requests == 0) return r.notOk()
                 break
             }
-            calls += Call(requests, r.usage)
+            calls += Call(requests, r.usage, if (requests == 0) null else if (textOnly) Repair.TEXT else Repair.VIDEO)
             requests++
             usage = usage.plus(r.usage)
             val raw = try {
-                decode(r.value, known)
+                decode(r.value, known, fixed)
             } catch (e: IllegalArgumentException) {
                 shape = e.message ?: "invalid answer"
                 continue
             }
             val wanted = if (shape != null || good.isEmpty() && problems.isEmpty()) null else problems.keys
             shape = null
-            val by = shift ?: (if (relative(raw.map { it.second }, window)) window.startMs else 0L).also { shift = it }
+            // A text-only repair was sent the beats in film time, so its answer is in film time.
+            val by = if (textOnly) 0L else shift ?: (if (relative(raw.map { it.second }, window)) window.startMs else 0L).also { shift = it }
             val next = problems.toMutableMap()
+            val video = needVideo.toMutableSet()
             for ((n, b) in raw) {
                 if (if (wanted == null) n in good else n !in wanted) continue
                 val beat = b.copy(startMs = b.startMs + by, endMs = b.endMs + by)
-                val p = BeatRules.problem(beat, window)
+                seen[n] = beat
+                val p = BeatRules.check(beat, window)
                 if (p == null) {
                     good[n] = BeatRules.clamp(beat, window)
                     next.remove(n)
-                } else next[n] = p
+                    video.remove(n)
+                } else {
+                    next[n] = p.text
+                    if (p.needsVideo) video += n else video -= n
+                }
             }
             problems = next
+            needVideo = video
             if (problems.isEmpty()) break
         }
         val unresolved = when {
@@ -94,17 +119,30 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
             else -> problems
         }
         val beats = good.entries.sortedBy { it.key }.map { it.value }.fold(emptyList<Beat>()) { kept, b -> if (kept.any { BeatRules.duplicate(it, b) }) kept else kept + b }
-        return AiResult.Ok(Outcome(BeatRules.number(beats), unresolved, (shift ?: 0L) != 0L, usage, requests, calls), usage)
+        return AiResult.Ok(Outcome(BeatRules.number(beats), unresolved, (shift ?: 0L) != 0L, usage, requests, calls, fixed), usage)
     }
 
-    /** The answer's beats as (n, beat) in film or window time, as given; throws on a wrong shape. */
-    private fun decode(value: JsonElement, known: Set<String>): List<Pair<Int, Beat>> {
-        val beats = ((value as? JsonObject)?.get("beats") as? JsonArray) ?: throw IllegalArgumentException("no beats list")
+    /**
+     * The answer's beats as (n, beat) in film or window time, as given; throws on a wrong shape. With
+     * [WatchLevers.repairByKind] the fixes that keep the meaning are made here and noted in [fixed]: a bare list of
+     * beats, times written as text, start and end swapped.
+     */
+    private fun decode(value: JsonElement, known: Set<String>, fixed: MutableMap<Int, String>): List<Pair<Int, Beat>> {
+        val code = levers.repairByKind
+        fun fix(n: Int, what: String) { fixed[n] = fixed[n]?.let { if (what in it) it else "$it; $what" } ?: what }
+        val beats = ((value as? JsonObject)?.get("beats") as? JsonArray)
+            ?: (value as? JsonArray)?.takeIf { code }?.also { fix(0, BARE_LIST) }
+            ?: throw IllegalArgumentException("no beats list")
         return beats.mapNotNull { item ->
             val o = item as? JsonObject ?: return@mapNotNull null
             val n = o.num("n")?.takeIf { it % 1.0 == 0.0 && it >= 1 }?.toInt() ?: return@mapNotNull null
-            val start = o.num("start") ?: return@mapNotNull null
-            val end = o.num("end") ?: return@mapNotNull null
+            fun time(key: String) = o.num(key) ?: if (code) clock(o.str(key))?.also { fix(n, TEXT_TIMES) } else null
+            var start = time("start") ?: return@mapNotNull null
+            var end = time("end") ?: return@mapNotNull null
+            if (code && start > end) {
+                start = end.also { end = start }
+                fix(n, SWAPPED)
+            }
             n to Beat(
                 id = BeatRules.id(n),
                 startMs = (start * 1000).roundToLong(),
@@ -130,10 +168,22 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
     private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()
     private fun JsonObject.num(key: String) = (this[key] as? JsonPrimitive)?.let { it.doubleOrNull ?: it.contentOrNull?.trim()?.toDoubleOrNull() }
 
+    /** "1:42", "1:02:03", "102s" or "102.5 s" → seconds; null for anything else (never a guess). */
+    private fun clock(text: String?): Double? {
+        val t = text?.trim()?.removeSuffix("s")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (':' !in t) return t.toDoubleOrNull()?.takeIf { it >= 0 }
+        val parts = t.split(':').map { it.toDoubleOrNull() ?: return null }
+        if (parts.size !in 2..3 || parts.any { it < 0 } || parts.drop(1).any { it >= 60 } || parts.dropLast(1).any { it % 1.0 != 0.0 }) return null
+        return parts.fold(0.0) { acc, x -> acc * 60 + x }
+    }
+
     private companion object {
         const val MAX_VISUAL = 300
         const val MAX_DIALOGUE = 1_000
         const val BUDGET = "not asked again: the run's budget would be passed"
+        const val BARE_LIST = "the beats came as a bare list"
+        const val TEXT_TIMES = "times written as text were read as seconds"
+        const val SWAPPED = "start and end were swapped"
 
         fun Usage?.tokens(): Long? = this?.let { u ->
             listOfNotNull(u.promptTokens, u.outputTokens, u.thoughtTokens).takeIf { it.isNotEmpty() }?.sumOf { it.toLong() }

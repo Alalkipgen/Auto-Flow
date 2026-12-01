@@ -61,20 +61,29 @@ object BeatRules {
     }
 
     /** Why [beat] is not valid in [window] (plain English, for a repair note), or null. */
-    fun problem(beat: Beat, window: BeatWindow): String? {
+    fun problem(beat: Beat, window: BeatWindow): String? = check(beat, window)?.text
+
+    /**
+     * [beat]'s first problem in [window]: [Problem.text] as [problem] says it, and whether fixing it needs the window's
+     * picture or sound again (P13-0b T2) — only an importance outside 1–5 can be fixed from the beat's own fields.
+     */
+    fun check(beat: Beat, window: BeatWindow): Problem? {
         val len = beat.endMs - beat.startMs
         return when {
-            len <= 0 -> "it ends before it starts"
+            len <= 0 -> Problem("it ends before it starts")
             beat.startMs < window.startMs - EDGE_MS || beat.endMs > window.endMs + EDGE_MS ->
-                "it is outside this part (${seconds(beat.startMs)}–${seconds(beat.endMs)} s; the part is ${seconds(window.startMs)}–${seconds(window.endMs)} s)"
-            len < MIN_MS -> "it is shorter than 1 second"
-            len > MAX_MS -> "it is longer than 20 seconds (split it)"
-            beat.importance !in 1..5 -> "importance must be 1 to 5"
-            beat.visualMy.isBlank() -> "visualMy is empty"
-            beat.type == BeatType.DIALOGUE && beat.dialogue.isBlank() -> "a DIALOGUE beat needs the words said"
+                Problem("it is outside this part (${seconds(beat.startMs)}–${seconds(beat.endMs)} s; the part is ${seconds(window.startMs)}–${seconds(window.endMs)} s)")
+            len < MIN_MS -> Problem("it is shorter than 1 second")
+            len > MAX_MS -> Problem("it is longer than 20 seconds (split it)")
+            beat.importance !in 1..5 -> Problem("importance must be 1 to 5", needsVideo = false)
+            beat.visualMy.isBlank() -> Problem("visualMy is empty")
+            beat.type == BeatType.DIALOGUE && beat.dialogue.isBlank() -> Problem("a DIALOGUE beat needs the words said")
             else -> null
         }
     }
+
+    /** One [check] result: [needsVideo] false = a text-only repair (the beat's own fields) is enough. */
+    data class Problem(val text: String, val needsVideo: Boolean = true)
 
     /** [beat] cut to [window] (it may reach [EDGE_MS] past it). */
     fun clamp(beat: Beat, window: BeatWindow): Beat =

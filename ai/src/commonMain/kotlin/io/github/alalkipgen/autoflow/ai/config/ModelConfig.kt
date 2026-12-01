@@ -115,11 +115,12 @@ data class WatchModels(
 /**
  * P13-0b (D-180): switches for the cheaper-watching levers, each off by default so the app asks exactly as before; the
  * watch bench turns them on to measure them (D-173: a lever is benched before it becomes the default). [thinking] = T1,
- * the per-model [WatchModels.thinking] in watch requests.
+ * the per-model [WatchModels.thinking] in watch requests; [repairByKind] = T2, a beat repair is made in code, without the
+ * video (`docs/prompts/watch-repair.md`) or with it, by what the problem needs.
  */
 @Serializable
 @SerialName("WatchLevers")
-data class WatchLevers(val thinking: Boolean = false)
+data class WatchLevers(val thinking: Boolean = false, val repairByKind: Boolean = false)
 
 /**
  * P13-0b T1: what one watch request asks Gemini to think (`generationConfig.thinkingConfig`), parsed from
