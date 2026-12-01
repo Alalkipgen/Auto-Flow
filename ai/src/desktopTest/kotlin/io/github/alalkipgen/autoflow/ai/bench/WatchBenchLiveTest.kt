@@ -19,6 +19,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import java.io.File
 import java.time.LocalDate
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -138,8 +139,19 @@ class WatchBenchLiveTest {
                 ((s.proxyBytes + watch.chunkBytes - 1) / watch.chunkBytes).toInt(), s.runs, CostEstimate.watch(watched, s.fps, watch.frameTokens, s.proxyBytes, config.cost),
                 cues?.filter { it.startMs < durationMs }?.let { WatchBench.score(s.ledger, it) }, s.ledger)
         }
+        val baseline = File("../docs/perf/watch-bench/ledger.json").takeIf { it.isFile }
+            ?.let { Json { ignoreUnknownKeys = true }.decodeFromString(ListSerializer(Beat.serializer()), it.readText()) }
+            ?.filter { it.startMs < durationMs }
+        val armA = arms.firstOrNull { it.name == "A" }
+        val armB = arms.firstOrNull { it.name == "B" }
+        if (armA != null && armB != null) {
+            val (blind, blindKey) = WatchAgreement.blind(armA.label to armA.ledger, armB.label to armB.ledger, Random(System.nanoTime()))
+            File(out, "blind.md").writeText(blind)
+            File(out, "blind-key.txt").writeText(blindKey)
+            notes += "Blind reading: blind.md (ledgers X and Y in a random order); the key is in blind-key.txt — open it after reading."
+        }
         val run = WatchBench.Run(LocalDate.now().toString(), "${film.name} (Tears of Steel, Blender Foundation, CC BY 3.0)", durationMs, arms, notes,
-            card = "P13-0b", levers = "thinking, repairs by kind, edge by fps — all on")
+            card = "P13-0b", levers = "thinking, repairs by kind, edge by fps — all on", baseline = baseline)
         val md = WatchBench.markdown(run)
         File(out, "watch-bench.md").writeText(md)
         println(md)

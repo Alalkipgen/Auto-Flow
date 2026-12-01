@@ -106,8 +106,10 @@ class WatchBenchTest {
         val b = arms[1].windows.first()
         assertEquals(WatchBench.Split(1_815, 1_760, 1_425, 600, 0), b.split, "the fake reports no details: computed at 0.5 fps")
         assertEquals(5_600 / 1_000_000.0, b.usd!!, 1e-12)
-        val md = WatchBench.markdown(WatchBench.Run("2026-12-01", "Fake", 120_000, arms, emptyList(), card = "P13-0b"))
+        val md = WatchBench.markdown(WatchBench.Run("2026-12-01", "Fake", 120_000, arms, emptyList(), card = "P13-0b", baseline = arms[0].ledger))
         assertTrue("| Requests | ${arms[0].windows.size} | ${arms[1].windows.size} |" in md, md)
+        val n = arms[0].ledger.size
+        assertTrue("| F — baseline beats an Arm A beat matches (noise floor) | 100 % ($n / $n) |" in md && "### Arm A beats no Arm B beat matches (0)" in md, md)
         assertTrue("## Arm B, 0.5 fps" in md && "By model" !in md, md)
     }
 }
