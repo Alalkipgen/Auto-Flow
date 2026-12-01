@@ -17,14 +17,16 @@ import kotlin.test.*
  * N-18a (D-188, D-193): the elder voice chains' golden strings, every filter they use in this ffmpeg build (Linux and
  * Windows CI; the Android build is checked in its CI job), then real ffmpeg on a voice-like tone at 24 kHz (Gemini's
  * rate) — the measured pitch falls by the preset's ratio, the length grows by 1 ÷ its tempo, the peaks stay at the
- * limiter's ceiling — and on a take near full scale, AudioCheck finds nothing the bench would count as new.
+ * limiter's ceiling — on a take near full scale, AudioCheck finds nothing the bench would count as new, and silence
+ * stays silence (the tremor's lead, D-193).
  */
 class VoiceStyleTest {
     @Test fun goldenChains() {
         assertEquals("aresample=48000,asetrate=45120,aresample=48000,atempo=0.9787,highpass=f=90,volume=-1dB,equalizer=f=200:t=q:w=1:g=2," +
             "lowpass=f=7000,alimiter=limit=0.7943:level=0:latency=1", VoiceStyle.filter(VoiceStyle.LIGHT))
         assertEquals("aresample=48000,asetrate=42720,aresample=48000,atempo=0.9551,highpass=f=90,volume=-1.5dB,equalizer=f=200:t=q:w=1:g=3," +
-            "lowpass=f=5000,vibrato=f=5:d=0.06,alimiter=limit=0.7943:level=0:latency=1", VoiceStyle.filter(VoiceStyle.STRONG))
+            "lowpass=f=5000,adelay=10:all=1,vibrato=f=5:d=0.06,atrim=start_sample=480,asetpts=PTS-STARTPTS,alimiter=limit=0.7943:level=0:latency=1",
+            VoiceStyle.filter(VoiceStyle.STRONG))
         // No warmth = no trim; the limiter is always last.
         assertEquals("aresample=48000,asetrate=45120,aresample=48000,atempo=0.9787,highpass=f=90,lowpass=f=6000,alimiter=limit=0.7943:level=0:latency=1",
             VoiceStyle.filter(VoiceStyle.Preset("x", pitch = 0.94, tempo = 0.92, lowpassHz = 6_000, warmthDb = 0.0)))
@@ -88,6 +90,29 @@ class VoiceStyleTest {
                 val kinds = AudioCheck.findings(m, medianLufs = plainLufs).map { it.kind }
                 assertEquals(emptyList(), kinds.filter { it in listOf(PEAK, CLIPPING, LOUDER, QUIETER) }, "${p.id}: $m")
                 assertTrue(abs(assertNotNull(m.lufs) - plainLufs) <= 1.5, "${p.id}: ${m.lufs} LUFS against $plainLufs plain")
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * Run 46760753488 (windows-latest, ffmpeg 7.0.2): `vibrato` alone turned 0.5 s of silence into 32 stray samples up
+     * to full scale in 10 of 10 runs (its delay line is read before it is written), and the old elder-strong chain gave
+     * the near-full-scale tone a −0.2 to +0.1 dBTP peak in 6 of 10 (runs 2, 6, 7, 8, 9, 10). Silence in, silence out —
+     * every sample, every preset.
+     */
+    @Test fun realFfmpegKeepsSilenceSilent() {
+        val (ffmpeg, _) = RealFfmpeg.orSkip("VoiceStyleTest") ?: return
+        val dir = RealFfmpeg.tempDir("voice-style-silence")
+        try {
+            val take = File(dir, "silence.wav")
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "0.5", "-c:a", "pcm_s16le", take.path))
+            for (p in VoiceStyle.PRESETS) {
+                val out = File(dir, "${p.id}.wav")
+                RealFfmpeg.ok(listOf(ffmpeg) + VoiceStyle.args(take.path, p, out.path))
+                val s = RealFfmpeg.samples(ffmpeg, out, dir)
+                assertEquals(0, s.count { it != 0f }, "${p.id}: stray samples in ${s.size} (loudest ${s.maxOf { abs(it) }})")
             }
         } finally {
             dir.deleteRecursively()

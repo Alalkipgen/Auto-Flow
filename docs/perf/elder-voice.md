@@ -9,12 +9,13 @@ Bench quality checks, **not by ear** (D-136). Decision: D-188.
 Android, Windows and Linux; CI checks every filter on Linux (`VoiceStyleTest` in `check`), Windows (its own step) and
 in the Android build (`libffmpeg.so`)):
 
-`aresample=48000,asetrate=<48000 × pitch>,aresample=48000,atempo=<tempo ÷ pitch>,highpass=f=90,volume=-<warmth ÷ 2>dB,equalizer=f=200:t=q:w=1:g=<warmth>,lowpass=f=<Hz>[,vibrato=f=5:d=0.06],alimiter=limit=0.7943:level=0:latency=1`
+`aresample=48000,asetrate=<48000 × pitch>,aresample=48000,atempo=<tempo ÷ pitch>,highpass=f=90,volume=-<warmth ÷ 2>dB,equalizer=f=200:t=q:w=1:g=<warmth>,lowpass=f=<Hz>[,adelay=10:all=1,vibrato=f=5:d=0.06,atrim=start_sample=480,asetpts=PTS-STARTPTS],alimiter=limit=0.7943:level=0:latency=1`
 
 `asetrate` lowers the pitch and lengthens the sound by the same ratio; `atempo` then sets the length to 1 ÷ tempo.
 Since Run 2 (Q-66 (b), D-193) half the warmth is taken off the whole take before the boost and a look-ahead limiter
 holds the peaks at −2 dBFS (`level=0`: no gain back up; `latency=1`: its delay taken back). Run 1 used the D-188 chain
-without `volume` and `alimiter`.
+without `volume` and `alimiter`. The tremor gets 10 ms of silence before `vibrato`, cut off after it (§ The tremor's
+lead); Run 2 ran before that was added.
 
 | Preset | pitch | tempo | highs from | warmth | tremor |
 |---|---|---|---|---|---|
@@ -117,6 +118,26 @@ peaks stay 2.5–7.9 dB under the ceiling (−9.9 to −4.5 dBTP), so the limite
 changes them. What this cannot show: the read-back CER. Kore
 failed criterion 2 mostly on sentence 1 (plain 0.111 → light 0.333), a take with no clipping and the peak at −1.0 dBTP,
 so the CER may fail again; only the live run decides, with new takes.
+
+### The tremor's lead (after Run 2; Windows CI, D-193)
+
+On `windows-latest` (ffmpeg 7.0.2, gyan.dev build) `VoiceStyleTest` failed: `elder-strong` gave the near-full-scale
+tone a −0.19 dBTP peak (`PEAK`), where the local Linux ffmpeg 7.0.2 gives −2.0. The cause is ffmpeg's `vibrato`
+(7.0.2; ffmpeg's master allocates it the same way): its 5 ms delay line is allocated but not zeroed, and read before
+it is written, so its first samples are whatever was in that memory. Measured on `windows-latest` (runs 46759990111
+and 46760753488; branch `work/phase-14-elder-fix-diag`, never merged):
+
+- run 46759990111, one run per stage: each stage's output up to and including `vibrato` had the same md5 as on local
+  Linux; the whole chain, run twice, gave two different outputs (+0.2 dBTP, then −2.0 dBTP with Linux's md5);
+- run 46760753488, 10 runs each — `vibrato` alone on 0.5 s of silence: 32 non-zero samples, the loudest at full
+  scale, in 10 of 10 runs; with 10 ms of silence before it and those 480 samples cut off after it: none, in 10 of 10;
+- the strong chain on the test tone: true peak above −1 dBTP in 6 of 10 runs (runs 2, 6, 7, 8, 9, 10: −0.2 to
+  +0.1 dBTP) without the lead, in 0 of 10 with it (all −2.0 dBTP, −12.3 LUFS, the same length).
+
+So the chain puts `adelay=10:all=1` before `vibrato` and `atrim=start_sample=480,asetpts=PTS-STARTPTS` after it.
+Run 2 (run 46755570043, on Linux) ran before this. Its 15 `elder-strong` takes are sample for sample what the local
+ffmpeg 7.0.2 (Linux) gives from its plain takes with the chain it ran; with the lead added, the same 15 takes keep their
+LUFS (0.00 LU change) and length (the same number of samples), and their true peak moves by 0.02 dB or less.
 
 **Then:** the results go below (a "Run 2 result" section). If a preset passes on every voice, the owner is asked before
 N-18b (`labs.elderVoice`) is built; if none does, N-18 stays a spike.

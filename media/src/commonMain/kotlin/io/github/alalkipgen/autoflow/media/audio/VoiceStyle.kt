@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
  * filters only, so the same chain runs on Android, Windows and Linux: the pitch lowered to [Preset.pitch]
  * (`asetrate` + `aresample`; the tempo change that brings is undone by `atempo`), the speech slowed to
  * [Preset.tempo], the highs rolled off above [Preset.lowpassHz], [Preset.warmthDb] more body around 200 Hz (with half
- * of it taken off the whole take first, so the take keeps its loudness) and, in [STRONG], a slight tremor (`vibrato`);
+ * of it taken off the whole take first, so the take keeps its loudness) and, in [STRONG], a slight tremor (`vibrato`,
+ * with a short silent lead cut off again: [TREMOR_LEAD_MS]);
  * last, a look-ahead limiter (`alimiter`) holds the peaks at [LIMIT_DB], under AudioCheck's true-peak limit — the
  * resampling, `atempo` and the warmth raise the peaks of a take already near full scale (run 46690657352: new `PEAK`
  * and `CLIPPING` findings on Kore; Q-66 (b), D-193). Judged by read-back CER, AudioCheck and the measured pitch and
@@ -47,6 +48,9 @@ object VoiceStyle {
      */
     const val LIMIT_DB = -2.0
 
+    /** Silence put before `vibrato` and cut off after it: longer than its 5 ms delay line. */
+    const val TREMOR_LEAD_MS = 10
+
     /** The audio filter chain of [p] (input any rate, output [RATE], length ÷ [Preset.tempo]). */
     fun filter(p: Preset): String {
         // asetrate plays the samples slower: pitch × p.pitch and length ÷ p.pitch; atempo then sets the length to ÷ p.tempo.
@@ -65,7 +69,15 @@ object VoiceStyle {
                 add("equalizer=f=200:t=q:w=1:g=${n(p.warmthDb, 1)}")
             }
             add("lowpass=f=${p.lowpassHz}")
-            if (p.tremorDepth > 0) add("vibrato=f=${n(p.tremorHz, 1)}:d=${n(p.tremorDepth, 2)}")
+            if (p.tremorDepth > 0) {
+                // ffmpeg's vibrato reads its 5 ms delay line before it has written it (allocated, not zeroed): on Windows
+                // the first samples were stray memory, up to full scale (run 46760753488). It gets TREMOR_LEAD_MS of
+                // silence first, and that lead is cut off after it, so the take keeps its length and timing.
+                add("adelay=$TREMOR_LEAD_MS:all=1")
+                add("vibrato=f=${n(p.tremorHz, 1)}:d=${n(p.tremorDepth, 2)}")
+                add("atrim=start_sample=${RATE * TREMOR_LEAD_MS / 1000}")
+                add("asetpts=PTS-STARTPTS")
+            }
             // level=0: no auto gain back to full scale; latency=1: the look-ahead delay taken back, so the take keeps its timing.
             add("alimiter=limit=${n(10.0.pow(LIMIT_DB / 20), 4)}:level=0:latency=1")
         }.joinToString(",")
@@ -76,7 +88,8 @@ object VoiceStyle {
         listOf("-hide_banner", "-y", "-nostdin", "-i", input, "-vn", "-af", filter(p), "-ac", "1", "-c:a", "pcm_s16le", "-f", "wav", output)
 
     /** The ffmpeg filters the chains use, for a build check (all are ffmpeg's own; no library needed). */
-    val FILTERS = listOf("aresample", "asetrate", "atempo", "highpass", "volume", "equalizer", "lowpass", "vibrato", "alimiter")
+    val FILTERS = listOf("aresample", "asetrate", "atempo", "highpass", "volume", "equalizer", "lowpass", "adelay", "vibrato", "atrim",
+        "asetpts", "alimiter")
 
     private fun n(v: Double, decimals: Int): String {
         var scale = 1L
