@@ -55,6 +55,15 @@ abstract class FileSystemContractTest {
     }
 
     @Test
+    fun readRangeReturnsThePartAndStopsAtTheEnd() {
+        fs.createDirectories(root)
+        fs.writeDurably(path("r.bin"), ByteArray(10) { it.toByte() })
+        assertContentEquals(byteArrayOf(3, 4, 5), fs.readRange(path("r.bin"), 3, 3))
+        assertContentEquals(byteArrayOf(8, 9), fs.readRange(path("r.bin"), 8, 5))
+        assertContentEquals(ByteArray(0), fs.readRange(path("r.bin"), 12, 4))
+    }
+
+    @Test
     fun readMissingFileFails() {
         fs.createDirectories(root)
         assertFailsWith<Exception> { fs.read(path("missing.bin")) }

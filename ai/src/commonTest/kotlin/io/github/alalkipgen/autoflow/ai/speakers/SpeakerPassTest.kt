@@ -46,7 +46,7 @@ class SpeakerPassTest {
         assertEquals(
             listOf("--- VOICE OF S1 ---", "audio 9", "--- END OF VOICE OF S1 ---", "--- START OF LINE 1 ---", "audio 7", "--- END OF LINE 1 ---",
                 "--- START OF LINE 2 ---", "audio 8", "--- END OF LINE 2 ---"),
-            parts.dropLast(1).map { p -> when (p) { is WirePart.Text -> p.text; is WirePart.Media -> "audio ${p.bytes.single()}" } },
+            parts.dropLast(1).map { p -> when (p) { is WirePart.Text -> p.text; is WirePart.Media -> "audio ${p.bytes.single()}"; is WirePart.FileRef -> p.uri } },
         )
         val text = (parts.last() as WirePart.Text).text
         assertTrue(text.startsWith(SpeakerPrompt.INSTRUCTIONS), text)

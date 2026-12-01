@@ -23,6 +23,8 @@ data class ModelConfig(
     val chatbox: ChatboxConfig = ChatboxConfig(),
     /** P11-3 / next-level §6.10: rates for the cost range shown before a run. */
     val cost: CostRates = CostRates(),
+    /** P13-2 / next-level §9: Watch Mode's upload and how the AI looks at the video. */
+    val watch: WatchModels = WatchModels(),
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -36,6 +38,7 @@ data class ModelConfig(
                     image = config.image.copy(candidates = clean(config.image.candidates)),
                     tts = config.tts,  // TtsCandidate ids are validated by the JSON deserializer
                     chatbox = config.chatbox.copy(text = clean(config.chatbox.text), transcribe = clean(config.chatbox.transcribe)),
+                    watch = config.watch.safe(),
                 ),
             )
         } catch (e: IllegalArgumentException) { // includes SerializationException
@@ -62,6 +65,40 @@ data class ChatboxConfig(
 ) {
     val available: Boolean get() = baseUrl.isNotBlank() && text.isNotEmpty()
     val transcribeModels: List<String> get() = transcribe.ifEmpty { text }
+}
+
+/**
+ * Watch Mode (P13-2, D-172). [mediaResolution] goes to Gemini's `generationConfig.mediaResolution`; [tokensPerFrame] is
+ * what one video frame costs at each resolution (the cost range, §6.10). The proxy is uploaded [chunkBytes] per request
+ * (a multiple of 256 KiB, as the resumable protocol wants); the uploaded file must turn ACTIVE within
+ * [activeTimeoutSeconds], checked every [pollSeconds]; a copy within [expiryMarginMinutes] of its expiry (Gemini keeps a
+ * file 48 h) is uploaded again rather than used.
+ */
+@Serializable
+@SerialName("WatchModels")
+data class WatchModels(
+    val mediaResolution: String = LOW,
+    val tokensPerFrame: Map<String, Int> = mapOf(LOW to 66, "MEDIA_RESOLUTION_MEDIUM" to 258, "MEDIA_RESOLUTION_HIGH" to 258),
+    val chunkBytes: Long = 8L * 1024 * 1024,
+    val activeTimeoutSeconds: Int = 300,
+    val pollSeconds: Int = 5,
+    val expiryMarginMinutes: Int = 60,
+) {
+    /** Tokens one frame costs at [mediaResolution] (an unknown name counts as the default resolution's 258). */
+    val frameTokens: Int get() = tokensPerFrame[mediaResolution] ?: 258
+
+    /** Wrong or extreme file values never make a request per byte, a chunk of a whole movie or an endless wait. */
+    fun safe() = copy(
+        chunkBytes = chunkBytes.coerceIn(CHUNK_UNIT, 64L * 1024 * 1024) / CHUNK_UNIT * CHUNK_UNIT,
+        activeTimeoutSeconds = activeTimeoutSeconds.coerceIn(10, 3_600),
+        pollSeconds = pollSeconds.coerceIn(1, 60),
+        expiryMarginMinutes = expiryMarginMinutes.coerceIn(0, 24 * 60),
+    )
+
+    companion object {
+        const val LOW = "MEDIA_RESOLUTION_LOW"
+        const val CHUNK_UNIT = 256L * 1024
+    }
 }
 
 /** Stage model chain: tried in order at every stage call (D-15). The first entry is the default. */

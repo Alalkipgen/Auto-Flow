@@ -21,6 +21,13 @@ import kotlin.test.assertTrue
 class ModelsConfigTest {
     private val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
 
+    /** P13-2 (D-172): Watch Mode looks at the video at LOW resolution and uploads it in 8 MiB chunks. */
+    @Test fun watchModeShipsLowResolutionAndResumableChunks() {
+        assertEquals(io.github.alalkipgen.autoflow.ai.config.WatchModels(), config.watch)
+        assertEquals(66, config.watch.frameTokens)
+        assertEquals(0L, config.watch.chunkBytes % io.github.alalkipgen.autoflow.ai.config.WatchModels.CHUNK_UNIT)
+    }
+
     @Test fun burmeseTtsChainHasOnlyBurmeseCapableModels() {
         val chain = config.tts.chainFor("my")
         assertTrue(chain.isNotEmpty(), "at least one Burmese TTS model")

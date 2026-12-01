@@ -565,3 +565,20 @@ name that is moved into place only after a clean exit, so a killed run never lea
 Alternatives rejected: uploading the movie (hundreds of MB to GB for the same tokens); sending frames as images
 (several requests, no sound, more tokens per frame); a per-platform encoder (the bundled Android ffmpeg has libx264
 and aac, so one graph keeps the platforms equal).
+
+### D-172 — Watch Mode's upload: Gemini File API, resumable in 8 MiB chunks, state saved per chunk, re-uploaded near expiry (P13-2, 2026-12-01; next-level §9)
+The proxy (D-171) is too large to send inline (14 MB limit, D-80) and is looked at window by window, so it is uploaded
+once to the Gemini File API and each request names it (`fileData.fileUri`) with the window's `videoMetadata`
+(`startOffset` / `endOffset` as "55s", `fps`) and `generationConfig.mediaResolution` from `config/models.json` `watch`
+(LOW: 66 tokens a frame instead of 258). `ai/files/FileUploader` speaks the resumable protocol through a `FileStore`
+(`GeminiFiles`; `FakeFiles` offline): start → chunks of `chunkBytes` (8 MiB, rounded to the protocol's 256 KiB) read
+one at a time with the new `FileSystem.readRange` (java.nio reads only that part, so a long film never sits in memory on
+a phone) → `upload, finalize`. After every chunk the `UploadState` (session address, sent bytes, then the file) is
+saved, so a lost connection or a killed app resumes from what the service says it has (`query`), never from zero; a
+broken chunk is sent again up to three times, each after asking. The file is used only when ACTIVE (polled every 5 s for
+up to 5 min; the state names it first, so a restarted app waits instead of uploading again); FAILED, gone (404, or a
+403 that is not a key error) or within 60 minutes of Gemini's 48-hour expiry = uploaded again; `release` deletes it
+after the run. `WirePart.FileRef` only goes to a wire that `readsFiles` (Gemini); the OpenAI-compatible wire refuses
+it, because a Gemini file is tied to the key that uploaded it. Alternatives rejected: inline base64 per window (the
+whole movie uploaded again for every window); one upload without resume (a 100 MB phone upload that drops at 90 % starts
+over); a fixed 48 h timer without `get` (a deleted or failed file would only show at the first request).

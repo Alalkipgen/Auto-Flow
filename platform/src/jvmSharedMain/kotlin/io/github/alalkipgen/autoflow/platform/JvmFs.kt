@@ -55,6 +55,20 @@ class JvmFs internal constructor(
 
     override fun size(path: String): Long = Files.size(p(path))
 
+    /** Reads only the asked part (Watch Mode's chunked upload never holds the whole proxy in memory). */
+    override fun readRange(path: String, offset: Long, length: Int): ByteArray =
+        FileChannel.open(p(path), StandardOpenOption.READ).use { ch ->
+            val from = offset.coerceAtLeast(0)
+            val buf = ByteBuffer.allocate((ch.size() - from).coerceIn(0, length.coerceAtLeast(0).toLong()).toInt())
+            var at = from
+            while (buf.hasRemaining()) {
+                val n = ch.read(buf, at)
+                if (n < 0) break
+                at += n
+            }
+            buf.array().copyOf(buf.position())
+        }
+
     /** Streams with a 1 MiB buffer, then fsyncs (a movie of several GB never sits in memory). */
     override fun copyDurably(from: String, to: String) {
         val opts = arrayOf(StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)

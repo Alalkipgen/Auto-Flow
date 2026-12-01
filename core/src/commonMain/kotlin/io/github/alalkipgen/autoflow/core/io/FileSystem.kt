@@ -29,6 +29,16 @@ interface FileSystem {
     fun size(path: String): Long = read(path).size.toLong()
 
     /**
+     * Up to [length] bytes of [path] from [offset] (fewer at the end of the file, none past it): a large file read a part
+     * at a time (P13-2: Watch Mode uploads its proxy in chunks). Implementations should not read the whole file.
+     */
+    fun readRange(path: String, offset: Long, length: Int): ByteArray {
+        val all = read(path)
+        val from = offset.coerceIn(0, all.size.toLong()).toInt()
+        return all.copyOfRange(from, from + minOf(length.coerceAtLeast(0), all.size - from))
+    }
+
+    /**
      * Copies [from] to [to] (created or truncated) and forces it to storage. Implementations should stream: this is
      * used for files too large for memory (a movie, D-33).
      */
