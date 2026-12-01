@@ -178,6 +178,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val storyMemory = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.memory.StoryMemoryModel>() }
     val timingStrips = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.TimingStrips>() }
     val lexiconSuggestions = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions>() }
+    val manualDesk = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.manual.ManualDesk>() }
+    val clipboard = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>() }
     val currentProject = koinInject<CurrentProject>()
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
@@ -275,6 +277,10 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             } else {
                 AppShell(status, selected = current, onSelect = { screen = it }, projectName = project?.project?.name,
                     locks = displayShell.locks, top = top, content = content)
+            }
+            // N-14b (labs.manualAi, D-182): a text step waiting for a pasted answer opens the Manual AI dialog, on every screen.
+            if (features.labs.manualAi && settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL) manualDesk?.let { desk ->
+                io.github.alalkipgen.autoflow.ui.manual.ManualAiDialog(desk) { clipboard?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok }
             }
         }
     }

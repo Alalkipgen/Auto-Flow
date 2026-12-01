@@ -126,10 +126,10 @@ class SettingsModel(
         else result(secrets.put(SecretNames.CHATBOX_LICENSE_KEY, input.trim()), UiNotice(UiText.KEY_SAVED))
     }
 
-    /** Removing the key also sends text and Transcribe back to Gemini, so nothing waits for a key that is gone. */
+    /** Removing the key also sends text and Transcribe on Chatbox AI back to Gemini, so nothing waits for a key that is gone. */
     fun removeChatboxKey() {
-        settings.update { it.copy(textService = io.github.alalkipgen.autoflow.ai.registry.AiService.GEMINI,
-            transcribeService = io.github.alalkipgen.autoflow.ai.registry.AiService.GEMINI) }
+        fun off(service: String) = if (service == io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX) io.github.alalkipgen.autoflow.ai.registry.AiService.GEMINI else service
+        settings.update { it.copy(textService = off(it.textService), transcribeService = off(it.transcribeService)) }
         result(secrets.remove(SecretNames.CHATBOX_LICENSE_KEY), UiNotice(UiText.KEY_REMOVED))
     }
 

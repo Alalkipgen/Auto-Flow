@@ -132,8 +132,8 @@ internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: Corouti
         if (model.chatboxOffered) {
             ChatboxKeyCard(state, model, scope, chatboxModifier)
             ChatboxModelCard(state, model, scope)
-            ServicesCard(state, model)
         }
+        if (model.chatboxOffered || state.features.labs.manualAi) ServicesCard(state, model, model.chatboxOffered)
         BudgetCard(state.settings, model)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AfIcon(AfIcons.Regular.Clock, Modifier.padding(top = 2.dp), tint = AutoFlowColors.Muted, size = 17.dp)
@@ -346,26 +346,43 @@ private fun ChatboxModelDialog(current: String, default: String, model: Settings
     }
 }
 
-/** Who answers text and Transcribe calls: two-segment controls; Chatbox AI only once its key is saved (or chosen). */
+/**
+ * Who answers text and Transcribe calls: segmented controls; Chatbox AI (when [chatbox] is offered) only once its key
+ * is saved (or chosen). With flag `labs.manualAi` on, text also offers Manual (N-14b, D-182: copy and paste with any
+ * chatbot; never Transcribe, which sends sound).
+ */
 @Composable
-private fun ServicesCard(state: SettingsUiState, model: SettingsModel) {
+private fun ServicesCard(state: SettingsUiState, model: SettingsModel, chatbox: Boolean) {
     val ready = state.chatboxKeyState == KeyState.SET
+    val manual = state.features.labs.manualAi
     GlassCard(gap = 14.dp) {
-        ServiceChoice(tr(UiText.AI_SERVICE_TEXT), state.settings.textService, ready, "text-service", model::setTextService)
-        ServiceChoice(tr(UiText.AI_SERVICE_TRANSCRIBE), state.settings.transcribeService, ready, "transcribe-service", model::setTranscribeService)
-        GlassCallout(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.CHATBOX_TRANSCRIBE_HINT)), AutoFlowColors.Amber, textColour = AutoFlowColors.Text)
+        ServiceChoice(tr(UiText.AI_SERVICE_TEXT), state.settings.textService, ready, "text-service", model::setTextService, chatbox, manual)
+        if (manual && state.settings.textService == AiService.MANUAL)
+            Hint(tr(UiText.MANUAL_AI_HINT), Modifier.testTag("text-service-manual-hint"))
+        if (chatbox) {
+            ServiceChoice(tr(UiText.AI_SERVICE_TRANSCRIBE), state.settings.transcribeService, ready, "transcribe-service", model::setTranscribeService)
+            GlassCallout(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.CHATBOX_TRANSCRIBE_HINT)), AutoFlowColors.Amber, textColour = AutoFlowColors.Text)
+        }
     }
 }
 
 @Composable
-private fun ServiceChoice(label: String, service: String, chatboxReady: Boolean, tag: String, onPick: (String) -> Unit) {
-    val chatbox = service == AiService.CHATBOX
+private fun ServiceChoice(label: String, service: String, chatboxReady: Boolean, tag: String, onPick: (String) -> Unit,
+    chatbox: Boolean = true, manual: Boolean = false) {
+    val services = listOfNotNull(AiService.GEMINI, AiService.CHATBOX.takeIf { chatbox }, AiService.MANUAL.takeIf { manual })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Hint(label)
         GlassSegmented(
-            listOf(GlassSegment("Gemini", "$tag-gemini"), GlassSegment("Chatbox AI", "$tag-chatbox", enabled = chatboxReady || chatbox)),
-            selected = if (chatbox) 1 else 0,
-            onSelect = { onPick(if (it == 0) AiService.GEMINI else AiService.CHATBOX) },
+            services.map {
+                when (it) {
+                    AiService.CHATBOX -> GlassSegment("Chatbox AI", "$tag-chatbox", enabled = chatboxReady || service == AiService.CHATBOX)
+                    AiService.MANUAL -> GlassSegment(My.breakSyllables(tr(UiText.MANUAL_AI_SEGMENT)), "$tag-manual")
+                    else -> GlassSegment("Gemini", "$tag-gemini")
+                }
+            },
+            selected = services.indexOf(service).coerceAtLeast(0),
+            onSelect = { onPick(services[it]) },
+            hug = services.size > 2,
         )
     }
 }

@@ -36,7 +36,9 @@ import io.github.alalkipgen.autoflow.ai.fake.FakeTtsProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTextProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTtsProvider
+import io.github.alalkipgen.autoflow.ai.manual.ManualDesk
 import io.github.alalkipgen.autoflow.ai.manual.ManualImageProvider
+import io.github.alalkipgen.autoflow.ai.manual.ManualTextProvider
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
 import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
@@ -60,7 +62,10 @@ interface AiHost {
     /** Edge voices (D-86): an mp3 as 16-bit PCM WAV (ffmpeg); null when it cannot be decoded here. */
     suspend fun mp3ToWav(mp3: ByteArray): ByteArray? = null
 
-    /** F-4 (D-93): the service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI] or [AiService.CHATBOX]. */
+    /**
+     * F-4 (D-93): the service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI],
+     * [AiService.CHATBOX] or, with flag `labs.manualAi` on, [AiService.MANUAL] (N-14b, D-182).
+     */
     fun textService(): String = AiService.GEMINI
 
     /** F-4: the service for Transcribe (audio in the request). */
@@ -83,6 +88,8 @@ interface AiHost {
 object AiService {
     const val GEMINI = "gemini"
     const val CHATBOX = "chatbox"
+    /** N-14b (D-182): text by copy and paste with any chatbot ([ManualTextProvider]); never for Transcribe. */
+    const val MANUAL = "manual"
 }
 
 /**
@@ -132,15 +139,23 @@ class ProviderRegistry(
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }
     private val manualImage = ManualImageProvider(host::copyToClipboard, host::openUrl, config.image.manualUrl)
 
+    /** N-14b (D-182): the requests waiting for a pasted answer and the answers pasted so far (one per app session). */
+    val manualDesk = ManualDesk()
+    private val manualText = ManualTextProvider(manualDesk)
+
     val text: TextProvider = object : TextProvider {
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
             textNow().json(prompt, schema, system)
     }
 
-    /** Fakes, else the service chosen in Settings (F-4); Chatbox AI calls are not counted in Gemini's daily usage. */
+    /**
+     * Fakes, else the service chosen in Settings (F-4); Chatbox AI calls are not counted in Gemini's daily usage, and
+     * Manual (N-14b) sends nothing at all.
+     */
     private fun textNow(): TextProvider = when {
         usingFakes -> fakeText
         host.textService() == AiService.CHATBOX -> chatboxText
+        host.textService() == AiService.MANUAL -> manualText
         else -> gemini
     }
 

@@ -77,7 +77,11 @@ val uiModule = module {
     single<AiHost> {
         val edge = io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder(get(),
             getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder.DIR) }, { getOrNull<MediaTools>() })
-        AppAiHost(get(), get(), get(), get(), edge::wav)
+        val store = get<SettingsStore>()
+        val bundled = getOrNull<BundledConfig>()?.featuresJson()
+        AppAiHost(store, get(), get(), get(), edge::wav, manualAiOn = {
+            io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(bundled, store.state.value.featureOverrides).labs.manualAi
+        })
     }
     single { ProviderStatusModel(get(), get()) }
     single { ProjectStore(get()) }
