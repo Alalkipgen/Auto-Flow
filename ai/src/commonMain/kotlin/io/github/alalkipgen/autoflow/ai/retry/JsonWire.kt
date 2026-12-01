@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ai.retry
 
 import io.github.alalkipgen.autoflow.ai.JsonSchema
+import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -21,6 +22,14 @@ interface JsonWire {
      * other wires throw [IllegalArgumentException].
      */
     fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String? = null): String
+
+    /**
+     * P13-0b T1: [partsBody] that also asks for [thinking] (Gemini `generationConfig.thinkingConfig`; watch requests with
+     * the lever on). Null or [WatchThinking.Default] = [partsBody] as it is; a wire without the setting refuses any other.
+     */
+    fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String?, thinking: WatchThinking?): String =
+        if (thinking == null || thinking == WatchThinking.Default) partsBody(parts, schema, system, temperature, mediaResolution)
+        else throw IllegalArgumentException("This AI service cannot be asked how much to think")
 
     /** True when [partsBody] can send a [WirePart.FileRef] (a file uploaded to this service). */
     val readsFiles: Boolean get() = false

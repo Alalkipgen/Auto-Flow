@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ai.gemini
 
 import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.JsonSchema
+import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
@@ -48,9 +49,12 @@ internal object GeminiWire {
 
     /**
      * [parts] in order: text as `text`, media as base64 `inlineData` (P11-3: several clips between marker texts), an
-     * uploaded file as `fileData` with its `videoMetadata` (P13-2); [mediaResolution] as `generationConfig.mediaResolution`.
+     * uploaded file as `fileData` with its `videoMetadata` (P13-2); [mediaResolution] as `generationConfig.mediaResolution`;
+     * [thinking] (P13-0b T1, watch requests only) as `generationConfig.thinkingConfig` — nothing for null or
+     * [WatchThinking.Default], so every other request is byte for byte as before.
      */
-    fun request(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String? = null): JsonObject = buildJsonObject {
+    fun request(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String? = null,
+        thinking: WatchThinking? = null): JsonObject = buildJsonObject {
         if (!system.isNullOrBlank()) {
             putJsonObject("systemInstruction") { putJsonArray("parts") { addJsonObject { put("text", system) } } }
         }
@@ -86,6 +90,11 @@ internal object GeminiWire {
             put("responseJsonSchema", schema.json)
             if (temperature != null) put("temperature", temperature)
             if (!mediaResolution.isNullOrBlank()) put("mediaResolution", mediaResolution)
+            when (thinking) {
+                is WatchThinking.Level -> putJsonObject("thinkingConfig") { put("thinkingLevel", thinking.level) }
+                is WatchThinking.Budget -> putJsonObject("thinkingConfig") { put("thinkingBudget", thinking.tokens) }
+                WatchThinking.Default, null -> {}
+            }
         }
     }
 
@@ -284,6 +293,9 @@ class GeminiJsonWire(private val http: HttpClient, private val baseUrl: String =
 
     override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String?): String =
         GeminiWire.request(parts, schema, system, temperature, mediaResolution).toString()
+
+    override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String?,
+        thinking: WatchThinking?): String = GeminiWire.request(parts, schema, system, temperature, mediaResolution, thinking).toString()
 
     override val readsFiles: Boolean get() = true
 

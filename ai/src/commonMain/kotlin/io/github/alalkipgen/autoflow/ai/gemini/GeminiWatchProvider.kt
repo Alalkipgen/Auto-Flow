@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ai.gemini
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.config.WatchModels
+import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
@@ -14,6 +15,9 @@ import kotlinx.serialization.json.JsonElement
  * Watch Mode's requests (P13-0, D-173): the window of the uploaded video first (`fileData` + `videoMetadata`), then the
  * prompt, at [mediaResolution] (config `watch.mediaResolution`, LOW), over the stage's [candidates] with [chain]'s
  * retries. Only a wire that [JsonWire.readsFiles] can send it (a Gemini file is tied to the key that uploaded it).
+ * [thinking] (P13-0b T1, config `watch.thinking` while `watch.levers.thinking` is on): what each model is asked to think,
+ * built into that model's request and recorded in the answer's [io.github.alalkipgen.autoflow.ai.Usage.thinking]; null =
+ * the lever is off and one body goes to every model, exactly as before.
  */
 class GeminiWatchProvider(
     private val http: HttpClient,
@@ -23,12 +27,18 @@ class GeminiWatchProvider(
     private val mediaResolution: String? = WatchModels.LOW,
     private val temperature: Double? = null,
     private val wire: JsonWire = GeminiJsonWire(http),
+    private val thinking: ((String) -> WatchThinking)? = null,
 ) : WatchProvider {
     override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (!wire.readsFiles) return AiResult.Failed("unsupported", "This AI service cannot watch an uploaded video")
-        val body = wire.partsBody(listOf(video, WirePart.Text(prompt)), schema, system, temperature, mediaResolution)
-        return chain.run(candidates) { model -> wire.post(model, key, body) }
+        val parts = listOf(video, WirePart.Text(prompt))
+        val pick = thinking ?: run {
+            val body = wire.partsBody(parts, schema, system, temperature, mediaResolution)
+            return chain.run(candidates) { model -> wire.post(model, key, body) }
+        }
+        val r = chain.run(candidates) { model -> wire.post(model, key, wire.partsBody(parts, schema, system, temperature, mediaResolution, pick(model))) }
+        return if (r is AiResult.Ok) r.copy(usage = r.usage?.let { it.copy(thinking = pick(it.model).label) }) else r
     }
 }

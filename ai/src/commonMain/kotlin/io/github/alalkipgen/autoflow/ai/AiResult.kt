@@ -41,4 +41,6 @@ data class Usage(
     val outputTokens: Int? = null,
     /** D-133: thinking tokens reported separately by the API (they count against the output limit). */
     val thoughtTokens: Int? = null,
+    /** P13-0b T1: the thinking setting this request asked for (a watch request with the lever on); null = none was sent. */
+    val thinking: String? = null,
 )
