@@ -23,6 +23,8 @@ import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
+import io.github.alalkipgen.autoflow.core.recap.BudgetCheck
+import io.github.alalkipgen.autoflow.core.recap.BudgetStop
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.watch.Beat
@@ -62,6 +64,13 @@ data class WatchWindowPart(
     val requests: Int = 0,
 )
 
+/**
+ * The run's budget (`budget.json`, P13-6, §6.10): the cap set in Settings → AI when it started ([limitTokens], null =
+ * none), where it stopped ([stop]: nothing was sent), and whether the user let this run go on past it ([lifted]).
+ */
+@Serializable
+data class WatchBudget(val limitTokens: Long? = null, val stop: BudgetStop? = null, val lifted: Boolean = false)
+
 /** The job's end (`result.json`): the ledger written, its beats and gaps, and whether the upload was deleted. */
 @Serializable
 data class WatchLedgerResult(val ledger: String, val beats: Int, val gaps: Int, val released: Boolean)
@@ -81,6 +90,12 @@ fun interface WatchProxyMaker {
  * dropped, numbered B001…), written as a `bl` artifact and set as the project's ledger — **not approved**: no script,
  * voice or render runs until the user approves it ([io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger]).
  * The uploaded file is deleted after the run.
+ *
+ * Budget (P13-6, §6.10, D-178): a cap set in Settings → AI is kept with the job; before each window (and each repair of
+ * it) the high end of that request's estimate plus the usage recorded so far ([BudgetCheck]) is checked, and a window
+ * that would pass the cap is not sent — the job pauses with [budgetStop] until the user continues this run
+ * ([continuePastBudget]) or cancels it. The cap cannot promise exactly-once billing (a request accepted just before the
+ * app died is sent again on resume).
  */
 class WatchLedgerJob(
     private val session: ProjectSession,
@@ -117,12 +132,18 @@ class WatchLedgerJob(
     fun estimate(request: WatchLedgerRequest): CostEstimate =
         CostEstimate.watch(request.windows, request.fps, models.frameTokens, WatchProxy.estimateBytes(request.durationMs, tools), rates)
 
-    suspend fun enqueue(runner: AiJobRunner, dir: String, request: WatchLedgerRequest): String {
+    /** The high end of one request for [window] (§6.10: what is checked before it is sent). */
+    fun requestHigh(request: WatchLedgerRequest, window: BeatWindow): Long =
+        CostEstimate.watch(listOf(window), request.fps, models.frameTokens, 0, rates).highTokens
+
+    /** Starts the job; [budget] = the cap per run from Settings → AI (null = none), kept with the job. */
+    suspend fun enqueue(runner: AiJobRunner, dir: String, request: WatchLedgerRequest, budget: Long? = null): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "wl-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
         fs.writeDurably(joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST),
             CoreJson.encodeToString(WatchLedgerRequest.serializer(), request).encodeToByteArray())
+        if (budget != null) writeBudget(VideoTranscriber.jobDir(dir, id), WatchBudget(budget))
         val key = Sha256.hex((listOf(project.id, request.movieKey, request.fps.toString()) + request.windows.map { "${it.startMs}-${it.endMs}" })
             .joinToString("|").encodeToByteArray())
         return runner.enqueue(AiJob(id, AiJobKind.WATCH_LEDGER, dir, request.windows.map { item(it) }, rpm = RPM, inputKey = key))
@@ -135,6 +156,17 @@ class WatchLedgerJob(
     fun result(dir: String, jobId: String): WatchLedgerResult? = runCatching {
         CoreJson.decodeFromString(WatchLedgerResult.serializer(), fs.read(joinPath(VideoTranscriber.jobDir(dir, jobId), VideoTranscriber.RESULT)).decodeToString())
     }.getOrNull()
+
+    /** Where job [jobId] stopped at its budget (nothing was sent), or null. */
+    fun budgetStop(dir: String, jobId: String): BudgetStop? = budget(VideoTranscriber.jobDir(dir, jobId)).stop
+
+    /** The user lets job [jobId] go on past its budget: this run has no cap any more (Resume sends the rest). */
+    fun continuePastBudget(dir: String, jobId: String): Boolean {
+        val folder = VideoTranscriber.jobDir(dir, jobId)
+        if (!fs.exists(joinPath(folder, VideoTranscriber.REQUEST))) return false
+        writeBudget(folder, WatchBudget(null, null, lifted = true))
+        return true
+    }
 
     /** The project's current ledger, or null (none, or it cannot be read). */
     fun ledger(dir: String): BeatLedger? {
@@ -154,11 +186,22 @@ class WatchLedgerJob(
             val p = provider ?: error(NO_GEMINI)
             val store = files ?: error(NO_GEMINI)
             val before = request.windows.take(index).map { part(folder, item(it)) ?: error("Window ${item(it)} of this Watch Mode job is missing; start again") }
+            val window = request.windows[index]
+            val high = requestHigh(request, window)
+            val used = BudgetCheck.used(before.zip(request.windows).flatMap { (part, w) -> spent(part, requestHigh(request, w)) })
+            val budget = budget(folder)
+            BudgetCheck.next(used, high, budget.limitTokens)?.let { stop ->
+                writeBudget(folder, budget.copy(stop = stop))
+                throw AiItemPaused("The run's budget (${stop.limitTokens} tokens) would be passed by the next part: ${stop.usedTokens} used so far, " +
+                    "up to ${stop.nextTokens} more. Nothing was sent.")
+            }
+            if (budget.stop != null) writeBudget(folder, budget.copy(stop = null))
             val movie = movie(dir, request)
             val copy = timedAiStage(AiTimingStage.MEDIA_PREP) { proxy(movie, request, dir) }
             val video = timedAiStage(AiTimingStage.UPLOAD) { upload(store, copy, request, folder) }
             val earlier = BeatRules.merge(emptyList(), before.flatMap { it.beats })
-            when (val r = BeatLedgerPass(p).run(video, request.windows[index], request.fps, earlier = earlier)) {
+            val allow = { n: Int, tokens: Long? -> BudgetCheck.next(used + (tokens ?: (n * high)), high, budget.limitTokens) == null }
+            when (val r = BeatLedgerPass(p).run(video, window, request.fps, earlier = earlier, allow = allow)) {
                 is AiResult.Ok -> timedAiStage(AiTimingStage.SAVE) {
                     val o = r.value
                     val u = o.usage
@@ -247,6 +290,20 @@ class WatchLedgerJob(
         CoreJson.decodeFromString(WatchLedgerRequest.serializer(), fs.read(joinPath(VideoTranscriber.jobDir(dir, jobId), VideoTranscriber.REQUEST)).decodeToString())
     }.getOrNull()
 
+    /** A saved window's usage for the budget: its real tokens, else the high end of each request it sent. */
+    private fun spent(part: WatchWindowPart, high: Long): List<Pair<Long?, Long>> =
+        if (part.tokens != null) listOf(part.tokens to high) else List(part.requests.coerceAtLeast(1)) { null to high }
+
+    private fun budget(folder: String): WatchBudget = runCatching {
+        CoreJson.decodeFromString(WatchBudget.serializer(), fs.read(joinPath(folder, BUDGET)).decodeToString())
+    }.getOrNull() ?: WatchBudget()
+
+    private fun writeBudget(folder: String, b: WatchBudget) {
+        val path = joinPath(folder, BUDGET)
+        fs.writeDurably("$path.tmp", CoreJson.encodeToString(WatchBudget.serializer(), b).encodeToByteArray())
+        fs.atomicMove("$path.tmp", path)
+    }
+
     private fun part(folder: String, item: String): WatchWindowPart? = runCatching {
         CoreJson.decodeFromString(WatchWindowPart.serializer(), fs.read(joinPath(folder, "$item.json")).decodeToString())
     }.getOrNull()
@@ -260,6 +317,7 @@ class WatchLedgerJob(
         /** Requests per minute: one window is one long video request. */
         const val RPM = 5
         const val UPLOAD = "upload.json"
+        const val BUDGET = "budget.json"
 
         const val NO_GEMINI = "Gemini is not set up, so the video cannot be watched."
         const val NO_FFMPEG = VideoTranscriber.NO_FFMPEG

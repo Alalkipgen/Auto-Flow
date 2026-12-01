@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ui.settings
 
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.model.Ratio
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +40,15 @@ data class AppSettings(
     val chatboxTranscribeModel: String = "",
     /** D-109: Chatbox AI `reasoning_effort`: `low`, `medium`, `high`; blank = none sent (the model's own). */
     val chatboxEffort: String = "",
-)
+    /** P13-6 (next-level §6.10): a run stops before the request that would pass this many tokens; null = no cap (the default, Q-57). */
+    val aiBudgetTokensPerRun: Long? = null,
+    /** P13-6 (§6.10 `ai.confirmTokensPerRun`): a run whose estimate's high end passes this must be started anyway. */
+    val aiConfirmTokensPerRun: Long = RunBudget.DEFAULT_CONFIRM_TOKENS,
+) {
+    /** The budget per run of Settings → AI (§6.10); a cap or line of 0 or less counts as none / the default. */
+    fun budget(): RunBudget = RunBudget(aiBudgetTokensPerRun?.takeIf { it > 0 },
+        aiConfirmTokensPerRun.takeIf { it > 0 } ?: RunBudget.DEFAULT_CONFIRM_TOKENS)
+}
 
 /**
  * Loads and saves [AppSettings]. Missing file = defaults. An unreadable file also gives defaults, sets [problem] and is

@@ -189,6 +189,26 @@ class SettingsModelTest {
         assertEquals("Add a Gemini API key in Settings", m.state.value.message)
     }
 
+    /** P13-6 (next-level §6.10): the budget per run is off by default; a cap and the confirm line are saved; 0 = none / the default. */
+    @Test
+    fun budgetPerRunIsOffByDefaultAndSaved() {
+        val m = model()
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.RunBudget(null, 300_000), AppSettings().budget())
+        m.setBudgetTokens(500_000)
+        m.setConfirmTokens(600_000)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.RunBudget(500_000, 600_000), SettingsStore(fs, "/a/settings.json").state.value.budget())
+        m.setBudgetTokens(0)
+        m.setConfirmTokens(-1)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.RunBudget(null, 300_000), SettingsStore(fs, "/a/settings.json").state.value.budget())
+        m.setBudgetTokens(100_000)
+        m.setBudgetTokens(null)
+        assertNull(SettingsStore(fs, "/a/settings.json").state.value.aiBudgetTokensPerRun)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.RunBudget(null, 300_000), AppSettings(aiBudgetTokensPerRun = -5, aiConfirmTokensPerRun = 0).budget())
+        assertEquals("300 k", tokenLabel(300_000))
+        assertEquals("1 M", tokenLabel(1_000_000))
+        assertEquals("2 M", tokenLabel(2_000_000))
+    }
+
     @Test
     fun modeAndDefaultsArePersisted() {
         val m = model()

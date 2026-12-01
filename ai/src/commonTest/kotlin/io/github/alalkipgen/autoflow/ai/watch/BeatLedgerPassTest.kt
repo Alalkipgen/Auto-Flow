@@ -63,6 +63,22 @@ class BeatLedgerPassTest {
     }
 
     @Test
+    fun aRepairThatWouldPassTheBudgetIsNotSent() = runTest {
+        // P13-6 (§6.10): before each repair the run is asked with what this window sent so far; false = no more requests.
+        val fake = FakeWatchProvider(listOf(
+            answer(beat(1, 101.0, 108.0), beat(2, 150.0, 160.0, "DIALOGUE", dialogue = "Run!")),
+            answer(beat(2, 148.0, 154.0, "DIALOGUE", dialogue = "Run!")),
+        ))
+        val asked = mutableListOf<Pair<Int, Long?>>()
+        val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(fake).run(video, window, 1.0) { n, tokens -> asked += n to tokens; false }).value
+        assertEquals(1, fake.calls.size, "the repair was not sent")
+        assertEquals(1, r.requests)
+        assertEquals(listOf(1 to r.usage?.let { (it.promptTokens ?: 0).toLong() + (it.outputTokens ?: 0) + (it.thoughtTokens ?: 0) }), asked)
+        assertEquals(listOf(101_000L), r.beats.map { it.startMs }, "the valid beat stays")
+        assertTrue(r.unresolved.getValue(2).endsWith("not asked again: the run's budget would be passed"), r.unresolved.toString())
+    }
+
+    @Test
     fun timesGivenFromTheWindowsStartAreMovedOnce() = runTest {
         val fake = FakeWatchProvider(listOf(answer(beat(1, 2.0, 9.0), beat(2, 20.0, 30.0), beat(3, 40.0, 52.0))))
         val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(fake).run(video, window, 1.0)).value

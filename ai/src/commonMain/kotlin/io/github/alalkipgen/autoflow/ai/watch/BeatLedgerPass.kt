@@ -22,6 +22,9 @@ import kotlinx.serialization.json.doubleOrNull
  * checked by [BeatRules.problem] (inside the window, 1–20 s, importance 1–5, Burmese visual, words for a DIALOGUE
  * beat); repair rounds (§6.7, at most [rounds]) ask again only the invalid beats; what is still invalid is left out and
  * reported, never guessed. An answer that gave every time from the window's start instead of the film's is moved once.
+ * Before each repair request [allow] is asked with the requests this window sent so far and the tokens they used (null
+ * when the provider reported none) — P13-6, the §6.10 budget: false = no more requests; the beats still invalid are left
+ * out, saying so.
  */
 class BeatLedgerPass(private val provider: WatchProvider, private val rounds: Int = IdRepair.MAX_ROUNDS) {
     /**
@@ -31,7 +34,8 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
      */
     class Outcome(val beats: List<Beat>, val unresolved: Map<Int, String>, val shifted: Boolean, val usage: Usage?, val requests: Int)
 
-    suspend fun run(video: RemoteFile, window: BeatWindow, fps: Double, cast: List<CastHint> = emptyList(), earlier: List<Beat> = emptyList()): AiResult<Outcome> {
+    suspend fun run(video: RemoteFile, window: BeatWindow, fps: Double, cast: List<CastHint> = emptyList(), earlier: List<Beat> = emptyList(),
+        allow: (requests: Int, tokens: Long?) -> Boolean = { _, _ -> true }): AiResult<Outcome> {
         val ref = WirePart.FileRef(video.mime, video.uri, window.startMs, window.endMs, fps)
         val known = cast.map { it.id }.toSet()
         val good = mutableMapOf<Int, Beat>()
@@ -40,7 +44,9 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
         var shift: Long? = null
         var usage: Usage? = null
         var requests = 0
+        var stopped = false
         while (requests <= rounds) {
+            if (requests > 0 && !allow(requests, usage.tokens())) { stopped = true; break }
             val note = when {
                 requests == 0 -> null
                 shape != null -> WatchLedgerPrompt.shapeNote(shape)
@@ -75,7 +81,11 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
             problems = next
             if (problems.isEmpty()) break
         }
-        val unresolved = if (shape != null) mapOf(0 to "the answer was not the asked JSON ($shape)") else problems
+        val unresolved = when {
+            shape != null -> mapOf(0 to "the answer was not the asked JSON ($shape)" + if (stopped) "; $BUDGET" else "")
+            stopped -> problems.mapValues { "${it.value}; $BUDGET" }
+            else -> problems
+        }
         val beats = good.entries.sortedBy { it.key }.map { it.value }.fold(emptyList<Beat>()) { kept, b -> if (kept.any { BeatRules.duplicate(it, b) }) kept else kept + b }
         return AiResult.Ok(Outcome(BeatRules.number(beats), unresolved, (shift ?: 0L) != 0L, usage, requests), usage)
     }
@@ -116,6 +126,11 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
     private companion object {
         const val MAX_VISUAL = 300
         const val MAX_DIALOGUE = 1_000
+        const val BUDGET = "not asked again: the run's budget would be passed"
+
+        fun Usage?.tokens(): Long? = this?.let { u ->
+            listOfNotNull(u.promptTokens, u.outputTokens, u.thoughtTokens).takeIf { it.isNotEmpty() }?.sumOf { it.toLong() }
+        }
 
         fun Usage?.plus(other: Usage?): Usage? = when {
             other == null -> this
