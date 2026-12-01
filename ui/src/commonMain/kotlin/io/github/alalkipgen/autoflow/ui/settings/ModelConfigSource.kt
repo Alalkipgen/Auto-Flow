@@ -17,6 +17,9 @@ fun interface BundledConfig {
     /** Text of another bundled `config/<name>` (e.g. `audio-check.json`, P11-2b), or null if the app does not ship it. */
     fun configJson(name: String): String? = null
 
+    /** Bytes of another bundled `config/<name>` (e.g. `denoise/rnnoise-std.rnnn`, N-11b), or null if the app does not ship it. */
+    fun configBytes(name: String): ByteArray? = null
+
     /** Bytes of a built-in font from `fonts/` ([BuiltInFonts.FILES]), or null when the app does not ship it. */
     fun bundledFont(name: String): ByteArray? = null
 }

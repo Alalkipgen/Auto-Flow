@@ -79,6 +79,8 @@ tasks.named<ProcessResources>("processResources") {
     from(rootProject.layout.projectDirectory.file("config/pronouns.json")) { into("config") }
     // config/lexicon-starter.json (P11-7): the starter pronunciations ✨ Suggest pronunciations offers first.
     from(rootProject.layout.projectDirectory.file("config/lexicon-starter.json")) { into("config") }
+    // config/denoise/ (N-11b, D-186): RNNoise's model and its BSD-3 licence, as /config/denoise/*.
+    from(rootProject.layout.projectDirectory.dir("config/denoise")) { into("config/denoise") }
     // Built-in Burmese fonts (D-49), as /config/fonts/*.ttf.
     from(decodeBuiltInFonts) { into("config/fonts") }
     from(writeBuildIdentity) { into("config") }

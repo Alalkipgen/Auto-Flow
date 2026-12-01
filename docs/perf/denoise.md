@@ -99,3 +99,8 @@ everything 1.5 LU louder.
 - Ship the model as data like `config/tools.json` (desktop resource, Android asset), copied once to the app's data
   folder and passed by path; the licence goes into the app's notices. The Android Self-test runs `arnndn` once.
 - Default `mix` 1.0 for speech; no other knob in N-11b.
+
+*As implemented (N-11b, D-187)*: Clean up sound only — the switch **Speech (RNNoise)** under Reduce noise; the render's
+Voice polish for recorded takes waits for N-11c (the render package must carry the model). The model is a desktop
+resource and an Android asset, copied once to `<app dir>/denoise/` and SHA-256-checked; the Android Self-test runs
+`arnndn` on 2 s of its test song.

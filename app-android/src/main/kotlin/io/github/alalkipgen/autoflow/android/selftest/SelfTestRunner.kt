@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import io.github.alalkipgen.autoflow.android.selftest.SelfTestState.Status
 import io.github.alalkipgen.autoflow.media.FfmpegBenchmark
 import io.github.alalkipgen.autoflow.media.FfmpegCapabilities
+import io.github.alalkipgen.autoflow.media.audio.Denoise
 import io.github.alalkipgen.autoflow.media.selftest.Engine
 import io.github.alalkipgen.autoflow.media.selftest.RenderOutcome
 import io.github.alalkipgen.autoflow.media.selftest.RenderResult
@@ -95,6 +96,7 @@ class SelfTestRunner(
                 execError ?: "ffmpeg ${caps?.version}, libass ${if (caps?.hasAss == true) "yes" else "NO"}",
             )
             if (execError == null && ffmpeg != null) {
+                cancellable { denoiseCheck(ffmpeg, caps, inputs.song) }?.let { notes += it }
                 for (r in SelfTestRenders.all(inputs)) {
                     val result = cancellable { ffmpegRender(ffmpeg, tools.findFfprobe(), r) { screenOffDuring += r.id } }
                         ?: RenderResult(r.id, r.title, Engine.FFMPEG, 0, null, null, RenderOutcome.Cancelled).also(::finishStep)
@@ -198,6 +200,23 @@ class SelfTestRunner(
             },
         )
         (o as? RenderOutcome.Ok)?.framePng?.let { SelfTestState.frame(r.id, it) }
+    }
+
+    /** N-11b (D-187): `arnndn` once with the shipped RNNoise model, on 2 s of the test song; the result as a report note. */
+    private suspend fun denoiseCheck(ffmpeg: String, caps: FfmpegCapabilities?, song: String): String {
+        val label = "Speech denoise (arnndn)"
+        fun failed(detail: String) = "Speech denoise: $detail".also { SelfTestState.step(label, Status.FAILED, detail) }
+        if (caps?.let(Denoise::available) != true) return failed("this ffmpeg has no arnndn filter")
+        val model = File(work, Denoise.MODEL)
+        if (runCatching { context.assets.open("denoise/${Denoise.MODEL}").use { i -> model.outputStream().use { i.copyTo(it) } } }.isFailure) {
+            return failed("denoise/${Denoise.MODEL} is missing from the APK")
+        }
+        val t0 = System.currentTimeMillis()
+        val r = exec(listOf(ffmpeg, "-hide_banner", "-nostdin", "-t", "2", "-i", song, "-vn", "-af", Denoise.filter(model.absolutePath), "-f", "null", "-"))
+        val ms = System.currentTimeMillis() - t0
+        if (r !is Exec.Done || r.exitCode != 0) return failed("arnndn failed: " + ((r as? Exec.Done)?.tail?.takeLast(2)?.joinToString(" / ") ?: (r as Exec.CannotStart).message))
+        SelfTestState.step(label, Status.OK, "2 s of sound in $ms ms")
+        return "Speech denoise: arnndn with ${Denoise.MODEL} ran on 2 s of sound in $ms ms"
     }
 
     private suspend fun exec(command: List<String>): Exec = ProcessRunner.run(command, work, SHORT_TIMEOUT_MS, keepOutput = true)

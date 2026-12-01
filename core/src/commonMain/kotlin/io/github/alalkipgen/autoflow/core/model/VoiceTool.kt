@@ -15,7 +15,13 @@ data class VoicePart(val id: String, val hash: String, val take: ArtifactId? = n
 /** Clean up sound (V-2): which of the three steps run; at least one is on. */
 @Serializable
 @SerialName("CleanChoice")
-data class CleanChoice(val pauses: Boolean = true, val noise: Boolean = true, val loudness: Boolean = true) {
+data class CleanChoice(
+    val pauses: Boolean = true,
+    val noise: Boolean = true,
+    val loudness: Boolean = true,
+    /** N-11b (`labs.denoise`, D-187): Reduce noise with Speech (RNNoise) instead of today's filter; only with [noise]. */
+    val speech: Boolean = false,
+) {
     val any: Boolean get() = pauses || noise || loudness
 }
 

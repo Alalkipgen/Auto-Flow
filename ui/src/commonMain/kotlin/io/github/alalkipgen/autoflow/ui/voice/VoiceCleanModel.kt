@@ -8,6 +8,7 @@ import io.github.alalkipgen.autoflow.core.model.CleanChoice
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.model.VoiceTool
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
+import io.github.alalkipgen.autoflow.media.FfmpegCapabilities
 import io.github.alalkipgen.autoflow.media.audio.CleanAudio
 import io.github.alalkipgen.autoflow.media.probe.MediaInfo
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
@@ -43,6 +44,8 @@ data class VoiceCleanUi(val dir: String? = null, val busy: UiNotice? = null, val
  * the picked audio or video is copied into `source/` of a new Voice & Audio project. Shorten long pauses · Reduce
  * noise · Even loudness; Before / After = the first `clean.previewMs`; Save m4a / wav = the whole file as a media
  * task into `exports/` (its progress, Share and Save to Music in [export]). One [CleanAudio] analysis per choice.
+ * N-11b (`labs.denoise`, D-187): [denoise] gives RNNoise's model when the flag is on; with an ffmpeg that has `arnndn`
+ * ([speechOffered]) Reduce noise can be Speech (RNNoise). Otherwise a saved Speech choice cleans with today's filter.
  */
 class VoiceCleanModel(
     private val session: ProjectSession,
@@ -59,12 +62,31 @@ class VoiceCleanModel(
     private val clock: Clock = Clock.System,
     private val offsetMs: (Long) -> Int = ::localOffsetMs,
     private val uiLanguage: () -> UiLanguage = { UiLanguage.ENGLISH },
+    /** The RNNoise model file when `labs.denoise` is on (installed on first use), else null. */
+    private val denoise: () -> String? = { null },
 ) {
     private val _state = MutableStateFlow(VoiceCleanUi())
     val state: StateFlow<VoiceCleanUi> = _state.asStateFlow()
     private var job: Job? = null
     private var analysis: Pair<String, CleanAudio.Analysis>? = null
     val previewMs: Long get() = config.clean.previewMs
+    private val _speech = MutableStateFlow(false)
+    /** Whether Speech (RNNoise) can be offered here ([checkSpeech]). */
+    val speechOffered: StateFlow<Boolean> = _speech.asStateFlow()
+    private var arnndn: Boolean? = null
+
+    /** The flag on, the model installed and this ffmpeg with `arnndn` (asked once) → [speechOffered]. */
+    fun checkSpeech(): Job? {
+        val dir = session.open?.dir ?: return null
+        return scope.launch { _speech.value = speechModel(dir) != null }
+    }
+
+    private suspend fun speechModel(dir: String): String? {
+        val model = withContext(Dispatchers.Default) { denoise() } ?: return null
+        val has = arnndn ?: ffmpeg(listOf("-hide_banner", "-filters"), dir, 15_000)?.takeIf { it.first == 0 }
+            ?.let { FfmpegCapabilities.parse("", it.second, "").hasArnndn }?.also { arnndn = it } ?: return null
+        return model.takeIf { has }
+    }
 
     /** Home → Voice & Audio → Clean up sound: pick, create, copy, probe. [onOpened] once the project is open. */
     fun start(onOpened: () -> Unit = {}): Job? {
@@ -115,27 +137,28 @@ class VoiceCleanModel(
     }
 
     /** Before / After: the first `clean.previewMs` as it is and cleaned (files in `.cache/clean/`). */
-    fun preview(): Job? = withSource { dir, source, choice ->
-        val a = analyze(dir, source, choice) ?: return@withSource
+    fun preview(): Job? = withSource { dir, source, choice, model ->
+        val a = analyze(dir, source, choice, model) ?: return@withSource
         val folder = ".cache/clean"
         fs.createDirectories(joinPath(dir, folder))
         val before = "$folder/before-${source.sizeBytes.toString(36)}.wav"
         val after = "$folder/after-${CleanAudio.fileName(source.file, choice, source.sizeBytes, "wav")}"
         val limit = config.clean.previewMs
         if (!ok(dir, CleanAudio.beforeArgs(source.file, limit, before), limit)) return@withSource
-        if (!ok(dir, CleanAudio.args(source.file, choice, kept(a, choice), a.loudness, "wav", config.tts.m4aBitrate, after, limit), limit)) return@withSource
+        if (!ok(dir, CleanAudio.args(source.file, choice, kept(a, choice), a.loudness, "wav", config.tts.m4aBitrate, after, limit, model),
+                limit)) return@withSource
         _state.value = VoiceCleanUi(dir, before = joinPath(dir, before), after = joinPath(dir, after))
     }
 
     /** Save m4a / Save wav: the whole file cleaned into `exports/` as a media task (Jobs row, Cancel). */
-    fun save(format: String): Job? = withSource { dir, source, choice ->
+    fun save(format: String): Job? = withSource { dir, source, choice, model ->
         if (!tasks.available) return@withSource say<Unit>(dir, UiNotice(UiText.RESULT_DETAIL, "detail" to "This app cannot make audio files here.")).let {}
-        val a = analyze(dir, source, choice) ?: return@withSource
+        val a = analyze(dir, source, choice, model) ?: return@withSource
         val kept = kept(a, choice)
         val ms = kept?.sumOf { (from, to) -> ((to ?: (source.durationMs / 1000.0)) - from).coerceAtLeast(0.0) }?.times(1000)?.toLong() ?: source.durationMs
         val output = "${SubtitleExport.EXPORTS_DIR}/${CleanAudio.fileName(source.file, choice, source.sizeBytes, format)}"
         val task = MediaTaskJob(CleanAudio.CLEAN_AUDIO, CleanAudio.args(source.file, choice, kept, a.loudness, format, config.tts.m4aBitrate,
-            MediaTaskJob.PART), output, ms)
+            MediaTaskJob.PART, denoiseModel = model), output, ms)
         val name = session.open?.project?.name.orEmpty()
         val run = tasks.start(task, dir, "$name · ${UiText.VA_CLEAN.en}", VOICE_SCREEN) ?: return@withSource
         export.follow(dir, run.output)
@@ -146,10 +169,10 @@ class VoiceCleanModel(
         if (choice.pauses) CleanAudio.kept(a, config.clean.pauseMs, config.clean.keepMs) else null
 
     /** The pauses and loudness of the source for [choice] (once per choice); null with a notice when ffmpeg fails. */
-    private suspend fun analyze(dir: String, source: SourceVideo, choice: CleanChoice): CleanAudio.Analysis? {
+    private suspend fun analyze(dir: String, source: SourceVideo, choice: CleanChoice, model: String?): CleanAudio.Analysis? {
         val key = "$dir|${source.file}|${source.sizeBytes}|$choice"
         analysis?.takeIf { it.first == key }?.let { return it.second }
-        val args = CleanAudio.analyzeArgs(source.file, choice, config.clean.pauseMs)
+        val args = CleanAudio.analyzeArgs(source.file, choice, config.clean.pauseMs, model)
             ?: return CleanAudio.Analysis(emptyList(), null, source.durationMs / 1000.0)
         _state.value = VoiceCleanUi(dir, busy = UiNotice(UiText.VA_LISTENING))
         val r = ffmpeg(args, dir, 120_000 + source.durationMs) ?: return say(dir, UiNotice(UiText.VA_NO_FFMPEG))
@@ -168,12 +191,16 @@ class VoiceCleanModel(
         return false
     }
 
-    private fun withSource(block: suspend (String, SourceVideo, CleanChoice) -> Unit): Job? {
+    /** [block] with the choice in use: Speech only with its model ([speechModel]), else today's Reduce noise. */
+    private fun withSource(block: suspend (String, SourceVideo, CleanChoice, String?) -> Unit): Job? {
         val open = session.open ?: return null
         val voice = open.project.voice ?: return null
         val source = voice.source ?: return null
         if (job?.isActive == true) return null
-        return launch { block(open.dir, source, voice.clean) }
+        return launch {
+            val model = if (voice.clean.noise && voice.clean.speech) speechModel(open.dir) else null
+            block(open.dir, source, if (model == null) voice.clean.copy(speech = false) else voice.clean, model)
+        }
     }
 
     private fun launch(block: suspend CoroutineScope.() -> Unit): Job = scope.launch(block = block).also { job = it }

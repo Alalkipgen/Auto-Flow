@@ -40,6 +40,7 @@ data class FeatureFlags(
         LABS_WATCH_MODE to labs.watchMode,
         LABS_MANUAL_AI to labs.manualAi,
         LABS_HIGHLIGHTS to labs.highlights,
+        LABS_DENOISE to labs.denoise,
         QUALITY_AUDIO_CHECK to quality.audioCheck,
         QUALITY_READ_BACK to quality.readBack,
         QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
@@ -72,6 +73,7 @@ data class FeatureFlags(
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
                 manualAi = v(LABS_MANUAL_AI, labs.manualAi),
                 highlights = v(LABS_HIGHLIGHTS, labs.highlights),
+                denoise = v(LABS_DENOISE, labs.denoise),
             ),
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
@@ -92,6 +94,7 @@ data class FeatureFlags(
         const val LABS_WATCH_MODE = "labs.watchMode"
         const val LABS_MANUAL_AI = "labs.manualAi"
         const val LABS_HIGHLIGHTS = "labs.highlights"
+        const val LABS_DENOISE = "labs.denoise"
         const val QUALITY_AUDIO_CHECK = "quality.audioCheck"
         const val QUALITY_READ_BACK = "quality.readBack"
         const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
@@ -158,6 +161,11 @@ data class Labs(
      * ledger (D-183). Needs [watchMode] too (no ledger without it). Off until the owner tries it.
      */
     val highlights: Boolean = false,
+    /**
+     * Phase 14 N-11b (D-187): Clean up sound → Reduce noise offers "Speech (RNNoise)" — ffmpeg's `arnndn` with the
+     * shipped model (D-186), only when the ffmpeg build has the filter. Voice recordings only. Off until the owner tries it.
+     */
+    val denoise: Boolean = false,
 )
 
 /**

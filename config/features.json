@@ -18,7 +18,8 @@
     "speakerDub": false,
     "watchMode": false,
     "manualAi": false,
-    "highlights": false
+    "highlights": false,
+    "denoise": false
   },
   "quality": {
     "audioCheck": true,

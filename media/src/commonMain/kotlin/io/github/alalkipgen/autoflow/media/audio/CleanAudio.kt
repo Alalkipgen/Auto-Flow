@@ -7,6 +7,7 @@ import io.github.alalkipgen.autoflow.core.model.CleanChoice
  * with the existing [AudioFilters]. One analysis pass over the whole input finds the pauses and measures the
  * loudness after noise reduction ([analyzeArgs] → [parseAnalysis]); then one command writes a result ([args]):
  * the first `previewMs` for Before / After, or the whole file as wav or m4a. Video input gives audio only.
+ * Speech (RNNoise, N-11b): with [CleanChoice.speech] and a model path, Reduce noise is [speechPolish] instead.
  */
 object CleanAudio {
     const val CLEAN_AUDIO = "clean-audio"
@@ -15,11 +16,11 @@ object CleanAudio {
     data class Analysis(val silences: List<AudioFilters.Silence>, val loudness: LoudnessMeasurement?, val durationSec: Double?)
 
     /** ffmpeg arguments (after the binary) of the analysis; nothing is written. Null when [choice] needs none. */
-    fun analyzeArgs(input: String, choice: CleanChoice, pauseMs: Long): List<String>? {
+    fun analyzeArgs(input: String, choice: CleanChoice, pauseMs: Long, denoiseModel: String? = null): List<String>? {
         val filters = buildList {
             if (choice.pauses) add("silencedetect=n=${AudioFilters.SILENCE_THRESHOLD_DB}dB:d=${secs(pauseMs / 1000.0)}")
             if (choice.loudness) {
-                if (choice.noise) add(AudioFilters.voicePolish())
+                if (choice.noise) add(noise(choice, denoiseModel))
                 add(AudioFilters.loudnormMeasure())
             }
         }
@@ -52,11 +53,12 @@ object CleanAudio {
         bitrate: String,
         output: String,
         limitMs: Long? = null,
+        denoiseModel: String? = null,
     ): List<String> {
         require(choice.any) { "nothing to clean" }
         val limit = limitMs?.let { it / 1000.0 }
         val chain = buildList {
-            if (choice.noise) add(AudioFilters.voicePolish())
+            if (choice.noise) add(noise(choice, denoiseModel))
             if (choice.loudness) add(loudness?.let { AudioFilters.loudnormApply(it) } ?: AudioFilters.loudnormSinglePass())
             add("aresample=48000")
         }.joinToString(",")
@@ -80,9 +82,20 @@ object CleanAudio {
         val base = source.replace('\\', '/').substringAfterLast('/').substringBeforeLast('.')
             .map { if (it.isLetterOrDigit() || it.code in 0x1000..0x109F) it else '-' }.joinToString("")
             .replace(Regex("-+"), "-").trim('-').ifEmpty { "sound" }.take(60)
-        val key = (if (choice.pauses) "p" else "") + (if (choice.noise) "n" else "") + (if (choice.loudness) "l" else "")
+        val key = (if (choice.pauses) "p" else "") + (if (choice.noise) "n" else "") + (if (choice.noise && choice.speech) "s" else "") +
+            (if (choice.loudness) "l" else "")
         return "$base-clean-$key${sizeBytes.toString(36)}.$ext"
     }
+
+    /**
+     * Speech (RNNoise): today's high-pass and compressor around [Denoise.filter] with the model at [modelPath] in place
+     * of `afftdn` (docs/perf/denoise.md: for voice recordings, not a film's sound or music).
+     */
+    fun speechPolish(modelPath: String): String =
+        "highpass=f=80,${Denoise.filter(modelPath)},acompressor=threshold=-18dB:ratio=3:attack=5:release=80:makeup=2"
+
+    private fun noise(choice: CleanChoice, model: String?): String =
+        if (choice.speech && model != null) speechPolish(model) else AudioFilters.voicePolish()
 
     private fun clip(kept: List<Pair<Double, Double?>>, limit: Double?): List<Pair<Double, Double?>> {
         if (limit == null) return kept
