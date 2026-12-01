@@ -18,6 +18,8 @@ data class FfmpegCapabilities(
     val hasXfade: Boolean get() = "xfade" in filters
     val hasLibx264: Boolean get() = "libx264" in encoders
     val hasAac: Boolean get() = "aac" in encoders
+    /** RNNoise speech denoise (N-11, D-186). */
+    val hasArnndn: Boolean get() = "arnndn" in filters
     val overlayBackend: OverlayBackend get() = if (hasAss) OverlayBackend.LIBASS else OverlayBackend.PNG_OVERLAY
 
     companion object {
