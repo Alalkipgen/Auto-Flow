@@ -112,6 +112,9 @@ jobs:
           "AUTOFLOW_FFMPEG=$bin/ffmpeg.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "AUTOFLOW_FFPROBE=$bin/ffprobe.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           & "$bin/ffmpeg.exe" -version
+      - name: ":media denoise on Windows (N-11a: arnndn in this ffmpeg build, the model path escaped on Windows)"
+        env: { AUTOFLOW_EXPECT_FFMPEG: "1" }
+        run: ./gradlew :media:desktopTest --tests "*DenoiseTest*"
       - name: ":ui tests on Windows (Myanmar font fallback, screenshots)"
         env: { AUTOFLOW_EXPECT_MYANMAR_FONT: "1", AUTOFLOW_EXPECT_FFMPEG: "1", AUTOFLOW_SCREENSHOTS_DIR: "${{ github.workspace }}/ui/build/screenshots" }
         run: ./gradlew :ui:desktopTest
@@ -276,6 +279,10 @@ jobs:
           cp -r build/ffmpeg-android/out/BUILDINFO.txt build/ffmpeg-android/out/licenses app-android/build/generated/bundled/ffmpeg/
           cat build/ffmpeg-android/out/BUILDINFO.txt
           echo "::notice title=Bundled ffmpeg::$(grep -E '^lib' build/ffmpeg-android/out/BUILDINFO.txt | tr '\n' ' ')"
+      - name: "ffmpeg for Android has arnndn (N-11a; a static check: the arm64 binary cannot run on this runner)"
+        run: |
+          grep -qa 'arnndn' build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=N-11a::the Android ffmpeg build has no arnndn filter"; exit 1; }
+          echo "::notice title=N-11a::arnndn is in the Android ffmpeg build"
       - name: Self-test media (PLAN S6) — generated, not committed
         timeout-minutes: 15
         run: |
