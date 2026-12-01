@@ -41,6 +41,7 @@ data class FeatureFlags(
         LABS_MANUAL_AI to labs.manualAi,
         LABS_HIGHLIGHTS to labs.highlights,
         LABS_DENOISE to labs.denoise,
+        LABS_OCR_SUBTITLES to labs.ocrSubtitles,
         QUALITY_AUDIO_CHECK to quality.audioCheck,
         QUALITY_READ_BACK to quality.readBack,
         QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
@@ -74,6 +75,7 @@ data class FeatureFlags(
                 manualAi = v(LABS_MANUAL_AI, labs.manualAi),
                 highlights = v(LABS_HIGHLIGHTS, labs.highlights),
                 denoise = v(LABS_DENOISE, labs.denoise),
+                ocrSubtitles = v(LABS_OCR_SUBTITLES, labs.ocrSubtitles),
             ),
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
@@ -95,6 +97,7 @@ data class FeatureFlags(
         const val LABS_MANUAL_AI = "labs.manualAi"
         const val LABS_HIGHLIGHTS = "labs.highlights"
         const val LABS_DENOISE = "labs.denoise"
+        const val LABS_OCR_SUBTITLES = "labs.ocrSubtitles"
         const val QUALITY_AUDIO_CHECK = "quality.audioCheck"
         const val QUALITY_READ_BACK = "quality.readBack"
         const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
@@ -166,6 +169,11 @@ data class Labs(
      * shipped model (D-186), only when the ffmpeg build has the filter. Voice recordings only. Off until the owner tries it.
      */
     val denoise: Boolean = false,
+    /**
+     * Phase 14 N-9b (D-190): the Subtitles source card offers "Read burned-in subtitles" — the bottom of the picture read
+     * every half second by Gemini (D-189's 2 fps, the rate that passed), deduped into a new version. Off until the owner tries it.
+     */
+    val ocrSubtitles: Boolean = false,
 )
 
 /**

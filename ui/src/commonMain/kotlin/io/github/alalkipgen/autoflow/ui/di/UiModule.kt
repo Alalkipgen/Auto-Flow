@@ -149,6 +149,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get()) }
+    // N-9b: Read burned-in subtitles (labs.ocrSubtitles) — ffmpeg cuts the sheets, the OCR provider reads them.
+    single { io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr(get(), get(), getOrNull(), getOrNull<io.github.alalkipgen.autoflow.ai.ocr.OcrProvider>()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() }, storyMemory = { storyMemoryOn() },
         speakerDub = { speakerDubOn() }, pronouns = get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob(get(), get(), getOrNull(), config = get(),

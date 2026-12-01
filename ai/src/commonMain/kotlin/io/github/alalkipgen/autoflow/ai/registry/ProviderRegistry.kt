@@ -22,11 +22,13 @@ import io.github.alalkipgen.autoflow.ai.edge.EdgeTtsProvider
 import io.github.alalkipgen.autoflow.ai.edge.KtorEdgeSocket
 import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
 import io.github.alalkipgen.autoflow.ai.fake.FakeImageProvider
+import io.github.alalkipgen.autoflow.ai.fake.FakeOcrProvider
 import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
 import io.github.alalkipgen.autoflow.ai.files.FileStore
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.files.UploadStatus
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiFiles
+import io.github.alalkipgen.autoflow.ai.gemini.GeminiOcrProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiWatchProvider
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.ai.watch.WatchProvider
@@ -216,6 +218,22 @@ class ProviderRegistry(
 
         override suspend fun ask(prompt: String, schema: JsonSchema, system: String?) =
             (if (usingFakes) fakeWatch else geminiWatch).ask(prompt, schema, system)
+    }
+
+    private val fakeOcr = FakeOcrProvider()
+    private val geminiOcr by lazy {
+        GeminiOcrProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage),
+            thinking = { model -> io.github.alalkipgen.autoflow.ai.config.WatchThinking.parse(config.watch.thinking[model]) })
+    }
+
+    /**
+     * Read burned-in subtitles (N-9b, D-190): Gemini with the Gemini key, the models and thinking levels of the bench that
+     * passed (D-189: `text.candidates`, `watch.thinking`, the service's own picture resolution) — a picture request,
+     * so Settings' text service (Chatbox AI, Manual) does not apply. Fakes offline.
+     */
+    val ocr: io.github.alalkipgen.autoflow.ai.ocr.OcrProvider = object : io.github.alalkipgen.autoflow.ai.ocr.OcrProvider {
+        override suspend fun readStrips(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?) =
+            (if (usingFakes) fakeOcr else geminiOcr).readStrips(sheet, mime, rows, ask, note)
     }
 
     /** The File API Watch Mode uploads its proxy to (Gemini; offline fakes keep the bytes in memory). */

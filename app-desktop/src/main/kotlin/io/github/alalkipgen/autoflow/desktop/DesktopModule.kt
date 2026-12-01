@@ -72,7 +72,8 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
             { koin.getOrNull<io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob>() },
             { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakJob>() },
             { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob>() },
-                { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob>() }))
+                { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob>() },
+                { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr>() }))
     }
     // D-52: exit hook; on desktop the Window's onCloseRequest handles it, so this is a no-op stub.
     single<AppExit> { AppExit { /* desktop exits via Window.onCloseRequest */ } }
