@@ -171,6 +171,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val audioChecks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.AudioChecks>() }
     val readBacks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.ReadBacks>() }
     val dubSpeakers = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakersModel>() }
+    val dubAudit = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubAuditModel>() }
     val speechLexicon = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>() }
     val lintChecks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LintChecks>() }
     val storyMemory = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.memory.StoryMemoryModel>() }
@@ -247,6 +248,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks provides audioChecks?.takeIf { features.quality.audioCheck },
             io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks?.takeIf { features.quality.readBack },
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubSpeakers provides dubSpeakers?.takeIf { features.labs.speakerDub },
+            io.github.alalkipgen.autoflow.ui.dubbing.LocalDubAudit provides dubAudit?.takeIf { features.labs.speakerDub },
             io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon?.takeIf { features.quality.numbersAsWords },
             io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks?.takeIf { features.quality.lint },
             io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory?.takeIf { features.prompts.storyMemory },

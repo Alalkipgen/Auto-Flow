@@ -113,7 +113,7 @@ class SubtitleTranslator(private val text: TextProvider) {
                 putJsonArray("suggested") { brief.memory.suggested.forEach { add(it) } }
             }
             val cast = brief.castHere
-            if (cast != null) cast(cast, brief.lines.map { it.first })
+            if (cast != null) castPart(cast, brief.lines.map { it.first })
             putJsonArray("context") { brief.context.forEach { (t, my) -> addJsonObject { put("text", t); my?.let { put("textMy", it) } } } }
             putJsonArray("lines") {
                 brief.lines.forEach { (id, t) ->
@@ -126,8 +126,8 @@ class SubtitleTranslator(private val text: TextProvider) {
             }
         }.toString()
 
-        /** P12-4: the speakers of [ids] (and their listeners), the pronoun table and the pairs among them. */
-        private fun kotlinx.serialization.json.JsonObjectBuilder.cast(cast: TranslateCast, ids: List<String>) {
+        /** P12-4: the speakers of [ids] (and their listeners), the pronoun table and the pairs among them (the auditor sends the same). */
+        internal fun kotlinx.serialization.json.JsonObjectBuilder.castPart(cast: TranslateCast, ids: List<String>) {
             val here = ids.mapNotNull { cast.lines[it] }
             val named = here.flatMap { listOfNotNull(it.speaker, it.listener) }.toSet()
             val pairs = here.filter { it.listener != null }.map { it.speaker to it.listener!! }.toSet()

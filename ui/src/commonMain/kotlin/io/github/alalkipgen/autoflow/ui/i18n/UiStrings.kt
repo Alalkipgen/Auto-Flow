@@ -1991,6 +1991,20 @@ enum class UiText(val en: String, val my: String?) {
     LEX_SUGGEST_NONE("{n} words without a suggestion: {e}", "{n} လုံး အကြံပြုချက် မရဘူး: {e}"),
     LEX_CONFIRM("Confirm", "အတည်ပြုမယ်"),
     LEX_REJECT("Reject", "ပယ်မယ်"),
+    // P12-4b ✨ Check lines (labs.speakerDub): one AI pass over the dub script — meaning, pronouns, Latin, length.
+    AUDIT_CHECK("✨ Check lines", "✨ စာကြောင်းတွေ စစ်မယ်"),
+    AUDIT_SEND("{n} lines are sent with their original and speakers, nothing else", "စာကြောင်း {n} ကြောင်းကို မူရင်းစာနဲ့ ပြောသူတွေနဲ့အတူပဲ ပို့မယ်"),
+    AUDIT_KNOWN("{n} lines were checked before and are not sent again", "{n} ကြောင်းက အရင်က စစ်ပြီးသားမို့ ထပ်မပို့ဘူး"),
+    AUDIT_INFO("AI flags lines whose meaning, pronouns, English words or length look wrong and suggests new text. Nothing changes until you apply a line.",
+        "ဆိုလိုရင်း၊ နာမ်စား၊ အင်္ဂလိပ်စာလုံး ဒါမှမဟုတ် အရှည် မှားပုံရတဲ့ စာကြောင်းတွေကို AI က ပြပြီး စာအသစ် အကြံပြုမယ်။ တစ်ကြောင်းချင်း ထည့်သုံး မနှိပ်မချင်း ဘာမှ မပြောင်းဘူး။"),
+    AUDIT_RUNNING("Checking lines… {done} / {total}", "စာကြောင်းတွေ စစ်နေတယ်… {done} / {total}"),
+    AUDIT_RESULTS("Results ({n})", "ရလဒ် ({n})"),
+    AUDIT_NONE("{n} lines checked; nothing to fix.", "{n} ကြောင်း စစ်ပြီး၊ ပြင်စရာ မရှိဘူး။"),
+    AUDIT_NOT_CHECKED("{n} lines not checked: {e}", "{n} ကြောင်း မစစ်နိုင်ဘူး: {e}"),
+    AUDIT_MEANING("Meaning differs from the original", "မူရင်းနဲ့ ဆိုလိုရင်း မတူဘူး"),
+    AUDIT_PRONOUN("Pronoun does not fit the speakers", "နာမ်စားက ပြောသူတွေနဲ့ မကိုက်ဘူး"),
+    AUDIT_LATIN("English letters left in the line", "အင်္ဂလိပ်စာလုံး ကျန်နေတယ်"),
+    AUDIT_LENGTH("Too long for the time on screen", "ပြချိန်အတွက် ရှည်လွန်းတယ်"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

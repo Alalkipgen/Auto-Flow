@@ -287,6 +287,12 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
         if (speakersOn) Box(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
             SpeakerTools(open, doc, onlySpeaker) { onlySpeaker = !onlySpeaker }
         }
+        // P12-4b: ✨ Check lines — one AI pass over the spoken lines (meaning, pronouns, Latin, length); Apply per line.
+        LocalDubAudit.current?.let { audit ->
+            if (open != null) WrapRow(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
+                DubAuditButton(audit, open, doc, all, speakersOn) { row -> all.firstOrNull { it.id == row.id }?.spoken == row.old && model.setSpoken(row.id, row.new) }
+            }
+        }
         val chosen = if (!wide) null else rows.firstOrNull { it.id == selected } ?: rows.firstOrNull()
         // 🆕-6: ↑ / ↓ move through these lines (the list has no preview item on desktop); Enter focuses the chosen line's field.
         if (wide) {
