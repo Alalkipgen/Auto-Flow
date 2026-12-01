@@ -630,3 +630,20 @@ an uploaded file is tied to the key that uploaded it and only Gemini's wire read
 service does not apply. Alternatives rejected: the ledger inside `project.json` (large, and every edit would rewrite the
 project); a gate only in the UI (AGENTS: rules live in `:core`); one request for the whole film (the 55 s windows keep
 answers checkable and a failure costs one window); deleting the upload after every window (each window would upload again).
+
+### D-175 — The Beats card: every edit is a new ledger that must be approved again; the card never leaves a script blocked (P13-3b, 2026-12-01; next-level §9)
+The Story step shows Watch Mode's beats in one `GlassCollapsible` card before the script, because the script is what the
+ledger gates. Watch the video asks first, as every paid run does (D-164): the film in parts, the size of the small copy
+that is uploaded, the token range, and that the copy is deleted after the run; the fuller budget card is P13-6. The user
+checks the beats in place — importance −/+, Edit (exact seconds like the clip editor, what is seen, what is said), Merge
+with the next, Delete — and every edit is pure `:core` (`BeatEdits`: renumbered B001… in time order; a merge refuses to
+pass 20 s and turns two types into MIXED) written as a **new** `bl` artifact with the approval taken back, so what the
+script uses is always exactly what the user approved and older ledgers stay readable. A beat that breaks a rule may be
+saved (the user may be half-way through a fix) but is marked in amber and blocks Approve (`BeatLedgers.issue`, the same
+rule as the gate). "Don't use Watch Mode" asks, then clears `recap.watch` (the artifact stays), which puts every gate
+back as before. With `labs.watchMode` off the card still shows on a project that already uses Watch Mode — without it
+such a project's script would be blocked with nothing on screen to approve or leave; Watch again is hidden then. The
+Recap screen re-reads its project after an edit and when a Watch the video job ends (it writes the ledger in the
+background). Alternatives rejected: editing the ledger in place (the approval would no longer say which beats it
+approved); a separate Beats step (one more step for a Labs feature; the card collapses once approved); keeping the
+approval across small edits (any edit can change what the script says).

@@ -1,0 +1,219 @@
+package io.github.alalkipgen.autoflow.ui.recap
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.watch.Beat
+import io.github.alalkipgen.autoflow.core.watch.BeatEdits
+import io.github.alalkipgen.autoflow.core.watch.BeatIssue
+import io.github.alalkipgen.autoflow.core.watch.BeatLedger
+import io.github.alalkipgen.autoflow.core.watch.BeatLedgers
+import io.github.alalkipgen.autoflow.core.watch.BeatType
+import io.github.alalkipgen.autoflow.core.workflow.Blocker
+import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
+import io.github.alalkipgen.autoflow.ui.components.*
+import io.github.alalkipgen.autoflow.ui.i18n.*
+import io.github.alalkipgen.autoflow.ui.icons.AfIcons
+import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
+import io.github.alalkipgen.autoflow.ui.projects.OpenProject
+import io.github.alalkipgen.autoflow.ui.quality.grouped
+import io.github.alalkipgen.autoflow.ui.settings.BackupModel
+import io.github.alalkipgen.autoflow.ui.storyboard.text
+import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+
+/**
+ * The Story step's Beats card (P13-3b, flag `labs.watchMode`): ✨ Watch the video (asks first: the windows, the upload,
+ * the cost range), the running job with its progress, Resume and Cancel, then the beats — time, type, importance −/+,
+ * what is seen and said, what blocks the approval in amber — with Edit, Merge with the next and Delete, and Approve
+ * beats. Hidden while [LocalWatchBeats] is null, and with [LocalWatchMode] off unless the project already uses Watch Mode.
+ */
+@Composable
+internal fun WatchBeatsCard(open: OpenProject?, idle: Boolean) {
+    val model = LocalWatchBeats.current ?: return
+    val dir = open?.dir ?: return
+    val recap = open.project.recap ?: return
+    val on = LocalWatchMode.current
+    if (!on && recap.watch == null) return
+    val all by model.state.collectAsState()
+    val jobs by model.jobs.collectAsState()
+    val job = model.jobOf(dir, jobs)
+    val s = all.takeIf { it.dir == dir } ?: WatchBeatsUi()
+    if (job != null) { WatchJobCard(model, job); return }
+    val watch = recap.watch
+    val ledger = remember(dir, watch?.ledger) { model.ledger(open) }
+    val gate = remember(recap, ledger) { model.gate(open, ledger) }
+    val approved = watch?.approved == true && WorkflowRules.canUseLedger(recap).allowed
+    val duration = recap.movie?.durationMs ?: 0L
+    var expanded by remember(dir, approved) { mutableStateOf(!approved) }
+    var editing by remember(dir) { mutableStateOf<String?>(null) }
+    val title = if (approved) "${tr(UiText.WATCH_BEATS)} · ${tr(UiText.APPROVED)}" else tr(UiText.WATCH_BEATS)
+    GlassCollapsible(title, expanded, { expanded = !expanded }, Modifier.testTag("watch-beats-card")) {
+        s.notice?.let {
+            GlassCallout(if (s.ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
+                if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-notice"))
+        }
+        if (watch == null) {
+            AfText(My.breakSyllables(tr(UiText.WATCH_INTRO)), Modifier.testTag("watch-intro"), size = 14.sp)
+            GlassButton(My.breakSyllables(tr(UiText.JOB_WATCH_LEDGER)), { model.ask() }, Modifier.testTag("watch-start"),
+                enabled = idle && s.confirm == null, icon = AfIcons.Regular.Spark)
+        } else {
+            val problems = remember(ledger, duration) { ledger?.let { BeatLedgers.problems(it, duration) }.orEmpty() }
+            gate.blockers.firstOrNull()?.takeIf { it == Blocker.NO_LEDGER || it == Blocker.LEDGER_OUTDATED }?.let {
+                GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
+                    textModifier = Modifier.testTag("watch-blocker"))
+            }
+            if (ledger != null) {
+                AfText(My.breakSyllables(tr(UiText.WATCH_SUMMARY, "n" to ledger.beats.size, "m" to problems.size)),
+                    Modifier.testTag("watch-summary"), size = 14.sp, bold = true)
+                if (ledger.gaps.isNotEmpty()) GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.WATCH_GAPS, "n" to ledger.gaps.size)),
+                    caption = true, colour = AutoFlowColors.Muted, textModifier = Modifier.testTag("watch-gaps"))
+                ledger.beats.forEachIndexed { i, beat -> key(beat.id, beat.startMs) {
+                    BeatRow(model, ledger, i, beat, BeatLedgers.issue(beat, duration), idle) { editing = beat.id }
+                } }
+            }
+            WrapRow {
+                if (!approved) GlassButton(My.breakSyllables(tr(UiText.WATCH_APPROVE)), { model.approve() }, Modifier.testTag("watch-approve"),
+                    kind = ButtonKind.Primary, enabled = idle && gate.allowed, icon = AfIcons.Regular.Check)
+                if (on) GlassButton(My.breakSyllables(tr(UiText.WATCH_AGAIN)), { model.ask() }, Modifier.testTag("watch-again"),
+                    enabled = idle && s.confirm == null, icon = AfIcons.Regular.Spark)
+                GlassButton(My.breakSyllables(tr(UiText.WATCH_LEAVE)), { model.askLeave() }, Modifier.testTag("watch-leave"),
+                    enabled = idle, icon = AfIcons.Regular.Close)
+            }
+        }
+    }
+    s.confirm?.let { WatchDialog(model, it, s.estimate) }
+    if (s.leaving) LeaveDialog(model)
+    editing?.let { id -> ledger?.beats?.firstOrNull { it.id == id } }?.let { beat -> BeatDialog(model, beat, idle) { editing = null } }
+}
+
+/** One beat: its line (id, time, type, importance), what is seen and said, its problem in amber, and its actions. */
+@Composable
+private fun BeatRow(model: WatchBeatsModel, ledger: BeatLedger, index: Int, beat: Beat, issue: BeatIssue?, idle: Boolean, edit: () -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("watch-beat-$index"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AfText(My.breakSyllables("${beat.id} · ${beatClock(beat.startMs)}–${beatClock(beat.endMs)} · ${tr(typeText(beat.type))} · " +
+            tr(UiText.WATCH_IMPORTANCE, "n" to beat.importance)), Modifier.testTag("watch-beat-head-$index"), size = 13.sp, bold = true)
+        if (beat.visualMy.isNotBlank()) AfText(My.breakSyllables(beat.visualMy), Modifier.testTag("watch-beat-seen-$index"), size = 14.sp)
+        if (beat.dialogue.isNotBlank()) AfText("“${beat.dialogue}”", Modifier.testTag("watch-beat-said-$index"), muted = true, size = 13.sp)
+        issue?.let {
+            GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(issueText(it))), AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-beat-issue-$index"))
+        }
+        WrapRow(spacing = 4.dp) {
+            GlassIconButton(AfIcons.Regular.Minus, tr(UiText.WATCH_LESS), { model.importance(beat.id, beat.importance - 1) },
+                Modifier.testTag("watch-beat-less-$index"), enabled = idle && beat.importance > 1)
+            GlassIconButton(AfIcons.Regular.Plus, tr(UiText.WATCH_MORE), { model.importance(beat.id, beat.importance + 1) },
+                Modifier.testTag("watch-beat-more-$index"), enabled = idle && beat.importance < 5)
+            GlassIconButton(AfIcons.Regular.Edit, tr(UiText.EDIT), edit, Modifier.testTag("watch-beat-edit-$index"), enabled = idle)
+            GlassIconButton(AfIcons.Regular.ArrowsMerge, tr(UiText.WATCH_MERGE), { model.mergeWithNext(beat.id) },
+                Modifier.testTag("watch-beat-merge-$index"), enabled = idle && BeatEdits.canMerge(ledger, beat.id))
+            GlassIconButton(AfIcons.Regular.Trash, tr(UiText.DELETE), { model.delete(beat.id) }, Modifier.testTag("watch-beat-delete-$index"),
+                enabled = idle, tone = AutoFlowColors.Failed)
+        }
+    }
+}
+
+/** The running Watch the video job: part k of n, and Resume (paused / stopped) and Cancel. */
+@Composable
+private fun WatchJobCard(model: WatchBeatsModel, job: AiJob) {
+    ToolAiJobCard(job, Modifier.testTag("watch-job"), tile = CardTile(AfIcons.Regular.Film, AutoFlowColors.Cyan)) {
+        val n = maxOf(job.initialItemCount ?: 0, job.items.size)
+        val done = n - job.items.size
+        val text = when (job.state) {
+            AiJobState.PAUSED -> tr(UiText.DUB_SPEAKERS_PAUSED, "done" to done, "n" to n) + (job.error?.let { " $it" } ?: "")
+            AiJobState.FAILED -> tr(UiText.DUB_SPEAKERS_STOPPED, "detail" to (job.error ?: ""), "done" to done, "n" to n)
+            else -> tr(UiText.WATCH_PROGRESS, "k" to minOf(done + 1, n), "n" to n)
+        }
+        if (job.state == AiJobState.FAILED) GlassCallout(AfIcons.Fill.XCircle, My.breakSyllables(text), AutoFlowColors.Failed,
+            textModifier = Modifier.testTag("watch-progress"))
+        else AfText(My.breakSyllables(text), Modifier.testTag("watch-progress"), size = 15.sp)
+        WrapRow {
+            if (job.state == AiJobState.PAUSED || job.state == AiJobState.FAILED) GlassButton(My.breakSyllables(tr(UiText.V3_RESUME_REMAINING,
+                "n" to job.items.size)), { model.resume(job) }, Modifier.testTag("watch-resume"), kind = ButtonKind.Primary, icon = AfIcons.Fill.Play)
+            GlassButton(My.breakSyllables(tr(UiText.CANCEL)), { model.cancel(job) }, Modifier.testTag("watch-cancel"), kind = ButtonKind.Danger,
+                icon = AfIcons.Regular.Close)
+        }
+    }
+}
+
+/** The confirm dialog of ✨ Watch the video: the film in parts, the upload, the cost range and that the copy is deleted. */
+@Composable
+private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, e: CostEstimate?) {
+    GlassDialog({ model.dismiss() }, AfIcons.Regular.Film, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.JOB_WATCH_LEDGER)),
+        Modifier.testTag("watch-dialog"), footer = {
+            GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { model.dismiss() }, tag = "watch-dialog-cancel"),
+                GlassDialogAction(tr(UiText.START), { model.start() }, ButtonKind.Primary, tag = "watch-dialog-start"))
+        }) {
+        GlassFact(AfIcons.Regular.FilmStrip, tr(UiText.WATCH_ASK, "d" to RecapModel.clock(c.durationMs), "n" to c.windows.size, "fps" to fps(c.fps)),
+            textModifier = Modifier.testTag("watch-parts"))
+        e?.let { GlassFact(AfIcons.Regular.Upload, tr(UiText.WATCH_UPLOAD, "size" to BackupModel.fileSize(it.uploadBytes)),
+            textModifier = Modifier.testTag("watch-upload")) }
+        GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens),
+            "n" to e.requests), textModifier = Modifier.testTag("watch-cost"))
+        GlassFact(AfIcons.Regular.Info, tr(UiText.WATCH_INFO), caption = true, colour = AutoFlowColors.Muted, textModifier = Modifier.testTag("watch-info"))
+    }
+}
+
+/** Don't use Watch Mode: what changes, then the choice. */
+@Composable
+private fun LeaveDialog(model: WatchBeatsModel) {
+    GlassDialog({ model.stay() }, AfIcons.Regular.Film, AutoFlowColors.Amber, My.breakSyllables(tr(UiText.WATCH_LEAVE)), Modifier.testTag("watch-leave-dialog"),
+        footer = {
+            GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { model.stay() }, tag = "watch-leave-cancel"),
+                GlassDialogAction(tr(UiText.WATCH_LEAVE), { model.leave() }, ButtonKind.Danger, tag = "watch-leave-confirm"))
+        }) {
+        GlassFact(AfIcons.Regular.Info, tr(UiText.WATCH_LEAVE_INFO), textModifier = Modifier.testTag("watch-leave-info"))
+    }
+}
+
+/** Edit beat [beat]: its start and end in exact seconds, what is seen and what is said. */
+@Composable
+private fun BeatDialog(model: WatchBeatsModel, beat: Beat, idle: Boolean, close: () -> Unit) {
+    var from by remember(beat) { mutableStateOf(ClipRangeInput.seconds(beat.startMs)) }
+    var to by remember(beat) { mutableStateOf(ClipRangeInput.seconds(beat.endMs)) }
+    var seen by remember(beat) { mutableStateOf(beat.visualMy) }
+    var said by remember(beat) { mutableStateOf(beat.dialogue) }
+    val a = ClipRangeInput.parse(from)
+    val b = ClipRangeInput.parse(to)
+    val valid = a != null && b != null && b > a
+    GlassDialog(close, AfIcons.Regular.Edit, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.WATCH_BEAT, "id" to beat.id)), Modifier.testTag("watch-beat-dialog"),
+        footer = {
+            GlassDialogButtons(GlassDialogAction(tr(UiText.DISCARD), close, tag = "watch-beat-discard"),
+                GlassDialogAction(tr(UiText.SAVE), { if (a != null && b != null && model.save(beat.id, a, b, seen, said)) close() }, ButtonKind.Primary,
+                    AfIcons.Regular.Check, idle && valid, "watch-beat-save"))
+        }) {
+        @Composable fun Field(label: String, value: String, change: (String) -> Unit, tag: String, lines: Int = 1, bad: Boolean = false) =
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AfText(My.breakSyllables(label), bold = true)
+                AfTextField(value, change, label, Modifier.fillMaxWidth().testTag(tag), lines = lines, mono = false, enabled = idle, glass = true, error = bad)
+            }
+        Field(tr(UiText.V3_CLIP_FROM), from, { from = it }, "watch-beat-from", bad = !valid)
+        Field(tr(UiText.V3_CLIP_TO), to, { to = it }, "watch-beat-to", bad = !valid)
+        Field(tr(UiText.WATCH_SEEN), seen, { seen = it }, "watch-beat-seen", lines = 3)
+        Field(tr(UiText.WATCH_SAID), said, { said = it }, "watch-beat-said", lines = 2)
+    }
+}
+
+/** `m:ss` with tenths when the beat does not start on a whole second. */
+internal fun beatClock(ms: Long): String = RecapModel.clock(ms) + if (ms % 1000 >= 100) ".${ms % 1000 / 100}" else ""
+
+private fun fps(v: Double): String = if (v == kotlin.math.floor(v)) v.toLong().toString() else v.toString()
+
+private fun typeText(t: BeatType): UiText = when (t) {
+    BeatType.DIALOGUE -> UiText.WATCH_TYPE_DIALOGUE
+    BeatType.VISUAL -> UiText.WATCH_TYPE_VISUAL
+    BeatType.MIXED -> UiText.WATCH_TYPE_MIXED
+}
+
+internal fun issueText(i: BeatIssue): UiText = when (i) {
+    BeatIssue.ENDS_BEFORE_START -> UiText.WATCH_ISSUE_ORDER
+    BeatIssue.OUTSIDE_FILM -> UiText.WATCH_ISSUE_OUTSIDE
+    BeatIssue.TOO_SHORT -> UiText.WATCH_ISSUE_SHORT
+    BeatIssue.TOO_LONG -> UiText.WATCH_ISSUE_LONG
+    BeatIssue.IMPORTANCE -> UiText.WATCH_ISSUE_IMPORTANCE
+    BeatIssue.NOTHING_SEEN -> UiText.WATCH_ISSUE_SEEN
+}

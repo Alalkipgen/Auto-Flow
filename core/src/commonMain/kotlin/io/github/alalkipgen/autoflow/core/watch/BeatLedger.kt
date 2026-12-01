@@ -47,24 +47,37 @@ data class RecapWatch(
     val approved: Boolean = false,
 )
 
+/** Why a beat cannot be approved ([BeatLedgers.issue]); [english] for logs and the job's notes. */
+enum class BeatIssue(val english: String) {
+    ENDS_BEFORE_START("it ends before it starts"),
+    OUTSIDE_FILM("it is outside the film"),
+    TOO_SHORT("it is shorter than 1 second"),
+    TOO_LONG("it is longer than 20 seconds"),
+    IMPORTANCE("importance must be 1 to 5"),
+    NOTHING_SEEN("what is seen is empty"),
+}
+
 /** Pure helpers for a ledger: which movie it belongs to, and whether it can be approved. */
 object BeatLedgers {
     /** The movie's identity for Watch Mode: its size and length, like the other movie caches (a movie is too large to hash, D-33). */
     fun movieKey(movie: RecapMovie): String = "${movie.sizeBytes}-${movie.durationMs}"
 
-    /** Why [beat] cannot stay in an approved ledger of a film [durationMs] long (plain English), or null. */
-    fun problem(beat: Beat, durationMs: Long): String? {
+    /** Why [beat] cannot stay in an approved ledger of a film [durationMs] long, or null (P13-3b shows it on the beat). */
+    fun issue(beat: Beat, durationMs: Long): BeatIssue? {
         val len = beat.endMs - beat.startMs
         return when {
-            len <= 0 -> "it ends before it starts"
-            beat.startMs < 0 || (durationMs > 0 && beat.endMs > durationMs) -> "it is outside the film"
-            len < BeatRules.MIN_MS -> "it is shorter than 1 second"
-            len > BeatRules.MAX_MS -> "it is longer than 20 seconds"
-            beat.importance !in 1..5 -> "importance must be 1 to 5"
-            beat.visualMy.isBlank() -> "what is seen is empty"
+            len <= 0 -> BeatIssue.ENDS_BEFORE_START
+            beat.startMs < 0 || (durationMs > 0 && beat.endMs > durationMs) -> BeatIssue.OUTSIDE_FILM
+            len < BeatRules.MIN_MS -> BeatIssue.TOO_SHORT
+            len > BeatRules.MAX_MS -> BeatIssue.TOO_LONG
+            beat.importance !in 1..5 -> BeatIssue.IMPORTANCE
+            beat.visualMy.isBlank() -> BeatIssue.NOTHING_SEEN
             else -> null
         }
     }
+
+    /** [issue] in plain English, or null. */
+    fun problem(beat: Beat, durationMs: Long): String? = issue(beat, durationMs)?.english
 
     /** Beat ids continue B001, B002… in time order. */
     fun numbered(ledger: BeatLedger): Boolean =
