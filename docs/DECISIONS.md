@@ -664,3 +664,19 @@ beats' ranges with the gaps left out and keeps `beatIds` (never written while em
 the clip matcher (P13-5) turns those into exact ranges. Alternatives rejected: one request for outline and script
 (a long film would not fit one answer and could not resume); letting the model choose what fits the length (it cannot
 count the seconds reliably); one block per beat (too many, too short blocks for a narrator).
+
+### D-177 — The clip matcher is code, not the model: one range per block for its speech, snapped to cuts, never film used twice unless a repeat (P13-5, 2026-12-01; next-level §6.9)
+The proven "visual director" pattern is enforced in `:core` (`core/watch/ClipMatcher`) rather than asked of the model,
+because only code can promise the rules: each block that names beats gets one stretch of film whose length is within
+±15 % of its speech — syllables ÷ the measured pace (the median of the story's takes, 2–8 syllables per second; 4, the
+script prompt's rate, before any take exists) — starting as near as it can to its first beat inside the beats' span and
+going past them only when the beats are shorter than the speech. Edges move to the nearest shot cut within ±0.5 s
+(the scene detection's scene edges) only while the length still holds and the range stays inside its free stretch, so
+snapping can never create an overlap. Film an earlier block shows is not shown again unless the block is marked
+`repeat`; otherwise the nearest free range of the right length near the same beats is taken, and with no room at all
+the block keeps its clips rather than breaking a rule. The block is the "sentence" unit: the generator writes one text
+per unit of beats, so a block's `beatIds` are what it names. The matcher runs after every Watch Mode script and on
+request (`matchClips`, `setBlockRepeat`); Smart Fit then fits each take as for any block. Property tests check the
+three promises over random films. Alternatives rejected: letting the model pick times (it drifts by seconds and repeats
+shots); one clip per beat (gaps and jump cuts inside one sentence); snapping past the beats' span (the beats are the
+evidence of what is on screen).

@@ -73,6 +73,10 @@ data class RecapBlock(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val beatIds: List<String> = emptyList(),
+    /** P13-5: the clip matcher may show film an earlier block already uses (D-177); never written while false. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val repeat: Boolean = false,
 ) {
     val durationMs: Long get() = clips.sumOf { it.durationMs }
 }
