@@ -49,4 +49,36 @@ the run go below, criteria unchanged.
 
 ## Run
 
-Not run yet (the run follows this PR).
+Run [46697280910](https://github.com/Alalkipgen/Auto-Flow/actions/runs/46697280910) (`live-ai.yml`, suite
+`ocr-subtitles`, primary key), 2026-12-01: 114 sheets, 114 requests, no repair, no strip left unread; **167 740**
+Gemini tokens of the 250 000 cap (prompt 141 702, output 26 038, thinking 0) — ≈ 176 600 per 10 min of video, ≈ USD
+0.11 per 10 min at the paid price on the day. Every sheet was answered by the last of the three `text.candidates`
+(the provider moves on when a model does not answer; the run does not say why the first two did not). The test took
+16 ½ min on the runner, burn and encode included. The bench's own report, both `.srt` files, every reading and two
+sheets are in [`ocr-subtitles/`](ocr-subtitles/ocr-subtitles.md) (the other 112 sheets stay in the run's artifact).
+
+| fps | subtitles | OCR cues | found | recall | precision | text CER | start error median / p90 | end error median / p90 | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | 76 | 78 | 76 | 100.0 % | 97.4 % | 0.000 | 0.25 / 0.25 s | 0.25 / 0.25 s | **pass** |
+| 1 | 76 | 77 | 76 | 100.0 % | 98.7 % | 0.000 | 0.50 / 0.50 s | 0.50 / 0.50 s | fail: median start / end error 0.50 s > 0.30 s |
+
+By criterion (unchanged):
+
+1. Recall ≥ 95 %: every subtitle was found at both rates (76 / 76) — pass.
+2. Precision ≥ 90 %: the only extra cues are the film's own text — the opening "This film is supported by the
+   Netherlands Film Fund" (both rates) and one frame of a screen at 1:19 ("ROB / K / PANIC IN TH / CIVILIAN FAC",
+   2 fps only) — 97.4 % and 98.7 %, pass.
+3. Text CER ≤ 0.05: every found subtitle was read exactly (mean CER 0.000) at both rates — pass.
+4. Timing (median ≤ 0.30 s, p90 ≤ 0.60 s): 2 fps passes (0.25 / 0.25 s both ways); 1 fps fails on the median (0.50 s).
+
+**Verdict:** 2 fps passes every criterion, 1 fps fails on timing. By the rule fixed before the run, **N-9b reads at
+2 fps** (`labs.ocrSubtitles`, off).
+
+What the numbers show (observations, not new rules):
+
+- The timing errors are almost all the same size because 73 of the 76 subtitles in `TOS-en.srt` start and end on a
+  half second. At 2 fps a cue then begins and ends exactly half a step (0.25 s) early; at 1 fps a whole-second edge is
+  0.50 s off and a half-second edge 0. Subtitles that start at any time would spread between minus and plus half a
+  step instead, so 1 fps might pass on another film — this run cannot show it, and the result stands.
+- One cue is 0.75 s early ("Come on!" at 8:13): on that sheet the model gave the text to the strip above the one it
+  was on (the picture shows it on strips 7–8, the answer put it on 6–7). It was still found and read exactly.
