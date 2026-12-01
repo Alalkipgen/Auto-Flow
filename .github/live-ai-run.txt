@@ -1,0 +1,5 @@
+# N-18a Run 2 (Q-66 (b), D-192 / D-193): the elder voice bench again with the fixed chain (half the warmth off first,
+# alimiter last) — Kore + the Edge Burmese voices, plain / elder-light / elder-strong; the criteria unchanged.
+# Run branch only; never merged (a push of this file starts live-ai.yml). Code = the N-18a fix PR (#446) head.
+suite = elder-voice
+key = primary
