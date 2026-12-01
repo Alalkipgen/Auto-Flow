@@ -2068,6 +2068,24 @@ enum class UiText(val en: String, val my: String?) {
         "✨ ဇာတ်ကွက်များကနေ ဇာတ်ညွှန်း {n} ပိုင်း ရေးပြီး။ ပြကွက် {matched} ခုကို စကားပြောနဲ့ ကိုက်အောင် ရွေးပြီး ({snapped} ခု ရိုက်ချက်ပြောင်းရာမှာ)။ ဖတ်ရှုပြင်ဆင်ပြီး ✓ အတည်ပြုပါ။"),
     WATCH_CLIPS_MATCHED("Clips matched to the narration again: {matched} ({snapped} on a shot cut).",
         "ပြကွက်များကို စကားပြောနဲ့ ပြန်ကိုက်ပြီး: {matched} ခု ({snapped} ခု ရိုက်ချက်ပြောင်းရာမှာ)။"),
+    // P13-6 (D-178): the confirm card and the budget per run (next-level §6.10; `upload_note` is Appendix A, the rest are ours).
+    UPLOAD_NOTE("A low-quality copy is uploaded to Google and deleted after the run (Google keeps it at most 48 hours).",
+        "အရည်အသွေးနိမ့် မိတ္တူကို Google ဆီ တင်ပြီး အလုပ်ပြီးရင် ဖျက်မယ် (Google က အများဆုံး ၄၈ နာရီ ထားတယ်)။"),
+    WATCH_TIME("About {m} min of waiting on Gemini", "Gemini ကို {m} မိနစ်ခန့် စောင့်ရမယ်"),
+    WATCH_BUDGET_CONFIRM("A large run: up to {hi} tokens, above your confirm line of {line} (Settings → AI). Start it only if that is fine.",
+        "အလုပ်ကြီးပါ: token {hi} အထိ ကုန်နိုင်ပြီး သင့်ရဲ့ အတည်ပြုမျဉ်း {line} (Settings → AI) ထက် ကျော်တယ်။ အဆင်ပြေမှ စပါ။"),
+    WATCH_BUDGET_OVER("Up to {hi} tokens can pass your budget of {limit} a run. The run stops before the request that would pass it and asks you.",
+        "token {hi} အထိ ဆိုရင် တစ်ကြိမ်စာ ဘတ်ဂျက် {limit} ကို ကျော်နိုင်တယ်။ ကျော်မယ့် request မပို့ခင် ရပ်ပြီး သင့်ကို မေးမယ်။"),
+    START_ANYWAY("Start anyway", "ဒီအတိုင်း စမယ်"),
+    WATCH_BUDGET_STOPPED("Stopped before part {k} of {n}: it would pass this run's budget of {limit} tokens ({used} used, up to {next} more). Nothing was sent.",
+        "အပိုင်း {k} / {n} မပို့ခင် ရပ်ထားတယ်: ဒီအလုပ်ရဲ့ ဘတ်ဂျက် token {limit} ကို ကျော်မှာမို့ပါ (သုံးပြီး {used}၊ နောက်ထပ် {next} အထိ)။ ဘာမှ မပို့ရသေးပါ။"),
+    WATCH_CONTINUE("Continue this run", "ဒီအလုပ်ကို ဆက်လုပ်မယ်"),
+    AI_BUDGET("Budget per run", "တစ်ကြိမ်စာ ဘတ်ဂျက်"),
+    AI_BUDGET_ON("Stop a run at a token budget", "token ဘတ်ဂျက်မှာ အလုပ်ကို ရပ်မယ်"),
+    AI_BUDGET_LIMIT("Budget (tokens a run)", "ဘတ်ဂျက် (တစ်ကြိမ်စာ token)"),
+    AI_CONFIRM_LINE("Ask to confirm a run above (tokens)", "ဒီထက်ကျော်တဲ့ အလုပ်ကို အတည်ပြုခိုင်းမယ် (token)"),
+    AI_BUDGET_HINT("Before each request, the high end of its estimate plus what the run has used so far is checked; a run that would pass the budget stops before sending and asks. It cannot promise single billing: if the app closes after Gemini took a request but before its answer was saved, that request is sent again and both may be billed.",
+        "request တစ်ခု မပို့ခင် အဲ့ဒီ request ရဲ့ ခန့်မှန်းချက် အမြင့်ဆုံးနဲ့ အခုထိ သုံးပြီးသားကို ပေါင်းစစ်တယ်။ ဘတ်ဂျက် ကျော်မယ်ဆိုရင် မပို့ခင် ရပ်ပြီး မေးမယ်။ တစ်ကြိမ်ပဲ ကျသင့်မယ်လို့ အာမမခံနိုင်ပါ: Gemini က request ကို လက်ခံပြီး အဖြေ မသိမ်းရခင် app ပိတ်သွားရင် အဲ့ဒီ request ကို ထပ်ပို့ပြီး နှစ်ခုလုံး ကျသင့်နိုင်တယ်။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

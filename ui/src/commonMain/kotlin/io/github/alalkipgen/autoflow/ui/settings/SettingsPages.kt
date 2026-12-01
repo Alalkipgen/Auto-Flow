@@ -134,12 +134,47 @@ internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: Corouti
             ChatboxModelCard(state, model, scope)
             ServicesCard(state, model)
         }
+        BudgetCard(state.settings, model)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AfIcon(AfIcons.Regular.Clock, Modifier.padding(top = 2.dp), tint = AutoFlowColors.Muted, size = 17.dp)
             AfText(todayCalls(state, retries = true), Modifier.weight(1f), muted = true)
         }
     }
 }
+
+/**
+ * P13-6 (next-level §6.10, D-178): the budget per run — Off by default (Q-57), or a cap in tokens; the line above which a
+ * run must be started anyway (default 300 k); and what the cap cannot promise (no exactly-once billing).
+ */
+@Composable
+private fun BudgetCard(settings: AppSettings, model: SettingsModel) {
+    val limit = settings.budget().limitTokens
+    GlassCard(Modifier.testTag("settings-budget"), gap = 12.dp) {
+        GlassCardHeader(tr(UiText.AI_BUDGET), { GlassRowTile(AfIcons.Regular.Coins, AutoFlowColors.Amber) })
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Hint(tr(UiText.AI_BUDGET_LIMIT))
+            WrapRow {
+                GlassFilterChip(tr(UiText.OFF), limit == null, { model.setBudgetTokens(null) }, Modifier.testTag("settings-budget-off"))
+                SettingsModel.BUDGET_CHOICES.sorted().forEach { t ->
+                    GlassFilterChip(tokenLabel(t), t == limit, { model.setBudgetTokens(t) }, Modifier.testTag("settings-budget-$t"))
+                }
+            }
+        }
+        GlassHairline()
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Hint(tr(UiText.AI_CONFIRM_LINE))
+            WrapRow {
+                SettingsModel.CONFIRM_CHOICES.forEach { t ->
+                    GlassFilterChip(tokenLabel(t), t == settings.budget().confirmTokens, { model.setConfirmTokens(t) }, Modifier.testTag("settings-confirm-$t"))
+                }
+            }
+        }
+        Hint(tr(UiText.AI_BUDGET_HINT), Modifier.testTag("settings-budget-hint"))
+    }
+}
+
+/** 300 000 → `300 k`, 1 000 000 → `1 M`. */
+internal fun tokenLabel(t: Long): String = if (t >= 1_000_000 && t % 1_000_000 == 0L) "${t / 1_000_000} M" else "${t / 1_000} k"
 
 @Composable
 private fun GeminiKeyCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {

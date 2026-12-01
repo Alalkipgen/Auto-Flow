@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.media.FfmpegCapabilities
 import io.github.alalkipgen.autoflow.media.FfmpegCheck
@@ -243,6 +244,12 @@ class SettingsModel(
 
     fun setUseFakes(fake: Boolean) = change { it.copy(useFakeProviders = fake) }
 
+    /** P13-6 (§6.10): the cap per run in tokens; null (or 0) = no cap. */
+    fun setBudgetTokens(tokens: Long?) = change { it.copy(aiBudgetTokensPerRun = tokens?.takeIf { t -> t > 0 }) }
+
+    /** P13-6 (§6.10): a run above this many tokens must be started anyway. */
+    fun setConfirmTokens(tokens: Long) = change { it.copy(aiConfirmTokensPerRun = tokens.takeIf { t -> t > 0 } ?: RunBudget.DEFAULT_CONFIRM_TOKENS) }
+
     fun setDefaultRatio(ratio: Ratio) = change { it.copy(defaultRatio = ratio) }
 
     fun setDefaultClipMs(ms: Long) = change { it.copy(defaultClipMs = ms) }
@@ -370,5 +377,9 @@ class SettingsModel(
 
         const val VLC_DOWNLOAD_URL = "https://www.videolan.org/vlc/"
         val CLIP_LENGTHS_MS = listOf(8_000L, 10_000L, 5_000L)
+        /** P13-6: the caps offered per run (tokens); the first is used when the cap is turned on. */
+        val BUDGET_CHOICES = listOf(500_000L, 100_000L, 250_000L, 1_000_000L, 2_000_000L)
+        /** P13-6: the confirm lines offered (tokens); 300 k is the default (Q-57). */
+        val CONFIRM_CHOICES = listOf(100_000L, 300_000L, 600_000L, 1_000_000L)
     }
 }

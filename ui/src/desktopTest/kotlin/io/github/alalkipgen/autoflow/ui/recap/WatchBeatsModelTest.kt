@@ -5,6 +5,7 @@ import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.Mode
@@ -12,6 +13,9 @@ import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.BudgetStop
+import io.github.alalkipgen.autoflow.core.recap.BudgetVerdict
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.core.recap.RecapMovie
 import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
 import io.github.alalkipgen.autoflow.core.recap.RecapScene
@@ -28,6 +32,7 @@ import io.github.alalkipgen.autoflow.core.workflow.Blocker
 import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
 import io.github.alalkipgen.autoflow.media.watch.WatchProxy
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
@@ -62,9 +67,9 @@ class WatchBeatsModelTest {
 
     private val runner = Runner()
     private val proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }
-    private fun model(gemini: Boolean = true) = WatchBeatsModel(session,
+    private fun model(gemini: Boolean = true, budget: () -> RunBudget = { RunBudget() }) = WatchBeatsModel(session,
         WatchLedgerJob(session, fs, FakeWatchProvider().takeIf { gemini }, FakeFiles(now = { System.currentTimeMillis() }), proxy = proxy),
-        runner, scope) { changes++ }
+        runner, scope, { changes++ }, budget)
 
     private fun beat(n: Int, start: Long, end: Long, visual: String = "မြင်ကွင်း $n", type: BeatType = BeatType.VISUAL) =
         Beat(BeatRules.id(n), start, end, type, visual)
@@ -190,6 +195,50 @@ class WatchBeatsModelTest {
         runner.jobs.value = listOf(AiJob("ds-1", AiJobKind.DUB_SPEAKERS, dir, listOf("p1"), AiJobState.RUNNING))
         runner.jobs.value = emptyList()
         assertEquals(1, changes, "only Watch the video jobs")
+    }
+
+    /** P13-6 (§6.10): the dialog checks the run's high end against Settings → AI; the cap goes with the job; a stop offers Continue. */
+    @Test fun theDialogChecksTheBudgetAndTheCapGoesWithTheJob() {
+        open()
+        var budget = RunBudget()
+        val m = model { budget }
+        m.ask()
+        val e = m.state.value.estimate!!
+        assertEquals(BudgetVerdict.SEND, m.state.value.verdict, "$e is under the 300 k line")
+        assertEquals(1L, m.minutes(e), "3 requests, at most 5 a minute")
+        budget = RunBudget(confirmTokens = e.highTokens - 1)
+        m.ask()
+        assertEquals(BudgetVerdict.CONFIRM, m.state.value.verdict)
+        budget = RunBudget(limitTokens = e.highTokens - 1)
+        m.ask()
+        assertEquals(BudgetVerdict.OVER, m.state.value.verdict)
+        assertEquals(e.highTokens - 1, m.state.value.budget.limitTokens)
+        assertTrue(runner.jobs.value.isEmpty(), "asking sends nothing")
+        m.start()
+        val queued = runner.jobs.value.single()
+        val folder = VideoTranscriber.jobDir(dir, queued.id)
+        assertEquals(WatchBudget(e.highTokens - 1), CoreJson.decodeFromString(WatchBudget.serializer(), fs.read(joinPath(folder, WatchLedgerJob.BUDGET)).decodeToString()),
+            "the cap at Start goes with the job")
+        assertNull(m.budgetStop(queued))
+
+        val stop = BudgetStop(40_000, 21_000, e.highTokens - 1)
+        fs.writeDurably(joinPath(folder, WatchLedgerJob.BUDGET), CoreJson.encodeToString(WatchBudget.serializer(), WatchBudget(stop.limitTokens, stop)).encodeToByteArray())
+        val paused = queued.copy(state = AiJobState.PAUSED, items = listOf("w3"))
+        assertEquals(stop, m.budgetStop(paused))
+        assertNotNull(m.continueRun(paused))
+        assertNull(m.budgetStop(paused))
+        assertEquals(WatchBudget(null, null, lifted = true),
+            CoreJson.decodeFromString(WatchBudget.serializer(), fs.read(joinPath(folder, WatchLedgerJob.BUDGET)).decodeToString()))
+        assertEquals(2, runner.jobs.value.size, "Continue resumed the job")
+    }
+
+    @Test fun noCapIsKeptWithAJobStartedWithoutOne() {
+        open()
+        val m = model()
+        m.ask(); m.start()
+        val queued = runner.jobs.value.single()
+        assertFalse(fs.exists(joinPath(VideoTranscriber.jobDir(dir, queued.id), WatchLedgerJob.BUDGET)))
+        assertNull(m.budgetStop(queued))
     }
 
     @AfterTest fun tearDown() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }

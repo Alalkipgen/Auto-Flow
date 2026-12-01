@@ -20,6 +20,7 @@ import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
 import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.Mode
@@ -27,6 +28,8 @@ import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.BudgetStop
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.core.recap.RecapMovie
 import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import io.github.alalkipgen.autoflow.core.recap.RecapV2
@@ -50,6 +53,7 @@ import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.CoroutineScope
@@ -90,8 +94,9 @@ class WatchBeatsCardTest {
         val dir = "/p/Recap.autoflow"
         val movie = RecapMovie("source/movie.mp4", 9_000, durationMs = 150_000, width = 1920, height = 1080)
         val runner = Runner()
+        var budget = RunBudget()
         val model = WatchBeatsModel(session, WatchLedgerJob(session, fs, FakeWatchProvider(), FakeFiles(now = { System.currentTimeMillis() }),
-            proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), runner, scope)
+            proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), runner, scope, budget = { budget })
 
         init {
             val p = (store.create(dir, "Recap", Mode.MOVIE_RECAP) as CoreResult.Ok).value
@@ -104,6 +109,13 @@ class WatchBeatsCardTest {
             val id = (ArtifactStore(fs, dir).put(CoreJson.encodeToString(BeatLedger.serializer(), l).encodeToByteArray(), ArtifactKind.BEAT_LEDGER, "json")
                 as CoreResult.Ok).value.id
             check(session.update(dir, session.open!!.project.id) { it.copy(recap = it.recap!!.copy(watch = RecapWatch(id, l.movieKey))) } is CoreResult.Ok)
+        }
+
+        /** Job `wl-1` stopped at its budget before its next window (P13-6). */
+        fun budgetStop(stop: BudgetStop) {
+            val folder = VideoTranscriber.jobDir(dir, "wl-1")
+            fs.createDirectories(folder)
+            fs.writeDurably(joinPath(folder, WatchLedgerJob.BUDGET), CoreJson.encodeToString(WatchBudget.serializer(), WatchBudget(stop.limitTokens, stop)).encodeToByteArray())
         }
 
         fun job(state: AiJobState, left: List<String>, error: String? = null) {
@@ -139,8 +151,10 @@ class WatchBeatsCardTest {
                     val where = "${language.code} $width/$font"
                     val mine = listOf(UiText.WATCH_BEATS, UiText.WATCH_INTRO, UiText.JOB_WATCH_LEDGER, UiText.WATCH_INFO, UiText.START, UiText.CANCEL,
                         UiText.WATCH_APPROVE, UiText.WATCH_AGAIN, UiText.WATCH_LEAVE, UiText.WATCH_ISSUE_LONG, UiText.WATCH_SEEN, UiText.WATCH_SAID,
-                        UiText.SAVE, UiText.DISCARD).map { it.text(language) } +
-                        UiText.WATCH_SUMMARY.text(language, "n" to 3, "m" to 1) + UiText.WATCH_GAPS.text(language, "n" to 1)
+                        UiText.SAVE, UiText.DISCARD, UiText.UPLOAD_NOTE, UiText.START_ANYWAY, UiText.WATCH_CONTINUE).map { it.text(language) } +
+                        UiText.WATCH_SUMMARY.text(language, "n" to 3, "m" to 1) + UiText.WATCH_GAPS.text(language, "n" to 1) +
+                        UiText.WATCH_TIME.text(language, "m" to 1) + UiText.WATCH_BUDGET_OVER.text(language, "hi" to "59,000", "limit" to "10,000") +
+                        UiText.WATCH_BUDGET_STOPPED.text(language, "k" to 3, "n" to 3, "limit" to "50,000", "used" to "40,000", "next" to "21,000")
                     fun fits(min: Int = 3) {
                         assertEquals(emptyList(), textFitProblems(width, font, minNodes = min), where)
                         assertEquals(emptyList(), textFitProblems(width, font, strict = true, minNodes = min).filter { p ->
@@ -155,11 +169,24 @@ class WatchBeatsCardTest {
                     assertTrue(text("watch-cost").isNotBlank() && "…" !in text("watch-cost"), where)
                     onNodeWithTag("watch-upload").assertExists()
                     onNodeWithTag("watch-info").assertExists()
+                    // P13-6: the time and Google's upload notice (Appendix A); under the confirm line no budget line.
+                    assertEquals(UiText.WATCH_TIME.text(language, "m" to 1), text("watch-time"), where)
+                    assertEquals(My.breakSyllables(UiText.UPLOAD_NOTE.text(language)), text("watch-upload-note"), where)
+                    onNodeWithTag("watch-budget").assertDoesNotExist()
+                    assertEquals(UiText.START.text(language), text("watch-dialog-start").replace("\u200B", ""), where)
                     onNodeWithTag("watch-start").assertIsNotEnabled()
                     fits()
                     onNodeWithTag("watch-dialog-cancel").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-dialog").assertDoesNotExist()
                     assertTrue(h.runner.jobs.value.isEmpty(), "Cancel sends nothing")
+                    // Past the budget of Settings → AI: an amber line, and Start anyway.
+                    h.budget = RunBudget(limitTokens = 10_000)
+                    onNodeWithTag("watch-start").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNodeWithTag("watch-budget").assertExists()
+                    assertEquals(UiText.START_ANYWAY.text(language), text("watch-dialog-start").replace("\u200B", ""), where)
+                    fits()
+                    onNodeWithTag("watch-dialog-cancel").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    assertTrue(h.runner.jobs.value.isEmpty())
 
                     // The job: progress, then Resume when paused.
                     h.job(AiJobState.RUNNING, listOf("w2", "w3")); waitForIdle()
@@ -168,6 +195,13 @@ class WatchBeatsCardTest {
                     h.job(AiJobState.PAUSED, listOf("w3"), "Gemini is busy."); waitForIdle()
                     onNodeWithTag("watch-resume").assertIsEnabled()
                     onNodeWithTag("watch-cancel").assertIsEnabled()
+                    fits()
+                    // P13-6: stopped at its budget — where and why in amber, and Continue this run instead of Resume.
+                    h.budgetStop(BudgetStop(40_000, 21_000, 50_000))
+                    h.job(AiJobState.PAUSED, listOf("w3"), "budget"); waitForIdle()
+                    onNodeWithTag("watch-budget-stop").assertExists()
+                    onNodeWithTag("watch-continue").assertIsEnabled()
+                    onNodeWithTag("watch-resume").assertDoesNotExist()
                     fits()
                     h.runner.jobs.value = emptyList()
 
@@ -262,7 +296,7 @@ class WatchBeatsCardTest {
             val (session, _) = TakeWaveformFixture.session(built)
             val recap = RecapModel(session, fs, TakeWaveformFixture.media(root), null, scope, thumbnailCacheDir = File(root, "cache").path)
             val model = WatchBeatsModel(session, WatchLedgerJob(session, fs, FakeWatchProvider(), FakeFiles(now = { System.currentTimeMillis() }),
-                proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), Runner(), scope) { recap.refresh() }
+                proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), Runner(), scope, changed = { recap.refresh() })
             setContent {
                 CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides model, LocalWatchMode provides true) {
                     StudioV2Shell(StudioV2Dest.PROJECTS, {}, 0, 1024f) { StudioRecapScreen(recap, RecapStep.STORY, 1024f, {}, RecapNavigation({}, {}, {})) }

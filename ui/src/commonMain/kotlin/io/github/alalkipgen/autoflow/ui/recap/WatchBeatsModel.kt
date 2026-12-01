@@ -9,6 +9,10 @@ import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.BudgetCheck
+import io.github.alalkipgen.autoflow.core.recap.BudgetStop
+import io.github.alalkipgen.autoflow.core.recap.BudgetVerdict
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.core.watch.BeatEdits
 import io.github.alalkipgen.autoflow.core.watch.BeatLedger
 import io.github.alalkipgen.autoflow.core.watch.RecapWatch
@@ -26,9 +30,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** The Beats card's state of project [dir]: the confirm dialog ([confirm] + its cost range), the last notice, Leave asked. */
+/**
+ * The Beats card's state of project [dir]: the confirm dialog ([confirm] + its cost range, and the [budget] of Settings →
+ * AI with its [verdict] on that range, P13-6), the last notice, Leave asked.
+ */
 data class WatchBeatsUi(val dir: String? = null, val confirm: WatchLedgerRequest? = null, val estimate: CostEstimate? = null,
-    val notice: UiNotice? = null, val ok: Boolean = false, val leaving: Boolean = false)
+    val notice: UiNotice? = null, val ok: Boolean = false, val leaving: Boolean = false, val budget: RunBudget = RunBudget(),
+    val verdict: BudgetVerdict = BudgetVerdict.SEND)
 
 /**
  * The Story step's Beats card (P13-3b, flag `labs.watchMode`, next-level §6.9 / §9, D-175): ✨ Watch the video asks first
@@ -37,6 +45,10 @@ data class WatchBeatsUi(val dir: String? = null, val confirm: WatchLedgerRequest
  * Every edit is a new `bl` artifact and takes the approval back, so no script, voice or render runs on beats the user
  * has not approved ([WorkflowRules.canUseLedger]). [changed] re-reads the Recap screen after the project changed here or
  * a Watch the video job ended (it writes the ledger in the background).
+ *
+ * P13-6 (§6.10, D-178): the dialog also gives the time and Google's upload notice, and checks the run's high end against
+ * [budget] (Settings → AI): above the confirm line it must be started anyway; past the cap it says the run stops before
+ * the request that would pass it. The cap goes with the job; a job stopped there offers Continue this run ([continueRun]).
  */
 class WatchBeatsModel(
     private val session: ProjectSession,
@@ -44,6 +56,7 @@ class WatchBeatsModel(
     private val runner: AiJobRunner?,
     private val scope: CoroutineScope,
     private val changed: () -> Unit = {},
+    private val budget: () -> RunBudget = { RunBudget() },
 ) {
     private val _state = MutableStateFlow(WatchBeatsUi())
     val state: StateFlow<WatchBeatsUi> = _state.asStateFlow()
@@ -86,9 +99,14 @@ class WatchBeatsModel(
             else -> return say(open.dir, UiNotice(UiText.BLOCKER_NO_MOVIE))
         }
         val request = t.plan(open.dir) ?: return say(open.dir, UiNotice(UiText.BLOCKER_NO_MOVIE))
-        _state.value = WatchBeatsUi(open.dir, confirm = request, estimate = t.estimate(request))
+        val estimate = t.estimate(request)
+        val b = budget()
+        _state.value = WatchBeatsUi(open.dir, confirm = request, estimate = estimate, budget = b, verdict = BudgetCheck.start(estimate.highTokens, b))
         return null
     }
+
+    /** About how long the run waits on Gemini, in whole minutes (one request per window, at most [WatchLedgerJob.RPM] a minute). */
+    fun minutes(e: CostEstimate): Long = (maxOf(e.seconds, e.requests * 60L / WatchLedgerJob.RPM) + 59) / 60
 
     fun dismiss() { _state.value = WatchBeatsUi(_state.value.dir) }
 
@@ -99,7 +117,17 @@ class WatchBeatsModel(
         val t = job ?: return null
         val r = runner ?: return null
         _state.value = WatchBeatsUi(dir)
-        return scope.launch { follow(r, dir, t.enqueue(r, dir, c)) }
+        return scope.launch { follow(r, dir, t.enqueue(r, dir, c, s.budget.limitTokens)) }
+    }
+
+    /** Where [job] stopped at its budget (nothing was sent), or null. */
+    fun budgetStop(job: AiJob): BudgetStop? = this.job?.budgetStop(job.project, job.id)
+
+    /** Continue this run: the user lets [job] pass its budget, then Resume sends the windows not saved. */
+    fun continueRun(job: AiJob): Job? {
+        val t = this.job ?: return null
+        if (!t.continuePastBudget(job.project, job.id)) return null
+        return resume(job)
     }
 
     /** Sends only the windows not saved yet. */

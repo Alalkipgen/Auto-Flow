@@ -14,6 +14,7 @@ import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.AiJobStore
+import io.github.alalkipgen.autoflow.core.recap.BudgetStop
 import io.github.alalkipgen.autoflow.core.recap.RecapMovie
 import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
 import io.github.alalkipgen.autoflow.core.recap.RecapScene
@@ -183,6 +184,49 @@ class WatchLedgerJobTest {
         assertNotNull(recap().watch?.ledger)
         assertNotNull(again.result(dir, id))
         scope2.cancel()
+    }
+
+    /** P13-6 (§6.10): before each window the usage so far plus its high end is checked; the one that would pass is not sent. */
+    @Test fun aWindowThatWouldPassTheBudgetIsNotSentUntilTheUserContinues() = runTest {
+        setUp()
+        val (scope, r) = runner()
+        val plan = job.plan(dir)!!
+        val high3 = job.requestHigh(plan, plan.windows[2])
+        val cap = 2 * 5_600L + high3 - 1
+        val id = job.enqueue(r, dir, plan, budget = cap)
+        advanceUntilIdle()
+        assertEquals(AiJobState.PAUSED, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(listOf("w3"), jobs.load(id)!!.items)
+        assertEquals(2, asked.size, "the window that would pass the cap was not sent")
+        assertEquals(BudgetStop(2 * 5_600L, high3, cap), job.budgetStop(dir, id), "the real usage of w1 and w2 + the high end of w3")
+        assertNull(recap().watch)
+
+        r.enqueue(jobs.load(id)!!)
+        advanceUntilIdle()
+        assertEquals(AiJobState.PAUSED, jobs.load(id)!!.state, "Resume alone stops again before sending")
+        assertEquals(2, asked.size)
+
+        assertTrue(job.continuePastBudget(dir, id))
+        assertNull(job.budgetStop(dir, id))
+        r.enqueue(jobs.load(id)!!)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(3, asked.size)
+        assertNotNull(recap().watch?.ledger)
+        assertFalse(job.continuePastBudget(dir, "wl-none"), "no such job")
+        scope.cancel()
+    }
+
+    @Test fun aCapThatHoldsTheWholeRunNeverStopsIt() = runTest {
+        setUp()
+        val (scope, r) = runner()
+        val plan = job.plan(dir)!!
+        val id = job.enqueue(r, dir, plan, budget = 2 * 5_600L + job.requestHigh(plan, plan.windows[2]))
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(3, asked.size)
+        assertNull(job.budgetStop(dir, id))
+        scope.cancel()
     }
 
     @Test fun aNewMovieWhileTheJobWaitsStopsIt() = runTest {

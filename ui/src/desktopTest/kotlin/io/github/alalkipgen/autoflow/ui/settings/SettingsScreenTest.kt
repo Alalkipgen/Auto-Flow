@@ -246,6 +246,23 @@ class SettingsScreenTest {
         assertEquals(listOf(SettingsModel.VLC_DOWNLOAD_URL), opened)
     }
 
+    /** P13-6 (next-level §6.10): Settings → AI — the budget per run (Off by default), the confirm line, and its limit. */
+    @Test
+    fun budgetPerRunChipsSaveTheCapAndTheConfirmLine() = runComposeUiTest {
+        setContent { SettingsScreen(model) }
+        open("gemini")
+        onNodeWithTag("settings-budget-off").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("settings-budget-500000").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("settings-confirm-600000").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("settings-budget-hint").performScrollTo().assertIsDisplayed()
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.RunBudget(500_000, 600_000), settings.state.value.budget())
+        onNodeWithTag("settings-budget-off").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(null, settings.state.value.aiBudgetTokensPerRun)
+    }
+
     @Test
     fun bundledFfmpegHidesThePathsAndVlc() = runComposeUiTest {
         val apk = FakeTools(ffmpeg = "/data/app/lib/libffmpeg.so", bundled = true)

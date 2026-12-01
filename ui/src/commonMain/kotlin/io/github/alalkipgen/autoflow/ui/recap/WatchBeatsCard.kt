@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.BudgetVerdict
 import io.github.alalkipgen.autoflow.core.watch.Beat
 import io.github.alalkipgen.autoflow.core.watch.BeatEdits
 import io.github.alalkipgen.autoflow.core.watch.BeatIssue
@@ -87,7 +88,7 @@ internal fun WatchBeatsCard(open: OpenProject?, idle: Boolean) {
             }
         }
     }
-    s.confirm?.let { WatchDialog(model, it, s.estimate) }
+    s.confirm?.let { WatchDialog(model, it, s) }
     if (s.leaving) LeaveDialog(model)
     editing?.let { id -> ledger?.beats?.firstOrNull { it.id == id } }?.let { beat -> BeatDialog(model, beat, idle) { editing = null } }
 }
@@ -117,22 +118,33 @@ private fun BeatRow(model: WatchBeatsModel, ledger: BeatLedger, index: Int, beat
     }
 }
 
-/** The running Watch the video job: part k of n, and Resume (paused / stopped) and Cancel. */
+/**
+ * The running Watch the video job: part k of n, and Resume (paused / stopped) and Cancel. Stopped at its budget (P13-6):
+ * where and why in amber (nothing was sent), and Continue this run instead of Resume.
+ */
 @Composable
 private fun WatchJobCard(model: WatchBeatsModel, job: AiJob) {
     ToolAiJobCard(job, Modifier.testTag("watch-job"), tile = CardTile(AfIcons.Regular.Film, AutoFlowColors.Cyan)) {
         val n = maxOf(job.initialItemCount ?: 0, job.items.size)
         val done = n - job.items.size
-        val text = when (job.state) {
-            AiJobState.PAUSED -> tr(UiText.DUB_SPEAKERS_PAUSED, "done" to done, "n" to n) + (job.error?.let { " $it" } ?: "")
-            AiJobState.FAILED -> tr(UiText.DUB_SPEAKERS_STOPPED, "detail" to (job.error ?: ""), "done" to done, "n" to n)
+        val stop = remember(job.id, job.state, job.items, job.error) { if (job.state == AiJobState.PAUSED) model.budgetStop(job) else null }
+        val text = when {
+            stop != null -> tr(UiText.WATCH_BUDGET_STOPPED, "k" to minOf(done + 1, n), "n" to n, "limit" to grouped(stop.limitTokens),
+                "used" to grouped(stop.usedTokens), "next" to grouped(stop.nextTokens))
+            job.state == AiJobState.PAUSED -> tr(UiText.DUB_SPEAKERS_PAUSED, "done" to done, "n" to n) + (job.error?.let { " $it" } ?: "")
+            job.state == AiJobState.FAILED -> tr(UiText.DUB_SPEAKERS_STOPPED, "detail" to (job.error ?: ""), "done" to done, "n" to n)
             else -> tr(UiText.WATCH_PROGRESS, "k" to minOf(done + 1, n), "n" to n)
         }
-        if (job.state == AiJobState.FAILED) GlassCallout(AfIcons.Fill.XCircle, My.breakSyllables(text), AutoFlowColors.Failed,
-            textModifier = Modifier.testTag("watch-progress"))
-        else AfText(My.breakSyllables(text), Modifier.testTag("watch-progress"), size = 15.sp)
+        when {
+            stop != null -> GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(text), AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-budget-stop"))
+            job.state == AiJobState.FAILED -> GlassCallout(AfIcons.Fill.XCircle, My.breakSyllables(text), AutoFlowColors.Failed,
+                textModifier = Modifier.testTag("watch-progress"))
+            else -> AfText(My.breakSyllables(text), Modifier.testTag("watch-progress"), size = 15.sp)
+        }
         WrapRow {
-            if (job.state == AiJobState.PAUSED || job.state == AiJobState.FAILED) GlassButton(My.breakSyllables(tr(UiText.V3_RESUME_REMAINING,
+            if (stop != null) GlassButton(My.breakSyllables(tr(UiText.WATCH_CONTINUE)), { model.continueRun(job) }, Modifier.testTag("watch-continue"),
+                kind = ButtonKind.Primary, icon = AfIcons.Fill.Play)
+            else if (job.state == AiJobState.PAUSED || job.state == AiJobState.FAILED) GlassButton(My.breakSyllables(tr(UiText.V3_RESUME_REMAINING,
                 "n" to job.items.size)), { model.resume(job) }, Modifier.testTag("watch-resume"), kind = ButtonKind.Primary, icon = AfIcons.Fill.Play)
             GlassButton(My.breakSyllables(tr(UiText.CANCEL)), { model.cancel(job) }, Modifier.testTag("watch-cancel"), kind = ButtonKind.Danger,
                 icon = AfIcons.Regular.Close)
@@ -140,20 +152,35 @@ private fun WatchJobCard(model: WatchBeatsModel, job: AiJob) {
     }
 }
 
-/** The confirm dialog of ✨ Watch the video: the film in parts, the upload, the cost range and that the copy is deleted. */
+/**
+ * The confirm card of ✨ Watch the video (P13-6, §6.10): the film in parts, the upload's size, the token range and
+ * requests, the time, Google's upload notice (Appendix A) and what waits for the approval; above the confirm line or
+ * past the budget of Settings → AI an amber line says so and Start becomes Start anyway.
+ */
 @Composable
-private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, e: CostEstimate?) {
+private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchBeatsUi) {
+    val e: CostEstimate? = s.estimate
+    val asked = s.verdict != BudgetVerdict.SEND
     GlassDialog({ model.dismiss() }, AfIcons.Regular.Film, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.JOB_WATCH_LEDGER)),
         Modifier.testTag("watch-dialog"), footer = {
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { model.dismiss() }, tag = "watch-dialog-cancel"),
-                GlassDialogAction(tr(UiText.START), { model.start() }, ButtonKind.Primary, tag = "watch-dialog-start"))
+                GlassDialogAction(tr(if (asked) UiText.START_ANYWAY else UiText.START), { model.start() }, ButtonKind.Primary, tag = "watch-dialog-start"))
         }) {
+        if (e != null) when (s.verdict) {
+            BudgetVerdict.SEND -> Unit
+            BudgetVerdict.CONFIRM -> GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.WATCH_BUDGET_CONFIRM, "hi" to grouped(e.highTokens),
+                "line" to grouped(s.budget.confirmTokens))), AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-budget"))
+            BudgetVerdict.OVER -> GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.WATCH_BUDGET_OVER, "hi" to grouped(e.highTokens),
+                "limit" to grouped(s.budget.limitTokens ?: 0))), AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-budget"))
+        }
         GlassFact(AfIcons.Regular.FilmStrip, tr(UiText.WATCH_ASK, "d" to RecapModel.clock(c.durationMs), "n" to c.windows.size, "fps" to fps(c.fps)),
             textModifier = Modifier.testTag("watch-parts"))
         e?.let { GlassFact(AfIcons.Regular.Upload, tr(UiText.WATCH_UPLOAD, "size" to BackupModel.fileSize(it.uploadBytes)),
             textModifier = Modifier.testTag("watch-upload")) }
         GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens),
             "n" to e.requests), textModifier = Modifier.testTag("watch-cost"))
+        e?.let { GlassFact(AfIcons.Regular.Clock, tr(UiText.WATCH_TIME, "m" to model.minutes(it)), textModifier = Modifier.testTag("watch-time")) }
+        GlassFact(AfIcons.Regular.Shield, My.breakSyllables(tr(UiText.UPLOAD_NOTE)), textModifier = Modifier.testTag("watch-upload-note"))
         GlassFact(AfIcons.Regular.Info, tr(UiText.WATCH_INFO), caption = true, colour = AutoFlowColors.Muted, textModifier = Modifier.testTag("watch-info"))
     }
 }
