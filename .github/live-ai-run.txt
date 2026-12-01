@@ -1,0 +1,5 @@
+# P13-0b T5 (D-180): the one live two-arm watch bench — Arm A 1 fps, Arm B 0.5 fps, all three levers on.
+# Run branch only; never merged (a push of this file starts live-ai.yml).
+# Second start: the first (46642058334) stopped at the film download (blender.org 403) before any Gemini request; #426.
+suite = watch-bench
+key = primary
