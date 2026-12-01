@@ -911,14 +911,17 @@ class RecapModel(
                 if (stale()) return@launch
                 when (r) {
                     is AiResult.Ok -> {
-                        val blocks = WatchScript.blocks(units, r.value)
+                        // P13-5 (D-177): one film range per block for its speech, from its beats, never film used twice.
+                        val m = WatchScript.match(WatchScript.blocks(units, r.value), ledger.beats, WatchScript.cuts(recap.scenes),
+                            recap.movie?.durationMs ?: 0L, WatchScript.pace(currentStory(), recap.takes))
+                        val blocks = m.blocks
                         val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
                             saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
                                 prompts = v2?.let { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION }))
                         } }
                         terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)
-                        doneNotice(if (saved) UiNotice(UiText.SCRIPT_WRITTEN, "n" to blocks.size) else null, ok = saved)
+                        doneNotice(if (saved) UiNotice(UiText.WATCH_SCRIPT_WRITTEN, "n" to blocks.size, "matched" to m.matched, "snapped" to m.snapped) else null, ok = saved)
                     }
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
                     is AiResult.Failed -> {
@@ -936,6 +939,34 @@ class RecapModel(
                 }
             }
         }.also { scriptJob = it }
+    }
+
+    /**
+     * P13-5 (D-177): matches every block that names beats to the film again — after its text changed, or with the pace
+     * measured from the takes — through [io.github.alalkipgen.autoflow.core.watch.ClipMatcher]. A new story, not approved.
+     */
+    fun matchClips(): Boolean {
+        if (_state.value.busy) return false
+        val recap = recap() ?: return false
+        val story = currentStory() ?: return false
+        if (story.blocks.none { it.beatIds.isNotEmpty() }) return false
+        val ledger = recap.watch?.ledger?.let { (session.readJson(it, io.github.alalkipgen.autoflow.core.watch.BeatLedger.serializer()) as? CoreResult.Ok)?.value }
+            ?: run { sayNotice(io.github.alalkipgen.autoflow.core.workflow.Blocker.NO_LEDGER.notice()); return false }
+        val m = WatchScript.match(story.blocks, ledger.beats, WatchScript.cuts(recap.scenes), recap.movie?.durationMs ?: 0L, WatchScript.pace(story, recap.takes))
+        if (m.blocks == story.blocks) { sayNotice(UiNotice(UiText.WATCH_CLIPS_MATCHED, "matched" to m.matched, "snapped" to m.snapped)); return true }
+        val saved = saveStory(story.copy(blocks = m.blocks))
+        if (saved) sayNotice(UiNotice(UiText.WATCH_CLIPS_MATCHED, "matched" to m.matched, "snapped" to m.snapped))
+        return saved
+    }
+
+    /** P13-5: block [index] may show film an earlier block already shows (an explicit repeat); then the clips are matched again. */
+    fun setBlockRepeat(index: Int, repeat: Boolean): Boolean {
+        if (_state.value.busy) return false
+        val story = currentStory() ?: return false
+        val block = story.blocks.getOrNull(index) ?: return false
+        if (block.repeat == repeat) return true
+        if (!saveStory(story.copy(blocks = story.blocks.mapIndexed { i, b -> if (i == index) b.copy(repeat = repeat) else b }))) return false
+        return matchClips()
     }
 
     /** Stops ✨ Write script; nothing changes. */

@@ -59,13 +59,15 @@ class WatchScriptTest {
         val asked = mutableListOf<List<Int>>()
         val prompts = mutableListOf<String>()
         var hold: Int? = null
+        /** Appended to every text: Burmese syllables, so the clip matcher has a speech length to match. */
+        var tail: String = ""
         val held = CompletableDeferred<Unit>()
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
             if (system == StoryOutlinePrompt.SYSTEM) { outlines += prompt; return AiResult.Ok(Json.parseToJsonElement(outline)) }
             val scenes = Regex("""(?m)^scene (\d+):""").findAll(prompt).map { it.groupValues[1].toInt() }.toList()
             asked += scenes; prompts += prompt
             if (asked.size == hold) { held.complete(Unit); awaitCancellation() }
-            return AiResult.Ok(Json.parseToJsonElement("""{"segments":[${scenes.joinToString(",") { """{"scene":$it,"textMy":"t$it"}""" }}]}"""))
+            return AiResult.Ok(Json.parseToJsonElement("""{"segments":[${scenes.joinToString(",") { """{"scene":$it,"textMy":"t$it$tail"}""" }}]}"""))
         }
     }
 
@@ -90,6 +92,7 @@ class WatchScriptTest {
     @Test fun theScriptIsPlannedFromTheApprovedBeatsAndEveryBlockKeepsItsBeats() = runTest {
         open(listOf(beat(1, 0, 5_000), beat(2, 6_000, 10_000, dialogue = "Run!"), beat(3, 40_000, 50_000), beat(4, 100_000, 110_000, 5)))
         val gemini = Gemini("""{"title":"Steel","summaryMy":"စက်ရုပ်တွေ ရန်ဖြစ်တယ်","anchors":[{"beat":"B004","note":"အဆုံး"}],"skip":["B003"]}""")
+        gemini.tail = "ကာ".repeat(23) // 24 syllables = 6 s at 4 per second
         val m = model(gemini, this)
         assertTrue(RecapRulesV2.canGenerateScript(recap, "", "").allowed)
         m.writeScript()!!.join()
@@ -104,9 +107,12 @@ class WatchScriptTest {
         assertTrue("scene 2: 0:01:40-0:01:50 (10 s, about 40 syllables) — seen: မြင်ကွင်း 4 — must tell: အဆုံး\n" in prompt)
 
         val story = assertNotNull(m.state.value.story)
-        assertEquals(listOf(listOf(RecapClip(0, 5_000), RecapClip(6_000, 10_000)), listOf(RecapClip(100_000, 110_000))), story.blocks.map { it.clips })
+        // P13-5: one range per block for its 6 s of speech, from its first beat.
+        assertEquals(listOf(listOf(RecapClip(0, 6_000)), listOf(RecapClip(100_000, 106_000))), story.blocks.map { it.clips })
         assertEquals(listOf(listOf("B001", "B002"), listOf("B004")), story.blocks.map { it.beatIds })
-        assertEquals(listOf("t1", "t2"), story.blocks.map { it.textMy })
+        assertEquals(listOf("t1", "t2"), story.blocks.map { it.textMy.take(2) })
+        assertEquals("✨ Script written from the beats: 2 segments; 2 clips matched to the narration (0 on a shot cut). Read and fix them, then ✓ Approve.",
+            m.state.value.message)
         assertTrue(RecapRulesV2.isCurrent(recap, story))
         assertFalse(recap.storyApproved)
         assertTrue("\"beatIds\"" in CoreJson.encodeToString(RecapBlock.serializer(), story.blocks[0]))
@@ -162,5 +168,36 @@ class WatchScriptTest {
         m.writeScript()!!.join()
         assertEquals("No beats are left to tell: the outline skipped them all. Write the script again or edit the beats.", m.state.value.message)
         assertEquals(before, m.state.value.story, "the story is not replaced")
+    }
+
+    @Test fun blocksGetOneRangeForTheirSpeechSnappedToCutsNeverTwiceUnlessARepeat() = runTest {
+        // Two units over the same film (B002 starts inside B001), 12 s of speech each; the scenes' edges are the cuts.
+        open(listOf(beat(1, 0, 12_000), beat(2, 10_000, 25_000)))
+        session.open!!.let { o -> current.set(o.copy(project = o.project.copy(recap = o.project.recap!!.copy(
+            scenes = listOf(io.github.alalkipgen.autoflow.core.recap.RecapScene(0, 12_300), io.github.alalkipgen.autoflow.core.recap.RecapScene(12_300, 30_000)))))) }
+        val gemini = Gemini("""{"title":"T","summaryMy":"ဇာတ်လမ်း","anchors":[],"skip":[]}""").apply { tail = "ကာ".repeat(47) }
+        val m = model(gemini, this)
+        m.writeScript()!!.join()
+        fun clips() = m.state.value.story!!.blocks.map { it.clips.single().let { c -> c.inMs to c.outMs } }
+        // Block 1: 0–12 s from the cut at 0 (the cut at 12.3 s lies past its beats); block 2 would start at 10 s, inside
+        // block 1: the next free film, moved onto the cut at 12.3 s.
+        assertEquals(listOf(0L to 12_000L, 12_300L to 24_300L), clips())
+        assertTrue("(2 on a shot cut)" in m.state.value.message!!)
+
+        // An explicit repeat may show block 1's film again.
+        assertTrue(m.setBlockRepeat(1, true))
+        assertEquals(listOf(0L to 12_000L, 10_000L to 22_000L), clips())
+        assertTrue(m.state.value.story!!.blocks[1].repeat)
+        assertFalse(recap.storyApproved)
+
+        // Takes measure the pace: 48 syllables in 8 s = 6 per second, so 8 s of film each.
+        val ids = m.state.value.story!!.blocks.map { it.id }
+        session.open!!.let { o -> current.set(o.copy(project = o.project.copy(recap = o.project.recap!!.copy(takes = ids.map { id ->
+            io.github.alalkipgen.autoflow.core.recap.BlockTake(id, io.github.alalkipgen.autoflow.core.model.ArtifactId("au_aaaaaaaaaaaa"),
+                io.github.alalkipgen.autoflow.core.recap.TakeSource.TTS, durationMs = 8_000, spokenHash = "x")
+        })))) }
+        assertTrue(m.matchClips())
+        assertEquals(listOf(0L to 8_000L, 10_000L to 18_000L), clips())
+        assertEquals("Clips matched to the narration again: 2 (1 on a shot cut).", m.state.value.message)
     }
 }

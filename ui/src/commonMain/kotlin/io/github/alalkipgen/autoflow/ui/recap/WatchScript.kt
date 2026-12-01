@@ -68,7 +68,42 @@ internal object WatchScript {
         }
     }
 
-    /** One block per unit: the beats' ranges as clips (the matcher, P13-5, refines them) and the beats it tells. */
+    /**
+     * P13-5 (D-177): every block that names beats gets the one film range [ClipMatcher] chose for its speech; a block the
+     * matcher finds no room for (or without beats) keeps its clips. [cuts] = the scene detection's cuts.
+     */
+    fun match(blocks: List<RecapBlock>, beats: List<io.github.alalkipgen.autoflow.core.watch.Beat>, cuts: List<Long>, durationMs: Long,
+        pace: Double): Matched {
+        val inputs = blocks.filter { it.beatIds.isNotEmpty() }.map {
+            io.github.alalkipgen.autoflow.core.watch.MatchInput(it.id, it.beatIds, io.github.alalkipgen.autoflow.core.audio.AudioCheck.syllables(it.speakMy ?: it.textMy), it.repeat)
+        }
+        val matches = io.github.alalkipgen.autoflow.core.watch.ClipMatcher.match(inputs, beats, cuts, durationMs, pace).associateBy { it.blockId }
+        val out = blocks.map { b ->
+            val m = matches[b.id]
+            val a = m?.inMs
+            val z = m?.outMs
+            if (a != null && z != null) b.copy(clips = listOf(RecapClip(a, z))) else b
+        }
+        return Matched(out, matches.values.count { it.matched },
+            matches.values.count { io.github.alalkipgen.autoflow.core.watch.MatchNote.SNAPPED in it.notes }, matches.size)
+    }
+
+    /** The blocks after [match], how many got a range, how many of those touch a shot cut, and how many named beats. */
+    data class Matched(val blocks: List<RecapBlock>, val matched: Int, val snapped: Int, val asked: Int)
+
+    /** Shot cuts from the recap's scene detection (every scene's edges inside the film). */
+    fun cuts(scenes: List<io.github.alalkipgen.autoflow.core.recap.RecapScene>): List<Long> =
+        scenes.flatMap { listOf(it.startMs, it.endMs) }.distinct().sorted()
+
+    /** The measured pace: syllables ÷ take length over the takes of [story]'s blocks (D-177); the default without any. */
+    fun pace(story: io.github.alalkipgen.autoflow.core.recap.RecapStory?, takes: List<io.github.alalkipgen.autoflow.core.recap.BlockTake>): Double {
+        val byId = story?.blocks.orEmpty().associateBy { it.id }
+        return io.github.alalkipgen.autoflow.core.watch.ClipMatcher.pace(takes.mapNotNull { t ->
+            byId[t.block]?.let { b -> io.github.alalkipgen.autoflow.core.audio.AudioCheck.syllables(b.speakMy ?: b.textMy) to t.durationMs }
+        })
+    }
+
+    /** One block per unit: the beats' ranges as clips (the matcher, P13-5, then picks one range) and the beats it tells. */
     fun blocks(units: List<StoryUnit>, texts: List<String>): List<RecapBlock> = units.zip(texts).mapIndexed { i, (u, text) ->
         RecapBlock(migratedBlockId(i, u.startMs, u.endMs), u.ranges.map { RecapClip(it.first, it.second) }, textMy = text, beatIds = u.ids)
     }

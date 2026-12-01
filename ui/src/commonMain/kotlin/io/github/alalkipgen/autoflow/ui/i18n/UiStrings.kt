@@ -2063,6 +2063,11 @@ enum class UiText(val en: String, val my: String?) {
         "Gemini က အတည်ပြုထားတဲ့ ဇာတ်ကွက်များကနေ ဇာတ်လမ်း စီစဉ်ပြီး ဇာတ်ညွှန်း ရေးမည် (စီစဉ်ဖို့ request တစ်ခု၊ ပြီးရင် ဇာတ်ညွှန်းကို အပိုင်းလိုက်)။"),
     WATCH_SCRIPT_NO_BEATS("No beats are left to tell: the outline skipped them all. Write the script again or edit the beats.",
         "ပြောစရာ ဇာတ်ကွက် မကျန်တော့ပါ: အကြမ်းဖျင်းက အားလုံး ချန်လိုက်တယ်။ ဇာတ်ညွှန်း ထပ်ရေးပါ (သို့) ဇာတ်ကွက်များကို ပြင်ပါ။"),
+    // P13-5 (D-177): the clip matcher.
+    WATCH_SCRIPT_WRITTEN("✨ Script written from the beats: {n} segments; {matched} clips matched to the narration ({snapped} on a shot cut). Read and fix them, then ✓ Approve.",
+        "✨ ဇာတ်ကွက်များကနေ ဇာတ်ညွှန်း {n} ပိုင်း ရေးပြီး။ ပြကွက် {matched} ခုကို စကားပြောနဲ့ ကိုက်အောင် ရွေးပြီး ({snapped} ခု ရိုက်ချက်ပြောင်းရာမှာ)။ ဖတ်ရှုပြင်ဆင်ပြီး ✓ အတည်ပြုပါ။"),
+    WATCH_CLIPS_MATCHED("Clips matched to the narration again: {matched} ({snapped} on a shot cut).",
+        "ပြကွက်များကို စကားပြောနဲ့ ပြန်ကိုက်ပြီး: {matched} ခု ({snapped} ခု ရိုက်ချက်ပြောင်းရာမှာ)။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }
