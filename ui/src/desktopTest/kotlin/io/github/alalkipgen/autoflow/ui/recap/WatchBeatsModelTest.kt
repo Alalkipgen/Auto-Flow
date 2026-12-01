@@ -1,0 +1,196 @@
+package io.github.alalkipgen.autoflow.ui.recap
+
+import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
+import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
+import io.github.alalkipgen.autoflow.core.CoreResult
+import io.github.alalkipgen.autoflow.core.getOrNull
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.model.ArtifactKind
+import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.model.Mode
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.RecapMovie
+import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
+import io.github.alalkipgen.autoflow.core.recap.RecapScene
+import io.github.alalkipgen.autoflow.core.recap.RecapV2
+import io.github.alalkipgen.autoflow.core.store.ArtifactStore
+import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import io.github.alalkipgen.autoflow.core.watch.Beat
+import io.github.alalkipgen.autoflow.core.watch.BeatLedger
+import io.github.alalkipgen.autoflow.core.watch.BeatLedgers
+import io.github.alalkipgen.autoflow.core.watch.BeatRules
+import io.github.alalkipgen.autoflow.core.watch.BeatType
+import io.github.alalkipgen.autoflow.core.watch.RecapWatch
+import io.github.alalkipgen.autoflow.core.workflow.Blocker
+import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
+import io.github.alalkipgen.autoflow.media.watch.WatchProxy
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
+import io.github.alalkipgen.autoflow.ui.projects.OpenProject
+import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
+import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.test.*
+
+/**
+ * P13-3b (next-level §9): the Beats card's model — Watch the video asks first and then queues the job; every edit is a new
+ * ledger and takes the approval back; Approve only on a valid ledger of the current movie; Don't use Watch Mode puts the
+ * gates back as before; a job that ends re-reads the Recap screen.
+ */
+class WatchBeatsModelTest {
+    private val fs = InMemoryFileSystem()
+    private val store = ProjectStore(fs)
+    private val current = CurrentProject()
+    private val session = ProjectSession(fs, store, ProjectIndex(fs, "/h/projects.json"), current)
+    private val dir = "/p/Recap.autoflow"
+    private val movie = RecapMovie("source/movie.mp4", 9_000, durationMs = 150_000, width = 1920, height = 1080)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private var changes = 0
+
+    private class Runner : AiJobRunner {
+        override val jobs = MutableStateFlow<List<AiJob>>(emptyList())
+        override suspend fun enqueue(job: AiJob): String = job.id.also { jobs.value = jobs.value + job.copy(state = AiJobState.RUNNING) }
+        override suspend fun cancel(id: String) { jobs.value = jobs.value.filterNot { it.id == id } }
+        override suspend fun refresh() = Unit
+    }
+
+    private val runner = Runner()
+    private val proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }
+    private fun model(gemini: Boolean = true) = WatchBeatsModel(session,
+        WatchLedgerJob(session, fs, FakeWatchProvider().takeIf { gemini }, FakeFiles(now = { System.currentTimeMillis() }), proxy = proxy),
+        runner, scope) { changes++ }
+
+    private fun beat(n: Int, start: Long, end: Long, visual: String = "မြင်ကွင်း $n", type: BeatType = BeatType.VISUAL) =
+        Beat(BeatRules.id(n), start, end, type, visual)
+
+    private fun open(recap: RecapV2 = RecapV2(rightsConfirmed = true, movie = movie, scenes = listOf(RecapScene(0, 4_000, picked = true))),
+        beats: List<Beat>? = null, approved: Boolean = false) {
+        val p = (store.create(dir, "Recap", Mode.MOVIE_RECAP) as CoreResult.Ok).value
+        val watch = beats?.let { b ->
+            val ledger = BeatLedger(movieKey = BeatLedgers.movieKey(movie), fps = 1.0, windows = 3, beats = b)
+            val put = ArtifactStore(fs, dir).put(CoreJson.encodeToString(BeatLedger.serializer(), ledger).encodeToByteArray(), ArtifactKind.BEAT_LEDGER, "json")
+            RecapWatch((put as CoreResult.Ok).value.id, ledger.movieKey, approved)
+        }
+        val saved = (store.save(dir, p.copy(recap = recap.copy(watch = watch))) as CoreResult.Ok).value
+        current.set(OpenProject(dir, saved))
+    }
+
+    private val recap get() = session.open!!.project.recap!!
+
+    @Test fun watchTheVideoAsksFirstThenStartQueuesOneJobOfEveryWindow() {
+        open()
+        val m = model()
+        m.ask()
+        val s = m.state.value
+        assertEquals(dir, s.dir)
+        assertEquals(3, s.confirm!!.windows.size)
+        assertEquals(3, s.estimate!!.requests)
+        assertTrue(s.estimate.uploadBytes > 0)
+        assertTrue(runner.jobs.value.isEmpty(), "nothing is sent before Start")
+        m.dismiss()
+        assertNull(m.state.value.confirm)
+        assertTrue(runner.jobs.value.isEmpty())
+        m.ask(); m.start()
+        val queued = runner.jobs.value.single()
+        assertEquals(AiJobKind.WATCH_LEDGER to listOf("w1", "w2", "w3"), queued.kind to queued.items)
+        assertEquals(queued.id, m.jobOf(dir, runner.jobs.value)?.id)
+        m.ask()
+        assertEquals(UiText.JOB_ALREADY_RUNNING, m.state.value.notice?.key, "one job per film")
+    }
+
+    @Test fun withoutGeminiRightsOrAMovieItSaysWhyAndSendsNothing() {
+        open(RecapV2(rightsConfirmed = false, movie = movie))
+        model(gemini = false).let { it.ask(); assertEquals(UiText.WATCH_UNAVAILABLE, it.state.value.notice?.key) }
+        model().let { it.ask(); assertEquals(UiText.BLOCKER_NO_RIGHTS, it.state.value.notice?.key) }
+        store.save(dir, session.open!!.project.copy(recap = RecapV2(rightsConfirmed = true))).let { current.set(OpenProject(dir, (it as CoreResult.Ok).value)) }
+        model().let { it.ask(); assertEquals(UiText.BLOCKER_NO_MOVIE, it.state.value.notice?.key); assertNull(it.state.value.confirm) }
+        assertTrue(runner.jobs.value.isEmpty())
+    }
+
+    @Test fun everyEditIsANewLedgerAndTakesTheApprovalBack() {
+        open(beats = listOf(beat(1, 1_000, 9_000), beat(2, 10_000, 16_000, type = BeatType.DIALOGUE), beat(3, 20_000, 30_000)), approved = true)
+        val m = model()
+        val first = recap.watch!!.ledger
+        assertTrue(WorkflowRules.canUseLedger(recap).allowed)
+
+        assertTrue(m.importance("B001", 5))
+        val second = recap.watch!!
+        assertNotEquals(first, second.ledger, "a new bl artifact")
+        assertFalse(second.approved, "an edit takes the approval back")
+        assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), WorkflowRules.canUseLedger(recap).blockers)
+        assertEquals(5, m.ledger(session.open)!!.beats[0].importance)
+        assertNotNull(session.readJson(first!!, BeatLedger.serializer()).getOrNull(), "the earlier ledger stays")
+        assertEquals(1, changes, "the Recap screen re-reads the project")
+
+        assertTrue(m.save("B002", 10_500, 17_000, " ထွက်ပြေးတယ် ", "Run!"))
+        m.ledger(session.open)!!.beats[1].let { assertEquals(Triple(10_500L, 17_000L, "ထွက်ပြေးတယ်"), Triple(it.startMs, it.endMs, it.visualMy)) }
+        assertTrue(m.mergeWithNext("B001"))
+        assertEquals(listOf("B001", "B002"), m.ledger(session.open)!!.beats.map { it.id })
+        assertEquals(BeatType.MIXED, m.ledger(session.open)!!.beats[0].type)
+        assertTrue(m.delete("B002"))
+        assertEquals(1, m.ledger(session.open)!!.beats.size)
+        assertFalse(m.delete("B009"), "no such beat")
+        assertFalse(m.save("B001", 5_000, 4_000, "x", ""), "an end before its start is not saved")
+        assertTrue(m.importance("B001", 5), "no change = nothing written")
+        assertEquals(4, changes)
+    }
+
+    @Test fun approveOnlyAValidLedgerOfTheCurrentMovie() {
+        open(beats = listOf(beat(1, 1_000, 9_000), beat(2, 10_000, 40_000)))
+        val m = model()
+        assertEquals(listOf(Blocker.LEDGER_INVALID), m.gate(session.open, m.ledger(session.open)).blockers, "a 30 s beat")
+        assertFalse(m.approve())
+        assertEquals(Blocker.LEDGER_NOT_APPROVED, RecapRulesV2.canGenerateScript(recap, "summary", "1\n00:00:01,000 --> 00:00:02,000\nhi").blockers.first(),
+            "no script on an unapproved ledger")
+        assertTrue(m.save("B002", 10_000, 20_000, "မြင်ကွင်း 2", ""))
+        assertTrue(m.gate(session.open, m.ledger(session.open)).allowed)
+        assertTrue(m.approve())
+        assertTrue(recap.watch!!.approved)
+        assertTrue(WorkflowRules.canUseLedger(recap).allowed)
+        assertFalse(Blocker.LEDGER_NOT_APPROVED in RecapRulesV2.canGenerateScript(recap, "summary", "").blockers)
+
+        // Another movie: the ledger is outdated and cannot be approved again.
+        val other = movie.copy(sizeBytes = 10_000)
+        store.save(dir, session.open!!.project.let { it.copy(recap = it.recap!!.copy(movie = other)) }).let { current.set(OpenProject(dir, (it as CoreResult.Ok).value)) }
+        assertEquals(listOf(Blocker.LEDGER_OUTDATED), m.gate(session.open, m.ledger(session.open)).blockers)
+        assertEquals(listOf(Blocker.LEDGER_OUTDATED), WorkflowRules.canUseLedger(recap).blockers)
+        assertFalse(m.approve())
+    }
+
+    @Test fun dontUseWatchModeForgetsTheLedgerAndTheGatesAreAsBefore() {
+        open(beats = listOf(beat(1, 1_000, 9_000)))
+        val m = model()
+        assertFalse(WorkflowRules.canUseLedger(recap).allowed)
+        m.askLeave()
+        assertTrue(m.state.value.leaving)
+        m.stay()
+        assertFalse(m.state.value.leaving)
+        assertNotNull(recap.watch)
+        m.askLeave()
+        assertTrue(m.leave())
+        assertNull(recap.watch)
+        assertFalse(m.state.value.leaving)
+        assertTrue(WorkflowRules.canUseLedger(recap).allowed)
+        assertNull(m.ledger(session.open))
+    }
+
+    @Test fun aWatchJobThatEndsRereadsTheRecapScreen() {
+        open()
+        model()
+        runner.jobs.value = listOf(AiJob("wl-1", AiJobKind.WATCH_LEDGER, dir, listOf("w1", "w2"), AiJobState.RUNNING))
+        assertEquals(0, changes)
+        runner.jobs.value = listOf(AiJob("wl-1", AiJobKind.WATCH_LEDGER, dir, emptyList(), AiJobState.DONE))
+        assertEquals(1, changes)
+        runner.jobs.value = listOf(AiJob("ds-1", AiJobKind.DUB_SPEAKERS, dir, listOf("p1"), AiJobState.RUNNING))
+        runner.jobs.value = emptyList()
+        assertEquals(1, changes, "only Watch the video jobs")
+    }
+
+    @AfterTest fun tearDown() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+}
