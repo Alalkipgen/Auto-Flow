@@ -30,16 +30,34 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleVersions
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
-/** One line Speak sends: its cue id, take key and the exact text after the Lexicon. */
+/**
+ * One line Speak sends: its cue id, take key and the exact text after the Lexicon. [lock] (P12-6, D-170): the voice of
+ * the line's speaker when it is not the request's own voice (never written otherwise, so one-voice jobs are as before).
+ */
 @Serializable
-data class DubSpeakLine(val id: String, val key: String, val spoken: String)
+data class DubSpeakLine(
+    val id: String,
+    val key: String,
+    val spoken: String,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lock: VoiceLock? = null,
+)
 
 /** What a DUB_TTS job speaks, fixed at Start (`.cache/jobs/<job>/request.json`). */
 @Serializable
-data class DubSpeakRequest(val lock: VoiceLock, val tone: String? = null, val style: String? = null, val lines: List<DubSpeakLine>)
+data class DubSpeakRequest(val lock: VoiceLock, val tone: String? = null, val style: String? = null, val lines: List<DubSpeakLine>) {
+    /** The voice that says [line]: its own, else the request's. */
+    fun lockOf(line: DubSpeakLine): VoiceLock = line.lock ?: lock
+
+    /** Every voice this request speaks with, the request's own first. */
+    val voices: List<VoiceLock> get() = (listOf(lock) + lines.mapNotNull { it.lock }).distinct()
+}
 
 /** A spoken line, saved before it joins the project (`<item>.json`), so it is never sent again. */
 @Serializable
@@ -50,6 +68,8 @@ data class DubSpokenLine(val take: String, val key: String, val ms: Long, val le
  * with the project's voice lock (exact model) and tone. Nothing is planned or sent unless `DubRules.canSpeak` allows
  * it (approved, unchanged script); each answer is an `au` artifact measured for its voice (silence trimmed) and
  * becomes that line's take only while the line still has the key it was spoken for — the other lines are untouched.
+ * P12-6 (D-170, `labs.speakerDub` on): each line is spoken with its speaker's voice (`DubRules.lockFor`); off = every
+ * line with the project voice, as before (`DubRules.oneVoice`).
  */
 class DubSpeakJob(
     private val session: ProjectSession,
@@ -60,12 +80,20 @@ class DubSpeakJob(
     private val clock: Clock = Clock.System,
     /** `tts.edge.rpm` (F-3): an Edge lock's pace. */
     private val edgeRpm: Int = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
+    /** P12-6: flag `labs.speakerDub` — speakers' own voices are used only while it is on. */
+    private val speakerDub: () -> Boolean = { false },
 ) {
     private val versions = SubtitleVersions(session, fs, clock)
     val available: Boolean get() = tts != null
 
     /** Requests per minute a job with [lock] sends: Edge's own pace, else Gemini's [VoiceSpeakJob.RPM]. */
     fun rpm(lock: VoiceLock?): Int = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(lock, edgeRpm)
+
+    /** A job with several voices goes at the slowest one's pace, so no provider gets more than its own limit. */
+    fun rpm(request: DubSpeakRequest): Int = request.voices.minOf { rpm(it) }
+
+    /** The project's dub settings as Speak sees them: one voice for every line while `labs.speakerDub` is off. */
+    private fun view(p: Project) = p.dubbing?.let { if (speakerDub()) it else DubRules.oneVoice(it) }
 
     /** The project at [dir] and its current `st`, when the script may be voiced (lock set, `DubRules.canSpeak`). */
     private fun speakable(dir: String): Pair<Project, SubtitleDoc>? {
@@ -78,12 +106,14 @@ class DubSpeakJob(
     /** What Speak would send now: the lines without a current take, or exactly [only] (↻ one line). Null when blocked. */
     fun plan(dir: String, only: Set<String>? = null): DubSpeakRequest? {
         val (p, doc) = speakable(dir) ?: return null
-        val d = p.dubbing!!
+        val d = view(p)!!
         val lock = d.lock!!
         val lex = lexicon()
         val ids = only?.let { o -> doc.cues.map { it.id }.filter { it in o } } ?: DubRules.toSpeak(d, doc, lex)
-        val lines = doc.cues.filter { it.id in ids }.map { DubSpeakLine(it.id, DubRules.takeKey(it, lex, lock, d.tone), DubRules.sayText(it, lex)) }
-            .filter { it.spoken.isNotEmpty() }
+        val lines = doc.cues.filter { it.id in ids }.map { c ->
+            val voice = DubRules.lockFor(d, c) ?: lock
+            DubSpeakLine(c.id, DubRules.takeKey(c, lex, voice, d.tone), DubRules.sayText(c, lex), voice.takeIf { it != lock })
+        }.filter { it.spoken.isNotEmpty() }
         return DubSpeakRequest(lock, d.tone, config.tts.style(d.tone), lines)
     }
 
@@ -93,9 +123,9 @@ class DubSpeakJob(
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
         fs.writeDurably(joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST),
             CoreJson.encodeToString(DubSpeakRequest.serializer(), request).encodeToByteArray())
-        val key = Sha256.hex((listOf(project.id, request.lock.toString(), request.tone.orEmpty()) + request.lines.map { "${it.id}:${it.key}" })
-            .joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.DUB_TTS, dir, request.lines.map { it.id }, rpm = rpm(request.lock), inputKey = key))
+        val key = Sha256.hex((listOf(project.id, request.lock.toString(), request.tone.orEmpty()) +
+            request.lines.map { l -> "${l.id}:${l.key}" + (l.lock?.let { ":$it" } ?: "") }).joinToString("|").encodeToByteArray())
+        return runner.enqueue(AiJob(id, AiJobKind.DUB_TTS, dir, request.lines.map { it.id }, rpm = rpm(request), inputKey = key))
     }
 
     /** One line of job [jobId]: [AiItemPaused] when the model is busy, an exception when the request failed (Resume retries it). */
@@ -125,14 +155,15 @@ class DubSpeakJob(
     }
 
     private fun keyOf(p: Project, doc: SubtitleDoc, id: String): String? {
-        val d = p.dubbing ?: return null
+        val d = view(p) ?: return null
         val cue = doc.cues.firstOrNull { it.id == id } ?: return null
-        return d.lock?.let { DubRules.takeKey(cue, lexicon(), it, d.tone) }
+        if (d.lock == null) return null
+        return DubRules.lockFor(d, cue)?.let { DubRules.takeKey(cue, lexicon(), it, d.tone) }
     }
 
     private suspend fun speak(dir: String, request: DubSpeakRequest, line: DubSpeakLine): DubSpokenLine {
         val t = tts ?: error(VoiceSpeakJob.NO_TTS)
-        val lock = request.lock
+        val lock = request.lockOf(line)
         val model = lock.model.takeIf { it.isNotBlank() }
         return when (val r = t.speak(line.spoken, VoiceRef(lock.voice), lock.lang, request.style, model)) {
             is AiResult.Ok -> {

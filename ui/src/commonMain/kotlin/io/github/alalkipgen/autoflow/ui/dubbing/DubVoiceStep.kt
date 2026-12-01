@@ -462,7 +462,7 @@ private fun Speak(model: DubVoiceModel, s: DubVoiceUi, job: AiJob?) {
 private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProject?) {
     val edge = model.edgeVoices()
     val label = voiceLabel(c.lock, edge)
-    val minutes = model.minutes(c.lines.size, c.lock)
+    val minutes = model.minutes(c)
     // §8.4: Edge says Edge (and free); both name the voice as people say it, not the raw id and model.
     val facts = if (c.lock.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER)
         tr(UiText.V3_DUB_EDGE_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)

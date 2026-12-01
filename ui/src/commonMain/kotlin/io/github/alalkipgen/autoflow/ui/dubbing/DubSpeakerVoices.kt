@@ -70,7 +70,7 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
         if (missing > 0) GlassButton(My.breakSyllables(tr(UiText.SPEAKER_VOICES_BY_GENDER, "n" to missing)),
             { model.voicesByGender(project, edge, models) }, Modifier.testTag("dub-speaker-voices-gender"), enabled = idle,
             icon = AfIcons.Regular.UsersThree, small = true)
-        AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES_LATER)), Modifier.testTag("dub-speaker-voices-later"), muted = true, size = 12.sp)
+        AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES_NOTE)), Modifier.testTag("dub-speaker-voices-note"), muted = true, size = 12.sp)
     }
 }
 

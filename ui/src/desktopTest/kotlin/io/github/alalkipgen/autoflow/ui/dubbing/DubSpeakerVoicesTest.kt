@@ -114,7 +114,7 @@ class DubSpeakerVoicesTest {
                     }
                     waitForIdle()
                     val where = "${language.code} $width/$font"
-                    val mine = listOf(UiText.SPEAKER_VOICES, UiText.SPEAKER_VOICE_PROJECT, UiText.SPEAKER_VOICES_LATER).map { it.text(language) } +
+                    val mine = listOf(UiText.SPEAKER_VOICES, UiText.SPEAKER_VOICE_PROJECT, UiText.SPEAKER_VOICES_NOTE).map { it.text(language) } +
                         UiText.SPEAKER_VOICES_BY_GENDER.text(language, "n" to 2)
                     fun fits() {
                         assertEquals(emptyList(), textFitProblems(width, font, minNodes = 3), where)
@@ -122,7 +122,7 @@ class DubSpeakerVoicesTest {
                             .filter { p -> mine.any { it.take(10) in p.replace("\u200B", "") } }, where)
                     }
                     assertEquals(My.breakSyllables(UiText.SPEAKER_VOICE_PROJECT.text(language)), text("dub-speaker-voice-S1-current"), where)
-                    onNodeWithTag("dub-speaker-voices-later").assertExists()
+                    onNodeWithTag("dub-speaker-voices-note").assertExists()
                     fits()
                     tap("dub-speaker-voices-gender")
                     assertEquals(thiha to nilar, h.voice("S1") to h.voice("S2"), where)

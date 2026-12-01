@@ -58,11 +58,13 @@ class DubSpeakJobTest {
     ))
 
     private val calls = mutableListOf<Pair<String, String?>>()
+    private val voices = mutableListOf<String>()
     private val busy = mutableSetOf<Int>()
     private val fake = FakeTtsProvider(msPerChar = 100)
     private val tts = object : TtsProvider by fake {
         override suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String?, lockedModel: String?): AiResult<ByteArray> {
             calls += text to lockedModel
+            voices += voice.id
             if (calls.size in busy) return AiResult.Failed("http_503", "overloaded")
             return fake.speak(text, voice, lang, style, lockedModel)
         }
@@ -70,20 +72,62 @@ class DubSpeakJobTest {
     private val job = DubSpeakJob(session, fs, tts, config, { lexicon })
     private val versions = SubtitleVersions(session, fs, kotlin.time.Clock.System)
 
-    private fun setUp(approved: Boolean = true) {
+    private fun setUp(approved: Boolean = true, doc: SubtitleDoc = this.doc,
+        speakers: List<io.github.alalkipgen.autoflow.core.model.DubSpeaker> = emptyList()) {
         val p = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
         val st = (ArtifactStore(fs, dir).put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(),
             ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
-        val tool = DubbingTool(lock = lock, tone = "news")
+        val tool = DubbingTool(lock = lock, tone = "news", speakers = speakers)
         store.save(dir, p.copy(subtitles = SubtitlesTool(video = SourceVideo("source/movie.mp4", 9, 8_000, 1920, 1080, 25.0), current = st),
             dubbing = if (approved) DubRules.approve(tool, 8_000, config.dubbing.maxSourceMs, doc, 1)!! else tool))
     }
 
     private fun project() = (store.open(dir) as CoreResult.Ok).value
     private fun takes() = project().dubbing!!.takes
-    private fun TestScope.runner(): Pair<CoroutineScope, DesktopAiJobRunner> {
+    private fun TestScope.runner(with: DubSpeakJob = job): Pair<CoroutineScope, DesktopAiJobRunner> {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
-        return scope to DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { null }, { null }, { job }), pacer = { RpmPacer(1_000) })
+        return scope to DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { null }, { null }, { with }), pacer = { RpmPacer(1_000) })
+    }
+
+    /** P12-6 (D-170): with `labs.speakerDub` on each line is spoken in its speaker's voice; off = the project voice, as before. */
+    @Test fun withTheFlagOnEachSpeakerSpeaksInTheirOwnVoiceAndAChangedVoiceRedoesOnlyTheirLines() = runTest {
+        val puck = VoiceLock("gemini", "tts-b", "Puck", "my")
+        val edge = VoiceLock("edge", "edge", "my-MM-NilarNeural", "my")
+        val cast = doc.copy(cues = doc.cues.mapIndexed { i, c -> c.copy(speaker = listOf("S1", "S2", null)[i]) })
+        setUp(doc = cast, speakers = listOf(io.github.alalkipgen.autoflow.core.model.DubSpeaker("S1", voice = puck),
+            io.github.alalkipgen.autoflow.core.model.DubSpeaker("S2")))
+        val off = job.plan(dir)!!
+        assertTrue(off.lines.all { it.lock == null }, "flag off: one voice for every line, as before")
+        assertEquals(listOf(DubRules.takeKey(cast.cues[0], lexicon, lock, "news")), off.lines.take(1).map { it.key })
+        assertFalse(CoreJson.encodeToString(DubSpeakLine.serializer(), off.lines[0]).contains("lock"), "a line's own voice is never written while it has none")
+
+        var flag = true
+        val on = DubSpeakJob(session, fs, tts, config, { lexicon }, speakerDub = { flag })
+        val request = on.plan(dir)!!
+        assertEquals(listOf(puck, null, null), request.lines.map { it.lock }, "S1 has its own voice; S2 and the unnamed line keep the project's")
+        assertEquals(DubRules.takeKey(cast.cues[0], lexicon, puck, "news"), request.lines[0].key)
+        assertEquals(listOf(lock, puck), request.voices)
+        val (scope, r) = runner(on)
+        val id = on.enqueue(r, dir, request)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(listOf("tts-b", "tts-a", "tts-a"), calls.map { it.second }, "each line with its own voice's exact model")
+        assertEquals(listOf("Puck", "Kore", "Kore"), voices)
+        val tool = project().dubbing!!
+        assertTrue(cast.cues.all { DubRules.currentTake(tool, it, lexicon) != null }, "every line is current for its own voice")
+        assertNull(DubRules.currentTake(DubRules.oneVoice(tool), cast.cues[0], lexicon), "flag off again: S1's line needs the project voice")
+        assertTrue(on.plan(dir)!!.lines.isEmpty())
+
+        // S2 gets a voice: only S2's line is planned again, with that voice.
+        store.save(dir, project().let { p -> p.copy(dubbing = p.dubbing!!.copy(speakers = p.dubbing!!.speakers.map { s -> if (s.id == "S2") s.copy(voice = edge) else s })) })
+        val again = on.plan(dir)!!
+        assertEquals(listOf("c2"), again.lines.map { it.id })
+        assertEquals(edge, again.lines.single().lock)
+        assertEquals(minOf(on.rpm(lock), on.rpm(edge)), on.rpm(again), "several voices go at the slowest one's pace")
+        assertEquals(on.rpm(lock), on.rpm(off))
+        flag = false
+        assertEquals(listOf("c1"), on.plan(dir)!!.lines.map { it.id }, "flag off: S1's line goes back to the project voice")
+        scope.cancel()
     }
 
     @Test fun nothingIsPlannedOrSentBeforeApproval() {
