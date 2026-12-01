@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob
+import io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
 import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
@@ -17,13 +18,15 @@ import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
  * strings, and anything else stays as it is (the detail).
  */
 internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGLISH, lock: VoiceLock? = null): String? = when {
-    error == null || error == VideoTranscriber.PAUSED -> null
+    error == null || error == VideoTranscriber.PAUSED || error == VideoOcr.PAUSED -> null
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
-    error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
+    error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
     error == VoiceSpeakJob.NO_TTS -> UiText.V3_VA_NO_TTS.text(language)
     error == VideoTranscriber.NO_SOUND -> UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE.text(language)
     error == VideoTranscriber.NO_FFMPEG -> UiText.V3_SUB_NO_FFMPEG.text(language)
     error == VideoTranscriber.VIDEO_CHANGED -> UiText.V3_SUB_VIDEO_CHANGED.text(language)
+    error == VideoOcr.NO_FFMPEG -> UiText.V3_OCR_NO_FFMPEG.text(language)
+    error == VideoOcr.VIDEO_CHANGED -> UiText.V3_OCR_VIDEO_CHANGED.text(language)
     else -> TTS_BUSY.matchEntire(error)?.let { m ->
         UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to (lock?.let(EdgeVoices::ttsName) ?: ttsNameOf(m.groupValues[1])))
     } ?: error

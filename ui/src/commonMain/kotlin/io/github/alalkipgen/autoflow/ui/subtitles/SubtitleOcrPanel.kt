@@ -1,0 +1,104 @@
+package io.github.alalkipgen.autoflow.ui.subtitles
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.ui.components.*
+import io.github.alalkipgen.autoflow.ui.i18n.*
+import io.github.alalkipgen.autoflow.ui.icons.AfIcons
+import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
+import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
+import io.github.alalkipgen.autoflow.ui.theme.AfType
+import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+
+/** Flag `labs.ocrSubtitles` (AppShell, D-191): null = no Read burned-in subtitles button, panel or job card. */
+val LocalSubtitleOcr = staticCompositionLocalOf<SubtitleOcrModel?> { null }
+
+/** Read burned-in subtitles on the source card, under Transcribe: full width, secondary with a cyan outline (`eye`). */
+@Composable
+internal fun OcrButton(model: SubtitleOcrModel, dir: String, idle: Boolean) {
+    val s by model.state.collectAsState()
+    val jobs by model.jobs.collectAsState()
+    val free = model.jobOf(dir, jobs) == null && !(s.dir == dir && s.confirm != null)
+    GlassButton(My.breakSyllables(tr(UiText.SUB_OCR)), { model.ask() }, Modifier.fillMaxWidth().testTag("subtitles-ocr"),
+        enabled = idle && free, icon = AfIcons.Regular.Eye, accent = AutoFlowColors.Cyan)
+}
+
+/** Above the source card and the editor, like [TranscribePanel]: the confirm dialog, the job card, or how it ended. */
+@Composable
+internal fun OcrPanel(model: SubtitleOcrModel, dir: String) {
+    val all by model.state.collectAsState()
+    val jobs by model.jobs.collectAsState()
+    val s = all.takeIf { it.dir == dir } ?: SubtitleOcrUi()
+    val job = model.jobOf(dir, jobs)
+    val c = s.confirm
+    when {
+        c != null -> OcrDialog(model, c)
+        job != null -> OcrJobCard(model, job)
+        else -> s.notice?.let {
+            GlassCallout(if (s.ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
+                if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("subtitles-ocr-notice"))
+        }
+    }
+}
+
+/**
+ * The confirm as a glass dialog (like Transcribe's): Cyan `eye` tile + SUB_OCR, the facts 14 sp bold, today 12 sp muted,
+ * the hint that the film's own text can come in too, the again warning, Back + Start. Dismissing it = Back (nothing is sent).
+ */
+@Composable
+private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
+    GlassDialog({ model.dismiss() }, AfIcons.Fill.Eye, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.SUB_OCR)),
+        Modifier.testTag("subtitles-ocr-confirm")) {
+        AfText(My.breakSyllables(tr(UiText.SUB_OCR_CONFIRM, "minutes" to maxOf(1L, (c.videoMs + 30_000) / 60_000), "requests" to c.requests)),
+            Modifier.testTag("subtitles-ocr-facts"), type = AfType.Button, weight = FontWeight.Bold)
+        AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
+            Modifier.testTag("subtitles-ocr-today"), muted = true, size = 12.sp)
+        GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_OCR_HINT)), colour = AutoFlowColors.Muted,
+            textModifier = Modifier.testTag("subtitles-ocr-hint"))
+        if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("subtitles-ocr-again"))
+        GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-ocr-back"),
+            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, tag = "subtitles-ocr-start"))
+    }
+}
+
+/** The job (the Transcribe job card's look): running = the sheet line; paused = amber; stopped = red with the reason. */
+@Composable
+private fun OcrJobCard(model: SubtitleOcrModel, job: AiJob) {
+    val n = maxOf(job.initialItemCount ?: 0, job.items.size)
+    val done = n - job.items.size
+    val language = LocalUiLanguage.current
+    var pausing by remember(job.id, job.state) { mutableStateOf(false) }
+    ToolAiJobCard(job, Modifier.testTag("subtitles-ocr-job"), tile = CardTile(AfIcons.Fill.Eye, AutoFlowColors.Cyan)) {
+        val error = jobErrorText(job.error, language)
+        val text = when (job.state) {
+            AiJobState.PAUSED -> tr(UiText.SUB_OCR_PAUSED, "done" to done, "n" to n) + (error?.let { " $it" } ?: "")
+            AiJobState.FAILED -> tr(UiText.SUB_OCR_STOPPED, "detail" to (error ?: tr(UiText.SUB_OCR_FAILED)), "done" to done, "n" to n)
+            else -> tr(UiText.SUB_OCR_PROGRESS, "k" to minOf(done + 1, n), "n" to n)
+        }
+        when (job.state) {
+            AiJobState.PAUSED -> GlassCallout(AfIcons.Fill.Pause, My.breakSyllables(text), AutoFlowColors.Amber,
+                textModifier = Modifier.testTag("subtitles-ocr-progress"))
+            AiJobState.FAILED -> GlassCallout(AfIcons.Fill.XCircle, My.breakSyllables(text), AutoFlowColors.Failed,
+                textModifier = Modifier.testTag("subtitles-ocr-progress"))
+            else -> AfText(My.breakSyllables(text), Modifier.testTag("subtitles-ocr-progress"))
+        }
+        WrapRow {
+            if (job.state == AiJobState.PAUSED || job.state == AiJobState.FAILED) {
+                GlassButton(My.breakSyllables(tr(UiText.V3_RESUME_REMAINING, "n" to job.items.size)), { model.resume(job) },
+                    Modifier.testTag("subtitles-ocr-resume"), kind = ButtonKind.Primary, icon = AfIcons.Fill.Play)
+            } else {
+                GlassButton(My.breakSyllables(tr(UiText.SUB_PAUSE)), { pausing = true; model.pause(job) }, Modifier.testTag("subtitles-ocr-pause"),
+                    enabled = !pausing, icon = AfIcons.Fill.Pause)
+            }
+            GlassButton(My.breakSyllables(tr(UiText.CANCEL_JOB)), { model.cancel(job) }, Modifier.testTag("subtitles-ocr-cancel"),
+                kind = ButtonKind.Danger, icon = AfIcons.Regular.Close)
+        }
+    }
+}
