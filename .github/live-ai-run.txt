@@ -1,0 +1,4 @@
+# N-9a (D-189): the one live burned-in subtitle OCR run — Tears of Steel, English .srt burned in, 2 fps and 1 fps.
+# Run branch only; never merged (a push of this file starts live-ai.yml).
+suite = ocr-subtitles
+key = primary
