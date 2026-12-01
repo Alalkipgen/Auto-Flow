@@ -46,8 +46,11 @@ internal object GeminiWire {
     fun request(prompt: String, schema: JsonSchema, system: String?, temperature: Double?, media: Pair<String, ByteArray>? = null): JsonObject =
         request(listOfNotNull(media?.let { WirePart.Media(it.first, it.second) }, WirePart.Text(prompt)), schema, system, temperature)
 
-    /** [parts] in order: text as `text`, media as base64 `inlineData` (P11-3: several clips between marker texts). */
-    fun request(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?): JsonObject = buildJsonObject {
+    /**
+     * [parts] in order: text as `text`, media as base64 `inlineData` (P11-3: several clips between marker texts), an
+     * uploaded file as `fileData` with its `videoMetadata` (P13-2); [mediaResolution] as `generationConfig.mediaResolution`.
+     */
+    fun request(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String? = null): JsonObject = buildJsonObject {
         if (!system.isNullOrBlank()) {
             putJsonObject("systemInstruction") { putJsonArray("parts") { addJsonObject { put("text", system) } } }
         }
@@ -63,6 +66,17 @@ internal object GeminiWire {
                             }
                         }
                         is WirePart.Text -> addJsonObject { put("text", part.text) }
+                        is WirePart.FileRef -> addJsonObject {
+                            putJsonObject("fileData") {
+                                put("mimeType", part.mime)
+                                put("fileUri", part.uri)
+                            }
+                            if (part.startMs != null || part.endMs != null || part.fps != null) putJsonObject("videoMetadata") {
+                                part.startMs?.let { put("startOffset", offset(it)) }
+                                part.endMs?.let { put("endOffset", offset(it)) }
+                                part.fps?.let { put("fps", it) }
+                            }
+                        }
                     }
                 }
             }
@@ -71,7 +85,15 @@ internal object GeminiWire {
             put("responseMimeType", "application/json")
             put("responseJsonSchema", schema.json)
             if (temperature != null) put("temperature", temperature)
+            if (!mediaResolution.isNullOrBlank()) put("mediaResolution", mediaResolution)
         }
+    }
+
+    /** A video offset as Gemini's duration text: 55 000 ms → "55s", 1 250 ms → "1.25s". */
+    internal fun offset(ms: Long): String {
+        val v = ms.coerceAtLeast(0)
+        val frac = (v % 1000).toString().padStart(3, '0').trimEnd('0')
+        return if (frac.isEmpty()) "${v / 1000}s" else "${v / 1000}.${frac}s"
     }
 
     /**
@@ -260,8 +282,10 @@ class GeminiJsonWire(private val http: HttpClient, private val baseUrl: String =
     override fun body(prompt: String, schema: JsonSchema, system: String?, temperature: Double?, media: Pair<String, ByteArray>?): String =
         GeminiWire.request(prompt, schema, system, temperature, media).toString()
 
-    override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?): String =
-        GeminiWire.request(parts, schema, system, temperature).toString()
+    override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String?): String =
+        GeminiWire.request(parts, schema, system, temperature, mediaResolution).toString()
+
+    override val readsFiles: Boolean get() = true
 
     override suspend fun post(model: String, key: String, body: String): Attempt<JsonElement> = GeminiWire.post(http, baseUrl, model, key, body)
 }

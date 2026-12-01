@@ -31,5 +31,7 @@
     "transcribe": ["gemini-3.8-flash"],
     "keyUrl": "https://chatboxai.app/"
   },
+  "watch": { "mediaResolution": "MEDIA_RESOLUTION_LOW", "tokensPerFrame": { "MEDIA_RESOLUTION_LOW": 66, "MEDIA_RESOLUTION_MEDIUM": 258, "MEDIA_RESOLUTION_HIGH": 258 },
+             "chunkBytes": 8388608, "activeTimeoutSeconds": 300, "pollSeconds": 5, "expiryMarginMinutes": 60 },
   "cost": { "audioTokensPerSecond": 32, "outputTokensPerSecond": 12, "promptTokensPerRequest": 300, "secondsPerRequest": 20, "textTokensPerChar": 1.0, "low": 0.8, "high": 1.3 }
 }

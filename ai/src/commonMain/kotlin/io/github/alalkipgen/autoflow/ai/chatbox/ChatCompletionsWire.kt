@@ -61,7 +61,7 @@ class ChatCompletionsWire(
     override fun body(prompt: String, schema: JsonSchema, system: String?, temperature: Double?, media: Pair<String, ByteArray>?): String =
         request(prompt, schema, system, media).toString()
 
-    override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?): String =
+    override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String?): String =
         request(parts, schema, system).toString()
 
     override suspend fun post(model: String, key: String, body: String): Attempt<JsonElement> {
@@ -281,6 +281,7 @@ class ChatCompletionsWire(
                                         put("format", audioFormat(part.mime))
                                     }
                                 }
+                                is WirePart.FileRef -> throw IllegalArgumentException("A file uploaded to Gemini cannot be sent to an OpenAI-compatible service")
                                 is WirePart.Text -> addJsonObject {
                                     put("type", "text")
                                     put("text", if (i == last) "${part.text}\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n${schema.json}" else part.text)

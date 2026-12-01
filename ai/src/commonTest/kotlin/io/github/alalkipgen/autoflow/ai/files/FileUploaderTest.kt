@@ -1,0 +1,145 @@
+package io.github.alalkipgen.autoflow.ai.files
+
+import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.config.WatchModels
+import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+
+class FileUploaderTest {
+    private val chunk = WatchModels.CHUNK_UNIT
+    private val settings = WatchModels(chunkBytes = chunk, pollSeconds = 5, activeTimeoutSeconds = 30)
+    private val fs = InMemoryFileSystem()
+    private val video = ByteArray((chunk * 4 + 1000).toInt()) { (it % 251).toByte() }
+    private val state = "/p/.cache/watch/upload.json"
+    private var clock = 1_000_000L
+
+    init {
+        fs.createDirectories("/p/.cache/watch")
+        fs.writeDurably("/p/.cache/watch/proxy.mp4", video)
+    }
+
+    private fun uploader(files: FakeFiles) = FileUploader(files, fs, settings) { clock }
+
+    private suspend fun FileUploader.ensure(key: String = "9-60000") = ensure("/p/.cache/watch/proxy.mp4", key, "video/mp4", state)
+
+    private fun saved() = Json.decodeFromString(UploadState.serializer(), fs.read(state).decodeToString())
+
+    @Test
+    fun uploadsInChunksWaitsUntilActiveAndThenReusesTheFile() = runTest {
+        val files = FakeFiles(now = { clock }, processingChecks = 2)
+        val progress = mutableListOf<Double>()
+        val file = assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure("/p/.cache/watch/proxy.mp4", "9-60000", "video/mp4", state) { progress += it }).value
+        assertEquals(FileState.ACTIVE, file.state)
+        assertEquals(listOf("start", "send@0", "send@$chunk", "send@${2 * chunk}", "send@${3 * chunk}", "send@${4 * chunk}", "get", "get", "get"), files.calls)
+        assertContentEquals(video, files.contents.getValue(file.name))
+        assertEquals(1.0, progress.last())
+        assertEquals(5, progress.size)
+        assertEquals(file, saved().file)
+        assertNull(saved().sessionUrl)
+        files.calls.clear()
+        assertEquals(file, assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure()).value)
+        assertEquals(listOf("get"), files.calls, "a live file is only checked, not uploaded again")
+    }
+
+    @Test
+    fun anInterruptedUploadResumesFromWhatTheServiceHas() = runTest {
+        val files = FakeFiles(now = { clock }, failSends = 4, failAfterChunks = 2)
+        val first = uploader(files).ensure()
+        assertEquals("network", assertIs<AiResult.Failed>(first).code)
+        assertEquals(2 * chunk, saved().sentBytes)
+        assertTrue(saved().sessionUrl != null, "the open upload is kept")
+        files.calls.clear()
+        val file = assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure()).value // a new run (the app was restarted)
+        assertEquals(listOf("query", "send@${2 * chunk}", "send@${3 * chunk}", "send@${4 * chunk}", "get"), files.calls)
+        assertContentEquals(video, files.contents.getValue(file.name))
+    }
+
+    @Test
+    fun aBrokenChunkIsSentAgainAfterAskingWhatArrived() = runTest {
+        val files = FakeFiles(now = { clock }, failSends = 1, failAfterChunks = 1)
+        val file = assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure()).value
+        assertEquals(listOf("start", "send@0", "send@$chunk", "query", "send@$chunk"), files.calls.take(5))
+        assertContentEquals(video, files.contents.getValue(file.name))
+    }
+
+    @Test
+    fun aGoneSessionStartsAgain() = runTest {
+        val files = FakeFiles(now = { clock }, failSends = 4, failAfterChunks = 1)
+        uploader(files).ensure()
+        files.dropSessions()
+        files.calls.clear()
+        assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure())
+        assertEquals(listOf("query", "start", "send@0"), files.calls.take(3))
+    }
+
+    @Test
+    fun aFileNearItsExpiryOrGoneFromTheServiceIsUploadedAgain() = runTest {
+        val files = FakeFiles(now = { clock })
+        val first = assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure()).value
+        clock = first.expiresAtMs!! - 30 * 60_000L // inside the 60-minute margin
+        files.calls.clear()
+        val second = assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure()).value
+        assertEquals("start", files.calls.first(), "no get: an expiring copy is not used")
+        assertTrue(second.name != first.name)
+        files.drop(second.name)
+        files.calls.clear()
+        assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure())
+        assertEquals(listOf("get", "start"), files.calls.take(2))
+    }
+
+    @Test
+    fun anotherSourceIgnoresTheSavedState() = runTest {
+        val files = FakeFiles(now = { clock })
+        uploader(files).ensure("a")
+        files.calls.clear()
+        uploader(files).ensure("b")
+        assertEquals("start", files.calls.first())
+        assertEquals("b", saved().sourceKey)
+    }
+
+    @Test
+    fun aFailedOrSlowFileIsReported() = runTest {
+        val failed = uploader(FakeFiles(now = { clock }, failProcessing = true)).ensure()
+        assertEquals("file_failed", assertIs<AiResult.Failed>(failed).code)
+        assertTrue("Unsupported video" in failed.msg)
+        assertNull(saved().file, "a file the service cannot read is forgotten")
+        val slow = FakeFiles(now = { clock }, processingChecks = 100)
+        assertEquals("file_not_ready", assertIs<AiResult.Failed>(uploader(slow).ensure()).code)
+        assertEquals(6, slow.calls.count { it == "get" }, "30 s at one check every 5 s")
+        slow.processingChecks = 0
+        slow.calls.clear()
+        assertIs<AiResult.Ok<RemoteFile>>(uploader(slow).ensure())
+        assertEquals(listOf("get"), slow.calls, "the next run goes on waiting instead of uploading again")
+    }
+
+    @Test
+    fun releaseDeletesTheFileAndForgetsIt() = runTest {
+        val files = FakeFiles(now = { clock })
+        val file = assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure()).value
+        assertEquals(AiResult.Ok(Unit), uploader(files).release(state))
+        assertEquals("delete", files.calls.last())
+        assertNull(saved().file)
+        files.calls.clear()
+        assertEquals(AiResult.Ok(Unit), uploader(files).release(state))
+        assertEquals(emptyList(), files.calls, "nothing named, nothing deleted")
+        assertIs<AiResult.Ok<RemoteFile?>>(files.get(file.name)).also { assertNull(it.value) }
+    }
+
+    @Test
+    fun settingsAreKeptSafe() {
+        assertEquals(chunk, WatchModels(chunkBytes = 1).safe().chunkBytes)
+        assertEquals(3 * chunk, WatchModels(chunkBytes = 3 * chunk + 5).safe().chunkBytes)
+        assertEquals(64L * 1024 * 1024, WatchModels(chunkBytes = Long.MAX_VALUE).safe().chunkBytes)
+        assertEquals(1, WatchModels(pollSeconds = 0).safe().pollSeconds)
+        assertEquals(66, WatchModels().frameTokens)
+        assertEquals(258, WatchModels(mediaResolution = "OTHER").frameTokens)
+    }
+}
