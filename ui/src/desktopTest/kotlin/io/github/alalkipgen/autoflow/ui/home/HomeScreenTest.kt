@@ -118,6 +118,34 @@ class HomeFlowTest {
         assertEquals(180_000L, recap.targetMs); assertEquals(RecapStyle.COMMENTARY, quick.style)
         assertFalse(recap.storyApproved)
     }
+    /** P13-7 (D-179): Watch the video on the Style step only with labs.watchMode on; picked, the project starts behind the gates. */
+    @Test fun watchTheVideoIsAQuickRecapOptionOnlyWithTheFlag() = runDesktopComposeUiTest(width = 412, height = 760) {
+        val fs = InMemoryFileSystem(); val current = CurrentProject(); val store = ProjectStore(fs)
+        val model = DashboardModel(fs, store, ProjectIndex(fs, "/app/index.json"), SettingsStore(fs, "/app/settings.json"),
+            FakePicker(), current, projectsHome = "/projects")
+        var flag by mutableStateOf(false)
+        var plain = 0
+        setContent { CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode provides flag) {
+            HomeScreen(jobs = emptyList(), onQuickRecapStart = { _, _ -> plain++ },
+                onQuickRecapWatchStart = { target, style -> assertTrue(model.createQuickRecap(target, style, watch = true)) })
+        } }
+        onNodeWithTag("home-quick-start").assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("quick-next-style").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("quick-watch").assertDoesNotExist()
+        flag = true
+        waitForIdle()
+        onNodeWithTag("quick-watch").performScrollTo().assertIsDisplayed().assertIsOff().performMouseInput { click() }
+        onNodeWithTag("quick-watch").assertIsOn()
+        onNodeWithTag("quick-confirm").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("quick-watch-hint").performScrollTo().assertIsDisplayed()
+        assertNull(current.state.value)
+        onNodeWithTag("quick-create").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        assertEquals(0, plain)
+        val recap = (store.open(current.state.value!!.dir) as CoreResult.Ok).value.recap!!
+        assertEquals(io.github.alalkipgen.autoflow.core.watch.RecapWatch(), recap.watch)
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.workflow.Blocker.NO_LEDGER),
+            io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger(recap).blockers)
+    }
     @Test fun controlledCreateFormUsesTheExistingSaveAndCancelFlow() = runDesktopComposeUiTest(width = 360, height = 760) {
         val fs = InMemoryFileSystem(); val current = CurrentProject()
         val model = DashboardModel(fs, ProjectStore(fs), ProjectIndex(fs, "/app/index.json"), SettingsStore(fs, "/app/settings.json"),

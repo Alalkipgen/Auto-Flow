@@ -2080,6 +2080,10 @@ enum class UiText(val en: String, val my: String?) {
     WATCH_BUDGET_STOPPED("Stopped before part {k} of {n}: it would pass this run's budget of {limit} tokens ({used} used, up to {next} more). Nothing was sent.",
         "အပိုင်း {k} / {n} မပို့ခင် ရပ်ထားတယ်: ဒီအလုပ်ရဲ့ ဘတ်ဂျက် token {limit} ကို ကျော်မှာမို့ပါ (သုံးပြီး {used}၊ နောက်ထပ် {next} အထိ)။ ဘာမှ မပို့ရသေးပါ။"),
     WATCH_CONTINUE("Continue this run", "ဒီအလုပ်ကို ဆက်လုပ်မယ်"),
+    // P13-7 (D-179): Quick Recap's Watch the video (`watch_mode` is Appendix A; the hint is ours).
+    WATCH_MODE("Watch the video (AI sees the picture)", "ဗီဒီယိုကို AI ကြည့်ခိုင်းမယ် (ပုံရိပ်ပါ)"),
+    WATCH_QUICK_HINT("On the Story step ✨ Watch the video asks first (the upload and its cost); the script waits until you approve the beats.",
+        "Story အဆင့်မှာ ✨ ဗီဒီယို ကြည့်ခိုင်း က အရင်မေးမယ် (တင်မယ့်ဖိုင်နဲ့ ကုန်ကျစရိတ်)။ ဇာတ်ကွက်တွေကို သင် အတည်ပြုမှ ဇာတ်ညွှန်း ရေးမယ်။"),
     AI_BUDGET("Budget per run", "တစ်ကြိမ်စာ ဘတ်ဂျက်"),
     AI_BUDGET_ON("Stop a run at a token budget", "token ဘတ်ဂျက်မှာ အလုပ်ကို ရပ်မယ်"),
     AI_BUDGET_LIMIT("Budget (tokens a run)", "ဘတ်ဂျက် (တစ်ကြိမ်စာ token)"),

@@ -59,10 +59,18 @@ internal fun WatchBeatsCard(open: OpenProject?, idle: Boolean) {
             GlassCallout(if (s.ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
                 if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-notice"))
         }
-        if (watch == null) {
+        if (watch?.ledger == null) {
+            // No beats yet: Watch the video (asks first). A Quick Recap started in Watch Mode (P13-7) is here too, with
+            // the gate already on; Don't use Watch Mode takes it back to the subtitle-and-scene script.
             AfText(My.breakSyllables(tr(UiText.WATCH_INTRO)), Modifier.testTag("watch-intro"), size = 14.sp)
-            GlassButton(My.breakSyllables(tr(UiText.JOB_WATCH_LEDGER)), { model.ask() }, Modifier.testTag("watch-start"),
-                enabled = idle && s.confirm == null, icon = AfIcons.Regular.Spark)
+            if (watch != null) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(Blocker.NO_LEDGER.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
+                textModifier = Modifier.testTag("watch-blocker"))
+            WrapRow {
+                if (on) GlassButton(My.breakSyllables(tr(UiText.JOB_WATCH_LEDGER)), { model.ask() }, Modifier.testTag("watch-start"),
+                    kind = if (watch != null) ButtonKind.Primary else ButtonKind.Secondary, enabled = idle && s.confirm == null, icon = AfIcons.Regular.Spark)
+                if (watch != null) GlassButton(My.breakSyllables(tr(UiText.WATCH_LEAVE)), { model.askLeave() }, Modifier.testTag("watch-leave"),
+                    enabled = idle, icon = AfIcons.Regular.Close)
+            }
         } else {
             val problems = remember(ledger, duration) { ledger?.let { BeatLedgers.problems(it, duration) }.orEmpty() }
             gate.blockers.firstOrNull()?.takeIf { it == Blocker.NO_LEDGER || it == Blocker.LEDGER_OUTDATED }?.let {

@@ -162,6 +162,21 @@ class DashboardModelTest {
         assertEquals("/videos/Quick Recap 2.autoflow", current.state.value!!.dir)
     }
 
+    /** P13-7 (D-179): Watch the video starts the recap in Watch Mode with no beats, so the same gates hold; off = as before. */
+    @Test
+    fun quickRecapWithWatchTheVideoStartsInWatchModeBehindTheGate() {
+        settings.update { it.copy(projectsDir = "/videos") }
+        assertTrue(model.createQuickRecap(60_000, RecapStyle.PLAIN))
+        assertNull(current.state.value!!.project.recap!!.watch)
+        assertTrue(model.createQuickRecap(60_000, RecapStyle.COMMENTARY, watch = true))
+        val dir = current.state.value!!.dir
+        val recap = (store.open(dir) as CoreResult.Ok).value.recap!!
+        assertEquals(io.github.alalkipgen.autoflow.core.watch.RecapWatch(), recap.watch, "saved: Watch Mode, no ledger, not approved")
+        assertEquals(60_000L, recap.targetMs)
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.workflow.Blocker.NO_LEDGER),
+            io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger(recap).blockers)
+    }
+
     /** Audit F15: the chosen 1 min reaches the recap itself, is saved, survives a reopen and drives the consumers. */
     @Test
     fun quickRecapMustApplyChosenDurationToActualRecap() {

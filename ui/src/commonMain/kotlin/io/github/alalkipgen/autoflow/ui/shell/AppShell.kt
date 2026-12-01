@@ -408,6 +408,10 @@ private fun StudioV2App(
                     onQuickRecapStart = { targetMs, style ->
                         if (dashboard.createQuickRecap(targetMs, style)) openProjectScreen("Recap")
                     },
+                    // P13-7: offered only with labs.watchMode on (HomeScreen reads LocalWatchMode) and a Beats model.
+                    onQuickRecapWatchStart = io.github.alalkipgen.autoflow.ui.recap.LocalWatchBeats.current?.let { { targetMs: Long, style: io.github.alalkipgen.autoflow.core.recap.RecapStyle ->
+                        if (dashboard.createQuickRecap(targetMs, style, watch = true)) openProjectScreen("Recap")
+                    } },
                     onOpenSettings = { nav = nav.copy(settings = true) },
                     aiWarning = aiWarning,
                     notice = subtitlesState.notice?.takeIf { subtitlesState.dir == null }?.text(LocalUiLanguage.current)

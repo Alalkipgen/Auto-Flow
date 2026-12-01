@@ -74,7 +74,13 @@ fun HomeScreen(
     onOpenProjects: () -> Unit = {},
     /** A project's thumbnail source by folder; null = placeholders only. */
     thumbSource: (suspend (dir: String) -> MediaThumbnails.Source?)? = null,
+    /**
+     * P13-7 (D-179): Quick Recap with "Watch the video" picked — offered on the Style step only while this is set and
+     * [io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode] (flag `labs.watchMode`) is on.
+     */
+    onQuickRecapWatchStart: ((targetMs: Long, style: RecapStyle) -> Unit)? = null,
 ) {
+    val watchStart = onQuickRecapWatchStart?.takeIf { io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode.current }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // D1 (DESIGN.md §9.8): from AfDesktop.HomeWide the hero shares its row with the Jobs column, Continue shows up
         // to 4 cards and the tiles form one row; below it the phone column (centred ≤ 720 dp).
@@ -96,12 +102,12 @@ fun HomeScreen(
                     small = true, trailingIcon = AfIcons.Regular.CaretRight, accent = AutoFlowColors.WarningText)
             }
             notice?.let { AfText(My.breakSyllables(it), color = AutoFlowColors.Failed) }
-            if (wide && running.isNotEmpty()) HeroRow({ QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide = true) }) {
+            if (wide && running.isNotEmpty()) HeroRow({ QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide = true, watchStart = watchStart) }) {
                 HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"), { SeeAll(onViewJobs, "home-view-jobs") }) {
                     running.take(AfDesktop.HomeJobs).forEachIndexed { i, row -> jobCard(i, row) }
                 }
             // Phone and desktop: the hero spans the column, edge to edge with Continue and Create (owner, D-126).
-            } else QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide)
+            } else QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide, watchStart = watchStart)
             val latest = recent.maxByOrNull { it.lastOpenedAt }
             if (latest == null) AfText(My.breakSyllables(tr(UiText.HOME_EMPTY)), muted = true)
             else HomeSection(tr(UiText.V3_CONTINUE), Modifier.testTag("home-continue"), { SeeAll(onOpenProjects, "home-all-projects") }) {
@@ -330,10 +336,13 @@ private val TileIcon = 40.dp
 @Composable
 private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepByStep: () -> Unit,
     backHandler: @Composable (Boolean, () -> Unit) -> Unit, wide: Boolean, modifier: Modifier = Modifier.fillMaxWidth(),
+    watchStart: ((Long, RecapStyle) -> Unit)? = null,
 ) {
     var step by remember { mutableStateOf(WizardStep.IDLE) }
     var targetMs by remember { mutableStateOf(300_000L) }
     var style by remember { mutableStateOf(RecapStyle.PLAIN) }
+    // P13-7: "Watch the video" (Appendix A `watch_mode`); off unless picked, and only offered with labs.watchMode on.
+    var watch by remember(watchStart != null) { mutableStateOf(false) }
 
     backHandler(step != WizardStep.IDLE) { step = WizardStep.entries[(step.ordinal - 1).coerceAtLeast(0)] }
     GlassHero(modifier.testTag("home-quick")) {
@@ -375,6 +384,8 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
                     GlassFilterChip(styleLabel(RecapStyle.COMMENTARY, LocalUiLanguage.current), style == RecapStyle.COMMENTARY,
                         { style = RecapStyle.COMMENTARY })
                 }
+                if (watchStart != null) GlassSwitchRow(My.breakSyllables(tr(UiText.WATCH_MODE)), watch, { watch = it }, Modifier.testTag("quick-watch"),
+                    icon = AfIcons.Regular.Eye)
                 WizardButtons(tr(UiText.BACK), AfIcons.Regular.Back, { step = WizardStep.LENGTH }) {
                     GlassButton(My.breakSyllables(tr(UiText.START)), { step = WizardStep.CONFIRM }, it.testTag("quick-confirm"), kind = ButtonKind.Primary,
                         trailingIcon = AfIcons.Regular.ArrowRight)
@@ -389,9 +400,12 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
                 GlassFact(AfIcons.Regular.Film, My.breakSyllables(tr(UiText.HOME_CONFIRM_HINT)),
                     colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
                 GlassFact(AfIcons.Regular.Jobs, My.breakSyllables(tr(UiText.HOME_BACKGROUND)), colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
+                // P13-7: the same gates as Step by step — it asks first, and the script waits for the approved beats.
+                if (watch && watchStart != null) GlassFact(AfIcons.Regular.Eye, My.breakSyllables(tr(UiText.WATCH_QUICK_HINT)), Modifier.testTag("quick-watch-hint"),
+                    colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
                 WizardButtons(tr(UiText.BACK), AfIcons.Regular.Back, { step = WizardStep.STYLE }) {
                     GlassButton(My.breakSyllables(tr(UiText.START)), {
-                        onStart(targetMs, style)
+                        if (watch && watchStart != null) watchStart(targetMs, style) else onStart(targetMs, style)
                         step = WizardStep.IDLE
                     }, it.testTag("quick-create"), kind = ButtonKind.Primary, icon = AfIcons.Fill.Spark)
                 }
