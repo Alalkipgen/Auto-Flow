@@ -158,6 +158,7 @@ enum class UiText(val en: String, val my: String?) {
     JOB_DUB_TTS("Dub voices", "Dubbing အသံ"),
     JOB_DUB_SPEAKERS("Find speakers", "ပြောသူ ခွဲရှာ"),
     JOB_WATCH_LEDGER("Watch the video", "ဗီဒီယို ကြည့်ခိုင်း"),
+    JOB_OCR_SUBTITLES("Read burned-in subtitles", "ပုံထဲက စာတန်း ဖတ်"),
     JOB_QUICK_RECAP("Quick Recap", "အမြန် Recap"),
     JOB_DONE("Done", "ပြီးပြီ"),
     JOB_CANCELLED("Cancelled", "ပယ်ဖျက်ပြီး"),

@@ -29,6 +29,8 @@ data class SubtitleDoc(
         const val SCHEMA_VERSION = 1
         const val SOURCE_SRT = "srt"
         const val SOURCE_EDIT = "edit"
+        /** Read from the subtitles burned into the picture (N-9b, D-190). */
+        const val SOURCE_OCR = "ocr"
         fun trackSource(streamIndex: Int) = "track:$streamIndex"
         fun transcriptSource(tx: ArtifactId) = "tx:${tx.value}"
     }

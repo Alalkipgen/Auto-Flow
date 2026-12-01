@@ -19,7 +19,8 @@
     "watchMode": false,
     "manualAi": false,
     "highlights": false,
-    "denoise": false
+    "denoise": false,
+    "ocrSubtitles": false
   },
   "quality": {
     "audioCheck": true,

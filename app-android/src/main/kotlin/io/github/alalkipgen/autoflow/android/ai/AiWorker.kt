@@ -74,6 +74,7 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
         AiJobKind.DUB_TTS -> "Speaking the dub lines"
         AiJobKind.DUB_SPEAKERS -> "Finding the speakers"
         AiJobKind.WATCH_LEDGER -> "Watching the video"
+        AiJobKind.OCR_SUBTITLES -> "Reading the subtitles in the picture"
     }
 
     private fun buildForeground(title: String, text: String): ForegroundInfo {

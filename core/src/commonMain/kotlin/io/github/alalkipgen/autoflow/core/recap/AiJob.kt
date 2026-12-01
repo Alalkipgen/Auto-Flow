@@ -51,6 +51,8 @@ enum class AiJobKind {
     @SerialName("DUB_SPEAKERS") DUB_SPEAKERS,
     /** Watch Mode's beat ledger of a Movie Recap (P13-3a, next-level §6.9): items = windows `w<n>`, in order. */
     @SerialName("WATCH_LEDGER") WATCH_LEDGER,
+    /** Burned-in subtitles of a Subtitles project read from the picture (N-9b, D-190): items = sheets `o<start ms>`, in order. */
+    @SerialName("OCR_SUBTITLES") OCR_SUBTITLES,
 }
 
 @Serializable
