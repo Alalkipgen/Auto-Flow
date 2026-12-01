@@ -1,0 +1,4 @@
+# N-18a (D-188): the one live elder voice bench — Kore + the Edge Burmese voices, plain / elder-light / elder-strong.
+# Run branch only; never merged (a push of this file starts live-ai.yml). Code = the N-18a bench PR (#437) head.
+suite = elder-voice
+key = primary
