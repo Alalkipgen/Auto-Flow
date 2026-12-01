@@ -1,0 +1,188 @@
+package io.github.alalkipgen.autoflow.ui.recap
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
+import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
+import io.github.alalkipgen.autoflow.core.CoreResult
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.model.ArtifactKind
+import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.model.Mode
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.RecapMovie
+import io.github.alalkipgen.autoflow.core.recap.RecapScene
+import io.github.alalkipgen.autoflow.core.recap.RecapV2
+import io.github.alalkipgen.autoflow.core.store.ArtifactStore
+import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import io.github.alalkipgen.autoflow.core.watch.Beat
+import io.github.alalkipgen.autoflow.core.watch.BeatLedger
+import io.github.alalkipgen.autoflow.core.watch.BeatLedgers
+import io.github.alalkipgen.autoflow.core.watch.BeatRules
+import io.github.alalkipgen.autoflow.core.watch.BeatType
+import io.github.alalkipgen.autoflow.core.watch.Highlights
+import io.github.alalkipgen.autoflow.core.watch.RecapWatch
+import io.github.alalkipgen.autoflow.media.watch.WatchProxy
+import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.components.LocalCompact
+import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.My
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
+import io.github.alalkipgen.autoflow.ui.projects.OpenProject
+import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
+import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.textFitProblems
+import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * N-12b (D-184): the Story step's Shorts ideas card — under approved beats the clips best first (time, length, top
+ * importance, what happens) and Copy times, which puts one line per clip on the clipboard; no clip says so; hidden with
+ * `labs.highlights` off and until the beats are approved; every text fits at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
+ */
+@OptIn(ExperimentalTestApi::class)
+class ShortsIdeasCardTest {
+    private class Runner : AiJobRunner {
+        override val jobs = MutableStateFlow<List<AiJob>>(emptyList())
+        override suspend fun enqueue(job: AiJob): String = job.id.also { jobs.value = jobs.value + job.copy(state = AiJobState.RUNNING) }
+        override suspend fun cancel(id: String) { jobs.value = jobs.value.filterNot { it.id == id } }
+        override suspend fun refresh() = Unit
+    }
+
+    private class Harness(scope: CoroutineScope, ok: Boolean = true) {
+        val fs = InMemoryFileSystem()
+        val store = ProjectStore(fs)
+        val current = CurrentProject()
+        val session = ProjectSession(fs, store, ProjectIndex(fs, "/h/projects.json"), current)
+        val dir = "/p/Recap.autoflow"
+        val movie = RecapMovie("source/movie.mp4", 9_000, durationMs = 150_000, width = 1920, height = 1080)
+        var copied: String? = null
+        val model = WatchBeatsModel(session, WatchLedgerJob(session, fs, FakeWatchProvider(), FakeFiles(now = { System.currentTimeMillis() }),
+            proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), Runner(), scope,
+            clipboard = { copied = it; ok })
+
+        init {
+            val p = (store.create(dir, "Recap", Mode.MOVIE_RECAP) as CoreResult.Ok).value
+            current.set(OpenProject(dir, (store.save(dir, p.copy(recap = RecapV2(rightsConfirmed = true, movie = movie,
+                scenes = listOf(RecapScene(0, 4_000, picked = true))))) as CoreResult.Ok).value))
+        }
+
+        fun ledger(beats: List<Beat>, approve: Boolean = true) {
+            val l = BeatLedger(movieKey = BeatLedgers.movieKey(movie), fps = 1.0, windows = 3, beats = beats)
+            val id = (ArtifactStore(fs, dir).put(CoreJson.encodeToString(BeatLedger.serializer(), l).encodeToByteArray(), ArtifactKind.BEAT_LEDGER, "json")
+                as CoreResult.Ok).value.id
+            check(session.update(dir, session.open!!.project.id) { it.copy(recap = it.recap!!.copy(watch = RecapWatch(id, l.movieKey))) } is CoreResult.Ok)
+            if (approve) check(model.approve())
+        }
+    }
+
+    private val beats = listOf(
+        Beat(BeatRules.id(1), 1_000, 9_000, BeatType.VISUAL, "မိုးရွာနေတဲ့ မြို့လမ်းပေါ်မှာ စက်ရုပ်တစ်ကောင် လျှောက်လာတယ်", importance = 2),
+        Beat(BeatRules.id(2), 10_000, 16_500, BeatType.DIALOGUE, "သူမက တံခါးကို ဖွင့်ပြီး လှမ်းခေါ်တယ်", "We have to leave tonight, before the rain starts.", importance = 4),
+        Beat(BeatRules.id(3), 17_000, 35_000, BeatType.MIXED, "နှစ်ယောက်သား မိုးထဲမှာ ထွက်ပြေးကြတယ်", "Run!", importance = 5),
+        Beat(BeatRules.id(4), 36_000, 50_000, BeatType.VISUAL, "စက်ရုပ်က တံခါးကို ပိတ်လိုက်တယ်", importance = 3),
+        Beat(BeatRules.id(5), 80_000, 96_000, BeatType.VISUAL, "မီးရထား ထွက်သွားတယ်", importance = 4))
+
+    private fun ComposeUiTest.text(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+
+    @Test fun theClipsBestFirstAndCopyTimesFitEveryLayout() {
+        val clips = Highlights.find(beats)
+        assertTrue(clips.size >= 2 && BeatRules.id(3) in clips.first().beatIds, "$clips")
+        for (width in listOf(360, 1024)) for (font in listOf(1f, 2f)) for (language in UiLanguage.entries)
+            runDesktopComposeUiTest(width = width, height = 2000) {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+                try {
+                    val h = Harness(scope)
+                    h.ledger(beats)
+                    setContent {
+                        val open by h.session.state.collectAsState()
+                        CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
+                            LocalWatchMode provides true, LocalHighlights provides true) {
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { ShortsIdeasCard(open) }
+                        }
+                    }
+                    waitForIdle()
+                    val where = "${language.code} $width/$font"
+                    onNodeWithTag("shorts-card").assertExists()
+                    assertEquals(My.breakSyllables(UiText.SHORTS_INTRO.text(language)), text("shorts-intro"), where)
+                    clips.forEachIndexed { i, c ->
+                        assertEquals(My.breakSyllables("${i + 1}. " + UiText.SHORTS_LINE.text(language, "from" to RecapModel.clock(c.startMs),
+                            "to" to RecapModel.clock(c.endMs), "s" to (c.durationMs + 500) / 1000, "peak" to c.peak)), text("shorts-clip-head-$i"), where)
+                    }
+                    // The first clip's top beat is the importance-5 run: what is seen.
+                    assertEquals(My.breakSyllables(beats[2].visualMy), text("shorts-clip-what-0"), where)
+                    onNodeWithTag("shorts-clip-${clips.size}").assertDoesNotExist()
+                    onNodeWithTag("shorts-copied").assertDoesNotExist()
+                    onNodeWithTag("shorts-copy").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    val copied = h.copied!!.lines()
+                    assertEquals(clips.size, copied.size, where)
+                    assertEquals("1. ${RecapModel.clock(clips[0].startMs)}–${RecapModel.clock(clips[0].endMs)} " +
+                        "(${(clips[0].durationMs + 500) / 1000} s) — ${beats[2].visualMy}", copied[0], where)
+                    assertEquals(UiText.SHORTS_COPIED.text(language), text("shorts-copied"), where)
+                    assertEquals(emptyList(), textFitProblems(width, font, minNodes = 4), where)
+                } finally { scope.cancel() }
+            }
+    }
+
+    @Test fun hiddenWithTheFlagOffOrUnapprovedAndNoClipSaysSo() {
+        for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 360, height = 1600) {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            try {
+                val h = Harness(scope, ok = false)
+                var flag by mutableStateOf(false)
+                setContent {
+                    val open by h.session.state.collectAsState()
+                    CompositionLocalProvider(LocalCompact provides true, LocalUiLanguage provides language,
+                        LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model, LocalWatchMode provides true,
+                        LocalHighlights provides flag) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { ShortsIdeasCard(open) }
+                    }
+                }
+                // No beats, then beats not approved yet: no card, with the flag on or off.
+                waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
+                flag = true; waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
+                h.ledger(beats, approve = false); waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
+                // Approved: the card; the flag off hides it again.
+                check(h.model.approve()); waitForIdle(); onNodeWithTag("shorts-card").assertExists()
+                // The clipboard failed: said in amber.
+                onNodeWithTag("shorts-copy").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                assertEquals(My.breakSyllables(UiText.CLIPBOARD_UNAVAILABLE.text(language)), text("shorts-copied"))
+                flag = false; waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
+                // Approved beats with nothing of importance 4 or 5: no clip, said so, no Copy times.
+                flag = true
+                h.ledger(beats.map { it.copy(importance = minOf(it.importance, 3)) }); waitForIdle()
+                assertEquals(My.breakSyllables(UiText.SHORTS_NONE.text(language)), text("shorts-none"))
+                onNodeWithTag("shorts-copy").assertDoesNotExist()
+                assertEquals(emptyList(), textFitProblems(360, 1f, minNodes = 2), language.code)
+            } finally { scope.cancel() }
+        }
+    }
+}

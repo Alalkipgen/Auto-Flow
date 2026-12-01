@@ -17,7 +17,8 @@
     "edgeVoices": true,
     "speakerDub": false,
     "watchMode": false,
-    "manualAi": false
+    "manualAi": false,
+    "highlights": false
   },
   "quality": {
     "audioCheck": true,

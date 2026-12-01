@@ -132,6 +132,8 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                     }
                     // P13-3b: Watch Mode's Beats card (labs.watchMode) before the script, which waits for the approved beats.
                     if (detail == null) WatchBeatsCard(open, idle)
+                    // N-12b (labs.highlights): Shorts ideas under the approved beats.
+                    if (detail == null) ShortsIdeasCard(open)
                     if (wide || (detail == null && rows.isEmpty())) ScriptCard(model, state, recap, studioOptions = true, pinnedRun = true)
                     if (detail == null) {
                         if (wide) AfText(tr(UiText.V3_SELECT_BLOCK), muted = true) else {

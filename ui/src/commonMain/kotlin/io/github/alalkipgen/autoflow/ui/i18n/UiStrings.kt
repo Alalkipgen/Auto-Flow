@@ -2104,6 +2104,15 @@ enum class UiText(val en: String, val my: String?) {
     MANUAL_AI_NOT_JSON("That is not JSON. Paste the chatbot's whole answer (one JSON object or list), or ask it again for JSON only.",
         "ဒါ JSON မဟုတ်ပါ။ chatbot ရဲ့ အဖြေ အပြည့်အစုံ (JSON object သို့မဟုတ် list တစ်ခု) ကို ကူးထည့်ပါ၊ ဒါမှမဟုတ် JSON ပဲ ပြန်ဖြေခိုင်းပါ။"),
     MANUAL_AI_CLEAR("Clear pasted answers", "ကူးထည့်ထားတဲ့ အဖြေတွေ ဖျက်မယ်"),
+    // N-12b (labs.highlights, D-184): Shorts ideas under the approved beats.
+    SHORTS_IDEAS("Shorts ideas", "Shorts အကြံပြုချက်"),
+    SHORTS_INTRO("Clips of 15–60 s around the most important beats you approved; the times are in the movie. Change a beat's importance (and approve again) to change them.",
+        "သင် အတည်ပြုထားတဲ့ အရေးအကြီးဆုံး ဇာတ်ကွက်တွေ ပတ်လည်က ၁၅–၆၀ စက္ကန့် အပိုင်းတွေပါ။ အချိန်တွေက ရုပ်ရှင်ထဲက အချိန်ပါ။ ဇာတ်ကွက်ရဲ့ အရေးပါမှုကို ပြောင်းပြီး ပြန်အတည်ပြုရင် ဒီစာရင်းလည်း ပြောင်းမယ်။"),
+    SHORTS_NONE("No clip yet: no stretch of 15–60 s holds a beat of importance 4 or 5.",
+        "အပိုင်း မရှိသေးပါ: အရေးပါမှု ၄ သို့မဟုတ် ၅ ရှိတဲ့ ဇာတ်ကွက်ပါတဲ့ ၁၅–၆၀ စက္ကန့် အပိုင်း မရှိပါ။"),
+    SHORTS_LINE("{from}–{to} · {s} s · importance {peak}", "{from}–{to} · {s} စက္ကန့် · အရေးပါမှု {peak}"),
+    SHORTS_COPY("Copy times", "အချိန်တွေ ကူးမယ်"),
+    SHORTS_COPIED("Times copied", "အချိန်တွေ ကူးပြီးပါပြီ"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

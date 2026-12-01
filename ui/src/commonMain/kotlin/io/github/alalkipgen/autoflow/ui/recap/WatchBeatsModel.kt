@@ -57,6 +57,8 @@ class WatchBeatsModel(
     private val scope: CoroutineScope,
     private val changed: () -> Unit = {},
     private val budget: () -> RunBudget = { RunBudget() },
+    /** N-12b: the host clipboard for Shorts ideas → Copy times; false when it failed. */
+    private val clipboard: (String) -> Boolean = { false },
 ) {
     private val _state = MutableStateFlow(WatchBeatsUi())
     val state: StateFlow<WatchBeatsUi> = _state.asStateFlow()
@@ -74,6 +76,9 @@ class WatchBeatsModel(
             }
         } }
     }
+
+    /** N-12b (labs.highlights): [text] on the clipboard; false when it could not be copied. */
+    fun copy(text: String): Boolean = clipboard(text)
 
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? = list.lastOrNull { it.kind == AiJobKind.WATCH_LEDGER && it.project == dir && it.state in OPEN }
 

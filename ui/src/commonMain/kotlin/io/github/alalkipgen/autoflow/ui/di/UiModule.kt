@@ -171,7 +171,9 @@ val uiModule = module {
     single { val koin = getKoin(); io.github.alalkipgen.autoflow.ui.recap.WatchBeatsModel(get(), getOrNull(), getOrNull(), MainScope(),
         changed = { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.RecapModel>()?.refresh() },
         // P13-6: the budget per run of Settings → AI, read when the dialog opens.
-        budget = { koin.getOrNull<SettingsStore>()?.state?.value?.budget() ?: io.github.alalkipgen.autoflow.core.recap.RunBudget() }) }
+        budget = { koin.getOrNull<SettingsStore>()?.state?.value?.budget() ?: io.github.alalkipgen.autoflow.core.recap.RunBudget() },
+        // N-12b: Shorts ideas → Copy times.
+        clipboard = { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>()?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok }) }
     // P12-4b: ✨ Check lines (labs.speakerDub; every run asks first; answers saved per line in the project's .cache).
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubAuditModel(get(), getOrNull(), MainScope(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
