@@ -69,6 +69,10 @@ data class RecapBlock(
     val clips: List<RecapClip>,
     val textMy: String = "",
     val speakMy: String? = null,
+    /** P13-4: the ledger beats this block tells (Watch Mode, D-176); empty = not from a ledger, and never written then. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val beatIds: List<String> = emptyList(),
 ) {
     val durationMs: Long get() = clips.sumOf { it.durationMs }
 }

@@ -2057,6 +2057,12 @@ enum class UiText(val en: String, val my: String?) {
     WATCH_ISSUE_LONG("It is longer than 20 seconds: shorten it.", "စက္ကန့် ၂၀ ထက် ရှည်နေတယ်: တိုအောင် ပြင်ပါ။"),
     WATCH_ISSUE_IMPORTANCE("Importance must be 1 to 5.", "အရေးပါမှုက ၁ ကနေ ၅ အထိ ဖြစ်ရမယ်။"),
     WATCH_ISSUE_SEEN("Say what is seen.", "မြင်ရတာကို ရေးပါ။"),
+    // P13-4 (D-176): the script from the approved beats.
+    WATCH_SCRIPT_OUTLINING("Gemini is reading the approved beats to plan the story…", "Gemini က အတည်ပြုထားတဲ့ ဇာတ်ကွက်များကို ဖတ်ပြီး ဇာတ်လမ်း စီစဉ်နေသည်…"),
+    WATCH_SCRIPT_CONFIRM("Gemini plans the story from the approved beats, then writes the script over them (one request to plan, then the script in parts).",
+        "Gemini က အတည်ပြုထားတဲ့ ဇာတ်ကွက်များကနေ ဇာတ်လမ်း စီစဉ်ပြီး ဇာတ်ညွှန်း ရေးမည် (စီစဉ်ဖို့ request တစ်ခု၊ ပြီးရင် ဇာတ်ညွှန်းကို အပိုင်းလိုက်)။"),
+    WATCH_SCRIPT_NO_BEATS("No beats are left to tell: the outline skipped them all. Write the script again or edit the beats.",
+        "ပြောစရာ ဇာတ်ကွက် မကျန်တော့ပါ: အကြမ်းဖျင်းက အားလုံး ချန်လိုက်တယ်။ ဇာတ်ညွှန်း ထပ်ရေးပါ (သို့) ဇာတ်ကွက်များကို ပြင်ပါ။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

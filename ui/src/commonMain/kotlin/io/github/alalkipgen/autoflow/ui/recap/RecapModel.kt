@@ -231,6 +231,8 @@ class RecapModel(
     private val presets: () -> Boolean = { false },
     /** P11-11b: flag `prompts.storyMemory` — off = the script prompt gets no story memory (names stay locked). */
     private val storyMemory: () -> Boolean = { true },
+    /** P13-4: Watch Mode's story outline over the approved beats (D-176); null = the owner's summary, no anchors. */
+    private val outliner: io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass? = null,
 ) {
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
@@ -753,6 +755,8 @@ class RecapModel(
         gate.blockers.firstOrNull()?.let { sayNotice(it.notice()); return null }
         val gen = generator ?: run { sayNotice(UiNotice(UiText.GEMINI_UNAVAILABLE)); return null }
         if (_state.value.busy) return null
+        // P13-4 (D-176): in Watch Mode the approved ledger is the source, not the picked scenes.
+        if (recap.watch != null) return writeWatchScript(origin, recap, summary, gen)
         val picked = RecapRulesV2.pickedScenes(recap)
         val characters = project()?.characters.orEmpty()
         // P11-11 (D-157): confirmed names stay the locked names list; other facts and suggested entries are story memory.
@@ -819,6 +823,107 @@ class RecapModel(
                     is AiResult.Failed -> {
                         terminal = AiJobState.FAILED
                         doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to r.msg, "done" to kept, "total" to picked.size)
+                            else UiNotice(UiText.GEMINI_DETAIL, "detail" to r.msg))
+                    }
+                    is AiResult.Deferred -> { terminal = AiJobState.PAUSED; done(r.instruction) }
+                }
+            } finally {
+                trace.clear()
+                if (_state.value.scriptRunId == run.id) done(null)
+                withContext(NonCancellable) {
+                    jobs?.recordForeground(run.copy(state = terminal, timings = trace.samples, timingsUpdatedAt = clock.now().toEpochMilliseconds()))
+                }
+            }
+        }.also { scriptJob = it }
+    }
+
+    /**
+     * P13-4 (next-level §9, D-176): ✨ Write script from the approved beat ledger. The story outline (one request, cached
+     * in the project by ledger, target, title and summary) gives the title, the story in Burmese, the anchors and the
+     * skip list; `WatchStory` keeps the beats to tell within `recap.targetMs` and groups them into units; the same
+     * generator writes one text per unit in parts, and the finished parts survive a kill (`RecapScriptDrafts`, keyed by
+     * the brief). Each block plays its beats' ranges and keeps their ids (`beatIds`) for the clip matcher (P13-5).
+     */
+    private fun writeWatchScript(origin: OpenProject, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, summary: String, gen: RecapScriptGenerator): Job? {
+        val ledgerId = recap.watch?.ledger ?: return null
+        val ledger = (session.readJson(ledgerId, io.github.alalkipgen.autoflow.core.watch.BeatLedger.serializer()) as? CoreResult.Ok)?.value
+            ?: run { sayNotice(io.github.alalkipgen.autoflow.core.workflow.Blocker.NO_LEDGER.notice()); return null }
+        val characters = project()?.characters.orEmpty()
+        val names = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.lockedNames(characters)
+        val title = project()?.name.orEmpty()
+        val style = _style
+        val register = _register
+        val v2 = promptsV2()
+        val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
+        val trace = AiRunTiming(id = run.id)
+        var terminal = AiJobState.CANCELLED
+        var kept = 0
+        var total = 0
+        val outlineKey = WatchOutlines.key(ledgerId.value, recap.targetMs, title, summary)
+        val cached = WatchOutlines.read(fs, origin.dir, outlineKey)
+        busyNotice(UiNotice(if (cached == null && outliner != null) UiText.WATCH_SCRIPT_OUTLINING else UiText.SCRIPT_WRITING))
+        _state.value = _state.value.copy(scriptRunId = run.id)
+        fun stale(): Boolean {
+            val current = session.open
+            return current?.dir != origin.dir || current.project.id != origin.project.id || _state.value.scriptRunId != run.id
+        }
+        return scope.launch {
+            try {
+                trace.stage(AiTimingStage.RESPONSE)
+                val outline = cached ?: when (val o = outliner?.let { pass -> withContext(trace) { pass.run(ledger.beats, title, summary, recap.targetMs) } }) {
+                    null -> io.github.alalkipgen.autoflow.core.watch.StoryOutline(title, summary)
+                    is AiResult.Ok -> o.value.outline.also { WatchOutlines.write(fs, origin.dir, outlineKey, it) }
+                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; if (!stale()) done(RATE_LIMITED); return@launch }
+                    is AiResult.Failed -> { terminal = AiJobState.FAILED; if (!stale()) doneNotice(UiNotice(UiText.GEMINI_DETAIL, "detail" to o.msg)); return@launch }
+                    is AiResult.Deferred -> { terminal = AiJobState.PAUSED; if (!stale()) done(o.instruction); return@launch }
+                }
+                if (stale()) return@launch
+                val units = io.github.alalkipgen.autoflow.core.watch.WatchStory.units(ledger.beats, outline.skip.toSet(),
+                    outline.anchors.map { it.beat }.toSet(), recap.targetMs)
+                if (units.isEmpty()) { terminal = AiJobState.FAILED; doneNotice(UiNotice(UiText.WATCH_SCRIPT_NO_BEATS)); return@launch }
+                val brief = RecapBrief(
+                    title = outline.title.ifBlank { title },
+                    summary = outline.summaryMy.ifBlank { summary },
+                    style = style,
+                    register = register,
+                    scenes = WatchScript.scenes(units, outline),
+                    names = names,
+                    hookStyle = recap.hookStyle,
+                    creditLine = recap.creditLine,
+                    preset = recap.preset?.takeIf { presets() } ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
+                    memory = if (storyMemory()) io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters)
+                        else io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
+                )
+                val draftKey = RecapScriptDrafts.key(brief, v2)
+                val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
+                kept = resume.size
+                total = units.size
+                busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to total))
+                val r = withContext(trace) {
+                    gen.write(brief, resume, v2) { done, part, parts ->
+                        RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
+                        kept = done.size
+                        if (_state.value.scriptRunId == run.id) {
+                            busyNotice(UiNotice(UiText.SCRIPT_WRITING_PARTS, "done" to part, "parts" to parts), progress = part.toDouble() / parts)
+                        }
+                    }
+                }
+                if (stale()) return@launch
+                when (r) {
+                    is AiResult.Ok -> {
+                        val blocks = WatchScript.blocks(units, r.value)
+                        val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
+                            saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
+                                prompts = v2?.let { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION }))
+                        } }
+                        terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
+                        if (saved) RecapScriptDrafts.clear(fs, origin.dir)
+                        doneNotice(if (saved) UiNotice(UiText.SCRIPT_WRITTEN, "n" to blocks.size) else null, ok = saved)
+                    }
+                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
+                    is AiResult.Failed -> {
+                        terminal = AiJobState.FAILED
+                        doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to r.msg, "done" to kept, "total" to total)
                             else UiNotice(UiText.GEMINI_DETAIL, "detail" to r.msg))
                     }
                     is AiResult.Deferred -> { terminal = AiJobState.PAUSED; done(r.instruction) }

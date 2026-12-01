@@ -647,3 +647,20 @@ Recap screen re-reads its project after an edit and when a Watch the video job e
 background). Alternatives rejected: editing the ledger in place (the approval would no longer say which beats it
 approved); a separate Beats step (one more step for a Labs feature; the card collapses once approved); keeping the
 approval across small edits (any edit can change what the script says).
+
+### D-176 — Watch Mode's script: one outline request over the approved beats, then the same parts and resume; blocks keep their beats (P13-4, 2026-12-01; next-level §9)
+In Watch Mode the approved ledger replaces the picked scenes as the script's source, so ✨ Write script asks only for
+the ledger gate. A story outline comes first because a ledger is a list of moments, not a story: one text request (no
+video, so cheap) sees every beat and returns the title, the story in Burmese, the anchors that must be told and the
+beats to leave out — ids checked against the ledger, one repair round as §6.7, unknown ids then dropped, never
+guessed. Choosing what fits the recap's length is code, not the model (`core/watch/WatchStory`): skip list first, then
+the least important beats that are not anchors until the beats fit `recap.targetMs`; the rest is grouped into units of
+beats close in time (≤ 3 s apart, ≤ 20 s), each one script scene. The script itself is the existing generator — prompt
+v2, presets, memory, hook and credit, D-133 / D-135 parts — with what the beats show and the anchor notes added to each
+scene line only when set (every other prompt stays byte-identical), so the same `RecapScriptDrafts` resume works: a
+killed run continues with the parts not written, and the outline is cached in the project by ledger, target, title and
+summary so a resume never asks for it again (an edited ledger is a new artifact, so a new outline). Each block plays its
+beats' ranges with the gaps left out and keeps `beatIds` (never written while empty, so older stories are unchanged);
+the clip matcher (P13-5) turns those into exact ranges. Alternatives rejected: one request for outline and script
+(a long film would not fit one answer and could not resume); letting the model choose what fits the length (it cannot
+count the seconds reliably); one block per beat (too many, too short blocks for a narrator).

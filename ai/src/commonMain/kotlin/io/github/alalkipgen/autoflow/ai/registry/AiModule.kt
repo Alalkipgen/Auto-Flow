@@ -31,6 +31,8 @@ val aiModule = module {
             get<io.github.alalkipgen.autoflow.ai.config.ModelConfig>().text.recapScript,
             getOrNull<io.github.alalkipgen.autoflow.ai.recap.ScriptPace>() ?: io.github.alalkipgen.autoflow.ai.recap.ScriptPace())
     }
+    // P13-4: Watch Mode's story outline over the approved beats (one text request).
+    single { io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass(get()) }
     single { io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(get()) }
     single { io.github.alalkipgen.autoflow.ai.dubbing.DubShortener(get()) }
     single { io.github.alalkipgen.autoflow.ai.lint.LintFixer(get()) }
