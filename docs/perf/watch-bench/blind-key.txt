@@ -1,0 +1,2 @@
+X = Arm B, 0.5 fps
+Y = Arm A, 1 fps
