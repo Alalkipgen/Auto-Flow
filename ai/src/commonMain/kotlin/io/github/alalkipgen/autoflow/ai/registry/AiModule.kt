@@ -22,6 +22,9 @@ val aiModule = module {
     single<ImageProvider> { get<ProviderRegistry>().image }
     single<TtsProvider> { get<ProviderRegistry>().tts }
     single<TranscribeProvider> { get<ProviderRegistry>().transcribe }
+    // P13-3a: Watch Mode (labs.watchMode) — Gemini File API and the beat ledger's watch requests.
+    single<io.github.alalkipgen.autoflow.ai.watch.WatchProvider> { get<ProviderRegistry>().watch }
+    single<io.github.alalkipgen.autoflow.ai.files.FileStore> { get<ProviderRegistry>().files }
     single { StoryboardGenerator(get()) }
     single {
         io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator(get(),

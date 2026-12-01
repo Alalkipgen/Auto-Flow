@@ -1,0 +1,275 @@
+package io.github.alalkipgen.autoflow.ui.recap
+
+import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.config.WatchModels
+import io.github.alalkipgen.autoflow.ai.files.FileStore
+import io.github.alalkipgen.autoflow.ai.files.FileUploader
+import io.github.alalkipgen.autoflow.ai.files.RemoteFile
+import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.ai.usage.CostRates
+import io.github.alalkipgen.autoflow.ai.watch.BeatLedgerPass
+import io.github.alalkipgen.autoflow.ai.watch.WatchProvider
+import io.github.alalkipgen.autoflow.core.CoreResult
+import io.github.alalkipgen.autoflow.core.config.ToolsConfig
+import io.github.alalkipgen.autoflow.core.hash.Sha256
+import io.github.alalkipgen.autoflow.core.io.FileSystem
+import io.github.alalkipgen.autoflow.core.io.joinPath
+import io.github.alalkipgen.autoflow.core.model.ArtifactId
+import io.github.alalkipgen.autoflow.core.model.ArtifactKind
+import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.recap.AiItemPaused
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
+import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
+import io.github.alalkipgen.autoflow.core.recap.timedAiStage
+import io.github.alalkipgen.autoflow.core.store.ArtifactStore
+import io.github.alalkipgen.autoflow.core.watch.Beat
+import io.github.alalkipgen.autoflow.core.watch.BeatLedger
+import io.github.alalkipgen.autoflow.core.watch.BeatLedgers
+import io.github.alalkipgen.autoflow.core.watch.BeatRules
+import io.github.alalkipgen.autoflow.core.watch.BeatWindow
+import io.github.alalkipgen.autoflow.core.watch.LedgerGap
+import io.github.alalkipgen.autoflow.core.watch.RecapWatch
+import io.github.alalkipgen.autoflow.media.watch.WatchProxy
+import io.github.alalkipgen.autoflow.ui.media.MediaTools
+import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+
+/** What a WATCH_LEDGER job watches, fixed at Start (`.cache/jobs/<job>/request.json`). */
+@Serializable
+data class WatchLedgerRequest(
+    val movieKey: String,
+    val durationMs: Long,
+    val fps: Double,
+    val slow: Boolean = false,
+    val windows: List<BeatWindow>,
+)
+
+/** One answered window, saved before the next is sent (`w<n>.json`), so a restart never sends it again. */
+@Serializable
+data class WatchWindowPart(
+    val beats: List<Beat>,
+    val unresolved: Map<Int, String> = emptyMap(),
+    val shifted: Boolean = false,
+    val model: String? = null,
+    val tokens: Long? = null,
+    val requests: Int = 0,
+)
+
+/** The job's end (`result.json`): the ledger written, its beats and gaps, and whether the upload was deleted. */
+@Serializable
+data class WatchLedgerResult(val ledger: String, val beats: Int, val gaps: Int, val released: Boolean)
+
+/** Makes (or finds cached) the low-resolution copy of the movie that is uploaded. */
+fun interface WatchProxyMaker {
+    suspend fun make(source: String, sourceKey: String, durationMs: Long, cacheDir: String, slow: Boolean): WatchProxy.Result
+}
+
+/**
+ * Watch Mode's beat ledger of a Movie Recap (P13-3a, next-level §6.9 / §9, D-174): a resumable WATCH_LEDGER job of the
+ * project folder, one item per window of the film ([BeatRules.windows]: 55 s, 5 s overlap), sent in order. Every item
+ * first makes sure of the proxy (P13-1, cached in `.cache/watch/`) and of its upload (P13-2: the upload state is saved
+ * per chunk in the job folder, so a cut-off upload resumes and an ACTIVE file is reused); then [BeatLedgerPass] asks for
+ * that window with the beats already listed. Each answered window is saved before the next is sent, so Resume (or a
+ * restart) sends only the windows not saved. After the last window the beats are joined (duplicates on film time
+ * dropped, numbered B001…), written as a `bl` artifact and set as the project's ledger — **not approved**: no script,
+ * voice or render runs until the user approves it ([io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger]).
+ * The uploaded file is deleted after the run.
+ */
+class WatchLedgerJob(
+    private val session: ProjectSession,
+    private val fs: FileSystem,
+    private val provider: WatchProvider?,
+    private val files: FileStore?,
+    private val media: MediaTools? = null,
+    private val tools: ToolsConfig.Watch = ToolsConfig.Watch(),
+    private val models: WatchModels = WatchModels(),
+    private val rates: CostRates = CostRates(),
+    private val proxy: WatchProxyMaker? = null,
+    private val clock: Clock = Clock.System,
+) {
+    val available: Boolean get() = provider != null && files != null
+
+    enum class Blocker { NO_PROJECT, NO_RIGHTS, NO_MOVIE }
+
+    /** Why Watch Mode cannot start on [dir] now, or null. */
+    fun blocker(dir: String): Blocker? {
+        val recap = session.projectAt(dir)?.recap ?: return Blocker.NO_PROJECT
+        if (!recap.rightsConfirmed) return Blocker.NO_RIGHTS
+        val movie = recap.movie ?: return Blocker.NO_MOVIE
+        return if (movie.durationMs <= 0) Blocker.NO_MOVIE else null
+    }
+
+    /** What "Watch the video" would send now: the whole film in windows, at 1 fps (0.5 with [slow]). Null when blocked. */
+    fun plan(dir: String, slow: Boolean = false): WatchLedgerRequest? {
+        if (blocker(dir) != null) return null
+        val movie = session.projectAt(dir)?.recap?.movie ?: return null
+        return WatchLedgerRequest(BeatLedgers.movieKey(movie), movie.durationMs, WatchProxy.fps(tools, slow), slow, BeatRules.windows(movie.durationMs))
+    }
+
+    /** The cost range of [request] (§6.10): frames at the configured media resolution, sound, output, prompts, the upload. */
+    fun estimate(request: WatchLedgerRequest): CostEstimate =
+        CostEstimate.watch(request.windows, request.fps, models.frameTokens, WatchProxy.estimateBytes(request.durationMs, tools), rates)
+
+    suspend fun enqueue(runner: AiJobRunner, dir: String, request: WatchLedgerRequest): String {
+        val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
+        val id = "wl-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
+        fs.createDirectories(VideoTranscriber.jobDir(dir, id))
+        fs.writeDurably(joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST),
+            CoreJson.encodeToString(WatchLedgerRequest.serializer(), request).encodeToByteArray())
+        val key = Sha256.hex((listOf(project.id, request.movieKey, request.fps.toString()) + request.windows.map { "${it.startMs}-${it.endMs}" })
+            .joinToString("|").encodeToByteArray())
+        return runner.enqueue(AiJob(id, AiJobKind.WATCH_LEDGER, dir, request.windows.map { item(it) }, rpm = RPM, inputKey = key))
+    }
+
+    /** True when window [item] of job [jobId] is saved. */
+    fun isItemDone(dir: String, jobId: String, item: String): Boolean = fs.exists(joinPath(VideoTranscriber.jobDir(dir, jobId), "$item.json"))
+
+    /** The end of a finished job, or null while it is not finished. */
+    fun result(dir: String, jobId: String): WatchLedgerResult? = runCatching {
+        CoreJson.decodeFromString(WatchLedgerResult.serializer(), fs.read(joinPath(VideoTranscriber.jobDir(dir, jobId), VideoTranscriber.RESULT)).decodeToString())
+    }.getOrNull()
+
+    /** The project's current ledger, or null (none, or it cannot be read). */
+    fun ledger(dir: String): BeatLedger? {
+        val id = session.projectAt(dir)?.recap?.watch?.ledger ?: return null
+        return read(dir, id)
+    }
+
+    /**
+     * Window [item] of job [jobId]: [AiItemPaused] when the service is only busy (Resume goes on), an exception when it
+     * failed (the job keeps this window and the rest; saved windows stay). The last window writes the ledger.
+     */
+    suspend fun runItem(dir: String, jobId: String, item: String) {
+        val folder = VideoTranscriber.jobDir(dir, jobId)
+        val request = request(dir, jobId) ?: error("This Watch Mode job's request is missing in $dir")
+        val index = request.windows.indexOfFirst { item(it) == item }.takeIf { it >= 0 } ?: error("This Watch Mode job has an unknown window: $item")
+        if (!isItemDone(dir, jobId, item)) {
+            val p = provider ?: error(NO_GEMINI)
+            val store = files ?: error(NO_GEMINI)
+            val before = request.windows.take(index).map { part(folder, item(it)) ?: error("Window ${item(it)} of this Watch Mode job is missing; start again") }
+            val movie = movie(dir, request)
+            val copy = timedAiStage(AiTimingStage.MEDIA_PREP) { proxy(movie, request, dir) }
+            val video = timedAiStage(AiTimingStage.UPLOAD) { upload(store, copy, request, folder) }
+            val earlier = BeatRules.merge(emptyList(), before.flatMap { it.beats })
+            when (val r = BeatLedgerPass(p).run(video, request.windows[index], request.fps, earlier = earlier)) {
+                is AiResult.Ok -> timedAiStage(AiTimingStage.SAVE) {
+                    val o = r.value
+                    val u = o.usage
+                    val saved = WatchWindowPart(o.beats, o.unresolved, o.shifted, u?.model,
+                        u?.let { (it.promptTokens ?: 0).toLong() + (it.outputTokens ?: 0) + (it.thoughtTokens ?: 0) }?.takeIf { it > 0 }, o.requests)
+                    val path = joinPath(folder, "$item.json")
+                    fs.writeDurably("$path.tmp", CoreJson.encodeToString(WatchWindowPart.serializer(), saved).encodeToByteArray())
+                    fs.atomicMove("$path.tmp", path)
+                }
+                else -> failed(r)
+            }
+        }
+        finish(dir, jobId, request, files)
+    }
+
+    /** Once every window is saved (and not yet joined): the ledger is written and set (unapproved); the upload is deleted. */
+    private suspend fun finish(dir: String, jobId: String, request: WatchLedgerRequest, store: FileStore?) {
+        val folder = VideoTranscriber.jobDir(dir, jobId)
+        if (fs.exists(joinPath(folder, VideoTranscriber.RESULT))) return
+        val parts = request.windows.map { part(folder, item(it)) ?: return }
+        val ledger = BeatLedger(
+            movieKey = request.movieKey,
+            fps = request.fps,
+            windows = request.windows.size,
+            beats = BeatRules.merge(emptyList(), parts.flatMap { it.beats }),
+            gaps = parts.flatMapIndexed { i, part -> part.unresolved.toSortedMap().map { (n, why) -> LedgerGap(i, n, why) } },
+            model = parts.mapNotNull { it.model }.lastOrNull(),
+            tokens = parts.mapNotNull { it.tokens }.takeIf { it.isNotEmpty() }?.sum(),
+            requests = parts.sumOf { it.requests },
+        )
+        val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
+        var problem: String? = null
+        var written: ArtifactId? = null
+        val updated = session.update(dir, project.id) { p ->
+            val recap = p.recap ?: run { problem = NO_MOVIE; return@update p }
+            if (recap.movie?.let(BeatLedgers::movieKey) != request.movieKey) { problem = MOVIE_CHANGED; return@update p }
+            when (val put = ArtifactStore(fs, dir, clock).put(CoreJson.encodeToString(BeatLedger.serializer(), ledger).encodeToByteArray(), ArtifactKind.BEAT_LEDGER, "json")) {
+                is CoreResult.Ok -> {
+                    written = put.value.id
+                    p.copy(recap = recap.copy(watch = RecapWatch(put.value.id, request.movieKey, approved = false)))
+                }
+                is CoreResult.Err -> { problem = put.error.message; p }
+            }
+        }
+        problem?.let { error(it) }
+        (updated as? CoreResult.Err)?.let { error(it.error.message) }
+        val released = store != null && FileUploader(store, fs, models).release(joinPath(folder, UPLOAD)) is AiResult.Ok
+        fs.writeDurably(joinPath(folder, VideoTranscriber.RESULT),
+            CoreJson.encodeToString(WatchLedgerResult.serializer(), WatchLedgerResult(written!!.value, ledger.beats.size, ledger.gaps.size, released)).encodeToByteArray())
+    }
+
+    private fun failed(r: AiResult<*>): Nothing = when (r) {
+        is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
+        is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.") else error("Gemini: ${r.msg}")
+        is AiResult.Deferred -> error(r.instruction)
+        is AiResult.Ok -> error("internal: not a failure")
+    }
+
+    private suspend fun proxy(movie: String, request: WatchLedgerRequest, dir: String): String {
+        val cache = proxyDir(dir)
+        val r = proxy?.make(movie, request.movieKey, request.durationMs, cache, request.slow) ?: run {
+            val runner = media?.runner ?: error(NO_FFMPEG)
+            val ffmpeg = media.ffmpeg() ?: error(NO_FFMPEG)
+            withContext(Dispatchers.Default) { WatchProxy(runner, ffmpeg, fs).make(movie, request.movieKey, request.durationMs, cache, tools, request.slow) }
+        }
+        return when (r) {
+            is WatchProxy.Result.Made -> r.path
+            is WatchProxy.Result.Failed -> error("Cannot make the small copy to upload: ${r.reason}")
+        }
+    }
+
+    private suspend fun upload(store: FileStore, path: String, request: WatchLedgerRequest, folder: String): RemoteFile =
+        when (val r = FileUploader(store, fs, models).ensure(path, "${request.movieKey}-${request.fps}", WatchProxy.MIME, joinPath(folder, UPLOAD))) {
+            is AiResult.Ok -> r.value
+            else -> failed(r)
+        }
+
+    private fun movie(dir: String, request: WatchLedgerRequest): String {
+        val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
+        val movie = project.recap?.movie ?: error(NO_MOVIE)
+        if (BeatLedgers.movieKey(movie) != request.movieKey) error(MOVIE_CHANGED)
+        return joinPath(dir, movie.file)
+    }
+
+    private fun request(dir: String, jobId: String): WatchLedgerRequest? = runCatching {
+        CoreJson.decodeFromString(WatchLedgerRequest.serializer(), fs.read(joinPath(VideoTranscriber.jobDir(dir, jobId), VideoTranscriber.REQUEST)).decodeToString())
+    }.getOrNull()
+
+    private fun part(folder: String, item: String): WatchWindowPart? = runCatching {
+        CoreJson.decodeFromString(WatchWindowPart.serializer(), fs.read(joinPath(folder, "$item.json")).decodeToString())
+    }.getOrNull()
+
+    private fun read(dir: String, id: ArtifactId): BeatLedger? = when (val r = ArtifactStore(fs, dir, clock).readBytes(id)) {
+        is CoreResult.Ok -> runCatching { CoreJson.decodeFromString(BeatLedger.serializer(), r.value.decodeToString()) }.getOrNull()
+        is CoreResult.Err -> null
+    }
+
+    companion object {
+        /** Requests per minute: one window is one long video request. */
+        const val RPM = 5
+        const val UPLOAD = "upload.json"
+
+        const val NO_GEMINI = "Gemini is not set up, so the video cannot be watched."
+        const val NO_FFMPEG = VideoTranscriber.NO_FFMPEG
+        const val NO_MOVIE = "The project has no movie."
+        const val MOVIE_CHANGED = "The movie changed since Watch the video started; start it again."
+
+        /** The item of [window]: `w1`, `w2`… */
+        fun item(window: BeatWindow): String = "w${window.index + 1}"
+
+        /** Where the project's proxies are cached (P13-1). */
+        fun proxyDir(dir: String): String = joinPath(joinPath(dir, ProjectSession.CACHE_DIR), "watch")
+    }
+}

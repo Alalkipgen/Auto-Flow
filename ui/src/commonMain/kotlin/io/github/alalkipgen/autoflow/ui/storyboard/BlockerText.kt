@@ -28,6 +28,11 @@ private fun Blocker.textKey(): UiText = when (this) {
     Blocker.BLANK_SEGMENT -> UiText.BLOCKER_BLANK_SEGMENT
     Blocker.SCRIPT_NOT_APPROVED -> UiText.BLOCKER_SCRIPT_NOT_APPROVED
     Blocker.NO_VOICE -> UiText.BLOCKER_NO_VOICE
+    Blocker.NO_LEDGER -> UiText.BLOCKER_NO_LEDGER
+    Blocker.LEDGER_OUTDATED -> UiText.BLOCKER_LEDGER_OUTDATED
+    Blocker.LEDGER_EMPTY -> UiText.BLOCKER_LEDGER_EMPTY
+    Blocker.LEDGER_INVALID -> UiText.BLOCKER_LEDGER_INVALID
+    Blocker.LEDGER_NOT_APPROVED -> UiText.BLOCKER_LEDGER_NOT_APPROVED
 }
 
 fun StoryboardResult.message(language: UiLanguage = UiLanguage.ENGLISH): String? = when (this) {

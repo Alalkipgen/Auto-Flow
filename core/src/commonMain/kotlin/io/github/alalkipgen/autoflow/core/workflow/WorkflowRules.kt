@@ -2,6 +2,9 @@ package io.github.alalkipgen.autoflow.core.workflow
 
 import io.github.alalkipgen.autoflow.core.model.Project
 import io.github.alalkipgen.autoflow.core.model.Shot
+import io.github.alalkipgen.autoflow.core.recap.RecapV2
+import io.github.alalkipgen.autoflow.core.watch.BeatLedger
+import io.github.alalkipgen.autoflow.core.watch.BeatLedgers
 
 /** Why an action is not allowed. The UI maps each value to a message; it never re-implements the rule. */
 enum class Blocker {
@@ -13,6 +16,8 @@ enum class Blocker {
     // Movie Recap (RecapRules, D-33)
     NO_RIGHTS, NO_MOVIE, NO_PICKED_SCENES, NO_SCRIPT_SOURCE, NO_SCRIPT, SCRIPT_OUTDATED, BLANK_SEGMENT,
     SCRIPT_NOT_APPROVED, NO_VOICE,
+    // Watch Mode beat ledger (P13-3a, next-level §6.9, D-174)
+    NO_LEDGER, LEDGER_OUTDATED, LEDGER_EMPTY, LEDGER_INVALID, LEDGER_NOT_APPROVED,
 }
 
 /** Result of a gate check: allowed when there are no [blockers]. */
@@ -64,6 +69,37 @@ object WorkflowRules {
     /** Needs at least one accepted video; [placeholderShots] lists what renders as "#NN — pending" cards. */
     fun canRender(project: Project): Gate =
         Gate.of(project.shots.any { it.acceptedVideo != null } to Blocker.NO_ACCEPTED_VIDEOS)
+
+    /**
+     * P13-3a (next-level §6.9): the ledger can be approved when it is the current movie's, has beats, and every beat is
+     * valid (1–20 s inside the film, importance 1–5, something seen) with continuous ids.
+     */
+    fun canApproveLedger(recap: RecapV2, ledger: BeatLedger?): Gate {
+        val movie = recap.movie
+        val watch = recap.watch
+        return when {
+            ledger == null || watch?.ledger == null -> Gate(listOf(Blocker.NO_LEDGER))
+            movie == null || ledger.movieKey != BeatLedgers.movieKey(movie) || watch.movieKey != ledger.movieKey -> Gate(listOf(Blocker.LEDGER_OUTDATED))
+            ledger.beats.isEmpty() -> Gate(listOf(Blocker.LEDGER_EMPTY))
+            !BeatLedgers.numbered(ledger) || BeatLedgers.problems(ledger, movie.durationMs).isNotEmpty() -> Gate(listOf(Blocker.LEDGER_INVALID))
+            else -> Gate.ALLOWED
+        }
+    }
+
+    /**
+     * P13-3a: the Watch Mode approval gate. A recap without Watch Mode (`watch` null) is allowed as before; with it, no
+     * script, voice or render runs until its ledger exists, belongs to the current movie and is approved.
+     */
+    fun canUseLedger(recap: RecapV2): Gate {
+        val watch = recap.watch ?: return Gate.ALLOWED
+        val movie = recap.movie
+        return when {
+            watch.ledger == null -> Gate(listOf(Blocker.NO_LEDGER))
+            movie == null || watch.movieKey != BeatLedgers.movieKey(movie) -> Gate(listOf(Blocker.LEDGER_OUTDATED))
+            !watch.approved -> Gate(listOf(Blocker.LEDGER_NOT_APPROVED))
+            else -> Gate.ALLOWED
+        }
+    }
 
     fun placeholderShots(project: Project): List<Int> =
         project.shots.filter { it.acceptedVideo == null }.map { it.number }

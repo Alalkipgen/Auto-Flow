@@ -21,6 +21,8 @@ enum class ArtifactKind(val code: String) {
     @SerialName("rs") RECAP_SCRIPT("rs"),
     /** Subtitle document version (D-79, Phase 7). */
     @SerialName("st") SUBTITLES("st"),
+    /** Watch Mode beat ledger (P13-3a, next-level §6.9, D-174). */
+    @SerialName("bl") BEAT_LEDGER("bl"),
     ;
 
     companion object {

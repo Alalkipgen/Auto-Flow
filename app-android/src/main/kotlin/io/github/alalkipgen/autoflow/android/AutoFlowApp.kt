@@ -23,7 +23,8 @@ class AutoFlowApp : Application() {
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob>() },
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob>() },
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakJob>() },
-                { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob>() })
+                { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob>() },
+                { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob>() })
         } catch (e: Exception) {
             CrashLog.record(this, Thread.currentThread(), e)
         }
