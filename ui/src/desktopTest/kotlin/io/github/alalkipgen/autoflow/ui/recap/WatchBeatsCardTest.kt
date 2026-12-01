@@ -8,6 +8,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -309,5 +311,44 @@ class WatchBeatsCardTest {
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("story-content").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("watch-beats-card").assertExists()
         } finally { scope.cancel(); root.deleteRecursively() }
+    }
+
+    /**
+     * P13-7: a Quick Recap started with Watch the video (Watch Mode, no beats yet) says the gate in amber and offers Watch
+     * the video and Don't use Watch Mode; with the flag off later only Don't use Watch Mode; every text fits.
+     */
+    @Test fun aQuickRecapInWatchModeWithNoBeatsSaysTheGateAndCanLeave() {
+        for (width in listOf(360, 1024)) for (font in listOf(1f, 2f)) for (language in UiLanguage.entries)
+            runDesktopComposeUiTest(width = width, height = 1600) {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+                try {
+                    val h = Harness(scope)
+                    check(h.session.update(h.dir, h.session.open!!.project.id) { it.copy(recap = it.recap!!.copy(watch = RecapWatch())) } is CoreResult.Ok)
+                    var flag by mutableStateOf(true)
+                    setContent {
+                        val open by h.session.state.collectAsState()
+                        CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
+                            LocalWatchMode provides flag) {
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { WatchBeatsCard(open, idle = true) }
+                        }
+                    }
+                    waitForIdle()
+                    val where = "${language.code} $width/$font"
+                    assertEquals(My.breakSyllables(UiText.WATCH_INTRO.text(language)), text("watch-intro"), where)
+                    assertEquals(My.breakSyllables(UiText.BLOCKER_NO_LEDGER.text(language)), text("watch-blocker"), where)
+                    onNodeWithTag("watch-start").assertIsEnabled()
+                    onNodeWithTag("watch-leave").assertIsEnabled()
+                    onNodeWithTag("watch-approve").assertDoesNotExist()
+                    assertEquals(emptyList(), textFitProblems(width, font, minNodes = 3), where)
+                    flag = false
+                    waitForIdle()
+                    onNodeWithTag("watch-start").assertDoesNotExist()
+                    onNodeWithTag("watch-leave").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNodeWithTag("watch-leave-confirm").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    assertEquals(null, h.session.open!!.project.recap!!.watch, where)
+                    onNodeWithTag("watch-beats-card").assertDoesNotExist()
+                } finally { scope.cancel() }
+            }
     }
 }
