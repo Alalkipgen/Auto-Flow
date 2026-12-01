@@ -119,6 +119,16 @@ class GeminiWatchThinkingTest {
     }
 
     @Test
+    fun aRepairWithoutTheVideoIsTextOnlyWithTheModelsThinking() = runTest {
+        // P13-0b T2: no fileData and no media resolution; the same models and thinking setting as a watch request.
+        val r = assertIs<AiResult.Ok<*>>(provider(listOf("m1"), on("m1" to "minimal"), listOf("{}")).ask("Fix beat 2.", schema, null))
+        val body = sent.single().second
+        assertEquals(GeminiWire.request(listOf(WirePart.Text("Fix beat 2.")), schema, null, null).toString(), withoutThinking(body))
+        assertEquals("""{"thinkingLevel":"minimal"}""", config(body).getValue("thinkingConfig").toString())
+        assertEquals("minimal", r.usage?.thinking)
+    }
+
+    @Test
     fun aSettingIsALevelABudgetOrNothingNeverAGuess() {
         assertEquals(WatchThinking.Level("minimal"), WatchThinking.parse("minimal"))
         assertEquals(WatchThinking.Level("low"), WatchThinking.parse(" LOW "))

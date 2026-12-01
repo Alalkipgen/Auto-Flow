@@ -198,6 +198,9 @@ class ProviderRegistry(
     val watch: WatchProvider = object : WatchProvider {
         override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
             (if (usingFakes) fakeWatch else geminiWatch).watch(video, prompt, schema, system)
+
+        override suspend fun ask(prompt: String, schema: JsonSchema, system: String?) =
+            (if (usingFakes) fakeWatch else geminiWatch).ask(prompt, schema, system)
     }
 
     /** The File API Watch Mode uploads its proxy to (Gemini; offline fakes keep the bytes in memory). */

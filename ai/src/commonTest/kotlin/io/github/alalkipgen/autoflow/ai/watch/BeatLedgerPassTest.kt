@@ -1,12 +1,14 @@
 package io.github.alalkipgen.autoflow.ai.watch
 
 import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.config.WatchLevers
 import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
 import io.github.alalkipgen.autoflow.ai.files.FileState
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.ai.usage.CostRates
+import io.github.alalkipgen.autoflow.ai.watch.BeatLedgerPass.Repair
 import io.github.alalkipgen.autoflow.core.watch.Beat
 import io.github.alalkipgen.autoflow.core.watch.BeatRules
 import io.github.alalkipgen.autoflow.core.watch.BeatType
@@ -123,5 +125,66 @@ class BeatLedgerPassTest {
         assertEquals(windows.size, e.requests)
         assertEquals(9_800_000, e.uploadBytes)
         assertEquals(0, CostEstimate.watch(emptyList(), 1.0, 66, 0).requests)
+    }
+
+    private val byKind = WatchLevers(repairByKind = true)
+
+    @Test
+    fun switchedOffEveryRepairSendsTheVideoAgainAsBefore() = runTest {
+        // P13-0b T2: with watch.levers.repairByKind off (the default) nothing changes: no code fixes, no text-only request.
+        val fake = FakeWatchProvider(listOf(
+            answer(beat(1, 101.0, 108.0, importance = 0), beat(2, 120.0, 112.0)),
+            answer(beat(1, 101.0, 108.0, importance = 4), beat(2, 112.0, 120.0)),
+        ))
+        val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(fake).run(video, window, 1.0)).value
+        assertEquals(2, fake.calls.size)
+        assertEquals(emptyList(), fake.texts)
+        assertTrue("beat 1: importance must be 1 to 5; beat 2: it ends before it starts" in fake.calls[1].second, fake.calls[1].second)
+        assertEquals(listOf(null, Repair.VIDEO), r.calls.map { it.repair })
+        assertEquals(emptyMap(), r.fixed)
+        val bare = FakeWatchProvider(listOf("[${beat(1, 101.0, 108.0)}]", answer(beat(1, 101.0, 108.0))))
+        assertEquals(2, assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(bare).run(video, window, 1.0)).value.requests)
+        assertTrue("was not the asked JSON (no beats list)" in bare.calls[1].second, "a bare list is still the wrong shape")
+    }
+
+    @Test
+    fun switchedOnCodeFixesWhatItCanTheTextRepairsWhatNeedsNoPictureAndTheVideoTheRest() = runTest {
+        val clockTimes = """{"n":4,"start":"2:10","end":"138 s","type":"VISUAL","visualMy":"ကား ထွက်သွားသည်","dialogue":"","castIds":[],"importance":2}"""
+        val fake = FakeWatchProvider(listOf(
+            answer(beat(1, 101.0, 108.0, importance = 0), beat(2, 150.0, 160.0), beat(3, 120.0, 112.0), clockTimes),
+            answer(beat(1, 101.0, 108.0, importance = 9), beat(2, 148.0, 154.0)),
+            answer(beat(1, 101.0, 108.0, importance = 4)),
+        ))
+        val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(fake, levers = byKind).run(video, window, 1.0)).value
+        assertEquals(2, fake.calls.size, "a round with a problem that needs the picture sends the video, for all the beats")
+        assertTrue("Answer again only beats 1, 2 (keep their n)" in fake.calls[1].second, fake.calls[1].second)
+        val text = fake.texts.single()
+        assertTrue(text.startsWith(WatchRepairPrompt.INSTRUCTIONS + "\n\nThis part: 100 s to 155 s of the film (1:40–2:35).\n\nYour beats:\n"), text)
+        assertTrue("""{"n":1,"start":101.0,"end":108.0,"type":"VISUAL","visualMy":"လူတစ်ယောက် လမ်းလျှောက်သည်","dialogue":"","castIds":[],"importance":9}""" in text, text)
+        assertTrue("""{"n":3,"start":112.0,"end":120.0,""" in text && """{"n":4,"start":130.0,"end":138.0,""" in text, "the window's beats in full")
+        assertTrue(text.endsWith("Problems: beat 1: importance must be 1 to 5."), text)
+        assertEquals(listOf(101_000L, 112_000L, 130_000L, 148_000L), r.beats.map { it.startMs })
+        assertEquals(4, r.beats.first().importance)
+        assertEquals(mapOf(3 to "start and end were swapped", 4 to "times written as text were read as seconds"), r.fixed)
+        assertEquals(listOf(null, Repair.VIDEO, Repair.TEXT), r.calls.map { it.repair })
+        assertEquals(listOf(5_000, 5_000, 800), r.calls.map { it.usage?.promptTokens })
+        assertEquals(10_800, r.usage?.promptTokens)
+        assertEquals(emptyMap(), r.unresolved)
+        val bare = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(
+            BeatLedgerPass(FakeWatchProvider(listOf("[${beat(1, 101.0, 108.0)}]")), levers = byKind).run(video, window, 1.0),
+        ).value
+        assertEquals(1 to mapOf(0 to "the beats came as a bare list"), bare.beats.size to bare.fixed)
+    }
+
+    @Test
+    fun aBeatNoRepairCanFixIsAGapNeverAGuess() = runTest {
+        // The text repair leaves the beat out (rule 5) twice: after IdRepair.MAX_ROUNDS it is reported, not kept.
+        val fake = FakeWatchProvider(listOf(answer(beat(1, 101.0, 108.0), beat(2, 110.0, 118.0, importance = 0))))
+        val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(fake, levers = byKind).run(video, window, 1.0)).value
+        assertEquals(1 to 2, fake.calls.size to fake.texts.size)
+        assertEquals(3, r.requests)
+        assertEquals(listOf(null, Repair.TEXT, Repair.TEXT), r.calls.map { it.repair })
+        assertEquals(listOf(101_000L), r.beats.map { it.startMs })
+        assertEquals(mapOf(2 to "importance must be 1 to 5"), r.unresolved)
     }
 }
