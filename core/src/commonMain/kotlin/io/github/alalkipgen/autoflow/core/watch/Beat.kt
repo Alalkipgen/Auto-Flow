@@ -1,0 +1,104 @@
+package io.github.alalkipgen.autoflow.core.watch
+
+import kotlinx.serialization.Serializable
+
+/**
+ * One story beat Watch Mode saw in the film (next-level §6.9, D-173): [id] B001… in time order, [startMs]…[endMs] in film
+ * time (absolute), what is seen in Burmese ([visualMy], for the user), what is said word for word in the original
+ * language ([dialogue]), who is in it ([castIds]) and how much it matters to the story ([importance] 1–5).
+ */
+@Serializable
+data class Beat(
+    val id: String,
+    val startMs: Long,
+    val endMs: Long,
+    val type: BeatType,
+    val visualMy: String = "",
+    val dialogue: String = "",
+    val castIds: List<String> = emptyList(),
+    val importance: Int = 3,
+)
+
+@Serializable
+enum class BeatType { DIALOGUE, VISUAL, MIXED }
+
+/** One request's part of the film, [startMs]…[endMs] absolute; [index] counts from 0. */
+@Serializable
+data class BeatWindow(val index: Int, val startMs: Long, val endMs: Long)
+
+/** The §6.9 rules for beats: the windows a film is watched in, what makes a beat valid, duplicates, numbering. */
+object BeatRules {
+    const val WINDOW_MS = 55_000L
+    const val OVERLAP_MS = 5_000L
+    const val MIN_MS = 1_000L
+    const val MAX_MS = 20_000L
+
+    /** How far a beat may reach past its window: at 1 fps the model only sees whole seconds. */
+    const val EDGE_MS = 1_000L
+
+    /**
+     * The windows of a film [durationMs] long: [windowMs] each, the next starting [overlapMs] before the last ends, so a
+     * beat cut by a window's end is seen whole in the next. A last window adding less than a fifth of a window is
+     * joined to the one before it.
+     */
+    fun windows(durationMs: Long, windowMs: Long = WINDOW_MS, overlapMs: Long = OVERLAP_MS): List<BeatWindow> {
+        if (durationMs <= 0) return emptyList()
+        val size = windowMs.coerceAtLeast(10_000)
+        val step = (size - overlapMs.coerceIn(0, size / 2)).coerceAtLeast(1_000)
+        val out = mutableListOf<BeatWindow>()
+        var start = 0L
+        while (true) {
+            val end = minOf(durationMs, start + size)
+            out += BeatWindow(out.size, start, end)
+            if (end >= durationMs) break
+            start += step
+        }
+        if (out.size > 1 && out.last().endMs - out[out.size - 2].endMs < size / 5) {
+            out.removeAt(out.lastIndex)
+            out[out.lastIndex] = out.last().copy(endMs = durationMs)
+        }
+        return out
+    }
+
+    /** Why [beat] is not valid in [window] (plain English, for a repair note), or null. */
+    fun problem(beat: Beat, window: BeatWindow): String? {
+        val len = beat.endMs - beat.startMs
+        return when {
+            len <= 0 -> "it ends before it starts"
+            beat.startMs < window.startMs - EDGE_MS || beat.endMs > window.endMs + EDGE_MS ->
+                "it is outside this part (${seconds(beat.startMs)}–${seconds(beat.endMs)} s; the part is ${seconds(window.startMs)}–${seconds(window.endMs)} s)"
+            len < MIN_MS -> "it is shorter than 1 second"
+            len > MAX_MS -> "it is longer than 20 seconds (split it)"
+            beat.importance !in 1..5 -> "importance must be 1 to 5"
+            beat.visualMy.isBlank() -> "visualMy is empty"
+            beat.type == BeatType.DIALOGUE && beat.dialogue.isBlank() -> "a DIALOGUE beat needs the words said"
+            else -> null
+        }
+    }
+
+    /** [beat] cut to [window] (it may reach [EDGE_MS] past it). */
+    fun clamp(beat: Beat, window: BeatWindow): Beat =
+        beat.copy(startMs = beat.startMs.coerceIn(window.startMs, window.endMs), endMs = beat.endMs.coerceIn(window.startMs, window.endMs))
+
+    /** Two beats of the same type overlapping by more than half of the shorter one are one beat seen twice. */
+    fun duplicate(a: Beat, b: Beat): Boolean {
+        if (a.type != b.type) return false
+        val overlap = minOf(a.endMs, b.endMs) - maxOf(a.startMs, b.startMs)
+        return overlap > 0 && overlap * 2 > minOf(a.endMs - a.startMs, b.endMs - b.startMs)
+    }
+
+    /** [ledger] plus the beats of [added] that do not duplicate one already kept, numbered B001… in time order. */
+    fun merge(ledger: List<Beat>, added: List<Beat>): List<Beat> {
+        val kept = ledger.toMutableList()
+        added.sortedBy { it.startMs }.forEach { b -> if (kept.none { duplicate(it, b) }) kept += b }
+        return number(kept)
+    }
+
+    /** Continuous ids B001, B002… by start time (then end time). */
+    fun number(beats: List<Beat>): List<Beat> =
+        beats.sortedWith(compareBy({ it.startMs }, { it.endMs })).mapIndexed { i, b -> b.copy(id = id(i + 1)) }
+
+    fun id(n: Int): String = "B" + n.toString().padStart(3, '0')
+
+    private fun seconds(ms: Long): String = if (ms % 1000 == 0L) (ms / 1000).toString() else (ms / 1000.0).toString()
+}

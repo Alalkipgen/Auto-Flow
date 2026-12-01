@@ -81,7 +81,7 @@ object BenchIo {
         ToolExec.Done(if (done) p.exitValue() else -1, "", tail.toList(), System.currentTimeMillis() - started, !done)
     }
 
-    /** The few [FileSystem] calls `AudioMeasure` makes, on local files. */
+    /** The few [FileSystem] calls `AudioMeasure`, `WatchProxy` and `FileUploader` make, on local files. */
     val fs = object : FileSystem {
         override fun exists(path: String) = File(path).exists()
         override fun createDirectories(path: String) { File(path).mkdirs() }
@@ -89,5 +89,10 @@ object BenchIo {
         override fun read(path: String): ByteArray = File(path).readBytes()
         override fun writeDurably(path: String, bytes: ByteArray) = File(path).writeBytes(bytes)
         override fun atomicMove(from: String, to: String) { File(from).renameTo(File(to)) }
+        override fun size(path: String): Long = File(path).length()
+        override fun readRange(path: String, offset: Long, length: Int): ByteArray = java.io.RandomAccessFile(path, "r").use { f ->
+            val n = (f.length() - offset).coerceIn(0, length.toLong()).toInt()
+            ByteArray(n).also { f.seek(offset); f.readFully(it) }
+        }
     }
 }
