@@ -2113,6 +2113,13 @@ enum class UiText(val en: String, val my: String?) {
     SHORTS_LINE("{from}–{to} · {s} s · importance {peak}", "{from}–{to} · {s} စက္ကန့် · အရေးပါမှု {peak}"),
     SHORTS_COPY("Copy times", "အချိန်တွေ ကူးမယ်"),
     SHORTS_COPIED("Times copied", "အချိန်တွေ ကူးပြီးပါပြီ"),
+    // N-12c (D-185): Save clip.
+    SHORTS_SAVE("Save clip", "အပိုင်း သိမ်းမယ်"),
+    SHORTS_SAVE_NOTE("Save clip copies the clip from the movie as it is, into the project's shorts folder; it may start a moment early, at the nearest key frame.",
+        "အပိုင်း သိမ်းမယ် က ရုပ်ရှင်ထဲက အပိုင်းကို မူရင်းအတိုင်း ပရောဂျက်ရဲ့ shorts ဖိုင်တွဲထဲ ကူးပေးတယ်။ အနီးဆုံး key frame ကနေ စလို့ နည်းနည်း စောပြီး စနိုင်တယ်။"),
+    SHORTS_SAVING("Saving the clip… {p} %", "အပိုင်း သိမ်းနေတယ်… {p} %"),
+    SHORTS_SAVED("Saved: {file}", "သိမ်းပြီးပါပြီ: {file}"),
+    SHORTS_SAVE_FAILED("Could not save the clip: {detail}", "အပိုင်း မသိမ်းနိုင်ပါ: {detail}"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

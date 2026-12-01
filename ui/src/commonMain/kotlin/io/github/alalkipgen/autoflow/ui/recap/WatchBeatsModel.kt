@@ -15,13 +15,19 @@ import io.github.alalkipgen.autoflow.core.recap.BudgetVerdict
 import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.core.watch.BeatEdits
 import io.github.alalkipgen.autoflow.core.watch.BeatLedger
+import io.github.alalkipgen.autoflow.core.watch.Highlights
 import io.github.alalkipgen.autoflow.core.watch.RecapWatch
 import io.github.alalkipgen.autoflow.core.workflow.Gate
 import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
+import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
+import io.github.alalkipgen.autoflow.media.watch.ShortClip
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.media.MediaTaskRun
+import io.github.alalkipgen.autoflow.ui.media.MediaTasks
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.shell.RECAP_SCREEN
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +65,8 @@ class WatchBeatsModel(
     private val budget: () -> RunBudget = { RunBudget() },
     /** N-12b: the host clipboard for Shorts ideas → Copy times; false when it failed. */
     private val clipboard: (String) -> Boolean = { false },
+    /** N-12c: the media tasks for Shorts ideas → Save clip; null = this app cannot make files here. */
+    private val tasks: MediaTasks? = null,
 ) {
     private val _state = MutableStateFlow(WatchBeatsUi())
     val state: StateFlow<WatchBeatsUi> = _state.asStateFlow()
@@ -79,6 +87,30 @@ class WatchBeatsModel(
 
     /** N-12b (labs.highlights): [text] on the clipboard; false when it could not be copied. */
     fun copy(text: String): Boolean = clipboard(text)
+
+    /** N-12c: Save clip is offered only where media tasks can run. */
+    val canSaveClips: Boolean get() = tasks?.available == true
+    val clipRuns: StateFlow<List<MediaTaskRun>> = tasks?.runs ?: MutableStateFlow(emptyList())
+
+    /** The newest Save clip run of [clip] in [open], if any. */
+    fun clipRun(open: OpenProject, clip: Highlights.Highlight, runs: List<MediaTaskRun>): MediaTaskRun? {
+        val file = open.project.recap?.movie?.file ?: return null
+        val out = MediaTaskJob.absolute(open.dir, ShortClip.output(file, clip.startMs, clip.endMs))
+        return runs.lastOrNull { it.projectDir == open.dir && it.output == out }
+    }
+
+    /**
+     * N-12c (labs.highlights, D-185): [clip] copied from the film into the project's `shorts/` folder as a media task
+     * (Jobs shows it, Cancel there); null when there is no film or no media tasks.
+     */
+    fun saveClip(clip: Highlights.Highlight): MediaTaskRun? {
+        val open = session.open ?: return null
+        val file = open.project.recap?.movie?.file ?: return null
+        val t = tasks?.takeIf { it.available } ?: return null
+        clipRun(open, clip, t.runs.value)?.takeIf { !it.state.finished }?.let { return it }
+        return t.start(ShortClip.task(file, clip.startMs, clip.endMs), open.dir,
+            "${open.project.name} · Short ${RecapModel.clock(clip.startMs)}–${RecapModel.clock(clip.endMs)}", RECAP_SCREEN)
+    }
 
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? = list.lastOrNull { it.kind == AiJobKind.WATCH_LEDGER && it.project == dir && it.state in OPEN }
 

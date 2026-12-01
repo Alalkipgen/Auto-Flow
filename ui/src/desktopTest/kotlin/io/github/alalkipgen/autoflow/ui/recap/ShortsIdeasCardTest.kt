@@ -40,6 +40,10 @@ import io.github.alalkipgen.autoflow.core.watch.BeatRules
 import io.github.alalkipgen.autoflow.core.watch.BeatType
 import io.github.alalkipgen.autoflow.core.watch.Highlights
 import io.github.alalkipgen.autoflow.core.watch.RecapWatch
+import io.github.alalkipgen.autoflow.media.render.RenderJob
+import io.github.alalkipgen.autoflow.media.render.RenderQueue
+import io.github.alalkipgen.autoflow.media.render.RenderState
+import io.github.alalkipgen.autoflow.media.watch.ShortClip
 import io.github.alalkipgen.autoflow.media.watch.WatchProxy
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
@@ -47,6 +51,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.media.MediaTasks
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
@@ -57,6 +62,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,7 +71,8 @@ import kotlin.test.assertTrue
 /**
  * N-12b (D-184): the Story step's Shorts ideas card — under approved beats the clips best first (time, length, top
  * importance, what happens) and Copy times, which puts one line per clip on the clipboard; no clip says so; hidden with
- * `labs.highlights` off and until the beats are approved; every text fits at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
+ * `labs.highlights` off and until the beats are approved; Save clip (N-12c) queues the copy and shows how it ends;
+ * every text fits at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
  */
 @OptIn(ExperimentalTestApi::class)
 class ShortsIdeasCardTest {
@@ -76,7 +83,16 @@ class ShortsIdeasCardTest {
         override suspend fun refresh() = Unit
     }
 
-    private class Harness(scope: CoroutineScope, ok: Boolean = true) {
+    /** The render queue as Save clip sees it: every task queued, its state set by the test. */
+    private class Queue : RenderQueue {
+        val jobs = mutableListOf<RenderJob>()
+        val states = mutableMapOf<String, MutableStateFlow<RenderState>>()
+        override fun enqueue(job: RenderJob): String = "r${jobs.size}".also { jobs += job; states[it] = MutableStateFlow(RenderState.Queued) }
+        override fun observe(id: String): Flow<RenderState> = states.getValue(id)
+        override fun cancel(id: String) { states[id]?.value = RenderState.Cancelled }
+    }
+
+    private class Harness(scope: CoroutineScope, ok: Boolean = true, tasks: MediaTasks? = null) {
         val fs = InMemoryFileSystem()
         val store = ProjectStore(fs)
         val current = CurrentProject()
@@ -86,7 +102,7 @@ class ShortsIdeasCardTest {
         var copied: String? = null
         val model = WatchBeatsModel(session, WatchLedgerJob(session, fs, FakeWatchProvider(), FakeFiles(now = { System.currentTimeMillis() }),
             proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), Runner(), scope,
-            clipboard = { copied = it; ok })
+            clipboard = { copied = it; ok }, tasks = tasks)
 
         init {
             val p = (store.create(dir, "Recap", Mode.MOVIE_RECAP) as CoreResult.Ok).value
@@ -140,6 +156,9 @@ class ShortsIdeasCardTest {
                     // The first clip's top beat is the importance-5 run: what is seen.
                     assertEquals(My.breakSyllables(beats[2].visualMy), text("shorts-clip-what-0"), where)
                     onNodeWithTag("shorts-clip-${clips.size}").assertDoesNotExist()
+                    // No media tasks here: no Save clip.
+                    onNodeWithTag("shorts-save-0").assertDoesNotExist()
+                    onNodeWithTag("shorts-save-note").assertDoesNotExist()
                     onNodeWithTag("shorts-copied").assertDoesNotExist()
                     onNodeWithTag("shorts-copy").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     val copied = h.copied!!.lines()
@@ -184,5 +203,52 @@ class ShortsIdeasCardTest {
                 assertEquals(emptyList(), textFitProblems(360, 1f, minNodes = 2), language.code)
             } finally { scope.cancel() }
         }
+    }
+
+    /**
+     * N-12c: Save clip queues one media task — the film's stretch copied into `shorts/` — then shows its progress, where
+     * it was saved, or why it failed with the button again; every text fits.
+     */
+    @Test fun saveClipQueuesTheCopyAndShowsHowItEnds() {
+        val clips = Highlights.find(beats)
+        for (width in listOf(360, 1024)) for (font in listOf(1f, 2f)) for (language in UiLanguage.entries)
+            runDesktopComposeUiTest(width = width, height = 2400) {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+                try {
+                    val queue = Queue()
+                    val h = Harness(scope, tasks = MediaTasks(queue, scope))
+                    h.ledger(beats)
+                    setContent {
+                        val open by h.session.state.collectAsState()
+                        CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
+                            LocalWatchMode provides true, LocalHighlights provides true) {
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { ShortsIdeasCard(open) }
+                        }
+                    }
+                    waitForIdle()
+                    val where = "${language.code} $width/$font"
+                    assertEquals(My.breakSyllables(UiText.SHORTS_SAVE_NOTE.text(language)), text("shorts-save-note"), where)
+                    onNodeWithTag("shorts-save-state-0").assertDoesNotExist()
+                    onNodeWithTag("shorts-save-0").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    assertEquals(1, queue.jobs.size, where)
+                    assertEquals(ShortClip.task("source/movie.mp4", clips[0].startMs, clips[0].endMs), queue.jobs[0].mediaTask, where)
+                    assertEquals(h.dir, queue.jobs[0].workDir, where)
+                    onNodeWithTag("shorts-save-0").assertDoesNotExist()
+                    assertEquals(My.breakSyllables(UiText.SHORTS_SAVING.text(language, "p" to 0)), text("shorts-save-state-0"), where)
+                    queue.states.getValue("r0").value = RenderState.Running(0.5, 2.0); waitForIdle()
+                    assertEquals(My.breakSyllables(UiText.SHORTS_SAVING.text(language, "p" to 50)), text("shorts-save-state-0"), where)
+                    val out = ShortClip.output("source/movie.mp4", clips[0].startMs, clips[0].endMs)
+                    queue.states.getValue("r0").value = RenderState.Done("${h.dir}/$out", 900, clips[0].durationMs, null); waitForIdle()
+                    assertEquals(UiText.SHORTS_SAVED.text(language, "file" to out), text("shorts-save-state-0"), where)
+                    // The second clip fails: why, in amber, and Save clip again.
+                    onNodeWithTag("shorts-save-1").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    queue.states.getValue("r1").value = RenderState.Failed("ffmpeg failed (exit 1)"); waitForIdle()
+                    assertEquals(My.breakSyllables(UiText.SHORTS_SAVE_FAILED.text(language, "detail" to "ffmpeg failed (exit 1)")),
+                        text("shorts-save-state-1"), where)
+                    onNodeWithTag("shorts-save-1").assertIsEnabled()
+                    assertEquals(emptyList(), textFitProblems(width, font, minNodes = 4), where)
+                } finally { scope.cancel() }
+            }
     }
 }

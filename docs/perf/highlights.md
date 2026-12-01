@@ -88,7 +88,7 @@ else what is seen.
 
 ## Next (N-12b → N-12c)
 
-N-12b is done (D-184): the card and Copy times, below. N-12c adds Save clip. The plan as written:
+N-12b is done (D-184): the card and Copy times. N-12c is done (D-185): Save clip copies the clip (no re-encode; it may start a moment early, at a key frame). The plan as written:
 
 Flag `labs.highlights` (off; only with `labs.watchMode` on, since it needs a ledger). On the Story step's Beats card,
 once the ledger is approved: **Shorts ideas** — up to five clips (number, time, length, peak beat's words or picture),
