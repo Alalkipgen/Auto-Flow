@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = prompt v1 vs v2 (P11-8b) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0)"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = prompt v1 vs v2 (P11-8b) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a"
         type: choice
-        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench]
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice]
         default: gemini
       part:
         description: "voice-bench only: all · voices (the §6.6 bench) · numbers (the P11-5 numbers gate)"
@@ -68,6 +68,7 @@ jobs:
             prompt-eval) t='*PromptEvalLiveTest*' ;;
             speaker-bench) t='*SpeakerBenchLiveTest*' ;;
             watch-bench) t='*WatchBenchLiveTest*' ;;
+            elder-voice) t='*ElderVoiceLiveTest*' ;;
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -109,6 +110,7 @@ jobs:
             ai/build/prompt-eval/
             ai/build/speaker-bench/
             ai/build/watch-bench/
+            ai/build/elder-voice/
             !ai/build/**/*.pcm
             !ai/build/watch-bench/*.mp4
           if-no-files-found: ignore
