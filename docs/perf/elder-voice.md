@@ -47,4 +47,36 @@ Question for the owner). The numbers of the run go below, unchanged criteria.
 
 ## Run
 
-Not run yet (the run follows this PR).
+Run [46690657352](https://github.com/Alalkipgen/Auto-Flow/actions/runs/46690657352) (`live-ai.yml`, suite
+`elder-voice`, primary key), 2026-12-01: 15 plain takes and 30 styled takes, every one read back; **14 868** Gemini
+tokens of the 250 000 cap. The bench's own report, the per-take CSV and the waveforms are in
+[`elder-voice/`](elder-voice/elder-voice.md) (the wav takes stay in the run's artifact, not in the repository).
+
+| Voice | Style | CER | plain CER | pitch | length | new findings | verdict |
+|---|---|---|---|---|---|---|---|
+| Kore | elder-light | 0.089 | 0.063 | ×0.943 | ×1.084 | 4 | fail: CER 0.089 > 0.063 + 0.02; 4 takes with a new finding |
+| Kore | elder-strong | 0.096 | 0.063 | ×0.887 | ×1.174 | 5 | fail: CER 0.096 > 0.063 + 0.02; 5 takes with a new finding |
+| Thiha | elder-light | 0.010 | 0.016 | ×0.942 | ×1.082 | 0 | pass |
+| Thiha | elder-strong | 0.023 | 0.016 | ×0.891 | ×1.171 | 0 | pass |
+| Nilar | elder-light | 0.057 | 0.060 | ×0.941 | ×1.083 | 0 | pass |
+| Nilar | elder-strong | 0.075 | 0.060 | ×0.892 | ×1.172 | 1 | fail: 1 take with a new finding |
+
+By criterion (unchanged):
+
+1. Read back: every take, plain and styled, was read back (15 / 15, 30 / 30) — pass everywhere.
+2. CER ≤ plain + 0.02: Thiha and Nilar pass both presets (Nilar strong 0.075 ≤ 0.080); Kore fails both (light 0.089,
+   strong 0.096 > 0.083).
+3. No new AudioCheck finding: Thiha passes both; Nilar light passes, Nilar strong has one take louder than its plain
+   take (sentence 3, `LOUDER`); Kore light has 4 takes with a new `PEAK` (sentence 5 also `CLIPPING`), Kore strong 5
+   with `PEAK` (2 also `CLIPPING`).
+4. The change asked for: every voice moved as asked — pitch ×0.941–0.943 (light, asked 0.94) and ×0.887–0.892
+   (strong, 0.89); length ×1.082–1.084 (1 ÷ 0.92 = 1.087) and ×1.171–1.174 (1 ÷ 0.85 = 1.176).
+
+**Verdict:** `elder-light` passes on Thiha and Nilar but not on Kore; `elder-strong` passes only on Thiha. No preset
+passes on every voice, so by the rule fixed before the run there is **no N-18b**: N-18 stays a spike and nothing
+reaches the app (Q-66).
+
+What the numbers point to (an observation, not a new rule): Kore's new findings are peaks. Its plain takes already sit
+near the peak limit (sentence 5 has `PEAK` plain), and the warmth boost (+2 / +3 dB at 200 Hz) pushes them over; the
+Edge voices are quieter and got none. A gain trim before the warmth (or ffmpeg's `alimiter` at the end) is the obvious
+change — but it needs a second live run, which only the owner can allow (one run per spike).
