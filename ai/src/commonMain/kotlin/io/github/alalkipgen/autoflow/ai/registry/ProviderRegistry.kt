@@ -186,7 +186,8 @@ class ProviderRegistry(
     private val fakeWatch = FakeWatchProvider()
     private val fakeFiles = FakeFiles(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     private val geminiWatch by lazy {
-        GeminiWatchProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage), config.watch.mediaResolution)
+        GeminiWatchProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage), config.watch.mediaResolution,
+            thinking = config.watch.thinkingByModel)
     }
     private val geminiFiles by lazy { GeminiFiles(http.value, { host.apiKey() }) }
 

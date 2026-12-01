@@ -23,7 +23,14 @@ class ModelsConfigTest {
 
     /** P13-2 (D-172): Watch Mode looks at the video at LOW resolution and uploads it in 8 MiB chunks. */
     @Test fun watchModeShipsLowResolutionAndResumableChunks() {
-        assertEquals(io.github.alalkipgen.autoflow.ai.config.WatchModels(), config.watch)
+        assertEquals(io.github.alalkipgen.autoflow.ai.config.WatchModels(), config.watch.copy(thinking = emptyMap()))
+        // P13-0b T1 (D-180): the thinking lever ships off (nothing sent), with a setting ready for every watch model.
+        assertEquals(null, config.watch.thinkingByModel)
+        assertEquals(emptyList(), config.text.candidates - config.watch.thinking.keys, "a watch model without a thinking setting")
+        assertTrue(config.watch.thinking.values.all {
+            it == io.github.alalkipgen.autoflow.ai.config.WatchThinking.NONE ||
+                io.github.alalkipgen.autoflow.ai.config.WatchThinking.parse(it) != io.github.alalkipgen.autoflow.ai.config.WatchThinking.Default
+        }, "every setting is a level, a budget or none")
         assertEquals(66, config.watch.frameTokens)
         assertEquals(0L, config.watch.chunkBytes % io.github.alalkipgen.autoflow.ai.config.WatchModels.CHUNK_UNIT)
     }

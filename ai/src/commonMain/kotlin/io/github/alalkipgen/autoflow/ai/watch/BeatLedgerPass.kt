@@ -30,9 +30,14 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
     /**
      * One window's result: [beats] valid, cut to the window, in time order (numbered B001… within the window until
      * [BeatRules.merge] numbers the ledger); [unresolved] = beat n → why it was left out (0 = the whole answer);
-     * [shifted] = the times were moved from window time to film time.
+     * [shifted] = the times were moved from window time to film time; [calls] = each request this window sent, in order
+     * (P13-0b T1: its model, tokens and the thinking it asked for, as the provider reported them).
      */
-    class Outcome(val beats: List<Beat>, val unresolved: Map<Int, String>, val shifted: Boolean, val usage: Usage?, val requests: Int)
+    class Outcome(val beats: List<Beat>, val unresolved: Map<Int, String>, val shifted: Boolean, val usage: Usage?, val requests: Int,
+        val calls: List<Call> = emptyList())
+
+    /** One request of a window: [round] 0 = the first, 1… = the repairs; [usage] as the provider reported it (null = none). */
+    data class Call(val round: Int, val usage: Usage?)
 
     suspend fun run(video: RemoteFile, window: BeatWindow, fps: Double, cast: List<CastHint> = emptyList(), earlier: List<Beat> = emptyList(),
         allow: (requests: Int, tokens: Long?) -> Boolean = { _, _ -> true }): AiResult<Outcome> {
@@ -44,6 +49,7 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
         var shift: Long? = null
         var usage: Usage? = null
         var requests = 0
+        val calls = mutableListOf<Call>()
         var stopped = false
         while (requests <= rounds) {
             if (requests > 0 && !allow(requests, usage.tokens())) { stopped = true; break }
@@ -57,6 +63,7 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
                 if (requests == 0) return r.notOk()
                 break
             }
+            calls += Call(requests, r.usage)
             requests++
             usage = usage.plus(r.usage)
             val raw = try {
@@ -87,7 +94,7 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
             else -> problems
         }
         val beats = good.entries.sortedBy { it.key }.map { it.value }.fold(emptyList<Beat>()) { kept, b -> if (kept.any { BeatRules.duplicate(it, b) }) kept else kept + b }
-        return AiResult.Ok(Outcome(BeatRules.number(beats), unresolved, (shift ?: 0L) != 0L, usage, requests), usage)
+        return AiResult.Ok(Outcome(BeatRules.number(beats), unresolved, (shift ?: 0L) != 0L, usage, requests, calls), usage)
     }
 
     /** The answer's beats as (n, beat) in film or window time, as given; throws on a wrong shape. */
