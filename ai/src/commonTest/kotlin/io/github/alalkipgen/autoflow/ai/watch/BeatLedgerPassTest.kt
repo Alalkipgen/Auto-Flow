@@ -187,4 +187,24 @@ class BeatLedgerPassTest {
         assertEquals(listOf(101_000L), r.beats.map { it.startMs })
         assertEquals(mapOf(2 to "importance must be 1 to 5"), r.unresolved)
     }
+
+    @Test
+    fun theWiderEdgeAtHalfAFrameRateIsCountedAndOneFpsIsUnchanged() = runTest {
+        // P13-0b T3: 98.5 s is 1.5 s before the part's start — inside one frame interval at 0.5 fps, outside 1 s.
+        fun first() = answer(beat(1, 98.5, 104.0), beat(2, 110.0, 118.0), beat(3, 153.0, 156.5))
+        val edge = WatchLevers(edgeByFps = true)
+        val slow = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(FakeWatchProvider(listOf(first())), levers = edge).run(video, window, 0.5)).value
+        assertEquals(1, slow.requests)
+        assertEquals(listOf(100_000L to 104_000L, 110_000L to 118_000L, 153_000L to 155_000L), slow.beats.map { it.startMs to it.endMs })
+        assertEquals(2, slow.wideEdge)
+        suspend fun outcome(levers: WatchLevers, fps: Double) =
+            assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(FakeWatchProvider(listOf(first(), answer(), answer())), levers = levers).run(video, window, fps)).value
+        val off = outcome(WatchLevers(), 0.5)
+        for (o in listOf(off, outcome(edge, 1.0))) {
+            assertEquals(listOf(110_000L), o.beats.map { it.startMs })
+            assertEquals(setOf(1, 3), o.unresolved.keys)
+            assertEquals(0, o.wideEdge)
+        }
+        assertEquals(off.unresolved, outcome(edge, 1.0).unresolved, "1 fps with the switch on is 1 fps as before")
+    }
 }

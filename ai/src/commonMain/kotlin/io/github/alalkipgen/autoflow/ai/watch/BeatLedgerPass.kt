@@ -28,7 +28,8 @@ import kotlinx.serialization.json.doubleOrNull
  * out, saying so. With [WatchLevers.repairByKind] (P13-0b T2, off by default) a repair is sent by what it needs: what
  * code can fix without changing the meaning is fixed with no request ([Outcome.fixed]); a round whose problems all need
  * no picture or sound ([BeatRules.Problem.needsVideo] false) is one text-only request ([WatchRepairPrompt]); any other
- * round sends the window's video again, for all the beats still invalid, as before.
+ * round sends the window's video again, for all the beats still invalid, as before. With [WatchLevers.edgeByFps] (T3,
+ * off) a beat may reach [BeatRules.edgeMs] of the request fps past the window (2 s at 0.5 fps, 1 s at 1 fps as before).
  */
 class BeatLedgerPass(private val provider: WatchProvider, private val rounds: Int = IdRepair.MAX_ROUNDS, private val levers: WatchLevers = WatchLevers()) {
     /**
@@ -36,10 +37,11 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
      * [BeatRules.merge] numbers the ledger); [unresolved] = beat n → why it was left out (0 = the whole answer);
      * [shifted] = the times were moved from window time to film time; [calls] = each request this window sent, in order
      * (P13-0b T1: its model, tokens and the thinking it asked for, as the provider reported them); [fixed] = beat n → what
-     * code fixed in it with no request (P13-0b T2; 0 = the whole answer).
+     * code fixed in it with no request (P13-0b T2; 0 = the whole answer); [wideEdge] = how many of [beats] are valid only
+     * because of the wider edge (T3).
      */
     class Outcome(val beats: List<Beat>, val unresolved: Map<Int, String>, val shifted: Boolean, val usage: Usage?, val requests: Int,
-        val calls: List<Call> = emptyList(), val fixed: Map<Int, String> = emptyMap())
+        val calls: List<Call> = emptyList(), val fixed: Map<Int, String> = emptyMap(), val wideEdge: Int = 0)
 
     /**
      * One request of a window: [round] 0 = the first, 1… = the repairs; [usage] as the provider reported it (null = none);
@@ -54,6 +56,8 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
         allow: (requests: Int, tokens: Long?) -> Boolean = { _, _ -> true }): AiResult<Outcome> {
         val ref = WirePart.FileRef(video.mime, video.uri, window.startMs, window.endMs, fps)
         val known = cast.map { it.id }.toSet()
+        val edge = if (levers.edgeByFps) BeatRules.edgeMs(fps) else BeatRules.EDGE_MS
+        val wide = mutableSetOf<Int>()
         val good = mutableMapOf<Int, Beat>()
         val seen = mutableMapOf<Int, Beat>()
         var problems = emptyMap<Int, String>()
@@ -92,15 +96,16 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
             val wanted = if (shape != null || good.isEmpty() && problems.isEmpty()) null else problems.keys
             shape = null
             // A text-only repair was sent the beats in film time, so its answer is in film time.
-            val by = if (textOnly) 0L else shift ?: (if (relative(raw.map { it.second }, window)) window.startMs else 0L).also { shift = it }
+            val by = if (textOnly) 0L else shift ?: (if (relative(raw.map { it.second }, window, edge)) window.startMs else 0L).also { shift = it }
             val next = problems.toMutableMap()
             val video = needVideo.toMutableSet()
             for ((n, b) in raw) {
                 if (if (wanted == null) n in good else n !in wanted) continue
                 val beat = b.copy(startMs = b.startMs + by, endMs = b.endMs + by)
                 seen[n] = beat
-                val p = BeatRules.check(beat, window)
+                val p = BeatRules.check(beat, window, edge)
                 if (p == null) {
+                    if (edge > BeatRules.EDGE_MS && BeatRules.check(beat, window) != null) wide += n else wide -= n
                     good[n] = BeatRules.clamp(beat, window)
                     next.remove(n)
                     video.remove(n)
@@ -118,8 +123,11 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
             stopped -> problems.mapValues { "${it.value}; $BUDGET" }
             else -> problems
         }
-        val beats = good.entries.sortedBy { it.key }.map { it.value }.fold(emptyList<Beat>()) { kept, b -> if (kept.any { BeatRules.duplicate(it, b) }) kept else kept + b }
-        return AiResult.Ok(Outcome(BeatRules.number(beats), unresolved, (shift ?: 0L) != 0L, usage, requests, calls, fixed), usage)
+        val kept = good.entries.sortedBy { it.key }.fold(emptyList<Pair<Int, Beat>>()) { kept, (n, b) ->
+            if (kept.any { BeatRules.duplicate(it.second, b) }) kept else kept + (n to b)
+        }
+        return AiResult.Ok(Outcome(BeatRules.number(kept.map { it.second }), unresolved, (shift ?: 0L) != 0L, usage, requests, calls, fixed,
+            kept.count { it.first in wide }), usage)
     }
 
     /**
@@ -157,9 +165,9 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
     }
 
     /** Most beats lie inside the window only when moved by its start: the model counted from the window's start. */
-    private fun relative(beats: List<Beat>, w: BeatWindow): Boolean {
+    private fun relative(beats: List<Beat>, w: BeatWindow, edge: Long): Boolean {
         if (w.startMs == 0L || beats.isEmpty()) return false
-        fun inside(b: Beat, by: Long) = b.startMs + by >= w.startMs - BeatRules.EDGE_MS && b.endMs + by <= w.endMs + BeatRules.EDGE_MS
+        fun inside(b: Beat, by: Long) = b.startMs + by >= w.startMs - edge && b.endMs + by <= w.endMs + edge
         val asGiven = beats.count { inside(it, 0) }
         val moved = beats.count { inside(it, w.startMs) }
         return moved > asGiven && moved * 2 > beats.size
