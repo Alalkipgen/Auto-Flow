@@ -582,3 +582,29 @@ after the run. `WirePart.FileRef` only goes to a wire that `readsFiles` (Gemini)
 it, because a Gemini file is tied to the key that uploaded it. Alternatives rejected: inline base64 per window (the
 whole movie uploaded again for every window); one upload without resume (a 100 MB phone upload that drops at 90 % starts
 over); a fixed 48 h timer without `get` (a deleted or failed file would only show at the first request).
+
+### D-173 — Watch Mode's beat ledger pass and its bench: windows of 55 s, repairs only for invalid beats; the 60 k gate is not met at 1 fps (P13-0, 2026-12-01; next-level §6.9, §9)
+The film is watched in windows of 55 s that overlap by 5 s (`BeatRules.windows`; a last window adding less than a
+fifth of a window is joined to the one before), one request each: the uploaded proxy (D-172) as `fileData` with the
+window's `videoMetadata`, then prompt v1 (`docs/prompts/watch-ledger.md`: the window in film seconds, the cast hints,
+the last beats already listed near the window's start, the JSON shape). Each beat is checked in code
+(`BeatRules.problem`: inside the window ± 1 s — the model sees whole seconds at 1 fps — start < end, 1–20 s,
+importance 1–5, a Burmese `visualMy`, words for a DIALOGUE beat); the §6.7 repair asks again only for the invalid beats
+(at most two rounds) and what is still invalid is left out and reported, never guessed. An answer that counted every
+time from the window's start (most beats fit only when moved by it) is moved once. Beats of two windows that overlap by
+more than half of the shorter one with the same type are one beat (`BeatRules.duplicate`); ids are B001… by start time.
+**Bench** (Live AI run 46554589177, Tears of Steel 12:14, CC BY 3.0, English subtitles as the reference;
+`docs/perf/watch-bench.md`): proxy 11.5 MB (estimate 11.9 MB) in 18 s, upload 23 s in two chunks; 15 windows,
+18 requests (two windows needed repairs), 63 beats (31 VISUAL, which subtitles cannot give), none left out; the two
+windows of end credits gave no beats. 109 059 tokens = 89 128 per 10 minutes (prompt 74 626, output 6 860, thinking
+7 640) → the spec's gate of ≤ 60 000 is **not passed**. The prompt side is what the design costs: ≈ 5 150 tokens per
+55 s window = 66 a frame at LOW + ≈ 28 a second of sound, so frames and sound alone are ≈ 56 k per 10 minutes before
+the 10 % overlap, the repairs (each sends the window's video again: ≈ 14 % here), thinking (≈ 9 %, only on the full
+Flash model) and the answer. The estimate range before the run (80 367–130 596) held. Accuracy against the subtitles:
+73 % of the cues lie in a DIALOGUE / MIXED beat and 86 % of the subtitle words are in the ledger's dialogue.
+**Decision:** `labs.watchMode` stays off by default (the spec turns it on only after P13-0 and P13-7 pass); P13-3…P13-7
+go on behind the flag, every run asks first with the measured range (P13-6), and the 0.5 fps option (P13-1) halves the
+frames (≈ 35 % fewer tokens). Owner question Q-61. Cheaper repairs (text only, without the video) and a thinking budget
+of 0 for watch requests are the next levers, each to be benched before it becomes the default. Phone upload:
+PHONE_PENDING (non-blocking). Alternatives rejected: shorter windows (more prompts, more overlap, same frames); frames as
+images (no sound, 258 tokens each); subtitles alone (no VISUAL beats, nothing for a film without subtitles).

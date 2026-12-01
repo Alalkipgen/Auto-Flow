@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ai.usage
 
 import io.github.alalkipgen.autoflow.ai.readback.ReadBackReader
+import io.github.alalkipgen.autoflow.core.watch.BeatWindow
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 import kotlinx.serialization.SerialName
@@ -61,6 +62,24 @@ data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests:
             return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), parts.size, uploadBytes,
                 parts.size.toLong() * rates.secondsPerRequest)
         }
+
+        /**
+         * Watch Mode's beat ledger (P13-0, §6.10): per window its frames at [fps] × [frameTokens] (config
+         * `watch.tokensPerFrame` for the media resolution), its sound × `audioTokensPerSecond`, the beats written back
+         * (`outputTokensPerSecond`) and the prompt (~[WATCH_RULES_TOKENS] with the earlier beats); [uploadBytes] = the
+         * proxy's size (one upload for the whole run). Repairs not included; calibrated by the watch bench
+         * (`docs/perf/watch-bench.md`).
+         */
+        fun watch(windows: List<BeatWindow>, fps: Double, frameTokens: Int, uploadBytes: Long, rates: CostRates = CostRates()): CostEstimate {
+            if (windows.isEmpty()) return CostEstimate(0, 0, 0, uploadBytes.coerceAtLeast(0), 0)
+            val seconds = windows.sumOf { (it.endMs - it.startMs).coerceAtLeast(0) } / 1000.0
+            val tokens = seconds * (fps * frameTokens + rates.audioTokensPerSecond + rates.outputTokensPerSecond) +
+                windows.size * (rates.promptTokensPerRequest + WATCH_RULES_TOKENS)
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), windows.size,
+                uploadBytes.coerceAtLeast(0), windows.size.toLong() * rates.secondsPerRequest)
+        }
+
+        const val WATCH_RULES_TOKENS = 500
 
         const val SPEAKER_LINE_TOKENS = 60
         const val SPEAKER_RULES_TOKENS = 700
