@@ -112,9 +112,9 @@ jobs:
           "AUTOFLOW_FFMPEG=$bin/ffmpeg.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "AUTOFLOW_FFPROBE=$bin/ffprobe.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           & "$bin/ffmpeg.exe" -version
-      - name: ":media denoise and voice style on Windows (N-11a: arnndn, the model path escaped; N-18a: the elder voice filters)"
+      - name: ":media denoise, voice style and OCR sheets on Windows (N-11a: arnndn, the model path escaped; N-18a: the elder voice filters; N-9a: fps, crop, scale, tile)"
         env: { AUTOFLOW_EXPECT_FFMPEG: "1" }
-        run: ./gradlew :media:desktopTest --tests "*DenoiseTest*" --tests "*VoiceStyleTest*"
+        run: ./gradlew :media:desktopTest --tests "*DenoiseTest*" --tests "*VoiceStyleTest*" --tests "*OcrSheetsTest*"
       - name: ":ui tests on Windows (Myanmar font fallback, screenshots)"
         env: { AUTOFLOW_EXPECT_MYANMAR_FONT: "1", AUTOFLOW_EXPECT_FFMPEG: "1", AUTOFLOW_SCREENSHOTS_DIR: "${{ github.workspace }}/ui/build/screenshots" }
         run: ./gradlew :ui:desktopTest
@@ -289,6 +289,13 @@ jobs:
             grep -qa "$f" build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=N-18a::the Android ffmpeg build has no $f filter"; exit 1; }
           done
           echo "::notice title=N-18a::the elder voice filters are in the Android ffmpeg build"
+      - name: "ffmpeg for Android has the OCR sheet filters (N-9a; a static check by each filter's own description)"
+        run: |
+          for d in "Force constant framerate." "Crop the input video." "Scale the input video size and/or convert the image format." \
+                   "Tile several successive frames together." "MJPEG (Motion JPEG)"; do
+            grep -qaF "$d" build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=N-9a::the Android ffmpeg build lacks: $d"; exit 1; }
+          done
+          echo "::notice title=N-9a::fps, crop, scale, tile and the JPEG encoder are in the Android ffmpeg build"
       - name: Self-test media (PLAN S6) — generated, not committed
         timeout-minutes: 15
         run: |

@@ -1,0 +1,71 @@
+package io.github.alalkipgen.autoflow.media.ocr
+
+import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.media.render.BurnLook
+import io.github.alalkipgen.autoflow.media.render.BurnSize
+import io.github.alalkipgen.autoflow.media.render.FontInfo
+import io.github.alalkipgen.autoflow.media.render.RealFfmpeg
+import io.github.alalkipgen.autoflow.media.render.SubtitleBurn
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * N-9 (D-189): the sheet command, and with a real ffmpeg a 1280×534 picture with one cue burned in by
+ * [SubtitleBurn] — the text is on exactly the strips whose times are inside the cue, the sheets have the planned size.
+ */
+class OcrSheetsTest {
+    @Test
+    fun theCommandSamplesCropsScalesAndStacks() {
+        val s = OcrSheets(fps = 2.0, rows = 4, width = 768, bottomShare = 0.32)
+        assertEquals("fps=2:round=up,crop=iw:ih*0.32:0:ih-ih*0.32,scale=768:-2,tile=1x4:padding=6:color=magenta", s.filter())
+        assertEquals(listOf("-y", "-nostdin", "-ss", "1.500", "-t", "4.000", "-i", "in.mp4", "-an", "-sn", "-dn", "-vf", s.filter(),
+            "-q:v", "2", "-f", "image2", "s/%04d.jpg"), s.args("in.mp4", 1_500, 4_000, "s/%04d.jpg"))
+        assertEquals(500, s.stepMs)
+        assertEquals(1_500L + 6 * 500, s.atMs(1_500, 1, 2))
+        assertEquals(3, s.sheets(4_600))
+        assertEquals(2, s.sheets(4_000))
+    }
+
+    /** Bright pixels in a strip: burned white text on a black picture (magenta is not bright enough in green). */
+    private fun bright(img: BufferedImage, top: Int, height: Int): Int {
+        var n = 0
+        for (y in top until top + height) for (x in 0 until img.width) {
+            val p = img.getRGB(x, y)
+            if (((p shr 16) and 0xFF) > 200 && ((p shr 8) and 0xFF) > 200 && (p and 0xFF) > 200) n++
+        }
+        return n
+    }
+
+    @Test
+    fun burnedTextIsOnTheStripsInsideItsCue() {
+        val (ffmpeg, _) = RealFfmpeg.orSkip("OcrSheetsTest") ?: return
+        val dir = RealFfmpeg.tempDir("ocr")
+        val font = RealFfmpeg.anyFont() ?: error("no TrueType font for the burned text")
+        val info = FontInfo.parse(font.readBytes())!!
+        File(dir, "fonts").mkdirs(); font.copyTo(File(dir, "fonts/${font.name}"))
+        RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "color=c=black:s=1280x534:r=24:d=4",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "src.mp4"), dir)
+        File(dir, "a.ass").writeText(SubtitleBurn.ass(listOf(SrtCue(800, 1_700, "You're a jerk, Thom.")), 1280, 534, info.family,
+            BurnLook.CLEAN, BurnSize.MEDIUM, 42, info.assScale))
+        RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-i", "src.mp4", "-vf", "ass=a.ass:fontsdir=fonts",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", "burned.mp4"), dir)
+        File(dir, "s").mkdirs()
+        val sheets = OcrSheets(fps = 2.0, rows = 4)
+        RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner") + sheets.args("burned.mp4", 0, 4_000, "s/%04d.jpg"), dir)
+
+        val files = File(dir, "s").listFiles()!!.sortedBy { it.name }
+        assertEquals(sheets.sheets(4_000), files.size)
+        val strip = (534 * 0.32 * 768 / 1280).toInt() // ≈ 102: the cropped band scaled to 768 wide
+        val first = ImageIO.read(files[0])
+        assertEquals(768, first.width)
+        assertEquals(true, kotlin.math.abs(first.height - (4 * strip + 3 * 6)) <= 4, "sheet height ${first.height}")
+        val h = (first.height - 3 * 6) / 4
+        val lit = files.flatMapIndexed { k, f -> val img = ImageIO.read(f); (0 until 4).map { j -> sheets.atMs(0, k, j) to bright(img, j * (h + 6), h) } }
+        // Strips at 0, 0.5 … 3.5 s: the cue (0.8–1.7 s) is on the 1.0 and 1.5 s strips only.
+        assertEquals(listOf(1_000L, 1_500L), lit.filter { it.second > 30 }.map { it.first }, lit.toString())
+        dir.deleteRecursively()
+    }
+}
