@@ -86,7 +86,9 @@ else what is seen.
 5. The clips are times in the source film. Making a 9:16 Short (reframe, captions) is not part of N-12; smart reframe
    is N-17.
 
-## Next (N-12b)
+## Next (N-12b → N-12c)
+
+N-12b is done (D-184): the card and Copy times, below. N-12c adds Save clip. The plan as written:
 
 Flag `labs.highlights` (off; only with `labs.watchMode` on, since it needs a ledger). On the Story step's Beats card,
 once the ledger is approved: **Shorts ideas** — up to five clips (number, time, length, peak beat's words or picture),

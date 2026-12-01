@@ -39,6 +39,7 @@ data class FeatureFlags(
         LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
         LABS_MANUAL_AI to labs.manualAi,
+        LABS_HIGHLIGHTS to labs.highlights,
         QUALITY_AUDIO_CHECK to quality.audioCheck,
         QUALITY_READ_BACK to quality.readBack,
         QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
@@ -70,6 +71,7 @@ data class FeatureFlags(
                 speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
                 manualAi = v(LABS_MANUAL_AI, labs.manualAi),
+                highlights = v(LABS_HIGHLIGHTS, labs.highlights),
             ),
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
@@ -89,6 +91,7 @@ data class FeatureFlags(
         const val LABS_SPEAKER_DUB = "labs.speakerDub"
         const val LABS_WATCH_MODE = "labs.watchMode"
         const val LABS_MANUAL_AI = "labs.manualAi"
+        const val LABS_HIGHLIGHTS = "labs.highlights"
         const val QUALITY_AUDIO_CHECK = "quality.audioCheck"
         const val QUALITY_READ_BACK = "quality.readBack"
         const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
@@ -150,6 +153,11 @@ data class Labs(
      * into any chatbot and pastes its JSON answer, checked like an API answer. Off until the owner tries it.
      */
     val manualAi: Boolean = false,
+    /**
+     * Phase 14 N-12b (D-184): "Shorts ideas" under the approved beats — 15–60 s clips the Shorts finder picks from the
+     * ledger (D-183). Needs [watchMode] too (no ledger without it). Off until the owner tries it.
+     */
+    val highlights: Boolean = false,
 )
 
 /**
