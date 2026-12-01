@@ -549,3 +549,19 @@ per-take loudness normalisation (would change one-voice dubs and flatten intende
 voice track (cannot fix one voice against another); measuring with ffmpeg per take (a process per line; the in-app
 measure is exact and fast). Exit gate (AudioCheck clean on the bench clips) is the owner's check; the flag stays off by
 default.
+
+### D-171 — Watch Mode's proxy: one ffmpeg graph, ≤ 360p at 1 fps, mono 16 kHz, cached by source key (P13-1, 2026-12-01; next-level §9)
+Watch Mode (flag `labs.watchMode`, off) never uploads the movie itself: `media/watch/WatchProxy` makes a low-resolution
+copy with one ffmpeg graph shared by Android, Windows and Linux — `fps=1` (the 0.5 fps option = `slowFps`), the short
+side at most 360 px and even, aspect kept, never scaled up (a portrait movie becomes 360 × 640), `libx264` veryfast at
+100 kb/s (max 150, a key frame every 10 s), the first sound stream as mono AAC 24 kb/s at 16 kHz (`0:a:0?`: a movie
+without sound gets no audio stream), `+faststart` mp4. The numbers live in `config/tools.json` `watch`. Gemini samples
+video at 1 fps and counts sound at 32 tokens a second whatever its rate, so more pixels, frames or sound quality would
+only cost upload time and bytes. The size estimate is both bitrates × the length + 5 % (≈ 9.8 MB per 10 minutes). The copy
+goes to `<project>/.cache/watch/proxy-<12 hex>.mp4`, the hash of the source key (size and length, as the other caches:
+a movie is too large to hash, D-33), every setting and the graph version, so the same movie with the same settings is
+made once, a changed setting makes a new copy, and the cache can be cleared like any other. ffmpeg writes to a `.tmp`
+name that is moved into place only after a clean exit, so a killed run never leaves a half copy that looks finished.
+Alternatives rejected: uploading the movie (hundreds of MB to GB for the same tokens); sending frames as images
+(several requests, no sound, more tokens per frame); a per-platform encoder (the bundled Android ffmpeg has libx264
+and aac, so one graph keeps the platforms equal).

@@ -15,7 +15,8 @@
     "wordKaraoke": false,
     "wholeMovieTranscribe": false,
     "edgeVoices": true,
-    "speakerDub": false
+    "speakerDub": false,
+    "watchMode": false
   },
   "quality": {
     "audioCheck": true,

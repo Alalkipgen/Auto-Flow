@@ -26,6 +26,8 @@ data class ToolsConfig(
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
     /** Pause finding (P11-9, D-156). */
     val silence: Silence = Silence(),
+    /** Watch Mode (P13-1, D-171): the low-resolution copy that is uploaded instead of the movie. */
+    val watch: Watch = Watch(),
 ) {
     @Serializable
     data class Transcribe(
@@ -120,6 +122,20 @@ data class ToolsConfig(
             const val ADAPTIVE = "adaptive"
         }
     }
+
+    /**
+     * Watch Mode's proxy (P13-1, next-level §9): the short side at most [proxyShortSide] px, [fps] frames per second
+     * ([slowFps] = the 0.5 fps option), H.264 at [videoKbps], mono AAC at [audioKbps] and [audioRate] Hz.
+     */
+    @Serializable
+    data class Watch(
+        val proxyShortSide: Int = 360,
+        val fps: Double = 1.0,
+        val slowFps: Double = 0.5,
+        val videoKbps: Int = 100,
+        val audioKbps: Int = 24,
+        val audioRate: Int = 16_000,
+    )
 
     companion object {
         const val SCHEMA_VERSION = 1
