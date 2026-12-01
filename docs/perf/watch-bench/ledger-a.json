@@ -1,0 +1,506 @@
+[
+    {
+        "id": "B001",
+        "startMs": 8000,
+        "endMs": 18000,
+        "type": "VISUAL",
+        "visualMy": "အာကာသယာဉ်ကြီး ဒုံးပျံစက်နှိုးပြီး ထွက်ခွာသွားသည်ကို တွေ့ရသည်။",
+        "importance": 4
+    },
+    {
+        "id": "B002",
+        "startMs": 23000,
+        "endMs": 39000,
+        "type": "DIALOGUE",
+        "visualMy": "လူငယ်နှစ်ဦးတံတားပေါ်တွင် စကားပြောနေသည်။",
+        "dialogue": "You jerk. Some look, Celia, we have to follow our passions. You have your robotics and I just want to be awesome in space. Why don't you just admit that you're freaked out by my robot hand. I'm not freaked out by it's. All right, fine. I'm freaked out. I'm having nightmares that I'm being chased by his giant robotic claw. Whatever. We're done."
+    },
+    {
+        "id": "B003",
+        "startMs": 41000,
+        "endMs": 45000,
+        "type": "DIALOGUE",
+        "visualMy": "စက်ရုံဟောင်းကြီးအတွင်း စက်ရုပ်ပုံစံ ဂျီဩမေတြီ ရုပ်ပုံများကို မြင်ရသည်။",
+        "dialogue": "We're done.",
+        "importance": 4
+    },
+    {
+        "id": "B004",
+        "startMs": 50000,
+        "endMs": 55000,
+        "type": "DIALOGUE",
+        "visualMy": "ဓာတ်ခွဲခန်းအတွင်း သိပ္ပံပညာရှင်က စက်ပစ္စည်းများကို ကိုင်တွယ်နေသည်။",
+        "dialogue": "Robot's memory synced and locked.",
+        "importance": 4
+    },
+    {
+        "id": "B005",
+        "startMs": 56000,
+        "endMs": 63000,
+        "type": "DIALOGUE",
+        "visualMy": "သိပ္ပံပညာရှင်က မှန်ဘီလူးတစ်ခုတပ်၍ လူ့ဦးနှောက်ပုံစံကို စူးစမ်းကြည့်နေသည်။",
+        "dialogue": "This is pretty freaking cool."
+    },
+    {
+        "id": "B006",
+        "startMs": 100000,
+        "endMs": 106000,
+        "type": "VISUAL",
+        "visualMy": "အဆောက်အအုံပေါ်တွင် အဘိုးအိုတစ်ဦး အိပ်ပျော်နေပြီး အနီးတွင် သေနတ်ကိုင်ထားသူတစ်ဦး ရှိသည်။",
+        "importance": 1
+    },
+    {
+        "id": "B007",
+        "startMs": 106000,
+        "endMs": 116000,
+        "type": "VISUAL",
+        "visualMy": "တယ်လီစကုပ်မှတစ်ဆင့် ပျံသန်းနေသော အာကာသသင်္ဘောတစ်စင်း မြို့ပေါ်တွင် ပျက်ကျသွားသည်ကို မြင်ရသည်။"
+    },
+    {
+        "id": "B008",
+        "startMs": 116000,
+        "endMs": 120000,
+        "type": "DIALOGUE",
+        "visualMy": "သေနတ်ကိုင်ထားသူက ပစ်မှတ်ကိုချိန်ကာ စကားပြောသည်။",
+        "dialogue": "Shall we go down there?",
+        "importance": 2
+    },
+    {
+        "id": "B009",
+        "startMs": 120000,
+        "endMs": 135000,
+        "type": "DIALOGUE",
+        "visualMy": "အဘိုးအိုသည် အိပ်ရာမှနိုးလာပြီး ခန္ဓာကိုယ်ကို စမ်းသပ်ကာ စကားပြောသည်။",
+        "dialogue": "I heard you guys talking last night. It's not my fault, you know.",
+        "importance": 2
+    },
+    {
+        "id": "B010",
+        "startMs": 135000,
+        "endMs": 140000,
+        "type": "VISUAL",
+        "visualMy": "သေနတ်ကိုင်ထားသူက တစ်ဖက်ကိုလှည့်ကာ ဖျော်ရည်ဘူးသောက်သည်။",
+        "importance": 1
+    },
+    {
+        "id": "B011",
+        "startMs": 140000,
+        "endMs": 155000,
+        "type": "VISUAL",
+        "visualMy": "အဘိုးအိုသည် ကြိုးတစ်ချောင်းကိုဆွဲ၍ အဆောက်အအုံမှ ဆင်းသွားသည်။"
+    },
+    {
+        "id": "B012",
+        "startMs": 153000,
+        "endMs": 163000,
+        "type": "VISUAL",
+        "visualMy": "အဘိုးအိုက အခန်းထဲဝင်လာပြီး လူငယ်အမျိုးသမီးတစ်ဦးကို တွေ့သည်။",
+        "importance": 2
+    },
+    {
+        "id": "B013",
+        "startMs": 163000,
+        "endMs": 170000,
+        "type": "VISUAL",
+        "visualMy": "အဘိုးအိုက အပြင်ဘက်ကို ထွက်လာသည်။",
+        "importance": 1
+    },
+    {
+        "id": "B014",
+        "startMs": 170000,
+        "endMs": 173000,
+        "type": "DIALOGUE",
+        "visualMy": "အဘိုးအိုကို နောက်မှ လူတစ်ယောက်က စကားပြောသည်။",
+        "dialogue": "Are you ready? Course you're ready. You're a rockstar."
+    },
+    {
+        "id": "B015",
+        "startMs": 173000,
+        "endMs": 178000,
+        "type": "DIALOGUE",
+        "visualMy": "မျက်လုံးတစ်ဖက်တပ်ထားသောသူက စကားပြောပြီး ဖုန်းခေါ်သည်။",
+        "dialogue": "How is it looking, Barley?"
+    },
+    {
+        "id": "B016",
+        "startMs": 178000,
+        "endMs": 182000,
+        "type": "DIALOGUE",
+        "visualMy": "သေနတ်ကိုင်ထားသူက ကင်မရာမှတစ်ဆင့် စကားပြန်ပြောသည်။",
+        "dialogue": "We should have about 10 minutes."
+    },
+    {
+        "id": "B017",
+        "startMs": 182000,
+        "endMs": 185000,
+        "type": "DIALOGUE",
+        "visualMy": "မျက်လုံးတစ်ဖက်တပ်ထားသောသူက အားလုံးကို ပြောသည်။",
+        "dialogue": "Well, that's perfect. We're only one."
+    },
+    {
+        "id": "B018",
+        "startMs": 200000,
+        "endMs": 206000,
+        "type": "DIALOGUE",
+        "visualMy": "မျက်လုံးတစ်ဖက်တပ်ထားသောသူက စနစ်အားလုံးကို အချက်ပြသည်။",
+        "dialogue": "All systems go. Now you, go! Go!"
+    },
+    {
+        "id": "B019",
+        "startMs": 206000,
+        "endMs": 213000,
+        "type": "VISUAL",
+        "visualMy": "စက်ရုပ်ကြီး စတင်လှုပ်ရှားလာပြီး လမ်းမကြီးပေါ်သို့ ရောက်ရှိလာသည်။",
+        "importance": 4
+    },
+    {
+        "id": "B020",
+        "startMs": 213000,
+        "endMs": 221000,
+        "type": "MIXED",
+        "visualMy": "မျက်လုံးတစ်ဖက်တပ်ထားသောသူက လက်မြှောက်၍ ဝမ်းမြောက်ဝမ်းသာ အော်သည်။",
+        "dialogue": "How are we looking? Come on! Go!",
+        "importance": 5
+    },
+    {
+        "id": "B021",
+        "startMs": 221000,
+        "endMs": 226000,
+        "type": "VISUAL",
+        "visualMy": "စက်ရုပ်ကြီး ရပ်ကွက်တစ်ခုအတွင်း ရပ်တန့်နေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B022",
+        "startMs": 250000,
+        "endMs": 260000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသားတစ်ဦးသည် မြို့တွင်းရှိ တံတားပေါ်တွင် စက်ရုပ်ကြီးရှေ့၌ ရပ်တန့်နေသည်။"
+    },
+    {
+        "id": "B023",
+        "startMs": 260000,
+        "endMs": 266000,
+        "type": "MIXED",
+        "visualMy": "မျက်လုံးတစ်ဖက်တပ်ထားသောသူက စားပွဲပေါ်တွင် ထိုင်လျက် အမိန့်ပေးနေသည်။",
+        "dialogue": "Memory overwrite in progress."
+    },
+    {
+        "id": "B024",
+        "startMs": 266000,
+        "endMs": 272000,
+        "type": "MIXED",
+        "visualMy": "စက်ရုပ်ကြီးက လှုပ်ရှားလာပြီး လူငယ်လေးကို ပြောဆိုသည်။",
+        "dialogue": "You're a jerk, John.",
+        "importance": 4
+    },
+    {
+        "id": "B025",
+        "startMs": 272000,
+        "endMs": 277000,
+        "type": "MIXED",
+        "visualMy": "ဓာတ်ခွဲခန်းထဲတွင် လူတစ်ဦးက ကွန်ပျူတာတပ်ဆင်မှုကို ကိုင်တွယ်နေသည်။",
+        "dialogue": "Oops, sorry. Sorry.",
+        "importance": 2
+    },
+    {
+        "id": "B026",
+        "startMs": 300000,
+        "endMs": 307000,
+        "type": "VISUAL",
+        "visualMy": "မျက်လုံးတစ်ဖက်တပ်ထားသောသူသည် ဓာတ်ခွဲခန်းထဲတွင် ကွန်ပျူတာတပ်ဆင်မှုကို ကိုင်တွယ်နေသည်။",
+        "importance": 1
+    },
+    {
+        "id": "B027",
+        "startMs": 307000,
+        "endMs": 315000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသမီးတစ်ဦးက မျက်လုံးတွင် တပ်ဆင်မှုဖြင့် လူငယ်လေးရှေ့သို့ ရောက်လာသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B028",
+        "startMs": 315000,
+        "endMs": 328000,
+        "type": "DIALOGUE",
+        "visualMy": "လူငယ်လေးနှင့် အမျိုးသမီးတို့ တံတားပေါ်တွင် စကားပြောနေကြသည်။",
+        "dialogue": "Look Celia, we have to follow our passions... You have your robotics... and I just want to be awesome in space."
+    },
+    {
+        "id": "B029",
+        "startMs": 328000,
+        "endMs": 338000,
+        "type": "VISUAL",
+        "visualMy": "အဆောက်အဦခေါင်မိုးပေါ်တွင် စက်ရုပ်ကြီး လမ်းလျှောက်နေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B030",
+        "startMs": 338000,
+        "endMs": 346000,
+        "type": "MIXED",
+        "visualMy": "စစ်သားက သေနတ်ဖြင့် ချောင်းမြောင်းနေပြီး မျက်လုံးတစ်ဖက်တပ်ထားသောသူက စကားပြောနေသည်။",
+        "dialogue": "Enemy coming! Two minutes left! Two minutes! Speed her up! Give her sixty more!"
+    },
+    {
+        "id": "B031",
+        "startMs": 346000,
+        "endMs": 355000,
+        "type": "MIXED",
+        "visualMy": "အမျိုးသမီးက စက်ရုပ်လက်တုကို ပြသပြီး လူငယ်လေးကို စကားပြောနေသည်။",
+        "dialogue": "Why don't you just admit that you're freak out by my robot hand?",
+        "importance": 4
+    },
+    {
+        "id": "B032",
+        "startMs": 355000,
+        "endMs": 361000,
+        "type": "DIALOGUE",
+        "visualMy": "အမျိုးသမီးက စက်ရုပ်လက်တုကို ပြသပြီး လူငယ်လေးကို စကားပြောနေသည်။",
+        "dialogue": "This is Celia, I was young and a dick. But there's no reason to destroy the world."
+    },
+    {
+        "id": "B033",
+        "startMs": 361000,
+        "endMs": 366000,
+        "type": "MIXED",
+        "visualMy": "အမျိုးသမီးတစ်ဦးနှင့် အမျိုးသားတစ်ဦး စကားပြောနေကြသည်။",
+        "dialogue": "Why does she do this? We already tried that one."
+    },
+    {
+        "id": "B034",
+        "startMs": 366000,
+        "endMs": 372000,
+        "type": "MIXED",
+        "visualMy": "လူငယ်လေး၏ နှုတ်ခမ်းကို စက်ရုပ်လက်က ညှပ်ထားသည်။",
+        "dialogue": "Abort! Fuck! Well!",
+        "importance": 4
+    },
+    {
+        "id": "B035",
+        "startMs": 372000,
+        "endMs": 382000,
+        "type": "VISUAL",
+        "visualMy": "ဓာတ်ခွဲခန်းတွင် လူတစ်ဦးက ထိတ်လန့်တကြား အော်ဟစ်နေသည်။",
+        "importance": 4
+    },
+    {
+        "id": "B036",
+        "startMs": 400000,
+        "endMs": 404000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသားတစ်ဦး၏ နှုတ်ခမ်းကို စက်ရုပ်လက်ဖြင့် ညှပ်ထားစဉ် အမျိုးသမီးက ကြည့်နေသည်။"
+    },
+    {
+        "id": "B037",
+        "startMs": 404000,
+        "endMs": 409000,
+        "type": "MIXED",
+        "visualMy": "အမျိုးသားတစ်ဦးက မျက်နှာကို စက်ရုပ်လက်ဖြင့် ညှပ်ခံထားရပြီး တောင်းပန်စကား ဆိုသည်။",
+        "dialogue": "I'm sorry."
+    },
+    {
+        "id": "B038",
+        "startMs": 409000,
+        "endMs": 412000,
+        "type": "MIXED",
+        "visualMy": "မျက်လုံးတစ်ဖက်တွင် စက်ပစ္စည်းတပ်ထားသူက တစ်စုံတစ်ခုကို စကားပြောနေသည်။",
+        "dialogue": "Who died?"
+    },
+    {
+        "id": "B039",
+        "startMs": 412000,
+        "endMs": 415000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသမီးက တခြားသူ၏မျက်နှာကို စက်ရုပ်လက်ဖြင့် တို့ထိနေသည်။"
+    },
+    {
+        "id": "B040",
+        "startMs": 415000,
+        "endMs": 419000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသားတစ်ဦး၏ ကျောဘက်မှ လျှပ်စစ်ကွန်ရက်ပုံစံ ပေါ်လာသည်။"
+    },
+    {
+        "id": "B041",
+        "startMs": 419000,
+        "endMs": 426000,
+        "type": "MIXED",
+        "visualMy": "မျက်မှန်တပ်ထားသူက ကွန်ပျူတာရှေ့တွင် ထိုင်နေပြီး စကားပြောနေသည်။",
+        "dialogue": "Not my fault."
+    },
+    {
+        "id": "B042",
+        "startMs": 426000,
+        "endMs": 435000,
+        "type": "MIXED",
+        "visualMy": "စက်ရုပ်လက်နက်ကိုင်ထားသူများ တိုက်ပွဲဖြစ်ပွားနေသည်။",
+        "dialogue": "Where else?",
+        "importance": 4
+    },
+    {
+        "id": "B043",
+        "startMs": 435000,
+        "endMs": 445000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသမီးတစ်ဦးက စက်ပစ္စည်းတစ်ခုကို ဖြုတ်ယူနေသည်။"
+    },
+    {
+        "id": "B044",
+        "startMs": 445000,
+        "endMs": 455000,
+        "type": "VISUAL",
+        "visualMy": "ဆံပင်ရှည်နှင့် လူငယ်လေးက လက်တွင် တပ်ဆင်ထားသော စက်ပစ္စည်းကို ကြည့်နေသည်။"
+    },
+    {
+        "id": "B045",
+        "startMs": 455000,
+        "endMs": 464000,
+        "type": "VISUAL",
+        "visualMy": "စက်ရုပ်ကြီးများက အခန်းထဲသို့ ဝင်ရောက်တိုက်ခိုက်နေသည်။"
+    },
+    {
+        "id": "B046",
+        "startMs": 464000,
+        "endMs": 472000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသားတစ်ဦး ကြိုးကိုင်၍ အဆောက်အဦးအတွင်းသို့ ဆင်းသက်လာသည်။",
+        "importance": 4
+    },
+    {
+        "id": "B047",
+        "startMs": 472000,
+        "endMs": 490000,
+        "type": "VISUAL",
+        "visualMy": "ကြိုးဆင်းလာသူသည် စက်ရုပ်များကို လက်နက်ဖြင့် ခုခံတိုက်ခိုက်နေသည်။",
+        "importance": 4
+    },
+    {
+        "id": "B048",
+        "startMs": 490000,
+        "endMs": 501000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသားသည် ကြိုးကိုဆွဲ၍ အမြင့်မှ ဆင်းသက်ကာ ပေါက်ကွဲမှုဖြစ်ပွားစေသည်။",
+        "importance": 5
+    },
+    {
+        "id": "B049",
+        "startMs": 501000,
+        "endMs": 505000,
+        "type": "VISUAL",
+        "visualMy": "ဓာတ်ခွဲခန်းကဲ့သို့သောနေရာတွင် မျက်မှန်တပ်ထားသူတစ်ဦး အလုပ်လုပ်နေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B050",
+        "startMs": 505000,
+        "endMs": 509000,
+        "type": "DIALOGUE",
+        "visualMy": "အမျိုးသားတစ်ဦးနှင့် အမျိုးသမီးတစ်ဦး စကားပြောနေသည်။",
+        "dialogue": "Captain, we have to abort."
+    },
+    {
+        "id": "B051",
+        "startMs": 509000,
+        "endMs": 518000,
+        "type": "VISUAL",
+        "visualMy": "လူငယ်တစ်ဦးသည် တံတားပေါ်တွင် ရပ်နေသော စက်ရုပ်ကြီးရှေ့တွင် ရပ်နေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B052",
+        "startMs": 518000,
+        "endMs": 521000,
+        "type": "DIALOGUE",
+        "visualMy": "လူငယ်သည် စက်ရုပ်ကြီးကို စကားပြောနေသည်။",
+        "dialogue": "The world's changed, Celia."
+    },
+    {
+        "id": "B053",
+        "startMs": 521000,
+        "endMs": 530000,
+        "type": "VISUAL",
+        "visualMy": "စက်ရုပ်ကြီးသည် စက်ရုံတစ်နေရာတွင် လှုပ်ရှားနေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B054",
+        "startMs": 530000,
+        "endMs": 537000,
+        "type": "DIALOGUE",
+        "visualMy": "မုတ်ဆိတ်မွေးနှင့်အမျိုးသားတစ်ဦး စက်ရုပ်ကိုကြည့်ကာ စကားပြောနေသည်။",
+        "dialogue": "Maybe we can too."
+    },
+    {
+        "id": "B055",
+        "startMs": 537000,
+        "endMs": 542000,
+        "type": "DIALOGUE",
+        "visualMy": "ဓာတ်ခွဲခန်းမှအမျိုးသားသည် စက်ပစ္စည်းများကို ထိန်းချုပ်နေသည်။",
+        "dialogue": "Memory overwrite complete!"
+    },
+    {
+        "id": "B056",
+        "startMs": 542000,
+        "endMs": 555000,
+        "type": "VISUAL",
+        "visualMy": "မုတ်ဆိတ်မွေးနှင့်အမျိုးသားသည် စက်ရုပ်၏ဦးခေါင်းကို လက်ဖြင့်ထိတွေ့နေသည်။",
+        "importance": 4
+    },
+    {
+        "id": "B057",
+        "startMs": 555000,
+        "endMs": 560000,
+        "type": "VISUAL",
+        "visualMy": "မုတ်ဆိတ်မွေးနှင့်အမျိုးသားသည် စက်ရုပ်ကို လက်ဖြင့်ကိုင်တွယ်ကြည့်ရှုနေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B058",
+        "startMs": 560000,
+        "endMs": 574000,
+        "type": "DIALOGUE",
+        "visualMy": "မျက်လုံးတွင် စက်ပစ္စည်းတပ်ထားသော အမျိုးသားတစ်ဦး အခန်းတွင်းထိုင်ကာ လက်ဟန်ခြေဟန်ဖြင့် စကားပြောနေသည်။",
+        "dialogue": "You know... There's a lesson to be learned from this."
+    },
+    {
+        "id": "B059",
+        "startMs": 574000,
+        "endMs": 588000,
+        "type": "MIXED",
+        "visualMy": "အမျိုးသမီးတစ်ဦး အခန်းတွင်းသို့ ဝင်လာပြီး စကားပြောဆိုပြီးနောက် အပြင်သို့ ထွက်သွားသည်။",
+        "dialogue": "Could have gone worse."
+    },
+    {
+        "id": "B060",
+        "startMs": 588000,
+        "endMs": 605000,
+        "type": "VISUAL",
+        "visualMy": "စက်ရုပ်ကြီးများ လှုပ်ရှားသွားလာနေကြပြီး မုတ်ဆိတ်မွေးနှင့်အမျိုးသားက ကြည့်နေသည်။"
+    },
+    {
+        "id": "B061",
+        "startMs": 710000,
+        "endMs": 716000,
+        "type": "VISUAL",
+        "visualMy": "သံရုပ်ဟောင်းပုံများစုပုံရာနေရာတွင် အမျိုးသားတစ်ဦး ထჯပ်ထိုင်နေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B062",
+        "startMs": 716000,
+        "endMs": 722000,
+        "type": "VISUAL",
+        "visualMy": "သံရုပ်စုပုံပေါ်တွင် အမျိုးသားတစ်ဦးက ဖုန်းကြည့်ကာ အနားယူနေသည်။",
+        "importance": 2
+    },
+    {
+        "id": "B063",
+        "startMs": 722000,
+        "endMs": 730000,
+        "type": "VISUAL",
+        "visualMy": "အမျိုးသားတစ်ဦး သံရုပ်ပုံပေါ်တွင် ထိုင်လျက် ရေဘူးမှရေသောက်နေသည်။",
+        "importance": 2
+    }
+]

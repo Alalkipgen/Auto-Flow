@@ -153,3 +153,85 @@ run has two arms with all three levers on (D-180): Arm A = 1 fps, Arm B = 0.5 fp
 - B passes cost but fails quality: do not lower quality. Give A's measured cost and ask the owner to choose: keep Watch Mode opt-in, or accept a budget close to A's.
 - A fails quality against the baseline: say which lever most likely hurt and why, propose a follow-up run with that switch off, and ask the owner before running it.
 - B fails cost: show the token breakdown and propose no further lever without the owner.
+
+---
+
+## P13-0b results (run 46653785896, 2026-12-01)
+
+Live AI run 46653785896 (suite watch-bench, key primary): both arms in one job, windows in turn A1, B1 …, all three
+levers on, prompt v1, the same film (372 178 639 bytes, 12:14). The report as the bench wrote it:
+[`watch-bench/p13-0b.md`](watch-bench/p13-0b.md); ledgers [`ledger-a.json`](watch-bench/ledger-a.json) and
+[`ledger-b.json`](watch-bench/ledger-b.json); blind read [`blind.md`](watch-bench/blind.md) (key in `blind-key.txt`, open
+it after reading). 181 620 tokens counted against the 250 000 cap. A first start (46642058334) stopped at the film
+download before any request (download.blender.org answered 403; mirror fallback #426). The criteria above were not edited.
+
+### Numbers
+
+| | Baseline (1 fps, levers off) | Arm A (1 fps, levers on) | Arm B (0.5 fps, levers on) |
+|---|---|---|---|
+| Tokens per 10 min (all) | 89 128 | 84 872 | 63 555 |
+| – frames / sound / text prompt | not split in P13-0 | 55 850 / 5 563 / 0 | 36 768 / 5 612 / 0 |
+| – repairs, text-only / video | not split (all video) | 0 / 17 540 | 0 / 15 715 |
+| – output / thinking | 6 860 / 7 640 | 5 917 / 0 | 5 459 / 0 |
+| USD per 10 min · per 2-hour film (paid tier, `config/models.json` prices) | ≈ 0.081 · ≈ 0.98 ¹ | 0.0396 · 0.475 | 0.0364 · 0.437 |
+| Requests · repairs code / text / video | 18 · – / – / 3 | 19 · 0 / 0 / 4 | 20 · 0 / 0 / 5 |
+| Windows answered by gemini-3.5-flash / -lite | 4 / 11 | 0 / 15 | 2 / 13 |
+| Beats · VISUAL | 63 · 31 | 63 · 32 | 57 · 24 |
+| Cue coverage · word coverage | 73.7 % (56 / 76) · 86 % | 59.2 % (45 / 76) · 81 % | 75.0 % (57 / 76) · 88 % |
+| Gaps (beats left out) | 0 | 1 (0.8 per 10 min) | 1 (0.8 per 10 min) |
+| Beats valid only by the wider edge | – | 0 | 0 |
+| Agreement | — | F 90.5 % (57 / 63) · F4 88.9 % (16 / 18) | R 88.9 % (56 / 63) · R4 78.6 % (11 / 14) |
+
+¹ Worked out afterwards from the baseline's window table with the same rates (the P13-0 run recorded no money; each
+window's requests counted at the model that answered it). The same method gives Arm A's $0.0396 exactly.
+
+### Criteria
+
+| Criterion | Target | Measured | Result |
+|---|---|---|---|
+| Cost, Arm B (all tokens per 10 min) | ≤ 60 000 | 63 555 | **FAIL** (+5.9 %: outside the 5 % band 57 000–63 000, so Arm B was not run again) |
+| F ≥ 70 % (R can judge fps) | ≥ 70 % | 90.5 % | yes — R is used |
+| B vs A: R ≥ F − 5 | ≥ 85.5 % | 88.9 % | PASS |
+| B vs A: R4 ≥ F4 − 10 | ≥ 78.9 % | 78.6 % | **FAIL** by 0.3 points (one beat; the report rounds both down, 78 % and 88 %) |
+| B vs A: VISUAL ≥ 85 % of A's | ≥ 27.2 | 24 | **FAIL** |
+| B vs A: cue coverage falls ≤ 3 points | ≥ 56.2 % | 75.0 % | PASS (rose 15.8) |
+| B vs A: word coverage falls ≤ 3 points | ≥ 78 % | 88 % | PASS (rose 7) |
+| B: gaps ≤ 1 per 10 min | ≤ 1 | 0.8 | PASS |
+| A vs baseline: cue coverage | ≥ 70 % | 59.2 % | **FAIL** |
+| A vs baseline: word coverage | ≥ 83 % | 81 % | **FAIL** |
+| A vs baseline: VISUAL | ≥ 28 | 32 | PASS |
+| A vs baseline: gaps ≤ 1 per 10 min | ≤ 1 | 0.8 | PASS |
+
+### What the numbers say
+
+- **Cost.** Half the frames cut the frame tokens by a third (55 850 → 36 768 per 10 min); sound stays ≈ 5.6 k. Thinking
+  was 0 in both arms (baseline 7 640): the switch asks `minimal`, and almost every window was answered by
+  gemini-3.5-flash-lite (gemini-3.5-flash was busy), which reported little thinking in the baseline too. Repairs by kind
+  found nothing fixable without the picture (0 code, 0 text-only), so every repair resent the video: 15 715 per 10 min in
+  Arm B (25 %), 17 540 in Arm A (21 %). Arm B's first requests alone are 47 840 per 10 min.
+- **Arm A against the baseline (both 1 fps).** The beats line up (F 90.5 %), but Arm A has two holes the baseline has
+  not: 3:05–3:20 (no beat; the baseline's B021 "Are you ready? … You're a rock star", importance 4, and B022 "How is it
+  looking, Barley?") and 6:22–6:40 (the baseline's B039 "You broke my heart! … I should just crush you!", importance 5);
+  13 cues the baseline covers are not covered. The other baseline beats it misses are three VISUAL beats in the first
+  two windows (B002, B008, B009), which the baseline got from gemini-3.5-flash.
+- **Which lever, if any.** Thinking is the only switch that changes a 1 fps request: edge by fps keeps the 1 s edge at
+  1 fps (0 beats by the wider edge) and repairs by kind sorted no problem as text-fixable, so every repair went with the
+  video as before. The evidence that thinking caused the drop is weak: the baseline window behind the 6:22–6:40 hole
+  (5:50–6:45) was also flash-lite with 0 thinking tokens, all of Arm A ran on flash-lite against 4 flash windows in the
+  baseline, and Arm B, with the same switch, covered 75 % of the cues. Model mix and run-to-run noise fit as well.
+- **Arm B against Arm A.** Recall holds (88.9 %) and B covers more cues and words than A, but it has a quarter fewer
+  VISUAL beats (24 vs 32) and misses three of A's 14 important beats (7:52–8:10, the man on the rope fighting the
+  robots; 8:10–8:21, his descent and the explosion; 4:26–4:32, the robot moving and speaking to the young man).
+
+### Decision (Q-61)
+
+Rows of the decision table that apply: **B fails cost**, and **A fails quality against the baseline** (B also fails two
+quality criteria against A, so "B passes cost and quality" does not apply). Therefore:
+
+- Nothing is turned on or changed: `labs.watchMode` stays off; `watch.fps` 1.0 / `slowFps` 0.5; the three switches off;
+  the gate and prompt v1 as they are.
+- B's token breakdown is above; no further lever is proposed without the owner.
+- The lever that most likely hurt Arm A is thinking (the only one that acts at 1 fps), on weak evidence. Proposed
+  follow-up, only with the owner's yes: one run of Arm A alone with `thinking` off and the other two switches on
+  (≈ 105 k tokens; the live test turns all three on today, so it needs a small bench change first).
+- The owner's blind read of `blind.md` stays optional.
