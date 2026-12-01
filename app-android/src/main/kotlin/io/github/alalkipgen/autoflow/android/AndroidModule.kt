@@ -87,6 +87,9 @@ fun androidModule(app: Application) = module {
             override fun configJson(name: String): String? = runCatching {
                 app.assets.open(name).use { it.readBytes().decodeToString() }
             }.getOrNull()
+            override fun configBytes(name: String): ByteArray? = runCatching {
+                app.assets.open(name).use { it.readBytes() }
+            }.getOrNull()
             // Built-in Burmese fonts (D-49): decoded from fonts/*.ttf.b64 into assets fonts/ at build time.
             override fun bundledFont(name: String): ByteArray? = runCatching {
                 app.assets.open("fonts/$name").use { it.readBytes() }

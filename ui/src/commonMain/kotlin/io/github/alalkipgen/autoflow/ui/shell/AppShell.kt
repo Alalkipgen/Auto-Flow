@@ -254,6 +254,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.recap.LocalWatchBeats provides watchBeats,
             io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode provides features.labs.watchMode,
             io.github.alalkipgen.autoflow.ui.recap.LocalHighlights provides (features.labs.highlights && features.labs.watchMode),
+            io.github.alalkipgen.autoflow.ui.voice.LocalDenoise provides features.labs.denoise,
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubAudit provides dubAudit?.takeIf { features.labs.speakerDub },
             io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon?.takeIf { features.quality.numbersAsWords },
             io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks?.takeIf { features.quality.lint },

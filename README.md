@@ -21,7 +21,7 @@ Kotlin Multiplatform · Compose Multiplatform · kotlinx.serialization · Ktor �
 ## License
 MIT
 
-The app icons are Phosphor Icons 2.1 (MIT, © 2023 Phosphor Icons), copied into the source as Compose vectors (`ui/.../icons/AfIcons.kt`); the licence text ships in both apps as `licenses/PHOSPHOR-ICONS.txt`.
+The app icons are Phosphor Icons 2.1 (MIT, © 2023 Phosphor Icons), copied into the source as Compose vectors (`ui/.../icons/AfIcons.kt`); the licence text ships in both apps as `licenses/PHOSPHOR-ICONS.txt`. Speech (RNNoise) in Clean up sound (`labs.denoise`) uses RNNoise's original model (BSD-3-Clause, © Mozilla, Jean-Marc Valin, Xiph.Org Foundation, Mark Borgerding), shipped unchanged as `config/denoise/rnnoise-std.rnnn` with its licence `config/denoise/LICENSE-rnnoise.txt` in both apps.
 
 The Android APK bundles a GPL-2.0-or-later ffmpeg build (with libx264), run as a separate program; its pinned sources and build script are in `tools/ffmpeg-android/`, and the APK carries its license texts and build info.
 

@@ -42,6 +42,44 @@ class CleanAudioTest {
         assertEquals("My-talk-clean-pnl${1234L.toString(36)}.m4a", CleanAudio.fileName("/x/My talk!.mp3", all, 1234, "m4a"))
     }
 
+    /** N-11b (D-187): Speech (RNNoise) puts the model's chain where today's Reduce noise was, only with a model path. */
+    @Test fun speechUsesTheModelChainInsteadOfTodaysFilter() {
+        val model = "/app/denoise/${Denoise.MODEL}"
+        val polish = CleanAudio.speechPolish(model)
+        assertEquals("highpass=f=80,${Denoise.filter(model)},acompressor=threshold=-18dB:ratio=3:attack=5:release=80:makeup=2", polish)
+        val speech = CleanChoice(speech = true)
+        assertEquals("silencedetect=n=-40dB:d=0.700000,$polish,${AudioFilters.loudnormMeasure()}", CleanAudio.analyzeArgs("a.wav", speech, 700, model)!![7])
+        assertEquals(CleanAudio.analyzeArgs("a.wav", all, 700), CleanAudio.analyzeArgs("a.wav", speech, 700), "no model → today's filter")
+        val only = CleanAudio.args("a.wav", CleanChoice(false, true, false, speech = true), null, null, "wav", "160k", "o.wav", denoiseModel = model)
+        assertEquals("[0:a]$polish,aresample=48000[out]", only[only.indexOf("-filter_complex") + 1])
+        assertEquals("My-talk-clean-pnsl${1234L.toString(36)}.m4a", CleanAudio.fileName("/x/My talk!.mp3", speech, 1234, "m4a"))
+        assertEquals("a-clean-pl${1L.toString(36)}.wav", CleanAudio.fileName("a.wav", CleanChoice(true, false, true, speech = true), 1, "wav"),
+            "Speech only counts with Reduce noise")
+    }
+
+    @Test fun realFfmpegCleansWithSpeechThroughTheWholeGraph() {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("CleanAudioTest") ?: return
+        val dir = Files.createTempDirectory("clean-speech").toFile()
+        try {
+            val model = File("../config/denoise/${Denoise.MODEL}").absolutePath
+            val input = File(dir, "talk.wav")
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-f", "lavfi", "-i",
+                "aevalsrc='if(between(t,3,5),0,0.05*sin(2*PI*440*t))':s=48000:d=8", "-c:a", "pcm_s16le", input.path))
+            val speech = CleanChoice(speech = true)
+            val (code, log) = RealFfmpeg.run(listOf(ffmpeg) + CleanAudio.analyzeArgs(input.path, speech, c.pauseMs, model)!!)
+            assertEquals(0, code, log.takeLast(800))
+            val analysis = CleanAudio.parseAnalysis(log)
+            val kept = CleanAudio.kept(analysis, c.pauseMs, c.keepMs)
+            assertEquals(2, kept.size, kept.toString())
+            val out = File(dir, "clean.wav")
+            RealFfmpeg.ok(listOf(ffmpeg) + CleanAudio.args(input.path, speech, kept, analysis.loudness, "wav", "160k", out.path, denoiseModel = model))
+            val ms = RealFfmpeg.durationMs(ffprobe, out)
+            assertTrue(abs(ms - 6_350) <= 60, "the pause is still shortened and the length kept (no 10 ms drift): $ms ms")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun realFfmpegShortensThePauseAndEvensTheLoudness() {
         val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("CleanAudioTest") ?: return
         val dir = Files.createTempDirectory("clean-audio").toFile()

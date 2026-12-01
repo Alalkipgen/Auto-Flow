@@ -2120,6 +2120,10 @@ enum class UiText(val en: String, val my: String?) {
     SHORTS_SAVING("Saving the clip… {p} %", "အပိုင်း သိမ်းနေတယ်… {p} %"),
     SHORTS_SAVED("Saved: {file}", "သိမ်းပြီးပါပြီ: {file}"),
     SHORTS_SAVE_FAILED("Could not save the clip: {detail}", "အပိုင်း မသိမ်းနိုင်ပါ: {detail}"),
+    // N-11b (labs.denoise, D-187): Reduce noise with RNNoise in Clean up sound.
+    VA_SPEECH_DENOISE("Speech (RNNoise)", "စကားသံ (RNNoise)"),
+    VA_SPEECH_DENOISE_NOTE("Stronger, for voice recordings only: it also removes music and other sounds.",
+        "ပိုအားကောင်းတယ်။ အသံသွင်းထားတဲ့ စကားသံအတွက်သာ — သီချင်းနဲ့ တခြားအသံတွေကိုပါ ဖယ်ပစ်တယ်။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

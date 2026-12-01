@@ -50,6 +50,8 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
             override fun featuresJson(): String? = readResourceOrNull("/config/features.json")
             override fun toolsJson(): String? = readResourceOrNull("/config/tools.json")
             override fun configJson(name: String): String? = readResourceOrNull("/config/$name")
+            override fun configBytes(name: String): ByteArray? =
+                DesktopModule::class.java.getResourceAsStream("/config/$name")?.use { it.readBytes() }
             override fun bundledFont(name: String): ByteArray? =
                 DesktopModule::class.java.getResourceAsStream("/config/fonts/$name")?.use { it.readBytes() }
         }

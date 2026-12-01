@@ -197,8 +197,12 @@ val uiModule = module {
         io.github.alalkipgen.autoflow.ui.voice.VoiceCleanModel(get(), get(), get(), getOrNull(), get(), get(), get(), MainScope(),
             probe = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.probeWith(get()),
             ffmpeg = io.github.alalkipgen.autoflow.ui.voice.VoiceCleanModel.ffmpegWith(get()),
-            uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) })
+            uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
+            denoise = { if (flags().labs.denoise) get<io.github.alalkipgen.autoflow.ui.voice.DenoiseModel>().path else null })
     }
+    // N-11b (D-187): RNNoise's model, copied once into <app dir>/denoise/ when Speech (RNNoise) is first offered.
+    single { io.github.alalkipgen.autoflow.ui.voice.DenoiseModel(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.voice.DenoiseModel.DIR) },
+        getOrNull()) }
     single {
         io.github.alalkipgen.autoflow.ui.voice.VideoSoundModel(get(), get(), get(), getOrNull(), get(), get(), get(), MainScope(),
             probe = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.probeWith(get()),
