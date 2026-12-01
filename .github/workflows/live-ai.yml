@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = prompt v1 vs v2 (P11-8b) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = prompt v1 vs v2 (P11-8b) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a"
         type: choice
-        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice]
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles]
         default: gemini
       part:
         description: "voice-bench only: all · voices (the §6.6 bench) · numbers (the P11-5 numbers gate)"
@@ -69,6 +69,7 @@ jobs:
             speaker-bench) t='*SpeakerBenchLiveTest*' ;;
             watch-bench) t='*WatchBenchLiveTest*' ;;
             elder-voice) t='*ElderVoiceLiveTest*' ;;
+            ocr-subtitles) t='*OcrSubtitlesLiveTest*' ;;
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -79,8 +80,8 @@ jobs:
         if: steps.suite.outputs.suite != 'gemini' && steps.suite.outputs.suite != 'prompt-eval'
         timeout-minutes: 10
         run: bash tools/ci-ffmpeg.sh
-      - name: The film for the watch bench (Tears of Steel, CC BY 3.0)
-        if: steps.suite.outputs.suite == 'watch-bench'
+      - name: The film for the watch and OCR benches (Tears of Steel, CC BY 3.0)
+        if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles'
         timeout-minutes: 15
         # download.blender.org may answer scripts with a challenge page (403); its official mirrors carry the same
         # files. The size check keeps the film the one the P13-0 baseline watched.
@@ -111,6 +112,8 @@ jobs:
             ai/build/speaker-bench/
             ai/build/watch-bench/
             ai/build/elder-voice/
+            ai/build/ocr-subtitles/
             !ai/build/**/*.pcm
             !ai/build/watch-bench/*.mp4
+            !ai/build/ocr-subtitles/*.mp4
           if-no-files-found: ignore
