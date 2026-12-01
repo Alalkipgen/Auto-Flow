@@ -75,6 +75,7 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
             textModifier = Modifier.testTag("subtitles-warning")) }
         if (transcribe != null && open != null) TranscribePanel(transcribe, open!!.dir)
         if (translate != null && open != null) TranslatePanel(translate, open!!.dir)
+        LocalSubtitleOcr.current?.let { ocr -> open?.let { OcrPanel(ocr, it.dir) } }
     }
     // Group 5 A 2: the ambient background (Group 1), not the flat Background fill.
     Column(modifier.fillMaxSize().ambientBackground()) {
@@ -183,6 +184,7 @@ internal fun LeaveDialog(save: () -> Unit, discard: () -> Unit, stay: () -> Unit
 private fun from(doc: SubtitleDoc) = when {
     doc.source.startsWith("track:") -> tr(UiText.SUB_FROM_TRACK, "index" to doc.source.removePrefix("track:"))
     doc.source == SubtitleDoc.SOURCE_SRT -> tr(UiText.SUB_FROM_SRT)
+    doc.source == SubtitleDoc.SOURCE_OCR -> tr(UiText.SUB_FROM_OCR)
     else -> tr(UiText.SUB_FROM_OTHER)
 }
 
@@ -276,6 +278,7 @@ private fun SourceCard(state: SubtitlesUiState, model: SubtitlesModel, dir: Stri
         GlassButton(My.breakSyllables(tr(UiText.IMPORT_SUBTITLES)), { model.importSrt() }, Modifier.fillMaxWidth().testTag("subtitles-import-srt"),
             kind = if (tracks?.any { it.isText } == true) ButtonKind.Secondary else ButtonKind.Primary, enabled = idle, icon = AfIcons.Regular.FolderOpen)
         if (transcribe != null) TranscribeButton(transcribe, dir, hasSound, idle)
+        LocalSubtitleOcr.current?.let { OcrButton(it, dir, idle) }
         onCancel?.let { GlassButton(My.breakSyllables(tr(UiText.CANCEL)), it, Modifier.fillMaxWidth().testTag("subtitles-source-cancel"),
             icon = AfIcons.Regular.Close) }
     }
