@@ -608,3 +608,25 @@ frames (≈ 35 % fewer tokens). Owner question Q-61. Cheaper repairs (text only,
 of 0 for watch requests are the next levers, each to be benched before it becomes the default. Phone upload:
 PHONE_PENDING (non-blocking). Alternatives rejected: shorter windows (more prompts, more overlap, same frames); frames as
 images (no sound, 258 tokens each); subtitles alone (no VISUAL beats, nothing for a film without subtitles).
+
+### D-174 — The beat ledger is an artifact behind a WorkflowRules gate; one resumable job per film, window by window (P13-3a, 2026-12-01; next-level §6.9, §9)
+Watch the video writes the beats into a `bl` artifact (`BeatLedger`: the movie key — size and length, like the other
+movie caches —, fps, windows, beats B001…, the beats the model gave that stayed invalid after the repairs as `gaps`,
+model, tokens, requests). The project keeps only a pointer: `recap.watch` (`RecapWatch`: ledger, movie key, approved),
+never written while null, so a project that never used Watch Mode is byte for byte as before. The approval gate lives in
+`WorkflowRules` (`canUseLedger`): while `recap.watch` is set, the ledger must exist, belong to the current movie and be
+approved, and `RecapRulesV2.canGenerateScript`, `canVoice` and `canRender` report its blocker first — nothing after the
+ledger runs (or costs) before the user approved it (spec §9). `canApproveLedger` asks for the current movie's ledger with
+beats, each valid for the film (1–20 s, inside it, importance 1–5, something seen) and continuous ids, so an edit that
+breaks a beat (P13-3b) cannot be approved. The job (`WATCH_LEDGER`, `ui/recap/WatchLedgerJob`) is the DUB_SPEAKERS pattern
+(D-164): `request.json` fixed at Start (movie key, length, fps, windows), one item per window in order, every item first
+makes sure of the cached proxy and of the upload (its `UploadState` lives in the job folder, so a cut-off upload resumes
+and every later window reuses the ACTIVE file), then `BeatLedgerPass` with the beats already listed; each answered window
+is saved atomically before the next is sent, so Resume or a restarted app never pays for a window twice. The last window
+joins the windows' beats (`BeatRules.merge`: duplicates on film time dropped, numbered B001…), writes the ledger, sets it
+unapproved and deletes the uploaded copy (`release`). A busy service pauses the job (Resume goes on); another movie
+imported meanwhile stops it. Watch requests always use Gemini with the Gemini key (`ProviderRegistry.watch` / `files`):
+an uploaded file is tied to the key that uploaded it and only Gemini's wire reads one, so Settings' text / transcription
+service does not apply. Alternatives rejected: the ledger inside `project.json` (large, and every edit would rewrite the
+project); a gate only in the UI (AGENTS: rules live in `:core`); one request for the whole film (the 55 s windows keep
+answers checkable and a failure costs one window); deleting the upload after every window (each window would upload again).

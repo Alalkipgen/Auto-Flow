@@ -152,7 +152,7 @@ fun openJobProject(row: JobRow, dashboard: DashboardModel, current: CurrentProje
     val step = when {
         screen == "Export" -> RecapStep.STYLE
         row.aiKind == AiJobKind.TTS_ALL || row.source == JobSource.RECAP_VOICE -> RecapStep.VOICE
-        row.aiKind == AiJobKind.SCRIPT || (row.source == JobSource.RECAP && row.jobId == RecapModel.WRITING) -> RecapStep.STORY
+        row.aiKind == AiJobKind.SCRIPT || row.aiKind == AiJobKind.WATCH_LEDGER || (row.source == JobSource.RECAP && row.jobId == RecapModel.WRITING) -> RecapStep.STORY
         else -> RecapStep.SOURCE
     }
     return V2Nav(StudioV2Dest.PROJECTS, screen, recapStep = step)

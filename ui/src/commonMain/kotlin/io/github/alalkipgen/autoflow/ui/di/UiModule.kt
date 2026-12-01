@@ -158,6 +158,11 @@ val uiModule = module {
     // P12-2: ✨ Find speakers (flag labs.speakerDub; every run asks first) with the transcription provider, ffmpeg and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
         getOrNull<MediaTools>(), getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+    // P13-3a: Watch Mode's beat ledger (labs.watchMode): the Gemini File API and watch requests, ffmpeg for the proxy, cost rates.
+    single { io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.watch.WatchProvider>(),
+        getOrNull<io.github.alalkipgen.autoflow.ai.files.FileStore>(), getOrNull<MediaTools>(), get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().watch,
+        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.watch ?: io.github.alalkipgen.autoflow.ai.config.WatchModels(),
+        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
     // P12-4b: ✨ Check lines (labs.speakerDub; every run asks first; answers saved per line in the project's .cache).
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubAuditModel(get(), getOrNull(), MainScope(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),

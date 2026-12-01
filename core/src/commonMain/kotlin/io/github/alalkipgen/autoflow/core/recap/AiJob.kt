@@ -49,6 +49,8 @@ enum class AiJobKind {
     @SerialName("DUB_TTS") DUB_TTS,
     /** Who speaks each line of a Dubbing project (P12-2, next-level §8): items = parts `p<n>`, in order. */
     @SerialName("DUB_SPEAKERS") DUB_SPEAKERS,
+    /** Watch Mode's beat ledger of a Movie Recap (P13-3a, next-level §6.9): items = windows `w<n>`, in order. */
+    @SerialName("WATCH_LEDGER") WATCH_LEDGER,
 }
 
 @Serializable

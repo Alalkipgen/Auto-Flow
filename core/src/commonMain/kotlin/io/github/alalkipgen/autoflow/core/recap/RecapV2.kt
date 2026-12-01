@@ -180,6 +180,10 @@ data class RecapV2(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val preset: ScriptPreset? = null,
+    /** P13-3a: Watch Mode's beat ledger and its approval (D-174); null = no Watch Mode. Never written while null. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val watch: io.github.alalkipgen.autoflow.core.watch.RecapWatch? = null,
 ) {
     /** Convenience: whether captions are burned (delegates to [captions]). */
     val burnCaptions: Boolean get() = captions.burn

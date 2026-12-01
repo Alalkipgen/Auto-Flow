@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.core.recap
 
 import io.github.alalkipgen.autoflow.core.workflow.Blocker
 import io.github.alalkipgen.autoflow.core.workflow.Gate
+import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
 
 /**
  * Movie Recap gates for v2 data (RecapV2 + RecapStory). Mirrors [RecapRules] for v1.
@@ -18,10 +19,15 @@ object RecapRulesV2 {
     /** v2: picked scenes = scenes with picked=true */
     fun pickedScenes(recap: RecapV2): List<RecapScene> = recap.scenes.filter { it.picked }
 
-    fun canGenerateScript(recap: RecapV2, summary: String, subtitles: String): Gate = Gate.of(
-        pickedScenes(recap).isNotEmpty() to Blocker.NO_PICKED_SCENES,
-        (summary.isNotBlank() || subtitles.isNotBlank()) to Blocker.NO_SCRIPT_SOURCE,
-    )
+    /** With Watch Mode (P13-3a) the ledger must be approved first ([WorkflowRules.canUseLedger]); without it, as before. */
+    fun canGenerateScript(recap: RecapV2, summary: String, subtitles: String): Gate {
+        val gate = Gate.of(
+            pickedScenes(recap).isNotEmpty() to Blocker.NO_PICKED_SCENES,
+            (summary.isNotBlank() || subtitles.isNotBlank()) to Blocker.NO_SCRIPT_SOURCE,
+        )
+        val ledger = WorkflowRules.canUseLedger(recap)
+        return if (ledger.allowed) gate else Gate(ledger.blockers + gate.blockers)
+    }
 
     fun canWriteManually(recap: RecapV2): Gate = Gate.of(pickedScenes(recap).isNotEmpty() to Blocker.NO_PICKED_SCENES)
 
@@ -44,7 +50,9 @@ object RecapRulesV2 {
         else -> Gate.ALLOWED
     }
 
+    /** Watch Mode (P13-3a): an unapproved ledger blocks voice and render before anything else. */
     fun canVoice(recap: RecapV2, story: RecapStory?): Gate = when {
+        !WorkflowRules.canUseLedger(recap).allowed -> WorkflowRules.canUseLedger(recap)
         story == null -> Gate(listOf(Blocker.NO_SCRIPT))
         !isCurrent(recap, story) -> Gate(listOf(Blocker.SCRIPT_OUTDATED))
         !recap.storyApproved -> Gate(listOf(Blocker.SCRIPT_NOT_APPROVED))

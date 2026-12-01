@@ -20,7 +20,16 @@ import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import io.github.alalkipgen.autoflow.ai.edge.EdgeSocket
 import io.github.alalkipgen.autoflow.ai.edge.EdgeTtsProvider
 import io.github.alalkipgen.autoflow.ai.edge.KtorEdgeSocket
+import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
 import io.github.alalkipgen.autoflow.ai.fake.FakeImageProvider
+import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
+import io.github.alalkipgen.autoflow.ai.files.FileStore
+import io.github.alalkipgen.autoflow.ai.files.RemoteFile
+import io.github.alalkipgen.autoflow.ai.files.UploadStatus
+import io.github.alalkipgen.autoflow.ai.gemini.GeminiFiles
+import io.github.alalkipgen.autoflow.ai.gemini.GeminiWatchProvider
+import io.github.alalkipgen.autoflow.ai.retry.WirePart
+import io.github.alalkipgen.autoflow.ai.watch.WatchProvider
 import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.ai.fake.FakeTranscribeProvider
 import io.github.alalkipgen.autoflow.ai.fake.FakeTtsProvider
@@ -172,6 +181,32 @@ class ProviderRegistry(
             transcribeNow().readClips(clips, lang, note)
 
         override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> = transcribeNow().speakerLines(request)
+    }
+
+    private val fakeWatch = FakeWatchProvider()
+    private val fakeFiles = FakeFiles(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() })
+    private val geminiWatch by lazy {
+        GeminiWatchProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage), config.watch.mediaResolution)
+    }
+    private val geminiFiles by lazy { GeminiFiles(http.value, { host.apiKey() }) }
+
+    /**
+     * Watch Mode (P13-3a): always Gemini with the Gemini key — an uploaded file is tied to the key that uploaded it and
+     * only Gemini's wire reads one (D-172), so Settings' text / transcription service does not apply. Fakes offline.
+     */
+    val watch: WatchProvider = object : WatchProvider {
+        override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
+            (if (usingFakes) fakeWatch else geminiWatch).watch(video, prompt, schema, system)
+    }
+
+    /** The File API Watch Mode uploads its proxy to (Gemini; offline fakes keep the bytes in memory). */
+    val files: FileStore = object : FileStore {
+        private fun now(): FileStore = if (usingFakes) fakeFiles else geminiFiles
+        override suspend fun start(sizeBytes: Long, mime: String, displayName: String): AiResult<String> = now().start(sizeBytes, mime, displayName)
+        override suspend fun query(url: String): AiResult<UploadStatus> = now().query(url)
+        override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> = now().send(url, offset, bytes, last)
+        override suspend fun get(name: String): AiResult<RemoteFile?> = now().get(name)
+        override suspend fun delete(name: String): AiResult<Unit> = now().delete(name)
     }
 
     /** What the UI may offer right now. Fakes can do everything offline. */
