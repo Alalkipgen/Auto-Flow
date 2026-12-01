@@ -31,9 +31,12 @@ class VoiceStyleTest {
         val dir = RealFfmpeg.tempDir("voice-style")
         try {
             val take = File(dir, "take.wav")
-            // 180 Hz with three harmonics, 4 s at 24 kHz, a 0.4 s pause each second: a stand-in for a TTS take.
+            // 180 Hz with three harmonics, 4 s at 24 kHz, a 0.4 s pause each second: a stand-in for a TTS take, peaking
+            // near −6 dBFS. The chain adds up to ≈ +3 dB around the fundamental (the warmth), so a take already near full
+            // scale can reach it: at −3 dBFS the strong preset touched 0.99 on the Windows runner only, and the live run
+            // found the same on Kore (new PEAK / CLIPPING findings, D-188).
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-f", "lavfi", "-i",
-                "aevalsrc='if(lt(mod(t,1),0.6),0.25*sin(2*PI*180*t)+0.3*sin(4*PI*180*t)+0.12*sin(6*PI*180*t)+0.05*sin(8*PI*180*t),0)':s=24000:d=4",
+                "aevalsrc='if(lt(mod(t,1),0.6),0.7*(0.25*sin(2*PI*180*t)+0.3*sin(4*PI*180*t)+0.12*sin(6*PI*180*t)+0.05*sin(8*PI*180*t)),0)':s=24000:d=4",
                 "-c:a", "pcm_s16le", take.path))
             val plain = RealFfmpeg.samples(ffmpeg, take, dir)
             val f0 = assertNotNull(Pitch.medianF0(plain, 48_000))
