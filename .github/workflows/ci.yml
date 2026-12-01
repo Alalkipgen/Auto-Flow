@@ -14,5 +14,5 @@ jobs:
           choco install ffmpeg --version=7.0.2 -y --no-progress --limit-output
           $bin = Join-Path $env:ChocolateyInstall 'lib/ffmpeg/tools/ffmpeg/bin'
           "FF=$bin/ffmpeg.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-      - name: stage-by-stage diagnosis
-        run: PY=python D=diag-out bash spikes/n18a-windows-diag/diag.sh
+      - name: vibrato delay line, 10 runs each
+        run: PY=python D=diag2-out bash spikes/n18a-windows-diag/diag2.sh
