@@ -247,7 +247,11 @@ internal object GeminiWire {
             Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "Gemini's answer was cut off at its output limit (finishReason=MAX_TOKENS)")
         } else Attempt.Transient("invalid_json", "Model output is not valid JSON (finishReason=$finish)")
         val usage = root.obj("usageMetadata")
-        return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), usage?.int("thoughtsTokenCount"))
+        // P13-0b T4a: the prompt by modality, when reported (the watch bench splits frames, sound and text with it).
+        val modalities = (usage?.get("promptTokensDetails") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+            .mapNotNull { d -> d.str("modality")?.let { m -> d.int("tokenCount")?.let { m to it } } }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.ifEmpty { null }
+        return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), usage?.int("thoughtsTokenCount"), modalities)
     }
 
     /** `RetryInfo.retryDelay` ("37s", "1.5s") in ms; null when absent. */
