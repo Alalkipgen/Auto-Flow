@@ -54,14 +54,15 @@ class BeatLedgerGateTest {
         val unapproved = recap.copy(watch = RecapWatch(ledgerId, key, approved = false))
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), WorkflowRules.canUseLedger(unapproved).blockers)
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canGenerateScript(unapproved, "summary", "").blockers)
-        assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED, Blocker.NO_PICKED_SCENES), RecapRulesV2.canGenerateScript(unapproved.copy(scenes = emptyList()), "summary", "").blockers,
-            "the ledger comes first, the other blockers stay")
+        assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canGenerateScript(unapproved.copy(scenes = emptyList()), "", "").blockers,
+            "P13-4: in Watch Mode the ledger is the script's source, so picks, summary and subtitles are not asked for")
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canVoice(unapproved, story).blockers)
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canRender(unapproved, story).blockers)
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canVoice(unapproved, null).blockers, "before the story check")
 
         val approved = unapproved.copy(watch = unapproved.watch!!.copy(approved = true))
         assertTrue(RecapRulesV2.canGenerateScript(approved, "summary", "").allowed)
+        assertTrue(RecapRulesV2.canGenerateScript(approved.copy(scenes = emptyList()), "", "").allowed)
         assertTrue(RecapRulesV2.canVoice(approved, story).allowed)
         assertTrue(RecapRulesV2.canRender(approved, story).allowed)
     }

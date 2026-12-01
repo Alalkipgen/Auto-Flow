@@ -145,7 +145,8 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             if (!pinnedRun) AfButton(tr(UiText.CANCEL), { model.cancelScript() }, kind = ButtonKind.Danger)
         } else if (confirming != null) {
             val gemini = confirming == WRITE_SCRIPT
-            val text = if (gemini) tr(UiText.SCRIPT_GENERATE_CONFIRM, "size" to (recap.picked.size)) +
+            // P13-4: in Watch Mode the script is written over the approved beats, not one segment per picked scene.
+            val text = if (gemini) (if (recap.watch != null) tr(UiText.WATCH_SCRIPT_CONFIRM) else tr(UiText.SCRIPT_GENERATE_CONFIRM, "size" to (recap.picked.size))) +
                 (if (script != null) tr(UiText.SCRIPT_REPLACE_HINT) else "")
                 else tr(UiText.SCRIPT_MANUAL_CONFIRM)
             if (glass) GlassCallout(AfIcons.Fill.Warn, text, AutoFlowColors.Amber) else AfText(text, color = AutoFlowColors.Amber)

@@ -25,8 +25,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** One picked scene for the script prompt: movie time and the subtitle lines inside it ("" when none). */
-data class SceneBrief(val startMs: Long, val endMs: Long, val dialogue: String = "")
+/**
+ * One picked scene for the script prompt: movie time and the subtitle lines inside it ("" when none). P13-4 (Watch Mode,
+ * D-176): [seen] = what the ledger's beats show, [note] = what the story outline says must be told here; both are
+ * printed only when not blank, so every other prompt stays byte-identical.
+ */
+data class SceneBrief(val startMs: Long, val endMs: Long, val dialogue: String = "", val seen: String = "", val note: String = "")
 
 /** Everything the recap script prompt needs (docs/specs/recap.md §4). [summary] may be Burmese or English. */
 data class RecapBrief(
@@ -384,6 +388,8 @@ object RecapPrompts {
         val sec = seconds(s)
         val budget = if (v2 == null) "about ${sec * SYLLABLES_PER_SECOND}" else "at most ${v2.syllables(s.endMs - s.startMs)}"
         append("scene ${i + 1}: ${clock(s.startMs)}-${clock(s.endMs)} ($sec s, $budget syllables)")
+        if (s.seen.isNotBlank()) append(" — seen: ${s.seen}")
+        if (s.note.isNotBlank()) append(" — must tell: ${s.note}")
         appendLine(if (s.dialogue.isBlank()) "" else " — dialogue: ${s.dialogue}")
     }
 

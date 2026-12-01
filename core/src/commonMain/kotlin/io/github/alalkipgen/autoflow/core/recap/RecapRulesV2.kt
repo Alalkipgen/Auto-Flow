@@ -20,13 +20,17 @@ object RecapRulesV2 {
     fun pickedScenes(recap: RecapV2): List<RecapScene> = recap.scenes.filter { it.picked }
 
     /** With Watch Mode (P13-3a) the ledger must be approved first ([WorkflowRules.canUseLedger]); without it, as before. */
+    /**
+     * P13-4 (D-176): in Watch Mode the approved ledger is the script's source — picked scenes, a summary or subtitles are
+     * not needed then; only the ledger gate applies.
+     */
     fun canGenerateScript(recap: RecapV2, summary: String, subtitles: String): Gate {
+        if (recap.watch != null) return WorkflowRules.canUseLedger(recap)
         val gate = Gate.of(
             pickedScenes(recap).isNotEmpty() to Blocker.NO_PICKED_SCENES,
             (summary.isNotBlank() || subtitles.isNotBlank()) to Blocker.NO_SCRIPT_SOURCE,
         )
-        val ledger = WorkflowRules.canUseLedger(recap)
-        return if (ledger.allowed) gate else Gate(ledger.blockers + gate.blockers)
+        return gate
     }
 
     fun canWriteManually(recap: RecapV2): Gate = Gate.of(pickedScenes(recap).isNotEmpty() to Blocker.NO_PICKED_SCENES)
