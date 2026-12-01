@@ -34,10 +34,11 @@ import org.koin.dsl.module
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProviderRegistryTest {
-    private class Host(var fake: Boolean) : AiHost {
+    private class Host(var fake: Boolean, var service: String = AiService.GEMINI) : AiHost {
         val clipboard = mutableListOf<String>()
         val opened = mutableListOf<String>()
         override fun useFakeProviders() = fake
+        override fun textService() = service
         override suspend fun apiKey() = "k"
         override fun copyToClipboard(text: String) { clipboard += text }
         override fun openUrl(url: String) { opened += url }
@@ -70,6 +71,32 @@ class ProviderRegistryTest {
 
         host.fake = false
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        assertEquals(1, httpCalls)
+        registry.close()
+    }
+
+    /** N-14b (D-182): Manual sends nothing — the request waits on the desk, a pasted answer is the stage's answer. */
+    @Test
+    fun manualTextWaitsOnTheDeskAndSendsNothing() = runTest {
+        val host = Host(fake = false, service = AiService.MANUAL)
+        val http = http()
+        val registry = ProviderRegistry(host, config, http = http, fakeDelayMs = 0)
+        assertIs<AiResult.Deferred>(registry.text.json("p", schema, "sys"))
+        val asked = registry.manualDesk.pending.value!!
+        assertTrue(asked.startsWith("sys\n\np") && "themeMy" in asked, asked)
+        registry.manualDesk.dismiss() // the dialog closed: nothing waits until the step runs again
+        assertEquals(null, registry.manualDesk.pending.value)
+        assertIs<AiResult.Deferred>(registry.text.json("p", schema, "sys"))
+        assertEquals(asked, registry.manualDesk.pending.value)
+        assertIs<io.github.alalkipgen.autoflow.ai.manual.ManualDesk.Paste.Saved>(registry.manualDesk.paste("```json\n{\"themeMy\":\"y\"}\n```"))
+        val ok = assertIs<AiResult.Ok<kotlinx.serialization.json.JsonElement>>(registry.text.json("p", schema, "sys"))
+        assertEquals("manual", ok.usage!!.model)
+        assertEquals("y", ok.value.jsonObject["themeMy"].toString().trim('"'))
+        assertEquals(false, http.isInitialized(), "no HTTP client for Manual")
+        host.fake = true // fakes still win, as for every service
+        assertEquals(FakeTextProvider.MODEL, assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        host.fake = false; host.service = AiService.GEMINI
+        assertIs<AiResult.Ok<*>>(registry.text.json("p", schema))
         assertEquals(1, httpCalls)
         registry.close()
     }

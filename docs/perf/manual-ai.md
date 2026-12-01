@@ -52,7 +52,11 @@ the speaker pass (P12-2), the watch ledger (P13), and speech (TTS).
 7. No key, no request, nothing counted against Gemini's daily use; the code is shared `commonMain`, the clipboard is
    the host's (`AiHost.copyToClipboard`), so it is the same on Android, Windows and Linux.
 
-## Next (N-14b)
+## N-14b (done, D-182)
+
+Shipped behind `labs.manualAi` (off) as planned below; see PLAN N-14 for the files and tests.
+
+The plan was:
 
 Flag `labs.manualAi` (off). With it on, Settings → AI offers **Manual (copy and paste)** as the text service next to
 Gemini and Chatbox AI; the step that waits shows a glass card with the request (Copy), a paste field (Check and save:

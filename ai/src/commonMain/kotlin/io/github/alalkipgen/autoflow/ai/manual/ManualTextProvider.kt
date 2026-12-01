@@ -60,6 +60,11 @@ class ManualDesk {
         return Paste.Saved(value)
     }
 
+    /** The dialog was closed: nothing waits now; the answers stay, and the step asks again when it runs again. */
+    fun dismiss() {
+        _pending.value = null
+    }
+
     fun forget() {
         answers.value = emptyMap()
         _pending.value = null

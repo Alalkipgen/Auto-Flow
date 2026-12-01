@@ -20,6 +20,8 @@ class AppAiHost(
     private val urls: UrlOpener,
     /** Edge voices (D-86): mp3 → WAV with ffmpeg; null = cannot decode here. */
     private val mp3Decoder: (suspend (ByteArray) -> ByteArray?)? = null,
+    /** Flag `labs.manualAi` now (N-14b): while it is off a saved Manual text service means Gemini. */
+    private val manualAiOn: () -> Boolean = { false },
 ) : AiHost {
     override fun useFakeProviders(): Boolean = settings.state.value.useFakeProviders
 
@@ -35,7 +37,9 @@ class AppAiHost(
 
     override suspend fun mp3ToWav(mp3: ByteArray): ByteArray? = mp3Decoder?.invoke(mp3)
 
-    override fun textService(): String = settings.state.value.textService
+    override fun textService(): String = settings.state.value.textService.let {
+        if (it == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL && !manualAiOn()) io.github.alalkipgen.autoflow.ai.registry.AiService.GEMINI else it
+    }
 
     override fun transcribeService(): String = settings.state.value.transcribeService
 

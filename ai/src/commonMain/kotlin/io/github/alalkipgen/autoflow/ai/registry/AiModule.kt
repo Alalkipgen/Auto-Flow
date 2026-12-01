@@ -22,6 +22,8 @@ val aiModule = module {
     single<ImageProvider> { get<ProviderRegistry>().image }
     single<TtsProvider> { get<ProviderRegistry>().tts }
     single<TranscribeProvider> { get<ProviderRegistry>().transcribe }
+    // N-14b (labs.manualAi): the copy-and-paste desk the Manual AI dialog shows.
+    single { get<ProviderRegistry>().manualDesk }
     // P13-3a: Watch Mode (labs.watchMode) — Gemini File API and the beat ledger's watch requests.
     single<io.github.alalkipgen.autoflow.ai.watch.WatchProvider> { get<ProviderRegistry>().watch }
     single<io.github.alalkipgen.autoflow.ai.files.FileStore> { get<ProviderRegistry>().files }
