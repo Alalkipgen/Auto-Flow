@@ -123,3 +123,33 @@ Estimate before the run: 80 367–130 596 tokens, 15 requests (repairs not inclu
 
 - Models tried in order: gemini-3.5-flash, gemini-flash-latest, gemini-3.5-flash-lite; windows of 55 s with 5 s overlap.
 - The subtitle comparison counts only what subtitles can show; a blind reading of the ledger against a subtitle-only one is the owner's (optional).
+
+---
+
+## P13-0b criteria (set before the run)
+
+Committed before the P13-0b live run (T5) and never edited afterwards; the owner may adjust them before T5 only. The
+run has two arms with all three levers on (D-180): Arm A = 1 fps, Arm B = 0.5 fps; the baseline is the run above
+(46554589177).
+
+### Criteria
+
+- Cost, Arm B: all tokens, including repairs and thinking, <= 60 000 per 10 min.
+- Quality, Arm B vs Arm A: R >= F - 5 points; R4 >= F4 - 10 points; VISUAL count >= 85 % of A's; cue coverage and word coverage each fall by no more than 3 points; gaps <= 1 per 10 min.
+- Quality, Arm A vs baseline: cue coverage >= 70 %, word coverage >= 83 %, VISUAL >= 28, gaps <= 1 per 10 min.
+- If F < 70 %, two 1 fps runs already disagree too much for R to judge the effect of fps. Say so, judge with coverage, VISUAL and the unmatched list instead, and recommend the owner's blind read.
+- The owner may adjust these before T5 only.
+
+### Definitions the criteria use
+
+- Two beats from different ledgers match when they overlap in time by >= 50 % of the shorter beat.
+- Noise floor F = the share of baseline beats (docs/perf/watch-bench/ledger.json) that an Arm A beat matches; F4 = the same for baseline beats with importance 4-5. Both runs are at 1 fps, so F and F4 show how much two runs disagree with no fps change at all.
+- Recall R = the share of Arm A beats that an Arm B beat matches; R4 = the same for Arm A beats with importance 4-5.
+- Cue coverage, word coverage and VISUAL are counted as in the baseline report above ("Ledger vs subtitles only"); gaps = the beats left out after the repairs.
+
+### Decision table (for the Q-61 recommendation)
+
+- B passes cost and quality: recommend 0.5 fps as the Watch default, 1 fps offered on the confirm card, and the three levers on. Say plainly that this redefines the P13-0 gate as "at the default fps" and needs the owner's yes. Turning labs.watchMode on needs the owner's yes too.
+- B passes cost but fails quality: do not lower quality. Give A's measured cost and ask the owner to choose: keep Watch Mode opt-in, or accept a budget close to A's.
+- A fails quality against the baseline: say which lever most likely hurt and why, propose a follow-up run with that switch off, and ask the owner before running it.
+- B fails cost: show the token breakdown and propose no further lever without the owner.
