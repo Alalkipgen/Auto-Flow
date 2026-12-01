@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.core.watch
 
+import kotlin.math.ceil
 import kotlinx.serialization.Serializable
 
 /**
@@ -37,6 +38,12 @@ object BeatRules {
     const val EDGE_MS = 1_000L
 
     /**
+     * P13-0b T3 (`watch.levers.edgeByFps`, off by default): the edge at [fps] — one frame interval, never less than
+     * [EDGE_MS] (2 s at 0.5 fps; [EDGE_MS] at 1 fps and faster, so 1 fps results never change).
+     */
+    fun edgeMs(fps: Double): Long = if (fps > 0 && fps.isFinite()) maxOf(EDGE_MS, ceil(1000.0 / fps).toLong()) else EDGE_MS
+
+    /**
      * The windows of a film [durationMs] long: [windowMs] each, the next starting [overlapMs] before the last ends, so a
      * beat cut by a window's end is seen whole in the next. A last window adding less than a fifth of a window is
      * joined to the one before it.
@@ -61,17 +68,18 @@ object BeatRules {
     }
 
     /** Why [beat] is not valid in [window] (plain English, for a repair note), or null. */
-    fun problem(beat: Beat, window: BeatWindow): String? = check(beat, window)?.text
+    fun problem(beat: Beat, window: BeatWindow, edgeMs: Long = EDGE_MS): String? = check(beat, window, edgeMs)?.text
 
     /**
      * [beat]'s first problem in [window]: [Problem.text] as [problem] says it, and whether fixing it needs the window's
-     * picture or sound again (P13-0b T2) — only an importance outside 1–5 can be fixed from the beat's own fields.
+     * picture or sound again (P13-0b T2) — only an importance outside 1–5 can be fixed from the beat's own fields. A beat
+     * may reach [edgeMs] past the window ([EDGE_MS]; [edgeMs] of the request fps with the T3 switch on).
      */
-    fun check(beat: Beat, window: BeatWindow): Problem? {
+    fun check(beat: Beat, window: BeatWindow, edgeMs: Long = EDGE_MS): Problem? {
         val len = beat.endMs - beat.startMs
         return when {
             len <= 0 -> Problem("it ends before it starts")
-            beat.startMs < window.startMs - EDGE_MS || beat.endMs > window.endMs + EDGE_MS ->
+            beat.startMs < window.startMs - edgeMs || beat.endMs > window.endMs + edgeMs ->
                 Problem("it is outside this part (${seconds(beat.startMs)}–${seconds(beat.endMs)} s; the part is ${seconds(window.startMs)}–${seconds(window.endMs)} s)")
             len < MIN_MS -> Problem("it is shorter than 1 second")
             len > MAX_MS -> Problem("it is longer than 20 seconds (split it)")
@@ -85,7 +93,7 @@ object BeatRules {
     /** One [check] result: [needsVideo] false = a text-only repair (the beat's own fields) is enough. */
     data class Problem(val text: String, val needsVideo: Boolean = true)
 
-    /** [beat] cut to [window] (it may reach [EDGE_MS] past it). */
+    /** [beat] cut to [window] (it may reach the edge past it). */
     fun clamp(beat: Beat, window: BeatWindow): Beat =
         beat.copy(startMs = beat.startMs.coerceIn(window.startMs, window.endMs), endMs = beat.endMs.coerceIn(window.startMs, window.endMs))
 

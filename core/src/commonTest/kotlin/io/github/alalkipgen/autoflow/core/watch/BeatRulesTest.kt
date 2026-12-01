@@ -53,4 +53,21 @@ class BeatRulesTest {
         val merged = BeatRules.merge(ledger, listOf(beat(56_000, 60_000), beat(50_000, 55_000)))
         assertEquals(listOf("B001" to 10_000L, "B002" to 48_000L, "B003" to 56_000L), merged.map { it.id to it.startMs })
     }
+
+    @Test
+    fun theEdgeFollowsTheFrameIntervalOnlyWhereItIsWiderThanOneSecond() {
+        // P13-0b T3: with watch.levers.edgeByFps on the pass asks edgeMs(fps); at 1 fps it is the same 1 s.
+        assertEquals(BeatRules.EDGE_MS, BeatRules.edgeMs(1.0))
+        assertEquals(BeatRules.EDGE_MS, BeatRules.edgeMs(2.0))
+        assertEquals(2_000L, BeatRules.edgeMs(0.5))
+        assertEquals(3_334L, BeatRules.edgeMs(0.3))
+        assertEquals(BeatRules.EDGE_MS, BeatRules.edgeMs(0.0))
+        val w = BeatWindow(1, 50_000, 105_000)
+        assertNull(BeatRules.problem(beat(48_000, 55_000), w, BeatRules.edgeMs(0.5)))
+        assertNull(BeatRules.problem(beat(100_000, 107_000), w, BeatRules.edgeMs(0.5)))
+        assertTrue(BeatRules.problem(beat(48_000, 55_000), w)!!.startsWith("it is outside this part"))
+        assertTrue(BeatRules.problem(beat(47_500, 55_000), w, BeatRules.edgeMs(0.5))!!.startsWith("it is outside this part"))
+        assertEquals(BeatRules.problem(beat(48_000, 55_000), w), BeatRules.problem(beat(48_000, 55_000), w, BeatRules.edgeMs(1.0)))
+        assertEquals("it is shorter than 1 second", BeatRules.problem(beat(60_000, 60_500), w, BeatRules.edgeMs(0.5)), "MIN_MS is kept")
+    }
 }
