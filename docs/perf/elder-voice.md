@@ -9,9 +9,12 @@ Bench quality checks, **not by ear** (D-136). Decision: D-188.
 Android, Windows and Linux; CI checks every filter on Linux (`VoiceStyleTest` in `check`), Windows (its own step) and
 in the Android build (`libffmpeg.so`)):
 
-`aresample=48000,asetrate=<48000 × pitch>,aresample=48000,atempo=<tempo ÷ pitch>,highpass=f=90,equalizer=f=200:t=q:w=1:g=<warmth>,lowpass=f=<Hz>[,vibrato=f=5:d=0.06]`
+`aresample=48000,asetrate=<48000 × pitch>,aresample=48000,atempo=<tempo ÷ pitch>,highpass=f=90,volume=-<warmth ÷ 2>dB,equalizer=f=200:t=q:w=1:g=<warmth>,lowpass=f=<Hz>[,vibrato=f=5:d=0.06],alimiter=limit=0.7943:level=0:latency=1`
 
 `asetrate` lowers the pitch and lengthens the sound by the same ratio; `atempo` then sets the length to 1 ÷ tempo.
+Since Run 2 (Q-66 (b), D-193) half the warmth is taken off the whole take before the boost and a look-ahead limiter
+holds the peaks at −2 dBFS (`level=0`: no gain back up; `latency=1`: its delay taken back). Run 1 used the D-188 chain
+without `volume` and `alimiter`.
 
 | Preset | pitch | tempo | highs from | warmth | tremor |
 |---|---|---|---|---|---|
@@ -80,3 +83,40 @@ What the numbers point to (an observation, not a new rule): Kore's new findings 
 near the peak limit (sentence 5 has `PEAK` plain), and the warmth boost (+2 / +3 dB at 200 Hz) pushes them over; the
 Edge voices are quieter and got none. A gain trim before the warmth (or ffmpeg's `alimiter` at the end) is the obvious
 change — but it needs a second live run, which only the owner can allow (one run per spike).
+
+## Run 2 (Q-66 (b)) — the chain fixed, the same criteria
+
+The owner chose Q-66 (b) (D-192): one more live run with the chain fixed, judged by the criteria above, **unchanged**.
+The fix (D-193) answers what Run 1 showed — the new findings were peaks on Kore, whose plain takes sit near full scale:
+
+- `volume=-<warmth ÷ 2>dB` before the warmth: the boost adds about half its gain to a voice's loudness, so the styled
+  take keeps the plain take's loudness (Run 1's one `LOUDER` take was the strong preset on Nilar, +2.0 LU);
+- `alimiter` last, ceiling −2 dBFS (1 dB under AudioCheck's −1 dBTP true-peak limit): the resampling, `atempo` and the
+  warmth raise the peaks, not the warmth alone: with the warmth left out, the D-188 chain still raised the true peak of
+  Kore's Run 1 takes 1, 2, 3 and 5 by 0.5–0.9 dB (take 5 from −0.8 to 0.0 dBTP, one clipped run; take 4 fell by
+  0.5 dB). Quieter takes never reach the ceiling, so the limiter leaves the Edge voices as they are.
+
+Nothing else changes: the presets (pitch, tempo, highs, warmth, tremor), the bench (`ElderVoiceLiveTest`, the same five
+sentences, new TTS takes, one read-back request per voice and style), the criteria and the decision rule.
+
+**A check offline, not a result.** Run 1's own plain takes (its artifact) through both chains with the local ffmpeg
+7.0.2 — loudness change against the plain take, true peak (loudnorm), runs of clipped samples; no request:
+
+| Take | plain LUFS / dBTP | light, D-188 | light, fixed | strong, D-188 | strong, fixed |
+|---|---|---|---|---|---|
+| Kore 1 | −16.0 / −1.8 | +0.3 LU, −1.0, 0 | −0.7 LU, −2.0, 0 | +0.6 LU, −0.8, 0 | −0.9 LU, −2.3, 0 |
+| Kore 2 | −15.5 / −1.1 | +0.5 LU, 0.0, 0 | −0.6 LU, −2.0, 0 | +1.2 LU, 0.0, 3 | −0.4 LU, −2.0, 0 |
+| Kore 3 | −16.1 / −1.6 | +0.8 LU, −0.8, 0 | −0.2 LU, −2.0, 0 | +1.3 LU, −0.6, 0 | −0.2 LU, −2.1, 0 |
+| Kore 4 | −15.5 / −1.9 | +0.9 LU, −1.0, 0 | −0.1 LU, −2.0, 0 | +1.4 LU, −0.3, 0 | −0.1 LU, −2.0, 0 |
+| Kore 5 | −14.3 / −0.8 | +0.6 LU, 0.0, 1 | −0.4 LU, −2.0, 0 | +1.2 LU, 0.0, 2 | −0.4 LU, −2.0, 0 |
+| Thiha 1–5 | −25.3…−23.3 / −9.2…−6.3 | +0.5…+1.1 LU | −0.5…+0.1 LU | +1.1…+1.7 LU | −0.4…+0.2 LU |
+| Nilar 1–5 | −23.0…−20.0 / −9.6…−4.6 | +1.0…+1.4 LU | −0.0…+0.4 LU | +1.4…+2.0 LU | −0.1…+0.5 LU |
+
+With the fix no take is above −2.0 dBTP or clips, and every take is within 1 LU of its plain take; the Edge voices'
+peaks stay 2.5–7.9 dB under the ceiling (−9.9 to −4.5 dBTP), so the limiter leaves them alone and only the trim
+changes them. What this cannot show: the read-back CER. Kore
+failed criterion 2 mostly on sentence 1 (plain 0.111 → light 0.333), a take with no clipping and the peak at −1.0 dBTP,
+so the CER may fail again; only the live run decides, with new takes.
+
+**Then:** the results go below (a "Run 2 result" section). If a preset passes on every voice, the owner is asked before
+N-18b (`labs.elderVoice`) is built; if none does, N-18 stays a spike.
