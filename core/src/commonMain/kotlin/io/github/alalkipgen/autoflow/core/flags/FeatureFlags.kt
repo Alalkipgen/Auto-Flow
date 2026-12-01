@@ -37,6 +37,7 @@ data class FeatureFlags(
         "labs.wholeMovieTranscribe" to labs.wholeMovieTranscribe,
         "labs.edgeVoices" to labs.edgeVoices,
         LABS_SPEAKER_DUB to labs.speakerDub,
+        LABS_WATCH_MODE to labs.watchMode,
         QUALITY_AUDIO_CHECK to quality.audioCheck,
         QUALITY_READ_BACK to quality.readBack,
         QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
@@ -66,6 +67,7 @@ data class FeatureFlags(
                 wholeMovieTranscribe = v("labs.wholeMovieTranscribe", labs.wholeMovieTranscribe),
                 edgeVoices = v("labs.edgeVoices", labs.edgeVoices),
                 speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
+                watchMode = v(LABS_WATCH_MODE, labs.watchMode),
             ),
             quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
                 numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
@@ -83,6 +85,7 @@ data class FeatureFlags(
         const val TOOLS_VOICE_AUDIO = "tools.voiceAudio"
         const val LABS_DUBBING = "labs.dubbing"
         const val LABS_SPEAKER_DUB = "labs.speakerDub"
+        const val LABS_WATCH_MODE = "labs.watchMode"
         const val QUALITY_AUDIO_CHECK = "quality.audioCheck"
         const val QUALITY_READ_BACK = "quality.readBack"
         const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
@@ -134,6 +137,11 @@ data class Labs(
      * bench passes and P12-5 is clean (D-162: not passed yet).
      */
     val speakerDub: Boolean = false,
+    /**
+     * Phase 13 (next-level §9): Watch Mode Recap — the AI watches a low-resolution copy of the movie and writes a beat
+     * ledger the user approves. Off until the P13-0 bench and P13-7 pass.
+     */
+    val watchMode: Boolean = false,
 )
 
 /**

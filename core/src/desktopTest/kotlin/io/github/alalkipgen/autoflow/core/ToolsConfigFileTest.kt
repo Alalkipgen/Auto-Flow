@@ -42,4 +42,11 @@ class ToolsConfigFileTest {
         assertNull(tts.style(null)); assertNull(tts.style("shouting"))
         assertNull(ToolsConfig.parse("""{ "tts": { "tones": { "calm": 3, "news": "" } } }""").tts.style("calm"))
     }
+
+    @Test
+    fun watchModeShipsTheSpecProxy() {
+        val watch = ToolsConfig.parse(File("../config/tools.json").readText()).watch
+        assertEquals(ToolsConfig.Watch(proxyShortSide = 360, fps = 1.0, slowFps = 0.5, audioRate = 16_000), watch,
+            "next-level §9 P13-1: ≤ 360p, 1 fps (0.5 option), mono 16 kHz")
+    }
 }
