@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ui.dubbing
 
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.dubbing.DubDuck
+import io.github.alalkipgen.autoflow.core.dubbing.DubRules
 import io.github.alalkipgen.autoflow.core.dubbing.DubExport
 import io.github.alalkipgen.autoflow.core.dubbing.DubExportCheck
 import io.github.alalkipgen.autoflow.core.dubbing.DubMarks
@@ -115,6 +116,8 @@ class DubExportModel(
     private val library: LibraryModel? = null,
     /** Set watermark… chooses the image (D-108). */
     private val picker: FilePicker? = null,
+    /** P12-5 (`labs.speakerDub`): the duck spans are padded and Preflight shows the dub's coverage. */
+    private val speakerDub: () -> Boolean = { false },
 ) : CaptionStyleEditor, BrandEditor {
     private val _state = MutableStateFlow(DubExportUi())
     val state: StateFlow<DubExportUi> = _state.asStateFlow()
@@ -311,8 +314,28 @@ class DubExportModel(
     private fun spans(tool: DubbingTool, doc: SubtitleDoc, videoMs: Long): List<DubSpan> {
         val ducks = (tool.original.mode != DubOriginal.MUTE && tool.original.duck) || tool.music?.duck == true
         if (!ducks) return emptyList()
-        val c = config.dubbing
-        return DubDuck.merge(DubDuck.voiceSpans(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon()), c.duckHoldMs, c.duckRampMs)
+        return DubDuck.spans(tool, doc, videoMs, config.dubbing, lexicon(), padded = speakerDub())
+    }
+
+    /**
+     * P12-5: the coverage part of Preflight while `labs.speakerDub` is on (else null) — lines of the original without a
+     * dub line, voices running into each other, and where the ducked original comes back up — placed by each take's
+     * AudioCheck when it is measured (`.cache/audio-check/`, nothing is asked here). Warn only.
+     */
+    fun coverage(open: OpenProject?, doc: SubtitleDoc): io.github.alalkipgen.autoflow.core.dubbing.DubCoverageReport? {
+        if (!speakerDub()) return null
+        val video = open?.project?.subtitles?.video ?: return null
+        val cache = io.github.alalkipgen.autoflow.core.audio.AudioCheckCache(fs, open.dir)
+        return io.github.alalkipgen.autoflow.core.dubbing.DubCoverage.check(open.project.dubbing, doc, video.durationMs, config.dubbing, lexicon()) {
+            cache.get(it)?.metrics
+        }
+    }
+
+    /** The current takes of [doc]'s voiced lines (what AudioCheck measures for [coverage]). */
+    fun coverageTakes(open: OpenProject?, doc: SubtitleDoc): List<io.github.alalkipgen.autoflow.core.model.ArtifactId> {
+        val tool = open?.project?.dubbing ?: return emptyList()
+        val lex = lexicon()
+        return doc.cues.mapNotNull { c -> DubRules.currentTake(tool, c, lex)?.au }
     }
 
     /** D-110: the movie's own sound at [atMs] in the preview, 0–1: constant, or ducked in [spans] as the export does. */

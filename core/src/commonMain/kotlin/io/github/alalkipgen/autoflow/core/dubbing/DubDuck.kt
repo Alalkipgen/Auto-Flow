@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.core.dubbing
 
+import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
@@ -31,6 +32,19 @@ object DubDuck {
             DubSpan(c.startMs, c.startMs + heard)
         }
     }
+
+    /**
+     * The spans the original and the music go down in (D-110): [voiceSpans], [padded] (P12-5, labs.speakerDub) by
+     * `dubbing.duckPadStartMs` before each voice and `duckPadEndMs` after it, then [merge]d.
+     */
+    fun spans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, c: ToolsConfig.Dubbing, lexicon: Lexicon, padded: Boolean = false): List<DubSpan> {
+        val voice = voiceSpans(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon)
+        return merge(if (padded) pad(voice, c.duckPadStartMs, c.duckPadEndMs) else voice, c.duckHoldMs, c.duckRampMs)
+    }
+
+    /** Each span [startMs] earlier (never before 0) and [endMs] later. */
+    fun pad(spans: List<DubSpan>, startMs: Long, endMs: Long): List<DubSpan> =
+        spans.map { DubSpan((it.startMs - startMs.coerceAtLeast(0)).coerceAtLeast(0), it.endMs + endMs.coerceAtLeast(0)) }
 
     /** [spans] in time order, joined when the pause between two is shorter than [holdMs] or than two ramps. */
     fun merge(spans: List<DubSpan>, holdMs: Long, rampMs: Long): List<DubSpan> {

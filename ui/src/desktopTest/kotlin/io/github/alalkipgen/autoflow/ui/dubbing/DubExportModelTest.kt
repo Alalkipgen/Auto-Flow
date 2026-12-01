@@ -73,7 +73,8 @@ class DubExportModelTest {
     private val font: ByteArray = Base64.getMimeDecoder().decode(javaClass.getResourceAsStream("/fonts/NotoSansMyanmar-subset.ttf.b64")!!.readBytes())
 
     private inner class Fixture(takes: Boolean = true, withFont: Boolean = false,
-        language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true) {
+        language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true,
+        speakerDub: Boolean = false) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val dir = "/p/Dub film.autoflow"
         val session = ProjectSession(fs, store, ProjectIndex(fs, "/app/projects.json"), current)
@@ -100,9 +101,34 @@ class DubExportModelTest {
         val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
         val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
         val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
-            uiLanguage = { language }, library = library, picker = picker)
+            uiLanguage = { language }, library = library, picker = picker, speakerDub = { speakerDub })
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
+    }
+
+    /** P12-5: with labs.speakerDub the duck is padded (−0.15 s / +0.25 s) and Preflight has the coverage; off, both are as before. */
+    @Test fun withSpeakerDubTheDuckIsPaddedAndPreflightHasCoverage() {
+        val off = Fixture()
+        off.model.setOriginalDuck(true)
+        assertNull(off.model.coverage(off.session.open, off.doc))
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(1_000, 2_500), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(4_000, 5_500)),
+            off.model.previewSpans(off.session.open, off.doc))
+        val f = Fixture(speakerDub = true)
+        f.model.setOriginalDuck(true)
+        // c1 1 000 → 2 500 and c2 4 000 → 5 500, padded: 850 → 2 750 and 3 850 → 5 750 (1 100 ms apart: still two spans).
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(850, 2_750), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(3_850, 5_750)),
+            f.model.previewSpans(f.session.open, f.doc))
+        // Each 2 s line is heard back up for 250 ms at its end: under the 300 ms limit.
+        val r = f.model.coverage(f.session.open, f.doc)!!
+        assertTrue(r.clean, r.toString()); assertEquals(emptyList(), r.leaks); assertEquals(2, r.voices); assertEquals(0, r.measured)
+        // c1's take measured by AudioCheck (from .cache/audio-check/): the voice is placed by it; the duck stays the mix's.
+        val takes = f.model.coverageTakes(f.session.open, f.doc)
+        assertEquals(2, takes.size)
+        io.github.alalkipgen.autoflow.core.audio.AudioCheckCache(f.fs, f.dir).put(io.github.alalkipgen.autoflow.core.audio.AudioCheckResult(takes[0].value,
+            io.github.alalkipgen.autoflow.core.audio.AudioMetrics(1.68, leadSec = 0.08, tailSec = 0.6), emptyList()))
+        val measured = f.model.coverage(f.session.open, f.doc)!!
+        assertEquals(1, measured.measured)
+        assertTrue(measured.clean, measured.toString())
     }
 
     /** Group 4 §8.1: without the media tools the export says so in the owner's language (was an English-only text). */

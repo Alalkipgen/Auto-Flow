@@ -43,6 +43,13 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
     val runs by model.runs.collectAsState()
     val s = all.takeIf { it.dir == open?.dir } ?: DubExportUi()
     val check = remember(open?.project, doc) { model.check(open, doc) }
+    // P12-5 (labs.speakerDub): coverage, from the timelines and each take's AudioCheck (asked here when quality.audioCheck is on).
+    val audio = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
+    val measured = audio?.measured?.collectAsState()?.value
+    val coverage = remember(open?.project, doc, measured) { model.coverage(open, doc) }
+    LaunchedEffect(open?.dir, open?.project?.dubbing?.takes, audio, coverage != null) {
+        if (audio != null && open != null && coverage != null) audio.requestArtifacts(open.dir, model.coverageTakes(open, doc))
+    }
     val spoken = remember(doc) { model.spokenLines(doc) }
     val run = remember(runs, s.runs) { model.current() }
     val tool = open?.project?.dubbing
@@ -51,6 +58,7 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!wide) preview() // F-6: scrolls with the step
             if (check != null) Checklist(check, spoken, go)
+            if (coverage != null) CoverageCard(coverage, go)
             // UI clean-up 4 (D-131): when the picture is copied or made again lives behind the card's ⓘ.
             val optionsTitle = tr(UiText.DUB_STEP_EXPORT)
             TileCard(My.breakSyllables(optionsTitle), CardTile(AfIcons.Fill.SlidersHorizontal, AutoFlowColors.Purple),
@@ -194,6 +202,56 @@ private fun Checklist(check: DubExportCheck, spoken: Int, go: (DubStep) -> Unit)
 }
 
 private class CheckRow(val key: String, val ok: Boolean, val okText: UiText, val why: String, val to: DubStep)
+
+/** "3, 7, 12" — the first [max] line numbers, then "…". */
+private fun lineList(f: List<io.github.alalkipgen.autoflow.core.dubbing.DubCoverageFinding>, max: Int = 6): String =
+    f.map { it.n }.distinct().sorted().let { n -> n.take(max).joinToString(", ") + if (n.size > max) ", …" else "" }
+
+private fun seconds(ms: Long): String = (kotlin.math.round(ms / 100.0) / 10.0).toString()
+
+/**
+ * P12-5 coverage card (labs.speakerDub), under the checklist: green when the dub covers the original, amber with what
+ * was found — the original's spoken lines without a dub line (Go to Script), voices running into the next (Go to Voice),
+ * and, while the original is ducked, where it comes back up (Go to Style) — with the line numbers. Warn only: Make the
+ * dubbed video stays as the checklist says. The caption says how many voices AudioCheck placed.
+ */
+@Composable
+private fun CoverageCard(r: io.github.alalkipgen.autoflow.core.dubbing.DubCoverageReport, go: (DubStep) -> Unit) {
+    val rows = listOfNotNull(
+        CheckRow("dubbed", r.notDubbed.isEmpty(), UiText.COVERAGE_DUBBED,
+            tr(UiText.COVERAGE_NOT_DUBBED, "n" to r.notDubbed.size, "lines" to lineList(r.notDubbed)), DubStep.SCRIPT),
+        CheckRow("overlap", r.overlaps.isEmpty(), UiText.COVERAGE_NO_OVERLAP,
+            tr(UiText.COVERAGE_OVERLAP, "n" to r.overlaps.size, "s" to seconds(r.overlaps.maxOfOrNull { it.ms } ?: 0), "lines" to lineList(r.overlaps)), DubStep.VOICE),
+        r.leaks?.let { leaks -> CheckRow("leak", leaks.isEmpty(), UiText.COVERAGE_NO_LEAK,
+            tr(UiText.COVERAGE_LEAK, "n" to leaks.size, "s" to seconds(leaks.sumOf { it.ms }), "lines" to lineList(leaks)), DubStep.STYLE) },
+    )
+    val passed = rows.count { it.ok }
+    val tone = if (r.clean) AutoFlowColors.Green else AutoFlowColors.Amber
+    TileCard(My.breakSyllables(tr(UiText.COVERAGE_TITLE)), CardTile(AfIcons.Fill.Wave, tone), Modifier.testTag("dub-coverage"), action = {
+        io.github.alalkipgen.autoflow.ui.shots.TonePill(tone, if (r.clean) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, "$passed/${rows.size}")
+    }) {
+        rows.forEachIndexed { i, row ->
+            if (i > 0) Divider()
+            if (row.ok) Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AfIcon(AfIcons.Fill.CheckCircle, tint = AutoFlowColors.Green, size = 18.dp)
+                AfText(My.breakSyllables(tr(row.okText)), Modifier.weight(1f).testTag("dub-coverage-ok-${row.key}"))
+            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AfIcon(AfIcons.Fill.Warn, tint = AutoFlowColors.Amber, size = 18.dp)
+                    AfText(My.breakSyllables(row.why), Modifier.weight(1f).testTag("dub-coverage-warn-${row.key}"), color = AutoFlowColors.Amber)
+                }
+                GlassButton(My.breakSyllables(tr(UiText.DUB_GO_TO, "step" to tr(row.to.text))), { go(row.to) },
+                    Modifier.padding(start = 28.dp).testTag("dub-coverage-go-${row.key}"), icon = row.to.icon,
+                    trailingIcon = AfIcons.Regular.ArrowRight)
+            }
+        }
+        Divider()
+        AfText(My.breakSyllables(tr(UiText.COVERAGE_MEASURED, "m" to r.measured, "n" to r.voices)), Modifier.testTag("dub-coverage-measured"),
+            muted = true, type = AfType.Caption)
+    }
+}
 
 /** One finished file: 17 dp Muted icon + its name in mono, Muted. */
 @Composable
