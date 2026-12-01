@@ -236,11 +236,14 @@ class ChatCompletionsWire(
 
         private val NOT_CHAT = Regex("embedding|image|seedream|nano-banana|dall-e|tts|whisper|transcribe|moderation|rerank", RegexOption.IGNORE_CASE)
 
+        /** Follows the prompt of a text request, then the JSON Schema; also used by the Manual AI path (N-14). */
+        internal const val SCHEMA_NOTE = "\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n"
+
         /** Always the last key of [request], so a refused `response_format` can be cut off the built body. */
         private const val JSON_MODE = ",\"response_format\":{\"type\":\"json_object\"}"
 
         internal fun request(prompt: String, schema: JsonSchema, system: String?, media: Pair<String, ByteArray>?): JsonObject = buildJsonObject {
-            val text = "$prompt\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n${schema.json}"
+            val text = "$prompt$SCHEMA_NOTE${schema.json}"
             putJsonArray("messages") {
                 if (!system.isNullOrBlank()) addJsonObject { put("role", "system"); put("content", system) }
                 addJsonObject {
@@ -284,7 +287,7 @@ class ChatCompletionsWire(
                                 is WirePart.FileRef -> throw IllegalArgumentException("A file uploaded to Gemini cannot be sent to an OpenAI-compatible service")
                                 is WirePart.Text -> addJsonObject {
                                     put("type", "text")
-                                    put("text", if (i == last) "${part.text}\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n${schema.json}" else part.text)
+                                    put("text", if (i == last) "${part.text}$SCHEMA_NOTE${schema.json}" else part.text)
                                 }
                             }
                         }
