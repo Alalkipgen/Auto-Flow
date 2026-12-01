@@ -120,7 +120,9 @@ object WatchBench {
         val usd: Double? get() = if (windows.any { it.usd == null }) null else windows.sumOf { it.usd ?: 0.0 }
     }
 
-    class Run(val date: String, val film: String, val durationMs: Long, val arms: List<Arm>, val notes: List<String>, val card: String = "P13-0", val levers: String = "off")
+    /** [baseline] = the P13-0 ledger (`docs/perf/watch-bench/ledger.json`) for F / F4 (P13-0b T4b); null = not compared. */
+    class Run(val date: String, val film: String, val durationMs: Long, val arms: List<Arm>, val notes: List<String>, val card: String = "P13-0",
+        val levers: String = "off", val baseline: List<Beat>? = null)
 
     fun markdown(run: Run): String = buildString {
         val models = run.arms.flatMap { a -> a.windows.map { it.model } }.filter { it.isNotEmpty() }.distinct()
@@ -177,6 +179,7 @@ object WatchBench {
             }
             appendLine()
         }
+        append(WatchAgreement.markdown(run.baseline, run.arms.firstOrNull { it.name == "A" }?.ledger, run.arms.firstOrNull { it.name == "B" }?.ledger))
         run.arms.forEach { a -> arm(a) }
         if (run.notes.isNotEmpty()) {
             appendLine("## Notes").appendLine()
