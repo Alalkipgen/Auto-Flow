@@ -35,6 +35,9 @@ class AppDirs(root: String, projectsHome: String? = null) {
     /** Library root (`library/library.json` + `library/files/`), 5A-7. */
     val library: String get() = joinPath(root, "library")
 
+    /** On-device models (`models/<id>/`, Phase 15 F3, M-4): downloaded on demand, can be deleted and fetched again. */
+    val models: String get() = joinPath(root, "models")
+
     override fun equals(other: Any?): Boolean = other is AppDirs && other.root == root && other.projectsHome == projectsHome
     override fun hashCode(): Int = 31 * root.hashCode() + projectsHome.hashCode()
     override fun toString(): String = if (projectsHome == null) "AppDirs($root)" else "AppDirs($root, projects $projectsHome)"

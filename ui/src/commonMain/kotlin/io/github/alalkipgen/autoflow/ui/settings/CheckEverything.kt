@@ -3,6 +3,9 @@ package io.github.alalkipgen.autoflow.ui.settings
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
+import io.github.alalkipgen.autoflow.core.ondevice.ModelState
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.platform.SecretNames
 import io.github.alalkipgen.autoflow.platform.SecureStorage
 import io.github.alalkipgen.autoflow.platform.ToolLocator
@@ -25,7 +28,7 @@ data class CheckReport(val rows: List<CheckRow> = emptyList(), val running: Bool
 /**
  * M-5 (D-194 §5) "Check everything": one button, one report — AI mode, the Gemini and Chatbox AI keys (one tiny request
  * each, only when a key is saved), the Edge voices (one free sentence: endpoint + Sec-MS-GEC token), the model config,
- * free storage and ffmpeg. Never shows a key. In fake mode nothing leaves the device: the key and Edge rows are skipped.
+ * free storage, the on-device models (F3) and ffmpeg. Never shows a key. In fake mode nothing leaves the device: the key and Edge rows are skipped.
  */
 class CheckEverything(
     private val settings: SettingsStore,
@@ -38,6 +41,8 @@ class CheckEverything(
     private val geminiKey: suspend () -> AiResult<Unit>,
     private val chatboxKey: (suspend () -> AiResult<Unit>)? = null,
     private val edgeVoice: (suspend () -> AiResult<ByteArray>)? = null,
+    /** Phase 15 F3 (M-4): the on-device model files, when this build can run them. */
+    private val onDevice: OnDeviceModelStore? = null,
 ) {
     private val _report = MutableStateFlow(CheckReport())
     val report: StateFlow<CheckReport> = _report.asStateFlow()
@@ -57,6 +62,7 @@ class CheckEverything(
         chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it.takeUnless { fake }, null)) }
         edgeVoice?.let { add(if (fake) CheckRow("edge", UiText.CHECK_EDGE, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_FAKE_SKIPPED)) else edge(it)) }
         add(modelConfig())
+        onDevice?.let { store -> models.config.onDevice.asrPair.takeIf { it.isNotEmpty() }?.let { add(onDevice(store, it)) } }
         folders().distinct().forEachIndexed { i, f -> add(storage(i, f, write = i == 0)) }
         add(if (tools.findFfmpeg() != null) CheckRow("ffmpeg", UiText.CHECK_FFMPEG_ROW, CheckStatus.OK, UiNotice(UiText.CHECK_FFMPEG_FOUND))
             else CheckRow("ffmpeg", UiText.CHECK_FFMPEG_ROW, CheckStatus.FAIL, UiNotice(UiText.FFMPEG_NOT_FOUND)))
@@ -91,6 +97,18 @@ class CheckEverything(
         val c = models.config
         return CheckRow("models", UiText.CHECK_MODELS, CheckStatus.OK, UiNotice(UiText.CHECK_MODELS_OK, "source" to models.source,
             "text" to (c.text.candidates.firstOrNull() ?: "—"), "voice" to (c.tts.candidates.firstOrNull()?.id ?: "—")))
+    }
+
+    /** Optional files: not downloaded is Skipped (Gemini transcribes until then); half downloaded is Look. Never fetched here. */
+    private fun onDevice(store: OnDeviceModelStore, pair: List<OnDeviceModel>): CheckRow {
+        val names = pair.joinToString(", ") { it.name.ifBlank { it.id } }
+        val size = size(pair.sumOf { it.bytes })
+        val states = pair.map(store::state)
+        return when {
+            states.all { it == ModelState.READY } -> CheckRow("on-device", UiText.CHECK_ON_DEVICE, CheckStatus.OK, UiNotice(UiText.CHECK_ON_DEVICE_READY, "names" to names, "size" to size))
+            states.any { it != ModelState.MISSING } -> CheckRow("on-device", UiText.CHECK_ON_DEVICE, CheckStatus.WARN, UiNotice(UiText.CHECK_ON_DEVICE_PARTIAL, "names" to names, "size" to size))
+            else -> CheckRow("on-device", UiText.CHECK_ON_DEVICE, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_ON_DEVICE_MISSING, "size" to size))
+        }
     }
 
     private fun storage(i: Int, folder: String, write: Boolean): CheckRow {

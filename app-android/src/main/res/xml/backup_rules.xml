@@ -4,4 +4,6 @@
 <full-backup-content>
     <exclude domain="file" path="autoflow/secrets.bin" />
     <exclude domain="file" path="autoflow/secrets.bin.tmp" />
+    <!-- Phase 15 F3: on-device models (hundreds of MB) are downloaded again, never backed up. -->
+    <exclude domain="file" path="autoflow/models/" />
 </full-backup-content>
