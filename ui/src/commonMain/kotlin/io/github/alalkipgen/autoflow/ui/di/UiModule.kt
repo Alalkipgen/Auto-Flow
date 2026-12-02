@@ -261,6 +261,13 @@ val uiModule = module {
     // Library (5A-7)
     single { io.github.alalkipgen.autoflow.core.library.LibraryStore(get(), get<AppDirs>().library) }
     single { io.github.alalkipgen.autoflow.ui.library.LibraryModel(get(), get(), MainScope(), fs = get()) }
+    // M-5 (D-194): Settings → Diagnostics → Check everything; one report per app session.
+    single {
+        val registry = get<ProviderRegistry>()
+        val dirs = get<AppDirs>()
+        io.github.alalkipgen.autoflow.ui.settings.CheckEverything(get(), get(), get(), get(), listOfNotNull(dirs.root, dirs.projectsHome), get(),
+            registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice)
+    }
     factory {
         val registry = get<ProviderRegistry>()
         val dirs = getOrNull<AppDirs>()
@@ -277,6 +284,7 @@ val uiModule = module {
             },
             bundledFeatures = get<BundledConfig>().featuresJson(),
             builtInFonts = getOrNull(),
+            checkEverything = getOrNull(),
         )
     }
 }

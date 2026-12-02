@@ -91,6 +91,8 @@ class SettingsModel(
     private val testChatboxCall: (suspend () -> AiResult<Unit>)? = null,
     /** D-109: Chatbox AI's chat models now (`GET /models`); null = no model list (choosing stays on models.json). */
     private val chatboxModelsCall: (suspend () -> AiResult<List<String>>)? = null,
+    /** M-5: Diagnostics → Check everything; null = no card. */
+    val checkEverything: CheckEverything? = null,
 ) {
     val appSettings: StateFlow<AppSettings> get() = settings.state
 
