@@ -56,6 +56,10 @@ fun HomeScreen(
     /** The AI warning (fake mode / no key, [providerWarning]); null = AI is ready and Home shows no AI line (D-127). */
     aiWarning: String? = null,
     notice: String? = null,
+    /** M-2 (D-194): a newer release on GitHub; [onOpenUpdate] opens its page, [onDismissUpdate] = Later for that version. */
+    update: io.github.alalkipgen.autoflow.ui.settings.UpdateNotice? = null,
+    onOpenUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
     recent: List<ProjectEntry> = emptyList(),
     onOpenProject: (dir: String) -> Unit = {},
     jobs: List<JobRow> = rememberJobRows(),
@@ -102,6 +106,13 @@ fun HomeScreen(
                     small = true, trailingIcon = AfIcons.Regular.CaretRight, accent = AutoFlowColors.WarningText)
             }
             notice?.let { AfText(My.breakSyllables(it), color = AutoFlowColors.Failed) }
+            update?.let { u ->
+                io.github.alalkipgen.autoflow.ui.components.WrapRow(spacing = 8.dp) {
+                    GlassButton(My.breakSyllables(tr(UiText.UPDATE_AVAILABLE, "version" to u.version)), onOpenUpdate, Modifier.testTag("home-update"),
+                        icon = AfIcons.Regular.DownloadSimple, small = true, trailingIcon = AfIcons.Regular.ArrowSquareOut)
+                    GlassButton(tr(UiText.V3_LATER), onDismissUpdate, Modifier.testTag("home-update-later"), small = true)
+                }
+            }
             if (wide && running.isNotEmpty()) HeroRow({ QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide = true, watchStart = watchStart) }) {
                 HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"), { SeeAll(onViewJobs, "home-view-jobs") }) {
                     running.take(AfDesktop.HomeJobs).forEachIndexed { i, row -> jobCard(i, row) }

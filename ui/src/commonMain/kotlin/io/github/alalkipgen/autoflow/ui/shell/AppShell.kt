@@ -128,7 +128,13 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val project by koinInject<CurrentProject>().state.collectAsState()
     val koin = getKoin()
     // M-1 (D-194): the repo's models.json, at most once a day; a good copy is used from the next start.
-    LaunchedEffect(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>()?.let { withContext(Dispatchers.Default) { it.checkIfDue() } } }
+    // M-2: the latest GitHub release, at most once a day; Home shows a newer one.
+    LaunchedEffect(koin) {
+        withContext(Dispatchers.Default) {
+            koin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>()?.checkIfDue()
+            koin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.UpdateCheck>()?.checkIfDue()
+        }
+    }
     val appInfo = remember(koin) { koin.getOrNull<AppInfo>() }
     val renderPackages = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel>() }
     val mediaThumbnails = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.media.MediaThumbnails>() }
@@ -247,6 +253,11 @@ private fun StudioV2App(
 ) {
     val rows = io.github.alalkipgen.autoflow.ui.jobs.rememberJobRows()
     val badge = jobsBadgeValue(rows)
+    val shellKoin = getKoin()
+    val updates = remember(shellKoin) { shellKoin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.UpdateCheck>() }
+    val noUpdate = remember { kotlinx.coroutines.flow.MutableStateFlow<io.github.alalkipgen.autoflow.ui.settings.UpdateNotice?>(null) }
+    val update by (updates?.notice ?: noUpdate).collectAsState()
+    val urls = remember(shellKoin) { shellKoin.getOrNull<io.github.alalkipgen.autoflow.platform.UrlOpener>() }
     var nav by remember { mutableStateOf(V2Nav()) }
     var showExitDialog by remember { mutableStateOf(false) }
     val currentProject = koinInject<io.github.alalkipgen.autoflow.ui.projects.CurrentProject>()
@@ -322,6 +333,9 @@ private fun StudioV2App(
                     } },
                     onOpenSettings = { nav = nav.copy(settings = true) },
                     aiWarning = aiWarning,
+                    update = update,
+                    onOpenUpdate = { update?.let { urls?.open(it.url) } },
+                    onDismissUpdate = { updates?.dismiss() },
                     notice = subtitlesState.notice?.takeIf { subtitlesState.dir == null }?.text(LocalUiLanguage.current)
                         ?: dashboardState.notice?.text(LocalUiLanguage.current) ?: dashboardState.message,
                     jobs = rows,

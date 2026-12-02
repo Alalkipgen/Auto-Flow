@@ -40,6 +40,23 @@ class HomeCleanTest {
         onAllNodes(hasText("What will you make", substring = true)).assertCountEquals(0)
     }
 
+    /** M-2 (D-194): a newer release is one Home line; it opens the release page, Later hides it. */
+    @Test fun aNewerReleaseOpensItsPageOrWaits() = runDesktopComposeUiTest(width = 360, height = 760) {
+        var update by mutableStateOf<io.github.alalkipgen.autoflow.ui.settings.UpdateNotice?>(null)
+        var opened = 0
+        setContent {
+            CompositionLocalProvider(LocalCompact provides true, LocalDensity provides Density(1f, 1f)) {
+                HomeScreen(jobs = emptyList(), update = update, onOpenUpdate = { opened++ }, onDismissUpdate = { update = null })
+            }
+        }
+        onNodeWithTag("home-update").assertDoesNotExist()
+        update = io.github.alalkipgen.autoflow.ui.settings.UpdateNotice("1.0.0", "https://github.com/Alalkipgen/Auto-Flow/releases/tag/v1.0.0")
+        onNodeWithTag("home-update").assertIsDisplayed().assert(hasText("1.0.0", substring = true)).performMouseInput { click() }
+        assertEquals(1, opened)
+        onNodeWithTag("home-update-later").assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("home-update").assertDoesNotExist()
+    }
+
     @Test fun aWarningOpensSettings() = runDesktopComposeUiTest(width = 360, height = 760) {
         var settings = 0
         home(aiWarning = "Gemini API ● No key", onSettings = { settings++ })
