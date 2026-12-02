@@ -95,8 +95,11 @@ class DesktopMoviePlayerTest {
                     player.setPlaying(false)
                     awaitFast("paused") { player.snapshot().phase == MoviePhase.PAUSED }
                     if (delay > 0) Thread.sleep(delay)
-                    val before = player.frames.value?.serial ?: 0
                     player.seek(3_500)
+                    // Read after seek(): libVLC shows one more picture about a frame after PAUSED. Read before, that
+                    // picture could land in between and count as "after the seek" (1 of 240 trials in a traced CI
+                    // run: B published 1 ms before the seek). The player keeps back every picture from the seek on.
+                    val before = player.frames.value?.serial ?: 0
                     val start = System.nanoTime()
                     val seen = mutableListOf<String>()
                     var last = before

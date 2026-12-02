@@ -35,23 +35,26 @@ object WatchBench {
      * P13-0b: a window's tokens by what they paid for — the first request's [frames], [sound], [text] prompt, [output] and
      * [thinking], then every token of its text-only and video repairs. [measured] = the prompt split as Gemini reported it
      * (`promptTokensDetails`); otherwise frames and sound are computed from the window's seconds and the config rates.
+     * A measured split is never mixed with computed rates: when Gemini itemizes no `AUDIO`, [frames] holds its
+     * `VIDEO` count as reported (whether that includes sound is not known), sound is 0 and [soundNotItemized] says so (P13-0b's report had taken a computed sound out of the text prompt).
      */
     data class Split(val frames: Long = 0, val sound: Long = 0, val text: Long = 0, val output: Long = 0, val thinking: Long = 0,
-        val textRepair: Long = 0, val videoRepair: Long = 0, val measured: Boolean = false) {
+        val textRepair: Long = 0, val videoRepair: Long = 0, val measured: Boolean = false,
+        val soundNotItemized: Boolean = false) {
         val total: Long get() = frames + sound + text + output + thinking + textRepair + videoRepair
         operator fun plus(o: Split) = Split(frames + o.frames, sound + o.sound, text + o.text, output + o.output, thinking + o.thinking,
-            textRepair + o.textRepair, videoRepair + o.videoRepair, measured && o.measured)
+            textRepair + o.textRepair, videoRepair + o.videoRepair, measured && o.measured, soundNotItemized || o.soundNotItemized)
     }
 
     fun split(calls: List<BeatLedgerPass.Call>, seconds: Double, fps: Double, frameTokens: Int, soundPerSecond: Int): Split {
         val first = calls.firstOrNull { it.repair == null }?.usage
         val prompt = (first?.promptTokens ?: 0).toLong()
         val m = first?.promptByModality
-        val frames = (m?.get("VIDEO")?.toLong() ?: (seconds * fps * frameTokens).roundToLong()).coerceIn(0, prompt)
-        val sound = (m?.get("AUDIO")?.toLong() ?: (seconds * soundPerSecond).roundToLong()).coerceIn(0, prompt - frames)
+        val frames = (if (m != null) m["VIDEO"]?.toLong() ?: 0 else (seconds * fps * frameTokens).roundToLong()).coerceIn(0, prompt)
+        val sound = (if (m != null) m["AUDIO"]?.toLong() ?: 0 else (seconds * soundPerSecond).roundToLong()).coerceIn(0, prompt - frames)
         fun repairs(kind: BeatLedgerPass.Repair) = calls.filter { it.repair == kind }.sumOf { tokens(it.usage) }
         return Split(frames, sound, prompt - frames - sound, (first?.outputTokens ?: 0).toLong(), (first?.thoughtTokens ?: 0).toLong(),
-            repairs(BeatLedgerPass.Repair.TEXT), repairs(BeatLedgerPass.Repair.VIDEO), m != null)
+            repairs(BeatLedgerPass.Repair.TEXT), repairs(BeatLedgerPass.Repair.VIDEO), m != null, m != null && "AUDIO" !in m && frames > 0)
     }
 
     /** P13-0b: one window's [o]utcome as a report row, [ms] its time, priced by each request's model. */
@@ -146,8 +149,9 @@ object WatchBench {
         fun row(name: String, cell: (Arm) -> String) = appendLine("| $name | ${run.arms.joinToString(" | ") { cell(it) }} |")
         fun per10(a: Arm, v: (Split) -> Long) = n(per10Min(v(a.split), a.coveredMs))
         row("Tokens per 10 min") { n(per10Min(it.total, it.coveredMs)) }
-        row("– frames") { per10(it) { s -> s.frames } }
-        row("– sound") { per10(it) { s -> s.sound } }
+        val video = run.arms.any { it.split.soundNotItemized }
+        row(if (video) "– VIDEO tokens (as Gemini reports them)" else "– frames") { a -> per10(a) { s -> s.frames } }
+        row("– sound") { a -> if (a.split.soundNotItemized) "not itemized separately" else per10(a) { s -> s.sound } }
         row("– text prompt") { per10(it) { s -> s.text } }
         row("– text-only repairs") { per10(it) { s -> s.textRepair } }
         row("– video repairs") { per10(it) { s -> s.videoRepair } }
