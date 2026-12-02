@@ -279,3 +279,51 @@ v1, LOW, `text.candidates`; Arm A = 1 fps, Arm B = 0.5 fps, windows in turn A1, 
   is reverted. One fix round only if the run shows a cause in the repairs themselves (e.g. one problem kind leaving
   beats out); no new lever.
 - Either way the measured tokens per 10 min of each arm are what the Watch cost card shows (F5 U-3), recorded in D-202.
+
+## C-7 results (run 46986184713, 2026-12-02)
+
+Live AI run 46986184713 (`suite = watch-bench`, `key = second`): both arms in one job, windows in turn A1, B1 …, the
+C-7 repairs, prompt v1, LOW, the same film (12:14). The report as the bench wrote it:
+[`watch-bench/c-7.md`](watch-bench/c-7.md); ledgers [`c-7-ledger-a.json`](watch-bench/c-7-ledger-a.json) and
+[`c-7-ledger-b.json`](watch-bench/c-7-ledger-b.json). 140 902 tokens counted against the 250 000 cap. The criteria above
+were not edited.
+
+**Model.** Every window of both arms was answered by `gemini-3.5-flash-lite` (thinking `minimal`): the second key was at
+its daily `gemini-3.5-flash` limit (D-203), so the chain went on to its last candidate. The prompt side (frames, sound,
+text) is the same whatever model answers; output and thinking may differ on Flash.
+
+| | Arm A, 1 fps | Arm B, 0.5 fps | P13-0b Arm A / Arm B |
+|---|---|---|---|
+| Tokens per 10 min (all) | 66 904 | **48 247** | 84 872 / 63 555 |
+| – video (as Gemini counts it) | 55 850 | 36 768 | — |
+| – text prompt | 5 670 | 5 676 | — |
+| – repairs with the video | 0 | 0 | 17 540 / 15 715 |
+| – output · thinking | 5 382 · 0 | 5 803 · 0 | — |
+| USD per 10 min · per 2-hour film (paid tier) | $0.0319 · $0.3830 | $0.0272 · $0.3269 | $0.0396 / $0.0364 per 10 min |
+| Requests | 15 | 15 | — |
+| Beats fixed in code · repairs sent | 4 · 0 | 4 · 0 | — |
+| Cue · word coverage | 81 % · 88 % | 78 % · 86 % | 59.2 % · 81 % (A) |
+| VISUAL beats · gaps per 10 min | 29 · 0.0 | 30 · 0.0 | 32 · 0.8 (A) |
+| Time of the requests | 391 s | 186 s | — |
+
+| G-WATCH (C-7) | Arm A, 1 fps | Arm B, 0.5 fps |
+|---|---|---|
+| Tokens per 10 min ≤ 60 000 | 66 904 FAIL | 48 247 PASS |
+| Cue coverage ≥ 70 % | 81 % PASS | 78 % PASS |
+| Word coverage ≥ 83 % | 88 % PASS | 86 % PASS |
+| VISUAL beats ≥ 28 | 29 PASS | 30 PASS |
+| Gaps ≤ 1 per 10 min | 0.0 PASS | 0.0 PASS |
+| **All** | **FAIL** | **PASS** |
+
+Agreement: Arm B matches 98 % of Arm A's beats (100 % of importance 4–5); the one Arm A beat with no Arm B match is a
+DIALOGUE beat of importance 3 (6:01–6:06).
+
+### Decision (by the rule above)
+
+Only Arm B passes both → **G-WATCH passes at 0.5 fps** (D-202): the 0.5 fps proxy (`watch.slowFps`) becomes Watch's
+default — the cost card's first choice in F5 U-3 — and 1 fps is offered with its measured cost. The C-7 repair change
+ships whole (no repair with the video was needed; the code fixes took 4 beats a arm). No fix round.
+
+**Seen in the ledgers (not a criterion):** a beat over 20 s that the code cuts into parts keeps its whole dialogue on
+every part (e.g. B015 / B016 at 3:03–3:25), so the same words appear twice in the ledger. Word coverage is counted on
+subtitle words, so it is not inflated; the Recap script prompt may see the line twice. Left for F5 U-3 to watch.
