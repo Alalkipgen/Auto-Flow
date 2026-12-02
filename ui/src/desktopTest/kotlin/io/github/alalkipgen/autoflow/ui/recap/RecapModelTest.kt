@@ -18,7 +18,6 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
-import io.github.alalkipgen.autoflow.ui.shell.ShellModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -120,15 +119,5 @@ class RecapModelTest {
         val m = model(this)
         assertNull(m.importMovie())
         assertEquals("Tick the rights box (New Movie Recap) first", m.state.value.message)
-    }
-
-    @Test
-    fun shellLocksTheMusicVideoScreensOfARecap() {
-        openRecap()
-        val shell = ShellModel(session).current()
-        assertEquals(ShellModel.RECAP_LOCK, shell.locks["Storyboard"])
-        assertEquals("Write the script first", shell.locks["Export"])
-        assertNull(shell.locks["Movie Recap"])
-        assertTrue(shell.steps.isEmpty())
     }
 }

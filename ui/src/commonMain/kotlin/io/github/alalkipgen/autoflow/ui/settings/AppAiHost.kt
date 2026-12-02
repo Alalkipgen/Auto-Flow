@@ -65,25 +65,9 @@ internal fun PlatformResult<String?>.toKeyState(): KeyState = when (this) {
 }
 
 /**
- * Title-bar right side (DESIGN.md §2): AI provider state, then Flow, which is always manual (D-04). [chatbox] is the
- * Chatbox AI key's state when Settings sends text calls there (F-4), else null.
- */
-fun providerStatus(useFakes: Boolean, key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null): String {
-    val ai = when {
-        useFakes -> UiText.AI_FAKE.text(language)
-        chatbox == KeyState.SET -> UiText.AI_CHATBOX.text(language)
-        chatbox != null -> UiText.AI_CHATBOX_NO_KEY.text(language)
-        key == KeyState.SET -> UiText.AI_FREE.text(language)
-        key == KeyState.UNSUPPORTED -> UiText.AI_WINDOWS.text(language)
-        else -> UiText.AI_NO_KEY.text(language)
-    }
-    return "$ai · ${UiText.FLOW_MANUAL.text(language)}"
-}
-
-/**
  * Home's AI line (D-127): null while AI calls can run — a Gemini key, or the Chatbox AI key when Settings sends text
- * calls there — so Home shows nothing; otherwise the same provider text as [providerStatus] (fake mode, no key,
- * Windows-only key storage) as a warning that opens Settings. "Flow ● Manual" is never shown: Flow is always manual (D-04).
+ * calls there — so Home shows nothing; otherwise the provider state (fake mode, no key, Windows-only key storage)
+ * as a warning that opens Settings. "Flow ● Manual" is never shown: Flow is always manual (D-04).
  */
 fun providerWarning(useFakes: Boolean, key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null): String? = when {
     useFakes -> UiText.AI_FAKE.text(language)
@@ -94,14 +78,10 @@ fun providerWarning(useFakes: Boolean, key: KeyState, language: UiLanguage = UiL
     else -> UiText.AI_NO_KEY.text(language)
 }
 
-/** Live title-bar status. Call [refreshKey] after the key is saved or removed. */
+/** Live AI provider warning for Home (D-127). Call [refreshKey] after the key is saved or removed. */
 class ProviderStatusModel(private val settings: SettingsStore, private val secrets: SecureStorage) {
     private val key = MutableStateFlow(secrets.geminiKeyState())
     private val chatbox = MutableStateFlow(secrets.chatboxKeyState())
-
-    val status: Flow<String> = combine(settings.state, key, chatbox) { s, k, c -> text(s, k, c) }
-
-    fun current(): String = text(settings.state.value, key.value, chatbox.value)
 
     /** Home's AI warning ([providerWarning]); null while AI is ready. */
     val warning: Flow<String?> = combine(settings.state, key, chatbox) { s, k, c -> warningText(s, k, c) }
@@ -110,9 +90,6 @@ class ProviderStatusModel(private val settings: SettingsStore, private val secre
 
     private fun warningText(s: AppSettings, k: KeyState, c: KeyState) =
         providerWarning(s.useFakeProviders, k, UiLanguage.fromCode(s.uiLanguage), c.takeIf { s.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX })
-
-    private fun text(s: AppSettings, k: KeyState, c: KeyState) =
-        providerStatus(s.useFakeProviders, k, UiLanguage.fromCode(s.uiLanguage), c.takeIf { s.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX })
 
     fun refreshKey() {
         key.value = secrets.geminiKeyState()

@@ -32,7 +32,7 @@ import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
-/** The routed Dashboard, not the unused ProjectsScreen prototype. No project writes on browse/remove. */
+/** The routed Dashboard. No project writes on browse/remove. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class StudioProjectsLayoutTest(val width: Int, val font: Float, val language: UiLanguage, val bundled: Boolean) {

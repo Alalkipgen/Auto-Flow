@@ -13,7 +13,6 @@ import io.github.alalkipgen.autoflow.core.workflow.Blocker
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
-import io.github.alalkipgen.autoflow.ui.shell.ShellModel
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardService
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
@@ -49,7 +48,6 @@ import io.github.alalkipgen.autoflow.platform.SecureStorage
 import io.github.alalkipgen.autoflow.platform.ToolLocator
 import io.github.alalkipgen.autoflow.platform.UrlOpener
 import io.github.alalkipgen.autoflow.ui.di.uiModule
-import io.github.alalkipgen.autoflow.ui.projects.ProjectsScreen
 import io.github.alalkipgen.autoflow.ui.settings.BundledConfig
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.FakeTools
@@ -57,8 +55,6 @@ import io.github.alalkipgen.autoflow.ui.settings.MemorySecureStorage
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.settings.TEST_MODELS_JSON
 import io.github.alalkipgen.autoflow.ui.shell.App
-import io.github.alalkipgen.autoflow.ui.shell.AppShell
-import io.github.alalkipgen.autoflow.ui.shell.SidebarSections
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertIs
@@ -103,14 +99,6 @@ class AppShellSmokeTest {
     }
 
     @Test
-    fun shellShowsTitleBarAndPipelineSidebar() = runComposeUiTest {
-        setContent { AppShell(providerStatus = "status text") }
-        onNodeWithText("Auto Flow").assertExists()
-        onNodeWithText("status text").assertExists()
-        SidebarSections.flatMap { it.second }.forEach { onNodeWithText(it).assertExists() }
-    }
-
-    @Test
     fun wiredAppStartsInFakeModeAndFollowsTheSetting() = runComposeUiTest {
         val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule) }.koin
         setContent { TestApp() }
@@ -127,11 +115,5 @@ class AppShellSmokeTest {
         val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule) }.koin
         val schema = JsonSchema(buildJsonObject { put("type", "object") })
         assertIs<AiResult.Ok<*>>(koin.get<TextProvider>().json("hello", schema))
-    }
-
-    @Test
-    fun projectsScreenRenders() = runComposeUiTest {
-        setContent { ProjectsScreen() }
-        onNodeWithText("Projects").assertExists()
     }
 }

@@ -2,7 +2,6 @@ package io.github.alalkipgen.autoflow.ui.shell
 
 import io.github.alalkipgen.autoflow.ui.components.paneScroll
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
-import io.github.alalkipgen.autoflow.ui.icons.AfIcon
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
@@ -11,34 +10,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -46,17 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -69,7 +53,6 @@ import io.github.alalkipgen.autoflow.ui.components.screenPadding
 import io.github.alalkipgen.autoflow.ui.input.InputScreen
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.core.io.FileSystem
-import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.ui.media.thumbSource
 import io.github.alalkipgen.autoflow.ui.home.HomeContinueCache
@@ -87,10 +70,8 @@ import io.github.alalkipgen.autoflow.ui.settings.BackupModel
 import io.github.alalkipgen.autoflow.ui.settings.ProviderStatusModel
 import io.github.alalkipgen.autoflow.ui.settings.SettingsScreen
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
-import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardJobs
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardScreen
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
-import io.github.alalkipgen.autoflow.ui.theme.AutoFlowShapes
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import io.github.alalkipgen.autoflow.ui.theme.UiFont
 import io.github.alalkipgen.autoflow.ui.components.AfButton
@@ -135,15 +116,6 @@ internal fun v2EntryScreen(mode: io.github.alalkipgen.autoflow.core.model.Mode):
     io.github.alalkipgen.autoflow.core.model.Mode.VOICE_AUDIO -> VOICE_SCREEN
     io.github.alalkipgen.autoflow.core.model.Mode.DUBBING -> DUBBING_SCREEN
 }
-
-/** Sidebar sections in pipeline order — docs/DESIGN.md §2. */
-val SidebarSections: List<Pair<String, List<String>>> = listOf(
-    "Project" to listOf(
-        "Dashboard", "Input", "Storyboard", "Shots", "References", "Flow Handoff", "Timeline", "Export",
-    ),
-    "Mode" to listOf("Music Video", "Movie Recap"),
-    "System" to listOf("Settings"),
-)
 
 /**
  * Window content wired to the Koin graph (see `uiModule`): the Studio v2 shell (Home · Projects · Library · Jobs,
@@ -653,33 +625,6 @@ private fun mvTabIcon(screen: String): ImageVector? = when (screen) {
     else -> null
 }
 
-/**
- * Desktop window content: title bar with [providerStatus] (DESIGN.md §2), pipeline sidebar with [selected]
- * highlighted and [locks] (entry → what must be done first) dimmed, [top] (job banner, stepper) and [content].
- */
-@Composable
-fun AppShell(
-    providerStatus: String,
-    modifier: Modifier = Modifier,
-    selected: String? = null,
-    onSelect: (String) -> Unit = {},
-    projectName: String? = null,
-    locks: Map<String, String> = emptyMap(),
-    top: @Composable () -> Unit = {},
-    content: @Composable () -> Unit = {},
-) {
-    Column(modifier.fillMaxSize().background(AutoFlowColors.Background)) {
-        TitleBar(providerStatus, projectName)
-        Row(Modifier.fillMaxSize()) {
-            Sidebar(selected, locks, onSelect)
-            Column(Modifier.fillMaxSize()) {
-                top()
-                Box(Modifier.fillMaxWidth().weight(1f)) { content() }
-            }
-        }
-    }
-}
-
 /** "Exit Auto Flow?" confirmation (D-52) as a glass dialog (Group 3 A 6, sample 04d): Stay = secondary, Exit = danger. */
 @Composable
 internal fun ExitDialog(onExit: () -> Unit, onStay: () -> Unit) {
@@ -699,130 +644,6 @@ fun ScreenPlaceholder(name: String) {
         AfText(tr(UiText.NOT_BUILT_YET), muted = true)
     }
 }
-
-@Composable
-private fun TitleBar(providerStatus: String, projectName: String?) {
-    Column(Modifier.fillMaxWidth()) {
-        WrapRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 40.dp)
-                .background(AutoFlowColors.TitleBar)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            spacing = 10.dp,
-        ) {
-            AutoFlowLogo(22.dp)
-            BasicText(
-                text = "Auto Flow",
-                style = TextStyle(
-                    color = AutoFlowColors.Text,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                ),
-            )
-            projectName?.let { AfText("·  $it", muted = true) }
-            BasicText(providerStatus, style = TextStyle(color = AutoFlowColors.Muted, fontSize = 13.sp, fontFamily = LocalUiFontFamily.current))
-        }
-        Box(Modifier.fillMaxWidth().height(AutoFlowShapes.Border).background(AutoFlowColors.Line))
-    }
-}
-
-@Composable
-private fun Sidebar(selected: String?, locks: Map<String, String>, onSelect: (String) -> Unit) {
-    var tapped by remember { mutableStateOf<String?>(null) }
-    Row(Modifier.fillMaxHeight()) {
-        BoxWithConstraints(Modifier.width(190.dp).fillMaxHeight().background(AutoFlowColors.Panel)) {
-            Column(
-                modifier = Modifier.fillMaxWidth().paneScroll(rememberScrollState()).heightIn(min = maxHeight)
-                    .padding(horizontal = 10.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SidebarSections.forEach { (section, items) ->
-                    // DESIGN.md §2 / mockup: the System section sits at the bottom of the sidebar.
-                    if (section == "System") Spacer(Modifier.weight(1f))
-                    BasicText(
-                        text = My.breakSyllables(My.screen(section).uppercase()),
-                        modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 4.dp),
-                        style = TextStyle(color = AutoFlowColors.Muted, fontSize = 10.sp, letterSpacing = 1.sp, fontFamily = LocalUiFontFamily.current),
-                    )
-                    items.forEach { item ->
-                        val lock = locks[item]
-                        SidebarItem(item, item == selected, lock, showLock = tapped == item) {
-                            if (lock == null) {
-                                tapped = null
-                                onSelect(item)
-                            } else {
-                                tapped = item
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Box(Modifier.width(AutoFlowShapes.Border).fillMaxHeight().background(AutoFlowColors.Line))
-    }
-}
-
-/**
- * Selected: purple left bar + fading purple background, white text (mockup `.side a.on`). Locked ([lock] != null):
- * dimmed with a lock glyph; hovering or clicking shows [lock] instead of opening the screen (DESIGN.md §2).
- */
-@Composable
-private fun SidebarItem(name: String, selected: Boolean, lock: String?, showLock: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    val lockedLabel = tr(UiText.LOCKED)
-    val displayLabel = My.screen(name)
-    val hover = remember { MutableInteractionSource() }
-    val hovered by hover.collectIsHoveredAsState()
-    Column {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .then(
-                    if (selected) {
-                        Modifier.background(Brush.horizontalGradient(listOf(AutoFlowColors.Purple.copy(alpha = 0.25f), Color.Transparent)))
-                    } else {
-                        Modifier
-                    },
-                )
-                .hoverable(hover)
-                .heightIn(min = 48.dp)
-                .semantics { contentDescription = displayLabel }
-                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                .then(if (lock != null) Modifier.semantics { stateDescription = lockedLabel } else Modifier)
-                .height(IntrinsicSize.Min),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (selected) Box(Modifier.width(3.dp).fillMaxHeight().background(AutoFlowColors.Purple))
-            val ink = when {
-                selected -> Color.White
-                lock != null -> AutoFlowColors.Muted.copy(alpha = 0.5f)
-                else -> AutoFlowColors.Muted
-            }
-            BasicText(
-                text = My.breakSyllables(displayLabel),
-                modifier = Modifier.weight(1f).padding(start = if (selected) 9.dp else 12.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
-                style = TextStyle(color = ink, fontSize = 13.sp, fontFamily = LocalUiFontFamily.current),
-            )
-            // Group 3 I (§3.1): the lock-simple icon, not the "🔒" glyph (the phone's More list keeps [LOCK_GLYPH]).
-            if (lock != null) AfIcon(AfIcons.Regular.Lock, Modifier.padding(end = 8.dp), tint = ink, size = 14.dp)
-        }
-        if (lock != null && showLock) {
-            AfText(lock, Modifier.testTag("classic-lock-$name").padding(start = 12.dp, end = 8.dp, bottom = 6.dp), size = 11.sp, color = AutoFlowColors.Amber)
-        }
-        // A hover hint must not move the rows under a stationary pointer while the sidebar scrolls.
-        if (lock != null && hovered && !showLock) {
-            Popup(alignment = Alignment.TopStart, offset = IntOffset(with(LocalDensity.current) { 190.dp.roundToPx() }, 0)) {
-                AfText(My.breakSyllables(lock), Modifier.width(260.dp).background(AutoFlowColors.Panel)
-                    .border(AutoFlowShapes.Border, AutoFlowColors.Line).padding(10.dp), size = 11.sp, color = AutoFlowColors.Amber)
-            }
-        }
-    }
-}
-
-const val LOCK_GLYPH = "🔒"
 
 /** Logo — gradient purple→cyan rounded square with a white play triangle (docs/DESIGN.md §1). */
 @Composable
