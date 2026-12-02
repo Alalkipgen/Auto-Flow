@@ -142,8 +142,9 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
         if (!started) { pendingSeek = target; return@control }
         val pausedAt = player.status().time()
         pausedSeek?.let { previous -> pausedSeek = null; previous.kept?.let(::publish) }
-        player.controls().setTime(target)
+        // Armed before setTime: a picture libVLC shows as soon as the seek is sent is kept back too.
         pausedSeek = if (phase == MoviePhase.PAUSED && abs(pausedAt - target) > SAME_PICTURE_MS) PausedSeek(target, System.nanoTime()) else null
+        player.controls().setTime(target)
     }
 
     private fun publish(frame: MovieFrame) {

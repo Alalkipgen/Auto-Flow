@@ -204,7 +204,15 @@ window's requests counted at the model that answered it). The same method gives 
 
 ### What the numbers say
 
-- **Cost.** Half the frames cut the frame tokens by a third (55 850 → 36 768 per 10 min); sound stays ≈ 5.6 k. Thinking
+- **Cost.** Half the frames cut the frame tokens by a third (55 850 → 36 768 per 10 min); sound stays ≈ 5.6 k.
+  **Correction (2026-12-02, bench fix):** the "text prompt 0" rows cannot be right (every request sends the prompt).
+  The old split, when Gemini's `promptTokensDetails` gave no separate sound figure, took a computed sound out of what was
+  left after `VIDEO`, so the "sound" row (≈ 5.6 k) is that remainder — mostly the text prompt — not a measured sound.
+  Where the sound is counted is not verified: half the frames took 19 082 off "frames" (≈ 300 frames × 66) and about
+  17–19 k per 10 min of per-second tokens stayed in it, which suggests the sound is inside `VIDEO`; one request's
+  `promptTokensDetails` (or `countTokens`) would settle it. Totals, gates, verdicts and the Q-61 answer (D-192) are
+  unchanged. `WatchBench.split` now keeps Gemini's measured split as reported: the row reads "VIDEO tokens" and sound
+  "not itemized separately". Thinking
   was 0 in both arms (baseline 7 640): the switch asks `minimal`, and almost every window was answered by
   gemini-3.5-flash-lite (gemini-3.5-flash was busy), which reported little thinking in the baseline too. Repairs by kind
   found nothing fixable without the picture (0 code, 0 text-only), so every repair resent the video: 15 715 per 10 min in

@@ -48,6 +48,7 @@ import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -462,8 +463,9 @@ class DubbingScreenTest {
 
     @Test fun exportMixesStepByStepAndShowsTheFilesAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
-            // A long screen walk: the default 1 min test timeout was hit on a busy CI runner (UncompletedCoroutinesError, D-125).
-            runDesktopComposeUiTest(width = width, height = 760, testTimeout = 3.minutes) {
+            // A long screen walk: the default 1 min test timeout was hit on a busy CI runner (UncompletedCoroutinesError, D-125),
+            // and `testTimeout` alone did not lift it (see [runLongDesktopComposeUiTest]).
+            runLongDesktopComposeUiTest(width = width, height = 760, timeout = 3.minutes) {
                 val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
                 val index = ProjectIndex(fs, "/app/projects.json")
                 val dir = "/p/Dub.autoflow"
@@ -645,6 +647,20 @@ class DubbingScreenTest {
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "06-export-done-$width-${language.name.lowercase()}.png"))
                 } finally { scope.cancel() }
             }
+        }
+    }
+}
+
+/**
+ * The v2 `runDesktopComposeUiTest` with [timeout] on both of its `runTest`s. Compose 1.12.2 wraps the test in a plain
+ * `kotlinx.coroutines.test.runTest` whose default 1 min timeout wins over `testTimeout`, so a long walk still failed
+ * after 1 min on a busy Linux runner (#448, F0). Same composition dispatcher as v2.
+ */
+@OptIn(ExperimentalTestApi::class)
+private fun runLongDesktopComposeUiTest(width: Int, height: Int, timeout: Duration, block: suspend DesktopComposeUiTest.() -> Unit) {
+    kotlinx.coroutines.test.runTest(timeout = timeout) {
+        with(DesktopComposeUiTest(width = width, height = height, testTimeout = timeout, useStandardTestDispatcherForComposition = true)) {
+            runTest { block() }
         }
     }
 }
