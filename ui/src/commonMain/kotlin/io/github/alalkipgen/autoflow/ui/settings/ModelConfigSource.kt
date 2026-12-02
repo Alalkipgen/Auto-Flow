@@ -28,30 +28,42 @@ fun interface BundledConfig {
 data class LoadedModelConfig(val config: ModelConfig, val text: String, val source: String, val problem: String?) {
     companion object {
         const val BUNDLED = "bundled config/models.json"
+
+        /** M-1: the last good copy of the repo's file ([RemoteModels]). */
+        const val REMOTE = "GitHub config/models.json"
     }
 }
 
-/** [overridePath] (Settings) wins when it reads and parses; otherwise the bundled file, with [LoadedModelConfig.problem]. */
-fun loadModelConfig(fs: FileSystem, overridePath: String?, bundled: BundledConfig): LoadedModelConfig {
+/** [loadModelConfig] without a GitHub copy. */
+fun loadModelConfig(fs: FileSystem, overridePath: String?, bundled: BundledConfig): LoadedModelConfig = loadModelConfig(fs, overridePath, null, bundled)
+
+/**
+ * [overridePath] (Settings) wins when it reads and parses; then [remote], the last good copy of the repo's file (M-1,
+ * [RemoteModels.lastGood]); otherwise the bundled file, with [LoadedModelConfig.problem].
+ */
+fun loadModelConfig(fs: FileSystem, overridePath: String?, remote: String?, bundled: BundledConfig): LoadedModelConfig {
     var problem: String? = null
     if (!overridePath.isNullOrBlank()) {
         val text = try {
             fs.read(overridePath).decodeToString()
         } catch (e: Exception) {
-            problem = "Cannot read $overridePath (${e::class.simpleName}); using the bundled models.json"
+            problem = "Cannot read $overridePath (${e::class.simpleName})"
             null
         }
         if (text != null) {
             when (val r = ModelConfig.parse(text)) {
                 is AiResult.Ok -> return LoadedModelConfig(r.value, text, overridePath, null)
-                is AiResult.Failed -> problem = "${r.msg}; using the bundled models.json"
-                else -> problem = "Unexpected result reading $overridePath; using the bundled models.json"
+                is AiResult.Failed -> problem = r.msg
+                else -> problem = "Unexpected result reading $overridePath"
             }
         }
     }
+    remote?.let { (ModelConfig.parse(it) as? AiResult.Ok)?.let { r -> return LoadedModelConfig(r.value, it, LoadedModelConfig.REMOTE, problem?.let { p -> "$p; using $REMOTE_NAME" }) } }
     val text = bundled.modelsJson()
     return when (val r = ModelConfig.parse(text)) {
-        is AiResult.Ok -> LoadedModelConfig(r.value, text, LoadedModelConfig.BUNDLED, problem)
-        else -> LoadedModelConfig(ModelConfig(), text, LoadedModelConfig.BUNDLED, problem ?: "The bundled models.json is invalid")
+        is AiResult.Ok -> LoadedModelConfig(r.value, text, LoadedModelConfig.BUNDLED, problem?.let { "$it; using the bundled models.json" })
+        else -> LoadedModelConfig(ModelConfig(), text, LoadedModelConfig.BUNDLED, problem?.let { "$it; using the bundled models.json" } ?: "The bundled models.json is invalid")
     }
 }
+
+private const val REMOTE_NAME = "the GitHub models.json"

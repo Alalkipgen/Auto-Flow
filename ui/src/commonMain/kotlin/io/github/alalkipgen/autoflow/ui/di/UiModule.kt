@@ -61,7 +61,12 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
     single { UsageCounter(get(), get<AppDirs>().usage) }
     single { io.github.alalkipgen.autoflow.ai.recap.ScriptPace(get(), get<AppDirs>().scriptPace) }
-    single { loadModelConfig(get(), get<SettingsStore>().state.value.modelsConfigPath, get()) }
+    // M-1 (D-194): the repo's models.json, checked at most once a day by App(); fetched only where the app module binds WebGet.
+    single {
+        io.github.alalkipgen.autoflow.ui.settings.RemoteModels(get(), get<AppDirs>().root, get(), getOrNull<io.github.alalkipgen.autoflow.ai.config.WebGet>(),
+            getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
+    }
+    single { loadModelConfig(get(), get<SettingsStore>().state.value.modelsConfigPath, get<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>().lastGood(), get()) }
     single { get<LoadedModelConfig>().config }
     single<AiHost> {
         val edge = io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder(get(),

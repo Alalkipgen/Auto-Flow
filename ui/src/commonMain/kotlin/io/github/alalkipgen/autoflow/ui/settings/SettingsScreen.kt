@@ -163,7 +163,11 @@ private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo
             val source = state.models.source
             GlassSettingsRow(tr(UiText.MODEL_CONFIG), { open(SettingsPage.MODELS) }, { GlassRowTile(AfIcons.Regular.Cpu, null) },
                 Modifier.testTag("settings-row-models"), trailing = {
-                    GlassRowValue(if (source == LoadedModelConfig.BUNDLED) tr(UiText.BUNDLED_CONFIG) else source.fileName())
+                    GlassRowValue(when (source) {
+                        LoadedModelConfig.BUNDLED -> tr(UiText.BUNDLED_CONFIG)
+                        LoadedModelConfig.REMOTE -> tr(UiText.REMOTE_CONFIG)
+                        else -> source.fileName()
+                    })
                 })
         }
         onOpenLexicon?.let { lexicon ->

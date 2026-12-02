@@ -245,6 +245,7 @@ enum class UiText(val en: String, val my: String?) {
     MODEL_IN_USE("In use: {source}", "သုံးနေသည်: {source}"),
     MODELS_OVERRIDE("Override models.json (applies after restart)", "models.json အစားထိုးသုံးမယ် (restart လုပ်ပြီးမှ သက်ရောက်မည်)"),
     BUNDLED_CONFIG("Bundled config", "ပါရှိပြီး ဆက်တင်"),
+    REMOTE_CONFIG("Latest from GitHub", "GitHub မှ နောက်ဆုံး"),
     PREVIEW_FEATURES("Preview features", "စမ်းသပ် လုပ်ဆောင်ချက်များ"),
     PREVIEW_FEATURES_HINT("Turn features on or off. Overrides apply immediately; they are stored per-device.", "လုပ်ဆောင်ချက်များ ဖွင့်/ပိတ်နိုင်သည်။ ချက်ချင်း သက်ရောက်ပြီး ဤစက်တွင်သာ သိမ်းထားမည်။"),
     TEST_TTS("Test Gemini TTS", "Gemini TTS စမ်းမယ်"),

@@ -127,6 +127,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val aiWarning by model.warning.collectAsState(model.currentWarning())
     val project by koinInject<CurrentProject>().state.collectAsState()
     val koin = getKoin()
+    // M-1 (D-194): the repo's models.json, at most once a day; a good copy is used from the next start.
+    LaunchedEffect(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>()?.let { withContext(Dispatchers.Default) { it.checkIfDue() } } }
     val appInfo = remember(koin) { koin.getOrNull<AppInfo>() }
     val renderPackages = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel>() }
     val mediaThumbnails = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.media.MediaThumbnails>() }

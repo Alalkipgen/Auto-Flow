@@ -75,6 +75,8 @@ fun androidModule(app: Application) = module {
     // F-7 (D-96): render packages (Export ▸ Render package; Projects ▸ Open package).
     single<io.github.alalkipgen.autoflow.platform.RenderPackages> { io.github.alalkipgen.autoflow.platform.JvmRenderPackages() }
     single<BatteryReader> { BatteryReader { Battery.read(app).let { BatteryReading(it.percent, it.charging) } } }
+    // M-1 / M-2 (D-194): plain GETs of public files (the repo's models.json); no key is ever sent.
+    single<io.github.alalkipgen.autoflow.ai.config.WebGet> { io.github.alalkipgen.autoflow.ai.config.KtorWebGet() }
     single<BundledConfig> {
         object : BundledConfig {
             override fun modelsJson(): String = app.assets.open("models.json").use { it.readBytes().decodeToString() }
