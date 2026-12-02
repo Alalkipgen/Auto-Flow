@@ -1,27 +1,22 @@
 package io.github.alalkipgen.autoflow.ui
 
-import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
-import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardGenerator
-import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
-import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardService
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import io.github.alalkipgen.autoflow.ui.shell.StudioV2Dest
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.platform.AppDirs
-import io.github.alalkipgen.autoflow.ui.projects.projectFolderName
 import org.koin.dsl.module
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
@@ -45,10 +40,13 @@ import org.koin.core.context.stopKoin
  * Checks that need a real desktop OS. The Windows CI job sets `AUTOFLOW_EXPECT_MYANMAR_FONT=1` (the font check must
  * pass) and `AUTOFLOW_SCREENSHOTS_DIR` (PNGs uploaded as a workflow artifact), so the UI can be reviewed without a PC.
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class WindowsUiCheckTest {
+    @kotlin.test.BeforeTest
+    fun dispatcher() { kotlinx.coroutines.Dispatchers.setMain(kotlinx.coroutines.Dispatchers.Unconfined) }
+
     @AfterTest
-    fun tearDown() = stopKoin()
+    fun tearDown() { stopKoin(); kotlinx.coroutines.Dispatchers.resetMain() }
 
     @Test
     fun systemFontFallbackCoversMyanmar() {
@@ -73,18 +71,7 @@ class WindowsUiCheckTest {
             fs.atomicMove("E:/USB/Gone.autoflow/project.json", "E:/moved.json")
             koin.get<CurrentProject>().set(null)
             setContent { TestApp() }
-            save(dir, "dashboard")
-            onNode(hasText("Settings") and isSelectable()).performClick()
-            save(dir, "settings")
-            // A project with a storyboard: sidebar locks, stepper and Burmese cards.
-            dashboard.open("D:/Videos/မိုးရေစက်.autoflow")
-            val session = koin.get<ProjectSession>()
-            val open = session.open!!.project
-            session.save(open.copy(settings = open.settings.copy(durationMs = 30_000)))
-            session.writeLyrics("မိုးတွေ ရွာနေတယ်\nမင်းကို သတိရနေတယ်")
-            runBlocking { StoryboardService(session, StoryboardGenerator(FakeTextProvider())).generateAll() }
-            onNode(hasText("Storyboard") and isSelectable()).performClick()
-            save(dir, "storyboard")
+            screens(dir, "")
         }
     }
 
@@ -112,27 +99,20 @@ class WindowsUiCheckTest {
             dashboard.createMusicVideo(home, "မိုးရေစက် (Rain drops)")
             koin.get<CurrentProject>().set(null)
             setContent { CompositionLocalProvider(LocalDensity provides Density(2f)) { TestApp() } }
-            save(dir, "phone-dashboard")
-            // Since P9-9a the create card opens from the Projects header's "+" once projects exist.
-            onNodeWithTag("projects-new").performClick()
-            onNodeWithText("New Music Video").performClick()
-            save(dir, "phone-new-project")
-            onNode(hasText("More") and isSelectable()).performClick()
-            save(dir, "phone-more")
-            onNodeWithText("Settings").performClick()
-            save(dir, "phone-settings")
-            dashboard.open(home + "/" + projectFolderName("မိုးရေစက် (Rain drops)"))
-            val session = koin.get<ProjectSession>()
-            val open = session.open!!.project
-            session.save(open.copy(settings = open.settings.copy(durationMs = 30_000)))
-            session.writeLyrics("မိုးတွေ ရွာနေတယ်\nမင်းကို သတိရနေတယ်")
-            onNode(hasText("More") and isSelectable()).performClick()
-            onNodeWithText("Input").performClick()
-            save(dir, "phone-input")
-            runBlocking { StoryboardService(session, StoryboardGenerator(FakeTextProvider())).generateAll() }
-            onNode(hasText("Storyboard") and isSelectable()).performClick()
-            save(dir, "phone-storyboard")
+            screens(dir, "phone-")
         }
+    }
+
+    /** Studio v2 (F1, D-194: the only shell): Home → Projects → Library → Jobs → Settings → a project's first screen. */
+    private fun ComposeUiTest.screens(dir: File, prefix: String) {
+        save(dir, "${prefix}home")
+        listOf(StudioV2Dest.PROJECTS, StudioV2Dest.LIBRARY, StudioV2Dest.JOBS).forEach { dest ->
+            onNodeWithContentDescription(dest.label).performClick()
+            save(dir, prefix + dest.name.lowercase())
+        }
+        onNodeWithContentDescription(StudioV2Dest.HOME.label).performClick()
+        onNodeWithTag("home-settings").performClick()
+        save(dir, "${prefix}settings")
     }
 
     private fun ComposeUiTest.save(dir: File, name: String) {

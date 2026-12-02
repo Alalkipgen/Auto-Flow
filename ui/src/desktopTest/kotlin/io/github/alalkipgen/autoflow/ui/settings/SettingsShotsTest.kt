@@ -74,7 +74,6 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
         private const val WIDTH = 360
         /** The sample's pages are at least 780 dp tall (1560 px at @2x). */
         private const val HEIGHT = 780
-        private val FLAGS = mapOf("studioV2" to true)
         private val TIMINGS = listOf(
             AiTimingStage.QUEUE to listOf(101L), AiTimingStage.PACER to List(5) { 10_166L + if (it == 0) 4 else 0 },
             AiTimingStage.UPLOAD to List(5) { 9L }, AiTimingStage.FIRST_BYTE to List(5) { 3_173L },
@@ -112,7 +111,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
             update {
                 it.copy(uiLanguage = language.code, useFakeProviders = false, defaultRatio = Ratio.R9_16, defaultClipMs = 8_000,
                     fontPaths = if (fonts) listOf("/storage/emulated/0/Download/Fonts/Myanmar Sagar.ttf") else emptyList(),
-                    featureOverrides = FLAGS, ffmpegPath = if (desktop) "C:\\ffmpeg\\bin\\ffmpeg.exe" else null)
+                    ffmpegPath = if (desktop) "C:\\ffmpeg\\bin\\ffmpeg.exe" else null)
             }
         }
         private val keys = secrets ?: MemorySecureStorage().apply {

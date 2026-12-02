@@ -92,20 +92,14 @@ class AppShellSmokeTest {
     fun tearDown() { stopKoin(); kotlinx.coroutines.Dispatchers.resetMain() }
 
     @Test
-    fun previewFeatureChangeFromAnotherSettingsStoreModelUpdatesTheRealShellGate() = runComposeUiTest {
-        val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule) }.koin
+    fun theAppIsTheStudioShellWithNoFlag() = runComposeUiTest {
+        startKoin { modules(fakePlatformModule(), uiModule, aiModule) }
         setContent { TestApp() }
-        val home = io.github.alalkipgen.autoflow.ui.shell.StudioV2Dest.HOME.label
-        onNodeWithContentDescription(home).assertDoesNotExist()
-        // Self-test owns another SettingsModel; App must observe the shared SettingsStore, not a stale snapshot.
-        koin.get<io.github.alalkipgen.autoflow.ui.settings.SettingsModel>().setFeature("studioV2", true)
-        waitForIdle()
+        // F1 (D-194): no `studioV2` flag and no classic shell — Home is selected from the first frame.
         // Wide layouts intentionally show an icon-only rail. Assert the actual selected,
         // accessible destination, not a coincidentally matching Home-screen heading.
-        onNodeWithContentDescription(home).assertIsSelected().assertIsDisplayed()
-        koin.get<io.github.alalkipgen.autoflow.ui.settings.SettingsModel>().setFeature("studioV2", false)
-        waitForIdle()
-        onNode(hasText("Dashboard") and isSelectable()).assertIsSelected().assertIsDisplayed()
+        onNodeWithContentDescription(io.github.alalkipgen.autoflow.ui.shell.StudioV2Dest.HOME.label).assertIsSelected().assertIsDisplayed()
+        onNode(hasText("Dashboard") and isSelectable()).assertDoesNotExist()
     }
 
     @Test
@@ -120,62 +114,12 @@ class AppShellSmokeTest {
     fun wiredAppStartsInFakeModeAndFollowsTheSetting() = runComposeUiTest {
         val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule) }.koin
         setContent { TestApp() }
-        onNodeWithText("AI ● Fake (offline) · Flow ● Manual").assertExists()
+        onNodeWithTag("home-ai-warning").assertExists()
+        onNodeWithText(UiText.AI_FAKE.en).assertExists()
         koin.get<SettingsStore>().update { it.copy(useFakeProviders = false) }
         waitForIdle()
-        onNodeWithText("Gemini API ● No key · Flow ● Manual").assertExists()
-    }
-
-    @Test
-    fun sidebarSelectsAScreen() = runComposeUiTest {
-        startKoin { modules(fakePlatformModule(), uiModule, aiModule) }
-        setContent { TestApp() }
-        fun sidebar(name: String) = onNode(hasText(name) and isSelectable())
-        sidebar("Dashboard").assertIsSelected()
-        sidebar("Settings").assertIsDisplayed().performMouseInput { click() }
-        waitForIdle()
-        sidebar("Settings").assertIsSelected()
-        sidebar("Dashboard").assertIsNotSelected()
-        onAllNodesWithText("Settings").assertCountEquals(2)
-        onNodeWithTag("settings-row-gemini").performScrollTo().assertIsDisplayed().performMouseInput { click() }
-        onNodeWithText(UiText.USE_FAKE_AI.en).assertIsDisplayed()
-        // Without a project the pipeline screens are locked; clicking one names what to do instead of opening it.
-        sidebar("Input").performClick()
-        waitForIdle()
-        sidebar("Settings").assertIsSelected()
-        onNodeWithText(ShellModel.NO_PROJECT_LOCK).assertExists()
-    }
-
-    @Test
-    fun locksFollowTheProjectAndTheStepperShowsProgress() = runComposeUiTest {
-        val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule) }.koin
-        val store = koin.get<ProjectStore>()
-        val session = koin.get<ProjectSession>()
-        val dir = "/p/Rain.autoflow"
-        val p = (store.create(dir, "Rain", Mode.MUSIC_VIDEO, ProjectSettings(durationMs = 30_000, clipMs = 8_000)) as CoreResult.Ok).value
-        koin.get<CurrentProject>().set(OpenProject(dir, p))
-        setContent { TestApp() }
-        fun sidebar(name: String) = onNode(hasText(name) and isSelectable())
-        sidebar("Shots").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "locked"))
-        sidebar("Shots").performClick()
-        waitForIdle()
-        sidebar("Dashboard").assertIsSelected()
-        onNodeWithText(ShellModel.lockText(Blocker.NO_SPEC)).assertExists()
-        onNodeWithText("Prompts").assertDoesNotExist()
-
-        sidebar("Input").performClick()
-        waitForIdle()
-        onNodeWithText("Prompts").assertExists()
-        onNodeWithText("Flow Video").assertExists()
-
-        session.writeLyrics("မိုးတွေရွာနေတယ်")
-        runBlocking { StoryboardService(session, StoryboardGenerator(FakeTextProvider())).generateAll() }
-        waitForIdle()
-        onAllNodesWithText("✓").assertCountEquals(1)
-        sidebar("Shots").performClick()
-        waitForIdle()
-        sidebar("Shots").assertIsSelected()
-        sidebar("References").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "locked"))
+        onNodeWithText(UiText.AI_FAKE.en).assertDoesNotExist()
+        onNodeWithText(UiText.AI_NO_KEY.en).assertExists()
     }
 
     @Test

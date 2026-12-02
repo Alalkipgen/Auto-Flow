@@ -101,7 +101,6 @@ class HomeContinueRoutingTest {
         var firstClosed = false
         val route = if (mode == Mode.MOVIE_RECAP) HomeStep.STORY else HomeStep.SHOT_LIST
         try {
-            first.koin.get<SettingsStore>().update { it.copy(featureOverrides = mapOf("studioV2" to true)) }
             val settings = fs.read(appDirs.settings)
             setContent { active?.let { app -> key(app) { KoinIsolatedContext(app) { App() } } } }
             fun continueProject() {

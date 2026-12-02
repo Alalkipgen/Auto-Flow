@@ -12,14 +12,12 @@ import kotlinx.serialization.json.Json
 @SerialName("FeatureFlags")
 data class FeatureFlags(
     val schemaVersion: Int = SCHEMA_VERSION,
-    val studioV2: Boolean = false,
     val labs: Labs = Labs(),
     /** P11-8a: the v2 prompt rule pack (opt-in until the owner's blind reading, P11-8b). */
     val prompts: Prompts = Prompts(),
 ) {
-    /** Every flag by its override key: `studioV2`, `labs.speakerDub`, … */
+    /** Every flag by its override key: `labs.speakerDub`, `prompts.v2`, … */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
-        STUDIO_V2 to studioV2,
         LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
         LABS_MANUAL_AI to labs.manualAi,
@@ -34,7 +32,6 @@ data class FeatureFlags(
         if (overrides.isEmpty()) return this
         fun v(key: String, current: Boolean) = overrides[key] ?: current
         return copy(
-            studioV2 = v(STUDIO_V2, studioV2),
             labs = Labs(
                 speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
@@ -49,7 +46,6 @@ data class FeatureFlags(
 
     companion object {
         const val SCHEMA_VERSION = 1
-        const val STUDIO_V2 = "studioV2"
         const val LABS_SPEAKER_DUB = "labs.speakerDub"
         const val LABS_WATCH_MODE = "labs.watchMode"
         const val LABS_MANUAL_AI = "labs.manualAi"

@@ -50,7 +50,7 @@ class SettingsLayoutTest(val width: Int, val font: Float, val language: UiLangua
         val secrets = MemorySecureStorage(); val provider = ProviderStatusModel(settings, secrets)
         val model = SettingsModel(settings, secrets, provider, UsageCounter(fs, "/app/usage.json"),
             loadModelConfig(fs, null) { TEST_MODELS_JSON }, FakeTools(ffmpeg = "ffmpeg", bundled = width < 600),
-            FakePicker(), { PlatformResult.Ok(Unit) }, { error("No provider call while browsing") }, bundledFeatures = """{"schemaVersion":1,"studioV2":true}""")
+            FakePicker(), { PlatformResult.Ok(Unit) }, { error("No provider call while browsing") }, bundledFeatures = """{"schemaVersion":1}""")
         var selfTests = 0; var back = 0; var libraryShown by mutableStateOf(false)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val projectFs = JvmFs(); val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }
