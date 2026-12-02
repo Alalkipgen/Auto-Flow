@@ -1,0 +1,74 @@
+package io.github.alalkipgen.autoflow.ai.config
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+/** M-1 (D-194 §5): a downloaded models.json is used only when it is small, valid, keyless and links to known hosts. */
+class RemoteModelConfigTest {
+    private val repo = File("../config/models.json").readText()
+
+    private fun problem(text: String) = RemoteModelConfig.problem(text)
+
+    @Test
+    fun theShippedFilePasses() {
+        assertNull(problem(repo))
+    }
+
+    @Test
+    fun unknownHostsAndInsecureLinksAreRefused() {
+        assertTrue(problem(repo.replace("https://ai.chatboxai.app/v1", "https://evil.example.com/v1"))!!.contains("unknown host (evil.example.com)"))
+        assertTrue(problem(repo.replace("wss://speech.platform.bing.com", "wss://speech.platform.bing.com.evil.io"))!!.contains("unknown host"))
+        assertTrue(problem(repo.replace("https://labs.google", "http://labs.google"))!!.contains("insecure"))
+        assertTrue(problem(repo.replace("wss://speech", "ws://speech"))!!.contains("insecure"))
+    }
+
+    @Test
+    fun aFileWithAKeyIsRefused() {
+        assertTrue(problem(repo.replaceFirst("\"text\":", "\"apiKey\": \"x\", \"text\":"))!!.contains("key field (apiKey)"))
+        assertTrue(problem(repo.replaceFirst("\"text\":", "\"chatbox_license_key\": \"x\", \"text\":"))!!.contains("key field"))
+        assertTrue(problem(repo.replace("gemini-3.5-flash-lite", "AIzaSyA12345678901234567890123456789012"))!!.contains("holds a key"))
+    }
+
+    @Test
+    fun brokenOrEmptyFilesAreRefused() {
+        assertEquals("not JSON", problem("{"))
+        assertEquals("not a JSON object", problem("[]"))
+        assertEquals("no text models", problem("""{"tts": {"candidates": [{"id": "t", "langs": ["my"]}]}}"""))
+        assertEquals("no voice models", problem("""{"text": {"candidates": ["a"]}}"""))
+        assertTrue(problem(repo + " ".repeat(RemoteModelConfig.MAX_BYTES))!!.startsWith("larger than"))
+    }
+
+    @Test
+    fun webGetSendsNoHeaderOfOursAndStopsAtTheCap() = runTest {
+        val seen = mutableListOf<Set<String>>()
+        var body = "{\"ok\":1}"
+        var status = HttpStatusCode.OK
+        val http = HttpClient(MockEngine) {
+            engine {
+                addHandler { request ->
+                    seen += request.headers.names().map { it.lowercase() }.toSet()
+                    respond(body, status)
+                }
+            }
+        }
+        val web = KtorWebGet(lazy { http })
+        assertEquals("{\"ok\":1}", web.text(RemoteModelConfig.URL, 100))
+        assertTrue(seen.single().none { it == HttpHeaders.Authorization.lowercase() || it.contains("key") || it == "cookie" }, "${seen.single()}")
+        body = "x".repeat(101)
+        assertNull(web.text(RemoteModelConfig.URL, 100), "past the cap")
+        status = HttpStatusCode.NotFound
+        body = "{}"
+        assertNull(web.text(RemoteModelConfig.URL, 100))
+        val failing = KtorWebGet(lazy { HttpClient(MockEngine) { engine { addHandler { error("offline") } } } })
+        assertNull(failing.text(RemoteModelConfig.URL, 100))
+    }
+}
