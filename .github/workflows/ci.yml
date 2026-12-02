@@ -285,7 +285,7 @@ jobs:
           echo "::notice title=N-11a::arnndn is in the Android ffmpeg build"
       - name: "ffmpeg for Android has the elder voice filters (N-18a; a static check)"
         run: |
-          for f in asetrate atempo highpass equalizer lowpass vibrato; do
+          for f in asetrate atempo highpass volume equalizer lowpass adelay vibrato atrim asetpts alimiter; do
             grep -qa "$f" build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=N-18a::the Android ffmpeg build has no $f filter"; exit 1; }
           done
           echo "::notice title=N-18a::the elder voice filters are in the Android ffmpeg build"

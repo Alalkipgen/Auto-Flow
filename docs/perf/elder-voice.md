@@ -9,9 +9,13 @@ Bench quality checks, **not by ear** (D-136). Decision: D-188.
 Android, Windows and Linux; CI checks every filter on Linux (`VoiceStyleTest` in `check`), Windows (its own step) and
 in the Android build (`libffmpeg.so`)):
 
-`aresample=48000,asetrate=<48000 × pitch>,aresample=48000,atempo=<tempo ÷ pitch>,highpass=f=90,equalizer=f=200:t=q:w=1:g=<warmth>,lowpass=f=<Hz>[,vibrato=f=5:d=0.06]`
+`aresample=48000,asetrate=<48000 × pitch>,aresample=48000,atempo=<tempo ÷ pitch>,highpass=f=90,volume=-<warmth ÷ 2>dB,equalizer=f=200:t=q:w=1:g=<warmth>,lowpass=f=<Hz>[,adelay=10:all=1,vibrato=f=5:d=0.06,atrim=start_sample=480,asetpts=PTS-STARTPTS],alimiter=limit=0.7943:level=0:latency=1`
 
 `asetrate` lowers the pitch and lengthens the sound by the same ratio; `atempo` then sets the length to 1 ÷ tempo.
+Since Run 2 (Q-66 (b), D-193) half the warmth is taken off the whole take before the boost and a look-ahead limiter
+holds the peaks at −2 dBFS (`level=0`: no gain back up; `latency=1`: its delay taken back). Run 1 used the D-188 chain
+without `volume` and `alimiter`. The tremor gets 10 ms of silence before `vibrato`, cut off after it (§ The tremor's
+lead); Run 2 ran before that was added.
 
 | Preset | pitch | tempo | highs from | warmth | tremor |
 |---|---|---|---|---|---|
@@ -80,3 +84,60 @@ What the numbers point to (an observation, not a new rule): Kore's new findings 
 near the peak limit (sentence 5 has `PEAK` plain), and the warmth boost (+2 / +3 dB at 200 Hz) pushes them over; the
 Edge voices are quieter and got none. A gain trim before the warmth (or ffmpeg's `alimiter` at the end) is the obvious
 change — but it needs a second live run, which only the owner can allow (one run per spike).
+
+## Run 2 (Q-66 (b)) — the chain fixed, the same criteria
+
+The owner chose Q-66 (b) (D-192): one more live run with the chain fixed, judged by the criteria above, **unchanged**.
+The fix (D-193) answers what Run 1 showed — the new findings were peaks on Kore, whose plain takes sit near full scale:
+
+- `volume=-<warmth ÷ 2>dB` before the warmth: the boost adds about half its gain to a voice's loudness, so the styled
+  take keeps the plain take's loudness (Run 1's one `LOUDER` take was the strong preset on Nilar, +2.0 LU);
+- `alimiter` last, ceiling −2 dBFS (1 dB under AudioCheck's −1 dBTP true-peak limit): the resampling, `atempo` and the
+  warmth raise the peaks, not the warmth alone: with the warmth left out, the D-188 chain still raised the true peak of
+  Kore's Run 1 takes 1, 2, 3 and 5 by 0.5–0.9 dB (take 5 from −0.8 to 0.0 dBTP, one clipped run; take 4 fell by
+  0.5 dB). Quieter takes never reach the ceiling, so the limiter leaves the Edge voices as they are.
+
+Nothing else changes: the presets (pitch, tempo, highs, warmth, tremor), the bench (`ElderVoiceLiveTest`, the same five
+sentences, new TTS takes, one read-back request per voice and style), the criteria and the decision rule.
+
+**A check offline, not a result.** Run 1's own plain takes (its artifact) through both chains with the local ffmpeg
+7.0.2 — loudness change against the plain take, true peak (loudnorm), runs of clipped samples; no request:
+
+| Take | plain LUFS / dBTP | light, D-188 | light, fixed | strong, D-188 | strong, fixed |
+|---|---|---|---|---|---|
+| Kore 1 | −16.0 / −1.8 | +0.3 LU, −1.0, 0 | −0.7 LU, −2.0, 0 | +0.6 LU, −0.8, 0 | −0.9 LU, −2.3, 0 |
+| Kore 2 | −15.5 / −1.1 | +0.5 LU, 0.0, 0 | −0.6 LU, −2.0, 0 | +1.2 LU, 0.0, 3 | −0.4 LU, −2.0, 0 |
+| Kore 3 | −16.1 / −1.6 | +0.8 LU, −0.8, 0 | −0.2 LU, −2.0, 0 | +1.3 LU, −0.6, 0 | −0.2 LU, −2.1, 0 |
+| Kore 4 | −15.5 / −1.9 | +0.9 LU, −1.0, 0 | −0.1 LU, −2.0, 0 | +1.4 LU, −0.3, 0 | −0.1 LU, −2.0, 0 |
+| Kore 5 | −14.3 / −0.8 | +0.6 LU, 0.0, 1 | −0.4 LU, −2.0, 0 | +1.2 LU, 0.0, 2 | −0.4 LU, −2.0, 0 |
+| Thiha 1–5 | −25.3…−23.3 / −9.2…−6.3 | +0.5…+1.1 LU | −0.5…+0.1 LU | +1.1…+1.7 LU | −0.4…+0.2 LU |
+| Nilar 1–5 | −23.0…−20.0 / −9.6…−4.6 | +1.0…+1.4 LU | −0.0…+0.4 LU | +1.4…+2.0 LU | −0.1…+0.5 LU |
+
+With the fix no take is above −2.0 dBTP or clips, and every take is within 1 LU of its plain take; the Edge voices'
+peaks stay 2.5–7.9 dB under the ceiling (−9.9 to −4.5 dBTP), so the limiter leaves them alone and only the trim
+changes them. What this cannot show: the read-back CER. Kore
+failed criterion 2 mostly on sentence 1 (plain 0.111 → light 0.333), a take with no clipping and the peak at −1.0 dBTP,
+so the CER may fail again; only the live run decides, with new takes.
+
+### The tremor's lead (after Run 2; Windows CI, D-193)
+
+On `windows-latest` (ffmpeg 7.0.2, gyan.dev build) `VoiceStyleTest` failed: `elder-strong` gave the near-full-scale
+tone a −0.19 dBTP peak (`PEAK`), where the local Linux ffmpeg 7.0.2 gives −2.0. The cause is ffmpeg's `vibrato`
+(7.0.2; ffmpeg's master allocates it the same way): its 5 ms delay line is allocated but not zeroed, and read before
+it is written, so its first samples are whatever was in that memory. Measured on `windows-latest` (runs 46759990111
+and 46760753488; branch `work/phase-14-elder-fix-diag`, never merged):
+
+- run 46759990111, one run per stage: each stage's output up to and including `vibrato` had the same md5 as on local
+  Linux; the whole chain, run twice, gave two different outputs (+0.2 dBTP, then −2.0 dBTP with Linux's md5);
+- run 46760753488, 10 runs each — `vibrato` alone on 0.5 s of silence: 32 non-zero samples, the loudest at full
+  scale, in 10 of 10 runs; with 10 ms of silence before it and those 480 samples cut off after it: none, in 10 of 10;
+- the strong chain on the test tone: true peak above −1 dBTP in 6 of 10 runs (runs 2, 6, 7, 8, 9, 10: −0.2 to
+  +0.1 dBTP) without the lead, in 0 of 10 with it (all −2.0 dBTP, −12.3 LUFS, the same length).
+
+So the chain puts `adelay=10:all=1` before `vibrato` and `atrim=start_sample=480,asetpts=PTS-STARTPTS` after it.
+Run 2 (run 46755570043, on Linux) ran before this. Its 15 `elder-strong` takes are sample for sample what the local
+ffmpeg 7.0.2 (Linux) gives from its plain takes with the chain it ran; with the lead added, the same 15 takes keep their
+LUFS (0.00 LU change) and length (the same number of samples), and their true peak moves by 0.02 dB or less.
+
+**Then:** the results go below (a "Run 2 result" section). If a preset passes on every voice, the owner is asked before
+N-18b (`labs.elderVoice`) is built; if none does, N-18 stays a spike.
