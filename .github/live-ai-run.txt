@@ -1,0 +1,3 @@
+suite = voice-bench
+part = readback
+key = primary
