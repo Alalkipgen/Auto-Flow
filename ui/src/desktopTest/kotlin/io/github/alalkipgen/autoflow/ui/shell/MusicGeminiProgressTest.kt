@@ -62,7 +62,7 @@ class MusicGeminiProgressTest {
             single { StoryboardGenerator(staged) }
         }) }
         try {
-            graph.koin.get<SettingsStore>().update { it.copy(featureOverrides = mapOf("studioV2" to true), uiLanguage = language.code) }
+            graph.koin.get<SettingsStore>().update { it.copy(uiLanguage = language.code) }
             val jobs = graph.koin.get<StoryboardJobs>()
             val before = fs.read("$dir/project.json")
             val artifacts = fs.list("$dir/artifacts")
@@ -136,7 +136,6 @@ class MusicGeminiProgressTest {
             } }
         }) }
         try {
-            graph.koin.get<SettingsStore>().update { it.copy(featureOverrides = mapOf("studioV2" to true)) }
             setContent { KoinIsolatedContext(graph) { App() } }
             fun tap(text: String) = onNodeWithText(text).performScrollTo().assertIsDisplayed().performMouseInput { click() }
             tap("Music QA")

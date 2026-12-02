@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
-import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.Mode
@@ -67,9 +66,6 @@ class VoiceAudioRouteTest {
                 }, uiModule, aiModule)
             }
             try {
-                app.koin.get<SettingsStore>().update {
-                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true))
-                }
                 setContent { KoinIsolatedContext(app) { App() } }
                 tap("home-voice-tool")
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-task-text").fetchSemanticsNodes().isNotEmpty() }

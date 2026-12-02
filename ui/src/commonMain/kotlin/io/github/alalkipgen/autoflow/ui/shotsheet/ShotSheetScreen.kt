@@ -78,7 +78,7 @@ internal fun forSheet(text: String, language: UiLanguage = UiLanguage.ENGLISH): 
 
 /**
  * Music Video shot sheet (5B-12, D-40, DESIGN.md §7 "Music Video"): one sheet per shot instead of the Storyboard /
- * Shots / References / Flow Handoff tabs under `studioV2` — storyboard text (edit / approve / new take), prompt
+ * Shots / References / Flow Handoff tabs in Studio v2 — storyboard text (edit / approve / new take), prompt
  * (compile / approve), Ref A / B (copy image prompt, import, pick, approve), Flow handoff (open Flow, copy prompt,
  * pass, import video, credits) and the video versions with accept. Every action is the existing model action of
  * the classic screens (same gates, same saves into the open project); nothing here keeps its own copy of the shot.

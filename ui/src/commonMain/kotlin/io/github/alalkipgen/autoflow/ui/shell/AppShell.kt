@@ -146,24 +146,14 @@ val SidebarSections: List<Pair<String, List<String>>> = listOf(
 )
 
 /**
- * Window content wired to the Koin graph (see `uiModule`). Starts on the Dashboard. A window narrower than
- * [COMPACT_WIDTH] (a phone) gets [PhoneShell] with bottom tabs, a wider one [AppShell] with the sidebar
- * (DESIGN.md §2, §4). [backHandler] lets Android's Back button step back (see [backTarget]); the desktop has none.
+ * Window content wired to the Koin graph (see `uiModule`): the Studio v2 shell (Home · Projects · Library · Jobs,
+ * adaptive). [backHandler] lets Android's Back button step back (see [v2Back]); the desktop has none.
  */
 @Composable
 fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
     val model = koinInject<ProviderStatusModel>()
-    val status by model.status.collectAsState(model.current())
     val aiWarning by model.warning.collectAsState(model.currentWarning())
     val project by koinInject<CurrentProject>().state.collectAsState()
-    val shell = koinInject<ShellModel>()
-    val shellState by shell.state.collectAsState(shell.current())
-    val jobs = koinInject<StoryboardJobs>()
-    var screen by remember { mutableStateOf("Dashboard") }
-    // A share from another app (Android share sheet) lands in the Inbox: open it.
-    val shared = koinInject<io.github.alalkipgen.autoflow.ui.inbox.SharedInbox>()
-    val arrivals = shared.state.collectAsState().value.arrivals
-    LaunchedEffect(arrivals) { if (arrivals > 0) screen = "Inbox" }
     val koin = getKoin()
     val appInfo = remember(koin) { koin.getOrNull<AppInfo>() }
     val renderPackages = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel>() }
@@ -181,11 +171,9 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val lexiconSuggestions = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions>() }
     val manualDesk = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.manual.ManualDesk>() }
     val clipboard = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>() }
-    val currentProject = koinInject<CurrentProject>()
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
     val settings by settingsStore.state.collectAsState()
-    val displayShell = remember(shellState, settings.uiLanguage) { shell.current(UiLanguage.fromCode(settings.uiLanguage)) }
     val bundledFeatures = remember(koin) { koin.get<io.github.alalkipgen.autoflow.ui.settings.BundledConfig>().featuresJson() }
     val features = remember(settings.featureOverrides, bundledFeatures) {
         io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(bundledFeatures, settings.featureOverrides)
@@ -196,56 +184,6 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val uiFont = remember(fontPaths, builtInFonts) { UiFont.load(io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.withBuiltIns(fontPaths, builtInFonts)) { runCatching { fs.read(it) }.getOrNull() } ?: FontFamily.Default }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < COMPACT_WIDTH
-        // MORE is a phone tab; a window widened while on it shows the Dashboard.
-        val current = if (!compact && screen == MORE) "Dashboard" else screen
-        val back = if (compact) backTarget(current) else null
-        backHandler(back != null) { back?.let { screen = it } }
-        val top: @Composable () -> Unit = {
-            MusicGeminiJobCard(jobs, project, Modifier.fillMaxWidth().padding(screenPadding))
-            JobBanner(jobs)
-            if (current in ShellModel.SCREEN_STEPS && displayShell.steps.isNotEmpty()) Stepper(displayShell.steps, viewing = ShellModel.SCREEN_STEPS[current])
-        }
-        val content: @Composable () -> Unit = {
-            when (current) {
-                "Dashboard" -> DashboardScreen(koinInject(), onOpened = {
-                    val mode = currentProject.state.value?.project?.mode
-                    screen = when (mode) {
-                        io.github.alalkipgen.autoflow.core.model.Mode.MOVIE_RECAP -> RECAP_SCREEN
-                        io.github.alalkipgen.autoflow.core.model.Mode.MUSIC_VIDEO, null -> "Input"
-                        io.github.alalkipgen.autoflow.core.model.Mode.SUBTITLES -> SUBTITLES_SCREEN
-                        io.github.alalkipgen.autoflow.core.model.Mode.VOICE_AUDIO -> VOICE_SCREEN
-                        io.github.alalkipgen.autoflow.core.model.Mode.DUBBING -> DUBBING_SCREEN
-                    }
-                })
-                RECAP_SCREEN -> io.github.alalkipgen.autoflow.ui.recap.RecapScreen(koinInject(), onGoToExport = { screen = "Export" })
-                SUBTITLES_SCREEN -> io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesScreen(koinInject(), koinInject(), koinInject(), vlcDir = subtitlesVlcDir(), exporter = koinInject(), burner = koinInject(), transcribe = koinInject(), translate = koinInject())
-                VOICE_SCREEN -> io.github.alalkipgen.autoflow.ui.voice.VoiceAudioScreen(koinInject(), koinInject(), speak = koinInject(), export = koinInject(), clean = koinInject(), video = koinInject())
-                DUBBING_SCREEN -> io.github.alalkipgen.autoflow.ui.dubbing.DubbingScreen(koinInject(), koinInject(), koinInject(), koinInject(), onBack = { screen = "Dashboard" }, vlcDir = subtitlesVlcDir(), transcribe = koinInject(), translate = koinInject(), voice = koinInject(), shorten = koinInject(), export = koinInject())
-                "Input" -> InputScreen(koinInject(), koinInject(), onGenerated = { screen = "Storyboard" })
-                "Storyboard" -> StoryboardScreen(koinInject(), koinInject(), onGoToInput = { screen = "Input" })
-                "Shots" -> io.github.alalkipgen.autoflow.ui.shots.ShotsScreen(koinInject())
-                "References" -> {
-                    val fs = koinInject<io.github.alalkipgen.autoflow.core.io.FileSystem>()
-                    io.github.alalkipgen.autoflow.ui.references.ReferencesScreen(
-                        model = koinInject(),
-                        readBytes = { path -> try { fs.read(path) } catch (e: Exception) { null } },
-                    )
-                }
-                "Flow Handoff" -> {
-                    val fs = koinInject<io.github.alalkipgen.autoflow.core.io.FileSystem>()
-                    io.github.alalkipgen.autoflow.ui.handoff.FlowHandoffScreen(
-                        model = koinInject(),
-                        readBytes = { path -> try { fs.read(path) } catch (e: Exception) { null } },
-                    )
-                }
-                "Inbox" -> io.github.alalkipgen.autoflow.ui.inbox.InboxScreen(koinInject(), shared = koinInject())
-                "Export" -> io.github.alalkipgen.autoflow.ui.export.ExportScreen(koinInject())
-                "Settings" -> SettingsScreen(koinInject(), info = appInfo, backup = backup, runner = getKoin().getOrNull<AiJobRunner>(),
-                    backHandler = backHandler)
-                MORE -> MoreScreen(displayShell.locks, onSelect = { screen = it })
-                else -> ScreenPlaceholder(current)
-            }
-        }
         CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage provides io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(settings.uiLanguage), LocalCompact provides compact, LocalUiFontFamily provides uiFont,
             io.github.alalkipgen.autoflow.ui.pack.LocalRenderPackages provides renderPackages,
             io.github.alalkipgen.autoflow.ui.components.LocalMediaThumbnails provides mediaThumbnails,
@@ -263,22 +201,14 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory,
             io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips,
             io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions) {
-            if (features.studioV2) {
-                StudioV2App(
-                    aiWarning = aiWarning,
-                    projectName = project?.project?.name,
-                    windowWidthDp = maxWidth.value,
-                    appInfo = appInfo,
-                    backup = backup,
-                    backHandler = backHandler,
-                )
-            } else if (compact) {
-                PhoneShell(status, selected = current, onSelect = { screen = it }, projectName = project?.project?.name,
-                    locks = displayShell.locks, top = top, content = content)
-            } else {
-                AppShell(status, selected = current, onSelect = { screen = it }, projectName = project?.project?.name,
-                    locks = displayShell.locks, top = top, content = content)
-            }
+            StudioV2App(
+                aiWarning = aiWarning,
+                projectName = project?.project?.name,
+                windowWidthDp = maxWidth.value,
+                appInfo = appInfo,
+                backup = backup,
+                backHandler = backHandler,
+            )
             // N-14b (labs.manualAi, D-182): a text step waiting for a pasted answer opens the Manual AI dialog, on every screen.
             if (features.labs.manualAi && settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL) manualDesk?.let { desk ->
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiDialog(desk) { clipboard?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok }

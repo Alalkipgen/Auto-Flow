@@ -131,7 +131,6 @@ class StudioProjectsRoutingTest {
         runDesktopComposeUiTest(width = 412, height = 760) {
             val koin = startKoin { modules(fakePlatformModule(InMemoryFileSystem()), uiModule, aiModule) }.koin
             try {
-                koin.get<SettingsStore>().update { it.copy(featureOverrides = mapOf("studioV2" to true)) }
                 setContent { TestApp() }
                 onNodeWithContentDescription(UiText.PROJECTS.en).assertIsDisplayed().performMouseInput { click() }
                 onNodeWithTag("projects-heading").assertIsDisplayed()

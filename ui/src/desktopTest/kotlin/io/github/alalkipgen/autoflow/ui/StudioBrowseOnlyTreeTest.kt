@@ -70,7 +70,6 @@ class StudioBrowseOnlyTreeTest {
             assertEquals(4, music.shots.size)
             index.record(bPath, music)
             index.record(a.dir.invariantSeparatorsPath, a.project)
-            graph.koin.get<SettingsStore>().update { it.copy(featureOverrides = mapOf("studioV2" to true)) }
 
             val beforeA = tree(a.dir)
             val beforeB = tree(b)

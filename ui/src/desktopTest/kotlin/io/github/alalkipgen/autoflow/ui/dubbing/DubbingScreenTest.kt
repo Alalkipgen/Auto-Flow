@@ -8,7 +8,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
 import io.github.alalkipgen.autoflow.core.CoreResult
-import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
@@ -88,9 +87,6 @@ class DubbingScreenTest {
                 }, uiModule, aiModule)
             }
             try {
-                app.koin.get<SettingsStore>().update {
-                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true))
-                }
                 setContent { KoinIsolatedContext(app) { App() } }
                 onNodeWithTag("home-dubbing").performScrollTo().assertIsEnabled().performMouseInput { click() }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-notice").fetchSemanticsNodes().isNotEmpty() }

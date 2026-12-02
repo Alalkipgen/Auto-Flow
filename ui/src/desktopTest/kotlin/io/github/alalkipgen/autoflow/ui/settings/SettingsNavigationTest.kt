@@ -38,7 +38,7 @@ class SettingsNavigationTest {
         settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
         loadModelConfig(fs, null) { json }, FakeTools(ffmpeg = "C:/ffmpeg/bin/ffmpeg.exe"), FakePicker(), { PlatformResult.Ok(Unit) },
         { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
-        bundledFeatures = """{"schemaVersion":1,"studioV2":true,"quickRecap":false}""",
+        bundledFeatures = """{"schemaVersion":1,"labs":{"watchMode":true}}""",
         testChatboxCall = { AiResult.Ok(Unit, Usage(model = "gemini-2.5-flash", latencyMs = 1)) },
     )
 
@@ -69,7 +69,7 @@ class SettingsNavigationTest {
         assertTrue(tops[1] > labels[1] && tops[4] < labels[2] && tops[5] > labels[2] && tops[8] > labels[3])
         onNodeWithTag("settings-row-language").assert(hasText("English"))
         val flags = m.state.value.features.asMap()
-        assertTrue(flags.getValue("studioV2"))
+        assertTrue(flags.getValue("labs.watchMode"))
         onNodeWithTag("settings-row-labs").assert(hasText("${flags.values.count { it }} of ${flags.size} on"))
         onNodeWithTag("settings-row-backup").assertDoesNotExist()
         onNodeWithTag("subscreen-back").assertDoesNotExist()

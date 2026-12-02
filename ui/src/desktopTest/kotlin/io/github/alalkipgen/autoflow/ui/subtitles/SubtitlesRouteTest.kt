@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
-import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.platform.AppDirs
@@ -74,9 +73,6 @@ class SubtitlesRouteTest {
                 }, uiModule, aiModule)
             }
             try {
-                app.koin.get<SettingsStore>().update {
-                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true))
-                }
                 setContent { KoinIsolatedContext(app) { App() } }
                 onNodeWithTag("home-subtitles-tool").performScrollTo().assertIsEnabled().performMouseInput { click() }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-notice").fetchSemanticsNodes().isNotEmpty() }
