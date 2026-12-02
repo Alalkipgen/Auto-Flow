@@ -22,19 +22,13 @@ data class FeatureFlags(
     /** P11-8a: the v2 prompt rule pack (opt-in until the owner's blind reading, P11-8b). */
     val prompts: Prompts = Prompts(),
 ) {
-    /** Every flag by its override key: `studioV2`, `quickRecap`, `labs.voiceClone`, … */
+    /** Every flag by its override key: `studioV2`, `quickRecap`, `labs.dubbing`, … */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
         STUDIO_V2 to studioV2,
         QUICK_RECAP to quickRecap,
         TOOLS_SUBTITLES to tools.subtitles,
         TOOLS_VOICE_AUDIO to tools.voiceAudio,
-        "labs.voiceClone" to labs.voiceClone,
         "labs.dubbing" to labs.dubbing,
-        "labs.vocalSeparation" to labs.vocalSeparation,
-        "labs.smartReframe" to labs.smartReframe,
-        "labs.autoCaptionPlacement" to labs.autoCaptionPlacement,
-        "labs.wordKaraoke" to labs.wordKaraoke,
-        "labs.wholeMovieTranscribe" to labs.wholeMovieTranscribe,
         "labs.edgeVoices" to labs.edgeVoices,
         LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
@@ -62,13 +56,7 @@ data class FeatureFlags(
             quickRecap = v(QUICK_RECAP, quickRecap),
             tools = Tools(subtitles = v(TOOLS_SUBTITLES, tools.subtitles), voiceAudio = v(TOOLS_VOICE_AUDIO, tools.voiceAudio)),
             labs = Labs(
-                voiceClone = v("labs.voiceClone", labs.voiceClone),
                 dubbing = v("labs.dubbing", labs.dubbing),
-                vocalSeparation = v("labs.vocalSeparation", labs.vocalSeparation),
-                smartReframe = v("labs.smartReframe", labs.smartReframe),
-                autoCaptionPlacement = v("labs.autoCaptionPlacement", labs.autoCaptionPlacement),
-                wordKaraoke = v("labs.wordKaraoke", labs.wordKaraoke),
-                wholeMovieTranscribe = v("labs.wholeMovieTranscribe", labs.wholeMovieTranscribe),
                 edgeVoices = v("labs.edgeVoices", labs.edgeVoices),
                 speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
@@ -136,13 +124,7 @@ data class Tools(
 @Serializable
 @SerialName("Labs")
 data class Labs(
-    val voiceClone: Boolean = false,
     val dubbing: Boolean = false,
-    val vocalSeparation: Boolean = false,
-    val smartReframe: Boolean = false,
-    val autoCaptionPlacement: Boolean = false,
-    val wordKaraoke: Boolean = false,
-    val wholeMovieTranscribe: Boolean = false,
     val edgeVoices: Boolean = false,
     /**
      * Phase 12 (next-level §8): speaker-aware Dubbing — who says each line, a voice per speaker. Off until the P12-0
