@@ -92,10 +92,13 @@ data class ToolsConfig(
 
     /**
      * Read-back (P11-3, next-level §6.5): clips per transcription request, and the syllable error rates above which a
-     * take is DIFF / BAD (Q-59: 10 % / 25 % until the Voice Bench calibrates them per voice).
+     * take is DIFF / BAD (Q-59: 10 % / 25 % until the Voice Bench calibrates them per voice). C-2 (D-196): "Read back
+     * all" picks the takes to send ([io.github.alalkipgen.autoflow.core.quality.ReadBackPick]) — a line of at least
+     * [longSyllables] is long, and [samplePercent] % of the other voices' plain takes are read too.
      */
     @Serializable
-    data class ReadBack(val clipsPerRequest: Int = 10, val diffCer: Double = 0.10, val badCer: Double = 0.25)
+    data class ReadBack(val clipsPerRequest: Int = 10, val diffCer: Double = 0.10, val badCer: Double = 0.25,
+        val longSyllables: Int = 30, val samplePercent: Int = 5)
 
     /**
      * Pause finding (P11-9, next-level §7, D-156). [mode] `fixed` (shipped) = each tool's own threshold, as before;

@@ -49,7 +49,9 @@ internal fun ReadBackSection(projectDir: String, clip: ReadBacks.Clip, tag: Stri
 
 /**
  * "✨ Read back all" on a Voice step (P11-3b): the approval card lists the cost range of every take not read back yet;
- * afterwards the step shows how many differ from their text (each take's dialog has the diff).
+ * afterwards the step shows how many differ from their text (each take's dialog has the diff). C-2 (D-196): when only
+ * some takes are worth a request ([ReadBacks.smart]: every Gemini voice take, lines with numbers, names or long text and
+ * a small sample), the card says so and **Read back n** sends those; **All m takes** still sends every one.
  */
 @Composable
 internal fun ReadBackAll(projectDir: String?, clips: List<ReadBacks.Clip>, tag: String) {
@@ -60,6 +62,7 @@ internal fun ReadBackAll(projectDir: String?, clips: List<ReadBacks.Clip>, tag: 
     val run by rb.run.collectAsState()
     var asking by remember(projectDir) { mutableStateOf(false) }
     val pending = remember(heard, projectDir, clips) { rb.pending(projectDir, clips) }
+    val smart = remember(heard, projectDir, clips) { rb.smart(projectDir, clips).takeIf { it.isNotEmpty() && it.size < pending.size } }
     val differ = remember(heard, projectDir, clips) { clips.count { c -> rb.result(projectDir, c)?.let { it.finding != ReadBackFinding.SAME } == true } }
     val mine = run?.takeIf { it.projectDir == projectDir }
     if (pending.isEmpty() && differ == 0 && mine == null) return
@@ -73,21 +76,30 @@ internal fun ReadBackAll(projectDir: String?, clips: List<ReadBacks.Clip>, tag: 
     if (!asking) return
     GlassDialog({ asking = false }, AfIcons.Fill.Ear, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.READ_BACK_ALL)), Modifier.testTag("$tag-dialog"),
         footer = {
-            GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
+            val cancel = GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel")
+            if (smart == null) GlassDialogButtons(cancel,
                 GlassDialogAction(tr(UiText.READ_BACK), { rb.start(projectDir, clips); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
+            else GlassDialogButtons(cancel,
+                GlassDialogAction(tr(UiText.READ_BACK_SMART, "n" to smart.size), { rb.start(projectDir, smart); asking = false }, ButtonKind.Primary, tag = "$tag-go"),
+                GlassDialogAction(tr(UiText.READ_BACK_EVERY, "m" to pending.size), { rb.start(projectDir, clips); asking = false }, tag = "$tag-every"))
         }) {
-        CostLine(rb, projectDir, clips, tag)
+        if (smart != null) {
+            GlassFact(AfIcons.Regular.Ear, tr(UiText.READ_BACK_PICK, "n" to smart.size, "m" to pending.size, "long" to rb.config.longSyllables,
+                "p" to rb.config.samplePercent), textModifier = Modifier.testTag("$tag-pick"))
+            CostLine(rb, projectDir, smart, "$tag-smart")
+        }
+        CostLine(rb, projectDir, clips, tag, smart?.let { tr(UiText.READ_BACK_EVERY, "m" to pending.size) })
         InfoLine(tag)
     }
 }
 
 @Composable
-private fun CostLine(rb: ReadBacks, projectDir: String, clips: List<ReadBacks.Clip>, tag: String) {
+private fun CostLine(rb: ReadBacks, projectDir: String, clips: List<ReadBacks.Clip>, tag: String, label: String? = null) {
     var estimate by remember(projectDir, clips) { mutableStateOf<CostEstimate?>(null) }
     LaunchedEffect(rb, projectDir, clips) { estimate = rb.estimate(projectDir, clips) }
     val e = estimate
-    GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens), "n" to e.requests),
-        textModifier = Modifier.testTag("$tag-cost"))
+    val cost = if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens), "n" to e.requests)
+    GlassFact(AfIcons.Regular.Coins, if (label == null) cost else "$label · $cost", textModifier = Modifier.testTag("$tag-cost"))
 }
 
 @Composable

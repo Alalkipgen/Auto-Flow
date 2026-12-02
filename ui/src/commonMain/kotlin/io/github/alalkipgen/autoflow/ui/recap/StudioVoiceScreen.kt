@@ -97,12 +97,18 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
             tr(UiText.V3_VOICED_COUNT, "n" to rows.count { it.voiced }))
         WrapRow { labels.forEachIndexed { i, label -> RecapChip(label, i == filter, { filter = i }) } }
         // P11-3b: "Read back all" offers every selected take that still matches its block's text.
-        val readClips = remember(state, rows) {
+        val readBackConfig = io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks.current?.config
+        val readClips = remember(state, rows, readBackConfig) {
             rows.mapNotNull { row ->
                 val take = recap.takeFor(row.block.id) ?: return@mapNotNull null
                 val file = state.takeFiles[row.index]?.takeIf { row.voiced } ?: return@mapNotNull null
                 SpokenText.of(row.block, state.lexicon).takeIf { it.isNotBlank() && !SpokenText.isStale(take, row.block, state.lexicon) }
-                    ?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(take.audio.value, file, it) }
+                    ?.let { spoken ->
+                        // C-2 (D-196): why "Read back all" sends this take first.
+                        val why = readBackConfig?.let { c -> io.github.alalkipgen.autoflow.core.quality.ReadBackPick.why(
+                            row.block.speakMy?.takeIf { w -> w.isNotBlank() } ?: row.block.textMy, spoken, take.provider == "gemini", state.lexicon, c) }
+                        io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(take.audio.value, file, spoken, why)
+                    }
             }
         }
         io.github.alalkipgen.autoflow.ui.quality.NumbersAsWordsRow("voice-numbers")

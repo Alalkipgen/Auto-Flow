@@ -52,6 +52,20 @@ class ReadBacksTest {
         assertEquals(1, fake.calls)
     }
 
+    /** C-2 (D-196): the risky takes and a sample of the rest, chosen from every take so the sample stays as takes are read. */
+    @Test fun smartPicksTheRiskyTakesAndASampleThatStays() = runTest {
+        val rb = readBacks()
+        val plain = (1..30).map { ReadBacks.Clip("au_p$it", "/P/artifacts/a.wav", "ဟုတ်ကဲ့") }
+        val risky = ReadBacks.Clip("au_n", "/P/artifacts/b.wav", "၃ ယောက်", io.github.alalkipgen.autoflow.core.quality.ReadBackPick.Why.NUMBER)
+        val all = plain + risky
+        val smart = rb.smart("/P", all)
+        assertEquals(1 + 2, smart.size, "the number line and 30 × 5 % = 1.5 → 2 plain takes")
+        assertTrue(risky in smart)
+        assertTrue(rb.start("/P", smart.take(2)))
+        assertEquals(smart.drop(2), rb.smart("/P", all), "what was read is not asked again; the same sample stays")
+        assertEquals(all.size - 2, rb.pending("/P", all).size, "All still offers every take not read")
+    }
+
     @Test fun aFailedRunKeepsNothingAndSaysWhy() {
         val failing = object : TranscribeProvider {
             override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> = error("unused")

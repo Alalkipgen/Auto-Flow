@@ -12,6 +12,7 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.quality.ReadBackCache
 import io.github.alalkipgen.autoflow.core.quality.ReadBackCompare
 import io.github.alalkipgen.autoflow.core.quality.ReadBackHeard
+import io.github.alalkipgen.autoflow.core.quality.ReadBackPick
 import io.github.alalkipgen.autoflow.core.quality.ReadBackResult
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +34,11 @@ class ReadBacks(
 ) {
     data class Key(val projectDir: String, val hash: String)
 
-    /** One take or dub line: its artifact hash, audio file and the text the voice was given (Lexicon applied). */
-    data class Clip(val hash: String, val file: String, val intended: String)
+    /**
+     * One take or dub line: its artifact hash, audio file and the text the voice was given (Lexicon applied); [why] =
+     * why "Read back all" sends it first ([ReadBackPick.why]; null = only when sampled).
+     */
+    data class Clip(val hash: String, val file: String, val intended: String, val why: ReadBackPick.Why? = null)
 
     /** The run of [projectDir]: [done] of [total] requests; when finished, how many clips were [read] / left [unread] and why. */
     data class Run(val projectDir: String, val total: Int, val done: Int = 0, val active: Boolean = true, val read: Int = 0,
@@ -65,6 +69,13 @@ class ReadBacks(
     /** The clips of [clips] that still need a request (not heard yet, file present). */
     fun pending(projectDir: String, clips: List<Clip>): List<Clip> =
         clips.distinctBy { it.hash }.filter { Key(projectDir, it.hash) !in _heard.value && it.intended.isNotBlank() }
+
+    /**
+     * C-2 (D-196): the takes "Read back all" sends first — [ReadBackPick] of all [clips] (so the sample stays the same
+     * as takes are read), those not heard yet.
+     */
+    fun smart(projectDir: String, clips: List<Clip>): List<Clip> =
+        pending(projectDir, ReadBackPick.pick(clips.distinctBy { it.hash }, { it.hash }, { it.why }, config.samplePercent))
 
     /** The cost range of reading back [clips] that are [pending] (§6.10; durations from the WAV header, else ~128 kb/s). */
     suspend fun estimate(projectDir: String, clips: List<Clip>): CostEstimate = withContext(Dispatchers.Default) {

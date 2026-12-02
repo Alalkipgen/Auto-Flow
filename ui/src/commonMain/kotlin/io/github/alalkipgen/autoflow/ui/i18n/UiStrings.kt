@@ -1960,6 +1960,11 @@ enum class UiText(val en: String, val my: String?) {
     COST_RANGE("About {lo}–{hi} tokens · {n} requests", "token {lo}–{hi} ခန့် · request {n} ခု"),
     READ_BACK_ALL("✨ Read back all", "✨ အားလုံး ပြန်ဖတ်စစ်"),
     READ_BACK_RUNNING("Reading back… {done}/{total}", "ပြန်ဖတ်စစ်နေတယ်… {done}/{total}"),
+    // C-2 smart read-back (D-196).
+    READ_BACK_PICK("{n} of {m} takes are worth checking: every Gemini voice take, lines with numbers, names (Latin letters or Lexicon words) or {long}+ syllables, and {p} % of the rest.",
+        "{m} ခုထဲက {n} ခုကို စစ်သင့်တယ်: Gemini အသံ အားလုံး၊ နံပါတ်၊ နာမည် (လက်တင်စာ သို့မဟုတ် Lexicon စကားလုံး) ပါတဲ့ စာကြောင်း၊ ဝဏ္ဏ {long} လုံးနဲ့အထက် ရှည်တဲ့ စာကြောင်းနဲ့ ကျန်တာထဲက {p} %။"),
+    READ_BACK_SMART("✨ Read back {n}", "✨ {n} ခု ပြန်ဖတ်စစ်"),
+    READ_BACK_EVERY("All {m} takes", "{m} ခုလုံး ပြန်ဖတ်စစ်"),
     READ_BACK_UNREAD("{n} not read back: {e}", "{n} ခု ပြန်မဖတ်နိုင်ဘူး: {e}"),
     READ_BACK_DIFFER("{n} differ from the text", "{n} ခု စာနဲ့ ကွဲနေတယ်"),
     READ_BACK_LEGEND("Crossed out: not heard · underlined: heard but not in the text", "ခြစ်ထားတာ: မကြားရဘူး · မျဉ်းသားထားတာ: ကြားရပေမဲ့ စာထဲမပါဘူး"),

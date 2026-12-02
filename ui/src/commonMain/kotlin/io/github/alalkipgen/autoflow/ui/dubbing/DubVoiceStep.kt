@@ -94,7 +94,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
         if (readBacks == null) emptyList() else rows.mapNotNull { r ->
             val t = r.take ?: return@mapNotNull null
             val f = model.takePath(t.au) ?: return@mapNotNull null
-            r.spoken.takeUnless { r.old }?.takeIf { it.isNotBlank() }?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(t.au.value, f, it) }
+            r.spoken.takeUnless { r.old }?.takeIf { it.isNotBlank() }?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(t.au.value, f, it, r.readBack) }
         }
     }
     val missing = rows.count { it.take == null && it.spoken.isNotEmpty() }

@@ -30,9 +30,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** One Voice row (specs/dubbing.md §4): the line, its slot, its current take (null = none or an old one) and the fit. */
+/**
+ * One Voice row (specs/dubbing.md §4): the line, its slot, its current take (null = none or an old one) and the fit;
+ * [readBack] = why "Read back all" sends its take first (C-2, [io.github.alalkipgen.autoflow.core.quality.ReadBackPick]).
+ */
 data class DubVoiceRow(val n: Int, val id: String, val startMs: Long, val endMs: Long, val slotMs: Long, val spoken: String,
-    val take: DubTake?, val old: Boolean, val fit: DubFit?, val source: String = "")
+    val take: DubTake?, val old: Boolean, val fit: DubFit?, val source: String = "",
+    val readBack: io.github.alalkipgen.autoflow.core.quality.ReadBackPick.Why? = null)
 
 data class DubVoiceUi(val dir: String? = null, val confirm: DubSpeakRequest? = null, val notice: UiNotice? = null, val ok: Boolean = false)
 
@@ -76,8 +80,11 @@ class DubVoiceModel(
         val lex = lexicon()
         return doc.cues.mapIndexed { i, c ->
             val take = DubRules.currentTake(tool, c, lex)
-            DubVoiceRow(i + 1, c.id, c.startMs, c.endMs, slots[i], DubRules.sayText(c, lex), take, take == null && tool?.takes?.containsKey(c.id) == true,
-                take?.let { DubFit.of(it.ms, c.endMs - c.startMs, slots[i], config.dubbing.maxVoiceSpeed) }, c.text)
+            val say = DubRules.sayText(c, lex)
+            val gemini = DubRules.lockFor(tool, c)?.provider == "gemini"
+            DubVoiceRow(i + 1, c.id, c.startMs, c.endMs, slots[i], say, take, take == null && tool?.takes?.containsKey(c.id) == true,
+                take?.let { DubFit.of(it.ms, c.endMs - c.startMs, slots[i], config.dubbing.maxVoiceSpeed) }, c.text,
+                io.github.alalkipgen.autoflow.core.quality.ReadBackPick.why(DubRules.spoken(c), say, gemini, lex, config.readBack))
         }
     }
 
