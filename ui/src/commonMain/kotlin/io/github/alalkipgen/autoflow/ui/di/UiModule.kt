@@ -265,7 +265,9 @@ val uiModule = module {
     single {
         val registry = get<ProviderRegistry>()
         val dirs = get<AppDirs>()
-        io.github.alalkipgen.autoflow.ui.settings.CheckEverything(get(), get(), get(), get(), listOfNotNull(dirs.root, dirs.projectsHome), get(),
+        val settings = get<SettingsStore>()
+        io.github.alalkipgen.autoflow.ui.settings.CheckEverything(settings, get(), get(), get(),
+            { listOfNotNull(dirs.root, dirs.projectsHome ?: settings.state.value.projectsDir) }, get(),
             registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice)
     }
     factory {

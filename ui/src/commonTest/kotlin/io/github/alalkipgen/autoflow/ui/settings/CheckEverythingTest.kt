@@ -33,7 +33,7 @@ class CheckEverythingTest {
     private var gemini: AiResult<Unit> = AiResult.Ok(Unit, Usage("text-a", 1, 10))
     private var edge: AiResult<ByteArray> = AiResult.Ok(ByteArray(4))
 
-    private fun check(chatbox: Boolean = true) = CheckEverything(settings, secrets, models, fs, listOf("/app", "/projects"), tools,
+    private fun check(chatbox: Boolean = true) = CheckEverything(settings, secrets, models, fs, { listOf("/app", "/projects") }, tools,
         geminiKey = { calls += "gemini"; gemini },
         chatboxKey = if (chatbox) ({ calls += "chatbox"; AiResult.Ok(Unit) }) else null,
         edgeVoice = { calls += "edge"; edge })

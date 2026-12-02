@@ -79,7 +79,7 @@ class SettingsNavigationTest {
     /** M-5 (D-194): Diagnostics → Check everything fills one report, each row with its status chip. */
     @Test
     fun checkEverythingShowsOneReport() = runDesktopComposeUiTest(width = 360, height = 900) {
-        val check = CheckEverything(settings, MemorySecureStorage(), loadModelConfig(fs, null) { TEST_MODELS_JSON }, fs, listOf("/a"),
+        val check = CheckEverything(settings, MemorySecureStorage(), loadModelConfig(fs, null) { TEST_MODELS_JSON }, fs, { listOf("/a") },
             FakeTools(ffmpeg = "/ffmpeg"), { AiResult.Ok(Unit) })
         setContent { SettingsScreen(model(check = check), info = AppInfo("0.1.0")) }
         open("diagnostics")

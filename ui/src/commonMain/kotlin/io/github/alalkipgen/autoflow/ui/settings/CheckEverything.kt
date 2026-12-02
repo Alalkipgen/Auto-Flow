@@ -32,8 +32,8 @@ class CheckEverything(
     private val secrets: SecureStorage,
     private val models: LoadedModelConfig,
     private val fs: FileSystem,
-    /** The app folder (also written to once) and the projects folder, when known. */
-    private val folders: List<String>,
+    /** The app folder (also written to once) and the projects folder (as New project picks it), asked at each run. */
+    private val folders: () -> List<String>,
     private val tools: ToolLocator,
     private val geminiKey: suspend () -> AiResult<Unit>,
     private val chatboxKey: (suspend () -> AiResult<Unit>)? = null,
@@ -57,7 +57,7 @@ class CheckEverything(
         chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it.takeUnless { fake }, null)) }
         edgeVoice?.let { add(if (fake) CheckRow("edge", UiText.CHECK_EDGE, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_FAKE_SKIPPED)) else edge(it)) }
         add(modelConfig())
-        folders.distinct().forEachIndexed { i, f -> add(storage(i, f, write = i == 0)) }
+        folders().distinct().forEachIndexed { i, f -> add(storage(i, f, write = i == 0)) }
         add(if (tools.findFfmpeg() != null) CheckRow("ffmpeg", UiText.CHECK_FFMPEG_ROW, CheckStatus.OK, UiNotice(UiText.CHECK_FFMPEG_FOUND))
             else CheckRow("ffmpeg", UiText.CHECK_FFMPEG_ROW, CheckStatus.FAIL, UiNotice(UiText.FFMPEG_NOT_FOUND)))
     }
