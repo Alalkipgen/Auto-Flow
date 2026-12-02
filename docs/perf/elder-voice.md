@@ -141,3 +141,47 @@ LUFS (0.00 LU change) and length (the same number of samples), and their true pe
 
 **Then:** the results go below (a "Run 2 result" section). If a preset passes on every voice, the owner is asked before
 N-18b (`labs.elderVoice`) is built; if none does, N-18 stays a spike.
+
+### Run 2 result
+
+Run [46755570043](https://github.com/Alalkipgen/Auto-Flow/actions/runs/46755570043) (`live-ai.yml`, suite
+`elder-voice`, primary key, the fix PR #446's first commit `fa57da7b` — before the tremor's lead), 2026-12-01: new takes, 15 plain and 30 styled, every one
+read back; **18 481** Gemini tokens of the 250 000 cap. The bench's own report, the CSV and the waveforms are in
+[`elder-voice/run2/`](elder-voice/run2/elder-voice.md) (the wav takes stay in the run's artifact).
+
+| Voice | Style | CER | plain CER | pitch | length | new findings | verdict |
+|---|---|---|---|---|---|---|---|
+| Kore | elder-light | 0.056 | 0.124 | ×0.939 | ×1.084 | 1 | fail: 1 take with a new finding |
+| Kore | elder-strong | 0.087 | 0.124 | ×0.889 | ×1.173 | 1 | fail: 1 take with a new finding |
+| Thiha | elder-light | 0.057 | 0.022 | ×0.942 | ×1.082 | 0 | fail: CER 0.057 > 0.022 + 0.02 |
+| Thiha | elder-strong | 0.018 | 0.022 | ×0.891 | ×1.171 | 0 | pass |
+| Nilar | elder-light | 0.066 | 0.097 | ×0.940 | ×1.083 | 0 | pass |
+| Nilar | elder-strong | 0.073 | 0.097 | ×0.892 | ×1.172 | 0 | pass |
+
+By criterion (unchanged):
+
+1. Read back: 15 / 15 plain, 30 / 30 styled — pass everywhere.
+2. CER ≤ plain + 0.02: Kore passes both presets this time (0.056, 0.087 ≤ 0.144); Nilar both (≤ 0.117); Thiha
+   `elder-strong` (0.018) but not `elder-light` (0.057 > 0.042).
+3. No new AudioCheck finding: no styled take has `PEAK` or `CLIPPING` (Kore's styled takes −2.7 to −2.0 dBTP); Thiha and
+   Nilar have none at all; Kore has one in each preset — sentence 5 `QUIETER`: its plain take was already 2.97 LU under
+   Kore's plain median (the limit is 3), and the styled takes came out 0.31 (light) and 0.16 (strong) LU quieter than it,
+   3.28 and 3.13 LU under the median (local loudnorm on the artifact's takes).
+4. The change asked for: pitch ×0.939–0.942 and ×0.889–0.892, length ×1.082–1.084 and ×1.171–1.173 — pass everywhere.
+
+**Verdict:** `elder-light` fails on Kore (one `QUIETER` take) and Thiha (CER); `elder-strong` passes on Thiha and Nilar
+and fails on Kore by that one take. No preset passes on every voice, so by the rule fixed before Run 1 there is **no
+N-18b**: N-18 stays a spike and nothing reaches the app.
+
+What the two runs point to (observations, not new rules):
+
+- The fix did what it was for: Run 1 had `PEAK` on 9 of Kore's 10 styled takes (`CLIPPING` on 3); Run 2 has none.
+- The loudness criterion compares each take with the median of its voice's plain takes, so a plain take already near
+  the ±3 LU edge fails on a change of a few tenths of a dB either way: Run 1's Nilar sentence 3 (plain +1.4 LU, the
+  D-188 chain +2.0 LU → `LOUDER`), Run 2's Kore sentence 5 (plain −2.97 LU, the trim −0.2 to −0.3 LU → `QUIETER`).
+  Removing the trim would move that take back up and the louder ones over the other edge again.
+- The read-back CER moved between the runs by more than the 0.02 margin: plain CER Kore 0.063 → 0.124, Nilar 0.060 →
+  0.097; Kore failed criterion 2 in Run 1 and passed it in Run 2, Thiha's `elder-light` the other way, and in Run 2
+  Thiha's milder preset read back worse (0.057) than the stronger one (0.018). With one read-back request per voice and
+  style, the CER criterion sits close to the read-back's own spread.
+- So a third run with the same presets and rule would mostly draw these edges again; no further run is proposed.
