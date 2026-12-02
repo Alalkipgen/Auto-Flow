@@ -45,6 +45,15 @@ class WatchBenchTest {
     }
 
     @Test
+    fun noAudioEntryKeepsTheMeasuredSplitAsReported() {
+        // P13-0b: with no AUDIO entry the old split took a computed sound out of the text prompt, so "text prompt" showed 0.
+        val first = Usage("gemini-x", promptTokens = 5_140, outputTokens = 600, promptByModality = mapOf("TEXT" to 470, "VIDEO" to 4_670))
+        val s = WatchBench.split(listOf(Call(0, first)), 55.0, 1.0, 66, 32)
+        assertEquals(WatchBench.Split(4_670, 0, 470, 600, 0, measured = true, soundNotItemized = true), s)
+        assertEquals(5_740L, s.total, "the parts still add up to every token sent")
+    }
+
+    @Test
     fun theTokensAreSplitByWhatTheyPaidFor() {
         val first = Usage("gemini-x", promptTokens = 5_600, outputTokens = 700, thoughtTokens = 300, promptByModality = mapOf("TEXT" to 600, "VIDEO" to 3_500, "AUDIO" to 1_500))
         val calls = listOf(Call(0, first), Call(1, Usage("gemini-x", promptTokens = 800, outputTokens = 100), Repair.TEXT),
