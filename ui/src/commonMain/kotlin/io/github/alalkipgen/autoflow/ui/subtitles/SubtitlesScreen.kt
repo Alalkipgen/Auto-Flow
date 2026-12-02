@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.DpSize
 import io.github.alalkipgen.autoflow.ui.media.MediaThumbnails
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
+import io.github.alalkipgen.autoflow.ui.jobs.SourceCost
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.i18n.*
@@ -110,7 +111,7 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
                 header()
                 if (video != null) {
                     VideoCard(video, open!!.dir)
-                    SourceCard(state, model, open!!.dir, video.hasAudio, transcribe, onCancel = if (draft != null) ({ choosing = false }) else null)
+                    SourceCard(state, model, open!!.dir, video, transcribe, onCancel = if (draft != null) ({ choosing = false }) else null)
                 } else if (state.busy == null) NoVideo()
             }
         }
@@ -237,12 +238,14 @@ private fun VideoFacts(video: SourceVideo, modifier: Modifier = Modifier, size: 
  * (the purple `subtitles` tile + SUB_START_HOW), SUB_TRACKS as a small muted label, reading = an `hourglass` line, none /
  * unreadable = an `info` line, the text tracks as glass radio cards (recommended = the cyan pill), the picture tracks as an
  * `image` line, Use the subtitles inside the video (primary, `check`), a divider, then Import (.srt) (`folder-open`, primary
- * when there is no text track) and Transcribe full width, and Cancel (`x`) when choosing again. Busy = all off.
+ * when there is no text track), the Free line, Transcribe and Read burned-in subtitles full width each with its ≈ token
+ * range (C-8, free first), and Cancel (`x`) when choosing again. Busy = all off.
  */
 @Composable
-private fun SourceCard(state: SubtitlesUiState, model: SubtitlesModel, dir: String, hasSound: Boolean, transcribe: SubtitleTranscribeModel?,
+private fun SourceCard(state: SubtitlesUiState, model: SubtitlesModel, dir: String, video: SourceVideo, transcribe: SubtitleTranscribeModel?,
     onCancel: (() -> Unit)?) {
     val idle = state.busy == null
+    val hasSound = video.hasAudio
     TileCard(tr(UiText.SUB_START_HOW), CardTile(AfIcons.Fill.Subtitles, AutoFlowColors.Purple), Modifier.testTag("subtitles-source")) {
         AfText(My.breakSyllables(tr(UiText.SUB_TRACKS)), muted = true, type = AfType.Caption)
         val tracks = state.tracks
@@ -277,8 +280,10 @@ private fun SourceCard(state: SubtitlesUiState, model: SubtitlesModel, dir: Stri
         GlassHairline()
         GlassButton(My.breakSyllables(tr(UiText.IMPORT_SUBTITLES)), { model.importSrt() }, Modifier.fillMaxWidth().testTag("subtitles-import-srt"),
             kind = if (tracks?.any { it.isText } == true) ButtonKind.Secondary else ButtonKind.Primary, enabled = idle, icon = AfIcons.Regular.FolderOpen)
-        if (transcribe != null) TranscribeButton(transcribe, dir, hasSound, idle)
-        LocalSubtitleOcr.current?.let { OcrButton(it, dir, idle) }
+        // C-8: the free ways (a track, an .srt) first, then the AI ones, each with its ≈ range.
+        SourceCost(null, "subtitles-cost-free")
+        if (transcribe != null) TranscribeButton(transcribe, dir, video, idle)
+        LocalSubtitleOcr.current?.let { OcrButton(it, dir, video, idle) }
         onCancel?.let { GlassButton(My.breakSyllables(tr(UiText.CANCEL)), it, Modifier.fillMaxWidth().testTag("subtitles-source-cancel"),
             icon = AfIcons.Regular.Close) }
     }

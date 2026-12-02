@@ -195,11 +195,29 @@ class SubtitleTranscribeTest {
         f.runScope.cancel()
     }
 
+    /** C-8: the free ways first (a track, an .srt), then Transcribe with its ≈ range; nothing is planned or sent to show it. */
+    @Test fun freeFirstThenTheAiWayWithItsRange() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture()
+        show(f)
+        waitTag("subtitles-cost-transcribe")
+        onNodeWithTag("subtitles-cost-free").assertTextEquals("Free — nothing is sent to an AI service")
+        // 1 500 s × (32 + 12) + 3 × 300 = 66 900 tokens, × 0.8 … 1.3
+        onNodeWithTag("subtitles-cost-transcribe").assertTextEquals("About 53,520–86,970 tokens · 3 requests")
+        val top = { tag: String -> onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("subtitles-import-srt") < top("subtitles-cost-free"))
+        assertTrue(top("subtitles-cost-free") < top("subtitles-transcribe"))
+        assertTrue(top("subtitles-transcribe") < top("subtitles-cost-transcribe"))
+        assertEquals(null, f.transcribe.state.value.confirm)
+        assertTrue(f.sent.isEmpty())
+        f.runScope.cancel()
+    }
+
     @Test fun noSoundSaysWhy() = runDesktopComposeUiTest(width = 360, height = 900) {
         val f = Fixture(hasAudio = false)
         show(f, UiLanguage.BURMESE)
         waitTag("subtitles-transcribe-no-sound")
         onNodeWithTag("subtitles-transcribe").assertIsNotEnabled()
+        onNodeWithTag("subtitles-cost-transcribe").assertDoesNotExist()
         val g = Fixture()
         runBlocking { g.transcribe.ask()?.join() }
         assertEquals(SubtitleTranscribeConfirm(1_502_000, 3, 0, "auto", again = false), g.transcribe.state.value.confirm)

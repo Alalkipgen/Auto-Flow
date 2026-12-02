@@ -1,7 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
+import io.github.alalkipgen.autoflow.ui.jobs.SourceCost
 import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
+import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -25,12 +27,14 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcon
  * without sound it is off and a muted `speaker-slash` line says why.
  */
 @Composable
-internal fun TranscribeButton(model: SubtitleTranscribeModel, dir: String, hasSound: Boolean, idle: Boolean) {
+internal fun TranscribeButton(model: SubtitleTranscribeModel, dir: String, video: SourceVideo, idle: Boolean) {
+    val hasSound = video.hasAudio
     val s by model.state.collectAsState()
     val jobs by model.jobs.collectAsState()
     val free = model.jobOf(dir, jobs) == null && !(s.dir == dir && (s.planning || s.confirm != null))
     GlassButton(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE)), { model.ask() }, Modifier.fillMaxWidth().testTag("subtitles-transcribe"),
         enabled = idle && hasSound && free, icon = AfIcons.Regular.Wave, accent = AutoFlowColors.Purple)
+    remember(video) { model.estimate(video) }?.let { SourceCost(it, "subtitles-cost-transcribe") }
     if (!hasSound) GlassFact(AfIcons.Regular.SpeakerMuted, My.breakSyllables(tr(UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE)), colour = AutoFlowColors.Muted,
         textModifier = Modifier.testTag("subtitles-transcribe-no-sound"))
 }

@@ -145,6 +145,8 @@ data class TranscribeUi(
     val lines: Int = 0,
     val confirm: TranscribeConfirm? = null,
     val job: AiJob? = null,
+    /** C-8: the ≈ range of transcribing the [todoScenes] (null = nothing to send). */
+    val estimate: io.github.alalkipgen.autoflow.ai.usage.CostEstimate? = null,
 )
 
 /** Shown before Transcribe sends anything: [scenes] scenes, [requests] requests, [audioMs] of sound, [usedToday] requests so far today (null = not known). */
@@ -255,6 +257,7 @@ class RecapModel(
         val job = runnerJobs.value.firstOrNull { it.id == id && it.project == session.open?.dir && it.kind == AiJobKind.TTS_ALL }
         if (job != null && job.items.isNotEmpty() && job.state in setOf(AiJobState.PAUSED, AiJobState.FAILED)) jobs?.enqueue(job)
     }
+    private val costRates = modelConfig?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()
     val voiceSettings = RecapVoiceSettings(session, modelConfig, jobs, ::refresh)
     val layerEditor = RecapLayerEditor(session, fs, picker, scope, uiLanguage = uiLanguage, changed = ::refresh)
     val blockEditor = RecapBlockEditor(session, fs, changed = ::refresh)
@@ -553,6 +556,9 @@ class RecapModel(
             lines = transcript?.lines?.size ?: 0,
             confirm = keep?.confirm,
             job = unfinished,
+            estimate = plan?.takeIf { it.requests > 0 }?.let {
+                io.github.alalkipgen.autoflow.ai.usage.CostEstimate.transcribe(it.audioMs, it.requests, rates = costRates)
+            },
         )
     }
 
