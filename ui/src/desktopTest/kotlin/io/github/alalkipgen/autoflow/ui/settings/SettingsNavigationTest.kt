@@ -93,6 +93,27 @@ class SettingsNavigationTest {
         onNodeWithTag("check-everything").assertIsEnabled()
     }
 
+    /** M-7 (D-194): Diagnostics → Diagnostic report copies a key-less report. */
+    @Test
+    fun theDiagnosticReportCopiesWithoutAKey() = runDesktopComposeUiTest(width = 360, height = 900) {
+        val secrets = MemorySecureStorage().apply { put(SecretNames.GEMINI_API_KEY, "AIzaSecretKeyForTheTest42") }
+        val copied = mutableListOf<String>()
+        val report = DiagnosticReport(settings, secrets, loadModelConfig(fs, null) { TEST_MODELS_JSON }, fs, "/a", FakeTools(), AppInfo("0.1.0"),
+            null, null, { emptyList() }, { emptySet() }, { copied += it; PlatformResult.Ok(Unit) }, null)
+        val m = SettingsModel(
+            settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
+            loadModelConfig(fs, null) { TEST_MODELS_JSON }, FakeTools(), FakePicker(), { PlatformResult.Ok(Unit) }, { AiResult.Ok(Unit) },
+            diagnosticReport = report,
+        )
+        setContent { SettingsScreen(m, info = AppInfo("0.1.0")) }
+        open("diagnostics")
+        onNodeWithTag("diagnostic-report-copy").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("diagnostic-report-notice").assertIsDisplayed()
+        assertTrue(copied.single().startsWith("Auto Flow diagnostic report"))
+        assertFalse("AIzaSecretKeyForTheTest42" in copied.single())
+    }
+
     @Test
     fun aRowOpensItsPageAndBackReturnsToTheSameScrollPosition() = runDesktopComposeUiTest(width = 360, height = 560) {
         var leaves = 0
