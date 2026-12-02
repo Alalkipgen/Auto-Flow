@@ -89,7 +89,7 @@ class DubbingScreenTest {
             }
             try {
                 app.koin.get<SettingsStore>().update {
-                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true, FeatureFlags.LABS_DUBBING to true))
+                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true))
                 }
                 setContent { KoinIsolatedContext(app) { App() } }
                 onNodeWithTag("home-dubbing").performScrollTo().assertIsEnabled().performMouseInput { click() }

@@ -326,7 +326,7 @@ class SettingsModelFeatureTest {
     private val tools = FakeTools()
     private val picker = FakePicker()
 
-    private val bundledFeaturesJson = """{"schemaVersion":1,"studioV2":false,"quickRecap":false}"""
+    private val bundledFeaturesJson = """{"schemaVersion":1,"studioV2":false,"labs":{"watchMode":false}}"""
 
     private fun model(bundled: String? = bundledFeaturesJson) = SettingsModel(
         settings, secrets, status, usage, loadModelConfig(fs, null) { TEST_MODELS_JSON },
@@ -340,15 +340,15 @@ class SettingsModelFeatureTest {
         val m = model(bundled = null)
         val flags = m.state.value.features
         assertEquals(false, flags.studioV2)
-        assertEquals(false, flags.quickRecap)
+        assertEquals(false, flags.labs.watchMode)
     }
 
     @Test
     fun bundledFeaturesAreLoaded() {
-        val json = """{"schemaVersion":1,"studioV2":true,"quickRecap":false}"""
+        val json = """{"schemaVersion":1,"studioV2":true,"labs":{"watchMode":false}}"""
         val m = model(bundled = json)
         assertEquals(true, m.state.value.features.studioV2)
-        assertEquals(false, m.state.value.features.quickRecap)
+        assertEquals(false, m.state.value.features.labs.watchMode)
     }
 
     @Test
@@ -368,10 +368,10 @@ class SettingsModelFeatureTest {
     @Test
     fun overridesArePersisted() {
         val m = model()
-        m.setFeature("quickRecap", true)
+        m.setFeature("labs.watchMode", true)
         val m2 = model()
         // The settings store persisted the override; the new model should read it
-        assertEquals(true, m2.state.value.features.quickRecap)
+        assertEquals(true, m2.state.value.features.labs.watchMode)
     }
     @Test fun languageChangeRetainsActionNoticeAndIndependentModelsShareThePreference() {
         val first = model()

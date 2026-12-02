@@ -13,21 +13,13 @@ import kotlinx.serialization.json.Json
 data class FeatureFlags(
     val schemaVersion: Int = SCHEMA_VERSION,
     val studioV2: Boolean = false,
-    val quickRecap: Boolean = false,
-    /** Phase 7 quick tools (D-84): a Home tile is enabled only when its flag is on and its route works. */
-    val tools: Tools = Tools(),
     val labs: Labs = Labs(),
     /** P11-8a: the v2 prompt rule pack (opt-in until the owner's blind reading, P11-8b). */
     val prompts: Prompts = Prompts(),
 ) {
-    /** Every flag by its override key: `studioV2`, `quickRecap`, `labs.dubbing`, … */
+    /** Every flag by its override key: `studioV2`, `labs.speakerDub`, … */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
         STUDIO_V2 to studioV2,
-        QUICK_RECAP to quickRecap,
-        TOOLS_SUBTITLES to tools.subtitles,
-        TOOLS_VOICE_AUDIO to tools.voiceAudio,
-        "labs.dubbing" to labs.dubbing,
-        "labs.edgeVoices" to labs.edgeVoices,
         LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
         LABS_MANUAL_AI to labs.manualAi,
@@ -43,11 +35,7 @@ data class FeatureFlags(
         fun v(key: String, current: Boolean) = overrides[key] ?: current
         return copy(
             studioV2 = v(STUDIO_V2, studioV2),
-            quickRecap = v(QUICK_RECAP, quickRecap),
-            tools = Tools(subtitles = v(TOOLS_SUBTITLES, tools.subtitles), voiceAudio = v(TOOLS_VOICE_AUDIO, tools.voiceAudio)),
             labs = Labs(
-                dubbing = v("labs.dubbing", labs.dubbing),
-                edgeVoices = v("labs.edgeVoices", labs.edgeVoices),
                 speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
                 manualAi = v(LABS_MANUAL_AI, labs.manualAi),
@@ -62,10 +50,6 @@ data class FeatureFlags(
     companion object {
         const val SCHEMA_VERSION = 1
         const val STUDIO_V2 = "studioV2"
-        const val QUICK_RECAP = "quickRecap"
-        const val TOOLS_SUBTITLES = "tools.subtitles"
-        const val TOOLS_VOICE_AUDIO = "tools.voiceAudio"
-        const val LABS_DUBBING = "labs.dubbing"
         const val LABS_SPEAKER_DUB = "labs.speakerDub"
         const val LABS_WATCH_MODE = "labs.watchMode"
         const val LABS_MANUAL_AI = "labs.manualAi"
@@ -90,20 +74,10 @@ data class FeatureFlags(
     }
 }
 
-/** Phase 7 quick tools (D-84), each off until its route ships; `voiceAudio` arrives with V-1. */
-@Serializable
-@SerialName("Tools")
-data class Tools(
-    val subtitles: Boolean = false,
-    val voiceAudio: Boolean = false,
-)
-
 /** Experimental features, off until their PLAN Labs item ships. */
 @Serializable
 @SerialName("Labs")
 data class Labs(
-    val dubbing: Boolean = false,
-    val edgeVoices: Boolean = false,
     /**
      * Phase 12 (next-level §8): speaker-aware Dubbing — who says each line, a voice per speaker. Off until the P12-0
      * bench passes and P12-5 is clean (D-162: not passed yet).

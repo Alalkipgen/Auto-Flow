@@ -59,7 +59,7 @@ class VoiceAudioModel(
     private val speech: (() -> Lexicon)? = null,
     /** Burmese-capable TTS models (`config/models.json`), first = default. */
     val models: List<String> = emptyList(),
-    /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up, or flag `labs.edgeVoices` off). */
+    /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up in `config/models.json`). */
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
 ) {
     private val _state = MutableStateFlow(VoiceAudioUi())

@@ -74,10 +74,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
         private const val WIDTH = 360
         /** The sample's pages are at least 780 dp tall (1560 px at @2x). */
         private const val HEIGHT = 780
-        private val FLAGS = mapOf(
-            "studioV2" to true, "quickRecap" to true, "tools.subtitles" to true, "tools.voiceAudio" to true,
-            "labs.dubbing" to true, "labs.edgeVoices" to true,
-        )
+        private val FLAGS = mapOf("studioV2" to true)
         private val TIMINGS = listOf(
             AiTimingStage.QUEUE to listOf(101L), AiTimingStage.PACER to List(5) { 10_166L + if (it == 0) 4 else 0 },
             AiTimingStage.UPLOAD to List(5) { 9L }, AiTimingStage.FIRST_BYTE to List(5) { 3_173L },

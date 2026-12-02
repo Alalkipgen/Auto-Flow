@@ -50,7 +50,7 @@ class DubVoiceModel(
     private val lexicon: () -> Lexicon = { Lexicon.EMPTY },
     /** Burmese-capable TTS models (`config/models.json`), first = default. */
     val models: List<String> = emptyList(),
-    /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up, or flag `labs.edgeVoices` off). */
+    /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up in `config/models.json`). */
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
     /** P12-6 (D-170): flag `labs.speakerDub` — each speaker's own voice counts only while it is on. */
     private val speakerDub: () -> Boolean = { false },

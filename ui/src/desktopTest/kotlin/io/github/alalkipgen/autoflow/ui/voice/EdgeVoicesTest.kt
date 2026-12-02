@@ -6,7 +6,6 @@ import io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig
 import io.github.alalkipgen.autoflow.ai.config.EdgeVoice
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
-import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
 import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.Mode
@@ -42,12 +41,10 @@ class EdgeVoicesTest {
         voices = listOf(EdgeVoice("my-MM-ThihaNeural", "Thiha", "male", "my"), EdgeVoice("my-MM-NilarNeural", "Nilar", "female", "my")))
     private val thiha = VoiceLock(EdgeVoices.PROVIDER, "edge-tts", "my-MM-ThihaNeural", "my")
 
-    @Test fun offeredOnlyWhenSetUpAndFlagged() {
-        val on = FeatureFlags(labs = io.github.alalkipgen.autoflow.core.flags.Labs(edgeVoices = true))
-        assertEquals(edge, EdgeVoices.offered(edge) { on })
-        assertNull(EdgeVoices.offered(edge) { FeatureFlags() }, "flag labs.edgeVoices off")
-        assertNull(EdgeVoices.offered(EdgeTtsConfig()) { on }, "tts.edge missing in config/models.json")
-        assertNull(EdgeVoices.offered(null) { on })
+    @Test fun offeredOnlyWhenSetUp() {
+        assertEquals(edge, EdgeVoices.offered(edge))
+        assertNull(EdgeVoices.offered(EdgeTtsConfig()), "tts.edge missing in config/models.json")
+        assertNull(EdgeVoices.offered(null))
         assertEquals("Edge TTS", EdgeVoices.ttsName(thiha))
         assertEquals("Gemini TTS", EdgeVoices.ttsName(VoiceLock("gemini", "tts-a", "Kore", "my")))
         assertEquals("tts-a", EdgeVoices.geminiModel(thiha, listOf("tts-a", "tts-b")), "a Gemini voice after an Edge voice takes the first Gemini model")
