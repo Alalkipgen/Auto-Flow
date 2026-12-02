@@ -64,7 +64,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-8c (D-155): the ✨ Write script presets — saved per recap, sent only while flag `prompts.presets` is on, fit every layout. */
+/** P11-8c (D-155): the ✨ Write script presets — saved per recap, sent with the script prompt, fit every layout. */
 @OptIn(ExperimentalTestApi::class)
 class ScriptPresetsTest {
     private class Fixture {
@@ -99,12 +99,10 @@ class ScriptPresetsTest {
 
     private val preset = ScriptPreset(ScriptCategory.ANIME, ScriptTone.CASUAL, ScriptTelling.CONDENSED)
 
-    @Test fun presetsAreSavedAndReachThePromptOnlyWhileTheFlagIsOn() = runTest {
+    @Test fun presetsAreSavedAndReachThePrompt() = runTest {
         val f = Fixture().apply { open(3, 10_000) }
         val text = Answers()
-        var on = true
-        val m = RecapModel(f.session, f.fs, null, f.picker, this, RecapScriptGenerator(text), presets = { on })
-        assertTrue(m.presetsOn)
+        val m = RecapModel(f.session, f.fs, null, f.picker, this, RecapScriptGenerator(text))
         m.setPreset(preset)
         assertEquals(preset, f.recap().preset)
         m.setSummary("A long day.")
@@ -112,20 +110,17 @@ class ScriptPresetsTest {
         val lines = ScriptPresetPrompts.lines(preset)
         assertEquals(3, lines.size)
         lines.forEach { assertTrue(it in text.prompts.last(), it) }
-        on = false
-        assertFalse(m.presetsOn)
-        m.writeScript()!!.join()
-        lines.forEach { assertFalse(it in text.prompts.last(), it) }
-        assertEquals(preset, f.recap().preset, "turning the flag off keeps the recap's choice")
-        // Nothing picked again = none saved.
+        // Nothing picked again = none saved, and nothing sent.
         m.setPreset(ScriptPreset())
         assertNull(f.recap().preset)
+        m.writeScript()!!.join()
+        lines.forEach { assertFalse(it in text.prompts.last(), it) }
     }
 
     @Test fun aChangedPresetDoesNotReuseTheKeptParts() = runTest {
         val f = Fixture().apply { open(7, 100_000) }
         val text = Answers { call -> if (call == 2) AiResult.RateLimited(60_000L) else null }
-        val m = RecapModel(f.session, f.fs, null, f.picker, this, RecapScriptGenerator(text), presets = { true })
+        val m = RecapModel(f.session, f.fs, null, f.picker, this, RecapScriptGenerator(text))
         m.setSummary("A long day.")
         m.writeScript()!!.join()
         assertTrue(f.fs.exists("/p/R.autoflow/.cache/script-draft.json"))
@@ -141,7 +136,7 @@ class ScriptPresetsTest {
             runDesktopComposeUiTest(width = width, height = 900) {
                 val f = Fixture().apply { open(3, 10_000) }
                 val m = RecapModel(f.session, f.fs, null, f.picker, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-                    RecapScriptGenerator(Answers()), presets = { true })
+                    RecapScriptGenerator(Answers()))
                 m.refresh()
                 setContent {
                     CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),

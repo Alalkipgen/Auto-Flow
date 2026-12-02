@@ -26,7 +26,7 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
  * The AudioCheck pill (P11-2b): "✓" or "⚠ n" once [file] is measured (asked in the background on first show); a tap
  * opens a glass dialog with each finding in plain words, the measured loudness, peak and length, [extra] (the take's
  * waveform) and ✨ Read back for [readBack] (P11-3b; a read-back that differs counts as one more finding). Nothing
- * shows while the flag is off ([LocalAudioChecks] = null), no ffmpeg is set up or the measurement has not landed.
+ * shows while [LocalAudioChecks] is null, no ffmpeg is set up or the measurement has not landed.
  * [tag] prefixes the test tags.
  */
 @Composable

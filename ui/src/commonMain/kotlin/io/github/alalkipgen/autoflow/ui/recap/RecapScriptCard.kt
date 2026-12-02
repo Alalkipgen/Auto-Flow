@@ -104,26 +104,24 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                 Chip(label, recap.hookStyle == hook) { model.setHookStyle(hook) }
             }
         }
-        // P11-8c presets (D-155): Content · Tone · Telling; "AI decides" = no instruction (flag prompts.presets).
-        if (model.presetsOn) {
-            val preset = recap.preset ?: ScriptPreset()
-            AfText(tr(UiText.SCRIPT_CONTENT), muted = true, size = 12.sp)
-            WrapRow(Modifier.testTag("preset-category")) {
-                Chip(tr(UiText.HOOK_DEFAULT), preset.category == null) { model.setPreset(preset.copy(category = null)) }
-                ScriptCategory.entries.forEach { c -> Chip(tr(c.label()), preset.category == c) { model.setPreset(preset.copy(category = c)) } }
-            }
-            AfText(tr(UiText.SCRIPT_TONE), muted = true, size = 12.sp)
-            WrapRow(Modifier.testTag("preset-tone")) {
-                Chip(tr(UiText.HOOK_DEFAULT), preset.tone == null) { model.setPreset(preset.copy(tone = null)) }
-                ScriptTone.entries.forEach { t -> Chip(tr(t.label()), preset.tone == t) { model.setPreset(preset.copy(tone = t)) } }
-            }
-            AfText(tr(UiText.SCRIPT_TELLING), muted = true, size = 12.sp)
-            WrapRow(Modifier.testTag("preset-telling")) {
-                Chip(tr(UiText.HOOK_DEFAULT), preset.telling == null) { model.setPreset(preset.copy(telling = null)) }
-                ScriptTelling.entries.forEach { t -> Chip(tr(t.label()), preset.telling == t) { model.setPreset(preset.copy(telling = t)) } }
-            }
+        // P11-8c presets (D-155): Content · Tone · Telling; "AI decides" = no instruction.
+        val preset = recap.preset ?: ScriptPreset()
+        AfText(tr(UiText.SCRIPT_CONTENT), muted = true, size = 12.sp)
+        WrapRow(Modifier.testTag("preset-category")) {
+            Chip(tr(UiText.HOOK_DEFAULT), preset.category == null) { model.setPreset(preset.copy(category = null)) }
+            ScriptCategory.entries.forEach { c -> Chip(tr(c.label()), preset.category == c) { model.setPreset(preset.copy(category = c)) } }
         }
-        // P11-11b (D-157): the Characters card — the story memory every script part reads (flag prompts.storyMemory).
+        AfText(tr(UiText.SCRIPT_TONE), muted = true, size = 12.sp)
+        WrapRow(Modifier.testTag("preset-tone")) {
+            Chip(tr(UiText.HOOK_DEFAULT), preset.tone == null) { model.setPreset(preset.copy(tone = null)) }
+            ScriptTone.entries.forEach { t -> Chip(tr(t.label()), preset.tone == t) { model.setPreset(preset.copy(tone = t)) } }
+        }
+        AfText(tr(UiText.SCRIPT_TELLING), muted = true, size = 12.sp)
+        WrapRow(Modifier.testTag("preset-telling")) {
+            Chip(tr(UiText.HOOK_DEFAULT), preset.telling == null) { model.setPreset(preset.copy(telling = null)) }
+            ScriptTelling.entries.forEach { t -> Chip(tr(t.label()), preset.telling == t) { model.setPreset(preset.copy(telling = t)) } }
+        }
+        // P11-11b (D-157): the Characters card — the story memory every script part reads.
         io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory.current?.let {
             io.github.alalkipgen.autoflow.ui.memory.StoryMemoryCard(it, enabled = !state.busy)
         }

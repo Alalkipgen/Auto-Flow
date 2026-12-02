@@ -227,10 +227,6 @@ class RecapModel(
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
     /** P11-8a: the v2 rule pack while flag `prompts.v2` is on (read at each ✨ Write script); null = the v1 prompts. */
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
-    /** P11-8c: flag `prompts.presets` — the Content / Tone / Telling presets in the Writing options and in the prompt. */
-    private val presets: () -> Boolean = { false },
-    /** P11-11b: flag `prompts.storyMemory` — off = the script prompt gets no story memory (names stay locked). */
-    private val storyMemory: () -> Boolean = { true },
     /** P13-4: Watch Mode's story outline over the approved beats (D-176); null = the owner's summary, no anchors. */
     private val outliner: io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass? = null,
 ) {
@@ -729,8 +725,6 @@ class RecapModel(
         update { it.copy(hookStyle = hook) }
     }
 
-    /** P11-8c: whether the Writing options offer the ✨ Write script presets (flag `prompts.presets`). */
-    val presetsOn: Boolean get() = presets()
 
     /** P11-8c: the recap's presets (D-155); an empty one is saved as none. Persisted to [RecapV2.preset]. */
     fun setPreset(preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset) {
@@ -773,10 +767,8 @@ class RecapModel(
             names = names,
             hookStyle = recap.hookStyle,
             creditLine = recap.creditLine,
-            // P11-8c: presets reach the prompt only while flag `prompts.presets` is on.
-            preset = recap.preset?.takeIf { presets() } ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
-            memory = if (storyMemory()) io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters)
-                else io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
+            preset = recap.preset ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
+            memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
         )
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)
@@ -890,9 +882,8 @@ class RecapModel(
                     names = names,
                     hookStyle = recap.hookStyle,
                     creditLine = recap.creditLine,
-                    preset = recap.preset?.takeIf { presets() } ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
-                    memory = if (storyMemory()) io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters)
-                        else io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
+                    preset = recap.preset ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
+                    memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
                 )
                 val draftKey = RecapScriptDrafts.key(brief, v2)
                 val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)

@@ -51,8 +51,6 @@ class SubtitleTranslateJob(
     private val clock: Clock = Clock.System,
     /** P11-8a: the v2 rule pack while flag `prompts.v2` is on (chosen when a job starts); null = the v1 prompts. */
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
-    /** P11-11b: flag `prompts.storyMemory` — off = no story memory in the chunks. */
-    private val storyMemory: () -> Boolean = { true },
     /** P12-4: flag `labs.speakerDub` — on = a Dubbing project's speakers and the pronoun table reach every chunk. */
     private val speakerDub: () -> Boolean = { false },
     /** P12-4: `config/pronouns.json` (the table and the listener gap). */
@@ -83,7 +81,7 @@ class SubtitleTranslateJob(
         // P11-8a: a Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
         val prompts = promptsV2()?.let { if (project.dubbing != null) PromptsV2.DUB else PromptsV2.SUBTITLES }
         // P11-11: a Dubbing project's characters reach every chunk as read-only story memory (D-157).
-        val memory = project.dubbing?.takeIf { storyMemory() }?.let { StoryMemory.facts(project.characters, withNames = true) }?.takeUnless { it.isEmpty }
+        val memory = project.dubbing?.let { StoryMemory.facts(project.characters, withNames = true) }?.takeUnless { it.isEmpty }
         // P12-4: who says each line to whom, with the pronoun table, taken now and kept with the job (§6.8).
         val cast = project.dubbing?.takeIf { speakerDub() }?.speakers?.takeIf { it.isNotEmpty() }?.let { speakers ->
             read(dir, plan.base)?.let { io.github.alalkipgen.autoflow.core.dubbing.DubCast.of(it, speakers, project.characters, pronouns) }

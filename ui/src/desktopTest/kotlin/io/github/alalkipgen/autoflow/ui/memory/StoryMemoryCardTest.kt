@@ -58,7 +58,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-11b (§6.8, D-157): the Characters card edits the story memory in project.json; flag `prompts.storyMemory` off = none sent. */
+/** P11-11b (§6.8, D-157): the Characters card edits the story memory in project.json, which the script prompt carries. */
 @OptIn(ExperimentalTestApi::class)
 class StoryMemoryCardTest {
     private class Fixture {
@@ -119,22 +119,16 @@ class StoryMemoryCardTest {
         assertFalse(f.model.confirm(0))
     }
 
-    @Test fun theFlagOffSendsNoStoryMemory() = runTest {
+    @Test fun theScriptPromptCarriesTheStoryMemory() = runTest {
         val f = Fixture().apply {
             open(listOf(Character("JOHN", "ဂျွန်", gender = CastGender.MALE, relationsMy = "မြမြရဲ့ အစ်ကို"), Character("BOSS", "ဘော့စ်", confirmed = false)))
         }
         val text = Answers()
-        var on = true
-        val m = RecapModel(f.session, f.fs, null, FakePicker(), this, RecapScriptGenerator(text), storyMemory = { on })
+        val m = RecapModel(f.session, f.fs, null, FakePicker(), this, RecapScriptGenerator(text))
         m.setSummary("A long day.")
         m.writeScript()!!.join()
         assertTrue("Story memory" in text.prompts.last())
         assertTrue("မြမြရဲ့ အစ်ကို" in text.prompts.last())
-        on = false
-        m.writeScript()!!.join()
-        assertFalse("Story memory" in text.prompts.last())
-        assertFalse("ဘော့စ်" in text.prompts.last(), "a suggested name is never sent as a locked one")
-        assertTrue("ဂျွန် (JOHN)" in text.prompts.last(), "the locked names stay")
     }
 
     /** Suggested → amber pill + Confirm; chips save; every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */

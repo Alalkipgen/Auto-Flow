@@ -118,7 +118,7 @@ internal fun LyricSyncCard(model: InputModel, songFile: String, locked: Boolean,
 }
 
 /**
- * P11-13: one saved line at a time with the sound around it ([TimingStrip], flag quality.timingByEye) and Previous / Next,
+ * P11-13: one saved line at a time with the sound around it ([TimingStrip]) and Previous / Next,
  * so a tap that landed early or late shows without listening. Read-only; Sync again re-taps.
  */
 @Composable

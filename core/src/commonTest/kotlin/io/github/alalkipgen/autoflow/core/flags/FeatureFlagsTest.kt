@@ -52,7 +52,7 @@ class FeatureFlagsTest {
     @Test
     fun everyFlagHasAnOverrideKey() {
         val keys = FeatureFlags().asMap().keys
-        assertEquals(21, keys.size)
+        assertEquals(13, keys.size)
         assertTrue(FeatureFlags.LABS_SPEAKER_DUB in keys)
         assertTrue(FeatureFlags.LABS_WATCH_MODE in keys)
         assertTrue(FeatureFlags.LABS_MANUAL_AI in keys)
@@ -60,14 +60,6 @@ class FeatureFlagsTest {
         assertTrue(FeatureFlags.LABS_DENOISE in keys)
         assertTrue(FeatureFlags.LABS_OCR_SUBTITLES in keys)
         assertTrue(FeatureFlags.PROMPTS_V2 in keys)
-        assertTrue(FeatureFlags.PROMPTS_PRESETS in keys)
-        assertTrue(FeatureFlags.PROMPTS_STORY_MEMORY in keys)
-        assertTrue(FeatureFlags.QUALITY_AUDIO_CHECK in keys)
-        assertTrue(FeatureFlags.QUALITY_NUMBERS_AS_WORDS in keys)
-        assertTrue(FeatureFlags.QUALITY_LINT in keys)
-        assertTrue(FeatureFlags.QUALITY_LEXICON_SUGGEST in keys)
-        assertTrue(FeatureFlags.QUALITY_TIMING_BY_EYE in keys)
-        assertTrue(FeatureFlags.QUALITY_READ_BACK in keys)
         assertTrue(FeatureFlags.TOOLS_SUBTITLES in keys)
         assertTrue(FeatureFlags.TOOLS_VOICE_AUDIO in keys)
         val allOn = FeatureFlags().withOverrides(keys.associateWith { true })

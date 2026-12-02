@@ -424,7 +424,7 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
                 startRow(Modifier.weight(1f)); endRow(Modifier.weight(1f))
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { startRow(Modifier); endRow(Modifier) }
         }
-        // P11-13: the sound around the line's saved times (flag quality.timingByEye).
+        // P11-13: the sound around the line's saved times .
         io.github.alalkipgen.autoflow.ui.quality.TimingStrip(source, io.github.alalkipgen.autoflow.core.audio.TimingView.Line(c.startMs, c.endMs),
             others, totalMs)
         GlassHairline()

@@ -17,8 +17,6 @@ data class FeatureFlags(
     /** Phase 7 quick tools (D-84): a Home tile is enabled only when its flag is on and its route works. */
     val tools: Tools = Tools(),
     val labs: Labs = Labs(),
-    /** Phase 11 quality checks (next-level §7); each local check is on by default in the shipped file. */
-    val quality: Quality = Quality(),
     /** P11-8a: the v2 prompt rule pack (opt-in until the owner's blind reading, P11-8b). */
     val prompts: Prompts = Prompts(),
 ) {
@@ -36,15 +34,7 @@ data class FeatureFlags(
         LABS_HIGHLIGHTS to labs.highlights,
         LABS_DENOISE to labs.denoise,
         LABS_OCR_SUBTITLES to labs.ocrSubtitles,
-        QUALITY_AUDIO_CHECK to quality.audioCheck,
-        QUALITY_READ_BACK to quality.readBack,
-        QUALITY_NUMBERS_AS_WORDS to quality.numbersAsWords,
-        QUALITY_LINT to quality.lint,
-        QUALITY_LEXICON_SUGGEST to quality.lexiconSuggest,
-        QUALITY_TIMING_BY_EYE to quality.timingByEye,
         PROMPTS_V2 to prompts.v2,
-        PROMPTS_PRESETS to prompts.presets,
-        PROMPTS_STORY_MEMORY to prompts.storyMemory,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -65,11 +55,7 @@ data class FeatureFlags(
                 denoise = v(LABS_DENOISE, labs.denoise),
                 ocrSubtitles = v(LABS_OCR_SUBTITLES, labs.ocrSubtitles),
             ),
-            quality = Quality(audioCheck = v(QUALITY_AUDIO_CHECK, quality.audioCheck), readBack = v(QUALITY_READ_BACK, quality.readBack),
-                numbersAsWords = v(QUALITY_NUMBERS_AS_WORDS, quality.numbersAsWords), lint = v(QUALITY_LINT, quality.lint),
-                lexiconSuggest = v(QUALITY_LEXICON_SUGGEST, quality.lexiconSuggest), timingByEye = v(QUALITY_TIMING_BY_EYE, quality.timingByEye)),
-            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2), presets = v(PROMPTS_PRESETS, prompts.presets),
-                storyMemory = v(PROMPTS_STORY_MEMORY, prompts.storyMemory)),
+            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2)),
         )
     }
 
@@ -86,15 +72,7 @@ data class FeatureFlags(
         const val LABS_HIGHLIGHTS = "labs.highlights"
         const val LABS_DENOISE = "labs.denoise"
         const val LABS_OCR_SUBTITLES = "labs.ocrSubtitles"
-        const val QUALITY_AUDIO_CHECK = "quality.audioCheck"
-        const val QUALITY_READ_BACK = "quality.readBack"
-        const val QUALITY_NUMBERS_AS_WORDS = "quality.numbersAsWords"
-        const val QUALITY_LINT = "quality.lint"
-        const val QUALITY_LEXICON_SUGGEST = "quality.lexiconSuggest"
-        const val QUALITY_TIMING_BY_EYE = "quality.timingByEye"
         const val PROMPTS_V2 = "prompts.v2"
-        const val PROMPTS_PRESETS = "prompts.presets"
-        const val PROMPTS_STORY_MEMORY = "prompts.storyMemory"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -159,25 +137,6 @@ data class Labs(
 )
 
 /**
- * Phase 11 checks without listening (D-136): [audioCheck] = AudioCheck pills on takes, dub lines and exports (P11-2b);
- * [readBack] = ✨ Read back in the take dialog and on the Voice step (P11-3b; every run still asks first);
- * [numbersAsWords] = the project switch "Read numbers as words" on the Voice steps (P11-5b; each project stays off until switched on).
- */
-@Serializable
-@SerialName("Quality")
-data class Quality(
-    val audioCheck: Boolean = false,
-    val readBack: Boolean = false,
-    val numbersAsWords: Boolean = false,
-    /** P11-6b: Burmese lint pills and "Only lines with warnings" on Recap Story, Dub script and Subtitles (warn only). */
-    val lint: Boolean = false,
-    /** P11-7: ✨ Suggest pronunciations in Library → Pronunciation (every run asks first; entries stay Suggested until confirmed). */
-    val lexiconSuggest: Boolean = false,
-    /** P11-13 (D-160): the timing strip — measured speech bars and line marks — in the Subtitles line editor and MV lyrics timing. */
-    val timingByEye: Boolean = false,
-)
-
-/**
  * P11-8a: [v2] = Recap script, Dubbing and Subtitles translation use the v2 rule pack (the `docs/prompts` v2 files). Off in
  * the shipped file: it becomes the default only after the P11-8b gate and the owner's blind reading.
  */
@@ -185,8 +144,4 @@ data class Quality(
 @SerialName("Prompts")
 data class Prompts(
     val v2: Boolean = false,
-    /** P11-8c: Content / Tone / Telling presets in the ✨ Write script options (each recap starts with none chosen). */
-    val presets: Boolean = false,
-    /** P11-11 (D-157): the Characters card on Recap and Dubbing, and the story memory in their prompts. */
-    val storyMemory: Boolean = false,
 )
