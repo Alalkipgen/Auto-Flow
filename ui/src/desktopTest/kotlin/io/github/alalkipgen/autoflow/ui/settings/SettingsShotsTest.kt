@@ -76,8 +76,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
         private const val HEIGHT = 780
         private val FLAGS = mapOf(
             "studioV2" to true, "quickRecap" to true, "tools.subtitles" to true, "tools.voiceAudio" to true,
-            "labs.voiceClone" to false, "labs.dubbing" to true, "labs.vocalSeparation" to false, "labs.smartReframe" to false,
-            "labs.autoCaptionPlacement" to false, "labs.wordKaraoke" to false, "labs.wholeMovieTranscribe" to false, "labs.edgeVoices" to true,
+            "labs.dubbing" to true, "labs.edgeVoices" to true,
         )
         private val TIMINGS = listOf(
             AiTimingStage.QUEUE to listOf(101L), AiTimingStage.PACER to List(5) { 10_166L + if (it == 0) 4 else 0 },

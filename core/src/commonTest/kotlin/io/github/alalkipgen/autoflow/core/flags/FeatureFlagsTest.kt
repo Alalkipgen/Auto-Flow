@@ -8,8 +8,7 @@ import kotlin.test.assertTrue
 class FeatureFlagsTest {
     private val file = """
         { "schemaVersion": 1, "studioV2": false, "quickRecap": true,
-          "labs": { "voiceClone": false, "dubbing": false, "vocalSeparation": false, "smartReframe": false,
-                    "autoCaptionPlacement": false, "wordKaraoke": true, "wholeMovieTranscribe": false, "edgeVoices": false } }
+          "labs": { "dubbing": false, "edgeVoices": true, "speakerDub": false } }
     """.trimIndent()
 
     @Test
@@ -17,8 +16,8 @@ class FeatureFlagsTest {
         val f = FeatureFlags.parse(file)
         assertFalse(f.studioV2)
         assertTrue(f.quickRecap)
-        assertTrue(f.labs.wordKaraoke)
-        assertFalse(f.labs.voiceClone)
+        assertTrue(f.labs.edgeVoices)
+        assertFalse(f.labs.speakerDub)
     }
 
     @Test
@@ -42,7 +41,7 @@ class FeatureFlagsTest {
         assertTrue(f.studioV2)
         assertFalse(f.quickRecap)
         assertTrue(f.labs.dubbing)
-        assertTrue(f.labs.wordKaraoke) // not overridden: kept from the file
+        assertTrue(f.labs.edgeVoices) // not overridden: kept from the file
     }
 
     @Test
@@ -53,7 +52,7 @@ class FeatureFlagsTest {
     @Test
     fun everyFlagHasAnOverrideKey() {
         val keys = FeatureFlags().asMap().keys
-        assertEquals(27, keys.size)
+        assertEquals(21, keys.size)
         assertTrue(FeatureFlags.LABS_SPEAKER_DUB in keys)
         assertTrue(FeatureFlags.LABS_WATCH_MODE in keys)
         assertTrue(FeatureFlags.LABS_MANUAL_AI in keys)

@@ -359,7 +359,7 @@ class SettingsScreenTest {
         onNodeWithText("studioV2").assertIsDisplayed().performMouseInput { click() }
         assertFalse(second!!.state.value.features.studioV2)
         assertEquals(emptyMap(), SettingsStore(fs, "/a/settings.json").state.value.featureOverrides)
-        assertEquals(false, second!!.state.value.features.labs.wholeMovieTranscribe)
+        assertEquals(false, second!!.state.value.features.labs.speakerDub)
     }
 
 }
