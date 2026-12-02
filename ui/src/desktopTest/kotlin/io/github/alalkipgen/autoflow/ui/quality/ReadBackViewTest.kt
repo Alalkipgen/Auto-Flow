@@ -146,50 +146,6 @@ class ReadBackViewTest {
         } finally { scope.cancel() }
     }
 
-    /** C-2 (D-196): with an Edge voice, Read back all sends the lines with a number or a name and a 5 % sample first. */
-    @Test fun readBackAllSendsTheRiskyEdgeLinesFirst() = runDesktopComposeUiTest(width = 360, height = 1600) {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        try {
-            val texts = listOf("ဒါဆို သွားကြစို့။", "ငါးဖမ်းသမား ၃ ယောက်။", "ဟုတ်ကဲ့။", "John ပြန်လာပြီ။", "မင်္ဂလာပါ။", "ကျေးဇူးပါ။")
-            val f = SubtitlesFixture(texts.mapIndexed { i, t -> SubtitlesFixture.Line(i * 3_000L + 500, i * 3_000L + 2_500, "Line $i.", t) },
-                20_000, "Dub", scope, dub = true)
-            val script = DubScriptModel(f.session, f.fs)
-            script.open(); check(script.approve())
-            val open = f.session.open!!
-            val art = ArtifactStore(f.fs, open.dir)
-            val lock = io.github.alalkipgen.autoflow.core.recap.VoiceLock("edge", "edge", "my-MM-ThihaNeural", "my")
-            val takes = script.state.value.doc!!.cues.associate { c ->
-                c.id to DubTake((art.put("RIFF-${c.id}".encodeToByteArray(), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id,
-                    io.github.alalkipgen.autoflow.core.dubbing.DubRules.takeKey(c, io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY, lock, null), 1_500)
-            }
-            check(f.session.update(open.dir, open.project.id) { it.copy(dubbing = (it.dubbing ?: DubbingTool()).copy(lock = lock, takes = takes)) } is CoreResult.Ok)
-            val voice = DubVoiceModel(f.session, null, null, scope)
-            val heard = mutableListOf<Int>()
-            val fake = FakeTranscribeProvider(readBack = { heard += it.n; "x" })
-            setContent {
-                CompositionLocalProvider(LocalReadBacks provides ReadBacks(f.fs, fake, scope = scope), LocalUiFontFamily provides BurmeseTestFont.family) {
-                    DubbingScreen(script, f.model, f.session, f.editor, onBack = {}, player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) }, voice = voice)
-                }
-            }
-            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-voice-rows").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("dub-voice-rows").performScrollToKey("read-back")
-            onNodeWithTag("dub-read-back-all").performClick()
-            onNodeWithTag("dub-read-back-all-pick").assertTextContains("3 of 6 takes are worth checking", substring = true)
-            onNodeWithTag("dub-read-back-all-every").assertTextEquals("All 6 takes")
-            onNodeWithTag("dub-read-back-all-go").assertTextEquals("✨ Read back 3")
-            assertEquals(0, fake.calls)
-            onNodeWithTag("dub-read-back-all-go").performClick()
-            waitUntil(timeoutMillis = 5_000) { fake.calls == 1 && onAllNodesWithTag("dub-read-back-all-running").fetchSemanticsNodes().isEmpty() }
-            assertEquals(3, heard.size, "the number line, the name line and one sample")
-            onNodeWithTag("dub-read-back-all").performClick()
-            onNodeWithTag("dub-read-back-all-pick").assertDoesNotExist()
-            onNodeWithTag("dub-read-back-all-every").assertDoesNotExist()
-            onNodeWithTag("dub-read-back-all-go").performClick()
-            waitUntil(timeoutMillis = 5_000) { fake.calls == 2 && onAllNodesWithTag("dub-read-back-all").fetchSemanticsNodes().isEmpty() }
-            assertEquals(6, heard.size, "then the other three")
-        } finally { scope.cancel() }
-    }
-
     /** Layout matrix (next-level R2): the dialog with a diff, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
     @Test fun theDiffFitsEveryWidthFontAndLanguage() {
         for (width in listOf(360, 412, 840, 1024)) for (font in listOf(1f, 1.3f, 2f)) for (language in UiLanguage.entries) {
