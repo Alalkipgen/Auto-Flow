@@ -98,7 +98,12 @@ fun androidModule(app: Application) = module {
             }.getOrNull()
         }
     }
-    single { AppInfo("${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA})") { SelfTestActivity.open(app) } }
+    single {
+        AppInfo("${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA})",
+            system = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}) · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}") {
+            SelfTestActivity.open(app)
+        }
+    }
     // D-52: exit hook so the UI can call finishAffinity() from the dialog.
     single<AppExit> { AppExit { /* set by MainActivity */ } }
 }

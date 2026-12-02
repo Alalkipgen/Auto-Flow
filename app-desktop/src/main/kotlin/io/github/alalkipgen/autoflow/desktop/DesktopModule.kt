@@ -43,7 +43,10 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
     single<io.github.alalkipgen.autoflow.platform.VoiceRecorder> { io.github.alalkipgen.autoflow.platform.DesktopVoiceRecorder() }
     single<ToolLocator> { DesktopToolLocator(get()) }
     single<ToolRunner> { DesktopToolRunner() }
-    single { AppInfo(readResource("/config/build.txt").trim()) }
+    single {
+        AppInfo(readResource("/config/build.txt").trim(), system = listOf("os.name", "os.version").joinToString(" ") { System.getProperty(it).orEmpty() } +
+            " (${System.getProperty("os.arch").orEmpty()}) · Java ${System.getProperty("java.version").orEmpty()}")
+    }
     // M-1 / M-2 (D-194): plain GETs of public files (the repo's models.json); no key is ever sent.
     single<io.github.alalkipgen.autoflow.ai.config.WebGet> { io.github.alalkipgen.autoflow.ai.config.KtorWebGet() }
     single<BundledConfig> {

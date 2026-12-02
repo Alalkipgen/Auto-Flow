@@ -639,6 +639,7 @@ internal fun DiagnosticsPage(state: SettingsUiState, model: SettingsModel, info:
     LaunchedEffect(model) { model.checkFfmpeg() }
     Column(Modifier.fillMaxWidth().testTag("settings-diagnostics"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         model.checkEverything?.let { CheckEverythingCard(it) }
+        model.diagnosticReport?.let { DiagnosticReportCard(it) }
         GlassCard(gap = 10.dp) {
             val version = info?.version
             GlassCardHeader("Auto Flow", { GlassRowTile(AfIcons.Regular.Shield, null) },
@@ -700,6 +701,22 @@ private fun CheckEverythingCard(check: CheckEverything) {
         }
         GlassButton(tr(if (report.running) UiText.CHECKING_EVERYTHING else UiText.CHECK_EVERYTHING), { scope.launch { check.runAll() } },
             Modifier.fillMaxWidth().testTag("check-everything"), enabled = !report.running, icon = AfIcons.Regular.Checks)
+    }
+}
+
+/** M-7 (D-194): the key-less report — Copy (clipboard) or Save (share sheet on Android, its folder on a computer). */
+@Composable
+private fun DiagnosticReportCard(report: DiagnosticReport) {
+    val notice by report.notice.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    GlassCard(Modifier.testTag("diagnostic-report-card"), gap = 10.dp) {
+        GlassCardHeader(tr(UiText.DIAGNOSTIC_REPORT), { GlassRowTile(AfIcons.Regular.FileText, null) })
+        Hint(tr(UiText.DIAGNOSTIC_REPORT_HINT))
+        notice?.let { Hint(it.text(LocalUiLanguage.current), Modifier.testTag("diagnostic-report-notice")) }
+        WrapRow(spacing = 8.dp) {
+            GlassButton(tr(UiText.COPY_REPORT), { scope.launch { report.copy() } }, Modifier.testTag("diagnostic-report-copy"), icon = AfIcons.Regular.Copy, small = true)
+            GlassButton(tr(UiText.SAVE_REPORT), { scope.launch { report.save() } }, Modifier.testTag("diagnostic-report-save"), icon = AfIcons.Regular.Share, small = true)
+        }
     }
 }
 

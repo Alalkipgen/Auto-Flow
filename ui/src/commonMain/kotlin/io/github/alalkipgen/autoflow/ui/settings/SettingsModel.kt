@@ -93,6 +93,8 @@ class SettingsModel(
     private val chatboxModelsCall: (suspend () -> AiResult<List<String>>)? = null,
     /** M-5: Diagnostics → Check everything; null = no card. */
     val checkEverything: CheckEverything? = null,
+    /** M-7: Diagnostics → Diagnostic report; null = no card. */
+    val diagnosticReport: DiagnosticReport? = null,
 ) {
     val appSettings: StateFlow<AppSettings> get() = settings.state
 

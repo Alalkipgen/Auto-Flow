@@ -270,6 +270,13 @@ val uiModule = module {
             { listOfNotNull(dirs.root, dirs.projectsHome ?: settings.state.value.projectsDir) }, get(),
             registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice)
     }
+    // M-7 (D-194): Settings → Diagnostics → Diagnostic report (no keys).
+    single {
+        val registry = get<ProviderRegistry>()
+        io.github.alalkipgen.autoflow.ui.settings.DiagnosticReport(get(), get(), get(), get(), get<AppDirs>().root, get(),
+            getOrNull(), getOrNull(), getOrNull(), { getOrNull<io.github.alalkipgen.autoflow.core.recap.AiJobRunner>()?.jobs?.value.orEmpty() }, { registry.retired.ids.value },
+            getOrNull(), getOrNull())
+    }
     factory {
         val registry = get<ProviderRegistry>()
         val dirs = getOrNull<AppDirs>()
@@ -287,6 +294,7 @@ val uiModule = module {
             bundledFeatures = get<BundledConfig>().featuresJson(),
             builtInFonts = getOrNull(),
             checkEverything = getOrNull(),
+            diagnosticReport = getOrNull(),
         )
     }
 }
