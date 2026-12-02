@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Quick Recap wizard state stored in `recap.quick` (5B-11, D-47, studio-v2.md §10).
- * Feature-flagged by `quickRecap`. A normal Recap project; this field tracks wizard progress.
+ * A normal Recap project; this field tracks wizard progress.
  */
 @Serializable
 @SerialName("QuickRecap")

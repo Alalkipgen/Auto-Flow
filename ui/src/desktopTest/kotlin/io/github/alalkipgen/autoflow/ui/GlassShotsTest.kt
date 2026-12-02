@@ -88,7 +88,7 @@ import kotlin.time.TimeMark
 
 /**
  * Phase 9 group 1 (glass look) screenshots, the owner's capture rules (v4 FINAL README): an Android phone 360 dp drawn
- * at density 2, font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu, `labs.dubbing` on, the shared demo data
+ * at density 2, font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu, the shared demo data
  * (seven projects, two removed, five jobs, real scene frames through the real ffmpeg into a temporary cache) and the
  * full scroll height (window = 760 dp + the screen's scroll range). Runs only when `AUTOFLOW_GLASS_SHOTS_DIR` is set;
  * writes `<language>/<n>-<screen>-<font>.png`. Each capture also checks that no text is cut, clipped or truncated.

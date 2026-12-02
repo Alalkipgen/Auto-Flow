@@ -1,14 +1,7 @@
 {
   "schemaVersion": 1,
   "studioV2": true,
-  "quickRecap": true,
-  "tools": {
-    "subtitles": true,
-    "voiceAudio": true
-  },
   "labs": {
-    "dubbing": true,
-    "edgeVoices": true,
     "speakerDub": false,
     "watchMode": false,
     "manualAi": false,

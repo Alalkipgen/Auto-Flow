@@ -64,11 +64,11 @@ fun HomeScreen(
     continueProjectPath: String? = null,
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
     jobActions: io.github.alalkipgen.autoflow.ui.jobs.JobsActions? = null,
-    /** Opens the picker for a new Subtitles project; null keeps the tile Planned (flag `tools.subtitles` off, D-84). */
+    /** Opens the picker for a new Subtitles project; null keeps the tile Planned (D-84). */
     onNewSubtitles: (() -> Unit)? = null,
-    /** Opens the Voice & Audio chooser; null keeps the tile Planned (flag `tools.voiceAudio` off, D-84). */
+    /** Opens the Voice & Audio chooser; null keeps the tile Planned (D-84). */
     onNewVoice: (() -> Unit)? = null,
-    /** Opens the picker for a new Dubbing project; null keeps the tile Planned (flag `labs.dubbing` off, D-84). */
+    /** Opens the picker for a new Dubbing project; null keeps the tile Planned (D-84). */
     onNewDubbing: (() -> Unit)? = null,
     /** "All" + `caret-right` beside Continue. */
     onOpenProjects: () -> Unit = {},

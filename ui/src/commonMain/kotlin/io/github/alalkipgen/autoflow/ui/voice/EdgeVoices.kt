@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
-import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
@@ -19,8 +18,6 @@ import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
-import io.github.alalkipgen.autoflow.ui.settings.BundledConfig
-import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -42,13 +39,11 @@ object EdgeVoices {
     fun geminiModel(lock: VoiceLock?, models: List<String>): String? =
         lock?.takeIf { it.provider != PROVIDER }?.model?.takeIf { it.isNotBlank() } ?: models.firstOrNull()
 
-    /** The Edge settings to offer now: null unless `tts.edge` is set up and flag `labs.edgeVoices` is on (Preview features). */
-    fun offered(edge: EdgeTtsConfig?, flags: () -> FeatureFlags): EdgeTtsConfig? = edge?.takeIf { it.available && flags().labs.edgeVoices }
+    /** The Edge settings to offer: null unless `tts.edge` is set up in `config/models.json`. */
+    fun offered(edge: EdgeTtsConfig?): EdgeTtsConfig? = edge?.takeIf { it.available }
 
-    /** For the Koin modules: flags as Settings → Preview features sets them now. */
-    fun offeredWith(config: ModelConfig?, settings: SettingsStore?, bundled: BundledConfig?): () -> EdgeTtsConfig? = {
-        offered(config?.tts?.edge) { FeatureFlags.load(bundled?.featuresJson(), settings?.state?.value?.featureOverrides.orEmpty()) }
-    }
+    /** For the Koin modules. */
+    fun offeredWith(config: ModelConfig?): () -> EdgeTtsConfig? = { offered(config?.tts?.edge) }
 }
 
 /**

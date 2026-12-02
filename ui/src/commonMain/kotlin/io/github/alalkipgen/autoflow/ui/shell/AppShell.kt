@@ -271,9 +271,6 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
                     appInfo = appInfo,
                     backup = backup,
                     backHandler = backHandler,
-                    subtitlesTool = features.tools.subtitles,
-                    voiceTool = features.tools.voiceAudio,
-                    dubbingTool = features.labs.dubbing,
                 )
             } else if (compact) {
                 PhoneShell(status, selected = current, onSelect = { screen = it }, projectName = project?.project?.name,
@@ -343,9 +340,6 @@ private fun StudioV2App(
     appInfo: AppInfo?,
     backup: BackupModel?,
     backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit,
-    subtitlesTool: Boolean = false,
-    voiceTool: Boolean = false,
-    dubbingTool: Boolean = false,
 ) {
     val rows = io.github.alalkipgen.autoflow.ui.jobs.rememberJobRows()
     val badge = jobsBadgeValue(rows)
@@ -438,15 +432,9 @@ private fun StudioV2App(
                             ?: My.screen(target.screen)
                     },
                     recent = recent,
-                    onNewSubtitles = if (subtitlesTool) {
-                        { subtitlesModel.start { openProjectScreen(SUBTITLES_SCREEN) } }
-                    } else null,
-                    onNewDubbing = if (dubbingTool) {
-                        { subtitlesModel.start(dubbing = true) { openProjectScreen(DUBBING_SCREEN) } }
-                    } else null,
-                    onNewVoice = if (voiceTool) {
-                        { voiceModel.begin(); openProjectScreen(VOICE_SCREEN) }
-                    } else null,
+                    onNewSubtitles = { subtitlesModel.start { openProjectScreen(SUBTITLES_SCREEN) } },
+                    onNewDubbing = { subtitlesModel.start(dubbing = true) { openProjectScreen(DUBBING_SCREEN) } },
+                    onNewVoice = { voiceModel.begin(); openProjectScreen(VOICE_SCREEN) },
                     onOpenProject = { dir ->
                         if (visibleRoute?.path == dir) nav = v2Select(nav, StudioV2Dest.PROJECTS)
                         else if (dashboard.open(dir)) {
@@ -557,9 +545,9 @@ private fun StudioV2App(
         }
     }
 
-    // Desktop sidebar extras (DESIGN.md §9.8): the same create actions as Home, only for the modes that exist.
-    val subtitlesForNav = if (subtitlesTool || dubbingTool) koinInject<io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel>() else null
-    val voiceForNav = if (voiceTool) koinInject<io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel>() else null
+    // Desktop sidebar extras (DESIGN.md §9.8): the same create actions as Home.
+    val subtitlesForNav = koinInject<io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel>()
+    val voiceForNav = koinInject<io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel>()
     val shellActions = ShellActions(
         onNewProject = { nav = V2Nav(StudioV2Dest.PROJECTS, createOpen = true) },
         onOpenSettings = { nav = nav.copy(settings = true) },
@@ -568,12 +556,12 @@ private fun StudioV2App(
                 nav = V2Nav(StudioV2Dest.PROJECTS, createMode = io.github.alalkipgen.autoflow.core.model.Mode.MOVIE_RECAP) },
             ShellShortcut(UiText.MUSIC_VIDEO, AfIcons.Duotone.Music, AutoFlowColors.Info, "nav-create-mv") {
                 nav = V2Nav(StudioV2Dest.PROJECTS, createMode = io.github.alalkipgen.autoflow.core.model.Mode.MUSIC_VIDEO) },
-            if (dubbingTool) ShellShortcut(UiText.V3_DUBBING, AfIcons.Duotone.Dub, AutoFlowColors.Amber, "nav-create-dubbing") {
-                subtitlesForNav?.start(dubbing = true) { openProjectScreen(DUBBING_SCREEN) } } else null,
-            if (voiceTool) ShellShortcut(UiText.V3_VOICE_AUDIO, AfIcons.Duotone.Wave, AutoFlowColors.Cyan, "nav-create-voice") {
-                voiceForNav?.begin(); openProjectScreen(VOICE_SCREEN) } else null,
-            if (subtitlesTool) ShellShortcut(UiText.V3_SUBTITLES, AfIcons.Duotone.Subtitles, AutoFlowColors.Surface3, "nav-create-subtitles") {
-                subtitlesForNav?.start { openProjectScreen(SUBTITLES_SCREEN) } } else null,
+            ShellShortcut(UiText.V3_DUBBING, AfIcons.Duotone.Dub, AutoFlowColors.Amber, "nav-create-dubbing") {
+                subtitlesForNav.start(dubbing = true) { openProjectScreen(DUBBING_SCREEN) } },
+            ShellShortcut(UiText.V3_VOICE_AUDIO, AfIcons.Duotone.Wave, AutoFlowColors.Cyan, "nav-create-voice") {
+                voiceForNav.begin(); openProjectScreen(VOICE_SCREEN) },
+            ShellShortcut(UiText.V3_SUBTITLES, AfIcons.Duotone.Subtitles, AutoFlowColors.Surface3, "nav-create-subtitles") {
+                subtitlesForNav.start { openProjectScreen(SUBTITLES_SCREEN) } },
         ),
     )
     StudioV2Shell(

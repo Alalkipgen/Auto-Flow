@@ -68,7 +68,7 @@ class VoiceAudioRouteTest {
             }
             try {
                 app.koin.get<SettingsStore>().update {
-                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true, FeatureFlags.TOOLS_VOICE_AUDIO to true))
+                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true))
                 }
                 setContent { KoinIsolatedContext(app) { App() } }
                 tap("home-voice-tool")

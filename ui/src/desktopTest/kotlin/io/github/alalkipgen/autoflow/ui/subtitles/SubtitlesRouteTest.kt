@@ -75,7 +75,7 @@ class SubtitlesRouteTest {
             }
             try {
                 app.koin.get<SettingsStore>().update {
-                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true, FeatureFlags.TOOLS_SUBTITLES to true))
+                    it.copy(featureOverrides = mapOf(FeatureFlags.STUDIO_V2 to true))
                 }
                 setContent { KoinIsolatedContext(app) { App() } }
                 onNodeWithTag("home-subtitles-tool").performScrollTo().assertIsEnabled().performMouseInput { click() }

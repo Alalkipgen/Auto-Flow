@@ -28,7 +28,7 @@ data class AppSettings(
     val defaultClipMs: Long = 8_000,
     /** Parent folder used for the last new project; the Dashboard suggests it next time. */
     val projectsDir: String? = null,
-    /** Self-test → "Preview features": flag key (`studioV2`, `labs.dubbing`, …) → on / off over `config/features.json` (D-41). */
+    /** Self-test → "Preview features": flag key (`studioV2`, `labs.speakerDub`, …) → on / off over `config/features.json` (D-41). */
     val featureOverrides: Map<String, Boolean> = emptyMap(),
     /** F-4 (D-93): `gemini` or `chatbox` — who answers Script, Translate, Shorten and Storyboard calls. */
     val textService: String = "gemini",
