@@ -66,6 +66,11 @@ val uiModule = module {
         io.github.alalkipgen.autoflow.ui.settings.RemoteModels(get(), get<AppDirs>().root, get(), getOrNull<io.github.alalkipgen.autoflow.ai.config.WebGet>(),
             getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     }
+    // M-2 (D-194): the latest GitHub release, at most once a day; Home shows a newer one. Nothing installs itself.
+    single {
+        io.github.alalkipgen.autoflow.ui.settings.UpdateCheck(get(), get<AppDirs>().root, get(), getOrNull<io.github.alalkipgen.autoflow.ai.config.WebGet>(),
+            getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
+    }
     single { loadModelConfig(get(), get<SettingsStore>().state.value.modelsConfigPath, get<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>().lastGood(), get()) }
     single { get<LoadedModelConfig>().config }
     single<AiHost> {
