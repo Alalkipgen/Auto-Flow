@@ -25,11 +25,36 @@ data class AiTimingSample(
     val retryDelayMs: Long? = null,
 )
 
+/**
+ * C-4 (D-197): what a run's answered requests reported, summed — [prompt] includes the [cached] part (Gemini
+ * `cachedContentTokenCount`: the prefix it read from its implicit cache, billed at a lower rate). Counts only.
+ */
+@Serializable
+data class AiTokens(val requests: Int = 0, val prompt: Long = 0, val cached: Long = 0, val output: Long = 0, val thoughts: Long = 0) {
+    operator fun plus(o: AiTokens) = AiTokens(requests + o.requests, prompt + o.prompt, cached + o.cached, output + o.output, thoughts + o.thoughts)
+    val total: Long get() = prompt + output + thoughts
+
+    companion object {
+        fun of(prompt: Int?, cached: Int?, output: Int?, thoughts: Int?) =
+            AiTokens(1, (prompt ?: 0).toLong(), (cached ?: 0).toLong(), (output ?: 0).toLong(), (thoughts ?: 0).toLong())
+
+        /** The last finished run of [kind] that reported tokens (any project), for the cost cards; null before one. */
+        fun last(jobs: List<AiJob>, kind: AiJobKind): AiTokens? = jobs
+            .filter { it.kind == kind && it.state == AiJobState.DONE && (it.tokens?.requests ?: 0) > 0 }
+            .maxByOrNull { it.timingsUpdatedAt ?: Long.MIN_VALUE }?.tokens
+    }
+}
+
 /** One capture per execution. Queue marks are intentionally absent after process death. */
-class AiRunTiming(previous: List<AiTimingSample> = emptyList(), private val id: String? = null) : AbstractCoroutineContextElement(Key) {
+class AiRunTiming(previous: List<AiTimingSample> = emptyList(), private val id: String? = null, previousTokens: AiTokens? = null) :
+    AbstractCoroutineContextElement(Key) {
     private val events = MutableStateFlow(previous)
     val samples: List<AiTimingSample> get() = events.value
     fun add(sample: AiTimingSample) = events.update { it + sample }
+    private val counted = MutableStateFlow(previousTokens)
+    /** C-4: null until a request of this run answered. */
+    val tokens: AiTokens? get() = counted.value
+    fun addTokens(t: AiTokens) = counted.update { (it ?: AiTokens()) + t }
 
     data class Live(val started: TimeMark, val stage: AiTimingStage? = null, val retryUntil: TimeMark? = null)
 

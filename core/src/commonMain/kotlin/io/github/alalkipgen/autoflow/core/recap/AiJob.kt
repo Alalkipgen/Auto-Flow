@@ -29,6 +29,8 @@ data class AiJob(
     val projectIdentity: String? = null,
     val timings: List<AiTimingSample> = emptyList(),
     val timingsUpdatedAt: Long? = null,
+    /** C-4 (D-197): tokens the run's answered requests reported, with the cached part; null = none yet. */
+    val tokens: AiTokens? = null,
 )
 
 @Serializable

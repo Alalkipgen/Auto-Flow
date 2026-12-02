@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.settings
 
+import io.github.alalkipgen.autoflow.ui.quality.grouped
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -657,6 +658,15 @@ internal fun DiagnosticsPage(state: SettingsUiState, model: SettingsModel, info:
                 trailing = recent?.let { { ToneChip(aiKindLabel(it.kind, language), Tone.Neutral) } })
             if (recent == null) Hint(tr(UiText.NO_RUN_TIMINGS))
             else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // C-4 (D-197): what the run's requests reported, and how much Gemini read from its implicit cache.
+                recent.tokens?.let { t ->
+                    BesideOrUnder(
+                        lead = {},
+                        text = { Hint(tr(UiText.RUN_TOKENS)) },
+                        trailing = { AfText("${grouped(t.prompt)} (${grouped(t.cached)}) · ${grouped(t.output + t.thoughts)}", type = AfType.Numbers) },
+                        end = null, modifier = Modifier.fillMaxWidth().testTag("timing-tokens"), gap = 12.dp,
+                    )
+                }
                 for ((stage, samples) in recent.timings.groupBy { it.stage }) {
                     val values = "${samples.sumOf { it.ms }} ms · ×${samples.size}" +
                         (samples.mapNotNull { it.bytes }.takeIf { it.isNotEmpty() }?.let { " · ${it.sum()} B" } ?: "")

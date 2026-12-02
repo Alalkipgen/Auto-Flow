@@ -160,6 +160,8 @@ class PromptEval(private val text: TextProvider, private val v2: PromptsV2) {
 /** Counts tokens against [cap] (stops asking before it could pass it) and paces the requests; desktop test code only. */
 class CappedText(private val inner: TextProvider, private val cap: Long, private val pacer: RpmPacer?, private val outputGuess: Long = 6_000) : TextProvider {
     var spent = 0L; private set
+    /** C-4 (D-197): the part of the prompts Gemini read from its implicit cache. */
+    var cached = 0L; private set
     var requests = 0; private set
     var refused = 0; private set
     val models = linkedSetOf<String>()
@@ -173,6 +175,7 @@ class CappedText(private val inner: TextProvider, private val cap: Long, private
         val u = (r as? AiResult.Ok)?.usage
         u?.model?.let { models += it }
         spent += u?.let { (it.promptTokens ?: 0).toLong() + (it.outputTokens ?: 0) + (it.thoughtTokens ?: 0) }?.takeIf { it > 0 } ?: guess
+        cached += u?.cachedTokens ?: 0
         return r
     }
 }

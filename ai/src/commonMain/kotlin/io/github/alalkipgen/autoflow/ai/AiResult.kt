@@ -45,4 +45,17 @@ data class Usage(
     val thinking: String? = null,
     /** P13-0b T4a: [promptTokens] by modality (TEXT, VIDEO, AUDIO …) when Gemini reported `promptTokensDetails`. */
     val promptByModality: Map<String, Int>? = null,
+    /** C-4 (D-197): the part of [promptTokens] read from the provider's implicit cache (Gemini `cachedContentTokenCount`). */
+    val cachedTokens: Int? = null,
 )
+
+/** Two calls' usage together ([Usage.model] = the later one); null when neither reported any. */
+fun Usage?.plus(other: Usage?): Usage? = when {
+    other == null -> this
+    this == null -> other
+    else -> Usage(other.model, attempts + other.attempts, latencyMs + other.latencyMs, sumOrNull(promptTokens, other.promptTokens),
+        sumOrNull(outputTokens, other.outputTokens), sumOrNull(thoughtTokens, other.thoughtTokens),
+        cachedTokens = sumOrNull(cachedTokens, other.cachedTokens))
+}
+
+private fun sumOrNull(a: Int?, b: Int?) = if (a == null && b == null) null else (a ?: 0) + (b ?: 0)

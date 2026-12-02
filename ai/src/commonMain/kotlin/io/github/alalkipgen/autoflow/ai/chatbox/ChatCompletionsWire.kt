@@ -221,7 +221,8 @@ class ChatCompletionsWire(
         } else Attempt.Transient("invalid_json", "Model output is not valid JSON (finish_reason=$finish)")
         val usage = root["usage"] as? JsonObject
         val reasoning = (usage?.get("completion_tokens_details") as? JsonObject)?.int("reasoning_tokens")
-        return Attempt.Success(value, usage?.int("prompt_tokens"), usage?.int("completion_tokens"), reasoning)
+        val cached = (usage?.get("prompt_tokens_details") as? JsonObject)?.int("cached_tokens")
+        return Attempt.Success(value, usage?.int("prompt_tokens"), usage?.int("completion_tokens"), reasoning, cachedTokens = cached)
     }
 
     companion object {

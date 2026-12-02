@@ -69,7 +69,7 @@ class SubtitleTranslator(private val text: TextProvider) {
             val p = if (problems.isEmpty()) prompt(brief, v2)
             else prompt(brief.copy(lines = brief.lines.filter { it.first in ids }), v2) + "\n\n" + IdRepair.repairNote(ids, problems)
             text.json(p, schema(ids.size), when { v2 == null -> system(brief.style); brief.speech -> PromptsV2.DUB_SYSTEM; else -> PromptsV2.SUBTITLES_SYSTEM } +
-                (if (brief.memory.isEmpty) "" else MEMORY_RULE) + (if (brief.castHere == null) "" else CAST_RULE))
+                (if (brief.memory.isEmpty) "" else MEMORY_RULE) + (if (brief.cast == null) "" else CAST_RULE))
         }
         return when (r) {
             is AiResult.Ok -> if (r.value.texts.isEmpty()) {
@@ -97,7 +97,10 @@ class SubtitleTranslator(private val text: TextProvider) {
             "(use those Burmese names exactly; keep gender, age and relations in how they speak and are spoken to); " +
             "storyMemory.suggested are unconfirmed hints that may be wrong — never state them as fact."
 
-        /** P12-4 (§6.8): appended to the system text only while some line of the request has a speaker. */
+        /**
+         * P12-4 (§6.8): appended to the system text when the job has a cast — in every batch of it, C-4 (D-197): the
+         * system text stays the same from batch to batch, so Gemini's implicit cache can read it.
+         */
         const val CAST_RULE = " speakers says who talks: a line's speaker and listener are ids in speakers (confirmed false = " +
             "a suggestion that may be wrong). Choose the Burmese words for \"I\" and \"you\" from pronouns by the speaker's " +
             "gender: polite to elders, strangers and anyone the speaker respects; close between friends and close family, and to " +

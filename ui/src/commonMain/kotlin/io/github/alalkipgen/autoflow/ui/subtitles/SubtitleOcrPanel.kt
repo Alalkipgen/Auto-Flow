@@ -11,6 +11,8 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
+import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.ui.jobs.LastRunFact
 import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
 import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import io.github.alalkipgen.autoflow.ui.theme.AfType
@@ -59,6 +61,7 @@ private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
             Modifier.testTag("subtitles-ocr-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
             Modifier.testTag("subtitles-ocr-today"), muted = true, size = 12.sp)
+        LastRunFact(model.jobs.collectAsState().value, AiJobKind.OCR_SUBTITLES, "subtitles-ocr-last")
         GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_OCR_HINT)), colour = AutoFlowColors.Muted,
             textModifier = Modifier.testTag("subtitles-ocr-hint"))
         if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,

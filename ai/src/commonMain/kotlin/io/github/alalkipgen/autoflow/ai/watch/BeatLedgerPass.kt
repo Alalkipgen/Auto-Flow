@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ai.watch
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.plus
 import io.github.alalkipgen.autoflow.ai.config.WatchLevers
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
@@ -196,15 +197,6 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
         fun Usage?.tokens(): Long? = this?.let { u ->
             listOfNotNull(u.promptTokens, u.outputTokens, u.thoughtTokens).takeIf { it.isNotEmpty() }?.sumOf { it.toLong() }
         }
-
-        fun Usage?.plus(other: Usage?): Usage? = when {
-            other == null -> this
-            this == null -> other
-            else -> Usage(other.model, attempts + other.attempts, latencyMs + other.latencyMs, sum(promptTokens, other.promptTokens),
-                sum(outputTokens, other.outputTokens), sum(thoughtTokens, other.thoughtTokens))
-        }
-
-        fun sum(a: Int?, b: Int?) = if (a == null && b == null) null else (a ?: 0) + (b ?: 0)
 
         fun AiResult<*>.notOk(): AiResult<Nothing> = when (this) {
             is AiResult.Ok -> AiResult.Failed("internal", "not a failure")

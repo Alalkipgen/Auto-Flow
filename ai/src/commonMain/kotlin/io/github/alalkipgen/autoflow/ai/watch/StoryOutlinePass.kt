@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.plus
 import io.github.alalkipgen.autoflow.core.watch.Beat
 import io.github.alalkipgen.autoflow.core.watch.StoryAnchor
 import io.github.alalkipgen.autoflow.core.watch.StoryOutline
@@ -73,15 +74,6 @@ class StoryOutlinePass(private val text: TextProvider) {
         private const val MAX_TITLE = 200
         private const val MAX_SUMMARY = 4_000
         private const val MAX_NOTE = 300
-
-        private fun Usage?.plus(other: Usage?): Usage? = when {
-            other == null -> this
-            this == null -> other
-            else -> Usage(other.model, attempts + other.attempts, latencyMs + other.latencyMs, sum(promptTokens, other.promptTokens),
-                sum(outputTokens, other.outputTokens), sum(thoughtTokens, other.thoughtTokens))
-        }
-
-        private fun sum(a: Int?, b: Int?) = if (a == null && b == null) null else (a ?: 0) + (b ?: 0)
 
         private fun AiResult<*>.notOk(): AiResult<Nothing> = when (this) {
             is AiResult.Ok -> AiResult.Failed("internal", "not a failure")

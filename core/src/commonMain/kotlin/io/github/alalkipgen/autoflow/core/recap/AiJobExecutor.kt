@@ -47,7 +47,7 @@ class AiJobExecutor(
             else -> Unit
         }
         val release = ProjectWrites.awaitWriter(store.projectKey(start.project))
-        val trace = AiRunTiming(start.timings, id)
+        val trace = AiRunTiming(start.timings, id, start.tokens)
         AiRunTiming.dequeueMs(id)?.let { trace.add(AiTimingSample(AiTimingStage.QUEUE, it)) }
         trace.stage(null)
         return try {
@@ -109,7 +109,8 @@ class AiJobExecutor(
         store.update(id) {
             val next = if (it.state == AiJobState.CANCELLED) it.copy(items = change(it).items) else change(it)
             val samples = trace.samples
-            if (samples == it.timings) next else next.copy(timings = samples, timingsUpdatedAt = now())
+            val tokens = trace.tokens
+            if (samples == it.timings && tokens == it.tokens) next else next.copy(timings = samples, timingsUpdatedAt = now(), tokens = tokens)
         }?.also(onChange)
 
     companion object {

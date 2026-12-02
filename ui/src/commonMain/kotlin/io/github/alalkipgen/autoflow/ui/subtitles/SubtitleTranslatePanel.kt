@@ -71,6 +71,8 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
         AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests)),
             Modifier.testTag("subtitles-translate-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_ONLY_NEW)), muted = true)
+        io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
+            io.github.alalkipgen.autoflow.core.recap.AiJobKind.SUB_TRANSLATE, "subtitles-translate-last")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_STYLE)), muted = true, type = AfType.Caption)
             WrapRow {

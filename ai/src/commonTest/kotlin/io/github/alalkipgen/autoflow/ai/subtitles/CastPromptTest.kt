@@ -68,17 +68,18 @@ class CastPromptTest {
         }
     }
 
-    @Test fun withoutSpeakersInTheChunkThePromptIsTheOneOfBefore() = runTest {
+    @Test fun withoutSpeakersInTheChunkThePromptIsTheOneOfBeforeAndTheSystemTextStays() = runTest {
         for (v2 in listOf(null, PromptsV2())) {
             val plain = Scripted(listOf("c3")); val none = Scripted(listOf("c3"))
             val only3 = brief.copy(lines = listOf("c3" to "Rain."))
             SubtitleTranslator(plain).translate(only3.copy(cast = null), v2)
             SubtitleTranslator(none).translate(only3, v2)
             assertEquals(plain.prompts, none.prompts, "no line of the chunk has a speaker")
-            assertEquals(plain.systems, none.systems)
             val p = Json.parseToJsonElement(plain.prompts.single()) as JsonObject
             assertFalse("speakers" in p || "pronouns" in p || "pairs" in p)
             assertFalse(SubtitleTranslator.CAST_RULE in plain.systems.single()!!)
+            // C-4 (D-197): the job has a cast, so every batch has the same system text (Gemini's implicit cache).
+            assertEquals(plain.systems.single() + SubtitleTranslator.CAST_RULE, none.systems.single())
         }
     }
 

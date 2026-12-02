@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ai.validate
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.plus
 import kotlinx.serialization.json.JsonElement
 
 /** One item of a model answer as decoded: its ID and its text; either may be missing. */
@@ -129,15 +130,6 @@ class IdRepair(private val rounds: Int = MAX_ROUNDS) {
         is AiResult.Deferred -> r.instruction
         is AiResult.Ok -> ""
     }
-
-    private fun Usage?.plus(other: Usage?): Usage? = when {
-        other == null -> this
-        this == null -> other
-        else -> Usage(other.model, attempts + other.attempts, latencyMs + other.latencyMs, sum(promptTokens, other.promptTokens),
-            sum(outputTokens, other.outputTokens), sum(thoughtTokens, other.thoughtTokens))
-    }
-
-    private fun sum(a: Int?, b: Int?) = if (a == null && b == null) null else (a ?: 0) + (b ?: 0)
 
     companion object {
         /** At most two repair rounds after the first request (§6.7). */

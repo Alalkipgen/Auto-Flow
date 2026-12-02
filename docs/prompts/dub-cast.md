@@ -1,7 +1,8 @@
 # Dubbing translation — speakers and pronouns (P12-4)
 
-- **Version:** v1 (P12-4a, next-level §6.8, D-167). Added to the Dubbing translation's system text — v1 or v2 — only
-  while some line of the request has a speaker; otherwise the request and the system text are the ones of before, byte for byte.
+- **Version:** v1 (P12-4a, next-level §6.8, D-167). Added to the Dubbing translation's system text — v1 or v2 — in
+  every batch of a job that has a cast (C-4, D-197: the system text stays the same from batch to batch, for Gemini's
+  implicit cache); a batch with no speaker sends the request of before, byte for byte.
 - **Used when:** flag `labs.speakerDub` is on when the Translate job of a **Dubbing** project starts and the project has
   speakers (✨ Find speakers, P12-2, or set by hand, P12-3). The job keeps what it was given (`TranslateRequest.cast`), so a
   resumed job asks the same.

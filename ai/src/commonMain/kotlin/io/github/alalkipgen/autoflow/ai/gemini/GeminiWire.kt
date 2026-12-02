@@ -219,7 +219,7 @@ internal object GeminiWire {
             else Attempt.Transient("empty_response", "Gemini returned no audio (finishReason=$finish)")
         }
         val usage = root.obj("usageMetadata")
-        return Attempt.Success(data, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"))
+        return Attempt.Success(data, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), cachedTokens = usage?.int("cachedContentTokenCount"))
     }
 
     private fun success(body: String): Attempt<JsonElement> {
@@ -251,7 +251,9 @@ internal object GeminiWire {
         val modalities = (usage?.get("promptTokensDetails") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
             .mapNotNull { d -> d.str("modality")?.let { m -> d.int("tokenCount")?.let { m to it } } }
             .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.ifEmpty { null }
-        return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), usage?.int("thoughtsTokenCount"), modalities)
+        // C-4 (D-197): the part of the prompt Gemini read from its implicit cache (same prefix as an earlier request).
+        return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), usage?.int("thoughtsTokenCount"), modalities,
+            usage?.int("cachedContentTokenCount"))
     }
 
     /** `RetryInfo.retryDelay` ("37s", "1.5s") in ms; null when absent. */

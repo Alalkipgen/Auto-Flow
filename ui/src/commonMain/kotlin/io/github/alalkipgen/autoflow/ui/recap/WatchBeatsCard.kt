@@ -187,6 +187,8 @@ private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchB
             textModifier = Modifier.testTag("watch-upload")) }
         GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens),
             "n" to e.requests), textModifier = Modifier.testTag("watch-cost"))
+        io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
+            io.github.alalkipgen.autoflow.core.recap.AiJobKind.WATCH_LEDGER, "watch-last")
         e?.let { GlassFact(AfIcons.Regular.Clock, tr(UiText.WATCH_TIME, "m" to model.minutes(it)), textModifier = Modifier.testTag("watch-time")) }
         GlassFact(AfIcons.Regular.Shield, My.breakSyllables(tr(UiText.UPLOAD_NOTE)), textModifier = Modifier.testTag("watch-upload-note"))
         GlassFact(AfIcons.Regular.Info, tr(UiText.WATCH_INFO), caption = true, colour = AutoFlowColors.Muted, textModifier = Modifier.testTag("watch-info"))

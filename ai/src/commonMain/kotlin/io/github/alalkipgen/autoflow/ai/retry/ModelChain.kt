@@ -3,7 +3,10 @@ package io.github.alalkipgen.autoflow.ai.retry
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
+import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
+import io.github.alalkipgen.autoflow.core.recap.AiTokens
+import kotlin.coroutines.coroutineContext
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
@@ -23,7 +26,7 @@ data class RetryPolicy(
 /** One request to one model, classified for [ModelChain]. Providers map HTTP results onto these. */
 sealed interface Attempt<out T> {
     data class Success<out T>(val value: T, val promptTokens: Int? = null, val outputTokens: Int? = null, val thoughtTokens: Int? = null,
-        val promptByModality: Map<String, Int>? = null) : Attempt<T>
+        val promptByModality: Map<String, Int>? = null, val cachedTokens: Int? = null) : Attempt<T>
 
     /** 500/503 or an unusable answer: retry the same model with backoff. */
     data class Transient(val code: String, val msg: String) : Attempt<Nothing>
@@ -65,11 +68,15 @@ class ModelChain(
                     ?: Attempt.Unavailable("timeout", "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
                 if (outcome is Attempt.Success) retired?.answered(model)
                 when (outcome) {
-                    is Attempt.Success -> return AiResult.Ok(
-                        outcome.value,
-                        Usage(model, attempts, mark.elapsedNow().inWholeMilliseconds, outcome.promptTokens, outcome.outputTokens, outcome.thoughtTokens,
-                            promptByModality = outcome.promptByModality),
-                    )
+                    is Attempt.Success -> {
+                        // C-4 (D-197): the job's log counts what every answered request reported, the cached part too.
+                        coroutineContext[AiRunTiming]?.addTokens(AiTokens.of(outcome.promptTokens, outcome.cachedTokens, outcome.outputTokens, outcome.thoughtTokens))
+                        return AiResult.Ok(
+                            outcome.value,
+                            Usage(model, attempts, mark.elapsedNow().inWholeMilliseconds, outcome.promptTokens, outcome.outputTokens, outcome.thoughtTokens,
+                                promptByModality = outcome.promptByModality, cachedTokens = outcome.cachedTokens),
+                        )
+                    }
                     is Attempt.Fatal -> return AiResult.Failed(outcome.code, outcome.msg)
                     is Attempt.Unavailable -> {
                         if (outcome.code == RetiredModels.MODEL_UNAVAILABLE) retired?.retire(model)

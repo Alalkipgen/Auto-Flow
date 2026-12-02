@@ -58,6 +58,22 @@ class AiJobExecutorTest {
         assertEquals(AiJobState.DONE, store.load("j")!!.state)
     }
 
+    /** C-4 (D-197): the tokens a run's requests report are kept with the job, and a resumed run adds to them. */
+    @Test fun theRunsTokensAreKeptWithTheJob() = runTest {
+        store.save(job().copy(tokens = AiTokens(1, 100, 0, 10, 0)))
+        val p = object : AiItemProcessor {
+            override suspend fun process(job: AiJob, item: String) {
+                kotlin.coroutines.coroutineContext[AiRunTiming]!!.addTokens(AiTokens.of(1_000, 600, 50, null))
+            }
+            override suspend fun alreadyDone(job: AiJob, item: String) = false
+        }
+        assertEquals(AiJobExecutor.Outcome.Done, executor(p).run("j"))
+        val done = store.load("j")!!
+        assertEquals(AiTokens(4, 3_100, 1_800, 160, 0), done.tokens)
+        assertEquals(done.tokens, AiTokens.last(listOf(done, job("k").copy(tokens = AiTokens(9, 9, 9, 9, 9))), AiJobKind.TTS_ALL), "not done = not a last run")
+        assertEquals(null, AiTokens.last(listOf(done), AiJobKind.SCRIPT))
+    }
+
     /** The process dies after item b's output is saved but before the checkpoint: the next run does not redo b. */
     @Test fun aKillBetweenOutputAndCheckpointDoesNotRedoTheItem() = runTest {
         store.save(job())
