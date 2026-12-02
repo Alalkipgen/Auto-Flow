@@ -23,7 +23,6 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
-import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.shell.App
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -101,7 +100,9 @@ class HomeContinueRoutingTest {
         var firstClosed = false
         val route = if (mode == Mode.MOVIE_RECAP) HomeStep.STORY else HomeStep.SHOT_LIST
         try {
-            val settings = fs.read(appDirs.settings)
+            // Nothing has written settings yet: the file may not exist, and reopening must not create or change it.
+            fun settingsBytes() = runCatching { fs.read(appDirs.settings) }.getOrNull()
+            val settings = settingsBytes()
             setContent { active?.let { app -> key(app) { KoinIsolatedContext(app) { App() } } } }
             fun continueProject() {
                 onNodeWithTag("home-mode-${mode.name}").performScrollTo().assertIsDisplayed()
@@ -133,7 +134,7 @@ class HomeContinueRoutingTest {
                 assertEquals(path, restarted.koin.get<CurrentProject>().state.value?.dir)
                 if (mode == Mode.MOVIE_RECAP) onNodeWithText("Story · Step 2/5").assertIsDisplayed()
                 else onNodeWithText(UiText.STORYBOARD_EMPTY.en).assertIsDisplayed()
-                assertContentEquals(settings, fs.read(appDirs.settings))
+                assertContentEquals(settings, settingsBytes())
                 assertEquals(beforeA, tree(path), "opening and navigating do not write project A")
                 assertEquals(beforeB, tree(otherPath), "opening A cannot change or resume project B")
                 runOnIdle { active = null }
