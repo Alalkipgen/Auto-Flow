@@ -7,13 +7,7 @@
     "voiceAudio": true
   },
   "labs": {
-    "voiceClone": false,
     "dubbing": true,
-    "vocalSeparation": false,
-    "smartReframe": false,
-    "autoCaptionPlacement": false,
-    "wordKaraoke": false,
-    "wholeMovieTranscribe": false,
     "edgeVoices": true,
     "speakerDub": false,
     "watchMode": false,
