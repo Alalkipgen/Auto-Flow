@@ -66,7 +66,9 @@ class VoiceLockTest {
 
     @Test fun locked404_failsWithoutAnotherModel_andIsNotBusy() = runTest {
         val r = provider(HttpStatusCode.NotFound, err(404, "model not found")).speak("က", VoiceRef("Charon"), "en", null, locked)
-        assertEquals("model_unavailable", assertIs<AiResult.Failed>(r).code)
+        val failed = assertIs<AiResult.Failed>(r)
+        assertEquals("model_unavailable", failed.code)
+        assertEquals("$locked is no longer available. ${GeminiTtsProvider.PICK_VOICE}", failed.msg, "M-3: the user picks the new voice")
         assertFalse(r.isBusy(), "404 → the job fails: Model unavailable · Change voice…")
         assertEquals(listOf(locked), models)
     }

@@ -121,4 +121,34 @@ class ModelChainTest {
         run(Script("m1" to listOf(e503, Attempt.Unavailable("http_404", "gone"))), ModelChain(usage = usage))
         assertEquals(mapOf("m1" to 2, "m2" to 1), usage.today())
     }
+    /** M-3 (D-194): a retired text model costs one request per session; the next candidate answers at once. */
+    @Test
+    fun aRetiredModelGoesLastUntilItAnswersAgain() = runTest {
+        val retired = RetiredModels()
+        val chain = ModelChain(retired = retired)
+        val gone = Attempt.Unavailable(RetiredModels.MODEL_UNAVAILABLE, "models/m1 is not found")
+        val first = Script("m1" to listOf(gone))
+        assertEquals("ok-m2", assertIs<AiResult.Ok<String>>(run(first, chain)).value)
+        assertEquals(listOf("m1", "m2"), first.calls)
+        assertEquals(setOf("m1"), retired.ids.value)
+
+        val next = Script()
+        assertEquals("ok-m2", assertIs<AiResult.Ok<String>>(run(next, chain)).value)
+        assertEquals(listOf("m2"), next.calls, "the retired model is not asked first again")
+
+        val allDown = Script("m2" to listOf(Attempt.Unavailable(RetiredModels.MODEL_UNAVAILABLE, "gone too")))
+        assertEquals("ok-m1", assertIs<AiResult.Ok<String>>(run(allDown, chain)).value, "all retired = all still tried")
+        assertEquals(listOf("m2", "m1"), allDown.calls)
+        assertEquals(setOf("m2"), retired.ids.value, "m1 answered, so it is back")
+    }
+
+    @Test
+    fun timeoutsAndMissingFreeQuotaDoNotRetireAModel() = runTest {
+        val retired = RetiredModels()
+        val s = Script("m1" to listOf(Attempt.Unavailable("timeout", "slow"), Attempt.Unavailable("no_free_quota", "no quota")))
+        run(s, ModelChain(retired = retired))
+        run(s, ModelChain(retired = retired))
+        assertEquals(emptySet(), retired.ids.value)
+        assertEquals(listOf("m1", "m2", "m1", "m2"), s.calls)
+    }
 }
