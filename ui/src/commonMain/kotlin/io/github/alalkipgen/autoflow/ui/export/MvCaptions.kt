@@ -77,15 +77,18 @@ class MvCaptionsModel(
 
     fun cancel() = _state.update { it.copy(confirm = null) }
 
-    /** Translate (from the confirm card): the missing lines in batches, each batch saved as it comes back. */
-    fun translate(): Job? {
+    /**
+     * Translate (from the confirm card): the missing lines in batches, each batch saved as it comes back. [manual] (C-5,
+     * D-198): Manual AI for this run — each batch waits for a pasted answer.
+     */
+    fun translate(manual: Boolean = false): Job? {
         val open = session.open ?: return null
         val t = translator ?: return null
         if (_state.value.busy) return null
         val lines = missing(open).takeIf { it.isNotEmpty() } ?: return null.also { _state.update { MvCaptionsUi(open.dir) } }
         _state.value = MvCaptionsUi(open.dir, busy = true)
         val lang = if (LyricsLanguage.detect(session.readLyrics()) == SceneLang.ENGLISH) "en" else null
-        return scope.launch {
+        return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             var done = 0
             for (chunk in lines.chunked(config.translate.batchLines.coerceAtLeast(1))) {
                 val brief = TranslateBrief(lang, config.translate.style, lines = chunk.mapIndexed { i, l -> "l${done + i + 1}" to l })
@@ -137,8 +140,10 @@ internal fun MvCaptionLangs(model: MvCaptionsModel, project: OpenProject?) {
             said.busy -> AfText(My.breakSyllables(tr(UiText.MV_TRANSLATING)), Modifier.testTag("mv-translating"), muted = true, type = AfType.Caption)
             said.confirm != null -> InsetOptions(Modifier.testTag("mv-translate-card")) {
                 AfText(My.breakSyllables(tr(UiText.MV_TRANSLATE_CONFIRM, "n" to said.confirm)), type = AfType.Body)
+                var manual by remember { mutableStateOf(false) }
+                io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(manual, { manual = it }, "mv-translate-manual")
                 WrapRow {
-                    GlassButton(My.breakSyllables(tr(UiText.MV_TRANSLATE_GO)), { model.translate() }, Modifier.testTag("mv-translate-confirm"),
+                    GlassButton(My.breakSyllables(tr(UiText.MV_TRANSLATE_GO)), { model.translate(manual) }, Modifier.testTag("mv-translate-confirm"),
                         kind = ButtonKind.Primary, icon = AfIcons.Regular.Check, small = true)
                     GlassButton(tr(UiText.CANCEL), { model.cancel() }, Modifier.testTag("mv-translate-cancel"), small = true)
                 }

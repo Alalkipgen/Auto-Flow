@@ -31,6 +31,10 @@ data class TranslateRequest(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val cast: TranslateCast? = null,
+    /** C-5 (D-198): Manual AI chosen on the confirm card — each batch waits for a pasted answer; never written while off. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val manual: Boolean = false,
 )
 
 /** The Burmese of one line and the [myFrom] stamp of the original it was made from. */

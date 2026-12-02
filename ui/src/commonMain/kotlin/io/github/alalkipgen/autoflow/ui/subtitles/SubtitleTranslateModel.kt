@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What Translate will send (nothing is sent before Start): [lines] in [requests], the style, the names, "replace my edits". */
-data class SubtitleTranslateConfirm(val lines: Int, val requests: Int, val style: String, val names: List<TranslateName>, val replaceEdited: Boolean)
+data class SubtitleTranslateConfirm(val lines: Int, val requests: Int, val style: String, val names: List<TranslateName>, val replaceEdited: Boolean,
+    /** C-5 (D-198): Manual AI for this run — copy each request, paste the answer; nothing is sent. */
+    val manual: Boolean = false)
 
 data class SubtitleTranslateUi(val dir: String? = null, val confirm: SubtitleTranslateConfirm? = null, val notice: UiNotice? = null,
     val ok: Boolean = false, val retry: Boolean = false, val refused: Boolean = false)
@@ -64,6 +66,9 @@ class SubtitleTranslateModel(
 
     fun setStyle(style: String) = edit { it.copy(style = style) }
 
+    /** C-5: Manual AI (copy and paste) for this run instead of the text service in Settings. */
+    fun setManual(on: Boolean) = edit { it.copy(manual = on) }
+
     /** "Also replace my edits" (off by default): hand-edited Burmese is sent again; the counts follow. */
     fun setReplaceEdited(on: Boolean) {
         val dir = _state.value.dir ?: return
@@ -90,7 +95,7 @@ class SubtitleTranslateModel(
         names[dir] = kept
         plan = null
         _state.value = SubtitleTranslateUi(dir)
-        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.style, kept, c.replaceEdited)) }
+        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.style, kept, c.replaceEdited, c.manual)) }
     }
 
     /** Sends only the batches not saved yet. */

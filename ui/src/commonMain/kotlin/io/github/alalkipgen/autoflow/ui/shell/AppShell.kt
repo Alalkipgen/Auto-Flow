@@ -180,7 +180,11 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks,
             io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory,
             io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips,
-            io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions) {
+            io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions,
+            // C-5 (D-198): text confirm cards offer Manual AI for one run wherever the Manual AI dialog is mounted.
+            io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manualDesk?.let {
+                io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer(always = settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL)
+            }) {
             StudioV2App(
                 aiWarning = aiWarning,
                 projectName = project?.project?.name,

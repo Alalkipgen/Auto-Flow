@@ -47,11 +47,12 @@ class LintFixes(private val fixer: LintFixer?, private val scope: CoroutineScope
 
     fun estimate(asks: List<LintFixAsk>): CostEstimate = CostEstimate.text(asks.sumOf { a -> a.line.text.length + a.line.problems.sumOf { it.length } }, rates)
 
-    fun start(key: String, asks: List<LintFixAsk>): Job? {
+    /** [manual] (C-5, D-198): Manual AI for this run — the request waits for a pasted answer. */
+    fun start(key: String, asks: List<LintFixAsk>, manual: Boolean = false): Job? {
         val f = fixer ?: return null
         if (asks.isEmpty() || _run.value?.busy == true) return null
         _run.value = LintFixRun(key)
-        return scope.launch {
+        return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             val r = try { f.fix(asks.map { it.line }) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
             _run.value = when (r) {
                 is AiResult.Ok -> LintFixRun(key, false, asks.mapNotNull { a ->
@@ -95,19 +96,21 @@ internal fun LintFixButton(fixes: LintFixes, key: String, asks: List<LintFixAsk>
     val run by fixes.run.collectAsState()
     val mine = run?.takeIf { it.key == key }
     var asking by remember(key) { mutableStateOf(false) }
+    var manual by remember(key) { mutableStateOf(false) }
     if (!fixes.available || (asks.isEmpty() && mine == null)) return
     val title = My.breakSyllables(tr(UiText.FIX_AI))
     if (mine?.busy == true) AfText(My.breakSyllables(tr(UiText.LINT_FIX_RUNNING)), Modifier.testTag("$tag-running"), color = AutoFlowColors.Cyan)
     else if (asks.isNotEmpty()) GlassButton(title, { fixes.dismiss(); asking = true }, Modifier.testTag(tag), enabled = enabled && run?.busy != true, small = true)
     if (asking) GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-dialog"), footer = {
         GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
-            GlassDialogAction(tr(UiText.SEND), { fixes.start(key, asks); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
+            GlassDialogAction(tr(UiText.SEND), { fixes.start(key, asks, manual); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
     }) {
         val e = remember(asks) { fixes.estimate(asks) }
         GlassFact(AfIcons.Regular.ListNumbers, tr(UiText.LINT_FIX_LINES, "n" to asks.size), textModifier = Modifier.testTag("$tag-lines"))
         GlassFact(AfIcons.Regular.Coins, tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens), "n" to e.requests),
             textModifier = Modifier.testTag("$tag-cost"))
         GlassFact(AfIcons.Regular.Info, tr(UiText.LINT_FIX_INFO), caption = true, colour = AutoFlowColors.Muted)
+        io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(manual, { manual = it }, "$tag-manual")
     }
     if (mine == null || mine.busy) return
     GlassDialog({ fixes.dismiss() }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-result"), footer = {

@@ -39,6 +39,7 @@ internal fun DubAuditButton(audit: DubAuditModel, open: OpenProject, doc: Subtit
     val run by audit.run.collectAsState()
     val mine = run?.takeIf { it.dir == open.dir }
     var asking by remember(open.dir) { mutableStateOf(false) }
+    var manual by remember(open.dir) { mutableStateOf(false) }
     var showing by remember(open.dir) { mutableStateOf(false) }
     val title = My.breakSyllables(tr(UiText.AUDIT_CHECK))
     val saved = remember(doc, rows, speakers, mine?.busy) { if (mine?.busy == true) null else audit.saved(open, doc, rows, speakers) }
@@ -54,7 +55,7 @@ internal fun DubAuditButton(audit: DubAuditModel, open: OpenProject, doc: Subtit
         val plan = remember(doc, rows, speakers) { audit.plan(open, doc, rows, speakers) }
         GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("dub-audit-dialog"), footer = {
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "dub-audit-cancel"),
-                GlassDialogAction(tr(UiText.SEND), { audit.start(open, doc, rows, speakers); asking = false; showing = true }, ButtonKind.Primary, tag = "dub-audit-go"))
+                GlassDialogAction(tr(UiText.SEND), { audit.start(open, doc, rows, speakers, manual); asking = false; showing = true }, ButtonKind.Primary, tag = "dub-audit-go"))
         }) {
             GlassFact(AfIcons.Regular.ListNumbers, tr(UiText.AUDIT_SEND, "n" to plan.todo), textModifier = Modifier.testTag("dub-audit-lines"))
             if (plan.lines > plan.todo) GlassFact(AfIcons.Regular.CheckCircle, tr(UiText.AUDIT_KNOWN, "n" to plan.lines - plan.todo),
@@ -62,6 +63,7 @@ internal fun DubAuditButton(audit: DubAuditModel, open: OpenProject, doc: Subtit
             GlassFact(AfIcons.Regular.Coins, tr(UiText.COST_RANGE, "lo" to grouped(plan.estimate.lowTokens), "hi" to grouped(plan.estimate.highTokens),
                 "n" to plan.estimate.requests), textModifier = Modifier.testTag("dub-audit-cost"))
             GlassFact(AfIcons.Regular.Info, tr(UiText.AUDIT_INFO), caption = true, colour = AutoFlowColors.Muted)
+            io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(manual, { manual = it }, "dub-audit-manual")
         }
     }
     if (!showing || mine == null || mine.busy) return

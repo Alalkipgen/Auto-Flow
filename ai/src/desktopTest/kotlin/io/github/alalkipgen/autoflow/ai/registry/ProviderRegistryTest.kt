@@ -101,6 +101,29 @@ class ProviderRegistryTest {
         registry.close()
     }
 
+    /** C-5 (D-198): Manual chosen on one confirm card — only the run inside [ManualRun] waits on the desk. */
+    @Test
+    fun aManualRunAsksTheDeskWhileGeminiStaysTheService() = runTest {
+        val host = Host(fake = false, service = AiService.GEMINI)
+        val http = http()
+        val registry = ProviderRegistry(host, config, http = http, fakeDelayMs = 0)
+        assertIs<AiResult.Deferred>(kotlinx.coroutines.withContext(io.github.alalkipgen.autoflow.ai.manual.ManualRun()) { registry.text.json("p", schema) })
+        assertTrue("themeMy" in registry.manualDesk.pending.value!!)
+        assertEquals(false, http.isInitialized(), "a Manual run sends nothing")
+        registry.manualDesk.paste("{\"themeMy\":\"m\"}")
+        val ok = assertIs<AiResult.Ok<kotlinx.serialization.json.JsonElement>>(
+            kotlinx.coroutines.withContext(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(true)) { registry.text.json("p", schema) })
+        assertEquals("manual", ok.usage!!.model)
+        // Any other run still goes to the service in Settings, and fakes still win over a Manual run.
+        assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(kotlinx.coroutines.withContext(
+            io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(false)) { registry.text.json("p", schema) }).usage!!.model)
+        assertEquals(1, httpCalls)
+        host.fake = true
+        assertEquals(FakeTextProvider.MODEL, assertIs<AiResult.Ok<*>>(
+            kotlinx.coroutines.withContext(io.github.alalkipgen.autoflow.ai.manual.ManualRun()) { registry.text.json("p", schema) }).usage!!.model)
+        registry.close()
+    }
+
     @Test
     fun theEdgeModelLockSpeaksWithEdgeWithoutAKeyOrGemini() = runTest {
         val edge = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig(model = "edge-tts", endpoint = "wss://edge.test", trustedClientToken = "T",

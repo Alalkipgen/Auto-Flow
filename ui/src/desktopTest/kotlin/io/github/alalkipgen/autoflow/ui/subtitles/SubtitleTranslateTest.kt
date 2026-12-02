@@ -90,10 +90,13 @@ class SubtitleTranslateTest {
         val bad = mutableSetOf<Int>()
         val blocked = mutableSetOf<Int>()
         var gate: Pair<Int, CompletableDeferred<Unit>>? = null
+        /** Per request: whether it ran as a Manual AI run (C-5). */
+        val manual = mutableListOf<Boolean>()
         val text = object : TextProvider {
             override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
                 val input = Json.parseToJsonElement(prompt.substringBefore("\n\n")).jsonObject
                 sent += input
+                manual += kotlinx.coroutines.currentCoroutineContext()[io.github.alalkipgen.autoflow.ai.manual.ManualRun] != null
                 val n = sent.size
                 gate?.takeIf { it.first == n }?.second?.await()
                 if (n in blocked) return AiResult.Failed(AiCodes.BLOCKED, "Answer blocked: SAFETY")
@@ -128,8 +131,10 @@ class SubtitleTranslateTest {
         Box(m)
     }
 
-    private fun ComposeUiTest.show(f: Fixture, language: UiLanguage = UiLanguage.ENGLISH, font: Float = 1f) = setContent {
-        CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family) {
+    private fun ComposeUiTest.show(f: Fixture, language: UiLanguage = UiLanguage.ENGLISH, font: Float = 1f,
+        manual: io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer? = null) = setContent {
+        CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family,
+            io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manual) {
             SubtitlesScreen(f.model, f.session, f.editor, player = noDecoder, exporter = null, translate = f.translate, onBack = {}) // 🆕-8: Undo in the top bar
         }
     }
@@ -244,6 +249,28 @@ class SubtitleTranslateTest {
             assertEquals(1, f.jobs.loadAll().size, "Skip sends nothing")
             f.runScope.cancel()
         }
+    }
+
+    /** C-5 (D-198): Manual AI on the confirm card is for this run only; the facts say what will happen; Gemini stays otherwise. */
+    @Test fun manualAiOnTheConfirmCardRunsThisJobManually() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture()
+        show(f, manual = io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer(always = false))
+        waitTag("subtitles-translate")
+        press("subtitles-translate")
+        waitTag("subtitles-translate-manual")
+        onNodeWithTag("subtitles-translate-manual").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "off"))
+        tap("subtitles-translate-manual")
+        onNodeWithTag("subtitles-translate-facts").assertTextEquals("Translate 3 lines: 2 requests to copy and paste (Manual AI, free).")
+        onNodeWithTag("subtitles-translate-manual-hint").assertExists()
+        assertTrue(f.sent.isEmpty() && f.jobs.loadAll().isEmpty(), "nothing is sent or queued before Start")
+        tap("subtitles-translate-start")
+        waitTag("subtitles-translate-notice")
+        assertEquals(listOf(true, true), f.manual, "both batches ran as Manual AI")
+        // The next run is Gemini again unless Manual is picked again.
+        f.translate.ask()
+        waitTag("subtitles-translate-manual")
+        onNodeWithTag("subtitles-translate-manual").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "off"))
+        f.runScope.cancel()
     }
 
     @Test fun cancelKeepsTheSubtitlesAndEditingComesBack() = runDesktopComposeUiTest(width = 412, height = 900) {

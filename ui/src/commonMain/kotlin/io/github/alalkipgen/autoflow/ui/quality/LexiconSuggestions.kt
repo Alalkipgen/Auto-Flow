@@ -58,10 +58,11 @@ class LexiconSuggestions(
     fun estimate(plan: LexiconSuggestPlan): CostEstimate = CostEstimate.text(plan.ask.sumOf { it.word.length + it.context.length }, rates)
 
     /** Runs [plan] (after the user approved it); [saved] once the new entries are in the Library. */
-    fun start(plan: LexiconSuggestPlan, saved: () -> Unit = {}): Job? {
+    /** [manual] (C-5, D-198): Manual AI for this run — each request waits for a pasted answer. */
+    fun start(plan: LexiconSuggestPlan, saved: () -> Unit = {}, manual: Boolean = false): Job? {
         if (plan.isEmpty || _run.value?.busy == true) return null
         _run.value = LexiconSuggestRun()
-        return scope.launch {
+        return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             var unresolved = 0
             var error: String? = null
             val fromAi = if (plan.ask.isEmpty() || suggester == null) emptyList() else {
@@ -106,6 +107,7 @@ val LocalLexiconSuggestions = staticCompositionLocalOf<LexiconSuggestions?> { nu
 internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: LexiconSuggestPlan, saved: () -> Unit, tag: String = "library-lexicon-suggest") {
     val run by suggestions.run.collectAsState()
     var asking by remember { mutableStateOf(false) }
+    var manual by remember { mutableStateOf(false) }
     if (plan.isEmpty && run == null) return
     val title = My.breakSyllables(tr(UiText.LEX_SUGGEST))
     when {
@@ -121,7 +123,7 @@ internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: Lexicon
     }
     if (asking) GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-dialog"), footer = {
         GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
-            GlassDialogAction(tr(UiText.SEND), { suggestions.start(plan, saved); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
+            GlassDialogAction(tr(UiText.SEND), { suggestions.start(plan, saved, manual); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
     }) {
         if (plan.ask.isNotEmpty()) {
             val e = remember(plan) { suggestions.estimate(plan) }
@@ -133,5 +135,6 @@ internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: Lexicon
         if (plan.starter.isNotEmpty()) GlassFact(AfIcons.Regular.Check, tr(UiText.LEX_SUGGEST_STARTER, "n" to plan.starter.size),
             textModifier = Modifier.testTag("$tag-starter"))
         GlassFact(AfIcons.Regular.Info, tr(UiText.LEX_SUGGEST_INFO), caption = true, colour = AutoFlowColors.Muted)
+        if (plan.ask.isNotEmpty()) io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(manual, { manual = it }, "$tag-manual")
     }
 }

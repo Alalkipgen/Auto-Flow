@@ -68,7 +68,8 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
 private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateConfirm) {
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Translate, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.SUB_TRANSLATE)),
         Modifier.testTag("subtitles-translate-confirm")) {
-        AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests)),
+        val manual = c.manual || io.github.alalkipgen.autoflow.ui.manual.LocalManualAi.current?.always == true
+        AfText(My.breakSyllables(tr(if (manual) UiText.SUB_TRANSLATE_CONFIRM_MANUAL else UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests)),
             Modifier.testTag("subtitles-translate-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_ONLY_NEW)), muted = true)
         io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
@@ -105,6 +106,7 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
         GlassHairline()
         GlassSwitchRow(My.breakSyllables(tr(UiText.SUB_TRANSLATE_REPLACE)), c.replaceEdited, { model.setReplaceEdited(it) },
             Modifier.testTag("subtitles-translate-replace").semantics { stateDescription = if (c.replaceEdited) "on" else "off" })
+        io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(c.manual, { model.setManual(it) }, "subtitles-translate-manual")
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-translate-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = c.lines > 0,
                 tag = "subtitles-translate-start"))
