@@ -124,7 +124,8 @@ class ProviderRegistry(
     private val fakeTts = FakeTtsProvider(fakeDelayMs)
     private val fakeTranscribe = FakeTranscribeProvider(fakeDelayMs)
     private val gemini by lazy {
-        GeminiTextProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired))
+        GeminiTextProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired),
+            thinking = config.text.thinkingByModel)
     }
     private val geminiTranscribe by lazy {
         GeminiTranscribeProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired))

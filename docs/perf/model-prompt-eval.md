@@ -107,3 +107,40 @@ the 2-point margin on Recap and Dubbing. A G-MODEL run on `gemini-3.5-flash` its
 
 After C-6 the bench has no prompt versions: `PromptEvalLiveTest` asks the two models with the one prompt set (G-MODEL
 only, `suite = prompt-eval`).
+
+## Run 2 — models only (Q-69 (b), 2026-12-02)
+
+Owner (2026-12-02, Q-69): "run again if needed, do not ask" → (b). Live AI run 46983345913 (`suite = prompt-eval`,
+`key = second`): the one prompt set (C-6), `gemini-3.5-flash` / `gemini-3.5-flash-lite`, thinking `minimal` on both,
+three runs; 105 requests, 132 943 tokens (cap 250 000). The same G-MODEL rule as above, not edited. The report as
+written: [`prompt-eval/run-2026-12-02-b.md`](prompt-eval/run-2026-12-02-b.md); every output:
+[`prompt-eval/outputs-4.json`](prompt-eval/outputs-4.json).
+
+**The second key hit its `gemini-3.5-flash` usage limit too**: 5 Flash-arm requests were answered by
+`gemini-3.5-flash` itself (4 370 tokens), one was busy, the other 39 went through Chatbox's `gemini-3.8-flash`.
+Flash-Lite answered all 45 through Gemini.
+
+### G-MODEL: Flash stays for every task (fewer than 8 cells)
+
+| Task | Cells compared | Score `gemini-3.5-flash` | Score `gemini-3.5-flash-lite` | Needed | Model |
+|---|---|---|---|---|---|
+| Recap script | 1 | 100.0 | 100.0 | ≥ 98.0 | `gemini-3.5-flash` (fewer than 8 cells) |
+| Dubbing | 2 | 87.5 | 50.0 | ≥ 85.5 | `gemini-3.5-flash` (fewer than 8 cells) |
+| Subtitles | 2 | 100.0 | 100.0 | ≥ 98.0 | `gemini-3.5-flash` (fewer than 8 cells) |
+
+By rule 3 Flash stays first for every task; `config/models.json`'s chain is unchanged. Over all 15 cells of each arm
+(the Flash arm mostly `gemini-3.8-flash`, so not the gate): Flash-Lite 38.3 vs 94.6 on Recap script, 43.3 vs 82.5 on
+Dubbing, 98.3 vs 100.0 on Subtitles — the same picture as Run 1: Flash-Lite falls far short on the two long-form tasks.
+
+**Why no third run:** a free key's daily `gemini-3.5-flash` quota ran out after about five requests on both keys, so
+one run cannot get 8 Flash cells per task; G-MODEL cannot be decided on `gemini-3.5-flash` itself with the keys there
+are. C-3 is closed with Flash (D-203).
+
+### Thinking (C-3)
+
+The spec asks thinking `minimal` for these tasks. Both runs asked `minimal`; the cells `gemini-3.5-flash` answered at
+`minimal` scored as well as the Flash arm overall (Recap 100.0, Dubbing 87.5, Subtitles 100.0), and Watch (P13-0b) and
+burned-in OCR (D-189) already run at `minimal` on these models. **C-3 (F2j): Gemini text requests ask
+`text.thinking`** — `minimal` for `gemini-3.5-flash` and `gemini-3.5-flash-lite`, `low` for `gemini-flash-latest`
+(the same settings as `watch.thinking`); Chatbox AI's requests never carry it. Thinking tokens are billed as output,
+so a Recap script or a translation batch no longer pays for the model's own default thinking.

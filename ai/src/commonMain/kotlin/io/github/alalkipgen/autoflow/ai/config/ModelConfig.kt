@@ -156,7 +156,16 @@ data class TextModels(
     val candidates: List<String> = emptyList(),
     /** D-133: how ✨ Write script splits a long recap into parts (hints; clamped by [RecapScriptChunking.safe]). */
     val recapScript: RecapScriptChunking = RecapScriptChunking(),
-)
+    /**
+     * C-3 (Phase 15 F2j, D-203): per model, what a Gemini text request (Recap script, Dubbing and Subtitles translation,
+     * every JSON text call) asks to think — the same forms as [WatchModels.thinking]; a model not listed gets nothing
+     * (its default). Chatbox AI's requests never carry it.
+     */
+    val thinking: Map<String, String> = emptyMap(),
+) {
+    /** The thinking a Gemini text request to a model asks for. */
+    val thinkingByModel: (String) -> WatchThinking get() = { model -> WatchThinking.parse(thinking[model]) }
+}
 
 /**
  * D-133. A recap whose picked scenes last at most [singleMaxSeconds] is written in one request (as before);

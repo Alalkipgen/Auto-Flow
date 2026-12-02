@@ -16,6 +16,7 @@ import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import kotlin.test.Test
@@ -47,6 +48,7 @@ class ProviderRegistryTest {
     private val schema = JsonSchema(Json.parseToJsonElement("""{"type":"object","properties":{"themeMy":{"type":"string"}}}""").jsonObject)
     private val config = ModelConfig(text = TextModels(candidates = listOf("gemini-3.5-flash")))
     private var httpCalls = 0
+    private val bodies = mutableListOf<String>()
 
     /** Mock Gemini on the test scheduler (virtual time, so the 120 s attempt timeout cannot fire early). */
     private fun TestScope.http() = lazy {
@@ -55,6 +57,7 @@ class ProviderRegistryTest {
                 dispatcher = StandardTestDispatcher(testScheduler)
                 addHandler {
                     httpCalls++
+                    bodies += it.body.toByteArray().decodeToString()
                     respond("""{"candidates":[{"content":{"parts":[{"text":"{\"themeMy\":\"x\"}"}]}}]}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
                 }
             }
@@ -73,6 +76,21 @@ class ProviderRegistryTest {
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertEquals(1, httpCalls)
         registry.close()
+    }
+
+    /** C-3 (F2j, D-203): a Gemini text request asks the model's `text.thinking`; a model not listed gets nothing. */
+    @Test
+    fun geminiTextAsksTheModelsThinking() = runTest {
+        val thinking = ModelConfig(text = TextModels(candidates = listOf("gemini-3.5-flash"), thinking = mapOf("gemini-3.5-flash" to "minimal")))
+        val registry = ProviderRegistry(Host(fake = false), thinking, http = http(), fakeDelayMs = 0)
+        val r = assertIs<AiResult.Ok<*>>(registry.text.json("p", schema))
+        assertTrue(""""thinkingConfig":{"thinkingLevel":"minimal"}""" in bodies.single(), bodies.single())
+        assertEquals("minimal", r.usage?.thinking)
+        registry.close()
+        val plain = ProviderRegistry(Host(fake = false), config, http = http(), fakeDelayMs = 0)
+        assertIs<AiResult.Ok<*>>(plain.text.json("p", schema))
+        assertTrue("thinkingConfig" !in bodies.last(), "no setting, nothing asked")
+        plain.close()
     }
 
     /** N-14b (D-182): Manual sends nothing — the request waits on the desk, a pasted answer is the stage's answer. */
