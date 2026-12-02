@@ -2,92 +2,140 @@ package io.github.alalkipgen.autoflow.ai.bench
 
 import io.github.alalkipgen.autoflow.core.text.LintRule
 import java.util.Locale
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlin.random.Random
 
-/** The P11-8b gate (next-level §7): needed, not enough — the default changes only after the owner's blind reading. */
-data class PromptGate(val lintV1: Int, val lintV2: Int, val regressions: List<String>, val driftV1: Int, val driftV2: Int, val audited: Int, val missingAudits: Int,
-    val pairs: Int = 0, val capped: Int = 0) {
-    /** v1 had no finding: only zero for v2 counts as the fall. */
-    val lintFall: Double get() = if (lintV1 == 0) (if (lintV2 == 0) 1.0 else 0.0) else 1.0 - lintV2.toDouble() / lintV1
-    val lintPass: Boolean get() = lintFall >= 0.5
-    val driftPass: Boolean get() = driftV2 <= driftV1 && missingAudits == 0
-    val passed: Boolean get() = pairs > 0 && lintPass && regressions.isEmpty() && driftPass
+/** One (item, task, run): the unit every comparison is made on. */
+data class EvalCell(val item: String, val task: EvalTask, val run: Int)
+
+/**
+ * C-6 (G-PROMPT, spec §7): v1 against v2 on [model], cell by cell — only cells both answered with the same model.
+ * [regressions] = checks (an ID, a name, a number) v2 lost in more runs than v1.
+ */
+data class PromptGate(val model: String, val cells: Int, val left: Int, val lintV1: Double, val lintV2: Double, val regressions: List<String>) {
+    val decided: Boolean get() = cells >= MIN_CELLS
+    /** v2 replaces v1 only with a higher lint mean and no regression; otherwise v1 (the default today) stays. */
+    val v2Wins: Boolean get() = decided && lintV2 > lintV1 && regressions.isEmpty()
+
+    companion object {
+        /** Half of the 45 cells (5 items × 3 tasks × 3 runs), rounded up. */
+        const val MIN_CELLS = 23
+    }
 }
 
-/** `prompt-v2-eval.md` and the blind A/B reading sheet with its key (desktop test code only). */
+/** C-3 (G-MODEL, spec §7): one task, the cheaper model against the default one with the winning prompt version. */
+data class ModelGate(val task: EvalTask, val main: String, val lite: String, val cells: Int, val left: Int, val scoreMain: Double, val scoreLite: Double) {
+    val decided: Boolean get() = cells >= MIN_CELLS
+    val liteWins: Boolean get() = decided && scoreLite >= scoreMain - MARGIN
+
+    companion object {
+        const val MARGIN = 2.0
+        /** Half of the 15 cells (5 items × 3 runs), rounded up. */
+        const val MIN_CELLS = 8
+    }
+}
+
+/** `model-prompt-eval.md` and `outputs.json` (desktop test code only). */
 object PromptEvalReport {
-    fun gate(set: EvalSet, outputs: List<EvalOutput>, score: PromptEvalScore): PromptGate {
+    /** The model that answered, without the route (`chatbox:gemini-3.5-flash` is gemini-3.5-flash). */
+    fun answered(o: EvalOutput): String = o.answeredBy.removePrefix(UsageLimitFallback.CHATBOX_PREFIX)
+
+    private fun cellOf(o: EvalOutput) = EvalCell(o.item, o.task, o.run)
+
+    private fun of(outputs: List<EvalOutput>, arm: EvalArm): Map<EvalCell, EvalOutput> =
+        outputs.filter { it.arm == arm && !it.unanswered }.associateBy(::cellOf)
+
+    fun promptGate(set: EvalSet, outputs: List<EvalOutput>, score: PromptEvalScore, model: String): PromptGate {
         val items = set.items.associateBy { it.id }
-        val regressions = mutableListOf<String>()
-        var driftV1 = 0; var driftV2 = 0; var audited = 0; var missing = 0; var lintV1 = 0; var lintV2 = 0; var pairs = 0; var capped = 0
-        outputs.filter { !it.v2 }.forEach { a ->
-            val b = outputs.firstOrNull { it.v2 && it.item == a.item && it.task == a.task } ?: return@forEach
-            // A pair the token cap cut short is left out, not counted against either version.
-            if (a.capped || b.capped) { capped++; return@forEach }
-            pairs++
-            lintV1 += score.lint(a).values.sum(); lintV2 += score.lint(b).values.sum()
-            val keptA = score.kept(items.getValue(a.item), a); val keptB = score.kept(items.getValue(b.item), b)
-            keptA.forEach { (k, v) -> if (v && keptB[k] != true) regressions += "${a.item} ${a.task.name.lowercase()} $k" }
-            if (a.drift != null && b.drift != null) { driftV1 += a.drift.total; driftV2 += b.drift.total; audited++ }
-            else if (a.texts.isNotEmpty() || b.texts.isNotEmpty()) missing++
+        val a = of(outputs, EvalArm(model, false)); val b = of(outputs, EvalArm(model, true))
+        val all = outputs.filter { it.model == model }.map(::cellOf).toSet()
+        val cells = a.keys.filter { c -> b[c]?.let { answered(it) == answered(a.getValue(c)) && answered(it).isNotEmpty() } == true }
+        val lost = mutableMapOf<String, IntArray>()
+        cells.forEach { c ->
+            val item = items.getValue(c.item)
+            listOf(a.getValue(c), b.getValue(c)).forEachIndexed { i, o ->
+                score.kept(item, o).forEach { (k, kept) -> if (!kept) lost.getOrPut("${c.item} ${c.task.name.lowercase()} $k") { IntArray(2) }[i]++ }
+            }
         }
-        return PromptGate(lintV1, lintV2, regressions, driftV1, driftV2, audited, missing, pairs, capped)
+        val regressions = lost.filter { it.value[1] > it.value[0] }.map { (k, n) -> "$k (v1 lost it in ${n[0]}, v2 in ${n[1]} of the runs compared)" }
+        return PromptGate(model, cells.size, all.size - cells.size, mean(cells.map { score.lintScore(a.getValue(it)) }),
+            mean(cells.map { score.lintScore(b.getValue(it)) }), regressions.sorted())
     }
 
-    fun markdown(set: EvalSet, outputs: List<EvalOutput>, score: PromptEvalScore, date: String, notes: List<String>): String = buildString {
-        val g = gate(set, outputs, score)
+    fun modelGates(set: EvalSet, outputs: List<EvalOutput>, score: PromptEvalScore, main: String, lite: String, v2: Boolean): List<ModelGate> {
         val items = set.items.associateBy { it.id }
-        appendLine("# Prompt v2 eval (P11-8b)")
+        val a = of(outputs, EvalArm(main, v2)); val b = of(outputs, EvalArm(lite, v2))
+        return EvalTask.entries.map { task ->
+            val all = outputs.filter { it.task == task && it.v2 == v2 && (it.model == main || it.model == lite) }.map(::cellOf).toSet()
+            val cells = a.keys.filter { c -> c.task == task && answered(a.getValue(c)) == main && b[c]?.let { answered(it) == lite } == true }
+            ModelGate(task, main, lite, cells.size, all.size - cells.size, mean(cells.map { score.score(items.getValue(it.item), a.getValue(it)) }),
+                mean(cells.map { score.score(items.getValue(it.item), b.getValue(it)) }))
+        }
+    }
+
+    fun markdown(set: EvalSet, outputs: List<EvalOutput>, score: PromptEvalScore, main: String, lite: String, date: String, notes: List<String>): String = buildString {
+        val items = set.items.associateBy { it.id }
+        val flash = promptGate(set, outputs, score, main)
+        val prompt = if (flash.decided) flash else promptGate(set, outputs, score, lite)
+        val runs = outputs.maxOfOrNull { it.run } ?: 0
+        appendLine("# Model and prompt eval (C-3 G-MODEL, C-6 G-PROMPT)")
         appendLine()
-        appendLine("Run $date on `docs/perf/prompt-eval/eval-set.json` (${set.items.size} transcripts × Recap script, Dubbing and Subtitles translation × v1 / v2, " +
-            "each output audited once for meaning drift). Written by `PromptEvalLiveTest` (Live AI test, suite = prompt-eval).")
+        appendLine("Run $date on `docs/perf/prompt-eval/eval-set.json`: ${set.items.size} transcripts × Recap script, Dubbing and Subtitles translation × " +
+            "v1 / v2 × $main / $lite × $runs runs, thinking as `watch.thinking` asks. Criteria: `docs/perf/model-prompt-eval.md` (written before the run). " +
+            "Written by `PromptEvalLiveTest` (Live AI test, suite = prompt-eval).")
         appendLine()
-        appendLine("## Gate (machine checks)")
+        appendLine("## G-PROMPT")
         appendLine()
-        appendLine("| Check | v1 | v2 | Needed | Result |")
-        appendLine("|---|---|---|---|---|")
-        appendLine("| Lint findings, all tasks | ${g.lintV1} | ${g.lintV2} | ≥ 50 % fewer (${pct(g.lintFall)} fewer) | ${mark(g.lintPass)} |")
-        appendLine("| ID / name / number regressions | — | ${g.regressions.size} | 0 | ${mark(g.regressions.isEmpty())} |")
-        appendLine("| Meaning-drift findings (${g.audited} audited pairs, ${g.missingAudits} without a valid audit) | ${g.driftV1} | ${g.driftV2} | v2 ≤ v1 | ${mark(g.driftPass)} |")
-        appendLine()
-        appendLine("Compared: ${g.pairs} v1 / v2 pairs; ${g.capped} left out because the token cap was reached.")
-        appendLine()
-        appendLine("**Machine gate ${if (g.passed) "passed" else "failed"}.** `prompts.v2` stays opt-in (Self-test → Preview features): it becomes the default " +
-            "only when this gate passes **and** the owner's blind reading (`prompt-v2-reading.md`) prefers v2 or rates it equal with no more \"meaning wrong\" " +
-            "marks than v1. Owner reading: **PENDING**.")
-        appendLine()
-        appendLine("## Lint findings by task and rule")
-        appendLine()
-        appendLine("| Task | Prompt | Lines | " + LintRule.entries.joinToString(" | ") { it.code } + " | All | Per 100 lines |")
-        appendLine("|---|---|---|" + LintRule.entries.joinToString("") { "---|" } + "---|---|")
-        outputs.forEach { o ->
-            val l = score.lint(o); val n = o.texts.size; val all = l.values.sum()
-            appendLine("| ${o.item} ${o.task.name.lowercase()} | ${v(o)} | $n | " + LintRule.entries.joinToString(" | ") { "${l[it] ?: 0}" } +
-                " | $all | ${if (n == 0) "—" else fmt(100.0 * all / n)} |")
+        appendLine("| Model | Cells compared | Left out | Lint score v1 | Lint score v2 | Regressions | Winner |")
+        appendLine("|---|---|---|---|---|---|---|")
+        listOf(flash, promptGate(set, outputs, score, lite)).forEach { g ->
+            appendLine("| ${g.model} | ${g.cells} | ${g.left} | ${fmt(g.lintV1)} | ${fmt(g.lintV2)} | ${g.regressions.size} | " +
+                "${if (!g.decided) "— (fewer than ${PromptGate.MIN_CELLS} cells)" else if (g.v2Wins) "v2" else "v1"} |")
         }
         appendLine()
-        appendLine("## Preservation, length and drift")
+        appendLine(if (!prompt.decided) "**G-PROMPT: no result** — fewer than ${PromptGate.MIN_CELLS} cells on either model; v1 stays and the run is reported to the owner."
+            else "**G-PROMPT (decided on ${prompt.model}): ${if (prompt.v2Wins) "v2 wins" else "v1 stays"}.**")
         appendLine()
-        appendLine("| Task | Prompt | IDs missing | Names missing | Numbers missing | Mean length / target | Over target | Added | Dropped | Changed | Error |")
-        appendLine("|---|---|---|---|---|---|---|---|---|---|---|")
-        outputs.forEach { o ->
-            val k = score.kept(items.getValue(o.item), o).filterValues { !it }.keys
-            val r = score.lengthRatios(o)
-            appendLine("| ${o.item} ${o.task.name.lowercase()} | ${v(o)} | ${k.count { it.startsWith("id:") }} | ${k.count { it.startsWith("name:") }} | " +
-                "${k.count { it.startsWith("number:") }} | ${if (r.isEmpty()) "—" else fmt(r.average())} | ${r.count { it > 1.0 }} | " +
-                "${o.drift?.added?.size ?: "—"} | ${o.drift?.dropped?.size ?: "—"} | ${o.drift?.changed?.size ?: "—"} | ${o.error?.take(80) ?: ""} |")
+        if (prompt.regressions.isNotEmpty()) { prompt.regressions.forEach { appendLine("- $it") }; appendLine() }
+        val winner = prompt.decided && prompt.v2Wins
+        appendLine("## G-MODEL (prompt ${if (winner) "v2" else "v1"})")
+        appendLine()
+        appendLine("| Task | Cells compared | Left out | Score $main | Score $lite | Needed | Model |")
+        appendLine("|---|---|---|---|---|---|---|")
+        modelGates(set, outputs, score, main, lite, winner).forEach { g ->
+            appendLine("| ${g.task.name.lowercase()} | ${g.cells} | ${g.left} | ${fmt(g.scoreMain)} | ${fmt(g.scoreLite)} | ≥ ${fmt(g.scoreMain - ModelGate.MARGIN)} | " +
+                "${if (!g.decided) "$main (fewer than ${ModelGate.MIN_CELLS} cells)" else if (g.liteWins) lite else main} |")
         }
         appendLine()
-        appendLine("## Regressions (kept by v1, lost by v2)")
+        appendLine("## Every arm by task")
         appendLine()
-        if (g.regressions.isEmpty()) appendLine("None.") else g.regressions.forEach { appendLine("- $it") }
+        appendLine("| Arm | Task | Answered | Busy / capped | Via another model | Lint score | Score | Lint findings | IDs missing | Names missing | Numbers missing | Mean length / target | Over target |")
+        appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        outputs.groupBy { it.arm to it.task }.forEach { (key, list) ->
+            val ok = list.filter { !it.unanswered }
+            val k = ok.flatMap { o -> score.kept(items.getValue(o.item), o).filterValues { !it }.keys }
+            val r = ok.flatMap { score.lengthRatios(it) }
+            appendLine("| ${key.first.label} | ${key.second.name.lowercase()} | ${ok.size} | ${list.size - ok.size} | ${ok.count { answered(it) != it.model }} | " +
+                "${fmt(mean(ok.map { score.lintScore(it) }))} | ${fmt(mean(ok.map { score.score(items.getValue(it.item), it) }))} | ${ok.sumOf { score.lint(it).values.sum() }} | " +
+                "${k.count { it.startsWith("id:") }} | ${k.count { it.startsWith("name:") }} | ${k.count { it.startsWith("number:") }} | " +
+                "${if (r.isEmpty()) "—" else fmt(r.average())} | ${r.count { it > 1.0 }} |")
+        }
         appendLine()
-        appendLine("## Drift findings")
+        appendLine("## Lint findings by arm and rule")
         appendLine()
-        outputs.filter { (it.drift?.total ?: 0) > 0 }.forEach { o ->
-            appendLine("- **${o.item} ${o.task.name.lowercase()} ${v(o)}:** " + listOf("added" to o.drift!!.added, "dropped" to o.drift.dropped, "changed" to o.drift.changed)
-                .filter { it.second.isNotEmpty() }.joinToString("; ") { (k, l) -> "$k — " + l.joinToString(" / ") })
+        appendLine("| Arm | " + LintRule.entries.joinToString(" | ") { it.code } + " | All |")
+        appendLine("|---|" + LintRule.entries.joinToString("") { "---|" } + "---|")
+        outputs.filter { !it.unanswered }.groupBy { it.arm }.forEach { (arm, list) ->
+            val l = list.map { score.lint(it) }
+            appendLine("| ${arm.label} | " + LintRule.entries.joinToString(" | ") { r -> "${l.sumOf { it[r] ?: 0 }}" } + " | ${l.sumOf { it.values.sum() }} |")
+        }
+        val failed = outputs.filter { it.error != null }
+        if (failed.isNotEmpty()) {
+            appendLine()
+            appendLine("## Not written")
+            appendLine()
+            failed.forEach { appendLine("- run ${it.run} ${it.item} ${it.task.name.lowercase()} ${it.arm.label}${if (it.busy) " (busy)" else if (it.capped) " (token cap)" else ""}: ${it.error!!.take(120)}") }
         }
         appendLine()
         appendLine("## Notes")
@@ -95,95 +143,17 @@ object PromptEvalReport {
         notes.forEach { appendLine("- $it") }
     }
 
-    /** One pair of the reading sheet: [a] and [b] are the two versions in a random order; [aIsV2] is in the key only. */
-    data class ReadingPair(val n: Int, val title: String, val what: String, val source: String, val a: String, val b: String, val aIsV2: Boolean)
-
-    /**
-     * About ten pairs: per transcript one Recap scene (the second) and one Dubbing excerpt (three lines from the third),
-     * in a random order, A / B swapped at random ([seed] makes it repeatable). Pairs where a version wrote nothing are left out.
-     */
-    fun pairs(set: EvalSet, outputs: List<EvalOutput>, seed: Int = 811): List<ReadingPair> {
-        val random = Random(seed)
-        val raw = set.items.flatMap { item ->
-            fun of(task: EvalTask, v2: Boolean) = outputs.firstOrNull { it.item == item.id && it.task == task && it.v2 == v2 }
-            listOfNotNull(
-                excerpt(item, "Recap narration, scene 2", of(EvalTask.RECAP, false), of(EvalTask.RECAP, true), listOf("s2")),
-                excerpt(item, "Dubbing lines l3–l5", of(EvalTask.DUB, false), of(EvalTask.DUB, true), listOf("l3", "l4", "l5")),
-            )
-        }.shuffled(random)
-        return raw.mapIndexed { i, (title, what, src, texts) ->
-            val swap = random.nextBoolean()
-            ReadingPair(i + 1, title, what, src, if (swap) texts.second else texts.first, if (swap) texts.first else texts.second, aIsV2 = swap)
-        }
-    }
-
-    private data class Raw(val title: String, val what: String, val source: String, val texts: Pair<String, String>)
-
-    private fun excerpt(item: EvalItem, what: String, v1: EvalOutput?, v2: EvalOutput?, ids: List<String>): Raw? {
-        if (v1 == null || v2 == null) return null
-        fun text(o: EvalOutput) = ids.mapNotNull { o.texts[it] }.joinToString("\n")
-        val a = text(v1); val b = text(v2)
-        if (a.isBlank() || b.isBlank()) return null
-        val source = v1.units.filter { it.id in ids }.joinToString("\n") { it.source }
-        return Raw(item.title, what, source, a to b)
-    }
-
-    fun sheet(pairs: List<ReadingPair>): String = buildString {
-        appendLine("# Prompt v2 — blind A/B reading sheet (P11-8b)")
-        appendLine()
-        appendLine("For the owner, 10–15 minutes, reading only. Each pair is the same excerpt written two ways; which one is v1 and which is v2 changes " +
-            "at random and is only in `prompt-v2-reading-key.md` — do not open it before you finish.")
-        appendLine()
-        appendLine("တစ်တွဲချင်းစီမှာ စာနှစ်မျိုး ရှိပါတယ်။ ပိုကောင်းတဲ့ဘက် (A / B) ဒါမှမဟုတ် \"တူတူပဲ\" ကို ရွေးပါ။ အဓိပ္ပာယ် မှားနေတဲ့ဘက် ရှိရင်လည်း အမှတ်အသား လုပ်ပါ။")
-        appendLine()
-        pairs.forEach { p ->
-            appendLine("## Pair ${p.n} — ${p.title} (${p.what})")
-            appendLine()
-            appendLine("Source (English):")
-            appendLine()
-            p.source.lines().forEach { appendLine("> $it") }
-            appendLine()
-            appendLine("**A**")
-            appendLine()
-            p.a.lines().forEach { appendLine("> $it") }
-            appendLine()
-            appendLine("**B**")
-            appendLine()
-            p.b.lines().forEach { appendLine("> $it") }
-            appendLine()
-            appendLine("Better: ☐ A ☐ B ☐ Same — Meaning wrong: ☐ A ☐ B")
-            appendLine()
-        }
-    }
-
-    fun key(pairs: List<ReadingPair>): String = buildString {
-        appendLine("# Prompt v2 reading — key (open only after the sheet is filled in)")
-        appendLine()
-        appendLine("| Pair | A | B |")
-        appendLine("|---|---|---|")
-        pairs.forEach { appendLine("| ${it.n} | ${if (it.aIsV2) "v2" else "v1"} | ${if (it.aIsV2) "v1" else "v2"} |") }
-        appendLine()
-        appendLine("v2 can become the default when the machine gate in `prompt-v2-eval.md` passed, the pairs where v2 is better plus the pairs marked Same " +
-            "are at least the pairs where v1 is better, and v2 has no more \"meaning wrong\" marks than v1. Otherwise v1 stays the default.")
-    }
-
     /** Every output as JSON, for the record (`outputs.json`). */
-    fun outputsJson(outputs: List<EvalOutput>): String = kotlinx.serialization.json.buildJsonArray {
+    fun outputsJson(outputs: List<EvalOutput>): String = buildJsonArray {
         outputs.forEach { o ->
-            add(kotlinx.serialization.json.buildJsonObject {
-                put("item", o.item); put("task", o.task.name.lowercase()); put("prompt", v(o)); o.error?.let { put("error", it) }
-                put("texts", kotlinx.serialization.json.buildJsonObject { o.texts.forEach { (k, t) -> put(k, t) } })
-                o.drift?.let { d -> put("drift", kotlinx.serialization.json.buildJsonObject {
-                    put("added", kotlinx.serialization.json.JsonArray(d.added.map { kotlinx.serialization.json.JsonPrimitive(it) }))
-                    put("dropped", kotlinx.serialization.json.JsonArray(d.dropped.map { kotlinx.serialization.json.JsonPrimitive(it) }))
-                    put("changed", kotlinx.serialization.json.JsonArray(d.changed.map { kotlinx.serialization.json.JsonPrimitive(it) }))
-                }) }
+            add(buildJsonObject {
+                put("run", o.run); put("item", o.item); put("task", o.task.name.lowercase()); put("model", o.model); put("prompt", if (o.v2) "v2" else "v1")
+                put("answeredBy", o.answeredBy); o.error?.let { put("error", it) }; if (o.busy) put("busy", true); if (o.capped) put("capped", true)
+                put("texts", buildJsonObject { o.texts.forEach { (k, t) -> put(k, t) } })
             })
         }
     }.toString()
 
-    private fun v(o: EvalOutput) = if (o.v2) "v2" else "v1"
-    private fun mark(ok: Boolean) = if (ok) "✓" else "✗"
-    private fun pct(x: Double) = String.format(Locale.ROOT, "%.0f %%", x * 100)
-    private fun fmt(x: Double) = String.format(Locale.ROOT, "%.2f", x)
+    private fun mean(xs: List<Double>) = if (xs.isEmpty()) 0.0 else xs.average()
+    private fun fmt(x: Double) = String.format(Locale.ROOT, "%.1f", x)
 }
