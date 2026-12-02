@@ -26,6 +26,19 @@ val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
     }
 }
 
+// D-206: the on-device engine's arm64-v8a libraries (JNI + ONNX Runtime) from the sherpa-onnx AAR. Its Java classes
+// come once, from the JVM jar in :platform (the same API), so only the two .so files are taken; the C API and the other
+// ABIs stay out of the APK.
+val sherpaAar: Configuration by configurations.creating { isTransitive = false }
+val sherpaJniLibs = tasks.register<Sync>("sherpaJniLibs") {
+    from({ zipTree(sherpaAar.singleFile) }) {
+        include("jni/arm64-v8a/libsherpa-onnx-jni.so", "jni/arm64-v8a/libonnxruntime.so")
+        eachFile { path = path.removePrefix("jni/") }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir("generated/sherpa-jni"))
+}
+
 android {
     namespace = "io.github.alalkipgen.autoflow"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -53,6 +66,9 @@ android {
     sourceSets.getByName("main").assets.srcDir(rootProject.file("config"))
     // Built-in fonts (D-49) as assets fonts/*.ttf, decoded before the build (see decodeBuiltInFonts).
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/fonts").get().asFile)
+
+    // D-206: see sherpaJniLibs.
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/sherpa-jni").get().asFile)
 
     sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/restore-regression").get().asFile)
 
@@ -98,8 +114,9 @@ dependencies {
     implementation(libs.media3.common)
     // D-26: renders run one at a time in a WorkManager foreground worker.
     implementation(libs.androidx.work.runtime)
+    sherpaAar("com.k2fsa.sherpa.onnx:sherpa-onnx:${libs.versions.sherpa.onnx.get()}@aar")
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-tasks.named("preBuild") { dependsOn(decodeBuiltInFonts) }
+tasks.named("preBuild") { dependsOn(decodeBuiltInFonts, sherpaJniLibs) }

@@ -52,6 +52,27 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  on-device:
+    # D-206 (Phase 15 F3b): the on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
+    # windows job). The models come from the models-1 mirror, checked against config/models.json, and are cached.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/cache@v6
+        with: { path: "${{ runner.temp }}/on-device-models", key: "on-device-models-${{ hashFiles('config/models.json') }}", restore-keys: "on-device-models-" }
+      - name: Fetch the on-device models
+        run: bash tools/ci-on-device-models.sh "$RUNNER_TEMP/on-device-models"
+      - name: On-device speech with the real models
+        env: { AUTOFLOW_ON_DEVICE_MODELS: "${{ runner.temp }}/on-device-models" }
+        run: |
+          chmod +x gradlew
+          ./gradlew :platform:desktopTest --tests '*SherpaSpeechTest*' --rerun-tasks
+          grep -h "on-device " platform/build/test-results/desktopTest/*SherpaSpeechTest*.xml
+
   desktop-smoke:
     # D-61: build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,
     # a missing "Auto Flow" window, an early exit or a startup exception (e.g. "Main dispatcher is missing").
@@ -89,8 +110,13 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v6
-      - name: ":platform tests on Windows (fakes only, no secrets)"
-        env: { AUTOFLOW_EXPECT_DPAPI: "1" }
+      - name: On-device models (D-206, pinned SHA-256; cached)
+        uses: actions/cache@v6
+        with: { path: "${{ runner.temp }}/on-device-models", key: "on-device-models-${{ hashFiles('config/models.json') }}", restore-keys: "on-device-models-" }
+      - name: Fetch the on-device models
+        run: bash tools/ci-on-device-models.sh "$RUNNER_TEMP/on-device-models"
+      - name: ":platform tests on Windows (fakes only, no secrets; on-device speech with the real models)"
+        env: { AUTOFLOW_EXPECT_DPAPI: "1", AUTOFLOW_ON_DEVICE_MODELS: "${{ runner.temp }}/on-device-models" }
         run: ./gradlew :platform:desktopTest
       - name: ffmpeg for real UI QA fixtures (disposable runner only; never bundled)
         shell: pwsh

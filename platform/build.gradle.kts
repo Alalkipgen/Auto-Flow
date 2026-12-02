@@ -38,6 +38,15 @@ kotlin {
             implementation(libs.jna)
             implementation(libs.jna.platform)
         }
+        // D-206: on-device speech (sherpa-onnx's Java API, the same classes on Android and desktop). Desktop gets the
+        // engine for the OS it is built on (the Windows installer is built on Windows); Android takes the arm64-v8a
+        // libraries from the AAR in :app-android.
+        named("jvmSharedMain").dependencies {
+            implementation(libs.sherpa.onnx.jvm)
+        }
+        named("desktopMain").dependencies {
+            runtimeOnly(if (System.getProperty("os.name").startsWith("Windows")) libs.sherpa.onnx.native.win.x64 else libs.sherpa.onnx.native.linux.x64)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)

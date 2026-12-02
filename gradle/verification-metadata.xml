@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- D-206 (R-7): the on-device engine is downloaded from a GitHub release, not a Maven repository, so its files are
+     pinned here by SHA-256 (checked by hand against the v2.0.1 release). Every other group stays as before (trusted:
+     Maven Central and Google, with their own checks). A new sherpa-onnx version needs its four hashes here. -->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification"
+                       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                       xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>false</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!com[.]k2fsa[.]sherpa[.]onnx$).*$" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="com.k2fsa.sherpa.onnx" name="sherpa-onnx-jvm" version="2.0.1">
+         <artifact name="sherpa-onnx-jvm-2.0.1.jar">
+            <sha256 value="8320e2457b6e38dd624fb619d3552e11ef78ffeb394622056126b16f2fd99d12" origin="GitHub release k2-fsa/sherpa-onnx v2.0.1"/>
+         </artifact>
+      </component>
+      <component group="com.k2fsa.sherpa.onnx" name="sherpa-onnx-native-lib-linux-x64" version="2.0.1">
+         <artifact name="sherpa-onnx-native-lib-linux-x64-2.0.1.jar">
+            <sha256 value="744330a68a7024d9412f029c23b06f847b8444787c94e5118e0fdaf1b4b2cb3f" origin="GitHub release k2-fsa/sherpa-onnx v2.0.1"/>
+         </artifact>
+      </component>
+      <component group="com.k2fsa.sherpa.onnx" name="sherpa-onnx-native-lib-win-x64" version="2.0.1">
+         <artifact name="sherpa-onnx-native-lib-win-x64-2.0.1.jar">
+            <sha256 value="536f1c09025996a780b22f972b2e56e0e8b2064e1ceb534456ea7eba0a6ae4cd" origin="GitHub release k2-fsa/sherpa-onnx v2.0.1"/>
+         </artifact>
+      </component>
+      <component group="com.k2fsa.sherpa.onnx" name="sherpa-onnx" version="2.0.1">
+         <artifact name="sherpa-onnx-2.0.1.aar">
+            <sha256 value="a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7" origin="GitHub release k2-fsa/sherpa-onnx v2.0.1"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>
