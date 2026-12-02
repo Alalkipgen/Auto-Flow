@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.ReadClip
 import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.plus
 import io.github.alalkipgen.autoflow.ai.validate.IdItem
 import io.github.alalkipgen.autoflow.ai.validate.IdRepair
 import kotlinx.serialization.json.JsonArray
@@ -99,15 +100,6 @@ class ReadBackReader(
         is AiResult.Deferred -> instruction
         is AiResult.Ok -> ""
     }
-
-    private fun Usage?.plus(other: Usage?): Usage? = when {
-        other == null -> this
-        this == null -> other
-        else -> Usage(other.model, attempts + other.attempts, latencyMs + other.latencyMs, sum(promptTokens, other.promptTokens),
-            sum(outputTokens, other.outputTokens), sum(thoughtTokens, other.thoughtTokens))
-    }
-
-    private fun sum(a: Int?, b: Int?) = if (a == null && b == null) null else (a ?: 0) + (b ?: 0)
 
     companion object {
         /** `readBack.clipsPerRequest` (config/tools.json) default. */

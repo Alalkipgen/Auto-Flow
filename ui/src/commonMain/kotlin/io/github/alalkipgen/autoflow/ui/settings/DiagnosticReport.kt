@@ -84,7 +84,9 @@ class DiagnosticReport(
                     val total = j.initialItemCount ?: j.items.size
                     val ms = j.timings.sumOf { it.ms }
                     add("  ${j.kind} ${j.state} · ${total - j.items.size}/$total done · ${j.msPerItem?.let { "$it ms/item" } ?: "-"}" +
-                        (if (ms > 0) " · ${ms} ms timed" else "") + (j.error?.let { " · error: $it" } ?: ""))
+                        (if (ms > 0) " · ${ms} ms timed" else "") +
+                        (j.tokens?.let { " · ${it.total} tokens (${it.cached} cached) in ${it.requests} requests" } ?: "") + // C-4 (D-197)
+                        (j.error?.let { " · error: $it" } ?: ""))
                 }
             }
         }

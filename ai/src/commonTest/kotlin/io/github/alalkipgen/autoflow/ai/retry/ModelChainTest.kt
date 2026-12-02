@@ -33,6 +33,18 @@ class ModelChainTest {
 
     private suspend fun run(s: Script, chain: ModelChain = ModelChain()) = chain.run(models, s.attempt)
 
+    /** C-4 (D-197): every answered request adds what it reported, the cached part too, to the run's log. */
+    @Test
+    fun answeredRequestsAddTheirTokensToTheRunsLog() = runTest {
+        val s = Script("m1" to listOf(e503, Attempt.Success("a", promptTokens = 3_000, outputTokens = 40, thoughtTokens = 10, cachedTokens = 2_048)))
+        val trace = io.github.alalkipgen.autoflow.core.recap.AiRunTiming(previousTokens = io.github.alalkipgen.autoflow.core.recap.AiTokens(1, 500, 0, 20, 0))
+        val r = assertIs<AiResult.Ok<String>>(kotlinx.coroutines.withContext(trace) { run(s) })
+        assertEquals(2_048, r.usage?.cachedTokens)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.AiTokens(2, 3_500, 2_048, 60, 10), trace.tokens, "the failed try adds nothing")
+        assertEquals(3_570, trace.tokens!!.total)
+        assertIs<AiResult.Ok<String>>(run(Script())) // outside a run: nothing to log, nothing breaks
+    }
+
     @Test
     fun transientErrorsBackOffExponentiallyOnTheSameModel() = runTest {
         val s = Script("m1" to listOf(e503, e503))

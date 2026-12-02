@@ -52,12 +52,13 @@ class DiagnosticReportTest {
     fun theReportSaysWhatMattersAndNeverAKey() = runTest {
         secrets.put(SecretNames.GEMINI_API_KEY, key)
         secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "cb-license-9876")
-        jobs = jobs + AiJob("j2", AiJobKind.TTS_ALL, "/p/R.autoflow", state = AiJobState.DONE, initialItemCount = 2, error = "cb-license-9876 refused")
+        jobs = jobs + AiJob("j2", AiJobKind.TTS_ALL, "/p/R.autoflow", state = AiJobState.DONE, initialItemCount = 2, error = "cb-license-9876 refused",
+            tokens = io.github.alalkipgen.autoflow.core.recap.AiTokens(3, 5_000, 2_048, 300, 0))
         check.runAll()
         val text = report().text()
         listOf("Build: 1.0.0 (abc1234)", "System: Linux 6.1 (amd64)", "AI mode: fake", "Gemini key: set", "Chatbox AI key: set",
             "Text models: text-a, text-b", "Retired this session: text-a", "ffmpeg: /bin/ffmpeg", "Check everything:", "[WARN] AI mode",
-            "MEDIA_TRANSCRIBE FAILED · 3/4 done", "TTS_ALL DONE · 2/2 done").forEach { assertTrue(it in text, "missing \"$it\" in:\n$text") }
+            "MEDIA_TRANSCRIBE FAILED · 3/4 done", "TTS_ALL DONE · 2/2 done", "5300 tokens (2048 cached) in 3 requests").forEach { assertTrue(it in text, "missing \"$it\" in:\n$text") }
         assertFalse(key in text, "the Gemini key never appears")
         assertFalse("thisIsTheUsersOwnKey" in text)
         assertFalse("cb-license-9876" in text, "nor the Chatbox AI key")

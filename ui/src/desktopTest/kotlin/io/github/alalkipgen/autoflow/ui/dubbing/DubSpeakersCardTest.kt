@@ -91,7 +91,8 @@ class DubSpeakersCardTest {
                     waitForIdle()
                     val where = "${language.code} $width/$font"
                     val mine = listOf(UiText.DUB_SPEAKERS, UiText.DUB_SPEAKERS_NONE, UiText.DUB_SPEAKERS_FIND, UiText.DUB_SPEAKERS_INFO, UiText.START,
-                        UiText.CANCEL).map { it.text(language) } + UiText.DUB_SPEAKERS_ASK.text(language, "n" to 3, "known" to 0)
+                        UiText.CANCEL).map { it.text(language) } + UiText.DUB_SPEAKERS_ASK.text(language, "n" to 3, "known" to 0) +
+                        UiText.COST_LAST_RUN.text(language, "tokens" to "12,900", "n" to 4, "cached" to "4,096")
                     fun fits() {
                         assertEquals(emptyList(), textFitProblems(width, font, minNodes = 3), where)
                         assertEquals(emptyList(), textFitProblems(width, font, strict = true, minNodes = 3).filter { p -> mine.any { it.take(12) in p.replace("\u200B", "") } }, where)
@@ -99,15 +100,20 @@ class DubSpeakersCardTest {
                     assertEquals(My.breakSyllables(UiText.DUB_SPEAKERS_NONE.text(language)), text("dub-speakers-summary"), where)
                     onNodeWithTag("dub-speakers-find").assertIsEnabled()
                     fits()
+                    // C-4 (D-197): a finished run (another project) — the cost card says what it used and what came from the cache.
+                    h.runner.jobs.value = listOf(AiJob("ds-0", AiJobKind.DUB_SPEAKERS, "/p/Other.autoflow", state = AiJobState.DONE,
+                        tokens = io.github.alalkipgen.autoflow.core.recap.AiTokens(4, 12_000, 4_096, 900, 0)))
                     onNodeWithTag("dub-speakers-find").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("dub-speakers-dialog").assertExists()
                     assertTrue(text("dub-speakers-cost").isNotBlank() && "…" !in text("dub-speakers-cost"), where)
+                    assertEquals(My.breakSyllables(UiText.COST_LAST_RUN.text(language, "tokens" to "12,900", "n" to 4, "cached" to "4,096")),
+                        text("dub-speakers-last"), where)
                     onNodeWithTag("dub-speakers-info").assertExists()
                     onNodeWithTag("dub-speakers-find").assertIsNotEnabled()
                     fits()
                     onNodeWithTag("dub-speakers-dialog-cancel").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("dub-speakers-dialog").assertDoesNotExist()
-                    assertTrue(h.runner.jobs.value.isEmpty(), "Cancel sends nothing")
+                    assertEquals(listOf("ds-0"), h.runner.jobs.value.map { it.id }, "Cancel sends nothing")
 
                     h.job(AiJobState.RUNNING, listOf("p2", "p3")); waitForIdle()
                     assertEquals(My.breakSyllables(UiText.DUB_SPEAKERS_PROGRESS.text(language, "k" to 2, "n" to 3)), text("dub-speakers-progress"), where)

@@ -11,6 +11,7 @@ import io.github.alalkipgen.autoflow.ai.validate.IdChecker
 import io.github.alalkipgen.autoflow.ai.validate.IdItem
 import io.github.alalkipgen.autoflow.ai.validate.IdProblem
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.plus
 import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
 import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.core.recap.RecapStyle
@@ -218,15 +219,6 @@ class RecapScriptGenerator(
     private fun previous(done: Map<Int, String>, first: Int): List<String> =
         (0 until first).reversed().asSequence().mapNotNull { done[it] }.take(chunking.contextBlocks).toList().reversed()
 
-    private fun Usage?.plus(other: Usage?): Usage? = when {
-        other == null -> this
-        this == null -> other
-        else -> Usage(other.model, attempts + other.attempts, latencyMs + other.latencyMs, sum(promptTokens, other.promptTokens),
-            sum(outputTokens, other.outputTokens), sum(thoughtTokens, other.thoughtTokens))
-    }
-
-    private fun sum(a: Int?, b: Int?) = if (a == null && b == null) null else (a ?: 0) + (b ?: 0)
-
     companion object {
         const val INVALID_OUTPUT = "invalid_output"
     }
@@ -306,10 +298,14 @@ object RecapPrompts {
      */
     fun partPrompt(brief: RecapBrief, part: IntRange, previous: List<String>, contextBlocks: Int = previous.size, v2: PromptsV2? = null): String = buildString {
         val last = part.last == brief.scenes.size - 1
-        appendLine("Write part of the narration of a recap of the movie \"${brief.title}\": scenes ${part.first + 1} to ${part.last + 1} " +
-            "of ${brief.scenes.size}, ${part.count()} segment(s), one per scene below, in this order.")
+        // C-4 (D-197): what every part shares comes first, the same text each time (Gemini's implicit cache reads that
+        // prefix at a lower rate); this part's scenes, place, hook and context follow.
+        appendLine("Write part of the narration of a recap of the movie \"${brief.title}\" (${brief.scenes.size} scenes in all).")
         styleLines(brief, v2)
         appendLine("The segments together must tell the story in order; do not repeat the same sentence. scene = the number below.")
+        names(brief)
+        summary(brief)
+        appendLine("This part: scenes ${part.first + 1} to ${part.last + 1} of ${brief.scenes.size}, ${part.count()} segment(s), one per scene below, in this order.")
         appendLine(
             when {
                 part.first == 0 && last -> "This part is the whole recap."
@@ -318,9 +314,7 @@ object RecapPrompts {
                 else -> "This part continues the previous one: do not re-introduce the movie or repeat earlier sentences, and do not end the story."
             },
         )
-        names(brief)
         if (part.first == 0) hook(brief, v2)
-        summary(brief)
         val context = previous.takeLast(contextBlocks)
         if (context.isNotEmpty()) {
             appendLine("The narration so far ended with:")

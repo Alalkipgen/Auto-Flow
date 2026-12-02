@@ -823,7 +823,7 @@ class RecapModel(
                 trace.clear()
                 if (_state.value.scriptRunId == run.id) done(null)
                 withContext(NonCancellable) {
-                    jobs?.recordForeground(run.copy(state = terminal, timings = trace.samples, timingsUpdatedAt = clock.now().toEpochMilliseconds()))
+                    jobs?.recordForeground(run.copy(state = terminal, timings = trace.samples, timingsUpdatedAt = clock.now().toEpochMilliseconds(), tokens = trace.tokens))
                 }
             }
         }.also { scriptJob = it }
@@ -926,7 +926,7 @@ class RecapModel(
                 trace.clear()
                 if (_state.value.scriptRunId == run.id) done(null)
                 withContext(NonCancellable) {
-                    jobs?.recordForeground(run.copy(state = terminal, timings = trace.samples, timingsUpdatedAt = clock.now().toEpochMilliseconds()))
+                    jobs?.recordForeground(run.copy(state = terminal, timings = trace.samples, timingsUpdatedAt = clock.now().toEpochMilliseconds(), tokens = trace.tokens))
                 }
             }
         }.also { scriptJob = it }

@@ -43,7 +43,7 @@ class PromptEvalLiveTest {
         http.close()
         val notes = listOf(
             "Models that answered: ${text.models.joinToString().ifEmpty { "none" }}; ${text.requests} requests; ${text.refused} not sent because of the token cap.",
-            "Gemini tokens (upper estimate where the answer gave no usage): ${text.spent} of the $cap cap.",
+            "Gemini tokens (upper estimate where the answer gave no usage): ${text.spent} of the $cap cap; ${text.cached} of them read from the implicit cache (C-4).",
             "Lint: `config/lint.json`; Recap counts L9 (reported speech) for both versions; Subtitles count only the on-screen rules (L2, L3, L8, L10), as the app shows them.",
             "Names and numbers: a Recap script must keep each name and number of its scenes somewhere; a translated line those of its own line.",
         )

@@ -85,6 +85,8 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
             Modifier.testTag("subtitles-transcribe-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
             Modifier.testTag("subtitles-transcribe-today"), muted = true, size = 12.sp)
+        io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
+            io.github.alalkipgen.autoflow.core.recap.AiJobKind.MEDIA_TRANSCRIBE, "subtitles-transcribe-last")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_LANG)), muted = true, type = AfType.Caption)
             WrapRow {

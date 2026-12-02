@@ -261,6 +261,8 @@ private fun FindDialog(model: DubSpeakersModel, c: DubSpeakerRequest, e: CostEst
             textModifier = Modifier.testTag("dub-speakers-lines"))
         GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens),
             "n" to e.requests), textModifier = Modifier.testTag("dub-speakers-cost"))
+        io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
+            io.github.alalkipgen.autoflow.core.recap.AiJobKind.DUB_SPEAKERS, "dub-speakers-last")
         GlassFact(AfIcons.Regular.Info, tr(UiText.DUB_SPEAKERS_INFO), caption = true, colour = AutoFlowColors.Muted,
             textModifier = Modifier.testTag("dub-speakers-info"))
     }

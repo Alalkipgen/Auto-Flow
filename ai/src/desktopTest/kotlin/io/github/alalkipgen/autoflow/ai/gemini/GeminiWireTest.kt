@@ -41,6 +41,16 @@ class GeminiWireTest {
     }
 
     @Test
+    fun thePartReadFromTheImplicitCacheIsKept() {
+        // C-4 (D-197): cachedContentTokenCount is part of promptTokenCount; absent = null (nothing cached).
+        val body = """{"candidates":[{"content":{"parts":[{"text":"{\"a\":1}"}]},"finishReason":"STOP"}],""" +
+            """"usageMetadata":{"promptTokenCount":3000,"cachedContentTokenCount":2048,"candidatesTokenCount":5}}"""
+        assertEquals(2048, assertIs<Attempt.Success<*>>(GeminiWire.classify(200, body)).cachedTokens)
+        val none = body.replace("\"cachedContentTokenCount\":2048,", "")
+        assertEquals(null, assertIs<Attempt.Success<*>>(GeminiWire.classify(200, none)).cachedTokens)
+    }
+
+    @Test
     fun errorStatusesWithoutBody() {
         assertEquals("http_500", assertIs<Attempt.Transient>(GeminiWire.classify(500, "")).code)
         assertEquals(null, assertIs<Attempt.Limited>(GeminiWire.classify(429, "")).retryAfterMs)

@@ -1383,6 +1383,10 @@ enum class UiText(val en: String, val my: String?) {
     V3_OPEN_LEXICON("Open Library → Lexicon", "စာကြည့်တိုက် → အသံထွက် အဘိဓာန် ဖွင့်မယ်"),
     LAST_RUN_TIMINGS("Last run timings", "နောက်ဆုံးအလုပ်၏ ကြာချိန်များ"),
     NO_RUN_TIMINGS("No run timings recorded yet", "အလုပ်ကြာချိန် မတိုင်းရသေးပါ"),
+    // C-4 implicit cache (D-197).
+    RUN_TOKENS("Tokens: sent (from the cache) · answer", "Token: ပို့ (cache ထဲက) · အဖြေ"),
+    COST_LAST_RUN("Last run: {tokens} tokens in {n} requests · {cached} read from Gemini's cache (cheaper)",
+        "နောက်ဆုံးအလုပ်: request {n} ခုမှာ token {tokens} · {cached} ကို Gemini cache ထဲက ဖတ် (ဈေးသက်သာ)"),
     JOB_SCRIPT("Script", "ဇာတ်ညွှန်း"),
     JOB_SAVED_CLIPS("{done}/{total} voice clips saved", "အသံဖိုင် {done}/{total} ခု သိမ်းပြီး"),
     JOB_REQUEST_UNIT("Request {n} of {total}", "တောင်းဆိုမှု {total} ခုအနက် {n} ခုမြောက်"),

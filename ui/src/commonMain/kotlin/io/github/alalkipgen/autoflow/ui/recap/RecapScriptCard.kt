@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,6 +149,8 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                 (if (script != null) tr(UiText.SCRIPT_REPLACE_HINT) else "")
                 else tr(UiText.SCRIPT_MANUAL_CONFIRM)
             if (glass) GlassCallout(AfIcons.Fill.Warn, text, AutoFlowColors.Amber) else AfText(text, color = AutoFlowColors.Amber)
+            if (gemini) io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.runnerJobs.collectAsState().value,
+                io.github.alalkipgen.autoflow.core.recap.AiJobKind.SCRIPT, "script-last")
             WrapRow {
                 SourceButton(glass, if (gemini) tr(UiText.WRITE) else tr(UiText.START), {
                     confirming = null
