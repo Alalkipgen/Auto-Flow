@@ -103,8 +103,8 @@ class WatchScriptTest {
         val prompt = gemini.prompts.single()
         assertTrue("\"Steel\"" in prompt)
         assertTrue("စက်ရုပ်တွေ ရန်ဖြစ်တယ်" in prompt, "the outline's story is the summary")
-        assertTrue("scene 1: 0:00:00-0:00:10 (10 s, about 40 syllables) — seen: မြင်ကွင်း 1 မြင်ကွင်း 2 — dialogue: Run!\n" in prompt)
-        assertTrue("scene 2: 0:01:40-0:01:50 (10 s, about 40 syllables) — seen: မြင်ကွင်း 4 — must tell: အဆုံး\n" in prompt)
+        assertTrue("scene 1: 0:00:00-0:00:10 (10 s, at most 40 syllables) — seen: မြင်ကွင်း 1 မြင်ကွင်း 2 — dialogue: Run!\n" in prompt)
+        assertTrue("scene 2: 0:01:40-0:01:50 (10 s, at most 40 syllables) — seen: မြင်ကွင်း 4 — must tell: အဆုံး\n" in prompt)
 
         val story = assertNotNull(m.state.value.story)
         // P13-5: one range per block for its 6 s of speech, from its first beat.

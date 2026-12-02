@@ -13,17 +13,14 @@ import kotlinx.serialization.json.Json
 data class FeatureFlags(
     val schemaVersion: Int = SCHEMA_VERSION,
     val labs: Labs = Labs(),
-    /** P11-8a: the v2 prompt rule pack (opt-in until the owner's blind reading, P11-8b). */
-    val prompts: Prompts = Prompts(),
 ) {
-    /** Every flag by its override key: `labs.speakerDub`, `prompts.v2`, … */
+    /** Every flag by its override key: `labs.speakerDub`, `labs.watchMode`, … (`prompts.v2` deleted by C-6, D-201). */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
         LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
         LABS_HIGHLIGHTS to labs.highlights,
         LABS_DENOISE to labs.denoise,
         LABS_OCR_SUBTITLES to labs.ocrSubtitles,
-        PROMPTS_V2 to prompts.v2,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -38,7 +35,6 @@ data class FeatureFlags(
                 denoise = v(LABS_DENOISE, labs.denoise),
                 ocrSubtitles = v(LABS_OCR_SUBTITLES, labs.ocrSubtitles),
             ),
-            prompts = Prompts(v2 = v(PROMPTS_V2, prompts.v2)),
         )
     }
 
@@ -49,7 +45,6 @@ data class FeatureFlags(
         const val LABS_HIGHLIGHTS = "labs.highlights"
         const val LABS_DENOISE = "labs.denoise"
         const val LABS_OCR_SUBTITLES = "labs.ocrSubtitles"
-        const val PROMPTS_V2 = "prompts.v2"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -96,14 +91,4 @@ data class Labs(
      * every half second by Gemini (D-189's 2 fps, the rate that passed), deduped into a new version. Off until the owner tries it.
      */
     val ocrSubtitles: Boolean = false,
-)
-
-/**
- * P11-8a: [v2] = Recap script, Dubbing and Subtitles translation use the v2 rule pack (the `docs/prompts` v2 files). Off in
- * the shipped file: it becomes the default only after the P11-8b gate and the owner's blind reading.
- */
-@Serializable
-@SerialName("Prompts")
-data class Prompts(
-    val v2: Boolean = false,
 )

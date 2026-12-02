@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P11-8a: the v2 rule pack is opt-in; without it every prompt is the v1 prompt, byte for byte. */
+/** The prompt set (P11-8a's rule pack, the only one since C-6, D-201): the rules, the syllable budgets, the Dubbing fields. */
 class PromptsV2Test {
     private class Recorder(private val answer: (String) -> String) : TextProvider {
         val prompts = mutableListOf<String>(); val systems = mutableListOf<String?>()
@@ -36,20 +36,11 @@ class PromptsV2Test {
         speech = true, slotsMs = mapOf("c3" to 2_600L, "c4" to 900L))
     private val answer = """{"lines":[{"id":"c3","textMy":"၉ နာရီ ထွက်မယ်။"},{"id":"c4","textMy":"မီရာ၊ အခု!"}]}"""
 
-    @Test fun withoutV2TheRecapRequestIsTheV1RequestWordForWord() = runTest {
-        val text = Recorder { segments }
-        RecapScriptGenerator(text).write(recap)
-        assertEquals(RecapPrompts.SYSTEM, text.systems.single())
-        assertEquals("You write Burmese narration for movie recap videos (a narrator retells a movie over its scenes). " +
-            "Write Myanmar Unicode Burmese. Never write English in textMy except names. Return only JSON that matches the schema.", RecapPrompts.SYSTEM)
-        val p = text.prompts.single()
-        assertEquals(RecapPrompts.prompt(recap), p)
-        assertTrue("scene 1: 0:00:12-0:00:16 (4 s, about 16 syllables) — dialogue: Where are you?\n" in p, p)
-        assertTrue("(about 4 Burmese syllables per second); never much longer." in p)
-        assertTrue("what the viewer should notice" in p && "a memorable quote or line of dialogue" in p)
-    }
-
-    @Test fun v2SendsTheRulePackAndTheLintSyllableBudget() = runTest {
+    @Test fun theRecapRequestSendsTheRulePackAndTheLintSyllableBudget() = runTest {
+        val plain = Recorder { segments }
+        RecapScriptGenerator(plain).write(recap)
+        assertEquals(PromptsV2.RECAP_SYSTEM, plain.systems.single())
+        assertEquals(RecapPrompts.prompt(recap, PromptsV2()), plain.prompts.single(), "the default is the set at 4 syllables a second")
         val text = Recorder { segments }
         RecapScriptGenerator(text).write(recap, v2 = PromptsV2(3.5))
         assertEquals(PromptsV2.RECAP_SYSTEM, text.systems.single())
@@ -66,23 +57,16 @@ class PromptsV2Test {
         listOf("X က … လို့ ပြောတယ်", "ပြီးတော့, ဒါပေမဲ့, အဲဒီနောက်, ဒါကြောင့်", "digits", "Latin").forEach { assertTrue(it in PromptsV2.RECAP_SYSTEM, it) }
     }
 
-    @Test fun withoutV2TheTranslateRequestIsTheV1RequestWordForWord() = runTest {
-        val text = Recorder { answer }
-        SubtitleTranslator(text).translate(lines)
-        assertEquals(SubtitleTranslator.system(SubtitleTranslator.STYLE_SPOKEN), text.systems.single())
-        assertEquals("""{"lang":"en","style":"spoken","names":[{"from":"Mira","my":"မီရာ"}],"context":[],""" +
-            """"lines":[{"id":"c3","text":"We leave at 9."},{"id":"c4","text":"Mira, now!"}]}""", text.prompts.single(), "Dubbing fields are v2 only")
-    }
-
-    @Test fun v2DubbingAsksTheSyllablesEachLineCanHoldAndSubtitlesTheReadingRules() = runTest {
+    @Test fun dubbingAsksTheSyllablesEachLineCanHoldAndSubtitlesTheReadingRules() = runTest {
         val dub = Recorder { answer }
         SubtitleTranslator(dub).translate(lines, PromptsV2())
         assertEquals(PromptsV2.DUB_SYSTEM, dub.systems.single())
         assertEquals("""{"lang":"en","style":"spoken","names":[{"from":"Mira","my":"မီရာ"}],"context":[],""" +
             """"lines":[{"id":"c3","text":"We leave at 9.","maxSyllables":10},{"id":"c4","text":"Mira, now!","maxSyllables":3}]}""", dub.prompts.single())
         val subs = Recorder { answer }
-        SubtitleTranslator(subs).translate(lines.copy(speech = false), PromptsV2())
+        SubtitleTranslator(subs).translate(lines.copy(speech = false))
         assertEquals(PromptsV2.SUBTITLES_SYSTEM, subs.systems.single())
-        assertEquals(SubtitleTranslator.prompt(lines.copy(speech = false)), subs.prompts.single(), "subtitles keep the v1 request")
+        assertEquals("""{"lang":"en","style":"spoken","names":[{"from":"Mira","my":"မီရာ"}],"context":[],""" +
+            """"lines":[{"id":"c3","text":"We leave at 9."},{"id":"c4","text":"Mira, now!"}]}""", subs.prompts.single(), "subtitles are read: no syllable budget")
     }
 }

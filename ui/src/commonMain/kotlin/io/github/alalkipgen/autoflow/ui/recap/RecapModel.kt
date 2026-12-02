@@ -227,8 +227,8 @@ class RecapModel(
     thumbnailCacheDir: String? = null,
     /** Smart Fit limits from `config/tools.json` (P11-4b, D-149); every fit row, the preview and the render use them. */
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
-    /** P11-8a: the v2 rule pack while flag `prompts.v2` is on (read at each ✨ Write script); null = the v1 prompts. */
-    private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
+    /** The prompt set with lint's syllable rate (read at each ✨ Write script; the only one since C-6, D-201). */
+    private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2() },
     /** P13-4: Watch Mode's story outline over the approved beats (D-176); null = the owner's summary, no anchors. */
     private val outliner: io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass? = null,
 ) {
@@ -814,7 +814,7 @@ class RecapModel(
                         }
                         val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
                             saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
-                                prompts = v2?.let { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION }))
+                                prompts = io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION))
                         } }
                         terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)
@@ -918,7 +918,7 @@ class RecapModel(
                         val blocks = m.blocks
                         val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
                             saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
-                                prompts = v2?.let { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION }))
+                                prompts = io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION))
                         } }
                         terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)

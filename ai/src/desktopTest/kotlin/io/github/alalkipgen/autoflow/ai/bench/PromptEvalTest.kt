@@ -5,7 +5,6 @@ import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
-import io.github.alalkipgen.autoflow.ai.recap.RecapPrompts
 import io.github.alalkipgen.autoflow.core.config.LintConfig
 import io.github.alalkipgen.autoflow.core.text.BurmeseLint
 import java.io.File
@@ -21,15 +20,15 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** C-3 / C-6 without requests: the eval set, the arms and runs, the checks, both gates, the report and the fallback (fake answers). */
+/** C-3 without requests: the eval set, the arms and runs, the checks, the model gate, the report and the fallback (fake answers). */
 class PromptEvalTest {
     private val set = EvalSet.parse(File("../docs/perf/prompt-eval/eval-set.json").readText())
     private val lint = LintConfig.parse(File("../config/lint.json").readText())
     private val score = PromptEvalScore(BurmeseLint(lint), lint.maxSyllablesPerSecond)
 
     /**
-     * v1 answers talk about the video in Latin letters; v2 answers keep names in Myanmar script. [dropsNumbers]: the
-     * translations leave the numbers out (a weaker model). [busyFirst] calls answer "rate limited".
+     * The answers keep names in Myanmar script. [dropsNumbers]: the translations leave the numbers out (a weaker
+     * model). [busyFirst] calls answer "rate limited".
      */
     private class Fake(private val model: String = "fake", private val dropsNumbers: Boolean = false, private var busyFirst: Int = 0) : TextProvider {
         var calls = 0
@@ -37,14 +36,12 @@ class PromptEvalTest {
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
             calls++
             if (busyFirst > 0) { busyFirst--; return AiResult.RateLimited(null, "busy") }
-            val v2 = system == PromptsV2.RECAP_SYSTEM || system == PromptsV2.DUB_SYSTEM || system == PromptsV2.SUBTITLES_SYSTEM
             fun say(source: String, names: List<Pair<String, String>>, i: Int, numbers: Boolean = true): String {
                 val digits = if (numbers) PromptEvalScore.numbers(source).joinToString(" ") else ""
-                return if (v2) (names.filter { source.contains(it.first) }.joinToString(" ") { it.second } + " $digits ဖြစ်" + ENDINGS[i % ENDINGS.size]).trim()
-                else "ဒီဗီဒီယိုမှာ " + names.filter { source.contains(it.first) }.joinToString(" ") { it.first } + " $digits ပြထားတယ်။"
+                return (names.filter { source.contains(it.first) }.joinToString(" ") { it.second } + " $digits ဖြစ်" + ENDINGS[i % ENDINGS.size]).trim()
             }
             val answer = when (system) {
-                RecapPrompts.SYSTEM, PromptsV2.RECAP_SYSTEM -> {
+                PromptsV2.RECAP_SYSTEM -> {
                     val namesLine = prompt.substringAfter("Character names", "").lines().getOrElse(1) { "" }
                     val names = Regex("""(\S+) \(([^)]+)\)""").findAll(namesLine).map { it.groupValues[2] to it.groupValues[1] }.toList()
                     val scenes = Regex("""(?m)^scene (\d+):[^\n]*?(?: — dialogue: (.*))?$""").findAll(prompt).map { it.groupValues[1] to it.groupValues[2] }.toList()
@@ -64,7 +61,7 @@ class PromptEvalTest {
 
     private val main = "gemini-3.5-flash"
     private val lite = "gemini-3.5-flash-lite"
-    private val arms = listOf(EvalArm(main, false), EvalArm(main, true), EvalArm(lite, false), EvalArm(lite, true))
+    private val arms = listOf(EvalArm(main), EvalArm(lite))
 
     @Test fun theEvalSetIsFiveTranscriptsWithEveryLineInAScene() {
         assertEquals(5, set.items.size)
@@ -76,38 +73,30 @@ class PromptEvalTest {
         }
     }
 
-    @Test fun fourArmsTwoRunsGiveBothGatesAndAReport() = runBlocking {
+    @Test fun twoArmsTwoRunsGiveTheModelGateAndAReport() = runBlocking {
         val budget = TokenBudget(10_000_000, pacer = null)
         val texts = mapOf(main to CappedText(Fake(main), budget), lite to CappedText(Fake(lite, dropsNumbers = true), budget))
         val outputs = PromptEval({ texts.getValue(it.model) }, PromptsV2()).run(set, arms, runs = 2)
-        assertEquals(5 * 3 * 4 * 2, outputs.size)
-        assertEquals(listOf(1, 1, 1, 1), outputs.take(4).map { it.run }, "run → item → task → arm")
-        assertEquals(arms, outputs.take(4).map { it.arm })
+        assertEquals(5 * 3 * 2 * 2, outputs.size)
+        assertEquals(listOf(1, 1), outputs.take(2).map { it.run }, "run → item → task → arm")
+        assertEquals(arms, outputs.take(2).map { it.arm })
         assertTrue(outputs.all { it.error == null && !it.unanswered && it.answeredBy == it.model }, outputs.mapNotNull { it.error }.toString())
-        assertTrue(budget.requests >= 120 && budget.spent == 15L * budget.requests, "one budget for every arm")
+        assertTrue(budget.requests >= 60 && budget.spent == 15L * budget.requests, "one budget for every arm")
         assertEquals(setOf(main, lite), budget.byModel.keys)
+        val recap = outputs.first { it.task == EvalTask.RECAP }
+        assertTrue(score.kept(set.items.first(), recap).filterKeys { it.startsWith("name:") }.values.all { it }, "the names in Myanmar script")
 
-        val prompt = PromptEvalReport.promptGate(set, outputs, score, main)
-        assertEquals(30 to 0, prompt.cells to prompt.left)
-        assertTrue(prompt.lintV2 > prompt.lintV1 && prompt.regressions.isEmpty() && prompt.v2Wins, prompt.toString())
-        val v1Recap = outputs.first { it.task == EvalTask.RECAP && !it.v2 }
-        assertTrue(score.kept(set.items.first(), v1Recap).filterKeys { it.startsWith("name:") }.values.none { it }, "v1 wrote the names in Latin letters")
-        // v1 against v2 the other way round: v1 lost every name v2 kept, so v2 as the incumbent would see regressions.
-        val swapped = outputs.map { it.copy(v2 = !it.v2) }
-        assertFalse(PromptEvalReport.promptGate(set, swapped, score, main).v2Wins)
-        assertTrue(PromptEvalReport.promptGate(set, swapped, score, main).regressions.isNotEmpty())
-
-        val models = PromptEvalReport.modelGates(set, outputs, score, main, lite, v2 = true).associateBy { it.task }
+        val models = PromptEvalReport.modelGates(set, outputs, score, main, lite).associateBy { it.task }
         assertTrue(models.values.all { it.cells == 10 }, models.toString())
         assertTrue(models.getValue(EvalTask.RECAP).liteWins, "same writing → the cheaper model")
         assertFalse(models.getValue(EvalTask.DUB).liteWins, "numbers lost → Flash stays")
         assertFalse(models.getValue(EvalTask.SUBTITLES).liteWins)
 
         val md = PromptEvalReport.markdown(set, outputs, score, main, lite, "2026-12-02", listOf("fake run"))
-        assertTrue("**G-PROMPT (decided on $main): v2 wins.**" in md, md)
+        assertTrue("# Model eval (C-3 G-MODEL)" in md && "G-PROMPT" !in md, md)
         assertTrue(Regex("""(?m)^\| recap \| 10 \| 0 \| .* \| $lite \|$""").containsMatchIn(md), md)
         assertTrue(Regex("""(?m)^\| dub \| 10 \| 0 \| .* \| $main \|$""").containsMatchIn(md), md)
-        assertEquals(120, Json.parseToJsonElement(PromptEvalReport.outputsJson(outputs)).jsonArray.size)
+        assertEquals(60, Json.parseToJsonElement(PromptEvalReport.outputsJson(outputs)).jsonArray.size)
     }
 
     @Test fun busyCappedAndOtherModelAnswersAreLeftOutOfTheGates() = runBlocking {
@@ -115,24 +104,21 @@ class PromptEvalTest {
         val budget = TokenBudget(10_000_000, pacer = null)
         val outputs = PromptEval({ CappedText(if (it.model == main) once else Fake(lite), budget) }, PromptsV2(), busyWaitMs = 0).run(set, arms, runs = 1)
         assertTrue(outputs.none { it.unanswered }, "a busy answer is asked again")
-        assertEquals(15 * 2 + 1, once.calls)
+        assertEquals(15 + 1, once.calls)
 
         val always = Fake(main, busyFirst = Int.MAX_VALUE)
-        val busy = PromptEval({ if (it.model == main) always else Fake(lite) }, PromptsV2(), busyWaitMs = 0).run(set, arms.take(1) + arms.drop(2), runs = 1)
+        val busy = PromptEval({ if (it.model == main) always else Fake(lite) }, PromptsV2(), busyWaitMs = 0).run(set, arms, runs = 1)
         assertTrue(busy.filter { it.model == main }.all { it.busy && it.texts.isEmpty() })
         assertEquals(3 * 15, always.calls, "asked three times, then left out")
-        val gates = PromptEvalReport.modelGates(set, busy, score, main, lite, v2 = false)
+        val gates = PromptEvalReport.modelGates(set, busy, score, main, lite)
         assertTrue(gates.all { it.cells == 0 && it.left == 5 && !it.decided && !it.liteWins }, gates.toString())
         assertTrue("$main (fewer than ${ModelGate.MIN_CELLS} cells)" in PromptEvalReport.markdown(set, busy, score, main, lite, "d", emptyList()))
 
         // Through Chatbox: the same model still counts for G-MODEL, another one does not.
         val viaChatbox = outputs.map { if (it.model == lite) it.copy(answeredBy = UsageLimitFallback.CHATBOX_PREFIX + lite) else it }
-        assertTrue(PromptEvalReport.modelGates(set, viaChatbox, score, main, lite, v2 = true).all { it.cells == 5 })
+        assertTrue(PromptEvalReport.modelGates(set, viaChatbox, score, main, lite).all { it.cells == 5 })
         val other = outputs.map { if (it.model == lite) it.copy(answeredBy = UsageLimitFallback.CHATBOX_PREFIX + "gemini-3.8-flash") else it }
-        assertTrue(PromptEvalReport.modelGates(set, other, score, main, lite, v2 = true).all { it.cells == 0 })
-        // G-PROMPT compares v1 with v2 only where both had the same model.
-        val mixed = outputs.map { if (it.model == main && it.v2 && it.item == "t1") it.copy(answeredBy = "chatbox:gemini-3.8-flash") else it }
-        assertEquals(12 to 3, PromptEvalReport.promptGate(set, mixed, score, main).let { it.cells to it.left })
+        assertTrue(PromptEvalReport.modelGates(set, other, score, main, lite).all { it.cells == 0 })
     }
 
     @Test fun theCapStopsRequestsAndTheFallbackTakesOverAtTheUsageLimit() = runBlocking {

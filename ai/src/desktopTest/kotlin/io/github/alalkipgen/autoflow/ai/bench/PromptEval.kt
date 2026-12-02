@@ -50,9 +50,12 @@ enum class EvalTask { RECAP, DUB, SUBTITLES }
 /** One checked unit: a scene (Recap) or a line (translation), its source text and the time it has. */
 data class EvalUnit(val id: String, val source: String, val slotSec: Double)
 
-/** C-3 / C-6 (G-MODEL, G-PROMPT): one model asked with one prompt version; "" = whatever the provider answers with (a fake). */
-data class EvalArm(val model: String, val v2: Boolean) {
-    val label: String get() = listOf(model, if (v2) "v2" else "v1").filter { it.isNotEmpty() }.joinToString(" ")
+/**
+ * C-3 (G-MODEL): one model, asked with the prompt set; "" = whatever the provider answers with (a fake). C-6 kept one
+ * prompt set (G-PROMPT, D-201), so an arm no longer has a prompt version.
+ */
+data class EvalArm(val model: String) {
+    val label: String get() = model.ifEmpty { "fake" }
 }
 
 /**
@@ -60,10 +63,10 @@ data class EvalArm(val model: String, val v2: Boolean) {
  * [model] only through a fallback); [busy] = still busy after the retries — like [capped], not the model's writing, so
  * left out of the gates.
  */
-data class EvalOutput(val item: String, val task: EvalTask, val v2: Boolean, val units: List<EvalUnit>, val texts: Map<String, String>,
+data class EvalOutput(val item: String, val task: EvalTask, val units: List<EvalUnit>, val texts: Map<String, String>,
     val error: String? = null, val capped: Boolean = false, val model: String = "", val answeredBy: String = model,
     val run: Int = 1, val busy: Boolean = false) {
-    val arm: EvalArm get() = EvalArm(model, v2)
+    val arm: EvalArm get() = EvalArm(model)
     val unanswered: Boolean get() = capped || busy
 }
 
@@ -71,7 +74,7 @@ data class EvalOutput(val item: String, val task: EvalTask, val v2: Boolean, val
  * The eval: for every run, item and task, each arm writes the Recap script, the Dubbing or the Subtitles translation
  * with the app's own generator and translator (in that order, so a token cap or a busy spell cuts every arm at the same
  * place); a busy answer is asked again after [busyWaitMs] (then twice that) before it counts as [EvalOutput.busy]. The
- * gates are machine checks only (lint, IDs, names, numbers); P11-8b's meaning-drift audit is gone, so four arms × three
+ * gate is a machine check only (lint, IDs, names, numbers); P11-8b's meaning-drift audit is gone, so the arms × three
  * runs fit one live run's token cap. Any [TextProvider]: Gemini (and its Chatbox fallback) in [PromptEvalLiveTest], a
  * fake in [PromptEvalTest].
  */
@@ -87,7 +90,7 @@ class PromptEval(private val text: (EvalArm) -> TextProvider, private val v2: Pr
         while (true) {
             val before = (provider as? CappedText)?.refused ?: 0
             val seen = Seen(provider)
-            val (written, busy) = generate(seen, item, task, arm.v2)
+            val (written, busy) = generate(seen, item, task)
             val o = written.copy(model = arm.model, answeredBy = seen.models.joinToString("+"), run = run)
             if (((provider as? CappedText)?.refused ?: 0) > before) return o.copy(capped = true)
             if (busy && waits < busyRetries) { waits++; delay(busyWaitMs * waits); continue }
@@ -107,13 +110,12 @@ class PromptEval(private val text: (EvalArm) -> TextProvider, private val v2: Pr
     } else item.lines.map { EvalUnit(it.id, it.text, (it.endMs - it.startMs) / 1000.0) }
 
     /** The output and whether the failure (if any) was only busy. */
-    private suspend fun generate(text: TextProvider, item: EvalItem, task: EvalTask, v: Boolean): Pair<EvalOutput, Boolean> {
+    private suspend fun generate(text: TextProvider, item: EvalItem, task: EvalTask): Pair<EvalOutput, Boolean> {
         val units = units(item, task)
-        val pack = v2.takeIf { v }
         val r: AiResult<Map<String, String>> = if (task == EvalTask.RECAP) {
             val brief = RecapBrief(item.title, item.summary, item.style, item.scenes.mapIndexed { i, s -> SceneBrief(s[0], s[1], units[i].source) },
                 item.register, item.names.map { "${it.my} (${it.from})" })
-            when (val w = RecapScriptGenerator(text).write(brief, v2 = pack)) {
+            when (val w = RecapScriptGenerator(text).write(brief, v2 = v2)) {
                 is AiResult.Ok -> AiResult.Ok(units.zip(w.value) { u, t -> u.id to t }.toMap())
                 is AiResult.RateLimited -> w
                 is AiResult.Failed -> w
@@ -122,7 +124,7 @@ class PromptEval(private val text: (EvalArm) -> TextProvider, private val v2: Pr
         } else {
             val brief = TranslateBrief("en", item.translateStyle, item.names.map { it.from to it.my }, lines = item.lines.map { it.id to it.text },
                 speech = task == EvalTask.DUB, slotsMs = item.lines.associate { it.id to it.endMs - it.startMs })
-            when (val t = SubtitleTranslator(text).translate(brief, pack)) {
+            when (val t = SubtitleTranslator(text).translate(brief, v2)) {
                 is AiResult.Ok -> AiResult.Ok(t.value.toMap())
                 is AiResult.RateLimited -> t
                 is AiResult.Failed -> t
@@ -130,8 +132,8 @@ class PromptEval(private val text: (EvalArm) -> TextProvider, private val v2: Pr
             }
         }
         return when (r) {
-            is AiResult.Ok -> EvalOutput(item.id, task, v, units, r.value) to false
-            else -> EvalOutput(item.id, task, v, units, emptyMap(), error = r.toString()) to r.isBusy()
+            is AiResult.Ok -> EvalOutput(item.id, task, units, r.value) to false
+            else -> EvalOutput(item.id, task, units, emptyMap(), error = r.toString()) to r.isBusy()
         }
     }
 }
@@ -184,7 +186,7 @@ class PromptEvalScore(private val lint: BurmeseLint, private val rate: Double) {
         return lint.check(lines, LintOptions(reportedSpeech = o.task == EvalTask.RECAP)).filter { o.task != EvalTask.SUBTITLES || it.rule in ON_SCREEN }
     }
 
-    /** C-6 (G-PROMPT): the share of units written with no lint finding, 0–100. */
+    /** The share of units written with no lint finding, 0–100 (C-6's G-PROMPT score; kept in the report). */
     fun lintScore(o: EvalOutput): Double {
         if (o.units.isEmpty()) return 0.0
         val linted = findings(o).map { it.lineId }.toSet()

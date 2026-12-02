@@ -18,9 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * The C-3 / C-6 eval (G-MODEL, G-PROMPT; criteria in `docs/perf/model-prompt-eval.md`). Real requests: skipped unless
- * `-PliveAi=true` and `GEMINI_API_KEY` is set. The five eval transcripts get Recap script, Dubbing and Subtitles
- * translation with v1 and v2 on [MAIN] and on [LITE], three runs, each model pinned and asked the thinking of
+ * The C-3 eval (G-MODEL; criteria in `docs/perf/model-prompt-eval.md`; C-6's G-PROMPT was decided by its run of
+ * 2026-12-02, D-201). Real requests: skipped unless `-PliveAi=true` and `GEMINI_API_KEY` is set. The five eval
+ * transcripts get Recap script, Dubbing and Subtitles translation with the prompt set on [MAIN] and on [LITE], three runs, each model pinned and asked the thinking of
  * `watch.thinking` (minimal); when the Gemini key hits its usage limit the rest goes through Chatbox AI
  * (CHATBOX_API_KEY, [UsageLimitFallback]). The report and every output go to `ai/build/prompt-eval/`. Tokens are
  * counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
@@ -45,7 +45,7 @@ class PromptEvalLiveTest {
             listOf(MAIN, LITE).associateWith { m -> UsageLimitFallback.of(http, config, key, chatboxKey, m, config.watch.thinking[m]) }
         }
         val capped = texts.mapValues { CappedText(it.value, budget) }
-        val arms = listOf(MAIN, LITE).flatMap { m -> listOf(EvalArm(m, false), EvalArm(m, true)) }
+        val arms = listOf(MAIN, LITE).map { EvalArm(it) }
         val outputs = runBlocking(Dispatchers.IO) {
             PromptEval({ arm -> capped.getValue(arm.model) }, PromptsV2(lintConfig.maxSyllablesPerSecond)).run(set, arms, RUNS)
         }
@@ -56,7 +56,7 @@ class PromptEvalLiveTest {
                 "By model: " + budget.byModel.entries.joinToString { "${it.key} ${it.value}" } + ".",
             "Thinking asked: " + listOf(MAIN, LITE).joinToString { "$it ${config.watch.thinking[it] ?: "none"}" } + ".",
             "Chatbox fallback: " + if (chatboxKey.isNullOrBlank()) "no CHATBOX_API_KEY." else texts.entries.joinToString { "${it.key} ${if (it.value.switched) "switched to Chatbox" else "not needed"}" } + ".",
-            "Lint: `config/lint.json`; Recap counts L9 (reported speech) for both versions; Subtitles count only the on-screen rules (L2, L3, L8, L10), as the app shows them.",
+            "Lint: `config/lint.json`; Recap counts L9 (reported speech); Subtitles count only the on-screen rules (L2, L3, L8, L10), as the app shows them.",
             "Names and numbers: a Recap script must keep each name and number of its scenes somewhere; a translated line those of its own line.",
         )
         val score = PromptEvalScore(BurmeseLint(lintConfig), lintConfig.maxSyllablesPerSecond)

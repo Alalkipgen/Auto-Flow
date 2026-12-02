@@ -42,8 +42,8 @@ class SubtitleTranslatorTest {
         assertEquals(2, input["context"]!!.jsonArray.size)
         assertEquals(null, input["context"]!!.jsonArray[1].jsonObject["textMy"])
         assertEquals(listOf("c3", "c4"), input["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content })
-        assertTrue(p.systems.single()!!.contains("everyday spoken Burmese"))
-        assertTrue(SubtitleTranslator.system(SubtitleTranslator.STYLE_FORMAL).contains("formal written Burmese"))
+        assertTrue(p.systems.single()!!.startsWith(io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.SUBTITLES_SYSTEM))
+        assertTrue(io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.SUBTITLES_SYSTEM.contains("formal written Burmese"))
     }
 
     // P11-10 (§6.7, D-140): lines are matched by id and only unusable lines are asked again (at most two rounds); the
