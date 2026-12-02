@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.update
  * ✨ Read back (P11-3b, next-level §6.5): never automatic — the UI shows [estimate] in an approval card and only a
  * confirmed [start] sends audio. What was heard is kept by artifact hash in the project's `.cache/read-back/`, so a take
  * is paid for once; [result] compares it with the take's text each time it is shown. The app shell provides it as
- * [LocalReadBacks] only while flag `quality.readBack` is on.
+ * [LocalReadBacks].
  */
 class ReadBacks(
     private val fs: FileSystem,
@@ -133,5 +133,5 @@ class ReadBacks(
     }
 }
 
-/** Read-back for the screens below the app shell; null while flag `quality.readBack` is off. */
+/** Read-back for the screens below the app shell; null = none. */
 val LocalReadBacks = staticCompositionLocalOf<ReadBacks?> { null }

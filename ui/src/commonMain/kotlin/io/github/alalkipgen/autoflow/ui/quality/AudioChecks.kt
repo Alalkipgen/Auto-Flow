@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.withLock
  * AudioCheck in the background (P11-2b, next-level §6.4): a take, dub line or export is measured once per project and
  * hash — the project's `.cache/audio-check/` first, else ffmpeg, one file at a time — and never changed. Findings are
  * worked out when shown ([findings]) because the speech text, slot and median take can change after the measurement.
- * The app shell provides it as [LocalAudioChecks] only while flag `quality.audioCheck` is on; without ffmpeg nothing is
+ * The app shell provides it as [LocalAudioChecks]; without ffmpeg nothing is
  * measured and no pill shows.
  */
 class AudioChecks(private val fs: FileSystem, private val media: MediaTools?, val config: AudioCheckConfig = AudioCheckConfig(),
@@ -121,5 +121,5 @@ class AudioChecks(private val fs: FileSystem, private val media: MediaTools?, va
     }
 }
 
-/** The app's [AudioChecks] while flag `quality.audioCheck` is on; null = no AudioCheck pills. */
+/** The app's [AudioChecks]; null = no AudioCheck pills. */
 val LocalAudioChecks = staticCompositionLocalOf<AudioChecks?> { null }

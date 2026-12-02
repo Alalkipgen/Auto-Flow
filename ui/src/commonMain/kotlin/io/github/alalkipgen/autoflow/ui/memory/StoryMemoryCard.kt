@@ -80,7 +80,7 @@ class StoryMemoryModel(private val session: ProjectSession) {
     }
 }
 
-/** Provided while flag `prompts.storyMemory` is on (AppShell); null = no Characters card. */
+/** Provided by AppShell; null = no Characters card. */
 val LocalStoryMemory = staticCompositionLocalOf<StoryMemoryModel?> { null }
 
 /**

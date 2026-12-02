@@ -274,7 +274,7 @@ private fun VoicesSection(items: List<SavedVoice>, model: LibraryModel, label: S
 }
 
 /**
- * The Lexicon section. With ✨ Suggest pronunciations (P11-7, flag `quality.lexiconSuggest`) its button comes first —
+ * The Lexicon section. With ✨ Suggest pronunciations (P11-7) its button comes first —
  * shown while the open project has words to suggest — and suggested entries are listed first, each with the Suggested
  * pill and Confirm / Edit / Reject.
  */

@@ -26,19 +26,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * The Lexicon speech uses (P11-5b, next-level §6.2): the library's entries, plus SAFE numbers as words while the open
- * project has "Read numbers as words" on (and flag `quality.numbersAsWords` is on). Recap, Dubbing and Voice & Audio
+ * project has "Read numbers as words" on. Recap, Dubbing and Voice & Audio
  * take it instead of the bare library Lexicon, so the speech text, its hash and the stale marks all follow the switch.
  */
 class SpeechLexicon(
     private val library: StateFlow<Lexicon>,
     private val session: ProjectSession,
     private val numbers: NumberSpeech = NumberSpeech(),
-    private val enabled: () -> Boolean = { true },
 ) {
     val projects: StateFlow<OpenProject?> get() = session.state
 
     fun of(lexicon: Lexicon, project: Project?): Lexicon =
-        if (project?.settings?.numbersAsWords == true && enabled()) lexicon.copy(numbers = numbers) else lexicon.copy(numbers = null)
+        if (project?.settings?.numbersAsWords == true) lexicon.copy(numbers = numbers) else lexicon.copy(numbers = null)
 
     /** Now, for a request about to be made (never a stale value). */
     fun current(): Lexicon = of(library.value, session.open?.project)
@@ -67,7 +66,7 @@ class SpeechLexicon(
     }
 }
 
-/** Provided only while flag `quality.numbersAsWords` is on. */
+/** Provided by the app shell. */
 val LocalSpeechLexicon = staticCompositionLocalOf<SpeechLexicon?> { null }
 
 /** The open project's "Read numbers as words" switch with its hint (Recap / Dubbing Voice steps, Voice & Audio). */

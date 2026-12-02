@@ -61,7 +61,7 @@ class NumbersAsWordsTest {
         current.set(OpenProject(dir, saved))
     }
 
-    private fun speech(enabled: Boolean = true) = SpeechLexicon(library, session, enabled = { enabled })
+    private fun speech() = SpeechLexicon(library, session)
     private fun voice() = (store.open(dir) as CoreResult.Ok).value.voice!!
 
     @Test fun theSwitchSavesTheProjectAndAddsNumbersToItsSpeechTextOnly() {
@@ -73,7 +73,6 @@ class NumbersAsWordsTest {
         assertEquals("Auto Flow နှစ်ထောင့်နှစ်ဆယ့်ငါးခုနှစ်။", s.current().apply("AF ၂၀၂၅ ခုနှစ်။"))
         assertEquals(s.current(), s.lexicon.value, "screens see the same Lexicon")
         assertEquals(1, VoiceTakes.unvoiced(voice(), 500, s.current()), "the take with a number is stale; nothing is re-voiced by itself")
-        assertEquals(0, VoiceTakes.unvoiced(voice(), 500, speech(enabled = false).current()), "flag off: the switch does nothing")
         current.set(null)
         assertNull(speech().current().numbers, "no project open")
         assertFalse(speech().setNumbers(true))

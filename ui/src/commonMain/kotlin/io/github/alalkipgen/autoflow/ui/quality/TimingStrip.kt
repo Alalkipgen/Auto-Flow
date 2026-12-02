@@ -70,7 +70,7 @@ class TimingStrips(private val fs: FileSystem, private val media: MediaTools?, p
     }
 }
 
-/** Provided while flag `quality.timingByEye` is on; null hides every timing strip. */
+/** Provided by the app shell; null hides every timing strip. */
 val LocalTimingStrips = staticCompositionLocalOf<TimingStrips?> { null }
 
 /**

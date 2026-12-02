@@ -16,17 +16,7 @@
     "denoise": false,
     "ocrSubtitles": false
   },
-  "quality": {
-    "audioCheck": true,
-    "readBack": true,
-    "numbersAsWords": true,
-    "lint": true,
-    "lexiconSuggest": true,
-    "timingByEye": true
-  },
   "prompts": {
-    "v2": false,
-    "presets": true,
-    "storyMemory": true
+    "v2": false
   }
 }

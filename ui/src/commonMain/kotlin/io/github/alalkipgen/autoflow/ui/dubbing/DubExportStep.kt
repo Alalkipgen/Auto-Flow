@@ -43,7 +43,7 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
     val runs by model.runs.collectAsState()
     val s = all.takeIf { it.dir == open?.dir } ?: DubExportUi()
     val check = remember(open?.project, doc) { model.check(open, doc) }
-    // P12-5 (labs.speakerDub): coverage, from the timelines and each take's AudioCheck (asked here when quality.audioCheck is on).
+    // P12-5 (labs.speakerDub): coverage, from the timelines and each take's AudioCheck (asked here).
     val audio = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
     val measured = audio?.measured?.collectAsState()?.value
     val coverage = remember(open?.project, doc, measured) { model.coverage(open, doc) }

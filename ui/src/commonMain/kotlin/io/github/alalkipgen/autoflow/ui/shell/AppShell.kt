@@ -249,8 +249,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
         CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage provides io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(settings.uiLanguage), LocalCompact provides compact, LocalUiFontFamily provides uiFont,
             io.github.alalkipgen.autoflow.ui.pack.LocalRenderPackages provides renderPackages,
             io.github.alalkipgen.autoflow.ui.components.LocalMediaThumbnails provides mediaThumbnails,
-            io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks provides audioChecks?.takeIf { features.quality.audioCheck },
-            io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks?.takeIf { features.quality.readBack },
+            io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks provides audioChecks,
+            io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks,
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubSpeakers provides dubSpeakers?.takeIf { features.labs.speakerDub },
             io.github.alalkipgen.autoflow.ui.recap.LocalWatchBeats provides watchBeats,
             io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode provides features.labs.watchMode,
@@ -258,11 +258,11 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.voice.LocalDenoise provides features.labs.denoise,
             io.github.alalkipgen.autoflow.ui.subtitles.LocalSubtitleOcr provides subtitleOcr?.takeIf { features.labs.ocrSubtitles },
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubAudit provides dubAudit?.takeIf { features.labs.speakerDub },
-            io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon?.takeIf { features.quality.numbersAsWords },
-            io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks?.takeIf { features.quality.lint },
-            io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory?.takeIf { features.prompts.storyMemory },
-            io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips?.takeIf { features.quality.timingByEye },
-            io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions?.takeIf { features.quality.lexiconSuggest }) {
+            io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon,
+            io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks,
+            io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory,
+            io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips,
+            io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions) {
             if (features.studioV2) {
                 StudioV2App(
                     aiWarning = aiWarning,

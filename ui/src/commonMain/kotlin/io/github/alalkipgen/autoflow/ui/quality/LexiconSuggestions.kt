@@ -95,7 +95,7 @@ class LexiconSuggestions(
     }
 }
 
-/** ✨ Suggest pronunciations, provided only while flag `quality.lexiconSuggest` is on. */
+/** ✨ Suggest pronunciations, provided by the app shell. */
 val LocalLexiconSuggestions = staticCompositionLocalOf<LexiconSuggestions?> { null }
 
 /**

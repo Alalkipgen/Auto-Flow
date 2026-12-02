@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Burmese lint in the app (P11-6b, next-level §6.3): [BurmeseLint] with `config/lint.json`. The app shell provides it
- * as [LocalLintChecks] only while flag `quality.lint` is on; lint only warns (R5) and changes a text only through a
+ * as [LocalLintChecks]; lint only warns (R5) and changes a text only through a
  * fix the user previews and applies. [lexicon] = what speech uses ([SpeechLexicon]): L1 looks after it, and L7 runs while it
  * reads numbers as words.
  */
