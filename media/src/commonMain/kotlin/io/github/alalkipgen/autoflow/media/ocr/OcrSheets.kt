@@ -21,15 +21,30 @@ data class OcrSheets(val fps: Double = 2.0, val rows: Int = 10, val width: Int =
     /** The time between two strips. */
     val stepMs: Long get() = (1000.0 / fps).roundToLong()
 
-    fun filter(): String {
-        val share = num(bottomShare)
-        return "fps=${num(fps)}:round=up,crop=iw:ih*$share:0:ih-ih*$share,scale=$width:-2,tile=1x$rows:padding=$padding:color=magenta"
+    /** [picks] (C-1): only these frames (0 = the first from the start time), stacked in order; null = every frame. */
+    fun filter(picks: List<Int>? = null): String {
+        val select = picks?.let { p -> "select='${p.joinToString("+") { "eq(n,$it)" }}'," }.orEmpty()
+        return "fps=${num(fps)}:round=up,$select${band()},scale=$width:-2,tile=1x$rows:padding=$padding:color=magenta"
     }
 
-    /** [durationMs] of [source] from [startMs] → `pattern` (e.g. `sheets/%04d.jpg`, numbered from 1). */
-    fun args(source: String, startMs: Long, durationMs: Long, pattern: String): List<String> =
+    /** [durationMs] of [source] from [startMs] → `pattern` (e.g. `sheets/%04d.jpg`, numbered from 1); [picks]: one sheet of those frames. */
+    fun args(source: String, startMs: Long, durationMs: Long, pattern: String, picks: List<Int>? = null): List<String> =
         listOf("-y", "-nostdin", "-ss", RenderCompiler.sec(startMs), "-t", RenderCompiler.sec(durationMs), "-i", source,
-            "-an", "-sn", "-dn", "-vf", filter(), "-q:v", "2", "-f", "image2", pattern)
+            "-an", "-sn", "-dn", "-vf", filter(picks)) + (if (picks != null) listOf("-frames:v", "1") else emptyList()) +
+            listOf("-q:v", "2", "-f", "image2", pattern)
+
+    /** C-1: the same frames' band as raw 8-bit gray strips, [scanWidth] × [height] each, for `OcrDedupe`. */
+    fun scanFilter(scanWidth: Int, height: Int): String = "fps=${num(fps)}:round=up,${band()},scale=$scanWidth:$height,format=gray"
+
+    /** [durationMs] of [source] from [startMs] → [out]: the strips of [scanFilter], one after another. */
+    fun scanArgs(source: String, startMs: Long, durationMs: Long, scanWidth: Int, height: Int, out: String): List<String> =
+        listOf("-y", "-nostdin", "-ss", RenderCompiler.sec(startMs), "-t", RenderCompiler.sec(durationMs), "-i", source,
+            "-an", "-sn", "-dn", "-vf", scanFilter(scanWidth, height), "-f", "rawvideo", out)
+
+    private fun band(): String {
+        val share = num(bottomShare)
+        return "crop=iw:ih*$share:0:ih-ih*$share"
+    }
 
     /** The source time of strip [strip] (0 = top) on sheet [sheet] (0 = the first file). */
     fun atMs(startMs: Long, sheet: Int, strip: Int): Long = startMs + ((sheet.toLong() * rows + strip) * 1000.0 / fps).roundToLong()

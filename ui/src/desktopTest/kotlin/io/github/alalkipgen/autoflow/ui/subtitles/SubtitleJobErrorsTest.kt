@@ -21,6 +21,7 @@ class SubtitleJobErrorsTest {
         assertEquals(UiText.V3_SUB_NO_GEMINI.text(l), jobErrorText(VideoOcr.NO_GEMINI, l))
         assertEquals(UiText.V3_OCR_NO_FFMPEG.text(l), jobErrorText(VideoOcr.NO_FFMPEG, l))
         assertEquals(UiText.V3_OCR_VIDEO_CHANGED.text(l), jobErrorText(VideoOcr.VIDEO_CHANGED, l))
+        assertEquals(UiText.V3_OCR_OLD_JOB.text(l), jobErrorText(VideoOcr.OLD_JOB, l))
     }
 
     @Test fun anyOtherErrorStaysAsTheDetail() {

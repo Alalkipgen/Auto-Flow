@@ -26,6 +26,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -41,10 +42,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * N-9b with a fake reader and a fake sheet cutter: one OCR_SUBTITLES item per 5 s sheet (2 fps × 10), each sheet cut
- * from its own start (the last one shorter), each strip's reading in source time, and at the end the deduped cues as a
- * new `st` (`ocr`) after the current version. Busy pauses and Resume sends only the sheets left; no subtitle = no new
- * version; a new source video is refused.
+ * N-9b with a fake reader, a fake scan and a fake sheet cutter. C-1: the scan sees where the subtitle changes, so one
+ * sheet holds only the first strip of each run (blank, a line, blank, …); every strip still gets its run's reading, and
+ * the deduped cues become a new `st` (`ocr`) after the current version. Busy pauses and Resume sends only the strips
+ * left; a subtitle the scan cannot see means every strip is read; no subtitle = no new version; a new source video is
+ * refused; a job from before the dedupe asks to read again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VideoOcrTest {
@@ -57,18 +59,16 @@ class VideoOcrTest {
 
     /** What is burned in: "Hello there." 1.0–3.0 s, "Second line" 6.0–7.5 s. */
     private var truth: (Long) -> String = { at -> when (at) { in 1_000 until 3_000 -> "Hello there."; in 6_000 until 7_500 -> "Second line"; else -> "" } }
+    private var seen: (Long) -> Boolean = { true }
     private val cuts = mutableListOf<String>()
+    private val scans = mutableListOf<String>()
     private val sent = mutableListOf<Long>()
     private val answers = mutableMapOf<Int, AiResult<JsonElement>>()
-    private val cutter = OcrSheetCutter { movie, start, length, out, _ ->
-        cuts += "$movie|$start+$length"; fs.writeDurably(out.replace("%02d", "01"), "$start".encodeToByteArray()); null
-    }
     private val reader = object : OcrProvider {
         override suspend fun readStrips(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?): AiResult<JsonElement> {
-            val start = sheet.decodeToString().toLong()
-            sent += start
+            sent += OcrFakes.start(sheet)
             answers[sent.size]?.let { return it }
-            val strips = ask.joinToString(",") { n -> """{"n":$n,"text":${Json.encodeToString(String.serializer(), truth(start + (n - 1) * 500L))}}""" }
+            val strips = ask.joinToString(",") { n -> """{"n":$n,"text":${Json.encodeToString(String.serializer(), OcrFakes.time(sheet, n)?.let(truth) ?: "")}}""" }
             return AiResult.Ok(Json.parseToJsonElement("""{"strips":[$strips]}"""), Usage("gemini-test"))
         }
     }
@@ -81,7 +81,8 @@ class VideoOcrTest {
         store.save(dir, p.copy(subtitles = SubtitlesTool(video = video, current = old)))
     }
 
-    private fun ocr(provider: OcrProvider? = reader) = VideoOcr(session, fs, null, provider, cutter = cutter)
+    private fun ocr(provider: OcrProvider? = reader) =
+        VideoOcr(session, fs, null, provider, cutter = OcrFakes.cutter(fs, cuts), scanner = OcrFakes.scanner(fs, { truth(it) }, { seen(it) }, scans))
 
     private fun TestScope.runner(t: VideoOcr): Pair<CoroutineScope, DesktopAiJobRunner> {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
@@ -92,14 +93,14 @@ class VideoOcrTest {
     private fun doc(id: ArtifactId): SubtitleDoc =
         CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(id) as CoreResult.Ok).value.decodeToString())
 
-    @Test fun planIsOneSheetPerFiveSecondsAndSendsNothing() {
+    @Test fun planIsAtMostOneSheetPerFiveSecondsAndSendsNothing() {
         val plan = ocr().plan(video)
         assertEquals(listOf(0L, 5_000L, 10_000L), plan.starts)
         assertEquals(3, plan.requests)
-        assertTrue(cuts.isEmpty() && sent.isEmpty())
+        assertTrue(cuts.isEmpty() && sent.isEmpty() && scans.isEmpty())
     }
 
-    @Test fun eachSheetIsSentOnceAndTheCuesBecomeANewVersionAfterTheCurrentOne() = runTest {
+    @Test fun onlyTheStripsWhereTheSubtitleChangesAreSentAndTheCuesBecomeANewVersion() = runTest {
         val t = ocr()
         val (scope, runner) = runner(t)
         val id = t.enqueue(runner, dir, t.plan(video))
@@ -107,23 +108,27 @@ class VideoOcrTest {
         val job = jobs.load(id)!!
         assertEquals(AiJobKind.OCR_SUBTITLES, job.kind)
         assertEquals(AiJobState.DONE, job.state, job.error)
-        assertEquals(listOf("$dir/source/movie.mp4|0+5000", "$dir/source/movie.mp4|5000+5000", "$dir/source/movie.mp4|10000+2300"), cuts)
-        assertEquals(listOf(0L, 5_000L, 10_000L), sent)
+        assertEquals(listOf("0+12300"), scans, "the whole video looked at once, no request")
+        assertEquals(listOf("$dir/source/movie.mp4|0+8000|0,2,6,12,15"), cuts, "blank, Hello at 1.0 s, blank at 3.0 s, Second at 6.0 s, blank at 7.5 s")
+        assertEquals(listOf(0L), sent, "one request instead of three")
         val now = tool().current!!
         val st = doc(now)
         assertEquals(old, st.derivedFrom, "after the current version (Undo-able, nothing overwritten)")
         assertEquals(SubtitleDoc.SOURCE_OCR, st.source)
         assertEquals(listOf(Triple(750L, 2_750L, "Hello there."), Triple(5_750L, 7_250L, "Second line")),
-            st.cues.map { Triple(it.startMs, it.endMs, it.text) }, "half a step either side of the frames that show it")
+            st.cues.map { Triple(it.startMs, it.endMs, it.text) }, "every strip takes its run's reading: the same cues as reading them all")
         assertEquals(2, t.resultCues(dir, id))
         assertEquals("Old line", doc(old).cues.single().text)
-        t.runItem(dir, id, VideoOcr.item(10_000))
+        t.runItem(dir, id, VideoOcr.item(2))
         assertEquals(now, tool().current, "running the last item again makes no second version")
-        assertEquals(3, sent.size)
+        assertEquals(1, sent.size)
         scope.cancel()
     }
 
-    @Test fun busyPausesAndResumeSendsOnlyTheSheetsLeft() = runTest {
+    private val words = listOf("Morning", "Coffee", "Rain", "Window", "Garden", "Pencil", "Rocket", "Silver", "Tunnel", "Violet", "Harbor", "Meadow")
+
+    @Test fun busyPausesAndResumeSendsOnlyTheStripsLeft() = runTest {
+        truth = { at -> words.getOrNull((at / 1_000).toInt()).orEmpty() }
         answers[2] = AiResult.Failed("http_503", "overloaded")
         val t = ocr()
         val (scope, runner) = runner(t)
@@ -131,8 +136,8 @@ class VideoOcrTest {
         advanceUntilIdle()
         assertEquals(AiJobState.PAUSED, jobs.load(id)!!.state)
         assertTrue(t.isItemDone(dir, id, VideoOcr.item(0)))
-        assertFalse(t.isItemDone(dir, id, VideoOcr.item(5_000)))
-        assertEquals(old, tool().current, "nothing changes before every sheet is in")
+        assertFalse(t.isItemDone(dir, id, VideoOcr.item(1)))
+        assertEquals(old, tool().current, "nothing changes before every strip is in")
         assertNull(t.resultCues(dir, id))
         scope.cancel()
 
@@ -141,12 +146,28 @@ class VideoOcrTest {
         runner2.enqueue(jobs.load(id)!!)
         advanceUntilIdle()
         assertEquals(AiJobState.DONE, jobs.load(id)!!.state)
-        assertEquals(listOf(0L, 5_000L, 5_000L, 10_000L), sent, "the saved first sheet is not sent again")
-        assertEquals(2, doc(tool().current!!).cues.size)
+        assertEquals(listOf(0L, 10_000L, 10_000L), sent, "a new word every second: 13 strips, two sheets; the first is not sent again")
+        assertEquals(listOf("0+12300"), scans, "the scan is kept")
+        assertEquals(words, doc(tool().current!!).cues.map { it.text })
         scope2.cancel()
     }
 
-    @Test fun noSubtitleMakesNoVersionAndANewVideoIsRefused() = runTest {
+    @Test fun aSubtitleTheScanCannotSeeMeansEveryStripIsRead() = runTest {
+        truth = { at -> if (at >= 9_000) "Hello there." else "" }
+        seen = { false }
+        val t = ocr()
+        val (scope, runner) = runner(t)
+        val id = t.enqueue(runner, dir, t.plan(video))
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(listOf("|0+10500|0,20", "|500+5000|0,1,2,3,4,5,6,7,8,9", "|5500+5500|0,1,2,3,4,5,6,7,8,10", "|11000+1500|0,1,2"),
+            cuts.map { it.removePrefix("$dir/source/movie.mp4") },
+            "nothing seen: a look every 10 s; text at 10 s where none was seen: every strip, the last item reads the rest")
+        assertEquals(listOf(Triple(8_750L, 12_250L, "Hello there.")), doc(tool().current!!).cues.map { Triple(it.startMs, it.endMs, it.text) })
+        scope.cancel()
+    }
+
+    @Test fun noSubtitleMakesNoVersionANewVideoIsRefusedAndAnOldJobReadsAgain() = runTest {
         truth = { "" }
         val t = ocr()
         val (scope, runner) = runner(t)
@@ -155,6 +176,7 @@ class VideoOcrTest {
         assertEquals(AiJobState.DONE, jobs.load(id)!!.state)
         assertEquals(0, t.resultCues(dir, id))
         assertEquals(old, tool().current)
+        assertEquals(1, sent.size, "blank all along: one look at 0 s and one at 10 s, one sheet")
 
         val next = t.enqueue(runner, dir, VideoOcr.Plan(listOf(0L), video.durationMs))
         val p = (store.open(dir) as CoreResult.Ok).value
@@ -163,7 +185,11 @@ class VideoOcrTest {
         val failed = jobs.load(next)!!
         assertEquals(AiJobState.FAILED, failed.state)
         assertEquals(VideoOcr.VIDEO_CHANGED, failed.error)
-        assertEquals(3, sent.size, "nothing is sent for the changed video")
+        assertEquals(1, sent.size, "nothing is sent for the changed video")
+
+        val request = "${VideoOcr.jobDir(dir, id)}/${VideoOcr.REQUEST}"
+        fs.writeDurably(request, fs.read(request).decodeToString().replace(Regex(""",\s*"version":\s*2"""), "").encodeToByteArray())
+        assertEquals(VideoOcr.OLD_JOB, assertFailsWith<IllegalStateException> { t.runItem(dir, id, VideoOcr.item(0)) }.message)
         scope.cancel()
     }
 }
