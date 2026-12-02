@@ -67,7 +67,7 @@ interface AiHost {
 
     /**
      * F-4 (D-93): the service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI],
-     * [AiService.CHATBOX] or, with flag `labs.manualAi` on, [AiService.MANUAL] (N-14b, D-182).
+     * [AiService.CHATBOX] or [AiService.MANUAL] (N-14b, D-182; always offered since C-5, D-198).
      */
     fun textService(): String = AiService.GEMINI
 

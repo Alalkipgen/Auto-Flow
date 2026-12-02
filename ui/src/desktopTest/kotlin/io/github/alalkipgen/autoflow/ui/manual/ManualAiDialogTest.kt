@@ -22,7 +22,6 @@ import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.manual.ManualDesk
 import io.github.alalkipgen.autoflow.ai.registry.AiService
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
-import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
@@ -48,7 +47,7 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
-/** N-14b (D-182): the Manual AI dialog and Settings → AI → text: Manual (flag `labs.manualAi`), in every layout. */
+/** N-14b (D-182): the Manual AI dialog and Settings → AI → text: Manual (always offered since C-5, D-198), in every layout. */
 @OptIn(ExperimentalTestApi::class)
 class ManualAiDialogTest {
     private val schema = JsonSchema(Json.parseToJsonElement(
@@ -144,10 +143,8 @@ class ManualAiDialogTest {
                 }
                 waitForIdle()
                 val where = "${language.code} $width/$font"
-                // Flag off (the shipped default) and no Chatbox AI: no service choice at all.
-                onNodeWithTag("text-service-manual").assertDoesNotExist()
-                onNodeWithTag("text-service-gemini").assertDoesNotExist()
-                runOnIdle { model.setFeature(FeatureFlags.LABS_MANUAL_AI, true) }; waitForIdle()
+                // C-5 (D-198): Manual ships — without Chatbox AI, text still offers Gemini and Manual.
+                onNodeWithTag("text-service-gemini").assertExists()
                 onNodeWithTag("text-service-chatbox").assertDoesNotExist()
                 onNodeWithTag("transcribe-service-gemini").assertDoesNotExist() // Transcribe sends sound: never Manual
                 click("text-service-manual")
@@ -157,9 +154,6 @@ class ManualAiDialogTest {
                 assertEquals(emptyList(), textFitProblems(width, font, minNodes = 5), where)
                 assertEquals(emptyList(), textFitProblems(width, font, strict = true, minNodes = 5).filter { p ->
                     mine.any { it.take(6) in p.replace("\u200B", "") } }, where)
-                // The flag off again: Manual is gone and the saved choice shows (and means) Gemini.
-                runOnIdle { model.setFeature(FeatureFlags.LABS_MANUAL_AI, false) }; waitForIdle()
-                onNodeWithTag("text-service-manual").assertDoesNotExist()
             }
     }
 }

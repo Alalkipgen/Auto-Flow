@@ -2108,7 +2108,7 @@ enum class UiText(val en: String, val my: String?) {
     AI_CONFIRM_LINE("Ask to confirm a run above (tokens)", "ဒီထက်ကျော်တဲ့ အလုပ်ကို အတည်ပြုခိုင်းမယ် (token)"),
     AI_BUDGET_HINT("Before each request, the high end of its estimate plus what the run has used so far is checked; a run that would pass the budget stops before sending and asks. It cannot promise single billing: if the app closes after Gemini took a request but before its answer was saved, that request is sent again and both may be billed.",
         "request တစ်ခု မပို့ခင် အဲ့ဒီ request ရဲ့ ခန့်မှန်းချက် အမြင့်ဆုံးနဲ့ အခုထိ သုံးပြီးသားကို ပေါင်းစစ်တယ်။ ဘတ်ဂျက် ကျော်မယ်ဆိုရင် မပို့ခင် ရပ်ပြီး မေးမယ်။ တစ်ကြိမ်ပဲ ကျသင့်မယ်လို့ အာမမခံနိုင်ပါ: Gemini က request ကို လက်ခံပြီး အဖြေ မသိမ်းရခင် app ပိတ်သွားရင် အဲ့ဒီ request ကို ထပ်ပို့ပြီး နှစ်ခုလုံး ကျသင့်နိုင်တယ်။"),
-    // N-14b (labs.manualAi, D-182): Settings → AI → Text: Manual, and the dialog a waiting text step opens.
+    // N-14b (D-182; shipped by C-5, D-198): Settings → AI → Text: Manual, and the dialog a waiting text step opens.
     MANUAL_AI_SEGMENT("Manual", "ကိုယ်တိုင်"),
     MANUAL_AI_HINT("Manual: each text step shows its request. Copy it into any chatbot, then paste the chatbot's JSON answer back; it is checked like an API answer. Nothing is sent from the app and nothing is counted. Transcribe, voices and Watch the video still use Gemini.",
         "ကိုယ်တိုင်: စာသား အဆင့်တိုင်းက သူ့ request ကို ပြမယ်။ အဲ့ဒါကို ကြိုက်တဲ့ chatbot ထဲ ကူးထည့်ပြီး chatbot ရဲ့ JSON အဖြေကို ပြန်ကူးထည့်ပါ၊ API အဖြေလိုပဲ စစ်မယ်။ app က ဘာမှ မပို့ဘူး၊ ဘာမှ မရေတွက်ဘူး။ Transcribe၊ အသံတွေနဲ့ ဗီဒီယို ကြည့်ခိုင်းတာကတော့ Gemini ကို ဆက်သုံးမယ်။"),
