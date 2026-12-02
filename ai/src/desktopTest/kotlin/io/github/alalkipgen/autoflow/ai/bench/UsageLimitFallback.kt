@@ -42,12 +42,17 @@ class UsageLimitFallback(private val gemini: TextProvider, private val chatbox: 
         suspend fun of(http: HttpClient, config: ModelConfig, geminiKey: String, chatboxKey: String?, model: String, thinking: String?): UsageLimitFallback {
             val level = io.github.alalkipgen.autoflow.ai.config.WatchThinking.parse(thinking)
             val gemini = GeminiTextProvider(http, { geminiKey }, listOf(model), thinking = { level })
-            val key = chatboxKey?.trim()?.takeIf { it.isNotEmpty() } ?: return UsageLimitFallback(gemini, null)
+            return UsageLimitFallback(gemini, chatbox(http, config, chatboxKey, model, thinking))
+        }
+
+        /** Chatbox AI's provider for [model] (or its first Gemini model) at the nearest effort to [thinking]; null without a key. */
+        suspend fun chatbox(http: HttpClient, config: ModelConfig, chatboxKey: String?, model: String, thinking: String?): TextProvider? {
+            val key = chatboxKey?.trim()?.takeIf { it.isNotEmpty() } ?: return null
             val effort = if (thinking == "minimal" || thinking == "low") "low" else null
             val wire = ChatCompletionsWire(http, config.chatbox.baseUrl, effort = { effort })
             val offered = (wire.models(key) as? AiResult.Ok)?.value.orEmpty()
             val pick = model.takeIf { it in offered } ?: config.chatbox.text.firstOrNull { it.startsWith("gemini") } ?: config.chatbox.text.first()
-            return UsageLimitFallback(gemini, GeminiTextProvider(http, { key }, listOf(pick), wire = wire))
+            return GeminiTextProvider(http, { key }, listOf(pick), wire = wire)
         }
     }
 }
