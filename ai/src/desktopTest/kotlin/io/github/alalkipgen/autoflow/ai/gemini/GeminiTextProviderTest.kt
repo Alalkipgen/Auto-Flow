@@ -2,7 +2,9 @@ package io.github.alalkipgen.autoflow.ai.gemini
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
+import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
+import io.github.alalkipgen.autoflow.ai.retry.RetryPolicy
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.CoreJson
@@ -40,7 +42,8 @@ class GeminiTextProviderTest {
      * Answers each request with the next (status, fixture) pair; the last one repeats. The engine runs on the test
      * scheduler so backoff and the 120 s attempt timeout use virtual time.
      */
-    private fun TestScope.provider(vararg replies: Pair<Int, String>, key: String? = "test-key", chain: ModelChain = ModelChain()) =
+    private fun TestScope.provider(vararg replies: Pair<Int, String>, key: String? = "test-key", chain: ModelChain = ModelChain(),
+        thinking: ((String) -> WatchThinking)? = null) =
         GeminiTextProvider(
             http = HttpClient(MockEngine) {
                 engine {
@@ -56,6 +59,7 @@ class GeminiTextProviderTest {
             apiKey = { key },
             candidates = listOf("gemini-3.5-flash", "gemini-flash-latest"),
             chain = chain,
+            thinking = thinking,
         )
 
     private fun modelOf(req: HttpRequestData) = req.url.encodedPath.substringAfterLast("/models/").substringBefore(':')
@@ -75,6 +79,21 @@ class GeminiTextProviderTest {
         assertTrue("systemInstruction" in body)
         assertEquals(272, ok.usage!!.promptTokens)
         assertEquals(585, ok.usage.outputTokens)
+    }
+
+    /** C-3: each model gets its own thinking setting; without one the body is the one built before. */
+    @Test
+    fun thinkingIsAskedPerModelAndRecorded() = runTest {
+        val levels = mapOf("gemini-3.5-flash" to "minimal", "gemini-flash-latest" to "low")
+        val r = provider(503 to "ok-analysis.json", 200 to "ok-analysis.json", chain = ModelChain(RetryPolicy(maxTries = 1)),
+            thinking = { WatchThinking.parse(levels[it]) }).json("lyrics", schema, system = "You are a director")
+        fun thinkingOf(req: HttpRequestData) = Json.parseToJsonElement((req.body as TextContent).text).jsonObject
+            .getValue("generationConfig").jsonObject["thinkingConfig"]?.jsonObject?.get("thinkingLevel")?.toString()?.trim('"')
+        assertEquals(listOf("minimal", "low"), requests.map(::thinkingOf))
+        assertEquals("low", assertIs<AiResult.Ok<*>>(r).usage!!.thinking)
+        requests.clear()
+        provider(200 to "ok-analysis.json").json("lyrics", schema, system = "You are a director")
+        assertEquals(null, thinkingOf(requests.single()))
     }
 
     @Test

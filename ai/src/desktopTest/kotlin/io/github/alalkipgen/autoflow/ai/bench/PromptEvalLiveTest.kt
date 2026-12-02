@@ -2,7 +2,6 @@ package io.github.alalkipgen.autoflow.ai.bench
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
-import io.github.alalkipgen.autoflow.ai.gemini.GeminiTextProvider
 import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.core.config.LintConfig
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
@@ -19,10 +18,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * Prompt eval (P11-8b, next-level §7). Real requests: skipped unless `-PliveAi=true` and `GEMINI_API_KEY` is set. The five
- * eval transcripts get Recap script, Dubbing and Subtitles translation with v1 and v2 (the app's own generator and
- * translator), each output one meaning-drift audit; the report, the blind reading sheet and its key go to
- * `ai/build/prompt-eval/`. Tokens are counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
+ * The C-3 / C-6 eval (G-MODEL, G-PROMPT; criteria in `docs/perf/model-prompt-eval.md`). Real requests: skipped unless
+ * `-PliveAi=true` and `GEMINI_API_KEY` is set. The five eval transcripts get Recap script, Dubbing and Subtitles
+ * translation with v1 and v2 on [MAIN] and on [LITE], three runs, each model pinned and asked the thinking of
+ * `watch.thinking` (minimal); when the Gemini key hits its usage limit the rest goes through Chatbox AI
+ * (CHATBOX_API_KEY, [UsageLimitFallback]). The report and every output go to `ai/build/prompt-eval/`. Tokens are
+ * counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
  */
 class PromptEvalLiveTest {
     @Test
@@ -38,22 +39,37 @@ class PromptEvalLiveTest {
         val out = File("build/prompt-eval").absoluteFile.apply { deleteRecursively(); mkdirs() }
         val cap = System.getenv("AUTOFLOW_BENCH_MAX_TOKENS")?.toLongOrNull()?.coerceAtMost(300_000) ?: 250_000
         val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
-        val text = CappedText(GeminiTextProvider(http, { key }, config.text.candidates), cap, RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 6))
-        val outputs = runBlocking(Dispatchers.IO) { PromptEval(text, PromptsV2(lintConfig.maxSyllablesPerSecond)).run(set) }
+        val budget = TokenBudget(cap, RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 6))
+        val chatboxKey = System.getenv("CHATBOX_API_KEY")
+        val texts = runBlocking(Dispatchers.IO) {
+            listOf(MAIN, LITE).associateWith { m -> UsageLimitFallback.of(http, config, key, chatboxKey, m, config.watch.thinking[m]) }
+        }
+        val capped = texts.mapValues { CappedText(it.value, budget) }
+        val arms = listOf(MAIN, LITE).flatMap { m -> listOf(EvalArm(m, false), EvalArm(m, true)) }
+        val outputs = runBlocking(Dispatchers.IO) {
+            PromptEval({ arm -> capped.getValue(arm.model) }, PromptsV2(lintConfig.maxSyllablesPerSecond)).run(set, arms, RUNS)
+        }
         http.close()
         val notes = listOf(
-            "Models that answered: ${text.models.joinToString().ifEmpty { "none" }}; ${text.requests} requests; ${text.refused} not sent because of the token cap.",
-            "Gemini tokens (upper estimate where the answer gave no usage): ${text.spent} of the $cap cap; ${text.cached} of them read from the implicit cache (C-4).",
+            "Models that answered: ${budget.models.joinToString().ifEmpty { "none" }}; ${budget.requests} requests; ${budget.refused} not sent because of the token cap.",
+            "Gemini tokens (upper estimate where the answer gave no usage): ${budget.spent} of the $cap cap; ${budget.cached} of them read from the implicit cache (C-4). " +
+                "By model: " + budget.byModel.entries.joinToString { "${it.key} ${it.value}" } + ".",
+            "Thinking asked: " + listOf(MAIN, LITE).joinToString { "$it ${config.watch.thinking[it] ?: "none"}" } + ".",
+            "Chatbox fallback: " + if (chatboxKey.isNullOrBlank()) "no CHATBOX_API_KEY." else texts.entries.joinToString { "${it.key} ${if (it.value.switched) "switched to Chatbox" else "not needed"}" } + ".",
             "Lint: `config/lint.json`; Recap counts L9 (reported speech) for both versions; Subtitles count only the on-screen rules (L2, L3, L8, L10), as the app shows them.",
             "Names and numbers: a Recap script must keep each name and number of its scenes somewhere; a translated line those of its own line.",
         )
         val score = PromptEvalScore(BurmeseLint(lintConfig), lintConfig.maxSyllablesPerSecond)
-        File(out, "prompt-v2-eval.md").writeText(PromptEvalReport.markdown(set, outputs, score, LocalDate.now().toString(), notes))
-        val pairs = PromptEvalReport.pairs(set, outputs)
-        File(out, "prompt-v2-reading.md").writeText(PromptEvalReport.sheet(pairs))
-        File(out, "prompt-v2-reading-key.md").writeText(PromptEvalReport.key(pairs))
+        File(out, "model-prompt-eval.md").writeText(PromptEvalReport.markdown(set, outputs, score, MAIN, LITE, LocalDate.now().toString(), notes))
         File(out, "outputs.json").writeText(PromptEvalReport.outputsJson(outputs))
-        println(File(out, "prompt-v2-eval.md").readText())
+        println(File(out, "model-prompt-eval.md").readText())
         assertTrue(outputs.any { it.texts.isNotEmpty() }, "nothing was written: " + notes.joinToString(" ") + " " + outputs.mapNotNull { it.error }.distinct())
+    }
+
+    companion object {
+        /** Today's first text model and the cheaper one C-3 weighs. */
+        const val MAIN = "gemini-3.5-flash"
+        const val LITE = "gemini-3.5-flash-lite"
+        const val RUNS = 3
     }
 }
