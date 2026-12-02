@@ -52,7 +52,7 @@ class DesktopModuleTest {
         assertEquals(LoadedModelConfig.BUNDLED, models.source)
         assertNull(models.problem)
         assertTrue(models.config.text.candidates.isNotEmpty())
-        assertTrue(app.koin.get<ProviderStatusModel>().current().startsWith("AI ● Fake (offline)"))
+        assertEquals("AI ● Fake (offline)", app.koin.get<ProviderStatusModel>().currentWarning())
         assertIs<AiResult.Ok<*>>(app.koin.get<TextProvider>().json("hello", JsonSchema(JsonObject(emptyMap()))))
         assertEquals(home.toString().replace('\\', '/'), app.koin.get<AppDirs>().root)
         assertNull(app.koin.get<InputModel>().state.value.projectName, "no project open yet")

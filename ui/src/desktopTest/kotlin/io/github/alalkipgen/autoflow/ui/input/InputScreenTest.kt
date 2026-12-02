@@ -9,7 +9,6 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -34,7 +33,6 @@ import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
-import io.github.alalkipgen.autoflow.ui.shell.JobBanner
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardJobs
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardService
 import kotlin.test.Test
@@ -126,17 +124,11 @@ class InputScreenTest {
     fun aRunningJobLocksTheFormAndCanBeCancelled() = runComposeUiTest {
         open()
         jobs.run("Regenerating shot 2") { awaitCancellation() }
-        setContent {
-            Column {
-                JobBanner(jobs)
-                InputScreen(InputModel(session, jobs), jobs, onGenerated = {})
-            }
-        }
-        onNodeWithText("Regenerating shot 2…").assertExists()
+        setContent { InputScreen(InputModel(session, jobs), jobs, onGenerated = {}) }
         onNodeWithText(UiText.GENERATE_STORYBOARD.en).performScrollTo().assertIsNotEnabled()
         onNodeWithText("16:9").performScrollTo().performClick()
         assertEquals(Ratio.R9_16, onDisk().settings.ratio, "locked")
-        onNodeWithText("Cancel").performClick()
+        runOnIdle { jobs.cancel() }
         waitForIdle()
         onNodeWithText(StoryboardJobs.CANCELLED.message).assertExists()
         onNodeWithText(UiText.GENERATE_STORYBOARD.en).assertExists()

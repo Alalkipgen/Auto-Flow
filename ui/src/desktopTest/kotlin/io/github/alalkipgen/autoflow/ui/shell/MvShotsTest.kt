@@ -680,7 +680,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
 
     /**
      * PR 12 (I + §8, sample 16): the Classic steps page; the classic References screen (shot 1 approved, shot 2 imported,
-     * shot 3 behind the prompt gate); the classic sidebar's lock on desktop; Snap cuts to beat done (All shots and the
+     * shot 3 behind the prompt gate); Snap cuts to beat done (All shots and the
      * sheet's Storyboard card) and failed without ffmpeg; the Character Bible's problem lines.
      */
     @Test fun classic() {
@@ -697,7 +697,6 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
             }.toByteArray(), "png")
             d.refs.approveRef(1)
         })
-        classicLock("16c-classic-lock")
         shot("06d-snap-done", screen = SHOT_SHEET, body = sheetPage, crop = listOf("all-shots-storyboard"), prep = { d ->
             d.storyboard(); d.beats(); d.snap()
         }) { click("shot-sheet-all") }
@@ -713,25 +712,5 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
                 InCard { CharactersCard(d.input.state.value.copy(characters = listOf(hero, Character("HERO"))), d.input, false) }
             },
         ))
-    }
-
-    /** The classic (v1) desktop shell with no project: the sidebar's locked Shots clicked, its lock note open. */
-    private fun classicLock(name: String) {
-        if (out == null) return
-        runDesktopComposeUiTest(width = (840 * SCALE).toInt(), height = (640 * SCALE).toInt()) {
-            Demo().use { d ->
-                val model = ShellModel(d.noSession)
-                setContent {
-                    Locals(840) {
-                        val status = io.github.alalkipgen.autoflow.ui.settings.providerStatus(true, io.github.alalkipgen.autoflow.ui.settings.KeyState.MISSING, language)
-                        AppShell(status, selected = "Dashboard", onSelect = {}, locks = model.current(language).locks) { AfText("Dashboard") }
-                    }
-                }
-                waitForIdle()
-                onNode(hasContentDescription(My.screen("Shots", language)) and isSelectable()).performScrollTo().performClick()
-                waitForIdle()
-                write(name, onAllNodes(isRoot())[0].captureToImage().toAwtImage())
-            }
-        }
     }
 }

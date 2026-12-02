@@ -27,7 +27,6 @@ import io.github.alalkipgen.autoflow.ui.inbox.SharedInbox
 import io.github.alalkipgen.autoflow.ui.input.InputModel
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.references.ReferencesModel
-import io.github.alalkipgen.autoflow.ui.shell.ShellModel
 import io.github.alalkipgen.autoflow.ui.shots.ShotsModel
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardJobs
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardModel
@@ -228,7 +227,6 @@ val uiModule = module {
             media = get(),
         )
     }
-    single { ShellModel(get()) }
     // Movie Recap (D-33): a single, so copying / finding scenes keeps going off-screen.
     // Exact frames (D-42): one recap job + still renderer shared by the Recap Style preview and Export.
     single { io.github.alalkipgen.autoflow.ui.export.RecapFrames(get(), get(), get(), media = getOrNull(), builtInFonts = getOrNull(), lexicon = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, previewCacheDir = joinPath(get<AppDirs>().root, "cache/export-preview"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit) }

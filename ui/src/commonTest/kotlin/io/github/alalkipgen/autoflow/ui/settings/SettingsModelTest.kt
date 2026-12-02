@@ -57,12 +57,12 @@ class SettingsModelTest {
         assertEquals(KeyState.SET, m.state.value.keyState)
         assertEquals("••••real", m.state.value.maskedKey)
         m.setUseFakes(false)
-        assertEquals("Gemini API ● Free tier · Flow ● Manual", status.current(), "title bar refreshed")
+        assertNull(status.currentWarning(), "Home's AI warning refreshed")
 
         m.removeKey()
         assertEquals(KeyState.MISSING, m.state.value.keyState)
         assertNull(m.state.value.maskedKey)
-        assertEquals("Gemini API ● No key · Flow ● Manual", status.current())
+        assertEquals("Gemini API ● No key", status.currentWarning())
     }
 
     /** F-4 (D-93): the Chatbox AI license key sits next to the Gemini key and picks who answers text / Transcribe. */
@@ -93,13 +93,13 @@ class SettingsModelTest {
         model.setTextService("chatbox")
         model.setTranscribeService("chatbox")
         assertEquals("chatbox", settings.state.value.textService)
-        assertEquals("Chatbox AI ● License key · Flow ● Manual", status.current())
+        assertNull(status.currentWarning(), "Chatbox AI is ready")
 
         model.removeChatboxKey()
         assertEquals(KeyState.MISSING, model.state.value.chatboxKeyState)
         assertEquals("gemini", settings.state.value.textService)
         assertEquals("gemini", settings.state.value.transcribeService)
-        assertEquals("Gemini API ● No key · Flow ● Manual", status.current())
+        assertEquals("Gemini API ● No key", status.currentWarning())
     }
 
     /** D-109: Chatbox AI's model list is read on demand; the picked text / Transcribe model and Effort are saved in settings. */

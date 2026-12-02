@@ -14,22 +14,6 @@ class ProviderStatusTest {
     private val fs = InMemoryFileSystem()
 
     @Test
-    fun statusFollowsModeAndKey() = runTest {
-        val settings = SettingsStore(fs, "/a/settings.json")
-        val secrets = MemorySecureStorage()
-        val model = ProviderStatusModel(settings, secrets)
-        assertEquals("AI ● Fake (offline) · Flow ● Manual", model.status.first())
-
-        settings.update { it.copy(useFakeProviders = false) }
-        assertEquals("Gemini API ● No key · Flow ● Manual", model.status.first())
-
-        secrets.put(SecretNames.GEMINI_API_KEY, "test-key-not-real")
-        model.refreshKey()
-        assertEquals("Gemini API ● Free tier · Flow ● Manual", model.status.first())
-        assertEquals(model.current(), model.status.first())
-    }
-
-    @Test
     fun hostSendsTextAndTranscribeWhereSettingsSay() = runTest {
         val settings = SettingsStore(fs, "/c/settings.json")
         val secrets = MemorySecureStorage()
@@ -43,10 +27,10 @@ class ProviderStatusTest {
         assertEquals("gemini", host.transcribeService())
         assertEquals("LIC", host.chatboxKey())
         val status = ProviderStatusModel(settings, secrets)
-        assertEquals("Chatbox AI ● License key · Flow ● Manual", status.current())
+        assertNull(status.currentWarning(), "the Chatbox key is set")
         secrets.remove(SecretNames.CHATBOX_LICENSE_KEY)
         status.refreshKey()
-        assertEquals("Chatbox AI ● No key · Flow ● Manual", status.status.first())
+        assertEquals("Chatbox AI ● No key", status.warning.first())
     }
 
     /** D-127: Home shows an AI line only when AI cannot run as set up — never "Flow ● Manual". */
@@ -73,11 +57,6 @@ class ProviderStatusTest {
 
         assertEquals("Gemini API ● Windows only", providerWarning(false, MemorySecureStorage(unsupported = true).geminiKeyState()))
         assertEquals("Gemini API ● Key မရှိ", providerWarning(false, KeyState.UNREADABLE, io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
-    }
-
-    @Test
-    fun nonWindowsRealModeSaysWindowsOnly() {
-        assertEquals("Gemini API ● Windows only · Flow ● Manual", providerStatus(false, MemorySecureStorage(unsupported = true).geminiKeyState()))
     }
 
     @Test
