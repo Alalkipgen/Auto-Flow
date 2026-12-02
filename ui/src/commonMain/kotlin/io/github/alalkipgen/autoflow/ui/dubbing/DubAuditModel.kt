@@ -110,14 +110,15 @@ class DubAuditModel(
     }
 
     /** Asks every line not checked yet (chunk by chunk, each saved at once); the flagged lines of the whole script come back. */
-    fun start(open: OpenProject, doc: SubtitleDoc, rows: List<DubScriptRow>, speakers: Boolean): Job? {
+    /** [manual] (C-5, D-198): Manual AI for this run — each chunk waits for a pasted answer. */
+    fun start(open: OpenProject, doc: SubtitleDoc, rows: List<DubScriptRow>, speakers: Boolean, manual: Boolean = false): Job? {
         val a = auditor ?: return null
         if (_run.value?.busy == true) return null
         val cast = castOf(open, doc, speakers)
         val asks = asks(open, doc, rows, cast)
         val todo = asks.filter { it.key !in cache(open.dir).lines }
         _run.value = DubAuditRun(open.dir, done = asks.size - todo.size, total = asks.size)
-        return scope.launch {
+        return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             var unresolved = 0
             var error: String? = null
             for (part in todo.chunked(chunk.coerceAtLeast(1))) {

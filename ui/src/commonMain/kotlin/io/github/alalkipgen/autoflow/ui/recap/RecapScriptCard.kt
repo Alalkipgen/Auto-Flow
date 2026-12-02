@@ -53,6 +53,8 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 const val WRITE_SCRIPT = "✨ Write script (Gemini)"
 const val WRITE_MYSELF = "✎ Write it myself"
+/** C-5 (D-198): Write script with Manual AI — copy each request into any chatbot, paste the answer. */
+private const val WRITE_MANUAL_AI = "Manual AI"
 const val APPROVE_SCRIPT = "✓ Approve script"
 
 /**
@@ -143,19 +145,22 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
         if (running) {
             if (!pinnedRun) AfButton(tr(UiText.CANCEL), { model.cancelScript() }, kind = ButtonKind.Danger)
         } else if (confirming != null) {
-            val gemini = confirming == WRITE_SCRIPT
+            val gemini = confirming == WRITE_SCRIPT || confirming == WRITE_MANUAL_AI
+            val manual = confirming == WRITE_MANUAL_AI
             // P13-4: in Watch Mode the script is written over the approved beats, not one segment per picked scene.
             val text = if (gemini) (if (recap.watch != null) tr(UiText.WATCH_SCRIPT_CONFIRM) else tr(UiText.SCRIPT_GENERATE_CONFIRM, "size" to (recap.picked.size))) +
                 (if (script != null) tr(UiText.SCRIPT_REPLACE_HINT) else "")
                 else tr(UiText.SCRIPT_MANUAL_CONFIRM)
             if (glass) GlassCallout(AfIcons.Fill.Warn, text, AutoFlowColors.Amber) else AfText(text, color = AutoFlowColors.Amber)
-            if (gemini) io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.runnerJobs.collectAsState().value,
+            if (manual) AfText(My.breakSyllables(tr(UiText.MANUAL_RUN_HINT)), Modifier.testTag("script-manual-hint"), muted = true, size = 12.sp)
+            else if (gemini) io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.runnerJobs.collectAsState().value,
                 io.github.alalkipgen.autoflow.core.recap.AiJobKind.SCRIPT, "script-last")
             WrapRow {
-                SourceButton(glass, if (gemini) tr(UiText.WRITE) else tr(UiText.START), {
+                SourceButton(glass, if (manual) tr(UiText.MANUAL_RUN_BUTTON) else if (gemini) tr(UiText.WRITE) else tr(UiText.START), {
                     confirming = null
-                    if (gemini) model.writeScript() else model.writeManually()
-                }, kind = ButtonKind.Primary, icon = if (!glass) null else if (gemini) AfIcons.Regular.Spark else AfIcons.Regular.Edit)
+                    if (gemini) model.writeScript(manual) else model.writeManually()
+                }, Modifier.testTag("script-confirm-start"), kind = ButtonKind.Primary,
+                    icon = if (!glass) null else if (manual) AfIcons.Regular.Copy else if (gemini) AfIcons.Regular.Spark else AfIcons.Regular.Edit)
                 SourceButton(glass, tr(UiText.BACK), { confirming = null }, icon = AfIcons.Regular.Back)
             }
         } else {
@@ -167,6 +172,9 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             WrapRow {
                 SourceButton(glass, tr(UiText.WRITE_SCRIPT), { if (script == null && !studioOptions) model.writeScript() else confirming = WRITE_SCRIPT },
                     kind = ButtonKind.Primary, enabled = gate.allowed && !state.busy, icon = AfIcons.Regular.Spark)
+                if (io.github.alalkipgen.autoflow.ui.manual.manualRunOffered())
+                    SourceButton(glass, tr(UiText.MANUAL_RUN_BUTTON), { if (script == null && !studioOptions) model.writeScript(manual = true) else confirming = WRITE_MANUAL_AI },
+                        Modifier.testTag("script-manual"), enabled = gate.allowed && !state.busy, icon = AfIcons.Regular.Copy)
                 SourceButton(glass, tr(UiText.WRITE_MYSELF), { if (script == null) model.writeManually() else confirming = WRITE_MYSELF }, enabled = !state.busy,
                     icon = AfIcons.Regular.Edit)
             }

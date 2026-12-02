@@ -58,6 +58,8 @@ Shipped behind `labs.manualAi` (off) as planned below; see PLAN N-14 for the fil
 
 **C-5 (Phase 15 F2d, D-198): the flag is deleted** — Settings → AI always shows the service card with **Manual** for
 text (with or without Chatbox AI), a saved Manual is used as saved, and the Manual AI dialog is mounted on every screen.
+**C-5b (F2e):** every text confirm card (Translate, Write script, Fix flagged lines, Suggest pronunciations, Dub audit, MV
+caption translate) also offers Manual AI for that one run (`ai/manual/ManualRun`), whatever Settings says.
 
 The plan was:
 

@@ -264,6 +264,36 @@ class SubtitleTranslateJobTest {
         scope.cancel()
     }
 
+    /** C-5 (D-198): Manual AI on the confirm card — each batch waits for a pasted answer (paused, not failed); Resume goes on. */
+    @Test fun aManualJobPausesForThePastedAnswerAndResumeGoesOn() = runTest {
+        var pasted = false
+        val manual = object : TextProvider {
+            override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+                assertTrue(kotlinx.coroutines.currentCoroutineContext()[io.github.alalkipgen.autoflow.ai.manual.ManualRun] != null, "the run is Manual")
+                return if (pasted) text.json(prompt, schema, system) else AiResult.Deferred("paste the answer")
+            }
+        }
+        val j = SubtitleTranslateJob(session, fs, SubtitleTranslator(manual), config)
+        val (scope, r) = runner(j)
+        val id = j.enqueue(r, dir, j.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false, manual = true)
+        advanceUntilIdle()
+        assertEquals(AiJobState.PAUSED, jobs.load(id)!!.state)
+        assertTrue("\"manual\": true" in fs.read(io.github.alalkipgen.autoflow.core.io.joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST)).decodeToString().replace("\":true", "\": true"))
+        assertEquals(old, current(), "nothing changes before the answers are in")
+        scope.cancel()
+        pasted = true
+        val (scope2, r2) = runner(j)
+        r2.enqueue(jobs.load(id)!!)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state)
+        assertEquals(listOf("MY:One", "နှစ်", "MY:Three", "ကိုယ်ပြင်", "MY:Five"), doc().cues.map { it.textMy })
+        // A job started without Manual never writes the key.
+        val (scope3, r3) = runner()
+        val plain = job.enqueue(r3, dir, job.plan(dir, true)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), true)
+        assertTrue("manual" !in fs.read(io.github.alalkipgen.autoflow.core.io.joinPath(VideoTranscriber.jobDir(dir, plain), VideoTranscriber.REQUEST)).decodeToString())
+        scope2.cancel(); scope3.cancel()
+    }
+
     @Test fun busyPausesResumeSendsOnlyTheRestAndChangedOriginalsAreKept() = runTest {
         busy += 2
         val (scope, r) = runner()

@@ -40,6 +40,7 @@ import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTtsProvider
 import io.github.alalkipgen.autoflow.ai.manual.ManualDesk
 import io.github.alalkipgen.autoflow.ai.manual.ManualImageProvider
+import io.github.alalkipgen.autoflow.ai.manual.ManualRun
 import io.github.alalkipgen.autoflow.ai.manual.ManualTextProvider
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
 import io.github.alalkipgen.autoflow.ai.retry.RetiredModels
@@ -154,18 +155,18 @@ class ProviderRegistry(
 
     val text: TextProvider = object : TextProvider {
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
-            textNow().json(prompt, schema, system)
+            textNow(manual = kotlinx.coroutines.currentCoroutineContext()[ManualRun] != null).json(prompt, schema, system)
     }
 
     /**
      * Fakes, else the service chosen in Settings (F-4); Chatbox AI calls are not counted in Gemini's daily usage, and
-     * Manual (N-14b) sends nothing at all.
+     * Manual (N-14b) sends nothing at all. A run started with Manual on its confirm card ([manual], C-5) asks the desk.
      */
-    private fun textNow(): TextProvider = when (router.engine(AiTask.TEXT)) {
+    private fun textNow(manual: Boolean): TextProvider = when (router.engine(AiTask.TEXT)) {
         Engine.FAKE -> fakeText
-        Engine.CHATBOX -> chatboxText
+        Engine.CHATBOX -> if (manual) manualText else chatboxText
         Engine.MANUAL -> manualText
-        else -> gemini
+        else -> if (manual) manualText else gemini
     }
 
     private fun transcribeNow(): TranscribeProvider = when (router.engine(AiTask.TRANSCRIBE)) {

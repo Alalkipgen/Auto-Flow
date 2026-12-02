@@ -28,6 +28,8 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleTranslate
 import io.github.alalkipgen.autoflow.core.subtitles.TranslateName
 import io.github.alalkipgen.autoflow.core.subtitles.TranslateRequest
+import io.github.alalkipgen.autoflow.ai.manual.ManualRun
+import kotlinx.coroutines.withContext
 import io.github.alalkipgen.autoflow.core.subtitles.TranslatedBatch
 import io.github.alalkipgen.autoflow.core.subtitles.TranslatedLine
 import io.github.alalkipgen.autoflow.core.subtitles.myHash
@@ -75,7 +77,8 @@ class SubtitleTranslateJob(
         return Plan(base, todo.size, SubtitleTranslate.batches(todo, config.translate.batchLines))
     }
 
-    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, style: String, names: List<TranslateName>, replaceEdited: Boolean): String {
+    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, style: String, names: List<TranslateName>, replaceEdited: Boolean,
+        manual: Boolean = false): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "st-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         // P11-8a: a Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
@@ -86,12 +89,12 @@ class SubtitleTranslateJob(
         val cast = project.dubbing?.takeIf { speakerDub() }?.speakers?.takeIf { it.isNotEmpty() }?.let { speakers ->
             read(dir, plan.base)?.let { io.github.alalkipgen.autoflow.core.dubbing.DubCast.of(it, speakers, project.characters, pronouns) }
         }
-        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts, memory, cast)
+        val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts, memory, cast, manual)
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
         fs.writeDurably(joinPath(VideoTranscriber.jobDir(dir, id), VideoTranscriber.REQUEST),
             CoreJson.encodeToString(TranslateRequest.serializer(), request).encodeToByteArray())
         val items = plan.batches.map(SubtitleTranslate::item)
-        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts, memory?.toString(), cast?.toString()))
+        val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts, memory?.toString(), cast?.toString(), "manual".takeIf { manual }))
             .joinToString("|").encodeToByteArray())
         return runner.enqueue(AiJob(id, AiJobKind.SUB_TRANSLATE, dir, items, rpm = RPM, inputKey = key))
     }
@@ -113,7 +116,7 @@ class SubtitleTranslateJob(
                 speech = request.prompts == PromptsV2.DUB, slotsMs = lines.associate { it.id to it.endMs - it.startMs },
                 memory = request.memory ?: StoryFacts(), cast = request.cast)
             val v2 = request.prompts?.let { promptsV2() ?: PromptsV2() }
-            val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = t.translate(brief, v2)) {
+            val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = withContext(ManualRun.of(request.manual)) { t.translate(brief, v2) }) {
                 is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },
                     unresolved = lines.map { it.id } - r.value.map { it.first }.toSet())
                 is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
@@ -123,7 +126,8 @@ class SubtitleTranslateJob(
                     r.code == AiCodes.BLOCKED -> TranslatedBatch(failed = r.msg, refused = true) // P11-10: the rest goes on
                     else -> error("Gemini: ${r.msg}")
                 }
-                is AiResult.Deferred -> error(r.instruction)
+                // C-5: Manual AI — the request waits in the Manual AI window; Resume after the answer is pasted.
+                is AiResult.Deferred -> throw AiItemPaused(r.instruction)
             }
             timedAiStage(AiTimingStage.SAVE) {
                 val path = joinPath(folder, "$item.json")

@@ -736,8 +736,11 @@ class RecapModel(
         update { it.copy(creditLine = credit) }
     }
 
-    /** ✨ Write script (Gemini): one narration text per picked scene; the new `rs` replaces the current one, not approved. */
-    fun writeScript(): Job? {
+    /**
+     * ✨ Write script (Gemini): one narration text per picked scene; the new `rs` replaces the current one, not approved.
+     * [manual] (C-5, D-198): Manual AI for this run — each part waits for a pasted answer; finished parts are kept.
+     */
+    fun writeScript(manual: Boolean = false): Job? {
         val origin = session.open ?: return null
         val recap = origin.project.recap ?: return null
         val summary = _state.value.summary
@@ -750,7 +753,7 @@ class RecapModel(
         val gen = generator ?: run { sayNotice(UiNotice(UiText.GEMINI_UNAVAILABLE)); return null }
         if (_state.value.busy) return null
         // P13-4 (D-176): in Watch Mode the approved ledger is the source, not the picked scenes.
-        if (recap.watch != null) return writeWatchScript(origin, recap, summary, gen)
+        if (recap.watch != null) return writeWatchScript(origin, recap, summary, gen, manual)
         val picked = RecapRulesV2.pickedScenes(recap)
         val characters = project()?.characters.orEmpty()
         // P11-11 (D-157): confirmed names stay the locked names list; other facts and suggested entries are story memory.
@@ -780,7 +783,7 @@ class RecapModel(
         var kept = resume.size
         busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to picked.size))
         _state.value = _state.value.copy(scriptRunId = run.id)
-        return scope.launch {
+        return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             try {
                 trace.stage(AiTimingStage.RESPONSE)
                 val r = withContext(trace) {
@@ -836,7 +839,8 @@ class RecapModel(
      * generator writes one text per unit in parts, and the finished parts survive a kill (`RecapScriptDrafts`, keyed by
      * the brief). Each block plays its beats' ranges and keeps their ids (`beatIds`) for the clip matcher (P13-5).
      */
-    private fun writeWatchScript(origin: OpenProject, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, summary: String, gen: RecapScriptGenerator): Job? {
+    private fun writeWatchScript(origin: OpenProject, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, summary: String, gen: RecapScriptGenerator,
+        manual: Boolean): Job? {
         val ledgerId = recap.watch?.ledger ?: return null
         val ledger = (session.readJson(ledgerId, io.github.alalkipgen.autoflow.core.watch.BeatLedger.serializer()) as? CoreResult.Ok)?.value
             ?: run { sayNotice(io.github.alalkipgen.autoflow.core.workflow.Blocker.NO_LEDGER.notice()); return null }
@@ -859,7 +863,7 @@ class RecapModel(
             val current = session.open
             return current?.dir != origin.dir || current.project.id != origin.project.id || _state.value.scriptRunId != run.id
         }
-        return scope.launch {
+        return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             try {
                 trace.stage(AiTimingStage.RESPONSE)
                 val outline = cached ?: when (val o = outliner?.let { pass -> withContext(trace) { pass.run(ledger.beats, title, summary, recap.targetMs) } }) {
