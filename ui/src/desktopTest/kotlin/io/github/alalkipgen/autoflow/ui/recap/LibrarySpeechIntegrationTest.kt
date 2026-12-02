@@ -136,6 +136,8 @@ class LibrarySpeechIntegrationTest {
             val open = k.get<ProjectSession>().open!!
             val exact = k.get<RecapFrames>().job(open, Quality.PREVIEW, null, "exports/exact", "exact")!!
             assertEquals(queue.submitted.first().graph, exact.graph, "Exact frame and Preview share the same v2/lexicon path")
+            // The Export report refreshes 300 ms after a take is measured (AudioCheck ships, F1b): let it run on Main before resetMain.
+            advanceUntilIdle()
         } finally { app.close(); Dispatchers.resetMain() }
     }
 
