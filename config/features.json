@@ -3,7 +3,6 @@
   "labs": {
     "speakerDub": false,
     "watchMode": false,
-    "manualAi": false,
     "highlights": false,
     "denoise": false,
     "ocrSubtitles": false

@@ -189,8 +189,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
                 backup = backup,
                 backHandler = backHandler,
             )
-            // N-14b (labs.manualAi, D-182): a text step waiting for a pasted answer opens the Manual AI dialog, on every screen.
-            if (features.labs.manualAi && settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL) manualDesk?.let { desk ->
+            // N-14b (D-182, shipped by C-5, D-198): a text step waiting for a pasted answer opens the Manual AI dialog, on every screen.
+            manualDesk?.let { desk ->
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiDialog(desk) { clipboard?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok }
             }
         }

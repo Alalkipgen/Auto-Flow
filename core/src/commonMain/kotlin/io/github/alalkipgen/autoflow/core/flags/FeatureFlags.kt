@@ -20,7 +20,6 @@ data class FeatureFlags(
     fun asMap(): Map<String, Boolean> = linkedMapOf(
         LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
-        LABS_MANUAL_AI to labs.manualAi,
         LABS_HIGHLIGHTS to labs.highlights,
         LABS_DENOISE to labs.denoise,
         LABS_OCR_SUBTITLES to labs.ocrSubtitles,
@@ -35,7 +34,6 @@ data class FeatureFlags(
             labs = Labs(
                 speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
-                manualAi = v(LABS_MANUAL_AI, labs.manualAi),
                 highlights = v(LABS_HIGHLIGHTS, labs.highlights),
                 denoise = v(LABS_DENOISE, labs.denoise),
                 ocrSubtitles = v(LABS_OCR_SUBTITLES, labs.ocrSubtitles),
@@ -48,7 +46,6 @@ data class FeatureFlags(
         const val SCHEMA_VERSION = 1
         const val LABS_SPEAKER_DUB = "labs.speakerDub"
         const val LABS_WATCH_MODE = "labs.watchMode"
-        const val LABS_MANUAL_AI = "labs.manualAi"
         const val LABS_HIGHLIGHTS = "labs.highlights"
         const val LABS_DENOISE = "labs.denoise"
         const val LABS_OCR_SUBTITLES = "labs.ocrSubtitles"
@@ -84,11 +81,6 @@ data class Labs(
      * ledger the user approves. Off until the P13-0 bench and P13-7 pass.
      */
     val watchMode: Boolean = false,
-    /**
-     * Phase 14 N-14b (D-182): Settings → AI offers "Manual (copy and paste)" for text — the user copies each request
-     * into any chatbot and pastes its JSON answer, checked like an API answer. Off until the owner tries it.
-     */
-    val manualAi: Boolean = false,
     /**
      * Phase 14 N-12b (D-184): "Shorts ideas" under the approved beats — 15–60 s clips the Shorts finder picks from the
      * ledger (D-183). Needs [watchMode] too (no ledger without it). Off until the owner tries it.

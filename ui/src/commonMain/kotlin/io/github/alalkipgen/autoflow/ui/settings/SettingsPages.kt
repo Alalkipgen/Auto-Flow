@@ -134,7 +134,7 @@ internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: Corouti
             ChatboxKeyCard(state, model, scope, chatboxModifier)
             ChatboxModelCard(state, model, scope)
         }
-        if (model.chatboxOffered || state.features.labs.manualAi) ServicesCard(state, model, model.chatboxOffered)
+        ServicesCard(state, model, model.chatboxOffered)
         BudgetCard(state.settings, model)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AfIcon(AfIcons.Regular.Clock, Modifier.padding(top = 2.dp), tint = AutoFlowColors.Muted, size = 17.dp)
@@ -349,16 +349,15 @@ private fun ChatboxModelDialog(current: String, default: String, model: Settings
 
 /**
  * Who answers text and Transcribe calls: segmented controls; Chatbox AI (when [chatbox] is offered) only once its key
- * is saved (or chosen). With flag `labs.manualAi` on, text also offers Manual (N-14b, D-182: copy and paste with any
- * chatbot; never Transcribe, which sends sound).
+ * is saved (or chosen). Text also offers Manual (N-14b, D-182; shipped in C-5, D-198: copy and paste with any chatbot;
+ * never Transcribe, which sends sound).
  */
 @Composable
 private fun ServicesCard(state: SettingsUiState, model: SettingsModel, chatbox: Boolean) {
     val ready = state.chatboxKeyState == KeyState.SET
-    val manual = state.features.labs.manualAi
     GlassCard(gap = 14.dp) {
-        ServiceChoice(tr(UiText.AI_SERVICE_TEXT), state.settings.textService, ready, "text-service", model::setTextService, chatbox, manual)
-        if (manual && state.settings.textService == AiService.MANUAL)
+        ServiceChoice(tr(UiText.AI_SERVICE_TEXT), state.settings.textService, ready, "text-service", model::setTextService, chatbox, manual = true)
+        if (state.settings.textService == AiService.MANUAL)
             Hint(tr(UiText.MANUAL_AI_HINT), Modifier.testTag("text-service-manual-hint"))
         if (chatbox) {
             ServiceChoice(tr(UiText.AI_SERVICE_TRANSCRIBE), state.settings.transcribeService, ready, "transcribe-service", model::setTranscribeService)

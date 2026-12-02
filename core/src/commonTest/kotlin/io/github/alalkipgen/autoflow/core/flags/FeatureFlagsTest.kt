@@ -52,10 +52,9 @@ class FeatureFlagsTest {
     @Test
     fun everyFlagHasAnOverrideKey() {
         val keys = FeatureFlags().asMap().keys
-        assertEquals(7, keys.size)
+        assertEquals(6, keys.size)
         assertTrue(FeatureFlags.LABS_SPEAKER_DUB in keys)
         assertTrue(FeatureFlags.LABS_WATCH_MODE in keys)
-        assertTrue(FeatureFlags.LABS_MANUAL_AI in keys)
         assertTrue(FeatureFlags.LABS_HIGHLIGHTS in keys)
         assertTrue(FeatureFlags.LABS_DENOISE in keys)
         assertTrue(FeatureFlags.LABS_OCR_SUBTITLES in keys)

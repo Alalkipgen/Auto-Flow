@@ -56,6 +56,9 @@ the speaker pass (P12-2), the watch ledger (P13), and speech (TTS).
 
 Shipped behind `labs.manualAi` (off) as planned below; see PLAN N-14 for the files and tests.
 
+**C-5 (Phase 15 F2d, D-198): the flag is deleted** — Settings → AI always shows the service card with **Manual** for
+text (with or without Chatbox AI), a saved Manual is used as saved, and the Manual AI dialog is mounted on every screen.
+
 The plan was:
 
 Flag `labs.manualAi` (off). With it on, Settings → AI offers **Manual (copy and paste)** as the text service next to
