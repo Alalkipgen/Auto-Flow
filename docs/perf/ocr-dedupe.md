@@ -51,4 +51,23 @@ One run of `OcrSubtitlesLiveTest` (`live-ai.yml` suite `ocr-subtitles`, now scan
 that the cues still pass D-189's criteria (recall ≥ 95 %, precision ≥ 90 %, CER ≤ 0.05, start / end error median ≤
 0.30 s, p90 ≤ 0.60 s) with the fewer requests. `AUTOFLOW_OCR_DEDUPE=off` reads every strip (the D-189 baseline).
 
-Result: see § Run below (added after the run).
+Result: see § Run below.
+
+## Run
+
+2026-12-02, `live-ai.yml` run 46947522097 (suite `ocr-subtitles`, primary key), Tears of Steel 570 s, Clean look,
+Medium size, 2 fps (1140 strips):
+
+| | D-189 (every strip) | C-1 (dedupe) |
+|---|---|---|
+| strips read | 1140 | 416 (36 %) |
+| requests | 114 | **42** (−63 %), 0 repairs |
+| tokens (prompt + output + thinking) | 167 740 | **60 852** (−64 %; ≈ 64 054 per 10 min) |
+| price, paid tier | — | USD 0.0506 (≈ 0.0532 per 10 min) |
+| recall / precision | 100 % / 100 % | **100 % / 100 %** (76 of 76, no extra cue) |
+| text CER | 0.000 | **0.000** |
+| start / end error, median / p90 | 250 / 250 ms | **250 / 250 ms** |
+
+Every D-189 criterion still passes at 2 fps; the 1 fps row (every other strip) fails on timing as before (500 ms), so
+2 fps stays. Models that answered: gemini-3.5-flash 16, gemini-3.5-flash-lite 25, gemini-flash-latest 1 (the free
+tier's per-minute limit moved requests along the chain; every answer was usable). Live runs used in Phase 15: 1.
