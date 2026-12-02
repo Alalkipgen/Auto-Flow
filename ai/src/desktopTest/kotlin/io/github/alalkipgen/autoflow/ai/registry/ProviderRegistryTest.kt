@@ -115,6 +115,11 @@ class ProviderRegistryTest {
         assertEquals(false, http.isInitialized(), "Edge never calls Gemini")
         assertTrue(registry.isEdge("edge-tts") && !registry.isEdge("gemini-3.8-flash-tts") && !registry.isEdge(null))
         assertTrue(!ProviderRegistry(Host(fake = false), config, http = http, fakeDelayMs = 0).isEdge(""), "no Edge config → never Edge")
+        // M-5 Check everything: one Burmese sentence with the Burmese Edge voice, no key, no Gemini.
+        assertEquals("http_403", assertIs<AiResult.Failed>(registry.testEdgeVoice()).code)
+        assertEquals(2, urls.size)
+        assertEquals("edge_not_configured", assertIs<AiResult.Failed>(ProviderRegistry(Host(fake = false), config, http = http, fakeDelayMs = 0).testEdgeVoice()).code)
+        assertEquals(false, http.isInitialized())
         registry.close()
     }
 

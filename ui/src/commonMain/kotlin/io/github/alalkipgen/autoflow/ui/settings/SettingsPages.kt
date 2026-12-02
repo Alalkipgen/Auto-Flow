@@ -638,6 +638,7 @@ internal fun breakableKey(key: String): String = buildString {
 internal fun DiagnosticsPage(state: SettingsUiState, model: SettingsModel, info: AppInfo?, runner: AiJobRunner?) {
     LaunchedEffect(model) { model.checkFfmpeg() }
     Column(Modifier.fillMaxWidth().testTag("settings-diagnostics"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        model.checkEverything?.let { CheckEverythingCard(it) }
         GlassCard(gap = 10.dp) {
             val version = info?.version
             GlassCardHeader("Auto Flow", { GlassRowTile(AfIcons.Regular.Shield, null) },
@@ -671,6 +672,34 @@ internal fun DiagnosticsPage(state: SettingsUiState, model: SettingsModel, info:
         GlassButton(tr(UiText.SELF_TEST), { open?.invoke() }, Modifier.fillMaxWidth().testTag("settings-self-test"), enabled = open != null,
             icon = AfIcons.Regular.CheckCircle)
         if (open == null) Hint(tr(UiText.V3_SELFTEST_ANDROID))
+    }
+}
+
+/** M-5 (D-194): one button, one report — each row its status chip and why. */
+@Composable
+private fun CheckEverythingCard(check: CheckEverything) {
+    val report by check.report.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val language = LocalUiLanguage.current
+    GlassCard(Modifier.testTag("check-everything-card"), gap = 10.dp) {
+        GlassCardHeader(tr(UiText.CHECK_EVERYTHING), { GlassRowTile(AfIcons.Regular.Checks, null) })
+        Hint(tr(UiText.CHECK_EVERYTHING_HINT))
+        for (row in report.rows) {
+            val (status, tone) = when (row.status) {
+                CheckStatus.OK -> UiText.CHECK_OK to Tone.Success
+                CheckStatus.WARN -> UiText.CHECK_WARN to Tone.Warning
+                CheckStatus.FAIL -> UiText.CHECK_FAIL to Tone.Error
+                CheckStatus.SKIPPED -> UiText.CHECK_SKIPPED to Tone.Neutral
+            }
+            BesideOrUnder(
+                lead = {},
+                text = { Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { AfText(tr(row.label)); Hint(row.detail.text(language)) } },
+                trailing = { ToneChip(tr(status), tone, Modifier.testTag("check-${row.id}-${row.status.name.lowercase()}")) },
+                end = null, modifier = Modifier.fillMaxWidth().testTag("check-${row.id}"), gap = 12.dp,
+            )
+        }
+        GlassButton(tr(if (report.running) UiText.CHECKING_EVERYTHING else UiText.CHECK_EVERYTHING), { scope.launch { check.runAll() } },
+            Modifier.fillMaxWidth().testTag("check-everything"), enabled = !report.running, icon = AfIcons.Regular.Checks)
     }
 }
 

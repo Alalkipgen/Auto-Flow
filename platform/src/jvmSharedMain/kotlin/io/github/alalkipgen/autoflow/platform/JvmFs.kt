@@ -55,6 +55,10 @@ class JvmFs internal constructor(
 
     override fun size(path: String): Long = Files.size(p(path))
 
+    override fun freeBytes(path: String): Long? = runCatching {
+        generateSequence(p(path).toAbsolutePath().toFile()) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace?.takeIf { it > 0 }
+    }.getOrNull()
+
     /** Reads only the asked part (Watch Mode's chunked upload never holds the whole proxy in memory). */
     override fun readRange(path: String, offset: Long, length: Int): ByteArray =
         FileChannel.open(p(path), StandardOpenOption.READ).use { ch ->

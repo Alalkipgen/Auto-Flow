@@ -34,12 +34,13 @@ class SettingsNavigationTest {
     private val settings = SettingsStore(fs, "/a/settings.json")
     private val chatboxJson = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash"]}}"""
 
-    private fun model(secrets: SecureStorage = MemorySecureStorage(), json: String = TEST_MODELS_JSON) = SettingsModel(
+    private fun model(secrets: SecureStorage = MemorySecureStorage(), json: String = TEST_MODELS_JSON, check: CheckEverything? = null) = SettingsModel(
         settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
         loadModelConfig(fs, null) { json }, FakeTools(ffmpeg = "C:/ffmpeg/bin/ffmpeg.exe"), FakePicker(), { PlatformResult.Ok(Unit) },
         { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
         bundledFeatures = """{"schemaVersion":1,"labs":{"watchMode":true}}""",
         testChatboxCall = { AiResult.Ok(Unit, Usage(model = "gemini-2.5-flash", latencyMs = 1)) },
+        checkEverything = check,
     )
 
     private fun ComposeUiTest.top(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
@@ -73,6 +74,23 @@ class SettingsNavigationTest {
         onNodeWithTag("settings-row-labs").assert(hasText("${flags.values.count { it }} of ${flags.size} on"))
         onNodeWithTag("settings-row-backup").assertDoesNotExist()
         onNodeWithTag("subscreen-back").assertDoesNotExist()
+    }
+
+    /** M-5 (D-194): Diagnostics → Check everything fills one report, each row with its status chip. */
+    @Test
+    fun checkEverythingShowsOneReport() = runDesktopComposeUiTest(width = 360, height = 900) {
+        val check = CheckEverything(settings, MemorySecureStorage(), loadModelConfig(fs, null) { TEST_MODELS_JSON }, fs, { listOf("/a") },
+            FakeTools(ffmpeg = "/ffmpeg"), { AiResult.Ok(Unit) })
+        setContent { SettingsScreen(model(check = check), info = AppInfo("0.1.0")) }
+        open("diagnostics")
+        onNodeWithTag("check-mode").assertDoesNotExist()
+        onNodeWithTag("check-everything").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("check-mode-warn").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("check-gemini-skipped").assertExists()
+        onNodeWithTag("check-storage-0-skipped").assertExists()
+        onNodeWithTag("check-ffmpeg-ok").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("check-everything").assertIsEnabled()
     }
 
     @Test

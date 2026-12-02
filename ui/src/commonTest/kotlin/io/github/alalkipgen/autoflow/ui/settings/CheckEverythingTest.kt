@@ -1,0 +1,111 @@
+package io.github.alalkipgen.autoflow.ui.settings
+
+import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.config.ModelConfig
+import io.github.alalkipgen.autoflow.ai.config.TextModels
+import io.github.alalkipgen.autoflow.ai.config.TtsCandidate
+import io.github.alalkipgen.autoflow.ai.config.TtsModels
+import io.github.alalkipgen.autoflow.core.io.FileSystem
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.platform.SecretNames
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+/** M-5 (D-194 §5): one button, one report — keys, Edge, models, storage, ffmpeg; nothing leaves the device in fake mode. */
+class CheckEverythingTest {
+    private class FreeFs(val inner: InMemoryFileSystem = InMemoryFileSystem(), var free: Long? = 50_000_000_000L) : FileSystem by inner {
+        override fun freeBytes(path: String): Long? = free
+    }
+
+    private val fs = FreeFs()
+    private val settings = SettingsStore(fs, "/app/settings.json")
+    private val secrets = MemorySecureStorage()
+    private val tools = FakeTools(ffmpeg = "/usr/bin/ffmpeg")
+    private val config = ModelConfig(text = TextModels(listOf("text-a", "text-b")), tts = TtsModels(listOf(TtsCandidate("tts-a", langs = listOf("my")))))
+    private var models = LoadedModelConfig(config, "{}", LoadedModelConfig.BUNDLED, null)
+    private val calls = mutableListOf<String>()
+    private var gemini: AiResult<Unit> = AiResult.Ok(Unit, Usage("text-a", 1, 10))
+    private var edge: AiResult<ByteArray> = AiResult.Ok(ByteArray(4))
+
+    private fun check(chatbox: Boolean = true) = CheckEverything(settings, secrets, models, fs, { listOf("/app", "/projects") }, tools,
+        geminiKey = { calls += "gemini"; gemini },
+        chatboxKey = if (chatbox) ({ calls += "chatbox"; AiResult.Ok(Unit) }) else null,
+        edgeVoice = { calls += "edge"; edge })
+
+    private fun List<CheckRow>.status(id: String) = first { it.id == id }.status
+    private fun List<CheckRow>.detail(id: String) = first { it.id == id }.detail.text(UiLanguage.ENGLISH)
+
+    @Test
+    fun fakeModeSendsNothingAndSaysSo() = runTest {
+        secrets.put(SecretNames.GEMINI_API_KEY, "AIza-secret")
+        val rows = check().run()
+        assertEquals(listOf("mode", "gemini", "chatbox", "edge", "models", "storage-0", "storage-1", "ffmpeg"), rows.map { it.id })
+        assertEquals(CheckStatus.WARN, rows.status("mode"))
+        assertEquals(CheckStatus.SKIPPED, rows.status("gemini"))
+        assertEquals(CheckStatus.SKIPPED, rows.status("edge"))
+        assertEquals(emptyList(), calls)
+        assertTrue(rows.none { "AIza-secret" in it.detail.text(UiLanguage.ENGLISH) }, "never a key in the report")
+    }
+
+    @Test
+    fun realModeAsksEachSavedKeyAndEdgeOnce() = runTest {
+        settings.update { it.copy(useFakeProviders = false) }
+        secrets.put(SecretNames.GEMINI_API_KEY, "k")
+        val rows = check().run()
+        assertEquals(listOf("gemini", "edge"), calls, "no Chatbox AI key saved = not asked")
+        assertEquals(CheckStatus.OK, rows.status("mode"))
+        assertEquals(CheckStatus.OK, rows.status("gemini"))
+        assertEquals("Key works (text-a)", rows.detail("gemini"))
+        assertEquals(CheckStatus.SKIPPED, rows.status("chatbox"))
+        assertEquals(CheckStatus.OK, rows.status("edge"))
+        assertEquals("${LoadedModelConfig.BUNDLED} · text: text-a · voice: tts-a", rows.detail("models"))
+        assertEquals(CheckStatus.OK, rows.status("storage-0"))
+        assertEquals("50.0 GB free · /app", rows.detail("storage-0"))
+        assertEquals(CheckEverything.PROBE, fs.read("/app/${CheckEverything.PROBE}").decodeToString(), "the app folder is written to")
+        assertFalse(fs.exists("/projects/${CheckEverything.PROBE}"), "nothing is left in the projects folder")
+        assertEquals(CheckStatus.OK, rows.status("ffmpeg"))
+        assertFalse(check(chatbox = false).run().any { it.id == "chatbox" })
+    }
+
+    @Test
+    fun problemsAreFlagged() = runTest {
+        settings.update { it.copy(useFakeProviders = false) }
+        secrets.put(SecretNames.GEMINI_API_KEY, "k")
+        gemini = AiResult.Ok(Unit, Usage("text-b", 2, 10))
+        edge = AiResult.Failed("http_403", "Edge said 403")
+        models = LoadedModelConfig(config, "{}", "/mine/models.json", "models.json: no text model")
+        fs.free = 300_000_000L
+        tools.ffmpeg = null
+        val rows = check().run()
+        assertEquals(CheckStatus.WARN, rows.status("gemini"))
+        assertEquals("Key works, but text-a did not answer; text-b did. Check models.json.", rows.detail("gemini"))
+        assertEquals(CheckStatus.FAIL, rows.status("edge"))
+        assertEquals(CheckStatus.WARN, rows.status("models"))
+        assertEquals(CheckStatus.FAIL, rows.status("storage-0"))
+        assertEquals("300 MB free · /app", rows.detail("storage-0"))
+        assertEquals(CheckStatus.FAIL, rows.status("ffmpeg"))
+
+        gemini = AiResult.Failed("http_400", "API key not valid")
+        fs.free = 1_500_000_000L
+        val again = check().run()
+        assertEquals(CheckStatus.FAIL, again.status("gemini"))
+        assertEquals(CheckStatus.WARN, again.status("storage-0"))
+        fs.free = null
+        assertEquals(CheckStatus.SKIPPED, check().run().status("storage-1"))
+    }
+
+    @Test
+    fun theReportIsKeptAndOneRunAtATime() = runTest {
+        val c = check()
+        assertTrue(c.report.value.rows.isEmpty())
+        c.runAll()
+        assertFalse(c.report.value.running)
+        assertEquals(UiText.CHECK_AI_MODE, c.report.value.rows.first().label)
+    }
+}

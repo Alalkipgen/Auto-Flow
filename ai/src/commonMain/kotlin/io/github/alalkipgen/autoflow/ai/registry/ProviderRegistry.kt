@@ -300,6 +300,17 @@ class ProviderRegistry(
     suspend fun testGeminiTts(voice: String = TTS_TEST_VOICE): AiResult<ByteArray> =
         geminiTts.speak(TTS_TEST_TEXT, VoiceRef(voice), "my", TTS_TEST_STYLE)
 
+    /**
+     * M-5 "Check everything": one short Burmese sentence with the first Burmese Edge voice — the Edge endpoint and its
+     * Sec-MS-GEC token, whatever the Fake/Real setting. Free (no key). Ok = WAV bytes.
+     */
+    suspend fun testEdgeVoice(): AiResult<ByteArray> {
+        val edge = config.tts.edge
+        val voice = edge.voices.firstOrNull { it.lang.startsWith("my") } ?: edge.voices.firstOrNull()
+            ?: return AiResult.Failed("edge_not_configured", "Edge voices are not set up in config/models.json")
+        return edgeTts.speak(EDGE_TEST_TEXT, VoiceRef(voice.id), "my", null, edge.model)
+    }
+
     fun close() {
         if (http.isInitialized()) http.value.close()
         if (edgeSocket.isInitialized()) (edgeSocket.value as? KtorEdgeSocket)?.close()
@@ -309,6 +320,8 @@ class ProviderRegistry(
         /** S5 sentence: "Hello, this is a test of the Auto Flow movie recap voice." */
         const val TTS_TEST_TEXT = "မင်္ဂလာပါ။ ဒါက Auto Flow ရဲ့ ရုပ်ရှင်အကျဉ်းချုပ် အသံ စမ်းသပ်မှု ဖြစ်ပါတယ်။"
         const val TTS_TEST_VOICE = "Charon"
+        /** M-5: "Hello." */
+        const val EDGE_TEST_TEXT = "မင်္ဂလာပါ။"
         const val TTS_TEST_STYLE = "calm, clear movie recap narrator"
     }
 }

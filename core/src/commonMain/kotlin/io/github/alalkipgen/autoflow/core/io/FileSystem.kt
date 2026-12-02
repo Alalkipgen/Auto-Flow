@@ -25,6 +25,9 @@ interface FileSystem {
     /** Renames [from] to [to] atomically, replacing [to] if it exists. */
     fun atomicMove(from: String, to: String)
 
+    /** M-5 (D-194): bytes free for the app on the storage that holds [path] (or its nearest existing parent); null = unknown. */
+    fun freeBytes(path: String): Long? = null
+
     /** Size of the file at [path] in bytes. Implementations should not read the file for this. */
     fun size(path: String): Long = read(path).size.toLong()
 
