@@ -133,6 +133,11 @@ class SubtitleOcrTest {
         val f = Fixture()
         runBlocking { repeat(2) { f.usage.record("gemini-test") } }
         show(f)
+        // C-8: its ≈ range under the button, before anything is planned — 12.3 s × 107, × 0.8 … 1.3; 37 % of 3 sheets
+        waitTag("subtitles-cost-ocr")
+        onNodeWithTag("subtitles-cost-ocr").assertTextEquals("About 1,053–1,711 tokens · 2 requests")
+        assertTrue(onNodeWithTag("subtitles-ocr").fetchSemanticsNode().boundsInRoot.top < onNodeWithTag("subtitles-cost-ocr").fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(onNodeWithTag("subtitles-cost-free").fetchSemanticsNode().boundsInRoot.top < onNodeWithTag("subtitles-ocr").fetchSemanticsNode().boundsInRoot.top)
         tap("subtitles-ocr")
         waitTag("subtitles-ocr-confirm")
         onNodeWithTag("subtitles-ocr-facts").assertTextEquals("1 min of video · at most 3 Gemini requests (fewer when a subtitle stays) · only the bottom of the picture is sent")

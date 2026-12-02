@@ -203,8 +203,10 @@ val uiModule = module {
             probe = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.probeWith(get()),
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) })
     }
-    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel(get(), getOrNull(), getOrNull(), getOrNull(), get(), MainScope()) }
-    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleOcrModel(get(), getOrNull(), getOrNull(), getOrNull(), MainScope()) }
+    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel(get(), getOrNull(), getOrNull(), getOrNull(), get(), MainScope(),
+        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+    single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleOcrModel(get(), getOrNull(), getOrNull(), getOrNull(), MainScope(),
+        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateModel(get(), get(), getOrNull(), get(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel(get(), get(), get(), MainScope(), library = getOrNull(),
         speech = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },

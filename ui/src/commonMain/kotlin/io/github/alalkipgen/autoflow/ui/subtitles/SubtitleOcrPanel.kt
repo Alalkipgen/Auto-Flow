@@ -13,7 +13,9 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.ui.jobs.LastRunFact
+import io.github.alalkipgen.autoflow.ui.jobs.SourceCost
 import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
+import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
@@ -23,12 +25,14 @@ val LocalSubtitleOcr = staticCompositionLocalOf<SubtitleOcrModel?> { null }
 
 /** Read burned-in subtitles on the source card, under Transcribe: full width, secondary with a cyan outline (`eye`). */
 @Composable
-internal fun OcrButton(model: SubtitleOcrModel, dir: String, idle: Boolean) {
+internal fun OcrButton(model: SubtitleOcrModel, dir: String, video: SourceVideo, idle: Boolean) {
     val s by model.state.collectAsState()
     val jobs by model.jobs.collectAsState()
     val free = model.jobOf(dir, jobs) == null && !(s.dir == dir && s.confirm != null)
     GlassButton(My.breakSyllables(tr(UiText.SUB_OCR)), { model.ask() }, Modifier.fillMaxWidth().testTag("subtitles-ocr"),
         enabled = idle && free, icon = AfIcons.Regular.Eye, accent = AutoFlowColors.Cyan)
+    val estimate = remember(video) { model.estimate(video) }
+    estimate?.let { SourceCost(it, "subtitles-cost-ocr") }
 }
 
 /** Above the source card and the editor, like [TranscribePanel]: the confirm dialog, the job card, or how it ended. */

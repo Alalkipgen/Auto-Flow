@@ -22,6 +22,9 @@ data class CostRates(
     val secondsPerRequest: Int = 20,
     /** Tokens per character of Burmese text sent or returned (P11-6c; a written hypothesis like the others). */
     val textTokensPerChar: Double = 1.0,
+    /** Read burned-in subtitles: tokens per second of video and the share of its sheets sent after the C-1 dedupe (measured, D-195). */
+    val ocrTokensPerSecond: Int = 107,
+    val ocrSheetsSent: Double = 0.37,
     val low: Double = 0.8,
     val high: Double = 1.3,
 )
@@ -80,6 +83,30 @@ data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests:
         }
 
         const val WATCH_RULES_TOKENS = 500
+
+        /**
+         * Transcribe (C-8, the source card): [audioMs] of sound in [requests] requests — the audio tokens, the expected
+         * transcript and each request's prompt, like [readBack]; repairs not included.
+         */
+        fun transcribe(audioMs: Long, requests: Int, uploadBytes: Long = 0, rates: CostRates = CostRates()): CostEstimate {
+            if (audioMs <= 0 || requests <= 0) return CostEstimate(0, 0, 0, 0, 0)
+            val tokens = audioMs / 1000.0 * (rates.audioTokensPerSecond + rates.outputTokensPerSecond) + requests * rates.promptTokensPerRequest
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), requests, uploadBytes.coerceAtLeast(0),
+                requests.toLong() * rates.secondsPerRequest)
+        }
+
+        /**
+         * Read burned-in subtitles (C-8): [videoMs] of video at `ocrTokensPerSecond` and `ocrSheetsSent` of its [sheets]
+         * (the C-1 live run: 570 s, 42 of 114 sheets, 60 852 tokens); a video whose subtitles the scan cannot see sends
+         * every sheet (not included, like repairs).
+         */
+        fun ocr(videoMs: Long, sheets: Int, rates: CostRates = CostRates()): CostEstimate {
+            if (videoMs <= 0 || sheets <= 0) return CostEstimate(0, 0, 0, 0, 0)
+            val tokens = videoMs / 1000.0 * rates.ocrTokensPerSecond
+            val requests = ceil(sheets * rates.ocrSheetsSent.coerceIn(0.0, 1.0)).toInt().coerceIn(1, sheets)
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), requests, 0,
+                requests.toLong() * rates.secondsPerRequest)
+        }
 
         const val SPEAKER_LINE_TOKENS = 60
         const val SPEAKER_RULES_TOKENS = 700

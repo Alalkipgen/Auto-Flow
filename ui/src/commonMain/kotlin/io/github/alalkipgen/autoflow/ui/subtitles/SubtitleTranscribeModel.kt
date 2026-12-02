@@ -1,6 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
+import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
@@ -35,6 +38,7 @@ class SubtitleTranscribeModel(
     private val usage: UsageCounter?,
     private val config: ToolsConfig,
     private val scope: CoroutineScope,
+    private val rates: CostRates = CostRates(),
 ) {
     private val _state = MutableStateFlow(SubtitleTranscribeUi())
     val state: StateFlow<SubtitleTranscribeUi> = _state.asStateFlow()
@@ -45,6 +49,16 @@ class SubtitleTranscribeModel(
     /** The unfinished Transcribe job of project [dir] in [list] (running, paused or failed), if any. */
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? =
         list.lastOrNull { it.kind == AiJobKind.MEDIA_TRANSCRIBE && it.project == dir && it.state in OPEN }
+
+    /**
+     * C-8: the ≈ range on the source card before anything is planned — [video]'s sound in pieces of at most
+     * `transcribe.chunkMaxMs` (the plan cuts at pauses, so it can be one more); null = nothing to transcribe.
+     */
+    fun estimate(video: SourceVideo): CostEstimate? {
+        if (!video.hasAudio || video.durationMs <= 0) return null
+        val requests = ((video.durationMs + config.transcribe.chunkMaxMs - 1) / config.transcribe.chunkMaxMs.coerceAtLeast(1)).toInt()
+        return CostEstimate.transcribe(video.durationMs, requests, rates = rates)
+    }
 
     /** "Turn speech into text": finds the pauses, then shows the confirm card. */
     fun ask(): Job? {

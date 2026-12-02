@@ -1,6 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
+import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
@@ -32,6 +35,7 @@ class SubtitleOcrModel(
     private val runner: AiJobRunner?,
     private val usage: UsageCounter?,
     private val scope: CoroutineScope,
+    private val rates: CostRates = CostRates(),
 ) {
     private val _state = MutableStateFlow(SubtitleOcrUi())
     val state: StateFlow<SubtitleOcrUi> = _state.asStateFlow()
@@ -41,6 +45,12 @@ class SubtitleOcrModel(
     /** The unfinished Read subtitles job of project [dir] in [list] (running, paused or failed), if any. */
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? =
         list.lastOrNull { it.kind == AiJobKind.OCR_SUBTITLES && it.project == dir && it.state in OPEN }
+
+    /** C-8: the ≈ range on the source card ([CostEstimate.ocr] over [video]'s sheets); null = no reader or nothing to read. */
+    fun estimate(video: SourceVideo): CostEstimate? {
+        val p = ocr?.takeIf { it.available }?.plan(video) ?: return null
+        return CostEstimate.ocr(p.videoMs, p.requests, rates).takeIf { it.requests > 0 }
+    }
 
     /** "Read burned-in subtitles": plans the sheets (nothing is sent), then shows the confirm card. */
     fun ask(): Job? {

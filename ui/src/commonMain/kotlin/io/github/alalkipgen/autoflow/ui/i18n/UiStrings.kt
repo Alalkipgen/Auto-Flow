@@ -1963,6 +1963,7 @@ enum class UiText(val en: String, val my: String?) {
     READ_BACK_SAME("Matches the text", "စာနဲ့ ကိုက်တယ်"),
     READ_BACK_DIFF("{p} % different", "{p} % ကွဲနေတယ်"),
     COST_RANGE("About {lo}–{hi} tokens · {n} requests", "token {lo}–{hi} ခန့် · request {n} ခု"),
+    COST_FREE("Free — nothing is sent to an AI service", "အခမဲ့ — AI ဆီ ဘာမှ မပို့ပါ"),
     READ_BACK_ALL("✨ Read back all", "✨ အားလုံး ပြန်ဖတ်စစ်"),
     READ_BACK_RUNNING("Reading back… {done}/{total}", "ပြန်ဖတ်စစ်နေတယ်… {done}/{total}"),
     READ_BACK_UNREAD("{n} not read back: {e}", "{n} ခု ပြန်မဖတ်နိုင်ဘူး: {e}"),

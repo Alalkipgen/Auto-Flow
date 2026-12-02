@@ -36,6 +36,7 @@ import io.github.alalkipgen.autoflow.core.recap.ScriptTelling
 import io.github.alalkipgen.autoflow.core.recap.ScriptTone
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.alalkipgen.autoflow.ui.components.AfButton
+import io.github.alalkipgen.autoflow.ui.jobs.SourceCost
 import io.github.alalkipgen.autoflow.ui.components.GlassButton
 import io.github.alalkipgen.autoflow.ui.components.GlassFact
 import io.github.alalkipgen.autoflow.ui.components.GlassCallout
@@ -231,6 +232,8 @@ internal fun SourceSubtitles(model: RecapModel, state: RecapUiState, recap: Reca
                 icon = if (glass) AfIcons.Regular.Close else null, small = glass)
         }
     }
+    // C-8: an .srt or a track of the movie costs nothing; Transcribe (below) shows its ≈ range.
+    if (recap.subtitles == null) SourceCost(null, "source-cost-subtitles")
     if (recap.movie != null && recap.subtitles == null) {
         val movieTracks = state.movieSubtitleTracks
         if (!state.movieSubtitleTracksRead) {
@@ -315,6 +318,7 @@ internal fun TranscribeSection(model: RecapModel, state: RecapUiState, recap: Re
             AfText(tr(UiText.TRANSCRIBE_OFFER, "todoScenes" to (t.todoScenes)), muted = true, size = 12.sp)
             SourceButton(glass, tr(UiText.TRANSCRIBE_SCENES), { model.transcribeScenes() }, Modifier.testTag("transcribe-start"), enabled = !state.busy,
                 icon = AfIcons.Regular.Wave)
+            t.estimate?.let { SourceCost(it, "transcribe-cost") }
         }
     }
 }
