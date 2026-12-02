@@ -2140,8 +2140,8 @@ enum class UiText(val en: String, val my: String?) {
         "ပိုအားကောင်းတယ်။ အသံသွင်းထားတဲ့ စကားသံအတွက်သာ — သီချင်းနဲ့ တခြားအသံတွေကိုပါ ဖယ်ပစ်တယ်။"),
     // N-9b (labs.ocrSubtitles, D-191): Read burned-in subtitles on the Subtitles source card.
     SUB_OCR("Read burned-in subtitles (Gemini)", "ပုံထဲက စာတန်းကို ဖတ်မယ် (Gemini)"),
-    SUB_OCR_CONFIRM("{minutes} min of video · {requests} Gemini requests · only the bottom of the picture is sent",
-        "ဗီဒီယို {minutes} မိနစ် · Gemini request {requests} ခု · ပုံရဲ့ အောက်ပိုင်းကိုပဲ ပို့မယ်"),
+    SUB_OCR_CONFIRM("{minutes} min of video · at most {requests} Gemini requests (fewer when a subtitle stays) · only the bottom of the picture is sent",
+        "ဗီဒီယို {minutes} မိနစ် · Gemini request အများဆုံး {requests} ခု (စာတန်း မပြောင်းရင် ပိုနည်း) · ပုံရဲ့ အောက်ပိုင်းကိုပဲ ပို့မယ်"),
     SUB_OCR_HINT("Text that is part of the film (signs, titles) can come in as lines too. Check the lines after.",
         "ဇာတ်ကားထဲက စာ (ဆိုင်းဘုတ်၊ ခေါင်းစဉ်) တွေလည်း စာကြောင်းအဖြစ် ပါလာနိုင်တယ်။ ပြီးရင် စာကြောင်းတွေကို စစ်ကြည့်ပါ။"),
     SUB_OCR_PROGRESS("Reading the picture: part {k} of {n}", "ပုံထဲက စာ ဖတ်နေတယ်: အပိုင်း {k} / {n}"),
@@ -2155,6 +2155,7 @@ enum class UiText(val en: String, val my: String?) {
     SUB_FROM_OCR("read from the picture", "ပုံထဲက ဖတ်ထား"),
     V3_OCR_NO_FFMPEG("ffmpeg is not available, so the video’s picture cannot be cut.", "ffmpeg မရနိုင်သဖြင့် ဗီဒီယိုပုံကို ဖြတ်မရပါ။"),
     V3_OCR_VIDEO_CHANGED("The video changed after this started. Read the subtitles again.", "စတင်ပြီးနောက် ဗီဒီယို ပြောင်းသွားသည်။ စာတန်း ပြန်ဖတ်ပါ။"),
+    V3_OCR_OLD_JOB("This reading was started by an older version of the app. Read the subtitles again.", "ဒီဖတ်တာကို app ဗားရှင်းအဟောင်းနဲ့ စခဲ့တာပါ။ စာတန်း ပြန်ဖတ်ပါ။"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

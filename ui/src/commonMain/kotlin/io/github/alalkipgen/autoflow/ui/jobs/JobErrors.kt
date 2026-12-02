@@ -27,6 +27,7 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     error == VideoTranscriber.VIDEO_CHANGED -> UiText.V3_SUB_VIDEO_CHANGED.text(language)
     error == VideoOcr.NO_FFMPEG -> UiText.V3_OCR_NO_FFMPEG.text(language)
     error == VideoOcr.VIDEO_CHANGED -> UiText.V3_OCR_VIDEO_CHANGED.text(language)
+    error == VideoOcr.OLD_JOB -> UiText.V3_OCR_OLD_JOB.text(language)
     else -> TTS_BUSY.matchEntire(error)?.let { m ->
         UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to (lock?.let(EdgeVoices::ttsName) ?: ttsNameOf(m.groupValues[1])))
     } ?: error

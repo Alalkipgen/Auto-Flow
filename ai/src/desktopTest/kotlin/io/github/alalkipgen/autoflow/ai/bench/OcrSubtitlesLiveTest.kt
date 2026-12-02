@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.core.recap.RpmPacer
 import io.github.alalkipgen.autoflow.core.recap.Srt
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import io.github.alalkipgen.autoflow.core.subtitles.OcrCues
+import io.github.alalkipgen.autoflow.core.subtitles.OcrDedupe
 import io.github.alalkipgen.autoflow.core.subtitles.OcrRead
 import io.github.alalkipgen.autoflow.media.ocr.OcrSheets
 import io.github.alalkipgen.autoflow.media.render.BurnLook
@@ -72,16 +73,31 @@ class OcrSubtitlesLiveTest {
         ff(burnArgs.take(2) + listOf("-t", RenderCompiler.sec(durationMs)) + burnArgs.drop(2).dropLast(1) + burned.path)
         val sheets = OcrSheets()
         val sheetDir = File(out, "sheets").apply { mkdirs() }
-        ff(sheets.args(burned.path, 0, durationMs, File(sheetDir, "%04d.jpg").path))
-        val files = sheetDir.listFiles()!!.filter { it.name.endsWith(".jpg") }.sortedBy { it.name }
+        // C-1 (D-194): the app's scan and dedupe — only the first strip of each run is sent (AUTOFLOW_OCR_DEDUPE=off: every strip).
+        val strips = ((durationMs * sheets.fps + 999) / 1000).toInt()
+        val dedupe = System.getenv("AUTOFLOW_OCR_DEDUPE") != "off"
+        val (reps, faint) = if (!dedupe) (0 until strips).toList() to emptySet() else {
+            val (w, h) = OcrDedupe.size(size.first, size.second, sheets.bottomShare)
+            val gray = File(out, "scan.gray")
+            ff(sheets.scanArgs(burned.path, 0, durationMs, w, h, gray.path))
+            val bytes = gray.readBytes().also { gray.delete() }
+            val d = OcrDedupe(w, h)
+            val got = bytes.size / (w * h)
+            for (i in 0 until strips) d.add(bytes, minOf(i, got - 1) * w * h)
+            d.reps to d.faint.toSet()
+        }
+        val withoutDedupe = sheets.sheets(durationMs)
         notes += "Burned with ${info.family} (${font.name}), Clean look, Medium size; ${truth.size} subtitles in the first ${durationMs / 1000} s; " +
-            "${files.size} sheets of ${sheets.rows} strips at ${sheets.fps} fps (${sheets.width} px wide, bottom ${(sheets.bottomShare * 100).toInt()} %)."
+            "$strips strips at ${sheets.fps} fps (${sheets.width} px wide, bottom ${(sheets.bottomShare * 100).toInt()} %), ${sheets.rows} a sheet; " +
+            (if (dedupe) "C-1 dedupe: ${reps.size} strips to read (${reps.size * 100 / strips} %), ≈ ${(reps.size + sheets.rows - 1) / sheets.rows} sheets instead of $withoutDedupe." else "no dedupe.")
 
         val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
         val thinking = { model: String -> WatchThinking.parse(config.watch.thinking[model]) }
         val ocr = SheetOcr(GeminiOcrProvider(http, { key }, candidates, thinking = thinking))
         val pacer = RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 8)
-        val reads = mutableListOf<OcrRead>()
+        val read = sortedMapOf<Int, String>()
+        val tried = mutableSetOf<Int>()
+        var all = !dedupe
         val usages = mutableListOf<Usage>()
         var spent = 0L
         var requests = 0
@@ -92,10 +108,18 @@ class OcrSubtitlesLiveTest {
         var stopped = false
         try {
             runBlocking(Dispatchers.IO) {
-                for ((k, f) in files.withIndex()) {
+                var k = 0
+                while (true) {
+                    val group = (if (all) (0 until strips).toList() else reps).filter { it !in tried }.take(sheets.rows)
+                    if (group.isEmpty()) break
                     if (spent + high > cap) { notes += "Stopped before sheet ${k + 1}: it could pass the token cap ($cap; $spent used)."; stopped = true; break }
+                    val f = File(sheetDir, "%04d.jpg".format(k + 1))
+                    val first = group.first()
+                    ff(sheets.args(burned.path, first * sheets.stepMs, (group.last() - first + 1) * sheets.stepMs, f.path, group.map { it - first }))
+                    tried += group
                     pacer.pace()
                     sent++
+                    k++
                     when (val r = ocr.read(f.readBytes(), sheets.rows)) {
                         is AiResult.Ok -> {
                             val o = r.value
@@ -106,10 +130,11 @@ class OcrSubtitlesLiveTest {
                             spent += tokens
                             most = maxOf(most, tokens)
                             high = maxOf(1_000L, most * 3 / 2)
-                            if (o.unresolved.isNotEmpty()) notes += "Sheet ${k + 1}: strips ${o.unresolved.keys.sorted()} not read (${o.unresolved.values.first()})."
-                            o.texts.forEach { (n, text) -> sheets.atMs(0, k, n - 1).takeIf { it < durationMs }?.let { reads += OcrRead(it, text) } }
+                            if (o.unresolved.isNotEmpty()) notes += "Sheet $k: strips ${o.unresolved.keys.sorted()} not read (${o.unresolved.values.first()})."
+                            group.forEachIndexed { i, strip -> o.texts[i + 1]?.let { read[strip] = it } }
+                            if (!all && group.any { it in faint && !read[it].isNullOrBlank() }) { all = true; notes += "Sheet $k: text where the scan saw none — every strip read from here." }
                         }
-                        else -> { notes += "Sheet ${k + 1}: no answer ($r)."; spent += high; requests++ }
+                        else -> { notes += "Sheet $k: no answer ($r)."; spent += high; requests++ }
                     }
                 }
             }
@@ -117,6 +142,14 @@ class OcrSubtitlesLiveTest {
             http.close()
         }
 
+        // Each strip not sent takes the reading of its run's first strip, as in the app.
+        var run = -1
+        var r = 0
+        val reads = (0 until strips).mapNotNull { n ->
+            while (r < reps.size && reps[r] <= n) run = reps[r++]
+            (read[n] ?: if (n in tried || all) null else read[run])?.let { OcrRead(n * sheets.stepMs, it) }
+        }
+        val files = sheetDir.listFiles()!!.filter { it.name.endsWith(".jpg") }.sortedBy { it.name }
         val cues2 = OcrCues.cues(reads, sheets.stepMs)
         val cues1 = OcrCues.cues(reads.filter { (it.atMs / sheets.stepMs) % 2 == 0L }, sheets.stepMs * 2)
         // Stopped early: only the subtitles that start inside the part read are scored.
@@ -133,14 +166,13 @@ class OcrSubtitlesLiveTest {
         File(out, "ocr-2fps.srt").writeText(Srt.write(cues2))
         File(out, "ocr-1fps.srt").writeText(Srt.write(cues1))
         File(out, "reads.csv").writeText("ms,text\n" + reads.sortedBy { it.atMs }.joinToString("") { "${it.atMs},\"${it.text.replace("\"", "\"\"").replace("\n", "\\n")}\"\n" })
-        val written = reads.filter { it.text.isNotEmpty() }.groupingBy { (it.atMs / sheets.stepMs / sheets.rows).toInt() }.eachCount()
-        files.withIndex().sortedByDescending { written[it.index] ?: 0 }.take(3).forEach { it.value.copyTo(File(out, "sample-${it.value.name}"), overwrite = true) }
+        files.take(3).forEach { it.copyTo(File(out, "sample-${it.name}"), overwrite = true) }
         val md = buildString {
             append("# Burned-in subtitle OCR bench — ").append(LocalDate.now()).append("\n\n")
             append("N-9a (D-189). ").append(film.name).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ")
             append(durationMs / 1000).append(" s, its English subtitles burned in by `SubtitleBurn`; 1 fps = every other 2 fps reading.\n\n")
             append(OcrBench.HEADER).append('\n').append(OcrBench.row(2.0, score2)).append('\n').append(OcrBench.row(1.0, score1)).append("\n\n")
-            append("Requests: ").append(requests).append(" (").append(sent).append(" of ").append(files.size).append(" sheets; repairs ").append(requests - sent).append("); strips not read: ").append(unresolved).append(".\n")
+            append("Requests: ").append(requests).append(" (").append(sent).append(" sheets — ").append(withoutDedupe).append(" without the dedupe; repairs ").append(requests - sent).append("); strips not read: ").append(unresolved).append(".\n")
             append("Tokens: prompt ").append(prompt).append(", output ").append(output).append(", thinking ").append(thought).append(" — ")
             append((prompt + output + thought).toLong()).append(" counted against the ").append(cap).append(" cap; ≈ ").append(((prompt + output + thought) * per10).toLong()).append(" per 10 min of video.\n")
             if (usd.none { it == null }) append("Price (paid tier, ").append(prices.source).append(" as of ").append(prices.asOf).append("): USD ")

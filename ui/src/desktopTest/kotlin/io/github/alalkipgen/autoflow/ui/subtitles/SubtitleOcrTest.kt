@@ -65,10 +65,14 @@ import kotlin.test.*
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleOcrTest {
+    private companion object {
+        val WORDS = listOf("Morning", "Coffee", "Rain", "Window", "Garden", "Pencil", "Rocket", "Silver", "Tunnel", "Violet", "Harbor", "Meadow")
+    }
+
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
 
-    private inner class Fixture(withDoc: Boolean = false, gemini: Boolean = true, val burned: Boolean = true) {
+    private inner class Fixture(withDoc: Boolean = false, gemini: Boolean = true, val burned: Boolean = true, val everySecond: Boolean = false) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -77,19 +81,17 @@ class SubtitleOcrTest {
         val usage = UsageCounter(fs, "/app/usage.json")
         val sent = mutableListOf<Long>()
         var gate: Pair<Int, CompletableDeferred<Unit>>? = null
-        /** Burned in: "Hello there." 1.0–3.0 s, "Second line" 6.0–7.5 s. */
-        fun truth(at: Long) = if (!burned) "" else when (at) { in 1_000 until 3_000 -> "Hello there."; in 6_000 until 7_500 -> "Second line"; else -> "" }
+        /** Burned in: "Hello there." 1.0–3.0 s, "Second line" 6.0–7.5 s ([everySecond]: a new word every second — two sheets). */
+        fun truth(at: Long) = if (!burned) "" else if (everySecond) WORDS.getOrNull((at / 1_000).toInt()).orEmpty() else when (at) { in 1_000 until 3_000 -> "Hello there."; in 6_000 until 7_500 -> "Second line"; else -> "" }
         val reader = object : OcrProvider {
             override suspend fun readStrips(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?): AiResult<JsonElement> {
-                val start = sheet.decodeToString().toLong()
-                sent += start
+                sent += OcrFakes.start(sheet)
                 val n = sent.size
                 gate?.takeIf { it.first == n }?.second?.await()
-                val strips = ask.joinToString(",") { k -> """{"n":$k,"text":${Json.encodeToString(String.serializer(), truth(start + (k - 1) * 500L))}}""" }
+                val strips = ask.joinToString(",") { k -> """{"n":$k,"text":${Json.encodeToString(String.serializer(), OcrFakes.time(sheet, k)?.let(::truth) ?: "")}}""" }
                 return AiResult.Ok(Json.parseToJsonElement("""{"strips":[$strips]}"""), Usage("gemini-test"))
             }
         }
-        val cutter = OcrSheetCutter { _, start, _, out, _ -> fs.writeDurably(out.replace("%02d", "01"), "$start".encodeToByteArray()); null }
         var old: ArtifactId? = null
         init {
             val created = (store.create(dir, "Film", Mode.SUBTITLES) as CoreResult.Ok).value
@@ -101,7 +103,7 @@ class SubtitleOcrTest {
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
         }
         val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val videoOcr = VideoOcr(session, fs, null, reader.takeIf { gemini }, cutter = cutter)
+        val videoOcr = VideoOcr(session, fs, null, reader.takeIf { gemini }, cutter = OcrFakes.cutter(fs), scanner = OcrFakes.scanner(fs, ::truth))
         val jobs = AiJobStore(fs, "/app/ai-jobs")
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { null }, ocr = { videoOcr }), pacer = { RpmPacer(6_000) })
         val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, MainScope(), probe = { null })
@@ -133,7 +135,7 @@ class SubtitleOcrTest {
         show(f)
         tap("subtitles-ocr")
         waitTag("subtitles-ocr-confirm")
-        onNodeWithTag("subtitles-ocr-facts").assertTextEquals("1 min of video · 3 Gemini requests · only the bottom of the picture is sent")
+        onNodeWithTag("subtitles-ocr-facts").assertTextEquals("1 min of video · at most 3 Gemini requests (fewer when a subtitle stays) · only the bottom of the picture is sent")
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Today: 2 requests.").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("subtitles-ocr-hint").assertExists()
         onNodeWithTag("subtitles-ocr-again").assertDoesNotExist()
@@ -150,7 +152,7 @@ class SubtitleOcrTest {
         onNodeWithTag("subtitles-doc-facts").assertTextContains("read from the picture", substring = true)
         waitTag("subtitles-ocr-notice")
         onNodeWithTag("subtitles-ocr-notice").assertTextContains("Done: 2 lines read from the picture", substring = true)
-        assertEquals(listOf(0L, 5_000L, 10_000L), f.sent)
+        assertEquals(listOf(0L), f.sent, "C-1: one sheet holds every change")
         assertEquals(AiJobState.DONE, f.jobs.loadAll().single().state)
         val doc = f.doc(f.tool().current!!)
         assertEquals(SubtitleDoc.SOURCE_OCR, doc.source)
@@ -159,7 +161,7 @@ class SubtitleOcrTest {
     }
 
     @Test fun pauseKeepsTheReadSheetAndResumeSendsOnlyTheRest() = runDesktopComposeUiTest(width = 412, height = 900) {
-        val f = Fixture()
+        val f = Fixture(everySecond = true)
         f.gate = 1 to CompletableDeferred()
         show(f)
         tap("subtitles-ocr")
@@ -177,12 +179,12 @@ class SubtitleOcrTest {
         assertNull(f.tool().current, "nothing changes before every sheet is read")
         tap("subtitles-ocr-resume")
         waitTag("subtitles-doc-facts")
-        assertEquals(listOf(0L, 5_000L, 10_000L), f.sent, "the saved sheet was not sent again")
+        assertEquals(listOf(0L, 10_000L), f.sent, "the saved sheet was not sent again")
         f.runScope.cancel()
     }
 
     @Test fun cancelKeepsTheSubtitlesAndAgainSaysItMakesANewVersion() = runDesktopComposeUiTest(width = 412, height = 900) {
-        val f = Fixture(withDoc = true)
+        val f = Fixture(withDoc = true, everySecond = true)
         f.gate = 1 to CompletableDeferred()
         show(f)
         waitTag("subtitles-change-source")
@@ -216,7 +218,7 @@ class SubtitleOcrTest {
             tap("subtitles-ocr-start")
             waitTag("subtitles-ocr-notice")
             onNodeWithTag("subtitles-ocr-notice").assertTextEquals("No subtitles were found in the picture. Your subtitles did not change.")
-            assertEquals(3, f.sent.size)
+            assertEquals(1, f.sent.size)
             assertNull(f.tool().current)
             f.runScope.cancel()
         }

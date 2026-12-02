@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.media.ocr
 
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.subtitles.OcrDedupe
 import io.github.alalkipgen.autoflow.media.render.BurnLook
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.FontInfo
@@ -23,6 +24,11 @@ class OcrSheetsTest {
         assertEquals("fps=2:round=up,crop=iw:ih*0.32:0:ih-ih*0.32,scale=768:-2,tile=1x4:padding=6:color=magenta", s.filter())
         assertEquals(listOf("-y", "-nostdin", "-ss", "1.500", "-t", "4.000", "-i", "in.mp4", "-an", "-sn", "-dn", "-vf", s.filter(),
             "-q:v", "2", "-f", "image2", "s/%04d.jpg"), s.args("in.mp4", 1_500, 4_000, "s/%04d.jpg"))
+        assertEquals("fps=2:round=up,select='eq(n,0)+eq(n,3)',crop=iw:ih*0.32:0:ih-ih*0.32,scale=768:-2,tile=1x4:padding=6:color=magenta", s.filter(listOf(0, 3)))
+        assertEquals(listOf("-vf", s.filter(listOf(0, 3)), "-frames:v", "1", "-q:v", "2"), s.args("in.mp4", 0, 2_000, "p.jpg", listOf(0, 3)).drop(11).take(6))
+        assertEquals(listOf("-y", "-nostdin", "-ss", "60.000", "-t", "60.000", "-i", "in.mp4", "-an", "-sn", "-dn", "-vf",
+            "fps=2:round=up,crop=iw:ih*0.32:0:ih-ih*0.32,scale=640:84,format=gray", "-f", "rawvideo", "scan.gray"),
+            s.scanArgs("in.mp4", 60_000, 60_000, 640, 84, "scan.gray"))
         assertEquals(500, s.stepMs)
         assertEquals(1_500L + 6 * 500, s.atMs(1_500, 1, 2))
         assertEquals(3, s.sheets(4_600))
@@ -66,6 +72,21 @@ class OcrSheetsTest {
         val lit = files.flatMapIndexed { k, f -> val img = ImageIO.read(f); (0 until 4).map { j -> sheets.atMs(0, k, j) to bright(img, j * (h + 6), h) } }
         // Strips at 0, 0.5 … 3.5 s: the cue (0.8–1.7 s) is on the 1.0 and 1.5 s strips only.
         assertEquals(listOf(1_000L, 1_500L), lit.filter { it.second > 30 }.map { it.first }, lit.toString())
+
+        // C-1: the scan sees the cue start and end; only those frames are stacked on one sheet.
+        val (width, height) = OcrDedupe.size(1280, 534, 0.32)
+        RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner") + sheets.scanArgs("burned.mp4", 0, 4_000, width, height, "scan.gray"), dir)
+        val gray = File(dir, "scan.gray").readBytes()
+        val dedupe = OcrDedupe(width, height)
+        for (i in 0 until gray.size / (width * height)) dedupe.add(gray, i * width * height)
+        assertEquals(8, dedupe.count)
+        assertEquals(listOf(0, 2, 4), dedupe.reps, "blank, the cue at 1.0 s, blank again at 2.0 s")
+        assertEquals(listOf(0, 1, 4, 5, 6, 7), dedupe.faint)
+        RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner") + sheets.args("burned.mp4", 0, 2_500, "picked-%02d.jpg", dedupe.reps), dir)
+        assertEquals(listOf("picked-01.jpg"), dir.list()!!.filter { it.startsWith("picked") })
+        val picked = ImageIO.read(File(dir, "picked-01.jpg"))
+        assertEquals(first.height, picked.height, "a short sheet keeps its size")
+        assertEquals(listOf(false, true, false), (0 until 3).map { j -> bright(picked, j * (h + 6), h) > 30 })
         dir.deleteRecursively()
     }
 }
