@@ -19,13 +19,13 @@ object WatchBench {
 
     /**
      * One window's request(s): its beats, beats left out, requests, the tokens Gemini reported, the model, seconds; P13-0b:
-     * [split] what the tokens paid for, the repairs by kind ([codeFixes] need no request), the beats valid only by the
-     * wider edge, the thinking asked and the price ([usd], null when a model has no rate in config).
+     * [split] what the tokens paid for, the beats code fixed with no request ([codeFixes], C-7), the repairs sent with the
+     * video, the thinking asked and the price ([usd], null when a model has no rate in config).
      */
     data class WindowRun(
         val index: Int, val startMs: Long, val endMs: Long, val beats: Int, val leftOut: Int, val requests: Int,
         val promptTokens: Long, val outputTokens: Long, val thoughtTokens: Long, val model: String, val ms: Long, val shifted: Boolean,
-        val split: Split = Split(), val codeFixes: Int = 0, val textRepairs: Int = 0, val videoRepairs: Int = 0, val wideEdge: Int = 0,
+        val split: Split = Split(), val codeFixes: Int = 0, val videoRepairs: Int = 0,
         val thinking: String = "", val usd: Double? = null,
     ) {
         val total: Long get() = promptTokens + outputTokens + thoughtTokens
@@ -33,28 +33,27 @@ object WatchBench {
 
     /**
      * P13-0b: a window's tokens by what they paid for — the first request's [frames], [sound], [text] prompt, [output] and
-     * [thinking], then every token of its text-only and video repairs. [measured] = the prompt split as Gemini reported it
+     * [thinking], then every token of its repairs (each with the video). [measured] = the prompt split as Gemini reported it
      * (`promptTokensDetails`); otherwise frames and sound are computed from the window's seconds and the config rates.
      * A measured split is never mixed with computed rates: when Gemini itemizes no `AUDIO`, [frames] holds its
      * `VIDEO` count as reported (whether that includes sound is not known), sound is 0 and [soundNotItemized] says so (P13-0b's report had taken a computed sound out of the text prompt).
      */
     data class Split(val frames: Long = 0, val sound: Long = 0, val text: Long = 0, val output: Long = 0, val thinking: Long = 0,
-        val textRepair: Long = 0, val videoRepair: Long = 0, val measured: Boolean = false,
+        val videoRepair: Long = 0, val measured: Boolean = false,
         val soundNotItemized: Boolean = false) {
-        val total: Long get() = frames + sound + text + output + thinking + textRepair + videoRepair
+        val total: Long get() = frames + sound + text + output + thinking + videoRepair
         operator fun plus(o: Split) = Split(frames + o.frames, sound + o.sound, text + o.text, output + o.output, thinking + o.thinking,
-            textRepair + o.textRepair, videoRepair + o.videoRepair, measured && o.measured, soundNotItemized || o.soundNotItemized)
+            videoRepair + o.videoRepair, measured && o.measured, soundNotItemized || o.soundNotItemized)
     }
 
     fun split(calls: List<BeatLedgerPass.Call>, seconds: Double, fps: Double, frameTokens: Int, soundPerSecond: Int): Split {
-        val first = calls.firstOrNull { it.repair == null }?.usage
+        val first = calls.firstOrNull { !it.repair }?.usage
         val prompt = (first?.promptTokens ?: 0).toLong()
         val m = first?.promptByModality
         val frames = (if (m != null) m["VIDEO"]?.toLong() ?: 0 else (seconds * fps * frameTokens).roundToLong()).coerceIn(0, prompt)
         val sound = (if (m != null) m["AUDIO"]?.toLong() ?: 0 else (seconds * soundPerSecond).roundToLong()).coerceIn(0, prompt - frames)
-        fun repairs(kind: BeatLedgerPass.Repair) = calls.filter { it.repair == kind }.sumOf { tokens(it.usage) }
         return Split(frames, sound, prompt - frames - sound, (first?.outputTokens ?: 0).toLong(), (first?.thoughtTokens ?: 0).toLong(),
-            repairs(BeatLedgerPass.Repair.TEXT), repairs(BeatLedgerPass.Repair.VIDEO), m != null, m != null && "AUDIO" !in m && frames > 0)
+            calls.filter { it.repair }.sumOf { tokens(it.usage) }, m != null, m != null && "AUDIO" !in m && frames > 0)
     }
 
     /** P13-0b: one window's [o]utcome as a report row, [ms] its time, priced by each request's model. */
@@ -64,7 +63,7 @@ object WatchBench {
         return WindowRun(w.index, w.startMs, w.endMs, o.beats.size, o.unresolved.size, o.requests, (u?.promptTokens ?: 0).toLong(),
             (u?.outputTokens ?: 0).toLong(), (u?.thoughtTokens ?: 0).toLong(), u?.model.orEmpty(), ms, o.shifted,
             split(o.calls, (w.endMs - w.startMs) / 1000.0, fps, frameTokens, soundPerSecond), o.fixed.size,
-            o.calls.count { it.repair == BeatLedgerPass.Repair.TEXT }, o.calls.count { it.repair == BeatLedgerPass.Repair.VIDEO }, o.wideEdge,
+            o.calls.count { it.repair },
             o.calls.firstOrNull()?.usage?.thinking.orEmpty(), usd)
     }
 
@@ -125,13 +124,33 @@ object WatchBench {
 
     /** [baseline] = the P13-0 ledger (`docs/perf/watch-bench/ledger.json`) for F / F4 (P13-0b T4b); null = not compared. */
     class Run(val date: String, val film: String, val durationMs: Long, val arms: List<Arm>, val notes: List<String>, val card: String = "P13-0",
-        val levers: String = "off", val baseline: List<Beat>? = null)
+        val setup: String = "", val baseline: List<Beat>? = null)
+
+    /**
+     * G-WATCH (spec §7; criteria in `docs/perf/watch-bench.md` § C-7, set before the run): one arm against the D-173 / P13-0b
+     * coverage bars and the §9 token gate — every token per 10 min ≤ [GATE_PER_10_MIN], cue coverage ≥ 70 %, word
+     * coverage ≥ 83 %, VISUAL beats ≥ 28 (P13-0b's bar on this film), gaps ≤ 1 per 10 min. Null when the arm has no
+     * subtitle score.
+     */
+    fun gWatch(a: Arm): List<Pair<String, Boolean>>? {
+        val s = a.subtitles ?: return null
+        val per10 = per10Min(a.total, a.coveredMs)
+        val gaps = a.windows.sumOf { it.leftOut } * 600_000.0 / a.coveredMs.coerceAtLeast(1)
+        return listOf(
+            "Tokens per 10 min ≤ ${n(GATE_PER_10_MIN)}: ${n(per10)}" to (per10 <= GATE_PER_10_MIN),
+            "Cue coverage ≥ 70 %: ${pct(s.covered, s.cues)}" to (s.cues > 0 && s.covered * 100 >= 70 * s.cues),
+            "Word coverage ≥ 83 %: ${"%.0f".format(s.wordRecall * 100)} %" to (s.wordRecall >= 0.83),
+            "VISUAL beats ≥ 28: ${s.visual}" to (s.visual >= 28),
+            "Gaps ≤ 1 per 10 min: ${"%.1f".format(gaps)}" to (gaps <= 1.0),
+        )
+    }
 
     fun markdown(run: Run): String = buildString {
         val models = run.arms.flatMap { a -> a.windows.map { it.model } }.filter { it.isNotEmpty() }.distinct()
         appendLine("# Watch bench (${run.card}) — ${run.date}").appendLine()
         appendLine("Film: ${run.film}, ${clock(run.durationMs)}. Models: ${models.joinToString().ifEmpty { "none" }}; prompt `docs/prompts/watch-ledger.md` v1; " +
-            "media resolution LOW; ${run.arms.joinToString { "${if (run.arms.size > 1) "Arm ${it.name} " else ""}proxy ${num(it.fps)} fps" }}. Levers: ${run.levers}.").appendLine()
+            "media resolution LOW; ${run.arms.joinToString { "${if (run.arms.size > 1) "Arm ${it.name} " else ""}proxy ${num(it.fps)} fps" }}." +
+            if (run.setup.isEmpty()) "" else " ${run.setup}.").appendLine()
         appendLine("## Gates").appendLine()
         appendLine("| Gate | Target | Measured | Result |")
         appendLine("|---|---|---|---|")
@@ -153,24 +172,31 @@ object WatchBench {
         row(if (video) "– VIDEO tokens (as Gemini reports them)" else "– frames") { a -> per10(a) { s -> s.frames } }
         row("– sound") { a -> if (a.split.soundNotItemized) "not itemized separately" else per10(a) { s -> s.sound } }
         row("– text prompt") { per10(it) { s -> s.text } }
-        row("– text-only repairs") { per10(it) { s -> s.textRepair } }
-        row("– video repairs") { per10(it) { s -> s.videoRepair } }
+        row("– repairs (with the video)") { per10(it) { s -> s.videoRepair } }
         row("– output") { per10(it) { s -> s.output } }
         row("– thinking") { per10(it) { s -> s.thinking } }
         row("Prompt split") { if (it.split.measured) "measured" else "computed" }
         row("USD per 10 min (paid tier)") { a -> a.usd?.let { usd(it * 600_000 / a.coveredMs.coerceAtLeast(1)) } ?: "–" }
         row("USD per 2-hour film") { a -> a.usd?.let { usd(it * 7_200_000 / a.coveredMs.coerceAtLeast(1)) } ?: "–" }
         row("Requests") { "${it.windows.sumOf { w -> w.requests }}" }
-        row("Repairs: code / text / video") { a -> "${a.windows.sumOf { it.codeFixes }} / ${a.windows.sumOf { it.textRepairs }} / ${a.windows.sumOf { it.videoRepairs }}" }
+        row("Beats fixed in code · repairs sent") { a -> "${a.windows.sumOf { it.codeFixes }} · ${a.windows.sumOf { it.videoRepairs }}" }
         row("Gaps (beats left out)") { a -> a.windows.sumOf { it.leftOut }.let { "$it (${"%.1f".format(it * 600_000.0 / a.coveredMs.coerceAtLeast(1))} per 10 min)" } }
         row("Beats") { "${it.ledger.size}" }
         row("VISUAL beats") { "${it.ledger.count { b -> b.type == BeatType.VISUAL }}" }
         row("Cue coverage") { a -> a.subtitles?.let { pct(it.covered, it.cues) } ?: "–" }
         row("Word coverage") { a -> a.subtitles?.let { "${"%.0f".format(it.wordRecall * 100)} %" } ?: "–" }
-        row("Beats valid only by the wider edge") { "${it.windows.sumOf { w -> w.wideEdge }}" }
         row("Time of the requests") { "${it.windows.sumOf { w -> w.ms } / 1000} s" }
         row("Thinking asked") { a -> a.windows.map { "${it.model.ifEmpty { "–" }}: ${it.thinking.ifEmpty { "–" }}" }.distinct().joinToString("; ") }
         appendLine()
+        run.arms.mapNotNull { a -> gWatch(a)?.let { a to it } }.takeIf { it.isNotEmpty() }?.let { rows ->
+            appendLine("## G-WATCH (C-7)").appendLine()
+            appendLine("| Criterion | ${rows.joinToString(" | ") { it.first.label }} |")
+            appendLine("|---|${rows.joinToString("") { "---|" }}")
+            rows.first().second.indices.forEach { i ->
+                appendLine("| ${rows.first().second[i].first.substringBefore(':')} | ${rows.joinToString(" | ") { (_, r) -> "${r[i].first.substringAfter(": ")} ${if (r[i].second) "PASS" else "FAIL"}" }} |")
+            }
+            appendLine("| **All** | ${rows.joinToString(" | ") { (_, r) -> if (r.all { it.second }) "**PASS**" else "**FAIL**" }} |").appendLine()
+        }
         if (models.size > 1) {
             appendLine("## By model (the model that answered each window)").appendLine()
             appendLine("| Arm | Model | Windows | Tokens per 10 min watched | Beats per window | Left out |")
@@ -196,12 +222,12 @@ object WatchBench {
         appendLine("Proxy ${mb(a.proxyBytes)} (estimate ${mb(a.proxyEstimate)}), made in ${a.proxyMs / 1000} s, uploaded in ${a.uploadMs / 1000} s in ${a.chunks} chunk(s). " +
             "Estimate before the run: ${n(a.estimate.lowTokens)}–${n(a.estimate.highTokens)} tokens, ${a.estimate.requests} requests (repairs not included); " +
             "watched ${clock(a.windows.sumOf { it.endMs - it.startMs })} (overlap included).").appendLine()
-        appendLine("| # | Part | Beats | Left out | Requests | Repairs c/t/v | Prompt | Output | Thinking | Model | Asked | Wide edge | Seconds |")
+        appendLine("| # | Part | Beats | Left out | Requests | Fixed in code | Repairs | Prompt | Output | Thinking | Model | Asked | Seconds |")
         appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         a.windows.forEach { w ->
             appendLine("| ${w.index + 1} | ${clock(w.startMs)}–${clock(w.endMs)}${if (w.shifted) " (moved)" else ""} | ${w.beats} | ${w.leftOut} | ${w.requests} | " +
-                "${w.codeFixes}/${w.textRepairs}/${w.videoRepairs} | ${n(w.promptTokens)} | ${n(w.outputTokens)} | ${n(w.thoughtTokens)} | ${w.model.ifEmpty { "–" }} | " +
-                "${w.thinking.ifEmpty { "–" }} | ${w.wideEdge} | ${w.ms / 1000} |")
+                "${w.codeFixes} | ${w.videoRepairs} | ${n(w.promptTokens)} | ${n(w.outputTokens)} | ${n(w.thoughtTokens)} | ${w.model.ifEmpty { "–" }} | " +
+                "${w.thinking.ifEmpty { "–" }} | ${w.ms / 1000} |")
         }
         appendLine()
         a.subtitles?.let { s ->

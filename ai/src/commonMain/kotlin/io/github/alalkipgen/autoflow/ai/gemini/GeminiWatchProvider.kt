@@ -15,9 +15,9 @@ import kotlinx.serialization.json.JsonElement
  * Watch Mode's requests (P13-0, D-173): the window of the uploaded video first (`fileData` + `videoMetadata`), then the
  * prompt, at [mediaResolution] (config `watch.mediaResolution`, LOW), over the stage's [candidates] with [chain]'s
  * retries. Only a wire that [JsonWire.readsFiles] can send it (a Gemini file is tied to the key that uploaded it).
- * [thinking] (P13-0b T1, config `watch.thinking` while `watch.levers.thinking` is on): what each model is asked to think,
- * built into that model's request and recorded in the answer's [io.github.alalkipgen.autoflow.ai.Usage.thinking]; null =
- * the lever is off and one body goes to every model, exactly as before.
+ * [thinking] (config `watch.thinking`, always sent since C-7): what each model is asked to think, built into that model's
+ * request and recorded in the answer's [io.github.alalkipgen.autoflow.ai.Usage.thinking]; null = nothing is asked and one
+ * body goes to every model.
  */
 class GeminiWatchProvider(
     private val http: HttpClient,
@@ -34,13 +34,6 @@ class GeminiWatchProvider(
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (!wire.readsFiles) return AiResult.Failed("unsupported", "This AI service cannot watch an uploaded video")
         return send(key, listOf(video, WirePart.Text(prompt)), schema, system, mediaResolution)
-    }
-
-    /** P13-0b T2: a beat repair without the video — the same models and thinking, no file and no media resolution. */
-    override suspend fun ask(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
-        val key = apiKey()?.trim().orEmpty()
-        if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
-        return send(key, listOf(WirePart.Text(prompt)), schema, system, null)
     }
 
     private suspend fun send(key: String, parts: List<WirePart>, schema: JsonSchema, system: String?, resolution: String?): AiResult<JsonElement> {

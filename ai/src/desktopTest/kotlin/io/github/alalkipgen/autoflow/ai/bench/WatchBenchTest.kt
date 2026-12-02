@@ -3,14 +3,12 @@ package io.github.alalkipgen.autoflow.ai.bench
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
-import io.github.alalkipgen.autoflow.ai.config.WatchLevers
 import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
 import io.github.alalkipgen.autoflow.ai.files.FileState
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.ai.watch.BeatLedgerPass
 import io.github.alalkipgen.autoflow.ai.watch.BeatLedgerPass.Call
-import io.github.alalkipgen.autoflow.ai.watch.BeatLedgerPass.Repair
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import io.github.alalkipgen.autoflow.core.watch.Beat
 import io.github.alalkipgen.autoflow.core.watch.BeatRules
@@ -56,10 +54,10 @@ class WatchBenchTest {
     @Test
     fun theTokensAreSplitByWhatTheyPaidFor() {
         val first = Usage("gemini-x", promptTokens = 5_600, outputTokens = 700, thoughtTokens = 300, promptByModality = mapOf("TEXT" to 600, "VIDEO" to 3_500, "AUDIO" to 1_500))
-        val calls = listOf(Call(0, first), Call(1, Usage("gemini-x", promptTokens = 800, outputTokens = 100), Repair.TEXT),
-            Call(2, Usage("gemini-x", promptTokens = 5_000, outputTokens = 500, thoughtTokens = 50), Repair.VIDEO))
+        val calls = listOf(Call(0, first), Call(1, Usage("gemini-x", promptTokens = 800, outputTokens = 100)),
+            Call(2, Usage("gemini-x", promptTokens = 5_000, outputTokens = 500, thoughtTokens = 50)))
         val s = WatchBench.split(calls, 55.0, 1.0, 66, 32)
-        assertEquals(WatchBench.Split(3_500, 1_500, 600, 700, 300, 900, 5_550, measured = true), s)
+        assertEquals(WatchBench.Split(3_500, 1_500, 600, 700, 300, 6_450, measured = true), s, "every repair resends the video")
         assertEquals(calls.sumOf { WatchBench.tokens(it.usage) }, s.total, "the parts add up to every token sent")
         val computed = WatchBench.split(listOf(Call(0, first.copy(promptByModality = null))), 55.0, 0.5, 66, 32)
         assertEquals(WatchBench.Split(1_815, 1_760, 2_025, 700, 300), computed, "no details: frames = s × fps × 66, sound = s × 32")
@@ -79,22 +77,22 @@ class WatchBenchTest {
     @Test
     fun theReportStatesTheGatesPerArmAndEveryWindow() {
         val a = WatchBench.WindowRun(0, 0, 55_000, 2, 1, 2, 5_500, 700, 300, "gemini-x", 9_000, false,
-            WatchBench.Split(3_630, 1_260, 110, 600, 250, 0, 650), codeFixes = 1, videoRepairs = 1, wideEdge = 0, thinking = "minimal", usd = 0.004)
+            WatchBench.Split(3_630, 1_260, 110, 600, 250, 650), codeFixes = 1, videoRepairs = 1, thinking = "minimal", usd = 0.004)
         val b = WatchBench.WindowRun(0, 0, 55_000, 2, 0, 1, 3_000, 600, 200, "gemini-y", 7_000, false,
-            WatchBench.Split(1_815, 1_000, 185, 600, 200), textRepairs = 0, wideEdge = 1, thinking = "low", usd = null)
+            WatchBench.Split(1_815, 1_000, 185, 600, 200), thinking = "low", usd = null)
         val md = WatchBench.markdown(WatchBench.Run("2026-12-01", "Test film", 55_000, listOf(arm("A", 1.0, a), arm("B", 0.5, b)), listOf("a note"),
-            card = "P13-0b", levers = "all on"))
-        assertTrue(md.startsWith("# Watch bench (P13-0b) — 2026-12-01"), md)
-        assertTrue("media resolution LOW; Arm A proxy 1 fps, Arm B proxy 0.5 fps. Levers: all on." in md, md)
+            card = "C-7", setup = "Repairs: C-7"))
+        assertTrue(md.startsWith("# Watch bench (C-7) — 2026-12-01"), md)
+        assertTrue("media resolution LOW; Arm A proxy 1 fps, Arm B proxy 0.5 fps. Repairs: C-7." in md, md)
         assertTrue("| Tokens per 10-min part (prompt + output + thinking), Arm A, 1 fps | ≤ 60 000 | 70 909 (prompt only 60 000) | FAIL |" in md, md)
         assertTrue("| Tokens per 10-min part (prompt + output + thinking), Arm B, 0.5 fps | ≤ 60 000 | 41 454 (prompt only 32 727) | PASS |" in md, md)
         assertTrue("| The estimate range holds, Arm B, 0.5 fps | 5 000–9 000 | 3 800 | FAIL |" in md, md)
-        assertTrue("| – frames | 39 600 | 19 800 |" in md && "| – video repairs | 7 090 | 0 |" in md, md)
+        assertTrue("| – frames | 39 600 | 19 800 |" in md && "| – repairs (with the video) | 7 090 | 0 |" in md, md)
         assertTrue("| USD per 10 min (paid tier) | \$0.0436 | – |" in md, md)
-        assertTrue("| Repairs: code / text / video | 1 / 0 / 1 | 0 / 0 / 0 |" in md, md)
-        assertTrue("| Beats valid only by the wider edge | 0 | 1 |" in md, md)
+        assertTrue("| Beats fixed in code · repairs sent | 1 · 1 | 0 · 0 |" in md, md)
+        assertTrue("## G-WATCH (C-7)" in md && "| Tokens per 10 min ≤ 60 000 | 70 909 FAIL | 41 454 PASS |" in md, md)
         assertTrue("| A | gemini-x | 1 | 70 909 | 2.0 | 1 |" in md, "the models differ: metrics per model\n$md")
-        assertTrue("| 1 | 0:00–0:55 | 2 | 1 | 2 | 1/0/1 | 5 500 | 700 | 300 | gemini-x | minimal | 0 | 9 |" in md, md)
+        assertTrue("| 1 | 0:00–0:55 | 2 | 1 | 2 | 1 | 1 | 5 500 | 700 | 300 | gemini-x | minimal | 9 |" in md, md)
         assertTrue("| B002 | 0:20–0:26 | VISUAL | 3 | စက်ရုပ် ပေါ်လာ |  |" in md, md)
         assertTrue("- a note" in md)
     }
@@ -102,7 +100,7 @@ class WatchBenchTest {
     @Test
     fun aFakeTwoArmRunIsReportedWindowByWindow() = runTest {
         val video = RemoteFile("files/v1", "https://x/files/v1", "video/mp4", 9_000_000, FileState.ACTIVE)
-        val pass = BeatLedgerPass(FakeWatchProvider(), levers = WatchLevers(thinking = true, repairByKind = true, edgeByFps = true))
+        val pass = BeatLedgerPass(FakeWatchProvider())
         val arms = listOf("A" to 1.0, "B" to 0.5).map { (name, fps) ->
             var kept = emptyList<Beat>()
             val runs = BeatRules.windows(120_000).map { w ->
@@ -120,5 +118,20 @@ class WatchBenchTest {
         val n = arms[0].ledger.size
         assertTrue("| F — baseline beats an Arm A beat matches (noise floor) | 100 % ($n / $n) |" in md && "### Arm A beats no Arm B beat matches (0)" in md, md)
         assertTrue("## Arm B, 0.5 fps" in md && "By model" !in md, md)
+    }
+
+    @Test
+    fun gWatchJudgesOneArmByTheCoverageBarsAndTheTokenGate() {
+        // C-7 criteria (docs/perf/watch-bench.md § C-7): P13-0b's Arm B numbers — cost and VISUAL fail, the rest pass.
+        val w = WatchBench.WindowRun(0, 0, 600_000, 57, 1, 12, 58_000, 5_500, 0, "gemini-x", 9_000, false)
+        val b = WatchBench.Arm("B", 0.5, 0, 0, 0, 0, 1, listOf(w), CostEstimate(0, 1, 1, 0, 0), WatchBench.SubtitleScore(76, 57, 0.88, 24, 57), emptyList())
+        assertEquals(listOf(
+            "Tokens per 10 min ≤ 60 000: 63 500" to false,
+            "Cue coverage ≥ 70 %: 75 %" to true,
+            "Word coverage ≥ 83 %: 88 %" to true,
+            "VISUAL beats ≥ 28: 24" to false,
+            "Gaps ≤ 1 per 10 min: 1.0" to true,
+        ), WatchBench.gWatch(b))
+        assertNull(WatchBench.gWatch(WatchBench.Arm("A", 1.0, 0, 0, 0, 0, 1, listOf(w), CostEstimate(0, 1, 1, 0, 0), null, emptyList())), "no subtitles, no verdict")
     }
 }

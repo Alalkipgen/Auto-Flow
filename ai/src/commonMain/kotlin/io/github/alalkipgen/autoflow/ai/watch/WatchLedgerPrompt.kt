@@ -13,10 +13,6 @@ import kotlinx.serialization.json.jsonObject
 interface WatchProvider {
     /** Asks [prompt] about [video] (one window of an uploaded file); Ok = the raw JSON answer, checked by the caller. */
     suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String? = null): AiResult<JsonElement>
-
-    /** P13-0b T2: asks [prompt] alone, without the video (a repair that needs no picture or sound); same models and checks. */
-    suspend fun ask(prompt: String, schema: JsonSchema, system: String? = null): AiResult<JsonElement> =
-        AiResult.Failed("unsupported", "This AI service cannot answer a beat repair without the video")
 }
 
 /** A person the ledger may name by id: [description] is how to recognise them (a name only when the user confirmed it, R7). */

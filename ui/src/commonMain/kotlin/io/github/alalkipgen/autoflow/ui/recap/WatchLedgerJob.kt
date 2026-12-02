@@ -201,7 +201,7 @@ class WatchLedgerJob(
             val video = timedAiStage(AiTimingStage.UPLOAD) { upload(store, copy, request, folder) }
             val earlier = BeatRules.merge(emptyList(), before.flatMap { it.beats })
             val allow = { n: Int, tokens: Long? -> BudgetCheck.next(used + (tokens ?: (n * high)), high, budget.limitTokens) == null }
-            when (val r = BeatLedgerPass(p, levers = models.levers).run(video, window, request.fps, earlier = earlier, allow = allow)) {
+            when (val r = BeatLedgerPass(p).run(video, window, request.fps, earlier = earlier, allow = allow)) {
                 is AiResult.Ok -> timedAiStage(AiTimingStage.SAVE) {
                     val o = r.value
                     val u = o.usage

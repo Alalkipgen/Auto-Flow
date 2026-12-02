@@ -1,6 +1,5 @@
 package io.github.alalkipgen.autoflow.core.watch
 
-import kotlin.math.ceil
 import kotlinx.serialization.Serializable
 
 /**
@@ -38,12 +37,6 @@ object BeatRules {
     const val EDGE_MS = 1_000L
 
     /**
-     * P13-0b T3 (`watch.levers.edgeByFps`, off by default): the edge at [fps] — one frame interval, never less than
-     * [EDGE_MS] (2 s at 0.5 fps; [EDGE_MS] at 1 fps and faster, so 1 fps results never change).
-     */
-    fun edgeMs(fps: Double): Long = if (fps > 0 && fps.isFinite()) maxOf(EDGE_MS, ceil(1000.0 / fps).toLong()) else EDGE_MS
-
-    /**
      * The windows of a film [durationMs] long: [windowMs] each, the next starting [overlapMs] before the last ends, so a
      * beat cut by a window's end is seen whole in the next. A last window adding less than a fifth of a window is
      * joined to the one before it.
@@ -71,9 +64,9 @@ object BeatRules {
     fun problem(beat: Beat, window: BeatWindow, edgeMs: Long = EDGE_MS): String? = check(beat, window, edgeMs)?.text
 
     /**
-     * [beat]'s first problem in [window]: [Problem.text] as [problem] says it, and whether fixing it needs the window's
-     * picture or sound again (P13-0b T2) — only an importance outside 1–5 can be fixed from the beat's own fields. A beat
-     * may reach [edgeMs] past the window ([EDGE_MS]; [edgeMs] of the request fps with the T3 switch on).
+     * [beat]'s first problem in [window]: [Problem.text] as [problem] says it. A beat may reach [edgeMs] past the window
+     * ([EDGE_MS]: at 1 fps the model only sees whole seconds). After [fix] only an empty `visualMy` or a DIALOGUE beat
+     * without words can be left — the problems that need the window's picture or sound again (C-7).
      */
     fun check(beat: Beat, window: BeatWindow, edgeMs: Long = EDGE_MS): Problem? {
         val len = beat.endMs - beat.startMs
@@ -83,15 +76,55 @@ object BeatRules {
                 Problem("it is outside this part (${seconds(beat.startMs)}–${seconds(beat.endMs)} s; the part is ${seconds(window.startMs)}–${seconds(window.endMs)} s)")
             len < MIN_MS -> Problem("it is shorter than 1 second")
             len > MAX_MS -> Problem("it is longer than 20 seconds (split it)")
-            beat.importance !in 1..5 -> Problem("importance must be 1 to 5", needsVideo = false)
+            beat.importance !in 1..5 -> Problem("importance must be 1 to 5")
             beat.visualMy.isBlank() -> Problem("visualMy is empty")
             beat.type == BeatType.DIALOGUE && beat.dialogue.isBlank() -> Problem("a DIALOGUE beat needs the words said")
             else -> null
         }
     }
 
-    /** One [check] result: [needsVideo] false = a text-only repair (the beat's own fields) is enough. */
-    data class Problem(val text: String, val needsVideo: Boolean = true)
+    /** One [check] result. */
+    data class Problem(val text: String)
+
+    /**
+     * C-7 (Phase 15 F2i): what code fixes in [beat] with no request, keeping what it says — start and end swapped; a beat
+     * reaching past [window] cut to it; one shorter than [MIN_MS] widened to [MIN_MS] around its middle, inside the
+     * window; one longer than [MAX_MS] cut into equal parts of at most [MAX_MS] (each with the beat's fields); an
+     * importance outside 1–5 brought to the nearest end. A beat with less than [MIN_MS] inside the window is dropped: the
+     * overlapping part that shows that time lists it (`beats` empty). [Fixed.notes] names each fix (empty = none).
+     */
+    fun fix(beat: Beat, window: BeatWindow): Fixed {
+        val notes = mutableListOf<String>()
+        var b = beat
+        if (b.startMs > b.endMs) { b = b.copy(startMs = b.endMs, endMs = b.startMs); notes += SWAPPED }
+        val inside = minOf(b.endMs, window.endMs) - maxOf(b.startMs, window.startMs)
+        val outside = b.startMs < window.startMs - EDGE_MS || b.endMs > window.endMs + EDGE_MS
+        if (outside && inside < MIN_MS) return Fixed(emptyList(), listOf(OUTSIDE))
+        if (outside) { b = clamp(b, window); notes += CUT }
+        if (b.importance !in 1..5) { b = b.copy(importance = b.importance.coerceIn(1, 5)); notes += IMPORTANCE }
+        val len = b.endMs - b.startMs
+        if (len < MIN_MS) {
+            val start = (b.startMs + len / 2 - MIN_MS / 2).coerceIn(window.startMs, maxOf(window.startMs, window.endMs - MIN_MS))
+            b = b.copy(startMs = start, endMs = minOf(start + MIN_MS, window.endMs))
+            notes += WIDENED
+        }
+        if (b.endMs - b.startMs > MAX_MS) {
+            val parts = ((b.endMs - b.startMs + MAX_MS - 1) / MAX_MS).toInt()
+            val step = (b.endMs - b.startMs) / parts
+            notes += "longer than 20 seconds, cut into $parts parts"
+            return Fixed(List(parts) { i -> b.copy(startMs = b.startMs + i * step, endMs = if (i == parts - 1) b.endMs else b.startMs + (i + 1) * step) }, notes)
+        }
+        return Fixed(listOf(b), notes)
+    }
+
+    /** One [fix] result: [beats] = the beat as fixed (several when cut, none when dropped); [notes] = each fix made. */
+    data class Fixed(val beats: List<Beat>, val notes: List<String>)
+
+    const val SWAPPED = "start and end were swapped"
+    const val OUTSIDE = "outside this part: the part that shows that time lists it"
+    const val CUT = "cut to this part"
+    const val IMPORTANCE = "importance brought into 1 to 5"
+    const val WIDENED = "shorter than 1 second, widened to 1 second"
 
     /** [beat] cut to [window] (it may reach the edge past it). */
     fun clamp(beat: Beat, window: BeatWindow): Beat =

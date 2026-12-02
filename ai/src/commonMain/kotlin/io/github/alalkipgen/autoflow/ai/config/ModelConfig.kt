@@ -83,11 +83,9 @@ data class WatchModels(
     val activeTimeoutSeconds: Int = 300,
     val pollSeconds: Int = 5,
     val expiryMarginMinutes: Int = 60,
-    /** P13-0b (D-180): the levers under test, each off by default (= the requests as before); only the watch bench turns them on. */
-    val levers: WatchLevers = WatchLevers(),
     /**
-     * P13-0b T1: per model of the watch chain, what its watch requests ask to think while [WatchLevers.thinking] is on —
-     * a `thinkingLevel` ("minimal", "low" …), `budget:<n>` (`thinkingBudget`, the Gemini 2.5 models) or `none` (nothing
+     * Per model of the watch chain, what its watch (and OCR, D-189) requests ask to think — always sent since C-7 (the
+     * P13-0b switch `watch.levers.thinking` is gone; an old file's `levers` is ignored) — a `thinkingLevel` ("minimal", "low" …), `budget:<n>` (`thinkingBudget`, the Gemini 2.5 models) or `none` (nothing
      * is sent: the model's default). A model not listed counts as `none`. Data, like the model ids (D-10).
      */
     val thinking: Map<String, String> = emptyMap(),
@@ -95,8 +93,8 @@ data class WatchModels(
     /** Tokens one frame costs at [mediaResolution] (an unknown name counts as the default resolution's 258). */
     val frameTokens: Int get() = tokensPerFrame[mediaResolution] ?: 258
 
-    /** The thinking a watch request to a model asks for, or null while [WatchLevers.thinking] is off (nothing sent, as before). */
-    val thinkingByModel: ((String) -> WatchThinking)? get() = if (!levers.thinking) null else { model -> WatchThinking.parse(thinking[model]) }
+    /** The thinking a watch request to a model asks for. */
+    val thinkingByModel: (String) -> WatchThinking get() = { model -> WatchThinking.parse(thinking[model]) }
 
     /** Wrong or extreme file values never make a request per byte, a chunk of a whole movie or an endless wait. */
     fun safe() = copy(
@@ -111,17 +109,6 @@ data class WatchModels(
         const val CHUNK_UNIT = 256L * 1024
     }
 }
-
-/**
- * P13-0b (D-180): switches for the cheaper-watching levers, each off by default so the app asks exactly as before; the
- * watch bench turns them on to measure them (D-173: a lever is benched before it becomes the default). [thinking] = T1,
- * the per-model [WatchModels.thinking] in watch requests; [repairByKind] = T2, a beat repair is made in code, without the
- * video (`docs/prompts/watch-repair.md`) or with it, by what the problem needs; [edgeByFps] = T3, a beat may reach one
- * frame interval of the request fps past its window ([io.github.alalkipgen.autoflow.core.watch.BeatRules.edgeMs]).
- */
-@Serializable
-@SerialName("WatchLevers")
-data class WatchLevers(val thinking: Boolean = false, val repairByKind: Boolean = false, val edgeByFps: Boolean = false)
 
 /**
  * P13-0b T1: what one watch request asks Gemini to think (`generationConfig.thinkingConfig`), parsed from
