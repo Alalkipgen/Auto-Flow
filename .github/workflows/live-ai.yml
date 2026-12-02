@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models × prompts (C-3 / C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a"
         type: choice
         options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles]
         default: gemini

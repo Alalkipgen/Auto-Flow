@@ -6,8 +6,5 @@
     "highlights": false,
     "denoise": false,
     "ocrSubtitles": false
-  },
-  "prompts": {
-    "v2": false
   }
 }

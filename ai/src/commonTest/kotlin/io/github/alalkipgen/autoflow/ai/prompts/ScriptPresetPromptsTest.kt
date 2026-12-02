@@ -19,7 +19,7 @@ class ScriptPresetPromptsTest {
     private val preset = ScriptPreset(ScriptCategory.MYSTERY, ScriptTone.DRAMATIC_HOOK, ScriptTelling.TO_THE_POINT)
 
     @Test fun noPresetSendsThePromptOfBefore() {
-        for (v2 in listOf(null, PromptsV2())) {
+        for (v2 in listOf(PromptsV2(), PromptsV2(3.5))) {
             val p = RecapPrompts.prompt(brief, v2)
             assertEquals(p, RecapPrompts.prompt(brief.copy(preset = ScriptPreset()), v2))
             for (prefix in listOf("Content:", "Tone:", "Telling:")) assertFalse(p.lines().any { it.startsWith(prefix) }, prefix)
@@ -41,7 +41,7 @@ class ScriptPresetPromptsTest {
         val chosen = brief.copy(preset = preset)
         val expected = listOf(ScriptPresetPrompts.category(preset.category!!), ScriptPresetPrompts.tone(preset.tone!!),
             ScriptPresetPrompts.telling(preset.telling!!))
-        for (v2 in listOf(null, PromptsV2())) {
+        for (v2 in listOf(PromptsV2(), PromptsV2(3.5))) {
             val prompts = listOf(RecapPrompts.prompt(chosen, v2), RecapPrompts.partPrompt(chosen, 0..1, emptyList(), v2 = v2),
                 RecapPrompts.partPrompt(chosen, 2..3, listOf("t2"), v2 = v2))
             for (p in prompts) {

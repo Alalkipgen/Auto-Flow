@@ -50,7 +50,7 @@ class CastPromptTest {
         speech = true, cast = cast)
 
     @Test fun eachLineHasItsSpeakerAndListenerAndTheChunkTheirFactsAndTheTable() = runTest {
-        for (v2 in listOf(null, PromptsV2())) {
+        for (v2 in listOf(PromptsV2(), PromptsV2(3.5))) {
             val text = Scripted(listOf("c1", "c2", "c3"))
             SubtitleTranslator(text).translate(brief, v2)
             val p = Json.parseToJsonElement(text.prompts.single()).jsonObject
@@ -69,7 +69,7 @@ class CastPromptTest {
     }
 
     @Test fun withoutSpeakersInTheChunkThePromptIsTheOneOfBeforeAndTheSystemTextStays() = runTest {
-        for (v2 in listOf(null, PromptsV2())) {
+        for (v2 in listOf(PromptsV2(), PromptsV2(3.5))) {
             val plain = Scripted(listOf("c3")); val none = Scripted(listOf("c3"))
             val only3 = brief.copy(lines = listOf("c3" to "Rain."))
             SubtitleTranslator(plain).translate(only3.copy(cast = null), v2)

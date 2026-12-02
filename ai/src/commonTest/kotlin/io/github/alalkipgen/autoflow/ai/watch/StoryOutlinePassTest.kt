@@ -92,9 +92,9 @@ class StoryOutlinePassTest {
         val watched = plain.copy(seen = "ကောင်လေး", note = "အစ")
         val brief = io.github.alalkipgen.autoflow.ai.recap.RecapBrief("T", "", io.github.alalkipgen.autoflow.core.recap.RecapStyle.PLAIN, listOf(plain))
         val p1 = RecapPrompts.prompt(brief)
-        assertTrue("scene 1: 0:00:00-0:00:05 (5 s, about 20 syllables) — dialogue: Hi\n" in p1)
+        assertTrue("scene 1: 0:00:00-0:00:05 (5 s, at most 20 syllables) — dialogue: Hi\n" in p1)
         assertFalse("seen:" in p1)
         val p2 = RecapPrompts.prompt(brief.copy(scenes = listOf(watched)))
-        assertTrue("scene 1: 0:00:00-0:00:05 (5 s, about 20 syllables) — seen: ကောင်လေး — must tell: အစ — dialogue: Hi\n" in p2)
+        assertTrue("scene 1: 0:00:00-0:00:05 (5 s, at most 20 syllables) — seen: ကောင်လေး — must tell: အစ — dialogue: Hi\n" in p2)
     }
 }

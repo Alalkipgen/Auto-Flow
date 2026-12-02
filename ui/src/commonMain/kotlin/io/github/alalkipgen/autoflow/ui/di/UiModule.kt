@@ -40,13 +40,10 @@ import org.koin.dsl.module
  * `aiModule` too, which takes [AiHost] and `ModelConfig` from here. Optional: `ProjectBackup` (Settings → Backup, D-27)
  * and `AppInfo` (Settings → About).
  */
-/** P11-8a: the v2 rule pack while flag `prompts.v2` is on (Self-test → Preview features), with lint's syllable rate. */
-private fun org.koin.core.scope.Scope.promptsV2(): io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? {
-    val flags = io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
-        getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty())
-    return if (!flags.prompts.v2) null else io.github.alalkipgen.autoflow.ai.prompts.PromptsV2(
+/** The prompt set (the only one since C-6, D-201) with lint's syllable rate. */
+private fun org.koin.core.scope.Scope.promptsV2(): io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 =
+    io.github.alalkipgen.autoflow.ai.prompts.PromptsV2(
         io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")).maxSyllablesPerSecond)
-}
 
 /** The feature flags now: the shipped `config/features.json` with the owner's Preview features overrides. */
 private fun org.koin.core.scope.Scope.flags(): io.github.alalkipgen.autoflow.core.flags.FeatureFlags =

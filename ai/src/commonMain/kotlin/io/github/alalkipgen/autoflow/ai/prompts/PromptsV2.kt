@@ -1,9 +1,9 @@
 package io.github.alalkipgen.autoflow.ai.prompts
 
 /**
- * P11-8a: the v2 rule pack (next-level §7), behind flag `prompts.v2` (off: v1 stays the default until the owner's
- * blind reading, P11-8b). The texts are those of `docs/prompts/recap-script-v2.md`, `dub-translate-v2.md` and
- * `subtitle-translate-v2.md`, word for word (golden test). Passed as `null` a request keeps its v1 prompts byte-identical.
+ * The prompt set of Recap script, Dubbing and Subtitles translation: P11-8a's v2 rule pack (next-level §7), the only
+ * one since C-6 — G-PROMPT chose it and v1 with flag `prompts.v2` was deleted (Phase 15 F2h, D-201). The texts are those of
+ * `docs/prompts/recap-script-v2.md`, `dub-translate-v2.md` and `subtitle-translate-v2.md`, word for word (golden test).
  * [maxSyllablesPerSecond] = `lint.maxSyllablesPerSecond`, so the prompt asks what lint L6 checks. P11-8d (D-161) revised the Dubbing and
  * Subtitles rules after the first eval (dropped lines, a number written as a word, too long, same endings).
  */

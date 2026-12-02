@@ -51,8 +51,8 @@ class SubtitleTranslateJob(
     private val translator: SubtitleTranslator?,
     private val config: ToolsConfig = ToolsConfig(),
     private val clock: Clock = Clock.System,
-    /** P11-8a: the v2 rule pack while flag `prompts.v2` is on (chosen when a job starts); null = the v1 prompts. */
-    private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2? = { null },
+    /** The prompt set with lint's syllable rate (the only one since C-6, D-201). */
+    private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = { PromptsV2() },
     /** P12-4: flag `labs.speakerDub` — on = a Dubbing project's speakers and the pronoun table reach every chunk. */
     private val speakerDub: () -> Boolean = { false },
     /** P12-4: `config/pronouns.json` (the table and the listener gap). */
@@ -82,7 +82,7 @@ class SubtitleTranslateJob(
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "st-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         // P11-8a: a Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
-        val prompts = promptsV2()?.let { if (project.dubbing != null) PromptsV2.DUB else PromptsV2.SUBTITLES }
+        val prompts = if (project.dubbing != null) PromptsV2.DUB else PromptsV2.SUBTITLES
         // P11-11: a Dubbing project's characters reach every chunk as read-only story memory (D-157).
         val memory = project.dubbing?.let { StoryMemory.facts(project.characters, withNames = true) }?.takeUnless { it.isEmpty }
         // P12-4: who says each line to whom, with the pronoun table, taken now and kept with the job (§6.8).
@@ -115,7 +115,8 @@ class SubtitleTranslateJob(
             val brief = TranslateBrief(base.lang, request.style, request.names.map { it.from to it.my }, context, lines.map { it.id to it.text },
                 speech = request.prompts == PromptsV2.DUB, slotsMs = lines.associate { it.id to it.endMs - it.startMs },
                 memory = request.memory ?: StoryFacts(), cast = request.cast)
-            val v2 = request.prompts?.let { promptsV2() ?: PromptsV2() }
+            // C-6 (D-201): a job from before (v1, no prompts kept) resumes with the Subtitles rules, the nearest to v1.
+            val v2 = promptsV2()
             val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = withContext(ManualRun.of(request.manual)) { t.translate(brief, v2) }) {
                 is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },
                     unresolved = lines.map { it.id } - r.value.map { it.first }.toSet())

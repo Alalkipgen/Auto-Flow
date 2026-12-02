@@ -125,7 +125,7 @@ class SubtitleTranslateJobTest {
         return scope to DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { j }), pacer = { RpmPacer(1_000) })
     }
 
-    @Test fun promptsV2PicksTheSubtitlesOrDubbingRulesWhenTheJobStarts() = runTest {
+    @Test fun thePromptSetPicksTheSubtitlesOrDubbingRulesWhenTheJobStarts() = runTest {
         val v2Job = SubtitleTranslateJob(session, fs, SubtitleTranslator(text), config, promptsV2 = { PromptsV2() })
         val (scope, r) = runner(v2Job)
         v2Job.enqueue(r, dir, v2Job.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)

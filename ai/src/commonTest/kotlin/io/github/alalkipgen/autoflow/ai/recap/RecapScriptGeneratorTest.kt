@@ -43,8 +43,8 @@ class RecapScriptGeneratorTest {
     fun promptCarriesScenesSummaryDialogueAndStyle() {
         val p = RecapPrompts.prompt(brief)
         assertTrue("2 segment(s)" in p)
-        assertTrue("scene 1: 0:00:12-0:00:16 (4 s, about 16 syllables) — dialogue: Where are you?" in p, p)
-        assertTrue("scene 2: 0:01:00-0:01:10 (10 s, about 40 syllables)\n" in p, p)
+        assertTrue("scene 1: 0:00:12-0:00:16 (4 s, at most 16 syllables) — dialogue: Where are you?" in p, p)
+        assertTrue("scene 2: 0:01:00-0:01:10 (10 s, at most 40 syllables)\n" in p, p)
         assertTrue("A boy waits for his friend." in p)
         assertTrue("commentary" in p)
     }

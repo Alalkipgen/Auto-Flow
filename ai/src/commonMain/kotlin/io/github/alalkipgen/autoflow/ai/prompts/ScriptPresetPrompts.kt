@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.recap.ScriptTone
 
 /**
  * P11-8c (D-155): the ✨ Write script preset modules, in our own words (R12). One line per chosen part, added after the
- * Style and Register lines of every Recap script prompt (one request or each part), with v1 and v2 alike. They never
+ * Style and Register lines of every Recap script prompt (one request or each part), with the one prompt set (C-6). They never
  * change the length: each scene keeps its syllable budget and the target length stays the picker's (D-129).
  * Versioned in `docs/prompts/recap-presets.md` (golden test).
  */

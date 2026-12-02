@@ -38,9 +38,9 @@ data class TranslateBrief(
     val context: List<Pair<String, String?>> = emptyList(),
     /** id → original text. */
     val lines: List<Pair<String, String>>,
-    /** P11-8a: Dubbing (spoken over the picture) rather than on-screen subtitles; only the v2 prompts differ. */
+    /** P11-8a: Dubbing (spoken over the picture, `DUB_SYSTEM` and a syllable budget a line) rather than on-screen subtitles. */
     val speech: Boolean = false,
-    /** P11-8a: id → the line's time in ms; v2 Dubbing asks at most `lint.maxSyllablesPerSecond` × that many syllables. */
+    /** P11-8a: id → the line's time in ms; Dubbing asks at most `lint.maxSyllablesPerSecond` × that many syllables. */
     val slotsMs: Map<String, Long> = emptyMap(),
     /** P11-11: the project's story memory (Dubbing; D-157); empty = no `storyMemory`, the prompt of before. */
     val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
@@ -60,15 +60,15 @@ data class TranslateBrief(
  * returned as they are.
  */
 class SubtitleTranslator(private val text: TextProvider) {
-    /** [v2]: the P11-8a rule pack (flag `prompts.v2`); null = the v1 prompts, byte-identical. */
-    suspend fun translate(brief: TranslateBrief, v2: PromptsV2? = null): AiResult<List<Pair<String, String>>> {
+    /** [v2]: the prompt set (P11-8a's rule pack, the only one since C-6, D-201) with lint's syllable rate. */
+    suspend fun translate(brief: TranslateBrief, v2: PromptsV2 = PromptsV2()): AiResult<List<Pair<String, String>>> {
         val originals = brief.lines.toMap()
         // P11-6a: lint L2 joins the shared rules (§6.7) — a line with letters of another script is asked again.
         val rules = IdRules(maxLength = { id -> originals[id]?.let { maxLength(it) } }, checks = listOf { _, t -> LINT.otherScriptProblem(t) })
         val r = IdRepair().run(brief.lines.map { it.first }, rules, { timedAiStage(AiTimingStage.PARSE) { items(it) } }) { ids, problems ->
             val p = if (problems.isEmpty()) prompt(brief, v2)
             else prompt(brief.copy(lines = brief.lines.filter { it.first in ids }), v2) + "\n\n" + IdRepair.repairNote(ids, problems)
-            text.json(p, schema(ids.size), when { v2 == null -> system(brief.style); brief.speech -> PromptsV2.DUB_SYSTEM; else -> PromptsV2.SUBTITLES_SYSTEM } +
+            text.json(p, schema(ids.size), (if (brief.speech) PromptsV2.DUB_SYSTEM else PromptsV2.SUBTITLES_SYSTEM) +
                 (if (brief.memory.isEmpty) "" else MEMORY_RULE) + (if (brief.cast == null) "" else CAST_RULE))
         }
         return when (r) {
@@ -87,11 +87,6 @@ class SubtitleTranslator(private val text: TextProvider) {
         const val STYLE_SPOKEN = "spoken"
         const val STYLE_FORMAL = "formal"
 
-        fun system(style: String): String = "You translate film subtitles into natural Burmese (Myanmar Unicode) for on-screen reading. " +
-            (if (style == STYLE_FORMAL) "Use formal written Burmese (စာစကား). " else "Use everyday spoken Burmese (ပြောစကား) as people really talk. ") +
-            "Keep each line short like a subtitle and keep its meaning and tone. Use the given Burmese for the listed names. " +
-            "Keep numbers as they are. Return one Burmese line per given id, in the same order, with no notes or explanations."
-
         /** P11-11 (D-157): appended to the system text only while the request has a story memory. */
         const val MEMORY_RULE = " storyMemory is read-only context about the characters: storyMemory.confirmed are locked facts " +
             "(use those Burmese names exactly; keep gender, age and relations in how they speak and are spoken to); " +
@@ -107,7 +102,7 @@ class SubtitleTranslator(private val text: TextProvider) {
             "someone younger. A speaker of unknown gender gets no word for \"I\" or \"you\": use the name or the role instead. " +
             "A speaker → listener pair keeps one register in every line; pairs gives the register a pair already has."
 
-        fun prompt(brief: TranslateBrief, v2: PromptsV2? = null): String = buildJsonObject {
+        fun prompt(brief: TranslateBrief, v2: PromptsV2 = PromptsV2()): String = buildJsonObject {
             put("lang", brief.lang ?: "unknown")
             put("style", brief.style)
             putJsonArray("names") { brief.names.forEach { (from, my) -> addJsonObject { put("from", from); put("my", my) } } }
@@ -122,7 +117,7 @@ class SubtitleTranslator(private val text: TextProvider) {
                 brief.lines.forEach { (id, t) ->
                     addJsonObject {
                         put("id", id); put("text", t)
-                        if (v2 != null && brief.speech) brief.slotsMs[id]?.let { put("maxSyllables", v2.syllables(it)) }
+                        if (brief.speech) brief.slotsMs[id]?.let { put("maxSyllables", v2.syllables(it)) }
                         cast?.lines?.get(id)?.let { l -> put("speaker", l.speaker); l.listener?.let { put("listener", it) } }
                     }
                 }

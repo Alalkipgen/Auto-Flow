@@ -34,9 +34,9 @@ class StoryMemoryPromptTest {
         assertTrue(p.indexOf("ဘော့စ်") > suggested, "a suggested fact never sits with the locked ones")
     }
 
-    @Test fun theOneRequestAndEveryPartCarryTheMemoryWithV1AndV2() {
+    @Test fun theOneRequestAndEveryPartCarryTheMemoryAtAnyRate() {
         val with = brief.copy(memory = memory)
-        for (v2 in listOf(null, PromptsV2())) {
+        for (v2 in listOf(PromptsV2(), PromptsV2(3.5))) {
             assertMemory(RecapPrompts.prompt(with, v2))
             assertMemory(RecapPrompts.partPrompt(with, 0..0, emptyList(), v2 = v2))
             assertMemory(RecapPrompts.partPrompt(with, 1..2, listOf("က"), v2 = v2))
@@ -55,7 +55,7 @@ class StoryMemoryPromptTest {
 
     @Test fun aDubChunkSendsTheMemoryAsReadOnlyJsonAndSaysHowToUseIt() = runTest {
         val dub = TranslateBrief("en", SubtitleTranslator.STYLE_SPOKEN, lines = listOf("c1" to "Hello, boss."), speech = true, memory = memory)
-        for (v2 in listOf(null, PromptsV2())) {
+        for (v2 in listOf(PromptsV2(), PromptsV2(3.5))) {
             val text = Scripted()
             SubtitleTranslator(text).translate(dub, v2)
             val story = Json.parseToJsonElement(text.prompts.single()).jsonObject["storyMemory"]!!.jsonObject

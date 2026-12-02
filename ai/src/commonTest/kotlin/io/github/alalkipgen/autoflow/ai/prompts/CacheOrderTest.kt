@@ -21,7 +21,7 @@ class CacheOrderTest {
         List(6) { SceneBrief(it * 10_000L, it * 10_000L + 8_000, "line $it") }, names = listOf("ဂျွန် (JOHN)"), memory = memory)
 
     @Test fun everyRecapPartStartsWithTheSameTextThenItsOwnScenes() {
-        for (v2 in listOf(null, PromptsV2())) {
+        for (v2 in listOf(PromptsV2(), PromptsV2(3.5))) {
             val parts = listOf(0..1, 2..3, 4..5).map { RecapPrompts.partPrompt(recap, it, if (it.first == 0) emptyList() else listOf("ပြီးခဲ့"), v2 = v2) }
             val shared = parts.map { it.substringBefore("This part: ") }.distinct()
             assertEquals(1, shared.size, "the same prefix in every part")

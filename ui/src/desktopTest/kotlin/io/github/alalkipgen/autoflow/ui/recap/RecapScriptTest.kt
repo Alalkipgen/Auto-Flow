@@ -169,25 +169,21 @@ class RecapScriptTest {
     }
 
     @Test
-    fun promptsV2WritesWithTheRulePackMarksTheStoryAndNeverMixesDraftsWithV1() = runTest {
+    fun thePromptSetWritesWithTheRulePackMarksTheStoryAndNeverResumesAnotherRatesDraft() = runTest {
         openLong()
         val parts = Parts { call -> if (call == 2) AiResult.RateLimited(60_000L) else null }
-        var v2: PromptsV2? = PromptsV2()
+        var v2 = PromptsV2()
         val m = RecapModel(session, fs, null, picker, this, RecapScriptGenerator(parts), promptsV2 = { v2 })
         m.setSummary("A long day.")
         m.writeScript()!!.join()
         assertEquals(PromptsV2.RECAP_SYSTEM, parts.systems.first())
         assertTrue("(100 s, at most 400 syllables)" in parts.prompts.first(), parts.prompts.first())
-        // The flag goes off: v1 asks every scene again instead of resuming the v2 part.
-        v2 = null
+        // Lint's rate changes: every scene is asked again instead of resuming the draft written for the other rate.
+        v2 = PromptsV2(3.5)
         parts.fail = { null }
         m.writeScript()!!.join()
         assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7)), parts.asked.drop(2))
-        assertEquals(io.github.alalkipgen.autoflow.ai.recap.RecapPrompts.SYSTEM, parts.systems.last())
-        assertNull(assertNotNull(m.state.value.story).prompts)
-        v2 = PromptsV2()
-        m.writeScript()!!.join()
-        assertEquals(PromptsV2.VERSION, assertNotNull(m.state.value.story).prompts, "L9 checks a v2 story")
         assertEquals(PromptsV2.RECAP_SYSTEM, parts.systems.last())
+        assertEquals(PromptsV2.VERSION, assertNotNull(m.state.value.story).prompts, "L9 checks the story")
     }
 }
