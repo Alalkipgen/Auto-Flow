@@ -42,6 +42,7 @@ import io.github.alalkipgen.autoflow.ai.manual.ManualDesk
 import io.github.alalkipgen.autoflow.ai.manual.ManualImageProvider
 import io.github.alalkipgen.autoflow.ai.manual.ManualTextProvider
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
+import io.github.alalkipgen.autoflow.ai.retry.RetiredModels
 import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.model.Ratio
@@ -114,15 +115,18 @@ class ProviderRegistry(
 
     val usingFakes: Boolean get() = host.useFakeProviders()
 
+    /** M-3 (D-194): text models that answered "not found" this session go last in every text chain. */
+    val retired = RetiredModels()
+
     private val fakeText = FakeTextProvider(fakeDelayMs)
     private val fakeImage = FakeImageProvider(fakeDelayMs)
     private val fakeTts = FakeTtsProvider(fakeDelayMs)
     private val fakeTranscribe = FakeTranscribeProvider(fakeDelayMs)
     private val gemini by lazy {
-        GeminiTextProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage))
+        GeminiTextProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired))
     }
     private val geminiTranscribe by lazy {
-        GeminiTranscribeProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage))
+        GeminiTranscribeProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired))
     }
     private val geminiTts by lazy {
         // Pass all TtsCandidate entries; GeminiTtsProvider filters by language on each speak() call (D-35).
@@ -134,11 +138,11 @@ class ProviderRegistry(
     }
     private val chatboxWire by lazy { ChatCompletionsWire(http.value, config.chatbox.baseUrl, effort = { host.chatboxEffort() }) }
     private val chatboxText by lazy {
-        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(), wire = chatboxWire,
+        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(retired = retired), wire = chatboxWire,
             picked = { host.chatboxTextModel() })
     }
     private val chatboxTranscribe by lazy {
-        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(), wire = chatboxWire,
+        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(retired = retired), wire = chatboxWire,
             picked = { host.chatboxTranscribeModel() })
     }
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }
@@ -206,7 +210,7 @@ class ProviderRegistry(
     private val fakeWatch = FakeWatchProvider()
     private val fakeFiles = FakeFiles(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     private val geminiWatch by lazy {
-        GeminiWatchProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage), config.watch.mediaResolution,
+        GeminiWatchProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired), config.watch.mediaResolution,
             thinking = config.watch.thinkingByModel)
     }
     private val geminiFiles by lazy { GeminiFiles(http.value, { host.apiKey() }) }
@@ -226,7 +230,7 @@ class ProviderRegistry(
 
     private val fakeOcr = FakeOcrProvider()
     private val geminiOcr by lazy {
-        GeminiOcrProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage),
+        GeminiOcrProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired),
             thinking = { model -> io.github.alalkipgen.autoflow.ai.config.WatchThinking.parse(config.watch.thinking[model]) })
     }
 

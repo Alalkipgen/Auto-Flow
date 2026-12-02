@@ -8,6 +8,7 @@ import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.codec.Wav
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
+import io.github.alalkipgen.autoflow.ai.retry.RetiredModels
 import io.ktor.client.HttpClient
 import kotlin.io.encoding.Base64
 import kotlinx.serialization.json.JsonElement
@@ -49,15 +50,22 @@ class GeminiTtsProvider(
             "No TTS model in config/models.json supports language \"$lang\"",
         )
         return chain.run(listOf(model)) { model ->
-            val body = GeminiWire.speechRequest(model, text.trim(), voice.id, style).toString()
-            when (val a: Attempt<JsonElement> = GeminiWire.post(http, baseUrl, model, key, body, audio = true)) {
-                is Attempt.Success -> wav(a.value)?.let { Attempt.Success(it, a.promptTokens, a.outputTokens) }
-                    ?: Attempt.Transient("invalid_audio", "$model returned audio that cannot be read")
-                is Attempt.Transient -> a
-                is Attempt.Limited -> a
-                is Attempt.Unavailable -> a
-                is Attempt.Fatal -> a
-            }
+            speakOnce(model, key, text, voice, style)
+        }.let { r ->
+            // M-3 (D-194): a voice model that is gone is never swapped for another (the voice would change): the user picks.
+            if (r is AiResult.Failed && r.code == RetiredModels.MODEL_UNAVAILABLE) AiResult.Failed(r.code, "$model is no longer available. $PICK_VOICE") else r
+        }
+    }
+
+    private suspend fun speakOnce(model: String, key: String, text: String, voice: VoiceRef, style: String?): Attempt<ByteArray> {
+        val body = GeminiWire.speechRequest(model, text.trim(), voice.id, style).toString()
+        return when (val a: Attempt<JsonElement> = GeminiWire.post(http, baseUrl, model, key, body, audio = true)) {
+            is Attempt.Success -> wav(a.value)?.let { Attempt.Success(it, a.promptTokens, a.outputTokens) }
+                ?: Attempt.Transient("invalid_audio", "$model returned audio that cannot be read")
+            is Attempt.Transient -> a
+            is Attempt.Limited -> a
+            is Attempt.Unavailable -> a
+            is Attempt.Fatal -> a
         }
     }
 
@@ -65,6 +73,9 @@ class GeminiTtsProvider(
         /** The one model a [speak] call may use: a non-blank [lock], else the first candidate that speaks [lang]. */
         fun resolveModel(candidates: List<io.github.alalkipgen.autoflow.ai.config.TtsCandidate>, lang: String, lock: String?): String? =
             lock?.takeIf { it.isNotBlank() } ?: candidates.firstOrNull { it.speaksLanguage(lang) }?.id
+
+        /** M-3: what a voice model that is gone asks of the user (D-35: no automatic voice change). */
+        const val PICK_VOICE = "Pick another voice in Change voice… — the new voice will sound different."
 
         /** Gemini TTS raw PCM rate. */
         const val PCM_RATE = 24_000

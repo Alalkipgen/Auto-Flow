@@ -46,13 +46,15 @@ sealed interface Attempt<out T> {
 class ModelChain(
     private val policy: RetryPolicy = RetryPolicy(),
     private val usage: UsageCounter? = null,
+    /** M-3: shared by the chains of one registry; null = every call starts at the first candidate. */
+    private val retired: RetiredModels? = null,
 ) {
     suspend fun <T> run(candidates: List<String>, attempt: suspend (model: String) -> Attempt<T>): AiResult<T> {
         if (candidates.isEmpty()) return AiResult.Failed("no_model", "No candidate models configured")
         var attempts = 0
         var limited: Attempt.Limited? = null
         var last: Attempt<Nothing>? = null
-        for (model in candidates) {
+        for (model in retired?.order(candidates) ?: candidates) {
             var tries = 0
             while (tries < policy.maxTries) {
                 tries++
@@ -61,6 +63,7 @@ class ModelChain(
                 val mark = TimeSource.Monotonic.markNow()
                 val outcome = withTimeoutOrNull(policy.attemptTimeoutMs) { attempt(model) }
                     ?: Attempt.Unavailable("timeout", "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
+                if (outcome is Attempt.Success) retired?.answered(model)
                 when (outcome) {
                     is Attempt.Success -> return AiResult.Ok(
                         outcome.value,
@@ -69,6 +72,7 @@ class ModelChain(
                     )
                     is Attempt.Fatal -> return AiResult.Failed(outcome.code, outcome.msg)
                     is Attempt.Unavailable -> {
+                        if (outcome.code == RetiredModels.MODEL_UNAVAILABLE) retired?.retire(model)
                         last = outcome
                         break
                     }
