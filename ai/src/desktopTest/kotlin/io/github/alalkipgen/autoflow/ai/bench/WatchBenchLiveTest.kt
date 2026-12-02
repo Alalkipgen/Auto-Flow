@@ -2,7 +2,6 @@ package io.github.alalkipgen.autoflow.ai.bench
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
-import io.github.alalkipgen.autoflow.ai.config.WatchLevers
 import io.github.alalkipgen.autoflow.ai.files.FileUploader
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiFiles
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiWatchProvider
@@ -31,10 +30,10 @@ import kotlinx.serialization.json.Json
 /**
  * Watch bench (P13-0, next-level §9): a freely licensed film with dialogue (the workflow downloads Blender's *Tears of
  * Steel*, CC BY 3.0, and its English subtitles) → the Watch Mode proxy (D-171) → one resumable upload (D-172) → the beat
- * ledger window by window (D-173), as the ledger job runs it (P13-3a). P13-0b (D-180): two arms with the three levers on
- * (`watch.levers` thinking, repairByKind, edgeByFps) — Arm A at `watch.fps` (1), Arm B at `watch.slowFps` (0.5, the
- * app's slow proxy) — the same film, proxy settings apart from fps, model chain and prompt v1; windows in turn A1, B1,
- * A2, B2 …, each arm with its own upload, ledger and context. AUTOFLOW_BENCH_PART = a or b runs one arm only. Measures
+ * ledger window by window (D-173), as the ledger job runs it (P13-3a). Two arms (P13-0b, D-180; since C-7 with the app's
+ * own repairs — code fixes, at most one repair with the video — and `watch.thinking` always asked): Arm A at `watch.fps`
+ * (1), Arm B at `watch.slowFps` (0.5, the app's slow proxy) — the same film, proxy settings apart from fps, model chain and
+ * prompt v1; windows in turn A1, B1, A2, B2 …, each arm with its own upload, ledger and context; G-WATCH per arm. AUTOFLOW_BENCH_PART = a or b runs one arm only. Measures
  * the tokens against the estimate and the §9 gate, and compares each ledger with the subtitles alone. Real requests:
  * skipped unless `-PliveAi=true` and GEMINI_API_KEY; the film is AUTOFLOW_WATCH_FILM (AUTOFLOW_WATCH_SRT its subtitles,
  * AUTOFLOW_WATCH_SECONDS only the first part). No request is sent that could pass AUTOFLOW_BENCH_MAX_TOKENS (default
@@ -73,8 +72,7 @@ class WatchBenchLiveTest {
         val candidates = System.getenv("AUTOFLOW_BENCH_MODELS")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.ifEmpty { null } ?: config.text.candidates
         val part = System.getenv("AUTOFLOW_BENCH_PART")?.trim()?.lowercase().orEmpty()
         val sides = listOf(false, true).map { slow -> Side(if (slow) "B" else "A", WatchProxy.fps(tools, slow), slow) }.filter { part !in setOf("a", "b") || it.name.lowercase() == part }
-        val levers = WatchLevers(thinking = true, repairByKind = true, edgeByFps = true)
-        val watch = config.watch.copy(levers = levers)
+        val watch = config.watch
         val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
         val windows = BeatRules.windows(durationMs)
         val uploader = FileUploader(GeminiFiles(http, { key }), BenchIo.fs, watch)
@@ -95,7 +93,7 @@ class WatchBenchLiveTest {
                     ).value
                     s.uploadMs = System.currentTimeMillis() - t
                 }
-                val pass = BeatLedgerPass(GeminiWatchProvider(http, { key }, candidates, mediaResolution = watch.mediaResolution, thinking = watch.thinkingByModel), levers = levers)
+                val pass = BeatLedgerPass(GeminiWatchProvider(http, { key }, candidates, mediaResolution = watch.mediaResolution, thinking = watch.thinkingByModel))
                 val pacer = RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 4)
                 run@ for (w in windows) for (s in sides) {
                     val est = CostEstimate.watch(listOf(w), s.fps, watch.frameTokens, 0, config.cost).highTokens
@@ -127,7 +125,7 @@ class WatchBenchLiveTest {
             }
             http.close()
         }
-        notes += "Models tried in order: ${candidates.joinToString()}; thinking asked: ${candidates.joinToString { "$it ${watch.thinkingByModel?.invoke(it)?.label}" }}; " +
+        notes += "Models tried in order: ${candidates.joinToString()}; thinking asked: ${candidates.joinToString { "$it ${watch.thinkingByModel(it).label}" }}; " +
             "windows of ${BeatRules.WINDOW_MS / 1000} s with ${BeatRules.OVERLAP_MS / 1000} s overlap, in turn ${sides.joinToString(", ") { "${it.name}1" }} …"
         notes += "Prices: ${prices.source} as of ${prices.asOf} (paid tier; the free tier is free of charge)."
         notes += "Tokens counted against the cap: $spent of $cap."
@@ -151,7 +149,7 @@ class WatchBenchLiveTest {
             notes += "Blind reading: blind.md (ledgers X and Y in a random order); the key is in blind-key.txt — open it after reading."
         }
         val run = WatchBench.Run(LocalDate.now().toString(), "${film.name} (Tears of Steel, Blender Foundation, CC BY 3.0)", durationMs, arms, notes,
-            card = "P13-0b", levers = "thinking, repairs by kind, edge by fps — all on", baseline = baseline)
+            card = "C-7", setup = "Repairs as the app makes them (C-7): fixed in code, one repair with the video at most per part; thinking `watch.thinking`", baseline = baseline)
         val md = WatchBench.markdown(run)
         File(out, "watch-bench.md").writeText(md)
         println(md)

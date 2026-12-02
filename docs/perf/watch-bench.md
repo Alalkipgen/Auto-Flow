@@ -243,3 +243,39 @@ quality criteria against A, so "B passes cost and quality" does not apply). Ther
   follow-up, only with the owner's yes: one run of Arm A alone with `thinking` off and the other two switches on
   (≈ 105 k tokens; the live test turns all three on today, so it needs a small bench change first).
 - The owner's blind read of `blind.md` stays optional.
+
+---
+
+## C-7 criteria — G-WATCH (set before the run, Phase 15 F2i)
+
+Committed before the C-7 live run and not edited afterwards. Spec: [`docs/specs/v1-final-plan.md`](../specs/v1-final-plan.md)
+C-7 and §7 G-WATCH ("the D-173 coverage criteria pass at the chosen fps; ≤ 60 000 tokens per 10 min; the cost card
+shows real numbers").
+
+**What changed since P13-0b** (the only differences from its run): repairs as C-7 makes them — what code can fix
+without changing what a beat says is fixed with no request (`BeatRules.fix`: swapped times, a beat past the part cut to
+it or, with under a second inside, left to the part that shows that time, a too short beat widened to 1 s, a too long
+one cut into parts of at most 20 s, an importance outside 1–5); only an empty visual, a DIALOGUE beat without words or
+an answer that is not the asked JSON is asked again with the video, **at most once per part** (P13-0b: twice). The
+text-only repair and the wider edge at 0.5 fps are deleted (P13-0b: 0 text repairs, 0 beats by the wider edge);
+thinking `watch.thinking` (minimal) is asked on every watch request, as in both P13-0b arms.
+
+**Run.** Live AI `suite = watch-bench`, `key = second`, cap 250 000 tokens: the same film (Tears of Steel, 12:14), prompt
+v1, LOW, `text.candidates`; Arm A = 1 fps, Arm B = 0.5 fps, windows in turn A1, B1 …
+
+**G-WATCH, per arm** (the bench prints it, `WatchBench.gWatch`):
+
+1. Cost: every token (first requests, repairs, output, thinking) ≤ 60 000 per 10 min.
+2. Coverage — P13-0b's bars against the P13-0 ledger: cue coverage ≥ 70 %, word coverage ≥ 83 %, VISUAL beats ≥ 28,
+   gaps ≤ 1 per 10 min.
+
+**Decision.**
+
+- Arm B passes both → G-WATCH passes at 0.5 fps: `watch.fps` 0.5 becomes Watch's default (the cost card's first
+  choice), 1 fps is offered with its measured cost. Only Arm A passes → 1 fps stays the default. Both → 0.5 fps.
+- No arm passes both → G-WATCH fails. Watch stays the visible opt-in (Q-61) at 1 fps with 0.5 fps offered. The C-7
+  repairs ship only as the part that passed (R-1): Arm A's tokens per 10 min below P13-0b Arm A's 84 872 **and** its
+  coverage not below P13-0b Arm A's (cue 59.2 %, word 81 %, VISUAL 32, gaps 0.8 per 10 min); otherwise the repair change
+  is reverted. One fix round only if the run shows a cause in the repairs themselves (e.g. one problem kind leaving
+  beats out); no new lever.
+- Either way the measured tokens per 10 min of each arm are what the Watch cost card shows (F5 U-3), recorded in D-202.

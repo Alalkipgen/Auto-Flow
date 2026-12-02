@@ -2,7 +2,6 @@ package io.github.alalkipgen.autoflow.ai.gemini
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
-import io.github.alalkipgen.autoflow.ai.config.WatchLevers
 import io.github.alalkipgen.autoflow.ai.config.WatchModels
 import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.files.FileState
@@ -60,7 +59,7 @@ class GeminiWatchThinkingTest {
         return GeminiWatchProvider(http, { "k" }, candidates, ModelChain(), WatchModels.LOW, thinking = thinking)
     }
 
-    private fun on(vararg settings: Pair<String, String>) = WatchModels(levers = WatchLevers(thinking = true), thinking = mapOf(*settings)).thinkingByModel
+    private fun on(vararg settings: Pair<String, String>) = WatchModels(thinking = mapOf(*settings)).thinkingByModel
 
     private fun config(body: String) = Json.parseToJsonElement(body).jsonObject.getValue("generationConfig").jsonObject
 
@@ -69,8 +68,9 @@ class GeminiWatchThinkingTest {
     }).toString()
 
     @Test
-    fun switchedOffTheWatchRequestIsExactlyAsBefore() = runTest {
-        assertNull(WatchModels(thinking = mapOf("m1" to "minimal")).thinkingByModel, "settings without the switch send nothing")
+    fun withNoThinkingTheWatchRequestIsThePlainBody() = runTest {
+        // C-7: `watch.thinking` is always sent; a model without a setting (or a provider built without it) gets the plain body.
+        assertEquals(WatchThinking.Default, WatchModels().thinkingByModel("m1"))
         val r = assertIs<AiResult.Ok<*>>(provider(listOf("m1"), null, listOf("{}")).watch(ref, "Beats?", schema, null))
         assertEquals(before, sent.single().second)
         assertTrue("thinkingConfig" !in config(sent.single().second))
@@ -80,7 +80,7 @@ class GeminiWatchThinkingTest {
     }
 
     @Test
-    fun switchedOnEachModelIsAskedForItsOwnSettingAndTheAnswerRecordsIt() = runTest {
+    fun eachModelIsAskedForItsOwnSettingAndTheAnswerRecordsIt() = runTest {
         val r = assertIs<AiResult.Ok<*>>(provider(listOf("m1"), on("m1" to "minimal"), listOf("{}")).watch(ref, "Beats?", schema, null))
         val body = sent.single().second
         assertEquals("""{"thinkingLevel":"minimal"}""", config(body).getValue("thinkingConfig").toString())
@@ -107,7 +107,8 @@ class GeminiWatchThinkingTest {
     fun aWindowRecordsEachRequestWithItsThinkingAndTokens() = runTest {
         fun beat(n: Int, start: Double, end: Double) =
             """{"n":$n,"start":$start,"end":$end,"type":"VISUAL","visualMy":"လူတစ်ယောက် လမ်းလျှောက်သည်","dialogue":"","castIds":[],"importance":3}"""
-        val answers = listOf("""{"beats":[${beat(1, 101.0, 108.0)},${beat(2, 150.0, 160.0)}]}""", """{"beats":[${beat(2, 148.0, 154.0)}]}""")
+        // C-7: an empty visual needs the picture again (a beat past the part's end is now cut to it in code).
+        val answers = listOf("""{"beats":[${beat(1, 101.0, 108.0)},${beat(2, 148.0, 154.0).replace("လူတစ်ယောက် လမ်းလျှောက်သည်", "")}]}""", """{"beats":[${beat(2, 148.0, 154.0)}]}""")
         val video = RemoteFile("files/v1", "https://x/files/v1", "video/mp4", 9_000_000, FileState.ACTIVE)
         val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(
             BeatLedgerPass(provider(listOf("m1"), on("m1" to "low"), answers)).run(video, BeatWindow(2, 100_000, 155_000), 1.0),
@@ -118,16 +119,6 @@ class GeminiWatchThinkingTest {
         assertEquals(listOf(120, 120), r.calls.map { it.usage?.thoughtTokens })
         assertEquals(240, r.usage?.thoughtTokens)
         assertTrue(sent.all { "\"thinkingLevel\":\"low\"" in it.second })
-    }
-
-    @Test
-    fun aRepairWithoutTheVideoIsTextOnlyWithTheModelsThinking() = runTest {
-        // P13-0b T2: no fileData and no media resolution; the same models and thinking setting as a watch request.
-        val r = assertIs<AiResult.Ok<*>>(provider(listOf("m1"), on("m1" to "minimal"), listOf("{}")).ask("Fix beat 2.", schema, null))
-        val body = sent.single().second
-        assertEquals(GeminiWire.request(listOf(WirePart.Text("Fix beat 2.")), schema, null, null).toString(), withoutThinking(body))
-        assertEquals("""{"thinkingLevel":"minimal"}""", config(body).getValue("thinkingConfig").toString())
-        assertEquals("minimal", r.usage?.thinking)
     }
 
     @Test

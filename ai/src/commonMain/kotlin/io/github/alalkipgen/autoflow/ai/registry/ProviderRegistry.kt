@@ -225,14 +225,12 @@ class ProviderRegistry(
 
         override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
             now().watch(video, prompt, schema, system)
-
-        override suspend fun ask(prompt: String, schema: JsonSchema, system: String?) = now().ask(prompt, schema, system)
     }
 
     private val fakeOcr = FakeOcrProvider()
     private val geminiOcr by lazy {
         GeminiOcrProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired),
-            thinking = { model -> io.github.alalkipgen.autoflow.ai.config.WatchThinking.parse(config.watch.thinking[model]) })
+            thinking = config.watch.thinkingByModel)
     }
 
     /**

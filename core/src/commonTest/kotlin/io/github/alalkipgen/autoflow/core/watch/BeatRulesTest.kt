@@ -55,19 +55,24 @@ class BeatRulesTest {
     }
 
     @Test
-    fun theEdgeFollowsTheFrameIntervalOnlyWhereItIsWiderThanOneSecond() {
-        // P13-0b T3: with watch.levers.edgeByFps on the pass asks edgeMs(fps); at 1 fps it is the same 1 s.
-        assertEquals(BeatRules.EDGE_MS, BeatRules.edgeMs(1.0))
-        assertEquals(BeatRules.EDGE_MS, BeatRules.edgeMs(2.0))
-        assertEquals(2_000L, BeatRules.edgeMs(0.5))
-        assertEquals(3_334L, BeatRules.edgeMs(0.3))
-        assertEquals(BeatRules.EDGE_MS, BeatRules.edgeMs(0.0))
+    fun codeFixesKeepWhatABeatSaysAndDropOnlyWhatAnotherPartShows() {
+        // C-7 (F2i): fixes with no request; what is left needs the picture or sound again.
         val w = BeatWindow(1, 50_000, 105_000)
-        assertNull(BeatRules.problem(beat(48_000, 55_000), w, BeatRules.edgeMs(0.5)))
-        assertNull(BeatRules.problem(beat(100_000, 107_000), w, BeatRules.edgeMs(0.5)))
-        assertTrue(BeatRules.problem(beat(48_000, 55_000), w)!!.startsWith("it is outside this part"))
-        assertTrue(BeatRules.problem(beat(47_500, 55_000), w, BeatRules.edgeMs(0.5))!!.startsWith("it is outside this part"))
-        assertEquals(BeatRules.problem(beat(48_000, 55_000), w), BeatRules.problem(beat(48_000, 55_000), w, BeatRules.edgeMs(1.0)))
-        assertEquals("it is shorter than 1 second", BeatRules.problem(beat(60_000, 60_500), w, BeatRules.edgeMs(0.5)), "MIN_MS is kept")
+        assertEquals(BeatRules.Fixed(listOf(beat(60_000, 66_000)), emptyList()), BeatRules.fix(beat(60_000, 66_000), w), "a valid beat is kept as it is")
+        assertEquals(listOf(60_000L to 66_000L), BeatRules.fix(beat(66_000, 60_000), w).beats.map { it.startMs to it.endMs })
+        assertEquals(listOf(BeatRules.SWAPPED), BeatRules.fix(beat(66_000, 60_000), w).notes)
+        assertEquals(listOf(50_000L to 58_000L), BeatRules.fix(beat(44_000, 58_000), w).beats.map { it.startMs to it.endMs }, "cut to the part")
+        assertEquals(listOf(49_500L to 55_000L), BeatRules.fix(beat(49_500, 55_000), w).beats.map { it.startMs to it.endMs }, "within the 1 s edge: as it is")
+        assertEquals(BeatRules.Fixed(emptyList(), listOf(BeatRules.OUTSIDE)), BeatRules.fix(beat(104_500, 112_000), w), "half a second inside")
+        assertEquals(BeatRules.Fixed(emptyList(), listOf(BeatRules.OUTSIDE)), BeatRules.fix(beat(120_000, 130_000), w))
+        assertEquals(listOf(59_750L to 60_750L), BeatRules.fix(beat(60_000, 60_500), w).beats.map { it.startMs to it.endMs }, "widened around its middle")
+        assertEquals(listOf(50_000L to 51_000L), BeatRules.fix(beat(50_000, 50_000), w).beats.map { it.startMs to it.endMs }, "kept inside the part")
+        assertEquals(listOf(104_000L to 105_000L), BeatRules.fix(beat(104_800, 105_000), w).beats.map { it.startMs to it.endMs })
+        val long = BeatRules.fix(beat(51_000, 101_000, BeatType.MIXED, dialogue = "x"), w)
+        assertEquals(listOf(51_000L to 67_666L, 67_666L to 84_332L, 84_332L to 101_000L), long.beats.map { it.startMs to it.endMs })
+        assertEquals(listOf("longer than 20 seconds, cut into 3 parts"), long.notes)
+        assertTrue(long.beats.all { BeatRules.problem(it, w) == null && it.dialogue == "x" })
+        assertEquals(listOf(5, 1), listOf(9, -2).map { BeatRules.fix(beat(60_000, 66_000).copy(importance = it), w).beats.single().importance })
+        assertEquals("visualMy is empty", BeatRules.fix(beat(60_000, 66_000).copy(visualMy = ""), w).beats.single().let { BeatRules.problem(it, w) }, "needs the picture")
     }
 }
