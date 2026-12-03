@@ -35,14 +35,16 @@ kotlin {
         }
         // D-19: DPAPI (CryptProtectData) for the API key. Desktop only; Android uses its Keystore in phase 3.
         named("desktopMain").dependencies {
-            implementation(libs.jna)
             implementation(libs.jna.platform)
         }
         // D-206: on-device speech (sherpa-onnx's Java API, the same classes on Android and desktop). Desktop gets the
         // engine for the OS it is built on (the Windows installer is built on Windows); Android takes the arm64-v8a
         // libraries from the AAR in :app-android.
+        // D-207: JNA for ONNX Runtime's C API on sherpa-onnx's own runtime (SharedOrt) — the same classes on Android
+        // (its arm64-v8a libjnidispatch.so comes from the JNA AAR in :app-android) and desktop.
         named("jvmSharedMain").dependencies {
             implementation(libs.sherpa.onnx.jvm)
+            implementation(libs.jna)
         }
         named("desktopMain").dependencies {
             runtimeOnly(if (System.getProperty("os.name").startsWith("Windows")) libs.sherpa.onnx.native.win.x64 else libs.sherpa.onnx.native.linux.x64)

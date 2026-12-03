@@ -344,6 +344,18 @@ jobs:
           # The artifact zip digest is not the APK's hash: publish the APK's own SHA-256 (artifact downloads need a login).
           mkdir -p apk-dist && cp "$APK" apk-dist/ && (cd apk-dist && sha256sum "$APK" > "$APK.sha256")
           echo "::notice title=Debug APK SHA-256::$(cat "apk-dist/$APK.sha256") (source $GITHUB_SHA)"
+      - name: "One ONNX Runtime in the APK (F4a, D-207; a static check: the arm64 code cannot run on this runner)"
+        run: |
+          L="$RUNNER_TEMP/apk-files.txt"; unzip -l "$APK" > "$L"
+          n=$(grep -cE 'lib/arm64-v8a/libonnxruntime\.so$' "$L" || true)
+          [ "$n" -eq 1 ] || { echo "::error title=D-207::$n libonnxruntime.so in the APK (1 expected: sherpa-onnx's)"; exit 1; }
+          if grep -qE 'onnxruntime4j|onnxruntime_providers' "$L"; then echo "::error title=D-207::a second ONNX Runtime binding is in the APK"; exit 1; fi
+          grep -qE 'lib/arm64-v8a/libjnidispatch\.so$' "$L" || { echo "::error title=D-207::JNA's libjnidispatch.so is missing"; exit 1; }
+          if grep -qE 'com/sun/jna/.*jnidispatch' "$L"; then echo "::error title=D-207::the JNA jar's desktop libraries are in the APK"; exit 1; fi
+          unzip -p "$APK" lib/arm64-v8a/libonnxruntime.so > "$RUNNER_TEMP/libonnxruntime.so"
+          readelf --dyn-syms -W "$RUNNER_TEMP/libonnxruntime.so" > "$RUNNER_TEMP/ort-syms.txt"
+          grep -qE ' OrtGetApiBase(@|$)' "$RUNNER_TEMP/ort-syms.txt" || { echo "::error title=D-207::libonnxruntime.so does not export OrtGetApiBase"; exit 1; }
+          echo "::notice title=D-207::one libonnxruntime.so (exports OrtGetApiBase) and libjnidispatch.so in the APK"
       - name: Show the build error as an annotation
         if: failure()
         run: |

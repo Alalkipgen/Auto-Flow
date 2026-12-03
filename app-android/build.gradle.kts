@@ -29,10 +29,18 @@ val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
 // D-206: the on-device engine's arm64-v8a libraries (JNI + ONNX Runtime) from the sherpa-onnx AAR. Its Java classes
 // come once, from the JVM jar in :platform (the same API), so only the two .so files are taken; the C API and the other
 // ABIs stay out of the APK.
+// D-207: JNA's arm64-v8a libjnidispatch.so from its AAR the same way (the classes come from the JNA jar in :platform;
+// the jar's desktop libraries are left out of the APK below), for ONNX Runtime's C API on that one libonnxruntime.so.
 val sherpaAar: Configuration by configurations.creating { isTransitive = false }
+val jnaAar: Configuration by configurations.creating { isTransitive = false }
 val sherpaJniLibs = tasks.register<Sync>("sherpaJniLibs") {
     from({ zipTree(sherpaAar.singleFile) }) {
         include("jni/arm64-v8a/libsherpa-onnx-jni.so", "jni/arm64-v8a/libonnxruntime.so")
+        eachFile { path = path.removePrefix("jni/") }
+        includeEmptyDirs = false
+    }
+    from({ zipTree(jnaAar.singleFile) }) {
+        include("jni/arm64-v8a/libjnidispatch.so")
         eachFile { path = path.removePrefix("jni/") }
         includeEmptyDirs = false
     }
@@ -57,7 +65,11 @@ android {
     }
 
     // D-23: extract native libs to nativeLibraryDir, the only place Android 10+ lets the app exec libffmpeg.so.
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+        // D-207: the JNA jar's libraries for other systems (≈ 5 MB); Android loads libjnidispatch.so from jniLibs.
+        resources { excludes += listOf("com/sun/jna/*/libjnidispatch.*", "com/sun/jna/*/jnidispatch.dll") }
+    }
 
     // CI-generated assets: ffmpeg BUILDINFO + licenses (D-23), self-test fixtures (S6). Absent in local builds.
     // A plain File: AGP rejects Provider instances in the SourceSet API.
@@ -115,6 +127,7 @@ dependencies {
     // D-26: renders run one at a time in a WorkManager foreground worker.
     implementation(libs.androidx.work.runtime)
     sherpaAar("com.k2fsa.sherpa.onnx:sherpa-onnx:${libs.versions.sherpa.onnx.get()}@aar")
+    jnaAar("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
