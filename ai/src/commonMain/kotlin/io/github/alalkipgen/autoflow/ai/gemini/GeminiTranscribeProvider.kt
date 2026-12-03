@@ -71,7 +71,8 @@ class GeminiTranscribeProvider(
     /**
      * 5B-1 / D-44 scene mode: the joined scene audio inline, the prompt listing "scene i: start–end s" in this audio's
      * time, the answer `{scenes:[{scene, lines:[{start, end, text}]}]}`. A missing or repeated scene, or a line outside
-     * its scene (more than [SCENE_TOLERANCE_MS]), is asked once more, then fails ("invalid_scenes", not a busy model).
+     * its scene (more than [SCENE_TOLERANCE_MS]) for over [MAX_OUTSIDE_SHARE] of the lines, is asked once more, then fails
+     * ("invalid_scenes", not a busy model); fewer such lines are dropped (D-226).
      */
     override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> {
         val key = apiKey()?.trim().orEmpty()
@@ -174,10 +175,22 @@ class GeminiTranscribeProvider(
         /** One decimal, rounded: 42_480 → "42.5". */
         private fun secs(ms: Long): String { val d = (ms + 50) / 100; return "${d / 10}.${d % 10}" }
 
-        /** Each scene's lines (audio time, kept inside the scene), or null when the answer is not usable. */
+        /**
+         * G-COST (D-226): at most this share of an answer's lines may lie wholly outside their scene; they are dropped.
+         * More means the answer used another time base (each scene from 0, minutes) and is asked again.
+         */
+        const val MAX_OUTSIDE_SHARE = 0.25
+
+        /**
+         * Each scene's lines (audio time, kept inside the scene), or null when the answer is not usable. A line that
+         * overlaps its scene (within [SCENE_TOLERANCE_MS]) is clipped to it; a line wholly outside is dropped, up to
+         * [MAX_OUTSIDE_SHARE] of the answer's lines (the cost bench's 10-minute chunk failed on a few such lines).
+         */
         internal fun sceneLines(value: JsonElement, scenes: List<SceneSpan>): List<List<TranscriptSegment>>? {
             val items = ((value as? JsonObject)?.get("scenes") as? JsonArray) ?: return null
             val byScene = mutableMapOf<Int, List<TranscriptSegment>>()
+            var spoken = 0
+            var outside = 0
             for (item in items) {
                 val o = item as? JsonObject ?: return null
                 val n = o.num("scene")?.toInt() ?: return null
@@ -189,11 +202,18 @@ class GeminiTranscribeProvider(
                     val text = (l["text"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
                     val start = ((l.num("start") ?: return null) * 1000).roundToLong()
                     val end = maxOf(start, ((l.num("end") ?: return null) * 1000).roundToLong())
-                    if (start < span.startMs - SCENE_TOLERANCE_MS || end > span.endMs + SCENE_TOLERANCE_MS) return null
-                    if (text.isEmpty()) null else TranscriptSegment(start.coerceIn(span.startMs, span.endMs), end.coerceIn(span.startMs, span.endMs), text)
+                    if (text.isEmpty()) return@mapNotNull null
+                    spoken++
+                    if (end < span.startMs - SCENE_TOLERANCE_MS || start > span.endMs + SCENE_TOLERANCE_MS) {
+                        outside++
+                        return@mapNotNull null
+                    }
+                    val from = start.coerceIn(span.startMs, span.endMs)
+                    TranscriptSegment(from, end.coerceIn(from, span.endMs), text)
                 }.sortedBy { it.startMs }
             }
             if (byScene.size != scenes.size) return null
+            if (outside > spoken * MAX_OUTSIDE_SHARE) return null
             return scenes.indices.map { byScene.getValue(it + 1) }
         }
 

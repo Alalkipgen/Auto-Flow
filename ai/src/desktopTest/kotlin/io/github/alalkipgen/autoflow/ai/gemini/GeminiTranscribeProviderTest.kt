@@ -176,6 +176,29 @@ class GeminiTranscribeProviderTest {
     }
 
     @Test
+    fun aFewLinesWhollyOutsideTheirSceneAreDroppedAndAnOverhangingLineIsClipped() = runTest {
+        // D-226: 1 of 5 lines past its scene (the cost bench's 10-minute chunk) is dropped; the answer is kept.
+        val few = answer(
+            """{"scenes":[{"scene":1,"lines":[{"start":1,"end":2,"text":"a"},{"start":40,"end":44.5,"text":"b"},""" +
+                """{"start":3,"end":4,"text":"c"}]},{"scene":2,"lines":[{"start":50,"end":51,"text":"d"},{"start":95,"end":96,"text":"late"}]}]}""",
+        )
+        val r = provider(few).transcribeScenes(byteArrayOf(1), "audio/mp4", spans)
+        assertEquals(
+            listOf(
+                listOf(TranscriptSegment(1_000, 2_000, "a"), TranscriptSegment(3_000, 4_000, "c"), TranscriptSegment(40_000, 42_480, "b")),
+                listOf(TranscriptSegment(50_000, 51_000, "d")),
+            ),
+            assertIs<AiResult.Ok<List<List<TranscriptSegment>>>>(r).value,
+        )
+        assertEquals(1, requests.size)
+        // Another time base (scene 2 from 0): most lines lie outside, so the answer is not usable.
+        val shifted = Json.parseToJsonElement(
+            """{"scenes":[{"scene":1,"lines":[]},{"scene":2,"lines":[{"start":1,"end":2,"text":"x"},{"start":3,"end":4,"text":"y"}]}]}""",
+        )
+        assertEquals(null, GeminiTranscribeProvider.sceneLines(shifted, spans))
+    }
+
+    @Test
     fun scenesModeChecksKeyScenesAndSizeBeforeSending() = runTest {
         assertEquals("no_api_key", assertIs<AiResult.Failed>(provider(answer("{}"), key = "").transcribeScenes(byteArrayOf(1), "audio/mp4", spans)).code)
         assertEquals("no_scenes", assertIs<AiResult.Failed>(provider(answer("{}")).transcribeScenes(byteArrayOf(1), "audio/mp4", emptyList())).code)

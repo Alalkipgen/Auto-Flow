@@ -7,12 +7,15 @@ import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import io.github.alalkipgen.autoflow.ai.edge.EdgeTtsProvider
 import io.github.alalkipgen.autoflow.ai.edge.KtorEdgeSocket
+import io.github.alalkipgen.autoflow.ai.gemini.GeminiJsonWire
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTextProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
 import io.github.alalkipgen.autoflow.ai.readback.ReadBackReader
 import io.github.alalkipgen.autoflow.ai.recap.RecapBrief
 import io.github.alalkipgen.autoflow.ai.recap.RecapScriptGenerator
 import io.github.alalkipgen.autoflow.ai.recap.SceneBrief
+import io.github.alalkipgen.autoflow.ai.retry.Attempt
+import io.github.alalkipgen.autoflow.ai.retry.JsonWire
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
 import io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator
 import io.github.alalkipgen.autoflow.ai.subtitles.TranslateBrief
@@ -42,6 +45,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonElement
 
 /**
  * F2 cost bench (`docs/perf/cost-bench.md`): the first 10 minutes of *Tears of Steel* (CC BY 3.0, English) through
@@ -49,7 +53,8 @@ import kotlinx.coroutines.runBlocking
  * is counted by [CostMeter]. Real requests: skipped unless `-PliveAi=true` and GEMINI_API_KEY; the film is
  * AUTOFLOW_WATCH_FILM (the live workflow downloads it), AUTOFLOW_COST_SECONDS the part (600). Text requests go on
  * through Chatbox AI (CHATBOX_API_KEY) once every Gemini model is at its usage limit (owner, 2026-12-02). No request
- * that could pass AUTOFLOW_BENCH_MAX_TOKENS (250 000, spec cap 300 000) is sent. Output: `ai/build/cost-bench/`.
+ * that could pass AUTOFLOW_BENCH_MAX_TOKENS (250 000, spec cap 300 000) is sent. Output: `ai/build/cost-bench/`, with
+ * each transcribe / read-back answer as it came in `raw/` (G-COST: why an answer was not usable).
  */
 class CostBenchLiveTest {
     @Test
@@ -82,7 +87,7 @@ class CostBenchLiveTest {
                 val gemini = GeminiTextProvider(http, { key }, config.text.candidates, ModelChain(), thinking = config.text.thinkingByModel)
                 fallback = UsageLimitFallback(gemini, UsageLimitFallback.chatbox(http, config, System.getenv("CHATBOX_API_KEY"), config.text.candidates.first(), "minimal"))
                 val text = MeteredText(fallback!!, meter)
-                val hear = MeteredTranscribe(GeminiTranscribeProvider(http, { key }, config.text.candidates), meter)
+                val hear = MeteredTranscribe(GeminiTranscribeProvider(http, { key }, config.text.candidates, wire = RawAnswers(GeminiJsonWire(http), File(out, "raw"))), meter)
 
                 // Subtitles and Dubbing share the whole-video transcript (VideoTranscriber: chunks of transcribe.chunkMaxMs).
                 val lines = meter.timed(CostBench.TRANSCRIBE) {
@@ -191,5 +196,15 @@ class CostBenchLiveTest {
         val p = ProcessBuilder(listOf(BenchIo.ffmpeg) + args).redirectErrorStream(true).start()
         val text = p.inputStream.bufferedReader().readText()
         check(p.waitFor() == 0) { "ffmpeg failed: ${text.takeLast(1500)}" }
+    }
+
+    /** Every answer of [inner] as it came, in [dir] (`n-model.json`); a failed attempt as its kind and message. */
+    private class RawAnswers(private val inner: JsonWire, private val dir: File) : JsonWire by inner {
+        private var n = 0
+
+        override suspend fun post(model: String, key: String, body: String): Attempt<JsonElement> = inner.post(model, key, body).also { a ->
+            dir.mkdirs()
+            File(dir, "${++n}-$model.json").writeText(if (a is Attempt.Success) a.value.toString() else a.toString())
+        }
     }
 }
