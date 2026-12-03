@@ -1077,3 +1077,15 @@ Home, each flow, the on-device steps, Diagnostics, release files, sign-off), cop
 AppImage / Flatpak (spec names `.deb`; another format is another check to keep); building the `.deb` inside the
 `desktop-smoke` job (a failed package would hide the app smoke); releasing from every main push (the owner's go is
 the spec's last step).
+
+D-228 v1.0.0 release notes and one third-party list inside both apps (2026-12-04, Phase 15 F7b): spec §10 asks for
+"release notes + third-party licenses". The notes are `.github/release-notes.md` (the release job's `--notes-file`):
+the three packages and how to install them, what is new since v0.4, the known limits as measured (on-device speech and
+OCR for Chinese only, D-208; Dubbing up to 10 min, D-226; the EXE unsigned; Edge unofficial; phone figures from the QA
+session) and the licences. The list is `docs/THIRD-PARTY.md`: the libraries the apps ship (from `gradle/libs.versions.toml`) with version and licence, the bundled ffmpeg 9.0.2 and the libraries built into it, the on-device models (with their own
+model terms, D-205), the fonts and the services the app calls. It ships **inside** both apps as
+`licenses/THIRD-PARTY.md` — desktop through `processResources`, Android through a `thirdPartyNotice` Copy task before
+`preBuild` into the assets — beside the GPL texts already there, so a user without the repository can read it; the
+desktop test (`ThirdPartyNoticeTest`) fails when the packaged copy is missing, an on-device model or its licence is not on it, or a library whose licence decides the packages (sherpa-onnx, VLCJ, JNA, Kotlin, Compose, Ktor, Koin, Media3) is listed at another version than the one pinned. Pyidaungsu's distribution terms are not written anywhere in the repository, so the list marks them
+"owner to confirm before the go" instead of guessing. Rejected: a generated licence report plugin (a new dependency
+for a list of about thirty entries); an About screen (new UI in the release step — the file is enough for the notice).

@@ -26,6 +26,12 @@ val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
     }
 }
 
+// F7 (D-228): the third-party notice list (docs/THIRD-PARTY.md) as assets licenses/THIRD-PARTY.md, beside the others.
+val thirdPartyNotice = tasks.register<Copy>("thirdPartyNotice") {
+    from(rootProject.layout.projectDirectory.file("docs/THIRD-PARTY.md"))
+    into(layout.buildDirectory.dir("generated/notices/licenses"))
+}
+
 // D-206: the on-device engine's arm64-v8a libraries (JNI + ONNX Runtime) from the sherpa-onnx AAR. Its Java classes
 // come once, from the JVM jar in :platform (the same API), so only the two .so files are taken; the C API and the other
 // ABIs stay out of the APK.
@@ -79,6 +85,8 @@ android {
     sourceSets.getByName("main").assets.srcDir(rootProject.file("config"))
     // Built-in fonts (D-49) as assets fonts/*.ttf, decoded before the build (see decodeBuiltInFonts).
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/fonts").get().asFile)
+    // The third-party notice list (see thirdPartyNotice).
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/notices").get().asFile)
 
     // D-206: see sherpaJniLibs.
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/sherpa-jni").get().asFile)
@@ -133,4 +141,4 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-tasks.named("preBuild") { dependsOn(decodeBuiltInFonts, sherpaJniLibs) }
+tasks.named("preBuild") { dependsOn(decodeBuiltInFonts, sherpaJniLibs, thirdPartyNotice) }
