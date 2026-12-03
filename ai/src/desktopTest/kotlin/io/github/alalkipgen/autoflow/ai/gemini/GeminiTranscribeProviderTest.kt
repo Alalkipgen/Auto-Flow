@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -196,6 +197,27 @@ class GeminiTranscribeProviderTest {
             """{"scenes":[{"scene":1,"lines":[]},{"scene":2,"lines":[{"start":1,"end":2,"text":"x"},{"start":3,"end":4,"text":"y"}]}]}""",
         )
         assertEquals(null, GeminiTranscribeProvider.sceneLines(shifted, spans))
+    }
+
+    @Test
+    fun clockTimesWithoutTheColonAreReadAsMinutesAndSeconds() = runTest {
+        // D-226: the cost bench's 10-minute chunk (run 47222736301, gemini-3.5-flash-lite) wrote 1:57.7 as 157.7 and
+        // 9:26.1 as 926.1 — past the chunk's 600 s, so the whole answer is read as clock times.
+        val answer = Json.parseToJsonElement(checkNotNull(javaClass.getResource("/gemini/transcribe-clock-times-run-47222736301.json")).readText())
+        val lines = assertNotNull(GeminiTranscribeProvider.sceneLines(answer, listOf(SceneSpan(0, 600_000)))).single()
+        assertEquals(78, lines.size, "every line kept")
+        assertEquals(TranscriptSegment(5_200, 9_300, "We have main engine start. 4, 3, 2, 1."), lines.first())
+        assertEquals(117_700, lines.single { it.text == "Should you be down there?" }.startMs)
+        assertEquals(TranscriptSegment(566_100, 567_000, "Could have gone worse."), lines.last())
+        assertEquals(299_900, lines.single { it.startMs in 299_000..300_000 }.startMs, "4:99.3 is read as 4:59.9")
+        assertTrue(lines.all { it.endMs <= 600_000 })
+
+        // Plain seconds (most seconds parts from 60 on) are not clock times: the line past the scene is dropped.
+        val seconds = Json.parseToJsonElement(
+            """{"scenes":[{"scene":1,"lines":[{"start":70,"end":75,"text":"a"},{"start":88,"end":95,"text":"b"},""" +
+                """{"start":176,"end":179,"text":"c"},{"start":250,"end":251,"text":"d"}]}]}""",
+        )
+        assertEquals(listOf("a", "b", "c"), assertNotNull(GeminiTranscribeProvider.sceneLines(seconds, listOf(SceneSpan(0, 200_000)))).single().map { it.text })
     }
 
     @Test

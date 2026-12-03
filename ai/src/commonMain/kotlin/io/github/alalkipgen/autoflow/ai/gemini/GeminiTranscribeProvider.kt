@@ -71,8 +71,8 @@ class GeminiTranscribeProvider(
     /**
      * 5B-1 / D-44 scene mode: the joined scene audio inline, the prompt listing "scene i: start–end s" in this audio's
      * time, the answer `{scenes:[{scene, lines:[{start, end, text}]}]}`. A missing or repeated scene, or a line outside
-     * its scene (more than [SCENE_TOLERANCE_MS]) for over [MAX_OUTSIDE_SHARE] of the lines, is asked once more, then fails
-     * ("invalid_scenes", not a busy model); fewer such lines are dropped (D-226).
+     * its scene (more than [SCENE_TOLERANCE_MS], also read as a clock time — D-226) for over [MAX_OUTSIDE_SHARE] of the
+     * lines, is asked once more, then fails ("invalid_scenes", not a busy model); fewer such lines are dropped.
      */
     override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> {
         val key = apiKey()?.trim().orEmpty()
@@ -149,7 +149,7 @@ class GeminiTranscribeProvider(
             append("\nTranscribe what the people say in each scene, in the language they speak (do not translate")
             if (!lang.isNullOrBlank()) append("; it is probably ").append(lang)
             append("). For every spoken line give its text and when it starts (start) and ends (end), in seconds from ")
-            append("the beginning of this audio with one decimal; every line lies inside its scene's times. Music, sound ")
+            append("the beginning of this audio with one decimal (83.5 = 1:23.5, 600.0 = 10:00); every line lies inside its scene's times. Music, sound ")
             append("effects and silence are not lines: a scene without speech has an empty list. Answer every scene ")
             append("number exactly once.")
         }
@@ -177,44 +177,77 @@ class GeminiTranscribeProvider(
 
         /**
          * G-COST (D-226): at most this share of an answer's lines may lie wholly outside their scene; they are dropped.
-         * More means the answer used another time base (each scene from 0, minutes) and is asked again.
+         * More means the answer used another time base (each scene from 0) and is asked again.
          */
         const val MAX_OUTSIDE_SHARE = 0.25
 
+        /** D-226: an answer is read as clock times when at least this share of its times from 60 s on has seconds < 60. */
+        const val CLOCK_SHARE = 0.9
+
+        private class RawLine(val start: Double, val end: Double, val text: String)
+
         /**
-         * Each scene's lines (audio time, kept inside the scene), or null when the answer is not usable. A line that
-         * overlaps its scene (within [SCENE_TOLERANCE_MS]) is clipped to it; a line wholly outside is dropped, up to
-         * [MAX_OUTSIDE_SHARE] of the answer's lines (the cost bench's 10-minute chunk failed on a few such lines).
+         * Each scene's lines (audio time, kept inside the scene), or null when the answer is not usable.
+         *
+         * D-226 (the cost bench's 10-minute chunk, run 47222736301): models often write a time from a minute on as a
+         * clock with the colon left out — 157.7 for 1:57.7, 926.1 for 9:26.1. When a line lies wholly outside its scene
+         * and the answer's times look like that (from 60 s on, at least [CLOCK_SHARE] of them have seconds < 60), every
+         * time is read as minutes · 100 + seconds. A line that overlaps its scene (within [SCENE_TOLERANCE_MS]) is clipped
+         * to it; a line still wholly outside is dropped, up to [MAX_OUTSIDE_SHARE] of the answer's lines.
          */
         internal fun sceneLines(value: JsonElement, scenes: List<SceneSpan>): List<List<TranscriptSegment>>? {
             val items = ((value as? JsonObject)?.get("scenes") as? JsonArray) ?: return null
-            val byScene = mutableMapOf<Int, List<TranscriptSegment>>()
-            var spoken = 0
-            var outside = 0
+            val raw = mutableMapOf<Int, List<RawLine>>()
             for (item in items) {
                 val o = item as? JsonObject ?: return null
                 val n = o.num("scene")?.toInt() ?: return null
-                if (n !in 1..scenes.size || n in byScene) return null
-                val span = scenes[n - 1]
+                if (n !in 1..scenes.size || n in raw) return null
                 val lines = (o["lines"] as? JsonArray) ?: return null
-                byScene[n] = lines.mapNotNull { line ->
+                raw[n] = lines.mapNotNull { line ->
                     val l = line as? JsonObject ?: return null
+                    val start = l.num("start") ?: return null
+                    val end = l.num("end") ?: return null
                     val text = (l["text"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-                    val start = ((l.num("start") ?: return null) * 1000).roundToLong()
-                    val end = maxOf(start, ((l.num("end") ?: return null) * 1000).roundToLong())
-                    if (text.isEmpty()) return@mapNotNull null
+                    if (text.isEmpty()) null else RawLine(start, maxOf(start, end), text)
+                }
+            }
+            if (raw.size != scenes.size) return null
+            fun outside(start: Long, end: Long, span: SceneSpan) = end < span.startMs - SCENE_TOLERANCE_MS || start > span.endMs + SCENE_TOLERANCE_MS
+            val anyOutside = raw.any { (n, lines) -> lines.any { outside(ms(it.start), ms(it.end), scenes[n - 1]) } }
+            val clock = anyOutside && clockLike(raw.values.flatten().flatMap { listOf(it.start, it.end) })
+            var spoken = 0
+            var dropped = 0
+            val byScene = raw.mapValues { (n, lines) ->
+                val span = scenes[n - 1]
+                lines.mapNotNull { l ->
                     spoken++
-                    if (end < span.startMs - SCENE_TOLERANCE_MS || start > span.endMs + SCENE_TOLERANCE_MS) {
-                        outside++
+                    val start = if (clock) clockMs(l.start) else ms(l.start)
+                    val end = if (clock) clockMs(l.end) else ms(l.end)
+                    if (outside(start, end, span)) {
+                        dropped++
                         return@mapNotNull null
                     }
                     val from = start.coerceIn(span.startMs, span.endMs)
-                    TranscriptSegment(from, end.coerceIn(from, span.endMs), text)
+                    TranscriptSegment(from, end.coerceIn(from, span.endMs), l.text)
                 }.sortedBy { it.startMs }
             }
-            if (byScene.size != scenes.size) return null
-            if (outside > spoken * MAX_OUTSIDE_SHARE) return null
+            if (dropped > spoken * MAX_OUTSIDE_SHARE) return null
             return scenes.indices.map { byScene.getValue(it + 1) }
+        }
+
+        private fun ms(seconds: Double): Long = (seconds * 1000).roundToLong()
+
+        /** 157.7 → 117 700 (1:57.7); under 100 s it is seconds as written; a seconds part over 59.9 counts as 59.9. */
+        private fun clockMs(t: Double): Long {
+            val minutes = (t / 100).toLong()
+            if (minutes == 0L) return ms(t)
+            return ms(minutes * 60 + minOf(t - minutes * 100, 59.9))
+        }
+
+        /** From 60 s on, at least [CLOCK_SHARE] of the times (and three or more) have a seconds part under 60. */
+        private fun clockLike(times: List<Double>): Boolean {
+            val late = times.filter { it >= 60.0 }
+            return late.size >= 3 && late.count { it % 100 < 60 } >= late.size * CLOCK_SHARE
         }
 
         internal fun alignPrompt(lang: String, lines: List<String>): String = buildString {
