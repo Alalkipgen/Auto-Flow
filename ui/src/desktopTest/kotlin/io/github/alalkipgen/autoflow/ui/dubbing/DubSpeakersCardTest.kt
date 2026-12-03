@@ -43,7 +43,7 @@ import kotlin.test.assertTrue
 /**
  * P12-2: the Voice step's Speakers card — the summary, ✨ Find speakers asking first in a glass dialog with the cost range
  * and what is sent, the job card with progress and Resume; every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 /
- * 2.0 × EN / MY; with the flag off (no model provided) the Voice step shows no card.
+ * 2.0 × EN / MY; without the model the Voice step shows no card.
  */
 @OptIn(ExperimentalTestApi::class)
 class DubSpeakersCardTest {
@@ -126,7 +126,7 @@ class DubSpeakersCardTest {
             }
     }
 
-    @Test fun startQueuesTheJobAndTheVoiceStepShowsTheCardOnlyWithTheFlag() {
+    @Test fun startQueuesTheJobAndTheVoiceStepShowsTheCardOnlyWithTheModel() {
         for (width in listOf(360, 1024)) for (on in listOf(true, false)) runDesktopComposeUiTest(width = width, height = 1600) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             try {

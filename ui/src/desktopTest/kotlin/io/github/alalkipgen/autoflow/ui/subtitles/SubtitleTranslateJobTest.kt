@@ -167,25 +167,24 @@ class SubtitleTranslateJobTest {
         scope.cancel()
     }
 
-    // P12-4 (§6.8): with labs.speakerDub a Dubbing job carries who says each line to whom, taken when it started.
-    @Test fun aDubbingJobCarriesItsSpeakersOnlyWithTheFlag() = runTest {
+    // P12-4 (§6.8): a Dubbing job carries who says each line to whom, taken when it started (no flag since F5 U-6g).
+    @Test fun aDubbingJobCarriesItsSpeakers() = runTest {
         val speakers = listOf(io.github.alalkipgen.autoflow.core.model.DubSpeaker("S1", "ကိုကို", io.github.alalkipgen.autoflow.core.model.CastGender.MALE, confirmed = true),
             io.github.alalkipgen.autoflow.core.model.DubSpeaker("S2", gender = io.github.alalkipgen.autoflow.core.model.CastGender.FEMALE))
         val seeded = put(doc().let { d -> d.copy(cues = d.cues.mapIndexed { i, c -> c.copy(speaker = if (i % 2 == 0) "S1" else "S2") }) })
-        fun reset() = store.save(dir, (store.open(dir) as CoreResult.Ok).value.let { p ->
-            p.copy(subtitles = p.subtitles!!.copy(current = seeded), dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool(speakers = speakers)) })
-        reset()
-        var on = false
-        val j = SubtitleTranslateJob(session, fs, SubtitleTranslator(text), config, speakerDub = { on })
+        fun reset(with: List<io.github.alalkipgen.autoflow.core.model.DubSpeaker>) = store.save(dir, (store.open(dir) as CoreResult.Ok).value.let { p ->
+            p.copy(subtitles = p.subtitles!!.copy(current = seeded), dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool(speakers = with)) })
+        reset(emptyList())
+        val j = SubtitleTranslateJob(session, fs, SubtitleTranslator(text), config)
         val (scope, r) = runner(j)
         j.enqueue(r, dir, j.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
         advanceUntilIdle()
-        assertTrue(sent.isNotEmpty() && sent.none { "speakers" in it || it["lines"]!!.jsonArray.any { l -> "speaker" in l.jsonObject } }, "flag off: none")
+        assertTrue(sent.isNotEmpty() && sent.none { "speakers" in it || it["lines"]!!.jsonArray.any { l -> "speaker" in l.jsonObject } }, "no speakers: none")
         assertTrue(systems.none { SubtitleTranslator.CAST_RULE in it.orEmpty() })
-        reset(); on = true
+        reset(speakers)
         val before = sent.size
         j.enqueue(r, dir, j.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
-        on = false // taken when the job started
+        reset(emptyList()) // taken when the job started
         advanceUntilIdle()
         val dub = sent.drop(before)
         // c1, c3, c5 are sent (S1); each is said to S2, the speaker of the line next to it.

@@ -68,8 +68,8 @@ data class DubSpokenLine(val take: String, val key: String, val ms: Long, val le
  * with the project's voice lock (exact model) and tone. Nothing is planned or sent unless `DubRules.canSpeak` allows
  * it (approved, unchanged script); each answer is an `au` artifact measured for its voice (silence trimmed) and
  * becomes that line's take only while the line still has the key it was spoken for — the other lines are untouched.
- * P12-6 (D-170, `labs.speakerDub` on): each line is spoken with its speaker's voice (`DubRules.lockFor`); off = every
- * line with the project voice, as before (`DubRules.oneVoice`).
+ * P12-6 (D-170): each line is spoken with its speaker's voice (`DubRules.lockFor`); a line without one keeps the
+ * project voice.
  */
 class DubSpeakJob(
     private val session: ProjectSession,
@@ -80,8 +80,6 @@ class DubSpeakJob(
     private val clock: Clock = Clock.System,
     /** `tts.edge.rpm` (F-3): an Edge lock's pace. */
     private val edgeRpm: Int = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
-    /** P12-6: flag `labs.speakerDub` — speakers' own voices are used only while it is on. */
-    private val speakerDub: () -> Boolean = { false },
     /** F5 U-6f: the Elder tone after TTS (lines with an Edge voice); null = no ffmpeg (an Elder line then fails, saying so). */
     private val elder: io.github.alalkipgen.autoflow.ui.voice.ElderStyle? = null,
 ) {
@@ -94,8 +92,8 @@ class DubSpeakJob(
     /** A job with several voices goes at the slowest one's pace, so no provider gets more than its own limit. */
     fun rpm(request: DubSpeakRequest): Int = request.voices.minOf { rpm(it) }
 
-    /** The project's dub settings as Speak sees them: one voice for every line while `labs.speakerDub` is off. */
-    private fun view(p: Project) = p.dubbing?.let { if (speakerDub()) it else DubRules.oneVoice(it) }
+    /** The project's dub settings as Speak sees them. */
+    private fun view(p: Project) = p.dubbing
 
     /** The project at [dir] and its current `st`, when the script may be voiced (lock set, `DubRules.canSpeak`). */
     private fun speakable(dir: String): Pair<Project, SubtitleDoc>? {

@@ -52,8 +52,6 @@ class DubVoiceModel(
     val models: List<String> = emptyList(),
     /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up in `config/models.json`). */
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
-    /** P12-6 (D-170): flag `labs.speakerDub` — each speaker's own voice counts only while it is on. */
-    private val speakerDub: () -> Boolean = { false },
     /** F5 U-6c (D-217): on-device voice removal — Remove the original voices is offered where it can run. */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) {
@@ -76,7 +74,7 @@ class DubVoiceModel(
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? = list.lastOrNull { it.kind == AiJobKind.DUB_TTS && it.project == dir && it.state in OPEN }
 
     fun rows(open: OpenProject?, doc: SubtitleDoc): List<DubVoiceRow> {
-        val tool = open?.project?.dubbing.let { if (speakerDub()) it else DubRules.oneVoice(it) }
+        val tool = open?.project?.dubbing
         val slots = DubRules.slots(doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs)
         val lex = lexicon()
         return doc.cues.mapIndexed { i, c ->

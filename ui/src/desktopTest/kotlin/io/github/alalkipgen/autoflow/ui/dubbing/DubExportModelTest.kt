@@ -76,7 +76,7 @@ class DubExportModelTest {
 
     private inner class Fixture(takes: Boolean = true, withFont: Boolean = false,
         language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true,
-        speakerDub: Boolean = false, removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null) {
+        removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val dir = "/p/Dub film.autoflow"
         val session = ProjectSession(fs, store, ProjectIndex(fs, "/app/projects.json"), current)
@@ -103,19 +103,14 @@ class DubExportModelTest {
         val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
         val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
         val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
-            uiLanguage = { language }, library = library, picker = picker, speakerDub = { speakerDub }, removals = removals)
+            uiLanguage = { language }, library = library, picker = picker, removals = removals)
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
     }
 
-    /** P12-5: with labs.speakerDub the duck is padded (−0.15 s / +0.25 s) and Preflight has the coverage; off, both are as before. */
-    @Test fun withSpeakerDubTheDuckIsPaddedAndPreflightHasCoverage() {
-        val off = Fixture()
-        off.model.setOriginalDuck(true)
-        assertNull(off.model.coverage(off.session.open, off.doc))
-        assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(1_000, 2_500), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(4_000, 5_500)),
-            off.model.previewSpans(off.session.open, off.doc))
-        val f = Fixture(speakerDub = true)
+    /** P12-5: the duck is padded (−0.15 s / +0.25 s) and Preflight has the coverage (no flag since F5 U-6g). */
+    @Test fun theDuckIsPaddedAndPreflightHasCoverage() {
+        val f = Fixture()
         f.model.setOriginalDuck(true)
         // c1 1 000 → 2 500 and c2 4 000 → 5 500, padded: 850 → 2 750 and 3 850 → 5 750 (1 100 ms apart: still two spans).
         assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(850, 2_750), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(3_850, 5_750)),
@@ -133,13 +128,13 @@ class DubExportModelTest {
         assertTrue(measured.clean, measured.toString())
     }
 
-    /** P12-6 (D-170): with labs.speakerDub each speaker's voice is mixed and the quieter one is brought up to the project voice. */
-    @Test fun withSpeakerDubTwoVoicesAreMixedAtAnEvenLevelAndOffTheProjectVoiceIsNeeded() {
+    /** P12-6 (D-170): each speaker's voice is mixed and the quieter one is brought up to the project voice. */
+    @Test fun twoVoicesAreMixedAtAnEvenLevel() {
         val puck = VoiceLock("gemini", "tts-a", "Puck", "my")
         fun wav(amp: Double) = io.github.alalkipgen.autoflow.media.audio.PcmWav.encode(24_000,
             FloatArray(24_000) { (amp * kotlin.math.sin(2 * kotlin.math.PI * 300 * it / 24_000)).toFloat() })
-        for (on in listOf(true, false)) {
-            val f = Fixture(speakerDub = on)
+        run {
+            val f = Fixture()
             val doc = f.doc.copy(cues = f.doc.cues.mapIndexed { i, c -> c.copy(speaker = "S${i + 1}") })
             val art = ArtifactStore(f.fs, f.dir)
             val loud = (art.put(wav(0.4), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id
@@ -148,11 +143,6 @@ class DubExportModelTest {
                 speakers = listOf(io.github.alalkipgen.autoflow.core.model.DubSpeaker("S1"), io.github.alalkipgen.autoflow.core.model.DubSpeaker("S2", voice = puck)),
                 takes = mapOf("c1" to DubTake(loud, DubRules.takeKey(doc.cues[0], Lexicon.EMPTY, f.lock, null), 1_000),
                     "c2" to DubTake(quiet, DubRules.takeKey(doc.cues[1], Lexicon.EMPTY, puck, null), 1_000)))) }
-            if (!on) {
-                assertEquals(listOf("c2"), f.model.check(f.session.open, doc)!!.noVoice, "flag off: S2's line needs the project voice")
-                assertNull(f.model.start(doc))
-                continue
-            }
             assertTrue(f.model.check(f.session.open, doc)!!.ok)
             f.model.start(doc)
             val g = f.graph(0)
@@ -160,7 +150,7 @@ class DubExportModelTest {
             assertTrue("[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=8dB,atrim" in g, "0.16 against 0.4: 8 dB up: $g")
         }
         // one voice (the fixture as it is): the command of before, no level change
-        val one = Fixture(speakerDub = true)
+        val one = Fixture()
         one.model.start(one.doc)
         assertFalse("volume" in one.graph(0))
     }
@@ -447,17 +437,18 @@ class DubExportModelTest {
         val f = Fixture()
         val hex = io.github.alalkipgen.autoflow.core.hash.Sha256::hex
         val open = { f.session.open }
-        // the takes are 1 500 ms from each line: c1 1 000 → 2 500, c2 4 000 → 5 500 (1 500 ms apart: two spans)
+        // the takes are 1 500 ms from each line: c1 1 000 → 2 500, c2 4 000 → 5 500, padded −150 / +250 ms (U-6g):
+        // 850 → 2 750 and 3 850 → 5 750 (1 100 ms apart: two spans)
         assertEquals(emptyList(), f.model.previewSpans(open(), f.doc), "nothing ducks yet")
         assertEquals(0.15f, f.model.previewOriginalAt(open(), emptyList(), 3_200))
         f.model.setOriginalDuck(true)
         assertTrue(f.session.open!!.project.dubbing!!.original.duck)
         val spans = f.model.previewSpans(open(), f.doc)
-        assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(1_000, 2_500), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(4_000, 5_500)), spans)
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.dubbing.DubSpan(850, 2_750), io.github.alalkipgen.autoflow.core.dubbing.DubSpan(3_850, 5_750)), spans)
         assertEquals(1f, f.model.previewOriginalAt(open(), spans, 3_200), "between lines: back up")
         assertEquals(0.15f, f.model.previewOriginalAt(open(), spans, 1_500), 1e-6f, "under the voice: 15 %")
         f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
-        assertTrue("volume='1-0.85*min(1,clip(min((t-0.700)/0.300,(2.800-t)/0.300),0,1)+clip(min((t-3.700)/0.300,(5.800-t)/0.300),0,1))':eval=frame[orig]" in f.graph(2), f.graph(2))
+        assertTrue("volume='1-0.85*min(1,clip(min((t-0.550)/0.300,(3.050-t)/0.300),0,1)+clip(min((t-3.550)/0.300,(6.050-t)/0.300),0,1))':eval=frame[orig]" in f.graph(2), f.graph(2))
         assertEquals(2, f.args(2).count { it == "-i" }, "no music input yet")
         f.queue.done(2)
 

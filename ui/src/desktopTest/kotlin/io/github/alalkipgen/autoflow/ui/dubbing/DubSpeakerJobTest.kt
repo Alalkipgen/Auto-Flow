@@ -8,6 +8,7 @@ import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
+import io.github.alalkipgen.autoflow.core.model.CastAge
 import io.github.alalkipgen.autoflow.core.model.CastGender
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.DubSpeaker
@@ -143,6 +144,7 @@ class DubSpeakerJobTest {
         assertEquals(listOf("S1"), asked[0].known.map { it.id })
         assertEquals(listOf("S1"), asked[0].samples.map { it.speakerId }, "the confirmed speaker's voice goes first")
         assertEquals(listOf("S1", "S2"), asked[1].known.map { it.id }, "the second part knows the speaker the first one found")
+        assertEquals(CastGender.MALE, asked[1].known[1].gender, "between parts the pass keeps its own gender")
         assertEquals(listOf("S1", "S2"), asked[1].samples.map { it.speakerId }.sorted())
         assertTrue(asked.all { q -> q.lines.all { it.audio.size > 44 } }, "each line is its own clip")
 
@@ -154,11 +156,22 @@ class DubSpeakerJobTest {
         assertEquals("S2" to SpeakerConfidence.SUGGESTED, c.getValue("c5").speaker to c.getValue("c5").speakerConfidence)
         val speakers = project().dubbing!!.speakers
         assertEquals(mya, speakers[0], "a confirmed speaker never changes")
-        assertEquals(DubSpeaker("S2", gender = CastGender.MALE, ageGroup = io.github.alalkipgen.autoflow.core.model.CastAge.ADULT, voiceEn = "low, calm",
-            sampleCue = "c2"), speakers[1], "a new speaker joins unconfirmed, without a name")
+        assertEquals(DubSpeaker("S2", ageGroup = io.github.alalkipgen.autoflow.core.model.CastAge.ADULT, voiceEn = "low, calm",
+            sampleCue = "c2"), speakers[1], "a new speaker joins unconfirmed, without a name or the pass's gender (F5 U-6g)")
         assertEquals(DubSpeakerResult(2, 3, 1, 0), job.result(dir, id))
         assertEquals(4, DubSpeakers.toCheck(c.values.toList(), speakers).size)
         scope.cancel()
+    }
+
+    /** F5 U-6g (R-1): D-162's gender missed its gate (65 % of 90 %), so the pass's gender never joins; the user's stays. */
+    @Test fun thePassGenderNeverJoinsTheProject() {
+        val found = listOf(SpeakerSpec("S1", CastGender.FEMALE, CastAge.ADULT, "soft"), SpeakerSpec("S2", CastGender.MALE, CastAge.CHILD, "high"))
+        val lines = listOf(SubtitleCue("c1", 0, 1_000, "a", speaker = "S1"), SubtitleCue("c2", 1_000, 2_000, "b", speaker = "S2"))
+        val joined = DubSpeakerJob.merge(listOf(DubSpeaker("S1")), found, lines)
+        assertEquals(listOf(CastGender.UNKNOWN, CastGender.UNKNOWN), joined.map { it.gender })
+        assertEquals(listOf(CastAge.ADULT, CastAge.CHILD), joined.map { it.ageGroup }, "age and the voice's description still join")
+        assertEquals(listOf("soft", "high"), joined.map { it.voiceEn })
+        assertEquals(CastGender.MALE, DubSpeakerJob.merge(listOf(DubSpeaker("S1", gender = CastGender.MALE)), found, lines)[0].gender, "the user's gender stays")
     }
 
     @Test fun aRestartKeepsTheAnsweredPartAndNeverTouchesALineConfirmedMeanwhile() = runTest {

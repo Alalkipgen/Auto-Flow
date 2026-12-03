@@ -359,7 +359,7 @@ class SettingsScreenTest {
         onNodeWithText(breakableKey("labs.watchMode")).assertIsDisplayed().performMouseInput { click() }
         assertFalse(second!!.state.value.features.labs.watchMode)
         assertEquals(emptyMap(), SettingsStore(fs, "/a/settings.json").state.value.featureOverrides)
-        assertEquals(false, second!!.state.value.features.labs.speakerDub)
+        assertEquals(false, second!!.state.value.features.labs.highlights)
     }
 
 }

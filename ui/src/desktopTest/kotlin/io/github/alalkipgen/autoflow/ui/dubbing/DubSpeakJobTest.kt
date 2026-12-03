@@ -89,23 +89,19 @@ class DubSpeakJobTest {
         return scope to DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { null }, { null }, { with }), pacer = { RpmPacer(1_000) })
     }
 
-    /** P12-6 (D-170): with `labs.speakerDub` on each line is spoken in its speaker's voice; off = the project voice, as before. */
-    @Test fun withTheFlagOnEachSpeakerSpeaksInTheirOwnVoiceAndAChangedVoiceRedoesOnlyTheirLines() = runTest {
+    /** P12-6 (D-170): each line is spoken in its speaker's voice (no flag since F5 U-6g); a line without one keeps the project voice. */
+    @Test fun eachSpeakerSpeaksInTheirOwnVoiceAndAChangedVoiceRedoesOnlyTheirLines() = runTest {
         val puck = VoiceLock("gemini", "tts-b", "Puck", "my")
         val edge = VoiceLock("edge", "edge", "my-MM-NilarNeural", "my")
         val cast = doc.copy(cues = doc.cues.mapIndexed { i, c -> c.copy(speaker = listOf("S1", "S2", null)[i]) })
         setUp(doc = cast, speakers = listOf(io.github.alalkipgen.autoflow.core.model.DubSpeaker("S1", voice = puck),
             io.github.alalkipgen.autoflow.core.model.DubSpeaker("S2")))
-        val off = job.plan(dir)!!
-        assertTrue(off.lines.all { it.lock == null }, "flag off: one voice for every line, as before")
-        assertEquals(listOf(DubRules.takeKey(cast.cues[0], lexicon, lock, "news")), off.lines.take(1).map { it.key })
-        assertFalse(CoreJson.encodeToString(DubSpeakLine.serializer(), off.lines[0]).contains("lock"), "a line's own voice is never written while it has none")
-
-        var flag = true
-        val on = DubSpeakJob(session, fs, tts, config, { lexicon }, speakerDub = { flag })
+        val on = job
         val request = on.plan(dir)!!
         assertEquals(listOf(puck, null, null), request.lines.map { it.lock }, "S1 has its own voice; S2 and the unnamed line keep the project's")
         assertEquals(DubRules.takeKey(cast.cues[0], lexicon, puck, "news"), request.lines[0].key)
+        assertEquals(DubRules.takeKey(cast.cues[1], lexicon, lock, "news"), request.lines[1].key)
+        assertFalse(CoreJson.encodeToString(DubSpeakLine.serializer(), request.lines[1]).contains("lock"), "a line's own voice is never written while it has none")
         assertEquals(listOf(lock, puck), request.voices)
         val (scope, r) = runner(on)
         val id = on.enqueue(r, dir, request)
@@ -115,7 +111,6 @@ class DubSpeakJobTest {
         assertEquals(listOf("Puck", "Kore", "Kore"), voices)
         val tool = project().dubbing!!
         assertTrue(cast.cues.all { DubRules.currentTake(tool, it, lexicon) != null }, "every line is current for its own voice")
-        assertNull(DubRules.currentTake(DubRules.oneVoice(tool), cast.cues[0], lexicon), "flag off again: S1's line needs the project voice")
         assertTrue(on.plan(dir)!!.lines.isEmpty())
 
         // S2 gets a voice: only S2's line is planned again, with that voice.
@@ -124,9 +119,6 @@ class DubSpeakJobTest {
         assertEquals(listOf("c2"), again.lines.map { it.id })
         assertEquals(edge, again.lines.single().lock)
         assertEquals(minOf(on.rpm(lock), on.rpm(edge)), on.rpm(again), "several voices go at the slowest one's pace")
-        assertEquals(on.rpm(lock), on.rpm(off))
-        flag = false
-        assertEquals(listOf("c1"), on.plan(dir)!!.lines.map { it.id }, "flag off: S1's line goes back to the project voice")
         scope.cancel()
     }
 

@@ -32,7 +32,7 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 import io.github.alalkipgen.autoflow.ui.theme.Tone
 
 /**
- * A Dub script line's speaker pill (P12-3a, flag `labs.speakerDub`): the speaker's name (else S1…) — Confirmed plain,
+ * A Dub script line's speaker pill (P12-3a): the speaker's name (else S1…) — Confirmed plain,
  * Suggested amber with ✨ and "· suggested", Unsure amber, none muted "Speaker". A tap opens [LinePicker]. Nothing shows
  * while [LocalDubSpeakers] is null.
  */

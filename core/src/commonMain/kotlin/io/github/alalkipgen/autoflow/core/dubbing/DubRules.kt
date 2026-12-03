@@ -89,13 +89,6 @@ object DubRules {
     fun lockFor(tool: DubbingTool?, cue: SubtitleCue): VoiceLock? =
         cue.speaker?.let { s -> tool?.speakers?.firstOrNull { it.id == s }?.voice } ?: tool?.lock
 
-    /**
-     * [tool] as one voice for every line (`labs.speakerDub` off, D-170): the speakers' own voices are left out, so every
-     * line keeps the project voice as before. A view only — it is never saved; [tool] itself when nothing is left out.
-     */
-    fun oneVoice(tool: DubbingTool?): DubbingTool? =
-        if (tool == null || tool.speakers.none { it.voice != null }) tool else tool.copy(speakers = tool.speakers.map { it.copy(voice = null) })
-
     /** The different voices [doc]'s spoken lines use under [tool] ([lockFor]), the project voice first when it is used. */
     fun voices(tool: DubbingTool?, doc: SubtitleDoc, lexicon: Lexicon): List<VoiceLock> =
         doc.cues.filter { sayText(it, lexicon).isNotEmpty() }.mapNotNull { lockFor(tool, it) }.distinct()

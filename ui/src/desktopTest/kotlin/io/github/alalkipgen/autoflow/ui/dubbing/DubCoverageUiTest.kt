@@ -35,10 +35,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P12-5: with `labs.speakerDub` the Export step's pre-flight has the Dub coverage card under the checklist — a spoken
+ * P12-5: the Export step's pre-flight has the Dub coverage card under the checklist (no flag since F5 U-6g) — a spoken
  * line without a voice (Go to Script), no overlap, and the ducked original heard back up in a line (Go to Style) with the
  * line numbers and how many voices AudioCheck placed; the texts fit at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
- * Flag off: no card.
  */
 @OptIn(ExperimentalTestApi::class)
 class DubCoverageUiTest {
@@ -48,10 +47,10 @@ class DubCoverageUiTest {
         Line(20_000, 22_000, "Trust me.", "ငါ့ကို ယုံပါ"))
     private val kore = VoiceLock("gemini", "tts-a", "Kore", "my")
 
-    private inner class Harness(scope: CoroutineScope, speakerDub: Boolean) {
+    private inner class Harness(scope: CoroutineScope) {
         val f = SubtitlesFixture(lines, 60_000, "Dub", scope, dub = true)
         val script = DubScriptModel(f.session, f.fs)
-        val export = DubExportModel(f.session, f.fs, MediaTasks(DubExportModelTest.Queue(), scope), scope, speakerDub = { speakerDub })
+        val export = DubExportModel(f.session, f.fs, MediaTasks(DubExportModelTest.Queue(), scope), scope)
         var went: DubStep? = null
         init {
             script.open(); check(script.approve())
@@ -77,7 +76,7 @@ class DubCoverageUiTest {
             runDesktopComposeUiTest(width = width, height = 2400) {
                 val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
                 try {
-                    val h = Harness(scope, speakerDub = true)
+                    val h = Harness(scope)
                     setContent {
                         CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
                             LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family) {
@@ -98,18 +97,5 @@ class DubCoverageUiTest {
                     assertEquals(DubStep.SCRIPT, h.went, where)
                 } finally { scope.cancel() }
             }
-    }
-
-    @Test fun flagOffNoCard() = runDesktopComposeUiTest(width = 1024, height = 2400) {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        try {
-            val h = Harness(scope, speakerDub = false)
-            setContent {
-                CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) { ExportStep(h.export, h.f.session.open, h.doc, { h.went = it }) }
-            }
-            waitForIdle()
-            assertTrue(onAllNodesWithTag("dub-export-checks").fetchSemanticsNodes().isNotEmpty())
-            assertTrue(onAllNodesWithTag("dub-coverage").fetchSemanticsNodes().isEmpty())
-        } finally { scope.cancel() }
     }
 }

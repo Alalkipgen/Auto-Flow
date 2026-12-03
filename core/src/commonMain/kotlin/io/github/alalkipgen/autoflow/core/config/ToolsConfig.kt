@@ -82,7 +82,7 @@ data class ToolsConfig(
         /** D-110: ducking fades this long, and lines closer than [duckHoldMs] stay down together. */
         val duckRampMs: Long = 300,
         val duckHoldMs: Long = 1_000,
-        /** P12-5 (labs.speakerDub): the original goes down this long before the dub's voice and comes back this long after it. */
+        /** P12-5 (D-169): the original goes down this long before the dub's voice and comes back this long after it. */
         val duckPadStartMs: Long = 150,
         val duckPadEndMs: Long = 250,
         /** P12-5 coverage (Preflight): two voices may overlap this long; the original voice heard back up this long in a line is reported. */

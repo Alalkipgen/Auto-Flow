@@ -43,9 +43,9 @@ import kotlin.test.assertTrue
 
 /**
  * P12-3b: a voice per speaker on the Voice step's Speakers card — Project voice until one is picked, the Gemini voices and
- * Edge Thiha / Nilar; Voices by gender fills the empty ones (the project voice's provider; none: Edge, else Gemini); saved
- * only, the card says Speak still uses the project voice. Every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 /
- * 2.0 × EN / MY.
+ * Edge Thiha / Nilar; Voices by gender fills the empty ones (the project voice's provider; none: Edge, else Gemini). F5
+ * U-6g: each speaker's gender is the user's Male / Female chip (a tap on the chosen one clears it; the hint shows while one
+ * is not chosen). Every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY.
  */
 @OptIn(ExperimentalTestApi::class)
 class DubSpeakerVoicesTest {
@@ -74,6 +74,7 @@ class DubSpeakerVoicesTest {
         val version get() = open.project.subtitles!!.current!!
         val doc get() = SubtitleVersions(f.session, f.fs, kotlin.time.Clock.System).read(open.dir, version)!!
         fun voice(id: String) = open.project.dubbing!!.speakers.single { it.id == id }.voice
+        fun gender(id: String) = open.project.dubbing!!.speakers.single { it.id == id }.gender
     }
 
     private fun run(body: Harness.() -> Unit) {
@@ -114,7 +115,8 @@ class DubSpeakerVoicesTest {
                     }
                     waitForIdle()
                     val where = "${language.code} $width/$font"
-                    val mine = listOf(UiText.SPEAKER_VOICES, UiText.SPEAKER_VOICE_PROJECT, UiText.SPEAKER_VOICES_NOTE).map { it.text(language) } +
+                    val mine = listOf(UiText.SPEAKER_VOICES, UiText.SPEAKER_VOICE_PROJECT, UiText.SPEAKER_VOICES_NOTE, UiText.SPEAKER_GENDER_HINT,
+                        UiText.CAST_MALE, UiText.CAST_FEMALE).map { it.text(language) } +
                         UiText.SPEAKER_VOICES_BY_GENDER.text(language, "n" to 2)
                     fun fits() {
                         assertEquals(emptyList(), textFitProblems(width, font, minNodes = 3), where)
@@ -123,7 +125,18 @@ class DubSpeakerVoicesTest {
                     }
                     assertEquals(My.breakSyllables(UiText.SPEAKER_VOICE_PROJECT.text(language)), text("dub-speaker-voice-S1-current"), where)
                     onNodeWithTag("dub-speaker-voices-note").assertExists()
+                    onNodeWithTag("dub-speaker-gender-hint").assertDoesNotExist()
+                    onNodeWithTag("dub-speaker-voice-S1-gender-male").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
+                    onNodeWithTag("dub-speaker-voice-S2-gender-female").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
+                    // The user's gender: a tap on the chosen one clears it (the hint shows, Voices by gender skips S2), a tap sets it.
+                    tap("dub-speaker-voice-S2-gender-female")
+                    assertEquals(CastGender.UNKNOWN, h.gender("S2"), where)
+                    onNodeWithTag("dub-speaker-gender-hint").assertExists()
+                    assertEquals(My.breakSyllables(UiText.SPEAKER_VOICES_BY_GENDER.text(language, "n" to 1)), text("dub-speaker-voices-gender"), where)
                     fits()
+                    tap("dub-speaker-voice-S2-gender-female")
+                    assertEquals(CastGender.FEMALE, h.gender("S2"), where)
+                    onNodeWithTag("dub-speaker-gender-hint").assertDoesNotExist()
                     tap("dub-speaker-voices-gender")
                     assertEquals(thiha to nilar, h.voice("S1") to h.voice("S2"), where)
                     assertEquals("Thiha · Edge", text("dub-speaker-voice-S1-current").replace("\u200B", ""), where)

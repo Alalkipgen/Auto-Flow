@@ -1800,7 +1800,7 @@ enum class UiText(val en: String, val my: String?) {
     DUB_ALL_VOICED("Every line already has its voice.", "စာကြောင်းအားလုံး အသံထုတ်ပြီးသားပါ။"),
     DUB_REDO_LINE("Speak this line again", "ဒီစာကြောင်းကို ပြန်ပြောမယ်"),
     DUB_SHORTEN("Shorten (Gemini)", "တိုအောင်ပြင်မယ် (Gemini)"),
-    // P12-2: the Voice step's Speakers card (labs.speakerDub).
+    // P12-2: the Voice step's Speakers card (F5 U-6g: no flag).
     DUB_SPEAKERS("Speakers", "ပြောသူများ"),
     DUB_SPEAKERS_NONE("No speakers yet. Gemini can find them from the video's sound.", "ပြောသူ မရှိသေးပါ။ ဗီဒီယိုအသံကနေ Gemini ရှာပေးနိုင်တယ်။"),
     DUB_SPEAKERS_SUMMARY("{n} speakers · {m} lines to check", "ပြောသူ {n} ယောက် · စစ်ဆေးရန် {m}"),
@@ -1838,6 +1838,9 @@ enum class UiText(val en: String, val my: String?) {
     SPEAKER_VOICE_PROJECT_IS("Project voice · {voice}", "ပရောဂျက် အသံ · {voice}"),
     SPEAKER_VOICE_OF("Voice of {name}", "{name} ၏ အသံ"),
     SPEAKER_VOICES_BY_GENDER("Voices by gender ({n})", "ကျား/မ အလိုက် အသံ ({n})"),
+    // F5 U-6g (R-1, D-162): Find speakers never sets a gender; the user chooses it.
+    SPEAKER_GENDER_HINT("Find speakers does not guess gender. Choose each speaker's: Voices by gender and the translation's “I” and “you” follow it.",
+        "ပြောသူ ခွဲရှာ က ကျား/မ ကို မခန့်မှန်းပါ။ ပြောသူတစ်ဦးချင်းရဲ့ ကျား/မ ကို သင် ရွေးပါ။ ကျား/မ အလိုက် အသံ နဲ့ ဘာသာပြန်ထဲက “ကျွန်တော် / ကျွန်မ” က ဒါကို လိုက်တယ်။"),
     SPEAKER_VOICES_NOTE("Speak says each speaker's lines in their voice; a speaker without one keeps the project voice. Change a voice and those lines are spoken again. Export evens out the voices' loudness.",
         "Speak က ပြောသူတစ်ဦးချင်းရဲ့ စာကြောင်းတွေကို သူ့အသံနဲ့ ပြောမည်။ အသံမရွေးထားတဲ့ ပြောသူက ပရောဂျက် အသံနဲ့ပဲ ပြောမည်။ အသံပြောင်းရင် အဲဒီစာကြောင်းတွေ ပြန်ပြောရမည်။ Export က အသံတွေရဲ့ အသံကျယ်မှုကို ညီအောင် ညှိပေးမည်။"),
     DUB_SHORTEN_N("{n} lines are too long for their time.", "စာကြောင်း {n} ကြောင်းက သူ့အချိန်ထက် ရှည်နေတယ်။"),
@@ -2075,7 +2078,7 @@ enum class UiText(val en: String, val my: String?) {
     LEX_SUGGEST_NONE("{n} words without a suggestion: {e}", "{n} လုံး အကြံပြုချက် မရဘူး: {e}"),
     LEX_CONFIRM("Confirm", "အတည်ပြုမယ်"),
     LEX_REJECT("Reject", "ပယ်မယ်"),
-    // P12-4b ✨ Check lines (labs.speakerDub): one AI pass over the dub script — meaning, pronouns, Latin, length.
+    // P12-4b ✨ Check lines: one AI pass over the dub script — meaning, pronouns, Latin, length.
     AUDIT_CHECK("✨ Check lines", "✨ စာကြောင်းတွေ စစ်မယ်"),
     AUDIT_SEND("{n} lines are sent with their original and speakers, nothing else", "စာကြောင်း {n} ကြောင်းကို မူရင်းစာနဲ့ ပြောသူတွေနဲ့အတူပဲ ပို့မယ်"),
     AUDIT_KNOWN("{n} lines were checked before and are not sent again", "{n} ကြောင်းက အရင်က စစ်ပြီးသားမို့ ထပ်မပို့ဘူး"),
@@ -2089,7 +2092,7 @@ enum class UiText(val en: String, val my: String?) {
     AUDIT_PRONOUN("Pronoun does not fit the speakers", "နာမ်စားက ပြောသူတွေနဲ့ မကိုက်ဘူး"),
     AUDIT_LATIN("English letters left in the line", "အင်္ဂလိပ်စာလုံး ကျန်နေတယ်"),
     AUDIT_LENGTH("Too long for the time on screen", "ပြချိန်အတွက် ရှည်လွန်းတယ်"),
-    // P12-5 dub coverage in the Export pre-flight (labs.speakerDub): measured from the timelines and AudioCheck; warn only.
+    // P12-5 dub coverage in the Export pre-flight: measured from the timelines and AudioCheck; warn only.
     COVERAGE_TITLE("Dub coverage", "အသံသွင်း ပြည့်စုံမှု"),
     COVERAGE_DUBBED("Every spoken line of the original has a dub line", "မူရင်းမှာ ပြောတဲ့ စာကြောင်းတိုင်းမှာ အသံသွင်းစာ ရှိတယ်"),
     COVERAGE_NOT_DUBBED("{n} spoken lines have no dub line: {lines}", "ပြောထားတဲ့ စာကြောင်း {n} ကြောင်းမှာ အသံသွင်းစာ မရှိဘူး: {lines}"),

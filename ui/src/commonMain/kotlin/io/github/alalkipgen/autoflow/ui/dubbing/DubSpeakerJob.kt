@@ -334,8 +334,9 @@ class DubSpeakerJob(
 
         /**
          * `dubbing.speakers` after a run: every confirmed speaker and every speaker a line still uses keeps what the user
-         * set (an unconfirmed one may get the pass's gender, age and description where it had none); the pass's new ones
-         * join unconfirmed; unconfirmed speakers no line uses any more are dropped.
+         * set (an unconfirmed one may get the pass's age and description where it had none); the pass's new ones join
+         * unconfirmed; unconfirmed speakers no line uses any more are dropped. The pass's gender never joins (F5 U-6g,
+         * R-1: D-162's gender missed its gate, 65 % of 90 %) — it stays in the job's parts only; the user chooses it.
          */
         internal fun merge(old: List<DubSpeaker>, found: List<SpeakerSpec>, cues: List<io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue>): List<DubSpeaker> {
             val used = cues.mapNotNull { it.speaker }.toSet()
@@ -343,13 +344,12 @@ class DubSpeakerJob(
             val kept = old.filter { it.confirmed || it.id in used }.map { s ->
                 val f = byId[s.id]
                 if (s.confirmed || f == null) s
-                else s.copy(gender = if (s.gender == CastGender.UNKNOWN) f.gender else s.gender,
-                    ageGroup = if (s.ageGroup == CastAge.UNKNOWN) f.ageGroup else s.ageGroup,
+                else s.copy(ageGroup = if (s.ageGroup == CastAge.UNKNOWN) f.ageGroup else s.ageGroup,
                     voiceEn = s.voiceEn.ifBlank { f.voiceEn }, sampleCue = s.sampleCue ?: f.sample?.cue)
             }
             val have = kept.map { it.id }.toSet()
             val added = found.filter { it.id !in have && it.id in used }.map { f ->
-                DubSpeaker(f.id, gender = f.gender, ageGroup = f.ageGroup, confirmed = false, voiceEn = f.voiceEn, sampleCue = f.sample?.cue)
+                DubSpeaker(f.id, ageGroup = f.ageGroup, confirmed = false, voiceEn = f.voiceEn, sampleCue = f.sample?.cue)
             }
             return DubSpeakers.sorted(kept + added)
         }

@@ -878,3 +878,21 @@ keeps what was fetched. Before any work the task refuses, with a plain reason th
 (the task alone took a fresh process from 86 MB to a 2 451 MB peak in `VoiceRemovalRealTest`, G-SEP's bench process
 peaked at 2.93 GB; unknown = allowed; Android reads `ActivityManager`, desktop `/proc/meminfo` or the OS); free storage under three times the decoded sound plus 200 MB. The bar is the runner's
 measurement; phone QA (PHONE_PENDING) may lower it with a measured phone peak — it is not lowered on a guess.
+
+### D-218 — Speaker dub ships with no flag; each speaker's gender is the user's (Phase 15 F5 U-6g, 2026-12-03)
+
+R-1 for D-162's bench: speaker grouping passed (88 %, gate 85 %) and gender failed (65 %, gate 90 %), so speaker dub
+ships and only what passed is shown. `labs.speakerDub` is deleted and everything it gated is on for every project
+wherever the model is set: Find speakers (D-164), the pills on the Dub script (D-165), a voice per speaker (D-166,
+D-170), the speakers in the translation and L11 (D-167), Check lines (D-168) and Preflight's Dub coverage (D-169). The
+pass's gender is never shown and never written to `DubSpeaker.gender`: it stays in the job's own part files as a hint to
+the model; a new speaker joins the project with no gender, and a known one gets only its age, English description and
+sample if the user has not confirmed it. The user sets each speaker's gender with Male / Female chips in Dubbing → Voice
+→ Speakers (the chosen chip taps back to none) under a hint that says why; the by-gender default voices and the
+translation's "I" / "you" follow that choice. Speakers already stored keep their gender as it is (nothing is rewritten
+on open). The duck is padded (−`duckPadStartMs` 150 / +`duckPadEndMs` 250) for every dub, in the preview and the export
+alike — superseding D-169's "padded only with the flag" (the reason it waited, the flag, is gone); an old Lower + duck
+dub ducks 0.4 s longer per line than before. `DubRules.oneVoice` (D-170's flag-off view) is deleted: a line is spoken in
+its speaker's voice, else the project's. Alternatives rejected: showing the pass's gender as a suggestion (65 % is worse
+than a pre-filled guess the user must check every time; R-1 says do not show it); keeping the flag (D-194: no built
+feature waits behind a flag).

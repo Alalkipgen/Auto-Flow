@@ -368,7 +368,7 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
                 lint()
             }
         }
-        speaker() // P12-3a: who says it (flag labs.speakerDub)
+        speaker() // P12-3a: who says it
         val subtitle = @Composable {
             AfText(My.breakSyllables(tr(UiText.DUB_SUBTITLE)), muted = true, size = 12.sp)
             val box = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
