@@ -68,6 +68,14 @@ class SherpaSpeech(
         }
     }
 
+    /** Only the VAD (F3d-3 lowers the music under speech): the stretches (start, end) of [samples] at [OnDeviceSpeech.RATE]. */
+    suspend fun stretchesOf(samples: ShortArray): List<Pair<Int, Int>> = lock.withLock {
+        withContext(Dispatchers.Default) {
+            check(File(vadModel).isFile) { "The on-device VAD model is missing" }
+            stretches(samples)
+        }
+    }
+
     /** The VAD's stretches (start, end) over a level-matched copy of [samples] ([SpeechCuts.vadGain]); one VAD, reset per call. */
     private suspend fun stretches(samples: ShortArray): List<Pair<Int, Int>> = coroutineScope {
         val gain = SpeechCuts.vadGain(samples, tuning)

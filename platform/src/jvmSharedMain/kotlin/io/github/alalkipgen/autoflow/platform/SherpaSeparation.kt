@@ -20,7 +20,8 @@ import java.io.File
  * — the same Kotlin on Android, Windows and Linux. The C API library links to `libonnxruntime.so` / `onnxruntime.dll`
  * by name and is loaded only after sherpa-onnx's Java API has loaded that runtime, so the loader reuses it (one runtime,
  * D-207; the release's copy is the same file byte for byte). Each window ([OnDeviceSeparation.separate]) is copied in,
- * separated and copied out; `SeparationWindows` walks a film through. Not offered in the app until G-SEP passes.
+ * separated and copied out; `SeparationWindows` walks a film through. F3d-3 adds UVR-MDX-Net ([openUvr]), the second
+ * engine of `VoiceRemoval`. Not offered in the app until G-SEP passes.
  */
 class SherpaSeparation private constructor(private val api: NativeLibrary, private var engine: Pointer?) : OnDeviceSeparation, AutoCloseable {
     override suspend fun separate(left: FloatArray, right: FloatArray): Stems = withContext(Dispatchers.Default) { process(left, right) }
@@ -38,8 +39,8 @@ class SherpaSeparation private constructor(private val api: NativeLibrary, priva
         check(l.size() + r.size() > 0) // keeps the input reachable until the call is back
         if (out == null) error("separation gave nothing")
         try {
-            check(out.getInt(P) == 2) { "Spleeter 2-stem gives two stems, got ${out.getInt(P)}" }
-            // SherpaOnnxSourceSeparationStem { float **samples; int32 num_channels; int32 n } × 2: vocals, accompaniment.
+            check(out.getInt(P) == 2) { "two stems expected, got ${out.getInt(P)}" }
+            // SherpaOnnxSourceSeparationStem { float **samples; int32 num_channels; int32 n } × 2: the voice, the rest.
             fun channel(stem: Int, c: Int): FloatArray {
                 val s = out.getPointer(0).share(stem * (P + 8L))
                 val got = s.getInt(P + 4L)
@@ -64,18 +65,36 @@ class SherpaSeparation private constructor(private val api: NativeLibrary, priva
         /** Spleeter's two models; throws when the engine cannot load them. */
         fun open(vocals: File, accompaniment: File, threads: Int = SherpaSpeech.defaultThreads()): SherpaSeparation {
             require(vocals.isFile && accompaniment.isFile) { "missing model file" } // sherpa-onnx stops the process on a missing file
+            return create(threads, vocals, accompaniment, null)
+        }
+
+        /** A UVR-MDX-Net model (F3d-3); throws when the engine cannot load it. */
+        fun openUvr(model: File, threads: Int = SherpaSpeech.defaultThreads()): SherpaSeparation {
+            require(model.isFile) { "missing model file" }
+            return create(threads, null, null, model)
+        }
+
+        private fun create(threads: Int, vocals: File?, accompaniment: File?, uvr: File?): SherpaSeparation {
             val api = capi()
             fun utf8(s: String) = s.toByteArray().let { b -> Memory(b.size + 1L).apply { write(0, b, 0, b.size); setByte(b.size.toLong(), 0) } }
-            val v = utf8(vocals.absolutePath)
-            val a = utf8(accompaniment.absolutePath)
+            val strings = listOfNotNull(vocals, accompaniment, uvr).associateWith { utf8(it.absolutePath) }
             val cpu = utf8("cpu")
             // SherpaOnnxOfflineSourceSeparationConfig { spleeter { vocals; accompaniment }; uvr { model }; num_threads; debug; provider }
             val config = Memory(4 * P + 8).apply {
-                clear(); setPointer(0, v); setPointer(P, a); setInt(3 * P, threads); setInt(3 * P + 4, 0); setPointer(3 * P + 8, cpu)
+                clear()
+                vocals?.let { setPointer(0, strings[it]) }; accompaniment?.let { setPointer(P, strings[it]) }; uvr?.let { setPointer(2 * P, strings[it]) }
+                setInt(3 * P, threads); setInt(3 * P + 4, 0); setPointer(3 * P + 8, cpu)
             }
             val engine: Pointer? = api.getFunction("SherpaOnnxCreateOfflineSourceSeparation").invokePointer(arrayOf<Any?>(config))
-            check(v.size() + a.size() + cpu.size() > 0) // keeps the strings reachable until the call is back
+            check(strings.values.sumOf { it.size() } + cpu.size() > 0) // keeps the strings reachable until the call is back
             return SherpaSeparation(api, engine ?: error("sherpa-onnx could not load the separation models"))
+        }
+
+        /** G-SEP's fix-round second engine (UVR-MDX-Net, the second separation model) from [store], or null until it is downloaded and checked. */
+        fun uvrFrom(store: OnDeviceModelStore, catalog: OnDeviceCatalog): SherpaSeparation? {
+            val model = catalog.models.filter { it.task == OnDeviceModel.SEPARATION }.getOrNull(1)?.takeIf { store.ready(listOf(it)) } ?: return null
+            val file = model.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
+            return openUvr(File(store.path(model, file)))
         }
 
         /** Spleeter from [store], or null until it is downloaded and checked. */

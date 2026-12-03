@@ -112,3 +112,27 @@ lines. That is recorded only; the criteria count them as written.
 Sintel's words and sits at Sintel's loudness limit, and it costs ≈ 6 × the time and twice the memory, which puts the
 phone criterion at risk. The owner chooses whether to spend the fix round on it or to delete separation now (Q-73,
 default: delete). Nothing has been run on Tears of Steel since the gate run.
+
+## Fix round — the candidate and the rule (F3d-3, D-215; fixed before the run)
+
+Owner (Q-73): try both depths, else delete. `VoiceRemoval` (`:core`) is the dev candidate in Kotlin, in two passes with one engine loaded at a time
+(both together did not fit 4 GB): Spleeter (30 s windows, 2 s margins) to a scratch file, then UVR-MDX-Net 9482 (8 s
+windows, 1 s margins), 2 threads each; `MinSpec` per channel on the
+whole film's hop grid (periodic Hann 4096, hop 1024, frames at k × 1024 − 4096, the bin with the smaller magnitude
+kept, ties to Spleeter, overlap-added and divided by the window's squared sum); the voice stem = original − music,
+mixed down to 16 kHz mono as the app does; `SherpaSpeech.stretchesOf` (Silero VAD on the level-matched copy, the app's
+`VadTuning`); `Duck` multiplies the music by 10^(−dB/20) over each stretch widened by 50 ms each side, the gain
+averaged over 2 205 × 2 + 1 frames (100 ms). One difference from the Python dev code: outside the film counts as not
+lowered (numpy's `convolve(..., 'same')` treated it as silence, which halved the gain in the film's first and last
+50 ms). Checked on 90 s of Elephants Dream (2 cores): the VAD finds the same 8 stretches; the
+min-spec music and the voice differ from the Python code's by ≤ 5.6 × 10⁻⁶, the lowered music the same apart from the
+last 50 ms. A local smoke run of the bench (90 s, the long run 2 min) took 47 s for the 90 s through everything, with a
+peak RSS of 3.0 GB while UVR is loaded (Spleeter's pass ≈ 1.4 GB).
+
+`SeparationBenchTest` runs it on Tears of Steel's first 600 s with both depths from one separation and judges each
+depth by criteria 1–3 exactly as written above; criterion 5 runs the whole pipeline (both engines, min-spec, VAD,
+3 dB) on the 45 min; criterion 4 records the runner's time for the 10 min through everything (both depths) and stays
+PHONE_PENDING. **The first depth, in the order 3 dB then 6 dB, that passes 1, 2, 3 and 5 is offered; if neither does,
+separation is deleted** (`SherpaSeparation`, `VoiceRemoval`, `OnDeviceSeparation` / `SeparationWindows`, the C API
+library and its CI / APK checks, both model entries, the bench and suite `sep-bench`), and Dubbing keeps the original at
+15 %. One run; nothing is tuned on its result.

@@ -5,6 +5,8 @@ import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.Kernel32Util
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSeparation
 import io.github.alalkipgen.autoflow.core.ondevice.SeparationWindows
+import io.github.alalkipgen.autoflow.core.ondevice.Stems
+import io.github.alalkipgen.autoflow.core.ondevice.VoiceRemoval
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.ByteBuffer
@@ -17,16 +19,36 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Phase 15 F3d. With Spleeter's two models in `AUTOFLOW_ON_DEVICE_MODELS` (the `on-device` job and the Windows job fetch
- * them from the `models-1` mirror): an upstream speech clip over made-up chords is split on sherpa-onnx's own runtime
+ * Phase 15 F3d. With Spleeter's two models and UVR-MDX-Net 9482 (F3d-3) in `AUTOFLOW_ON_DEVICE_MODELS` (the `on-device`
+ * job and the Windows job fetch them from the `models-1` mirror): an upstream speech clip over made-up chords is split on sherpa-onnx's own runtime
  * (one ONNX Runtime in the process), window by window with joins inside the clip. Skipped (and said so) without the
  * models; the quality gate is G-SEP on a film (`docs/perf/separation.md`).
  */
 class SherpaSeparationTest {
+    private val dir = System.getenv("AUTOFLOW_ON_DEVICE_MODELS")?.let(::File)?.takeIf { File(it, "vocals.int8.onnx").isFile && File(it, "UVR_MDXNET_9482.onnx").isFile }
+
     @Test
-    fun aVoiceAndChordsComeApartOnSherpaOnnxsRuntime() {
-        val dir = System.getenv("AUTOFLOW_ON_DEVICE_MODELS")?.let(::File)?.takeIf { File(it, "vocals.int8.onnx").isFile }
-        if (dir == null) { println("SherpaSeparationTest skipped (no Spleeter in AUTOFLOW_ON_DEVICE_MODELS)"); return }
+    fun aVoiceAndChordsComeApartOnSherpaOnnxsRuntime() = split("Spleeter", 6.0, 6.0) { sep, uvr, n, read, write ->
+        // 3 s kept a window: two joins inside the 7 s clip.
+        SeparationWindows.run(sep, n, read, write, keep = 3 * OnDeviceSeparation.SAMPLE_RATE, margin = OnDeviceSeparation.SAMPLE_RATE)
+    }
+
+    /** F3d-3: Spleeter ∧ UVR-MDX-Net 9482 (min-spec, `VoiceRemoval`) on the same clip, both on the one runtime. */
+    @Test
+    fun theFixRoundPairSplitsTheSameClip() = split("VoiceRemoval", 6.0, 6.0) { sep, uvr, n, read, write ->
+        val l = ArrayList<Float>(); val r = ArrayList<Float>()
+        VoiceRemoval.first(sep, n, read, { a, b -> l += a.toList(); r += b.toList() })
+        VoiceRemoval.second(uvr, n, read, { from, c -> l.subList(from.toInt(), from.toInt() + c).toFloatArray() to r.subList(from.toInt(), from.toInt() + c).toFloatArray() }, write)
+    }
+
+    private fun split(
+        name: String,
+        musicBar: Double,
+        voiceBar: Double,
+        run: suspend (SherpaSeparation, SherpaSeparation, Long, (Long, Int) -> Pair<FloatArray, FloatArray>, (Stems) -> Unit) -> Unit,
+    ) {
+        val dir = dir
+        if (dir == null) { println("SherpaSeparationTest skipped (no Spleeter / UVR in AUTOFLOW_ON_DEVICE_MODELS)"); return }
         val voice = speech(File(dir, "test_wavs/en.wav"))
         val n = voice.size
         val music = FloatArray(n) { i ->
@@ -39,18 +61,19 @@ class SherpaSeparationTest {
         val gotVoice = ArrayList<Float>(n)
         val gotMusic = ArrayList<Float>(n)
         SherpaSeparation.open(File(dir, "vocals.int8.onnx"), File(dir, "accompaniment.int8.onnx")).use { sep ->
-            // 3 s kept a window: two joins inside the 7 s clip.
-            runBlocking {
-                SeparationWindows.run(sep, n.toLong(), { from, count -> left.copyOfRange(from.toInt(), from.toInt() + count) to right.copyOfRange(from.toInt(), from.toInt() + count) },
-                    { gotVoice += it.voiceLeft.toList(); gotMusic += it.musicLeft.toList() }, keep = 3 * OnDeviceSeparation.SAMPLE_RATE, margin = OnDeviceSeparation.SAMPLE_RATE)
+            SherpaSeparation.openUvr(File(dir, "UVR_MDXNET_9482.onnx")).use { uvr ->
+                runBlocking {
+                    run(sep, uvr, n.toLong(), { from, count -> left.copyOfRange(from.toInt(), from.toInt() + count) to right.copyOfRange(from.toInt(), from.toInt() + count) },
+                        { gotVoice += it.voiceLeft.toList(); gotMusic += it.musicLeft.toList() })
+                }
+                assertEquals(1, loadedRuntimes().size, "ONNX Runtime libraries in this process: ${loadedRuntimes()}")
             }
-            assertEquals(1, loadedRuntimes().size, "ONNX Runtime libraries in this process: ${loadedRuntimes()}")
         }
         assertEquals(n, gotMusic.size)
         val musicGain = sdr(music, gotMusic.toFloatArray()) - sdr(music, left)
         val voiceGain = sdr(voice, gotVoice.toFloatArray()) - sdr(voice, left)
-        println("SherpaSeparationTest: music SDR +%.1f dB, voice SDR +%.1f dB over the mix".format(musicGain, voiceGain))
-        assertTrue(musicGain >= 6 && voiceGain >= 6, "music +$musicGain dB, voice +$voiceGain dB (Linux, 2026-12-03: +11.6 / +11.6)")
+        println("SherpaSeparationTest $name: music SDR +%.1f dB, voice SDR +%.1f dB over the mix".format(musicGain, voiceGain))
+        assertTrue(musicGain >= musicBar && voiceGain >= voiceBar, "$name: music +$musicGain dB, voice +$voiceGain dB (Linux, 2026-12-03: Spleeter +11.7 / +11.7, VoiceRemoval +11.6 / +11.6)")
         assertTrue(gotMusic.all { it.isFinite() && kotlin.math.abs(it) < 1f } && gotVoice.all { it.isFinite() && kotlin.math.abs(it) < 1f })
     }
 
