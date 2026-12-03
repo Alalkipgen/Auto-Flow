@@ -12,6 +12,10 @@ import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
+import io.github.alalkipgen.autoflow.core.ondevice.OcrLine
+import io.github.alalkipgen.autoflow.core.ondevice.PpOcr
+import io.github.alalkipgen.autoflow.core.ondevice.RgbImage
+import io.github.alalkipgen.autoflow.core.ondevice.SubtitleLines
 import io.github.alalkipgen.autoflow.core.recap.AiItemPaused
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
@@ -27,6 +31,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.media.ocr.OcrSheets
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
+import io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +43,11 @@ import kotlin.time.Clock
 /** Cuts one sheet picture of the frames [picks] (0 = the frame at [startMs]) of [durationMs] of [movie] → [out] (an image2 pattern); null = done, else why not. */
 fun interface OcrSheetCutter {
     suspend fun cut(movie: String, startMs: Long, durationMs: Long, picks: List<Int>, out: String, workDir: String): String?
+}
+
+/** F5 U-1: the band of the frames [picks] (0 = the frame at [startMs]) as raw RGB [width] × [height] each → [out]; null = done, else why not. */
+fun interface OcrStripCutter {
+    suspend fun cut(movie: String, startMs: Long, durationMs: Long, picks: List<Int>, width: Int, height: Int, out: String, workDir: String): String?
 }
 
 /** C-1: [durationMs] of [movie] from [startMs] → [out], the subtitle band of each frame as raw gray strips [width] × [height]; null = done. */
@@ -56,6 +66,11 @@ fun interface OcrStripScanner {
  * that is left). When every strip is read, each unsent strip takes its run's reading, [OcrCues] makes the cues and a new
  * `st` (`ocr`, after the current version) becomes `subtitles.current`; no cue found = no new version. Strips that stay
  * unreadable are left out (the cues bridge one).
+ *
+ * F5 U-1 (D-212): a job asked [Request.ON_DEVICE] reads the same strips on the device instead — Chinese only, no
+ * request: each item cuts its strips' band at the film's width (at most 1280) as RGB, [OcrOnDevice]'s PP-OCRv5 reads
+ * their lines (`lines.json`), and when every strip is read [SubtitleLines] keeps the film's subtitle lines (F4d, as
+ * G-OCR ran them) before [OcrCues] makes the cues.
  */
 class VideoOcr(
     private val session: ProjectSession,
@@ -66,6 +81,8 @@ class VideoOcr(
     private val cutter: OcrSheetCutter? = null,
     private val scanner: OcrStripScanner? = null,
     private val clock: Clock = Clock.System,
+    private val onDevice: OcrOnDevice? = null,
+    private val stripCutter: OcrStripCutter? = null,
 ) {
     /** What Read burned-in subtitles would send: one request per sheet, starting at [starts]. */
     data class Plan(val starts: List<Long>, val videoMs: Long) {
@@ -75,9 +92,20 @@ class VideoOcr(
     /** What the job was asked (written once at enqueue): the video and the sheet settings, so Resume reads the same way. */
     @Serializable
     data class Request(val videoKey: String, val durationMs: Long, val fps: Double, val rows: Int, val width: Int, val bottomShare: Double,
-        val starts: List<Long>, val scanWidth: Int = 0, val scanHeight: Int = 0, val version: Int = 1) {
+        val starts: List<Long>, val scanWidth: Int = 0, val scanHeight: Int = 0, val version: Int = 1,
+        val engine: String = GEMINI, val bandWidth: Int = 0, val bandHeight: Int = 0) {
         fun sheets(): OcrSheets = OcrSheets(fps = fps, rows = rows, width = width, bottomShare = bottomShare)
+        val onDevice: Boolean get() = engine == ON_DEVICE
+
+        companion object {
+            const val GEMINI = "gemini"
+            const val ON_DEVICE = "on-device"
+        }
     }
+
+    /** F5 U-1: every strip read on the device so far — its lines as PP-OCR found them (before [SubtitleLines]). */
+    @Serializable
+    data class DeviceLines(val strips: Map<Int, List<OcrLine>> = emptyMap())
 
     @Serializable
     data class Read(val atMs: Long, val text: String)
@@ -96,6 +124,9 @@ class VideoOcr(
 
     val available: Boolean get() = provider != null
 
+    /** F5 U-1: on-device reading is offered here (Chinese subtitles; downloaded or not). */
+    val onDeviceOffered: Boolean get() = onDevice?.offers("zh") == true
+
     private val pausing = MutableStateFlow(emptySet<String>())
     fun pause(jobId: String) = pausing.update { it + jobId }
     fun clearPause(jobId: String) = pausing.update { it - jobId }
@@ -110,19 +141,22 @@ class VideoOcr(
         return Plan((0 until sheets.sheets(video.durationMs)).map { it * sheetMs }, video.durationMs)
     }
 
-    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan): String {
+    /** Queues the job of [plan]; [engine] = [Request.GEMINI] or [Request.ON_DEVICE] (F5 U-1). */
+    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, engine: String = Request.GEMINI): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val video = project.subtitles?.video ?: error("${project.name} has no video")
         val id = "oc-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         val s = sheets
         val (scanWidth, scanHeight) = OcrDedupe.size(video.width, video.height, s.bottomShare)
+        val (bandWidth, bandHeight) = s.bandSize(video.width, video.height)
         val request = Request(VideoTranscriber.videoKey(video), video.durationMs, s.fps, s.rows, s.width, s.bottomShare, plan.starts,
-            scanWidth, scanHeight, DEDUPE)
+            scanWidth, scanHeight, DEDUPE, engine, bandWidth, bandHeight)
         fs.createDirectories(jobDir(dir, id))
         fs.writeDurably(joinPath(jobDir(dir, id), REQUEST), CoreJson.encodeToString(Request.serializer(), request).encodeToByteArray())
         val items = plan.starts.indices.map(::item)
-        val key = Sha256.hex((listOf(project.id, request.videoKey, s.filter()) + items).joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.OCR_SUBTITLES, dir, items, rpm = RPM, inputKey = key))
+        val key = Sha256.hex((listOf(project.id, request.videoKey, s.filter()) + (if (request.onDevice) listOf(engine) else emptyList()) + items)
+            .joinToString("|").encodeToByteArray())
+        return runner.enqueue(AiJob(id, AiJobKind.OCR_SUBTITLES, dir, items, rpm = if (request.onDevice) ON_DEVICE_RPM else RPM, inputKey = key))
     }
 
     /** Slot [item] is done: its sheet is read, or the scan left nothing to read for it. */
@@ -147,7 +181,8 @@ class VideoOcr(
         val folder = jobDir(dir, jobId)
         if (!isItemDone(dir, jobId, item)) {
             if (jobId in pausing.value) throw AiItemPaused(PAUSED)
-            val p = provider ?: error(NO_GEMINI)
+            val p = if (request.onDevice) null else provider ?: error(NO_GEMINI)
+            val engine = if (request.onDevice) onDevice?.engine() ?: error(NO_ON_DEVICE) else null
             val video = video(dir, request)
             val s = request.sheets()
             val movie = joinPath(dir, video.file)
@@ -157,7 +192,8 @@ class VideoOcr(
                 val reads = reads(folder)
                 val strips = pending(scan, reads).take(s.rows)
                 if (strips.isEmpty()) break
-                readSheet(dir, folder, movie, s, p, strips, scan, reads)
+                if (engine != null) readOnDevice(dir, folder, movie, request, s, engine, strips, scan, reads)
+                else readSheet(dir, folder, movie, s, p!!, strips, scan, reads)
             } while (n == request.starts.size - 1)
         }
         finish(dir, jobId, request)
@@ -188,6 +224,43 @@ class VideoOcr(
             is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
             is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.") else error("Gemini: ${r.msg}")
             is AiResult.Deferred -> error(r.instruction)
+        }
+    }
+
+    /** F5 U-1: [strips] read on the device — their band as RGB, PP-OCR's lines kept per strip; nothing is sent. */
+    private suspend fun readOnDevice(dir: String, folder: String, movie: String, request: Request, s: OcrSheets,
+        engine: io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr, strips: List<Int>, scan: Scan, reads: Reads) {
+        val first = strips.first()
+        val (w, h) = if (request.bandWidth > 0 && request.bandHeight > 0) request.bandWidth to request.bandHeight else s.bandSize(0, 0)
+        val frame = w * h * 3
+        val raw = timedAiStage(AiTimingStage.MEDIA_PREP) {
+            val out = joinPath(folder, "strips.rgb")
+            val start = first * s.stepMs
+            val length = (strips.last() - first + 1) * s.stepMs
+            val picks = strips.map { it - first }
+            val problem = if (stripCutter != null) stripCutter.cut(movie, start, length, picks, w, h, out, dir)
+                else withContext(Dispatchers.Default) { (ffmpegStripCutter(s) ?: error(NO_FFMPEG)).cut(movie, start, length, picks, w, h, out, dir) }
+            problem?.let { error("Cannot cut the picture: $it") }
+            val bytes = runCatching { fs.read(out) }.getOrNull()?.takeIf { it.size >= frame } ?: error("Cannot cut the picture: no strip was written")
+            runCatching { fs.writeDurably(out, ByteArray(0)) }
+            bytes
+        }
+        val got = raw.size / frame
+        // ffmpeg can stop a frame early at the end: a missing strip shows what the last one showed.
+        val found = strips.mapIndexed { k, strip ->
+            val at = minOf(k, got - 1) * frame
+            strip to engine.lines(RgbImage(w, h, raw.copyOfRange(at, at + frame)))
+        }
+        timedAiStage(AiTimingStage.SAVE) {
+            val lines = deviceLines(folder)
+            val linesPath = joinPath(folder, LINES)
+            fs.writeDurably("$linesPath.tmp", CoreJson.encodeToString(DeviceLines.serializer(), DeviceLines(lines.strips + found)).encodeToByteArray())
+            fs.atomicMove("$linesPath.tmp", linesPath)
+            val blind = found.any { (strip, l) -> l.isNotEmpty() && strip in scan.faint }
+            val next = Reads(reads.sheets + Sheet(strips, emptyList()), reads.all || blind)
+            val path = joinPath(folder, READS)
+            fs.writeDurably("$path.tmp", CoreJson.encodeToString(Reads.serializer(), next).encodeToByteArray())
+            fs.atomicMove("$path.tmp", path)
         }
     }
 
@@ -228,14 +301,16 @@ class VideoOcr(
         val done = reads(folder)
         if (pending(scan, done).isNotEmpty()) return
         val step = request.sheets().stepMs
-        val read = done.sheets.flatMap { it.reads }.associateBy { (it.atMs / step).toInt() }
-        val sent = done.sheets.flatMapTo(HashSet()) { it.strips }
-        var rep = -1
-        var k = 0
-        val reads = (0 until scan.count).mapNotNull { n ->
-            while (k < scan.reps.size && scan.reps[k] <= n) rep = scan.reps[k++]
-            val text = read[n]?.text ?: if (n in sent || done.all) null else read[rep]?.text
-            text?.let { OcrRead(n * step, it) }
+        val reads = if (request.onDevice) deviceReads(folder, request, scan, step) else {
+            val read = done.sheets.flatMap { it.reads }.associateBy { (it.atMs / step).toInt() }
+            val sent = done.sheets.flatMapTo(HashSet()) { it.strips }
+            var rep = -1
+            var k = 0
+            (0 until scan.count).mapNotNull { n ->
+                while (k < scan.reps.size && scan.reps[k] <= n) rep = scan.reps[k++]
+                val text = read[n]?.text ?: if (n in sent || done.all) null else read[rep]?.text
+                text?.let { OcrRead(n * step, it) }
+            }
         }
         val cues = OcrCues.cues(reads, step).map { it.copy(endMs = minOf(it.endMs, request.durationMs)) }
             .filter { it.endMs > it.startMs }
@@ -257,6 +332,26 @@ class VideoOcr(
         }
         fs.writeDurably(joinPath(folder, RESULT), """{"cues":${cues.size}}""".encodeToByteArray())
     }
+
+    /**
+     * F5 U-1: each strip takes its own lines, else its run's (the dedupe's first strip), as G-OCR's bench did; then
+     * [SubtitleLines] keeps the film's subtitle lines over the whole video and each strip reads as their text.
+     */
+    private fun deviceReads(folder: String, request: Request, scan: Scan, step: Long): List<OcrRead> {
+        val lines = deviceLines(folder).strips
+        var rep = -1
+        var k = 0
+        val byStrip = (0 until scan.count).map { n ->
+            while (k < scan.reps.size && scan.reps[k] <= n) rep = scan.reps[k++]
+            lines[n] ?: lines[rep]
+        }
+        val width = request.bandWidth.takeIf { it > 0 } ?: request.sheets().bandSize(0, 0).first
+        val kept = SubtitleLines.keep(byStrip.map { it.orEmpty() }, width)
+        return byStrip.indices.filter { byStrip[it] != null }.map { OcrRead(it * step, PpOcr.text(kept[it])) }
+    }
+
+    private fun deviceLines(folder: String): DeviceLines =
+        runCatching { CoreJson.decodeFromString(DeviceLines.serializer(), fs.read(joinPath(folder, LINES)).decodeToString()) }.getOrNull() ?: DeviceLines()
 
     private fun request(dir: String, jobId: String): Request? =
         runCatching { CoreJson.decodeFromString(Request.serializer(), fs.read(joinPath(jobDir(dir, jobId), REQUEST)).decodeToString()) }.getOrNull()
@@ -288,6 +383,15 @@ class VideoOcr(
         }
     }
 
+    private fun ffmpegStripCutter(s: OcrSheets): OcrStripCutter? {
+        val runner = media?.runner ?: return null
+        val ffmpeg = media.ffmpeg() ?: return null
+        return OcrStripCutter { movie, startMs, durationMs, picks, width, height, out, workDir ->
+            ffmpegRun(runner.run(listOf(ffmpeg, "-hide_banner") + s.stripArgs(movie, startMs, durationMs, picks, width, height, out), workDir, CUT_TIMEOUT_MS,
+                keepOutput = false) {})
+        }
+    }
+
     private fun ffmpegScanner(s: OcrSheets): OcrStripScanner? {
         val runner = media?.runner ?: return null
         val ffmpeg = media.ffmpeg() ?: return null
@@ -312,6 +416,10 @@ class VideoOcr(
         const val RESULT = "result.json"
         const val SCAN = "scan.json"
         const val READS = "reads.json"
+        const val LINES = "lines.json"
+        /** On-device strips are not paced (no request). */
+        const val ON_DEVICE_RPM = 6_000
+        const val NO_ON_DEVICE = "The on-device subtitle model is not downloaded. Download it on the Read subtitles card, then Resume."
         /** Request version with the dedupe (C-1); a job from before reads again. */
         const val DEDUPE = 2
         /** The scan looks at this much video at a time (≈ 6 MB of strips at 640 × 84). */

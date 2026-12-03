@@ -8,13 +8,13 @@ import kotlin.test.assertTrue
 class FeatureFlagsTest {
     private val file = """
         { "schemaVersion": 1, "studioV2": false, "quickRecap": true, "prompts": { "v2": true },
-          "labs": { "watchMode": false, "ocrSubtitles": true, "highlights": false } }
+          "labs": { "watchMode": true, "highlights": false } }
     """.trimIndent()
 
     @Test
     fun parsesTheBundledShape() {
         val f = FeatureFlags.parse(file)
-        assertTrue(f.labs.ocrSubtitles)
+        assertTrue(f.labs.watchMode)
         assertFalse(f.labs.highlights)
     }
 
@@ -28,36 +28,36 @@ class FeatureFlagsTest {
 
     @Test
     fun unknownKeysInTheFileAreIgnored() {
-        // C-6 (D-201): a file with the deleted `prompts` block still parses; so does one with `labs.speakerDub` (F5 U-6g).
+        // C-6 (D-201): a file with the deleted `prompts` block still parses; so do ones with `labs.speakerDub` (F5 U-6g) and `labs.ocrSubtitles` (U-1).
         assertEquals(FeatureFlags.parse(file), FeatureFlags.parse(file.replace("\"prompts\": { \"v2\": true },", "")))
         assertEquals(FeatureFlags.parse(file), FeatureFlags.parse(file.replace("\"highlights\": false", "\"highlights\": false, \"speakerDub\": true")))
-        val f = FeatureFlags.parse("""{ "studioV2": true, "future": 3, "labs": { "somethingNew": true, "ocrSubtitles": true } }""")
-        assertTrue(f.labs.ocrSubtitles)
+        assertEquals(FeatureFlags.parse(file), FeatureFlags.parse(file.replace("\"highlights\": false", "\"highlights\": false, \"ocrSubtitles\": true")))
+        val f = FeatureFlags.parse("""{ "studioV2": true, "future": 3, "labs": { "somethingNew": true, "highlights": true } }""")
+        assertTrue(f.labs.highlights)
         assertFalse(f.labs.watchMode)
     }
 
     @Test
     fun overridesWinOverTheFile() {
-        val f = FeatureFlags.load(file, mapOf("labs.ocrSubtitles" to false, "labs.watchMode" to true))
-        assertFalse(f.labs.ocrSubtitles)
-        assertTrue(f.labs.watchMode)
+        val f = FeatureFlags.load(file, mapOf("labs.watchMode" to false))
+        assertFalse(f.labs.watchMode)
         assertFalse(f.labs.highlights) // not overridden: kept from the file
+        assertTrue(FeatureFlags.load(file, mapOf("labs.highlights" to true)).labs.highlights)
     }
 
     @Test
     fun unknownOverrideKeysAreIgnored() {
         // F1 (D-194): a settings file from before a flag was deleted still starts.
         assertEquals(FeatureFlags.parse(file), FeatureFlags.load(file, mapOf("labs.gone" to true, "old" to false, "studioV2" to true, "quickRecap" to false, "labs.dubbing" to false, "prompts.v2" to true,
-            "labs.denoise" to true, "labs.speakerDub" to true)))
+            "labs.denoise" to true, "labs.speakerDub" to true, "labs.ocrSubtitles" to true)))
     }
 
     @Test
     fun everyFlagHasAnOverrideKey() {
         val keys = FeatureFlags().asMap().keys
-        assertEquals(3, keys.size)
+        assertEquals(2, keys.size)
         assertTrue(FeatureFlags.LABS_WATCH_MODE in keys)
         assertTrue(FeatureFlags.LABS_HIGHLIGHTS in keys)
-        assertTrue(FeatureFlags.LABS_OCR_SUBTITLES in keys)
         val allOn = FeatureFlags().withOverrides(keys.associateWith { true })
         assertTrue(allOn.asMap().values.all { it })
     }

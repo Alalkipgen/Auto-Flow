@@ -63,13 +63,16 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 
-/** S-5b: Transcribe in the Subtitles tool — confirm card (nothing sent), the job with progress, Pause / Resume / Cancel, Done. */
+/**
+ * S-5b: Transcribe in the Subtitles tool — confirm card (nothing sent), the job with progress, Pause / Resume / Cancel,
+ * Done. F5 U-1: Chinese is offered free on this device first (the models downloaded on request), Gemini beside it.
+ */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleTranscribeTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
 
-    private inner class Fixture(hasAudio: Boolean = true, withDoc: Boolean = false) {
+    private inner class Fixture(hasAudio: Boolean = true, withDoc: Boolean = false, onDevice: Boolean = false, withGemini: Boolean = true) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -99,12 +102,15 @@ class SubtitleTranscribeTest {
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
         }
         val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val transcriber = VideoTranscriber(session, fs, null, gemini, cutter = cutter, pauses = { _, _ -> listOf(MediaChunks.Pause(590_000, 591_000)) })
+        val od = OnDeviceFakes(fs)
+        val speech = if (onDevice) od.speech(MainScope()) else null
+        val transcriber = VideoTranscriber(session, fs, null, gemini.takeIf { withGemini }, cutter = cutter, pauses = { _, _ -> listOf(MediaChunks.Pause(590_000, 591_000)) },
+            speech = speech, pcm = od.pcm)
         val jobs = AiJobStore(fs, "/app/ai-jobs")
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { transcriber }), pacer = { RpmPacer(6_000) })
         val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, MainScope(), probe = { null })
         val editor = SubtitleEditorModel(session, fs, MainScope())
-        val transcribe = SubtitleTranscribeModel(session, transcriber, runner, usage, ToolsConfig(), MainScope())
+        val transcribe = SubtitleTranscribeModel(session, transcriber, runner, usage, ToolsConfig(), MainScope(), speech = speech)
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
     }
 
@@ -252,5 +258,61 @@ class SubtitleTranscribeTest {
                 f.runScope.cancel()
             }
         }
+    }
+    /** F5 U-1 (D-219): no Gemini key — Chinese is still heard, on this device, once its models are downloaded; nothing is sent. */
+    @Test fun chineseIsHeardFreeOnThisDeviceOnceItsModelsAreDownloaded() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onDevice = true, withGemini = false)
+        show(f)
+        waitTag("subtitles-transcribe-free")
+        onNodeWithTag("subtitles-transcribe-free").assertTextEquals("ZH: free on this device, nothing is sent")
+        tap("subtitles-transcribe")
+        waitTag("subtitles-transcribe-confirm")
+        onNodeWithTag("subtitles-transcribe-engine").assertDoesNotExist()
+        onNodeWithTag("subtitles-transcribe-no-gemini").assertExists()
+        onNodeWithTag("subtitles-transcribe-start").assertIsNotEnabled()
+        tap("subtitles-transcribe-lang-zh")
+        waitTag("subtitles-transcribe-engine")
+        onNodeWithTag("subtitles-transcribe-engine-on-device").assert(selected)
+        onNodeWithTag("subtitles-transcribe-facts").assertTextEquals("25 min of sound · heard on this device · free, nothing is sent")
+        onNodeWithTag("subtitles-transcribe-no-gemini").assertDoesNotExist()
+        onNodeWithTag("subtitles-transcribe-models-models").assertExists()
+        onNodeWithText("SenseVoice Small · FunASR Model License 1.1", substring = true).assertExists()
+        onNodeWithTag("subtitles-transcribe-start").assertIsNotEnabled()
+        tap("subtitles-transcribe-models-download")
+        waitTag("subtitles-transcribe-models-ready")
+        onNodeWithTag("subtitles-transcribe-start").assertIsEnabled()
+        tap("subtitles-transcribe-start")
+        waitTag("subtitles-doc-facts")
+        onNodeWithTag("subtitles-doc-facts").assertTextContains("3 lines", substring = true)
+        assertTrue(f.sent.isEmpty(), "nothing sent")
+        assertEquals(listOf(0L, 590_000L, 1_188_000L), f.od.heard)
+        f.runScope.cancel()
+    }
+
+    /** F5 U-1: with Gemini set up and the models not here, Gemini is chosen; the device is offered first and can be picked. */
+    @Test fun withGeminiTheDeviceIsOfferedFirstAndEitherCanBeChosen() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onDevice = true)
+        show(f)
+        tap("subtitles-transcribe")
+        waitTag("subtitles-transcribe-confirm")
+        tap("subtitles-transcribe-lang-zh")
+        waitTag("subtitles-transcribe-engine")
+        onNodeWithTag("subtitles-transcribe-engine-gemini").assert(selected)
+        val left = { tag: String -> onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.left }
+        assertTrue(left("subtitles-transcribe-engine-on-device") < left("subtitles-transcribe-engine-gemini"), "free first")
+        onNodeWithTag("subtitles-transcribe-models").assertDoesNotExist()
+        tap("subtitles-transcribe-engine-on-device")
+        waitTag("subtitles-transcribe-models")
+        onNodeWithTag("subtitles-transcribe-start").assertIsNotEnabled()
+        tap("subtitles-transcribe-engine-gemini")
+        onNodeWithTag("subtitles-transcribe-models").assertDoesNotExist()
+        onNodeWithTag("subtitles-transcribe-facts").assertTextEquals("25 min of sound · 3 Gemini requests · only the sound is sent")
+        tap("subtitles-transcribe-lang-en")
+        onNodeWithTag("subtitles-transcribe-engine").assertDoesNotExist()
+        tap("subtitles-transcribe-start")
+        waitTag("subtitles-doc-facts")
+        assertEquals(3, f.sent.size)
+        assertTrue(f.od.heard.isEmpty())
+        f.runScope.cancel()
     }
 }

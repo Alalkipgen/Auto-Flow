@@ -135,9 +135,11 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubScriptModel(get(), get(), config = get()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), MainScope()) }
-    single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get()) }
-    // N-9b: Read burned-in subtitles (labs.ocrSubtitles) — ffmpeg cuts the sheets, the OCR provider reads them.
-    single { io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr(get(), get(), getOrNull(), getOrNull<io.github.alalkipgen.autoflow.ai.ocr.OcrProvider>()) }
+    single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get(),
+        speech = getOrNull()) }
+    // N-9b: Read burned-in subtitles — ffmpeg cuts the sheets, the OCR provider reads them; F5 U-1: or the device (Chinese).
+    single { io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr(get(), get(), getOrNull(), getOrNull<io.github.alalkipgen.autoflow.ai.ocr.OcrProvider>(),
+        onDevice = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() },
         pronouns = get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns) }
     // F5 U-6f (D-193, D-194): the Elder tone (Edge voices), made with ffmpeg after TTS in Voice & Audio and Dubbing.
@@ -208,9 +210,11 @@ val uiModule = module {
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) })
     }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel(get(), getOrNull(), getOrNull(), getOrNull(), get(), MainScope(),
-        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+        speech = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleOcrModel(get(), getOrNull(), getOrNull(), getOrNull(), MainScope(),
-        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+        onDevice = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateModel(get(), get(), getOrNull(), get(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel(get(), get(), get(), MainScope(), library = getOrNull(),
         speech = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
@@ -272,6 +276,15 @@ val uiModule = module {
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
         { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
         getOrNull<io.github.alalkipgen.autoflow.media.render.MemoryReader>(), MainScope()) }
+    // F5 U-1: on-device speech (Chinese, D-211) and burned-in subtitles (Chinese, D-212) — models on request.
+    single { io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice(
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
+        { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), MainScope()) }
+    single { io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice(
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
+        { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), MainScope()) }
     // M-5 (D-194): Settings → Diagnostics → Check everything; one report per app session.
     single {
         val registry = get<ProviderRegistry>()

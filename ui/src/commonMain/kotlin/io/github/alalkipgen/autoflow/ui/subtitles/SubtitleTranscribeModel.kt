@@ -9,6 +9,8 @@ import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest
+import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
@@ -20,8 +22,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** What Transcribe will send (nothing is sent before Start): sound length, requests, today's usage, spoken language. */
-data class SubtitleTranscribeConfirm(val audioMs: Long, val requests: Int, val usedToday: Int?, val lang: String, val again: Boolean)
+/**
+ * What Transcribe will send (nothing is sent before Start): sound length, requests, today's usage, spoken language, and
+ * how ([engine], F5 U-1: [MediaTranscribeRequest.ON_DEVICE] — free, nothing sent — or [MediaTranscribeRequest.GEMINI]).
+ */
+data class SubtitleTranscribeConfirm(val audioMs: Long, val requests: Int, val usedToday: Int?, val lang: String, val again: Boolean,
+    val engine: String = MediaTranscribeRequest.GEMINI) {
+    val onDevice: Boolean get() = engine == MediaTranscribeRequest.ON_DEVICE
+}
 
 data class SubtitleTranscribeUi(val dir: String? = null, val planning: Boolean = false, val confirm: SubtitleTranscribeConfirm? = null,
     val notice: UiNotice? = null, val ok: Boolean = false)
@@ -39,6 +47,8 @@ class SubtitleTranscribeModel(
     private val config: ToolsConfig,
     private val scope: CoroutineScope,
     private val rates: CostRates = CostRates(),
+    /** F5 U-1: on-device speech (Chinese); null = not in this build. */
+    val speech: SpeechOnDevice? = null,
 ) {
     private val _state = MutableStateFlow(SubtitleTranscribeUi())
     val state: StateFlow<SubtitleTranscribeUi> = _state.asStateFlow()
@@ -60,11 +70,30 @@ class SubtitleTranscribeModel(
         return CostEstimate.transcribe(video.durationMs, requests, rates = rates)
     }
 
+    /** Gemini can transcribe here (a key is set). */
+    val aiAvailable: Boolean get() = transcriber?.available == true
+
+    /** F5 U-1: on-device speech is a choice for [lang] (Chinese only, D-211). */
+    fun onDeviceOffers(lang: String): Boolean = transcriber?.onDeviceOffers(lang) == true
+
+    /** The languages on-device speech is offered for here (the source card's "free" line). */
+    val onDeviceLanguages: List<String> get() = languages.filter(::onDeviceOffers)
+
+    /**
+     * C-8 free first: for a language on-device can hear, the device when its models are here (or Gemini is not set up),
+     * else Gemini with the device offered beside it; any other language, Gemini.
+     */
+    private fun engineFor(lang: String): String = when {
+        !onDeviceOffers(lang) -> MediaTranscribeRequest.GEMINI
+        speech?.ready == true || !aiAvailable -> MediaTranscribeRequest.ON_DEVICE
+        else -> MediaTranscribeRequest.GEMINI
+    }
+
     /** "Turn speech into text": finds the pauses, then shows the confirm card. */
     fun ask(): Job? {
         val open = session.open ?: return null
         val video = open.project.subtitles?.video ?: return null
-        val t = transcriber?.takeIf { it.available && runner != null } ?: return say(open.dir, UiNotice(UiText.TRANSCRIPTION_UNAVAILABLE))
+        val t = transcriber?.takeIf { it.canTranscribe(languages) && runner != null } ?: return say(open.dir, UiNotice(UiText.TRANSCRIPTION_UNAVAILABLE))
         if (!video.hasAudio) return say(open.dir, UiNotice(UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE))
         if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
         _state.value = SubtitleTranscribeUi(open.dir, planning = true)
@@ -73,12 +102,25 @@ class SubtitleTranscribeModel(
             val today = usage?.let { runCatching { it.today().values.sum() }.getOrNull() }
             if (_state.value.dir != open.dir || !_state.value.planning) return@launch
             plan = p
-            _state.value = SubtitleTranscribeUi(open.dir, confirm = SubtitleTranscribeConfirm(p.audioMs, p.requests, today, languages.first(),
-                again = open.project.subtitles?.current != null))
+            val lang = languages.first()
+            _state.value = SubtitleTranscribeUi(open.dir, confirm = SubtitleTranscribeConfirm(p.audioMs, p.requests, today, lang,
+                again = open.project.subtitles?.current != null, engine = engineFor(lang)))
         }
     }
 
-    fun setLanguage(lang: String) { _state.value.confirm?.let { _state.value = _state.value.copy(confirm = it.copy(lang = lang)) } }
+    fun setLanguage(lang: String) {
+        _state.value.confirm?.let { _state.value = _state.value.copy(confirm = it.copy(lang = lang, engine = engineFor(lang))) }
+    }
+
+    /** F5 U-1: the device or Gemini, for a language the device can hear; Gemini only otherwise. */
+    fun setEngine(engine: String) {
+        val c = _state.value.confirm ?: return
+        if (engine == MediaTranscribeRequest.ON_DEVICE && !onDeviceOffers(c.lang)) return
+        _state.value = _state.value.copy(confirm = c.copy(engine = engine))
+    }
+
+    /** Start can run now: the device's models are here, or Gemini is set up. */
+    fun canStart(c: SubtitleTranscribeConfirm): Boolean = if (c.onDevice) speech?.ready == true else aiAvailable
 
     /** Back on the confirm card: nothing is sent. */
     fun dismiss() { plan = null; _state.value = SubtitleTranscribeUi(_state.value.dir) }
@@ -90,9 +132,10 @@ class SubtitleTranscribeModel(
         val dir = _state.value.dir ?: return null
         val t = transcriber ?: return null
         val r = runner ?: return null
+        if (!canStart(c)) return null
         plan = null
         _state.value = SubtitleTranscribeUi(dir)
-        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang)) }
+        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang, c.engine)) }
     }
 
     /** The chunk being sent finishes and is kept; the job then pauses. */

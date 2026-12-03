@@ -1,0 +1,136 @@
+package io.github.alalkipgen.autoflow.ui.ondevice
+
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelState
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Where a set of on-device models stands on this device (F5 U-1). */
+sealed interface ModelSetStatus {
+    /** This build has no on-device engine, or the model list has no such set: nothing to offer. */
+    data object Unavailable : ModelSetStatus
+
+    /** Not (all) here: [bytes] still to fetch of [total]; [started] = a part was fetched before. */
+    data class NeedsDownload(val bytes: Long, val total: Long, val started: Boolean) : ModelSetStatus
+
+    data class Downloading(val done: Long, val total: Long) : ModelSetStatus
+
+    /** The last download stopped ([reason]); a part fetched is kept for the next try. */
+    data class DownloadFailed(val reason: String, val total: Long) : ModelSetStatus
+
+    data object Ready : ModelSetStatus
+}
+
+/**
+ * A set of on-device models fetched only when the user asks ([download], with progress; a failed fetch keeps what was
+ * fetched), the same on Android, Windows and Linux. [status] says what can be offered now; null [store] = this build
+ * cannot run on-device models.
+ */
+open class OnDeviceModelSet(
+    private val store: OnDeviceModelStore?,
+    private val list: () -> List<OnDeviceModel>,
+    private val scope: CoroutineScope,
+) {
+    private val _status = MutableStateFlow<ModelSetStatus>(ModelSetStatus.Unavailable)
+    val status: StateFlow<ModelSetStatus> = _status.asStateFlow()
+    private var job: Job? = null
+
+    /** The models as the model list names them now (empty = not offered). */
+    val models: List<OnDeviceModel> get() = if (store == null) emptyList() else list()
+
+    /** The set can be offered here (downloaded or not). */
+    val offered: Boolean get() = models.isNotEmpty()
+
+    val ready: Boolean get() = refresh() == ModelSetStatus.Ready
+
+    init { refresh() }
+
+    /** Reads the model files again (on opening a card that offers them); a running download keeps its state. */
+    fun refresh(): ModelSetStatus {
+        if (job?.isActive == true) return _status.value
+        return check().also { _status.value = it }
+    }
+
+    private fun check(): ModelSetStatus {
+        val s = store ?: return ModelSetStatus.Unavailable
+        val set = models.takeIf { it.isNotEmpty() } ?: return ModelSetStatus.Unavailable
+        val states = set.map(s::state)
+        if (states.all { it == ModelState.READY }) return ModelSetStatus.Ready
+        val left = set.filterIndexed { i, _ -> states[i] != ModelState.READY }.sumOf { it.bytes }
+        return ModelSetStatus.NeedsDownload(left, set.sumOf { it.bytes }, states.any { it == ModelState.PARTIAL })
+    }
+
+    /** Fetches what is missing, one model after another; a second call while one runs does nothing. */
+    fun download(): Job? {
+        val s = store ?: return null
+        val set = models.takeIf { it.isNotEmpty() } ?: return null
+        if (job?.isActive == true) return null
+        val total = set.sumOf { it.bytes }
+        _status.value = ModelSetStatus.Downloading(0, total)
+        return scope.launch {
+            var before = 0L
+            for (m in set) {
+                if (s.state(m) == ModelState.READY) { before += m.bytes; continue }
+                val r = withContext(Dispatchers.Default) { s.fetch(m) { done, _ -> _status.value = ModelSetStatus.Downloading(before + done, total) } }
+                if (r != ModelFetch.Done) {
+                    _status.value = ModelSetStatus.DownloadFailed(reason(r), total)
+                    return@launch
+                }
+                before += m.bytes
+            }
+            _status.value = check()
+        }.also { job = it }
+    }
+
+    private fun reason(r: ModelFetch): String = when (r) {
+        is ModelFetch.Failed -> r.reason
+        is ModelFetch.WrongFile -> "the downloaded file is not the pinned one (SHA-256 ${r.got.take(12)}…)"
+        ModelFetch.Done -> ""
+    }
+}
+
+/**
+ * Speech to text on the device (F5 U-1): SenseVoice + Silero VAD ([OnDeviceCatalog.asrPair], ≈ 230 MB), offered only
+ * for a language whose G-ASR passed ([OnDeviceOffer.speech]: Chinese, D-211).
+ */
+class SpeechOnDevice(
+    private val store: OnDeviceModelStore?,
+    private val catalog: () -> OnDeviceCatalog,
+    private val engines: OnDeviceEngines?,
+    scope: CoroutineScope,
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPair }, scope) {
+    /** On-device is a choice for [lang] (a `transcribe.languages` code) in this build. */
+    fun offers(lang: String?): Boolean = offered && OnDeviceOffer.speech(lang)
+
+    /** The engine, null until both models are ready. */
+    fun engine(): OnDeviceSpeech? = store?.let { s -> engines?.speech(s, catalog()) }
+}
+
+/**
+ * Burned-in subtitles read on the device (F5 U-1): PP-OCRv5 mobile (≈ 21 MB), offered only for subtitles whose G-OCR
+ * passed ([OnDeviceOffer.ocr]: Chinese, D-212).
+ */
+class OcrOnDevice(
+    private val store: OnDeviceModelStore?,
+    private val catalog: () -> OnDeviceCatalog,
+    private val engines: OnDeviceEngines?,
+    scope: CoroutineScope,
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { listOfNotNull(catalog().forTask(OnDeviceModel.OCR)) }, scope) {
+    fun offers(lang: String?): Boolean = offered && OnDeviceOffer.ocr(lang)
+
+    /** The engine, null until its model is ready. */
+    fun engine(): OnDeviceOcr? = store?.let { s -> engines?.ocr(s, catalog()) }
+}

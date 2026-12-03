@@ -53,7 +53,7 @@ data class TranscriptRange(val inMs: Long, val outMs: Long)
 @SerialName("Transcript")
 data class Transcript(
     val schemaVersion: Int = SCHEMA_VERSION,
-    /** "subtitle" | "gemini-scenes" | "gemini-media" */
+    /** "subtitle" | "gemini-scenes" | "gemini-media" | "on-device" */
     val source: String,
     /** BCP-47 language tag, e.g. "my" for Burmese; "und" = the movie's own language, not known. */
     val lang: String = "my",
@@ -66,6 +66,8 @@ data class Transcript(
         const val SOURCE_GEMINI_SCENES = "gemini-scenes"
         /** Whole-video transcription of a Subtitles project (S-5, D-80). */
         const val SOURCE_GEMINI_MEDIA = "gemini-media"
+        /** Heard on the device (F5 U-1, D-211: SenseVoice + Silero VAD, no request). */
+        const val SOURCE_ON_DEVICE = "on-device"
         const val LANG_UNKNOWN = "und"
     }
 

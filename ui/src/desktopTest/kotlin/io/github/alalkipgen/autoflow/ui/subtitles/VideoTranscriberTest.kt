@@ -31,6 +31,19 @@ import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.recap.SceneAudioCutter
+import io.github.alalkipgen.autoflow.core.ondevice.HeardLine
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
+import io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest
+import io.github.alalkipgen.autoflow.media.audio.SpanPcm
+import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,7 +61,8 @@ import kotlinx.coroutines.test.runTest
  * S-5a with a fake Gemini and a fake sound cutter: the chunk plan (pause cut, hard cut + overlap), a MEDIA_TRANSCRIBE
  * job of the Subtitles project folder, one request per chunk with only that chunk's sound, lines in source time, and
  * at the end a `tx` + a new `st` after the current version. Busy pauses and Resume sends only the chunks left; a new
- * source video is refused; nothing is sent without Gemini.
+ * source video is refused; nothing is sent without Gemini. F5 U-1: on-device (Chinese) hears the same chunks on the
+ * device — nothing sent, the lines in source time, a `tx` with source `on-device`; no models = the job says so.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VideoTranscriberTest {
@@ -186,5 +200,78 @@ class VideoTranscriberTest {
         assertEquals(VideoTranscriber.NO_GEMINI, assertNotNull(jobs.load(id2)).error)
         assertTrue(sent.isEmpty())
         scope2.cancel()
+    }
+    /** F5 U-1: on-device speech with its two models downloaded; [heard] = (chunk start, samples, language) of each call. */
+    private val heard = mutableListOf<Triple<Long, Int, String?>>()
+    private val pcmRead = mutableListOf<String>()
+    private val sha = "d".repeat(64)
+    private val catalog = OnDeviceCatalog(models = listOf(
+        OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 4, sha))),
+        OnDeviceModel("silero-vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha)))))
+    private val modelStore = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
+        override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+            fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done
+        }
+        override fun deleteDir(dir: String) = true
+    })
+    private val engines = object : OnDeviceEngines {
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? = if (!store.ready(catalog.asrPair)) null else object : OnDeviceSpeech {
+            override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> {
+                val at = samples.first().toLong() * 1_000
+                heard += Triple(at, samples.size, lang)
+                return listOf(HeardLine(500, 1_500, "第${heard.size}段", lang))
+            }
+            override fun close() {}
+        }
+        override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr? = null
+    }
+    /** The chunk's sound: one sample per second of it, the first one its start in seconds. */
+    private val pcm: suspend (String, Long, Long, String) -> SpanPcm.Result = { movie, from, to, _ ->
+        pcmRead += "$movie|$from-$to"
+        SpanPcm.Result.Read(ShortArray(((to - from) / 1_000).toInt()) { (from / 1_000).toInt().toShort() }, 16_000)
+    }
+
+    private fun TestScope.onDevice(gemini: TranscribeProvider? = provider): Pair<VideoTranscriber, SpeechOnDevice> {
+        val speech = SpeechOnDevice(modelStore, { catalog }, engines, this)
+        return VideoTranscriber(session, fs, null, gemini, cutter = cutter, pauses = pauses, speech = speech, pcm = pcm) to speech
+    }
+
+    @Test fun onDeviceHearsTheSameChunksSendsNothingAndMakesAnOnDeviceVersion() = runTest {
+        val (t, speech) = onDevice(gemini = null)
+        assertFalse(t.available, "no Gemini key")
+        assertTrue(t.onDeviceOffers("zh"))
+        assertFalse(t.onDeviceOffers("en"), "English stays on Gemini (G-ASR, D-211)")
+        assertTrue(t.canTranscribe(listOf("auto", "zh", "en")))
+        assertFalse(t.canTranscribe(listOf("auto", "en")))
+        speech.download()!!.join()
+        val (scope, runner) = runner(t)
+        val id = t.enqueue(runner, dir, t.plan(dir, video), "zh", MediaTranscribeRequest.ON_DEVICE)
+        advanceUntilIdle()
+        val job = jobs.load(id)!!
+        assertEquals(AiJobState.DONE, job.state, job.error)
+        assertEquals(VideoTranscriber.ON_DEVICE_RPM, job.rpm, "no request pace on the device")
+        assertTrue(sent.isEmpty(), "nothing sent")
+        assertEquals(chunks.map { "$dir/source/movie.mp4|${it.startMs}-${it.endMs}" }, pcmRead, "the same chunks as Gemini's")
+        assertEquals(listOf<Triple<Long, Int, String?>>(Triple(0L, 590, "zh"), Triple(590_000L, 600, "zh"), Triple(1_188_000L, 311, "zh")), heard)
+        val st = doc(tool().current!!)
+        assertEquals(old, st.derivedFrom)
+        assertEquals(listOf(500L to 1_500L, 591_000L to 592_000L), st.cues.take(2).map { it.startMs to it.endMs }, "source time")
+        assertEquals(listOf("第1段", "第2段", "第3段"), st.cues.map { it.text })
+        val tx = CoreJson.decodeFromString(Transcript.serializer(),
+            (ArtifactStore(fs, dir).readBytes(ArtifactId(st.source.removePrefix("tx:"))) as CoreResult.Ok).value.decodeToString())
+        assertEquals(Transcript.SOURCE_ON_DEVICE, tx.source)
+        assertEquals("zh", tx.lang)
+        scope.cancel()
+    }
+
+    @Test fun onDeviceWithoutItsModelsFailsAndSaysWhy() = runTest {
+        val (t, _) = onDevice()
+        val (scope, runner) = runner(t)
+        val id = t.enqueue(runner, dir, VideoTranscriber.Plan(chunks.take(1)), "zh", MediaTranscribeRequest.ON_DEVICE)
+        advanceUntilIdle()
+        assertEquals(VideoTranscriber.NO_ON_DEVICE, jobs.load(id)!!.error)
+        assertTrue(sent.isEmpty() && pcmRead.isEmpty(), "no fallback to Gemini by itself")
+        assertEquals(old, tool().current)
+        scope.cancel()
     }
 }

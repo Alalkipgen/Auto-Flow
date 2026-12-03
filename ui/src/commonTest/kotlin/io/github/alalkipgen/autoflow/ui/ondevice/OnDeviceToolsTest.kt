@@ -1,0 +1,116 @@
+package io.github.alalkipgen.autoflow.ui.ondevice
+
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.ondevice.HeardLine
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
+import io.github.alalkipgen.autoflow.core.ondevice.OcrLine
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
+import io.github.alalkipgen.autoflow.core.ondevice.RgbImage
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+/**
+ * F5 U-1 (D-219): on-device speech and OCR are offered only in a build with the engines, only for Chinese (G-ASR and
+ * G-OCR, D-211 / D-212), and run only once their models are downloaded — on request, with progress; a failed fetch says
+ * why and keeps what it fetched.
+ */
+class OnDeviceToolsTest {
+    private val sha = "c".repeat(64)
+    private val asr = OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 8, sha), ModelFile("tokens.txt", "https://x/tok", 2, sha)))
+    private val vad = OnDeviceModel("silero-vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha)))
+    private val ocr = OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)))
+    private val catalog = OnDeviceCatalog(models = listOf(asr, vad, ocr))
+
+    private class Files(val fs: InMemoryFileSystem) : ModelFiles {
+        val asked = mutableListOf<String>()
+        var failOn: String? = null
+        override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+            asked += url
+            if (url == failOn) { failOn = null; return ModelFetch.Failed("HTTP 503") }
+            fs.writeDurably(to, ByteArray(bytes.toInt()))
+            progress(bytes)
+            return ModelFetch.Done
+        }
+        override fun deleteDir(dir: String) = true
+    }
+
+    private val fs = InMemoryFileSystem()
+    private val files = Files(fs)
+    private val store = OnDeviceModelStore(fs, "/app/models", files)
+
+    private val speechEngine = object : OnDeviceSpeech {
+        override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?) = listOf(HeardLine(0, 1_000, "你好", "zh"))
+        override fun close() {}
+    }
+    private val ocrEngine = object : OnDeviceOcr {
+        override suspend fun lines(image: RgbImage) = emptyList<OcrLine>()
+        override fun close() {}
+    }
+    private val engines = object : OnDeviceEngines {
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog) = speechEngine.takeIf { store.ready(catalog.asrPair) }
+        override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog) = ocrEngine.takeIf { store.ready(listOfNotNull(catalog.forTask(OnDeviceModel.OCR))) }
+    }
+
+    @Test
+    fun noEngineOrNoModelMeansNothingIsOffered() = runTest {
+        val noEngine = SpeechOnDevice(store, { catalog }, null, this)
+        assertEquals(ModelSetStatus.Unavailable, noEngine.status.value)
+        assertFalse(noEngine.offers("zh"))
+        assertNull(noEngine.download())
+        assertNull(noEngine.engine())
+        val noVad = SpeechOnDevice(store, { OnDeviceCatalog(models = listOf(asr)) }, engines, this)
+        assertEquals(ModelSetStatus.Unavailable, noVad.status.value, "SenseVoice needs the VAD beside it")
+        assertFalse(noVad.offers("zh"))
+        assertFalse(OcrOnDevice(null, { catalog }, engines, this).offers("zh"))
+    }
+
+    @Test
+    fun onlyChineseIsOfferedAndTheModelsComeOnRequest() = runTest {
+        val speech = SpeechOnDevice(store, { catalog }, engines, this)
+        assertTrue(speech.offers("zh"))
+        listOf("en", "ja", "ko", "my", null).forEach { assertFalse(speech.offers(it), "$it stays on Gemini") }
+        assertEquals(ModelSetStatus.NeedsDownload(12, 12, started = false), speech.status.value)
+        assertFalse(speech.ready)
+        assertNull(speech.engine(), "no engine before the models are here")
+        assertTrue(files.asked.isEmpty(), "nothing is fetched by itself")
+
+        assertNotNull(speech.download()).join()
+        assertEquals(ModelSetStatus.Ready, speech.status.value)
+        assertEquals(listOf("https://x/asr", "https://x/tok", "https://x/vad"), files.asked)
+        assertSame(speechEngine, speech.engine())
+        assertTrue(speech.ready)
+
+        val read = OcrOnDevice(store, { catalog }, engines, this)
+        assertTrue(read.offers("zh"))
+        assertFalse(read.offers("en"), "English burned-in subtitles stay on Gemini (G-OCR failed, D-212)")
+        assertEquals(ModelSetStatus.NeedsDownload(4, 4, started = false), read.status.value)
+        assertNotNull(read.download()).join()
+        assertSame(ocrEngine, read.engine())
+    }
+
+    @Test
+    fun aFailedDownloadSaysWhyAndTheNextTryFetchesOnlyWhatIsMissing() = runTest {
+        files.failOn = "https://x/vad"
+        val speech = SpeechOnDevice(store, { catalog }, engines, this)
+        assertNotNull(speech.download()).join()
+        assertEquals(ModelSetStatus.DownloadFailed("HTTP 503", 12), speech.status.value)
+        assertEquals(ModelSetStatus.NeedsDownload(2, 12, started = false), speech.refresh(), "only the VAD is still to fetch")
+        files.asked.clear()
+        assertNotNull(speech.download()).join()
+        assertEquals(listOf("https://x/vad"), files.asked)
+        assertEquals(ModelSetStatus.Ready, speech.status.value)
+    }
+}

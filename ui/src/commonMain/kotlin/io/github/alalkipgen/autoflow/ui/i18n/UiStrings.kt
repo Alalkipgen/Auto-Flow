@@ -1612,6 +1612,18 @@ enum class UiText(val en: String, val my: String?) {
         "ဒီစက်မှာ အခု memory {free} ပဲ လွတ်တယ်၊ လူသံဖယ်ဖို့ {need} လိုတယ်။ တခြား app တွေ ပိတ်ပြီး ပြန်စစ်ပါ။"),
     OD_CHECK_AGAIN("Check again", "ပြန်စစ်မယ်"),
     OD_READY("Ready on this device", "ဒီစက်မှာ အသင့်ဖြစ်ပြီ"),
+    // F5 U-1: the Source card's on-device choices (Chinese speech, D-211; Chinese burned-in subtitles, D-212).
+    OD_SPEECH_TITLE("Speech to text on this device", "ဒီစက်ထဲမှာ အသံကို စာပြောင်းခြင်း"),
+    OD_OCR_TITLE("Reading subtitles on this device", "ဒီစက်ထဲမှာ စာတန်း ဖတ်ခြင်း"),
+    OD_HOW("How", "ဘယ်လို လုပ်မလဲ"),
+    OD_ON_DEVICE_FREE("On this device · Free", "ဒီစက်မှာ · အခမဲ့"),
+    OD_AI_GEMINI("AI (Gemini)", "AI (Gemini)"),
+    OD_SPEECH_FREE("{langs}: free on this device, nothing is sent", "{langs}: ဒီစက်မှာ အခမဲ့၊ ဘာမှ မပို့ပါ"),
+    OD_OCR_FREE("Chinese subtitles: free on this device, nothing is sent", "တရုတ် စာတန်း: ဒီစက်မှာ အခမဲ့၊ ဘာမှ မပို့ပါ"),
+    OD_MODELS_MISSING("The on-device models are not downloaded. Download them, then Resume.", "ဒီစက်သုံး model တွေ မဒေါင်းရသေးပါ။ ဒေါင်းပြီးမှ Resume လုပ်ပါ။"),
+    SUB_TRANSCRIBE_ON_DEVICE("{minutes} min of sound · heard on this device · free, nothing is sent", "အသံ {minutes} မိနစ် · ဒီစက်မှာ နားထောင်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
+    SUB_OCR_ON_DEVICE("{minutes} min of video · read on this device · free, nothing is sent", "ဗီဒီယို {minutes} မိနစ် · ဒီစက်မှာ ဖတ်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
+    SUB_OCR_CHINESE_ONLY("On this device reads Chinese subtitles only. For other languages choose AI.", "ဒီစက်မှာ ဖတ်တာက တရုတ် စာတန်း အတွက်ပဲ။ တခြား ဘာသာဆို AI ကို ရွေးပါ။"),
     // F5 U-6d (D-217): Recap's music bed — the movie's voices removed on the device, the movie's own sound where it cannot run.
     RECAP_REMOVE_VOICES("Remove the movie's voices", "ရုပ်ရှင်ထဲက လူသံ ဖယ်မယ်"),
     RECAP_REMOVE_VOICES_HINT("Only the movie's music and effects play under your narration. The voices are removed on this device when you make the video.",
@@ -2210,7 +2222,7 @@ enum class UiText(val en: String, val my: String?) {
     VA_SPEECH_DENOISE("Speech (RNNoise)", "စကားသံ (RNNoise)"),
     VA_SPEECH_DENOISE_NOTE("Stronger, for voice recordings only: it also removes music and other sounds.",
         "ပိုအားကောင်းတယ်။ အသံသွင်းထားတဲ့ စကားသံအတွက်သာ — သီချင်းနဲ့ တခြားအသံတွေကိုပါ ဖယ်ပစ်တယ်။"),
-    // N-9b (labs.ocrSubtitles, D-191): Read burned-in subtitles on the Subtitles source card.
+    // N-9b (D-191; no flag since F5 U-1): Read burned-in subtitles on the Subtitles source card.
     SUB_OCR("Read burned-in subtitles (Gemini)", "ပုံထဲက စာတန်းကို ဖတ်မယ် (Gemini)"),
     SUB_OCR_CONFIRM("{minutes} min of video · at most {requests} Gemini requests (fewer when a subtitle stays) · only the bottom of the picture is sent",
         "ဗီဒီယို {minutes} မိနစ် · Gemini request အများဆုံး {requests} ခု (စာတန်း မပြောင်းရင် ပိုနည်း) · ပုံရဲ့ အောက်ပိုင်းကိုပဲ ပို့မယ်"),
