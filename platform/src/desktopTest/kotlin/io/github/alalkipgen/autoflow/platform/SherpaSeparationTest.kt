@@ -72,7 +72,7 @@ class SherpaSeparationTest {
         assertEquals(n, gotMusic.size)
         val musicGain = sdr(music, gotMusic.toFloatArray()) - sdr(music, left)
         val voiceGain = sdr(voice, gotVoice.toFloatArray()) - sdr(voice, left)
-        println("SherpaSeparationTest $name: music SDR +%.1f dB, voice SDR +%.1f dB over the mix".format(musicGain, voiceGain))
+        println("SherpaSeparationTest: $name music SDR +%.1f dB, voice SDR +%.1f dB over the mix".format(musicGain, voiceGain))
         assertTrue(musicGain >= musicBar && voiceGain >= voiceBar, "$name: music +$musicGain dB, voice +$voiceGain dB (Linux, 2026-12-03: Spleeter +11.7 / +11.7, VoiceRemoval +11.6 / +11.6)")
         assertTrue(gotMusic.all { it.isFinite() && kotlin.math.abs(it) < 1f } && gotVoice.all { it.isFinite() && kotlin.math.abs(it) < 1f })
     }
