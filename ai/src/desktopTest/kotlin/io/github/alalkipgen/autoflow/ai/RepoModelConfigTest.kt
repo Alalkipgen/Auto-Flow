@@ -33,9 +33,10 @@ class RepoModelConfigTest {
         assertEquals(raw.onDevice, config.onDevice)
         assertEquals(listOf("asr", "vad"), config.onDevice.asrPair.map { it.task })
         assertTrue(config.onDevice.models.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
-        // F4b: the OCR model too; every file name is unique across models (the CI script fetches them into one folder).
-        assertEquals(listOf("asr", "vad", "ocr"), config.onDevice.models.map { it.task })
-        assertEquals(6, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
+        // F4b: the OCR model too, F3d the separation model; every file name is unique across models (the CI script fetches
+        // them into one folder).
+        assertEquals(listOf("asr", "vad", "ocr", "separation"), config.onDevice.models.map { it.task })
+        assertEquals(8, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
         assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
     }
 }

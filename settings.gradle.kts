@@ -32,7 +32,11 @@ dependencyResolutionManagement {
                 ivy {
                     name = "sherpaOnnxReleases"
                     url = uri("https://github.com/k2-fsa/sherpa-onnx/releases/download")
-                    patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                    patternLayout {
+                        artifact("v[revision]/[artifact]-[revision].[ext]")
+                        // D-213: the release's library archives (`sherpa-onnx-v2.0.1-<os>-…-lib.tar.bz2`), as classifiers.
+                        artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]")
+                    }
                     metadataSources { artifact() }
                 }
             }

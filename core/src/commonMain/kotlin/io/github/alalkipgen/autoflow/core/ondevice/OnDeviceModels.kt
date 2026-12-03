@@ -12,9 +12,9 @@ data class ModelFile(val name: String, val url: String, val bytes: Long, val sha
 
 /**
  * A model the on-device engine runs (F3, D-194 / D-205): downloaded on demand, never in the APK. [task] is
- * [OnDeviceModel.ASR], [OnDeviceModel.VAD] or [OnDeviceModel.OCR] (F4b); [languages] are the sources it may transcribe
- * or read (ISO codes, `yue` for Cantonese); [license] and [source] are shown beside it (the SenseVoice terms ask for the
- * source and the model name).
+ * [OnDeviceModel.ASR], [OnDeviceModel.VAD], [OnDeviceModel.OCR] (F4b) or [OnDeviceModel.SEPARATION] (F3d); [languages]
+ * are the sources it may transcribe or read (ISO codes, `yue` for Cantonese); [license] and [source] are shown beside it
+ * (the SenseVoice terms ask for the source and the model name).
  */
 @Serializable
 @SerialName("OnDeviceModel")
@@ -33,6 +33,7 @@ data class OnDeviceModel(
         const val ASR = "asr"
         const val VAD = "vad"
         const val OCR = "ocr"
+        const val SEPARATION = "separation"
     }
 }
 

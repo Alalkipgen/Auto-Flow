@@ -67,12 +67,14 @@ jobs:
         with: { path: "${{ runner.temp }}/on-device-models", key: "on-device-models-${{ hashFiles('config/models.json') }}", restore-keys: "on-device-models-" }
       - name: Fetch the on-device models
         run: bash tools/ci-on-device-models.sh "$RUNNER_TEMP/on-device-models"
-      - name: On-device speech and OCR with the real models
+      - name: On-device speech, OCR and separation with the real models
         env: { AUTOFLOW_ON_DEVICE_MODELS: "${{ runner.temp }}/on-device-models" }
         run: |
           chmod +x gradlew
-          ./gradlew :platform:desktopTest --tests '*SherpaSpeechTest*' --tests '*PaddleOcrTest*' --rerun-tasks
+          ./gradlew :platform:desktopTest --tests '*SherpaSpeechTest*' --tests '*PaddleOcrTest*' --tests '*SherpaSeparationTest*' --rerun-tasks
           grep -h "on-device " platform/build/test-results/desktopTest/*SherpaSpeechTest*.xml platform/build/test-results/desktopTest/*PaddleOcrTest*.xml
+          ! grep -q "SherpaSeparationTest skipped" platform/build/test-results/desktopTest/*SherpaSeparationTest*.xml
+          grep -h "SherpaSeparationTest:" platform/build/test-results/desktopTest/*SherpaSeparationTest*.xml
 
   desktop-smoke:
     # D-61: build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,
@@ -357,6 +359,10 @@ jobs:
           readelf --dyn-syms -W "$RUNNER_TEMP/libonnxruntime.so" > "$RUNNER_TEMP/ort-syms.txt"
           grep -qE ' OrtGetApiBase(@|$)' "$RUNNER_TEMP/ort-syms.txt" || { echo "::error title=D-207::libonnxruntime.so does not export OrtGetApiBase"; exit 1; }
           echo "::notice title=D-207::one libonnxruntime.so (exports OrtGetApiBase) and libjnidispatch.so in the APK"
+          # D-213: sherpa-onnx's C API (vocal separation) is there and links to that same runtime by name.
+          unzip -p "$APK" lib/arm64-v8a/libsherpa-onnx-c-api.so > "$RUNNER_TEMP/libsherpa-onnx-c-api.so" || { echo "::error title=D-213::libsherpa-onnx-c-api.so is missing"; exit 1; }
+          readelf -d "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -q 'NEEDED.*\[libonnxruntime\.so\]' || { echo "::error title=D-213::libsherpa-onnx-c-api.so does not link libonnxruntime.so"; exit 1; }
+          readelf --dyn-syms -W "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -qE ' SherpaOnnxCreateOfflineSourceSeparation(@|$)' || { echo "::error title=D-213::no source separation in the C API"; exit 1; }
       - name: Show the build error as an annotation
         if: failure()
         run: |
