@@ -51,6 +51,18 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
     }
 
     /**
+     * On-device voice removal (F5 U-6a, D-217) needs all three — Spleeter (the separation model with `vocals` and
+     * `accompaniment` files), UVR-MDX-Net (the other separation model, one `.onnx`) and the VAD — or none (empty).
+     */
+    val voiceRemoval: List<OnDeviceModel> get() {
+        val sep = models.filter { it.task == OnDeviceModel.SEPARATION && it.files.isNotEmpty() }
+        val spleeter = sep.firstOrNull { m -> m.files.any { it.name.startsWith("vocals") } && m.files.any { it.name.startsWith("accompaniment") } } ?: return emptyList()
+        val uvr = sep.firstOrNull { m -> m !== spleeter && m.files.count { it.name.endsWith(".onnx") } == 1 } ?: return emptyList()
+        val vad = forTask(OnDeviceModel.VAD) ?: return emptyList()
+        return listOf(spleeter, uvr, vad)
+    }
+
+    /**
      * Only what can be fetched and stored safely: an https link, a size, a full SHA-256 and a plain file name (no folder,
      * no `..`) for every file, and a plain, unique id (the model's folder). A model with one bad file is dropped whole —
      * half a model cannot run.

@@ -91,4 +91,14 @@ class OnDeviceModelStoreTest {
         assertEquals(6L, asr.bytes)
         assertEquals(emptyList(), OnDeviceCatalog(models = listOf(asr)).asrPair, "the recognizer without its VAD cannot run")
     }
+
+    @Test
+    fun voiceRemovalNeedsSpleeterUvrAndTheVadInThatOrder() {
+        val spleeter = OnDeviceModel("spleeter", OnDeviceModel.SEPARATION, files = listOf(ModelFile("vocals.int8.onnx", "https://x/a", 1, sha), ModelFile("accompaniment.int8.onnx", "https://x/b", 1, sha)))
+        val uvr = OnDeviceModel("uvr", OnDeviceModel.SEPARATION, files = listOf(ModelFile("UVR_MDXNET_9482.onnx", "https://x/c", 1, sha)))
+        assertEquals(listOf(spleeter, uvr, vad), OnDeviceCatalog(models = listOf(asr, uvr, vad, spleeter)).voiceRemoval)
+        assertEquals(emptyList(), OnDeviceCatalog(models = listOf(spleeter, vad)).voiceRemoval, "no UVR, nothing")
+        assertEquals(emptyList(), OnDeviceCatalog(models = listOf(spleeter, uvr)).voiceRemoval, "no VAD, nothing")
+        assertEquals(emptyList(), OnDeviceCatalog(models = listOf(uvr, vad)).voiceRemoval, "no Spleeter, nothing")
+    }
 }

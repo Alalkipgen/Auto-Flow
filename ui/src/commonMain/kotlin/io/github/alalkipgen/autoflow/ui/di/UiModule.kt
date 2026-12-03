@@ -258,6 +258,11 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.library.LibraryModel(get(), get(), MainScope(), fs = get()) }
     // Phase 15 F3 (M-4, D-205): on-device model files in <app folder>/models; the app modules bind ModelFiles.
     single { io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore(get(), get<AppDirs>().models, get()) }
+    // F5 U-6a (D-217): on-device voice removal — its three models on demand, a free-memory check, the queue task.
+    single { io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals(
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
+        { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
+        getOrNull<io.github.alalkipgen.autoflow.media.render.MemoryReader>(), MainScope()) }
     // M-5 (D-194): Settings → Diagnostics → Check everything; one report per app session.
     single {
         val registry = get<ProviderRegistry>()

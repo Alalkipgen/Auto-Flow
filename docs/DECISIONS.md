@@ -862,3 +862,19 @@ models on demand like the speech pair, and it checks free memory before the run 
 falls back with a plain message instead of crashing. If the phone QA misses the 10-min bar, the owner decides then
 (R-1 has no second fix round).
 
+
+### D-217 — Voice removal is a render-queue task; models on request, memory and storage checked first (Phase 15 F5 U-6a, 2026-12-03)
+
+D-216's two conditions, built once for the three places that offer it (Dubbing, Recap's music bed, Voice & Audio's
+vocals / music split): on-device voice removal is a media task of its own kind (`voice-removal`) in the existing render
+queue, not a screen-side job — so it runs one at a time with the other renders, shows progress, can be cancelled, and
+on Android survives leaving the app in the same foreground `RenderWorker` (an `InProcessTask`: Kotlin and the
+sherpa-onnx engine in the app's process, ffmpeg only to decode and encode). Its result is two AAC files in
+`exports/voice-removal/` — music and effects (the task's output) and the voices — named by the source, its size, the
+models' SHA-256s and the depth, so a finished one is reused and a stopped one is resumed. The three models (Spleeter
+2-stem int8, UVR-MDX-Net 9482, Silero VAD; ≈ 83 MB) are fetched only when the user asks, with progress; a failed fetch
+keeps what was fetched. Before any work the task refuses, with a plain reason the screen shows next to its fallback
+(D-216: the original at 15 % in Dubbing): a model file missing; free memory under `VoiceRemoval.MEMORY_BYTES` = 3 GB
+(the task alone took a fresh process from 86 MB to a 2 451 MB peak in `VoiceRemovalRealTest`, G-SEP's bench process
+peaked at 2.93 GB; unknown = allowed; Android reads `ActivityManager`, desktop `/proc/meminfo` or the OS); free storage under three times the decoded sound plus 200 MB. The bar is the runner's
+measurement; phone QA (PHONE_PENDING) may lower it with a measured phone peak — it is not lowered on a guess.

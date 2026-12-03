@@ -45,6 +45,8 @@ kotlin {
         named("jvmSharedMain").dependencies {
             implementation(libs.sherpa.onnx.jvm)
             implementation(libs.jna)
+            // F5 U-6a (D-217): voice removal is a render-queue task (`:media` InProcessTask, ffmpeg in and out).
+            implementation(project(":media"))
         }
         named("desktopMain").dependencies {
             runtimeOnly(if (System.getProperty("os.name").startsWith("Windows")) libs.sherpa.onnx.native.win.x64 else libs.sherpa.onnx.native.linux.x64)

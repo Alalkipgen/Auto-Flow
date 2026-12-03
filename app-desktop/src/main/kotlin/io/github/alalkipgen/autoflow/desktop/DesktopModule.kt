@@ -63,7 +63,12 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
         }
     }
     // Export on Windows (PLAN 1C): renders in this process, one at a time; Open plays the result.
-    single<RenderQueue> { InProcessRenderQueue(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+    single<io.github.alalkipgen.autoflow.media.render.MemoryReader> {
+        io.github.alalkipgen.autoflow.media.render.MemoryReader(io.github.alalkipgen.autoflow.platform.DeviceMemory::availableBytes)
+    }
+    // F5 U-6a (D-217): on-device voice removal is a task on the same queue.
+    single<RenderQueue> { InProcessRenderQueue(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        inProcess = { ff -> mapOf(io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND to io.github.alalkipgen.autoflow.platform.VoiceRemovalRun(ff)) }) }
     single<FileShare> { DesktopFileShare() }
     // F-7 (D-96): render packages (Export ▸ Render package; Projects ▸ Open package; `AutoFlow --render`).
     single<io.github.alalkipgen.autoflow.platform.RenderPackages> { io.github.alalkipgen.autoflow.platform.JvmRenderPackages() }

@@ -16,6 +16,8 @@ class RenderJobRunner(
     private val fs: FileSystem,
     private val ffmpeg: FfmpegRunner,
     private val probe: MediaProbe,
+    /** Media tasks done in this process, by [MediaTaskJob.kind] (F5 U-6a: voice removal); any other kind is ffmpeg. */
+    private val inProcess: Map<String, InProcessTask> = emptyMap(),
 ) {
     /** Compiled [graph] of [job] with its [env]; or why it cannot be compiled. */
     private sealed interface Prepared {
@@ -178,6 +180,7 @@ class RenderJobRunner(
         } catch (e: Exception) {
             return RenderState.Failed("cannot write to ${out.substringBeforeLast('/')}: ${e.message}")
         }
+        inProcess[task.kind]?.let { own -> return runOwn(own, workDir, task, out, part, onProgress) }
         val args = task.args.map { if (it == MediaTaskJob.PART) part else it }
         return when (val r = ffmpeg.render(args, workDir, task.durationMs, onProgress = onProgress)) {
             is FfmpegRunner.Outcome.CannotStart -> RenderState.Failed("ffmpeg cannot start: ${r.message}")
@@ -190,6 +193,24 @@ class RenderJobRunner(
             } catch (e: Exception) {
                 RenderState.Failed("cannot save $out: ${e.message}")
             }
+        }
+    }
+
+    /** An [InProcessTask]: its own work into [part], then the same rename as an ffmpeg task. */
+    private suspend fun runOwn(own: InProcessTask, workDir: String, task: MediaTaskJob, out: String, part: String,
+        onProgress: (FfmpegProgress.Progress) -> Unit): RenderState {
+        val started = kotlin.time.TimeSource.Monotonic.markNow()
+        val state = own.run(task, workDir, part) { f ->
+            val fraction = f.coerceIn(0.0, 1.0)
+            onProgress(FfmpegProgress.Progress((task.durationMs * fraction).toLong(), fraction, null, false))
+        }
+        if (state !is RenderState.Done) return state
+        return try {
+            if (!fs.exists(part)) return RenderState.Failed("${task.kind} wrote nothing to ${part.substringAfterLast('/')}")
+            fs.atomicMove(part, out)
+            RenderState.Done(out, started.elapsedNow().inWholeMilliseconds, task.durationMs, state.maxRssKb)
+        } catch (e: Exception) {
+            RenderState.Failed("cannot save $out: ${e.message}")
         }
     }
 

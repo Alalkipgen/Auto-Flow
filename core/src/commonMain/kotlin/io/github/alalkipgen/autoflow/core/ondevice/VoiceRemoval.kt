@@ -113,6 +113,13 @@ object VoiceRemoval {
 
     /** G-SEP passed at 3 dB (run 47124554684, D-216): the depth the app offers; 6 dB is not used. */
     const val OFFERED_DB = 3.0
+
+    /**
+     * Free memory a device needs before it starts (F5 U-6a, D-217): UVR's pass is the peak — G-SEP's run measured
+     * 2.93 GB peak RSS for the whole bench process, and `VoiceRemovalRealTest` 86 MB → 2 451 MB for the task alone in a
+     * fresh process (≈ 2.4 GB more); 3 GB leaves ≈ 25 % over that (`docs/perf/separation.md` § In the app).
+     */
+    const val MEMORY_BYTES = 3_000_000_000L
     private const val BLOCK = 1280L * MinSpec.HOP
 }
 

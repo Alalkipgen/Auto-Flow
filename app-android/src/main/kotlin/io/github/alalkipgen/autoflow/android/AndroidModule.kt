@@ -76,6 +76,10 @@ fun androidModule(app: Application) = module {
     // F-7 (D-96): render packages (Export ▸ Render package; Projects ▸ Open package).
     single<io.github.alalkipgen.autoflow.platform.RenderPackages> { io.github.alalkipgen.autoflow.platform.JvmRenderPackages() }
     single<BatteryReader> { BatteryReader { Battery.read(app).let { BatteryReading(it.percent, it.charging) } } }
+    // F5 U-6a (D-217): free memory before voice removal is offered.
+    single<io.github.alalkipgen.autoflow.media.render.MemoryReader> {
+        io.github.alalkipgen.autoflow.media.render.MemoryReader { io.github.alalkipgen.autoflow.android.render.availableMemory(app) }
+    }
     // M-1 / M-2 (D-194): plain GETs of public files (the repo's models.json); no key is ever sent.
     single<io.github.alalkipgen.autoflow.ai.config.WebGet> { io.github.alalkipgen.autoflow.ai.config.KtorWebGet() }
     single<BundledConfig> {
