@@ -110,6 +110,11 @@ data class VoiceTrack(
     val music: MusicBed? = null,
     /** Final loudness target (single-pass `loudnorm`), e.g. −14 LUFS; null = left as mixed. */
     val loudnessLufs: Double? = null,
+    /**
+     * F5 U-6d: the movie clips' sound (`Clip.source`) is read from this file at the same times instead of the movie's
+     * own track — the movie's music & effects from voice removal, as long as the movie; like [VoiceCue.file].
+     */
+    val clipsSound: String? = null,
 )
 
 /** Background music for a narrated render; [file] like [VoiceCue.file]. */

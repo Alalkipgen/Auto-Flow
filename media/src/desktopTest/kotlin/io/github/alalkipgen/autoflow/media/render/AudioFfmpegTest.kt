@@ -174,6 +174,39 @@ class AudioFfmpegTest {
         }
     }
 
+    /**
+     * F5 U-6d: with [VoiceTrack.clipsSound] the movie clips play the music & effects file at each clip's own times
+     * (300 Hz before 5 s, 500 Hz after), not the movie's 200 Hz track, at the movie's volume.
+     */
+    @Test fun movieClipsPlayTheirMusicAndEffectsFileAtTheirOwnTimes() {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("AudioFfmpegTest") ?: return
+        val dir = RealFfmpeg.tempDir("bed")
+        try {
+            movie(ffmpeg, dir)
+            wav(ffmpeg, dir, "voice.wav", "0", 1)
+            wav(ffmpeg, dir, "music.wav", "if(lt(t,5),0.2*sin(2*PI*300*t),0.2*sin(2*PI*500*t))", 10)
+            val clips = listOf(Clip(null, trimInMs = 1_000, trimOutMs = 3_000, source = "source/movie.mp4"),
+                Clip(null, trimInMs = 6_000, trimOutMs = 8_000, source = "source/movie.mp4"))
+            val track = VoiceTrack(listOf(VoiceCue("voice.wav", 0)), clipsVolume = 1.0, clipsSound = "music.wav")
+            val graph = RenderGraph(clips = clips, output = Output(Ratio.R16_9, 320, 180, 12, Quality.PREVIEW, "audio"), voice = track)
+            val state = runBlocking { RealFfmpeg.runner(ffmpeg, ffprobe).run(RenderJob(title = "b", graph = graph, workDir = dir.path, files = emptyMap(), fontsDir = "fonts", outputName = "exports/bed")) }
+            assertIs<RenderState.Done>(state, state.toString())
+            val mp4 = File(dir, "exports/bed.mp4")
+            assertTrue(abs(RealFfmpeg.durationMs(ffprobe, mp4) - 4_000) <= 100)
+            val s = RealFfmpeg.samples(ffmpeg, mp4, dir)
+            val first = tone(s, 300, 1_700, 300.0); val firstLate = tone(s, 300, 1_700, 500.0)
+            val second = tone(s, 2_300, 3_700, 500.0); val secondEarly = tone(s, 2_300, 3_700, 300.0)
+            val movie = tone(s, 300, 3_700, 200.0)
+            println("AUDIO bed: clip 1 300 Hz ${"%.4f".format(first)} / 500 Hz ${"%.4f".format(firstLate)}; clip 2 500 Hz ${"%.4f".format(second)} / " +
+                "300 Hz ${"%.4f".format(secondEarly)}; the movie's 200 Hz ${"%.4f".format(movie)}")
+            assertTrue(abs(first - 0.2) < 0.03 && firstLate < 0.01, "clip 1 (1–3 s): 300 Hz $first, 500 Hz $firstLate")
+            assertTrue(abs(second - 0.2) < 0.03 && secondEarly < 0.01, "clip 2 (6–8 s): 500 Hz $second, 300 Hz $secondEarly")
+            assertTrue(movie < 0.01, "the movie's own track is not played: 200 Hz $movie")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun silenceTrimCutsPausesOver350msTo200msAndKeepsTheRest() {
         val (ffmpeg, _) = RealFfmpeg.orSkip("AudioFfmpegTest") ?: return
         val dir = RealFfmpeg.tempDir("trim")

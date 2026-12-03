@@ -110,6 +110,7 @@ internal fun StudioStyleScreen(model: RecapModel, windowWidthDp: Float, navigati
                                         RecapChip(movieVolumeLabel(value), recap.movieVolume == value, { if (idle) model.setMovieVolume(value) }, enabled = idle)
                                     } }
                                 }
+                                RemoveVoicesControls(recap, idle, model)
                                 RecapSoundControls(recap.audio, state.bgmName, idle, model, glass = true)
                             }
                         }
@@ -152,5 +153,23 @@ private fun StyleTimingControls(model: RecapModel, state: RecapUiState, recap: R
                     SmartFitChoices(model, recap, row.block ?: story.blocks[row.segment].id, row, idle, glass = true)
                 }
         } }
+    }
+}
+
+/**
+ * F5 U-6d (D-217): the movie's sound as its music & effects — its voices removed on this device when the video is
+ * made — offered where on-device voice removal is (a recap already on it keeps the switch); only with a movie sound on.
+ * On, the voice-removal models card is under the hint.
+ */
+@Composable
+private fun RemoveVoicesControls(recap: RecapV2, idle: Boolean, model: RecapModel) {
+    val on = recap.audio.removeVoices
+    if (recap.movieVolume <= 0 || recap.movie?.hasAudio == false || !(model.removeOffered || on)) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        RecapSwitch(tr(UiText.RECAP_REMOVE_VOICES), on, { v -> if (idle) model.setAudio { it.copy(removeVoices = v) } },
+            Modifier.testTag("style-remove-voices"))
+        AfText(My.breakSyllables(tr(if (on) UiText.RECAP_REMOVE_VOICES_ON else UiText.RECAP_REMOVE_VOICES_HINT)), Modifier.testTag("style-remove-voices-hint"),
+            muted = true, type = AfType.Caption)
+        if (on) model.removals?.let { io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalCard(it, tag = "style-remove-models") }
     }
 }

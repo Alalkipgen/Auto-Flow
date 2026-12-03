@@ -231,7 +231,12 @@ class RecapModel(
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2() },
     /** P13-4: Watch Mode's story outline over the approved beats (D-176); null = the owner's summary, no anchors. */
     private val outliner: io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass? = null,
+    /** F5 U-6d (D-217): on-device voice removal — the movie's music & effects as the sound under the narration. */
+    val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) {
+    /** Remove the movie's voices (F5 U-6d): offered where this build lists the voice-removal models. */
+    val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
+
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
     private val _state = MutableStateFlow(RecapUiState())

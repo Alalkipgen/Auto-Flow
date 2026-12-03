@@ -50,6 +50,19 @@ class RecapRenderV2Test {
         assertEquals(RecapFit.totalMs(RecapFit.rows(recap, story)), job.graph.clips.sumOf { it.durationMs })
     }
 
+    /** F5 U-6d: the movie's music & effects are the clips' sound only while the movie's sound is on. */
+    @Test fun theMovieSoundIsTheMusicAndEffectsFileWhenGiven() {
+        val bed = "exports/voice-removal/k-music.m4a"
+        val g = RecapRender.graph(recap, story, Ratio.R16_9, Quality.PREVIEW, files, null, movieSound = bed)
+        assertEquals(bed, g.voice!!.clipsSound)
+        assertEquals(recap.movieVolume, g.voice.clipsVolume)
+        assertEquals(null, RecapRender.graph(recap, story, Ratio.R16_9, Quality.PREVIEW, files, null).voice!!.clipsSound)
+        val off = recap.copy(audio = recap.audio.copy(movieVolume = 0.0))
+        assertEquals(null, RecapRender.graph(off, story, Ratio.R16_9, Quality.PREVIEW, files, null, movieSound = bed).voice!!.clipsSound)
+        val job = RecapRender.job(recap, story, Ratio.R16_9, "/p", Quality.PREVIEW, files, null, ".cache/fonts", "exports/x", "x", movieSound = bed)
+        assertEquals(bed, job.graph.voice!!.clipsSound)
+    }
+
     @Test fun exportMustUseTheChosenTake() {
         val old = take(block, "va_000000000old", 1_000)
         val newer = take(block, "va_00000000new0", 2_000)

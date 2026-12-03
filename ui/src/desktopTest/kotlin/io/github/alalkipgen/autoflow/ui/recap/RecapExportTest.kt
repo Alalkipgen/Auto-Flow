@@ -19,7 +19,17 @@ import io.github.alalkipgen.autoflow.media.render.Quality
 import io.github.alalkipgen.autoflow.media.render.RenderJob
 import io.github.alalkipgen.autoflow.media.render.RenderQueue
 import io.github.alalkipgen.autoflow.media.render.RenderState
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob
 import io.github.alalkipgen.autoflow.ui.export.ExportModel
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
@@ -47,8 +57,9 @@ class RecapExportTest {
 
     private class Queue : RenderQueue {
         val jobs = mutableListOf<RenderJob>()
+        val states = mutableMapOf<String, MutableStateFlow<RenderState>>()
         override fun enqueue(job: RenderJob): String { jobs += job; return "job${jobs.size}" }
-        override fun observe(id: String): Flow<RenderState> = MutableStateFlow(RenderState.Queued)
+        override fun observe(id: String): Flow<RenderState> = states.getOrPut(id) { MutableStateFlow(RenderState.Queued) }
         override fun cancel(id: String) {}
     }
 
@@ -122,6 +133,69 @@ class RecapExportTest {
         assertTrue(job.graph.overlays.isEmpty(), "no Burmese font set: .srt only")
         assertTrue(job.srt!!.contains("ကောင်လေး စောင့်နေတယ်"))
         assertNull(current.state.value!!.project.timeline, "a recap does not replace the music-video timeline")
+    }
+
+    /**
+     * F5 U-6d (D-217): Remove the movie's voices runs the `voice-removal` task first, then the recap reads its music &
+     * effects as the movie's sound; where removal cannot run, the movie keeps its own sound and the run says why.
+     */
+    @Test
+    fun removeVoicesRunsVoiceRemovalFirstThenTheRecapReadsItsMusic() = runTest {
+        val m = recapModel(this)
+        open(m)
+        assertTrue(m.approveScript())
+        m.speak(0)!!.join()
+        m.setAudio { it.copy(removeVoices = true) }
+        val battery = BatteryReader { BatteryReading(80, charging = true) }
+
+        val plain = exportModel(backgroundScope)
+        assertTrue(plain.state.value.recap!!.removeVoices)
+        plain.render(Quality.EXPORT)
+        assertNull(queue.jobs.single().graph.voice!!.clipsSound, "no engine: the movie's own sound")
+        assertEquals(UiNotice(UiText.RECAP_REMOVE_NO_ENGINE), plain.state.value.run!!.removeFallback)
+
+        val sha = "b".repeat(64)
+        val catalog = OnDeviceCatalog(models = listOf(
+            OnDeviceModel("spleeter", OnDeviceModel.SEPARATION, files = listOf(ModelFile("vocals.int8.onnx", "https://x/v", 4, sha),
+                ModelFile("accompaniment.int8.onnx", "https://x/a", 4, sha))),
+            OnDeviceModel("uvr", OnDeviceModel.SEPARATION, files = listOf(ModelFile("UVR_MDXNET_9482.onnx", "https://x/u", 6, sha))),
+            OnDeviceModel("vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/s", 2, sha)))))
+        val files = object : ModelFiles {
+            override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+                fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done
+            }
+            override fun deleteDir(dir: String) = true
+        }
+        val removals = VoiceRemovals(OnDeviceModelStore(fs, "/app/models", files), { catalog }, null, backgroundScope)
+        val notYet = ExportModel(session, settings, fs, queue, null, battery, backgroundScope, removals = removals)
+        notYet.render(Quality.EXPORT)
+        assertEquals(UiNotice(UiText.RECAP_REMOVE_NO_MODELS), notYet.state.value.run!!.removeFallback)
+        assertNull(queue.jobs.last().graph.voice!!.clipsSound)
+
+        removals.download()!!.join()
+        val e = ExportModel(session, settings, fs, queue, null, battery, backgroundScope, removals = removals)
+        e.render(Quality.EXPORT)
+        val task = assertNotNull(queue.jobs.last().mediaTask)
+        assertEquals(VoiceRemovalJob.KIND, task.kind)
+        assertEquals("source/movie.mp4", VoiceRemovalJob.parse(task.args)!!.source)
+        val removalId = "job${queue.jobs.size}"
+        assertTrue(e.state.value.run!!.removing && e.state.value.busy)
+        testScheduler.runCurrent()
+        queue.states.getValue(removalId).value = RenderState.Running(0.4, null)
+        testScheduler.runCurrent()
+        assertEquals(RenderState.Running(0.4, null), e.state.value.run!!.state)
+        assertEquals("job${queue.jobs.size}", removalId, "the recap waits for the removal")
+
+        queue.states.getValue(removalId).value = RenderState.Done(task.output, 1_000, 9_000, null)
+        testScheduler.runCurrent()
+        val recap = queue.jobs.last()
+        assertNull(recap.mediaTask)
+        assertEquals(task.output, recap.graph.voice!!.clipsSound, "the movie's sound is its music & effects")
+        assertEquals("exports/export", recap.outputName)
+        val run = e.state.value.run!!
+        assertFalse(run.removing)
+        assertNull(run.removeFallback)
+        assertEquals(RenderState.Queued, run.state)
     }
 
     @Test

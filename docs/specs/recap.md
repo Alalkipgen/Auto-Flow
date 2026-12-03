@@ -98,6 +98,15 @@ the narration with captions. Everything runs offline except the two optional Gem
 - Fit row per segment: ✓ fits · "+1.8 s: the scene runs on" (amber) · "No voice" (grey; the clip is the scene with
   movie sound only) · "⚠ Stale". Footer: "Recap 4:51 (target 5:00) · 12 of 14 voiced".
 - Audio: the movie's sound at `movieVolume` (chips Off 0 · Low 0.2 · Full 1.0) mixed with the takes.
+- Music bed (Phase 15 F5 U-6d, D-217): Style → Audio → **Remove the movie's voices** (`audio.removeVoices`, off by
+  default; old projects keep their sound) — shown with Low or Full where on-device voice removal is offered (and on a
+  recap already using it). On, the voice-removal models card is under the hint and the Export step's Output card. The
+  movie's sound is then its music & effects: Export runs one `voice-removal` task on the whole movie first ("Step 1 of
+  2: removing the movie's voices", progress and Cancel on the step, a Jobs row; a finished one is reused for every later
+  render of the same movie), and the recap reads the music file at each clip's own times (`VoiceTrack.clipsSound`) at
+  `movieVolume`, mixed and ducked as before. Where it cannot run at Export (no engine, models not downloaded, free
+  memory under 3 GB) the movie keeps its own sound and the step says why (`RECAP_REMOVE_*`); a removal that fails or
+  is cancelled stops the render. The Style preview plays the movie's own sound. Phone speed PHONE_PENDING.
 - Captions: each voiced segment's text over its take's time, bottom, Burmese Settings font (same rules as lyrics);
   burned in when `burnCaptions`, and always written as `exports/<name>.srt` next to the mp4.
   A long text is cut into chunks of at most two lines (line width as for lyrics), shown one after the other over

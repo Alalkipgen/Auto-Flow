@@ -90,8 +90,13 @@ data class PublishThumb(
 @Serializable
 internal data class PublishThumbRecord(val title: String, val atMs: Long, val fingerprint: String, val bytes: Long)
 
-/** One render started from this screen; [output] is the mp4 it writes (absolute). */
-data class ExportRun(val projectDir: String, val quality: Quality, val id: String, val output: String, val state: RenderState)
+/**
+ * One render started from this screen; [output] is the mp4 it writes (absolute). F5 U-6d: [removing] = this is the
+ * first step, removing the movie's voices (the render follows when it is done); [removeFallback] = Remove the movie's
+ * voices could not run for this render, so the movie plays with its own sound — and why.
+ */
+data class ExportRun(val projectDir: String, val quality: Quality, val id: String, val output: String, val state: RenderState,
+    val removing: Boolean = false, val removeFallback: UiNotice? = null)
 
 /**
  * A Movie Recap project on the Export screen (docs/specs/recap.md §6): [segments] scenes, [voiced] with a current
@@ -106,6 +111,8 @@ data class RecapExport(
     val looks: Int,
     val movieVolume: Double,
     val blocker: String?,
+    /** F5 U-6d: the movie plays as its music & effects (its voices removed on the device); only with a movie sound on. */
+    val removeVoices: Boolean = false,
     val quality: ExportQuality = ExportQuality.AUTO,
     val publishKit: PublishKit = PublishKit(),
     /** Pre-flight items (5B-9): computed from data, no render required. */
@@ -191,6 +198,8 @@ class ExportModel(
     private val uiLanguage: () -> io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH },
     /** P11-12: the quality checks in the pre-flight report (warn only); null = none. */
     private val quality: PreflightQuality? = null,
+    /** F5 U-6d (D-217): on-device voice removal for the recap's music bed (null = not in this build). */
+    val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor {
     /** The recap job and its Exact frames (D-42), the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
@@ -455,9 +464,14 @@ class ExportModel(
         frames.installFont(open, font)?.let { return say(it) }
         val name = if (quality == Quality.PREVIEW) PREVIEW_NAME else EXPORT_NAME
         if (isRecap(open.project)) {
-            val job = frames.job(open, quality, font?.family, joinPath(EXPORTS_DIR, name), "${open.project.name} · ${label(quality)}")
+            // F5 U-6d (D-217): the movie's music & effects (a `voice-removal` task first, reused when made before);
+            // where it cannot run now, the movie's own sound, and the step says why.
+            val (removal, fallback) = movieRemoval(open)
+            val job = frames.job(open, quality, font?.family, joinPath(EXPORTS_DIR, name), "${open.project.name} · ${label(quality)}",
+                movieSound = removal?.output)
                 ?: return say("The recap script cannot be read.", UiNotice(UiText.EXPORT_SCRIPT_UNREADABLE))
-            return start(q, job, open, quality, name)
+            if (removal == null) return start(q, job, open, quality, name, fallback)
+            return removeThenStart(q, removal, job, open, quality, name)
         }
         val song = session.songPath()?.let { relative(open.dir, it) }
         val job = ProjectRender.job(
@@ -472,9 +486,10 @@ class ExportModel(
         start(q, job, open, quality, name)
     }
 
-    private fun start(q: RenderQueue, job: RenderJob, open: OpenProject, quality: Quality, name: String) {
+    private fun start(q: RenderQueue, job: RenderJob, open: OpenProject, quality: Quality, name: String, removeFallback: UiNotice? = null) {
         val id = q.enqueue(job)
-        val run = ExportRun(open.dir, quality, id, joinPath(joinPath(open.dir, EXPORTS_DIR), "$name.mp4"), RenderState.Queued)
+        val run = ExportRun(open.dir, quality, id, joinPath(joinPath(open.dir, EXPORTS_DIR), "$name.mp4"), RenderState.Queued,
+            removeFallback = removeFallback)
         _state.value = _state.value.copy(run = run, message = null, notice = null)
         watching?.cancel()
         watching = scope.launch {
@@ -486,6 +501,50 @@ class ExportModel(
                         preview = if (quality == Quality.PREVIEW && st.finished) existingPreview(open.dir, updated) else _state.value.preview)
                 }
             }
+        }
+    }
+
+    /**
+     * F5 U-6d: the voice-removal task for the recap's movie when its sound plays as music & effects and removal can
+     * run now (null otherwise), and, when it cannot, why the movie keeps its own sound.
+     */
+    private fun movieRemoval(open: OpenProject): Pair<io.github.alalkipgen.autoflow.media.render.MediaTaskJob?, UiNotice?> {
+        val recap = open.project.recap ?: return null to null
+        val movie = recap.movie ?: return null to null
+        if (!recap.audio.removeVoices || recap.movieVolume <= 0 || !movie.hasAudio) return null to null
+        val status = removals?.refresh() ?: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.Unavailable
+        val task = if (status == io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.Ready)
+            removals?.task(movie.file, movie.sizeBytes, movie.durationMs) else null
+        return task to (if (task == null) removeFallback(status) else null)
+    }
+
+    /** Why the recap's movie keeps its own sound instead of its music & effects (U-6d), from voice removal's [status]. */
+    private fun removeFallback(status: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus): UiNotice = when (status) {
+        is io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.LowMemory -> UiNotice(UiText.RECAP_REMOVE_LOW_MEMORY,
+            "free" to io.github.alalkipgen.autoflow.ui.ondevice.sizeText(status.free),
+            "need" to io.github.alalkipgen.autoflow.ui.ondevice.sizeText(io.github.alalkipgen.autoflow.core.ondevice.VoiceRemoval.MEMORY_BYTES))
+        io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.Unavailable -> UiNotice(UiText.RECAP_REMOVE_NO_ENGINE)
+        else -> UiNotice(UiText.RECAP_REMOVE_NO_MODELS)
+    }
+
+    /**
+     * U-6d: the voice-removal [task] runs first on the queue (progress and Cancel on this step, a Jobs row), then the
+     * recap [job] that reads its music & effects; a removal that fails or is cancelled stops there and says so.
+     */
+    private fun removeThenStart(q: RenderQueue, task: io.github.alalkipgen.autoflow.media.render.MediaTaskJob, job: RenderJob,
+        open: OpenProject, quality: Quality, name: String) {
+        val id = q.enqueue(task.toRenderJob("${open.project.name} · ${UiText.RECAP_EXPORT_REMOVING.text(uiLanguage())}", open.dir))
+        val run = ExportRun(open.dir, quality, id, joinPath(joinPath(open.dir, EXPORTS_DIR), "$name.mp4"), RenderState.Queued, removing = true)
+        _state.value = _state.value.copy(run = run, message = null, notice = null)
+        watching?.cancel()
+        watching = scope.launch {
+            var end: RenderState = RenderState.Queued
+            q.observe(id).transformWhile { emit(it); !it.finished }.collect { st ->
+                end = st
+                // Done is not shown: the recap render takes the step over at once (its file is not the removal's).
+                if (st !is RenderState.Done && _state.value.run?.id == id) _state.update { s -> s.copy(run = s.run?.copy(state = st)) }
+            }
+            if (end is RenderState.Done && _state.value.run?.id == id) start(q, job, open, quality, name)
         }
     }
 
@@ -510,6 +569,7 @@ class ExportModel(
             burnCaptions = recap.burnCaptions,
             looks = recap.looks.size,
             movieVolume = recap.movieVolume,
+            removeVoices = recap.audio.removeVoices && recap.movieVolume > 0 && recap.movie?.hasAudio != false,
             blocker = gate.blockers.firstOrNull()?.text() ?: if (recap.movie == null) "Import the movie first (Movie Recap → 1 · Movie)." else null,
             quality = recap.quality,
             publishKit = recap.publishKit ?: PublishKit(),

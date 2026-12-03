@@ -136,6 +136,11 @@ data class RecapAudio(
     val loudnessLufs: Double = -14.0,
     /** Off = the mix is left as it is (no `loudnorm`). */
     val loudness: Boolean = true,
+    /**
+     * F5 U-6d (D-217): the movie's sound under the narration is its music & effects — the movie's voices removed on
+     * the device (`voice-removal`) — at [movieVolume]; off (and old projects) = the movie's own sound.
+     */
+    val removeVoices: Boolean = false,
 )
 
 @Serializable
