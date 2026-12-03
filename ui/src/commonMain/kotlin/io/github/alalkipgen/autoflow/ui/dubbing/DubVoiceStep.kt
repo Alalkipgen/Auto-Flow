@@ -346,8 +346,8 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
     val noModels = model.models.isEmpty()
     var expanded by remember(open?.dir) { mutableStateOf(lock == null || noModels) }
     val mode = d?.original?.mode ?: DubOriginal.LOWER
-    val percent = kotlin.math.round((d?.original?.takeIf { it.mode != DubOriginal.MUTE }?.volume ?: model.lowerVolume) * 100).toInt()
-    val original = if (mode == DubOriginal.MUTE) tr(UiText.V3_DUB_MUTE) else tr(UiText.V3_DUB_LOWER, "percent" to percent)
+    val percent = kotlin.math.round((d?.original?.takeIf { it.mode == DubOriginal.LOWER }?.volume ?: model.lowerVolume) * 100).toInt()
+    val original = originalLabel(mode, percent)
     val tone = TONES.firstOrNull { it.first == d?.tone }?.second?.let { tr(it) }
     val state = tr(if (expanded && idle) UiText.V3_EXPANDED else UiText.V3_COLLAPSED)
     val voiceTitle = tr(UiText.VA_VOICE)
@@ -400,14 +400,33 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
                 }
             }
             Label(tr(UiText.DUB_ORIGINAL))
-            GlassSegmented(listOf(
-                GlassSegment(tr(UiText.V3_DUB_LOWER, "percent" to percent), "dub-original-lower", idle, AfIcons.Regular.SpeakerLow),
-                GlassSegment(tr(UiText.V3_DUB_MUTE), "dub-original-mute", idle, AfIcons.Regular.SpeakerMuted),
-            ), if (mode == DubOriginal.MUTE) 1 else 0, { model.setOriginal(if (it == 1) DubOriginal.MUTE else DubOriginal.LOWER) })
-            AfText(My.breakSyllables(tr(if (mode == DubOriginal.MUTE) UiText.V3_DUB_MUTE_HINT else UiText.V3_DUB_LOWER_HINT)),
-                Modifier.testTag("dub-original-hint"), muted = true, size = 12.sp)
+            // F5 U-6c (D-217): Remove voices first where the device offers on-device voice removal (a project already on it keeps it).
+            val modes = listOfNotNull(DubOriginal.REMOVE.takeIf { model.removeOffered || mode == DubOriginal.REMOVE }, DubOriginal.LOWER, DubOriginal.MUTE)
+            GlassSegmented(modes.map { m ->
+                when (m) {
+                    DubOriginal.REMOVE -> GlassSegment(tr(UiText.V3_DUB_REMOVE), "dub-original-remove", idle, AfIcons.Regular.Eraser)
+                    DubOriginal.MUTE -> GlassSegment(tr(UiText.V3_DUB_MUTE), "dub-original-mute", idle, AfIcons.Regular.SpeakerMuted)
+                    else -> GlassSegment(tr(UiText.V3_DUB_LOWER, "percent" to percent), "dub-original-lower", idle, AfIcons.Regular.SpeakerLow)
+                }
+            }, modes.indexOf(mode).takeIf { it >= 0 } ?: modes.indexOf(DubOriginal.LOWER), { model.setOriginal(modes[it]) })
+            AfText(My.breakSyllables(tr(when (mode) {
+                DubOriginal.MUTE -> UiText.V3_DUB_MUTE_HINT
+                DubOriginal.REMOVE -> UiText.V3_DUB_REMOVE_HINT
+                else -> UiText.V3_DUB_LOWER_HINT
+            })), Modifier.testTag("dub-original-hint"), muted = true, size = 12.sp)
+            if (mode == DubOriginal.REMOVE) model.removals?.let {
+                io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalCard(it, tag = "dub-remove-models")
+            }
         }
     }
+}
+
+/** The original sound as the Voice step says it: Remove voices (U-6c), Lower · n %, or Mute. */
+@Composable
+internal fun originalLabel(mode: String, percent: Int): String = when (mode) {
+    DubOriginal.MUTE -> tr(UiText.V3_DUB_MUTE)
+    DubOriginal.REMOVE -> tr(UiText.V3_DUB_REMOVE)
+    else -> tr(UiText.V3_DUB_LOWER, "percent" to percent)
 }
 
 /** A group's small 12 sp muted label (Group 1 `GroupLabel` size; not bold, Group 3 rule). */
@@ -469,8 +488,7 @@ private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProj
     else tr(UiText.VA_SPEAK_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
     val d = open?.project?.dubbing
     val mode = d?.original?.mode ?: DubOriginal.LOWER
-    val original = if (mode == DubOriginal.MUTE) tr(UiText.V3_DUB_MUTE)
-        else tr(UiText.V3_DUB_LOWER, "percent" to kotlin.math.round((d?.original?.volume ?: 0.15) * 100).toInt())
+    val original = originalLabel(mode, kotlin.math.round((d?.original?.volume ?: 0.15) * 100).toInt())
     val tone = TONES.firstOrNull { it.first == (c.tone ?: d?.tone) }?.second?.let { tr(it) }
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Dub, GlassColors.RecapPink, My.breakSyllables(tr(UiText.V3_DUB_SPEAK_TITLE, "n" to c.lines.size)),
         Modifier.testTag("dub-speak-confirm")) {

@@ -89,6 +89,43 @@ class DubMixerTest {
         assertTrue("afade" !in graph(DubMixer.exportArgs("v.mp4", "v.wav", 0, DubSound(0.0, music = DubBgm("m.m4a", 0.3)), true, "mp4", "192k", DubPicture())))
     }
 
+    /** F5 U-6c (D-217): Remove the original voices — the original's sound read from the separated music & effects. */
+    @Test fun theOriginalCanBeTheSeparatedMusicAndEffects() {
+        val mark = DubPicture(mark = DubMark("library/w.png", 64, WatermarkAnchor.BOTTOM_RIGHT))
+        val sound = DubSound(1.0, music = DubBgm("m.m4a", 0.3), originalFile = "exports/voice-removal/k-music.m4a")
+        val args = DubMixer.exportArgs("v.mp4", "v.wav", 6_000, sound, true, "mp4", "192k", mark)
+        assertEquals(listOf("-i", "v.mp4", "-i", "v.wav", "-i", "library/w.png", "-i", "exports/voice-removal/k-music.m4a", "-stream_loop", "-1", "-i", "m.m4a"),
+            args.subList(args.indexOf("-i"), args.indexOf("-filter_complex")), "after the watermark, before the music")
+        val g = graph(args)
+        assertTrue(g.contains("[3:a]$fmt,atrim=duration=6.000,asetpts=PTS-STARTPTS,volume=1[orig];[1:a]$fmt[dub];[4:a]$fmt,"), g)
+        assertTrue("[0:a]" !in g, "not the video's own sound")
+        val plain = DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(1.0, originalFile = "o.m4a"), false, "mp4", "192k", DubPicture())
+        assertEquals("[2:a]$fmt,atrim=duration=6.000,asetpts=PTS-STARTPTS,volume=1[orig];[1:a]$fmt[dub];[orig][dub]amix=inputs=2:duration=longest:normalize=0[aout]",
+            graph(plain), "its own file plays even when the probe found no sound in the video")
+    }
+
+    @Test fun realFfmpegPlaysTheSeparatedMusicInsteadOfTheVideosSound() {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("DubMixerTest") ?: return
+        val dir = RealFfmpeg.tempDir("dub-remove")
+        try {
+            File(dir, "source").mkdirs(); File(dir, "exports").mkdirs()
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=4", "-f", "lavfi",
+                "-i", "sine=f=300:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "source/v.mp4"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "4", "-c:a", "pcm_s16le", "voice.wav"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "sine=f=700:d=4", "-c:a", "aac", "exports/music.m4a"), dir)
+            val out = File(dir, "exports/dub.mp4")
+            val args = DubMixer.exportArgs("source/v.mp4", "voice.wav", 4_000, DubSound(1.0, originalFile = "exports/music.m4a"), true, "mp4", "192k", DubPicture())
+            RealFfmpeg.ok(listOf(ffmpeg) + args.map { if (it == MediaTaskJob.PART) out.path else it }, dir)
+            assertTrue(abs(RealFfmpeg.durationMs(ffprobe, out) - 4_000) <= 100)
+            val heard = RealFfmpeg.samples(ffmpeg, out, dir)
+            assertTrue(abs(RealFfmpeg.hz(heard, 1_000, 3_000) - 700) < 40, "the separated music, not the video's 300 Hz")
+            val ref = RealFfmpeg.rms(RealFfmpeg.samples(ffmpeg, File(dir, "exports/music.m4a"), dir), 1_000, 3_000)
+            assertTrue(abs(RealFfmpeg.rms(heard, 1_000, 3_000) / ref - 1.0) <= 0.05, "at full volume")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun realFfmpegDucksTheOriginalAndLoopsTheMusicUnderTheVoice() {
         val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("DubMixerTest") ?: return
         val dir = RealFfmpeg.tempDir("dub-duck")

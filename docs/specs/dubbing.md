@@ -14,7 +14,13 @@ re-checked at `8d092a0` (PR #216). Builds on [quick-tools.md](quick-tools.md) (t
   text, may be shortened, and any change needs the owner's approval before TTS (WorkflowRules gate in `:core`).
 - Original sound: **Lower** (constant `clipsVolume`, default `dubbing.originalVolume` = 15 %, Q-40) keeps music and
   effects and the original voices stay quietly audible; **Mute** (`clipsVolume = 0`) removes everything. The UI says
-  exactly this. "Remove only the voices" is never offered. Only audio is sent to Gemini, never video. With **Louder
+  exactly this. **Remove voices** (Phase 15 F5 U-6c, D-216 / D-217; `DubOriginal.REMOVE`) is offered only where on-device
+  voice removal can run: the first segment, and a new Dubbing project's default there. Export runs a `voice-removal`
+  task first (reused when made before) and mixes its music & effects at 100 % under the dub, never ducked; where it
+  cannot run at Export (no engine, models not downloaded, free memory under 3 GB) the original plays as Lower at
+  `dubbing.originalVolume` and the Export step says why. The models card (download with progress, low memory, Ready)
+  is under the hint on Voice and in Export's options. The preview plays the original lowered (the voices are removed
+  only in the export). Only audio is sent to Gemini, never video — voice removal sends nothing. With **Louder
   between lines** (D-110, Lower only, on Style) the original is at that level only while the Burmese voice speaks and
   back at `dubbing.betweenVolume` (100 %) between lines.
 
@@ -29,7 +35,7 @@ are refused at Video with `DUB_LIMIT`.
   "Use the subtitle text". Sticky: **Approve the dub script** (`DUB_APPROVE`); once approved it is **Next: Voice** and
   "Dub script approved." is said once (the sticky caption, no notice above the lines). Any spoken-line change after
   approval clears the approval (Approve again).
-- **Voice:** voice lock, tone, Original sound Lower/Mute. Rows: slot, take length, fit chip, ▶, ↻, ⋯ (Edit spoken
+- **Voice:** voice lock, tone, Original sound (Remove voices where offered) / Lower / Mute. Rows: slot, take length, fit chip, ▶, ↻, ⋯ (Edit spoken
   line · Shorten (Gemini)). Chips: Fits · Uses the pause · Faster ×N · +N s too long · No voice yet · Script changed.
   Sticky: Speak n lines (confirm card) → **Next: Style**. Shorten shows old/new side by side; Use → spoken line changes →
   needs approval again → ↻.

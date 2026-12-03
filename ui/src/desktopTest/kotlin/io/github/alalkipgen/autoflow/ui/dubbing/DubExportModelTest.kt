@@ -49,6 +49,8 @@ import kotlin.test.*
 /** D-3b (specs/dubbing.md §2 Export, §6): pre-flight, the mix steps one after another, Lower / Mute, burn, .srt and .wav. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DubExportModelTest {
+    private val FMT = "aformat=sample_rates=48000:channel_layouts=stereo"
+
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
 
@@ -74,7 +76,7 @@ class DubExportModelTest {
 
     private inner class Fixture(takes: Boolean = true, withFont: Boolean = false,
         language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true,
-        speakerDub: Boolean = false) {
+        speakerDub: Boolean = false, removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val dir = "/p/Dub film.autoflow"
         val session = ProjectSession(fs, store, ProjectIndex(fs, "/app/projects.json"), current)
@@ -101,7 +103,7 @@ class DubExportModelTest {
         val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
         val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
         val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
-            uiLanguage = { language }, library = library, picker = picker, speakerDub = { speakerDub })
+            uiLanguage = { language }, library = library, picker = picker, speakerDub = { speakerDub }, removals = removals)
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
     }
@@ -221,6 +223,66 @@ class DubExportModelTest {
         assertTrue("ဒီည ထွက်သွားရမယ်။" in srt && "leave" !in srt, "the .srt is the Burmese subtitle text")
         f.model.open()
         assertEquals(listOf("open ${f.dir}/${export.output}"), f.share.calls)
+    }
+
+    /** F5 U-6c (D-217): Remove runs voice removal first and plays its music & effects at full; where it cannot, Lower 15 % and why. */
+    @Test fun removeTheOriginalVoicesRunsVoiceRemovalFirstOrLowersAndSaysWhy() = kotlinx.coroutines.runBlocking {
+        val sha = "b".repeat(64)
+        val catalog = io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog(models = listOf(
+            io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel("spleeter", io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.SEPARATION, files = listOf(
+                io.github.alalkipgen.autoflow.core.ondevice.ModelFile("vocals.int8.onnx", "https://x/v", 4, sha),
+                io.github.alalkipgen.autoflow.core.ondevice.ModelFile("accompaniment.int8.onnx", "https://x/a", 4, sha))),
+            io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel("uvr", io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.SEPARATION,
+                files = listOf(io.github.alalkipgen.autoflow.core.ondevice.ModelFile("UVR_MDXNET_9482.onnx", "https://x/u", 6, sha))),
+            io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel("vad", io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.VAD,
+                files = listOf(io.github.alalkipgen.autoflow.core.ondevice.ModelFile("silero_vad.onnx", "https://x/s", 2, sha)))))
+        val modelFs = InMemoryFileSystem()
+        val files = object : io.github.alalkipgen.autoflow.core.ondevice.ModelFiles {
+            override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): io.github.alalkipgen.autoflow.core.ondevice.ModelFetch {
+                modelFs.writeDurably(to, ByteArray(bytes.toInt())); progress(bytes); return io.github.alalkipgen.autoflow.core.ondevice.ModelFetch.Done
+            }
+            override fun deleteDir(dir: String) = true
+        }
+        var free: Long? = 8L shl 30
+        val removals = io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore(modelFs, "/app/models", files),
+            { catalog }, { free }, MainScope())
+        val f = Fixture(removals = removals)
+        val open = f.current.state.value!!
+        f.session.update(open.dir, open.project.id) { p -> p.copy(dubbing = p.dubbing!!.copy(original = DubOriginal(DubOriginal.REMOVE, 1.0))) }
+
+        // not downloaded yet: the original at 15 %, and the step says why
+        f.model.start(f.doc)
+        assertEquals(DubMixer.STEM, f.queue.task(0).kind)
+        assertEquals(3, f.model.state.value.total)
+        assertEquals(UiText.DUB_REMOVE_NO_MODELS, f.model.state.value.removeFallback?.key)
+        f.queue.done(0); f.queue.done(1)
+        assertTrue("[0:a]$FMT,volume=0.15[orig]" in f.graph(2), f.graph(2))
+        f.queue.done(2)
+
+        removals.download()!!.join()
+        assertEquals(io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.Ready, removals.status.value)
+        f.model.start(f.doc)
+        val removal = f.queue.task(3)
+        assertEquals(io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND, removal.kind, "voice removal runs first")
+        assertEquals("source/movie.mp4", io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.parse(removal.args)!!.source)
+        assertEquals(4, f.model.state.value.total)
+        assertNull(f.model.state.value.removeFallback)
+        f.queue.done(3); f.queue.done(4); f.queue.done(5)
+        val export = f.queue.task(6)
+        assertEquals(DubMixer.EXPORT, export.kind)
+        assertEquals(listOf("source/movie.mp4", f.queue.task(5).output, removal.output), export.args.filterIndexed { i, _ -> i > 0 && export.args[i - 1] == "-i" })
+        assertTrue("[2:a]$FMT,atrim=duration=65.000,asetpts=PTS-STARTPTS,volume=1[orig]" in f.graph(6) && "[0:a]" !in f.graph(6), f.graph(6))
+        f.queue.done(6)
+        assertEquals("${f.dir}/${export.output}", f.model.done())
+        assertEquals(0.15f, f.model.previewOriginal(f.current.state.value), "the preview plays the original lowered")
+
+        // too little free memory now: lowered again, with the numbers
+        free = 1_000_000_000L
+        f.model.start(f.doc)
+        assertEquals(DubMixer.STEM, f.queue.task(7).kind)
+        val why = assertNotNull(f.model.state.value.removeFallback)
+        assertEquals(UiText.DUB_REMOVE_LOW_MEMORY, why.key)
+        assertTrue("1.0 GB" in why.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH), why.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH))
     }
 
     @Test fun muteBurnAndWavAndAFailedStepStopsTheRest() {

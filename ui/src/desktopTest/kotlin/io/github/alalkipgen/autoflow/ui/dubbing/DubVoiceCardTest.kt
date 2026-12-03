@@ -34,6 +34,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Group 4 F 1–5 (🆕-3, 🆕-4, §8.4): the Voice step's voice card — a summary row ("Nilar · Edge", Locked, "Calm · Original
@@ -59,11 +60,13 @@ class DubVoiceCardTest {
         override suspend fun refresh() = Unit
     }
 
-    private inner class Harness(scope: CoroutineScope, models: List<String> = listOf("tts-a")) {
+    private inner class Harness(scope: CoroutineScope, models: List<String> = listOf("tts-a"),
+        removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null) {
         val f = SubtitlesFixture(lines, 60_000, "Dub", scope, dub = true)
         val script = DubScriptModel(f.session, f.fs)
         val runner = Runner()
-        val voice = DubVoiceModel(f.session, DubSpeakJob(f.session, f.fs, FakeTtsProvider()), runner, scope, models = models, edgeVoices = { edge })
+        val voice = DubVoiceModel(f.session, DubSpeakJob(f.session, f.fs, FakeTtsProvider()), runner, scope, models = models, edgeVoices = { edge },
+            removals = removals)
         val dir get() = f.session.open!!.dir
         init { script.open(); check(script.approve()) }
         fun set(lock: VoiceLock?, tone: String? = "calm", mute: Boolean = false) {
@@ -197,6 +200,48 @@ class DubVoiceCardTest {
                 onNodeWithTag("dub-speak-resume").assertIsEnabled()
                 assertEquals(emptyList(), textFitProblems(360, font))
             } finally { scope.cancel() }
+        }
+    }
+
+    /** F5 U-6c (D-217): with on-device voice removal, Remove voices comes first; chosen, its models card is under the hint. */
+    @Test fun removeVoicesIsOfferedWithOnDeviceVoiceRemovalAndShowsItsModels() {
+        val sha = "b".repeat(64)
+        val catalog = io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog(models = listOf(
+            io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel("spleeter", io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.SEPARATION, files = listOf(
+                io.github.alalkipgen.autoflow.core.ondevice.ModelFile("vocals.int8.onnx", "https://x/v", 4, sha),
+                io.github.alalkipgen.autoflow.core.ondevice.ModelFile("accompaniment.int8.onnx", "https://x/a", 4, sha))),
+            io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel("uvr", io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.SEPARATION,
+                files = listOf(io.github.alalkipgen.autoflow.core.ondevice.ModelFile("UVR_MDXNET_9482.onnx", "https://x/u", 6, sha))),
+            io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel("vad", io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.VAD,
+                files = listOf(io.github.alalkipgen.autoflow.core.ondevice.ModelFile("silero_vad.onnx", "https://x/s", 2, sha)))))
+        val files = object : io.github.alalkipgen.autoflow.core.ondevice.ModelFiles {
+            override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit) =
+                io.github.alalkipgen.autoflow.core.ondevice.ModelFetch.Failed("offline")
+            override fun deleteDir(dir: String) = true
+        }
+        for (language in UiLanguage.entries) for (font in listOf(1f, 2f)) runDesktopComposeUiTest(width = 360, height = 1600) {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            try {
+                val removals = io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore(
+                    io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem(), "/app/models", files), { catalog }, { 8L shl 30 }, scope)
+                val h = Harness(scope, removals = removals); h.set(nilar)
+                assertTrue(h.voice.removeOffered)
+                run(h, language, font)
+                onNodeWithTag("dub-voice-expand").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                onNodeWithTag("dub-original-lower").assertIsSelected()
+                onNodeWithTag("dub-remove-models").assertDoesNotExist()
+                onNodeWithTag("dub-original-remove").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+                waitUntil(timeoutMillis = 5_000) { h.f.session.open!!.project.dubbing!!.original == DubOriginal(DubOriginal.REMOVE, 1.0) }
+                onNodeWithTag("dub-original-remove").assertIsSelected()
+                assertEquals(My.breakSyllables(UiText.V3_DUB_REMOVE_HINT.text(language)), text("dub-original-hint"))
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-remove-models-download").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithTag("dub-remove-models").assertExists()
+                assertEquals(My.breakSyllables(UiText.V3_DUB_VOICE_SUMMARY.text(language, "tone" to UiText.VA_TONE_CALM.text(language),
+                    "original" to UiText.V3_DUB_REMOVE.text(language))), text("dub-voice-summary-text"))
+                assertEquals(emptyList(), textFitProblems(360, font))
+            } finally {
+                scope.cancel()
+            }
         }
     }
 }
