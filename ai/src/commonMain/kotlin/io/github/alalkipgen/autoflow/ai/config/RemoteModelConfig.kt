@@ -28,13 +28,18 @@ object RemoteModelConfig {
     val HOSTS = setOf(
         "generativelanguage.googleapis.com", "aistudio.google.com", "ai.google.dev", "labs.google",
         "ai.chatboxai.app", "chatboxai.app", "speech.platform.bing.com",
+        // On-device models (F3a, D-205): their source pages, and the files from this repository's releases only.
+        "github.com",
     )
+
+    /** Where every on-device model file must come from (each one pinned by size and SHA-256 as well). */
+    const val RELEASES = "https://github.com/Alalkipgen/Auto-Flow/releases/download/"
 
     private val json = Json { isLenient = true }
     private val keyNames = listOf("apikey", "secret", "password", "licensekey", "authorization")
     private val geminiKey = Regex("AIza[0-9A-Za-z_\\-]{30,}")
 
-    /** Null when [text] may be used: small, parses, has text and voice models, links only to [HOSTS], holds no key. */
+    /** Null when [text] may be used: small, parses, has text and voice models, links only to [HOSTS] (model files only to [RELEASES]), holds no key. */
     fun problem(text: String): String? {
         if (text.encodeToByteArray().size > MAX_BYTES) return "larger than ${MAX_BYTES / 1024} KB"
         val root = try { json.parseToJsonElement(text) } catch (e: IllegalArgumentException) { return "not JSON" }
@@ -42,6 +47,8 @@ object RemoteModelConfig {
         val config = (ModelConfig.parse(text) as? AiResult.Ok)?.value ?: return "not a models.json"
         if (config.text.candidates.isEmpty()) return "no text models"
         if (config.tts.candidates.isEmpty()) return "no voice models"
+        config.onDevice.models.flatMap { it.files }.firstOrNull { !it.url.startsWith(RELEASES) || ".." in it.url }
+            ?.let { return "on-device model file outside this repository's releases (${it.url})" }
         return walk(root)
     }
 
