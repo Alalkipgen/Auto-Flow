@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a · cost-bench = F2 · asr-bench = G-ASR (F3c)"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a · cost-bench = F2 · asr-bench = G-ASR (F3c) · ocr-bench = G-OCR (F4c)"
         type: choice
-        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench]
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, ocr-bench]
         default: gemini
       part:
         description: "voice-bench only: all · voices (the §6.6 bench) · numbers (the P11-5 numbers gate)"
@@ -74,6 +74,7 @@ jobs:
             ocr-subtitles) t='*OcrSubtitlesLiveTest*' ;;
             cost-bench) t='*CostBenchLiveTest*' ;;
             asr-bench) t='*AsrBenchLiveTest*' ;;
+            ocr-bench) t='*OcrSubtitlesLiveTest*' ;;
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -85,7 +86,7 @@ jobs:
         timeout-minutes: 10
         run: bash tools/ci-ffmpeg.sh
       - name: The film for the watch, OCR and cost benches (Tears of Steel, CC BY 3.0)
-        if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench' || steps.suite.outputs.suite == 'asr-bench'
+        if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench' || steps.suite.outputs.suite == 'asr-bench' || steps.suite.outputs.suite == 'ocr-bench'
         timeout-minutes: 15
         # download.blender.org may answer scripts with a challenge page (403); its official mirrors carry the same
         # files. The size check keeps the film the one the P13-0 baseline watched.
@@ -111,10 +112,32 @@ jobs:
         run: |
           chmod +x gradlew && ./gradlew :platform:desktopTest --tests '*OnDeviceAsrBenchTest*'
           ! grep -rq "OnDeviceAsrBench skipped" platform/build/test-results/desktopTest/
+      - name: The OCR model and a Chinese font (G-OCR, docs/perf/ocr-on-device.md)
+        if: steps.suite.outputs.suite == 'ocr-bench'
+        timeout-minutes: 15
+        run: |
+          bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm"
+          f="$RUNNER_TEMP/NotoSansSC-Regular.otf"
+          curl -sfL --retry 3 --connect-timeout 20 -o "$f" https://github.com/notofonts/noto-cjk/raw/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf
+          echo "faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9  $f" | sha256sum -c -
+          { echo "AUTOFLOW_ON_DEVICE_MODELS=$RUNNER_TEMP/odm"; echo "AUTOFLOW_OCR_ZH_SRT=$PWD/tools/ocr-bench-zh.srt"; echo "AUTOFLOW_OCR_ZH_FONT=$f"; } >> "$GITHUB_ENV"
+      - name: On-device side of the OCR bench (no AI calls)
+        if: steps.suite.outputs.suite == 'ocr-bench'
+        run: |
+          chmod +x gradlew && ./gradlew :platform:desktopTest --tests '*OnDeviceOcrBenchTest*'
+          ! grep -rq "OnDeviceOcrBench skipped" platform/build/test-results/desktopTest/
+          grep -h "on-device ocr" platform/build/test-results/desktopTest/*OnDeviceOcrBenchTest*.xml
+          # The Gemini pass reads the same zh burn.
+          { echo "AUTOFLOW_OCR_SRT=$PWD/tools/ocr-bench-zh.srt"; echo "AUTOFLOW_OCR_BURNED=$PWD/platform/build/ocr-bench/zh/burned.mp4"; } >> "$GITHUB_ENV"
       - name: Live test (${{ steps.suite.outputs.suite }})
         run: chmod +x gradlew && ./gradlew :ai:desktopTest -PliveAi=true --tests '${{ steps.suite.outputs.tests }}'
       - name: Fail if the live test was skipped
         run: '! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/'
+      - name: G-OCR verdict (no AI calls)
+        if: steps.suite.outputs.suite == 'ocr-bench'
+        run: |
+          ./gradlew :ai:desktopTest --tests '*OcrGateLiveTest*'
+          ! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/
       - name: Upload the report
         if: always() && steps.suite.outputs.suite != 'gemini'
         uses: actions/upload-artifact@v7
@@ -132,6 +155,10 @@ jobs:
             ai/build/cost-bench/
             ai/build/asr-bench/
             platform/build/asr-bench/
+            ai/build/ocr-gate/
+            platform/build/ocr-bench/
+            !platform/build/ocr-bench/**/*.mp4
+            !platform/build/ocr-bench/**/fonts/
             !ai/build/**/*.pcm
             !platform/build/**/*.pcm
             !ai/build/asr-bench/*.m4a

@@ -104,3 +104,17 @@ model entry are deleted (R-1); Gemini OCR with C-1 stays either way.
 all found) while the engine was written, and the bench harness (F4c) was smoke-tested on the first 120 s of both burns
 without Gemini; it showed the engine also reading the film's own text in the band (the opening credit, screen labels),
 which costs precision. Nothing — engine, thresholds or criteria — was changed after either; the 570 s run is the gate.
+
+## The bench (F4c, live suite `ocr-bench`)
+
+`live-ai.yml` suite `ocr-bench`: the film and `TOS-en.srt` as for N-9a, the OCR model from `models-1`, Noto Sans SC
+(SIL OFL; fetched at a pinned commit and checked by SHA-256, CI only) and `tools/ocr-bench-zh.srt` (Blender's
+`TOS-CH.srt`, CC BY 3.0, repaired as above). Then three steps:
+
+1. `:platform` `OnDeviceOcrBenchTest` (no request): per language the burn, the C-1 scan, `PaddleOcr` on the picked
+   strips (the band streamed from ffmpeg as RGB at 1280 × 170), each strip taking its run's reading →
+   `platform/build/ocr-bench/<lang>/` (`reads.csv`, `run.json`: strips read, time, peak memory).
+2. `:ai` `OcrSubtitlesLiveTest` on the **same zh burn** (`AUTOFLOW_OCR_SRT`, `AUTOFLOW_OCR_BURNED`): the Gemini pass, as
+   the app runs it (C-1) → `ai/build/ocr-subtitles/` (+ `run.json`: sheets, unanswered, tokens).
+3. `:ai` `OcrGateLiveTest` (no request): `OcrCues` (2 fps) and `OcrBench` on every reading, judged by `OcrGate` →
+   `ai/build/ocr-gate/ocr-gate.md`. The maths: `OcrGateTest`.

@@ -35,7 +35,7 @@ import kotlinx.coroutines.runBlocking
  * truth → [OcrSheets] (2 fps, bottom 32 %, 10 strips a sheet) → [SheetOcr] one request per sheet → [OcrCues]. 1 fps is
  * the same readings, every other one, so it costs nothing more. Scored by [OcrBench] against the criteria fixed before
  * the run. Real requests: skipped unless `-PliveAi=true` and GEMINI_API_KEY; the film is AUTOFLOW_WATCH_FILM and its
- * subtitles AUTOFLOW_WATCH_SRT (the live workflow downloads both), AUTOFLOW_OCR_SECONDS the part read (570 s: every
+ * subtitles AUTOFLOW_WATCH_SRT (the live workflow downloads both; AUTOFLOW_OCR_SRT, if set, is read instead — G-OCR's zh), AUTOFLOW_OCR_SECONDS the part read (570 s: every
  * subtitle). No request is sent that could pass AUTOFLOW_BENCH_MAX_TOKENS (250 000, spec cap 300 000). Output:
  * `ai/build/ocr-subtitles/` (report, both `.srt`, every reading, a few sheets).
  */
@@ -48,7 +48,7 @@ class OcrSubtitlesLiveTest {
             return
         }
         val film = File(System.getenv("AUTOFLOW_WATCH_FILM") ?: error("Set AUTOFLOW_WATCH_FILM")).absoluteFile
-        val srt = File(System.getenv("AUTOFLOW_WATCH_SRT") ?: error("Set AUTOFLOW_WATCH_SRT")).absoluteFile
+        val srt = File(System.getenv("AUTOFLOW_OCR_SRT") ?: System.getenv("AUTOFLOW_WATCH_SRT") ?: error("Set AUTOFLOW_WATCH_SRT")).absoluteFile
         check(film.isFile && srt.isFile) { "No film or subtitles at $film / $srt" }
         val modelsJson = File("../config/models.json").readText()
         val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(modelsJson)).value
@@ -62,15 +62,20 @@ class OcrSubtitlesLiveTest {
         val candidates = System.getenv("AUTOFLOW_BENCH_MODELS")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.ifEmpty { null } ?: config.text.candidates
         val notes = mutableListOf<String>()
 
-        // The burn: the app's own .ass and command, a TrueType font of this machine.
-        val font = fonts().firstOrNull { FontInfo.parse(it.readBytes()) != null } ?: error("no TrueType font for the burn")
-        val info = FontInfo.parse(font.readBytes())!!
-        val burnDir = File(out, "burn").apply { mkdirs() }
-        File(burnDir, "fonts").mkdirs(); font.copyTo(File(burnDir, "fonts/${font.name}"))
-        val ass = File(burnDir, "tos.ass").apply { writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, 42, info.assScale)) }
-        val burned = File(out, "burned.mp4")
-        val burnArgs = SubtitleBurn.args(film.path, ass.path, File(burnDir, "fonts").path, "pcm", "veryfast", 20)
-        ff(burnArgs.take(2) + listOf("-t", RenderCompiler.sec(durationMs)) + burnArgs.drop(2).dropLast(1) + burned.path)
+        // The burn: the app's own .ass and command, a TrueType font of this machine. G-OCR (F4c): AUTOFLOW_OCR_BURNED = a
+        // film already burned the same way (`:platform` `OnDeviceOcrBenchTest`'s zh burn), so both engines read one file.
+        val given = System.getenv("AUTOFLOW_OCR_BURNED")?.let(::File)?.absoluteFile?.also { check(it.isFile) { "No burned film at $it" } }
+        val burned = given ?: File(out, "burned.mp4")
+        val burnedWith = if (given != null) "the given burn ${given.path}" else {
+            val font = fonts().firstOrNull { FontInfo.parse(it.readBytes()) != null } ?: error("no TrueType font for the burn")
+            val info = FontInfo.parse(font.readBytes())!!
+            val burnDir = File(out, "burn").apply { mkdirs() }
+            File(burnDir, "fonts").mkdirs(); font.copyTo(File(burnDir, "fonts/${font.name}"))
+            val ass = File(burnDir, "tos.ass").apply { writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, 42, info.assScale)) }
+            val burnArgs = SubtitleBurn.args(film.path, ass.path, File(burnDir, "fonts").path, "pcm", "veryfast", 20)
+            ff(burnArgs.take(2) + listOf("-t", RenderCompiler.sec(durationMs)) + burnArgs.drop(2).dropLast(1) + burned.path)
+            "${info.family} (${font.name})"
+        }
         val sheets = OcrSheets()
         val sheetDir = File(out, "sheets").apply { mkdirs() }
         // C-1 (D-194): the app's scan and dedupe — only the first strip of each run is sent (AUTOFLOW_OCR_DEDUPE=off: every strip).
@@ -87,7 +92,7 @@ class OcrSubtitlesLiveTest {
             d.reps to d.faint.toSet()
         }
         val withoutDedupe = sheets.sheets(durationMs)
-        notes += "Burned with ${info.family} (${font.name}), Clean look, Medium size; ${truth.size} subtitles in the first ${durationMs / 1000} s; " +
+        notes += "Burned with $burnedWith, Clean look, Medium size; ${truth.size} subtitles in the first ${durationMs / 1000} s; " +
             "$strips strips at ${sheets.fps} fps (${sheets.width} px wide, bottom ${(sheets.bottomShare * 100).toInt()} %), ${sheets.rows} a sheet; " +
             (if (dedupe) "C-1 dedupe: ${reps.size} strips to read (${reps.size * 100 / strips} %), ≈ ${(reps.size + sheets.rows - 1) / sheets.rows} sheets instead of $withoutDedupe." else "no dedupe.")
 
@@ -170,7 +175,7 @@ class OcrSubtitlesLiveTest {
         val md = buildString {
             append("# Burned-in subtitle OCR bench — ").append(LocalDate.now()).append("\n\n")
             append("N-9a (D-189). ").append(film.name).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ")
-            append(durationMs / 1000).append(" s, its English subtitles burned in by `SubtitleBurn`; 1 fps = every other 2 fps reading.\n\n")
+            append(durationMs / 1000).append(" s, its subtitles (").append(srt.name).append(") burned in by `SubtitleBurn`; 1 fps = every other 2 fps reading.\n\n")
             append(OcrBench.HEADER).append('\n').append(OcrBench.row(2.0, score2)).append('\n').append(OcrBench.row(1.0, score1)).append("\n\n")
             append("Requests: ").append(requests).append(" (").append(sent).append(" sheets — ").append(withoutDedupe).append(" without the dedupe; repairs ").append(requests - sent).append("); strips not read: ").append(unresolved).append(".\n")
             append("Tokens: prompt ").append(prompt).append(", output ").append(output).append(", thinking ").append(thought).append(" — ")
@@ -191,6 +196,8 @@ class OcrSubtitlesLiveTest {
             append("## Notes\n\n"); notes.forEach { append("- ").append(it).append('\n') }
         }
         File(out, "ocr-subtitles.md").writeText(md)
+        // G-OCR (F4c): what `OcrGateLiveTest` needs to know about this pass.
+        File(out, "run.json").writeText("{\"sheets\":$sent,\"noAnswer\":${notes.count { "no answer" in it }},\"stopped\":$stopped,\"requests\":$requests,\"tokens\":${prompt + output + thought}}")
         println(md)
         assertTrue(reads.any { it.text.isNotEmpty() }, "nothing read: " + notes.joinToString(" "))
     }

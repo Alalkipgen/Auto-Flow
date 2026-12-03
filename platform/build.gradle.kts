@@ -53,6 +53,10 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
+        // F4c (G-OCR bench): the app's own subtitle burn and OCR strips (`:media`) for the on-device half; tests only.
+        named("desktopTest").dependencies {
+            implementation(project(":media"))
+        }
     }
 }
 
