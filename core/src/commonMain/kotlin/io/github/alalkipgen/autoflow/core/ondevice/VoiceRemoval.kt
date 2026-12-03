@@ -110,6 +110,9 @@ object VoiceRemoval {
 
     /** The two depths G-SEP's fix round judges, in the order they are preferred (D-215). */
     val DUCK_DB = listOf(3.0, 6.0)
+
+    /** G-SEP passed at 3 dB (run 47124554684, D-216): the depth the app offers; 6 dB is not used. */
+    const val OFFERED_DB = 3.0
     private const val BLOCK = 1280L * MinSpec.HOP
 }
 

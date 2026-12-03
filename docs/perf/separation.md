@@ -136,3 +136,34 @@ PHONE_PENDING. **The first depth, in the order 3 dB then 6 dB, that passes 1, 2,
 separation is deleted** (`SherpaSeparation`, `VoiceRemoval`, `OnDeviceSeparation` / `SeparationWindows`, the C API
 library and its CI / APK checks, both model entries, the bench and suite `sep-bench`), and Dubbing keeps the original at
 15 %. One run; nothing is tuned on its result.
+
+## Run — fix round, 2026-12-03 (F3d-3b)
+
+[Live run 47124554684](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47124554684) (branch
+`work/phase-15-sep-fix-bench`, commit 6925ba53) ran the bench once, without an AI request; nothing was tuned on Tears
+of Steel before or after it. The uploaded `live-ai-sep-bench` artifact holds the report, `run.json`, the three
+transcripts and the 20 s listening samples (original, voice, music at 3 dB and 6 dB). 4 cores, 2 threads per engine.
+
+| Criterion | min-spec + 3 dB | min-spec + 6 dB |
+|---|---|---|
+| 1 Words left ≤ 5 % (of 304) | 6 = 2.0 % — PASS | 7 = 2.3 % — PASS |
+| 2 Loudness ±1 LU (33 stretches, 403500 ms) | −11.9 vs −11.1 LUFS = −0.8 LU — PASS | −11.9 vs −11.1 = −0.8 LU — PASS |
+| 3 No added clipping | 117 vs the original's 247; 0 non-finite — PASS | 117 vs 247 — PASS |
+| 4 Phone: 10 min ≤ 10 min | runner 127620 ms for 600000 ms (both depths, everything); phone not measured — PHONE_PENDING | (same run) |
+| 5 45 min, one run (whole pipeline, 3 dB) | 119070000 frames in 562761 ms; peak RSS 2579896 → 2930620 kB (heap 536 MB) — PASS | — |
+
+**Verdict (D-215): PASS at 3 dB** — the first depth passing 1, 2, 3 and 5; criterion 4 stays PHONE_PENDING (owner
+phone QA, as G-ASR). 6 dB also passed but is not used (the rule takes the first). Every word left is a one-word line
+("The." ×4, "Yeah.", "Okay." at 3 dB). The loudness and clipping figures are the same at both depths because the music
+is lowered only where the voice stem has speech, which lies inside the subtitles' widened stretches that criterion 2
+leaves out. Against the gate run (Spleeter alone): words 32 → 6, loudness −0.7 → −0.8 LU, clipped samples 132 → 117;
+the cost is the second model (28 MB), ≈ 4.7 × the runner time (27.4 s → 127.6 s per 10 min, both depths) and peak
+memory 1.34 → 2.93 GB.
+
+What this means for F5: `VoiceRemoval` at `OFFERED_DB` = 3 dB is the separation the app offers — Dubbing's default
+"remove the original voices, keep music & effects" (the original at 15 % stays as the fallback), Recap's music bed and
+U-6's vocals / music split. Risks carried to the phone QA: the 10-min speed (the runner's 4 cores took 2.1 min; a phone
+is slower and 2 cores took ≈ 4.5 min in the sandbox) and memory (≈ 3 GB peak while UVR is loaded — a phone with less
+free memory must be refused before the run, not crash). The lowering also applies under singing, so a song's split gets
+it too (Q-73).
+
