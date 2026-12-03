@@ -29,6 +29,10 @@ class RemoteModelConfigTest {
         assertTrue(problem(repo.replace("wss://speech.platform.bing.com", "wss://speech.platform.bing.com.evil.io"))!!.contains("unknown host"))
         assertTrue(problem(repo.replace("https://labs.google", "http://labs.google"))!!.contains("insecure"))
         assertTrue(problem(repo.replace("wss://speech", "ws://speech"))!!.contains("insecure"))
+        // On-device model files: this repository's releases only.
+        assertTrue(problem(repo.replace("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/silero-vad.onnx",
+            "https://github.com/someone-else/x/releases/download/models-1/silero-vad.onnx"))!!.contains("outside this repository's releases"))
+        assertTrue(problem(repo.replace("Auto-Flow/releases/download/models-1/silero-vad.onnx", "Auto-Flow/releases/download/../../x/silero-vad.onnx"))!!.contains("outside"))
     }
 
     @Test
