@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.platform
 
+import io.github.alalkipgen.autoflow.core.ondevice.BoxRead
+import io.github.alalkipgen.autoflow.core.ondevice.OcrLine
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
@@ -30,7 +32,7 @@ class PaddleOcr(
 
     private class Loaded(val det: OrtModel, val rec: OrtModel, val keys: List<String>)
 
-    override suspend fun read(image: RgbImage): String = lock.withLock {
+    override suspend fun lines(image: RgbImage): List<OcrLine> = lock.withLock {
         withContext(Dispatchers.Default) {
             val m = loaded ?: load().also { loaded = it }
             val (input, w, h) = PpOcr.detInput(image)
@@ -41,7 +43,7 @@ class PaddleOcr(
                 val (x, rw) = PpOcr.recInput(image, box)
                 val out = m.rec.run(x, longArrayOf(1, 3, PpOcr.REC_HEIGHT.toLong(), rw.toLong()))
                 val (text, confidence) = PpOcr.decode(out.data, out.shape[1].toInt(), out.shape[2].toInt(), m.keys)
-                (box to text).takeIf { confidence >= PpOcr.MIN_CONFIDENCE && text.isNotBlank() }
+                BoxRead(box, text, confidence).takeIf { confidence >= PpOcr.MIN_CONFIDENCE && text.isNotBlank() }
             }
             PpOcr.lines(reads)
         }
