@@ -26,6 +26,9 @@ class ModelsConfigTest {
         assertEquals(io.github.alalkipgen.autoflow.ai.config.WatchModels(), config.watch.copy(thinking = emptyMap()))
         // C-7: every watch request asks `watch.thinking` (the P13-0b switch is gone); every watch model has a setting.
         assertEquals("minimal", config.watch.thinkingByModel(config.text.candidates.first()).label)
+        // C-3 (F2j, D-203): Gemini text requests ask `text.thinking` — minimal on the first model, a setting for every one.
+        assertEquals("minimal", config.text.thinkingByModel(config.text.candidates.first()).label)
+        assertEquals(emptyList(), config.text.candidates - config.text.thinking.keys, "a text model without a thinking setting")
         assertEquals(emptyList(), config.text.candidates - config.watch.thinking.keys, "a watch model without a thinking setting")
         assertTrue(config.watch.thinking.values.all {
             it == io.github.alalkipgen.autoflow.ai.config.WatchThinking.NONE ||
