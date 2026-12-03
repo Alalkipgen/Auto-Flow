@@ -83,6 +83,10 @@ fun HomeScreen(
      * since F5 U-3, D-220; off until the user picks it).
      */
     onQuickRecapWatchStart: ((targetMs: Long, style: RecapStyle) -> Unit)? = null,
+    /** F5 U-5 (D-223): Quick Subtitles — pick a video, one Quick card; null = not offered here (it cannot run end to end). */
+    onQuickSubtitles: (() -> Unit)? = null,
+    /** F5 U-5 (D-223): Quick Dub — the same with the voices and the dubbed video; null = not offered here. */
+    onQuickDub: (() -> Unit)? = null,
 ) {
     val watchStart = onQuickRecapWatchStart
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -119,6 +123,7 @@ fun HomeScreen(
                 }
             // Phone and desktop: the hero spans the column, edge to edge with Continue and Create (owner, D-126).
             } else QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide, watchStart = watchStart)
+            if (onQuickSubtitles != null || onQuickDub != null) QuickToolsCard(onQuickSubtitles, onQuickDub, wide)
             val latest = recent.maxByOrNull { it.lastOpenedAt }
             if (latest == null) AfText(My.breakSyllables(tr(UiText.HOME_EMPTY)), muted = true)
             else HomeSection(tr(UiText.V3_CONTINUE), Modifier.testTag("home-continue"), { SeeAll(onOpenProjects, "home-all-projects") }) {
@@ -338,6 +343,26 @@ private fun HomeTile(mode: Mode, title: String, caption: String, onClick: (() ->
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AfSpace.M)) {
             tile(); texts(Modifier.weight(1f))
         }
+    }
+}
+
+/**
+ * F5 U-5 (D-223): Quick Subtitles and Quick Dub under the Quick Recap hero — each only where it can run end to end here
+ * (U-7), a tap picks the video and the project opens on its one Quick card.
+ */
+@Composable
+private fun QuickToolsCard(onSubtitles: (() -> Unit)?, onDub: (() -> Unit)?, wide: Boolean) {
+    GlassCard(Modifier.fillMaxWidth().testTag("home-quick-tools"), gap = 10.dp) {
+        AfText(My.breakSyllables(tr(UiText.QUICK_TOOLS_HINT)), muted = true, size = 13.sp)
+        val subs = @Composable { m: Modifier ->
+            onSubtitles?.let { GlassButton(My.breakSyllables(tr(UiText.QUICK_SUBTITLES)), it, m.testTag("home-quick-subtitles"), icon = AfIcons.Regular.Subtitles,
+                small = !wide, trailingIcon = AfIcons.Regular.ArrowRight) }
+        }
+        val dub = @Composable { m: Modifier ->
+            onDub?.let { GlassButton(My.breakSyllables(tr(UiText.QUICK_DUB)), it, m.testTag("home-quick-dub"), icon = AfIcons.Regular.Dub,
+                small = !wide, trailingIcon = AfIcons.Regular.ArrowRight) }
+        }
+        if (wide) WrapRow { subs(Modifier); dub(Modifier) } else { subs(Modifier.fillMaxWidth()); dub(Modifier.fillMaxWidth()) }
     }
 }
 

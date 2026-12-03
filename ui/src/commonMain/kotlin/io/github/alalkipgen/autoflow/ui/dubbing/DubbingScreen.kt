@@ -68,7 +68,9 @@ enum class DubStep(val text: UiText) {
 fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: ProjectSession, editor: SubtitleEditorModel,
     onBack: () -> Unit, modifier: Modifier = Modifier, vlcDir: String? = null, player: SubtitlePlayer = moviePlayer(vlcDir),
     transcribe: SubtitleTranscribeModel? = null, translate: SubtitleTranslateModel? = null, voice: DubVoiceModel? = null,
-    shorten: DubShortenModel? = null, export: DubExportModel? = null) {
+    shorten: DubShortenModel? = null, export: DubExportModel? = null,
+    /** F5 U-5 (D-223): Quick Dub — the Quick card on Video, its banner above every step, and the step following the run. */
+    quick: io.github.alalkipgen.autoflow.ui.quick.QuickRunModel? = null) {
     val open by session.state.collectAsState()
     val st by script.state.collectAsState()
     val ed by editor.state.collectAsState()
@@ -81,6 +83,13 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
     val shown = step ?: DubStep.first(gates).takeIf { current == null || doc != null } ?: DubStep.VIDEO
     // Landing on Dub script or Voice stays put (Approve does not move the owner away); Video → Translate still follows the lines.
     LaunchedEffect(open?.dir, doc != null) { if (step == null && doc != null && shown >= DubStep.SCRIPT) step = shown }
+    // F5 U-5: a Quick Dub shows the step it is on (Video → Translate → Dub script → Voice → Export); at the Dub script it
+    // listens for Approve (sending nothing until then).
+    val quickStage = open?.project?.subtitles?.quick?.stage
+    LaunchedEffect(open?.dir, quickStage) {
+        quickStage?.let { step = quickStep(it) }
+        if (quickStage == io.github.alalkipgen.autoflow.core.model.QuickStage.REVIEW) quick?.attach()
+    }
     var leaving by remember { mutableStateOf(false) }
     // Group 5 🆕-8: whether the embedded Subtitles screen shows its editor (Undo / Redo then sit in this bar).
     var subtitlesEditor by remember(open?.dir) { mutableStateOf(false) }
@@ -113,12 +122,15 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
                 }
                 if (embedded && subtitlesEditor) SubtitleUndoRedo(editor, translate.takeIf { shown == DubStep.TRANSLATE })
             })
+        if (quick != null) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.TopCenter) {
+            io.github.alalkipgen.autoflow.ui.quick.QuickRunBanner(quick, open, Modifier.widthIn(max = 900.dp))
+        }
         val go: (DubStep) -> Unit = { step = it }
         val body = @Composable {
             when (shown) {
                 DubStep.VIDEO -> if (gates.video == DubBlock.TOO_LONG) Lock(block(DubBlock.TOO_LONG, gates, script), tooLong = true) else
                     SubtitlesScreen(subtitles, session, editor, vlcDir = vlcDir, player = player, transcribe = transcribe,
-                        onEditorShown = { subtitlesEditor = it })
+                        onEditorShown = { subtitlesEditor = it }, quick = quick, quickBanner = false)
                 DubStep.TRANSLATE -> gates.video?.let { Lock(block(it, gates, script), DubStep.VIDEO, go) }
                     ?: if (gates.script == DubBlock.NO_LINES) Lock(block(DubBlock.NO_LINES, gates, script), DubStep.VIDEO, go)
                     else SubtitlesScreen(subtitles, session, editor, vlcDir = vlcDir, player = player, translate = translate,
@@ -168,6 +180,15 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
         discard = { leaving = false; editor.discard(); onBack() },
         stay = { leaving = false },
     )
+}
+
+/** The Dubbing step a Quick Dub at [stage] shows (F5 U-5). */
+internal fun quickStep(stage: io.github.alalkipgen.autoflow.core.model.QuickStage): DubStep = when (stage) {
+    io.github.alalkipgen.autoflow.core.model.QuickStage.CONFIRM, io.github.alalkipgen.autoflow.core.model.QuickStage.TRANSCRIBE -> DubStep.VIDEO
+    io.github.alalkipgen.autoflow.core.model.QuickStage.TRANSLATE -> DubStep.TRANSLATE
+    io.github.alalkipgen.autoflow.core.model.QuickStage.REVIEW -> DubStep.SCRIPT
+    io.github.alalkipgen.autoflow.core.model.QuickStage.SPEAK -> DubStep.VOICE
+    io.github.alalkipgen.autoflow.core.model.QuickStage.EXPORT -> DubStep.EXPORT
 }
 
 private fun target(b: DubBlock) = when (b) {

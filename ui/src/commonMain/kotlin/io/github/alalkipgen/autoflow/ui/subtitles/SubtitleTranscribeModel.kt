@@ -138,6 +138,34 @@ class SubtitleTranscribeModel(
         return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang, c.engine)) }
     }
 
+    /**
+     * F5 U-5 (D-223): Quick Subtitles / Quick Dub — the Quick card already said what is sent and how ([lang], [engine]),
+     * so this finds the pauses and starts at once (no second card). The returned job ends when the transcription job
+     * ends; done = [SubtitleTranscribeUi.ok]. Null = it could not start (the notice says why).
+     */
+    fun startQuick(lang: String?, engine: String?): Job? {
+        val open = session.open ?: return null
+        val video = open.project.subtitles?.video ?: return null
+        val t = transcriber?.takeIf { it.canTranscribe(languages) && runner != null } ?: return say(open.dir, UiNotice(UiText.TRANSCRIPTION_UNAVAILABLE))
+        val r = runner ?: return null
+        if (!video.hasAudio) return say(open.dir, UiNotice(UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE))
+        if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
+        val l = lang?.takeIf { it in languages } ?: languages.first()
+        val how = engine?.takeIf { it != MediaTranscribeRequest.ON_DEVICE || onDeviceOffers(l) } ?: engineFor(l)
+        plan = null
+        _state.value = SubtitleTranscribeUi(open.dir, planning = true)
+        return scope.launch {
+            val p = t.plan(open.dir, video)
+            val c = SubtitleTranscribeConfirm(p.audioMs, p.requests, null, l, again = false, engine = how)
+            if (!canStart(c)) { say(open.dir, UiNotice(if (c.onDevice) UiText.OD_MODELS_MISSING else UiText.TRANSCRIPTION_UNAVAILABLE)); return@launch }
+            _state.value = SubtitleTranscribeUi(open.dir)
+            follow(r, t, open.dir, t.enqueue(r, open.dir, p, l, how))
+        }
+    }
+
+    /** F5 U-5: the default way [lang] is heard here (free first, C-8) — what the Quick card starts on. */
+    fun defaultEngine(lang: String): String = engineFor(lang)
+
     /** The chunk being sent finishes and is kept; the job then pauses. */
     fun pause(job: AiJob) { transcriber?.pause(job.id) }
 

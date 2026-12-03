@@ -1,0 +1,246 @@
+package io.github.alalkipgen.autoflow.ui.quick
+
+import io.github.alalkipgen.autoflow.core.dubbing.DubRules
+import io.github.alalkipgen.autoflow.core.model.QuickRun
+import io.github.alalkipgen.autoflow.core.model.QuickRuns
+import io.github.alalkipgen.autoflow.core.model.QuickStage
+import io.github.alalkipgen.autoflow.core.model.QuickTool
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.VoiceLock
+import io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest
+import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
+import io.github.alalkipgen.autoflow.ui.dubbing.DubExportModel
+import io.github.alalkipgen.autoflow.ui.dubbing.DubScriptModel
+import io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.projects.OpenProject
+import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel
+import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateModel
+import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * The Quick run of project [dir]: [running] while it goes by itself; [notice] = why it stopped (Continue goes on from
+ * there); [finished] = the run of this tool just ended well (Quick Dub: the video is made).
+ */
+data class QuickRunUi(val dir: String? = null, val running: Boolean = false, val notice: UiNotice? = null, val finished: QuickTool? = null)
+
+/**
+ * Quick Subtitles / Quick Dub (F5 U-5, D-223): like Quick Recap — one confirm card, one approval, everything else by itself
+ * up to the export draft. It drives the project's own steps through their own models (the same jobs, cards and Jobs rows
+ * as step by step; nothing new is sent or made): Transcribe ([SubtitleTranscribeModel.startQuick]) → Translate to Burmese
+ * ([SubtitleTranslateModel.startQuick]) → the one approval ([QuickStage.REVIEW]: Quick Subtitles = "Looks good — Export",
+ * then the run ends and Export opens; Quick Dub = the Dub script's own Approve) → Quick Dub only: Speak
+ * ([DubVoiceModel.startQuick]) → the dubbed video ([DubExportModel.start]). The stage is saved in
+ * `project.subtitles.quick`, so a run stopped by a paused or failed job, or by closing the app, goes on with Continue; Step by
+ * step ends the run and leaves the project as it is.
+ */
+class QuickRunModel(
+    private val session: ProjectSession,
+    val transcribe: SubtitleTranscribeModel?,
+    val translate: SubtitleTranslateModel?,
+    private val script: DubScriptModel?,
+    val voice: DubVoiceModel?,
+    private val export: DubExportModel?,
+    private val scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(QuickRunUi())
+    val state: StateFlow<QuickRunUi> = _state.asStateFlow()
+    private var driver: Job? = null
+
+    fun runOf(open: OpenProject?): QuickRun? = open?.project?.subtitles?.quick
+
+    /** Home offers [tool] only where it can run end to end here: speech heard (device or Gemini), Translate, and for Dub a voice. */
+    fun offered(tool: QuickTool): Boolean {
+        val t = transcribe ?: return false
+        if (!t.aiAvailable && t.onDeviceLanguages.isEmpty()) return false
+        if (translate?.available != true) return false
+        return tool == QuickTool.SUBTITLES || (voice?.available == true && quickLock() != null)
+    }
+
+    /** The confirm card's spoken language (the Transcribe default until a chip is picked). */
+    fun language(run: QuickRun): String = run.lang?.takeIf { transcribe?.languages?.contains(it) == true } ?: transcribe?.languages?.firstOrNull().orEmpty()
+
+    /** How [run]'s speech is heard: the card's choice, else free first (C-8). */
+    fun engine(run: QuickRun): String = run.engine?.takeIf { it != MediaTranscribeRequest.ON_DEVICE || transcribe?.onDeviceOffers(language(run)) == true }
+        ?: transcribe?.defaultEngine(language(run)) ?: MediaTranscribeRequest.GEMINI
+
+    fun setLanguage(lang: String) = edit { it.copy(lang = lang, engine = null) }
+    fun setEngine(engine: String) = edit { it.copy(engine = engine) }
+
+    /**
+     * The voice Quick Dub starts on when the project has none: the first Burmese Edge voice (free) where Edge is set up,
+     * else the first Gemini voice (as the Voice step's default).
+     */
+    fun quickLock(): VoiceLock? {
+        val v = voice ?: return null
+        val edge = EdgeVoices.offered(v.edgeVoices())
+        return edge?.voicesFor("my")?.firstOrNull()?.let { VoiceLock(EdgeVoices.PROVIDER, edge.model, it.id, "my") } ?: v.defaultLock()
+    }
+
+    /** Why Start cannot run now (shown on the card), or null. */
+    fun blocker(open: OpenProject?, run: QuickRun): UiText? {
+        val t = transcribe ?: return UiText.TRANSCRIPTION_UNAVAILABLE
+        if (open?.project?.subtitles?.video?.hasAudio == false) return UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE
+        val onDevice = engine(run) == MediaTranscribeRequest.ON_DEVICE
+        if (onDevice && t.speech?.ready != true) return UiText.OD_MODELS_MISSING
+        if (!onDevice && !t.aiAvailable) return UiText.V3_SUB_NO_GEMINI
+        if (translate?.available != true) return UiText.QUICK_NEEDS_TEXT_AI
+        if (run.tool == QuickTool.DUB) {
+            if (voice?.available != true) return UiText.TTS_UNAVAILABLE
+            if (open?.project?.dubbing?.lock == null && quickLock() == null) return UiText.VA_NO_VOICE
+        }
+        return null
+    }
+
+    /** Step by step: the run ends here; the project, its lines and any job already running stay as they are. */
+    fun stepByStep() {
+        driver?.cancel()
+        val dir = session.open?.dir
+        save(null)
+        _state.value = QuickRunUi(dir)
+    }
+
+    /** Start on the Quick card — the one confirm. Quick Dub gets its voice now when the project has none. */
+    fun start(): Job? {
+        val open = session.open ?: return null
+        val run = runOf(open)?.takeIf { it.stage == QuickStage.CONFIRM } ?: return null
+        if (blocker(open, run) != null) return null
+        if (run.tool == QuickTool.DUB && open.project.dubbing?.lock == null) quickLock()?.let { voice?.setLock(it) }
+        save(run.copy(stage = QuickStage.TRANSCRIBE, lang = language(run), engine = engine(run)))
+        return drive()
+    }
+
+    /** Continue after a stop (a paused or failed job, the app closed): goes on from the saved stage. */
+    fun proceed(): Job? = drive()
+
+    /**
+     * Quick Subtitles' one approval: the lines look right — the run ends and the caller opens Export (the SRT and the
+     * burned-in video are made there, as step by step). False when this is not a Quick Subtitles run waiting on it.
+     */
+    fun approveLines(): Boolean {
+        val open = session.open ?: return false
+        val run = runOf(open)?.takeIf { it.tool == QuickTool.SUBTITLES && it.stage == QuickStage.REVIEW } ?: return false
+        save(QuickRuns.next(run.tool, run.stage)?.let { run.copy(stage = it) })
+        _state.value = QuickRunUi(open.dir, finished = QuickTool.SUBTITLES)
+        return true
+    }
+
+    /** The screen opened: a Quick Dub waiting on the Dub script's Approve listens for it (this sends nothing). */
+    fun attach(): Job? {
+        val run = runOf(session.open) ?: return null
+        return if (run.tool == QuickTool.DUB && run.stage == QuickStage.REVIEW) drive() else null
+    }
+
+    private fun drive(): Job? {
+        val dir = session.open?.dir ?: return null
+        if (driver?.isActive == true && _state.value.dir == dir) return driver
+        driver?.cancel()
+        _state.value = QuickRunUi(dir, running = true)
+        return scope.launch {
+            val stop = loop(dir)
+            val now = _state.value
+            if (now.dir == dir && now.running) _state.value = stop
+        }.also { driver = it }
+    }
+
+    /** Runs the stages from the saved one until the run waits on the user, stops, or ends; returns the state to show. */
+    private suspend fun loop(dir: String): QuickRunUi {
+        while (true) {
+            val open = session.open?.takeIf { it.dir == dir } ?: return QuickRunUi(dir)
+            val run = runOf(open) ?: return QuickRunUi(dir)
+            val failure: UiNotice? = when (run.stage) {
+                QuickStage.CONFIRM -> return QuickRunUi(dir)
+                QuickStage.TRANSCRIBE -> {
+                    val t = transcribe ?: return stopped(dir, UiNotice(UiText.TRANSCRIPTION_UNAVAILABLE))
+                    val ok = step(t.jobOf(dir, t.jobs.value), t.jobs, { t.resume(it) }, { t.startQuick(run.lang, run.engine) }) {
+                        t.state.value.let { it.dir == dir && it.ok }
+                    }
+                    if (ok) null else t.state.value.takeIf { it.dir == dir }?.notice ?: UiNotice(UiText.QUICK_STOPPED)
+                }
+                QuickStage.TRANSLATE -> {
+                    val t = translate ?: return stopped(dir, UiNotice(UiText.QUICK_NEEDS_TEXT_AI))
+                    val ok = step(t.jobOf(dir, t.jobs.value), t.jobs, { t.resume(it) }, { t.startQuick() }) {
+                        t.state.value.let { it.dir == dir && it.ok }
+                    }
+                    if (ok) null else t.state.value.takeIf { it.dir == dir }?.notice ?: UiNotice(UiText.QUICK_STOPPED)
+                }
+                QuickStage.REVIEW -> {
+                    if (run.tool == QuickTool.SUBTITLES) return QuickRunUi(dir) // waits on "Looks good — Export"
+                    val s = script ?: return stopped(dir, UiNotice(UiText.QUICK_STOPPED))
+                    s.open()
+                    // Waits (sending nothing) for the Dub script's Approve, another project, or the run ended / moved.
+                    combine(session.state, s.state) { o, st -> o to st }.first { (o, st) ->
+                        o?.dir != dir || runOf(o)?.stage != QuickStage.REVIEW || approved(o, st.doc?.takeIf { st.dir == o.dir && st.base == o.project.subtitles?.current })
+                    }
+                    val now = session.open?.takeIf { it.dir == dir } ?: return QuickRunUi(dir)
+                    if (runOf(now)?.stage != QuickStage.REVIEW) continue
+                    null
+                }
+                QuickStage.SPEAK -> {
+                    val v = voice ?: return stopped(dir, UiNotice(UiText.TTS_UNAVAILABLE))
+                    val ok = step(v.jobOf(dir, v.jobs.value), v.jobs, { v.resume(it) }, { v.startQuick() }) {
+                        v.state.value.let { it.dir == dir && it.ok }
+                    }
+                    if (ok) null else v.state.value.takeIf { it.dir == dir }?.notice ?: UiNotice(UiText.QUICK_STOPPED)
+                }
+                QuickStage.EXPORT -> {
+                    val e = export ?: return stopped(dir, UiNotice(UiText.V3_DUB_CANNOT_MAKE))
+                    val doc = currentDoc(dir) ?: return stopped(dir, UiNotice(UiText.DUB_LOCK_NOT_APPROVED))
+                    if (e.done() == null) e.start(doc)?.join()
+                    if (e.done() != null) null else e.state.value.takeIf { it.dir == dir }?.notice ?: UiNotice(UiText.QUICK_STOPPED)
+                }
+            }
+            if (failure != null) return stopped(dir, failure)
+            val now = session.open?.takeIf { it.dir == dir } ?: return QuickRunUi(dir)
+            val current = runOf(now)?.takeIf { it.stage == run.stage } ?: continue // moved or ended meanwhile
+            val next = QuickRuns.next(current.tool, current.stage)
+            save(next?.let { current.copy(stage = it) })
+            if (next == null) return QuickRunUi(dir, finished = current.tool)
+        }
+    }
+
+    /**
+     * One automatic stage: an open job of it is waited on (running) or resumed (paused / failed), else [begin] starts it;
+     * then [ok] says whether it ended well. A job that ends while nobody follows it counts when it is Done.
+     */
+    private suspend fun step(job: AiJob?, jobs: StateFlow<List<AiJob>>, resume: (AiJob) -> Job?, begin: () -> Job?, ok: () -> Boolean): Boolean = when {
+        job == null -> { begin()?.join(); ok() }
+        job.state == AiJobState.QUEUED || job.state == AiJobState.RUNNING -> jobs.first { l ->
+            l.firstOrNull { it.id == job.id }?.state.let { it == null || (it != AiJobState.QUEUED && it != AiJobState.RUNNING) }
+        }.firstOrNull { it.id == job.id }?.state == AiJobState.DONE
+        else -> { resume(job)?.join(); ok() }
+    }
+
+    private fun approved(open: OpenProject, doc: SubtitleDoc?): Boolean = DubRules.isApproved(open.project.dubbing, doc)
+
+    /** The Dub script's current lines of [dir] (as the Script step reads them). */
+    private fun currentDoc(dir: String): SubtitleDoc? {
+        val s = script ?: return null
+        s.open()
+        val st = s.state.value
+        return st.doc?.takeIf { st.dir == dir && st.base == session.open?.project?.subtitles?.current }
+    }
+
+    private fun stopped(dir: String, notice: UiNotice) = QuickRunUi(dir, notice = notice)
+
+    private fun edit(f: (QuickRun) -> QuickRun) {
+        val run = runOf(session.open)?.takeIf { it.stage == QuickStage.CONFIRM } ?: return
+        save(f(run))
+    }
+
+    private fun save(run: QuickRun?) {
+        val open = session.open ?: return
+        session.update(open.dir, open.project.id) { p -> p.copy(subtitles = p.subtitles?.copy(quick = run)) }
+    }
+}

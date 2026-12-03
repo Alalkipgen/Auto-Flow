@@ -98,6 +98,26 @@ class SubtitleTranslateModel(
         return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.style, kept, c.replaceEdited, c.manual)) }
     }
 
+    /** F5 U-5: Translate can run here (a text service is set up). */
+    val available: Boolean get() = translate?.available == true && runner != null
+
+    /**
+     * F5 U-5 (D-223): Quick Subtitles / Quick Dub — the lines without Burmese, in the default style with this project's
+     * names, started at once (the Quick card was the confirm). The returned job ends when the translate job ends; done =
+     * [SubtitleTranslateUi.ok] (also when nothing was left to translate). Null with ok = nothing to translate.
+     */
+    fun startQuick(): Job? {
+        val open = session.open ?: return null
+        val t = translate?.takeIf { it.available } ?: return say(open.dir, UiNotice(UiText.GEMINI_UNAVAILABLE))
+        val r = runner ?: return say(open.dir, UiNotice(UiText.GEMINI_UNAVAILABLE))
+        if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
+        val p = t.plan(open.dir, replaceEdited = false) ?: return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING), ok = true)
+        if (p.lines == 0) return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING), ok = true)
+        plan = null
+        _state.value = SubtitleTranslateUi(open.dir)
+        return scope.launch { follow(r, t, open.dir, t.enqueue(r, open.dir, p, config.translate.style, names[open.dir] ?: emptyList(), false, false)) }
+    }
+
     /** Sends only the batches not saved yet. */
     fun resume(job: AiJob): Job? {
         val t = translate ?: return null
