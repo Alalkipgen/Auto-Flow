@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -205,19 +206,42 @@ class GeminiTranscribeProviderTest {
         // 9:26.1 as 926.1 — past the chunk's 600 s, so the whole answer is read as clock times.
         val answer = Json.parseToJsonElement(checkNotNull(javaClass.getResource("/gemini/transcribe-clock-times-run-47222736301.json")).readText())
         val lines = assertNotNull(GeminiTranscribeProvider.sceneLines(answer, listOf(SceneSpan(0, 600_000)))).single()
-        assertEquals(78, lines.size, "every line kept")
+        assertEquals(77, lines.size, "every line kept but 4:99.3, which cannot be a clock time")
         assertEquals(TranscriptSegment(5_200, 9_300, "We have main engine start. 4, 3, 2, 1."), lines.first())
         assertEquals(117_700, lines.single { it.text == "Should you be down there?" }.startMs)
         assertEquals(TranscriptSegment(566_100, 567_000, "Could have gone worse."), lines.last())
-        assertEquals(299_900, lines.single { it.startMs in 299_000..300_000 }.startMs, "4:99.3 is read as 4:59.9")
         assertTrue(lines.all { it.endMs <= 600_000 })
 
-        // Plain seconds (most seconds parts from 60 on) are not clock times: the line past the scene is dropped.
+        // Plain seconds: 176 cannot be a clock time (1:76), so reading 250 as 2:50 drops no fewer lines — seconds stay.
         val seconds = Json.parseToJsonElement(
             """{"scenes":[{"scene":1,"lines":[{"start":70,"end":75,"text":"a"},{"start":88,"end":95,"text":"b"},""" +
                 """{"start":176,"end":179,"text":"c"},{"start":250,"end":251,"text":"d"}]}]}""",
         )
         assertEquals(listOf("a", "b", "c"), assertNotNull(GeminiTranscribeProvider.sceneLines(seconds, listOf(SceneSpan(0, 200_000)))).single().map { it.text })
+    }
+
+    @Test
+    fun clockTimesGoToTheSceneTheyFallInNotTheSceneTheirNumberMatches() = runTest {
+        // D-226: 1:10 written 110.0 and put in scene 3 (100–130 s, as the number reads); 1:55 written 155.0.
+        val three = listOf(SceneSpan(0, 50_000), SceneSpan(50_000, 100_000), SceneSpan(100_000, 130_000))
+        val answer = Json.parseToJsonElement(
+            """{"scenes":[{"scene":1,"lines":[{"start":5,"end":8,"text":"a"}]},{"scene":2,"lines":[]},""" +
+                """{"scene":3,"lines":[{"start":110.0,"end":112.0,"text":"b"},{"start":155.0,"end":157.0,"text":"c"}]}]}""",
+        )
+        assertEquals(
+            listOf(listOf(TranscriptSegment(5_000, 8_000, "a")), listOf(TranscriptSegment(70_000, 72_000, "b")), listOf(TranscriptSegment(115_000, 117_000, "c"))),
+            GeminiTranscribeProvider.sceneLines(answer, three),
+        )
+
+        // The real answer (run 47222736301, 67 scenes in 289 s): asked twice and refused before D-226; now every line has
+        // a scene and "And action!" (2:25.4) is in scene 25, where the film has it (movie 4:53), not in 36 as labelled.
+        val run = Json.parseToJsonElement(checkNotNull(javaClass.getResource("/gemini/transcribe-scenes-clock-times-run-47222736301.json")).readText()).jsonObject
+        val spans = run.getValue("spans").jsonArray.map { val (a, b) = it.jsonArray.map { v -> v.jsonPrimitive.long }; SceneSpan(a, b) }
+        val scenes = assertNotNull(GeminiTranscribeProvider.sceneLines(run.getValue("answer"), spans))
+        assertEquals(67, scenes.size)
+        assertTrue(scenes.flatten().size >= 42, "at most a quarter of 45 lines dropped: ${scenes.flatten().size}")
+        assertEquals(145_400, scenes[24].single { it.text == "And action!" }.startMs)
+        assertTrue(scenes[35].none { it.text == "And action!" })
     }
 
     @Test
