@@ -119,6 +119,8 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                 RenderPlan(mode = Mode.DUBBING, lines = fit.lines, length = fit.length.name, wav = s.wav,
                     docVersion = open?.project?.subtitles?.current?.value, doc = doc)
             }, tile = CardTile(AfIcons.Fill.Box, GlassColors.ExportTeal))
+            // F5 U-4 (D-221): Shorts cut from the finished dub, so they speak Burmese.
+            io.github.alalkipgen.autoflow.ui.export.ShortsExportCard()
             s.notice?.let {
                 val tone = if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber
                 GlassCallout(if (s.ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), tone,

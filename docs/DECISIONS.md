@@ -941,3 +941,27 @@ copies in the desktop resources, Android assets, CI artifacts and the Windows in
 (an old settings file still loads: unknown keys are ignored) and Settings / Self-test → Preview features are deleted.
 Rejected: keeping an empty Preview features page; running the VAD check with a model download (an unasked 640 KB fetch
 for a hint); starting or pre-planning Watch from the suggestion; a fixed 1 fps default (failed G-WATCH's token bar, D-202).
+
+D-221 Long → Shorts in any project (2026-12-03, Phase 15 F5 U-4, v1-final-plan §3.4 #3): Movie Recap, Subtitles and
+Dubbing get the same **Shorts (9:16)** card on their Export step. **The picks are rules, not AI:** windows of 60, 45 and 30
+s start on a line's start or a scene cut and end on the last line edge (or cut) in their last 5 s that is not inside a
+line, else at full length; each is scored by how busy it is — spoken milliseconds (overlapping lines once) plus 1.5 s per
+scene cut inside it, per clip millisecond — and the busiest that do not overlap are kept, at most five, best first (a
+longer clip wins a tie, then the earlier one); a stretch with no line and no cut is never offered. The same times always
+give the same picks, and nothing is sent anywhere. When Watch was used and its beats are approved, the Watch ideas
+(`Highlights.find`, N-12b) are listed first and a rule pick covering half of one is not listed again. **Make Short** is one
+ffmpeg command run as a media task (Jobs row, progress, Cancel, `.part` then rename): input-seek to the clip, split the
+picture, a quarter-size scale + crop + `gblur` scaled up to 1080×1920 as the fill (cheap on the phone, as D-50's blurred
+background), the whole picture scaled to fit and centred on it (never cropped), then the clip's captions from an `.ass`
+in clip time centred at 0.76 of the height — on the band below a landscape picture — in the project's caption style
+(Recap's, Dubbing's; Subtitles uses Dubbing's default boxed white), two lines at most; H.264 at the burn preset and CRF,
+AAC sound. Output `shorts/<film>-<start>-<end>-9x16[-cc].mp4`: the same clip and caption choice gives the same file,
+and a file already there is shown as saved. **Sources:** Recap cuts the movie, captions from its transcript or `.srt`,
+cuts from its scenes; Subtitles cuts the video, captions from the current version (Burmese when it has any); Dubbing
+cuts the **finished dub** of the current script (the newest `exports/<base>-dub-*.mp4|mkv`, never a `.part`), so the Short
+speaks Burmese, with the Burmese lines as captions unless the dub already burned them — before the first export the card
+says to export the dub first. A Burmese caption needs a Burmese font (Settings → Fonts or built in), copied into
+`.cache/fonts` like the other burns. Rejected: AI picks for every project (a cost and an upload for a list the times
+already give); cropping the picture to fill 9:16 (cuts off faces and burned subtitles in a landscape film; a crop
+position would need a per-clip choice); a Short from the source film in Dubbing (it would speak the original language);
+stream copy as in Save clip (cannot add the fill or captions).

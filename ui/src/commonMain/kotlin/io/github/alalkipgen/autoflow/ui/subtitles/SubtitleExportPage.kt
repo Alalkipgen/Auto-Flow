@@ -117,6 +117,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
                         BurnOutcome(burner)
                     }
                     pack()
+                    io.github.alalkipgen.autoflow.ui.export.ShortsExportCard() // F5 U-4 (D-221)
                 }
             }, Modifier.weight(1f), sideWidth = 540.dp)
         } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -126,6 +127,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
                 srt()
                 if (burner != null) BurnVideoCard(burner, doc, version, choice, line, preview, desktop = false) else planned()
                 pack()
+                io.github.alalkipgen.autoflow.ui.export.ShortsExportCard() // F5 U-4 (D-221)
             }
         }
         // F 5: Make video is the sticky (off while the video is queued / being made); its progress stays in the video card.

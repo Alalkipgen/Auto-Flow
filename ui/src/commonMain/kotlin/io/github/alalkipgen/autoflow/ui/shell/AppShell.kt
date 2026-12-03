@@ -142,6 +142,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val readBacks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.ReadBacks>() }
     val dubSpeakers = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakersModel>() }
     val watchBeats = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.WatchBeatsModel>() }
+    val shorts = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.export.ShortsModel>() }
     val dubAudit = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubAuditModel>() }
     val subtitleOcr = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.SubtitleOcrModel>() }
     val speechLexicon = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>() }
@@ -167,6 +168,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks,
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubSpeakers provides dubSpeakers,
             io.github.alalkipgen.autoflow.ui.recap.LocalWatchBeats provides watchBeats,
+            io.github.alalkipgen.autoflow.ui.export.LocalShorts provides shorts,
             io.github.alalkipgen.autoflow.ui.subtitles.LocalSubtitleOcr provides subtitleOcr,
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubAudit provides dubAudit,
             io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon,
