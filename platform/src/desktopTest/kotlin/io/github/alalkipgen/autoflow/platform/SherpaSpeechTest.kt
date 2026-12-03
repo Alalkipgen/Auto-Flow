@@ -79,7 +79,7 @@ class SherpaSpeechTest {
         }
     }
 
-    private companion object {
+    internal companion object {
         /** Words each upstream test clip says (`sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/test_wavs`). */
         val CLIPS = mapOf(
             "en" to listOf("tribal", "chieftain"),
