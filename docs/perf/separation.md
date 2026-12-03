@@ -44,3 +44,15 @@ the app decodes it (ffmpeg, stereo, 44.1 kHz, float); its speech times from `TOS
 
 Pass → F5 offers separation: Dubbing's default "remove the original voices, keep music & effects" (the original at 15 %
 stays as the fallback), Recap's music bed, a Voice & Audio tool. The live suite and the run come with F3d-2.
+
+## Bench (F3d-2)
+
+`SeparationBenchTest` (`:platform` desktop test; no key, no request) runs the criteria above as written; the live
+workflow's suite `sep-bench` fetches the film and the models (`tools/ci-on-device-models.sh`) and uploads
+`platform/build/sep-bench/` (`sep-bench.md`, `run.json`, both transcripts, 60 s listening samples of the original, music
+and voice from 0:20). The test fails only if the bench cannot run; the verdict is the report's.
+
+Dev check of the bench itself (Sintel 600 s, not the gate material; this sandbox, 2 cores): words 6 / 104 (5.8 % — with
+language `en`; the F3d-1 dev figure 4.1 % was language `auto`), loudness −0.7 LU, clips 10 130 vs the original's 12 300,
+10 min in 45.8 s, 45 min in 212.7 s with peak RSS 1.34 GB both after 10 min and after 45 min (memory flat). Criteria not
+changed.
