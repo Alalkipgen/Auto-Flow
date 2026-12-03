@@ -80,8 +80,9 @@ scoring (a subtitle is found when a cue overlapping it reads it with CER ≤ 0.2
 On-device: `PaddleOcr` reads each picked strip's band at the film's width (1280 px), no request. Gemini, as the app
 runs it (any model of its chain): **en** = the C-1 live run 46947522097 (recall 100 %, precision 100 %, text CER
 0.000, start / end error median and p90 250 ms) — no new request; **zh** = one Gemini pass in the same live run
-(≈ 42 requests, ≈ 61 000 tokens; cap 250 000). If that pass cannot be run or leaves more than 10 % of its sheets
-unanswered, zh is judged against N-9a's recall floor (95 %) instead.
+(≈ 42 requests, ≈ 61 000 tokens; cap 250 000), run once — a fix round's re-run reuses it (the same burn). If that
+pass cannot be run or leaves more than 10 % of its sheets unanswered, zh is judged against N-9a's recall floor (95 %)
+instead.
 
 On-device **passes a language** when all of these hold:
 
@@ -100,4 +101,6 @@ model entry are deleted (R-1); Gemini OCR with C-1 stays either way.
 
 **Before the run.** The thresholds are PaddleOCR's defaults (0.3, 0.6, 1.5) and two floors set with the code
 (confidence 0.5, 8 px). A Python prototype of the same steps read the first 120 s of a zh burn of this film (13 cues,
-all found) while the engine was written; nothing was changed after it. The 570 s, en and the scoring have not been run.
+all found) while the engine was written, and the bench harness (F4c) was smoke-tested on the first 120 s of both burns
+without Gemini; it showed the engine also reading the film's own text in the band (the opening credit, screen labels),
+which costs precision. Nothing — engine, thresholds or criteria — was changed after either; the 570 s run is the gate.
