@@ -5,13 +5,13 @@ import kotlin.test.*
 
 /** N-18a (D-188): the elder-voice decision rule on made-up takes — pass, each way to fail, the strongest preset, the report. */
 class ElderVoiceTest {
-    private val light = VoiceStyle.LIGHT
+    private val light = ElderVoice.LIGHT
     private val strong = VoiceStyle.STRONG
 
     /** Five sentences of [voice]: plain at 180 Hz / 4 s / CER 0.01, each preset as asked unless [change] says otherwise. */
     private fun voice(voice: String, change: (StyleTake) -> StyleTake = { it }) = (1..5).flatMap { s ->
         listOf(StyleTake(voice, s, ElderVoice.PLAIN, 4.0, 0.01, 180.0, emptyList())) +
-            VoiceStyle.PRESETS.map { p -> change(StyleTake(voice, s, p.id, 4.0 / p.tempo, 0.015, 180.0 * p.pitch, emptyList())) }
+            ElderVoice.PRESETS.map { p -> change(StyleTake(voice, s, p.id, 4.0 / p.tempo, 0.015, 180.0 * p.pitch, emptyList())) }
     }
 
     @Test fun bothPresetsPassAndTheStrongestIsOffered() {

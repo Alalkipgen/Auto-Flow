@@ -87,10 +87,10 @@ class DubVoiceModel(
     }
 
     /** A model or voice chip: saved now; lines spoken with another voice lose their current take (kept as files). */
-    fun setLock(lock: VoiceLock) = change { it.copy(lock = lock) }
+    fun setLock(lock: VoiceLock) = change { it.copy(lock = lock, tone = it.tone?.takeIf { t -> VoiceTakes.offered(t, lock) }) }
 
     /** Tone chip; the chosen one again clears it. */
-    fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && t != it.tone }) }
+    fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && VoiceTakes.offered(t, it.lock) && t != it.tone }) }
 
     /** Original sound under the dub (D-83): Lower keeps `dubbing.originalVolume`, Mute is 0, Remove (U-6c) the music & effects at 1. */
     /** The original-sound volume that Lower sets (the Lower segment shows it while Mute is on, not 0 %). */

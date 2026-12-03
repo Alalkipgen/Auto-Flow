@@ -38,7 +38,9 @@ class ToolsConfigFileTest {
     @Test
     fun everyToneChipHasAStyleAndNoToneHasNone() {
         val tts = ToolsConfig.parse(File("../config/tools.json").readText()).tts
-        for (tone in io.github.alalkipgen.autoflow.core.voice.VoiceTakes.TONES) assertTrue(!tts.style(tone).isNullOrBlank(), tone)
+        val elder = io.github.alalkipgen.autoflow.core.voice.VoiceTakes.ELDER
+        for (tone in io.github.alalkipgen.autoflow.core.voice.VoiceTakes.TONES - elder) assertTrue(!tts.style(tone).isNullOrBlank(), tone)
+        assertNull(tts.style(elder), "F5 U-6f: Elder is made after TTS (ffmpeg), never with style text")
         assertNull(tts.style(null)); assertNull(tts.style("shouting"))
         assertNull(ToolsConfig.parse("""{ "tts": { "tones": { "calm": 3, "news": "" } } }""").tts.style("calm"))
     }

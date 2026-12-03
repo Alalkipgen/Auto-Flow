@@ -93,4 +93,34 @@ class VoicePartsTest {
         assertEquals(narrator.copy(model = "tts-a", voice = "Kore"), saved().lock)
         assertEquals("First one.\nSecond.\nThird.", saved().text)
     }
+
+    /** F5 U-6f (D-193, D-194): the Elder chip shows with an Edge voice only, with its hint; a Gemini voice clears it. */
+    @Test fun elderChipIsForTheEdgeVoicesOnly() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+        val index = ProjectIndex(fs, "/app/projects.json")
+        val session = ProjectSession(fs, store, index, current)
+        val config = ToolsConfig(tts = ToolsConfig.Tts(maxCharsPerPart = 10))
+        val dir = "/p/Voice.autoflow"
+        val edge = VoiceLock("edge", "", "my-MM-ThihaNeural", "my")
+        val created = (store.create(dir, "Voice", Mode.VOICE_AUDIO) as CoreResult.Ok).value
+        val voice = VoiceTakes.plan(VoiceTool(task = VoiceTool.TASK_TEXT, text = "First one.", lock = edge), 10, Lexicon.EMPTY)
+        current.set(OpenProject(dir, (store.save(dir, created.copy(voice = voice)) as CoreResult.Ok).value))
+        val library = LibraryStore(fs, "/lib").apply { save(Library(voices = listOf(SavedVoice("v1", "Narrator", narrator)))) }
+        val model = VoiceAudioModel(session, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
+            config, MainScope(), saveDelayMs = 0, library = library, models = listOf("tts-a", "tts-b"))
+        fun saved() = assertNotNull(store.open(dir).getOrNull()?.voice)
+        setContent { VoiceAudioScreen(model, session, onBack = {}) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-tone-elder").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithTag("voice-tone-elder-hint").fetchSemanticsNodes().isEmpty())
+        tap("voice-tone-elder")
+        assertEquals(VoiceTakes.ELDER, saved().tone)
+        onNodeWithTag("voice-tone-elder-hint").assertExists()
+
+        tap("voice-expand")
+        tap("voice-saved-v1")
+        assertEquals(narrator, saved().lock)
+        assertNull(saved().tone, "a Gemini voice clears Elder")
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-tone-elder").fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("voice-tone-news").assertExists()
+    }
 }

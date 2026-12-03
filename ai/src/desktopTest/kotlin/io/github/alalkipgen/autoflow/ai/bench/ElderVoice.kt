@@ -23,12 +23,18 @@ data class StyleResult(val voice: String, val style: String, val cer: Double?, v
  */
 object ElderVoice {
     const val PLAIN = "plain"
+
+    /** N-18a's lighter preset, kept here for the bench's record only (D-193: it failed on CER; F5 U-6f removed it from the app). */
+    val LIGHT = VoiceStyle.Preset("elder-light", pitch = 0.94, tempo = 0.92, lowpassHz = 7_000, warmthDb = 2.0)
+
+    /** The presets the bench compares, lightest first. */
+    val PRESETS = listOf(LIGHT, VoiceStyle.STRONG)
     const val CER_MARGIN = VoiceBenchReport.CER_MARGIN
     const val PITCH_TOLERANCE = 0.03
     const val LENGTH_TOLERANCE = 0.05
     const val MIN_VOICES = 2
 
-    fun results(takes: List<StyleTake>, presets: List<VoiceStyle.Preset> = VoiceStyle.PRESETS): List<StyleResult> =
+    fun results(takes: List<StyleTake>, presets: List<VoiceStyle.Preset> = PRESETS): List<StyleResult> =
         takes.map { it.voice }.distinct().flatMap { voice -> presets.map { p -> result(takes.filter { it.voice == voice }, voice, p) } }
 
     private fun result(takes: List<StyleTake>, voice: String, p: VoiceStyle.Preset): StyleResult {
@@ -60,7 +66,7 @@ object ElderVoice {
     }
 
     /** The preset N-18b offers: the strongest (last in [presets]) that passes on every voice; null = none, or too few voices. */
-    fun decide(results: List<StyleResult>, presets: List<VoiceStyle.Preset> = VoiceStyle.PRESETS): String? {
+    fun decide(results: List<StyleResult>, presets: List<VoiceStyle.Preset> = PRESETS): String? {
         val voices = results.map { it.voice }.distinct()
         if (voices.size < MIN_VOICES) return null
         return presets.lastOrNull { p -> results.filter { it.style == p.id }.let { rs -> rs.size == voices.size && rs.all { it.pass } } }?.id
@@ -76,7 +82,7 @@ object ElderVoice {
         appendLine("# Elder voice bench — $date")
         appendLine()
         appendLine("N-18a (D-188). Mean read-back CER (lower is better), median pitch and length against the plain take, takes with a new AudioCheck finding. Waveforms: `elder-voice/<voice>.png` (rows = sentences, columns = plain, " +
-            VoiceStyle.PRESETS.joinToString(", ") { it.id } + ").")
+            PRESETS.joinToString(", ") { it.id } + ").")
         appendLine()
         appendLine("| Voice | Style | CER | plain CER | pitch | length | new findings | verdict |")
         appendLine("|---|---|---|---|---|---|---|---|")

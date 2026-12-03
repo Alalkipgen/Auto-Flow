@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
+import io.github.alalkipgen.autoflow.core.voice.VoiceTakes
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesTopBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -233,8 +234,12 @@ private fun TextTop(model: VoiceAudioModel, s: VoiceAudioUi, job: io.github.alal
     // C 4: the tone — a 14 sp bold label and glass filter chips (off while speaking).
     AfText(tr(UiText.VA_TONE), size = 14.sp, bold = true)
     WrapRow {
-        TONES.forEach { (id, label) -> GlassFilterChip(My.breakSyllables(tr(label)), s.tone == id, { model.setTone(id) }, Modifier.testTag("voice-tone-$id"), enabled = idle) }
+        // F5 U-6f: Elder only with an Edge voice.
+        TONES.filter { VoiceTakes.offered(it.first, s.lock) }.forEach { (id, label) ->
+            GlassFilterChip(My.breakSyllables(tr(label)), s.tone == id, { model.setTone(id) }, Modifier.testTag("voice-tone-$id"), enabled = idle)
+        }
     }
+    if (s.tone == VoiceTakes.ELDER) AfText(My.breakSyllables(tr(UiText.VA_TONE_ELDER_HINT)), Modifier.testTag("voice-tone-elder-hint"), muted = true, size = 12.sp)
     io.github.alalkipgen.autoflow.ui.quality.NumbersAsWordsRow("va-numbers")
 }
 
@@ -304,7 +309,7 @@ private fun PartsCard(model: VoiceAudioModel, s: VoiceAudioUi, speak: VoiceSpeak
 }
 
 internal val TONES = listOf("calm" to UiText.VA_TONE_CALM, "lively" to UiText.VA_TONE_LIVELY, "news" to UiText.VA_TONE_NEWS,
-    "story" to UiText.VA_TONE_STORY)
+    "story" to UiText.VA_TONE_STORY, VoiceTakes.ELDER to UiText.VA_TONE_ELDER)
 
 /**
  * 🆕 VA-2 the voice card (Group 6 C 2–3; Dubbing's Group 4 card): a summary row — the 44 dp avatar, "Nilar · Edge" and

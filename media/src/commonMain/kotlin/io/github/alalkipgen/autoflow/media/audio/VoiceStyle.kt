@@ -13,7 +13,8 @@ import kotlin.math.roundToInt
  * last, a look-ahead limiter (`alimiter`) holds the peaks at [LIMIT_DB], under AudioCheck's true-peak limit — the
  * resampling, `atempo` and the warmth raise the peaks of a take already near full scale (run 46690657352: new `PEAK`
  * and `CLIPPING` findings on Kore; Q-66 (b), D-193). Judged by read-back CER, AudioCheck and the measured pitch and
- * length — not by ear (D-136). Not offered in any screen yet (N-18b, behind `labs.elderVoice`).
+ * length — not by ear (D-136). F5 U-6f (D-193, D-194): [STRONG] is the Elder tone of the Edge voices (`ElderStyle` in `:ui`);
+ * `elder-light` failed the bench (CER) and was removed.
  */
 object VoiceStyle {
     data class Preset(
@@ -31,13 +32,11 @@ object VoiceStyle {
         }
     }
 
-    /** About one semitone lower, 8 % slower, highs from 7 kHz. */
-    val LIGHT = Preset("elder-light", pitch = 0.94, tempo = 0.92, lowpassHz = 7_000, warmthDb = 2.0)
-
     /** About two semitones lower, 15 % slower, highs from 5 kHz, a 5 Hz tremor. */
     val STRONG = Preset("elder-strong", pitch = 0.89, tempo = 0.85, lowpassHz = 5_000, warmthDb = 3.0, tremorHz = 5.0, tremorDepth = 0.06)
 
-    val PRESETS = listOf(LIGHT, STRONG)
+    /** The presets the app offers (D-193: `elder-strong` only). */
+    val PRESETS = listOf(STRONG)
 
     /** The working rate: every take is brought to it first, so `asetrate` means the same for a 24 kHz and a 48 kHz take. */
     const val RATE = 48_000

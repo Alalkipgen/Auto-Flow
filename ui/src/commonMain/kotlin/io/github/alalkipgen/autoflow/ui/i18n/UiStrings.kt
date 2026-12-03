@@ -1537,6 +1537,10 @@ enum class UiText(val en: String, val my: String?) {
     VA_TONE_LIVELY("Lively", "တက်တက်ကြွကြွ"),
     VA_TONE_NEWS("News", "သတင်းကြေညာသလို"),
     VA_TONE_STORY("Storytelling", "ပုံပြင်ပြောသလို"),
+    // F5 U-6f (D-193, D-194): the Elder tone, Edge voices only.
+    VA_TONE_ELDER("Elder", "အသက်ကြီးသံ"),
+    VA_TONE_ELDER_HINT("Edge voices only: each take is made older-sounding on this device after it is spoken — lower and about 15 % slower.",
+        "Edge အသံတွေမှာပဲ ရတယ်: အသံထွက်ပြီးတာနဲ့ ဒီစက်ထဲမှာ အသက်ကြီးသံ ပြောင်းပေးမယ် — သံနိမ့်ပြီး 15 % လောက် နှေးမယ်။"),
     VA_PARTS("{n} parts", "အပိုင်း {n} ပိုင်း"),
     // Group 6 🆕 VA-6: the sticky caption; 🆕 VA-3: the Speak dialog title.
     VA_PARTS_CAPTION("{done} of {n} parts voiced", "အပိုင်း {n} ပိုင်းမှာ {done} ပိုင်း အသံထုတ်ပြီး"),

@@ -34,6 +34,21 @@ class VoiceTakesTest {
         assertEquals("Auto Flow rocks.", VoiceTakes.spoken(" AF rocks. ", lexicon))
     }
 
+    /** F5 U-6f (D-193, D-194): Elder is offered with the Edge voices only and is in the take key like any tone. */
+    @Test fun elderIsOfferedWithTheEdgeVoicesOnly() {
+        val edge = VoiceLock("edge", "", "my-MM-ThihaNeural", "my")
+        assertTrue(VoiceTakes.ELDER in VoiceTakes.TONES)
+        assertTrue(VoiceTakes.offered(VoiceTakes.ELDER, edge))
+        assertFalse(VoiceTakes.offered(VoiceTakes.ELDER, lock), "Gemini did not pass the elder bench")
+        assertFalse(VoiceTakes.offered(VoiceTakes.ELDER, null))
+        assertTrue(VoiceTakes.TONES.filter { it != VoiceTakes.ELDER }.all { VoiceTakes.offered(it, lock) && VoiceTakes.offered(it, null) })
+        assertTrue(VoiceTakes.elder(edge, VoiceTakes.ELDER))
+        assertFalse(VoiceTakes.elder(lock, VoiceTakes.ELDER), "a Gemini take is never restyled")
+        assertFalse(VoiceTakes.elder(edge, "calm"))
+        assertFalse(VoiceTakes.elder(edge, null))
+        assertNotEquals(VoiceTakes.key("a", edge, null), VoiceTakes.key("a", edge, VoiceTakes.ELDER), "Elder makes its own take")
+    }
+
     @Test fun repeatedAndMovedPartsKeepTheirTakes() {
         val done = voiced(VoiceTakes.plan(VoiceTool(text = "Yes.\nNo.\nYes.", lock = lock), 6, Lexicon.EMPTY))
         val moved = VoiceTakes.plan(done.copy(text = "No.\nYes.\nYes.\nMaybe."), 6, Lexicon.EMPTY)
