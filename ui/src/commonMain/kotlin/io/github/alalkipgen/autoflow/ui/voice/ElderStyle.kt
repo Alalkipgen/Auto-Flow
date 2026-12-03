@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ui.voice
 
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
+import io.github.alalkipgen.autoflow.media.audio.VoiceSpeed
 import io.github.alalkipgen.autoflow.media.audio.VoiceStyle
 
 /**
@@ -26,8 +27,24 @@ class ElderStyle(
         return fs.read(styled)
     }
 
+    /**
+     * F5 U-2 (D-222): [wav] at a voice card's [speed] (`VoiceTakes.SPEEDS`, ffmpeg `atempo`, the pitch kept), written as
+     * `<name>.speed.wav` beside `<name>.plain.wav`; the normal speed gives [wav] back untouched.
+     */
+    suspend fun speed(folder: String, name: String, wav: ByteArray, speed: Double?): ByteArray {
+        if (speed == null || speed == 1.0) return wav
+        fs.createDirectories(folder)
+        val plain = joinPath(folder, "$name.unsped.wav")
+        val out = joinPath(folder, "$name.speed.wav")
+        fs.writeDurably(plain, wav)
+        val r = ffmpeg(VoiceSpeed.args(plain, speed, out), folder, TIMEOUT_MS) ?: error(NO_FFMPEG_SPEED)
+        if (r.first != 0 || !fs.exists(out)) error("The voice speed could not be changed (ffmpeg ${r.first}): ${r.second.lines().lastOrNull { it.isNotBlank() }.orEmpty()}")
+        return fs.read(out)
+    }
+
     companion object {
         const val TIMEOUT_MS = 120_000L
         const val NO_FFMPEG = "The Elder style needs ffmpeg, which is not found. Set it up in Settings, then Resume."
+        const val NO_FFMPEG_SPEED = "A slower or faster voice needs ffmpeg, which is not found. Set it up in Settings, then Resume."
     }
 }

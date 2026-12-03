@@ -51,13 +51,23 @@ data class BrandKit(
     val watermarkWidthPercent: Int? = null,
 )
 
-/** Saved voice preset (studio-v2.md §6). */
+/**
+ * Saved voice preset (studio-v2.md §6) — a character voice card (F5 U-2, D-222, `VoiceCards`): [name] (the character),
+ * the voice [lock], its style [tone] (`VoiceTakes.TONES`, null = none) and its [speed] (`VoiceTakes.SPEEDS`). A card
+ * saved before U-2 has neither and loads as before; neither is written while it keeps its default.
+ */
 @Serializable
 @SerialName("SavedVoice")
 data class SavedVoice(
     val id: String,
     val name: String,
     val lock: VoiceLock,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val tone: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val speed: Double = 1.0,
 )
 
 /** Background music item (studio-v2.md §6). */

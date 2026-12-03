@@ -33,9 +33,17 @@ import kotlin.time.Clock
 @Serializable
 data class VoiceSpeakPart(val id: String, val hash: String, val spoken: String)
 
-/** What a TEXT_TTS job speaks, fixed at Start (`.cache/jobs/<job>/request.json`). */
+/** What a TEXT_TTS job speaks, fixed at Start (`.cache/jobs/<job>/request.json`); [speed] (F5 U-2) null = normal, not written. */
 @Serializable
-data class VoiceSpeakRequest(val lock: VoiceLock, val tone: String? = null, val style: String? = null, val parts: List<VoiceSpeakPart>)
+data class VoiceSpeakRequest(
+    val lock: VoiceLock,
+    val tone: String? = null,
+    val style: String? = null,
+    val parts: List<VoiceSpeakPart>,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val speed: Double? = null,
+)
 
 /** A spoken part, saved before it joins the project (`<item>.json`), so it is never sent again. */
 @Serializable
@@ -77,7 +85,7 @@ class VoiceSpeakJob(
         if (planned != voice) session.update(dir, p.id) { it.copy(voice = it.voice?.let { v -> VoiceTakes.plan(v, max, lexicon) }) }
         val parts = planned.parts.zip(VoiceTakes.texts(voice, max)).filter { (part, _) -> only?.contains(part.id) ?: (part.take == null) }
             .map { (part, text) -> VoiceSpeakPart(part.id, part.hash, VoiceTakes.spoken(text, lexicon)) }.filter { it.spoken.isNotEmpty() }
-        return VoiceSpeakRequest(lock, voice.tone, config.tts.style(voice.tone), parts)
+        return VoiceSpeakRequest(lock, voice.tone, config.tts.style(voice.tone), parts, VoiceTakes.speedOrNull(voice.speed))
     }
 
     suspend fun enqueue(runner: AiJobRunner, dir: String, request: VoiceSpeakRequest): String {
@@ -121,10 +129,12 @@ class VoiceSpeakJob(
             is AiResult.Ok -> {
                 // F5 U-6f: Elder = the Edge take restyled with ffmpeg before it is stored.
                 val elderly = VoiceTakes.elder(lock, request.tone)
-                val bytes = if (!elderly) r.value else (elder ?: error(ElderStyle.NO_FFMPEG)).apply(folder, part.id, r.value)
+                val styled = if (!elderly) r.value else (elder ?: error(ElderStyle.NO_FFMPEG)).apply(folder, part.id, r.value)
+                // F5 U-2: the voice card's speed, after the style.
+                val bytes = if (request.speed == null) styled else (elder ?: error(ElderStyle.NO_FFMPEG_SPEED)).speed(folder, part.id, styled, request.speed)
                 val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes)?.durationMs } ?: error("The speech audio cannot be read")
                 when (val put = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.AUDIO, "wav", provider = lock.provider,
-                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "voice ${lock.voice}${if (elderly) " elder" else ""}")) {
+                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "voice ${lock.voice}${if (elderly) " elder" else ""}${request.speed?.let { " speed $it" }.orEmpty()}")) {
                     is CoreResult.Ok -> VoiceSpokenPart(put.value.id.value, part.hash, ms)
                     is CoreResult.Err -> error(put.error.message)
                 }

@@ -123,4 +123,42 @@ class VoicePartsTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-tone-elder").fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("voice-tone-news").assertExists()
     }
+    /**
+     * F5 U-2 (D-222): the speed is in every take key (normal keeps the old keys); Save as voice card keeps the voice, style
+     * and speed in the Library under the character's name; a saved card's chip brings back all three.
+     */
+    @Test fun speedAndVoiceCards() = runDesktopComposeUiTest(width = 412, height = 1400) {
+        val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+        val index = ProjectIndex(fs, "/app/projects.json")
+        val session = ProjectSession(fs, store, index, current)
+        val config = ToolsConfig(tts = ToolsConfig.Tts(maxCharsPerPart = 10))
+        val dir = "/p/Voice.autoflow"
+        val planned = VoiceTakes.plan(VoiceTool(task = VoiceTool.TASK_TEXT, text = "First one.", lock = lock), 10, Lexicon.EMPTY)
+        val voiced = planned.copy(parts = planned.parts.map { it.copy(take = ArtifactId("au_000000000001")) })
+        val created = (store.create(dir, "Voice", Mode.VOICE_AUDIO) as CoreResult.Ok).value
+        current.set(OpenProject(dir, (store.save(dir, created.copy(voice = voiced)) as CoreResult.Ok).value))
+        val library = LibraryStore(fs, "/lib").apply { save(Library(voices = listOf(SavedVoice("v1", "Narrator", narrator, "story", 1.1)))) }
+        val model = VoiceAudioModel(session, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
+            config, MainScope(), saveDelayMs = 0, library = library, models = listOf("tts-a", "tts-b"))
+        fun saved() = assertNotNull(store.open(dir).getOrNull()?.voice)
+        setContent { VoiceAudioScreen(model, session, onBack = {}) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-speed-0.9").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(My.breakSyllables(UiText.VA_VOICED.en), status("p1"), "normal speed: the take of before is current")
+        tap("voice-speed-0.9")
+        assertEquals(0.9, saved().speed)
+        assertTrue(saved().parts.all { it.take == null }, "the speed is in the take key")
+        onNodeWithTag("voice-speed-hint").assertExists()
+        tap("voice-tone-calm")
+        tap("voice-save-card")
+        onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("voice-card-name"))).performTextReplacement("Hero")
+        tap("voice-card-save")
+        assertEquals(SavedVoice("v2", "Hero", lock, "calm", 0.9), library.load().voices.last())
+        onNodeWithTag("voice-card-notice").assertExists()
+        tap("voice-expand")
+        tap("voice-saved-v1")
+        assertEquals(Triple(narrator, "story", 1.1), saved().let { Triple(it.lock, it.tone, it.speed) }, "a card brings its voice, style and speed")
+        onNodeWithTag("voice-saved-v1").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected"))
+        tap("voice-speed-1.0")
+        assertNull(saved().speed, "normal = not written")
+    }
 }

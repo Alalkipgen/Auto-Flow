@@ -28,9 +28,22 @@ object VoiceTakes {
     /** What TTS speaks for one part: the part after the Lexicon, trimmed. */
     fun spoken(part: String, lexicon: Lexicon): String = lexicon.apply(part).trim()
 
-    /** The take key: [spoken] text, voice lock and tone — a take is current only while all three are unchanged. */
-    fun key(spoken: String, lock: VoiceLock?, tone: String?): String =
-        RecapRules.textHash(listOf(spoken, lock?.provider, lock?.model, lock?.voice, lock?.lang, tone).joinToString("\u0000") { it.orEmpty() })
+    /**
+     * F5 U-2 (D-222): the speeds a voice card offers — slower, normal, faster — made after TTS with ffmpeg's `atempo`
+     * (`VoiceSpeed`), so every voice changes speed the same way.
+     */
+    val SPEEDS = listOf(0.9, 1.0, 1.1)
+
+    /** [speed] when it is one of [SPEEDS] other than normal, else null (normal: nothing written, the old take keys). */
+    fun speedOrNull(speed: Double?): Double? = speed?.takeIf { it != 1.0 && it in SPEEDS }
+
+    /**
+     * The take key: [spoken] text, voice lock, tone and speed — a take is current only while all four are unchanged.
+     * At the normal speed the key is the one before speeds existed, so no take made before U-2 goes stale.
+     */
+    fun key(spoken: String, lock: VoiceLock?, tone: String?, speed: Double? = null): String =
+        RecapRules.textHash((listOf(spoken, lock?.provider, lock?.model, lock?.voice, lock?.lang, tone) +
+            listOfNotNull(speedOrNull(speed)?.toString())).joinToString("\u0000") { it.orEmpty() })
 
     /** The part texts of [voice], in order; [VoiceTool.parts] follow the same order after [plan]. */
     fun texts(voice: VoiceTool, maxChars: Int): List<String> = VoiceParts.split(voice.text, maxChars)
@@ -43,7 +56,7 @@ object VoiceTakes {
         val free = voice.parts.toMutableList()
         var next = (voice.parts.mapNotNull { it.id.removePrefix("p").toIntOrNull() }.maxOrNull() ?: 0) + 1
         val parts = texts(voice, maxChars).map { text ->
-            val k = key(spoken(text, lexicon), voice.lock, voice.tone)
+            val k = key(spoken(text, lexicon), voice.lock, voice.tone, voice.speed)
             free.firstOrNull { it.hash == k }?.also { free.remove(it) } ?: VoicePart("p${next++}", k)
         }
         return voice.copy(parts = parts, joined = voice.joined.takeIf { parts == voice.parts })

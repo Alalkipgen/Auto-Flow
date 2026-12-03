@@ -125,6 +125,18 @@ data class DubSpeaker(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sampleCue: String? = null,
+    /** F5 U-2 (D-222): this person's style (`VoiceTakes.TONES`); null = the project's [DubbingTool.tone]. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val tone: String? = null,
+    /** F5 U-2: this person's speed (`VoiceTakes.SPEEDS`); null = normal. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val speed: Double? = null,
+    /** F5 U-2: the Library voice card (`SavedVoice.id`) this person's voice, style and speed came from; null = none. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val card: String? = null,
 )
 
 /**

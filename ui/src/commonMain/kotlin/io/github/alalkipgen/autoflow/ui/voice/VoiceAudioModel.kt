@@ -35,7 +35,9 @@ import kotlin.time.Clock
  */
 data class VoiceAudioUi(val fresh: Boolean = false, val task: String? = null, val text: String = "", val dir: String? = null,
     val notice: UiNotice? = null, val lock: VoiceLock? = null, val tone: String? = null, val rows: List<VoicePartRow> = emptyList(),
-    val savedVoices: List<SavedVoice> = emptyList())
+    val savedVoices: List<SavedVoice> = emptyList(),
+    /** F5 U-2 (D-222): the speed (`VoiceTakes.SPEEDS`), null = normal; [cardNotice] = the last voice card save / use, green. */
+    val speed: Double? = null, val cardNotice: UiNotice? = null)
 
 /** One row of the parts list: its text and whether it has a current take. */
 data class VoicePartRow(val id: String, val text: String, val voiced: Boolean, val take: ArtifactId? = null)
@@ -84,7 +86,7 @@ class VoiceAudioModel(
         val voice = open.project.voice ?: VoiceTool()
         saved = voice
         _state.value = VoiceAudioUi(task = voice.task, text = voice.text, dir = open.dir, lock = voice.lock, tone = voice.tone,
-            rows = rows(voice), savedVoices = library?.load()?.voices.orEmpty())
+            rows = rows(voice), savedVoices = library?.load()?.voices.orEmpty(), speed = voice.speed)
     }
 
     fun choose(task: String) { if (_state.value.fresh && task == VoiceTool.TASK_TEXT) _state.value = _state.value.copy(task = task) }
@@ -108,6 +110,30 @@ class VoiceAudioModel(
     /** Tone chip; the chosen one again clears it. */
     fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && VoiceTakes.offered(t, it.lock) && t != it.tone }) }
 
+    /** F5 U-2: the speed chip (`VoiceTakes.SPEEDS`; Normal = none); parts spoken at another speed lose their take. */
+    fun setSpeed(speed: Double?) = change { it.copy(speed = VoiceTakes.speedOrNull(speed)) }
+
+    /** F5 U-2: a Library voice card — its voice, style and speed in one save. */
+    fun useCard(card: SavedVoice) {
+        change { io.github.alalkipgen.autoflow.core.library.VoiceCards.apply(card, it) }
+        _state.value = _state.value.copy(cardNotice = UiNotice(UiText.VOICE_CARD_USED, "name" to card.name))
+    }
+
+    /** F5 U-2: this voice, its style and speed saved in the Library as the card [name] (the same name replaces that card). */
+    fun saveCard(name: String): Boolean {
+        val store = library ?: return false
+        val lib = store.load()
+        val card = io.github.alalkipgen.autoflow.core.library.VoiceCards.fromVoice(lib, name, saved.copy(text = _state.value.text))
+            ?: return false.also { _state.value = _state.value.copy(notice = UiNotice(UiText.VOICE_CARD_NO_VOICE)) }
+        return runCatching { store.save(io.github.alalkipgen.autoflow.core.library.VoiceCards.put(lib, card)) }.fold({
+            _state.value = _state.value.copy(savedVoices = store.load().voices, cardNotice = UiNotice(UiText.VOICE_CARD_SAVED, "name" to card.name))
+            true
+        }, {
+            _state.value = _state.value.copy(notice = UiNotice(UiText.VOICE_CARD_SAVE_FAILED, "detail" to (it.message ?: "")))
+            false
+        })
+    }
+
     /** A Speak job changed the project (a take arrived): the rows follow, unless a text save is still pending. */
     fun sync() {
         val open = session.open ?: return
@@ -115,7 +141,7 @@ class VoiceAudioModel(
         val v = open.project.voice ?: return
         if (s.fresh || s.dir != open.dir || v == saved || saving?.isActive == true) return
         saved = v
-        _state.value = s.copy(lock = v.lock, tone = v.tone, rows = rows(v.copy(text = s.text)))
+        _state.value = s.copy(lock = v.lock, tone = v.tone, speed = v.speed, rows = rows(v.copy(text = s.text)))
     }
 
     /** The file of take [take] of the open project, for ▶. */
@@ -130,7 +156,7 @@ class VoiceAudioModel(
         val dir = s.dir ?: return
         saving?.cancel()
         val next = save(dir, edit(saved.copy(text = s.text))) ?: return
-        _state.value = s.copy(lock = next.lock, tone = next.tone, rows = rows(next))
+        _state.value = s.copy(lock = next.lock, tone = next.tone, speed = next.speed, rows = rows(next), cardNotice = null)
     }
 
     private fun rows(voice: VoiceTool): List<VoicePartRow> =
@@ -168,7 +194,7 @@ class VoiceAudioModel(
         val p = session.projectAt(dir) ?: return null
         val lexicon = lexicon()
         fun planned(v: VoiceTool?) = VoiceTakes.plan((v ?: VoiceTool(task = VoiceTool.TASK_TEXT)).copy(text = voice.text, lock = voice.lock,
-            tone = voice.tone), maxChars, lexicon)
+            tone = voice.tone, speed = voice.speed), maxChars, lexicon)
         if (planned(p.voice) == p.voice) return p.voice?.also { saved = it }
         return (session.update(dir, p.id) { it.copy(voice = planned(it.voice)) } as? CoreResult.Ok)?.value?.voice?.also { saved = it }
     }
