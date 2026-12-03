@@ -146,6 +146,11 @@ Flow: `Home → Subtitles → pick video → source → edit with preview → (t
 - **Video sound (V-3):** Save the sound only (copied when already AAC) · Replace the sound (shorter audio padded,
   longer cut — both stated) · Add voice or music on top (start, volume, "Lower the original while it plays").
   Every result says "The picture is not re-encoded".
+- **Separate voices and music (Phase 15 F5 U-6b, D-217):** only where on-device voice removal can run (no planned tile).
+  Pick audio or video → the on-device card (the three models ≈ 83 MB downloaded once on request, with their licences;
+  too little free memory said plainly with Check again) → Separate = one `voice-removal` media task (progress, Cancel,
+  Jobs row) → two m4a files in `exports/voice-removal/`: Music & effects (3 dB lower under speech) and Voices, each
+  with play and Share / Save to Music (phone) or Open folder (computer). The same file with the same models is reused.
 - Audio formats (D-82): m4a (AAC) and wav; no mp3 (Q-37). Audio → Music/AutoFlow and `.srt` → Downloads need two
   small `FileShare` additions.
 

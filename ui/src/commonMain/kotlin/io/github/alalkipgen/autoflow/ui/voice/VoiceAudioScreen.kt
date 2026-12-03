@@ -39,12 +39,13 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 /**
  * Voice & Audio (specs/quick-tools.md §6): the task chooser (Text → voice, Clean up sound, Video sound), then Text → voice with the text, its counter and part count; once the project exists also the voice
  * lock, tone chips and the parts list (V-1d) with play / redo and Speak (V-1e, [speak]); once every part is voiced Save m4a /
- * Save wav (V-1f, [export]). Clean up sound (V-2b, [clean]). Video sound (V-3b, [video]). [onBack] leaves the tool.
+ * Save wav (V-1f, [export]). Clean up sound (V-2b, [clean]). Video sound (V-3b, [video]). Separate voices and music
+ * (F5 U-6b, [split]; offered only with on-device voice removal). [onBack] leaves the tool.
  */
 @Composable
 fun VoiceAudioScreen(model: VoiceAudioModel, session: ProjectSession, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null,
     onOpened: () -> Unit = {}, speak: VoiceSpeakModel? = null, export: VoiceExportModel? = null,
-    clean: VoiceCleanModel? = null, video: VideoSoundModel? = null) {
+    clean: VoiceCleanModel? = null, video: VideoSoundModel? = null, split: VoiceSplitModel? = null) {
     val open by session.state.collectAsState()
     val s by model.state.collectAsState()
     val jobs by (speak?.jobs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
@@ -61,6 +62,7 @@ fun VoiceAudioScreen(model: VoiceAudioModel, session: ProjectSession, modifier: 
             VoiceTool.TASK_TEXT -> UiText.VA_TEXT_TO_VOICE
             VoiceTool.TASK_CLEAN -> UiText.VA_CLEAN
             VoiceTool.TASK_VIDEO_SOUND -> UiText.VA_VIDEO_SOUND
+            VoiceTool.TASK_SPLIT -> UiText.VA_SPLIT
             else -> null
         }
         SubtitlesTopBar(open?.project?.name?.takeIf { !s.fresh } ?: tr(UiText.V3_VOICE_AUDIO),
@@ -94,14 +96,15 @@ fun VoiceAudioScreen(model: VoiceAudioModel, session: ProjectSession, modifier: 
                     .testTag("voice-scroll"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     notice()
                     when (s.task) {
-                        null -> Chooser(model, clean, video, onOpened)
+                        null -> Chooser(model, clean, video, split, onOpened)
                         VoiceTool.TASK_CLEAN -> if (clean != null) CleanStep(clean, open?.project?.voice, s.dir, export, title)
                         VoiceTool.TASK_VIDEO_SOUND -> if (video != null) VideoSoundStep(video, open?.project?.voice, s.dir, export, title)
+                        VoiceTool.TASK_SPLIT -> if (split != null) SplitStep(split, open?.project?.voice, s.dir, title)
                         VoiceTool.TASK_TEXT -> { TextTop(model, s, job, wide = false); if (!s.fresh) TextBottom(model, s, speak, job, export, title) }
                         else -> AfText(My.breakSyllables(tr(UiText.NEEDS_NEWER_APP)), muted = true)
                     }
                 }
-                Stickies(model, s, open?.project?.voice?.source != null, speak, job, export, clean, video, onOpened)
+                Stickies(model, s, open?.project?.voice?.source != null, speak, job, export, clean, video, split, onOpened)
             }
         }
     }
@@ -110,7 +113,7 @@ fun VoiceAudioScreen(model: VoiceAudioModel, session: ProjectSession, modifier: 
 /** The sticky bar of the task (as before): Continue · Clean's / Video sound's saves · Text → voice's Speak or Save. */
 @Composable
 private fun Stickies(model: VoiceAudioModel, s: VoiceAudioUi, hasSource: Boolean, speak: VoiceSpeakModel?, job: io.github.alalkipgen.autoflow.core.recap.AiJob?,
-    export: VoiceExportModel?, clean: VoiceCleanModel?, video: VideoSoundModel?, onOpened: () -> Unit) {
+    export: VoiceExportModel?, clean: VoiceCleanModel?, video: VideoSoundModel?, split: VoiceSplitModel?, onOpened: () -> Unit) {
         if (s.fresh && s.task == VoiceTool.TASK_TEXT) StickyActionBar(
             primary = StudioAction(My.breakSyllables(tr(UiText.VA_CONTINUE_TEXT)), { model.createWithText(onOpened) }, enabled = s.text.isNotBlank(),
                 tag = "voice-continue", trailingIcon = AfIcons.Regular.ArrowRight),
@@ -130,7 +133,8 @@ private fun Stickies(model: VoiceAudioModel, s: VoiceAudioUi, hasSource: Boolean
                 secondary = StudioAction(My.breakSyllables(tr(UiText.VA_SAVE_WAV)), { video.save("wav") }, enabled = idle, tag = "video-sound-wav", icon = AfIcons.Regular.DownloadSimple))
             else StickyActionBar(primary = StudioAction(My.breakSyllables(tr(UiText.SUB_MAKE_VIDEO)), { video.save() },
                 enabled = idle && v.dir == s.dir && v.sound != null, tag = "video-sound-make", icon = AfIcons.Regular.FilmStrip))
-        } else if (s.task == VoiceTool.TASK_TEXT) TextSticky(model, s, speak, job, export)
+        } else if (s.task == VoiceTool.TASK_SPLIT && split != null && hasSource) SplitSticky(split, s.dir)
+        else if (s.task == VoiceTool.TASK_TEXT) TextSticky(model, s, speak, job, export)
 }
 
 /** Text → voice's sticky (Group 6 D 3): all voiced → Save wav · Save m4a; else Speak n parts + 🆕 VA-6 caption; none while a job is open. */
@@ -151,7 +155,7 @@ private fun TextSticky(model: VoiceAudioModel, s: VoiceAudioUi, speak: VoiceSpea
 }
 
 @Composable
-private fun Chooser(model: VoiceAudioModel, clean: VoiceCleanModel?, video: VideoSoundModel?, onOpened: () -> Unit) {
+private fun Chooser(model: VoiceAudioModel, clean: VoiceCleanModel?, video: VideoSoundModel?, split: VoiceSplitModel?, onOpened: () -> Unit) {
     // Group 6 B 1: the title H2 (22 sp bold).
     AfText(My.breakSyllables(tr(UiText.VA_CHOOSE)), type = AfType.ScreenTitle)
     // B 2: three glass task cards (tile, title, info, caret-right); B 3: a task not built here = the planned card.
@@ -169,6 +173,12 @@ private fun Chooser(model: VoiceAudioModel, clean: VoiceCleanModel?, video: Vide
             "voice-task-video")
         val v by video.state.collectAsState()
         v.notice?.takeIf { v.dir == null }?.let { ChooserNotice(it, "video-sound-notice") }
+    }
+    // F5 U-6b (D-217): only where on-device voice removal can run (U-7: no planned card for it).
+    if (split != null && split.offered) {
+        TaskCard(AfIcons.Fill.ArrowsSplit, AutoFlowColors.Purple, UiText.VA_SPLIT, UiText.VA_SPLIT_INFO, { split.start(onOpened) }, "voice-task-split")
+        val p by split.state.collectAsState()
+        p.notice?.takeIf { p.dir == null }?.let { ChooserNotice(it, "voice-split-chooser-notice") }
     }
 }
 
