@@ -142,7 +142,7 @@ What the numbers show (observations, not new rules):
 - Every extra cue is text the film itself shows in the band, which Gemini's prompt leaves out and the engine reads:
   the opening credit (also Gemini's one extra), screen labels (`GLOBAL`, `80:E`, `DT08`, `AG`), a blurred caption
   (`(asiomlantad)`), lone letters and digits. Twice such text shared a row with a subtitle and spoiled it beyond the
-  0.25 match (zh 0:50 `00:03:1 机器人记忆同步完成，锁定 OV`; zh 3:21 `11 / 好，太棒了。`) — those are 2 of zh's 3 misses.
+  0.25 match (zh 0:50 `00:03:1 机器人记忆同步完成，锁定 OV`; zh 3:21 `11 / 好，太棒了。`) — both of zh's misses (en's two: `No0000!` for Nooooo!, `'m-` for I'm-).
 - The text itself is nearly exact (CER 0.006 / 0.004: `Lhave`, `onel`, `碎屍` for 碎尸).
 - The blind fallback fired in both (en at strip 737, zh at 634: text where the scan saw none — the screen labels), so
   639 / 705 of 1 140 strips were read. Runner (4 cores, 2 threads): ≈ 48 s per 10 min of video, scan included; peak
