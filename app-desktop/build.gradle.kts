@@ -49,7 +49,7 @@ val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
 }
 
 // Real packaged identity for Settings/About; a local build is labelled local, never a guessed commit.
-val desktopVersion = "0.4.2"
+val desktopVersion = "1.0.0"
 val desktopSha = providers.gradleProperty("gitSha").orElse(providers.environmentVariable("GITHUB_SHA")).getOrElse("local")
 val writeBuildIdentity = tasks.register("writeBuildIdentity") {
     val out = layout.buildDirectory.file("generated/build-info/build.txt")
@@ -90,7 +90,9 @@ compose.desktop {
         nativeDistributions {
             // Q-01 / D-65 / D-66: a real Windows EXE installer built by jpackage + WiX on Windows (CI job
             // `windows-installer`). jpackage cannot cross-build it, so `packageExe` only works on a Windows host.
-            targetFormats(TargetFormat.Exe)
+            // F7 (D-227): the Linux package is a .deb (`packageDeb` on a Linux host with dpkg-deb + fakeroot; CI job
+            // `linux-deb` installs, launches and removes it).
+            targetFormats(TargetFormat.Exe, TargetFormat.Deb)
             packageName = "AutoFlow"
             // Same as app-android versionName (an upgrade from the stale 0.2.0; Windows: MAJOR.MINOR.BUILD).
             packageVersion = desktopVersion
@@ -105,6 +107,15 @@ compose.desktop {
                 shortcut = true
                 // Fixed forever so future installer versions upgrade in place.
                 upgradeUuid = "5f0c6a3e-2b8d-4c1e-9a77-3d6b1f0e8c42"
+            }
+            linux {
+                // D-227: `autoflow` in /opt/autoflow with a menu entry; user data stays in ~/.autoflow (never packaged,
+                // never removed by `apt remove`). Playback needs the user's own VLC 3.0.x, as on Windows.
+                packageName = "autoflow"
+                debMaintainer = "Auto Flow <noreply@github.com>"
+                menuGroup = "AudioVideo"
+                appCategory = "AudioVideo"
+                shortcut = true
             }
         }
     }
