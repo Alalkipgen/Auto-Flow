@@ -80,10 +80,14 @@ class SherpaSpeechTest {
     }
 
     private companion object {
-        /** Words each upstream test clip says (`sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/test_wavs`). */
+        /**
+         * Words each upstream test clip says (`sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/test_wavs`). zh checks
+         * the part after the first word: SenseVoice hears its homophone pair 开放 / 开饭 (kāifàng / kāifàn) either way
+         * depending on the runner's CPU (Windows CI 开放, Linux 开饭 — same code, same models), so it cannot judge it.
+         */
         val CLIPS = mapOf(
             "en" to listOf("tribal", "chieftain"),
-            "zh" to listOf("开饭时间"),
+            "zh" to listOf("时间早上9点至下午5点"),
             "ja" to listOf("うちの中学"),
             "ko" to listOf("조금만"),
         )
