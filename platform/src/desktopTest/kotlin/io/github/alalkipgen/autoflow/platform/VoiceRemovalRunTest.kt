@@ -58,6 +58,8 @@ class VoiceRemovalRunTest {
     private fun task(): MediaTaskJob {
         File(dir, "source").mkdirs()
         val wav = File(dir, "source/tone.wav")
+        // Without ffmpeg (the Windows job) a stand-in file: the refusals come before anything reads it.
+        if (!wav.isFile && !hasFfmpeg) wav.writeBytes(ByteArray(1_000))
         if (!wav.isFile) check(ProcessBuilder(ffmpeg, "-hide_banner", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=6:sample_rate=44100",
             "-af", "volume=0.5", "-ac", "2", wav.path).redirectErrorStream(true).start().waitFor() == 0)
         return VoiceRemovalJob.task("source/tone.wav", wav.length(), 6_000, models, "test", VoiceRemoval.OFFERED_DB)
