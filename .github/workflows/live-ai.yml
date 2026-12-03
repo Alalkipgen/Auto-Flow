@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a · cost-bench = F2 · asr-bench = G-ASR (F3c) · ocr-bench = G-OCR (F4c)"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a · cost-bench = F2 · asr-bench = G-ASR (F3c) · ocr-bench = G-OCR (F4c) · ocr-fix = G-OCR's fix round (F4d, on-device only)"
         type: choice
-        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, ocr-bench]
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, ocr-bench, ocr-fix]
         default: gemini
       part:
         description: "voice-bench only: all · voices (the §6.6 bench) · numbers (the P11-5 numbers gate)"
@@ -75,6 +75,7 @@ jobs:
             cost-bench) t='*CostBenchLiveTest*' ;;
             asr-bench) t='*AsrBenchLiveTest*' ;;
             ocr-bench) t='*OcrSubtitlesLiveTest*' ;;
+            ocr-fix) t='*OcrGateLiveTest*' ;; # no request: Gemini zh's recall from run 47072783133 is reused
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -86,7 +87,7 @@ jobs:
         timeout-minutes: 10
         run: bash tools/ci-ffmpeg.sh
       - name: The film for the watch, OCR and cost benches (Tears of Steel, CC BY 3.0)
-        if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench' || steps.suite.outputs.suite == 'asr-bench' || steps.suite.outputs.suite == 'ocr-bench'
+        if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench' || steps.suite.outputs.suite == 'asr-bench' || steps.suite.outputs.suite == 'ocr-bench' || steps.suite.outputs.suite == 'ocr-fix'
         timeout-minutes: 15
         # download.blender.org may answer scripts with a challenge page (403); its official mirrors carry the same
         # files. The size check keeps the film the one the P13-0 baseline watched.
@@ -113,7 +114,7 @@ jobs:
           chmod +x gradlew && ./gradlew :platform:desktopTest --tests '*OnDeviceAsrBenchTest*'
           ! grep -rq "OnDeviceAsrBench skipped" platform/build/test-results/desktopTest/
       - name: The OCR model and a Chinese font (G-OCR, docs/perf/ocr-on-device.md)
-        if: steps.suite.outputs.suite == 'ocr-bench'
+        if: steps.suite.outputs.suite == 'ocr-bench' || steps.suite.outputs.suite == 'ocr-fix'
         timeout-minutes: 15
         run: |
           bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm"
@@ -122,7 +123,7 @@ jobs:
           echo "faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9  $f" | sha256sum -c -
           { echo "AUTOFLOW_ON_DEVICE_MODELS=$RUNNER_TEMP/odm"; echo "AUTOFLOW_OCR_ZH_SRT=$PWD/tools/ocr-bench-zh.srt"; echo "AUTOFLOW_OCR_ZH_FONT=$f"; } >> "$GITHUB_ENV"
       - name: On-device side of the OCR bench (no AI calls)
-        if: steps.suite.outputs.suite == 'ocr-bench'
+        if: steps.suite.outputs.suite == 'ocr-bench' || steps.suite.outputs.suite == 'ocr-fix'
         run: |
           chmod +x gradlew && ./gradlew :platform:desktopTest --tests '*OnDeviceOcrBenchTest*'
           ! grep -rq "OnDeviceOcrBench skipped" platform/build/test-results/desktopTest/

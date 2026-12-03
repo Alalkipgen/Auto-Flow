@@ -1,0 +1,236 @@
+Dialogue: 1,0:00:02.00,0:00:03.93,s1,,0,0,0,,{\an5\pos(762,473)\fnArial\fs28\c&H404040&\bord2\shad0\blur1.5\frz-1.2}T83
+Dialogue: 1,0:00:08.90,0:00:09.63,s1,,0,0,0,,{\an5\pos(510,383)\fnImpact\fs51\c&H80FF80&\bord0\shad0\blur1\frz-0.3}-SY
+Dialogue: 1,0:00:13.34,0:00:14.49,s1,,0,0,0,,{\an5\pos(1234,495)\fnImpact\fs26\c&HFFFF00&\bord2\shad0\blur1\frz0.4}EX
+Dialogue: 1,0:00:15.18,0:00:16.33,s1,,0,0,0,,{\an5\pos(85,422)\fnNoto Sans SC\fs51\c&H0080FF&\bord0\shad0\blur0.5\frz1.6}89:E
+Dialogue: 1,0:00:30.68,0:00:31.36,s1,,0,0,0,,{\an5\pos(803,452)\fnImpact\fs33\c&HFFFF00&\bord2\shad0\blur0\frz-5.5}R0
+Dialogue: 1,0:00:34.01,0:00:36.99,s1,,0,0,0,,{\an5\pos(1089,525)\fnLiberation Serif\fs27\c&H0080FF&\bord0\shad0\blur0.5\frz5.7}04:
+Dialogue: 1,0:00:35.22,0:00:38.00,s1,,0,0,0,,{\an5\pos(451,434)\fnLiberation Serif\fs53\c&H0080FF&\bord1\shad0\blur1.5\frz1.6}PS698
+Dialogue: 1,0:00:39.62,0:00:41.80,s1,,0,0,0,,{\an5\pos(665,398)\fnLiberation Mono\fs41\c&HFFFFFF&\bord1\shad0\blur1.5\frz-1.8}BANK
+Dialogue: 1,0:00:48.35,0:00:49.35,s1,,0,0,0,,{\an5\pos(745,521)\fnCourier New\fs33\c&HC0C0C0&\bord2\shad0\blur1\frz1.1}EXIT
+Dialogue: 1,0:00:49.70,0:00:50.78,s1,,0,0,0,,{\an5\pos(753,425)\fnLiberation Serif\fs28\c&H80FF80&\bord0\shad0\blur0.5\frz-2.3}press start
+Dialogue: 1,0:00:50.58,0:00:51.41,s1,,0,0,0,,{\an5\pos(1217,495)\fnImpact\fs29\c&H00FFFF&\bord0\shad0\blur0\frz0.4}HS1
+Dialogue: 1,0:00:51.32,0:00:51.41,s1,,0,0,0,,{\an5\pos(1137,495)\fnVerdana\fs32\c&HC0C0C0&\bord2\shad0\blur1\frz-1.0}WARNING
+Dialogue: 1,0:00:53.16,0:00:54.61,s1,,0,0,0,,{\an5\pos(637,432)\fnVerdana\fs58\c&H80FF80&\bord1\shad0\blur1\frz4.7}危险
+Dialogue: 1,0:01:00.08,0:01:03.65,s1,,0,0,0,,{\an5\pos(233,495)\fnLiberation Sans\fs36\c&HFFFF00&\bord0\shad0\blur0.5\frz0.0}危险
+Dialogue: 1,0:01:01.04,0:01:02.94,s1,,0,0,0,,{\an5\pos(1126,397)\fnLiberation Serif\fs16\c&H0080FF&\bord0\shad0\blur0.5\frz-3.1}TBN3
+Dialogue: 1,0:01:02.16,0:01:02.85,s1,,0,0,0,,{\an5\pos(130,495)\fnLiberation Sans\fs31\c&H80FF80&\bord0\shad0\blur0\frz-4.5}-ARRIVA
+Dialogue: 1,0:01:02.41,0:01:04.01,s1,,0,0,0,,{\an5\pos(618,402)\fnImpact\fs42\c&H00FFFF&\bord1\shad0\blur1.5\frz-4.5}Station
+Dialogue: 1,0:01:05.24,0:01:06.53,s1,,0,0,0,,{\an5\pos(261,436)\fnNoto Sans SC\fs17\c&HFFFF00&\bord0\shad0\blur1.5\frz-5.4}K
+Dialogue: 1,0:01:08.70,0:01:09.79,s1,,0,0,0,,{\an5\pos(1219,495)\fnLiberation Serif\fs37\c&HFFFF00&\bord0\shad0\blur1.5\frz2.0}CRH20
+Dialogue: 1,0:01:13.33,0:01:13.98,s1,,0,0,0,,{\an5\pos(57,402)\fnLiberation Sans\fs37\c&H0080FF&\bord0\shad0\blur0\frz1.9}press start
+Dialogue: 1,0:01:14.98,0:01:15.59,s1,,0,0,0,,{\an5\pos(205,495)\fnLiberation Serif\fs24\c&H0080FF&\bord0\shad0\blur0\frz0.6}36:
+Dialogue: 1,0:01:22.11,0:01:22.71,s1,,0,0,0,,{\an5\pos(812,448)\fnGeorgia\fs54\c&HC0C0C0&\bord2\shad0\blur0\frz-1.5}ARRI
+Dialogue: 1,0:01:23.04,0:01:25.33,s1,,0,0,0,,{\an5\pos(649,409)\fnLiberation Mono\fs45\c&H00FFFF&\bord0\shad0\blur1.5\frz3.0}欢迎光临
+Dialogue: 1,0:01:31.74,0:01:33.24,s1,,0,0,0,,{\an5\pos(270,420)\fnLiberation Mono\fs43\c&H0080FF&\bord1\shad0\blur0.5\frz4.2}Room 12
+Dialogue: 1,0:01:34.44,0:01:35.95,s1,,0,0,0,,{\an5\pos(97,495)\fnLiberation Mono\fs28\c&H0080FF&\bord1\shad0\blur0.5\frz-2.1}CAFE
+Dialogue: 1,0:01:39.65,0:01:45.52,s1,,0,0,0,,{\an5\pos(757,450)\fnLiberation Serif\fs33\c&H80FF80&\bord2\shad0\blur0\frz-0.4}-DANGER
+Dialogue: 1,0:01:40.56,0:01:43.54,s1,,0,0,0,,{\an5\pos(1180,506)\fnLiberation Sans\fs41\c&HC0C0C0&\bord0\shad0\blur0\frz-2.2}K2
+Dialogue: 1,0:01:42.49,0:01:43.11,s1,,0,0,0,,{\an5\pos(1033,424)\fnVerdana\fs17\c&H0080FF&\bord1\shad0\blur0\frz-5.6}x
+Dialogue: 1,0:01:43.90,0:01:44.51,s1,,0,0,0,,{\an5\pos(925,453)\fnNoto Sans SC\fs40\c&HC0C0C0&\bord0\shad0\blur1\frz-5.1}AOK-GLOBAL
+Dialogue: 1,0:01:45.88,0:01:47.74,s1,,0,0,0,,{\an5\pos(673,484)\fnVerdana\fs24\c&HC0C0C0&\bord1\shad0\blur0\frz3.1}Level 3
+Dialogue: 1,0:01:57.27,0:01:59.16,s1,,0,0,0,,{\an5\pos(633,433)\fnImpact\fs18\c&H404040&\bord0\shad0\blur0.5\frz-3.9}7
+Dialogue: 1,0:02:04.99,0:02:05.67,s1,,0,0,0,,{\an5\pos(218,429)\fnGeorgia\fs51\c&H0080FF&\bord1\shad0\blur0.5\frz-0.5}7
+Dialogue: 1,0:02:06.30,0:02:06.89,s1,,0,0,0,,{\an5\pos(940,461)\fnImpact\fs42\c&HFFFF00&\bord0\shad0\blur0.5\frz-5.5}EXIT
+Dialogue: 1,0:02:08.76,0:02:12.14,s1,,0,0,0,,{\an5\pos(443,440)\fnLiberation Serif\fs28\c&H00FFFF&\bord1\shad0\blur0\frz2.2}98:E
+Dialogue: 1,0:02:11.67,0:02:12.96,s1,,0,0,0,,{\an5\pos(656,422)\fnGeorgia\fs48\c&H80FF80&\bord0\shad0\blur0.5\frz0.8}Sector 7G
+Dialogue: 1,0:02:12.46,0:02:15.95,s1,,0,0,0,,{\an5\pos(997,512)\fnImpact\fs15\c&H404040&\bord2\shad0\blur1\frz4.7}NETHER
+Dialogue: 1,0:02:16.31,0:02:17.12,s1,,0,0,0,,{\an5\pos(178,492)\fnNoto Sans SC\fs39\c&H00FFFF&\bord0\shad0\blur1.5\frz-4.7}V733
+Dialogue: 1,0:02:17.48,0:02:18.21,s1,,0,0,0,,{\an5\pos(156,516)\fnCourier New\fs32\c&H0080FF&\bord0\shad0\blur0\frz-0.0}a
+Dialogue: 1,0:02:17.55,0:02:18.68,s1,,0,0,0,,{\an5\pos(868,393)\fnCourier New\fs27\c&H80FF80&\bord0\shad0\blur0\frz4.3}-GA
+Dialogue: 1,0:02:19.56,0:02:21.23,s1,,0,0,0,,{\an5\pos(1189,495)\fnVerdana\fs28\c&H00FFFF&\bord2\shad0\blur0\frz2.6}TC637
+Dialogue: 1,0:02:21.16,0:02:23.02,s1,,0,0,0,,{\an5\pos(315,381)\fnImpact\fs38\c&H80FF80&\bord1\shad0\blur0.5\frz4.3}CAFE
+Dialogue: 1,0:02:23.83,0:02:24.36,s1,,0,0,0,,{\an5\pos(644,474)\fnLiberation Sans\fs37\c&HFFFF00&\bord2\shad0\blur1\frz-1.1}FST0
+Dialogue: 1,0:02:28.08,0:02:29.44,s1,,0,0,0,,{\an5\pos(83,523)\fnCourier New\fs30\c&H0080FF&\bord0\shad0\blur1\frz5.0}P32
+Dialogue: 1,0:02:31.24,0:02:32.27,s1,,0,0,0,,{\an5\pos(1201,495)\fnCourier New\fs27\c&HFFFFFF&\bord0\shad0\blur1.5\frz5.6}酒店
+Dialogue: 1,0:02:34.38,0:02:34.92,s1,,0,0,0,,{\an5\pos(252,386)\fnCourier New\fs17\c&H404040&\bord0\shad0\blur1.5\frz-2.3}VMG57
+Dialogue: 1,0:02:37.65,0:02:39.45,s1,,0,0,0,,{\an5\pos(642,410)\fnGeorgia\fs53\c&H80FF80&\bord1\shad0\blur0.5\frz-1.6}press start
+Dialogue: 1,0:02:39.52,0:02:42.99,s1,,0,0,0,,{\an5\pos(369,406)\fnLiberation Mono\fs33\c&H00FFFF&\bord0\shad0\blur1.5\frz-4.9}DA
+Dialogue: 1,0:02:43.64,0:02:44.75,s1,,0,0,0,,{\an5\pos(995,389)\fnLiberation Sans\fs38\c&HFFFF00&\bord2\shad0\blur1\frz6.0}K
+Dialogue: 1,0:02:43.65,0:02:47.18,s1,,0,0,0,,{\an5\pos(450,427)\fnLiberation Sans\fs51\c&H00FFFF&\bord0\shad0\blur0\frz-4.7}83:15
+Dialogue: 1,0:02:44.84,0:02:48.98,s1,,0,0,0,,{\an5\pos(646,514)\fnLiberation Sans\fs34\c&H80FF80&\bord0\shad0\blur0.5\frz5.3}GSF101
+Dialogue: 1,0:02:45.87,0:02:47.22,s1,,0,0,0,,{\an5\pos(853,397)\fnVerdana\fs47\c&H80FF80&\bord0\shad0\blur1\frz4.0}85:e
+Dialogue: 1,0:02:49.03,0:02:49.86,s1,,0,0,0,,{\an5\pos(85,495)\fnCourier New\fs32\c&H00FFFF&\bord2\shad0\blur1.5\frz-5.0}CX561
+Dialogue: 1,0:02:49.89,0:02:54.94,s1,,0,0,0,,{\an5\pos(1081,526)\fnCourier New\fs43\c&H00FFFF&\bord2\shad0\blur1.5\frz4.7}91:e
+Dialogue: 1,0:03:04.16,0:03:06.31,s1,,0,0,0,,{\an5\pos(1179,383)\fnLiberation Sans\fs15\c&H404040&\bord0\shad0\blur1\frz0.0}OPEN
+Dialogue: 1,0:03:04.38,0:03:05.19,s1,,0,0,0,,{\an5\pos(630,386)\fnArial\fs22\c&H404040&\bord1\shad0\blur0.5\frz-4.8}RADIO
+Dialogue: 1,0:03:05.63,0:03:06.23,s1,,0,0,0,,{\an5\pos(949,484)\fnCourier New\fs20\c&H00FFFF&\bord2\shad0\blur1\frz5.3}press start
+Dialogue: 1,0:03:07.88,0:03:09.36,s1,,0,0,0,,{\an5\pos(660,425)\fnNoto Sans SC\fs39\c&HFFFFFF&\bord0\shad0\blur0.5\frz1.5}Level 3
+Dialogue: 1,0:03:08.44,0:03:13.74,s1,,0,0,0,,{\an5\pos(1210,497)\fnLiberation Sans\fs14\c&HC0C0C0&\bord2\shad0\blur1\frz4.0}XB23
+Dialogue: 1,0:03:11.68,0:03:13.21,s1,,0,0,0,,{\an5\pos(132,495)\fnArial\fs25\c&H00FFFF&\bord2\shad0\blur1\frz0.6}LOCKED
+Dialogue: 1,0:03:12.83,0:03:13.35,s1,,0,0,0,,{\an5\pos(1107,514)\fnCourier New\fs40\c&H0080FF&\bord0\shad0\blur1\frz-3.8}85:e
+Dialogue: 1,0:03:16.86,0:03:18.49,s1,,0,0,0,,{\an5\pos(638,433)\fnNoto Sans SC\fs35\c&HFFFFFF&\bord2\shad0\blur1.5\frz4.2}Platform 9
+Dialogue: 1,0:03:23.01,0:03:24.54,s1,,0,0,0,,{\an5\pos(621,424)\fnGeorgia\fs53\c&H404040&\bord0\shad0\blur1\frz-5.6}酒店
+Dialogue: 1,0:03:25.34,0:03:26.58,s1,,0,0,0,,{\an5\pos(1231,495)\fnCourier New\fs28\c&H0080FF&\bord2\shad0\blur1\frz-5.6}Sector 7G
+Dialogue: 1,0:03:27.24,0:03:31.91,s1,,0,0,0,,{\an5\pos(1178,489)\fnLiberation Serif\fs34\c&H404040&\bord0\shad0\blur0\frz5.3}营业中
+Dialogue: 1,0:03:40.06,0:03:41.52,s1,,0,0,0,,{\an5\pos(595,423)\fnLiberation Sans\fs53\c&H00FFFF&\bord0\shad0\blur1.5\frz5.5}K
+Dialogue: 1,0:03:40.60,0:03:42.23,s1,,0,0,0,,{\an5\pos(634,391)\fnLiberation Mono\fs49\c&H80FF80&\bord0\shad0\blur0\frz0.3}SYSTEM
+Dialogue: 1,0:03:41.18,0:03:44.64,s1,,0,0,0,,{\an5\pos(265,385)\fnCourier New\fs31\c&H0080FF&\bord0\shad0\blur0.5\frz-5.9}E26
+Dialogue: 1,0:03:42.80,0:03:44.44,s1,,0,0,0,,{\an5\pos(694,512)\fnGeorgia\fs16\c&HFFFF00&\bord1\shad0\blur1.5\frz-4.2}TA587
+Dialogue: 1,0:03:44.93,0:03:48.21,s1,,0,0,0,,{\an5\pos(934,491)\fnLiberation Mono\fs25\c&HC0C0C0&\bord1\shad0\blur0.5\frz-4.4}TAXI
+Dialogue: 1,0:03:48.17,0:03:50.47,s1,,0,0,0,,{\an5\pos(726,404)\fnNoto Sans SC\fs21\c&H0080FF&\bord2\shad0\blur1\frz-4.2}ZN417
+Dialogue: 1,0:03:51.38,0:03:53.14,s1,,0,0,0,,{\an5\pos(426,433)\fnCourier New\fs29\c&HC0C0C0&\bord1\shad0\blur1\frz-3.8}92:55
+Dialogue: 1,0:03:54.61,0:04:00.54,s1,,0,0,0,,{\an5\pos(344,445)\fnNoto Sans SC\fs43\c&H0080FF&\bord2\shad0\blur0\frz-5.2}T82
+Dialogue: 1,0:03:56.55,0:03:58.11,s1,,0,0,0,,{\an5\pos(50,495)\fnGeorgia\fs31\c&H404040&\bord2\shad0\blur1\frz-5.9}Level 3
+Dialogue: 1,0:03:58.18,0:03:59.67,s1,,0,0,0,,{\an5\pos(858,396)\fnLiberation Mono\fs50\c&HC0C0C0&\bord0\shad0\blur0\frz-1.5}酒店
+Dialogue: 1,0:04:01.52,0:04:02.13,s1,,0,0,0,,{\an5\pos(384,385)\fnCourier New\fs26\c&H80FF80&\bord0\shad0\blur1.5\frz-1.9}40:28
+Dialogue: 1,0:04:04.59,0:04:09.60,s1,,0,0,0,,{\an5\pos(215,426)\fnArial\fs23\c&HFFFFFF&\bord0\shad0\blur0\frz-0.8}北京路
+Dialogue: 1,0:04:10.15,0:04:11.84,s1,,0,0,0,,{\an5\pos(608,401)\fnNoto Sans SC\fs53\c&H404040&\bord2\shad0\blur1\frz-0.8}CAFE
+Dialogue: 1,0:04:10.51,0:04:12.35,s1,,0,0,0,,{\an5\pos(618,381)\fnLiberation Serif\fs44\c&H80FF80&\bord1\shad0\blur1.5\frz4.6}Station
+Dialogue: 1,0:04:11.40,0:04:13.91,s1,,0,0,0,,{\an5\pos(112,457)\fnLiberation Serif\fs52\c&H00FFFF&\bord0\shad0\blur1.5\frz3.9}-SYSTEM
+Dialogue: 1,0:04:20.17,0:04:21.34,s1,,0,0,0,,{\an5\pos(1182,414)\fnImpact\fs32\c&HC0C0C0&\bord0\shad0\blur1\frz1.4}小心地滑
+Dialogue: 1,0:04:21.70,0:04:22.18,s1,,0,0,0,,{\an5\pos(1203,495)\fnLiberation Serif\fs36\c&H0080FF&\bord2\shad0\blur0.5\frz-2.2}39:e
+Dialogue: 1,0:04:26.62,0:04:27.54,s1,,0,0,0,,{\an5\pos(853,488)\fnImpact\fs49\c&HC0C0C0&\bord1\shad0\blur0\frz2.3}PH4
+Dialogue: 1,0:04:28.08,0:04:28.94,s1,,0,0,0,,{\an5\pos(716,417)\fnArial\fs31\c&H00FFFF&\bord2\shad0\blur1.5\frz1.2}27:23
+Dialogue: 1,0:04:31.54,0:04:32.11,s1,,0,0,0,,{\an5\pos(1064,453)\fnLiberation Mono\fs45\c&HC0C0C0&\bord2\shad0\blur1.5\frz-3.3}欢迎光临
+Dialogue: 1,0:04:37.49,0:04:38.71,s1,,0,0,0,,{\an5\pos(632,421)\fnNoto Sans SC\fs48\c&H00FFFF&\bord1\shad0\blur1.5\frz1.6}BANK
+Dialogue: 1,0:04:38.07,0:04:40.24,s1,,0,0,0,,{\an5\pos(650,434)\fnImpact\fs48\c&H0080FF&\bord1\shad0\blur1.5\frz4.0}Netherlands
+Dialogue: 1,0:04:42.89,0:04:43.41,s1,,0,0,0,,{\an5\pos(917,432)\fnArial\fs41\c&H0080FF&\bord2\shad0\blur0\frz-2.1}72:E
+Dialogue: 1,0:04:43.51,0:04:45.48,s1,,0,0,0,,{\an5\pos(644,387)\fnArial\fs32\c&H00FFFF&\bord0\shad0\blur0\frz-4.8}北京路
+Dialogue: 1,0:04:46.21,0:04:47.63,s1,,0,0,0,,{\an5\pos(649,393)\fnLiberation Serif\fs38\c&HFFFF00&\bord1\shad0\blur1.5\frz-4.2}MARKET
+Dialogue: 1,0:04:47.82,0:04:48.79,s1,,0,0,0,,{\an5\pos(1167,479)\fnImpact\fs45\c&H80FF80&\bord1\shad0\blur1\frz4.8}E
+Dialogue: 1,0:04:48.19,0:04:51.41,s1,,0,0,0,,{\an5\pos(589,524)\fnLiberation Mono\fs23\c&H00FFFF&\bord0\shad0\blur1.5\frz-2.8}x
+Dialogue: 1,0:04:50.67,0:04:55.02,s1,,0,0,0,,{\an5\pos(645,482)\fnGeorgia\fs44\c&HC0C0C0&\bord1\shad0\blur1\frz1.0}Pharmacy
+Dialogue: 1,0:04:52.39,0:04:53.16,s1,,0,0,0,,{\an5\pos(300,492)\fnCourier New\fs39\c&HC0C0C0&\bord0\shad0\blur1\frz-3.6}26:46
+Dialogue: 1,0:04:53.00,0:04:54.52,s1,,0,0,0,,{\an5\pos(632,425)\fnLiberation Serif\fs52\c&H0080FF&\bord0\shad0\blur0.5\frz-4.9}停车场
+Dialogue: 1,0:04:57.19,0:04:59.00,s1,,0,0,0,,{\an5\pos(702,478)\fnImpact\fs42\c&H00FFFF&\bord0\shad0\blur0\frz-2.6}SALE 50%
+Dialogue: 1,0:05:01.38,0:05:01.93,s1,,0,0,0,,{\an5\pos(437,523)\fnVerdana\fs34\c&H404040&\bord1\shad0\blur0.5\frz-0.7}P8
+Dialogue: 1,0:05:02.33,0:05:03.18,s1,,0,0,0,,{\an5\pos(513,439)\fnArial\fs20\c&HC0C0C0&\bord0\shad0\blur0\frz-1.1}-AOK-GLO
+Dialogue: 1,0:05:05.44,0:05:06.98,s1,,0,0,0,,{\an5\pos(805,526)\fnLiberation Mono\fs34\c&H80FF80&\bord2\shad0\blur0\frz-2.6}GVZ41
+Dialogue: 1,0:05:15.24,0:05:17.24,s1,,0,0,0,,{\an5\pos(633,435)\fnVerdana\fs34\c&H80FF80&\bord0\shad0\blur1.5\frz-5.8}No Parking
+Dialogue: 1,0:05:15.32,0:05:15.90,s1,,0,0,0,,{\an5\pos(617,383)\fnImpact\fs34\c&HC0C0C0&\bord2\shad0\blur1.5\frz-2.4}WARNING
+Dialogue: 1,0:05:16.59,0:05:18.96,s1,,0,0,0,,{\an5\pos(1187,387)\fnLiberation Mono\fs17\c&H404040&\bord2\shad0\blur0.5\frz1.6}-PO
+Dialogue: 1,0:05:16.89,0:05:18.68,s1,,0,0,0,,{\an5\pos(58,391)\fnVerdana\fs52\c&HFFFFFF&\bord2\shad0\blur1\frz0.7}7
+Dialogue: 1,0:05:18.63,0:05:20.86,s1,,0,0,0,,{\an5\pos(411,489)\fnVerdana\fs15\c&H404040&\bord1\shad0\blur0.5\frz-1.7}Platform 9
+Dialogue: 1,0:05:22.31,0:05:27.70,s1,,0,0,0,,{\an5\pos(290,430)\fnArial\fs33\c&H0080FF&\bord0\shad0\blur1.5\frz-3.1}a
+Dialogue: 1,0:05:23.01,0:05:23.79,s1,,0,0,0,,{\an5\pos(352,511)\fnCourier New\fs34\c&H404040&\bord2\shad0\blur1\frz4.8}43:
+Dialogue: 1,0:05:24.75,0:05:25.45,s1,,0,0,0,,{\an5\pos(953,385)\fnLiberation Serif\fs49\c&H0080FF&\bord2\shad0\blur1.5\frz-0.3}BANK
+Dialogue: 1,0:05:27.19,0:05:29.49,s1,,0,0,0,,{\an5\pos(120,463)\fnLiberation Sans\fs33\c&H00FFFF&\bord0\shad0\blur0.5\frz-1.2}ONLINE
+Dialogue: 1,0:05:29.71,0:05:30.36,s1,,0,0,0,,{\an5\pos(1133,461)\fnGeorgia\fs22\c&HFFFF00&\bord1\shad0\blur1.5\frz0.2}RE3
+Dialogue: 1,0:05:29.81,0:05:31.98,s1,,0,0,0,,{\an5\pos(702,412)\fnImpact\fs27\c&H00FFFF&\bord0\shad0\blur0.5\frz4.7}DANGER
+Dialogue: 1,0:05:30.79,0:05:35.93,s1,,0,0,0,,{\an5\pos(1112,430)\fnGeorgia\fs23\c&HFFFFFF&\bord1\shad0\blur0.5\frz5.2}X8
+Dialogue: 1,0:05:35.69,0:05:36.27,s1,,0,0,0,,{\an5\pos(1049,495)\fnImpact\fs36\c&HFFFFFF&\bord2\shad0\blur1\frz0.9}Room 12
+Dialogue: 1,0:05:41.85,0:05:43.38,s1,,0,0,0,,{\an5\pos(463,394)\fnGeorgia\fs22\c&H404040&\bord1\shad0\blur0.5\frz-3.0}BANK
+Dialogue: 1,0:05:42.32,0:05:42.85,s1,,0,0,0,,{\an5\pos(456,406)\fnLiberation Sans\fs49\c&HFFFFFF&\bord1\shad0\blur0\frz-1.1}Station
+Dialogue: 1,0:05:43.74,0:05:45.41,s1,,0,0,0,,{\an5\pos(567,494)\fnImpact\fs45\c&HFFFF00&\bord0\shad0\blur1.5\frz-1.5}15:E
+Dialogue: 1,0:05:45.31,0:05:45.82,s1,,0,0,0,,{\an5\pos(615,454)\fnLiberation Sans\fs36\c&HFFFF00&\bord0\shad0\blur1\frz-3.8}SALE 50%
+Dialogue: 1,0:05:59.25,0:06:03.56,s1,,0,0,0,,{\an5\pos(988,419)\fnLiberation Sans\fs21\c&HFFFF00&\bord0\shad0\blur0\frz1.7}AHM9
+Dialogue: 1,0:06:01.69,0:06:03.36,s1,,0,0,0,,{\an5\pos(593,445)\fnLiberation Serif\fs14\c&H00FFFF&\bord0\shad0\blur1\frz-5.0}94:
+Dialogue: 1,0:06:03.11,0:06:03.67,s1,,0,0,0,,{\an5\pos(1159,495)\fnLiberation Sans\fs34\c&H80FF80&\bord0\shad0\blur0\frz-3.4}Station
+Dialogue: 1,0:06:06.20,0:06:10.30,s1,,0,0,0,,{\an5\pos(666,479)\fnNoto Sans SC\fs32\c&HC0C0C0&\bord2\shad0\blur1.5\frz-3.1}LLC2
+Dialogue: 1,0:06:14.53,0:06:15.57,s1,,0,0,0,,{\an5\pos(936,406)\fnLiberation Serif\fs27\c&H00FFFF&\bord2\shad0\blur1\frz1.1}Level 3
+Dialogue: 1,0:06:16.35,0:06:18.41,s1,,0,0,0,,{\an5\pos(637,384)\fnImpact\fs49\c&H0080FF&\bord2\shad0\blur1.5\frz3.3}Level 3
+Dialogue: 1,0:06:21.09,0:06:24.03,s1,,0,0,0,,{\an5\pos(82,495)\fnNoto Sans SC\fs34\c&H0080FF&\bord1\shad0\blur0\frz5.9}Sector 7G
+Dialogue: 1,0:06:30.75,0:06:31.66,s1,,0,0,0,,{\an5\pos(191,435)\fnNoto Sans SC\fs41\c&H404040&\bord0\shad0\blur0\frz-2.1}Room 12
+Dialogue: 1,0:06:32.01,0:06:36.84,s1,,0,0,0,,{\an5\pos(973,407)\fnVerdana\fs39\c&HC0C0C0&\bord2\shad0\blur1\frz-3.1}RADIO
+Dialogue: 1,0:06:32.80,0:06:37.25,s1,,0,0,0,,{\an5\pos(1019,407)\fnArial\fs17\c&HFFFF00&\bord0\shad0\blur0\frz3.0}41:E
+Dialogue: 1,0:06:33.71,0:06:36.11,s1,,0,0,0,,{\an5\pos(644,389)\fnLiberation Sans\fs43\c&HFFFF00&\bord2\shad0\blur0\frz5.2}WARNING
+Dialogue: 1,0:06:37.91,0:06:43.55,s1,,0,0,0,,{\an5\pos(411,399)\fnLiberation Serif\fs24\c&HFFFF00&\bord0\shad0\blur1.5\frz2.3}Gate 4
+Dialogue: 1,0:06:39.83,0:06:40.44,s1,,0,0,0,,{\an5\pos(1168,519)\fnCourier New\fs31\c&H0080FF&\bord0\shad0\blur1.5\frz-1.6}NRA9
+Dialogue: 1,0:06:41.37,0:06:42.25,s1,,0,0,0,,{\an5\pos(51,476)\fnImpact\fs49\c&H00FFFF&\bord0\shad0\blur1.5\frz5.8}酒店
+Dialogue: 1,0:06:46.35,0:06:50.22,s1,,0,0,0,,{\an5\pos(1095,491)\fnImpact\fs31\c&HFFFF00&\bord2\shad0\blur0\frz-3.5}Sector 7G
+Dialogue: 1,0:06:50.06,0:06:53.34,s1,,0,0,0,,{\an5\pos(1024,433)\fnNoto Sans SC\fs37\c&HFFFFFF&\bord1\shad0\blur1\frz4.6}PXR5
+Dialogue: 1,0:06:55.03,0:06:55.84,s1,,0,0,0,,{\an5\pos(1020,477)\fnVerdana\fs43\c&H00FFFF&\bord0\shad0\blur0\frz0.2}GVH94
+Dialogue: 1,0:07:06.04,0:07:10.46,s1,,0,0,0,,{\an5\pos(1050,521)\fnCourier New\fs30\c&H00FFFF&\bord0\shad0\blur1\frz4.9}ARRIVA
+Dialogue: 1,0:07:06.70,0:07:09.34,s1,,0,0,0,,{\an5\pos(654,422)\fnLiberation Sans\fs32\c&H0080FF&\bord2\shad0\blur0\frz0.7}欢迎光临
+Dialogue: 1,0:07:08.69,0:07:10.01,s1,,0,0,0,,{\an5\pos(406,474)\fnImpact\fs30\c&HFFFF00&\bord0\shad0\blur1\frz0.5}09:
+Dialogue: 1,0:07:15.54,0:07:16.73,s1,,0,0,0,,{\an5\pos(1023,466)\fnGeorgia\fs44\c&HFFFFFF&\bord0\shad0\blur0\frz-4.2}Station
+Dialogue: 1,0:07:18.98,0:07:19.63,s1,,0,0,0,,{\an5\pos(679,393)\fnNoto Sans SC\fs28\c&HFFFF00&\bord0\shad0\blur0\frz3.8}3
+Dialogue: 1,0:07:19.79,0:07:21.19,s1,,0,0,0,,{\an5\pos(54,495)\fnLiberation Mono\fs33\c&H00FFFF&\bord0\shad0\blur1.5\frz-2.7}F21
+Dialogue: 1,0:07:27.42,0:07:31.76,s1,,0,0,0,,{\an5\pos(1019,433)\fnLiberation Serif\fs39\c&H80FF80&\bord0\shad0\blur0\frz4.3}F907
+Dialogue: 1,0:07:33.78,0:07:38.18,s1,,0,0,0,,{\an5\pos(708,443)\fnImpact\fs42\c&HFFFFFF&\bord2\shad0\blur0.5\frz0.0}EXIT
+Dialogue: 1,0:07:34.73,0:07:38.89,s1,,0,0,0,,{\an5\pos(764,404)\fnImpact\fs39\c&HFFFFFF&\bord0\shad0\blur1.5\frz3.6}营业中
+Dialogue: 1,0:07:42.44,0:07:43.17,s1,,0,0,0,,{\an5\pos(1076,495)\fnVerdana\fs24\c&H404040&\bord2\shad0\blur1\frz-5.1}-EXIT
+Dialogue: 1,0:07:50.75,0:07:51.97,s1,,0,0,0,,{\an5\pos(1203,495)\fnLiberation Sans\fs33\c&HC0C0C0&\bord1\shad0\blur0.5\frz4.1}A97
+Dialogue: 1,0:07:52.26,0:07:52.86,s1,,0,0,0,,{\an5\pos(404,491)\fnLiberation Mono\fs45\c&HFFFF00&\bord1\shad0\blur0\frz2.3}press start
+Dialogue: 1,0:07:53.10,0:07:58.60,s1,,0,0,0,,{\an5\pos(1184,471)\fnNoto Sans SC\fs29\c&H0080FF&\bord1\shad0\blur0.5\frz-3.7}7
+Dialogue: 1,0:07:55.66,0:07:57.24,s1,,0,0,0,,{\an5\pos(1122,498)\fnLiberation Mono\fs40\c&H404040&\bord0\shad0\blur0.5\frz-3.9}SYSTEM
+Dialogue: 1,0:08:08.66,0:08:11.54,s1,,0,0,0,,{\an5\pos(520,445)\fnImpact\fs37\c&HFFFF00&\bord2\shad0\blur1\frz-5.1}北京路
+Dialogue: 1,0:08:14.72,0:08:15.82,s1,,0,0,0,,{\an5\pos(1130,437)\fnImpact\fs18\c&H404040&\bord2\shad0\blur1\frz-4.8}Pharmacy
+Dialogue: 1,0:08:15.64,0:08:16.79,s1,,0,0,0,,{\an5\pos(1087,495)\fnLiberation Serif\fs34\c&H00FFFF&\bord0\shad0\blur0\frz-5.5}90:
+Dialogue: 1,0:08:17.50,0:08:21.18,s1,,0,0,0,,{\an5\pos(558,383)\fnGeorgia\fs48\c&H80FF80&\bord2\shad0\blur1.5\frz-4.7}GLOBAL
+Dialogue: 1,0:08:18.18,0:08:18.96,s1,,0,0,0,,{\an5\pos(848,433)\fnCourier New\fs29\c&H404040&\bord0\shad0\blur1\frz-1.6}7
+Dialogue: 1,0:08:18.36,0:08:18.52,s1,,0,0,0,,{\an5\pos(243,495)\fnCourier New\fs36\c&H0080FF&\bord2\shad0\blur0\frz-0.3}HOTEL
+Dialogue: 1,0:08:20.14,0:08:20.66,s1,,0,0,0,,{\an5\pos(1191,463)\fnArial\fs32\c&H00FFFF&\bord2\shad0\blur0\frz-5.2}Sector 7G
+Dialogue: 1,0:08:27.18,0:08:27.71,s1,,0,0,0,,{\an5\pos(420,497)\fnArial\fs41\c&HFFFF00&\bord0\shad0\blur1\frz-3.9}C17
+Dialogue: 1,0:08:37.62,0:08:39.61,s1,,0,0,0,,{\an5\pos(1120,407)\fnCourier New\fs50\c&H80FF80&\bord0\shad0\blur1\frz-3.3}Netherlands
+Dialogue: 1,0:08:44.86,0:08:46.85,s1,,0,0,0,,{\an5\pos(664,455)\fnArial\fs39\c&HC0C0C0&\bord1\shad0\blur0.5\frz-3.9}D9
+Dialogue: 1,0:08:57.83,0:09:01.37,s1,,0,0,0,,{\an5\pos(879,508)\fnCourier New\fs35\c&H404040&\bord1\shad0\blur0.5\frz-5.1}E
+Dialogue: 1,0:09:04.51,0:09:05.03,s1,,0,0,0,,{\an5\pos(1147,388)\fnCourier New\fs45\c&HC0C0C0&\bord1\shad0\blur1\frz3.3}RADIO
+Dialogue: 1,0:09:06.55,0:09:08.16,s1,,0,0,0,,{\an5\pos(644,407)\fnArial\fs47\c&H404040&\bord1\shad0\blur0\frz-0.3}Platform 9
+Dialogue: 1,0:09:06.99,0:09:07.77,s1,,0,0,0,,{\an5\pos(111,390)\fnLiberation Sans\fs40\c&H00FFFF&\bord1\shad0\blur1\frz4.8}MARKET
+Dialogue: 1,0:09:07.68,0:09:08.36,s1,,0,0,0,,{\an5\pos(667,434)\fnNoto Sans SC\fs20\c&H00FFFF&\bord1\shad0\blur1\frz-0.9}停车场
+Dialogue: 1,0:09:17.33,0:09:19.12,s1,,0,0,0,,{\an5\pos(1059,495)\fnArial\fs37\c&HC0C0C0&\bord1\shad0\blur1.5\frz2.4}CAD618
+Dialogue: 1,0:09:17.53,0:09:18.81,s1,,0,0,0,,{\an5\pos(373,477)\fnArial\fs34\c&H0080FF&\bord0\shad0\blur1.5\frz-5.9}AH122
+Dialogue: 1,0:09:19.37,0:09:21.20,s1,,0,0,0,,{\an5\pos(160,494)\fnImpact\fs33\c&H0080FF&\bord1\shad0\blur0\frz-3.4}7
+Dialogue: 1,0:09:20.34,0:09:22.58,s1,,0,0,0,,{\an5\pos(607,471)\fnLiberation Sans\fs32\c&H404040&\bord2\shad0\blur1.5\frz2.2}7
+Dialogue: 1,0:09:20.98,0:09:21.60,s1,,0,0,0,,{\an5\pos(347,459)\fnLiberation Serif\fs47\c&HC0C0C0&\bord2\shad0\blur1\frz-0.6}DAZ428
+Dialogue: 1,0:09:21.29,0:09:21.86,s1,,0,0,0,,{\an5\pos(1121,519)\fnNoto Sans SC\fs31\c&HC0C0C0&\bord0\shad0\blur0\frz-5.7}19:
+Dialogue: 1,0:09:23.64,0:09:26.23,s1,,0,0,0,,{\an5\pos(519,469)\fnCourier New\fs47\c&HFFFF00&\bord0\shad0\blur1.5\frz0.0}MARKET
+Dialogue: 1,0:09:24.35,0:09:28.23,s1,,0,0,0,,{\an5\pos(278,423)\fnArial\fs28\c&HFFFFFF&\bord0\shad0\blur1.5\frz-4.9}51:H
+Dialogue: 1,0:09:27.48,0:09:33.17,s1,,0,0,0,,{\an5\pos(206,483)\fnArial\fs51\c&H0080FF&\bord0\shad0\blur1.5\frz1.8}F9
+Dialogue: 1,0:09:34.34,0:09:35.40,s1,,0,0,0,,{\an5\pos(1066,495)\fnLiberation Mono\fs31\c&HC0C0C0&\bord1\shad0\blur0.5\frz-1.0}ONLINE
+Dialogue: 1,0:09:35.90,0:09:35.97,s1,,0,0,0,,{\an5\pos(117,495)\fnLiberation Serif\fs36\c&HFFFFFF&\bord0\shad0\blur0\frz4.2}NETH
+Dialogue: 1,0:09:37.54,0:09:39.69,s1,,0,0,0,,{\an5\pos(426,494)\fnArial\fs43\c&HC0C0C0&\bord2\shad0\blur1\frz5.0}GLOBAL
+Dialogue: 1,0:09:40.44,0:09:44.12,s1,,0,0,0,,{\an5\pos(473,500)\fnNoto Sans SC\fs30\c&H80FF80&\bord0\shad0\blur0.5\frz6.0}63:
+Dialogue: 1,0:09:40.68,0:09:43.78,s1,,0,0,0,,{\an5\pos(825,400)\fnVerdana\fs32\c&HFFFFFF&\bord2\shad0\blur1.5\frz2.4}o
+Dialogue: 1,0:09:41.89,0:09:42.51,s1,,0,0,0,,{\an5\pos(1225,490)\fnGeorgia\fs24\c&H404040&\bord0\shad0\blur0\frz2.5}HOTEL
+Dialogue: 1,0:09:46.93,0:09:49.29,s1,,0,0,0,,{\an5\pos(647,400)\fnNoto Sans SC\fs58\c&HC0C0C0&\bord0\shad0\blur1.5\frz-2.9}MARKET
+Dialogue: 1,0:09:47.21,0:09:49.70,s1,,0,0,0,,{\an5\pos(631,415)\fnImpact\fs42\c&HC0C0C0&\bord1\shad0\blur0.5\frz4.1}Station
+Dialogue: 1,0:09:49.84,0:09:51.62,s1,,0,0,0,,{\an5\pos(342,502)\fnLiberation Sans\fs46\c&HFFFFFF&\bord2\shad0\blur0\frz5.5}NGL382
+Dialogue: 1,0:09:50.04,0:09:52.03,s1,,0,0,0,,{\an5\pos(541,469)\fnArial\fs33\c&H404040&\bord2\shad0\blur0\frz2.9}x
+Dialogue: 1,0:09:55.88,0:09:59.14,s1,,0,0,0,,{\an5\pos(287,381)\fnLiberation Sans\fs29\c&H80FF80&\bord0\shad0\blur1\frz-2.2}Level 3
+Dialogue: 1,0:09:56.69,0:09:57.50,s1,,0,0,0,,{\an5\pos(700,432)\fnGeorgia\fs37\c&H404040&\bord2\shad0\blur0.5\frz-1.5}o
+Dialogue: 1,0:09:57.74,0:09:59.07,s1,,0,0,0,,{\an5\pos(1124,384)\fnNoto Sans SC\fs42\c&H0080FF&\bord0\shad0\blur0\frz-4.6}3
+Dialogue: 1,0:10:04.20,0:10:05.14,s1,,0,0,0,,{\an5\pos(1006,464)\fnVerdana\fs37\c&H80FF80&\bord2\shad0\blur1\frz2.6}OPEN
+Dialogue: 1,0:10:06.57,0:10:07.10,s1,,0,0,0,,{\an5\pos(101,495)\fnLiberation Mono\fs28\c&HC0C0C0&\bord0\shad0\blur1.5\frz5.7}57:
+Dialogue: 1,0:10:06.90,0:10:07.69,s1,,0,0,0,,{\an5\pos(434,485)\fnArial\fs43\c&H404040&\bord0\shad0\blur1\frz4.4}-GLOB
+Dialogue: 1,0:10:09.65,0:10:10.67,s1,,0,0,0,,{\an5\pos(447,450)\fnNoto Sans SC\fs51\c&H80FF80&\bord0\shad0\blur0.5\frz-5.5}-DANG
+Dialogue: 1,0:10:10.51,0:10:11.85,s1,,0,0,0,,{\an5\pos(807,385)\fnLiberation Sans\fs54\c&HC0C0C0&\bord2\shad0\blur0.5\frz-4.3}SALE 50%
+Dialogue: 1,0:10:20.38,0:10:24.31,s1,,0,0,0,,{\an5\pos(436,504)\fnNoto Sans SC\fs31\c&H80FF80&\bord1\shad0\blur1.5\frz2.4}MARKET
+Dialogue: 1,0:10:20.57,0:10:25.89,s1,,0,0,0,,{\an5\pos(486,400)\fnArial\fs48\c&H00FFFF&\bord0\shad0\blur1\frz5.6}MARKET
+Dialogue: 1,0:10:21.09,0:10:26.85,s1,,0,0,0,,{\an5\pos(776,399)\fnImpact\fs37\c&H0080FF&\bord0\shad0\blur0\frz1.2}ONLINE
+Dialogue: 1,0:10:23.43,0:10:25.11,s1,,0,0,0,,{\an5\pos(618,435)\fnVerdana\fs39\c&H0080FF&\bord0\shad0\blur1\frz-4.6}RADIO
+Dialogue: 1,0:10:24.33,0:10:26.12,s1,,0,0,0,,{\an5\pos(1102,469)\fnArial\fs22\c&H00FFFF&\bord0\shad0\blur0.5\frz-2.3}a
+Dialogue: 1,0:10:25.02,0:10:25.75,s1,,0,0,0,,{\an5\pos(107,387)\fnCourier New\fs28\c&H0080FF&\bord1\shad0\blur1.5\frz0.1}SYSTE
+Dialogue: 1,0:10:27.81,0:10:27.89,s1,,0,0,0,,{\an5\pos(1123,495)\fnLiberation Serif\fs32\c&H80FF80&\bord0\shad0\blur1\frz-3.6}16:
+Dialogue: 1,0:10:41.99,0:10:44.91,s1,,0,0,0,,{\an5\pos(757,387)\fnImpact\fs26\c&H404040&\bord2\shad0\blur1.5\frz3.2}STOP
+Dialogue: 1,0:10:42.67,0:10:43.45,s1,,0,0,0,,{\an5\pos(137,495)\fnArial\fs31\c&HFFFF00&\bord0\shad0\blur0\frz1.0}危险
+Dialogue: 1,0:10:43.38,0:10:44.52,s1,,0,0,0,,{\an5\pos(82,410)\fnCourier New\fs25\c&H0080FF&\bord2\shad0\blur1.5\frz0.6}停车场
+Dialogue: 1,0:10:44.72,0:10:46.25,s1,,0,0,0,,{\an5\pos(474,484)\fnVerdana\fs40\c&HFFFFFF&\bord0\shad0\blur0.5\frz-4.3}L4
+Dialogue: 1,0:10:48.02,0:10:48.88,s1,,0,0,0,,{\an5\pos(382,506)\fnImpact\fs15\c&HC0C0C0&\bord1\shad0\blur0.5\frz3.0}02:
+Dialogue: 1,0:10:58.31,0:11:01.04,s1,,0,0,0,,{\an5\pos(272,399)\fnCourier New\fs22\c&H404040&\bord1\shad0\blur1.5\frz-0.7}酒店
+Dialogue: 1,0:11:03.10,0:11:04.27,s1,,0,0,0,,{\an5\pos(496,486)\fnImpact\fs20\c&HFFFF00&\bord0\shad0\blur0.5\frz1.2}o
+Dialogue: 1,0:11:05.19,0:11:06.36,s1,,0,0,0,,{\an5\pos(102,495)\fnImpact\fs27\c&H80FF80&\bord1\shad0\blur1\frz-5.2}Bakery
+Dialogue: 1,0:11:05.83,0:11:06.36,s1,,0,0,0,,{\an5\pos(1232,495)\fnLiberation Mono\fs36\c&H0080FF&\bord2\shad0\blur1.5\frz3.9}ARRIVAL
+Dialogue: 1,0:11:07.04,0:11:08.94,s1,,0,0,0,,{\an5\pos(753,392)\fnImpact\fs23\c&HFFFF00&\bord0\shad0\blur1.5\frz0.6}KEV0
+Dialogue: 1,0:11:12.53,0:11:14.22,s1,,0,0,0,,{\an5\pos(181,495)\fnLiberation Mono\fs28\c&H00FFFF&\bord2\shad0\blur1.5\frz-5.3}ARRIVAL
+Dialogue: 1,0:11:18.24,0:11:18.97,s1,,0,0,0,,{\an5\pos(749,394)\fnLiberation Serif\fs37\c&HFFFF00&\bord0\shad0\blur0.5\frz-2.7}3
+Dialogue: 1,0:11:22.35,0:11:22.99,s1,,0,0,0,,{\an5\pos(135,428)\fnImpact\fs20\c&H0080FF&\bord0\shad0\blur0.5\frz1.0}H26
+Dialogue: 1,0:11:23.11,0:11:23.70,s1,,0,0,0,,{\an5\pos(537,486)\fnLiberation Serif\fs47\c&HFFFF00&\bord0\shad0\blur0.5\frz3.3}K
+Dialogue: 1,0:11:23.61,0:11:27.36,s1,,0,0,0,,{\an5\pos(562,384)\fnLiberation Serif\fs47\c&H80FF80&\bord2\shad0\blur1.5\frz4.8}HNA409
+Dialogue: 1,0:11:26.78,0:11:27.70,s1,,0,0,0,,{\an5\pos(1065,495)\fnImpact\fs30\c&H00FFFF&\bord1\shad0\blur1.5\frz-1.6}Netherlands
+Dialogue: 1,0:11:28.13,0:11:29.65,s1,,0,0,0,,{\an5\pos(871,503)\fnVerdana\fs49\c&HFFFF00&\bord2\shad0\blur1.5\frz-2.4}3
+Dialogue: 1,0:11:32.07,0:11:32.77,s1,,0,0,0,,{\an5\pos(1167,519)\fnImpact\fs21\c&HFFFF00&\bord1\shad0\blur1.5\frz-0.9}MARKET
+Dialogue: 1,0:11:32.16,0:11:34.13,s1,,0,0,0,,{\an5\pos(228,460)\fnNoto Sans SC\fs38\c&H80FF80&\bord0\shad0\blur0\frz0.5}DHL207
+Dialogue: 1,0:11:32.35,0:11:34.78,s1,,0,0,0,,{\an5\pos(640,425)\fnLiberation Serif\fs58\c&HFFFFFF&\bord1\shad0\blur0.5\frz-1.0}Station
+Dialogue: 1,0:11:34.82,0:11:35.77,s1,,0,0,0,,{\an5\pos(601,516)\fnLiberation Serif\fs34\c&H00FFFF&\bord2\shad0\blur0.5\frz2.1}SDH02
+Dialogue: 1,0:11:37.28,0:11:38.78,s1,,0,0,0,,{\an5\pos(884,387)\fnGeorgia\fs17\c&H80FF80&\bord1\shad0\blur0.5\frz-5.1}R2
+Dialogue: 1,0:11:39.07,0:11:41.32,s1,,0,0,0,,{\an5\pos(678,429)\fnLiberation Mono\fs28\c&HFFFF00&\bord0\shad0\blur1.5\frz-0.7}54:
+Dialogue: 1,0:11:42.79,0:11:44.01,s1,,0,0,0,,{\an5\pos(1049,508)\fnNoto Sans SC\fs36\c&HC0C0C0&\bord1\shad0\blur1\frz-0.8}57:H
+Dialogue: 1,0:11:43.11,0:11:44.15,s1,,0,0,0,,{\an5\pos(655,421)\fnVerdana\fs42\c&HC0C0C0&\bord0\shad0\blur0.5\frz-2.9}GLOBAL
+Dialogue: 1,0:11:45.86,0:11:46.99,s1,,0,0,0,,{\an5\pos(1066,495)\fnLiberation Sans\fs26\c&H0080FF&\bord0\shad0\blur1\frz0.8}Gate 4
+Dialogue: 1,0:11:49.58,0:11:50.13,s1,,0,0,0,,{\an5\pos(901,524)\fnVerdana\fs24\c&HFFFF00&\bord0\shad0\blur1\frz-0.2}26:e
+Dialogue: 1,0:11:52.05,0:11:52.77,s1,,0,0,0,,{\an5\pos(664,464)\fnImpact\fs32\c&H80FF80&\bord2\shad0\blur1.5\frz-0.5}7
+Dialogue: 1,0:11:52.56,0:11:54.31,s1,,0,0,0,,{\an5\pos(40,495)\fnImpact\fs33\c&HFFFFFF&\bord0\shad0\blur0\frz-5.9}HNG3
+Dialogue: 1,0:11:54.45,0:12:00.27,s1,,0,0,0,,{\an5\pos(336,423)\fnLiberation Mono\fs28\c&H80FF80&\bord0\shad0\blur1\frz4.0}press start
+Dialogue: 1,0:11:54.50,0:11:55.96,s1,,0,0,0,,{\an5\pos(87,480)\fnVerdana\fs39\c&HC0C0C0&\bord0\shad0\blur1.5\frz0.8}出口
+Dialogue: 1,0:11:57.35,0:11:58.11,s1,,0,0,0,,{\an5\pos(617,453)\fnLiberation Sans\fs32\c&H00FFFF&\bord1\shad0\blur0\frz4.8}7
+Dialogue: 1,0:11:58.95,0:12:00.38,s1,,0,0,0,,{\an5\pos(1116,463)\fnArial\fs47\c&HFFFFFF&\bord2\shad0\blur0.5\frz-4.0}HKR10
+Dialogue: 1,0:12:03.88,0:12:04.73,s1,,0,0,0,,{\an5\pos(244,416)\fnCourier New\fs52\c&HFFFFFF&\bord0\shad0\blur0\frz-3.3}北京路
+Dialogue: 1,0:12:08.36,0:12:12.02,s1,,0,0,0,,{\an5\pos(123,457)\fnArial\fs34\c&HFFFFFF&\bord0\shad0\blur1.5\frz0.7}RB1
+Dialogue: 1,0:12:08.93,0:12:11.56,s1,,0,0,0,,{\an5\pos(619,409)\fnCourier New\fs54\c&H404040&\bord0\shad0\blur1\frz4.0}出口
+Dialogue: 1,0:12:12.84,0:12:14.02,s1,,0,0,0,,{\an5\pos(1012,425)\fnVerdana\fs22\c&H80FF80&\bord0\shad0\blur0\frz-4.1}42:20
+Dialogue: 1,0:12:17.02,0:12:21.96,s1,,0,0,0,,{\an5\pos(813,385)\fnImpact\fs28\c&H404040&\bord0\shad0\blur0.5\frz1.6}-GLO
+Dialogue: 1,0:12:18.57,0:12:19.87,s1,,0,0,0,,{\an5\pos(433,489)\fnImpact\fs29\c&HFFFFFF&\bord2\shad0\blur1\frz5.1}o
+Dialogue: 1,0:12:22.33,0:12:22.39,s1,,0,0,0,,{\an5\pos(1203,495)\fnGeorgia\fs35\c&HC0C0C0&\bord2\shad0\blur0.5\frz3.9}OPEN
+Dialogue: 1,0:12:28.66,0:12:29.19,s1,,0,0,0,,{\an5\pos(835,424)\fnGeorgia\fs15\c&H0080FF&\bord2\shad0\blur1.5\frz0.5}R148

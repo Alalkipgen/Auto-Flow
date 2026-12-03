@@ -164,5 +164,23 @@ line is dropped only on **two** of: text height outside 0.6–1.35 × the film's
 letters); confidence < 0.7; seen in fewer than 2 strips in a row (one alone never drops a line — a short reply such as
 `谢谢` is big and short, a new line is seen once). A film whose subtitles are not centred is not judged by place.
 
-The thresholds are set on other material (next PR: the dev set, its tuning and the re-run); nothing is tuned on Tears of
-Steel.
+**Dev set (never Tears of Steel).** Sintel (Blender, CC BY 3.0), its first 750 s at 1280 × 544, with its own 26
+subtitle lines (the film's English and Traditional Chinese tracks, `tools/ocr-dev/sintel-en.srt` / `sintel-zh-hant.srt`;
+zh folded to Simplified; short replies and two-line cues among them) shown one after another by a seeded generator
+(`ocr-dev-set.py`: 183 en / 176 zh cues) and 236 made-up pieces of film text burned with them (`signs.ass`: signs and
+codes left, right and centred, Chinese signs, lone letters and digits, some on a subtitle's row) — far more film text
+than Tears of Steel shows. `:platform` `OnDeviceOcrDevTest` burns and reads them as the bench does (the same code path,
+`OnDeviceOcrBenchTest.run`); `:ai` `SubtitleLinesTuneTest` scores a grid (2 fps, `OcrCues`, `OcrBench`; 240 tunings) from the read lines.
+
+| dev set (Sintel 750 s) | en found / cues | en recall · precision | zh found / cues | zh recall · precision |
+|---|---|---|---|---|
+| no filter | 167 / 377 | 91.3 % · 44.3 % | 150 / 451 | 85.2 % · 33.3 % |
+| best dev precision (centre 0.03, 3 letters, conf 0.8, 3 strips) | 173 / 217 | 94.5 % · 79.7 % | 160 / 209 | 90.9 % · 76.6 % |
+| **frozen** (above) | 178 / 230 | **97.3 % · 77.4 %** | 173 / 233 | **98.3 % · 74.2 %** |
+
+The filter raises recall as well (film text on a subtitle's row no longer spoils it). The defaults are the lenient end of
+the best tunings — more recall than the strictest, 2–3 points of dev precision less — because G-OCR's en recall has the
+least room (97.4 % vs 97.0 %). What the dev set still lets through is mostly made-up text standing at the subtitles'
+centre (by design no rule can tell a centred sign from a subtitle by place) and lines split by a sign drawn over
+them; a "subtitle slot" rule (the band's lowest rows) was left out — two-line Chinese cues stack 2.9 cores apart, too
+close to a sign above. Parameters frozen before the re-run; nothing is changed after it.

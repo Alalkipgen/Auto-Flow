@@ -18,6 +18,8 @@ object OcrGate {
     const val FALLBACK_RECALL = 0.95
     /** en's Gemini baseline: the C-1 live run 46947522097 (76 of 76 found, `docs/perf/ocr-dedupe.md`). */
     const val GEMINI_EN_RECALL = 1.0
+    /** zh's Gemini pass on the same burn in the G-OCR run 47072783133 (76 of 77 found): F4d's re-run reuses it, no request. */
+    const val GEMINI_ZH_RECALL = 76.0 / 77
 
     /** The recall on-device needs: Gemini's − [MARGIN], or [FALLBACK_RECALL] when Gemini's pass does not count. */
     fun minRecall(geminiRecall: Double?, sheets: Int = 1, noAnswer: Int = 0, stopped: Boolean = false): Double =
