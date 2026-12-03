@@ -41,3 +41,63 @@ the APK: one `lib/arm64-v8a/libonnxruntime.so` that exports `OrtGetApiBase`, no 
 
 **Result: one runtime on all three platforms → F4 goes on** (D-207): the engine and G-OCR next (F4b), ship or delete by
 G-OCR (R-1).
+
+## Engine (F4b, 2026-12-03)
+
+**Model:** PP-OCRv5 mobile (PaddleOCR, Apache-2.0) in RapidOCR's ONNX export (`RapidAI/RapidOCR` v3.10.0) — the
+detector (4.8 MB) and one recogniser (16.6 MB) for Simplified and Traditional Chinese, English and Japanese (18 383
+characters; PP-OCRv4's, tried in the spike, has 6 623 and no Japanese). Mirrored unchanged on `models-1` with
+PaddleOCR's `ppocrv5_dict.txt` (the same characters as the model's own metadata) and pinned in `config/models.json` →
+`onDevice` (`pp-ocrv5-mobile`, task `ocr`, size + SHA-256; Apache-2.0 text already there, `PaddleOCR-LICENSE.txt`).
+`languages` lists only what G-OCR judges (zh, en). Downloaded on demand like the speech pair (D-205); not offered yet.
+
+**Steps** (`PpOcr`, `:core`, shared Kotlin, no picture library): the strip at a multiple of 32 each way (at most
+1280 px), ImageNet-normalised → detector → probability map > 0.3, 4-connected regions with mean ≥ 0.6, grown by DB's
+unclip (area × 1.5 / perimeter) into upright boxes ≥ 8 px high → each box 48 px high, its width in proportion →
+recogniser → greedy CTC, a box kept at mean confidence ≥ 0.5 → boxes on one row joined left to right, rows by `\n`.
+`PaddleOcr` (`:platform` jvmShared — Android, Windows, Linux) runs both models on `SharedOrt` (sherpa-onnx's runtime,
+D-207), loads them on first use (≈ 21 MB), one read at a time, and `from(store, catalog)` is null until the model is
+downloaded and checked.
+
+**Tests:** `PpOcrTest` (the steps on made-up maps and pictures) and `PaddleOcrTest` with the real models on the
+`on-device` job (Linux) and the Windows job: drawn subtitle bands — white text, black outline, dark noise, 1280 × 170 —
+read exactly (letters and digits): "Where are you going tonight?", 你好，今天我们去看电影吧, two lines 第3集 2026年 /
+He said: "I don't know.", and an empty band. Build machine: ≈ 0.2–0.3 s a strip once loaded (1.7 s with the load).
+
+## G-OCR criteria (F4b, set before the run)
+
+Spec §7: recall ≥ Gemini − 3 points; timing ±250 ms. Fixed here before the F4c run and not changed after it.
+
+**Material.** *Tears of Steel* 720p (CC BY 3.0; the film of N-9a and C-1), the first 570 s, its subtitles burned in by
+our own `SubtitleBurn` as in `OcrSubtitlesLiveTest` (Clean look, Medium size, every cue whole, x264 CRF 20), in two
+languages: **en** — `TOS-en.srt` (76 cues); **zh** — Blender's Simplified Chinese `TOS-CH.srt` (77 cues; its misplaced
+cue numbers and the one time without milliseconds repaired, the text unchanged), burned with Noto Sans CJK SC installed
+on the runner.
+
+**Both engines on the app's path:** the same 2 fps strips (`fps=2:round=up`, bottom 32 %), the same C-1 scan
+(`OcrDedupe`: the first strip of each run is read, the blind fallback as in the app), `OcrCues`, and `OcrBench`'s
+scoring (a subtitle is found when a cue overlapping it reads it with CER ≤ 0.25; punctuation and spaces aside).
+On-device: `PaddleOcr` reads each picked strip's band at the film's width (1280 px), no request. Gemini, as the app
+runs it (any model of its chain): **en** = the C-1 live run 46947522097 (recall 100 %, precision 100 %, text CER
+0.000, start / end error median and p90 250 ms) — no new request; **zh** = one Gemini pass in the same live run
+(≈ 42 requests, ≈ 61 000 tokens; cap 250 000). If that pass cannot be run or leaves more than 10 % of its sheets
+unanswered, zh is judged against N-9a's recall floor (95 %) instead.
+
+On-device **passes a language** when all of these hold:
+
+1. **recall** ≥ Gemini's recall − 3 points (en: ≥ 97.0 %);
+2. **timing** — ≥ 90 % of the found subtitles start within ±250 ms of the `.srt`, and ≥ 90 % end within ±250 ms (at
+   2 fps an edge is up to half a step off by construction; Gemini en passes this);
+3. the floors N-9a set for a usable `.srt`: **precision** ≥ 90 % and the found subtitles' mean **text CER** ≤ 0.05.
+
+Information only: strips read, runner time per 10 min of video, peak memory; phone speed PHONE_PENDING until owner QA.
+On-device OCR sends no request (G-COST).
+
+**Decision.** A language that passes is offered on the device in F5 U-1 (Source card: On-device, free, first; Gemini
+as the more accurate choice). A language that fails gets one fix round tuned on other material (never this film;
+criteria unchanged, R-1), else it stays on Gemini + C-1. If no language passes after that, `PaddleOcr`, `PpOcr` and the
+model entry are deleted (R-1); Gemini OCR with C-1 stays either way.
+
+**Before the run.** The thresholds are PaddleOCR's defaults (0.3, 0.6, 1.5) and two floors set with the code
+(confidence 0.5, 8 px). A Python prototype of the same steps read the first 120 s of a zh burn of this film (13 cues,
+all found) while the engine was written; nothing was changed after it. The 570 s, en and the scoring have not been run.
