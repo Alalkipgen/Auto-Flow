@@ -118,3 +118,32 @@ which costs precision. Nothing — engine, thresholds or criteria — was change
    the app runs it (C-1) → `ai/build/ocr-subtitles/` (+ `run.json`: sheets, unanswered, tokens).
 3. `:ai` `OcrGateLiveTest` (no request): `OcrCues` (2 fps) and `OcrBench` on every reading, judged by `OcrGate` →
    `ai/build/ocr-gate/ocr-gate.md`. The maths: `OcrGateTest`.
+
+## Run (F4c, 2026-12-03)
+
+Run [47072783133](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47072783133) (`live-ai.yml` suite `ocr-bench`,
+second key): the first 570 s, 2 fps (1 140 strips a language). Gemini zh: 43 requests, no repair, nothing unanswered,
+**63 064 tokens** (all 43 sheets by gemini-3.5-flash-lite), so zh's bar is its recall − 3 points. Full report:
+[`ocr-on-device/run-47072783133.md`](ocr-on-device/run-47072783133.md).
+
+| lang | engine | subtitles | cues | found | recall (bar) | precision | text CER | starts / ends ±250 ms | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| en | Gemini (C-1 run 46947522097) | 76 | 76 | 76 | 100.0 % | 100.0 % | 0.000 | 100 / 100 % | baseline |
+| en | on-device | 76 | 88 | 74 | 97.4 % (≥ 97.0) ✓ | **84.1 %** ✗ | 0.006 ✓ | 100 / 100 % ✓ | **FAIL** |
+| zh | Gemini (this run) | 77 | 78 | 76 | 98.7 % | 97.4 % | 0.001 | 100 / 100 % | baseline |
+| zh | on-device | 77 | 94 | 75 | 97.4 % (≥ 95.7) ✓ | **79.8 %** ✗ | 0.004 ✓ | 100 / 96 % ✓ | **FAIL** |
+
+By criterion (unchanged): recall, timing and text pass in both languages; **precision fails in both** — en 84.1 % and
+zh 79.8 % < 90 %. Verdict: **G-OCR fails for en and zh**; by the rule fixed before the run each gets one fix round on
+other material, else on-device OCR is deleted (R-1).
+
+What the numbers show (observations, not new rules):
+
+- Every extra cue is text the film itself shows in the band, which Gemini's prompt leaves out and the engine reads:
+  the opening credit (also Gemini's one extra), screen labels (`GLOBAL`, `80:E`, `DT08`, `AG`), a blurred caption
+  (`(asiomlantad)`), lone letters and digits. Twice such text shared a row with a subtitle and spoiled it beyond the
+  0.25 match (zh 0:50 `00:03:1 机器人记忆同步完成，锁定 OV`; zh 3:21 `11 / 好，太棒了。`) — those are 2 of zh's 3 misses.
+- The text itself is nearly exact (CER 0.006 / 0.004: `Lhave`, `onel`, `碎屍` for 碎尸).
+- The blind fallback fired in both (en at strip 737, zh at 634: text where the scan saw none — the screen labels), so
+  639 / 705 of 1 140 strips were read. Runner (4 cores, 2 threads): ≈ 48 s per 10 min of video, scan included; peak
+  RSS 396 / 518 MB. Phone PHONE_PENDING. No request (G-COST: 0).
