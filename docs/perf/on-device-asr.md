@@ -88,3 +88,42 @@ languages that pass.
 - SenseVoice writes Korean with its own word spacing; CER drops spaces, so spacing is not scored. Shown to a user it
   can read oddly — noted for F5 U-1. `auto` (language not given) is not judged; the app passes the project's
   language.
+
+## Run (live run 47064104099, 2026-12-03, `key = second`)
+
+The report below is unchanged (also in [`on-device-asr/run-47064104099.md`](on-device-asr/run-47064104099.md)).
+
+### What it decided
+
+- **zh passes G-ASR** on the runner: number-free CER 9.3 % (Gemini 36.1 %), 25 / 25 starts within ±300 ms. Checked after
+  the run: Gemini wrote all 25 zh answers in **Traditional** characters while FLEURS `cmn_hans_cn` is Simplified, so
+  its 36.1 % is mostly the script, not mishearing. Folding both sides to Simplified (OpenCC `t2s`, offline on the run's
+  saved `gemini.json` / `on-device.json`, the same raw edit distance as the report's raw columns): Gemini 9.1 %,
+  on-device 8.9 % — **zh still passes** (≤ 9.1 + 3). The scorer gets the same fold before any later run (Q-72).
+- **en, ja, ko fail** on accuracy — on-device 7.6 / 8.8 / 9.2 % against Gemini 2.3 / 3.2 / 2.9 % (bars 5.3 / 6.2 /
+  5.9 %); en also on timing (20 / 25 = 80 % < 90 %; ja 23 / 25 and ko 25 / 25 pass). The test clips read worse than
+  dev did (en 4.8 → 7.6 %, ja 5.6 → 8.8 %), so the dev tuning did not carry over. en and ko's Gemini answers came from
+  Chatbox's `gemini-3.8-flash` (the second key was at its daily Flash limit), zh and ja's from `gemini-3.5-flash`.
+- By R-1 each failed language gets **one fix round**, judged by this page's method unchanged on a new run; a language
+  that still fails stays on Gemini. A 6-point gap is not a VAD setting — Q-72 asks what the fix round may change.
+- **Speed and size:** 10 min of sound in 9.9 s on the runner (2 threads); six 10-min passes through one engine, no
+  crash, peak RSS 700 MB. Phone ≤ 5 min and the 60-min check on a phone: **PHONE_PENDING** — until the owner's phone
+  QA, on-device ASR is not offered by default on Android (R-1).
+- **What ships:** only zh may get the on-device choice and the free-first default (F5 U-1), after the phone checks; the
+  engine and models stay because zh passed.
+
+### G-ASR run (sherpa-onnx 2.0.1)
+
+| Language | Clips | Unit | On-device (number-free) | Gemini (number-free) | On-device raw | Gemini raw | Gemini model | Accuracy | Timing ±300 ms (on-device) | Timing (Gemini, info) | G-ASR |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| en | 25 | WER | 7.6 % | 2.3 % | 8.5 % | 3.0 % | gemini-3.8-flash | FAIL | 20 / 25 FAIL | 5 / 25 | FAIL |
+| zh | 25 | CER | 9.3 % | 36.1 % | 8.9 % | 34.9 % | gemini-3.5-flash | PASS | 25 / 25 PASS | 8 / 25 | **PASS** |
+| ja | 25 | CER | 8.8 % | 3.2 % | 8.6 % | 3.1 % | gemini-3.5-flash | FAIL | 23 / 25 PASS | 5 / 25 | FAIL |
+| ko | 25 | CER | 9.2 % | 2.9 % | 8.8 % | 2.9 % | gemini-3.8-flash | FAIL | 25 / 25 PASS | 4 / 25 | FAIL |
+
+- Speed: 10 min of sound in 9.9 s on the runner; phone ≤ 5 min: PHONE_PENDING
+- 60 min: 6 / 6 passes of 10 min with one engine, no crash, peak RSS 700 MB; on a phone: PHONE_PENDING
+- Film (information — its cues are timed to 0.5 s): 22 / 76 Tears of Steel cue starts with an on-device line within ±300 ms
+- Gemini: 4 requests, 41724 tokens
+
+Languages that pass G-ASR on the runner: zh. On-device is offered for them once the phone checks pass (R-1).
