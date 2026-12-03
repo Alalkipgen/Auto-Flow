@@ -8,13 +8,13 @@ import kotlin.test.assertTrue
 class FeatureFlagsTest {
     private val file = """
         { "schemaVersion": 1, "studioV2": false, "quickRecap": true, "prompts": { "v2": true },
-          "labs": { "watchMode": false, "denoise": true, "speakerDub": false } }
+          "labs": { "watchMode": false, "ocrSubtitles": true, "speakerDub": false } }
     """.trimIndent()
 
     @Test
     fun parsesTheBundledShape() {
         val f = FeatureFlags.parse(file)
-        assertTrue(f.labs.denoise)
+        assertTrue(f.labs.ocrSubtitles)
         assertFalse(f.labs.speakerDub)
     }
 
@@ -30,15 +30,15 @@ class FeatureFlagsTest {
     fun unknownKeysInTheFileAreIgnored() {
         // C-6 (D-201): a file with the deleted `prompts` block still parses.
         assertEquals(FeatureFlags.parse(file), FeatureFlags.parse(file.replace("\"prompts\": { \"v2\": true },", "")))
-        val f = FeatureFlags.parse("""{ "studioV2": true, "future": 3, "labs": { "somethingNew": true, "denoise": true } }""")
-        assertTrue(f.labs.denoise)
+        val f = FeatureFlags.parse("""{ "studioV2": true, "future": 3, "labs": { "somethingNew": true, "ocrSubtitles": true } }""")
+        assertTrue(f.labs.ocrSubtitles)
         assertFalse(f.labs.watchMode)
     }
 
     @Test
     fun overridesWinOverTheFile() {
-        val f = FeatureFlags.load(file, mapOf("labs.denoise" to false, "labs.watchMode" to true))
-        assertFalse(f.labs.denoise)
+        val f = FeatureFlags.load(file, mapOf("labs.ocrSubtitles" to false, "labs.watchMode" to true))
+        assertFalse(f.labs.ocrSubtitles)
         assertTrue(f.labs.watchMode)
         assertFalse(f.labs.speakerDub) // not overridden: kept from the file
     }
@@ -52,11 +52,10 @@ class FeatureFlagsTest {
     @Test
     fun everyFlagHasAnOverrideKey() {
         val keys = FeatureFlags().asMap().keys
-        assertEquals(5, keys.size)
+        assertEquals(4, keys.size)
         assertTrue(FeatureFlags.LABS_SPEAKER_DUB in keys)
         assertTrue(FeatureFlags.LABS_WATCH_MODE in keys)
         assertTrue(FeatureFlags.LABS_HIGHLIGHTS in keys)
-        assertTrue(FeatureFlags.LABS_DENOISE in keys)
         assertTrue(FeatureFlags.LABS_OCR_SUBTITLES in keys)
         val allOn = FeatureFlags().withOverrides(keys.associateWith { true })
         assertTrue(allOn.asMap().values.all { it })

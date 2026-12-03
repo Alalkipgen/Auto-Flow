@@ -92,7 +92,7 @@ everything 1.5 LU louder.
 
 ## Decision for N-11b
 
-- Flag `labs.denoise` (off). In **Voice & Audio → Clean up sound**, Reduce noise gets a choice **Speech (RNNoise)**
+- Flag `labs.denoise` (off; deleted by Phase 15 F5 U-6e — always offered now, D-194). In **Voice & Audio → Clean up sound**, Reduce noise gets a choice **Speech (RNNoise)**
   next to today's filter, only when the ffmpeg build has `arnndn` (`FfmpegCapabilities.hasArnndn`); the same choice
   for recorded narration / dub takes where Reduce noise is offered. Never on a Movie Recap's film sound or a music
   bed. Before / After uses the existing preview.

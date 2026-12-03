@@ -4,7 +4,6 @@
     "speakerDub": false,
     "watchMode": false,
     "highlights": false,
-    "denoise": false,
     "ocrSubtitles": false
   }
 }

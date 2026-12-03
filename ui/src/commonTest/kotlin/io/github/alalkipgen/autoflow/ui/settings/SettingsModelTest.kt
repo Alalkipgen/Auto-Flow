@@ -326,7 +326,7 @@ class SettingsModelFeatureTest {
     private val tools = FakeTools()
     private val picker = FakePicker()
 
-    private val bundledFeaturesJson = """{"schemaVersion":1,"labs":{"watchMode":false,"denoise":false}}"""
+    private val bundledFeaturesJson = """{"schemaVersion":1,"labs":{"watchMode":false,"ocrSubtitles":false}}"""
 
     private fun model(bundled: String? = bundledFeaturesJson) = SettingsModel(
         settings, secrets, status, usage, loadModelConfig(fs, null) { TEST_MODELS_JSON },
@@ -339,29 +339,29 @@ class SettingsModelFeatureTest {
     fun featuresDefaultOffWithNoBundledFile() {
         val m = model(bundled = null)
         val flags = m.state.value.features
-        assertEquals(false, flags.labs.denoise)
+        assertEquals(false, flags.labs.ocrSubtitles)
         assertEquals(false, flags.labs.watchMode)
     }
 
     @Test
     fun bundledFeaturesAreLoaded() {
-        val json = """{"schemaVersion":1,"labs":{"denoise":true,"watchMode":false}}"""
+        val json = """{"schemaVersion":1,"labs":{"ocrSubtitles":true,"watchMode":false}}"""
         val m = model(bundled = json)
-        assertEquals(true, m.state.value.features.labs.denoise)
+        assertEquals(true, m.state.value.features.labs.ocrSubtitles)
         assertEquals(false, m.state.value.features.labs.watchMode)
     }
 
     @Test
     fun setFeatureAddsOverrideAndTogglesClearIt() {
         val m = model()
-        // bundled labs.denoise=false; turning it on stores an override
-        m.setFeature("labs.denoise", true)
-        assertEquals(true, m.state.value.features.labs.denoise)
-        assertEquals(mapOf("labs.denoise" to true), m.state.value.settings.featureOverrides)
+        // bundled labs.ocrSubtitles=false; turning it on stores an override
+        m.setFeature("labs.ocrSubtitles", true)
+        assertEquals(true, m.state.value.features.labs.ocrSubtitles)
+        assertEquals(mapOf("labs.ocrSubtitles" to true), m.state.value.settings.featureOverrides)
 
         // turning it back to the bundled default removes the override
-        m.setFeature("labs.denoise", false)
-        assertEquals(false, m.state.value.features.labs.denoise)
+        m.setFeature("labs.ocrSubtitles", false)
+        assertEquals(false, m.state.value.features.labs.ocrSubtitles)
         assertEquals(emptyMap(), m.state.value.settings.featureOverrides)
     }
 

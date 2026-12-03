@@ -55,9 +55,9 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 /**
- * N-11b (`labs.denoise`, D-187): Speech (RNNoise) under Reduce noise — offered only with the flag, the model and an
+ * N-11b (D-187), F5 U-6e (no flag): Speech (RNNoise) under Reduce noise — offered only with the model and an
  * ffmpeg that has `arnndn` (asked once); chosen, Before / After and Save use the model's chain and their own file
- * name; the flag off again cleans with today's filter. The model is copied once and checked. The switch fits at
+ * name; without the model a saved Speech choice cleans with today's filter. The model is copied once and checked. The switch fits at
  * 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -91,7 +91,7 @@ class VoiceCleanSpeechTest {
     @Test fun speechIsOfferedOnlyWithTheModelAndArnndnAndCleansWithIt() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
-            // No model (the flag off): not offered, ffmpeg not asked.
+            // No model: not offered, ffmpeg not asked.
             val off = Harness(scope, filtersOut, null)
             off.clean.checkSpeech()!!.join()
             assertFalse(off.clean.speechOffered.value); assertEquals(emptyList(), off.calls)
@@ -151,17 +151,16 @@ class VoiceCleanSpeechTest {
 
     private fun ComposeUiTest.text(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
 
-    @Test fun theSwitchShowsWithTheFlagUnderReduceNoiseAndFitsEveryLayout() {
+    @Test fun theSwitchShowsUnderReduceNoiseWithNoFlagAndFitsEveryLayout() {
         for (width in listOf(360, 1024)) for (font in listOf(1f, 2f)) for (language in UiLanguage.entries)
             runDesktopComposeUiTest(width = width, height = 1600) {
                 val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
                 try {
                     val h = Harness(scope, filtersOut, modelPath)
-                    var flag by mutableStateOf(false)
                     setContent {
                         val open by h.session.state.collectAsState()
                         CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
-                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalDenoise provides flag) {
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family) {
                             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) {
                                 CleanStep(h.clean, open?.project?.voice, open?.dir, null, "Talk")
                             }
@@ -170,9 +169,6 @@ class VoiceCleanSpeechTest {
                     val where = "${language.code} $width/$font"
                     waitForIdle()
                     onNodeWithTag("voice-clean-choice-1").assertExists()
-                    onNodeWithTag("voice-clean-speech").assertDoesNotExist()
-                    assertTrue(h.calls.isEmpty(), "the flag off asks nothing")
-                    flag = true
                     waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-clean-speech").fetchSemanticsNodes().isNotEmpty() }
                     val label = text("voice-clean-speech")
                     assertTrue(My.breakSyllables(UiText.VA_SPEECH_DENOISE.text(language)) in label, "$where: $label")
@@ -185,9 +181,10 @@ class VoiceCleanSpeechTest {
                     // Reduce noise off: no Speech switch.
                     onNodeWithTag("voice-clean-choice-1").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("voice-clean-speech").assertDoesNotExist()
-                    flag = false; waitForIdle()
+                    // Reduce noise on again: the switch is back, still on; ffmpeg was asked once.
                     onNodeWithTag("voice-clean-choice-1").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
-                    onNodeWithTag("voice-clean-speech").assertDoesNotExist()
+                    onNodeWithTag("voice-clean-speech").assertIsOn()
+                    assertEquals(1, h.calls.count { it.contains("-filters") }, where)
                 } finally { scope.cancel() }
             }
     }
