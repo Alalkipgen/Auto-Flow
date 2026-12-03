@@ -56,7 +56,7 @@ export JAVA_HOME=/usr/lib/jvm/java-25-amazon-corretto.x86_64
 ```
 
 ### Feature flags
-`FeatureFlags` lives in `:core`. UI reads flags via `koinInject<FeatureFlags>()`. Never read flags in `:core` logic; pass them in at the call site.
+None (Phase 15 F5 U-3, D-220): `FeatureFlags`, `config/features.json` and Preview features are deleted. A built feature ships with no flag (D-194); an unfinished one is not merged.
 
 ### StudioV2 routing (`AppShell.kt`)
 ```kotlin

@@ -917,3 +917,27 @@ while its model files stay the same (Android, Windows, Linux — the same sherpa
 deleted (D-194: no built feature behind a flag). Movie Recap's scene transcription stays Gemini's scenes request: it is
 not the Source card and its per-scene request has no on-device twin yet. Rejected: defaulting to the device whenever it
 is offered (an unasked download), a silent Gemini fallback, on-device for English OCR (failed G-OCR recall by one line).
+
+### D-220 — Watch is a visible opt-in with no flag; the last flags and Preview features are deleted (Phase 15 F5 U-3, 2026-12-03)
+
+D-194 made Watch "a visible opt-in in Recap and Quick Recap — off by default, a cost card for the video at 1 fps and
+0.5 fps before confirm, suggested (never run by itself) when on-device VAD finds little speech"; D-202 made 0.5 fps the
+default. U-3 builds exactly that and deletes `labs.watchMode` and `labs.highlights` (D-194: no built feature behind a
+flag). **Opt-in:** the Story step's Beats card shows on every Recap with Watch the video visible; nothing is planned,
+uploaded or sent until the user taps it and presses Start on the cost card (P13-6's budget checks unchanged); Quick
+Recap's Style step offers it, off until picked. **The cost card** lists 0.5 frames a second (default) first and 1 frame a
+second beside it as a radio choice, each with the C-7 measured tokens per 10 min scaled to this film (48 247 / 66 904,
+× `low` 0.8 … `high` 1.3, kept in `config/models.json` `cost` so a new bench is a config change) and ≈ $ on the paid tier
+($0.0272 / $0.0319 per 10 min, D-202); the parts line, the budget verdict and the job follow the choice, and the
+per-window budget check uses the same rate. A speed that was not measured keeps the old frame formula. **The
+suggestion:** when — and only when — the Silero VAD model is already on the device (from on-device speech or voice
+removal; never downloaded for this), the card hears six 1-minute spans centred on equal parts of the film (the whole film
+when it is under six minutes) with ffmpeg and the VAD, nothing sent, once per film per session; under 25 % speech the card
+says how little was heard and suggests Watch. 25 % is a written hypothesis, not a measured bar: below it the subtitles
+give the subtitle-and-scene script little to go on; the F7 QA session checks it on real films. A film with no sound is
+0 % with no VAD. It is never a reason to start Watch by itself. **Shorts ideas** show under approved beats.
+With these two gone no flag remains, so — the end state Q-67 proposed — `FeatureFlags`, `config/features.json` (and its
+copies in the desktop resources, Android assets, CI artifacts and the Windows installer smoke), `AppSettings.featureOverrides`
+(an old settings file still loads: unknown keys are ignored) and Settings / Self-test → Preview features are deleted.
+Rejected: keeping an empty Preview features page; running the VAD check with a model download (an unasked 640 KB fetch
+for a hint); starting or pre-planning Watch from the suggestion; a fixed 1 fps default (failed G-WATCH's token bar, D-202).

@@ -327,8 +327,7 @@ class PrShotsTest(val width: Int, val font: Float) {
         val secrets = MemorySecureStorage(); val provider = ProviderStatusModel(settings, secrets)
         val model = SettingsModel(settings, secrets, provider, UsageCounter(fs, "/app/usage.json"),
             loadModelConfig(fs, null) { TEST_MODELS_JSON }, FakeTools(ffmpeg = "ffmpeg", bundled = phone),
-            FakePicker(), { PlatformResult.Ok(Unit) }, { error("No provider call in screenshots") },
-            bundledFeatures = """{"schemaVersion":1}""")
+            FakePicker(), { PlatformResult.Ok(Unit) }, { error("No provider call in screenshots") })
         shot("settings") {
             StudioV2Shell(StudioV2Dest.HOME, {}, 0, width.toFloat(), actions = actions, ambient = true) {
                 SettingsScreen(model, info = AppInfo("QA fixture host"), onBack = {})

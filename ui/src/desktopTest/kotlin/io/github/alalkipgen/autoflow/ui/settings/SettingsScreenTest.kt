@@ -338,28 +338,5 @@ class SettingsScreenTest {
         waitForIdle()
         assertEquals(1, fake.shared.size)
     }
-    @Test
-    fun previewFeaturesDefaultsPersistAcrossStoreAndScreenReopening() = runComposeUiTest {
-        var reopened by androidx.compose.runtime.mutableStateOf(false)
-        fun fresh() = SettingsModel(
-            SettingsStore(fs, "/a/settings.json"), secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
-            loadModelConfig(fs, null) { TEST_MODELS_JSON }, tools, FakePicker(), { PlatformResult.Ok(Unit) }, { AiResult.Ok(Unit) },
-            bundledFeatures = """{"schemaVersion":1,"labs":{"watchMode":false}}""",
-        )
-        val first = fresh()
-        var second: SettingsModel? = null
-        setContent { PreviewFeaturesCard(if (reopened) second!! else first) }
-        assertFalse(first.state.value.features.labs.watchMode)
-        onNodeWithText(breakableKey("labs.watchMode")).assertIsDisplayed().performMouseInput { click() }
-        assertEquals(true, first.state.value.features.labs.watchMode)
-        second = fresh()
-        reopened = true
-        waitForIdle()
-        assertEquals(true, second!!.state.value.features.labs.watchMode)
-        onNodeWithText(breakableKey("labs.watchMode")).assertIsDisplayed().performMouseInput { click() }
-        assertFalse(second!!.state.value.features.labs.watchMode)
-        assertEquals(emptyMap(), SettingsStore(fs, "/a/settings.json").state.value.featureOverrides)
-        assertEquals(false, second!!.state.value.features.labs.highlights)
-    }
 
 }

@@ -17,18 +17,14 @@ import io.github.alalkipgen.autoflow.ui.media.MediaTaskRun
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
-/** Flag `labs.highlights` with `labs.watchMode` (AppShell, D-184); off hides the Shorts ideas card. */
-val LocalHighlights = staticCompositionLocalOf { false }
-
 /**
  * Shorts ideas (N-12b, D-184): under the approved beats, up to five clips of 15–60 s found by [Highlights.find] (no AI,
  * no upload), best first — the time in the movie, the length, the top importance and what happens — and Copy times;
  * Save clip (N-12c, D-185) copies one into the project's `shorts/` folder as a media task.
- * Hidden with the flag off, and until the beats are approved (and still fit the script).
+ * Hidden until the beats are approved (and still fit the script); no flag since F5 U-3 (D-220).
  */
 @Composable
 internal fun ShortsIdeasCard(open: OpenProject?) {
-    if (!LocalHighlights.current) return
     val model = LocalWatchBeats.current ?: return
     val recap = open?.project?.recap ?: return
     val watch = recap.watch ?: return

@@ -29,19 +29,20 @@ import io.github.alalkipgen.autoflow.ui.storyboard.text
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The Story step's Beats card (P13-3b, flag `labs.watchMode`): ✨ Watch the video (asks first: the windows, the upload,
- * the cost range), the running job with its progress, Resume and Cancel, then the beats — time, type, importance −/+,
- * what is seen and said, what blocks the approval in amber — with Edit, Merge with the next and Delete, and Approve
- * beats. Hidden while [LocalWatchBeats] is null, and with [LocalWatchMode] off unless the project already uses Watch Mode.
+ * The Story step's Beats card (P13-3b; no flag since F5 U-3, D-220): ✨ Watch the video (asks first: the windows, the
+ * upload, the cost range at 0.5 and 1 fps), the running job with its progress, Resume and Cancel, then the beats — time,
+ * type, importance −/+, what is seen and said, what blocks the approval in amber — with Edit, Merge with the next and
+ * Delete, and Approve beats. Watch is opt-in: nothing runs until the user taps it and starts on the cost card; when the
+ * device hears little speech in the film ([WatchBeatsModel.suggestion]) a line suggests it. Hidden while
+ * [LocalWatchBeats] is null.
  */
 @Composable
 internal fun WatchBeatsCard(open: OpenProject?, idle: Boolean) {
     val model = LocalWatchBeats.current ?: return
     val dir = open?.dir ?: return
     val recap = open.project.recap ?: return
-    val on = LocalWatchMode.current
-    if (!on && recap.watch == null) return
     val all by model.state.collectAsState()
+    val shares by model.speechShares.collectAsState()
     val jobs by model.jobs.collectAsState()
     val job = model.jobOf(dir, jobs)
     val s = all.takeIf { it.dir == dir } ?: WatchBeatsUi()
@@ -63,10 +64,17 @@ internal fun WatchBeatsCard(open: OpenProject?, idle: Boolean) {
             // No beats yet: Watch the video (asks first). A Quick Recap started in Watch Mode (P13-7) is here too, with
             // the gate already on; Don't use Watch Mode takes it back to the subtitle-and-scene script.
             AfText(My.breakSyllables(tr(UiText.WATCH_INTRO)), Modifier.testTag("watch-intro"), size = 14.sp)
+            // F5 U-3 (D-220): little speech heard on the device → suggest Watch (it still asks first).
+            LaunchedEffect(dir, recap.movie, watch == null) { model.checkSpeech(open) }
+            model.suggestion(open, shares)?.let { share ->
+                val text = if (recap.movie?.hasAudio == false) tr(UiText.WATCH_SUGGEST_SILENT)
+                    else tr(UiText.WATCH_SUGGEST, "p" to kotlin.math.round(share * 100).toInt())
+                GlassCallout(AfIcons.Regular.Spark, My.breakSyllables(text), AutoFlowColors.Cyan, textModifier = Modifier.testTag("watch-suggest"))
+            }
             if (watch != null) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(Blocker.NO_LEDGER.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
                 textModifier = Modifier.testTag("watch-blocker"))
             WrapRow {
-                if (on) GlassButton(My.breakSyllables(tr(UiText.JOB_WATCH_LEDGER)), { model.ask() }, Modifier.testTag("watch-start"),
+                GlassButton(My.breakSyllables(tr(UiText.JOB_WATCH_LEDGER)), { model.ask() }, Modifier.testTag("watch-start"),
                     kind = if (watch != null) ButtonKind.Primary else ButtonKind.Secondary, enabled = idle && s.confirm == null, icon = AfIcons.Regular.Spark)
                 if (watch != null) GlassButton(My.breakSyllables(tr(UiText.WATCH_LEAVE)), { model.askLeave() }, Modifier.testTag("watch-leave"),
                     enabled = idle, icon = AfIcons.Regular.Close)
@@ -89,7 +97,7 @@ internal fun WatchBeatsCard(open: OpenProject?, idle: Boolean) {
             WrapRow {
                 if (!approved) GlassButton(My.breakSyllables(tr(UiText.WATCH_APPROVE)), { model.approve() }, Modifier.testTag("watch-approve"),
                     kind = ButtonKind.Primary, enabled = idle && gate.allowed, icon = AfIcons.Regular.Check)
-                if (on) GlassButton(My.breakSyllables(tr(UiText.WATCH_AGAIN)), { model.ask() }, Modifier.testTag("watch-again"),
+                GlassButton(My.breakSyllables(tr(UiText.WATCH_AGAIN)), { model.ask() }, Modifier.testTag("watch-again"),
                     enabled = idle && s.confirm == null, icon = AfIcons.Regular.Spark)
                 GlassButton(My.breakSyllables(tr(UiText.WATCH_LEAVE)), { model.askLeave() }, Modifier.testTag("watch-leave"),
                     enabled = idle, icon = AfIcons.Regular.Close)
@@ -161,9 +169,10 @@ private fun WatchJobCard(model: WatchBeatsModel, job: AiJob) {
 }
 
 /**
- * The confirm card of ✨ Watch the video (P13-6, §6.10): the film in parts, the upload's size, the token range and
- * requests, the time, Google's upload notice (Appendix A) and what waits for the approval; above the confirm line or
- * past the budget of Settings → AI an amber line says so and Start becomes Start anyway.
+ * The confirm card of ✨ Watch the video (P13-6, §6.10): the film in parts, the speed — 0.5 frames a second first (the
+ * default) or 1, each with its measured token range and paid-tier ≈ $ for this film (F5 U-3, D-202) —, the upload's
+ * size, the token range and requests, the time, Google's upload notice (Appendix A) and what waits for the approval;
+ * above the confirm line or past the budget of Settings → AI an amber line says so and Start becomes Start anyway.
  */
 @Composable
 private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchBeatsUi) {
@@ -183,6 +192,17 @@ private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchB
         }
         GlassFact(AfIcons.Regular.FilmStrip, tr(UiText.WATCH_ASK, "d" to RecapModel.clock(c.durationMs), "n" to c.windows.size, "fps" to fps(c.fps)),
             textModifier = Modifier.testTag("watch-parts"))
+        if (s.options.size > 1) {
+            GlassCard(padding = PaddingValues(vertical = 4.dp), gap = 0.dp) {
+                s.options.forEachIndexed { i, o ->
+                    if (i > 0) GlassInsetDivider(14.dp)
+                    GlassChoiceRow(My.breakSyllables(optionText(o)), c.fps == o.request.fps, { model.choose(o.slow) },
+                        Modifier.testTag(if (o.slow) "watch-fps-slow" else "watch-fps-fast"))
+                }
+            }
+            GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.WATCH_FPS_HINT)), caption = true, colour = AutoFlowColors.Muted,
+                textModifier = Modifier.testTag("watch-fps-hint"))
+        }
         e?.let { GlassFact(AfIcons.Regular.Upload, tr(UiText.WATCH_UPLOAD, "size" to BackupModel.fileSize(it.uploadBytes)),
             textModifier = Modifier.testTag("watch-upload")) }
         GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens),
@@ -239,6 +259,20 @@ private fun BeatDialog(model: WatchBeatsModel, beat: Beat, idle: Boolean, close:
 internal fun beatClock(ms: Long): String = RecapModel.clock(ms) + if (ms % 1000 >= 100) ".${ms % 1000 / 100}" else ""
 
 private fun fps(v: Double): String = if (v == kotlin.math.floor(v)) v.toLong().toString() else v.toString()
+
+/** One speed on the cost card: "0.5 frames a second (default) · about lo–hi tokens · ≈ $0.05 on the paid tier". */
+@Composable
+private fun optionText(o: WatchOption): String = listOfNotNull(
+    tr(if (o.slow) UiText.WATCH_FPS_DEFAULT else UiText.WATCH_FPS, "fps" to fps(o.request.fps)),
+    tr(UiText.WATCH_FPS_TOKENS, "lo" to grouped(o.estimate.lowTokens), "hi" to grouped(o.estimate.highTokens)),
+    o.usd?.let { tr(UiText.WATCH_FPS_USD, "usd" to usd(it)) },
+).joinToString(" · ")
+
+/** US dollars to the cent ("$0.05"); under half a cent "< $0.01". */
+internal fun usd(v: Double): String {
+    val cents = kotlin.math.round(v * 100).toLong()
+    return if (cents < 1) "< $0.01" else "$" + (cents / 100) + "." + (cents % 100).toString().padStart(2, '0')
+}
 
 private fun typeText(t: BeatType): UiText = when (t) {
     BeatType.DIALOGUE -> UiText.WATCH_TYPE_DIALOGUE

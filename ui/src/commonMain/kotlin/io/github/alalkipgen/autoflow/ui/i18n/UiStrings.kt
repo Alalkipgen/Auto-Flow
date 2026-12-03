@@ -281,8 +281,6 @@ enum class UiText(val en: String, val my: String?) {
     SAVE_REPORT("Save report", "Report သိမ်းမယ်"),
     REPORT_COPIED("Report copied (no keys)", "Report ကူးပြီး (key မပါ)"),
     REPORT_SAVED("Report saved: {path}", "Report သိမ်းပြီး: {path}"),
-    PREVIEW_FEATURES("Preview features", "စမ်းသပ် လုပ်ဆောင်ချက်များ"),
-    PREVIEW_FEATURES_HINT("Turn features on or off. Overrides apply immediately; they are stored per-device.", "လုပ်ဆောင်ချက်များ ဖွင့်/ပိတ်နိုင်သည်။ ချက်ချင်း သက်ရောက်ပြီး ဤစက်တွင်သာ သိမ်းထားမည်။"),
     TEST_TTS("Test Gemini TTS", "Gemini TTS စမ်းမယ်"),
     RESULT_DETAIL("{detail}", "အခြေအနေ: {detail}"),
     BACKUP_NONE("No projects to back up yet", "အရန်သိမ်းရန် ပရောဂျက် မရှိသေးပါ"),
@@ -2005,7 +2003,6 @@ enum class UiText(val en: String, val my: String?) {
     GEMINI_KEY("Gemini API key", "Gemini API key"),
     KEY_NOT_SAVED_SHORT("Not saved", "မသိမ်းရသေး"),
     KEY_SAVE_AGAIN("Save again", "ပြန်သိမ်းပါ"),
-    FLAGS_ON("{on} of {total} on", "{total} ခုအနက် {on} ခု ဖွင့်ထားသည်"),
     // P11-1 Lexicon matching (next-level §6.1, Appendix A).
     LEX_INSIDE("Also inside words", "စကားလုံးအတွင်းမှာပါ အစားထိုး"),
     LEX_CHANGED("Matches changed", "အစားထိုးတဲ့နေရာ ပြောင်းသွားတယ်"),
@@ -2115,7 +2112,7 @@ enum class UiText(val en: String, val my: String?) {
         "မူရင်းအသံက စာကြောင်း {n} ကြောင်းမှာ ပြန်ကျယ်လာတယ် (စုစုပေါင်း {s} စက္ကန့်): {lines}"),
     COVERAGE_MEASURED("Measured from the timeline; {m} of {n} voices placed by AudioCheck. Warnings only.",
         "timeline ကနေ တိုင်းထားတယ်၊ အသံ {n} ခုထဲက {m} ခုကို AudioCheck နဲ့ နေရာချထားတယ်။ သတိပေးချက်သာ။"),
-    // P13-3b: the Story step's Beats card (labs.watchMode): Watch the video, the beats to check, edit and approve.
+    // P13-3b: the Story step's Beats card (F5 U-3: no flag): Watch the video, the beats to check, edit and approve.
     WATCH_BEATS("Beats", "ဇာတ်ကွက်များ"),
     WATCH_INTRO("Let Gemini watch the video and list what happens in it. You check the beats before the script is written.",
         "Gemini ကို ဗီဒီယို ကြည့်ခိုင်းပြီး ဖြစ်ပျက်တာတွေကို စာရင်းလုပ်ခိုင်းမယ်။ ဇာတ်ညွှန်း မရေးခင် ဇာတ်ကွက်တွေကို သင် စစ်ရမယ်။"),
@@ -2124,6 +2121,17 @@ enum class UiText(val en: String, val my: String?) {
     WATCH_UPLOAD("Uploads a small copy: about {size}", "မိတ္တူအသေး တင်မယ်: {size} ခန့်"),
     WATCH_INFO("The small copy (360p, one sound channel) goes to Gemini and is deleted after the run. Nothing after the beats runs until you approve them.",
         "မိတ္တူအသေး (360p၊ အသံလိုင်း တစ်ခု) ကို Gemini ဆီ ပို့ပြီး ပြီးတာနဲ့ ဖျက်မယ်။ ဇာတ်ကွက်တွေကို သင် အတည်မပြုမချင်း နောက်အဆင့်တွေ မလုပ်ပါ။"),
+    // F5 U-3 (D-202, D-220): the speeds on the cost card, and the suggestion when the device hears little speech.
+    WATCH_FPS("{fps} frames a second", "တစ်စက္ကန့် ပုံ {fps} ပုံ"),
+    WATCH_FPS_DEFAULT("{fps} frames a second (default)", "တစ်စက္ကန့် ပုံ {fps} ပုံ (မူလ)"),
+    WATCH_FPS_TOKENS("about {lo}–{hi} tokens", "token {lo}–{hi} ခန့်"),
+    WATCH_FPS_USD("≈ {usd} on the paid tier", "ငွေပေး tier တွင် ≈ {usd}"),
+    WATCH_FPS_HINT("In the test run, 0.5 frames a second found 98 % of the same beats for about a quarter fewer tokens.",
+        "စမ်းသပ် run မှာ တစ်စက္ကန့် ပုံ 0.5 ပုံက token လေးပုံတစ်ပုံခန့် ပိုနည်းပြီး တူညီတဲ့ ဇာတ်ကွက် 98 % ကို တွေ့ခဲ့တယ်။"),
+    WATCH_SUGGEST("Little speech was heard in this video (about {p} % of the minutes checked), so the subtitles give the script little to go on. Watch the video lets Gemini see the picture too — it asks first and uses tokens.",
+        "ဒီဗီဒီယိုမှာ စကားပြော နည်းတယ် (စစ်ကြည့်တဲ့ မိနစ်တွေရဲ့ {p} % ခန့်)၊ ဒါကြောင့် စာတန်းကနေ ဇာတ်ညွှန်းအတွက် ရစရာ နည်းတယ်။ ဗီဒီယို ကြည့်ခိုင်းရင် Gemini က ရုပ်ပုံကိုပါ ကြည့်မယ် — အရင်မေးပြီးမှ လုပ်မယ်၊ token ကုန်မယ်။"),
+    WATCH_SUGGEST_SILENT("This video has no sound, so there are no words for the script. Watch the video lets Gemini see the picture — it asks first and uses tokens.",
+        "ဒီဗီဒီယိုမှာ အသံ မပါလို့ ဇာတ်ညွှန်းအတွက် စကားလုံး မရှိပါ။ ဗီဒီယို ကြည့်ခိုင်းရင် Gemini က ရုပ်ပုံကို ကြည့်မယ် — အရင်မေးပြီးမှ လုပ်မယ်၊ token ကုန်မယ်။"),
     WATCH_PROGRESS("Watching the video: part {k} of {n}", "ဗီဒီယို ကြည့်နေတယ်: အပိုင်း {k} / {n}"),
     WATCH_DONE("{n} beats found, {g} left out. Check them, then approve.", "ဇာတ်ကွက် {n} ခု တွေ့တယ်၊ {g} ခု ချန်ထားတယ်။ စစ်ပြီးမှ အတည်ပြုပါ။"),
     WATCH_CANCELLED("Watch the video stopped. Nothing changed.", "ဗီဒီယို ကြည့်တာ ရပ်လိုက်ပြီ။ ဘာမှ မပြောင်းပါ။"),
@@ -2202,7 +2210,7 @@ enum class UiText(val en: String, val my: String?) {
     MANUAL_AI_NOT_JSON("That is not JSON. Paste the chatbot's whole answer (one JSON object or list), or ask it again for JSON only.",
         "ဒါ JSON မဟုတ်ပါ။ chatbot ရဲ့ အဖြေ အပြည့်အစုံ (JSON object သို့မဟုတ် list တစ်ခု) ကို ကူးထည့်ပါ၊ ဒါမှမဟုတ် JSON ပဲ ပြန်ဖြေခိုင်းပါ။"),
     MANUAL_AI_CLEAR("Clear pasted answers", "ကူးထည့်ထားတဲ့ အဖြေတွေ ဖျက်မယ်"),
-    // N-12b (labs.highlights, D-184): Shorts ideas under the approved beats.
+    // N-12b (D-184; F5 U-3: no flag): Shorts ideas under the approved beats.
     SHORTS_IDEAS("Shorts ideas", "Shorts အကြံပြုချက်"),
     SHORTS_INTRO("Clips of 15–60 s around the most important beats you approved; the times are in the movie. Change a beat's importance (and approve again) to change them.",
         "သင် အတည်ပြုထားတဲ့ အရေးအကြီးဆုံး ဇာတ်ကွက်တွေ ပတ်လည်က ၁၅–၆၀ စက္ကန့် အပိုင်းတွေပါ။ အချိန်တွေက ရုပ်ရှင်ထဲက အချိန်ပါ။ ဇာတ်ကွက်ရဲ့ အရေးပါမှုကို ပြောင်းပြီး ပြန်အတည်ပြုရင် ဒီစာရင်းလည်း ပြောင်းမယ်။"),

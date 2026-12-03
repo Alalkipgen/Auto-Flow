@@ -121,20 +121,41 @@ class WatchLedgerJob(
         return if (movie.durationMs <= 0) Blocker.NO_MOVIE else null
     }
 
-    /** What "Watch the video" would send now: the whole film in windows, at 1 fps (0.5 with [slow]). Null when blocked. */
+    /** What "Watch the video" would send now: the whole film in windows, at 1 fps (0.5 with [slow], the default on the card, D-202). Null when blocked. */
     fun plan(dir: String, slow: Boolean = false): WatchLedgerRequest? {
         if (blocker(dir) != null) return null
         val movie = session.projectAt(dir)?.recap?.movie ?: return null
         return WatchLedgerRequest(BeatLedgers.movieKey(movie), movie.durationMs, WatchProxy.fps(tools, slow), slow, BeatRules.windows(movie.durationMs))
     }
 
-    /** The cost range of [request] (§6.10): frames at the configured media resolution, sound, output, prompts, the upload. */
-    fun estimate(request: WatchLedgerRequest): CostEstimate =
-        CostEstimate.watch(request.windows, request.fps, models.frameTokens, WatchProxy.estimateBytes(request.durationMs, tools), rates)
+    /**
+     * The cost range of [request] (§6.10): at `watch.slowFps` or `watch.fps` the measured run scaled to the film (F5 U-3,
+     * D-202); at another rate frames at the configured media resolution, sound, output and prompts. Plus the upload.
+     */
+    fun estimate(request: WatchLedgerRequest): CostEstimate {
+        val upload = WatchProxy.estimateBytes(request.durationMs, tools)
+        return measured(request.fps)?.let { CostEstimate.watchMeasured(request.durationMs, request.windows.size, it, upload, rates) }
+            ?: CostEstimate.watch(request.windows, request.fps, models.frameTokens, upload, rates)
+    }
 
-    /** The high end of one request for [window] (§6.10: what is checked before it is sent). */
+    /** About what [request] costs on the paid tier in US dollars (D-202), or null at a rate that was not measured. */
+    fun usd(request: WatchLedgerRequest): Double? = when (request.fps) {
+        tools.slowFps -> CostEstimate.usd(request.durationMs, rates.watchSlowUsdPer10Min)
+        tools.fps -> CostEstimate.usd(request.durationMs, rates.watchUsdPer10Min)
+        else -> null
+    }
+
+    /** The high end of one request for [window] (§6.10: what is checked before it is sent), on the same rates as [estimate]. */
     fun requestHigh(request: WatchLedgerRequest, window: BeatWindow): Long =
-        CostEstimate.watch(listOf(window), request.fps, models.frameTokens, 0, rates).highTokens
+        measured(request.fps)?.let { CostEstimate.watchMeasured(window.endMs - window.startMs, 1, it, 0, rates).highTokens }
+            ?: CostEstimate.watch(listOf(window), request.fps, models.frameTokens, 0, rates).highTokens
+
+    /** The measured tokens per 10 min at [fps] (D-202), or null at a rate the bench did not run. */
+    private fun measured(fps: Double): Int? = when (fps) {
+        tools.slowFps -> rates.watchSlowTokensPer10Min
+        tools.fps -> rates.watchTokensPer10Min
+        else -> null
+    }
 
     /** Starts the job; [budget] = the cap per run from Settings → AI (null = none), kept with the job. */
     suspend fun enqueue(runner: AiJobRunner, dir: String, request: WatchLedgerRequest, budget: Long? = null): String {

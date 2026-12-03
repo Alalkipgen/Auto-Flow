@@ -59,14 +59,13 @@ enum class SettingsPage(val title: UiText) {
     FONTS(UiText.V3_LIBRARY_FONTS),
     TOOLS(UiText.TOOLS),
     BACKUP(UiText.BACKUP),
-    FLAGS(UiText.PREVIEW_FEATURES),
     DIAGNOSTICS(UiText.V3_DIAGNOSTICS),
 }
 
 /**
  * Settings (DESIGN.md §3, PLAN 1C, P9-17a): a main page of four groups whose rows open one page each — language, AI
- * keys, model config, export defaults, fonts, tools, backup ([backup], Android, D-27), preview features and
- * diagnostics — and an About footer ([info]). The Panel bar's back button calls [onBack] on the main page (none when
+ * keys, model config, export defaults, fonts, tools, backup ([backup], Android, D-27) and diagnostics
+ * — and an About footer ([info]). The Panel bar's back button calls [onBack] on the main page (none when
  * null) and returns to the main page, at its scroll position, from a page; so does system Back through [backHandler].
  */
 @Composable
@@ -128,8 +127,6 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
                         SettingsPage.FONTS -> FontsPage(state.settings.fontPaths, model.builtInFontPaths, model, scope)
                         SettingsPage.TOOLS -> ToolsPage(state, model, scope)
                         SettingsPage.BACKUP -> backup?.let { BackupPage(it) }
-                        SettingsPage.FLAGS -> Column(Modifier.fillMaxWidth().testTag("settings-labs"),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)) { FlagsContent(state, model) }
                         SettingsPage.DIAGNOSTICS -> DiagnosticsPage(state, model, info, runner)
                     }
                 }
@@ -208,11 +205,6 @@ private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo
                     subtitle = if (projects == 1) tr(UiText.ONE_PROJECT) else tr(UiText.MANY_PROJECTS, "projects" to projects))
             }
         }
-        val flags = state.features.asMap()
-        if (flags.isNotEmpty()) add {
-            GlassSettingsRow(tr(UiText.PREVIEW_FEATURES), { open(SettingsPage.FLAGS) }, { GlassRowTile(AfIcons.Regular.Flask, null) },
-                Modifier.testTag("settings-row-labs"), subtitle = flagsOn(flags))
-        }
         add {
             GlassSettingsRow(tr(UiText.V3_DIAGNOSTICS), { open(SettingsPage.DIAGNOSTICS) }, { GlassRowTile(AfIcons.Regular.Shield, null) },
                 Modifier.testTag("settings-row-diagnostics"), subtitle = "${tr(UiText.SELF_TEST)} · ${tr(UiText.LAST_RUN_TIMINGS)}")
@@ -259,9 +251,6 @@ internal fun todayCalls(state: SettingsUiState, retries: Boolean): String {
     return first + tr(UiText.TODAY_CALLS_RETRIES) +
         state.usageToday.entries.joinToString(prefix = if (total > 0) ": " else "") { "${it.key} ×${it.value}" }
 }
-
-@Composable
-internal fun flagsOn(flags: Map<String, Boolean>): String = tr(UiText.FLAGS_ON, "on" to flags.values.count { it }, "total" to flags.size)
 
 internal fun String.fileName(): String = trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
 

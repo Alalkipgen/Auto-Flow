@@ -222,10 +222,10 @@ try {
     foreach ($j in $jars) {
         $names = Get-ZipEntries $j.FullName
         if ($names -contains 'io/github/alalkipgen/autoflow/desktop/MainKt.class') { $mainJar = $j.Name }
-        $resources += @($names | Where-Object { $_ -eq 'config/models.json' -or $_ -eq 'config/features.json' -or $_ -like 'config/fonts/*.ttf' })
+        $resources += @($names | Where-Object { $_ -eq 'config/models.json' -or $_ -like 'config/fonts/*.ttf' })
     }
     if (-not $mainJar) { throw 'no installed jar contains the desktop MainKt class' }
-    foreach ($r in 'config/models.json', 'config/features.json') { if ($resources -notcontains $r) { throw "bundled resource missing: $r" } }
+    foreach ($r in @('config/models.json')) { if ($resources -notcontains $r) { throw "bundled resource missing: $r" } }
     $fonts = @($resources | Where-Object { $_ -like 'config/fonts/*.ttf' })
     if ($fonts.Count -eq 0) { throw 'no built-in Burmese font (config/fonts/*.ttf, D-49) is installed' }
     $report.steps.files = [ordered]@{

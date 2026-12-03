@@ -67,9 +67,9 @@ class WatchBeatsModelTest {
 
     private val runner = Runner()
     private val proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }
-    private fun model(gemini: Boolean = true, budget: () -> RunBudget = { RunBudget() }) = WatchBeatsModel(session,
+    private fun model(gemini: Boolean = true, speech: SpeechShareCheck? = null, budget: () -> RunBudget = { RunBudget() }) = WatchBeatsModel(session,
         WatchLedgerJob(session, fs, FakeWatchProvider().takeIf { gemini }, FakeFiles(now = { System.currentTimeMillis() }), proxy = proxy),
-        runner, scope, { changes++ }, budget)
+        runner, scope, { changes++ }, budget, speech = speech)
 
     private fun beat(n: Int, start: Long, end: Long, visual: String = "မြင်ကွင်း $n", type: BeatType = BeatType.VISUAL) =
         Beat(BeatRules.id(n), start, end, type, visual)
@@ -242,4 +242,77 @@ class WatchBeatsModelTest {
     }
 
     @AfterTest fun tearDown() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+
+    /** F5 U-3 (D-202): 0.5 fps first with the measured cost for this film, 1 fps beside it; choosing moves the range and the budget line. */
+    @Test fun theCostCardOffersHalfAFrameASecondFirstAndOneBesideIt() {
+        open()
+        var budget = RunBudget()
+        val m = model { budget }
+        m.ask()
+        val s = m.state.value
+        assertEquals(listOf(true to 0.5, false to 1.0), s.options.map { it.slow to it.request.fps })
+        assertEquals(0.5, s.confirm!!.fps, "0.5 fps is the default")
+        // 150 s of film: 48 247 × 150 / 600 = 12 061.75 tokens, × 0.8 … 1.3; one request per part
+        assertEquals(io.github.alalkipgen.autoflow.ai.usage.CostEstimate(9_649, 15_680, 3, s.estimate!!.uploadBytes, 60), s.estimate)
+        assertEquals(0.0068, s.options[0].usd!!, 1e-9)
+        assertEquals(0.007975, s.options[1].usd!!, 1e-9)
+        assertTrue(s.options[1].estimate.highTokens > s.estimate.highTokens)
+        budget = RunBudget(confirmTokens = s.estimate.highTokens + 1)
+        m.ask()
+        assertEquals(BudgetVerdict.SEND, m.state.value.verdict)
+        m.choose(slow = false)
+        assertEquals(1.0, m.state.value.confirm!!.fps)
+        assertEquals(m.state.value.options[1].estimate, m.state.value.estimate)
+        assertEquals(BudgetVerdict.CONFIRM, m.state.value.verdict, "1 fps passes the confirm line")
+        m.choose(slow = true)
+        assertEquals(BudgetVerdict.SEND, m.state.value.verdict)
+        m.choose(slow = false)
+        assertTrue(runner.jobs.value.isEmpty(), "choosing sends nothing")
+        m.start()
+        val queued = runner.jobs.value.single()
+        val sent = CoreJson.decodeFromString(WatchLedgerRequest.serializer(),
+            fs.read(joinPath(VideoTranscriber.jobDir(dir, queued.id), VideoTranscriber.REQUEST)).decodeToString())
+        assertEquals(1.0 to false, sent.fps to sent.slow, "the job watches at the chosen speed")
+    }
+
+    /** F5 U-3 (D-220): little speech heard on the device suggests Watch once per film; it never asks or starts by itself. */
+    @Test fun littleSpeechSuggestsWatchButNeverStartsIt() {
+        open()
+        val fake = SpeechShareFake(share = 0.1)
+        val m = model(speech = fake.check)
+        assertNull(m.suggestion(session.open, m.speechShares.value))
+        m.checkSpeech(session.open)
+        assertEquals(0.1, m.suggestion(session.open, m.speechShares.value)!!, 1e-9)
+        assertEquals(6 - 3, 6 - fake.read.size, "a 150 s film is heard whole, in three spans")
+        assertNull(m.checkSpeech(session.open), "once per film")
+        assertTrue(runner.jobs.value.isEmpty() && m.state.value.confirm == null, "nothing is asked or sent")
+
+        val talky = SpeechShareFake(share = 0.6)
+        val m2 = model(speech = talky.check)
+        m2.checkSpeech(session.open)
+        assertEquals(0.6, m2.speechShares.value.values.single()!!, 1e-9)
+        assertNull(m2.suggestion(session.open, m2.speechShares.value), "enough speech: no suggestion")
+
+        val none = SpeechShareFake(vadReady = false)
+        val m3 = model(speech = none.check)
+        m3.checkSpeech(session.open)
+        assertNull(m3.suggestion(session.open, m3.speechShares.value), "no VAD model: no suggestion")
+        assertEquals(0, none.downloads)
+
+        // Not offered when Watch cannot run, nor on a project already in Watch Mode.
+        assertNull(model(gemini = false, speech = SpeechShareFake().check).checkSpeech(session.open))
+        check(session.update(dir, session.open!!.project.id) { it.copy(recap = it.recap!!.copy(watch = RecapWatch())) } is CoreResult.Ok)
+        val m4 = model(speech = SpeechShareFake(share = 0.0).check)
+        assertNull(m4.checkSpeech(session.open))
+        assertNull(m4.suggestion(session.open, mapOf(BeatLedgers.movieKey(movie) to 0.0)))
+    }
+
+    @Test fun aFilmWithNoSoundIsSuggestedWithNoVad() {
+        open(RecapV2(rightsConfirmed = true, movie = movie.copy(hasAudio = false)))
+        val fake = SpeechShareFake(vadReady = false)
+        val m = model(speech = fake.check)
+        m.checkSpeech(session.open)
+        assertEquals(0.0, m.suggestion(session.open, m.speechShares.value))
+        assertTrue(fake.read.isEmpty())
+    }
 }

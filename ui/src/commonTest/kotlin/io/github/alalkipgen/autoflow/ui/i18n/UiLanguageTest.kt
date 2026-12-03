@@ -14,7 +14,8 @@ class UiLanguageTest {
         assertEquals("en", store.state.value.uiLanguage)
         assertEquals(UiLanguage.ENGLISH, UiLanguage.fromCode(store.state.value.uiLanguage))
         assertFalse(store.state.value.useFakeProviders)
-        assertEquals(mapOf("studioV2" to true), store.state.value.featureOverrides)
+        // F5 U-3 (D-220): `featureOverrides` was deleted with the last flag; a file that still has it loads.
+        assertNull(store.problem)
         assertEquals(UiLanguage.ENGLISH, UiLanguage.fromCode("future-language"))
     }
 

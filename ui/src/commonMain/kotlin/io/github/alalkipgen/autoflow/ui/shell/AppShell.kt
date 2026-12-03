@@ -154,10 +154,6 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
     val settings by settingsStore.state.collectAsState()
-    val bundledFeatures = remember(koin) { koin.get<io.github.alalkipgen.autoflow.ui.settings.BundledConfig>().featuresJson() }
-    val features = remember(settings.featureOverrides, bundledFeatures) {
-        io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(bundledFeatures, settings.featureOverrides)
-    }
     val fontPaths = settings.fontPaths
     val fs = koinInject<io.github.alalkipgen.autoflow.core.io.FileSystem>()
     val builtInFonts = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts>() }
@@ -171,8 +167,6 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks provides readBacks,
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubSpeakers provides dubSpeakers,
             io.github.alalkipgen.autoflow.ui.recap.LocalWatchBeats provides watchBeats,
-            io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode provides features.labs.watchMode,
-            io.github.alalkipgen.autoflow.ui.recap.LocalHighlights provides (features.labs.highlights && features.labs.watchMode),
             io.github.alalkipgen.autoflow.ui.subtitles.LocalSubtitleOcr provides subtitleOcr,
             io.github.alalkipgen.autoflow.ui.dubbing.LocalDubAudit provides dubAudit,
             io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon,
@@ -330,7 +324,7 @@ private fun StudioV2App(
                     onQuickRecapStart = { targetMs, style ->
                         if (dashboard.createQuickRecap(targetMs, style)) openProjectScreen("Recap")
                     },
-                    // P13-7: offered only with labs.watchMode on (HomeScreen reads LocalWatchMode) and a Beats model.
+                    // P13-7 (F5 U-3: no flag): offered whenever there is a Beats model; opt-in on the Style step.
                     onQuickRecapWatchStart = io.github.alalkipgen.autoflow.ui.recap.LocalWatchBeats.current?.let { { targetMs: Long, style: io.github.alalkipgen.autoflow.core.recap.RecapStyle ->
                         if (dashboard.createQuickRecap(targetMs, style, watch = true)) openProjectScreen("Recap")
                     } },

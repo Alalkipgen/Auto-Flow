@@ -49,4 +49,15 @@ class JvmOnDeviceEnginesTest {
         assertNotSame(speech, assertNotNull(engines.speech(store, next)))
         assertNotSame(read, assertNotNull(engines.ocr(store, next)))
     }
+
+    /** F5 U-3: the VAD alone, as soon as its model is ready — the speech models are not needed (nothing is loaded until it hears). */
+    @Test
+    fun theVadAloneOnceItsModelIsReady() {
+        val engines = JvmOnDeviceEngines()
+        assertNull(engines.vad(store, catalog))
+        runBlocking { store.fetch(vad) }
+        assertNull(engines.speech(store, catalog), "SenseVoice is not here")
+        assertNotNull(engines.vad(store, catalog)).close()
+        assertNull(engines.vad(store, OnDeviceCatalog("sherpa-onnx 2.0.1", listOf(asr, ocr))), "no VAD in the model list")
+    }
 }

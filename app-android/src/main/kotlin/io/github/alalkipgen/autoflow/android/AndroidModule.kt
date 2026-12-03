@@ -87,9 +87,6 @@ fun androidModule(app: Application) = module {
     single<BundledConfig> {
         object : BundledConfig {
             override fun modelsJson(): String = app.assets.open("models.json").use { it.readBytes().decodeToString() }
-            override fun featuresJson(): String? = runCatching {
-                app.assets.open("features.json").use { it.readBytes().decodeToString() }
-            }.getOrNull()
             override fun toolsJson(): String? = runCatching {
                 app.assets.open("tools.json").use { it.readBytes().decodeToString() }
             }.getOrNull()

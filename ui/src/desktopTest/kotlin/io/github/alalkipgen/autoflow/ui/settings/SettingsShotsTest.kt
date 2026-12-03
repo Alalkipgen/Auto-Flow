@@ -225,7 +225,6 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
         shot("6b-tools-desktop", { Demo(desktop = true) }) { click("settings-row-tools") }
     }
     @Test fun backup() = shot("7-backup") { click("settings-row-backup") }
-    @Test fun previewFeatures() = shot("8-preview-features") { click("settings-row-labs") }
     @Test fun diagnostics() = shot("9-diagnostics") { click("settings-row-diagnostics") }
 
     /** README §3: Gemini key MISSING · UNREADABLE (Chatbox follows the same rules) · Fonts empty · Backup 42 % · after a backup. */

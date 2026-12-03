@@ -118,21 +118,21 @@ class HomeFlowTest {
         assertEquals(180_000L, recap.targetMs); assertEquals(RecapStyle.COMMENTARY, quick.style)
         assertFalse(recap.storyApproved)
     }
-    /** P13-7 (D-179): Watch the video on the Style step only with labs.watchMode on; picked, the project starts behind the gates. */
-    @Test fun watchTheVideoIsAQuickRecapOptionOnlyWithTheFlag() = runDesktopComposeUiTest(width = 412, height = 760) {
+    /** P13-7 (D-179): Watch the video on the Style step, off until picked (no flag since F5 U-3, D-220); picked, the project starts behind the gates. */
+    @Test fun watchTheVideoIsAQuickRecapOptionOffUntilPicked() = runDesktopComposeUiTest(width = 412, height = 760) {
         val fs = InMemoryFileSystem(); val current = CurrentProject(); val store = ProjectStore(fs)
         val model = DashboardModel(fs, store, ProjectIndex(fs, "/app/index.json"), SettingsStore(fs, "/app/settings.json"),
             FakePicker(), current, projectsHome = "/projects")
-        var flag by mutableStateOf(false)
         var plain = 0
-        setContent { CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode provides flag) {
+        var watchModel by mutableStateOf(false)
+        setContent {
             HomeScreen(jobs = emptyList(), onQuickRecapStart = { _, _ -> plain++ },
-                onQuickRecapWatchStart = { target, style -> assertTrue(model.createQuickRecap(target, style, watch = true)) })
-        } }
+                onQuickRecapWatchStart = if (!watchModel) null else { target, style -> assertTrue(model.createQuickRecap(target, style, watch = true)) })
+        }
         onNodeWithTag("home-quick-start").assertIsDisplayed().performMouseInput { click() }
         onNodeWithTag("quick-next-style").performScrollTo().assertIsDisplayed().performMouseInput { click() }
-        onNodeWithTag("quick-watch").assertDoesNotExist()
-        flag = true
+        onNodeWithTag("quick-watch").assertDoesNotExist() // no Beats model in this build
+        watchModel = true
         waitForIdle()
         onNodeWithTag("quick-watch").performScrollTo().assertIsDisplayed().assertIsOff().performMouseInput { click() }
         onNodeWithTag("quick-watch").assertIsOn()

@@ -63,10 +63,8 @@ val writeBuildIdentity = tasks.register("writeBuildIdentity") {
 }
 
 // Ship config/models.json (D-10) on the classpath as /config/models.json; Settings can point at an override file.
-// config/features.json (D-41) ships the same way, as /config/features.json.
 tasks.named<ProcessResources>("processResources") {
     from(rootProject.layout.projectDirectory.file("config/models.json")) { into("config") }
-    from(rootProject.layout.projectDirectory.file("config/features.json")) { into("config") }
     // config/tools.json (D-84): Phase 7 tool tunables, as /config/tools.json.
     from(rootProject.layout.projectDirectory.file("config/tools.json")) { into("config") }
     // config/speech.json (P11-5): numbers-as-words units and currency, as /config/speech.json.

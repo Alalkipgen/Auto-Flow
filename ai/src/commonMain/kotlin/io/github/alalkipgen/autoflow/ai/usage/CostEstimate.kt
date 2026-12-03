@@ -25,6 +25,14 @@ data class CostRates(
     /** Read burned-in subtitles: tokens per second of video and the share of its sheets sent after the C-1 dedupe (measured, D-195). */
     val ocrTokensPerSecond: Int = 107,
     val ocrSheetsSent: Double = 0.37,
+    /**
+     * Watch (F5 U-3, D-202): tokens and paid-tier US dollars per 10 min of video at 0.5 fps (`watch.slowFps`, the
+     * default) and at 1 fps (`watch.fps`), measured by the C-7 live run 46986184713 (repairs included).
+     */
+    val watchSlowTokensPer10Min: Int = 48_247,
+    val watchTokensPer10Min: Int = 66_904,
+    val watchSlowUsdPer10Min: Double = 0.0272,
+    val watchUsdPer10Min: Double = 0.0319,
     val low: Double = 0.8,
     val high: Double = 1.3,
 )
@@ -83,6 +91,22 @@ data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests:
         }
 
         const val WATCH_RULES_TOKENS = 500
+
+        /**
+         * Watch from a measured run (F5 U-3, D-202): [tokensPer10Min] scaled to [durationMs], × `low` … `high`, one
+         * request per window of [windows]; [uploadBytes] = the proxy's size.
+         */
+        fun watchMeasured(durationMs: Long, windows: Int, tokensPer10Min: Int, uploadBytes: Long, rates: CostRates = CostRates()): CostEstimate {
+            if (durationMs <= 0 || windows <= 0) return CostEstimate(0, 0, 0, uploadBytes.coerceAtLeast(0), 0)
+            val tokens = tokensPer10Min.coerceAtLeast(0) * durationMs / TEN_MINUTES_MS.toDouble()
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), windows,
+                uploadBytes.coerceAtLeast(0), windows.toLong() * rates.secondsPerRequest)
+        }
+
+        /** About what [durationMs] costs at [usdPer10Min] (paid tier, D-202), in US dollars; never a price. */
+        fun usd(durationMs: Long, usdPer10Min: Double): Double = usdPer10Min.coerceAtLeast(0.0) * durationMs.coerceAtLeast(0) / TEN_MINUTES_MS
+
+        private const val TEN_MINUTES_MS = 600_000L
 
         /**
          * Transcribe (C-8, the source card): [audioMs] of sound in [requests] requests — the audio tokens, the expected

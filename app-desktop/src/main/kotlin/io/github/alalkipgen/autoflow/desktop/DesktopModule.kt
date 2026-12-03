@@ -55,7 +55,6 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
     single<BundledConfig> {
         object : BundledConfig {
             override fun modelsJson(): String = readResource("/config/models.json")
-            override fun featuresJson(): String? = readResourceOrNull("/config/features.json")
             override fun toolsJson(): String? = readResourceOrNull("/config/tools.json")
             override fun configJson(name: String): String? = readResourceOrNull("/config/$name")
             override fun configBytes(name: String): ByteArray? =

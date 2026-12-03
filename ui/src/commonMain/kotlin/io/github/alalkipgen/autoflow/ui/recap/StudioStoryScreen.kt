@@ -130,9 +130,9 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                     gate.blockers.firstOrNull()?.takeUnless { rows.isEmpty() && it == Blocker.NO_SCRIPT }?.let {
                         GlassFact(AfIcons.Fill.Info, My.breakSyllables(it.text(LocalUiLanguage.current)), colour = AutoFlowColors.Muted, caption = true)
                     }
-                    // P13-3b: Watch Mode's Beats card (labs.watchMode) before the script, which waits for the approved beats.
+                    // P13-3b: Watch Mode's Beats card (opt-in, F5 U-3) before the script, which waits for the approved beats.
                     if (detail == null) WatchBeatsCard(open, idle)
-                    // N-12b (labs.highlights): Shorts ideas under the approved beats.
+                    // N-12b: Shorts ideas under the approved beats.
                     if (detail == null) ShortsIdeasCard(open)
                     if (wide || (detail == null && rows.isEmpty())) ScriptCard(model, state, recap, studioOptions = true, pinnedRun = true)
                     if (detail == null) {
