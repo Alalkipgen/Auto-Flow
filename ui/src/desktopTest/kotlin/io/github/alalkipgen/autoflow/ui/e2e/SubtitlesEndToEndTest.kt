@@ -180,6 +180,8 @@ class SubtitlesEndToEndTest {
             val hidden = RealMedia.lowerDiff(RealMedia.grey(src, 7_200), RealMedia.grey(out, 7_200))
             assertTrue(shown > 1.0 && shown > hidden * 4, "difference under the line: shown $shown, hidden $hidden")
             assertEquals(emptyList(), File(dir, "exports").list()!!.filter { it.endsWith(".part") || ".part." in it })
+            // S-3: the reference render and its AudioCheck report — the film's own sound kept under every line.
+            ReferenceRender.check("subtitles", out, null, final.cues.map { ReferenceRender.Span("line ${it.id}", it.startMs, it.endMs) })
             println("SubtitlesEndToEndTest: ${out.name} ${out.length()} bytes, streams $streams, render ${done.wallMs} ms, diff $shown / $hidden")
         } finally {
             scope.cancel()

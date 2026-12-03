@@ -51,6 +51,10 @@ jobs:
             build/qa
           if-no-files-found: warn
           retention-days: 30
+      - uses: actions/upload-artifact@v7
+        # S-3: a reference render per flow with its AudioCheck report (no clipping, loudness target, coverage).
+        if: always()
+        with: { name: reference-renders-linux, path: ui/build/reference-renders, if-no-files-found: warn, retention-days: 30 }
 
   on-device:
     # D-206 (Phase 15 F3b): the on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
@@ -167,6 +171,10 @@ jobs:
           path: ui/build/reports/s10
           if-no-files-found: warn
           retention-days: 14
+      - uses: actions/upload-artifact@v7
+        # S-3: the same reference renders and AudioCheck reports, made by the Windows ffmpeg.
+        if: always()
+        with: { name: reference-renders-windows, path: ui/build/reference-renders, if-no-files-found: warn, retention-days: 30 }
       - name: Windows executed / failed / skipped counts
         if: always()
         run: python tools/ci-test-summary.py

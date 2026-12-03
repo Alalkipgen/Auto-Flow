@@ -1023,3 +1023,16 @@ D-223) already follow it (their buttons only where the run can go end to end), a
 and says why) are not placeholders and stay. Rejected: keeping Planned tiles as a roadmap on Home (the user cannot use
 them, and they cost the phone a row); hiding the tiles through flags again (the flags are gone; availability is decided
 where the tool's callback is made).
+
+D-225 Reference renders and their AudioCheck report (2026-12-03, Phase 15 F6 S-3): every end-to-end test's finished file
+is the flow's **reference render** and is judged by the app's own AudioCheck as a MIX (`ReferenceRender.check`, desktop
+tests): CLIPPING and PEAK (−1 dBTP) always; QUIETER / LOUDER (± `exportLu` 1 LU) **only when the render has a loudness
+target** (today the Recap export's `loudnorm`); every stretch that must be heard (take, line, dub line, part, placed
+sound, sung shot) above −45 dBFS mean. A finding or a silent stretch fails the test. The render, `<flow>.json` and
+`<flow>.md` are written to `ui/build/reference-renders/` and uploaded by CI from Linux `check` and `windows`
+([`docs/perf/reference-renders.md`](perf/reference-renders.md)). Rejected: judging every render against −14 LUFS as the
+export pill does when no target is set (the tests' inputs are synthetic tones, and Subtitles / Dubbing / Voice & Audio /
+Music Video keep the loudness they were made with by design — a target there would be a product change, not a check);
+committing the renders to the repository (they are rebuilt on every CI run; the table in the perf note records one run).
+No new dependency.
+
