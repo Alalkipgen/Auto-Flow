@@ -91,7 +91,7 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
     single<AppExit> { AppExit { /* desktop exits via Window.onCloseRequest */ } }
 }
 
-private fun readResource(path: String): String =
+internal fun readResource(path: String): String =
     DesktopModule::class.java.getResourceAsStream(path)?.use { it.readBytes().decodeToString() }
         ?: error("missing resource $path")
 

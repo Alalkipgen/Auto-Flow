@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Home no longer crashes on a computer**: on Windows and Linux, going back to Home (for example from Dubbing while Gemini speaks) could close the app with "Can't represent a width of 0 and height of 2147483647" once a project in Continue editing had a picture. The cards' picture now takes its size from the card only.
+- **Crash log**: on Windows and Linux an error the app did not catch is saved to `~/.autoflow/logs/crash-<time>.txt` (the newest 10 are kept) before the error box, so a crash can be read later.
+
 ## v1.0.0
 
 - **v1.0.0 packages** version 1.0.0 on Android, Windows and Linux; a Linux `.deb` beside the Windows installer (CI installs, launches and removes it); the v1.0 QA checklist (`docs/V1-QA.md`) beside every package; the third-party list (`docs/THIRD-PARTY.md`, in both apps as `licenses/THIRD-PARTY.md`); the release notes in `.github/release-notes.md`. The APK is now the release build — not debuggable, the same stable key, `autoflow-1.0.0-<sha>.apk`. Dubbing stays at 10 min (the token-cost gate did not pass) and Pyidaungsu is confirmed open source. Home's Quick tools card shows only Quick Subtitles and Quick Dub.

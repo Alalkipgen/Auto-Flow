@@ -49,7 +49,13 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -158,14 +164,31 @@ private fun GlassArt(image: ImageBitmap, modifier: Modifier) {
         Layout({
             Image(small, null, Modifier.blur(26.dp), contentScale = ContentScale.Crop,
                 colorFilter = Saturate, filterQuality = FilterQuality.Medium)
-        }, Modifier.matchParentSize()) { measurables, c ->
-            val w = c.maxWidth; val h = c.maxHeight
-            val aw = (w * 1.2f * 1.1f).roundToInt(); val ah = (h * 1.8f * 1.1f).roundToInt()
-            val placeable = measurables.first().measure(Constraints.fixed(aw, ah))
-            layout(w, h) { placeable.place((w - aw) / 2, (h - ah) / 2) }
-        }
+        }, Modifier.matchParentSize(), GlassArtPolicy)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(GlassColors.ThumbOverlayStart, GlassColors.ThumbOverlayEnd))))
     }
+}
+
+/**
+ * Places the frame at 120 % × 180 % of the card, scaled 1.1 and centred. The art takes no room of its own: its
+ * intrinsic sizes are 0, and it draws nothing without a bounded size. A row of equal-height cards (Home's Continue
+ * row on the computer) asks for intrinsic sizes, and measuring the frame then would ask for an infinite height.
+ */
+private object GlassArtPolicy : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val w = constraints.maxWidth; val h = constraints.maxHeight
+        if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight || w == 0 || h == 0) {
+            return layout(constraints.minWidth, constraints.minHeight) {}
+        }
+        val aw = (w * 1.2f * 1.1f).roundToInt(); val ah = (h * 1.8f * 1.1f).roundToInt()
+        val placeable = measurables.first().measure(Constraints.fixed(aw, ah))
+        return layout(w, h) { placeable.place((w - aw) / 2, (h - ah) / 2) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = 0
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = 0
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = 0
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = 0
 }
 
 /** True when a [GlassCard] given [thumbnail] draws it as its art (Android 12+ and desktop; else the colour tint). */
