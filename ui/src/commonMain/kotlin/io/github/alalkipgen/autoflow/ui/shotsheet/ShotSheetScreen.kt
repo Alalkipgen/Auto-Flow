@@ -77,15 +77,15 @@ internal fun forSheet(text: String, language: UiLanguage = UiLanguage.ENGLISH): 
     .replace(" (Shots screen)", UiText.SHEET_STEP_PROMPT_HINT.text(language))
 
 /**
- * Music Video shot sheet (5B-12, D-40, DESIGN.md §7 "Music Video"): one sheet per shot instead of the Storyboard /
+ * Music Video shot sheet (DESIGN.md "Music Video"): one sheet per shot instead of the Storyboard /
  * Shots / References / Flow Handoff tabs in Studio v2 — storyboard text (edit / approve / new take), prompt
  * (compile / approve), Ref A / B (copy image prompt, import, pick, approve), Flow handoff (open Flow, copy prompt,
  * pass, import video, credits) and the video versions with accept. Every action is the existing model action of
  * the classic screens (same gates, same saves into the open project); nothing here keeps its own copy of the shot.
- * ≥ 840 dp window: shots list · sheet · media pane (Group 3 E: the sheet in the middle); narrower: the shot list, then one
+ * ≥ 840 dp window: shots list · sheet · media pane (the sheet in the middle); narrower: the shot list, then one
  * shot's sheet (Back → list).
  * UI v3 (PR-7): filters and navigator are presentation only; Copy prompt / Open Flow sit once in the sticky bar.
- * Group 3 D outer: the glass back button, navigator (5-dot step strip, 🆕-15), step-card headers and glass sticky bar.
+ * D outer: the glass back button, navigator (5-dot step strip), step-card headers and glass sticky bar.
  */
 @Composable
 fun ShotSheetScreen(
@@ -115,7 +115,7 @@ fun ShotSheetScreen(
     var detailOpen by remember(identity) { mutableStateOf(false) }
     var filter by remember(identity) { mutableStateOf(ShotFilter.ALL) }
 
-    // Group 3 C: no project / no storyboard = the dashed glass notes (samples 02 / 06), no background of their own.
+    // No project / no storyboard = the dashed glass notes, no background of their own.
     if (shotsState.projectName == null) { Box(Modifier.padding(screenPadding)) { NoProjectNote() }; return }
     val rows = shotsState.rows
     if (rows.isEmpty()) {
@@ -130,13 +130,13 @@ fun ShotSheetScreen(
     val detail = shotsState.detail?.takeIf { it.number == selected }
     val refRow = refState.rows.firstOrNull { it.number == selected }
     val flowRow = flow.rows.firstOrNull { it.number == selected }
-    // Narrow: shot list → shot detail; Back closes the detail first (specs/ui-v3.md §1). Transient, per project.
+    // Narrow: shot list → shot detail; Back closes the detail first. Transient, per project.
     val sheetOpen = wide || detailOpen
     handleBack(!wide && detailOpen) { detailOpen = false }
     val counts = ShotFilter.entries.associateWith { f -> rows.count(f::matches) }
     val openShot: (Int) -> Unit = { n -> shots.select(n); if (!wide) detailOpen = true }
 
-    // Group 3 C (sample 06): the sheet's glass storyboard / credits / batch boxes — the same model calls as the
+    // The sheet's glass storyboard / credits / batch boxes — the same model calls as the
     // classic Header / CreditCounter / BatchPanel, which the classic screens keep.
     val allShots: @Composable ColumnScope.() -> Unit = {
         StoryboardBox(sb, storyboard, busy)
@@ -178,10 +178,10 @@ fun ShotSheetScreen(
         }
     }
 
-    // Group 3 E (sample 10): the desktop media pane — the glass card with the reference image and the video at the pane's width.
+    // The desktop media pane — the glass card with the reference image and the video at the pane's width.
     val preview: @Composable () -> Unit = { SheetMediaPane(row.number, flowRow, handoff) }
 
-    // 🆕-15: step n done = the flag its card already reads (storyboard approved · prompt approved · ref approved · a video
+    // Step n done = the flag its card already reads (storyboard approved · prompt approved · ref approved · a video
     // imported · a video accepted); the navigator dots and the card badges show the same five.
     val steps = listOf(
         card?.approved == true,
@@ -196,14 +196,14 @@ fun ShotSheetScreen(
         // The scroll on the outer box and the padding inside it, so the glass buttons' 48 dp targets overflow into the padding.
         GlassScrollColumn(Modifier.fillMaxSize().testTag("shot-sheet"), PaddingValues(if (wide) 8.dp else screenPadding),
             Arrangement.spacedBy(12.dp), state = scroll) {
-            // Group 3 D outer (sample 07): Back = a small glass button with arrow-left; the navigator hero card.
+            // D outer: Back = a small glass button with arrow-left; the navigator hero card.
             if (!wide) GlassButton(My.breakSyllables(tr(UiText.V3_MV_SHOT_LIST)), { detailOpen = false }, Modifier.testTag("shot-sheet-back"),
                 icon = AfIcons.Regular.Back, small = true)
             SheetNavigator(row, "${index + 1} / ${rows.size}", card?.lyric, steps, rows.getOrNull(index - 1), rows.getOrNull(index + 1)) {
                 shots.select(it)
             }
 
-            // Group 3 D inner 1–2 (PR 6): the Storyboard and Prompt bodies in the glass look; messages = amber warning callouts.
+            // D inner 1–2 (PR 6): the Storyboard and Prompt bodies in the glass look; messages = amber warning callouts.
             val (outline, outlineWidth) = card.stepOutline()
             StepCard(SheetStep.STORYBOARD, steps[0], outline, outlineWidth) {
                 job.lastFor(storyboard.openProject)?.takeIf { it != StoryboardResult.Done }
@@ -234,7 +234,7 @@ fun ShotSheetScreen(
                 }, fast = flow.creditHintFast, quality = flow.creditHintQuality, noPromptText = tr(UiText.SHEET_COMPILE_FIRST))
             }
 
-            // Group 3 D inner 5 (PR 8): the versions in the glass look; the classic Shots screen keeps VersionBrowser.
+            // D inner 5 (PR 8): the versions in the glass look; the classic Shots screen keeps VersionBrowser.
             StepCard(SheetStep.VIDEOS, steps[4]) { SheetVideos(detail, shots) }
         }
     }

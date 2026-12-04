@@ -17,13 +17,13 @@ data class StoryboardVersion(
     val analysis: ArtifactId? = null,
     val shots: List<StoryboardShot>,
     /**
-     * P10-5 (D-116): the lyrics this version was made for, one hash per sung line (`LyricsChange.hashes`), so a later
+     * The lyrics this version was made for, one hash per sung line (`LyricsChange.hashes`), so a later
      * lyric change can say which lines and shots it touches. Null for versions made before (never written while null).
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricLines: List<String>? = null,
-    /** P10-6 (D-117): the cuts follow synced lyric lines (`SyncedSplitter`); false = estimated (labelled). Never written while false. */
+    /** The cuts follow synced lyric lines (`SyncedSplitter`); false = estimated (labelled). Never written while false. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val syncedTiming: Boolean = false,

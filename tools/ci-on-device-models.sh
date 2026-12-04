@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# D-206 (Phase 15 F3b): fetch the on-device models pinned in config/models.json (from this repo's models-1 mirror; the
-# speech pair, F4b the OCR model, F3d the separation model) and the upstream SenseVoice test clips into $1, checking
+# Fetch the on-device models pinned in config/models.json (from this repo's models-1 mirror; the
+# speech pair, the OCR model, the separation models) and the upstream SenseVoice test clips into $1, checking
 # every model file's size and SHA-256. Linux and Windows (Git Bash).
 set -euo pipefail
 dir="${1:?usage: ci-on-device-models.sh <dir>}"

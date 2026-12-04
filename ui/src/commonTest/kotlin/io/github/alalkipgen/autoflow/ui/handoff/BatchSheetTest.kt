@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Batch handoff sheet (specs/flow-handoff.md): pending shots, ticks, one offline HTML file in `packages/`. */
+/** Batch handoff sheet: pending shots, ticks, one offline HTML file in `packages/`. */
 class BatchSheetTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

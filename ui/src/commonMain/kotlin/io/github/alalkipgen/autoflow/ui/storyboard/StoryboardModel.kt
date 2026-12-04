@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
-/** One storyboard card (DESIGN.md §3). [tag] is the version, plus "edited" for the user's own text. */
+/** One storyboard card (DESIGN.md). [tag] is the version, plus "edited" for the user's own text. */
 data class StoryCard(
     val number: Int,
     val timecode: String,
@@ -30,7 +30,7 @@ data class StoryCard(
     val stale: Boolean,
     /** The shot already has a prompt, reference image or video that a new spec would make stale. */
     val hasDownstream: Boolean,
-    /** P10-8 (D-119): the most similar other shot ([io.github.alalkipgen.autoflow.core.workflow.RepeatCheck]), a warning only. */
+    /** The most similar other shot ([io.github.alalkipgen.autoflow.core.workflow.RepeatCheck]), a warning only. */
     val similarTo: Int? = null,
 )
 
@@ -40,20 +40,20 @@ data class StoryboardUiState(
     val projectName: String? = null,
     val cards: List<StoryCard> = emptyList(),
     val versions: List<StoryVersion> = emptyList(),
-    /** "Snap cuts to beat" (D-32). */
+    /** "Snap cuts to beat". */
     val snapToBeat: Boolean = false,
-    /** P10-2 (D-114): the project's scene language (Burmese / English / Both) and the lyrics' own language (shown first). */
+    /** The project's scene language (Burmese / English / Both) and the lyrics' own language (shown first). */
     val sceneLang: SceneLang = SceneLang.BURMESE,
     val lyricsLang: SceneLang = SceneLang.BURMESE,
     /** Shots per shown language with no scene yet ("✨ Add … scenes"). */
     val missingScenes: Map<SceneLang, Int> = emptyMap(),
-    /** P10-5 (D-116): the lyrics changed since this version was made ("Lyrics changed" banner), or null. */
+    /** The lyrics changed since this version was made ("Lyrics changed" banner), or null. */
     val lyricsStale: LyricsStale? = null,
-    /** P10-6 (D-117): the current version's cuts are estimated, not on synced lyric lines. */
+    /** The current version's cuts are estimated, not on synced lyric lines. */
     val timingEstimated: Boolean = false,
-    /** P10-7 (D-118): the story outline from the analysis, one line per section (empty = none). */
+    /** The story outline from the analysis, one line per section (empty = none). */
     val outline: List<String> = emptyList(),
-    /** P10-4: shots with no English fields yet ("✨ English prompts"). */
+    /** Shots with no English fields yet ("✨ English prompts"). */
     val missingEnglish: Int = 0,
 ) {
     val approvedCount: Int get() = cards.count { it.approved }
@@ -61,7 +61,7 @@ data class StoryboardUiState(
 
 /**
  * What the last "Snap cuts to beat" did: [moved] of the [total] cuts after the first, the song's [bpm] when known —
- * "Cuts snapped to the beat: 7 of 11 moved · about 92 BPM." (Group 3 §8-2: V3_SNAP_DONE + V3_SNAP_BPM, sample 06).
+ * "Cuts snapped to the beat: 7 of 11 moved · about 92 BPM." (V3_SNAP_DONE + V3_SNAP_BPM).
  */
 data class SnapSummary(val moved: Int, val total: Int, val bpm: Int?) {
     fun text(language: UiLanguage): String = UiText.V3_SNAP_DONE.text(language, "moved" to moved, "total" to total) +
@@ -88,7 +88,7 @@ class StoryboardModel(
     val message: StateFlow<String?> = _message.asStateFlow()
     private val _snapped = MutableStateFlow<SnapSummary?>(null)
 
-    /** How many cuts the last "Snap cuts to beat" moved (Group 3 §8-2), until the next action; shown in the UI language. */
+    /** How many cuts the last "Snap cuts to beat" moved, until the next action; shown in the UI language. */
     val snapped: StateFlow<SnapSummary?> = _snapped.asStateFlow()
 
     internal val openProject get() = session.open
@@ -97,12 +97,12 @@ class StoryboardModel(
 
     fun approve(number: Int, approved: Boolean = true) = quick { service.approve(number, approved) }
     fun approveAll() = quick { service.approveAll() }
-    /** P10-4 "✎ Write it myself": empty shots with their lyrics, no AI (a new version when one exists). */
+    /** "✎ Write it myself": empty shots with their lyrics, no AI (a new version when one exists). */
     fun writeItMyself() = quick { service.writeItMyself() }
     fun switchVersion(id: ArtifactId) = quick { service.switchVersion(id) }
 
     /**
-     * "♩ Snap cuts to beat" (Q-12, D-32): on = find the song's beats (cached after the first time) and move every cut
+     * "♩ Snap cuts to beat": on = find the song's beats (cached after the first time) and move every cut
      * to the nearest beat within ±250 ms; off = the storyboard's own cuts again. Approvals and prompts stay.
      */
     fun setSnapToBeat(on: Boolean): Boolean {
@@ -139,10 +139,10 @@ class StoryboardModel(
         if (next == spec) StoryboardResult.Done else service.editSpec(number, next)
     }
 
-    /** P10-2 Shot sheet display toggle MY / EN / Both (no AI, nothing saved): which scenes a Both project shows. */
+    /** Shot sheet display toggle MY / EN / Both (no AI, nothing saved): which scenes a Both project shows. */
     val sceneView = MutableStateFlow(SceneLang.BOTH)
 
-    /** P10-2 "✨ Re-sync": the out-of-date scene of shot [number] written again from the other one (one request). */
+    /** "✨ Re-sync": the out-of-date scene of shot [number] written again from the other one (one request). */
     fun resync(number: Int): Boolean {
         say(null)
         return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
@@ -150,7 +150,7 @@ class StoryboardModel(
     }
 
     /**
-     * P10-5 (D-116) "Captions only" ([rewrite] empty, no AI) / "✨ Rewrite affected shots" ([rewrite] = the shots to
+     * "Captions only" ([rewrite] empty, no AI) / "✨ Rewrite affected shots" ([rewrite] = the shots to
      * write again, one request): a new version for the changed lyrics; the current one stays in the list.
      */
     fun applyLyrics(rewrite: Set<Int> = emptySet()): Boolean {
@@ -161,21 +161,21 @@ class StoryboardModel(
             UiNotice(UiText.LYRICS_REWRITING, "n" to rewrite.size)) { applyLyricsChange(rewrite) }
     }
 
-    /** P10-4 "✨ English prompt" (D-115): shot [number], or every shot without English fields (null); one request. */
+    /** "✨ English prompt": shot [number], or every shot without English fields (null); one request. */
     fun englishPrompt(number: Int? = null): Boolean {
         say(null)
         return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
             "Writing English prompts", UiNotice(UiText.WRITING_ENGLISH)) { englishPrompt(number?.let { listOf(it) }) }
     }
 
-    /** P10-4 "✨ Translate": the missing scene of shot [number] written from the other one (one request). */
+    /** "✨ Translate": the missing scene of shot [number] written from the other one (one request). */
     fun translate(number: Int): Boolean {
         say(null)
         return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,
             "Translating shot #${number.toString().padStart(2, '0')}", UiNotice(UiText.SCENE_TRANSLATING, "n" to number)) { translateScene(number) }
     }
 
-    /** P10-2 "✨ Add … scenes": every empty scene of the shown languages, one request per language. */
+    /** "✨ Add … scenes": every empty scene of the shown languages, one request per language. */
     fun addScenes(): Boolean {
         say(null)
         val setting = current().sceneLang
@@ -197,10 +197,10 @@ class StoryboardModel(
             InputModel.GENERATE_LABEL, UiNotice(UiText.GENERATING_STORYBOARD)) { report -> generateAll(report) }
     }
 
-    /** P10-7: save the edited outline (no AI). */
+    /** Save the edited outline (no AI). */
     fun editOutline(lines: List<String>) = quick { service.editOutline(lines) }
 
-    /** P10-7 "Write shots from the outline": a new version from the saved analysis; one AI request. */
+    /** "Write shots from the outline": a new version from the saved analysis; one AI request. */
     fun writeFromOutline(): Boolean {
         say(null)
         return jobs.runGemini(session.open ?: return false, io.github.alalkipgen.autoflow.ui.shell.SHOT_SHEET,

@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * `config/tools.json` (D-84, specs/quick-tools.md §10): tunables of the Phase 7 tools. The defaults here equal the
+ * `config/tools.json`: tunables of the tool projects. The defaults here equal the
  * shipped file, so a missing or broken file changes nothing; unknown keys are ignored (a newer file must not break start-up).
  */
 @Serializable
@@ -22,11 +22,11 @@ data class ToolsConfig(
     val clean: Clean = Clean(),
     val dubbing: Dubbing = Dubbing(),
     val readBack: ReadBack = ReadBack(),
-    /** Recap Smart Fit limits (P11-4b, D-149, Voice Bench §6.6). */
+    /** Recap Smart Fit limits (from the Voice Bench). */
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
-    /** Pause finding (P11-9, D-156). */
+    /** Pause finding. */
     val silence: Silence = Silence(),
-    /** Watch Mode (P13-1, D-171): the low-resolution copy that is uploaded instead of the movie. */
+    /** Watch Mode: the low-resolution copy that is uploaded instead of the movie. */
     val watch: Watch = Watch(),
 ) {
     @Serializable
@@ -66,7 +66,7 @@ data class ToolsConfig(
     @Serializable
     data class Burn(val x264Preset: String = "veryfast", val crf: Int = 20)
 
-    /** Clean up sound (V-2): a pause longer than [pauseMs] becomes [keepMs] long; Before / After plays the first [previewMs]. */
+    /** Clean up sound: a pause longer than [pauseMs] becomes [keepMs] long; Before / After plays the first [previewMs]. */
     @Serializable
     data class Clean(val pauseMs: Long = 700, val keepMs: Long = 350, val previewMs: Long = 30_000)
 
@@ -77,28 +77,28 @@ data class ToolsConfig(
         val originalVolume: Double = 0.15,
         val maxSourceMs: Long = 600_000,
         val stemGroup: Int = 50,
-        /** D-110: the original sound between lines when it is lowered only while the voice speaks. */
+        /** The original sound between lines when it is lowered only while the voice speaks. */
         val betweenVolume: Double = 1.0,
-        /** D-110: ducking fades this long, and lines closer than [duckHoldMs] stay down together. */
+        /** Ducking fades this long, and lines closer than [duckHoldMs] stay down together. */
         val duckRampMs: Long = 300,
         val duckHoldMs: Long = 1_000,
-        /** P12-5 (D-169): the original goes down this long before the dub's voice and comes back this long after it. */
+        /** The original goes down this long before the dub's voice and comes back this long after it. */
         val duckPadStartMs: Long = 150,
         val duckPadEndMs: Long = 250,
-        /** P12-5 coverage (Preflight): two voices may overlap this long; the original voice heard back up this long in a line is reported. */
+        /** Dub coverage (pre-flight): two voices may overlap this long; the original voice heard back up this long in a line is reported. */
         val maxOverlapMs: Long = 50,
         val minLeakMs: Long = 300,
     )
 
     /**
-     * Read-back (P11-3, next-level §6.5): clips per transcription request, and the syllable error rates above which a
-     * take is DIFF / BAD (Q-59: 10 % / 25 % until the Voice Bench calibrates them per voice).
+     * Read-back: clips per transcription request, and the syllable error rates above which a
+     * take is DIFF / BAD (10 % / 25 % until the Voice Bench calibrates them per voice).
      */
     @Serializable
     data class ReadBack(val clipsPerRequest: Int = 10, val diffCer: Double = 0.10, val badCer: Double = 0.25)
 
     /**
-     * Pause finding (P11-9, next-level §7, D-156). [mode] `fixed` (shipped) = each tool's own threshold, as before;
+     * Pause finding. [mode] `fixed` (shipped) = each tool's own threshold, as before;
      * `adaptive` = the floor from the sound itself ([io.github.alalkipgen.autoflow.core.audio.AdaptiveSilence]:
      * [percentile]th percentile of the [frameMs] levels + [marginDb], clamped [floorMinDb] … [floorMaxDb]; pauses of at
      * least [minPauseMs], sounds shorter than [minSpeechMs] are not speech). First user: transcription chunking;
@@ -124,7 +124,7 @@ data class ToolsConfig(
     }
 
     /**
-     * Watch Mode's proxy (P13-1, next-level §9): the short side at most [proxyShortSide] px, [fps] frames per second
+     * Watch Mode's proxy: the short side at most [proxyShortSide] px, [fps] frames per second
      * ([slowFps] = the 0.5 fps option), H.264 at [videoKbps], mono AAC at [audioKbps] and [audioRate] Hz.
      */
     @Serializable

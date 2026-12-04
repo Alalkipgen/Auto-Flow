@@ -63,7 +63,7 @@ class AndroidFileShare(private val context: Context) : FileShare {
 
     private enum class Shared { MOVIES, DOWNLOADS, MUSIC }
 
-    /** MediaStore insert as pending → copy → publish, like the backup in Download (D-27); a failed copy is removed. */
+    /** MediaStore insert as pending → copy → publish, like the backup in Download; a failed copy is removed. */
     @TargetApi(Build.VERSION_CODES.Q)
     private suspend fun copyToShared(source: File, mime: String, displayName: String, to: Shared): PlatformResult<String> {
         if (!source.isFile) return PlatformResult.Failed("The file is gone: ${source.name}")
@@ -104,7 +104,7 @@ class AndroidFileShare(private val context: Context) : FileShare {
     }
 
     /**
-     * The MIME type MediaStore gets (D-125): the phone's own name for the file's extension when it is the same kind
+     * The MIME type MediaStore gets: the phone's own name for the file's extension when it is the same kind
      * (`wav` = `audio/x-wav` on Android, not `audio/wav`), so MediaStore keeps `<name>.<ext>` and files it as sound or
      * video as asked; else [mime].
      */

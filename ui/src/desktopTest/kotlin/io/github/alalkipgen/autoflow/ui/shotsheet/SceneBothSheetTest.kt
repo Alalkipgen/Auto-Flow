@@ -40,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * P10-2b (D-114): scene language Both on the Shot sheet — the "✨ Add … scenes" confirm card (nothing runs before Add),
+ * Scene language Both on the Shot sheet — the "✨ Add … scenes" confirm card (nothing runs before Add),
  * the MY / EN / Both display toggle (no AI), both scene fields in the edit form, out of date and "✨ Re-sync".
  */
 @OptIn(ExperimentalTestApi::class)

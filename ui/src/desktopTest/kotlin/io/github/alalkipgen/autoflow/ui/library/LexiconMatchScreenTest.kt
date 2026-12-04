@@ -37,7 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-/** Library → Lexicon: "Also inside words" and the "Matches changed" mark (P11-1, next-level §6.1). */
+/** Library → Lexicon: "Also inside words" and the "Matches changed" mark. */
 @OptIn(ExperimentalTestApi::class)
 class LexiconMatchScreenTest {
     private val entries = listOf(LexiconEntry("Ann", "အန်"), LexiconEntry("NASA", "နာဆာ"))
@@ -87,7 +87,7 @@ class LexiconMatchScreenTest {
         scope.cancel()
     }
 
-    /** Layout matrix (next-level R2): 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY, the mark shown. */
+    /** Layout matrix: 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY, the mark shown. */
     @Test fun markAndSwitchFitEveryWidthFontAndLanguage() {
         for (width in listOf(360, 412, 840, 1024)) for (font in listOf(1f, 1.3f, 2f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 1400) {

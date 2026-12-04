@@ -116,7 +116,7 @@ class ProjectZipTest {
         assertEquals(false, ProjectZip.isCompressed("a/b/sb_123.json"))
     }
 
-    // ---- restore (audit F01) ----
+    // ---- restore ----
 
     private val home get() = File(tmp, "home").apply { mkdirs() }
     private val projects get() = File(home, "projects").apply { mkdirs() }

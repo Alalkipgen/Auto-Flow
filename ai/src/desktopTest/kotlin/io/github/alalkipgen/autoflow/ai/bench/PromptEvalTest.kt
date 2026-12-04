@@ -20,7 +20,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** C-3 without requests: the eval set, the arms and runs, the checks, the model gate, the report and the fallback (fake answers). */
+/** The model eval without requests: the eval set, the arms and runs, the checks, the model gate, the report and the fallback (fake answers). */
 class PromptEvalTest {
     private val set = EvalSet.parse(File("../docs/perf/prompt-eval/eval-set.json").readText())
     private val lint = LintConfig.parse(File("../config/lint.json").readText())
@@ -93,7 +93,7 @@ class PromptEvalTest {
         assertFalse(models.getValue(EvalTask.SUBTITLES).liteWins)
 
         val md = PromptEvalReport.markdown(set, outputs, score, main, lite, "2026-12-02", listOf("fake run"))
-        assertTrue("# Model eval (C-3 G-MODEL)" in md && "G-PROMPT" !in md, md)
+        assertTrue(md.startsWith("# Model eval\n") && "## Model gate" in md, md)
         assertTrue(Regex("""(?m)^\| recap \| 10 \| 0 \| .* \| $lite \|$""").containsMatchIn(md), md)
         assertTrue(Regex("""(?m)^\| dub \| 10 \| 0 \| .* \| $main \|$""").containsMatchIn(md), md)
         assertEquals(60, Json.parseToJsonElement(PromptEvalReport.outputsJson(outputs)).jsonArray.size)
@@ -114,7 +114,7 @@ class PromptEvalTest {
         assertTrue(gates.all { it.cells == 0 && it.left == 5 && !it.decided && !it.liteWins }, gates.toString())
         assertTrue("$main (fewer than ${ModelGate.MIN_CELLS} cells)" in PromptEvalReport.markdown(set, busy, score, main, lite, "d", emptyList()))
 
-        // Through Chatbox: the same model still counts for G-MODEL, another one does not.
+        // Through Chatbox: the same model still counts for the model gate, another one does not.
         val viaChatbox = outputs.map { if (it.model == lite) it.copy(answeredBy = UsageLimitFallback.CHATBOX_PREFIX + lite) else it }
         assertTrue(PromptEvalReport.modelGates(set, viaChatbox, score, main, lite).all { it.cells == 5 })
         val other = outputs.map { if (it.model == lite) it.copy(answeredBy = UsageLimitFallback.CHATBOX_PREFIX + "gemini-3.8-flash") else it }

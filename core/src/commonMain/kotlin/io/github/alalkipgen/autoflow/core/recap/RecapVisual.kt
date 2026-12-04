@@ -7,9 +7,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Picture (5B-2, docs/specs/studio-v2.md §4): blur boxes over the movie (its own burned-in subtitles, logos), what
+ * Picture: blur boxes over the movie (its own burned-in subtitles, logos), what
  * fills the space around the movie when its shape differs from the video's (black bars, the movie blurred, a colour,
- * or a background image — 5B-2 image background, D-51), and whether the captions sit on the lowest blur box. Mask
+ * or a background image — an image background), and whether the captions sit on the lowest blur box. Mask
  * rects are 0–1 of the **movie picture** (before looks), so they follow the movie whatever the output ratio is.
  */
 @Serializable
@@ -21,20 +21,20 @@ data class RecapVisual(
     val backgroundColour: String = "#000000",
     /**
      * Relative path (from the project folder) to the background image for [FrameBackground.IMAGE]
-     * (D-51 image background): copied into `artifacts/` by the UI before saving. Null = not set.
+     * (image background): copied into `artifacts/` by the UI before saving. Null = not set.
      */
     val backgroundImageFile: String? = null,
     /**
      * Relative path (from the project folder) to a watermark image overlaid on every frame in the bottom-right
-     * corner (Brand Kit, 5B-3 D-52). Null = no watermark. Set by [RecapModel.applyBrandKit].
+     * corner (Brand Kit). Null = no watermark. Set by [RecapModel.applyBrandKit].
      */
     val watermarkFile: String? = null,
     /**
-     * Where the watermark sits on the frame (D-56). Null = BOTTOM_RIGHT (legacy default).
+     * Where the watermark sits on the frame. Null = BOTTOM_RIGHT (legacy default).
      */
     val watermarkAnchor: WatermarkAnchor = WatermarkAnchor.BOTTOM_RIGHT,
     /**
-     * Output video ratio for Movie Recap (D-56). Null = 9:16.
+     * Output video ratio for Movie Recap. Null = 9:16.
      * Stored here so it travels with the visual settings and Brand Kit.
      */
     val outputRatio: Ratio? = null,
@@ -84,7 +84,7 @@ enum class MaskPreset(val label: String, val rect: List<Float>) {
     @SerialName("LOGO_TL") LOGO_TL("Logo top-left", listOf(0.02f, 0.03f, 0.22f, 0.13f)),
     @SerialName("LOGO_TR") LOGO_TR("Logo top-right", listOf(0.76f, 0.03f, 0.22f, 0.13f)),
     /**
-     * A box the user places anywhere (5B-2 "custom box"): starts in the upper middle (centre above half, so captions
+     * A box the user places anywhere ("custom box"): starts in the upper middle (centre above half, so captions
      * stay in their usual place until it is moved into the lower half), then drag / pinch / the buttons.
      */
     @SerialName("CUSTOM") CUSTOM("Custom box", listOf(0.3f, 0.3f, 0.4f, 0.2f)),
@@ -108,7 +108,7 @@ enum class FrameBackground(val label: String) {
     @SerialName("BARS") BARS("Black bars"),
     @SerialName("BLUR") BLUR("Blurred movie"),
     @SerialName("COLOUR") COLOUR("Colour"),
-    /** A still image file, see [RecapVisual.backgroundImageFile] (D-51). */
+    /** A still image file, see [RecapVisual.backgroundImageFile]. */
     @SerialName("IMAGE") IMAGE("Background image"),
 }
 
@@ -129,7 +129,7 @@ object RecapVisuals {
 
     fun strength(v: RecapVisual, s: MaskStrength): RecapVisual = v.copy(masks = v.masks.map { it.copy(strength = s) })
 
-    /** Puts the box of [preset] at [rect] (a drag / pinch on the live preview, 5A-8), kept inside the picture. */
+    /** Puts the box of [preset] at [rect] (a drag / pinch on the live preview), kept inside the picture. */
     fun setRect(v: RecapVisual, preset: MaskPreset, rect: List<Float>): RecapVisual =
         if (rect.size != 4 || rect.any { !it.isFinite() }) v else edit(v, preset) { rect }
 
@@ -205,7 +205,7 @@ object RecapVisuals {
     }
 }
 
-/** How the burned-in captions look (5B-8): size, colour, outline or a dark box behind them. */
+/** How the burned-in captions look: size, colour, outline or a dark box behind them. */
 @Serializable
 @SerialName("CaptionStyle")
 data class CaptionStyle(
@@ -215,21 +215,21 @@ data class CaptionStyle(
     /** A see-through dark box behind the text instead of an outline. */
     val box: Boolean = false,
     /**
-     * Free `#RRGGBB` hex override (D-56). When non-null takes precedence over [colour].
+     * Free `#RRGGBB` hex override. When non-null takes precedence over [colour].
      * Allows any colour beyond the presets.
      */
     val customColour: String? = null,
     /**
-     * Custom size multiplier (D-56), 0.5–3.0. When non-null overrides [size]'s factor.
+     * Custom size multiplier, 0.5–3.0. When non-null overrides [size]'s factor.
      */
     val customSizeFactor: Float? = null,
     /**
-     * Outline / stroke width in pixels at 1080p (D-57). 0 = no outline (default).
+     * Outline / stroke width in pixels at 1080p. 0 = no outline (default).
      * Scales proportionally with the output resolution.
      */
     val strokeWidth: Int = 0,
     /**
-     * Outline colour `#RRGGBB` (D-57). Used when [strokeWidth] > 0.
+     * Outline colour `#RRGGBB`. Used when [strokeWidth] > 0.
      */
     val strokeColour: String = "#000000",
 ) {
@@ -270,7 +270,7 @@ enum class CaptionSize(val label: String, val factor: Double) {
 }
 
 /**
- * Where the watermark image is anchored on the output frame (D-56).
+ * Where the watermark image is anchored on the output frame.
  * [wmW] and [wmH] are the watermark's fraction of the frame width/height (e.g. 0.22, 0.14).
  */
 @Serializable

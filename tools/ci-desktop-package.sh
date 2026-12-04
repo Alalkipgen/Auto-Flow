@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# D-61: package the real desktop app image and retain evidence even if jlink/jpackage fails.
+# Package the real desktop app image and retain evidence even if jlink/jpackage fails.
 set -euo pipefail
 out="${SMOKE_OUT:?Set SMOKE_OUT to the desktop smoke evidence directory}"
 mkdir -p "$out"

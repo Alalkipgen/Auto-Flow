@@ -54,13 +54,13 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 const val WRITE_SCRIPT = "✨ Write script (Gemini)"
 const val WRITE_MYSELF = "✎ Write it myself"
-/** C-5 (D-198): Write script with Manual AI — copy each request into any chatbot, paste the answer. */
+/** Write script with Manual AI — copy each request into any chatbot, paste the answer. */
 private const val WRITE_MANUAL_AI = "Manual AI"
 const val APPROVE_SCRIPT = "✓ Approve script"
 
 /**
- * Card 3 · Script (docs/specs/recap.md §4): summary, subtitles, style, Gemini or manual script, edit, approve.
- * [studioOptions] = Studio Story's Writing options in the glass look (Group 2 D 21 / 22): glass filter chips, glass credit
+ * Card 3 · Script: summary, subtitles, style, Gemini or manual script, edit, approve.
+ * [studioOptions] = Studio Story's Writing options in the glass look: glass filter chips, glass credit
  * field (prose font) + small Save credit (check), confirms as amber callouts with Write (sparkle) / Start (pencil) and Back (arrow-left),
  * blockers as Muted info rows, Write script (sparkle, primary) / Write it myself (pencil). Classic keeps its look.
  */
@@ -95,7 +95,7 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             Chip(tr(UiText.REGISTER_SPOKEN), (if (studioOptions) register else recap.register) == RecapRegister.SPOKEN) { register = RecapRegister.SPOKEN; model.setRegister(register) }
             Chip(tr(UiText.REGISTER_WRITTEN), (if (studioOptions) register else recap.register) == RecapRegister.WRITTEN) { register = RecapRegister.WRITTEN; model.setRegister(register) }
         }
-        // Hook style (5B-7): opening tone for segment 1
+        // Hook style: opening tone for segment 1
         AfText(tr(UiText.OPENING_HOOK), muted = true, size = 12.sp)
         WrapRow {
             io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.entries.forEach { hook ->
@@ -108,7 +108,7 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                 Chip(label, recap.hookStyle == hook) { model.setHookStyle(hook) }
             }
         }
-        // P11-8c presets (D-155): Content · Tone · Telling; "AI decides" = no instruction.
+        // Script presets: Content · Tone · Telling; "AI decides" = no instruction.
         val preset = recap.preset ?: ScriptPreset()
         AfText(tr(UiText.SCRIPT_CONTENT), muted = true, size = 12.sp)
         WrapRow(Modifier.testTag("preset-category")) {
@@ -125,11 +125,11 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             Chip(tr(UiText.HOOK_DEFAULT), preset.telling == null) { model.setPreset(preset.copy(telling = null)) }
             ScriptTelling.entries.forEach { t -> Chip(tr(t.label()), preset.telling == t) { model.setPreset(preset.copy(telling = t)) } }
         }
-        // P11-11b (D-157): the Characters card — the story memory every script part reads.
+        // The Characters card — the story memory every script part reads.
         io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory.current?.let {
             io.github.alalkipgen.autoflow.ui.memory.StoryMemoryCard(it, enabled = !state.busy)
         }
-        // Credit line (5B-7)
+        // Credit line
         AfText(tr(UiText.SOURCE_CREDIT_LINE), muted = true, size = 12.sp)
         var creditDraft by remember(state.projectDir, recap.creditLine) { mutableStateOf(recap.creditLine) }
         io.github.alalkipgen.autoflow.ui.components.AfTextField(
@@ -148,7 +148,7 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
         } else if (confirming != null) {
             val gemini = confirming == WRITE_SCRIPT || confirming == WRITE_MANUAL_AI
             val manual = confirming == WRITE_MANUAL_AI
-            // P13-4: in Watch Mode the script is written over the approved beats, not one segment per picked scene.
+            // In Watch Mode the script is written over the approved beats, not one segment per picked scene.
             val text = if (gemini) (if (recap.watch != null) tr(UiText.WATCH_SCRIPT_CONFIRM) else tr(UiText.SCRIPT_GENERATE_CONFIRM, "size" to (recap.picked.size))) +
                 (if (script != null) tr(UiText.SCRIPT_REPLACE_HINT) else "")
                 else tr(UiText.SCRIPT_MANUAL_CONFIRM)
@@ -181,7 +181,7 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             }
         }
         if (script == null || studioOptions) return@content
-        // v2 rules on the story (audit F05): outdated only when a clip lies outside the movie.
+        // v2 rules on the story: outdated only when a clip lies outside the movie.
         val story = state.story
         val current = story != null && RecapRulesV2.isCurrent(recap, story)
         if (!current) AfText(RecapRulesV2.canApproveScript(recap, story).blockers.first().text(LocalUiLanguage.current), color = AutoFlowColors.Amber, bold = true)
@@ -208,9 +208,9 @@ internal fun SourceSummary(model: RecapModel, state: RecapUiState) {
 }
 
 /**
- * Subtitles present = file-text · subtitles.srt · check (icons instead of "📄 … ✓", Group 2 A §2); [glass] = the Studio
+ * Subtitles present = file-text · subtitles.srt · check (icons instead of "📄 … ✓"); [glass] = the Studio
  * Source card's small glass buttons with icons, the movie's tracks as glass filter chips and the hints as Muted info rows
- * (Group 2 D 19 · 5–7).
+ *
  */
 @Composable
 internal fun SourceSubtitles(model: RecapModel, state: RecapUiState, recap: RecapV2, glass: Boolean = false) {
@@ -232,7 +232,7 @@ internal fun SourceSubtitles(model: RecapModel, state: RecapUiState, recap: Reca
                 icon = if (glass) AfIcons.Regular.Close else null, small = glass)
         }
     }
-    // C-8: an .srt or a track of the movie costs nothing; Transcribe (below) shows its ≈ range.
+    // An .srt or a track of the movie costs nothing; Transcribe (below) shows its ≈ range.
     if (recap.subtitles == null) SourceCost(null, "source-cost-subtitles")
     if (recap.movie != null && recap.subtitles == null) {
         val movieTracks = state.movieSubtitleTracks
@@ -261,9 +261,9 @@ internal fun SourceSubtitles(model: RecapModel, state: RecapUiState, recap: Reca
 }
 
 /**
- * "Transcribe picked scenes" (5B-1, D-44): offered for picked scenes without `.srt` lines; a confirm card (scenes,
+ * "Transcribe picked scenes": offered for picked scenes without `.srt` lines; a confirm card (scenes,
  * requests, today's usage) before anything is sent; progress with Cancel; Retry for a paused or failed job (only the
- * requests left are sent). [glass] (Studio, Group 2 D 19 · 8–11): the confirm / paused / failed text as amber callouts
+ * requests left are sent). [glass] (Studio): the confirm / paused / failed text as amber callouts
  * (warning; pause when paused), Start / Resume / Retry primary with play / arrow-clockwise, Back arrow-left, Cancel job
  * danger x, and the job as the glass job card.
  */
@@ -274,7 +274,7 @@ internal fun TranscribeSection(model: RecapModel, state: RecapUiState, recap: Re
     val active = t.job?.state in setOf(AiJobState.QUEUED, AiJobState.RUNNING)
     if (t.lines > 0 || t.transcribedScenes > 0) {
         val summary = (if (active) tr(UiText.TRANSCRIPT_PREVIOUS) + " · " else "") + transcriptSummary(t.lines, t.transcribedScenes, LocalUiLanguage.current)
-        // The microphone icon line instead of "🎙 … ✓" (Group 2 A §2).
+        // The microphone icon line instead of "🎙 … ✓".
         GlassFact(AfIcons.Regular.Microphone, summary, colour = AutoFlowColors.SuccessText, iconColour = AutoFlowColors.Green,
             textModifier = Modifier.testTag("transcribe-summary"))
     }
@@ -339,7 +339,7 @@ private fun SegmentRow(model: RecapModel, state: RecapUiState, index: Int, seg: 
         }
         TakeVoiceLabel(state.recap?.takeFor(state.story!!.blocks[index].id), state.recap?.voiceLock)
         if (editTiming) {
-            // Caption timing (D-53, audit F05): in the voice take, saved as captions.chunkEdits; the movie clip
+            // Caption timing: in the voice take, saved as captions.chunkEdits; the movie clip
             // shown above is not changed.
             val window = state.captionWindow(index)
             if (window != null) {
@@ -365,21 +365,21 @@ private fun clock(ms: Long): String {
     val s = ms / 1000; return "${s / 3600}:${(s / 60 % 60).toString().padStart(2,'0')}:${(s % 60).toString().padStart(2,'0')}"
 }
 
-/** "Transcribe picked scenes" summary once lines are saved (5B-1, 5B-13 Burmese). */
+/** "Transcribe picked scenes" summary once lines are saved (Burmese). */
 internal fun transcriptSummary(lines: Int, scenes: Int, language: UiLanguage = UiLanguage.ENGLISH): String = UiText.TRANSCRIPT_SUMMARY.text(language, "scenes" to (scenes), "lines" to (lines))
 
 /** First sentence of the Transcribe confirm card: picked scenes without subtitles and the Gemini requests. */
 internal fun transcribeConfirmText(scenes: Int, requests: Int, language: UiLanguage = UiLanguage.ENGLISH): String =
     UiText.TRANSCRIBE_CONFIRM.text(language, "scenes" to (scenes), "requests" to (requests))
 
-/** A Source card's hint: a Muted info row (Studio, Group 2 D 19 · 6–7) or the Muted text (Classic). */
+/** A Source card's hint: a Muted info row (Studio) or the Muted text (Classic). */
 @Composable
 private fun SourceHint(glass: Boolean, text: String) {
     if (glass) GlassFact(AfIcons.Fill.Info, My.breakSyllables(text), colour = AutoFlowColors.Muted, caption = true)
     else AfText(text, muted = true)
 }
 
-/** A Source card's button: glass (Studio, Group 2 A §2) or the app button (Classic). */
+/** A Source card's button: glass (Studio) or the app button (Classic). */
 @Composable
 private fun SourceButton(glass: Boolean, text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     kind: ButtonKind = ButtonKind.Secondary, enabled: Boolean = true, icon: ImageVector? = null, small: Boolean = false) {
@@ -387,7 +387,7 @@ private fun SourceButton(glass: Boolean, text: String, onClick: () -> Unit, modi
     else AfButton(text, onClick, modifier, kind = kind, enabled = enabled, icon = icon)
 }
 
-/** P11-8c: the chip label of each preset part (EN + MY in [UiText]). */
+/** The chip label of each preset part (EN + MY in [UiText]). */
 internal fun ScriptCategory.label(): UiText = when (this) {
     ScriptCategory.MOVIE_SERIES -> UiText.CATEGORY_MOVIE_SERIES
     ScriptCategory.ANIME -> UiText.CATEGORY_ANIME

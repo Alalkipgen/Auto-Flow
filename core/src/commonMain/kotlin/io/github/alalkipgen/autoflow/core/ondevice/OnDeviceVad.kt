@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.ondevice
 
 /**
- * Only the Silero VAD on the device (F5 U-3): where speech is in a stretch of sound — no recognizer is loaded. The same
+ * Only the Silero VAD on the device: where speech is in a stretch of sound — no recognizer is loaded. The same
  * on Android, Windows and Linux (`:platform`'s `SherpaSpeech` with no ASR files).
  */
 interface OnDeviceVad {
@@ -12,10 +12,10 @@ interface OnDeviceVad {
 }
 
 /**
- * How much of a film is speech (F5 U-3, D-220), to suggest Watch — never to run it: the VAD hears [SPANS] spans of
+ * How much of a film is speech, to suggest Watch — never to run it: the VAD hears [SPANS] spans of
  * [SPAN_MS] spread over the film (the whole film when it is shorter), and a film where under [LITTLE] of what it heard
  * is speech has little for the subtitle-and-scene script to go on. [LITTLE] is a written hypothesis, not a measured
- * bar (checked in the F7 QA session). A film with no sound is 0 % with no VAD at all.
+ * bar (checked in the v1.0 QA session). A film with no sound is 0 % with no VAD at all.
  */
 object SpeechShare {
     const val SPANS = 6

@@ -56,7 +56,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
     if (open?.dir != state.projectDir || open?.project?.recap != recap) return
     val rows = remember(state) { voiceBlockViews(state, model.smartFit) }
     var selected by remember(state.projectDir) { mutableStateOf<VoiceSelection?>(null) }
-    // P11-12: a pre-flight finding's line opens that block here.
+    // A pre-flight finding's line opens that block here.
     val pending by model.pendingBlock.collectAsState()
     LaunchedEffect(pending, rows) { pending?.takeIf { id -> rows.any { it.block.id == id } }?.let { selected = VoiceSelection(it); model.tookBlock(it) } }
     var filter by remember(state.projectDir) { mutableIntStateOf(0) }
@@ -96,7 +96,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
             tr(UiText.V3_ATTENTION_COUNT, "n" to rows.count { it.attention }),
             tr(UiText.V3_VOICED_COUNT, "n" to rows.count { it.voiced }))
         WrapRow { labels.forEachIndexed { i, label -> RecapChip(label, i == filter, { filter = i }) } }
-        // P11-3b: "Read back all" offers every selected take that still matches its block's text.
+        // "Read back all" offers every selected take that still matches its block's text.
         val readClips = remember(state, rows) {
             rows.mapNotNull { row ->
                 val take = recap.takeFor(row.block.id) ?: return@mapNotNull null
@@ -174,7 +174,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RecapTimelinePreview(model, blockId = detail?.block?.id, studio = true)
                     ExactFrameCard(model)
-                    // UI clean-up 5 (D-132): the keys behind one ⌨ button at the end of the pane, not a caption line.
+                    // UI clean-up 5: the keys behind one ⌨ button at the end of the pane, not a caption line.
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         ShortcutsButton(tr(UiText.V3_SHORTCUTS_HINT), Modifier.testTag("shortcuts-hint"))
                     }
@@ -183,7 +183,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
         } else TopPreviewHost(model, state, true, Modifier.weight(1f).widthIn(max = 900.dp).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().paneScroll(scroll).padding(14.dp).testTag("voice-content"),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Phone / narrow window: the top preview (A §1), at the open block; Voice had no phone preview before.
+                // Phone / narrow window: the top preview, at the open block; Voice had no phone preview before.
                 RecapTopPreview(model, diagnostics, blockId = detail?.block?.id)
                 status()
                 if (detail == null) {
@@ -208,7 +208,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
         else key(detail.block.id) { StudioBlockVoiceAction(model, state, detail) }
     }
     state.speakAllEta?.let { confirmation ->
-        // Group 2 C 13e: the glass dialog (microphone tile), the hint as an info row, Cancel | Start (play).
+        // The glass dialog (microphone tile), the hint as an info row, Cancel | Start (play).
         GlassDialog(model::cancelSpeakAll, AfIcons.Fill.Microphone, GlassColors.RecapPink, tr(UiText.V3_VOICE_REMAINING, "n" to confirmation.count)) {
             AfText(tr(UiText.V3_VOICE_REQUESTS, "n" to confirmation.count))
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), model::cancelSpeakAll, tag = "voice-confirm-cancel"),

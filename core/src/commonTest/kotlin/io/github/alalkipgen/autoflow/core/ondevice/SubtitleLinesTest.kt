@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Phase 15 F4d: which on-device OCR lines are subtitles, on made-up strips of a 1000 px band. */
+/** Which on-device OCR lines are subtitles, on made-up strips of a 1000 px band. */
 class SubtitleLinesTest {
     private val w = 1000
 

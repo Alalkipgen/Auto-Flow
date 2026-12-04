@@ -28,7 +28,7 @@ class RestoreRegressionInstrumentation : Instrumentation() {
 
     private suspend fun exercise(root: File) {
         val fixture = File(root, "fixture.zip")
-        context.assets.open("AutoFlow-5A8-synthetic-backup.zip").use { input -> fixture.outputStream().use { input.copyTo(it) } }
+        context.assets.open("AutoFlow-QA-synthetic-backup.zip").use { input -> fixture.outputStream().use { input.copyTo(it) } }
         val destination = File(root, "projects").apply { mkdirs() }
         val adapter = AndroidProjectBackup(targetContext)
         val first = adapter.restore(fixture.path, destination.path)

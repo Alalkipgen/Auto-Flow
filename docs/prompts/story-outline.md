@@ -1,16 +1,16 @@
 # Story outline — prompt v1
 
-- **Version:** v1 (P13-4, next-level §9, D-176). Watch Mode only (`labs.watchMode`, off by default).
+- **Version:** v1, for Watch the video in Movie Recap.
 - **Request:** one text request (no video) after the beat ledger is approved: the rules below, the film's title, the
-  recap length (`recap.targetMs`) and how long the beats run, the owner's summary when there is one, and every beat of
+  recap length (`recap.targetMs`) and how long the beats run, the user's summary when there is one, and every beat of
   the approved ledger as `B001 0:12–0:20 (4) VISUAL: seen — "said"` (seen / said cut at 240 characters).
 - **Answer:** `{"title","summaryMy","anchors":[{"beat","note"}],"skip":[beat ids]}` with a JSON schema. Checked in code
-  (`ai/watch/StoryOutlinePass`): ids must be ledger ids, the story must not be empty. One repair round with the problem
-  (§6.7); ids still unknown after it are left out; a beat both anchored and skipped stays an anchor. Cached in the
+  (`ai/watch/StoryOutlinePass`): ids must be ledger ids, the story must not be empty. One repair round with the
+  problem; ids still unknown after it are left out; a beat both anchored and skipped stays an anchor. Cached in the
   project (`.cache/watch-outline.json`) by ledger, target, title and summary, so a resumed script never asks again.
 - **Then (code, `core/watch/WatchStory`):** skipped beats go; while the rest runs longer than the target the least
   important beats that are not anchors go; the rest is grouped into units (beats ≤ 3 s apart, ≤ 20 s long), one script
-  scene each, written by `RecapScriptGenerator` in parts with resume (D-133 / D-135); each block keeps its `beatIds`.
+  scene each, written by `RecapScriptGenerator` in parts with resume; each block keeps its `beatIds`.
 - **Code:** `ai/watch/StoryOutlinePrompt.INSTRUCTIONS`; `StoryOutlinePromptFileTest` checks that the block below is the
   code's text, word for word.
 

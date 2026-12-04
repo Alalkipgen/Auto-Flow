@@ -1,21 +1,21 @@
 # Opt-in live AI tests and benches, no PC needed. Needs the repository secret GEMINI_API_KEY
 # (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
 # or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini); for the
-# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the P11-5 numbers gate). `key = second`
+# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the numbers-as-words gate). `key = second`
 # uses the optional secret GEMINI_API_KEY_2 instead (a second free key has its own daily limits).
-# Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens (next-level §6.6).
+# Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens.
 name: Live AI test
 
 on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a · cost-bench = F2 · asr-bench = G-ASR (F3c) · ocr-bench = G-OCR (F4c) · ocr-fix = G-OCR's fix round (F4d, on-device only) · sep-bench = G-SEP (F3d, on-device only)"
+        description: "gemini = one request · voice-bench = Voice bench · lyric-timing = Lyric timing · prompt-eval = Model per task · speaker-bench = Speaker bench · watch-bench = Watch bench · elder-voice = Elder voice bench · ocr-subtitles = Burned-in subtitle OCR bench · cost-bench = Cost bench · asr-bench = On-device transcription gate · ocr-bench = On-device OCR gate · ocr-fix = the OCR gate's fix round (on-device only) · sep-bench = Voice removal gate (on-device only)"
         type: choice
         options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, ocr-bench, ocr-fix, sep-bench]
         default: gemini
       part:
-        description: "voice-bench only: all · voices (the §6.6 bench) · numbers (the P11-5 numbers gate)"
+        description: "voice-bench only: all · voices (the voice bench) · numbers (the numbers gate)"
         type: choice
         options: [all, voices, numbers]
         default: all
@@ -91,7 +91,7 @@ jobs:
         if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench' || steps.suite.outputs.suite == 'asr-bench' || steps.suite.outputs.suite == 'ocr-bench' || steps.suite.outputs.suite == 'ocr-fix' || steps.suite.outputs.suite == 'sep-bench'
         timeout-minutes: 15
         # download.blender.org may answer scripts with a challenge page (403); its official mirrors carry the same
-        # files. The size check keeps the film the one the P13-0 baseline watched.
+        # files. The size check keeps the film the one the watch bench's baseline watched.
         run: |
           d="$RUNNER_TEMP/watch"; mkdir -p "$d"; f="$d/tears_of_steel_720p.mov"
           for m in https://download.blender.org https://mirrors.dotsrc.org/blender https://ftp.halifax.rwth-aachen.de/blender https://mirror.clarkson.edu/blender; do
@@ -102,7 +102,7 @@ jobs:
           done
           [ -f "$f" ] || { echo "::error::no source gave the film"; exit 1; }
           echo "AUTOFLOW_WATCH_FILM=$d/tears_of_steel_720p.mov" >> "$GITHUB_ENV"; echo "AUTOFLOW_WATCH_SRT=$d/TOS-en.srt" >> "$GITHUB_ENV"
-      - name: The on-device pair and the FLEURS clips (G-ASR, docs/perf/on-device-asr.md)
+      - name: The on-device pair and the FLEURS clips (docs/perf/on-device-asr.md)
         if: steps.suite.outputs.suite == 'asr-bench'
         timeout-minutes: 20
         run: |
@@ -114,7 +114,7 @@ jobs:
         run: |
           chmod +x gradlew && ./gradlew :platform:desktopTest --tests '*OnDeviceAsrBenchTest*'
           ! grep -rq "OnDeviceAsrBench skipped" platform/build/test-results/desktopTest/
-      - name: The OCR model and a Chinese font (G-OCR, docs/perf/ocr-on-device.md)
+      - name: The OCR model and a Chinese font (docs/perf/ocr-on-device.md)
         if: steps.suite.outputs.suite == 'ocr-bench' || steps.suite.outputs.suite == 'ocr-fix'
         timeout-minutes: 15
         run: |
@@ -131,7 +131,7 @@ jobs:
           grep -h "on-device ocr" platform/build/test-results/desktopTest/*OnDeviceOcrBenchTest*.xml
           # The Gemini pass reads the same zh burn.
           { echo "AUTOFLOW_OCR_SRT=$PWD/tools/ocr-bench-zh.srt"; echo "AUTOFLOW_OCR_BURNED=$PWD/platform/build/ocr-bench/zh/burned.mp4"; } >> "$GITHUB_ENV"
-      - name: G-SEP (docs/perf/separation.md; no AI calls)
+      - name: Voice removal gate (docs/perf/separation.md; no AI calls)
         if: steps.suite.outputs.suite == 'sep-bench'
         timeout-minutes: 100
         run: |
@@ -146,7 +146,7 @@ jobs:
       - name: Fail if the live test was skipped
         if: steps.suite.outputs.tests != ''
         run: '! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/'
-      - name: G-OCR verdict (no AI calls)
+      - name: On-device OCR verdict (no AI calls)
         if: steps.suite.outputs.suite == 'ocr-bench'
         run: |
           ./gradlew :ai:desktopTest --tests '*OcrGateLiveTest*'

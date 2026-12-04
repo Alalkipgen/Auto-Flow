@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-9 (D-156): which ffmpeg commands each silence mode runs, the window loop, and the −40 dB fallback. */
+/** Which ffmpeg commands each silence mode runs, the window loop, and the −40 dB fallback. */
 class PauseFinderTest {
     private val adaptive = ToolsConfig.Silence(mode = ToolsConfig.Silence.ADAPTIVE)
     private val log = "[silencedetect @ 0x1] silence_start: 1.5\n[silencedetect @ 0x1] silence_end: 2.5 | silence_duration: 1.0\n"

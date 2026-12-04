@@ -48,9 +48,9 @@ internal object GeminiWire {
         request(listOfNotNull(media?.let { WirePart.Media(it.first, it.second) }, WirePart.Text(prompt)), schema, system, temperature)
 
     /**
-     * [parts] in order: text as `text`, media as base64 `inlineData` (P11-3: several clips between marker texts), an
-     * uploaded file as `fileData` with its `videoMetadata` (P13-2); [mediaResolution] as `generationConfig.mediaResolution`;
-     * [thinking] (P13-0b T1, watch requests only) as `generationConfig.thinkingConfig` — nothing for null or
+     * [parts] in order: text as `text`, media as base64 `inlineData` (several clips between marker texts), an
+     * uploaded file as `fileData` with its `videoMetadata`; [mediaResolution] as `generationConfig.mediaResolution`;
+     * [thinking] (watch requests only) as `generationConfig.thinkingConfig` — nothing for null or
      * [WatchThinking.Default], so every other request is byte for byte as before.
      */
     fun request(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String? = null,
@@ -106,7 +106,7 @@ internal object GeminiWire {
     }
 
     /**
-     * Single-speaker speech request (D-34). Gemini 3.8 TTS takes `voiceConfig.voice` and a per-part
+     * Single-speaker speech request. Gemini 3.8 TTS takes `voiceConfig.voice` and a per-part
      * `speech_metadata.style`; older TTS models take `prebuiltVoiceConfig.voiceName` and no style.
      */
     fun speechRequest(model: String, text: String, voice: String, style: String?): JsonObject = buildJsonObject {
@@ -236,7 +236,7 @@ internal object GeminiWire {
             .mapNotNull { it.str("text") }
             .joinToString("")
         val finish = candidate.str("finishReason")
-        // D-133: cut off at the output limit (thinking counts too). Retrying the same request only repeats the cost.
+        // Cut off at the output limit (thinking counts too). Retrying the same request only repeats the cost.
         val truncated = finish == "MAX_TOKENS"
         if (text.isBlank()) {
             return if (finish in BLOCKING_FINISH) Attempt.Fatal(AiCodes.BLOCKED, "Answer blocked: $finish")
@@ -247,11 +247,11 @@ internal object GeminiWire {
             Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "Gemini's answer was cut off at its output limit (finishReason=MAX_TOKENS)")
         } else Attempt.Transient("invalid_json", "Model output is not valid JSON (finishReason=$finish)")
         val usage = root.obj("usageMetadata")
-        // P13-0b T4a: the prompt by modality, when reported (the watch bench splits frames, sound and text with it).
+        // The prompt by modality, when reported (the watch bench splits frames, sound and text with it).
         val modalities = (usage?.get("promptTokensDetails") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
             .mapNotNull { d -> d.str("modality")?.let { m -> d.int("tokenCount")?.let { m to it } } }
             .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.ifEmpty { null }
-        // C-4 (D-197): the part of the prompt Gemini read from its implicit cache (same prefix as an earlier request).
+        // The part of the prompt Gemini read from its implicit cache (same prefix as an earlier request).
         return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), usage?.int("thoughtsTokenCount"), modalities,
             usage?.int("cachedContentTokenCount"))
     }

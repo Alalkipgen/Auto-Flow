@@ -12,14 +12,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
-/** The watch bench's scoring and report (P13-0; P13-0b's two arms; next-level §9), apart from the live run so it is tested offline. */
+/** The watch bench's scoring and report (the watch levers' two arms), apart from the live run so it is tested offline. */
 object WatchBench {
-    /** The §9 gate: tokens per 10 minutes of film at 1 fps, LOW resolution. */
+    /** The watch token gate: tokens per 10 minutes of film at 1 fps, LOW resolution. */
     const val GATE_PER_10_MIN = 60_000L
 
     /**
-     * One window's request(s): its beats, beats left out, requests, the tokens Gemini reported, the model, seconds; P13-0b:
-     * [split] what the tokens paid for, the beats code fixed with no request ([codeFixes], C-7), the repairs sent with the
+     * One window's request(s): its beats, beats left out, requests, the tokens Gemini reported, the model, seconds; watch levers:
+     * [split] what the tokens paid for, the beats code fixed with no request ([codeFixes]), the repairs sent with the
      * video, the thinking asked and the price ([usd], null when a model has no rate in config).
      */
     data class WindowRun(
@@ -32,11 +32,11 @@ object WatchBench {
     }
 
     /**
-     * P13-0b: a window's tokens by what they paid for — the first request's [frames], [sound], [text] prompt, [output] and
+     * A window's tokens by what they paid for — the first request's [frames], [sound], [text] prompt, [output] and
      * [thinking], then every token of its repairs (each with the video). [measured] = the prompt split as Gemini reported it
      * (`promptTokensDetails`); otherwise frames and sound are computed from the window's seconds and the config rates.
      * A measured split is never mixed with computed rates: when Gemini itemizes no `AUDIO`, [frames] holds its
-     * `VIDEO` count as reported (whether that includes sound is not known), sound is 0 and [soundNotItemized] says so (P13-0b's report had taken a computed sound out of the text prompt).
+     * `VIDEO` count as reported (whether that includes sound is not known), sound is 0 and [soundNotItemized] says so (the watch levers report had taken a computed sound out of the text prompt).
      */
     data class Split(val frames: Long = 0, val sound: Long = 0, val text: Long = 0, val output: Long = 0, val thinking: Long = 0,
         val videoRepair: Long = 0, val measured: Boolean = false,
@@ -56,7 +56,7 @@ object WatchBench {
             calls.filter { it.repair }.sumOf { tokens(it.usage) }, m != null, m != null && "AUDIO" !in m && frames > 0)
     }
 
-    /** P13-0b: one window's [o]utcome as a report row, [ms] its time, priced by each request's model. */
+    /** One window's [o]utcome as a report row, [ms] its time, priced by each request's model. */
     fun window(w: BeatWindow, o: BeatLedgerPass.Outcome, ms: Long, fps: Double, frameTokens: Int, soundPerSecond: Int, prices: Prices): WindowRun {
         val u = o.usage
         val usd = o.calls.map { prices.usd(it.usage) }.let { p -> if (p.any { it == null }) null else p.sumOf { it ?: 0.0 } }
@@ -110,7 +110,7 @@ object WatchBench {
     /** [tokens] for a film [durationMs] long, scaled to 10 minutes. */
     fun per10Min(tokens: Long, durationMs: Long): Long = if (durationMs <= 0) 0 else tokens * 600_000 / durationMs
 
-    /** One arm of a run (P13-0b): its fps, proxy and upload, windows, estimate before it, ledger and subtitle score. */
+    /** One arm of a run: its fps, proxy and upload, windows, estimate before it, ledger and subtitle score. */
     class Arm(
         val name: String, val fps: Double, val proxyBytes: Long, val proxyEstimate: Long, val proxyMs: Long, val uploadMs: Long, val chunks: Int,
         val windows: List<WindowRun>, val estimate: CostEstimate, val subtitles: SubtitleScore?, val ledger: List<Beat>,
@@ -122,14 +122,14 @@ object WatchBench {
         val usd: Double? get() = if (windows.any { it.usd == null }) null else windows.sumOf { it.usd ?: 0.0 }
     }
 
-    /** [baseline] = the P13-0 ledger (`docs/perf/watch-bench/ledger.json`) for F / F4 (P13-0b T4b); null = not compared. */
-    class Run(val date: String, val film: String, val durationMs: Long, val arms: List<Arm>, val notes: List<String>, val card: String = "P13-0",
+    /** [baseline] = the watch bench ledger (`docs/perf/watch-bench/ledger.json`) for F / F4; null = not compared. */
+    class Run(val date: String, val film: String, val durationMs: Long, val arms: List<Arm>, val notes: List<String>, val round: String = "",
         val setup: String = "", val baseline: List<Beat>? = null)
 
     /**
-     * G-WATCH (spec §7; criteria in `docs/perf/watch-bench.md` § C-7, set before the run): one arm against the D-173 / P13-0b
-     * coverage bars and the §9 token gate — every token per 10 min ≤ [GATE_PER_10_MIN], cue coverage ≥ 70 %, word
-     * coverage ≥ 83 %, VISUAL beats ≥ 28 (P13-0b's bar on this film), gaps ≤ 1 per 10 min. Null when the arm has no
+     * The watch gate (criteria in `docs/perf/watch-bench.md`, set before the run): one arm against the watch levers
+     * coverage bars and the watch token gate — every token per 10 min ≤ [GATE_PER_10_MIN], cue coverage ≥ 70 %, word
+     * coverage ≥ 83 %, VISUAL beats ≥ 28 (the watch levers' bar on this film), gaps ≤ 1 per 10 min. Null when the arm has no
      * subtitle score.
      */
     fun gWatch(a: Arm): List<Pair<String, Boolean>>? {
@@ -147,7 +147,7 @@ object WatchBench {
 
     fun markdown(run: Run): String = buildString {
         val models = run.arms.flatMap { a -> a.windows.map { it.model } }.filter { it.isNotEmpty() }.distinct()
-        appendLine("# Watch bench (${run.card}) — ${run.date}").appendLine()
+        appendLine("# Watch bench${if (run.round.isEmpty()) "" else " (${run.round})"} — ${run.date}").appendLine()
         appendLine("Film: ${run.film}, ${clock(run.durationMs)}. Models: ${models.joinToString().ifEmpty { "none" }}; prompt `docs/prompts/watch-ledger.md` v1; " +
             "media resolution LOW; ${run.arms.joinToString { "${if (run.arms.size > 1) "Arm ${it.name} " else ""}proxy ${num(it.fps)} fps" }}." +
             if (run.setup.isEmpty()) "" else " ${run.setup}.").appendLine()
@@ -189,7 +189,7 @@ object WatchBench {
         row("Thinking asked") { a -> a.windows.map { "${it.model.ifEmpty { "–" }}: ${it.thinking.ifEmpty { "–" }}" }.distinct().joinToString("; ") }
         appendLine()
         run.arms.mapNotNull { a -> gWatch(a)?.let { a to it } }.takeIf { it.isNotEmpty() }?.let { rows ->
-            appendLine("## G-WATCH (C-7)").appendLine()
+            appendLine("## Watch gate").appendLine()
             appendLine("| Criterion | ${rows.joinToString(" | ") { it.first.label }} |")
             appendLine("|---|${rows.joinToString("") { "---|" }}")
             rows.first().second.indices.forEach { i ->

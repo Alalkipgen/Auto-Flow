@@ -56,7 +56,7 @@ class BeatRulesTest {
 
     @Test
     fun codeFixesKeepWhatABeatSaysAndDropOnlyWhatAnotherPartShows() {
-        // C-7 (F2i): fixes with no request; what is left needs the picture or sound again.
+        // Fixes with no request; what is left needs the picture or sound again.
         val w = BeatWindow(1, 50_000, 105_000)
         assertEquals(BeatRules.Fixed(listOf(beat(60_000, 66_000)), emptyList()), BeatRules.fix(beat(60_000, 66_000), w), "a valid beat is kept as it is")
         assertEquals(listOf(60_000L to 66_000L), BeatRules.fix(beat(66_000, 60_000), w).beats.map { it.startMs to it.endMs })

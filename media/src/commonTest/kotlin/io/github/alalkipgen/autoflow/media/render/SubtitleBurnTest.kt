@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** S-4c: the burn is one fixed ffmpeg command; cues keep their own times; long lines break, never mid-syllable. */
+/** The burn is one fixed ffmpeg command; cues keep their own times; long lines break, never mid-syllable. */
 class SubtitleBurnTest {
     @Test
     fun argsKeepPictureAndCopySound() {
@@ -106,7 +106,7 @@ class SubtitleBurnTest {
         assertTrue(SubtitleBurn.fitChars(1080, 1920, BurnSize.LARGE, 42) < 42)
     }
 
-    /** D-106: Dubbing's caption style; its default (white, Medium, boxed) burns exactly what BOXED / MEDIUM burned before. */
+    /** Dubbing's caption style; its default (white, Medium, boxed) burns exactly what BOXED / MEDIUM burned before. */
     @Test
     fun captionStyleKeepsTheOldDefaultAndDrawsColourOutlineAndSize() {
         val cues = listOf(SrtCue(1_000, 2_500, "မင်္ဂလာပါ ခင်ဗျာ"), SrtCue(6_000, 7_250, "Bye\nnow"))

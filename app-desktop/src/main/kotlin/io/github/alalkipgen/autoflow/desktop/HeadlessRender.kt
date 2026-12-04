@@ -16,7 +16,7 @@ import kotlinx.coroutines.runBlocking
 import org.koin.dsl.koinApplication
 
 /**
- * F-7 (D-96): `AutoFlow --render <package.zip | project folder> [--out <folder>] [--quality preview|export] [--home <folder>]`
+ * `AutoFlow --render <package.zip | project folder> [--out <folder>] [--quality preview|export] [--home <folder>]`
  * renders a render package (Export ▸ Render package, on the phone) on a computer without opening the window — the
  * same export the screens run, with ffmpeg from `PATH`. A zip is unpacked into the output folder first; the finished
  * video is copied there and printed as `OUTPUT <path>` (also written to `autoflow-render.log`, for Windows where the

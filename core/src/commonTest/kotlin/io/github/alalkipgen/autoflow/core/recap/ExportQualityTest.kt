@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.model.CoreJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Export quality (5B-9, studio-v2 §9). */
+/** Export quality. */
 class ExportQualityTest {
     private fun movie(w: Int, h: Int) = RecapMovie("source/movie.mp4", 1, 60_000, w, h)
 

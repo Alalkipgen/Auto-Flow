@@ -33,7 +33,7 @@ import kotlin.time.Clock
 @Serializable
 data class VoiceSpeakPart(val id: String, val hash: String, val spoken: String)
 
-/** What a TEXT_TTS job speaks, fixed at Start (`.cache/jobs/<job>/request.json`); [speed] (F5 U-2) null = normal, not written. */
+/** What a TEXT_TTS job speaks, fixed at Start (`.cache/jobs/<job>/request.json`); [speed] null = normal, not written. */
 @Serializable
 data class VoiceSpeakRequest(
     val lock: VoiceLock,
@@ -50,7 +50,7 @@ data class VoiceSpeakRequest(
 data class VoiceSpokenPart(val take: String, val hash: String, val durationMs: Long)
 
 /**
- * Text → voice Speak (specs/quick-tools.md §6–§7, V-1e): a resumable TEXT_TTS job of the project folder, one item per
+ * Text → voice Speak: a resumable TEXT_TTS job of the project folder, one item per
  * part (`p<n>`), with the project's voice lock (exact model, never another one) and tone style. Each answer is stored
  * as an `au` artifact and becomes the part's take only while the part still has the key it was spoken for.
  */
@@ -61,9 +61,9 @@ class VoiceSpeakJob(
     private val config: ToolsConfig = ToolsConfig(),
     private val lexicon: () -> Lexicon = { Lexicon.EMPTY },
     private val clock: Clock = Clock.System,
-    /** `tts.edge.rpm` (F-3): an Edge lock's pace. */
+    /** `tts.edge.rpm`: an Edge lock's pace. */
     private val edgeRpm: Int = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
-    /** F5 U-6f: the Elder tone after TTS (Edge voices); null = no ffmpeg in this build (an Elder part then fails, saying so). */
+    /** The Elder tone after TTS (Edge voices); null = no ffmpeg in this build (an Elder part then fails, saying so). */
     private val elder: ElderStyle? = null,
 ) {
     val available: Boolean get() = tts != null
@@ -127,10 +127,10 @@ class VoiceSpeakJob(
         val model = lock.model.takeIf { it.isNotBlank() }
         return when (val r = t.speak(part.spoken, VoiceRef(lock.voice), lock.lang, request.style, model)) {
             is AiResult.Ok -> {
-                // F5 U-6f: Elder = the Edge take restyled with ffmpeg before it is stored.
+                // Elder = the Edge take restyled with ffmpeg before it is stored.
                 val elderly = VoiceTakes.elder(lock, request.tone)
                 val styled = if (!elderly) r.value else (elder ?: error(ElderStyle.NO_FFMPEG)).apply(folder, part.id, r.value)
-                // F5 U-2: the voice card's speed, after the style.
+                // The voice card's speed, after the style.
                 val bytes = if (request.speed == null) styled else (elder ?: error(ElderStyle.NO_FFMPEG_SPEED)).speed(folder, part.id, styled, request.speed)
                 val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes)?.durationMs } ?: error("The speech audio cannot be read")
                 when (val put = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.AUDIO, "wav", provider = lock.provider,

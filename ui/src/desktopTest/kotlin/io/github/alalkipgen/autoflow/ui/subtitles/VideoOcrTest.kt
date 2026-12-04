@@ -54,11 +54,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * N-9b with a fake reader, a fake scan and a fake sheet cutter. C-1: the scan sees where the subtitle changes, so one
+ * Read burned-in subtitles with a fake reader, a fake scan and a fake sheet cutter. Dedupe: the scan sees where the subtitle changes, so one
  * sheet holds only the first strip of each run (blank, a line, blank, …); every strip still gets its run's reading, and
  * the deduped cues become a new `st` (`ocr`) after the current version. Busy pauses and Resume sends only the strips
  * left; a subtitle the scan cannot see means every strip is read; no subtitle = no new version; a new source video is
- * refused; a job from before the dedupe asks to read again. F5 U-1: on-device (Chinese) cuts the same picked strips as
+ * refused; a job from before the dedupe asks to read again. On-device (Chinese) cuts the same picked strips as
  * RGB, reads their lines on the device (nothing sent), and [io.github.alalkipgen.autoflow.core.ondevice.SubtitleLines]
  * keeps only the film's subtitle lines before the cues.
  */
@@ -206,7 +206,7 @@ class VideoOcrTest {
         assertEquals(VideoOcr.OLD_JOB, assertFailsWith<IllegalStateException> { t.runItem(dir, id, VideoOcr.item(0)) }.message)
         scope.cancel()
     }
-    /** F5 U-1: each strip's first 8 bytes say its source time; [stripCuts] = (start+length|picks, width×height) of each cut. */
+    /** Each strip's first 8 bytes say its source time; [stripCuts] = (start+length|picks, width×height) of each cut. */
     private val stripCuts = mutableListOf<String>()
     private val stripCutter = OcrStripCutter { movie, start, length, picks, w, h, out, _ ->
         stripCuts += "$movie|$start+$length|${picks.joinToString(",")}|${w}x$h"

@@ -32,7 +32,7 @@ import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.*
 
-/** P11-12 (next-level §7): the pre-flight reports lint, numbers, AudioCheck and read-back with their lines; warn only. */
+/** The pre-flight reports lint, numbers, AudioCheck and read-back with their lines; warn only. */
 @OptIn(ExperimentalTestApi::class)
 class PreflightQualityTest {
     private fun quality(on: () -> Boolean = { true }): (JvmFs) -> PreflightQuality = { fs ->

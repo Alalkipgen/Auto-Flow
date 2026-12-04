@@ -47,9 +47,9 @@ import io.github.alalkipgen.autoflow.ui.voice.voiceLabel
 internal fun quickTitle(tool: QuickTool): UiText = if (tool == QuickTool.DUB) UiText.QUICK_DUB else UiText.QUICK_SUBTITLES
 
 /**
- * The one Quick card (F5 U-5, D-223), in place of the Source card while [run] waits on it: the video, then each step with
+ * The one Quick card, in place of the Source card while [run] waits on it: the video, then each step with
  * what it costs before anything is sent — 1 speech → text (the spoken language, how it is heard: on this device free
- * first, else Gemini's ≈ range, C-8), 2 Translate to Burmese (Gemini), Quick Dub's voice (Edge free first, Gemini) and
+ * first, else Gemini's ≈ range), 2 Translate to Burmese (Gemini), Quick Dub's voice (Edge free first, Gemini) and
  * original sound, then the one approval and what follows it. Step by step ends the Quick run; Start is the one confirm.
  */
 @Composable

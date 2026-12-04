@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** Audit F03 / F04: saves go to the project they were made from, and never over a newer save. */
+/** Saves go to the project they were made from, and never over a newer save. */
 class ProjectSessionTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

@@ -371,7 +371,7 @@ enum class UiText(val en: String, val my: String?) {
     HOOK_QUESTION("Question", "မေးခွန်း"),
     HOOK_QUOTE("Quote", "ကိုးကားစကား"),
     HOOK_ACTION("Action", "လှုပ်ရှားမှု"),
-    // P11-8c ✨ Write script presets (D-155); "AI decides" reuses HOOK_DEFAULT.
+    // ✨ Write script presets; "AI decides" reuses HOOK_DEFAULT.
     SCRIPT_CONTENT("Content", "အကြောင်းအရာ"),
     SCRIPT_TONE("Tone", "လေသံ"),
     SCRIPT_TELLING("Telling", "ပြောပုံ"),
@@ -1202,7 +1202,7 @@ enum class UiText(val en: String, val my: String?) {
     RECORDING_READ("● Recording #{n}… read: {text}", "● အသံ #{n} သွင်းနေသည်… ဖတ်ရန်: {text}"),
     TRANSCRIBING_PICKED("Transcribing picked scenes…", "ရွေးထားသော ဇာတ်ကွက်များမှ အသံကို စာသား ထုတ်နေသည်…"),
     SCRIPT_WRITING("Gemini is writing the script…", "Gemini က ဇာတ်ညွှန်း ရေးနေသည်…"),
-    // D-133: a long recap is written in parts; finished parts are kept in `.cache/script-draft.json`.
+    // A long recap is written in parts; finished parts are kept in `.cache/script-draft.json`.
     SCRIPT_WRITING_PARTS("Gemini is writing the script in parts… {done} of {parts} done.", "Gemini က ဇာတ်ညွှန်းကို အပိုင်းလိုက် ရေးနေသည်… {parts} ပိုင်းမှာ {done} ပိုင်း ပြီးပြီ။"),
     SCRIPT_RESUMING("Gemini is continuing the script: {done} of {total} scenes were already written.", "Gemini က ဇာတ်ညွှန်း ဆက်ရေးနေသည်: ပြကွက် {total} ခုမှာ {done} ခု ရေးပြီးသား။"),
     SCRIPT_PARTS_KEPT("Gemini: {detail} — {done} of {total} scenes are kept. ✨ Write script continues from there.", "Gemini: {detail} — ပြကွက် {total} ခုမှာ {done} ခုကို သိမ်းထားသည်။ ✨ ဇာတ်လမ်း ရေးမယ် ကို ပြန်နှိပ်ရင် ဆက်ရေးမည်။"),
@@ -1274,7 +1274,7 @@ enum class UiText(val en: String, val my: String?) {
     V3_TAKE_DURATION("Take {n} · {duration}", "အသံမှတ်တမ်း {n} · {duration}"),
     V3_SELECTED("Selected", "ရွေးထားသည်"),
     V3_TAKE_HISTORY("Other takes · {n}", "အခြား အသံမှတ်တမ်း · {n}"),
-    // P11-13 (D-160): the timing strip under a line's times (Subtitles line editor, MV lyrics timing).
+    // The timing strip under a line's times (Subtitles line editor, MV lyrics timing).
     TIMING_STRIP("Sound around this line", "ဤစာကြောင်းဝန်းကျင်ရှိ အသံ"),
     TIMING_LOADING("Reading the sound…", "အသံကို ဖတ်နေသည်…"),
     TIMING_UNAVAILABLE("The sound here could not be read.", "ဤနေရာရှိ အသံကို ဖတ်၍မရပါ။"),
@@ -1359,7 +1359,7 @@ enum class UiText(val en: String, val my: String?) {
     V3_DUB_MUTE("Mute", "ပိတ်မယ်"),
     V3_DUB_LOWER_HINT("Music and effects stay; the original voices are still heard quietly.", "တေးဂီတ၊ အသံထူးတွေ ကျန်မယ်၊ မူရင်းစကားသံကို တိုးတိုး ကြားရမယ်။"),
     V3_DUB_MUTE_HINT("Music and effects go too.", "တေးဂီတ၊ အသံထူးတွေပါ ပျောက်မယ်။"),
-    // F5 U-6c (D-217): Remove the original voices on the device, the original lowered where it cannot run.
+    // Remove the original voices on the device, the original lowered where it cannot run.
     V3_DUB_REMOVE("Remove voices", "လူသံ ဖယ်မယ်"),
     V3_DUB_REMOVE_HINT("The original voices are removed on this device when you export; music and effects stay at full volume.",
         "Export လုပ်တဲ့အခါ မူရင်းလူသံကို ဒီစက်ထဲမှာ ဖယ်မယ်၊ တေးဂီတ၊ အသံထူးတွေ အသံအပြည့် ကျန်မယ်။"),
@@ -1389,7 +1389,7 @@ enum class UiText(val en: String, val my: String?) {
     V3_OPEN_LEXICON("Open Library → Lexicon", "စာကြည့်တိုက် → အသံထွက် အဘိဓာန် ဖွင့်မယ်"),
     LAST_RUN_TIMINGS("Last run timings", "နောက်ဆုံးအလုပ်၏ ကြာချိန်များ"),
     NO_RUN_TIMINGS("No run timings recorded yet", "အလုပ်ကြာချိန် မတိုင်းရသေးပါ"),
-    // C-4 implicit cache (D-197).
+    // Prompt cache order.
     RUN_TOKENS("Tokens: sent (from the cache) · answer", "Token: ပို့ (cache ထဲက) · အဖြေ"),
     COST_LAST_RUN("Last run: {tokens} tokens in {n} requests · {cached} read from Gemini's cache (cheaper)",
         "နောက်ဆုံးအလုပ်: request {n} ခုမှာ token {tokens} · {cached} ကို Gemini cache ထဲက ဖတ် (ဈေးသက်သာ)"),
@@ -1503,7 +1503,7 @@ enum class UiText(val en: String, val my: String?) {
     SUB_TRANSLATE_STOPPED("Stopped: {detail} {done} of {n} batches saved.", "ရပ်သွားတယ်: {detail} အစု {n} ခုမှာ {done} ခု သိမ်းပြီး။"),
     SUB_TRANSLATE_DONE("Done: {n} lines have Burmese. They are the new version; the old lines stay as the previous version.", "ပြီးပြီ: စာ {n} ကြောင်း မြန်မာလို ရပြီ။ ဗားရှင်း အသစ် ဖြစ်ပြီး အရင် စာကြောင်းတွေက ယခင် ဗားရှင်းအဖြစ် ကျန်မယ်။"),
     SUB_TRANSLATE_NOT_ALL("{n} lines not translated. The rest is kept.", "စာ {n} ကြောင်း မပြန်ရသေးပါ။ ကျန်တာတွေ သိမ်းထားတယ်။"),
-    // P11-10 (next-level §6.7): the AI declined part of the text (a safety block); finished parts are kept.
+    // The AI declined part of the text (a safety block); finished parts are kept.
     AI_REFUSED("The AI declined {n} lines. The rest is kept.", "AI က စာ {n} ကြောင်းကို မလုပ်ပေးပါ။ ကျန်တာတွေ သိမ်းထားတယ်။"),
     AI_REFUSED_SKIP("Skip this part", "ဒီအပိုင်းကို ကျော်မယ်"),
     AI_REFUSED_EDIT("Edit the text and try again", "စာကို ပြင်ပြီး ထပ်စမ်းမယ်"),
@@ -1535,15 +1535,15 @@ enum class UiText(val en: String, val my: String?) {
     VA_TONE_LIVELY("Lively", "တက်တက်ကြွကြွ"),
     VA_TONE_NEWS("News", "သတင်းကြေညာသလို"),
     VA_TONE_STORY("Storytelling", "ပုံပြင်ပြောသလို"),
-    // F5 U-6f (D-193, D-194): the Elder tone, Edge voices only.
+    // The Elder tone, Edge voices only.
     VA_TONE_ELDER("Elder", "အသက်ကြီးသံ"),
     VA_TONE_ELDER_HINT("Edge voices only: each take is made older-sounding on this device after it is spoken — lower and about 15 % slower.",
         "Edge အသံတွေမှာပဲ ရတယ်: အသံထွက်ပြီးတာနဲ့ ဒီစက်ထဲမှာ အသက်ကြီးသံ ပြောင်းပေးမယ် — သံနိမ့်ပြီး 15 % လောက် နှေးမယ်။"),
     VA_PARTS("{n} parts", "အပိုင်း {n} ပိုင်း"),
-    // Group 6 🆕 VA-6: the sticky caption; 🆕 VA-3: the Speak dialog title.
+    // The sticky caption; the Speak dialog title.
     VA_PARTS_CAPTION("{done} of {n} parts voiced", "အပိုင်း {n} ပိုင်းမှာ {done} ပိုင်း အသံထုတ်ပြီး"),
     VA_SPEAK_TITLE("Speak {n} parts?", "အပိုင်း {n} ပိုင်း အသံထုတ်မလား။"),
-    VA_VOICED("Voiced", "အသံထုတ်ပြီး"), // Group 6 D 2: the green status pill draws check-circle (no "✓ ")
+    VA_VOICED("Voiced", "အသံထုတ်ပြီး"), // The green status pill draws check-circle (no "✓ ")
     VA_NOT_VOICED("Not voiced yet", "အသံ မထုတ်ရသေး"),
     VA_TAKE_RULE("Changing the text, voice or tone only affects the parts it changes. Nothing is spoken until Speak.",
         "စာ၊ အသံ (သို့) လေသံ ပြောင်းရင် ပြောင်းတဲ့ အပိုင်းတွေပဲ သက်ရောက်မယ်။ အသံထုတ်မယ် မနှိပ်မချင်း ဘာမှ အသံမထုတ်ပါ။"),
@@ -1588,7 +1588,7 @@ enum class UiText(val en: String, val my: String?) {
     VA_WORKING("Working: {percent}%", "လုပ်နေတယ်: {percent}%"),
     VA_VIDEO_GIVES_SOUND("A video gives its sound only; put it back with Video sound → Replace.",
         "ဗီဒီယိုဆိုရင် အသံကိုပဲ ထုတ်ပေးမယ်။ ပြန်ထည့်ချင်ရင် ဗီဒီယို အသံ → အစားထိုးမယ် ကို သုံးပါ။"),
-    // F5 U-6b (D-217): Voice & Audio → Separate voices and music (on the device).
+    // Voice & Audio → Separate voices and music (on the device).
     VA_SPLIT("Separate voices and music", "လူသံနဲ့ နောက်ခံသံ ခွဲမယ်"),
     VA_SPLIT_INFO("Pick an audio or video file: the voices and the music & effects as two files, made on this device.",
         "အသံ (သို့) ဗီဒီယို ဖိုင် ရွေးပါ: လူသံနဲ့ သီချင်း၊ အသံထူးတွေကို ဖိုင်နှစ်ခု ခွဲပေးမယ်၊ ဒီစက်ထဲမှာပဲ လုပ်မယ်။"),
@@ -1599,7 +1599,7 @@ enum class UiText(val en: String, val my: String?) {
     VA_SPLIT_NOTE("Where someone speaks, the music file is 3 dB quieter, so less of the voices is left in it.",
         "စကားပြောတဲ့နေရာမှာ နောက်ခံသံဖိုင်ကို 3 dB လျှော့ထားလို့ လူသံ နည်းနည်းပဲ ကျန်မယ်။"),
     VA_SPLIT_DONE("Both files are in the project's exports folder.", "ဖိုင်နှစ်ခုလုံး Project ရဲ့ exports ဖိုင်တွဲထဲမှာ ရှိတယ်။"),
-    // F5 U-6 (D-216, D-217): the on-device voice-removal card (Voice & Audio, Dubbing, Recap).
+    // The on-device voice-removal card (Voice & Audio, Dubbing, Recap).
     OD_VR_TITLE("Voice removal on this device", "ဒီစက်ထဲမှာ လူသံ ဖယ်ခြင်း"),
     OD_VR_MODELS("Downloads once ({size}): {names}. Nothing is uploaded.", "တစ်ခါပဲ ဒေါင်းမယ် ({size}): {names}။ ဘာမှ upload မလုပ်ပါ။"),
     OD_DOWNLOAD("Download ({size})", "ဒေါင်းမယ် ({size})"),
@@ -1610,7 +1610,7 @@ enum class UiText(val en: String, val my: String?) {
         "ဒီစက်မှာ အခု memory {free} ပဲ လွတ်တယ်၊ လူသံဖယ်ဖို့ {need} လိုတယ်။ တခြား app တွေ ပိတ်ပြီး ပြန်စစ်ပါ။"),
     OD_CHECK_AGAIN("Check again", "ပြန်စစ်မယ်"),
     OD_READY("Ready on this device", "ဒီစက်မှာ အသင့်ဖြစ်ပြီ"),
-    // F5 U-1: the Source card's on-device choices (Chinese speech, D-211; Chinese burned-in subtitles, D-212).
+    // The Source card's on-device choices (Chinese speech; Chinese burned-in subtitles).
     OD_SPEECH_TITLE("Speech to text on this device", "ဒီစက်ထဲမှာ အသံကို စာပြောင်းခြင်း"),
     OD_OCR_TITLE("Reading subtitles on this device", "ဒီစက်ထဲမှာ စာတန်း ဖတ်ခြင်း"),
     OD_HOW("How", "ဘယ်လို လုပ်မလဲ"),
@@ -1622,7 +1622,7 @@ enum class UiText(val en: String, val my: String?) {
     SUB_TRANSCRIBE_ON_DEVICE("{minutes} min of sound · heard on this device · free, nothing is sent", "အသံ {minutes} မိနစ် · ဒီစက်မှာ နားထောင်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
     SUB_OCR_ON_DEVICE("{minutes} min of video · read on this device · free, nothing is sent", "ဗီဒီယို {minutes} မိနစ် · ဒီစက်မှာ ဖတ်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
     SUB_OCR_CHINESE_ONLY("On this device reads Chinese subtitles only. For other languages choose AI.", "ဒီစက်မှာ ဖတ်တာက တရုတ် စာတန်း အတွက်ပဲ။ တခြား ဘာသာဆို AI ကို ရွေးပါ။"),
-    // F5 U-6d (D-217): Recap's music bed — the movie's voices removed on the device, the movie's own sound where it cannot run.
+    // Recap's music bed — the movie's voices removed on the device, the movie's own sound where it cannot run.
     RECAP_REMOVE_VOICES("Remove the movie's voices", "ရုပ်ရှင်ထဲက လူသံ ဖယ်မယ်"),
     RECAP_REMOVE_VOICES_HINT("Only the movie's music and effects play under your narration. The voices are removed on this device when you make the video.",
         "သင့်အသံအောက်မှာ ရုပ်ရှင်ရဲ့ တေးဂီတ၊ အသံထူးတွေပဲ ကြားရမယ်။ ဗီဒီယိုထုတ်တဲ့အခါ လူသံကို ဒီစက်ထဲမှာ ဖယ်မယ်။"),
@@ -1660,15 +1660,15 @@ enum class UiText(val en: String, val my: String?) {
     SUB_TO_CHECK("{n} to check", "စစ်ရန် {n} ခု"),
     SUB_NOT_SAVED("Not saved yet", "မသိမ်းရသေးပါ"),
     V3_SUB_EDITED_CAPTION("{n} lines edited · not saved yet", "စာကြောင်း {n} ကြောင်း ပြင်ထား · မသိမ်းရသေး"),
-    // Group 5 🆕-7: the desktop list pane's header ("Lines · #12 / 128").
+    // The desktop list pane's header ("Lines · #12 / 128").
     V3_SUB_LINES("Lines", "စာကြောင်းများ"),
-    // Group 6 (Voice & Audio, PLAN §4): the short voice-card labels; the long texts sit behind ⓘ (VA-4).
+    // Voice & Audio: the short voice-card labels; the long texts sit behind ⓘ.
     V3_TTS_MODELS_SHORT("Burmese models", "မြန်မာ model များ"),
     V3_EDGE_VOICES_SHORT("Edge voices · free", "Edge အသံများ · အခမဲ့"),
-    // Group 5 §8.1: the Transcribe / Translate jobs' known English errors, said in the UI language (`jobErrorText`).
+    // The Transcribe / Translate jobs' known English errors, said in the UI language (`jobErrorText`).
     V3_GEMINI_BUSY_RESUME("Gemini is busy. Resume a little later.", "Gemini အလုပ်များနေသည်။ ခဏနေမှ ဆက်လုပ်ပါ။"),
     V3_SUB_NO_GEMINI("Gemini is not set up. Add a key in Settings.", "Gemini မသတ်မှတ်ရသေးပါ။ Settings မှာ key ထည့်ပါ။"),
-    // Group 6 §8.2: the Speak job's busy pause ({name} = Edge TTS / Gemini TTS) and no TTS key, said in the UI language (`jobErrorText`).
+    // The Speak job's busy pause ({name} = Edge TTS / Gemini TTS) and no TTS key, said in the UI language (`jobErrorText`).
     V3_VOICE_BUSY_RESUME("{name} is busy. Resume a little later.", "{name} အလုပ်များနေသည်။ ခဏနေမှ ဆက်လုပ်ပါ။"),
     V3_VA_NO_TTS("Text to speech is not set up. Add a key in Settings.", "စာမှ အသံ မသတ်မှတ်ရသေးပါ။ Settings မှာ key ထည့်ပါ။"),
     V3_SUB_NO_FFMPEG("ffmpeg is not available, so the video’s sound cannot be cut.", "ffmpeg မရနိုင်သဖြင့် ဗီဒီယိုအသံကို ဖြတ်မရပါ။"),
@@ -1771,7 +1771,7 @@ enum class UiText(val en: String, val my: String?) {
     V3_LIBRARY_PARTIAL("Not all Brand Kit files/settings could be applied ({done}/{total} files copied). Some project changes may have been saved.", "Brand Kit ဖိုင်နှင့် ဆက်တင်အားလုံးကို မသုံးနိုင်ပါ (ဖိုင် {done}/{total} ခု ကူးပြီး)။ Project ပြောင်းလဲမှုအချို့ သိမ်းပြီး ဖြစ်နိုင်သည်။"),
     V3_LIBRARY_PRESET_UNSUPPORTED("Only caption presets can be applied here. Style/export preset application is planned.", "ဒီနေရာတွင် စာတန်း Preset များကိုသာ သုံးနိုင်သည်။ ပုံစံနှင့် ထုတ်ယူ Preset သုံးနိုင်ရန် နောက်မှ ထည့်မည်။"),
     V3_LIBRARY_PRESET_INVALID("This caption preset cannot be read.", "ဒီစာတန်း Preset ကို မဖတ်နိုင်ပါ။"),
-    // Dubbing (D-1b, specs/dubbing.md §2 and §9); the owner checks the Burmese.
+    // Dubbing (docs/specs/dubbing.md); the owner checks the Burmese.
     DUB_STEP_VIDEO("Video", "ဗီဒီယို"),
     DUB_STEP_TRANSLATE("Translate", "ဘာသာပြန်"),
     DUB_STEP_SCRIPT("Dub script", "ပြောမည့်စာ"),
@@ -1794,7 +1794,7 @@ enum class UiText(val en: String, val my: String?) {
     DUB_APPROVE("Approve the dub script", "ပြောမည့်စာကို အတည်ပြုမယ်"),
     DUB_APPROVED("Dub script approved.", "ပြောမည့်စာကို အတည်ပြုပြီးပါပြီ။"),
     DUB_NOT_APPROVED("Not approved yet. Any change to a spoken line needs a new approval.", "မအတည်ပြုရသေးပါ။ ပြောမည့်စာ ပြောင်းတိုင်း ပြန်အတည်ပြုရပါမယ်။"),
-    // Voice step (D-2b, specs/dubbing.md §4 and §9); the owner checks the Burmese.
+    // Voice step (docs/specs/dubbing.md); the owner checks the Burmese.
     DUB_ORIGINAL("Original sound", "မူရင်းအသံ"),
     DUB_LOWER("Lower — music and effects stay, original voices still heard quietly", "လျှော့မယ် — တေးဂီတ၊ အသံထူးတွေ ကျန်မယ်၊ မူရင်းစကားသံကို တိုးတိုး ကြားရမယ်"),
     DUB_MUTE("Mute — music and effects go too", "ပိတ်မယ် — တေးဂီတ၊ အသံထူးတွေပါ ပျောက်မယ်"),
@@ -1810,7 +1810,7 @@ enum class UiText(val en: String, val my: String?) {
     DUB_ALL_VOICED("Every line already has its voice.", "စာကြောင်းအားလုံး အသံထုတ်ပြီးသားပါ။"),
     DUB_REDO_LINE("Speak this line again", "ဒီစာကြောင်းကို ပြန်ပြောမယ်"),
     DUB_SHORTEN("Shorten (Gemini)", "တိုအောင်ပြင်မယ် (Gemini)"),
-    // P12-2: the Voice step's Speakers card (F5 U-6g: no flag).
+    // The Voice step's Speakers card (no flag).
     DUB_SPEAKERS("Speakers", "ပြောသူများ"),
     DUB_SPEAKERS_NONE("No speakers yet. Gemini can find them from the video's sound.", "ပြောသူ မရှိသေးပါ။ ဗီဒီယိုအသံကနေ Gemini ရှာပေးနိုင်တယ်။"),
     DUB_SPEAKERS_SUMMARY("{n} speakers · {m} lines to check", "ပြောသူ {n} ယောက် · စစ်ဆေးရန် {m}"),
@@ -1828,7 +1828,7 @@ enum class UiText(val en: String, val my: String?) {
     DUB_SPEAKERS_NO_SOUND("The video has no sound, so the speakers cannot be found.", "ဗီဒီယိုမှာ အသံ မပါလို့ ပြောသူ ရှာလို့ မရပါ။"),
     DUB_SPEAKERS_NO_LINES("Add the video and its lines first.", "ဗီဒီယိုနဲ့ စာကြောင်းတွေ အရင်ထည့်ပါ။"),
     DUB_SPEAKERS_ALL_CONFIRMED("Every line's speaker is confirmed.", "စာကြောင်းတိုင်းရဲ့ ပြောသူကို အတည်ပြုပြီးပြီ။"),
-    // P12-3a: who says each Dub script line, and the dub's speakers.
+    // Who says each Dub script line, and the dub's speakers.
     SPEAKER("Speaker", "ပြောသူ"),
     SPEAKER_SUGGESTED_PILL("{name} · suggested", "{name} · အကြံပြုထား"),
     SPEAKER_UNSURE("Speaker unsure", "ပြောသူ မသေချာ"),
@@ -1848,7 +1848,7 @@ enum class UiText(val en: String, val my: String?) {
     SPEAKER_VOICE_PROJECT_IS("Project voice · {voice}", "ပရောဂျက် အသံ · {voice}"),
     SPEAKER_VOICE_OF("Voice of {name}", "{name} ၏ အသံ"),
     SPEAKER_VOICES_BY_GENDER("Voices by gender ({n})", "ကျား/မ အလိုက် အသံ ({n})"),
-    // F5 U-6g (R-1, D-162): Find speakers never sets a gender; the user chooses it.
+    // Find speakers never sets a gender; the user chooses it.
     SPEAKER_GENDER_HINT("Find speakers does not guess gender. Choose each speaker's: Voices by gender and the translation's “I” and “you” follow it.",
         "ပြောသူ ခွဲရှာ က ကျား/မ ကို မခန့်မှန်းပါ။ ပြောသူတစ်ဦးချင်းရဲ့ ကျား/မ ကို သင် ရွေးပါ။ ကျား/မ အလိုက် အသံ နဲ့ ဘာသာပြန်ထဲက “ကျွန်တော် / ကျွန်မ” က ဒါကို လိုက်တယ်။"),
     SPEAKER_VOICES_NOTE("Speak says each speaker's lines in their voice; a speaker without one keeps the project voice. Change a voice and those lines are spoken again. Export evens out the voices' loudness.",
@@ -1877,7 +1877,7 @@ enum class UiText(val en: String, val my: String?) {
     PROJECT_PAGE_PREVIEW("Preview", "ကြိုကြည့်"),
     V3_PREVIEW_SCOPE("Before render · picture + voice + music", "Render မလုပ်ခင် · ရုပ် + အသံ + သီချင်း"),
     V3_SOURCE_PREVIEW_SCOPE("Picked scenes · movie sound", "ရွေးထားတဲ့ ပြကွက်များ · ရုပ်ရှင်အသံ"),
-    // Group 3 Music Video (owner plan §4): the Input page.
+    // Music Video: the Input page.
     V3_INPUT_LOCKED("Gemini is working on this project — Input is locked until it finishes.", "Gemini က ဒီ project ကို လုပ်နေတယ် — ပြီးသည်အထိ ထည့်သွင်း ကို ပြင်လို့ မရပါ။"),
     V3_REMOVE_NAMED("Remove {name}", "{name} ကို ဖယ်မယ်"),
     V3_REMOVE_CHARACTER_TITLE("Remove “{name}”?", "“{name}” ကို ဖယ်မလား။"),
@@ -1964,7 +1964,7 @@ enum class UiText(val en: String, val my: String?) {
     DUB_EXPORT_SRT("Subtitles file: {path}", "စာတန်းဖိုင်: {path}"),
     DUB_EXPORT_WAV("Voice track: {path}", "အသံ track: {path}"),
     DUB_BURN_NO_FONT("No Burmese font: turn off Burmese subtitles, or add one in Settings → Fonts.", "မြန်မာဖောင့် မရှိပါ: မြန်မာ စာတန်းကို ပိတ်ပါ (သို့) ဆက်တင်များ → ဖောင့်များ မှာ ထည့်ပါ။"),
-    // F-7 (D-96): render package — only the files a render needs, in one zip, to render on another device or a server.
+    // Render package — only the files a render needs, in one zip, to render on another device or a server.
     PACKAGE_TITLE("Render package (.zip)", "Render package (.zip)"),
     PACKAGE_HINT("Only the files this video needs, in one .zip — nothing is rendered here. Open it in Auto Flow on another phone or computer (Projects → Open package), or render it on a Linux server: AutoFlow --render package.zip",
         "ဒီဗီဒီယိုအတွက် လိုတဲ့ ဖိုင်တွေကိုပဲ .zip တစ်ခုထဲ ထည့်ပေးမယ် — ဒီမှာ render မလုပ်ဘူး။ တခြားဖုန်း/ကွန်ပျူတာက Auto Flow မှာ ဖွင့်ပါ (Projects → Package ဖွင့်မယ်)၊ ဒါမှမဟုတ် Linux server မှာ render လုပ်ပါ: AutoFlow --render package.zip"),
@@ -1975,7 +1975,7 @@ enum class UiText(val en: String, val my: String?) {
     PACKAGE_PICKER("Choose an Auto Flow render package (.zip)", "Auto Flow render package (.zip) ကို ရွေးပါ"),
     PACKAGE_OPENED("Opened from the package: {name}", "Package ကနေ ဖွင့်ပြီး: {name}"),
     PACKAGE_NO_PROJECT("This zip has no Auto Flow project.", "ဒီ zip ထဲမှာ Auto Flow project မရှိဘူး။"),
-    // P9-8 Home (DESIGN.md §9.7): greeting, hero, "All ›" links, Resume and the create / tool tile captions.
+    // Home (DESIGN.md): greeting, hero, "All ›" links, Resume and the create / tool tile captions.
     HOME_QUICK_CHIP("Quick", "အမြန်"),
     HOME_HERO_TITLE("Movie Recap in one flow", "Movie Recap တစ်ဆက်တည်း လုပ်မယ်"),
     HOME_SEE_ALL("All", "အားလုံး"),
@@ -1985,9 +1985,9 @@ enum class UiText(val en: String, val my: String?) {
     HOME_DUB_CAPTION("Burmese voice-over", "မြန်မာ အသံသွင်း"),
     HOME_VOICE_CAPTION("Speech · clean-up · video sound", "စာမှ အသံ · အသံသန့် · ဗီဒီယို အသံ"),
     HOME_SUBS_CAPTION("Make · edit", "ဖန်တီး · ပြင်ဆင်"),
-    // P9-9 Projects (DESIGN.md §9.7): the first filter chip (all modes).
+    // Projects (DESIGN.md): the first filter chip (all modes).
     PROJECTS_FILTER_ALL("All", "အားလုံး"),
-    // P9-9b desktop Projects (D2): the detail pane of the selected project.
+    // Desktop Projects: the detail pane of the selected project.
     PROJECTS_SELECTED("Selected project", "ရွေးထားသော ပရောဂျက်"),
     JOBS_SELECTED("Selected job", "ရွေးထားသော အလုပ်"),
     AUDIO_PLAY("Play", "ဖွင့်မယ်"),
@@ -1996,18 +1996,18 @@ enum class UiText(val en: String, val my: String?) {
     NEXT_PAGE("Next page", "နောက် စာမျက်နှာ"),
     PROJECT_LAST_OPENED("Last opened", "နောက်ဆုံး ဖွင့်ခဲ့ချိန်"),
     PROJECT_SHOW_FOLDER("Show in folder", "ဖိုင်တွဲမှာ ပြမယ်"),
-    // P9-17a Settings (SPEC-v2 §5, owner approved): main-page groups, the key rows' short chips, the flags count.
+    // Settings (owner approved): main-page groups, the key rows' short chips, the flags count.
     SETTINGS_GENERAL("General", "အထွေထွေ"),
     SETTINGS_EXPORT("Export", "ထုတ်ယူမှု"),
     SETTINGS_STORAGE("Storage & checks", "သိုလှောင်မှုနှင့် စစ်ဆေးမှု"),
     GEMINI_KEY("Gemini API key", "Gemini API key"),
     KEY_NOT_SAVED_SHORT("Not saved", "မသိမ်းရသေး"),
     KEY_SAVE_AGAIN("Save again", "ပြန်သိမ်းပါ"),
-    // P11-1 Lexicon matching (next-level §6.1, Appendix A).
+    // Lexicon matching.
     LEX_INSIDE("Also inside words", "စကားလုံးအတွင်းမှာပါ အစားထိုး"),
     LEX_CHANGED("Matches changed", "အစားထိုးတဲ့နေရာ ပြောင်းသွားတယ်"),
     LEX_KEEP("Keep whole words", "စကားလုံးအပြည့်ကိုပဲ အစားထိုး"),
-    // P11-2b AudioCheck (next-level Appendix A; PEAK / LEAD / TAIL / mix / rows are new, same voice).
+    // AudioCheck (PEAK / LEAD / TAIL / mix / rows are new, same voice).
     AUDIO_CHECK("Audio check", "အသံစစ်ချက်"),
     AUDIO_OK("Audio looks fine", "အသံ အဆင်ပြေတယ်"),
     AUDIO_QUIETER("Quieter than the other takes", "တခြား take တွေထက် တိုးတယ်"),
@@ -2026,7 +2026,7 @@ enum class UiText(val en: String, val my: String?) {
     AUDIO_LOUDNESS("Loudness", "အသံကျယ်မှု"),
     AUDIO_PEAK_LEVEL("Peak", "အမြင့်ဆုံး အသံ"),
     AUDIO_SECONDS("{s} s", "{s} စက္ကန့်"),
-    // P11-3b read-back (next-level Appendix A + the run's own lines).
+    // Read back.
     READ_BACK("✨ Read back", "✨ ပြန်ဖတ်စစ်"),
     READ_BACK_INFO("AI writes down what the voice says and compares it with the text. It is a check, not a guarantee.",
         "အသံက ဘာပြောလဲကို AI က စာပြန်ချပြီး မူရင်းစာနဲ့ တိုက်စစ်တယ်။ အာမခံချက် မဟုတ်ဘဲ စစ်ချက်တစ်ခုပါ။"),
@@ -2039,12 +2039,12 @@ enum class UiText(val en: String, val my: String?) {
     READ_BACK_UNREAD("{n} not read back: {e}", "{n} ခု ပြန်မဖတ်နိုင်ဘူး: {e}"),
     READ_BACK_DIFFER("{n} differ from the text", "{n} ခု စာနဲ့ ကွဲနေတယ်"),
     READ_BACK_LEGEND("Crossed out: not heard · underlined: heard but not in the text", "ခြစ်ထားတာ: မကြားရဘူး · မျဉ်းသားထားတာ: ကြားရပေမဲ့ စာထဲမပါဘူး"),
-    // P11-5b numbers as words (next-level Appendix A `numbers_words` + its hint).
+    // Numbers as words (`numbers_words` and its hint).
     NUMBERS_WORDS("Read numbers as words", "နံပါတ်တွေကို စကားလုံးနဲ့ ဖတ်"),
     NUMBERS_WORDS_INFO("2025 or 5,000 is spoken as words; captions keep the digits. Takes with numbers then need a new voice.",
         "၂၀၂၅ ၊ ၅,၀၀၀ လို နံပါတ်တွေကို စကားလုံးနဲ့ ဖတ်တယ်၊ စာတန်းမှာ မူရင်းအတိုင်း ပြတယ်။ နံပါတ်ပါတဲ့ အသံတွေ ပြန်ထုတ်ရမယ်။"),
 
-    // P11-6b — Burmese lint (next-level §6.3, Appendix A; the rest are ours).
+    // Burmese lint (the rest are ours).
     LINT_TITLE("Text check", "စာ စစ်ချက်"),
     LINT_LATIN("English letters in the spoken text", "အသံဖတ်စာထဲ အင်္ဂလိပ်စာလုံး ပါနေတယ်"),
     LINT_SCRIPT("Letters from another language", "အခြားဘာသာ စာလုံး ပါနေတယ်"),
@@ -2057,13 +2057,13 @@ enum class UiText(val en: String, val my: String?) {
     LINT_REPEAT("Same text as the line before", "အပေါ်က စာကြောင်းနဲ့ တူနေတယ်"),
     LINT_QUOTE("Direct quote marks in reported speech", "ပြန်ပြောပုံ စာထဲမှာ မျက်တောင်အဖွင့်အပိတ် ပါနေတယ်"),
     LINT_FORMAT("Stray symbols (* # _ [ ])", "မလိုတဲ့ သင်္ကေတ (* # _ [ ]) ပါနေတယ်"),
-    // P12-4 L11 (dub lines with speakers): a pair switching register, or the other gender's "I".
+    // L11 (dub lines with speakers): a pair switching register, or the other gender's "I".
     LINT_PRONOUN_PAIR("“{p}” here, but “{w}” to the same person in other lines", "ဒီမှာ “{p}” လို့ သုံးထားပေမဲ့ တခြားစာကြောင်းတွေမှာ ဒီလူကို “{w}” လို့ ပြောထားတယ်"),
     LINT_PRONOUN_MAN("“{p}” is a woman's “I”; this speaker is a man (“{w}”)", "“{p}” က အမျိုးသမီးတွေ ကိုယ့်ကိုယ်ကို ခေါ်တဲ့ စကားပါ၊ ဒီပြောသူက အမျိုးသား (“{w}”)"),
     LINT_PRONOUN_WOMAN("“{p}” is a man's “I”; this speaker is a woman (“{w}”)", "“{p}” က အမျိုးသားတွေ ကိုယ့်ကိုယ်ကို ခေါ်တဲ့ စကားပါ၊ ဒီပြောသူက အမျိုးသမီး (“{w}”)"),
     LINT_ONLY("Only lines with warnings", "သတိပေးချက်ပါတဲ့ စာကြောင်းများသာ"),
     FIX_PREVIEW("Preview fix", "ပြင်ပုံ ကြည့်မယ်"),
-    // P11-6c ✨ Fix flagged lines (next-level Appendix A `fix_ai`; the rest are ours).
+    // ✨ Fix flagged lines.
     FIX_AI("✨ Fix flagged lines", "✨ သတိပေးထားတဲ့ စာကြောင်းတွေ ပြင်မယ်"),
     LINT_FIX_LINES("{n} flagged lines are sent, nothing else", "သတိပေးထားတဲ့ စာကြောင်း {n} ကြောင်းပဲ ပို့မယ်"),
     LINT_FIX_INFO("AI suggests new text for these lines only. Nothing changes until you apply a line.",
@@ -2074,7 +2074,7 @@ enum class UiText(val en: String, val my: String?) {
     LINT_FIX_CHANGED("The line changed since; not applied", "စာကြောင်း ပြောင်းသွားပြီမို့ မထည့်ဘူး"),
     LINT_FIX_NOT_FIXED("{n} lines not fixed: {e}", "{n} ကြောင်း မပြင်နိုင်ဘူး: {e}"),
     LINT_FIX_SAME("The AI kept the lines as they were.", "AI က စာကြောင်းတွေကို မူလအတိုင်း ထားခဲ့တယ်။"),
-    // P11-7: ✨ Suggest pronunciations — suggested Lexicon entries the user confirms, edits or rejects.
+    // ✨ Suggest pronunciations — suggested Lexicon entries the user confirms, edits or rejects.
     SUGGESTED("Suggested", "အကြံပြုထား"),
     CONFIRMED("Confirmed", "အတည်ပြုပြီး"),
     LEX_SUGGEST("✨ Suggest pronunciations", "✨ အသံထွက် အကြံပြုခိုင်းမယ်"),
@@ -2087,7 +2087,7 @@ enum class UiText(val en: String, val my: String?) {
     LEX_SUGGEST_NONE("{n} words without a suggestion: {e}", "{n} လုံး အကြံပြုချက် မရဘူး: {e}"),
     LEX_CONFIRM("Confirm", "အတည်ပြုမယ်"),
     LEX_REJECT("Reject", "ပယ်မယ်"),
-    // P12-4b ✨ Check lines: one AI pass over the dub script — meaning, pronouns, Latin, length.
+    // ✨ Check lines: one AI pass over the dub script — meaning, pronouns, Latin, length.
     AUDIT_CHECK("✨ Check lines", "✨ စာကြောင်းတွေ စစ်မယ်"),
     AUDIT_SEND("{n} lines are sent with their original and speakers, nothing else", "စာကြောင်း {n} ကြောင်းကို မူရင်းစာနဲ့ ပြောသူတွေနဲ့အတူပဲ ပို့မယ်"),
     AUDIT_KNOWN("{n} lines were checked before and are not sent again", "{n} ကြောင်းက အရင်က စစ်ပြီးသားမို့ ထပ်မပို့ဘူး"),
@@ -2101,7 +2101,7 @@ enum class UiText(val en: String, val my: String?) {
     AUDIT_PRONOUN("Pronoun does not fit the speakers", "နာမ်စားက ပြောသူတွေနဲ့ မကိုက်ဘူး"),
     AUDIT_LATIN("English letters left in the line", "အင်္ဂလိပ်စာလုံး ကျန်နေတယ်"),
     AUDIT_LENGTH("Too long for the time on screen", "ပြချိန်အတွက် ရှည်လွန်းတယ်"),
-    // P12-5 dub coverage in the Export pre-flight: measured from the timelines and AudioCheck; warn only.
+    // Dub coverage in the Export pre-flight: measured from the timelines and AudioCheck; warn only.
     COVERAGE_TITLE("Dub coverage", "အသံသွင်း ပြည့်စုံမှု"),
     COVERAGE_DUBBED("Every spoken line of the original has a dub line", "မူရင်းမှာ ပြောတဲ့ စာကြောင်းတိုင်းမှာ အသံသွင်းစာ ရှိတယ်"),
     COVERAGE_NOT_DUBBED("{n} spoken lines have no dub line: {lines}", "ပြောထားတဲ့ စာကြောင်း {n} ကြောင်းမှာ အသံသွင်းစာ မရှိဘူး: {lines}"),
@@ -2112,7 +2112,7 @@ enum class UiText(val en: String, val my: String?) {
         "မူရင်းအသံက စာကြောင်း {n} ကြောင်းမှာ ပြန်ကျယ်လာတယ် (စုစုပေါင်း {s} စက္ကန့်): {lines}"),
     COVERAGE_MEASURED("Measured from the timeline; {m} of {n} voices placed by AudioCheck. Warnings only.",
         "timeline ကနေ တိုင်းထားတယ်၊ အသံ {n} ခုထဲက {m} ခုကို AudioCheck နဲ့ နေရာချထားတယ်။ သတိပေးချက်သာ။"),
-    // P13-3b: the Story step's Beats card (F5 U-3: no flag): Watch the video, the beats to check, edit and approve.
+    // The Story step's Beats card (no flag): Watch the video, the beats to check, edit and approve.
     WATCH_BEATS("Beats", "ဇာတ်ကွက်များ"),
     WATCH_INTRO("Let Gemini watch the video and list what happens in it. You check the beats before the script is written.",
         "Gemini ကို ဗီဒီယို ကြည့်ခိုင်းပြီး ဖြစ်ပျက်တာတွေကို စာရင်းလုပ်ခိုင်းမယ်။ ဇာတ်ညွှန်း မရေးခင် ဇာတ်ကွက်တွေကို သင် စစ်ရမယ်။"),
@@ -2121,7 +2121,7 @@ enum class UiText(val en: String, val my: String?) {
     WATCH_UPLOAD("Uploads a small copy: about {size}", "မိတ္တူအသေး တင်မယ်: {size} ခန့်"),
     WATCH_INFO("The small copy (360p, one sound channel) goes to Gemini and is deleted after the run. Nothing after the beats runs until you approve them.",
         "မိတ္တူအသေး (360p၊ အသံလိုင်း တစ်ခု) ကို Gemini ဆီ ပို့ပြီး ပြီးတာနဲ့ ဖျက်မယ်။ ဇာတ်ကွက်တွေကို သင် အတည်မပြုမချင်း နောက်အဆင့်တွေ မလုပ်ပါ။"),
-    // F5 U-3 (D-202, D-220): the speeds on the cost card, and the suggestion when the device hears little speech.
+    // The speeds on the cost card, and the suggestion when the device hears little speech.
     WATCH_FPS("{fps} frames a second", "တစ်စက္ကန့် ပုံ {fps} ပုံ"),
     WATCH_FPS_DEFAULT("{fps} frames a second (default)", "တစ်စက္ကန့် ပုံ {fps} ပုံ (မူလ)"),
     WATCH_FPS_TOKENS("about {lo}–{hi} tokens", "token {lo}–{hi} ခန့်"),
@@ -2158,18 +2158,18 @@ enum class UiText(val en: String, val my: String?) {
     WATCH_ISSUE_LONG("It is longer than 20 seconds: shorten it.", "စက္ကန့် ၂၀ ထက် ရှည်နေတယ်: တိုအောင် ပြင်ပါ။"),
     WATCH_ISSUE_IMPORTANCE("Importance must be 1 to 5.", "အရေးပါမှုက ၁ ကနေ ၅ အထိ ဖြစ်ရမယ်။"),
     WATCH_ISSUE_SEEN("Say what is seen.", "မြင်ရတာကို ရေးပါ။"),
-    // P13-4 (D-176): the script from the approved beats.
+    // The script from the approved beats.
     WATCH_SCRIPT_OUTLINING("Gemini is reading the approved beats to plan the story…", "Gemini က အတည်ပြုထားတဲ့ ဇာတ်ကွက်များကို ဖတ်ပြီး ဇာတ်လမ်း စီစဉ်နေသည်…"),
     WATCH_SCRIPT_CONFIRM("Gemini plans the story from the approved beats, then writes the script over them (one request to plan, then the script in parts).",
         "Gemini က အတည်ပြုထားတဲ့ ဇာတ်ကွက်များကနေ ဇာတ်လမ်း စီစဉ်ပြီး ဇာတ်ညွှန်း ရေးမည် (စီစဉ်ဖို့ request တစ်ခု၊ ပြီးရင် ဇာတ်ညွှန်းကို အပိုင်းလိုက်)။"),
     WATCH_SCRIPT_NO_BEATS("No beats are left to tell: the outline skipped them all. Write the script again or edit the beats.",
         "ပြောစရာ ဇာတ်ကွက် မကျန်တော့ပါ: အကြမ်းဖျင်းက အားလုံး ချန်လိုက်တယ်။ ဇာတ်ညွှန်း ထပ်ရေးပါ (သို့) ဇာတ်ကွက်များကို ပြင်ပါ။"),
-    // P13-5 (D-177): the clip matcher.
+    // The clip matcher.
     WATCH_SCRIPT_WRITTEN("✨ Script written from the beats: {n} segments; {matched} clips matched to the narration ({snapped} on a shot cut). Read and fix them, then ✓ Approve.",
         "✨ ဇာတ်ကွက်များကနေ ဇာတ်ညွှန်း {n} ပိုင်း ရေးပြီး။ ပြကွက် {matched} ခုကို စကားပြောနဲ့ ကိုက်အောင် ရွေးပြီး ({snapped} ခု ရိုက်ချက်ပြောင်းရာမှာ)။ ဖတ်ရှုပြင်ဆင်ပြီး ✓ အတည်ပြုပါ။"),
     WATCH_CLIPS_MATCHED("Clips matched to the narration again: {matched} ({snapped} on a shot cut).",
         "ပြကွက်များကို စကားပြောနဲ့ ပြန်ကိုက်ပြီး: {matched} ခု ({snapped} ခု ရိုက်ချက်ပြောင်းရာမှာ)။"),
-    // P13-6 (D-178): the confirm card and the budget per run (next-level §6.10; `upload_note` is Appendix A, the rest are ours).
+    // The confirm card and the budget per run (`upload_note` is Appendix A, the rest are ours).
     UPLOAD_NOTE("A low-quality copy is uploaded to Google and deleted after the run (Google keeps it at most 48 hours).",
         "အရည်အသွေးနိမ့် မိတ္တူကို Google ဆီ တင်ပြီး အလုပ်ပြီးရင် ဖျက်မယ် (Google က အများဆုံး ၄၈ နာရီ ထားတယ်)။"),
     WATCH_TIME("About {m} min of waiting on Gemini", "Gemini ကို {m} မိနစ်ခန့် စောင့်ရမယ်"),
@@ -2181,7 +2181,7 @@ enum class UiText(val en: String, val my: String?) {
     WATCH_BUDGET_STOPPED("Stopped before part {k} of {n}: it would pass this run's budget of {limit} tokens ({used} used, up to {next} more). Nothing was sent.",
         "အပိုင်း {k} / {n} မပို့ခင် ရပ်ထားတယ်: ဒီအလုပ်ရဲ့ ဘတ်ဂျက် token {limit} ကို ကျော်မှာမို့ပါ (သုံးပြီး {used}၊ နောက်ထပ် {next} အထိ)။ ဘာမှ မပို့ရသေးပါ။"),
     WATCH_CONTINUE("Continue this run", "ဒီအလုပ်ကို ဆက်လုပ်မယ်"),
-    // P13-7 (D-179): Quick Recap's Watch the video (`watch_mode` is Appendix A; the hint is ours).
+    // Quick Recap's Watch the video (`watch_mode` is Appendix A; the hint is ours).
     WATCH_MODE("Watch the video (AI sees the picture)", "ဗီဒီယိုကို AI ကြည့်ခိုင်းမယ် (ပုံရိပ်ပါ)"),
     WATCH_QUICK_HINT("On the Story step ✨ Watch the video asks first (the upload and its cost); the script waits until you approve the beats.",
         "Story အဆင့်မှာ ✨ ဗီဒီယို ကြည့်ခိုင်း က အရင်မေးမယ် (တင်မယ့်ဖိုင်နဲ့ ကုန်ကျစရိတ်)။ ဇာတ်ကွက်တွေကို သင် အတည်ပြုမှ ဇာတ်ညွှန်း ရေးမယ်။"),
@@ -2191,7 +2191,7 @@ enum class UiText(val en: String, val my: String?) {
     AI_CONFIRM_LINE("Ask to confirm a run above (tokens)", "ဒီထက်ကျော်တဲ့ အလုပ်ကို အတည်ပြုခိုင်းမယ် (token)"),
     AI_BUDGET_HINT("Before each request, the high end of its estimate plus what the run has used so far is checked; a run that would pass the budget stops before sending and asks. It cannot promise single billing: if the app closes after Gemini took a request but before its answer was saved, that request is sent again and both may be billed.",
         "request တစ်ခု မပို့ခင် အဲ့ဒီ request ရဲ့ ခန့်မှန်းချက် အမြင့်ဆုံးနဲ့ အခုထိ သုံးပြီးသားကို ပေါင်းစစ်တယ်။ ဘတ်ဂျက် ကျော်မယ်ဆိုရင် မပို့ခင် ရပ်ပြီး မေးမယ်။ တစ်ကြိမ်ပဲ ကျသင့်မယ်လို့ အာမမခံနိုင်ပါ: Gemini က request ကို လက်ခံပြီး အဖြေ မသိမ်းရခင် app ပိတ်သွားရင် အဲ့ဒီ request ကို ထပ်ပို့ပြီး နှစ်ခုလုံး ကျသင့်နိုင်တယ်။"),
-    // N-14b (D-182; shipped by C-5, D-198): Settings → AI → Text: Manual, and the dialog a waiting text step opens.
+    // Manual AI: Settings → AI → Text: Manual, and the dialog a waiting text step opens.
     MANUAL_AI_SEGMENT("Manual", "ကိုယ်တိုင်"),
     MANUAL_AI_HINT("Manual: each text step shows its request. Copy it into any chatbot, then paste the chatbot's JSON answer back; it is checked like an API answer. Nothing is sent from the app and nothing is counted. Transcribe, voices and Watch the video still use Gemini.",
         "ကိုယ်တိုင်: စာသား အဆင့်တိုင်းက သူ့ request ကို ပြမယ်။ အဲ့ဒါကို ကြိုက်တဲ့ chatbot ထဲ ကူးထည့်ပြီး chatbot ရဲ့ JSON အဖြေကို ပြန်ကူးထည့်ပါ၊ API အဖြေလိုပဲ စစ်မယ်။ app က ဘာမှ မပို့ဘူး၊ ဘာမှ မရေတွက်ဘူး။ Transcribe၊ အသံတွေနဲ့ ဗီဒီယို ကြည့်ခိုင်းတာကတော့ Gemini ကို ဆက်သုံးမယ်။"),
@@ -2210,7 +2210,7 @@ enum class UiText(val en: String, val my: String?) {
     MANUAL_AI_NOT_JSON("That is not JSON. Paste the chatbot's whole answer (one JSON object or list), or ask it again for JSON only.",
         "ဒါ JSON မဟုတ်ပါ။ chatbot ရဲ့ အဖြေ အပြည့်အစုံ (JSON object သို့မဟုတ် list တစ်ခု) ကို ကူးထည့်ပါ၊ ဒါမှမဟုတ် JSON ပဲ ပြန်ဖြေခိုင်းပါ။"),
     MANUAL_AI_CLEAR("Clear pasted answers", "ကူးထည့်ထားတဲ့ အဖြေတွေ ဖျက်မယ်"),
-    // N-12b (D-184; F5 U-3: no flag): Shorts ideas under the approved beats.
+    // Shorts ideas under the approved beats.
     SHORTS_IDEAS("Shorts ideas", "Shorts အကြံပြုချက်"),
     SHORTS_INTRO("Clips of 15–60 s around the most important beats you approved; the times are in the movie. Change a beat's importance (and approve again) to change them.",
         "သင် အတည်ပြုထားတဲ့ အရေးအကြီးဆုံး ဇာတ်ကွက်တွေ ပတ်လည်က ၁၅–၆၀ စက္ကန့် အပိုင်းတွေပါ။ အချိန်တွေက ရုပ်ရှင်ထဲက အချိန်ပါ။ ဇာတ်ကွက်ရဲ့ အရေးပါမှုကို ပြောင်းပြီး ပြန်အတည်ပြုရင် ဒီစာရင်းလည်း ပြောင်းမယ်။"),
@@ -2219,14 +2219,14 @@ enum class UiText(val en: String, val my: String?) {
     SHORTS_LINE("{from}–{to} · {s} s · importance {peak}", "{from}–{to} · {s} စက္ကန့် · အရေးပါမှု {peak}"),
     SHORTS_COPY("Copy times", "အချိန်တွေ ကူးမယ်"),
     SHORTS_COPIED("Times copied", "အချိန်တွေ ကူးပြီးပါပြီ"),
-    // N-12c (D-185): Save clip.
+    // Save clip.
     SHORTS_SAVE("Save clip", "အပိုင်း သိမ်းမယ်"),
     SHORTS_SAVE_NOTE("Save clip copies the clip from the movie as it is, into the project's shorts folder; it may start a moment early, at the nearest key frame.",
         "အပိုင်း သိမ်းမယ် က ရုပ်ရှင်ထဲက အပိုင်းကို မူရင်းအတိုင်း ပရောဂျက်ရဲ့ shorts ဖိုင်တွဲထဲ ကူးပေးတယ်။ အနီးဆုံး key frame ကနေ စလို့ နည်းနည်း စောပြီး စနိုင်တယ်။"),
     SHORTS_SAVING("Saving the clip… {p} %", "အပိုင်း သိမ်းနေတယ်… {p} %"),
     SHORTS_SAVED("Saved: {file}", "သိမ်းပြီးပါပြီ: {file}"),
     SHORTS_SAVE_FAILED("Could not save the clip: {detail}", "အပိုင်း မသိမ်းနိုင်ပါ: {detail}"),
-    // F5 U-4 (D-221): Export → Shorts in Movie Recap, Subtitles and Dubbing.
+    // Export → Shorts in Movie Recap, Subtitles and Dubbing.
     SHORTS_EXPORT("Shorts (9:16)", "Shorts (၉:၁၆)"),
     SHORTS_EXPORT_INTRO("Up to five busy stretches of 30–60 s, picked from where people talk and the scenes change (and the Watch ideas first, when you approved its beats). Make Short turns one into a 9:16 video — the whole picture on a blurred fill, captions below it — in the project's shorts folder.",
         "လူတွေ စကားပြောတဲ့နေရာ၊ ဇာတ်ကွက် ပြောင်းတဲ့နေရာတွေကနေ ရွေးထားတဲ့ ၃၀–၆၀ စက္ကန့် အပိုင်း ငါးခုအထိပါ (Watch ဇာတ်ကွက်တွေကို အတည်ပြုထားရင် Watch အကြံတွေ အရင်ပြမယ်)။ Short လုပ်မယ် က တစ်ခုကို ၉:၁၆ ဗီဒီယို လုပ်ပေးတယ် — ပုံအပြည့်ကို မှုန်ဝါးထားတဲ့ နောက်ခံပေါ်မှာ၊ စာတန်းကို ပုံရဲ့အောက်မှာ — ပရောဂျက်ရဲ့ shorts ဖိုင်တွဲထဲ သိမ်းပေးတယ်။"),
@@ -2240,7 +2240,7 @@ enum class UiText(val en: String, val my: String?) {
     SHORTS_EXPORT_MAKE("Make Short", "Short လုပ်မယ်"),
     SHORTS_EXPORT_MAKING("Making the Short… {p} %", "Short လုပ်နေတယ်… {p} %"),
     SHORTS_EXPORT_FAILED("Could not make the Short: {detail}", "Short မလုပ်နိုင်ပါ: {detail}"),
-    // F5 U-2 (D-222): character voice cards — a name, a voice, a style and a speed, saved in the Library.
+    // Character voice cards — a name, a voice, a style and a speed, saved in the Library.
     VOICE_CARDS("Voice cards", "အသံကတ်များ"),
     VOICE_CARD_SAVE("Save as voice card", "အသံကတ်အဖြစ် သိမ်းမယ်"),
     VOICE_CARD_NAME("Character name", "ဇာတ်ကောင် နာမည်"),
@@ -2258,7 +2258,7 @@ enum class UiText(val en: String, val my: String?) {
     LIBRARY_DELETE_VOICE_KEEPS("Projects that already use it keep their voice.", "သုံးထားပြီးသော ပရောဂျက်များ၏ အသံ မပြောင်းပါ။"),
     LIBRARY_VOICE_NEEDS_PROJECT("Open a Movie Recap, Dubbing or Voice & Audio project first.",
         "Movie Recap၊ အသံ အစားထိုး ဒါမှမဟုတ် Voice & Audio ပရောဂျက်တစ်ခု အရင်ဖွင့်ပါ။"),
-    // F5 U-5 (D-223): Quick Subtitles / Quick Dub — one confirm card, one approval, the rest by itself up to the export.
+    // Quick Subtitles / Quick Dub — one confirm card, one approval, the rest by itself up to the export.
     QUICK_SUBTITLES("Quick Subtitles", "အမြန် စာတန်းထိုး"),
     QUICK_DUB("Quick Dub", "အမြန် အသံ အစားထိုး"),
     QUICK_CONFIRM_LEAD("Check this card once. After Start it runs by itself and stops once for your approval. Nothing is sent before Start.",
@@ -2286,11 +2286,11 @@ enum class UiText(val en: String, val my: String?) {
     QUICK_CONTINUE("Continue", "ဆက်လုပ်မယ်"),
     QUICK_LOOKS_GOOD("Looks good — Export", "အဆင်ပြေတယ် — Export"),
     QUICK_DONE_DUB("Quick Dub is done: the dubbed video is ready below.", "အမြန် အသံ အစားထိုး ပြီးပြီ: အသံထပ် ဗီဒီယို အောက်မှာ အသင့်ပါ။"),
-    // N-11b (labs.denoise, D-187): Reduce noise with RNNoise in Clean up sound.
+    // Speech denoise: Reduce noise with RNNoise in Clean up sound.
     VA_SPEECH_DENOISE("Speech (RNNoise)", "စကားသံ (RNNoise)"),
     VA_SPEECH_DENOISE_NOTE("Stronger, for voice recordings only: it also removes music and other sounds.",
         "ပိုအားကောင်းတယ်။ အသံသွင်းထားတဲ့ စကားသံအတွက်သာ — သီချင်းနဲ့ တခြားအသံတွေကိုပါ ဖယ်ပစ်တယ်။"),
-    // N-9b (D-191; no flag since F5 U-1): Read burned-in subtitles on the Subtitles source card.
+    // Read burned-in subtitles on the Subtitles source card.
     SUB_OCR("Read burned-in subtitles (Gemini)", "ပုံထဲက စာတန်းကို ဖတ်မယ် (Gemini)"),
     SUB_OCR_CONFIRM("{minutes} min of video · at most {requests} Gemini requests (fewer when a subtitle stays) · only the bottom of the picture is sent",
         "ဗီဒီယို {minutes} မိနစ် · Gemini request အများဆုံး {requests} ခု (စာတန်း မပြောင်းရင် ပိုနည်း) · ပုံရဲ့ အောက်ပိုင်းကိုပဲ ပို့မယ်"),

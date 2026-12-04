@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Phase 15 F3c: what the VAD hears and what SenseVoice reads. */
+/** What the VAD hears and what SenseVoice reads. */
 class SpeechCutsTest {
     private fun tone(n: Int, amp: Int) = ShortArray(n) { if (it % 2 == 0) amp.toShort() else (-amp).toShort() }
 

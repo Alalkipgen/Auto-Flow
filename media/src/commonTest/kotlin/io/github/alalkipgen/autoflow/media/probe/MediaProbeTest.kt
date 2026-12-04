@@ -50,7 +50,7 @@ class MediaProbeTest {
 
     @Test
     fun subtitleTracksKeepTheirStreamIndexAndTags() {
-        // Audit F14: the index and the language / title tags are read; a stream without an index is left out.
+        // The index and the language / title tags are read; a stream without an index is left out.
         val json = """
             { "streams": [
                 { "index": 0, "codec_name": "h264", "codec_type": "video", "width": 320, "height": 180, "avg_frame_rate": "25/1" },

@@ -33,7 +33,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 
-/** V-1d: parts list keeps unchanged takes; voice lock (saved voices first) and tone are in the take key. */
+/** Parts list keeps unchanged takes; voice lock (saved voices first) and tone are in the take key. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class VoicePartsTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -70,7 +70,7 @@ class VoicePartsTest {
         assertEquals(listOf("p1", "p2", "p3"), saved().parts.map { it.id })
         assertEquals(listOf(true, true, false), saved().parts.map { it.take != null })
         waitUntil(timeoutMillis = 5_000) { status("p3") == My.breakSyllables(UiText.VA_NOT_VOICED.en) }
-        // VA-4: the take rule behind the parts card's ⓘ.
+        // The take rule behind the parts card's ⓘ.
         val rule = My.breakSyllables(UiText.VA_TAKE_RULE.en)
         assertTrue(onAllNodesWithText(rule).fetchSemanticsNodes().isEmpty(), "the take rule sits behind ⓘ")
         tap("voice-info-parts")
@@ -84,7 +84,7 @@ class VoicePartsTest {
         tap("voice-tone-news")
         assertNull(saved().tone, "the chosen tone again clears it")
 
-        tap("voice-expand") // VA-2: the voice card is closed while a voice is chosen
+        tap("voice-expand") // The voice card is closed while a voice is chosen
         tap("voice-saved-v1")
         assertEquals(narrator, saved().lock)
         tap("voice-voice-Kore")
@@ -94,7 +94,7 @@ class VoicePartsTest {
         assertEquals("First one.\nSecond.\nThird.", saved().text)
     }
 
-    /** F5 U-6f (D-193, D-194): the Elder chip shows with an Edge voice only, with its hint; a Gemini voice clears it. */
+    /** The Elder chip shows with an Edge voice only, with its hint; a Gemini voice clears it. */
     @Test fun elderChipIsForTheEdgeVoicesOnly() = runDesktopComposeUiTest(width = 412, height = 900) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
@@ -124,7 +124,7 @@ class VoicePartsTest {
         onNodeWithTag("voice-tone-news").assertExists()
     }
     /**
-     * F5 U-2 (D-222): the speed is in every take key (normal keeps the old keys); Save as voice card keeps the voice, style
+     * The speed is in every take key (normal keeps the old keys); Save as voice card keeps the voice, style
      * and speed in the Library under the character's name; a saved card's chip brings back all three.
      */
     @Test fun speedAndVoiceCards() = runDesktopComposeUiTest(width = 412, height = 1400) {

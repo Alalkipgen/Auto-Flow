@@ -40,7 +40,7 @@ data class VoiceSplitUi(val dir: String? = null, val busy: UiNotice? = null, val
     val music: String? = null, val voices: String? = null)
 
 /**
- * Voice & Audio → Separate voices and music (F5 U-6b, D-217): the chooser tile opens the picker at once (Cancel creates
+ * Voice & Audio → Separate voices and music: the chooser tile opens the picker at once (Cancel creates
  * nothing; shown only when this build has on-device voice removal), the audio or video is copied into `source/` of a new
  * Voice & Audio project, then Separate puts one `voice-removal` task on the render queue ([VoiceRemovals.task]: the
  * models downloaded on request, free memory checked first) — progress, Cancel and a Jobs row like every media task —

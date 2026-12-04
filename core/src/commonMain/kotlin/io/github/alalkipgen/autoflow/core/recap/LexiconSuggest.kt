@@ -7,12 +7,12 @@ import io.github.alalkipgen.autoflow.core.text.LATIN_WORD
 data class LexiconWord(val word: String, val context: String)
 
 /**
- * ✨ Suggest pronunciations (P11-7, next-level §6.1, R7): which words to ask about and how the answers join the
+ * ✨ Suggest pronunciations: which words to ask about and how the answers join the
  * Library. Pure; the request itself is `:ai`'s LexiconSuggester. Every new entry is `suggested` — shown in the Library,
  * never spoken ([Lexicon.apply] skips it) until the user confirms it.
  */
 object LexiconSuggest {
-    /** Words per request (one request, R5). */
+    /** Words per request (one request). */
     const val MAX_WORDS = 40
     /** Characters of context per word. */
     const val CONTEXT = 80
@@ -45,7 +45,7 @@ object LexiconSuggest {
         return found.mapNotNull { (w, e) -> e?.let { entry(w.word, it.spoken) } } to found.filterValues { it == null }.keys.toList()
     }
 
-    /** A new suggestion: whole words only (P11-1), not spoken until confirmed. */
+    /** A new suggestion: whole words only, not spoken until confirmed. */
     fun entry(written: String, spoken: String) = LexiconEntry(written, spoken.trim(), inside = false, suggested = true)
 
     /** [entries] with [added] at the end; a written form the list already has keeps its own entry (never overwritten). */

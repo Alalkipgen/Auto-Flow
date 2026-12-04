@@ -37,7 +37,7 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
     single { AppDirs.desktop() }
     single<FileSystem> { JvmFs() }
     single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
-    // F5 U-1: on-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
+    // On-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
     single<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines> { io.github.alalkipgen.autoflow.platform.JvmOnDeviceEngines() }
     single<SecureStorage> { desktopSecureStorage(get(), get()) }
     single<Clipboard> { AwtClipboard() }
@@ -50,7 +50,7 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
         AppInfo(readResource("/config/build.txt").trim(), system = listOf("os.name", "os.version").joinToString(" ") { System.getProperty(it).orEmpty() } +
             " (${System.getProperty("os.arch").orEmpty()}) · Java ${System.getProperty("java.version").orEmpty()}")
     }
-    // M-1 / M-2 (D-194): plain GETs of public files (the repo's models.json); no key is ever sent.
+    // Plain GETs of public files (the repo's models.json); no key is ever sent.
     single<io.github.alalkipgen.autoflow.ai.config.WebGet> { io.github.alalkipgen.autoflow.ai.config.KtorWebGet() }
     single<BundledConfig> {
         object : BundledConfig {
@@ -63,17 +63,17 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
                 DesktopModule::class.java.getResourceAsStream("/config/fonts/$name")?.use { it.readBytes() }
         }
     }
-    // Export on Windows (PLAN 1C): renders in this process, one at a time; Open plays the result.
+    // Export on Windows: renders in this process, one at a time; Open plays the result.
     single<io.github.alalkipgen.autoflow.media.render.MemoryReader> {
         io.github.alalkipgen.autoflow.media.render.MemoryReader(io.github.alalkipgen.autoflow.platform.DeviceMemory::availableBytes)
     }
-    // F5 U-6a (D-217): on-device voice removal is a task on the same queue.
+    // On-device voice removal is a task on the same queue.
     single<RenderQueue> { InProcessRenderQueue(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default),
         inProcess = { ff -> mapOf(io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND to io.github.alalkipgen.autoflow.platform.VoiceRemovalRun(ff)) }) }
     single<FileShare> { DesktopFileShare() }
-    // F-7 (D-96): render packages (Export ▸ Render package; Projects ▸ Open package; `AutoFlow --render`).
+    // Render packages (Export ▸ Render package; Projects ▸ Open package; `AutoFlow --render`).
     single<io.github.alalkipgen.autoflow.platform.RenderPackages> { io.github.alalkipgen.autoflow.platform.JvmRenderPackages() }
-    // AI job runner (5A-5, audit F11): in-process runner with the project-bound TTS processor; created at start so
+    // AI job runner: in-process runner with the project-bound TTS processor; created at start so
     // jobs a closed app left QUEUED / RUNNING resume. The processor finds the RecapModel when an item runs (the
     // model takes the runner for Speak All).
     single { AiJobStore(get(), get<AppDirs>().aiJobs) }
@@ -87,7 +87,7 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob>() },
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr>() }))
     }
-    // D-52: exit hook; on desktop the Window's onCloseRequest handles it, so this is a no-op stub.
+    // Exit hook; on desktop the Window's onCloseRequest handles it, so this is a no-op stub.
     single<AppExit> { AppExit { /* desktop exits via Window.onCloseRequest */ } }
 }
 

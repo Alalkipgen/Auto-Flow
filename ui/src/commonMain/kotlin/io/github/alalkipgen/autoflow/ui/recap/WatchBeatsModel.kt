@@ -41,29 +41,29 @@ import kotlinx.coroutines.launch
 
 /**
  * The Beats card's state of project [dir]: the confirm dialog ([confirm] + its cost range, and the [budget] of Settings →
- * AI with its [verdict] on that range, P13-6; the speeds to choose from, [options], F5 U-3), the last notice, Leave asked.
+ * AI with its [verdict] on that range; the speeds to choose from, [options]), the last notice, Leave asked.
  */
 data class WatchBeatsUi(val dir: String? = null, val confirm: WatchLedgerRequest? = null, val estimate: CostEstimate? = null,
     val notice: UiNotice? = null, val ok: Boolean = false, val leaving: Boolean = false, val budget: RunBudget = RunBudget(),
     val verdict: BudgetVerdict = BudgetVerdict.SEND, val options: List<WatchOption> = emptyList())
 
-/** One speed on Watch's cost card (F5 U-3, D-202): its [request], cost range and paid-tier [usd] (null = not measured). */
+/** One speed on Watch's cost card: its [request], cost range and paid-tier [usd] (null = not measured). */
 data class WatchOption(val slow: Boolean, val request: WatchLedgerRequest, val estimate: CostEstimate, val usd: Double?)
 
 /**
- * The Story step's Beats card (P13-3b, next-level §6.9 / §9, D-175; a visible opt-in with no flag since F5 U-3, D-220):
- * ✨ Watch the video asks first (the windows, the upload and the cost range at 0.5 fps — the default — and at 1 fps, D-202;
+ * The Story step's Beats card (a visible opt-in with no flag):
+ * ✨ Watch the video asks first (the windows, the upload and the cost range at 0.5 fps — the default — and at 1 fps;
  * nothing is sent without Start), then runs the resumable WATCH_LEDGER job
  * ([WatchLedgerJob]); the user checks the beats — edit, delete, merge with the next, importance — and approves them.
  * Every edit is a new `bl` artifact and takes the approval back, so no script, voice or render runs on beats the user
  * has not approved ([WorkflowRules.canUseLedger]). [changed] re-reads the Recap screen after the project changed here or
  * a Watch the video job ended (it writes the ledger in the background).
  *
- * P13-6 (§6.10, D-178): the dialog also gives the time and Google's upload notice, and checks the run's high end against
+ * The dialog also gives the time and Google's upload notice, and checks the run's high end against
  * [budget] (Settings → AI): above the confirm line it must be started anyway; past the cap it says the run stops before
  * the request that would pass it. The cap goes with the job; a job stopped there offers Continue this run ([continueRun]).
  *
- * F5 U-3 (D-220): [checkSpeech] hears the film on the device ([SpeechShareCheck], only with a VAD model the user already
+ * [checkSpeech] hears the film on the device ([SpeechShareCheck], only with a VAD model the user already
  * has) and [suggestion] gives its share of speech when it is little — the card then suggests Watch; it never starts it.
  */
 class WatchBeatsModel(
@@ -73,11 +73,11 @@ class WatchBeatsModel(
     private val scope: CoroutineScope,
     private val changed: () -> Unit = {},
     private val budget: () -> RunBudget = { RunBudget() },
-    /** N-12b: the host clipboard for Shorts ideas → Copy times; false when it failed. */
+    /** The host clipboard for Shorts ideas → Copy times; false when it failed. */
     private val clipboard: (String) -> Boolean = { false },
-    /** N-12c: the media tasks for Shorts ideas → Save clip; null = this app cannot make files here. */
+    /** The media tasks for Shorts ideas → Save clip; null = this app cannot make files here. */
     private val tasks: MediaTasks? = null,
-    /** F5 U-3: how much of the film is speech, heard on the device; null = never suggest. */
+    /** How much of the film is speech, heard on the device; null = never suggest. */
     private val speech: SpeechShareCheck? = null,
 ) {
     private val _state = MutableStateFlow(WatchBeatsUi())
@@ -86,7 +86,7 @@ class WatchBeatsModel(
     val available: Boolean get() = job?.available == true && runner != null
     private var active = emptySet<String>()
     private val _speech = MutableStateFlow<Map<String, Double?>>(emptyMap())
-    /** F5 U-3: the share of speech heard per film ([BeatLedgers.movieKey]); null = it could not be heard here. */
+    /** The share of speech heard per film ([BeatLedgers.movieKey]); null = it could not be heard here. */
     val speechShares: StateFlow<Map<String, Double?>> = _speech.asStateFlow()
 
     init {
@@ -100,10 +100,10 @@ class WatchBeatsModel(
         } }
     }
 
-    /** N-12b: [text] on the clipboard; false when it could not be copied. */
+    /** [text] on the clipboard; false when it could not be copied. */
     fun copy(text: String): Boolean = clipboard(text)
 
-    /** N-12c: Save clip is offered only where media tasks can run. */
+    /** Save clip is offered only where media tasks can run. */
     val canSaveClips: Boolean get() = tasks?.available == true
     val clipRuns: StateFlow<List<MediaTaskRun>> = tasks?.runs ?: MutableStateFlow(emptyList())
 
@@ -115,7 +115,7 @@ class WatchBeatsModel(
     }
 
     /**
-     * N-12c (D-185): [clip] copied from the film into the project's `shorts/` folder as a media task
+     * [clip] copied from the film into the project's `shorts/` folder as a media task
      * (Jobs shows it, Cancel there); null when there is no film or no media tasks.
      */
     fun saveClip(clip: Highlights.Highlight): MediaTaskRun? {
@@ -150,7 +150,7 @@ class WatchBeatsModel(
             WatchLedgerJob.Blocker.NO_RIGHTS -> return say(open.dir, UiNotice(UiText.BLOCKER_NO_RIGHTS))
             else -> return say(open.dir, UiNotice(UiText.BLOCKER_NO_MOVIE))
         }
-        // F5 U-3 (D-202): 0.5 fps first (the default), 1 fps beside it, each with its measured cost for this film.
+        // 0.5 fps first (the default), 1 fps beside it, each with its measured cost for this film.
         val options = listOfNotNull(t.plan(open.dir, slow = true), t.plan(open.dir, slow = false)).distinctBy { it.fps }
             .map { WatchOption(it.slow, it, t.estimate(it), t.usd(it)) }
         val first = options.firstOrNull() ?: return say(open.dir, UiNotice(UiText.BLOCKER_NO_MOVIE))
@@ -168,7 +168,7 @@ class WatchBeatsModel(
     }
 
     /**
-     * F5 U-3 (D-220): hears [open]'s film on the device once per film (never with a model it would have to download, never
+     * Hears [open]'s film on the device once per film (never with a model it would have to download, never
      * sending anything), for [suggestion]. Only while the project does not use Watch Mode and Watch could run.
      */
     fun checkSpeech(open: OpenProject?): Job? {

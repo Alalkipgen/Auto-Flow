@@ -27,7 +27,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 
 /**
- * Runs one [RenderJob] (PLAN 1F) as a WorkManager foreground worker (D-26): a progress notification with Cancel,
+ * Runs one [RenderJob] as a WorkManager foreground worker: a progress notification with Cancel,
  * keeps going with the screen off or the app in the background. The unique "render" chain in
  * [WorkManagerRenderQueue] keeps renders to one at a time; [RenderExecution] holds the rules (cancel stops only this
  * render, every outcome is a succeeded work so the chain goes on). The job file is the work id in [RenderJobs].
@@ -80,7 +80,7 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (ffmpeg == null || ffprobe == null) return RenderState.Failed("the bundled ffmpeg/ffprobe is not in this app (nativeLibraryDir)")
         val runner = ProcessToolRunner()
         val ff = FfmpegRunner(runner, ffmpeg)
-        // F5 U-6a (D-217): on-device voice removal runs here too, checked against ActivityManager's free memory.
+        // On-device voice removal runs here too, checked against ActivityManager's free memory.
         val own = mapOf(io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND to
             io.github.alalkipgen.autoflow.platform.VoiceRemovalRun(ff, memory = { availableMemory(applicationContext) }))
         return RenderJobRunner(JvmFs(), ff, MediaProbe(runner, ffprobe), own).run(job, onProgress)
@@ -190,7 +190,7 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
 }
 
-/** `ActivityManager.MemoryInfo.availMem` (F5 U-6a, D-217): what the system can give an app now; null when unknown. */
+/** `ActivityManager.MemoryInfo.availMem`: what the system can give an app now; null when unknown. */
 internal fun availableMemory(context: Context): Long? = runCatching {
     val am = context.getSystemService(ActivityManager::class.java) ?: return null
     ActivityManager.MemoryInfo().also(am::getMemoryInfo).availMem.takeIf { it > 0 }

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Model-neutral prompt for one shot (specs/prompt-compiler.md §2). English only; tokens are already expanded.
+ * Model-neutral prompt for one shot. English only; tokens are already expanded.
  * Stored as a `pr` artifact with inputs `spec` and `globalStyle`.
  */
 @Serializable

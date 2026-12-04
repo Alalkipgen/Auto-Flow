@@ -1,4 +1,4 @@
-# Speaker bench clip 1 (P12-0) — written for this bench (R12). Truth = the name before ":".
+# Speaker bench clip 1 — written for this bench. Truth = the name before ":".
 # English, two speakers: a man and a woman.
 @lang en
 @voice MARK en-US-GuyNeural MALE ADULT

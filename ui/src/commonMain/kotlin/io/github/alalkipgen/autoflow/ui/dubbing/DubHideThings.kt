@@ -43,7 +43,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * Hide things on the video (D-107, specs/dubbing.md §2 Style): blur or colour boxes over the video's own subtitles (the
+ * Hide things on the video (docs/specs/dubbing.md, Style): blur or colour boxes over the video's own subtitles (the
  * bottom / top strip), its logo (a corner) or anything else (Add a box, as many as needed). Each box: Blur or Colour
  * (Black / Grey / White), nudges, Taller / Shorter (and Wider / Narrower, sideways moves off the strips), Remove; on the
  * preview a box is picked with a touch, dragged and pinched (the mouse wheel on a computer). One blur strength for all
@@ -54,7 +54,7 @@ internal fun DubHideCard(model: DubExportModel, open: OpenProject, idle: Boolean
     val tool = open.project.dubbing
     val masks = tool?.masks.orEmpty()
     val language = LocalUiLanguage.current
-    // UI clean-up 4 (D-131): the rule lives behind the card's ⓘ.
+    // UI clean-up 4: the rule lives behind the card's ⓘ.
     val title = tr(UiText.DUB_HIDE_CARD)
     TileCard(My.breakSyllables(title), RecapTiles.HideThings, Modifier.testTag("dub-style-hide"), action = {
         GlassInfoButton(title, Modifier.testTag("dub-hide-info")) { InfoParagraph(tr(UiText.DUB_HIDE_HINT)) }

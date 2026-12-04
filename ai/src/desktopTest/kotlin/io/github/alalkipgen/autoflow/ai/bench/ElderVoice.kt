@@ -14,17 +14,17 @@ data class StyleResult(val voice: String, val style: String, val cer: Double?, v
 }
 
 /**
- * The N-18a rule (docs/perf/elder-voice.md, fixed before the run; pure, so normal CI tests it with made-up takes). A
+ * The elder voice rule (docs/perf/elder-voice.md, fixed before the run; pure, so normal CI tests it with made-up takes). A
  * preset passes on a voice when every sentence read back plain is read back in the style too, its mean CER is at most
  * the plain mean + [CER_MARGIN] (the Voice Bench margin), no take gets an AudioCheck finding its plain take did not
  * have, and the measured change is the one asked for: the median pitch ratio within ±[PITCH_TOLERANCE] of the preset's
- * pitch and the median length ratio within ±[LENGTH_TOLERANCE] (relative) of 1 ÷ its tempo. N-18b offers the strongest
- * preset that passes on every voice measured, with at least [MIN_VOICES] voices; none = no N-18b.
+ * pitch and the median length ratio within ±[LENGTH_TOLERANCE] (relative) of 1 ÷ its tempo. The Elder tone offers the strongest
+ * preset that passes on every voice measured, with at least [MIN_VOICES] voices; none = no Elder tone.
  */
 object ElderVoice {
     const val PLAIN = "plain"
 
-    /** N-18a's lighter preset, kept here for the bench's record only (D-193: it failed on CER; F5 U-6f removed it from the app). */
+    /** The bench's lighter preset, kept here for the bench's record only (it failed on CER; v1.0 removed it from the app). */
     val LIGHT = VoiceStyle.Preset("elder-light", pitch = 0.94, tempo = 0.92, lowpassHz = 7_000, warmthDb = 2.0)
 
     /** The presets the bench compares, lightest first. */
@@ -65,7 +65,7 @@ object ElderVoice {
         return StyleResult(voice, p.id, cer, plainCer, pitch, length, newFindings, why)
     }
 
-    /** The preset N-18b offers: the strongest (last in [presets]) that passes on every voice; null = none, or too few voices. */
+    /** The preset the Elder tone offers: the strongest (last in [presets]) that passes on every voice; null = none, or too few voices. */
     fun decide(results: List<StyleResult>, presets: List<VoiceStyle.Preset> = PRESETS): String? {
         val voices = results.map { it.voice }.distinct()
         if (voices.size < MIN_VOICES) return null
@@ -81,7 +81,7 @@ object ElderVoice {
     fun markdown(takes: List<StyleTake>, results: List<StyleResult>, decision: String?, date: String, notes: List<String>): String = buildString {
         appendLine("# Elder voice bench — $date")
         appendLine()
-        appendLine("N-18a (D-188). Mean read-back CER (lower is better), median pitch and length against the plain take, takes with a new AudioCheck finding. Waveforms: `elder-voice/<voice>.png` (rows = sentences, columns = plain, " +
+        appendLine("Mean read-back CER (lower is better), median pitch and length against the plain take, takes with a new AudioCheck finding. Waveforms: `elder-voice/<voice>.png` (rows = sentences, columns = plain, " +
             PRESETS.joinToString(", ") { it.id } + ").")
         appendLine()
         appendLine("| Voice | Style | CER | plain CER | pitch | length | new findings | verdict |")
@@ -94,8 +94,8 @@ object ElderVoice {
         val plain = takes.filter { it.style == PLAIN }
         appendLine("Plain takes: ${plain.size}, read back ${plain.count { it.cer != null }}; styled takes: ${takes.size - plain.size}, read back ${takes.count { it.style != PLAIN && it.cer != null }}.")
         appendLine()
-        appendLine(if (decision == null) "**Decision rule (N-18a):** no preset passed on every voice (or fewer than $MIN_VOICES voices were measured) → no N-18b; N-18 stays a spike."
-            else "**Decision rule (N-18a):** N-18b offers **$decision** (the strongest preset that passed on every voice).")
+        appendLine(if (decision == null) "**Decision rule:** no preset passed on every voice (or fewer than $MIN_VOICES voices were measured) → no elder preset is offered."
+            else "**Decision rule:** the app offers **$decision** (the strongest preset that passed on every voice).")
         if (notes.isNotEmpty()) { appendLine(); notes.forEach { appendLine("- $it") } }
     }
 

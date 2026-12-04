@@ -5,16 +5,16 @@ import io.github.alalkipgen.autoflow.core.model.DubMask
 import io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor
 
 /**
- * The watermark / logo on a dub (D-108): the image [file] scaled to [widthPx] (aspect kept) at [anchor], at [opacity].
+ * The watermark / logo on a dub: the image [file] scaled to [widthPx] (aspect kept) at [anchor], at [opacity].
  * The export reads it as one more input (a single picture, held for the whole video by `overlay`).
  */
 data class DubMark(val file: String, val widthPx: Int, val anchor: WatermarkAnchor = WatermarkAnchor.BOTTOM_RIGHT,
     val opacity: Float = DubMarks.OPACITY)
 
 /**
- * What a dub draws on the video's picture (D-107 / D-108, specs/dubbing.md §2 Style), in this order so the Burmese
+ * What a dub draws on the video's picture (docs/specs/dubbing.md, Style), in this order so the Burmese
  * subtitles stay on top: the blur / colour boxes ([masks], blurred at [sigma] px), the watermark ([mark]), then the
- * subtitles ([ass], fonts in [fontsDir]). [size] (D-111): the whole picture scaled to this width × height last, so every
+ * subtitles ([ass], fonts in [fontsDir]). [size]: the whole picture scaled to this width × height last, so every
  * box, the watermark and the subtitles keep their place. Nothing drawn and no [size] = the picture is copied as it is.
  */
 data class DubPicture(val masks: List<DubMask> = emptyList(), val sigma: Int = 32, val ass: String? = null, val fontsDir: String = "",

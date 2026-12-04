@@ -5,7 +5,7 @@ import java.util.Locale
 /** One bench take: [voice] speaking sentence [sentence] (1-based) sped up to [speed]; [cer] null = not read back. */
 data class BenchTake(val voice: String, val sentence: Int, val speed: Double, val seconds: Double, val cer: Double?, val findings: List<String>)
 
-/** What P11-4b writes into config (next-level §6.6); [maxSpeedByVoice] shows where each voice stopped. */
+/** What the Voice Bench writes into config; [maxSpeedByVoice] shows where each voice stopped. */
 data class BenchDecision(
     val defaultVoice: String,
     val cerAt1: Map<String, Double>,
@@ -14,7 +14,7 @@ data class BenchDecision(
     val maxVideoSlow: Double = VoiceBenchReport.MAX_VIDEO_SLOW,
 )
 
-/** The §6.6 decision rule and the report (`voice-bench.md` table + CSV). Pure, so normal CI tests it with made-up takes. */
+/** The Voice Bench decision rule and the report (`voice-bench.md` table + CSV). Pure, so normal CI tests it with made-up takes. */
 object VoiceBenchReport {
     val SPEEDS = listOf(1.00, 1.05, 1.10, 1.15, 1.20, 1.25)
     const val CER_MARGIN = 0.02
@@ -69,7 +69,7 @@ object VoiceBenchReport {
     fun markdown(takes: List<BenchTake>, decision: BenchDecision?, current: String, date: String, notes: List<String>): String = buildString {
         appendLine("# Voice Bench — $date")
         appendLine()
-        appendLine("Next-level §6.6 (P11-4). Mean read-back CER per voice and speed (lower is better); ⚠ n = takes with AudioCheck findings. Waveforms: `voice-bench/<voice>.png` (rows = sentences, columns = speeds).")
+        appendLine("Mean read-back CER per voice and speed (lower is better); ⚠ n = takes with AudioCheck findings. Waveforms: `voice-bench/<voice>.png` (rows = sentences, columns = speeds).")
         appendLine()
         appendLine("| Voice | " + SPEEDS.joinToString(" | ") { "${f2(it)}×" } + " |")
         appendLine("|---|" + SPEEDS.joinToString("") { "---|" })
@@ -86,7 +86,7 @@ object VoiceBenchReport {
         if (decision == null) {
             appendLine("**No decision:** no voice was read back at 1.00×; today's values stay (Smart Fit 1.0 / 1.0, Dubbing 1.0, voice $current).")
         } else {
-            appendLine("**Decision rule (§6.6):** default Burmese voice = **${decision.defaultVoice}** (current: $current); " +
+            appendLine("**Decision rule:** default Burmese voice = **${decision.defaultVoice}** (current: $current); " +
                 "maxVoiceSpeed = **${f2(decision.maxVoiceSpeed)}×** (per voice: " +
                 decision.maxSpeedByVoice.entries.joinToString(", ") { "${it.key} ${f2(it.value)}×" } + "); maxVideoSlow = **${decision.maxVideoSlow}**.")
         }

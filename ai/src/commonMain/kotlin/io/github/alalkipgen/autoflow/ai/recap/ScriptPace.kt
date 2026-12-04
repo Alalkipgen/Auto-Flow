@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * D-135: how fast ✨ Write script answers with this key, learned from real answers, so a long recap is cut into parts
+ * How fast ✨ Write script answers with this key, learned from real answers, so a long recap is cut into parts
  * that fit [RecapScriptChunking.targetSeconds] instead of a fixed guess. One request is modelled as
  * [FIXED_MS] + msPerSecond × seconds of picked scenes; msPerSecond = Σ(latency − [FIXED_MS]) / Σ seconds over the last
  * [USE] timed answers of the model that answered last (another key, provider or model learns its own pace).

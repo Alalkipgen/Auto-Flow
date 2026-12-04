@@ -57,7 +57,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.*
 
 /*
- * Glass parts of the Settings pages (P9-17a, Settings sample `src/gen9.js`), next to the glass controls of #286: the
+ * Glass parts of the Settings pages (Settings sample `src/gen9.js`), next to the glass controls of #286: the
  * Panel top bar, group label, settings list + row with a 32 dp tile, card header, field, pill, two-segment control,
  * mono boxes, choice (radio) and switch rows, an empty row and equal-width buttons.
  */
@@ -301,7 +301,7 @@ class GlassSegment(val label: String, val tag: String?, val enabled: Boolean = t
  */
 @Composable
 fun GlassSegmented(segments: List<GlassSegment>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, hug: Boolean = false) {
-    // [hug] (Subtitles' view switch, Group 5 A 5): each segment as wide as its label, the track as wide as its segments; at a
+    // [hug] (Subtitles' view switch): each segment as wide as its label, the track as wide as its segments; at a
     // large font the segments wrap inside the track instead of cutting a word.
     val shape = GlassShapes.SegmentTrack
     val item = @Composable { i: Int, segment: GlassSegment, m: Modifier ->

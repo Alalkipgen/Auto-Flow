@@ -26,7 +26,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.Json
 
 /**
- * Lyric timing with Gemini audio input (D-31): the song goes inline (`inlineData`, so at most [MAX_AUDIO_BYTES]) with
+ * Lyric timing with Gemini audio input: the song goes inline (`inlineData`, so at most [MAX_AUDIO_BYTES]) with
  * the known lyric lines, and the structured answer gives each line's start / end in seconds. Without lines it
  * transcribes into timed segments. An answer that misses or repeats a line is retried / falls back like invalid JSON.
  */
@@ -36,9 +36,9 @@ class GeminiTranscribeProvider(
     private val candidates: List<String>,
     private val chain: ModelChain = ModelChain(),
     private val baseUrl: String = GeminiTextProvider.DEFAULT_BASE_URL,
-    /** F-4: Chatbox AI sends the same prompts and audio as OpenAI-compatible chat completions (`input_audio`). */
+    /** Chatbox AI sends the same prompts and audio as OpenAI-compatible chat completions (`input_audio`). */
     private val wire: JsonWire = GeminiJsonWire(http, baseUrl),
-    /** D-109: the model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
+    /** The model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
     private val picked: () -> String? = { null },
 ) : TranscribeProvider {
     override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> {
@@ -69,9 +69,9 @@ class GeminiTranscribeProvider(
     }
 
     /**
-     * 5B-1 / D-44 scene mode: the joined scene audio inline, the prompt listing "scene i: start–end s" in this audio's
+     * Scene transcription: the joined scene audio inline, the prompt listing "scene i: start–end s" in this audio's
      * time, the answer `{scenes:[{scene, lines:[{start, end, text}]}]}`. A missing or repeated scene, or a line outside
-     * its scene (more than [SCENE_TOLERANCE_MS], also read as clock times — D-226) for over [MAX_OUTSIDE_SHARE] of the
+     * its scene (more than [SCENE_TOLERANCE_MS], also read as clock times) for over [MAX_OUTSIDE_SHARE] of the
      * lines, is asked once more, then fails ("invalid_scenes", not a busy model); fewer such lines are dropped.
      */
     override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> {
@@ -103,7 +103,7 @@ class GeminiTranscribeProvider(
     }
 
     /**
-     * P11-3 read-back (§6.5): each clip inline between its marker texts, then the prompt; the raw answer is checked by
+     * Read back: each clip inline between its marker texts, then the prompt; the raw answer is checked by
      * `ai/readback` (every n once, repairs ask only the invalid clips). All clips together stay under [MAX_AUDIO_BYTES].
      */
     override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> {
@@ -120,7 +120,7 @@ class GeminiTranscribeProvider(
         return chain.run(models()) { model -> wire.post(model, key, body) }
     }
 
-    /** P12-0 / P12-2 speaker pass: [SpeakerPrompt.parts] (samples, then each line's sound between markers, then the text). */
+    /** Speaker pass (the speaker bench and Find speakers): [SpeakerPrompt.parts] (samples, then each line's sound between markers, then the text). */
     override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
@@ -176,7 +176,7 @@ class GeminiTranscribeProvider(
         private fun secs(ms: Long): String { val d = (ms + 50) / 100; return "${d / 10}.${d % 10}" }
 
         /**
-         * G-COST (D-226): at most this share of an answer's lines may be dropped (outside their scene, or past the
+         * At most this share of an answer's lines may be dropped (outside their scene, or past the
          * audio), and at most this share may start more than [BACK_MS] before the line above it in scene order; more
          * means another time base (each scene from 0) and the answer is asked again.
          */
@@ -192,7 +192,7 @@ class GeminiTranscribeProvider(
         /**
          * Each scene's lines (audio time, kept inside the scene), or null when the answer is not usable.
          *
-         * D-226 (the cost bench, runs 47222736301 and 47225233356): models often write a time from a minute on as a
+         * Clock times (seen in the cost bench, runs 47222736301 and 47225233356): models often write a time from a minute on as a
          * clock with the colon left out — 157.7 for 1:57.7, 926.1 for 9:26.1 — and then give a line the scene whose
          * seconds match that number, not its own. So an answer with a time of 100 or more is also read as clock times
          * (minutes · 100 + seconds; a seconds part of 60 or more cannot be one, and drops its line), each line in the

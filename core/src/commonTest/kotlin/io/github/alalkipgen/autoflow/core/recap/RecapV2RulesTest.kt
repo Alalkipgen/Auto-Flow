@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** v2 rules on the story itself (audit F05 / F07): multi-clip blocks, block ids, explicit chosen takes. */
+/** v2 rules on the story itself: multi-clip blocks, block ids, explicit chosen takes. */
 class RecapV2RulesTest {
     private val movie = RecapMovie("source/movie.mp4", 1, durationMs = 10_000, width = 1920, height = 1080)
     private val a = RecapBlock("b_a", listOf(RecapClip(0, 1_000), RecapClip(3_000, 5_000)), "ပထမ")
@@ -18,7 +18,7 @@ class RecapV2RulesTest {
     private fun take(block: RecapBlock, audio: String, ms: Long, text: RecapBlock = block) =
         BlockTake(block.id, ArtifactId(audio), TakeSource.TTS, durationMs = ms, spokenHash = SpokenText.hash(text))
 
-    // Picks that match nothing in the story: v2 does not compare blocks with picks (studio-v2 §2).
+    // Picks that match nothing in the story: v2 does not compare blocks with picks.
     private val recap = RecapV2(
         rightsConfirmed = true, movie = movie, story = ArtifactId("rs_aaaaaaaaaaaa"), storyApproved = true,
         scenes = listOf(RecapScene(0, 4_200, picked = true)),
@@ -74,7 +74,7 @@ class RecapV2RulesTest {
         assertNull(r.fitChoice(a.id))
     }
 
-    /** P11-4b (D-149): SPEED never goes past the configured limit; what is still too long runs on. */
+    /** SPEED never goes past the configured limit; what is still too long runs on. */
     @Test fun speedIsCappedByTheConfigAndTheRestRunsOn() {
         val r = recap.copy(takes = listOf(take(b, "va_b00000000000", 2_500)), fit = mapOf(b.id to FitChoice.SPEED.name))
         // 2.5 s + 0.4 s tail into a 2 s block needs 1.45×.

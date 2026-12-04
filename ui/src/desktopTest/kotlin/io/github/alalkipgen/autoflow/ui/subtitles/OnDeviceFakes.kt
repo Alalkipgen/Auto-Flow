@@ -19,7 +19,7 @@ import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * F5 U-1 fakes: the on-device models (fetched into [fs] on Download), a speech engine that hears one line per chunk
+ * On-device fakes: the on-device models (fetched into [fs] on Download), a speech engine that hears one line per chunk
  * ([heard]: each chunk's start) and an OCR engine that reads [truth] at each strip's time — the strip cutter writes
  * that time into the first 8 bytes of every strip ([read]: each strip read).
  */

@@ -38,7 +38,7 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 
 /**
- * P10-5 (D-116) "Lyrics changed — n lines, m shots affected": [kept] = affected shots that are approved or hand-edited,
+ * "Lyrics changed — n lines, m shots affected": [kept] = affected shots that are approved or hand-edited,
  * which "Rewrite affected shots" keeps unless the user picks them.
  */
 data class LyricsStale(val lines: Int, val affected: List<Int>, val kept: List<Int>)
@@ -51,9 +51,9 @@ sealed interface StoryboardResult {
 }
 
 /**
- * Storyboard pipeline for the open project (ARCHITECTURE.md §3): analyse → split → batch shot specs, stored as
+ * Storyboard pipeline for the open project (ARCHITECTURE.md): analyse → split → batch shot specs, stored as
  * `an` / `sb` / `sp` artifacts, then one project save. A shot whose spec changes loses only its storyboard approval
- * (D-21); downstream pointers stay and turn stale. Call from one coroutine at a time (the UI disables actions while
+ *; downstream pointers stay and turn stale. Call from one coroutine at a time (the UI disables actions while
  * one runs); cancelling a running call leaves the project unchanged.
  */
 class StoryboardService(private val session: ProjectSession, private val generator: StoryboardGenerator) {
@@ -75,13 +75,13 @@ class StoryboardService(private val session: ProjectSession, private val generat
         return generateFrom(origin, lyrics, analysis, report)
     }
 
-    /** P10-7 (D-118): the analysis' story outline, one line per section (empty without an analysis or an outline). */
+    /** The analysis' story outline, one line per section (empty without an analysis or an outline). */
     fun outline(): List<String> {
         val project = session.open?.project ?: return emptyList()
         return (analysis(project) as? CoreResult.Ok)?.value?.outlineMy.orEmpty()
     }
 
-    /** P10-7: the user's edited outline, saved as a new analysis (provider user); nothing else changes, no AI call. */
+    /** The user's edited outline, saved as a new analysis (provider user); nothing else changes, no AI call. */
     fun editOutline(lines: List<String>): StoryboardResult {
         val project = session.open?.project ?: return noProject
         val current = (analysis(project) as? CoreResult.Ok)?.value ?: return StoryboardResult.Failed("The analysis could not be read")
@@ -94,7 +94,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     /**
-     * P10-7 "Write shots from the outline" (D-118): a new storyboard version from the saved analysis and its (edited)
+     * "Write shots from the outline": a new storyboard version from the saved analysis and its (edited)
      * outline — the analysis request is skipped. Same gates and result as [generateAll].
      */
     suspend fun writeFromOutline(report: (UiNotice) -> Unit = {}): StoryboardResult {
@@ -114,7 +114,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
         report: (UiNotice) -> Unit): StoryboardResult {
         val project = origin.project
         val brief = brief(project, lyrics)
-        // P10-6 (D-117): with synced lyrics the sections and cuts follow the sung lines; otherwise estimated.
+        // With synced lyrics the sections and cuts follow the sung lines; otherwise estimated.
         val synced = synced(lyrics)
         val timedAnalysis = synced?.let { t -> AiResult.Ok(analysis.value.copy(sections = SyncedSplitter.sections(analysis.value.sections, t.lines,
             project.settings.durationMs)), analysis.usage) } ?: analysis
@@ -131,13 +131,13 @@ class StoryboardService(private val session: ProjectSession, private val generat
         }
         coroutineContext.ensureActive()
         if (!isCurrent(origin)) return projectChanged
-        // P10-1: the scene language used is kept, so a later regenerate writes the same language.
+        // The scene language used is kept, so a later regenerate writes the same language.
         val settled = project.copy(settings = project.settings.copy(sceneLang = brief.sceneLang))
         return timedAiStage(AiTimingStage.SAVE) { saveGeneration(settled, shots, timedAnalysis, specs, LyricsChange.hashes(lyrics), synced != null) }
     }
 
     /**
-     * P10-4 "✎ Write it myself" (D-115): a new storyboard version with empty scenes and no AI call — `ShotSplitter` shots
+     * "✎ Write it myself": a new storyboard version with empty scenes and no AI call — `ShotSplitter` shots
      * from the song and clip length, each with its original lyrics ([ShotLyrics]: synced = exact, else estimated and
      * marked). Lyrics are optional; the user writes the scenes, and "✨ English prompt" fills the English fields later.
      */
@@ -168,7 +168,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     /**
-     * P10-5 (D-116): how the current lyrics differ from the ones the current version was made for, or null (no change,
+     * How the current lyrics differ from the ones the current version was made for, or null (no change,
      * or a version made before lyric hashes were recorded). No AI; never changes anything.
      */
     fun lyricsChange(): LyricsStale? {
@@ -184,10 +184,10 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     /**
-     * P10-5 "Captions only" ([rewrite] empty, no AI) / "Rewrite affected shots" (one request for [rewrite]): a new
+     * "Captions only" ([rewrite] empty, no AI) / "Rewrite affected shots" (one request for [rewrite]): a new
      * storyboard version for the current lyrics — the current one is kept in the list. Every shot gets its new lyric
      * lines; shots in [rewrite] get a new spec for them; the other shots keep their specs (lyrics-only changes keep the
-     * prompt fresh and the approval, D-114). Nothing is regenerated without the user's press.
+     * prompt fresh and the approval). Nothing is regenerated without the user's press.
      */
     suspend fun applyLyricsChange(rewrite: Set<Int> = emptySet()): StoryboardResult {
         val origin = session.open ?: return noProject
@@ -234,13 +234,13 @@ class StoryboardService(private val session: ProjectSession, private val generat
         return save(project)
     }
 
-    /** P10-6 (D-117): the current version's cuts are estimated (not on synced lyric lines) — labelled on the Shot sheet. */
+    /** The current version's cuts are estimated (not on synced lyric lines) — labelled on the Shot sheet. */
     fun timingEstimated(): Boolean {
         val id = session.open?.project?.currentStoryboard ?: return false
         return (session.readJson(id, StoryboardVersion.serializer()) as? CoreResult.Ok)?.value?.syncedTiming == false
     }
 
-    /** The lyric timings when they were made for exactly these lyrics (P10-6), else null. */
+    /** The lyric timings when they were made for exactly these lyrics, else null. */
     private fun synced(lyrics: String) = session.readLyricTimings()?.takeIf { it.lines.isNotEmpty() && LyricSync.matches(it, lyrics) }
 
     private fun split(project: Project, synced: LyricTimings?, sections: List<io.github.alalkipgen.autoflow.core.model.AnalysisSection>?) =
@@ -295,18 +295,18 @@ class StoryboardService(private val session: ProjectSession, private val generat
         val origin = session.open ?: return noProject
         val project = origin.project
         val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
-        // P10-4 (D-115): a written-by-hand storyboard has no analysis; the request then works from the lyrics and scenes.
+        // A written-by-hand storyboard has no analysis; the request then works from the lyrics and scenes.
         val analysis = when (val r = analysis(project)) {
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
         }
         val old = spec(shot)
         val notes = if (keepScene) old?.sceneMy?.takeIf { it.isNotBlank() }?.let { mapOf(number to it) }.orEmpty() else emptyMap()
-        // P10-7 (D-118): the new take sees its neighbours and the scene list, so it fits the story and repeats nothing.
+        // The new take sees its neighbours and the scene list, so it fits the story and repeats nothing.
         val others = project.shots.filter { it.number != number }.mapNotNull { s -> spec(s)?.let(::summary)?.let { s.number to it } }.toMap()
         return when (val r = generator.storyboard(brief(project, session.readLyrics()), analysis, listOf(shot), notes, others = others)) {
             is AiResult.Ok -> {
-                // Keep my scene: both scene texts stay exactly as they were (P10-2).
+                // Keep my scene: both scene texts stay exactly as they were.
                 val spec = r.value.single().let { s ->
                     if (notes.isEmpty() || old == null) s
                     else s.copy(sceneMy = old.sceneMy, sceneAltMy = old.sceneAltMy, sceneLang = old.sceneLang, sceneOutOfDate = old.sceneOutOfDate)
@@ -320,7 +320,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     /**
-     * P10-4 "✨ English prompt" (D-115): the English fields of shots [numbers] (null = every shot without them) written
+     * "✨ English prompt": the English fields of shots [numbers] (null = every shot without them) written
      * from their scenes in one request — the scenes and the shot's original lyrics stay exactly as they are. Works without
      * an analysis. A shot with no scene yet gets one written too (nothing of the user's is replaced).
      */
@@ -353,11 +353,11 @@ class StoryboardService(private val session: ProjectSession, private val generat
         return timedAiStage(AiTimingStage.SAVE) { save(project) }
     }
 
-    /** P10-4: shots whose spec has no English fields yet ("✨ English prompts", flagged before making clips; no AI). */
+    /** Shots whose spec has no English fields yet ("✨ English prompts", flagged before making clips; no AI). */
     fun missingEnglish(): Int = session.open?.project?.shots.orEmpty().count { shot -> spec(shot)?.let { !hasEnglish(it) } == true }
 
     /**
-     * P10-4 "✨ Translate" (D-115): shot [number] has a scene in one language only; the other is written from it — that
+     * "✨ Translate": shot [number] has a scene in one language only; the other is written from it — that
      * shot only, one request, scene text only (the prompt stays fresh and the approval stays).
      */
     suspend fun translateScene(number: Int): StoryboardResult {
@@ -386,7 +386,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
 
     private fun scene(spec: ShotSpec): String? = listOf(spec.sceneMy, spec.sceneAltMy).firstOrNull { it.isNotBlank() }
 
-    /** The project's analysis, or an empty one for a storyboard written by hand (P10-4). */
+    /** The project's analysis, or an empty one for a storyboard written by hand. */
     private fun analysis(project: Project): CoreResult<SongAnalysis> =
         project.analysis?.let { session.readJson(it, SongAnalysis.serializer()) } ?: CoreResult.Ok(SongAnalysis())
 
@@ -402,7 +402,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     /**
-     * P10-2 "✨ Re-sync" (D-114): the out-of-date scene of shot [number] written again from the other one — that shot only,
+     * "✨ Re-sync": the out-of-date scene of shot [number] written again from the other one — that shot only,
      * one request, scene text only (the prompt stays fresh and the approval stays).
      */
     suspend fun resyncScene(number: Int): StoryboardResult {
@@ -423,14 +423,14 @@ class StoryboardService(private val session: ProjectSession, private val generat
         }
     }
 
-    /** P10-2: shots per language with no scene in it yet, for the "✨ Add … scenes" card (no AI). */
+    /** Shots per language with no scene in it yet, for the "✨ Add … scenes" card (no AI). */
     fun missingScenes(setting: SceneLang): Map<SceneLang, Int> {
         val project = session.open?.project ?: return emptyMap()
         return project.shots.mapNotNull { spec(it) }.flatMap { SceneText.missing(it, setting) }.groupingBy { it }.eachCount()
     }
 
     /**
-     * P10-2 "✨ Add … scenes" (D-114): the project shows [setting] (saved), and every shot missing a scene in a shown
+     * "✨ Add … scenes": the project shows [setting] (saved), and every shot missing a scene in a shown
      * language gets it written from its other scene — one request per language, scene texts only (prompts stay fresh,
      * approvals stay). An approved or edited scene is never rewritten: only empty ones are filled.
      */
@@ -488,7 +488,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     }
 
     /**
-     * "Snap cuts to beat" on / off (D-32): the shots take the current storyboard version's timings, with the cuts on
+     * "Snap cuts to beat" on / off: the shots take the current storyboard version's timings, with the cuts on
      * the cached beats when [snap]. Fails (nothing saved) when snapping but no beats were found for this song.
      */
     fun retime(snap: Boolean): StoryboardResult {
@@ -520,7 +520,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
             val base = old[s.number] ?: Shot(number = s.number, startMs = s.startMs, durationMs = s.durationMs)
             withSpec(base.copy(startMs = s.startMs, durationMs = s.durationMs, section = s.section), spec, sp.id)
         }
-        // D-32: with "Snap cuts to beat" on, the new timings snap too (when the beats of this song are cached).
+        // With "Snap cuts to beat" on, the new timings snap too (when the beats of this song are cached).
         val beats = if (project.settings.snapToBeat) session.readBeats()?.beatsMs else null
         val timed = if (beats == null) shots else BeatSnap.retime(shots, timings(version), beats)
         return project.copy(storyboards = (project.storyboards + sb).distinct(), currentStoryboard = sb, shots = timed)
@@ -535,7 +535,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
 
     /**
      * [project] with [shot] pointing at a new `sp` artifact for [spec] (written, not saved); null when it cannot be
-     * written. [sceneOnly] = [spec] differs from the shot's spec only in its scene texts (D-114): the new spec records it
+     * written. [sceneOnly] = [spec] differs from the shot's spec only in its scene texts: the new spec records it
      * as `sceneOf`, so the prompt made from it stays fresh, and the shot keeps its approval.
      */
     private fun withNewSpec(project: Project, shot: Shot, spec: ShotSpec, provider: String, model: String?, sceneOnly: Boolean = false): Project? {
@@ -549,7 +549,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
         return project.copy(shots = project.shots.map { if (it.number == shot.number) withSpec(it, fixed, sp.id, keepApproval = sceneOf != null) else it })
     }
 
-    /** D-21: a different spec id clears this shot's storyboard approval (not for a scene-text-only change); downstream is kept. */
+    /** A different spec id clears this shot's storyboard approval (not for a scene-text-only change); downstream is kept. */
     private fun withSpec(shot: Shot, spec: ShotSpec, id: ArtifactId, keepApproval: Boolean = false): Shot = shot.copy(
         spec = id,
         lyricsMy = spec.lyricsMy,

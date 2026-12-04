@@ -1,6 +1,6 @@
 package io.github.alalkipgen.autoflow.core.voice
 
-/** Text → voice parts (specs/quick-tools.md §6); pure. */
+/** Text → voice parts; pure. */
 object VoiceParts {
     /**
      * The parts of [text]: it is cut after `။`, after `.` `?` `!` that end a sentence (followed by a space or the end,

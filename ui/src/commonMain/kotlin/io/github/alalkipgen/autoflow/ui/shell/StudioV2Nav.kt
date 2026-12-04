@@ -56,7 +56,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import io.github.alalkipgen.autoflow.ui.theme.afTextStyle
 
 
-/** Studio v2 top-level destinations (5A-6, DESIGN.md §7); [label] is the Burmese nav text (5B-13), never saved. */
+/** Studio v2 top-level destinations (DESIGN.md); [label] is the Burmese nav text, never saved. */
 enum class StudioV2Dest(val textKey: UiText) {
     HOME(UiText.HOME),
     PROJECTS(UiText.PROJECTS),
@@ -69,7 +69,7 @@ enum class StudioV2Dest(val textKey: UiText) {
     }
 }
 
-/** Phosphor icon of a destination (DESIGN.md §9.3): Fill when active, Regular otherwise. */
+/** Phosphor icon of a destination (DESIGN.md): Fill when active, Regular otherwise. */
 internal fun StudioV2Dest.icon(active: Boolean): ImageVector = when (this) {
     StudioV2Dest.HOME -> if (active) AfIcons.Fill.Home else AfIcons.Regular.Home
     StudioV2Dest.PROJECTS -> if (active) AfIcons.Fill.Folder else AfIcons.Regular.Folder
@@ -80,14 +80,14 @@ internal fun StudioV2Dest.icon(active: Boolean): ImageVector = when (this) {
 /** A create shortcut in the desktop sidebar ("ဖန်တီးမယ်"), only for a mode the app can open today. */
 class ShellShortcut(val label: UiText, val icon: ImageVector, val colour: Color, val tag: String, val onClick: () -> Unit)
 
-/** Sidebar / rail extras (DESIGN.md §9.8); each shows only when the app passes a real action. */
+/** Sidebar / rail extras (DESIGN.md); each shows only when the app passes a real action. */
 class ShellActions(
     val onNewProject: (() -> Unit)? = null,
     val onOpenSettings: (() -> Unit)? = null,
     val create: List<ShellShortcut> = emptyList(),
 )
 
-/** Which nav the shell shows (DESIGN.md §9.8). */
+/** Which nav the shell shows (DESIGN.md). */
 enum class NavStyle { BOTTOM, RAIL, SIDEBAR }
 
 /** Bottom nav < 600 dp; the 72 dp rail in editors and below 1200 dp; the 244 dp sidebar from 1200 dp. */
@@ -98,9 +98,9 @@ fun navStyle(windowWidthDp: Float, editor: Boolean): NavStyle = when {
 }
 
 /**
- * Studio v2 shell (5A-6, DESIGN.md §7 and §9.8): phone bottom nav, desktop rail or sidebar ([navStyle]); [editor] =
+ * Studio v2 shell (DESIGN.md): phone bottom nav, desktop rail or sidebar ([navStyle]); [editor] =
  * a project editor is open (it keeps the rail for room). [jobsBadge]: negative Needs-you count, else positive
- * running count, else none. One set of composables for every width (D-22).
+ * running count, else none. One set of composables for every width.
  */
 @Composable
 fun StudioV2Shell(
@@ -114,7 +114,7 @@ fun StudioV2Shell(
     ambient: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    // Glass tab screens (DESIGN.md §9.10) draw no background of their own: the ambient sits behind them (and behind
+    // Glass tab screens (DESIGN.md) draw no background of their own: the ambient sits behind them (and behind
     // the phone nav, which turns translucent); it does not scroll.
     val behind = if (ambient) Modifier.ambientBackground() else Modifier
     TooltipHost(modifier.fillMaxSize()) {
@@ -269,7 +269,7 @@ private fun V2Sidebar(selected: StudioV2Dest, onSelect: (StudioV2Dest) -> Unit, 
 }
 
 /**
- * Jobs badge (DESIGN.md §7 rule, kept in Phase 9): amber count of jobs that need you, else cyan running + queued;
+ * Jobs badge (DESIGN.md rule, kept in the Glass UI): amber count of jobs that need you, else cyan running + queued;
  * hidden at 0, "9+" above 9. Tag `jobs-badge`, state = the words, never colour alone.
  */
 @Composable

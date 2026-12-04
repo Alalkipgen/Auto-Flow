@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-9 with a real ffmpeg (D-156): speech over a music bed has pauses only the adaptive floor finds. */
+/** Adaptive silence with a real ffmpeg: speech over a music bed has pauses only the adaptive floor finds. */
 class PauseFinderRealTest {
     @Test fun theAdaptiveFloorFindsTheGapsUnderAMusicBed() {
         val (ffmpeg, _) = RealFfmpeg.orSkip("PauseFinderRealTest")!!

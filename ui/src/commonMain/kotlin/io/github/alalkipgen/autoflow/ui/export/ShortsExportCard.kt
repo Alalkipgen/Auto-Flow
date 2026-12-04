@@ -17,7 +17,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * Export → Shorts (F5 U-4, D-221): the same card in Movie Recap, Subtitles and Dubbing. The picks ([ShortsModel.picks]:
+ * Export → Shorts: the same card in Movie Recap, Subtitles and Dubbing. The picks ([ShortsModel.picks]:
  * AI ideas first, then the busiest stretches), each with its time, length and why (✨ Watch idea or how busy), and
  * Make Short → the run's progress (Cancel), where it was saved, or why it failed. Captions (on by default) when the clip
  * has lines and they are not already in the picture. Hidden when the project has no long video or nothing can make

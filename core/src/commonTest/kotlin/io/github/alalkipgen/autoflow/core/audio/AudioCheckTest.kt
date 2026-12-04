@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-2a (next-level §6.4): every AudioCheck rule (hit, miss, edge), the PCM scan and the cache. */
+/** Every AudioCheck rule (hit, miss, edge), the PCM scan and the cache. */
 class AudioCheckTest {
     /** A clean 3 s take: 0.2 s lead, 0.3 s tail, a 0.5 s pause, −16 LUFS, 12 syllables in 2 s of speech. */
     private val clean = AudioMetrics(3.0, leadSec = 0.2, tailSec = 0.3, longestPauseSec = 0.5, silenceSec = 1.0, lufs = -16.0,

@@ -30,7 +30,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * Gemini File API (P13-2, D-172) as a [FileStore]: the resumable upload protocol (`X-Goog-Upload-*` headers: start →
+ * Gemini File API as a [FileStore]: the resumable upload protocol (`X-Goog-Upload-*` headers: start →
  * upload chunks at offsets → `upload, finalize`; `query` tells how much arrived), `files.get` and `files.delete`. The key
  * is fetched per call and sent only as `x-goog-api-key`. A file Gemini no longer has (404, or 403 that is not a key
  * error) is reported as gone, not as a failure.

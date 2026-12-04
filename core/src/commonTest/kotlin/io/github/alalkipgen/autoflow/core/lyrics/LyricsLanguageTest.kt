@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** P10-1 (D-113): numbered lyric lines, the original lines back by number, and the scene language. */
+/** Numbered lyric lines, the original lines back by number, and the scene language. */
 class LyricsLanguageTest {
     private val lyrics = "  Rain falls on the city \n\nI still remember you\nမိုးတွေ ရွာနေတယ် ။\n"
 
@@ -24,7 +24,7 @@ class LyricsLanguageTest {
         assertEquals(SceneLang.ENGLISH, LyricsLanguage.detect("Rain falls\nI remember"))
         assertEquals(SceneLang.BURMESE, LyricsLanguage.detect("မိုးတွေရွာနေတယ်\nmy love"))
         assertEquals(SceneLang.BURMESE, LyricsLanguage.detect(""))
-        assertEquals(SceneLang.BOTH, LyricsLanguage.sceneLang(null, hasStoryboard = false, lyrics = "Rain falls"), "English song → Both (P10-2)")
+        assertEquals(SceneLang.BOTH, LyricsLanguage.sceneLang(null, hasStoryboard = false, lyrics = "Rain falls"), "English song → Both")
         assertEquals(SceneLang.BURMESE, LyricsLanguage.sceneLang(null, hasStoryboard = false, lyrics = "မိုးတွေရွာနေတယ် OK"), "Burmese song → Burmese")
         assertEquals(SceneLang.BOTH, LyricsLanguage.defaultScene("မိုးတွေရွာနေတယ်\nI remember you, my love"), "mixed → Both")
         assertEquals(SceneLang.ENGLISH, LyricsLanguage.mainScene(SceneLang.BOTH, "Rain falls"))

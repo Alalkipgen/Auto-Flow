@@ -12,13 +12,13 @@ class SpeakerLineIn(val n: Int, val audio: ByteArray, val mime: String = "audio/
 
 /**
  * A known speaker's voice: one of their earlier lines, sent so a later request can compare voices, not descriptions;
- * [lineId] = that line's id (a cue id), so a resumed job can cut it again (P12-2).
+ * [lineId] = that line's id (a cue id), so a resumed job can cut it again.
  */
 class VoiceSample(val speakerId: String, val audio: ByteArray, val mime: String = "audio/wav", val lineId: String? = null)
 
 /**
  * A speaker already heard (an earlier request) or set by the user: [id] S1…, [voice] a short English description of how
- * they sound (the model's own words), [name] only when [confirmed] (R7).
+ * they sound (the model's own words), [name] only when [confirmed].
  */
 data class KnownSpeaker(
     val id: String,
@@ -29,7 +29,7 @@ data class KnownSpeaker(
     val confirmed: Boolean = false,
 )
 
-/** One speaker-pass request (P12-0 / P12-2): the lines' sounds, the speakers so far and their samples, a language hint, a repair note. */
+/** One speaker-pass request: the lines' sounds, the speakers so far and their samples, a language hint, a repair note. */
 class SpeakerRequest(
     val lines: List<SpeakerLineIn>,
     val known: List<KnownSpeaker>,
@@ -39,7 +39,7 @@ class SpeakerRequest(
 )
 
 /**
- * Speaker pass prompt v1 (next-level §8, D-162). The request is: each known speaker's voice sample between its
+ * Speaker pass prompt v1. The request is: each known speaker's voice sample between its
  * markers, each line's sound between its markers, then [text] = [INSTRUCTIONS] (versioned word for word in
  * `docs/prompts/speaker-pass.md`) + the known speakers + the line numbers + a repair note. No words of the lines are
  * sent: who speaks is told by the voice. The answer `{"lines":[{n, heard, gender, speaker}], "speakers":[{id, gender,

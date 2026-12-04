@@ -19,7 +19,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * [ProjectBackup] for the phone (D-27): the zip goes to `Download/AutoFlow/` through MediaStore, so it needs no
+ * [ProjectBackup] for the phone: the zip goes to `Download/AutoFlow/` through MediaStore, so it needs no
  * storage permission, shows up in the Files app and survives uninstalling Auto Flow. Android 10+ (MediaStore
  * Downloads); older versions report Unsupported. A failed or cancelled backup deletes its half-written file.
  */

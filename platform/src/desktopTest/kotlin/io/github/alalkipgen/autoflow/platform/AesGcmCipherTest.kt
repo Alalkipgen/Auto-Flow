@@ -13,7 +13,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 
-/** D-25 cipher with a software AES key standing in for the Android Keystore (same JCE calls, other provider). */
+/** API key cipher with a software AES key standing in for the Android Keystore (same JCE calls, other provider). */
 class AesGcmCipherTest {
     private class SoftKeys : AesGcmCipher.KeySource {
         var key: SecretKey? = null

@@ -3,11 +3,11 @@ package io.github.alalkipgen.autoflow.media.audio
 import io.github.alalkipgen.autoflow.core.model.CleanChoice
 
 /**
- * Clean up sound (specs/quick-tools.md §6, §9; V-2): Shorten long pauses · Reduce noise · Even loudness (−14 LUFS)
+ * Clean up sound: Shorten long pauses · Reduce noise · Even loudness (−14 LUFS)
  * with the existing [AudioFilters]. One analysis pass over the whole input finds the pauses and measures the
  * loudness after noise reduction ([analyzeArgs] → [parseAnalysis]); then one command writes a result ([args]):
  * the first `previewMs` for Before / After, or the whole file as wav or m4a. Video input gives audio only.
- * Speech (RNNoise, N-11b): with [CleanChoice.speech] and a model path, Reduce noise is [speechPolish] instead.
+ * Speech (RNNoise): with [CleanChoice.speech] and a model path, Reduce noise is [speechPolish] instead.
  */
 object CleanAudio {
     const val CLEAN_AUDIO = "clean-audio"

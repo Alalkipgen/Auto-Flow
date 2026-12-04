@@ -13,7 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 
 /**
- * Audit F11 / Android job risks: the one job loop of both runners ([AiJobExecutor]) and its store — no processor is
+ * The job queue and Android job risks: the one job loop of both runners ([AiJobExecutor]) and its store — no processor is
  * a failure, a kill between an item's output and its checkpoint does not redo the item, a Cancel during an item is
  * not overwritten, busy pauses, a damaged job file is reported and kept, a crash mid-save keeps the old state.
  */
@@ -58,7 +58,7 @@ class AiJobExecutorTest {
         assertEquals(AiJobState.DONE, store.load("j")!!.state)
     }
 
-    /** C-4 (D-197): the tokens a run's requests report are kept with the job, and a resumed run adds to them. */
+    /** The tokens a run's requests report are kept with the job, and a resumed run adds to them. */
     @Test fun theRunsTokensAreKeptWithTheJob() = runTest {
         store.save(job().copy(tokens = AiTokens(1, 100, 0, 10, 0)))
         val p = object : AiItemProcessor {

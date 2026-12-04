@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonElement
 
 class DubSpeakersTest {
     @Test fun oldProjectsAndSubtitleVersionsLoadAndWriteUnchanged() {
-        // A dub of before Phase 12: no speakers written, and it reads back to the same bytes.
+        // A dub from before multi-voice dubbing: no speakers written, and it reads back to the same bytes.
         val oldTool = CoreJson.encodeToString(DubbingTool.serializer(), DubbingTool(tone = "casual"))
         assertFalse("speakers" in oldTool, oldTool)
         assertEquals(oldTool, CoreJson.encodeToString(DubbingTool.serializer(), CoreJson.decodeFromString(DubbingTool.serializer(), oldTool)))
@@ -109,7 +109,7 @@ class DubSpeakersTest {
         // All suggested lines of one speaker.
         val s2 = DubSpeakers.confirmLines(doc, "S2")
         assertEquals(listOf(SpeakerConfidence.SUGGESTED, SpeakerConfidence.UNSURE, SpeakerConfidence.CONFIRMED, null), s2.cues.map { it.speakerConfidence })
-        // Merge S1 into S2: S1's lines move (still suggested), S2 keeps its facts and fills its gaps from S1.
+        // Merge speaker S1 into S2: S1's lines move (still suggested), S2 keeps its facts and fills its gaps from S1.
         val speakers = listOf(DubSpeaker("S1", "မြ", CastGender.FEMALE, CastAge.ELDER, confirmed = true, sampleCue = "c1"),
             DubSpeaker("S2", gender = CastGender.MALE, voiceEn = "low"))
         val (merged, left) = DubSpeakers.merge(doc, speakers, "S1", "S2")!!

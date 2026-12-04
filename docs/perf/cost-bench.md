@@ -1,6 +1,6 @@
 # Cost bench — 10-min reference per flow (Phase 15 F2)
 
-Spec ([v1-final-plan](../specs/v1-final-plan.md) §4, §6 F2): "a cost bench on a 10-min reference per flow — tokens,
+Spec (the v1 plan ([PLAN.md](../PLAN.md)) §4, §6 F2): "a cost bench on a 10-min reference per flow — tokens,
 requests and time per flow; the numbers go in DECISIONS". §4's Dubbing figure (≈ 75–85k tokens / ≈ 60 requests today,
 target ≈ 15–20k / 10–15) is an estimate "to be confirmed by the F2 cost bench". This page is written before the run
 (R-5); the run's report is added below it unedited.

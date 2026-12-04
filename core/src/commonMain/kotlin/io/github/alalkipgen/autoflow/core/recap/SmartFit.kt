@@ -4,14 +4,14 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Smart Fit: how to handle a block where `take + 0.4 s > block length` (5A-8, studio-v2.md §8).
+ * Smart Fit: how to handle a block where `take + 0.4 s > block length`.
  * The choices are shown in order; the owner picks one per block. Saved in `recap.fit`.
  * Default = EXTEND (the movie clip runs on under the voice).
  */
 @Serializable
 @SerialName("FitChoice")
 enum class FitChoice {
-    /** Movie clip runs on past the cut point (spec §6, D-33). */
+    /** Movie clip runs on past the cut point. */
     @SerialName("EXTEND") EXTEND,
 
     /** Add the following movie scene's clip to this block. */
@@ -28,8 +28,8 @@ enum class FitChoice {
 }
 
 /**
- * Smart Fit limits — the `smartFit` section of `config/tools.json`, read via `ToolsConfig` (P11-4b, D-149). The
- * values are the Voice Bench's (next-level §6.6): no voice speed-up passed its rule (1.0 = "Speed up voice" is not
+ * Smart Fit limits — the `smartFit` section of `config/tools.json`, read via `ToolsConfig`. The
+ * values are the Voice Bench's: no voice speed-up passed its rule (1.0 = "Speed up voice" is not
  * offered), the picture may slow to 0.8×. [silenceGapMs] is the pause Smart Fit leaves between voice parts.
  */
 @Serializable

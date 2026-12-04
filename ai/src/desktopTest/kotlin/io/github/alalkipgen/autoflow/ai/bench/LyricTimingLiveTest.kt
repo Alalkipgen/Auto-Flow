@@ -31,9 +31,9 @@ object Lrc {
 }
 
 /**
- * S7 lyric timing (P11-4, next-level §6.6): ✨ Suggest timings' request (the song as 16 kHz mono WAV + the lines) on
+ * Lyric timing: ✨ Suggest timings' request (the song as 16 kHz mono WAV + the lines) on
  * a song under `docs/perf/lyric-timing/` that ships with a time-synced `.lrc` under a free licence; per-line start
- * error against S7's threshold (good = within 0.5 s). No such song in the repository → S7 stays open (it blocks nothing).
+ * error against the lyric timing threshold (good = within 0.5 s). No such song in the repository → the check stays open (it blocks nothing).
  */
 class LyricTimingLiveTest {
     @Test
@@ -46,9 +46,9 @@ class LyricTimingLiveTest {
         val out = File("build/lyric-timing").apply { deleteRecursively(); mkdirs() }
         val songs = File("../docs/perf/lyric-timing").listFiles().orEmpty()
             .filter { it.extension.lowercase() in setOf("mp3", "wav", "ogg", "flac", "m4a") && File(it.parentFile, it.nameWithoutExtension + ".lrc").exists() }
-        val report = StringBuilder("# Lyric timing (S7) — next-level §6.6\n\n")
+        val report = StringBuilder("# Lyric timing\n\n")
         if (songs.isEmpty()) {
-            report.append("No free-licence song with a time-synced `.lrc` under `docs/perf/lyric-timing/` — S7 stays open; it blocks nothing.\n")
+            report.append("No free-licence song with a time-synced `.lrc` under `docs/perf/lyric-timing/` — the lyric timing check stays open; it blocks nothing.\n")
             File(out, "lyric-timing.md").writeText(report.toString()); println(report)
             return
         }
@@ -74,7 +74,7 @@ class LyricTimingLiveTest {
     private fun f2(d: Double) = String.format(Locale.ROOT, "%.2f", d)
 
     companion object {
-        /** S7: "good = within ~0.5 s" per line. */
+        /** "good = within ~0.5 s" per line. */
         const val THRESHOLD_SEC = 0.5
     }
 }

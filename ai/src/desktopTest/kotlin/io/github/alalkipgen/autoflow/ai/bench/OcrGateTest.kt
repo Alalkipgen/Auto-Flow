@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** G-OCR's maths (F4c), on made-up cues: the bar, the ±250 ms shares, each failure, the reads file. */
+/** The on-device OCR gate's maths, on made-up cues: the bar, the ±250 ms shares, each failure, the reads file. */
 class OcrGateTest {
     private fun cue(start: Long, end: Long, text: String) = SrtCue(start, end, text)
     private val truth = (0 until 10).map { cue(it * 4_000L, it * 4_000L + 2_000, "line $it") }

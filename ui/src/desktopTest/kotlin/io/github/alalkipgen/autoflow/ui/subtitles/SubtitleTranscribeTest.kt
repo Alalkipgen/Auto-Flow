@@ -64,8 +64,8 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 
 /**
- * S-5b: Transcribe in the Subtitles tool — confirm card (nothing sent), the job with progress, Pause / Resume / Cancel,
- * Done. F5 U-1: Chinese is offered free on this device first (the models downloaded on request), Gemini beside it.
+ * Transcribe in the Subtitles tool — confirm card (nothing sent), the job with progress, Pause / Resume / Cancel,
+ * Done. Chinese is offered free on this device first (the models downloaded on request), Gemini beside it.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleTranscribeTest {
@@ -201,7 +201,7 @@ class SubtitleTranscribeTest {
         f.runScope.cancel()
     }
 
-    /** C-8: the free ways first (a track, an .srt), then Transcribe with its ≈ range; nothing is planned or sent to show it. */
+    /** The free ways first (a track, an .srt), then Transcribe with its ≈ range; nothing is planned or sent to show it. */
     @Test fun freeFirstThenTheAiWayWithItsRange() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture()
         show(f)
@@ -239,8 +239,8 @@ class SubtitleTranscribeTest {
                 show(f, language, font)
                 waitTag("subtitles-change-source")
                 tap("subtitles-change-source")
-                // P9-12d: the source screen's cards and buttons carry icons, not glyphs.
-                // Group 5 PR 5: Video / Source are TileCards (30 dp tile), the confirm a GlassDialog (44 dp tile).
+                // The source screen's cards and buttons carry icons, not glyphs.
+                // PR 5: Video / Source are TileCards (30 dp tile), the confirm a GlassDialog (44 dp tile).
                 assertCardIcon("subtitles-video", My.breakSyllables(UiText.SUBTITLES_VIDEO.text(language)), 30f, "card-tile")
                 assertCardIcon("subtitles-source", My.breakSyllables(UiText.SUB_START_HOW.text(language)), 30f, "card-tile")
                 assertIconButton("subtitles-import-srt", UiText.IMPORT_SUBTITLES, language)
@@ -259,7 +259,7 @@ class SubtitleTranscribeTest {
             }
         }
     }
-    /** F5 U-1 (D-219): no Gemini key — Chinese is still heard, on this device, once its models are downloaded; nothing is sent. */
+    /** No Gemini key — Chinese is still heard, on this device, once its models are downloaded; nothing is sent. */
     @Test fun chineseIsHeardFreeOnThisDeviceOnceItsModelsAreDownloaded() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture(onDevice = true, withGemini = false)
         show(f)
@@ -289,7 +289,7 @@ class SubtitleTranscribeTest {
         f.runScope.cancel()
     }
 
-    /** F5 U-1: with Gemini set up and the models not here, Gemini is chosen; the device is offered first and can be picked. */
+    /** With Gemini set up and the models not here, Gemini is chosen; the device is offered first and can be picked. */
     @Test fun withGeminiTheDeviceIsOfferedFirstAndEitherCanBeChosen() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture(onDevice = true)
         show(f)

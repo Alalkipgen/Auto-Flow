@@ -17,7 +17,7 @@ private data class RemovalIntent(val confirm: () -> Unit, val confirming: Boolea
 
 /**
  * No visible destructive control until the card's context action (long-press, right-click or the accessibility action)
- * is invoked. Capture the target before showing it. Two [GlassDialog] steps (Library follow-up README §3): (1) the item
+ * is invoked. Capture the target before showing it. Two [GlassDialog] steps: (1) the item
  * — its [leading] (44 dp tall), [name] and Muted [caption]; no header when [name] is null — then one Danger menu row
  * ([action], `$key-remove-menu`) and Cancel; (2) a Failed `trash` tile with [title], [explanation] as a fact line, and
  * Cancel + Delete (`$key-remove-confirm`). Cancel (`$key-remove-cancel`), Back and a tap outside close the dialog.

@@ -36,7 +36,7 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.*
 
-/** Brief §9: current-format projects with media and immutable artifacts, using only the routed app UI after setup. */
+/** Current-format projects with media and immutable artifacts, using only the routed app UI after setup. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class StudioBrowseOnlyTreeTest {
     @BeforeTest fun dispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -86,7 +86,7 @@ class StudioBrowseOnlyTreeTest {
             fun tap(tag: String) = click(onNodeWithTag(tag))
             fun nav(text: UiText) = click(onNodeWithContentDescription(text.en))
             fun heading(tag: String, screen: String) { onNodeWithTag(tag).assertIsDisplayed(); unchanged(screen) }
-            // The desktop Projects grid (P9-9b) selects on click; Continue editing in the detail pane opens.
+            // The desktop Projects grid selects on click; Continue editing in the detail pane opens.
             fun openProject(name: String) {
                 click(onNodeWithText(name).performScrollTo())
                 if (width == 1440) { mainClock.advanceTimeBy(1_000); tap("project-detail-open") }

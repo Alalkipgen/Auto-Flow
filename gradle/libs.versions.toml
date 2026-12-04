@@ -1,4 +1,4 @@
-# Single source of versions. See docs/DECISIONS.md D-13 before changing anything here.
+# Single source of versions. See docs/DECISIONS.md (Toolchain) before changing anything here.
 [versions]
 kotlin = "2.4.21"
 compose-multiplatform = "1.12.2"
@@ -10,7 +10,7 @@ koin = "4.2.2"
 androidx-activity = "1.13.0"
 androidx-navigationevent = "1.1.0"
 jna = "5.17.0"
-# D-206: on-device speech (Phase 15 F3). From the GitHub release (settings.gradle.kts), SHA-256 in gradle/verification-metadata.xml.
+# On-device speech. From the GitHub release (settings.gradle.kts), SHA-256 in gradle/verification-metadata.xml.
 sherpa-onnx = "2.0.1"
 vlcj = "4.8.3"
 media3 = "1.11.1"

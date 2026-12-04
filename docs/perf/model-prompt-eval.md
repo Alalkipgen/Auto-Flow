@@ -1,6 +1,6 @@
 # Model and prompt eval — C-3 (G-MODEL) and C-6 (G-PROMPT)
 
-Criteria written 2026-12-02, **before the run** (R-5). Spec: [`docs/specs/v1-final-plan.md`](../specs/v1-final-plan.md)
+Criteria written 2026-12-02, **before the run** (R-5). Spec: the v1 plan ([PLAN.md](../PLAN.md))
 C-3, C-6 and §7 G-PROMPT / G-MODEL. D-161 asked that a next prompt eval run each version more than once on one model;
 this is that eval, with the model question asked in the same run.
 

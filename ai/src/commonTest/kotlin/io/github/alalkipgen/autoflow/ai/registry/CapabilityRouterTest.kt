@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** D-194 §F1: one router decides who answers every AI task, from Settings, on every call. */
+/** One router decides who answers every AI task, from Settings, on every call. */
 class CapabilityRouterTest {
     private class Host(var fake: Boolean = false, var text: String = AiService.GEMINI, var transcribe: String = AiService.GEMINI) : AiHost {
         override fun useFakeProviders() = fake

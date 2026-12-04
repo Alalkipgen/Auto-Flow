@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Voice lock language filter (D-35): only models that declare the requested language are eligible for TTS.
+ * Voice lock language filter: only models that declare the requested language are eligible for TTS.
  * Tested at the TtsCandidate + TtsModels level — no network, no coroutines needed.
  */
 class VoiceLockLanguageFilterTest {

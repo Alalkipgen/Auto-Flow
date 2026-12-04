@@ -1,6 +1,6 @@
 # Burned-in subtitles — visual dedupe before sending (C-1)
 
-Phase 15 F2 (spec [`v1-final-plan.md`](../specs/v1-final-plan.md) C-1, D-194): a strip that shows the same subtitle as
+Phase 15 F2 (spec the v1 plan ([PLAN.md](../PLAN.md)) C-1, D-194): a strip that shows the same subtitle as
 the strip before it is not sent to Gemini — it takes that strip's reading. Before C-1 every strip was read (D-189: one
 request per 5 s sheet, 114 requests and 167 740 tokens for 570 s). Same on Android, Windows and Linux: pure Kotlin
 (`core/subtitles/OcrDedupe`) and the shared ffmpeg command (`media/ocr/OcrSheets.scanArgs`).

@@ -46,15 +46,15 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
 /**
- * Whole-video transcription of a Subtitles project (S-5, D-80, spec §7–§9): only the sound is sent, in chunks of at
+ * Whole-video transcription of a Subtitles project: only the sound is sent, in chunks of at
  * most `transcribe.chunkMaxMs` cut at a pause ([MediaChunks.plan] over `silencedetect`), as a resumable
  * MEDIA_TRANSCRIBE job of the project folder. Each item cuts its chunk's sound ([SceneAudio], mono 16 kHz AAC), sends
  * it as one scene, and saves the lines in source time to `.cache/jobs/<job>/k<start>.json`; a saved chunk is never
  * sent again (Resume sends only the rest). When the last chunk is saved, all are joined ([MediaChunks.merge]) into a
  * `tx` (`gemini-media`) and a new `st` (`tx:<id>`, after the current version) that becomes `subtitles.current`.
  *
- * F5 U-1: a job asked [MediaTranscribeRequest.ON_DEVICE] hears each chunk on the device instead ([SpeechOnDevice]:
- * SenseVoice + Silero VAD, Chinese only, D-211) — the chunk's sound read as 16 kHz PCM ([SpanPcm]), nothing sent, the
+ * A job asked [MediaTranscribeRequest.ON_DEVICE] hears each chunk on the device instead ([SpeechOnDevice]:
+ * SenseVoice + Silero VAD, Chinese only) — the chunk's sound read as 16 kHz PCM ([SpanPcm]), nothing sent, the
  * same chunks, files and Resume; its `tx` is `on-device`.
  */
 class VideoTranscriber(
@@ -78,7 +78,7 @@ class VideoTranscriber(
 
     val available: Boolean get() = provider != null
 
-    /** On-device speech is a choice for [lang] here (F5 U-1; downloaded or not). */
+    /** On-device speech is a choice for [lang] here (downloaded or not). */
     fun onDeviceOffers(lang: String): Boolean = speech?.offers(lang) == true
 
     /** Something can transcribe here: Gemini, or on-device for one of [languages]. */
@@ -118,7 +118,7 @@ class VideoTranscriber(
         return runner.enqueue(AiJob(id, AiJobKind.MEDIA_TRANSCRIBE, dir, items, rpm = if (onDevice) ON_DEVICE_RPM else RecapModel.TRANSCRIBE_RPM, inputKey = key))
     }
 
-    /** The chunk's lines are saved (spec §7: found from the project folder, not only from the job file). */
+    /** The chunk's lines are saved (found from the project folder, not only from the job file). */
     fun isItemDone(dir: String, jobId: String, item: String): Boolean =
         MediaChunk.parse(item)?.let { fs.exists(joinPath(jobDir(dir, jobId), it.file)) } ?: false
 
@@ -158,7 +158,7 @@ class VideoTranscriber(
         finish(dir, jobId, request)
     }
 
-    /** F5 U-1: [chunk] heard on the device — its sound as 16 kHz PCM, SenseVoice + VAD, the lines in source time saved like Gemini's. */
+    /** [chunk] heard on the device — its sound as 16 kHz PCM, SenseVoice + VAD, the lines in source time saved like Gemini's. */
     private suspend fun hear(dir: String, jobId: String, chunk: MediaChunk, request: MediaTranscribeRequest) {
         val engine = speech?.engine() ?: error(NO_ON_DEVICE)
         val video = video(dir, request)
@@ -248,8 +248,8 @@ class VideoTranscriber(
     }
 
     /**
-     * The pauses of the sound ([PauseFinder]): `silence.mode` fixed = `silencedetect` at −35 dB, 0.4 s (spec §9);
-     * adaptive (P11-9, D-156) = the floor measured from this sound, its scratch in `.cache`. Null when ffmpeg is missing or fails.
+     * The pauses of the sound ([PauseFinder]): `silence.mode` fixed = `silencedetect` at −35 dB, 0.4 s;
+     * adaptive = the floor measured from this sound, its scratch in `.cache`. Null when ffmpeg is missing or fails.
      */
     private suspend fun findPauses(file: String, dir: String): List<MediaChunks.Pause>? = withContext(Dispatchers.Default) {
         val runner = media?.runner ?: return@withContext null

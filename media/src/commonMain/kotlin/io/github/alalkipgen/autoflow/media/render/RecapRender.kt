@@ -25,14 +25,14 @@ import io.github.alalkipgen.autoflow.core.recap.VoiceTake
 import io.github.alalkipgen.autoflow.core.recap.toV2
 
 /**
- * Movie Recap → [RenderGraph] / [RenderJob] (docs/specs/recap.md §6, studio-v2 §2, D-33), from the v2 project data
- * (audit F07): per story block, every clip in order (length from [RecapFit]: the block, or the take + 0.4 s running on
+ * Movie Recap → [RenderGraph] / [RenderJob], from the v2 project data
+ *: per story block, every clip in order (length from [RecapFit]: the block, or the take + 0.4 s running on
  * past its last clip), the block's current take — the chosen one, else the newest, not stale — 0.2 s into the block,
  * the movie's sound at `movieVolume`, the looks, every `recap.layers` layer plus the Brand Kit watermark, and the
  * captions (each voiced block's text over its take in two-line chunks, or at the owner's chunk edges
- * `captions.chunkEdits`, F05; burned in when `captions.burn` and a font is set; always as `.srt` — the same cues), and
- * the sound settings (`recap.audio`, 5B-4): voice polish, background music [bgmFile] with ducking, loudness; with
- * `audio.removeVoices` (F5 U-6d) the caller passes the movie's music & effects as `movieSound`, read at each clip's times.
+ * `captions.chunkEdits`; burned in when `captions.burn` and a font is set; always as `.srt` — the same cues), and
+ * the sound settings (`recap.audio`): voice polish, background music [bgmFile] with ducking, loudness; with
+ * `audio.removeVoices` the caller passes the movie's music & effects as `movieSound`, read at each clip's times.
  * The v1 overloads convert with [toV2] (lossless) and use the same code.
  */
 object RecapRender {
@@ -49,13 +49,13 @@ object RecapRender {
         bgmFile: String? = null,
         lexicon: Lexicon = Lexicon.EMPTY,
         fit: SmartFitConfig = SmartFitConfig(),
-        /** F5 U-6d: the movie's music & effects (voice removal) played as the movie's sound; null = the movie's own. */
+        /** The movie's music & effects (voice removal) played as the movie's sound; null = the movie's own. */
         movieSound: String? = null,
     ): RenderGraph {
         val movie = requireNotNull(recap.movie) { "no movie" }
         val output = outputFor(recap, ratio, quality)
         val layout = layout(recap, story, takeFile, lexicon, fit)
-        // Every clip of every block in order; 5B-6 SmartFit: slowFactor on the clips (SLOW_VIDEO), speedFactor on
+        // Every clip of every block in order; Smart Fit: slowFactor on the clips (SLOW_VIDEO), speedFactor on
         // the voice (SPEED).
         val clips = layout.flatMap { p -> p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow) } }
         val cues = layout.mapNotNull { p ->
@@ -64,7 +64,7 @@ object RecapRender {
         val overlays = if (font == null || !recap.burnCaptions) emptyList() else captions(layout, recap, story, output).map { c ->
             captionOverlay(recap, output, c, font)
         }
-        // Brand Kit watermark layer (5B-3, D-52/D-56): position driven by watermarkAnchor.
+        // Brand Kit watermark layer: position driven by watermarkAnchor.
         val watermarkLayers = recap.visual.watermarkFile?.let { wf ->
             listOf(
                 Layer(
@@ -91,7 +91,7 @@ object RecapRender {
                 clipsSound = movieSound?.takeIf { recap.movieVolume > 0 },
             ),
             looks = recap.looks,
-            // The project's own layers (spec §4, 5A-4) in their order, the watermark on top.
+            // The project's own layers in their order, the watermark on top.
             layers = recap.layers + watermarkLayers,
             masks = recap.visual.masks,
             background = recap.visual.background,
@@ -137,7 +137,7 @@ object RecapRender {
     }
 
     /**
-     * Captions on the lowest blur box (5B-2): its centre in the output (0–1 of the height), or null for the usual
+     * Captions on the lowest blur box: its centre in the output (0–1 of the height), or null for the usual
      * bottom place (no such box, turned off, or the box is cropped away by Fill frame).
      */
     fun captionY(recap: RecapV2, output: Output): Float? {
@@ -151,7 +151,7 @@ object RecapRender {
     }
 
     /**
-     * Captions on a box are centred on it across too (a Custom box need not be in the middle, S10), after Mirror /
+     * Captions on a box are centred on it across too (a Custom box need not be in the middle), after Mirror /
      * Zoom / Fill like the box; null with no caption box, as [captionY]. A full-width strip's centre is the frame's
      * centre, as before.
      */
@@ -175,7 +175,7 @@ object RecapRender {
     )
 
     /**
-     * Where the export draws the captions, in the Recap preview's terms (5A-8 / S10): [x] / [y] in 0–1 of the movie
+     * Where the export draws the captions, in the Recap preview's terms: [x] / [y] in 0–1 of the movie
      * picture — the centre of the caption, or with [bottom] the centre of its bottom edge (the usual place, ASS `\an2`);
      * [emOfPicture] = the caption's em size over the movie-picture height. Null when the caption sits outside the
      * picture (on the bars or the background), where the preview cannot show it.
@@ -229,7 +229,7 @@ object RecapRender {
             title = title,
             graph = graph,
             workDir = projectDir,
-            // Layer images by artifact id (`im_…`, spec §4) → their files; one that is not found fails the render (F08).
+            // Layer images by artifact id (`im_…`) → their files; one that is not found fails the render.
             files = graph.layers.mapNotNull { it.params.image }.distinct().mapNotNull { id -> imageFile(id)?.let { id to it } }.toMap(),
             fontsDir = fontsDir,
             outputName = outputName,
@@ -258,7 +258,7 @@ object RecapRender {
     /**
      * Captions in output time: each voiced block's text (`textMy`; captions never show the speak-as text) over its
      * take, cut by [CaptionChunks] into chunks of at most two lines that fit [output]'s width — at the owner's chunk
-     * edges when `captions.chunkEdits` has valid ones for the block (F05) — one after the other. The same cues are
+     * edges when `captions.chunkEdits` has valid ones for the block — one after the other. The same cues are
      * burned in and written to `.srt`.
      */
     fun captions(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, output: Output, lexicon: Lexicon = Lexicon.EMPTY,

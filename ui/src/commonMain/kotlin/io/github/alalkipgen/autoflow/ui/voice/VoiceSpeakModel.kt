@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 data class VoiceSpeakUi(val dir: String? = null, val confirm: VoiceSpeakRequest? = null, val notice: UiNotice? = null, val ok: Boolean = false)
 
 /**
- * Speak on the Text → voice screen (specs/quick-tools.md §6, V-1e): the confirm card (requests = parts without a
+ * Speak on the Text → voice screen: the confirm card (requests = parts without a
  * current take, or the one part of ↻), then the [VoiceSpeakJob] of this project on the app's runner. Nothing is
  * spoken without Start; while the job is open the text, voice and tone are read-only.
  */
@@ -30,7 +30,7 @@ class VoiceSpeakModel(
 ) {
     private val _state = MutableStateFlow(VoiceSpeakUi())
 
-    /** Whole minutes Speak of [n] parts with [lock] takes at the job's pace (Edge faster than Gemini, F-3). */
+    /** Whole minutes Speak of [n] parts with [lock] takes at the job's pace (Edge faster than Gemini). */
     fun minutes(n: Int, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Int =
         EdgeVoices.minutes(n, speak?.rpm(lock) ?: EdgeVoices.rpm(lock, io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm))
     val state: StateFlow<VoiceSpeakUi> = _state.asStateFlow()

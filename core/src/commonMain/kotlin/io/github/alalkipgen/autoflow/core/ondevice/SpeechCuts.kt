@@ -4,7 +4,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * Where on-device speech is cut and read (Phase 15 F3c, tuned on FLEURS dev — `docs/perf/on-device-asr.md`):
+ * Where on-device speech is cut and read (tuned on FLEURS dev — `docs/perf/on-device-asr.md`):
  * the voice-activity model hears a level-matched copy of the sound ([vadGain]), and SenseVoice reads each stretch it
  * finds from the original sound with [VadTuning.padMs] around it ([cuts]) — read straight off the VAD's edges, soft
  * first words were lost. Pure arithmetic on sample indexes, so the same on every platform.

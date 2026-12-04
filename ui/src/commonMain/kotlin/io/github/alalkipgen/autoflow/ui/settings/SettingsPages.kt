@@ -86,16 +86,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /*
- * The Settings sub-pages (P9-17a, Settings sample README §2): the old cards' controls, strings, enable rules, model
+ * The Settings sub-pages: the old cards' controls, strings, enable rules, model
  * calls and test tags in the glass layout of `images/<lang>/1…9-*.png`.
  */
 
-/** Caption-size helper text, Muted, with Burmese syllable breaks (README §1.4). */
+/** Caption-size helper text, Muted, with Burmese syllable breaks. */
 @Composable
 private fun Hint(text: String, modifier: Modifier = Modifier, colour: Color = AutoFlowColors.Muted) =
     AfText(My.breakSyllables(text), modifier, color = colour, type = AfType.Caption)
 
-// §2.1 Language
+// Language
 
 @Composable
 internal fun LanguagePage(model: SettingsModel) {
@@ -121,7 +121,7 @@ private fun LanguageChoices(model: SettingsModel) {
     }, dividerStart = 14.dp)
 }
 
-// §2.2 AI & keys
+// AI & keys
 
 @Composable
 internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope, chatboxModifier: Modifier) {
@@ -144,7 +144,7 @@ internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: Corouti
 }
 
 /**
- * P13-6 (next-level §6.10, D-178): the budget per run — Off by default (Q-57), or a cap in tokens; the line above which a
+ * The budget per run — Off by default, or a cap in tokens; the line above which a
  * run must be started anyway (default 300 k); and what the cap cannot promise (no exactly-once billing).
  */
 @Composable
@@ -211,7 +211,7 @@ private fun GeminiKeyCard(state: SettingsUiState, model: SettingsModel, scope: C
     }
 }
 
-/** F-4 (D-93): the Chatbox AI license key, laid out as the Gemini key card. */
+/** The Chatbox AI license key, laid out as the Gemini key card. */
 @Composable
 private fun ChatboxKeyCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope, modifier: Modifier) {
     var input by remember { mutableStateOf("") }
@@ -234,7 +234,7 @@ private fun ChatboxKeyCard(state: SettingsUiState, model: SettingsModel, scope: 
 }
 
 /**
- * A key card (README §2.2; tint [colour] .14, gap 10): header tile + [title] + the key chip; the masked key in a mono
+ * A key card (tint [colour] .14, gap 10): header tile + [title] + the key chip; the masked key in a mono
  * pill (SET; [maskedSentence] is its description), the [problem] line (UNREADABLE in Failed, UNSUPPORTED Muted) or
  * nothing (MISSING); the field, Save / Test / Remove, a running test, the [hint], then [extra].
  */
@@ -258,7 +258,7 @@ private fun KeyCard(title: String, icon: ImageVector, colour: Color, key: KeySta
 }
 
 /**
- * D-109: which Chatbox AI model answers text calls and Transcribe (picked from the list Chatbox AI offers now, else
+ * Which Chatbox AI model answers text calls and Transcribe (picked from the list Chatbox AI offers now, else
  * models.json's first), and the `reasoning_effort` sent with them (Default = none).
  */
 @Composable
@@ -266,7 +266,7 @@ private fun ChatboxModelCard(state: SettingsUiState, model: SettingsModel, scope
     var picking by remember { mutableStateOf<String?>(null) }
     val s = state.settings
     GlassCard(Modifier.testTag("settings-chatbox-models"), gap = 12.dp) {
-        // UI clean-up 5 (D-132): where the list comes from and what the plan allows lives behind the header's ⓘ.
+        // UI clean-up 5: where the list comes from and what the plan allows lives behind the header's ⓘ.
         GlassCardHeader(tr(UiText.CHATBOX_MODELS), { GlassRowTile(AfIcons.Regular.Cpu, AutoFlowColors.Cyan) }, trailing = {
             GlassInfoButton(tr(UiText.CHATBOX_MODELS), Modifier.testTag("chatbox-models-info")) { InfoParagraph(tr(UiText.CHATBOX_MODEL_HINT)) }
         })
@@ -314,7 +314,7 @@ private fun ChatboxModelRow(label: String, picked: String, default: String, tag:
 }
 
 /**
- * D-109: the chat models Chatbox AI offers now (read when the dialog opens), a search field, models.json's default
+ * The chat models Chatbox AI offers now (read when the dialog opens), a search field, models.json's default
  * first; a tap picks one. A failed read shows why and Retry.
  */
 @Composable
@@ -349,7 +349,7 @@ private fun ChatboxModelDialog(current: String, default: String, model: Settings
 
 /**
  * Who answers text and Transcribe calls: segmented controls; Chatbox AI (when [chatbox] is offered) only once its key
- * is saved (or chosen). Text also offers Manual (N-14b, D-182; shipped in C-5, D-198: copy and paste with any chatbot;
+ * is saved (or chosen). Text also offers Manual (copy and paste with any chatbot;
  * never Transcribe, which sends sound).
  */
 @Composable
@@ -395,7 +395,7 @@ private fun GeminiDiagnosticCard(run: GeminiDiagnosticRun, model: SettingsModel)
         })
 }
 
-// §2.3 Model config
+// Model config
 
 @Composable
 internal fun ModelsPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
@@ -414,7 +414,7 @@ internal fun ModelsPage(state: SettingsUiState, model: SettingsModel, scope: Cor
 }
 
 /**
- * Label + editable path (README §2.3 / §2.6): Apply (Primary) appears once the text differs from the saved value, and
+ * Label + editable path: Apply (Primary) appears once the text differs from the saved value, and
  * an empty value clears it. [beside] = the buttons small and next to the field while it fits (Tools), else under it.
  */
 @Composable
@@ -436,7 +436,7 @@ private fun PathField(label: String, saved: String?, placeholder: String, onAppl
     }
 }
 
-// §2.4 Export defaults
+// Export defaults
 
 @Composable
 internal fun DefaultsPage(settings: AppSettings, model: SettingsModel) {
@@ -469,7 +469,7 @@ private fun RatioMark(ratio: Ratio, ink: Color) {
         .border(1.5.dp, ink, RoundedCornerShape(2.dp)))
 }
 
-// §2.5 Fonts
+// Fonts
 
 @Composable
 internal fun FontsPage(fonts: List<String>, builtIn: List<String>, model: SettingsModel, scope: CoroutineScope) {
@@ -506,13 +506,13 @@ private fun FontRow(path: String, index: Int, onRemove: () -> Unit) {
     )
 }
 
-// §2.6 Tools
+// Tools
 
 @Composable
 internal fun ToolsPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
     GlassCard(Modifier.testTag("settings-tools"), gap = 12.dp) {
         if (state.toolsBundled) {
-            // Android (D-23): ffmpeg is inside the APK; there is nothing to point at or install.
+            // Android: ffmpeg is inside the APK; there is nothing to point at or install.
             GlassCardHeader("ffmpeg", { GlassRowTile(AfIcons.Regular.Wrench, null) })
             if (state.ffmpegFound) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -545,7 +545,7 @@ internal fun ToolsPage(state: SettingsUiState, model: SettingsModel, scope: Coro
     }
 }
 
-/** The ffmpeg version check (PLAN 1D): its line in a mono box (Amber when it found a problem) and Check ffmpeg. */
+/** The ffmpeg version check: its line in a mono box (Amber when it found a problem) and Check ffmpeg. */
 @Composable
 private fun FfmpegCheck(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
     LaunchedEffect(model, state.settings.ffmpegPath) { model.checkFfmpeg() }
@@ -555,9 +555,9 @@ private fun FfmpegCheck(state: SettingsUiState, model: SettingsModel, scope: Cor
     GlassButton(tr(UiText.CHECK_FFMPEG), { scope.launch { model.checkFfmpeg() } }, icon = AfIcons.Regular.Redo)
 }
 
-// §2.7 Backup
+// Backup
 
-/** D-27: the projects live in app storage that an uninstall deletes, so the zip goes to Download/AutoFlow. */
+/** The projects live in app storage that an uninstall deletes, so the zip goes to Download/AutoFlow. */
 @Composable
 internal fun BackupPage(model: BackupModel) {
     val state by model.state.collectAsState()
@@ -587,7 +587,7 @@ internal fun BackupPage(model: BackupModel) {
     }
 }
 
-// §2.9 Diagnostics
+// Diagnostics
 
 /** Visible entry to real build/tool readouts and the same on-device Self-test as version long-press. */
 @Composable
@@ -613,7 +613,7 @@ internal fun DiagnosticsPage(state: SettingsUiState, model: SettingsModel, info:
                 trailing = recent?.let { { ToneChip(aiKindLabel(it.kind, language), Tone.Neutral) } })
             if (recent == null) Hint(tr(UiText.NO_RUN_TIMINGS))
             else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // C-4 (D-197): what the run's requests reported, and how much Gemini read from its implicit cache.
+                // What the run's requests reported, and how much Gemini read from its implicit cache.
                 recent.tokens?.let { t ->
                     BesideOrUnder(
                         lead = {},
@@ -641,7 +641,7 @@ internal fun DiagnosticsPage(state: SettingsUiState, model: SettingsModel, info:
     }
 }
 
-/** M-5 (D-194): one button, one report — each row its status chip and why. */
+/** One button, one report — each row its status chip and why. */
 @Composable
 private fun CheckEverythingCard(check: CheckEverything) {
     val report by check.report.collectAsState()
@@ -669,7 +669,7 @@ private fun CheckEverythingCard(check: CheckEverything) {
     }
 }
 
-/** M-7 (D-194): the key-less report — Copy (clipboard) or Save (share sheet on Android, its folder on a computer). */
+/** The key-less report — Copy (clipboard) or Save (share sheet on Android, its folder on a computer). */
 @Composable
 private fun DiagnosticReportCard(report: DiagnosticReport) {
     val notice by report.notice.collectAsState()

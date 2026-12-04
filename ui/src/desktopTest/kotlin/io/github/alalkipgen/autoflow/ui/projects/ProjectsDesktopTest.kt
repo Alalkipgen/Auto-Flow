@@ -34,7 +34,7 @@ import kotlin.math.abs
 import kotlin.test.*
 
 /**
- * P9-9b desktop Projects (DESIGN.md §9.8, D2): from 900 dp the projects are a card grid (columns from the 240 dp card
+ * Desktop Projects (DESIGN.md): from 900 dp the projects are a card grid (columns from the 240 dp card
  * minimum × the font scale); a click selects (primary border + detail pane), double-click / Enter / Continue editing open,
  * right-click / ⋮ open the existing options, × closes the pane, Show in folder calls the file manager; strict
  * no-clipping at 1440 × 900 and the 1024 × 680 minimum window, font 1.0 / 2.0. Project files stay unchanged.

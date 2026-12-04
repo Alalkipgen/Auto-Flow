@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The shipped `config/lexicon-starter.json` (P11-7): every entry is a word L1 finds, spoken in Myanmar script only. */
+/** The shipped `config/lexicon-starter.json`: every entry is a word L1 finds, spoken in Myanmar script only. */
 class LexiconStarterFileTest {
     private val starter = LexiconStarter.parse(File("../config/lexicon-starter.json").readText())
 

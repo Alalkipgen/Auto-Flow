@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /**
- * `render.json` of a render package (F-7, D-96): the choices of the export screen that are not saved in the project
+ * `render.json` of a render package: the choices of the export screen that are not saved in the project
  * (Dubbing / Subtitles burn look, size, lines, line length, text, `.wav`), the subtitle version it showed, the font
  * file it used (`fonts/…`) and the pronunciation fixes (Library) the voice takes were made with — so the project
  * renders the same elsewhere. Names are the enum names of `:media` / `:core`; unknown values fall back to defaults.
@@ -89,7 +89,7 @@ data class RenderPackageUi(val dir: String? = null, val busy: Boolean = false, v
     val notice: UiNotice? = null, val ok: Boolean = false)
 
 /**
- * Makes the open project's render package (F-7, D-96): [RenderPlan] + the font as extras, the zip written to the
+ * Makes the open project's render package: [RenderPlan] + the font as extras, the zip written to the
  * project's `exports/` (never inside a package), then on a phone a copy in `Download/AutoFlow/` (survives uninstall,
  * shows in Files, can be shared); the desktop shows the exports folder.
  */

@@ -20,27 +20,27 @@ object Inputs {
     const val REF = "ref"
     const val CHARACTERS = "characters"
     /**
-     * P10-2 (D-114): on a spec made by changing only its scene texts (`sceneMy` / `sceneAltMy`, never sent to a model),
+     * On a spec made by changing only its scene texts (`sceneMy` / `sceneAltMy`, never sent to a model),
      * the spec it was made from; a prompt made from that spec stays fresh.
      */
     const val SCENE_OF = "sceneOf"
     /**
-     * P10-5 (D-116): on a storyboard version made from the previous one for a lyric change, that version — the shots
+     * On a storyboard version made from the previous one for a lyric change, that version — the shots
      * it carries over unchanged keep their specs, which are then not stale.
      */
     const val CARRIES = "carries"
 }
 
 /**
- * Stale = a recorded input no longer matches the current pointer (specs/workflow-and-approval.md "Stale",
- * ARCHITECTURE.md §5). Computed at read time, never stored. A null pointer is never stale (nothing to compare).
+ * Stale = a recorded input no longer matches the current pointer (docs/ARCHITECTURE.md,
+ * "Workflow, approval and stale"). Computed at read time, never stored. A null pointer is never stale (nothing to compare).
  * Only recorded inputs are compared: an artifact with no value for a key is never stale on that key, so
- * user-provided artifacts (`inputs = {}`) are never stale (Q-08). A pointer whose sidecar cannot be found counts as
+ * user-provided artifacts (`inputs = {}`) are never stale. A pointer whose sidecar cannot be found counts as
  * stale, so downstream generation stays blocked until it is fixed.
  */
 object Stale {
     fun spec(project: Project, shot: Shot, lookup: ArtifactLookup): Boolean {
-        // A version made for a lyric change carries the earlier version's specs (D-116).
+        // A version made for a lyric change carries the earlier version's specs.
         val made = shot.spec?.let { lookup(it) }?.inputs?.get(Inputs.STORYBOARD)
         val current = if (made != null && inChain(project.currentStoryboard, made, Inputs.CARRIES, lookup)) made else project.currentStoryboard?.value
         return mismatch(shot.spec, lookup, Inputs.STORYBOARD to current)
@@ -49,7 +49,7 @@ object Stale {
     fun prompt(project: Project, shot: Shot, lookup: ArtifactLookup): Boolean {
         val recorded = shot.promptIr?.let { lookup(it) }?.inputs?.get(Inputs.CHARACTERS)
         val characters = recorded?.let { CharacterHash.input(project.characters, CharacterHash.tokens(it)) }
-        // Scene-text-only changes (D-114) keep the prompt made from a spec earlier in their `sceneOf` chain.
+        // Scene-text-only changes keep the prompt made from a spec earlier in their `sceneOf` chain.
         val made = shot.promptIr?.let { lookup(it) }?.inputs?.get(Inputs.SPEC)
         val spec = if (made != null && inChain(shot.spec, made, Inputs.SCENE_OF, lookup)) made else shot.spec?.value
         return mismatch(
@@ -73,7 +73,7 @@ object Stale {
 
     /**
      * True when [made] is [start] or an artifact it was made from through [key] (bounded walk): `sceneOf` = a spec made
-     * by scene / lyric-text-only changes (D-114), `carries` = a storyboard version made for a lyric change (D-116).
+     * by scene / lyric-text-only changes, `carries` = a storyboard version made for a lyric change.
      */
     private fun inChain(start: ArtifactId?, made: String, key: String, lookup: ArtifactLookup): Boolean {
         var id = start?.value

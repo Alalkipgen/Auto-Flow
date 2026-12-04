@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.recap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** RPM pacer — only tests the synchronous / pure helpers (5A-5). */
+/** RPM pacer — only tests the synchronous / pure helpers. */
 class RpmPacerTest {
 
     @Test

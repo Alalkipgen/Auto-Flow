@@ -26,7 +26,7 @@ fun BlockTake.voiceStatus(lock: VoiceLock?): TakeVoiceStatus = when {
 /** The sheet is bound to this project revision, never whichever project happens to be open on confirmation. */
 data class VoiceChangeDraft(val dir: String, val project: Project, val story: RecapStory?)
 
-/** Small UI action boundary for D-35 / studio-v2 §3; no synthesis or artifact rewriting happens here. */
+/** Small UI action boundary for the voice lock; no synthesis or artifact rewriting happens here. */
 class RecapVoiceSettings(
     private val session: ProjectSession,
     config: ModelConfig?,

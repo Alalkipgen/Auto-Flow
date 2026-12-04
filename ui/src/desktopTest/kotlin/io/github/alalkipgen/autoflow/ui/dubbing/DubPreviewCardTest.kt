@@ -40,7 +40,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 4 D + 🆕-1: the Dubbing preview card on Dub script — scope caption, hint behind ⓘ, one tick per line (too long
+ * The Dubbing preview card on Dub script — scope caption, hint behind ⓘ, one tick per line (too long
  * amber, no voice faint) that seeks to its line, the "#n" chip of the line under the playhead (none between lines),
  * −5 s / +5 s on the one playhead, Fullscreen on the same clock with its exit, and the dark box when the video cannot play.
  */
@@ -144,7 +144,7 @@ class DubPreviewCardTest {
         } finally { scope.cancel() }
     }
 
-    /** 🆕-2 (Group 4 E): a line card's head is a 48 dp button that seeks the preview to the line's start, without playing. */
+    /** A line card's head is a 48 dp button that seeks the preview to the line's start, without playing. */
     @Test fun aLineHeadSeeksThePreviewWithoutPlaying() {
         for (language in UiLanguage.entries) for (font in listOf(1f, 2f)) runDesktopComposeUiTest(width = 360, height = 1400) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

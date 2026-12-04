@@ -1,4 +1,4 @@
-// Plugins are declared once here and applied per module. Versions: gradle/libs.versions.toml (D-13).
+// Plugins are declared once here and applied per module. Versions: gradle/libs.versions.toml.
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false

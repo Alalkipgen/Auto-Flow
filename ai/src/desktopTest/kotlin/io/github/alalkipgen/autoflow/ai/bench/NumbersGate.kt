@@ -6,13 +6,13 @@ import io.github.alalkipgen.autoflow.core.text.NumberSpeech
 /** One numbers-gate take: line [line] (1-based) spoken as [variant]; [heard] null = not read back. */
 data class GateTake(val line: Int, val variant: NumbersGate.Variant, val heard: String?, val findings: List<String>)
 
-/** The P11-5 default gate (next-level §6.2): [pass] → new projects get "Read numbers as words" on. */
+/** The numbers-as-words default gate: [pass] → new projects get "Read numbers as words" on. */
 data class GateDecision(val pass: Boolean, val numbers: Int, val digitErrors: Int, val wordErrors: Int, val newFindings: List<String>, val reason: String)
 
 /**
  * The numbers default gate, pure so normal CI tests it with made-up read-backs. Number errors are counted on the
  * SAFE number spans of each line: a span is wrong when its words are not in what was heard, both sides normalised
- * the read-back way (§6.3: NFC, digits → words, no spaces, punctuation or zero-width characters) — so a transcript
+ * the read-back way (NFC, digits → words, no spaces, punctuation or zero-width characters) — so a transcript
  * that writes the number back as digits still counts as right.
  */
 object NumbersGate {
@@ -65,7 +65,7 @@ object NumbersGate {
         fun warn(line: Int, v: Variant) = take(line, v)?.findings?.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: "—"
         appendLine("# Numbers gate — $date")
         appendLine()
-        appendLine("Next-level §6.2 (P11-5). Voice **$voice** speaks each line of `numbers.my.txt` twice: digits as written, then numbers as words (the P11-5 converter). Errors = SAFE numbers whose words are not in the read-back (both sides normalised the read-back way, §6.3); findings = AudioCheck.")
+        appendLine("Voice **$voice** speaks each line of `numbers.my.txt` twice: digits as written, then numbers as words (the numbers-as-words converter). Errors = SAFE numbers whose words are not in the read-back (both sides normalised the read-back way); findings = AudioCheck.")
         appendLine()
         appendLine("| # | Numbers | Errors (digits) | Errors (words) | Findings (digits) | Findings (words) |")
         appendLine("|---|---|---|---|---|---|")

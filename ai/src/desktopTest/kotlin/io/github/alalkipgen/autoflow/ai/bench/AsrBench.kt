@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.ai.bench
 import io.github.alalkipgen.autoflow.core.ondevice.AsrScore
 
 /**
- * One language of the G-ASR run: both engines' raw and number-free counts, who answered for Gemini, and the cue
+ * One language of the on-device speech gate run: both engines' raw and number-free counts, who answered for Gemini, and the cue
  * timing (clips with a line starting within ±300 ms of the speech start, of the clips whose start was found).
  */
 data class AsrRow(
@@ -24,7 +24,7 @@ data class AsrRow(
     val passes: Boolean get() = accuracyPasses && timingPasses
 }
 
-/** The G-ASR report (`docs/perf/on-device-asr.md`): per language, then speed, the 60-min passes and the film (information). */
+/** The on-device speech gate report (`docs/perf/on-device-asr.md`): per language, then speed, the 60-min passes and the film (information). */
 object AsrBenchReport {
     const val TIMING_BAR = 0.90
 
@@ -43,9 +43,9 @@ object AsrBenchReport {
         tokens: Long,
         requests: Int,
     ): String = buildString {
-        appendLine("# G-ASR run ($engine)")
+        appendLine("# On-device transcription gate ($engine)")
         appendLine()
-        appendLine("| Language | Clips | Unit | On-device (number-free) | Gemini (number-free) | On-device raw | Gemini raw | Gemini model | Accuracy | Timing ±300 ms (on-device) | Timing (Gemini, info) | G-ASR |")
+        appendLine("| Language | Clips | Unit | On-device (number-free) | Gemini (number-free) | On-device raw | Gemini raw | Gemini model | Accuracy | Timing ±300 ms (on-device) | Timing (Gemini, info) | Gate |")
         appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|")
         for (r in rows) {
             val unit = if (r.lang in AsrScore.CHARACTER_LANGS) "CER" else "WER"
@@ -61,6 +61,6 @@ object AsrBenchReport {
         appendLine("- Gemini: $requests requests, $tokens tokens")
         appendLine()
         val ship = rows.filter { it.passes }.map { it.lang }
-        appendLine("Languages that pass G-ASR on the runner: ${ship.ifEmpty { listOf("none") }.joinToString(", ")}. On-device is offered for them once the phone checks pass (R-1).")
+        appendLine("Languages that pass the gate on the runner: ${ship.ifEmpty { listOf("none") }.joinToString(", ")}. On-device is offered for them once the phone checks pass.")
     }
 }

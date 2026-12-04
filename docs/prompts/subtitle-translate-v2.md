@@ -1,10 +1,8 @@
 # Subtitles translation — prompt v2
 
-- **Version:** v2 (P11-8a, next-level §7), revised by P11-8d (D-161): one line for every id, every number as digits.
-  v1 = `SubtitleTranslator.system(style)`, unchanged.
-- **Used when:** flag `prompts.v2` is on when the Translate job of a **Subtitles** project starts (the job request
-  keeps `prompts = "subtitles-v2"`). Off by default (D-153).
-- **Code:** `ai/prompts/PromptsV2.SUBTITLES_SYSTEM`; the request is the v1 request.
+- **Version:** v2, the only Subtitles translation prompt: one line for every id, every number as digits.
+- **Used when:** the Translate job of a **Subtitles** project runs (the job request keeps `prompts = "subtitles-v2"`).
+- **Code:** `ai/prompts/PromptsV2.SUBTITLES_SYSTEM`.
   `PromptsV2FileTest` checks that the block below is the code's text, word for word.
 
 ## System text

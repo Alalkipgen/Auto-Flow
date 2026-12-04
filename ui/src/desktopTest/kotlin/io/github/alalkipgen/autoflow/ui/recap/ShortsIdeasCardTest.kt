@@ -69,9 +69,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * N-12b (D-184): the Story step's Shorts ideas card — under approved beats the clips best first (time, length, top
+ * The Story step's Shorts ideas card — under approved beats the clips best first (time, length, top
  * importance, what happens) and Copy times, which puts one line per clip on the clipboard; no clip says so; hidden
- * until the beats are approved (no flag since F5 U-3, D-220); Save clip (N-12c) queues the copy and shows how it ends;
+ * until the beats are approved (no flag); Save clip queues the copy and shows how it ends;
  * every text fits at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -200,7 +200,7 @@ class ShortsIdeasCardTest {
     }
 
     /**
-     * N-12c: Save clip queues one media task — the film's stretch copied into `shorts/` — then shows its progress, where
+     * Save clip queues one media task — the film's stretch copied into `shorts/` — then shows its progress, where
      * it was saved, or why it failed with the button again; every text fits.
      */
     @Test fun saveClipQueuesTheCopyAndShowsHowItEnds() {

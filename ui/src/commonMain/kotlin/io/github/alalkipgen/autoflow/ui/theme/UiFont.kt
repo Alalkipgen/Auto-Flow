@@ -10,7 +10,7 @@ import io.github.alalkipgen.autoflow.media.render.FontInfo
 val LocalUiFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
 /**
- * UI Burmese font (DESIGN.md §1): Pyidaungsu, else Noto Sans Myanmar, taken from the Settings fonts; none of them =
+ * UI Burmese font (DESIGN.md): Pyidaungsu, else Noto Sans Myanmar, taken from the Settings fonts; none of them =
  * the system fallback (Windows: Myanmar Text). Fonts are matched on the family name inside the file, because the
  * Android picker copies a font to the cache under a numeric name.
  */

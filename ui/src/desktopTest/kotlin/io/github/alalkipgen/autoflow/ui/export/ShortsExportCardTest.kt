@@ -63,7 +63,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * F5 U-4 (D-221): Export → Shorts in Movie Recap, Subtitles and Dubbing — the picks from the project's own times,
+ * Export → Shorts in Movie Recap, Subtitles and Dubbing — the picks from the project's own times,
  * Make Short queues a 9:16 task with the clip's captions (`.ass` in clip time, the font copied), its progress and
  * where it was saved; a Burmese caption without a Burmese font says so; Dubbing waits for the finished dub and never
  * burns captions twice; every text fits at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.

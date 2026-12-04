@@ -16,7 +16,7 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
 /**
- * D-135 on Android: the shared `uiModule` keeps ✨ Write script's measured pace under the app's own files folder
+ * Write script's pace on Android: the shared `uiModule` keeps ✨ Write script's measured pace under the app's own files folder
  * (`filesDir/autoflow/script-pace.json`, the same `AppDirs` as `androidModule`), so it survives a restart.
  */
 class AndroidScriptPaceTest {

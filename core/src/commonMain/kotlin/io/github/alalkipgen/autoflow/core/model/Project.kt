@@ -7,7 +7,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
-/** Root of `project.json` (specs/project-format.md §2). */
+/** Root of `project.json`. */
 @Serializable
 @SerialName("Project")
 data class Project(
@@ -21,29 +21,29 @@ data class Project(
     val globalStyle: GlobalStyle = GlobalStyle(),
     val characters: List<Character> = emptyList(),
     val analysis: ArtifactId? = null,
-    /** Line timings of the song (`tx`, [io.github.alalkipgen.autoflow.core.lyrics.LyricTimings]; D-30). */
+    /** Line timings of the song (`tx`, [io.github.alalkipgen.autoflow.core.lyrics.LyricTimings]). */
     val lyricTiming: ArtifactId? = null,
     val storyboards: List<ArtifactId> = emptyList(),
     val currentStoryboard: ArtifactId? = null,
     val shots: List<Shot> = emptyList(),
-    /** RenderGraph (specs/render-graph.md), typed by the PLAN 1D RenderGraph task; kept opaque so nothing is lost. */
+    /** RenderGraph, typed by the render graph; kept opaque so nothing is lost. */
     val timeline: JsonElement? = null,
     val flowCredits: FlowCredits = FlowCredits(),
-    /** Movie Recap state v2 (docs/specs/studio-v2.md §2, D-36); null in Music Video projects. */
+    /** Movie Recap state v2; null in Music Video projects. */
     val recap: io.github.alalkipgen.autoflow.core.recap.RecapV2? = null,
-    /** Subtitles tool state (D-77); never written when null, so other projects keep their bytes (D-78). */
+    /** Subtitles tool state; never written when null, so other projects keep their bytes. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val subtitles: SubtitlesTool? = null,
-    /** Voice & Audio tool state (D-77); never written when null (D-78). */
+    /** Voice & Audio tool state; never written when null. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val voice: VoiceTool? = null,
-    /** Dubbing state (D-83); never written when null (D-78). */
+    /** Dubbing state; never written when null. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val dubbing: DubbingTool? = null,
-    /** P10-11 (D-123): the lyric lines' Burmese for the captions, by original line; never written while empty. */
+    /** The lyric lines' Burmese for the captions, by original line; never written while empty. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricTranslations: List<io.github.alalkipgen.autoflow.core.lyrics.LyricTranslation> = emptyList(),
@@ -55,7 +55,7 @@ data class Project(
 
 /**
  * [textModel] and [imageModel] are references into `config/models.json` (e.g. `ref:models.text.default`), never
- * literal model names (D-10).
+ * literal model names.
  */
 @Serializable
 @SerialName("ProjectSettings")
@@ -69,11 +69,11 @@ data class ProjectSettings(
     val mood: String = "",
     val textModel: String = "ref:models.text.default",
     val imageModel: String = "ref:models.image.default",
-    /** Storyboard "Snap cuts to beat" (Q-12, D-32): cuts move onto the nearest beat within ±250 ms. */
+    /** Storyboard "Snap cuts to beat": cuts move onto the nearest beat within ±250 ms. */
     val snapToBeat: Boolean = false,
     /**
-     * Music Video lyric fit (P10-3): lines on screen 1 / 2, 0 = automatic by the frame (landscape 1, else 2). Never
-     * written while default, so other projects keep their bytes (D-78).
+     * Music Video lyric fit: lines on screen 1 / 2, 0 = automatic by the frame (landscape 1, else 2). Never
+     * written while default, so other projects keep their bytes.
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -83,40 +83,40 @@ data class ProjectSettings(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricLength: String = "SHORT",
     /**
-     * P10-1 (D-113): the language of the human-facing storyboard text (`sceneMy`, the analysis' `themeMy` …), or Both
-     * (P10-2, D-114). Null = not chosen: Burmese once the project has a storyboard (old projects unchanged), else by the
-     * lyrics ([io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage.defaultScene]). Never written while null (D-78).
+     * The language of the human-facing storyboard text (`sceneMy`, the analysis' `themeMy` …), or Both
+     *. Null = not chosen: Burmese once the project has a storyboard (old projects unchanged), else by the
+     * lyrics ([io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage.defaultScene]). Never written while null.
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneLang: SceneLang? = null,
-    /** P10-7 (D-118): the user's optional "MV idea" for the storyboard. Never written while blank. */
+    /** The user's optional "MV idea" for the storyboard. Never written while blank. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val mvIdea: String = "",
-    /** P10-7 (D-118): what the storyboard should avoid ("Avoid"). Never written while blank. */
+    /** What the storyboard should avoid ("Avoid"). Never written while blank. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val avoid: String = "",
     /**
-     * P10-9 (D-120): the Music Video lyric style — the Recap / Dubbing caption style (size, colour, outline or box).
+     * The Music Video lyric style — the Recap / Dubbing caption style (size, colour, outline or box).
      * null = white with the automatic outline, as before. Never written while null.
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricStyle: io.github.alalkipgen.autoflow.core.recap.CaptionStyle? = null,
-    /** P10-9 (D-120): where the lyrics sit, always inside the safe area. Never written while BOTTOM. */
+    /** Where the lyrics sit, always inside the safe area. Never written while BOTTOM. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricPosition: LyricPosition = LyricPosition.BOTTOM,
     /**
-     * P10-10 (D-121): the Music Video watermark / logo — the Dubbing watermark (an image copied into the project's
+     * The Music Video watermark / logo — the Dubbing watermark (an image copied into the project's
      * `library/`, its corner and width), drawn inside the safe area. Never written while null.
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val mvWatermark: DubWatermark? = null,
-    /** P10-10b (D-122): the song's fade in / out at the video's start / end, in ms (0 = none). Never written while 0. */
+    /** The song's fade in / out at the video's start / end, in ms (0 = none). Never written while 0. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val songFadeInMs: Int = 0,
@@ -124,42 +124,42 @@ data class ProjectSettings(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val songFadeOutMs: Int = 0,
     /**
-     * P11-5b (D-146): "Read numbers as words" — SAFE numbers in the speech text (Recap, Dubbing, Voice & Audio) are
-     * spoken as Burmese words; captions keep the digits. Off by default (opt-in until its bench gate passes, Q-55);
+     * "Read numbers as words" — SAFE numbers in the speech text (Recap, Dubbing, Voice & Audio) are
+     * spoken as Burmese words; captions keep the digits. Off by default (opt-in until its bench gate passes);
      * existing projects are never switched on. Never written while false.
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val numbersAsWords: Boolean = false,
-    /** P10-10b (D-122): the song's volume (1.0 = as it is). Never written while 1.0. */
+    /** The song's volume (1.0 = as it is). Never written while 1.0. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val songVolume: Double = 1.0,
     /**
-     * P10-10b (D-122): a short dissolve where the song's section changes (verse → chorus …) instead of a cut; every
+     * A short dissolve where the song's section changes (verse → chorus …) instead of a cut; every
      * shot still starts at its own song time. Never written while false.
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sectionDissolve: Boolean = false,
-    /** P10-11 (D-123): the captions' languages — the original lyrics (default), original + Burmese, or Burmese only. */
+    /** The captions' languages — the original lyrics (default), original + Burmese, or Burmese only. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val captionLangs: io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs = io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.ORIGINAL,
-    /** P10-11b (D-124): a title card over the video's first seconds and an end card over its last ("" = none). */
+    /** A title card over the video's first seconds and an end card over its last ("" = none). */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val titleCard: String = "",
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val endCard: String = "",
-    /** P10-11b (D-124): line karaoke — with synced timings the next line waits, dimmed, under the line being sung. */
+    /** Line karaoke — with synced timings the next line waits, dimmed, under the line being sung. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val karaoke: Boolean = false,
 )
 
-/** P10-9 (D-120): the Music Video lyrics' place in the frame. */
+/** The Music Video lyrics' place in the frame. */
 @Serializable
 enum class LyricPosition {
     @SerialName("bottom") BOTTOM,
@@ -168,7 +168,7 @@ enum class LyricPosition {
 }
 
 /**
- * The storyboard's scene language (P10-1, D-113): Burmese, English, or [BOTH] (P10-2, D-114: each shot has a scene in
+ * The storyboard's scene language: Burmese, English, or [BOTH] (each shot has a scene in
  * each language — the lyrics' language in `sceneMy`, the other in `sceneAltMy`). A [ShotSpec.sceneLang] is never BOTH.
  */
 @Serializable
@@ -193,7 +193,7 @@ data class GlobalStyle(
 /**
  * [token] is referenced as `{{TOKEN}}` in `*En` fields; [descriptionEn] replaces it at compile time.
  *
- * P11-11 story memory (next-level §6.8, D-157): [castId] (P001…), [gender], [ageGroup] and [relationsMy] are optional
+ * Story memory: [castId] (P001…), [gender], [ageGroup] and [relationsMy] are optional
  * and never written while unset, so older projects keep their bytes. [confirmed] = false for an entry the AI made (a
  * hint until the owner confirms it); everything the owner typed is confirmed, and a confirmed [nameMy] is locked —
  * prompts give it as the one spelling ([io.github.alalkipgen.autoflow.core.prompt.StoryMemory]).
@@ -213,7 +213,7 @@ data class Character(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val confirmed: Boolean = true,
 )
 
-/** P11-11 (§6.8): who a character is, for the story memory; UNKNOWN = not said. */
+/** Who a character is, for the story memory; UNKNOWN = not said. */
 @Serializable
 @SerialName("CastGender")
 enum class CastGender { @SerialName("MALE") MALE, @SerialName("FEMALE") FEMALE, @SerialName("UNKNOWN") UNKNOWN }
@@ -240,7 +240,7 @@ data class Shot(
     val handoff: Handoff = Handoff(),
 )
 
-/** Per-shot approval flags (specs/workflow-and-approval.md "Approval flags"). */
+/** Per-shot approval flags (docs/ARCHITECTURE.md, "Workflow, approval and stale"). */
 @Serializable
 @SerialName("Approvals")
 data class Approvals(
@@ -259,7 +259,7 @@ data class Handoff(
     val note: String? = null,
 )
 
-/** Flow credits are logged by hand; costs are never computed in code (D-10). */
+/** Flow credits are logged by hand; costs are never computed in code. */
 @Serializable
 @SerialName("FlowCredits")
 data class FlowCredits(

@@ -29,7 +29,7 @@ import io.github.alalkipgen.autoflow.ui.storyboard.text
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The Story step's Beats card (P13-3b; no flag since F5 U-3, D-220): ✨ Watch the video (asks first: the windows, the
+ * The Story step's Beats card (no flag): ✨ Watch the video (asks first: the windows, the
  * upload, the cost range at 0.5 and 1 fps), the running job with its progress, Resume and Cancel, then the beats — time,
  * type, importance −/+, what is seen and said, what blocks the approval in amber — with Edit, Merge with the next and
  * Delete, and Approve beats. Watch is opt-in: nothing runs until the user taps it and starts on the cost card; when the
@@ -61,10 +61,10 @@ internal fun WatchBeatsCard(open: OpenProject?, idle: Boolean) {
                 if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-notice"))
         }
         if (watch?.ledger == null) {
-            // No beats yet: Watch the video (asks first). A Quick Recap started in Watch Mode (P13-7) is here too, with
+            // No beats yet: Watch the video (asks first). A Quick Recap started in Watch Mode is here too, with
             // the gate already on; Don't use Watch Mode takes it back to the subtitle-and-scene script.
             AfText(My.breakSyllables(tr(UiText.WATCH_INTRO)), Modifier.testTag("watch-intro"), size = 14.sp)
-            // F5 U-3 (D-220): little speech heard on the device → suggest Watch (it still asks first).
+            // Little speech heard on the device → suggest Watch (it still asks first).
             LaunchedEffect(dir, recap.movie, watch == null) { model.checkSpeech(open) }
             model.suggestion(open, shares)?.let { share ->
                 val text = if (recap.movie?.hasAudio == false) tr(UiText.WATCH_SUGGEST_SILENT)
@@ -135,7 +135,7 @@ private fun BeatRow(model: WatchBeatsModel, ledger: BeatLedger, index: Int, beat
 }
 
 /**
- * The running Watch the video job: part k of n, and Resume (paused / stopped) and Cancel. Stopped at its budget (P13-6):
+ * The running Watch the video job: part k of n, and Resume (paused / stopped) and Cancel. Stopped at its budget:
  * where and why in amber (nothing was sent), and Continue this run instead of Resume.
  */
 @Composable
@@ -169,9 +169,9 @@ private fun WatchJobCard(model: WatchBeatsModel, job: AiJob) {
 }
 
 /**
- * The confirm card of ✨ Watch the video (P13-6, §6.10): the film in parts, the speed — 0.5 frames a second first (the
- * default) or 1, each with its measured token range and paid-tier ≈ $ for this film (F5 U-3, D-202) —, the upload's
- * size, the token range and requests, the time, Google's upload notice (Appendix A) and what waits for the approval;
+ * The confirm card of ✨ Watch the video: the film in parts, the speed — 0.5 frames a second first (the
+ * default) or 1, each with its measured token range and paid-tier ≈ $ for this film —, the upload's
+ * size, the token range and requests, the time, Google's upload notice and what waits for the approval;
  * above the confirm line or past the budget of Settings → AI an amber line says so and Start becomes Start anyway.
  */
 @Composable

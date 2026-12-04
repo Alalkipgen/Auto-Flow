@@ -6,7 +6,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * F7 (D-228): the packaged app carries `licenses/THIRD-PARTY.md` (docs/THIRD-PARTY.md), and the list names every
+ * The packaged app carries `licenses/THIRD-PARTY.md` (docs/THIRD-PARTY.md), and the list names every
  * on-device model with its licence and the pinned versions of the libraries whose licence decides the packages.
  */
 class ThirdPartyNoticeTest {

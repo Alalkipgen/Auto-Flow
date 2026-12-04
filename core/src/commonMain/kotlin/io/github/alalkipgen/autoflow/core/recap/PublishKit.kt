@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.text.BurmeseSyllables
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Text from the `publishKit` stage (docs/specs/studio-v2.md §9), in Burmese. */
+/** Text from the `publishKit` stage, in Burmese. */
 @Serializable
 @SerialName("PublishKit")
 data class PublishKit(
@@ -19,15 +19,15 @@ data class PublishKit(
 @SerialName("PublishChapter")
 data class PublishChapter(val atMs: Long, val title: String)
 
-/** Builds `exports/<name>.publish.txt` (5B-10). Pure: the UI writes the file and offers Copy / Share per item. */
+/** Builds `exports/<name>.publish.txt`. Pure: the UI writes the file and offers Copy / Share per item. */
 object PublishKitText {
     fun path(exportName: String): String = "exports/$exportName.publish.txt"
 
-    /** The thumbnail beside it (frame + title layer, 5B-10). */
+    /** The thumbnail beside it (frame + title layer). */
     fun thumbPath(exportName: String): String = "exports/$exportName.thumb.jpg"
 
     /**
-     * Chapters from the story blocks (5B-10 "from block times"): each block starts where the ones before it end in
+     * Chapters from the story blocks ("from block times"): each block starts where the ones before it end in
      * the export ([blockLengthsMs], output order) and is named by the start of its text ([chapterTitle]).
      */
     fun chaptersFromBlocks(blockLengthsMs: List<Long>, blockTexts: List<String>): List<PublishChapter> =
@@ -36,7 +36,7 @@ object PublishKitText {
     /**
      * First line of [text] up to its first sentence end, at most [max] characters + "…". A sentence ends at `။`, `?` or
      * `!`, or at a `.` (or `...`) followed by a space or the end of the line — not after a short abbreviation (Dr, Mr,
-     * Mrs, Ms, St, Jr, Sr, vs, No) or a single letter, so "Dr. Mann …" is not cut to "Dr" (P9-G2-13). A long title is
+     * Mrs, Ms, St, Jr, Sr, vs, No) or a single letter, so "Dr. Mann …" is not cut to "Dr". A long title is
      * cut at the last space or Burmese syllable start within [max] (never inside a syllable); a title without either
      * is cut at [max].
      */

@@ -53,7 +53,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.*
 
 /**
- * F5 U-6b (D-217): Separate voices and music — pick → project with the file in source/ → models on request →
+ * Separate voices and music — pick → project with the file in source/ → models on request →
  * Separate as one `voice-removal` queue task → both files; the same file is not separated twice; a lone music file is
  * made again; the chooser offers it only with on-device voice removal. The task itself is a stand-in (the real one is
  * `:platform` `VoiceRemovalRunTest` / `VoiceRemovalRealTest`).

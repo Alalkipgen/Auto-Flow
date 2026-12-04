@@ -32,7 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 /**
- * 5A-1 voice lock in the Recap voice step and the jobs (D-35, studio-v2 §3): a voice-chip lock without a model is
+ * Voice lock in the Recap voice step and the jobs: a voice-chip lock without a model is
  * never sent as model "", the first TTS take sets the lock, a busy locked model pauses the job (429 / 503) and a
  * missing one fails it (404) — the same model every time.
  */
@@ -95,7 +95,7 @@ class RecapVoiceLockTest {
         open(m)
         assertTrue(m.update { it.copy(voiceLock = VoiceLock("gemini", locked, "Kore", "my")) })
 
-        // A TTS_ALL job item = a block id of the job's own project folder (audit F11).
+        // A TTS_ALL job item = a block id of the job's own project folder.
         val block = m.state.value.story!!.blocks[0].id
         val paused = assertFailsWith<AiItemPaused> { m.speakJobItem("/p/R.autoflow", block) }
         assertTrue(locked in paused.message.orEmpty() && "busy" in paused.message.orEmpty(), paused.message)

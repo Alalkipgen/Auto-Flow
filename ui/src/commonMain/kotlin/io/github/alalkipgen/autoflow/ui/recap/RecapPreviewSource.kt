@@ -24,7 +24,7 @@ class RecapPreviewSource(private val session: ProjectSession, private val fs: Fi
     fun position(source: Source, outputMs: Long) {
         if (source.key == projectKey()) mutableCursor.value = Cursor(source.key, outputMs.coerceIn(0, (source.timeline.durationMs - 1).coerceAtLeast(0)))
     }
-    /** F-5: the background music the render mixes under the voice, looped from the start, at its volume. */
+    /** The background music the render mixes under the voice, looped from the start, at its volume. */
     data class Music(val file: String, val volume: Float)
     data class Source(val key: String, val path: String, val timeline: RecapTimeline, val vlcDir: String?, val projectDir: String,
         val music: Music? = null)
@@ -54,7 +54,7 @@ class RecapPreviewSource(private val session: ProjectSession, private val fs: Fi
     }
 
     /**
-     * Group 2 A §1 (PR 3): the Source step's top card — the movie itself on [PickedScenes.timeline] (no story needed, no voice
+     * The Source step's top card — the movie itself on [PickedScenes.timeline] (no story needed, no voice
      * or music: the movie plays with its own sound). Null without a movie, or when [state] is not the open project.
      */
     fun scenes(state: RecapUiState): Source? {

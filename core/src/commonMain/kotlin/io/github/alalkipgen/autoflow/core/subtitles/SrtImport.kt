@@ -2,11 +2,11 @@ package io.github.alalkipgen.autoflow.core.subtitles
 
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
-/** The text encoding an imported `.srt` was read with; the UI says which one was used (specs/quick-tools.md §5). */
+/** The text encoding an imported `.srt` was read with; the UI says which one was used. */
 enum class SrtEncoding { UTF8, UTF8_BOM, UTF16LE_BOM, UTF16BE_BOM, WINDOWS_1252 }
 
 sealed interface SrtImportResult {
-    /** [zawgyiLikely]: the Burmese looks like Zawgyi; the UI warns and converts nothing (Q-44). */
+    /** [zawgyiLikely]: the Burmese looks like Zawgyi; the UI warns and converts nothing. */
     data class Ok(val cues: List<SrtCue>, val encoding: SrtEncoding, val zawgyiLikely: Boolean) : SrtImportResult
     data object Empty : SrtImportResult
     /** Block [cueNumber] (its own number when it has one, else its position) cannot be read; nothing is saved. */
@@ -93,7 +93,7 @@ object SrtImport {
 }
 
 /**
- * A small in-house Zawgyi check (Q-44): counts patterns that are impossible or unusual in Unicode Burmese but normal
+ * A small in-house Zawgyi check: counts patterns that are impossible or unusual in Unicode Burmese but normal
  * in Zawgyi (vowel sign E or medial RA typed before the consonant, a visible-killer U+1039 not followed by a
  * consonant, Zawgyi-only glyph code points U+105A and U+1060–U+1097). It never converts.
  */

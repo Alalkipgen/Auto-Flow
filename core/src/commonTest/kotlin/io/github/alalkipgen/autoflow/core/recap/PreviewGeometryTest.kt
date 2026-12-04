@@ -118,7 +118,7 @@ class PreviewGeometryTest {
         assertTrue(active.any { it.id == "l_2" })
     }
 
-    // ── 5A-8 drag / pinch ────────────────────────────────────────────────────
+    // ── Drag / pinch ────────────────────────────────────────────────────
 
     @Test
     fun hit_picksTopmostRectUnderThePoint() {

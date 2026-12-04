@@ -26,7 +26,7 @@ import javax.imageio.ImageIO
 import kotlin.test.*
 
 /**
- * Group 2 B (PR 5): the Movie Recap Export step in the glass look — no emoji / ✓ / ⚠ left in its labels (the icons carry
+ * B (PR 5): the Movie Recap Export step in the glass look — no emoji / ✓ / ⚠ left in its labels (the icons carry
  * them), Preflight items without the ⛔ / ⚠ / ℹ text prefixes, the running render's bar shows the same fraction as its
  * text and Cancel still cancels, and the Render preview's Fullscreen (D 25c–d look) opens and exits on the same tag.
  */

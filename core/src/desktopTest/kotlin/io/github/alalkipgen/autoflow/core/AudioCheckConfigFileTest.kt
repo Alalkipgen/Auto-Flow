@@ -5,7 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The shipped `config/audio-check.json` (P11-2a) reads, and equals the built-in defaults the app falls back to. */
+/** The shipped `config/audio-check.json` reads, and equals the built-in defaults the app falls back to. */
 class AudioCheckConfigFileTest {
     @Test
     fun theShippedFileEqualsTheDefaults() {

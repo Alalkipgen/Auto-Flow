@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
-/** The Input form (DESIGN.md §3). [settings] and [lyrics] are the draft; [saved] is what project.json holds. */
+/** The Input form (DESIGN.md). [settings] and [lyrics] are the draft; [saved] is what project.json holds. */
 data class InputUiState(
     val projectName: String?,
     val lyrics: String = "",
@@ -41,14 +41,14 @@ data class InputUiState(
     val blockers: List<Blocker> = emptyList(),
     val message: String? = null,
     val notice: UiNotice? = null,
-    /** Character Bible draft (PLAN Phase 2), saved with the text fields; see [CharacterBible]. */
+    /** Character Bible draft, saved with the text fields; see [CharacterBible]. */
     val characters: List<Character> = emptyList(),
 ) {
     val characterProblems: List<String> get() = CharacterBible.problems(characters)
 }
 
 /**
- * One [CharacterBible.problems] line in the UI language (Group 3 §8-5): the duplicate token and the missing English
+ * One [CharacterBible.problems] line in the UI language: the duplicate token and the missing English
  * description become V3_CHAR_DUP_TOKEN / V3_CHAR_NO_ENGLISH with {token} = "{{HERO}}" (in English the same words as
  * the core's line); any other line stays as the core wrote it.
  */
@@ -79,7 +79,7 @@ class InputModel(
 
     internal val openProject get() = session.open
 
-    /** Tap-to-sync of the lyric lines (PLAN Q-11). */
+    /** Tap-to-sync of the lyric lines. */
     val sync = LyricSyncModel(session, transcribe, media)
 
     /** Join the app-scope request without cancelling it when the Input screen closes. */
@@ -114,14 +114,14 @@ class InputModel(
     fun setSongStyle(text: String) = draft { it.copy(settings = it.settings.copy(songStyle = text)) }
     fun setVideoStyle(text: String) = draft { it.copy(settings = it.settings.copy(videoStyle = text)) }
     fun setMood(text: String) = draft { it.copy(settings = it.settings.copy(mood = text)) }
-    /** P10-7 (D-118): optional story idea and what to avoid, sent with the storyboard prompts. */
+    /** Optional story idea and what to avoid, sent with the storyboard prompts. */
     fun setMvIdea(text: String) = draft { it.copy(settings = it.settings.copy(mvIdea = text)) }
     fun setAvoid(text: String) = draft { it.copy(settings = it.settings.copy(avoid = text)) }
 
     fun setRatio(ratio: Ratio) = chip { it.copy(ratio = ratio) }
     fun setClipMs(ms: Long) = chip { it.copy(clipMs = ms) }
     fun setMode(mode: StoryboardMode) = chip { it.copy(storyboardMode = mode) }
-    /** P10-1: the scene language of the next generate (the lyrics are never changed). */
+    /** The scene language of the next generate (the lyrics are never changed). */
     fun setSceneLang(lang: SceneLang) = chip { it.copy(sceneLang = lang) }
     fun pickVideoStyle(style: String) = chip { it.copy(videoStyle = style) }
 
@@ -206,7 +206,7 @@ class InputModel(
         ) { report -> generateAll(report) }
     }
 
-    /** P10-4 "✎ Write it myself": saves, then makes empty shots with the lyrics attached (no AI); [onDone] after it. */
+    /** "✎ Write it myself": saves, then makes empty shots with the lyrics attached (no AI); [onDone] after it. */
     fun writeItMyself(onDone: () -> Unit): Boolean {
         if (!save() || _state.value.blockers.any { it != Blocker.EMPTY_LYRICS }) return false
         return jobs.run(WRITE_LABEL, onDone = {

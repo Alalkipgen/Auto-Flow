@@ -4,7 +4,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** P11-8a golden test: each v2 file in `docs/prompts` holds the code's system text word for word (versioned prompts). */
+/** Prompt set golden test: each v2 file in `docs/prompts` holds the code's system text word for word (versioned prompts). */
 class PromptsV2FileTest {
     private fun block(name: String): String =
         File("../docs/prompts/$name").readText().substringAfter("```text\n").substringBefore("\n```")

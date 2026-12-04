@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.ai.edge
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Values from the reference edge-tts 7.3.1 `generate_sec_ms_gec_v2` (Q-45 → (a), D-90). */
+/** Values from the reference edge-tts 7.3.1 `generate_sec_ms_gec_v2`. */
 class EdgeTokenTest {
     private val token = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
 

@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Share-sheet import → Inbox (PLAN 1F): a video or image shared to Auto Flow (ACTION_SEND / SEND_MULTIPLE,
+ * Share-sheet import → Inbox: a video or image shared to Auto Flow (ACTION_SEND / SEND_MULTIPLE,
  * AndroidManifest) is copied from the other app's content URI into [SharedInbox.holdDir] as `.name.part`, renamed
  * when complete, then [SharedInbox.received] moves it into the open project's inbox. The copy runs in a process-wide
  * scope so leaving the screen does not cut it short.

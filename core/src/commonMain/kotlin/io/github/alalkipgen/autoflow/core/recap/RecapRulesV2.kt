@@ -19,9 +19,9 @@ object RecapRulesV2 {
     /** v2: picked scenes = scenes with picked=true */
     fun pickedScenes(recap: RecapV2): List<RecapScene> = recap.scenes.filter { it.picked }
 
-    /** With Watch Mode (P13-3a) the ledger must be approved first ([WorkflowRules.canUseLedger]); without it, as before. */
+    /** With Watch Mode the ledger must be approved first ([WorkflowRules.canUseLedger]); without it, as before. */
     /**
-     * P13-4 (D-176): in Watch Mode the approved ledger is the script's source — picked scenes, a summary or subtitles are
+     * In Watch Mode the approved ledger is the script's source — picked scenes, a summary or subtitles are
      * not needed then; only the ledger gate applies.
      */
     fun canGenerateScript(recap: RecapV2, summary: String, subtitles: String): Gate {
@@ -36,7 +36,7 @@ object RecapRulesV2 {
     fun canWriteManually(recap: RecapV2): Gate = Gate.of(pickedScenes(recap).isNotEmpty() to Blocker.NO_PICKED_SCENES)
 
     /**
-     * v2 "outdated" (studio-v2 §2, audit F05): only a clip outside the current movie (a new import) makes a story
+     * v2 "outdated": only a clip outside the current movie (a new import) makes a story
      * outdated. Blocks may have several clips and need not follow the picks: picks only build the first story, so the
      * v1 rule "segments = picked scenes" (first clip only) does not apply.
      */
@@ -54,7 +54,7 @@ object RecapRulesV2 {
         else -> Gate.ALLOWED
     }
 
-    /** Watch Mode (P13-3a): an unapproved ledger blocks voice and render before anything else. */
+    /** Watch Mode: an unapproved ledger blocks voice and render before anything else. */
     fun canVoice(recap: RecapV2, story: RecapStory?): Gate = when {
         !WorkflowRules.canUseLedger(recap).allowed -> WorkflowRules.canUseLedger(recap)
         story == null -> Gate(listOf(Blocker.NO_SCRIPT))
@@ -70,7 +70,7 @@ object RecapRulesV2 {
         return Gate.of(story!!.blocks.any { currentTake(recap, it, lexicon) != null } to Blocker.NO_VOICE)
     }
 
-    /** The chosen take for block [blockId], else its newest (spec §2), stale or not; null without takes. */
+    /** The chosen take for block [blockId], else its newest, stale or not; null without takes. */
     fun currentTakeFor(recap: RecapV2, blockId: String): BlockTake? = recap.takeFor(blockId)
 
     /**

@@ -8,13 +8,13 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 fun interface BundledConfig {
     fun modelsJson(): String
 
-    /** Returns the text of the bundled `config/tools.json` (D-84), or null if the file is not present. */
+    /** Returns the text of the bundled `config/tools.json`, or null if the file is not present. */
     fun toolsJson(): String? = null
 
-    /** Text of another bundled `config/<name>` (e.g. `audio-check.json`, P11-2b), or null if the app does not ship it. */
+    /** Text of another bundled `config/<name>` (e.g. `audio-check.json`), or null if the app does not ship it. */
     fun configJson(name: String): String? = null
 
-    /** Bytes of another bundled `config/<name>` (e.g. `denoise/rnnoise-std.rnnn`, N-11b), or null if the app does not ship it. */
+    /** Bytes of another bundled `config/<name>` (e.g. `denoise/rnnoise-std.rnnn`), or null if the app does not ship it. */
     fun configBytes(name: String): ByteArray? = null
 
     /** Bytes of a built-in font from `fonts/` ([BuiltInFonts.FILES]), or null when the app does not ship it. */
@@ -26,7 +26,7 @@ data class LoadedModelConfig(val config: ModelConfig, val text: String, val sour
     companion object {
         const val BUNDLED = "bundled config/models.json"
 
-        /** M-1: the last good copy of the repo's file ([RemoteModels]). */
+        /** The last good copy of the repo's file ([RemoteModels]). */
         const val REMOTE = "GitHub config/models.json"
     }
 }
@@ -35,8 +35,8 @@ data class LoadedModelConfig(val config: ModelConfig, val text: String, val sour
 fun loadModelConfig(fs: FileSystem, overridePath: String?, bundled: BundledConfig): LoadedModelConfig = loadModelConfig(fs, overridePath, null, bundled)
 
 /**
- * [overridePath] (Settings) wins when it reads and parses; then [remote], the last good copy of the repo's file (M-1,
- * [RemoteModels.lastGood]); otherwise the bundled file, with [LoadedModelConfig.problem].
+ * [overridePath] (Settings) wins when it reads and parses; then [remote], the last good copy of the repo's file
+ * ([RemoteModels.lastGood]); otherwise the bundled file, with [LoadedModelConfig.problem].
  */
 fun loadModelConfig(fs: FileSystem, overridePath: String?, remote: String?, bundled: BundledConfig): LoadedModelConfig {
     var problem: String? = null

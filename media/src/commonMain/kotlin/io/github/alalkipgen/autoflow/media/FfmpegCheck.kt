@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.media
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
-/** Result of the ffmpeg version check (PLAN 1D): what the binary can do, or why it could not be asked. */
+/** Result of the ffmpeg version check: what the binary can do, or why it could not be asked. */
 sealed interface FfmpegCheck {
     data class Ok(val caps: FfmpegCapabilities) : FfmpegCheck
 

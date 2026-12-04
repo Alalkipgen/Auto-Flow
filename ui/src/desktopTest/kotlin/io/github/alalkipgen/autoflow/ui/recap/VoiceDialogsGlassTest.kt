@@ -21,7 +21,7 @@ import java.nio.file.Files
 import kotlin.test.*
 
 /**
- * Group 2 C 13a–e (PR 7): the five Voice dialogs are glass dialogs — one `glass-dialog` surface with its tile and
+ * C 13a–e (PR 7): the five Voice dialogs are glass dialogs — one `glass-dialog` surface with its tile and
  * title (Script · Movie source ranges + its hint · Change voice… · Re-voice / Generate · Voice n remaining), the same
  * tags and buttons as before, an empty range keeps Save disabled with the amber problem, every dialog closes on its
  * Cancel / Discard and nothing is written.

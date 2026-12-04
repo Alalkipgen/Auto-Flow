@@ -37,14 +37,14 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 @Composable
 internal fun dubWindowWidthDp(): Float = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp().value }
 
-/** Desktop D3 (Group 4 H) from this window width: two panes. */
+/** Desktop two-pane layout from this window width: two panes. */
 internal const val DUB_WIDE_DP = 840f
 
-/** Desktop D3 from this window width: Dub script's subtitle and spoken fields side by side. */
+/** Desktop two-pane layout from this window width: Dub script's subtitle and spoken fields side by side. */
 internal const val DUB_COLUMNS_DP = 1200f
 
 /**
- * Desktop D3 (Group 4 H): [main] (flex) and the [side] column on the right (500 dp, at most 42 % of the area; it scrolls on
+ * Desktop two-pane layout: [main] (flex) and the [side] column on the right (500 dp, at most 42 % of the area; it scrolls on
  * its own), both under the step bar and above the step's sticky bar.
  */
 @Composable
@@ -63,7 +63,7 @@ internal fun DubPanes(main: @Composable () -> Unit, side: @Composable ColumnScop
 internal fun lineTitle(n: Int, startMs: Long, endMs: Long) = "#$n · ${TimeText.show(startMs)} → ${TimeText.show(endMs)}"
 
 /**
- * The selected line's waveform (desktop Voice, Group 4 H, `dub-line-wave`): `waveform` tile, "#23 · 2:21.0 → 2:23.1" with
+ * The selected line's waveform (desktop Voice, `dub-line-wave`): `waveform` tile, "#23 · 2:21.0 → 2:23.1" with
  * the fit pill, then the take's bars over the line's room — the room shaded Cyan, the take Purple (its part past the room
  * Amber) — and the legend DUB_TAKE · DUB_SLOT. [peaks] = the take's loudness (0–1) when its file is plain PCM; else the
  * bars are flat (the length is real, the shape is not drawn).
@@ -141,7 +141,7 @@ internal fun wavePeaks(bytes: ByteArray, n: Int = 120): List<Float>? {
 }
 
 /**
- * The selected line's facts (desktop Dub script, Group 4 H): `note-pencil` tile, "#23 · 2:21.0 → 2:23.1" with the fit pill
+ * The selected line's facts (desktop Dub script): `note-pencil` tile, "#23 · 2:21.0 → 2:23.1" with the fit pill
  * when it has a take, the room and the take as facts, and the source (English) line in an inner box.
  */
 @Composable

@@ -42,7 +42,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
-/** P11-5b (next-level §6.2): the project switch, the speech Lexicon it feeds, and a queued / resumed TTS job. */
+/** The project switch, the speech Lexicon it feeds, and a queued / resumed TTS job. */
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 class NumbersAsWordsTest {
     private val fs = InMemoryFileSystem()
@@ -132,7 +132,7 @@ class NumbersAsWordsTest {
         }
     }
 
-    /** Layout matrix (next-level R2): 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
+    /** Layout matrix: 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
     @Test fun theRowFitsEveryWidthFontAndLanguage() {
         for (width in listOf(360, 412, 840, 1024)) for (font in listOf(1f, 1.3f, 2f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 900) {

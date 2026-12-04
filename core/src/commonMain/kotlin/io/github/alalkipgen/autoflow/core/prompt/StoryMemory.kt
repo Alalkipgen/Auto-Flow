@@ -8,7 +8,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** One prompt line per character: [confirmed] = locked facts, [suggested] = unconfirmed hints (P11-11, D-157). */
+/** One prompt line per character: [confirmed] = locked facts, [suggested] = unconfirmed hints. */
 @Serializable
 @SerialName("StoryFacts")
 @OptIn(ExperimentalSerializationApi::class)
@@ -20,13 +20,13 @@ data class StoryFacts(
 }
 
 /**
- * Story memory (P11-11, next-level §6.8, D-157): the project's characters as read-only context for every Recap script
+ * Story memory: the project's characters as read-only context for every Recap script
  * part and every Dubbing translation chunk. Confirmed entries are locked facts — the name written exactly so;
  * suggested entries (the AI made them, the owner has not confirmed them) go as hints marked unconfirmed. Nothing here
  * changes a character; pure.
  */
 object StoryMemory {
-    /** The locked names of before (5B-7): every confirmed character with a Burmese name, `nameMy (TOKEN)`. */
+    /** The locked names of before: every confirmed character with a Burmese name, `nameMy (TOKEN)`. */
     fun lockedNames(characters: List<Character>): List<String> =
         characters.filter { it.confirmed && it.nameMy.isNotBlank() }.map { "${it.nameMy.trim()} (${it.token})" }
 

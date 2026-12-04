@@ -22,14 +22,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Desktop [RenderQueue] (PLAN 1C Export on Windows): renders in this process, one job at a time in enqueue order,
+ * Desktop [RenderQueue]: renders in this process, one job at a time in enqueue order,
  * with the shared [RenderJobRunner] (the same compiler and part-file rename as the Android worker) and the ffmpeg /
  * ffprobe from [tools] (Settings path, else `PATH`). The app window stays open while it renders, so no background
  * service is needed. Cancel: a queued job is skipped, a running one stops ffmpeg (cancelling the coroutine kills
  * the process, ToolRunner contract); the jobs behind keep their place. Call [enqueue], [observe] and [cancel] from
  * one thread (the UI).
  *
- * Audit F16: a job that does not end Done (cancelled, failed, crashed) deletes its own half-written
+ * A job that does not end Done (cancelled, failed, crashed) deletes its own half-written
  * `<name>.part.mp4` ([RenderJobRunner.partPath]) with [deleteFile], after ffmpeg has stopped and even while the
  * coroutine is being cancelled; an earlier finished `<name>.mp4` is never touched (the rename only happens on Done).
  */
@@ -38,7 +38,7 @@ class InProcessRenderQueue(
     private val tools: MediaTools,
     private val scope: CoroutineScope,
     private val deleteFile: (String) -> Unit = { deleteScratchFile(it) },
-    /** Media tasks done in this process (F5 U-6a, D-217: voice removal), made with this render's ffmpeg. */
+    /** Media tasks done in this process (voice removal), made with this render's ffmpeg. */
     private val inProcess: (FfmpegRunner) -> Map<String, InProcessTask> = { emptyMap() },
 ) : RenderQueue {
     private val states = mutableMapOf<String, MutableStateFlow<RenderState>>()

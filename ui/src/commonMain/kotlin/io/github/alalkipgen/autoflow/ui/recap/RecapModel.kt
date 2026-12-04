@@ -102,7 +102,7 @@ data class RecapUiState(
     val script: RecapScript? = null,
     /**
      * The story (v2) [script] is shown from: rules — current take (chosen, else newest), stale, fit, caption timing —
-     * read it by block id (audit F05 / F07), never the v1 shape.
+     * read it by block id, never the v1 shape.
      */
     val story: RecapStory? = null,
     /** The same Library pronunciation snapshot used by synthesis and export; captions remain written. */
@@ -116,15 +116,15 @@ data class RecapUiState(
     /** File name of the background music (`recap.audio.bgm`), for the Sound controls. */
     val bgmName: String? = null,
     /**
-     * ETA card before "Speak all" starts (5A-5, D-51): non-null = show "N scenes, ~T s — Start / Cancel".
+     * ETA card before "Speak all" starts: non-null = show "N scenes, ~T s — Start / Cancel".
      * Null = no pending ETA card.
      */
     val speakAllEta: SpeakAllEta? = null,
-    /** Subtitle tracks found in the imported movie (5B-1). Populated after movie import or on demand. */
+    /** Subtitle tracks found in the imported movie. Populated after movie import or on demand. */
     val movieSubtitleTracks: List<io.github.alalkipgen.autoflow.core.recap.SubtitleTrack> = emptyList(),
     /** Transient probe state: an unopened movie is not evidence of zero tracks. */
     val movieSubtitleTracksRead: Boolean = false,
-    /** "Transcribe picked scenes" (5B-1): what is left, the confirm card and the project's last unfinished job. */
+    /** "Transcribe picked scenes": what is left, the confirm card and the project's last unfinished job. */
     val transcribe: TranscribeUi = TranscribeUi(),
     val voiceRun: RecapVoiceRun? = null,
 ) {
@@ -132,7 +132,7 @@ data class RecapUiState(
 }
 
 /**
- * The Script card's Transcribe section (5B-1, D-44). [todoScenes] picked scenes have no `.srt` line and no
+ * The Script card's Transcribe section. [todoScenes] picked scenes have no `.srt` line and no
  * transcript yet ([requests] requests); [lines] / [transcribedScenes] are in the project's transcript. [confirm] =
  * the card shown before anything is sent; [job] = this project's TRANSCRIBE job that is running, paused or failed
  * (Cancel / Retry), null when none.
@@ -145,17 +145,17 @@ data class TranscribeUi(
     val lines: Int = 0,
     val confirm: TranscribeConfirm? = null,
     val job: AiJob? = null,
-    /** C-8: the ≈ range of transcribing the [todoScenes] (null = nothing to send). */
+    /** The ≈ range of transcribing the [todoScenes] (null = nothing to send). */
     val estimate: io.github.alalkipgen.autoflow.ai.usage.CostEstimate? = null,
 )
 
 /** Shown before Transcribe sends anything: [scenes] scenes, [requests] requests, [audioMs] of sound, [usedToday] requests so far today (null = not known). */
 data class TranscribeConfirm(val scenes: Int, val requests: Int, val audioMs: Long, val usedToday: Int? = null)
 
-/** ETA shown before Speak All starts (5A-5). */
+/** ETA shown before Speak All starts. */
 data class SpeakAllEta(val count: Int, val etaSeconds: Long?)
 
-/** The take that plays for story block [index] — chosen, else newest, when not stale (audit F06 / F07); null = none. */
+/** The take that plays for story block [index] — chosen, else newest, when not stale; null = none. */
 fun RecapUiState.currentTake(index: Int): BlockTake? {
     val r = recap ?: return null
     val block = story?.blocks?.getOrNull(index) ?: return null
@@ -170,7 +170,7 @@ fun RecapUiState.isStale(index: Int): Boolean {
 }
 
 /**
- * Block [index]'s caption window in take time (audit F05): the owner's `captions.chunkEdits` (first … last edge),
+ * Block [index]'s caption window in take time: the owner's `captions.chunkEdits` (first … last edge),
  * else automatic — 0 … the take (or, before a take, the block). Null without such a block.
  */
 fun RecapUiState.captionWindow(index: Int): Pair<Long, Long>? {
@@ -187,7 +187,7 @@ fun RecapUiState.hasCaptionTiming(index: Int): Boolean {
 }
 
 /**
- * Movie Recap logic (docs/specs/recap.md, D-33): movie import, scenes and picks; script, voice and fit are added
+ * Movie Recap logic: movie import, scenes and picks; script, voice and fit are added
  * by the later slices. A Koin single, so a long step (copying, finding scenes) keeps going when the user leaves the
  * screen. Every rule comes from [RecapRules]; every change is saved to `project.recap` at once.
  */
@@ -202,21 +202,21 @@ class RecapModel(
     private val recorder: VoiceRecorder? = null,
     /** Initial pronunciation snapshot for callers without a Library (e.g. isolated tests). */
     private val lexicon: Lexicon = Lexicon.EMPTY,
-    /** Library for Brand Kit save/apply and BGM picker (D-51: 5B-3, 5B-4, 5B-8). */
+    /** Library for Brand Kit save/apply and BGM picker. */
     private val library: LibraryModel? = null,
-    /** Exact frames from the export compiler (D-42, 5A-8); null = this app cannot render stills. */
+    /** Exact frames from the export compiler; null = this app cannot render stills. */
     private val frames: io.github.alalkipgen.autoflow.ui.export.RecapFrames? = null,
     /** Take times (`BlockTake.createdAt`) and artifact times. */
     private val clock: Clock = Clock.System,
     /**
-     * The app's AI job runner (5A-5, audit F11): Speak All becomes a persistent, paced, resumable TTS_ALL job there.
+     * The app's AI job runner: Speak All becomes a persistent, paced, resumable TTS_ALL job there.
      * null only where no runner exists (tests): Speak All then runs the same per-block step in this model's scope.
      */
     private val jobs: AiJobRunner? = null,
     /** Production supplies LibraryStore.lexicon; each request captures its value before suspending. */
     private val lexicons: StateFlow<Lexicon>? = null,
     modelConfig: io.github.alalkipgen.autoflow.ai.config.ModelConfig? = null,
-    /** 5B-1 scene transcription (Gemini audio input, D-44); null = not offered here. */
+    /** Scene transcription (Gemini audio input); null = not offered here. */
     transcriber: io.github.alalkipgen.autoflow.ai.TranscribeProvider? = null,
     /** Today's request counts, shown on the Transcribe confirm card. */
     private val usage: io.github.alalkipgen.autoflow.ai.usage.UsageCounter? = null,
@@ -225,23 +225,23 @@ class RecapModel(
     private val uiLanguage: () -> UiLanguage = { UiLanguage.ENGLISH },
     /** Rebuildable app cache outside every project; null keeps time-only rows in hosts without a cache. */
     thumbnailCacheDir: String? = null,
-    /** Smart Fit limits from `config/tools.json` (P11-4b, D-149); every fit row, the preview and the render use them. */
+    /** Smart Fit limits from `config/tools.json`; every fit row, the preview and the render use them. */
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
-    /** The prompt set with lint's syllable rate (read at each ✨ Write script; the only one since C-6, D-201). */
+    /** The prompt set with lint's syllable rate (read at each ✨ Write script; the only one). */
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2() },
-    /** P13-4: Watch Mode's story outline over the approved beats (D-176); null = the owner's summary, no anchors. */
+    /** Watch Mode's story outline over the approved beats; null = the owner's summary, no anchors. */
     private val outliner: io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass? = null,
-    /** F5 U-6d (D-217): on-device voice removal — the movie's music & effects as the sound under the narration. */
+    /** On-device voice removal — the movie's music & effects as the sound under the narration. */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) {
-    /** Remove the movie's voices (F5 U-6d): offered where this build lists the voice-removal models. */
+    /** Remove the movie's voices: offered where this build lists the voice-removal models. */
     val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
 
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
     private val _state = MutableStateFlow(RecapUiState())
 
-    /** P11-12: a block the next Story / Voice step opens (a pre-flight finding's line); taken once, then null. */
+    /** A block the next Story / Voice step opens (a pre-flight finding's line); taken once, then null. */
     private val _pendingBlock = MutableStateFlow<String?>(null)
     val pendingBlock: StateFlow<String?> = _pendingBlock.asStateFlow()
     fun openBlock(id: String?) { _pendingBlock.value = id }
@@ -281,7 +281,7 @@ class RecapModel(
     private var scriptJob: Job? = null
 
     /**
-     * Where the running recording belongs (audit F03): fixed when it started, not when it stops. While it runs it
+     * Where the running recording belongs: fixed when it started, not when it stops. While it runs it
      * stays on screen (and can be stopped) even when another project is opened; it is saved to its own project.
      */
     private var recordingInto: Pair<VoiceTarget, String>? = null
@@ -304,7 +304,7 @@ class RecapModel(
         val keep = _state.value.takeIf { it.projectDir == open?.dir }
         val recap = open?.project?.recap
         val story = recap?.story?.let { id -> session.readJson(id, RecapStory.serializer()) }
-        // Group 6 Q-3: a recap opened without a story yet starts on the Quick Recap wizard's style (`recap.quick`), else Plain.
+        // A recap opened without a story yet starts on the Quick Recap wizard's style (`recap.quick`), else Plain.
         if (keep == null && story == null) _style = startStyle(recap)
         _state.value = RecapUiState(
             projectDir = open?.dir,
@@ -333,7 +333,7 @@ class RecapModel(
         )
     }
 
-    /** Picks a movie file and streams it into `source/` (spec §2); clears scenes, script and takes. */
+    /** Picks a movie file and streams it into `source/`; clears scenes, script and takes. */
     fun importMovie(): Job? {
         val recap = recap() ?: return null
         RecapRulesV2.canImportMovie(recap).blockers.firstOrNull()?.let { sayNotice(it.notice()); return null }
@@ -402,7 +402,7 @@ class RecapModel(
         update { r -> r.copy(scenes = r.scenes.map { it.copy(picked = false) }) }
     }
 
-    /** Select all (Group 2 A §2): every scene picked, the same write path as [togglePick] / [clearPicks]. */
+    /** Select all: every scene picked, the same write path as [togglePick] / [clearPicks]. */
     fun pickAll() {
         update { r -> r.copy(scenes = r.scenes.map { it.copy(picked = true) }) }
     }
@@ -415,7 +415,7 @@ class RecapModel(
      * JPEG of the frame in the middle of [scene] (`.cache/thumbs/<movie size>-<startMs>.jpg`, made once, one ffmpeg
      * at a time); null without ffmpeg or when it fails.
      */
-    /** The movie file on disk (the Recap preview plays it under the boxes on Android, 5A-8), or null. */
+    /** The movie file on disk (the Recap preview plays it under the boxes on Android), or null. */
     fun moviePath(): String? {
         val movie = recap()?.movie ?: return null
         val dir = session.open?.dir ?: return null
@@ -441,7 +441,7 @@ class RecapModel(
         }
     }
 
-    // --- 3 · Script (spec §4) ------------------------------------------------------------------------------------
+    // --- 3 · Script ------------------------------------------------------------------------------------
 
     /** Saves the typed story summary (`source/summary.txt`) at once. */
     fun setSummary(text: String) {
@@ -476,7 +476,7 @@ class RecapModel(
         update { it.copy(sources = it.sources.copy(subtitles = null, subtitleTrack = null)) }
     }
 
-    /** Sets the selected subtitle stream track index (5B-1). */
+    /** Sets the selected subtitle stream track index. */
     fun setSubtitleTrack(index: Int?) {
         update { it.copy(sources = it.sources.copy(subtitleTrack = index)) }
     }
@@ -505,7 +505,7 @@ class RecapModel(
     }
 
     /**
-     * Extracts subtitle track [track] from the imported movie via ffmpeg (5B-1).
+     * Extracts subtitle track [track] from the imported movie via ffmpeg.
      * Writes `source/subtitles.srt` and sets `recap.sources.subtitles`.
      */
     fun extractSubtitleTrack(track: io.github.alalkipgen.autoflow.core.recap.SubtitleTrack): Job? {
@@ -522,7 +522,7 @@ class RecapModel(
             val sourceDir = io.github.alalkipgen.autoflow.core.io.joinPath(dir, ProjectSession.SOURCE_DIR)
             val outPath = io.github.alalkipgen.autoflow.core.io.joinPath(sourceDir, SUBTITLES_FILE)
             fs.createDirectories(sourceDir)
-            // The track's own stream index from the probe (audit F14).
+            // The track's own stream index from the probe.
             val args = listOf(ffmpeg) + io.github.alalkipgen.autoflow.media.probe.MediaProbe.extractSubtitleArgs(moviePath, track.index, outPath)
             val r = withContext(kotlinx.coroutines.Dispatchers.Default) {
                 runner.run(args, dir, 120_000L, keepOutput = true) {}
@@ -542,7 +542,7 @@ class RecapModel(
         }
     }
 
-    // --- Transcribe picked scenes (5B-1, D-44, spec §7) ----------------------------------------------------------
+    // --- Transcribe picked scenes ----------------------------------------------------------
 
     private fun currentTranscribe(list: List<AiJob>, dir: String?): AiJob? = list
         .filter { it.project == dir && it.kind == AiJobKind.TRANSCRIBE && it.state !in FINISHED_JOB_STATES }
@@ -575,7 +575,7 @@ class RecapModel(
      * "Transcribe picked scenes": the picked scenes without `.srt` lines and not transcribed yet. First call shows the
      * confirm card (scenes, requests, today's usage); call again with [confirmed] = true after Start.
      *
-     * With the app's [jobs] runner this is a TRANSCRIBE job of this project (audit F11, spec §5): one item per request,
+     * With the app's [jobs] runner this is a TRANSCRIBE job of this project: one item per request,
      * paced, resumable, cancelled from here or from Jobs; the lines are saved into this project even when another one
      * is opened, and a scene already transcribed is never sent again. Without a runner the same items run here.
      */
@@ -726,30 +726,30 @@ class RecapModel(
         _style = style
     }
 
-    /** Spoken (casual) vs Written (formal) Burmese register for TTS (5B-7). */
+    /** Spoken (casual) vs Written (formal) Burmese register for TTS. */
     fun setRegister(register: RecapRegister) {
         _register = register
     }
 
-    /** Hook style for the first narration block (5B-7). Persisted to [RecapV2.hookStyle]. */
+    /** Hook style for the first narration block. Persisted to [RecapV2.hookStyle]. */
     fun setHookStyle(hook: io.github.alalkipgen.autoflow.core.recap.RecapHookStyle) {
         update { it.copy(hookStyle = hook) }
     }
 
 
-    /** P11-8c: the recap's presets (D-155); an empty one is saved as none. Persisted to [RecapV2.preset]. */
+    /** The recap's presets; an empty one is saved as none. Persisted to [RecapV2.preset]. */
     fun setPreset(preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset) {
         update { it.copy(preset = preset.takeUnless { p -> p.isEmpty }) }
     }
 
-    /** Credit / source line appended to the last block (5B-7). Persisted to [RecapV2.creditLine]. */
+    /** Credit / source line appended to the last block. Persisted to [RecapV2.creditLine]. */
     fun setCreditLine(credit: String) {
         update { it.copy(creditLine = credit) }
     }
 
     /**
      * ✨ Write script (Gemini): one narration text per picked scene; the new `rs` replaces the current one, not approved.
-     * [manual] (C-5, D-198): Manual AI for this run — each part waits for a pasted answer; finished parts are kept.
+     * [manual]: Manual AI for this run — each part waits for a pasted answer; finished parts are kept.
      */
     fun writeScript(manual: Boolean = false): Job? {
         val origin = session.open ?: return null
@@ -757,17 +757,17 @@ class RecapModel(
         val summary = _state.value.summary
         val subtitlePath = recap.sources.subtitles
         val cues = subtitlePath?.let { Srt.parse(session.readSource(SUBTITLES_FILE)) }.orEmpty()
-        // 5B-1: transcribed scene lines are used like `.srt` lines (spec §7, ≤ 600 characters per scene).
+        // Transcribed scene lines are used like `.srt` lines (≤ 600 characters per scene).
         val transcript = session.open?.dir?.let { scenesTx.transcriptOf(it, recap) }?.takeIf { it.lines.isNotEmpty() }
         val gate = RecapRulesV2.canGenerateScript(recap, summary, if (cues.isEmpty() && transcript == null) "" else "srt")
         gate.blockers.firstOrNull()?.let { sayNotice(it.notice()); return null }
         val gen = generator ?: run { sayNotice(UiNotice(UiText.GEMINI_UNAVAILABLE)); return null }
         if (_state.value.busy) return null
-        // P13-4 (D-176): in Watch Mode the approved ledger is the source, not the picked scenes.
+        // In Watch Mode the approved ledger is the source, not the picked scenes.
         if (recap.watch != null) return writeWatchScript(origin, recap, summary, gen, manual)
         val picked = RecapRulesV2.pickedScenes(recap)
         val characters = project()?.characters.orEmpty()
-        // P11-11 (D-157): confirmed names stay the locked names list; other facts and suggested entries are story memory.
+        // Confirmed names stay the locked names list; other facts and suggested entries are story memory.
         val names = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.lockedNames(characters)
         val brief = RecapBrief(
             title = project()?.name.orEmpty(),
@@ -787,7 +787,7 @@ class RecapModel(
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)
         var terminal = AiJobState.CANCELLED
-        // D-133: finished parts of an earlier run of exactly this request continue; any change starts over.
+        // Finished parts of an earlier run of exactly this request continue; any change starts over.
         val v2 = promptsV2()
         val draftKey = RecapScriptDrafts.key(brief, v2)
         val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
@@ -844,11 +844,11 @@ class RecapModel(
     }
 
     /**
-     * P13-4 (next-level §9, D-176): ✨ Write script from the approved beat ledger. The story outline (one request, cached
+     * ✨ Write script from the approved beat ledger. The story outline (one request, cached
      * in the project by ledger, target, title and summary) gives the title, the story in Burmese, the anchors and the
      * skip list; `WatchStory` keeps the beats to tell within `recap.targetMs` and groups them into units; the same
      * generator writes one text per unit in parts, and the finished parts survive a kill (`RecapScriptDrafts`, keyed by
-     * the brief). Each block plays its beats' ranges and keeps their ids (`beatIds`) for the clip matcher (P13-5).
+     * the brief). Each block plays its beats' ranges and keeps their ids (`beatIds`) for the clip matcher.
      */
     private fun writeWatchScript(origin: OpenProject, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, summary: String, gen: RecapScriptGenerator,
         manual: Boolean): Job? {
@@ -917,7 +917,7 @@ class RecapModel(
                 if (stale()) return@launch
                 when (r) {
                     is AiResult.Ok -> {
-                        // P13-5 (D-177): one film range per block for its speech, from its beats, never film used twice.
+                        // One film range per block for its speech, from its beats, never film used twice.
                         val m = WatchScript.match(WatchScript.blocks(units, r.value), ledger.beats, WatchScript.cuts(recap.scenes),
                             recap.movie?.durationMs ?: 0L, WatchScript.pace(currentStory(), recap.takes))
                         val blocks = m.blocks
@@ -948,7 +948,7 @@ class RecapModel(
     }
 
     /**
-     * P13-5 (D-177): matches every block that names beats to the film again — after its text changed, or with the pace
+     * Matches every block that names beats to the film again — after its text changed, or with the pace
      * measured from the takes — through [io.github.alalkipgen.autoflow.core.watch.ClipMatcher]. A new story, not approved.
      */
     fun matchClips(): Boolean {
@@ -965,7 +965,7 @@ class RecapModel(
         return saved
     }
 
-    /** P13-5: block [index] may show film an earlier block already shows (an explicit repeat); then the clips are matched again. */
+    /** Block [index] may show film an earlier block already shows (an explicit repeat); then the clips are matched again. */
     fun setBlockRepeat(index: Int, repeat: Boolean): Boolean {
         if (_state.value.busy) return false
         val story = currentStory() ?: return false
@@ -1016,8 +1016,8 @@ class RecapModel(
     }
 
     /**
-     * Caption timing of block [index] (per-chunk caption timing, D-53; audit F05): saves
-     * `recap.captions.chunkEdits[block id] = [startMs, endMs]` — ms into the block's voice take (studio-v2 §2) — the
+     * Caption timing of block [index] (per-chunk caption timing): saves
+     * `recap.captions.chunkEdits[block id] = [startMs, endMs]` — ms into the block's voice take — the
      * window its caption chunks share (burned in and in `.srt`, the same cues). The story is not touched: its clips
      * (the movie cuts), text and approval stay as they are. With a take, [endMs] must lie inside it.
      */
@@ -1034,7 +1034,7 @@ class RecapModel(
         return saved
     }
 
-    /** Block [index]'s captions back to automatic timing (its chunk edges are removed, audit F05). */
+    /** Block [index]'s captions back to automatic timing (its chunk edges are removed). */
     fun resetCaptionTiming(index: Int): Boolean {
         if (_state.value.busy) return false
         val block = currentStory()?.blocks?.getOrNull(index) ?: return false
@@ -1084,12 +1084,12 @@ class RecapModel(
         }
     }
 
-    // --- 4 · Voice (spec §5, D-34) -----------------------------------------------------------------------------
+    // --- 4 · Voice -----------------------------------------------------------------------------
 
     val canRecord: Boolean get() = recorder != null
 
     fun setVoiceSource(source: VoiceSource) {
-        if (source == VoiceSource.REPLICATED) return // hidden: needs a paid tier (D-34)
+        if (source == VoiceSource.REPLICATED) return // hidden: needs a paid tier
         // v2: voiceSource is implicit from voiceLock; this is a no-op for now
     }
 
@@ -1164,11 +1164,11 @@ class RecapModel(
     }
 
     /**
-     * One item of a TTS_ALL job (audit F11, spec §5; [RecapJobProcessor] on both platforms): speaks block [blockId]
+     * One item of a TTS_ALL job ([RecapJobProcessor] on both platforms): speaks block [blockId]
      * of the project in [dir] — that project as it is on disk, whichever project is open now — with that project's
      * voice lock and style, and stores the take there. Returns when the take is saved or there is nothing to do (the
      * block is gone or has no text, or it already has a current take: [isJobItemDone]). Throws [AiItemPaused] when the
-     * locked model is busy (429 / 5xx after retries: the job pauses, never another model, spec §3), otherwise an
+     * locked model is busy (429 / 5xx after retries: the job pauses, never another model), otherwise an
      * exception with the reason (the job fails).
      */
     suspend fun speakJobItem(dir: String, blockId: String) {
@@ -1181,7 +1181,7 @@ class RecapModel(
     }
 
     /**
-     * Whether block [blockId] of the project in [dir] needs no voice now (spec §5: "finished items are found from the
+     * Whether block [blockId] of the project in [dir] needs no voice now ("finished items are found from the
      * project"): it has a current take (its spoken text has not changed since), no text, or is no longer in the story.
      * False when the project cannot be read (the item then fails with the reason).
      */
@@ -1267,11 +1267,11 @@ class RecapModel(
 
     /**
      * 🔊 Speak all: every scene with text and without a current take — none, or one whose spoken text has changed
-     * since ([SpokenText.isStale], audit F10) — in order.
-     * Shows an ETA card ("N scenes, ~T s — Start / Cancel") before beginning (5A-5, D-51).
+     * since ([SpokenText.isStale]) — in order.
+     * Shows an ETA card ("N scenes, ~T s — Start / Cancel") before beginning.
      * Call again with [confirmed]=true after the user taps Start.
      *
-     * Audit F11: with the app's [jobs] runner this is a TTS_ALL job of this project and these block ids (spec §5):
+     * With the app's [jobs] runner this is a TTS_ALL job of this project and these block ids:
      * saved, paced per model, resumed after a restart, cancelled from Jobs, each take stored in this project even
      * when another one is opened. The returned coroutine follows the job until it ends (or another project is
      * opened: the job goes on, see Jobs). Without a runner the same per-block step ([speakJobItem]) runs here,
@@ -1366,19 +1366,19 @@ class RecapModel(
             io.github.alalkipgen.autoflow.core.recap.RecapStyle.PLAIN -> "calm, clear movie recap narrator"
             io.github.alalkipgen.autoflow.core.recap.RecapStyle.COMMENTARY -> "lively movie recap narrator with feeling"
         }
-        // Voice lock (D-35, spec §3): pass the locked model so the provider never switches. A lock made by a voice
+        // Voice lock: pass the locked model so the provider never switches. A lock made by a voice
         // chip before any take has model "" — that means "no model yet" (the provider uses the default lock), never
         // a model called "".
         val lockedModel = lock?.model?.takeIf { it.isNotBlank() }
         val ttsVoice = lock?.voice ?: "Kore"
-        // The speak-as text with the lexicon (SpokenText, audit F10): the same text the take's hash is made of.
+        // The speak-as text with the lexicon (SpokenText): the same text the take's hash is made of.
         val r = provider.speak(target.spoken, VoiceRef(ttsVoice), "my", style, lockedModel)
         currentCoroutineContext().ensureActive()
         lastSpeakBusy = r.isBusy()
         return when (r) {
             is AiResult.Ok -> {
                 val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(r.value)?.durationMs } ?: return "The speech audio cannot be read"
-                // Provenance of this answer (F10): the model that answered (the locked one when the provider does not
+                // Provenance of this answer: the model that answered (the locked one when the provider does not
                 // say), the voice it spoke with, now. The first TTS take sets the lock if it has no model yet.
                 val answered = r.usage?.model?.takeIf { it.isNotBlank() }
                 val made = Provenance(
@@ -1399,9 +1399,9 @@ class RecapModel(
     }
 
     /**
-     * Where a voice take belongs, fixed before any work suspends (audit F03): the folder and id of the project, the
+     * Where a voice take belongs, fixed before any work suspends: the folder and id of the project, the
      * block, and the exact text it speaks ([SpokenText]: the speak-as text, else the written text, with the
-     * lexicon, F10). The user may open another project or edit the script while TTS, a recording, an import or a
+     * lexicon). The user may open another project or edit the script while TTS, a recording, an import or a
      * clean runs: the result then still goes to this project — or is dropped when this block is gone — and never
      * into whatever project happens to be open.
      */
@@ -1414,7 +1414,7 @@ class RecapModel(
         val trimSilence: Boolean,
     )
 
-    /** Who made a take (F10). [UNKNOWN] for recordings / imports: no provider, model or voice is invented. */
+    /** Who made a take. [UNKNOWN] for recordings / imports: no provider, model or voice is invented. */
     private data class Provenance(
         val provider: String?,
         val model: String?,
@@ -1438,7 +1438,7 @@ class RecapModel(
         return VoiceTarget(open.dir, open.project.id, block.id, spoken, RecapRules.textHash(spoken), recap.audio.trimSilence)
     }
 
-    /** A new take: long pauses cut first when Sound → "Cut long pauses" is on (5B-4), then saved. null = saved. */
+    /** A new take: long pauses cut first when Sound → "Cut long pauses" is on, then saved. null = saved. */
     private suspend fun saveTake(t: VoiceTarget, bytes: ByteArray, ext: String, source: TakeSource, durationMs: Long, made: Provenance): String? {
         val (b, e, ms) = trimPauses(t, bytes, ext, durationMs)
         currentCoroutineContext().ensureActive()
@@ -1446,7 +1446,7 @@ class RecapModel(
     }
 
     /**
-     * The take with every pause longer than 0.35 s cut to 0.2 s ([SilenceTrim], audit F09) as a WAV, when the
+     * The take with every pause longer than 0.35 s cut to 0.2 s ([SilenceTrim]) as a WAV, when the
      * target asks for it; the take as it was when it does not, no pause is that long, ffmpeg is missing or fails, or
      * the result is empty. Works in the target project's `.cache/`.
      */
@@ -1467,7 +1467,7 @@ class RecapModel(
     }
 
     /**
-     * Stores the audio in the target project's artifacts and appends the take to that project (audit F03 / F06):
+     * Stores the audio in the target project's artifacts and appends the take to that project:
      * read-modify-write of the target folder under its lock, so takes already there — older recordings, other
      * generations — stay; the new take becomes the block's chosen one; the same audio twice is one take. Dropped
      * (message, nothing referenced) when the block is no longer in that project's story. null = saved.
@@ -1526,7 +1526,7 @@ class RecapModel(
         }
     }
 
-    // --- fit check (card 5, spec §6) --------------------------------------------------------------------------
+    // --- fit check (card 5) --------------------------------------------------------------------------
 
     /** The movie's sound under the narration: [MOVIE_VOLUMES] (Off 0 · Low 0.2 · Full 1.0). */
     fun setMovieVolume(volume: Double) {
@@ -1534,7 +1534,7 @@ class RecapModel(
         update { it.copy(audio = it.audio.copy(movieVolume = volume.coerceIn(0.0, 1.0))) }
     }
 
-    /** Changes the sound settings (5B-4); used when the video is rendered. */
+    /** Changes the sound settings; used when the video is rendered. */
     fun setAudio(change: (io.github.alalkipgen.autoflow.core.recap.RecapAudio) -> io.github.alalkipgen.autoflow.core.recap.RecapAudio) {
         if (_state.value.busy) return
         update { it.copy(audio = change(it.audio)) }
@@ -1562,7 +1562,7 @@ class RecapModel(
         }
     }
 
-    /** Changes the picture settings (5B-2): blur boxes, the space around the movie, captions on a box. */
+    /** Changes the picture settings: blur boxes, the space around the movie, captions on a box. */
     fun setVisual(change: (io.github.alalkipgen.autoflow.core.recap.RecapVisual) -> io.github.alalkipgen.autoflow.core.recap.RecapVisual) {
         if (_state.value.busy) return
         update { it.copy(visual = change(it.visual)) }
@@ -1570,14 +1570,14 @@ class RecapModel(
 
     /**
      * Puts the blur box of [preset] at [rect] (0–1 of the movie picture) — the end of a drag / pinch on the live
-     * preview (5A-8); kept inside the picture, saved at once.
+     * preview; kept inside the picture, saved at once.
      */
     fun setMaskRect(preset: io.github.alalkipgen.autoflow.core.recap.MaskPreset, rect: List<Float>) {
         setVisual { io.github.alalkipgen.autoflow.core.recap.RecapVisuals.setRect(it, preset, rect) }
     }
 
     /**
-     * "Exact frame" (D-42): the still the export will show at [atMs] (default: the first caption's middle), made by
+     * "Exact frame": the still the export will show at [atMs] (default: the first caption's middle), made by
      * the export compiler — blur boxes, background, looks, watermark and burned-in captions exactly as rendered.
      */
     suspend fun exactFrame(atMs: Long? = null): io.github.alalkipgen.autoflow.ui.export.RecapFrames.Result {
@@ -1587,7 +1587,7 @@ class RecapModel(
         return withContext(Dispatchers.Default) { f.frame(t) }
     }
 
-    /** Changes the caption look (5B-8): size, colour, box. */
+    /** Changes the caption look: size, colour, box. */
     fun setCaptionStyle(change: (io.github.alalkipgen.autoflow.core.recap.CaptionStyle) -> io.github.alalkipgen.autoflow.core.recap.CaptionStyle) {
         if (_state.value.busy) return
         update { it.copy(captionStyle = change(it.captionStyle)) }
@@ -1604,17 +1604,17 @@ class RecapModel(
         update { it.copy(captions = it.captions.copy(burn = on)) }
     }
 
-    /** Sets the Smart Fit choice of story block [blockId] (5A-8, studio-v2 §8; by block id, audit F07). */
+    /** Sets the Smart Fit choice of story block [blockId] (by block id). */
     fun setFitChoice(blockId: String, choice: io.github.alalkipgen.autoflow.core.recap.FitChoice) {
         if (_state.value.busy) return
         if (currentStory()?.blocks?.any { it.id == blockId } != true) return
         update { it.copy(fit = it.fit + (blockId to choice.name)) }
     }
 
-    // --- Brand Kit (5B-3, D-51) -------------------------------------------------------------------------
+    // --- Brand Kit -------------------------------------------------------------------------
 
     /**
-     * Save the current Recap settings as a Library Brand Kit with [name] (5B-3).
+     * Save the current Recap settings as a Library Brand Kit with [name].
      * Copies any logo/watermark from the project's `library/` folder.
      */
     fun saveBrandKit(name: String) {
@@ -1622,17 +1622,17 @@ class RecapModel(
     }
 
     /**
-     * Apply a Library Brand Kit to this project: copies files and restores caption style (5B-3).
+     * Apply a Library Brand Kit to this project: copies files and restores caption style.
      */
     fun applyBrandKit(id: String) {
         library?.applyBrandKit(id) ?: sayNotice(UiNotice(UiText.LIBRARY_UNAVAILABLE))
         refresh()
     }
 
-    // --- BGM from Library (5B-4, D-51) ------------------------------------------------------------------
+    // --- BGM from Library ------------------------------------------------------------------
 
     /**
-     * Pick a music item from the Library and set it as the BGM for this project (5B-4).
+     * Pick a music item from the Library and set it as the BGM for this project.
      * Copies the file into the project's `source/` folder and stores it as an `au` artifact.
      */
     fun setBgmFromLibrary(musicId: String): Job? {
@@ -1653,7 +1653,7 @@ class RecapModel(
         }
     }
 
-    // --- Background image (5B-2, D-51) ------------------------------------------------------------------
+    // --- Background image ------------------------------------------------------------------
 
     /**
      * Pick an image file from the file picker and use it as the background image (FrameBackground.IMAGE).
@@ -1686,12 +1686,12 @@ class RecapModel(
         }
     }
 
-    // --- Clean tab (D-54) ---------------------------------------------------------------------------
+    // --- Clean tab ---------------------------------------------------------------------------
 
     /**
      * Polish a take: cuts its long pauses ([trimPauses], whatever the Sound switch says — this is the explicit
      * "clean" action) and adds the result as a new take of the same block, keeping the original take, its spoken
-     * hash and provenance (audit F03 / F06: bound to the project and block it was started for).
+     * hash and provenance (bound to the project and block it was started for).
      */
     fun cleanTake(index: Int): Job? {
         if (_state.value.busy || _state.value.recording != null) return null
@@ -1719,7 +1719,7 @@ class RecapModel(
         }
     }
 
-    // --- Watermark image (5B-3, D-54) ------------------------------------------------------------------
+    // --- Watermark image ------------------------------------------------------------------
 
     /**
      * Pick a PNG/JPG image, copy it to `library/watermark.<ext>` and set [RecapVisual.watermarkFile].
@@ -1757,7 +1757,7 @@ class RecapModel(
 
     fun removeWatermark() = setVisual { it.copy(watermarkFile = null) }
 
-    /** Set watermark anchor position (D-56). */
+    /** Set watermark anchor position. */
     fun setWatermarkAnchor(anchor: io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor) =
         setVisual { it.copy(watermarkAnchor = anchor) }
 
@@ -1765,46 +1765,46 @@ class RecapModel(
     fun outputRatio(recap: io.github.alalkipgen.autoflow.core.recap.RecapV2): io.github.alalkipgen.autoflow.core.model.Ratio =
         recap.visual.outputRatio ?: session.open?.project?.settings?.ratio ?: io.github.alalkipgen.autoflow.core.model.Ratio.R9_16
 
-    /** Set the output video ratio for Movie Recap (D-56). Null = follow project setting (default 9:16). */
+    /** Set the output video ratio for Movie Recap. Null = follow project setting (default 9:16). */
     fun setOutputRatio(ratio: io.github.alalkipgen.autoflow.core.model.Ratio?) =
         setVisual { it.copy(outputRatio = ratio) }
 
-    // --- Caption custom colour / size (D-56) ----------------------------------------------------------
+    // --- Caption custom colour / size ----------------------------------------------------------
 
-    /** Set the preset caption colour (D-57). Clears customColour. */
+    /** Set the preset caption colour. Clears customColour. */
     fun setCaptionColour(hex: String) = update { recap ->
         recap.copy(captionStyle = recap.captionStyle.copy(colour = hex, customColour = null))
     }
 
-    /** Set a free hex colour for captions (D-56). Pass null to clear and use the preset [colour]. */
+    /** Set a free hex colour for captions. Pass null to clear and use the preset [colour]. */
     fun setCaptionCustomColour(hex: String?) = update { recap ->
         val h = hex?.trim()?.let { if (it.startsWith("#")) it else "#$it" }
             ?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) }
         recap.copy(captionStyle = recap.captionStyle.copy(customColour = h))
     }
 
-    /** Set a custom size factor for captions (D-56), 0.5–3.0. Pass null to use the preset [size]. */
+    /** Set a custom size factor for captions, 0.5–3.0. Pass null to use the preset [size]. */
     fun setCaptionCustomSize(factor: Float?) = update { recap ->
         val f = factor?.coerceIn(0.5f, 3.0f)
         recap.copy(captionStyle = recap.captionStyle.copy(customSizeFactor = f))
     }
 
-    /** Set caption outline/stroke width (D-57). 0 = no custom stroke (auto). */
+    /** Set caption outline/stroke width. 0 = no custom stroke (auto). */
     fun setCaptionStrokeWidth(px: Int) = update { recap ->
         recap.copy(captionStyle = recap.captionStyle.copy(strokeWidth = px.coerceIn(0, 8)))
     }
 
-    /** Set caption outline/stroke colour (D-57). `#RRGGBB`. */
+    /** Set caption outline/stroke colour. `#RRGGBB`. */
     fun setCaptionStrokeColour(hex: String) {
         val h = hex.trim().let { if (it.startsWith("#")) it else "#$it" }
             .takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) } ?: return
         update { recap -> recap.copy(captionStyle = recap.captionStyle.copy(strokeColour = h)) }
     }
 
-    // --- Caption Preset (5B-8, D-51) ------------------------------------------------------------------
+    // --- Caption Preset ------------------------------------------------------------------
 
     /**
-     * Save the current caption style as a Library preset (5B-8).
+     * Save the current caption style as a Library preset.
      */
     fun saveCaptionPreset(name: String) {
         library?.saveCaptionPreset(name) ?: sayNotice(UiNotice(UiText.LIBRARY_UNAVAILABLE))
@@ -1813,7 +1813,7 @@ class RecapModel(
     private suspend fun durationOf(path: String, bytes: ByteArray): Long? =
         PcmWav.parse(bytes)?.durationMs ?: probe(path)?.takeIf { it.hasAudio && it.durationMs > 0 }?.durationMs
 
-    /** Scene index → file of its current take (chosen, else newest; audit F06: the take list is a history). */
+    /** Scene index → file of its current take (chosen, else newest; the take list is a history). */
     private fun takeFiles(dir: String?, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2?, story: RecapStory?): Map<Int, String> {
         if (dir == null || recap == null || story == null || recap.takes.isEmpty()) return emptyMap()
         val store = ArtifactStore(fs, dir)
@@ -1838,7 +1838,7 @@ class RecapModel(
     /**
      * Applies [change] to `project.recap` of the open project and saves; false (with the message shown) when saving
      * failed — e.g. [io.github.alalkipgen.autoflow.core.CoreError.Conflict] when another window saved this project
-     * since it was opened here (audit F04; nothing is overwritten).
+     * since it was opened here (nothing is overwritten).
      */
     internal fun update(change: (io.github.alalkipgen.autoflow.core.recap.RecapV2) -> io.github.alalkipgen.autoflow.core.recap.RecapV2): Boolean {
         val project = session.open?.project ?: return false
@@ -1879,7 +1879,7 @@ class RecapModel(
 
     companion object {
         /**
-         * Group 6 Q-3: the style Writing options starts on before a story exists — the Quick Recap wizard's choice stored in
+         * The style Writing options starts on before a story exists — the Quick Recap wizard's choice stored in
          * `recap.quick` ([QuickRecap.style]), else [RecapV2.style] (Plain). Read only; the file format is unchanged.
          */
         internal fun startStyle(recap: io.github.alalkipgen.autoflow.core.recap.RecapV2?): RecapStyle =
@@ -1891,10 +1891,10 @@ class RecapModel(
         const val SUBTITLES_FILE = "subtitles.srt"
         const val WRITING = "Gemini is writing the script…"
         const val RATE_LIMITED = "The free-tier limit is reached; try again later"
-        /** The provider of every TTS take and voice lock this app makes (Gemini TTS, spec §3). */
+        /** The provider of every TTS take and voice lock this app makes (Gemini TTS). */
         const val TTS_PROVIDER = "gemini"
         const val BLOCK_GONE = "This scene was removed or replaced while its voice was made; the take was not saved"
-        /** TTS requests per minute per model (spec §3 `tts.rpm`): the Speak All job's pacing and its ETA. */
+        /** TTS requests per minute per model (`tts.rpm`): the Speak All job's pacing and its ETA. */
         const val TTS_RPM = 3
         private const val PENDING_RUNNER_JOB = ""
         private val ACTIVE_JOB_STATES = setOf(AiJobState.QUEUED, AiJobState.RUNNING)
@@ -1907,19 +1907,19 @@ class RecapModel(
         const val TRANSCRIBING = "$TRANSCRIBING_PREFIX picked scenes…"
         /** Requests per minute for TRANSCRIBE jobs (text model with audio input). */
         const val TRANSCRIBE_RPM = 10
-        /** Movie sound chips (spec §6). */
+        /** Movie sound chips. */
         val MOVIE_VOLUMES = listOf("Off" to 0.0, "Low" to Recap.MOVIE_VOLUME_LOW, "Full" to 1.0)
 
-        /** Background music level chips (5B-4). */
+        /** Background music level chips. */
         val BGM_VOLUMES = listOf("Quiet" to 0.1, "Medium" to 0.18, "Loud" to 0.3)
         const val BGM_NAME_INPUT = "name"
         const val TRIM_TIMEOUT_MS = 60_000L
         /** A trimmed take shorter than this is treated as a failed trim (kept as it was). */
         const val MIN_TRIMMED_MS = 200L
 
-        /** Look chips (spec §6). */
+        /** Look chips. */
         val LOOKS = listOf(Look.MIRROR to "Mirror", Look.ZOOM to "Zoom 10 %", Look.FILL to "Fill frame", Look.WARM to "Warm")
-        /** Narration and music: the shared audio list (D-125; flac too). */
+        /** Narration and music: the shared audio list (flac too). */
         val AUDIO_EXTENSIONS: Set<String> = io.github.alalkipgen.autoflow.core.io.MediaTypes.AUDIO_EXTENSIONS
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp")
 

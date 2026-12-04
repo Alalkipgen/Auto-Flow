@@ -37,7 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 4 F 6–9 (🆕-2, 🆕-5): the Voice step's lines — filters with counts (To fix = too long, No voice = no take or an old
+ * The Voice step's lines — filters with counts (To fix = too long, No voice = no take or an old
  * one, Done = the rest; the empty state), the fit pill of each kind, Redo / Play, the too-long row's Edit line (Dub script
  * at that line, field focused) and Shorten (the same request, the card in view), and the sticky caption.
  */
@@ -174,7 +174,7 @@ class DubVoiceLinesTest {
         }
     }
 
-    /** 🆕-5: Edit line opens Dub script with that line in view and its spoken field focused. */
+    /** Edit line opens Dub script with that line in view and its spoken field focused. */
     @Test fun editLineOpensTheScriptAtTheLineWithItsFieldFocused() {
         for (font in listOf(1f, 2f)) runDesktopComposeUiTest(width = 360, height = 800) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

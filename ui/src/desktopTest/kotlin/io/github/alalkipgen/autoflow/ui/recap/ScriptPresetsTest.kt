@@ -64,7 +64,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-8c (D-155): the ✨ Write script presets — saved per recap, sent with the script prompt, fit every layout. */
+/** The ✨ Write script presets — saved per recap, sent with the script prompt, fit every layout. */
 @OptIn(ExperimentalTestApi::class)
 class ScriptPresetsTest {
     private class Fixture {
@@ -164,7 +164,7 @@ class ScriptPresetsTest {
                 assertEquals(ScriptPreset(category = ScriptCategory.ANIME, telling = ScriptTelling.CONDENSED), f.recap().preset)
                 val where = "${language.code} $width/$font"
                 assertEquals(emptyList(), textFitProblems(width, font), where)
-                // The strict rule (D-100) for the new texts: never clipped or cut inside a word.
+                // The strict rule for the new texts: never clipped or cut inside a word.
                 val mine = (listOf(UiText.SCRIPT_CONTENT, UiText.SCRIPT_TONE, UiText.SCRIPT_TELLING) +
                     ScriptCategory.entries.map { it.label() } + ScriptTone.entries.map { it.label() } + ScriptTelling.entries.map { it.label() })
                     .map { label(it) }

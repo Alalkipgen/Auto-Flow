@@ -26,7 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 /**
- * UI Burmese font (DESIGN.md §1) with the bundled Noto Sans Myanmar subset: Burmese text drawn with the Settings font
+ * UI Burmese font (DESIGN.md) with the bundled Noto Sans Myanmar subset: Burmese text drawn with the Settings font
  * differs from the system fallback (boxes on headless Linux, Myanmar Text on Windows). PNGs go to
  * `AUTOFLOW_SCREENSHOTS_DIR` when set.
  */

@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-8c (D-155): the presets are optional data — older projects load unchanged and only chosen parts are written. */
+/** The presets are optional data — older projects load unchanged and only chosen parts are written. */
 class ScriptPresetTest {
     @Test fun aRecapWithoutPresetsWritesNoPresetKeyAndOldFilesLoad() {
         val text = CoreJson.encodeToString(RecapV2.serializer(), RecapV2())

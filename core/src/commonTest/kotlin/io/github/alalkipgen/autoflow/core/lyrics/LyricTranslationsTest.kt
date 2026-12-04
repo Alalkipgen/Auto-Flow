@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.model.Shot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** P10-11 (D-123): translations by original line — only new or changed lines are missing; captions in 1 or 2 languages. */
+/** Translations by original line — only new or changed lines are missing; captions in 1 or 2 languages. */
 class LyricTranslationsTest {
     private val lyrics = "[Verse]\nRain on the window\nI wait for you\n\n[Chorus]\nRain on the window"
 

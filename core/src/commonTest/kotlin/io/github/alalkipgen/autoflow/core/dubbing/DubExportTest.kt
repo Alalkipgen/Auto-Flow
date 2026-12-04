@@ -9,7 +9,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import kotlin.test.*
 
-/** D-3a (specs/dubbing.md §2 Export pre-flight, §6): what blocks Export and the lines the mix gets. */
+/** Dub Export pre-flight: what blocks Export and the lines the mix gets. */
 class DubExportTest {
     private val lex = Lexicon.EMPTY
     private val lock = VoiceLock("gemini", "tts-a", "Kore", "my")
@@ -50,7 +50,7 @@ class DubExportTest {
     }
 
     @Test fun thePreviewPlacesEveryCurrentTakeBeforeApprovalOrTheLastTake() {
-        // F-6 (D-95): not approved and c1 not spoken yet — Export is blocked, the preview still plays c2 and c3 where the mix would.
+        // Not approved and c1 not spoken yet — Export is blocked, the preview still plays c2 and c3 where the mix would.
         val partial = tool(all - "c1", approved = false)
         assertNull(DubExport.lines(partial, doc, 10_000, 100, 1.0, lex))
         assertEquals(listOf(

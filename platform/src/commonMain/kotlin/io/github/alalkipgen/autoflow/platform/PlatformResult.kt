@@ -1,6 +1,6 @@
 package io.github.alalkipgen.autoflow.platform
 
-/** Result type at the :platform boundary. No exceptions cross module boundaries (AGENTS.md §3). */
+/** Result type at the :platform boundary. No exceptions cross module boundaries (AGENTS.md). */
 sealed interface PlatformResult<out T> {
     data class Ok<out T>(val value: T) : PlatformResult<T>
 

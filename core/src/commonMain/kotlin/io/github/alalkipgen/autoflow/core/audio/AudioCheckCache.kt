@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 
 /**
- * AudioCheck results of one project by artifact hash, under `<project>/.cache/audio-check/<hash>.json` (§6.4):
+ * AudioCheck results of one project by artifact hash, under `<project>/.cache/audio-check/<hash>.json`:
  * derived and recomputable, so a missing or unreadable file is simply measured again; artifacts are never touched.
  */
 class AudioCheckCache(private val fs: FileSystem, projectDir: String) {

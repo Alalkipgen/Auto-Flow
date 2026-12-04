@@ -5,7 +5,7 @@ import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Artifact kinds and their id prefixes (specs/project-format.md §1). */
+/** Artifact kinds and their id prefixes. */
 @Serializable
 @SerialName("ArtifactKind")
 enum class ArtifactKind(val code: String) {
@@ -19,9 +19,9 @@ enum class ArtifactKind(val code: String) {
     @SerialName("tx") TRANSCRIPT("tx"),
     @SerialName("rg") RENDER_GRAPH("rg"),
     @SerialName("rs") RECAP_SCRIPT("rs"),
-    /** Subtitle document version (D-79, Phase 7). */
+    /** Subtitle document version. */
     @SerialName("st") SUBTITLES("st"),
-    /** Watch Mode beat ledger (P13-3a, next-level §6.9, D-174). */
+    /** Watch Mode beat ledger. */
     @SerialName("bl") BEAT_LEDGER("bl"),
     ;
 
@@ -51,7 +51,7 @@ value class ArtifactId(val value: String) {
 }
 
 /**
- * Sidecar record of one immutable artifact file (ARCHITECTURE.md §4).
+ * Sidecar record of one immutable artifact file (ARCHITECTURE.md).
  * [inputs] maps an input name (e.g. `spec`, `globalStyle`, `promptIr`, `ref`) to the artifact id or hash it was
  * derived from; stale detection compares these with the current project pointers.
  */

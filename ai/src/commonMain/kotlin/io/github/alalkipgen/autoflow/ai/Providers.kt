@@ -15,7 +15,7 @@ interface TextProvider {
     suspend fun json(prompt: String, schema: JsonSchema, system: String? = null): AiResult<JsonElement>
 }
 
-/** Image generation. The default implementation is manual (D-14) and returns [AiResult.Deferred]. */
+/** Image generation. The default implementation is manual and returns [AiResult.Deferred]. */
 interface ImageProvider {
     suspend fun image(prompt: String, ratio: Ratio, refImages: List<ByteArray> = emptyList()): AiResult<ByteArray>
 }
@@ -25,7 +25,7 @@ interface TtsProvider {
     /**
      * Speak [text] in [voice] and [lang].
      * [lockedModel] — when non-null, restricts the call to exactly that model; never falls back to another
-     * candidate (voice lock, D-35 audit). Pass null when no lock is active.
+     * candidate (voice lock). Pass null when no lock is active.
      */
     suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String? = null, lockedModel: String? = null): AiResult<ByteArray>
     val capabilities: TtsCapabilities
@@ -33,13 +33,13 @@ interface TtsProvider {
 
 /**
  * Speech-to-text with segment timings (used to align lyrics to the song). [mime] is the type of [audio]. With known
- * [lines] (lyric alignment, D-31) the answer has exactly one segment per line, in the same order, `text` = the line.
+ * [lines] (lyric alignment) the answer has exactly one segment per line, in the same order, `text` = the line.
  */
 interface TranscribeProvider {
     suspend fun transcribe(audio: ByteArray, lang: String, mime: String = "audio/wav", lines: List<String> = emptyList()): AiResult<Transcript>
 
     /**
-     * Scene transcription (5B-1, D-44): [audio] is picked movie scenes joined one after another, [scenes] their times
+     * Scene transcription: [audio] is picked movie scenes joined one after another, [scenes] their times
      * in that audio, in order. Ok = for each scene, in the same order, its spoken lines in audio time inside the
      * scene (none when nobody speaks), in the language spoken — [lang] is only a hint. Providers without it fail.
      */
@@ -47,7 +47,7 @@ interface TranscribeProvider {
         AiResult.Failed("unsupported", "This provider cannot transcribe scenes")
 
     /**
-     * Read-back (P11-3, next-level §6.5): what is said in each clip, word for word, in [lang] (pinned, not detected).
+     * Read-back: what is said in each clip, word for word, in [lang] (pinned, not detected).
      * Each clip goes between `--- START OF CLIP n ---` and `--- END OF CLIP n ---`; Ok = the raw answer
      * `{"clips":[{"n":1,"text":"…"}]}`, checked by the caller (`ai/readback`). [note]: what a repair round asks again.
      */
@@ -55,7 +55,7 @@ interface TranscribeProvider {
         AiResult.Failed("unsupported", "This provider cannot read clips back")
 
     /**
-     * Speaker pass (P12-0 / P12-2, next-level §8): who speaks each line of [request] (each line's own sound, the known
+     * Speaker pass: who speaks each line of [request] (each line's own sound, the known
      * speakers and their voice samples). Ok = the raw answer `{"lines":[{"n","heard","gender","speaker"}],"speakers":[{"id","gender","age","voice"}]}`,
      * checked by the caller (`ai/speakers/SpeakerPass`).
      */

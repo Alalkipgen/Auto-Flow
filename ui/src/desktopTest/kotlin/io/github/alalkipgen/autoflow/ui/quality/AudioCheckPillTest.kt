@@ -42,7 +42,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P11-2b: AudioCheck pills on Recap takes, Dubbing lines and exports; the dialog in plain words; flag off = no pill. */
+/** AudioCheck pills on Recap takes, Dubbing lines and exports; the dialog in plain words; flag off = no pill. */
 @OptIn(ExperimentalTestApi::class)
 class AudioCheckPillTest {
     private val clean = AudioMetrics(2.0, leadSec = .1, tailSec = .2, longestPauseSec = .3, silenceSec = .6, lufs = -16.0, truePeakDb = -2.0)
@@ -179,7 +179,7 @@ class AudioCheckPillTest {
         } finally { scope.cancel(); root.deleteRecursively() }
     }
 
-    /** Layout matrix (next-level R2): the dialog with three findings, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
+    /** Layout matrix: the dialog with three findings, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
     @Test fun theDialogFitsEveryWidthFontAndLanguage() {
         for (width in listOf(360, 412, 840, 1024)) for (font in listOf(1f, 1.3f, 2f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 1400) {

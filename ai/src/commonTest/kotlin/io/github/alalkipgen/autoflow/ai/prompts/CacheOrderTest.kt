@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * C-4 (D-197): what every request of one run shares comes first and word for word the same — title, style, names,
+ * What every request of one run shares comes first and word for word the same — title, style, names,
  * story memory, summary — so Gemini's implicit cache can read that prefix; only then the request's own part.
  */
 class CacheOrderTest {

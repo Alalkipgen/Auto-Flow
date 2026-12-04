@@ -1,6 +1,6 @@
 # G-SEP — on-device vocal separation (Phase 15 F3d)
 
-Spec ([v1-final-plan](../specs/v1-final-plan.md) §7): "on-device ASR over the music stem hears ≤ 5 % of the words;
+Spec (the v1 plan ([PLAN.md](../PLAN.md)) §7): "on-device ASR over the music stem hears ≤ 5 % of the words;
 loudness ±1 LU; no clipping; 10 min ≤ 10 min on the phone". This page fixes how each part is measured **before** the
 run (R-5); the run's report is added below it unedited. One fix round is allowed after a fail (R-1); if it still fails,
 `SherpaSeparation`, the C API library and the model entry are deleted and Dubbing keeps "the original at 15 %".

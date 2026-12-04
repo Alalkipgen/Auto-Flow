@@ -31,8 +31,8 @@ object CaptionChunks {
     }
 
     /**
-     * One block's caption chunks in take time (0 = the take starts, audit F05): [text] cut into [chunks]; timed by
-     * [edges] — `recap.captions.chunkEdits` of the block, ms into the take (studio-v2 §2) — when they are valid:
+     * One block's caption chunks in take time (0 = the take starts): [text] cut into [chunks]; timed by
+     * [edges] — `recap.captions.chunkEdits` of the block, ms into the take — when they are valid:
      * strictly increasing inside `[0, takeMs]`, either one edge per chunk start plus the last end (`chunks + 1`
      * values: each chunk exactly there) or just `[start, end]` of the caption (the chunks share that window by
      * their text, as automatic timing does). Otherwise — none, or edges left from another text or a shorter take —

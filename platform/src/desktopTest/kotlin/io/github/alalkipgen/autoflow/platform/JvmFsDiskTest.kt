@@ -29,7 +29,7 @@ class JvmFsDiskTest {
     @AfterTest
     fun cleanUp() = tmp.deleteRecursively()
 
-    /** M-5 Check everything: free space of the disk that holds a folder, also one not made yet. */
+    /** Check everything: free space of the disk that holds a folder, also one not made yet. */
     @Test
     fun freeBytesIsTheDisksFreeSpaceForAFolderNotMadeYet() {
         val free = fs.freeBytes(tmp.resolve("not/made/yet").toString().toPortablePath())

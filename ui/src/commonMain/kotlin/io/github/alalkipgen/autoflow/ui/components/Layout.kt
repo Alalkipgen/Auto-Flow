@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * True in a phone-sized window (narrower than [COMPACT_WIDTH]): bottom navigation, single column, rows that wrap
- * (DESIGN.md §4). `App` provides it from the window width, so a narrow desktop window gets the phone layout too.
+ * (DESIGN.md). `App` provides it from the window width, so a narrow desktop window gets the phone layout too.
  */
 val LocalCompact = staticCompositionLocalOf { false }
 

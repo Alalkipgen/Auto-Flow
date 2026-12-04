@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * F5 U-6a (D-217): the voice-removal queue task with the real models (Spleeter, UVR-MDX-Net 9482, Silero VAD in
+ * The voice-removal queue task with the real models (Spleeter, UVR-MDX-Net 9482, Silero VAD in
  * `AUTOFLOW_ON_DEVICE_MODELS`; the `on-device` job fetches them) and ffmpeg, on an upstream speech clip over made-up
  * chords: both m4a files the length of the source, the voices in the voice file and not in the music. Prints the time
  * and the process's memory before and at its peak (Linux `VmRSS`, `VmHWM`). Skipped (and said so) without the models or ffmpeg.

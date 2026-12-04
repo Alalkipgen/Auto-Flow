@@ -49,7 +49,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.Tone
 import kotlin.math.roundToInt
 
-/** The Settings pages (P9-17a): the main page of grouped rows ([MAIN]) and one pushed page per row, with its title. */
+/** The Settings pages: the main page of grouped rows ([MAIN]) and one pushed page per row, with its title. */
 enum class SettingsPage(val title: UiText) {
     MAIN(UiText.SETTINGS_TITLE),
     LANGUAGE(UiText.LANGUAGE),
@@ -63,8 +63,8 @@ enum class SettingsPage(val title: UiText) {
 }
 
 /**
- * Settings (DESIGN.md §3, PLAN 1C, P9-17a): a main page of four groups whose rows open one page each — language, AI
- * keys, model config, export defaults, fonts, tools, backup ([backup], Android, D-27) and diagnostics
+ * Settings (DESIGN.md): a main page of four groups whose rows open one page each — language, AI
+ * keys, model config, export defaults, fonts, tools, backup ([backup], Android) and diagnostics
  * — and an About footer ([info]). The Panel bar's back button calls [onBack] on the main page (none when
  * null) and returns to the main page, at its scroll position, from a page; so does system Back through [backHandler].
  */
@@ -87,7 +87,7 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
     LaunchedEffect(backup) { backup?.refresh() }
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.MAIN.name) }
     val page = SettingsPage.valueOf(pageName)
-    // The Chatbox AI row opens the AI page with the Chatbox card at the top (README §2.2).
+    // The Chatbox AI row opens the AI page with the Chatbox card at the top.
     var toChatbox by rememberSaveable { mutableStateOf(false) }
     val mainScroll = rememberScrollState()
     val back = { toChatbox = false; pageName = SettingsPage.MAIN.name }
@@ -135,7 +135,7 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
     }
 }
 
-/** MAIN-PAGE.md §5: General · AI & keys · Export · Storage & checks, then the About footer. */
+/** Settings main page: General · AI & keys · Export · Storage & checks, then the About footer. */
 @Composable
 private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo?, backup: BackupModel?, onOpenLexicon: (() -> Unit)?,
     open: (SettingsPage) -> Unit, openChatbox: () -> Unit) {
@@ -222,7 +222,7 @@ private fun Group(label: String, rows: List<@Composable () -> Unit>) {
 }
 
 /**
- * The key chip of the main-page row and the key card (MAIN-PAGE.md §5): SET → Saved (success, check); MISSING → Not
+ * The key chip of the main-page row and the key card (Settings main page): SET → Saved (success, check); MISSING → Not
  * saved (neutral; [missing] — the old "…: not saved" line — is its description); UNREADABLE → Save again (error,
  * warning); UNSUPPORTED → none (null).
  */
@@ -254,7 +254,7 @@ internal fun todayCalls(state: SettingsUiState, retries: Boolean): String {
 
 internal fun String.fileName(): String = trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
 
-/** About footer (MAIN-PAGE.md §5): "Auto Flow <version>"; on Android a long press opens the Self-test (PLAN S6). */
+/** About footer: "Auto Flow <version>"; on Android a long press opens the Self-test. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AboutFooter(info: AppInfo) {

@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The §6.6 decision rule, the report and the `.lrc` reader on made-up numbers (normal CI; no requests). */
+/** The Voice Bench decision rule, the report and the `.lrc` reader on made-up numbers (normal CI; no requests). */
 class VoiceBenchReportTest {
     /** Five sentences per speed; [cer] by speed; [findingFrom] = the first speed whose first sentence gets FAST. */
     private fun voice(name: String, cer: (Double) -> Double, findingFrom: Double = 9.0) = VoiceBenchReport.SPEEDS.flatMap { s ->

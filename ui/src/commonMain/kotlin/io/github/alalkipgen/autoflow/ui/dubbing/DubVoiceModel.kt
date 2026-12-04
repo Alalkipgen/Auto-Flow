@@ -30,14 +30,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** One Voice row (specs/dubbing.md §4): the line, its slot, its current take (null = none or an old one) and the fit. */
+/** One Voice row: the line, its slot, its current take (null = none or an old one) and the fit. */
 data class DubVoiceRow(val n: Int, val id: String, val startMs: Long, val endMs: Long, val slotMs: Long, val spoken: String,
     val take: DubTake?, val old: Boolean, val fit: DubFit?, val source: String = "")
 
 data class DubVoiceUi(val dir: String? = null, val confirm: DubSpeakRequest? = null, val notice: UiNotice? = null, val ok: Boolean = false)
 
 /**
- * The Voice step (D-2b): voice lock and tone, the original sound (Lower / Mute), per-line takes with their fit, and
+ * The Voice step: voice lock and tone, the original sound (Lower / Mute), per-line takes with their fit, and
  * Speak — the confirm card first (lines without a current take, or the one line of ↻), then the [DubSpeakJob] on the
  * app's runner. Nothing is spoken without Start; while the job is open the voice, tone and original are read-only.
  */
@@ -50,22 +50,22 @@ class DubVoiceModel(
     private val lexicon: () -> Lexicon = { Lexicon.EMPTY },
     /** Burmese-capable TTS models (`config/models.json`), first = default. */
     val models: List<String> = emptyList(),
-    /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up in `config/models.json`). */
+    /** Edge voices to offer next to the Gemini ones; null = none (not set up in `config/models.json`). */
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
-    /** F5 U-6c (D-217): on-device voice removal — Remove the original voices is offered where it can run. */
+    /** On-device voice removal — Remove the original voices is offered where it can run. */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) {
     private val _state = MutableStateFlow(DubVoiceUi())
 
-    /** Remove the original voices (F5 U-6c): offered where this build lists the voice-removal models. */
+    /** Remove the original voices: offered where this build lists the voice-removal models. */
     val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
 
-    /** Whole minutes Speak of [n] lines with [lock] takes at the job's pace (Edge faster than Gemini, F-3). */
+    /** Whole minutes Speak of [n] lines with [lock] takes at the job's pace (Edge faster than Gemini). */
     fun minutes(n: Int, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Int =
         io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.minutes(n, speak?.rpm(lock)
             ?: io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(lock, io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm))
 
-    /** The confirm card's minutes: several voices go at the slowest one's pace (P12-6). */
+    /** The confirm card's minutes: several voices go at the slowest one's pace. */
     fun minutes(request: DubSpeakRequest): Int = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.minutes(request.lines.size,
         speak?.rpm(request) ?: request.voices.minOf { io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(it, io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm) })
     val state: StateFlow<DubVoiceUi> = _state.asStateFlow()
@@ -90,12 +90,12 @@ class DubVoiceModel(
     /** Tone chip; the chosen one again clears it. */
     fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && VoiceTakes.offered(t, it.lock) && t != it.tone }) }
 
-    /** Original sound under the dub (D-83): Lower keeps `dubbing.originalVolume`, Mute is 0, Remove (U-6c) the music & effects at 1. */
+    /** Original sound under the dub: Lower keeps `dubbing.originalVolume`, Mute is 0, Remove the music & effects at 1. */
     /** The original-sound volume that Lower sets (the Lower segment shows it while Mute is on, not 0 %). */
     val lowerVolume: Double get() = config.dubbing.originalVolume
 
     fun setOriginal(mode: String) = change {
-        // D-110: the Sound card's "Louder between lines" is kept across Mute and back.
+        // The Sound card's "Louder between lines" is kept across Mute and back.
         it.copy(original = when (mode) {
             DubOriginal.MUTE -> DubOriginal(DubOriginal.MUTE, 0.0, it.original.duck)
             DubOriginal.REMOVE -> DubOriginal(DubOriginal.REMOVE, 1.0, it.original.duck)
@@ -120,7 +120,7 @@ class DubVoiceModel(
     fun dismiss() { _state.value = DubVoiceUi(_state.value.dir) }
 
     /**
-     * F5 U-5 (D-223): Quick Dub — every line without a current take, started at once (the Quick card chose the voice and
+     * Quick Dub — every line without a current take, started at once (the Quick card chose the voice and
      * the Dub script's Approve was the one approval). The returned job ends when the Speak job ends; done =
      * [DubVoiceUi.ok]. Null with ok = every line already has its take.
      */
@@ -130,7 +130,7 @@ class DubVoiceModel(
         return start()
     }
 
-    /** F5 U-5: Speak can run here (a voice service is set up). */
+    /** Speak can run here (a voice service is set up). */
     val available: Boolean get() = speak?.available == true && runner != null
 
     fun start(): Job? {
@@ -156,7 +156,7 @@ class DubVoiceModel(
     }
 
     /** The file of take [take] of the open project, for ▶. */
-    /** A take's loudness for the desktop waveform card (Group 4 H): null when its file is not plain 16-bit PCM. */
+    /** A take's loudness for the desktop waveform card: null when its file is not plain 16-bit PCM. */
     fun takePeaks(take: ArtifactId): List<Float>? = session.artifacts()?.readBytes(take)?.getOrNull()?.let { wavePeaks(it) }
 
     /** The open project's folder (AudioCheck's cache lives under it). */

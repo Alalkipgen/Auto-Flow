@@ -2,7 +2,7 @@ package io.github.alalkipgen.autoflow.ui.components
 
 import androidx.compose.runtime.Composable
 
-/** Plays the song for tap-to-sync (PLAN Q-11). Read [positionMs] often (it is not Compose state). */
+/** Plays the song for tap-to-sync. Read [positionMs] often (it is not Compose state). */
 interface SongPlayer {
     val positionMs: Long
 
@@ -13,10 +13,10 @@ interface SongPlayer {
     fun pause()
     fun seekTo(ms: Long)
 
-    /** Playback rate with the pitch kept (F-5: a SmartFit SPEED take in the live preview); ignored where unsupported. */
+    /** Playback rate with the pitch kept (a SmartFit SPEED take in the live preview); ignored where unsupported. */
     fun setSpeed(speed: Float) {}
 
-    /** 0–1 (F-5: the music bed at its mix volume). */
+    /** 0–1 (the music bed at its mix volume). */
     fun setVolume(volume: Float) {}
 }
 

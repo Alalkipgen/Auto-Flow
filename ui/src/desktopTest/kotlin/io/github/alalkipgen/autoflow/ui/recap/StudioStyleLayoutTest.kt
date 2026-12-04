@@ -226,7 +226,7 @@ class StudioStyleWorkflowTest {
                 onNodeWithText("VLC path does not contain", substring = true).performScrollTo().assertIsDisplayed()
                 onNodeWithTag("timeline-video").assertDoesNotExist()
                 styleCapture("05-style-vlc-unavailable-412-en-1.0-true", 412, 1f)
-                // Group 2 A §1: on a phone the Exact frame is the top card's frame button.
+                // On a phone the Exact frame is the top card's frame button.
                 onNodeWithTag("timeline-exact").assert(hasContentDescription(UiText.EXACT_FRAME.en)).performScrollTo().assertIsDisplayed()
                     .performMouseInput { click() }
                 // The frame button is itself described "Exact frame": wait for the still (not clickable) in the top card.

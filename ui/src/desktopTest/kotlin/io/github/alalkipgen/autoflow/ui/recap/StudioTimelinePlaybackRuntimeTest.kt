@@ -79,7 +79,7 @@ class StudioTimelinePlaybackRuntimeTest {
                     reach(tag).performMouseInput { click() }; mainClock.advanceTimeBy(500)
                 }
                 fun playing() = onNodeWithTag("timeline-play").fetchSemanticsNode().config.let { c ->
-                    // Phone top card (Group 2 A §1): an icon button named by its content description; desktop: a text button.
+                    // Phone top card: an icon button named by its content description; desktop: a text button.
                     c.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } + c.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
                 }.any { it == UiText.PAUSE.en }
                 fun pause() {
@@ -133,7 +133,7 @@ class StudioTimelinePlaybackRuntimeTest {
                 onNodeWithTag("timeline-video").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "SECOND"))
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File("build/reports/playback/uiv3-container-4500.png"))
                 click("timeline-play"); await { position() > 4_700 }; pause()
-                // Group 2 A §1: no phone preview page to close any more; folding the top card keeps the same decoder playing unseen.
+                // No phone preview page to close any more; folding the top card keeps the same decoder playing unseen.
                 click("recap-top-preview-collapse"); onNodeWithTag("timeline-scrubber").assertDoesNotExist()
                 click("timeline-play"); await { position() > 4_850 }
                 val otherDir = File(root, "other.autoflow").path

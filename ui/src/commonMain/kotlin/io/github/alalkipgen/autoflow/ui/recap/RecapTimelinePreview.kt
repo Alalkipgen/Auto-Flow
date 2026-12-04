@@ -23,7 +23,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
  * Real native-v2 timeline playback, decoded once underneath the output-frame Compose compositor. The movie picture is
- * muted; the voice takes and the music play beside it on the same clock (F-5, [RecapPreviewSound]).
+ * muted; the voice takes and the music play beside it on the same clock ([RecapPreviewSound]).
  */
 @Composable
 internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, studio: Boolean = false, editLayers: Boolean = false,
@@ -45,7 +45,7 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
     // A layer-only Save does not change the timeline. Keep the paused output time for its Exact-frame check,
     // but still reset on another project/movie/timeline; Source continues guarding every read by revision.
     val playbackKey: Any = if (editLayers) source.projectDir to open?.project?.id else source.key
-    // The phone top card (A §1): collapsed or open is remembered per project, across timeline changes.
+    // The phone top card: collapsed or open is remembered per project, across timeline changes.
     val collapsed = rememberSaveable(source.projectDir) { mutableStateOf(false) }
     // An Exact frame (made or in flight) belongs to this project revision, never the next one (as ExactFrameCard).
     val exactKey = listOf(open?.dir, open?.project?.id, open?.project?.updatedAt)
@@ -85,7 +85,7 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
             // Save/Discard during preparation must not expose an old priming frame either.
             // The same handshake may finish with no draft; project/movie/timeline changes dispose it.
         }
-        // F-6: open on the paused first frame (same warm/pause/seek handshake as a layer edit) so the preview is
+        // Open on the paused first frame (same warm/pause/seek handshake as a layer edit) so the preview is
         // there without pressing Play.
         LaunchedEffect(Unit) {
             if (autoShow && !enabled && !editLayers) {
@@ -113,7 +113,7 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                     frameSize = IntSize(movie.width, movie.height), onFrame = {
                         frame = it
                         val waiting = editFramePrime
-                        // D-134: only while a paused seek waits for its picture is the bitmap compared with the old one.
+                        // Only while a paused seek waits for its picture is the bitmap compared with the old one.
                         val print = if (waiting?.stage == LayerEditFramePrime.Stage.SEEKING && waiting.stale != null) LayerEditFramePrime.print(it) else null
                         val prime = waiting?.delivered(command, print)
                         editFramePrime = prime
@@ -135,7 +135,7 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                         prime.isPaused(snapshot) -> {
                             // Seek only AFTER the native PAUSED event, not concurrently with first Play.
                             clock.seek(clock.positionMs)
-                            // D-134: the paused picture, so the same picture shown again is not taken as the seek's.
+                            // The paused picture, so the same picture shown again is not taken as the seek's.
                             val stale = frame?.takeIf { abs(snapshot.positionMs - clock.request.sourceMs) > 40 }?.let { LayerEditFramePrime.print(it) }
                             frame = null
                             prime.seeking(clock.request, stale)
@@ -176,7 +176,7 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                     refresh++
                 }, player = player)
         } else AfCard(tr(UiText.TIMELINE_CARD), headerAction = if (source.timeline.voice.isNotEmpty() || source.music != null) { {
-            // UI clean-up 3 (D-130): what Play plays and what only the render adds, behind the card's ⓘ.
+            // UI clean-up 3: what Play plays and what only the render adds, behind the card's ⓘ.
             GlassInfoButton(tr(UiText.TIMELINE_CARD), Modifier.testTag("timeline-sound-hint")) { InfoParagraph(tr(UiText.PREVIEW_SOUND_HINT)) }
         } } else null) {
             AfText(tr(if (studio) UiText.V3_TIMELINE_SCOPE else UiText.TIMELINE_HINT), muted = true, size = 12.sp)

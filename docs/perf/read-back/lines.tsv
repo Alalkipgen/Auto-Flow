@@ -1,4 +1,4 @@
-# C-2 G-RB seeded set (D-196): n, voice, the line's text, what the voice is given instead (empty = the text).
+# Read-back seeded set: n, voice, the line's text, what the voice is given instead (empty = the text).
 # 54 dubbing / subtitle lines Gemini wrote in the prompt evals (docs/perf/prompt-eval, 12 with numbers), 6 with Latin names;
 # Kore = Gemini TTS, Thiha / Nilar = Edge. Seeds (6): a number changed (18, 21, 41) or left out (58), a sentence left out (6), a name changed (1).
 1	Thiha	David၊ ခဏလောက် စောင့်ပါဦး။	Daniel၊ ခဏလောက် စောင့်ပါဦး။

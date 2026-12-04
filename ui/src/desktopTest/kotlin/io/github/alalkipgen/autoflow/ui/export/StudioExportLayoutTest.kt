@@ -37,7 +37,7 @@ import java.util.Base64
 import javax.imageio.ImageIO
 import kotlin.test.*
 
-/** [quality] (P11-12) = the pre-flight quality checks of the model, built on the harness file system; null = none. */
+/** [quality] = the pre-flight quality checks of the model, built on the harness file system; null = none. */
 internal class ExportHarness(quality: ((JvmFs) -> PreflightQuality)? = null) : AutoCloseable {
     val root = Files.createTempDirectory("uiv3-export").toFile()
     val fixture = QaRecapFixture.create(root)
@@ -119,9 +119,9 @@ class StudioExportLayoutTest(val width: Int, val font: Float, val language: UiLa
                     }
                 } }
                 assertProjectPanesAndStickyActions(width, "export-render", "export-preview")
-                // F-5 (D-94): the live preview (picture + voice + music) is on the Export step before any render, on a phone too.
+                // The live preview (picture + voice + music) is on the Export step before any render, on a phone too.
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("timeline-play").fetchSemanticsNodes().isNotEmpty() }
-                // Group 2 A §1: on a phone the top card's caption names picture + voice + music instead of the hint.
+                // On a phone the top card's caption names picture + voice + music instead of the hint.
                 if (width >= 840) onNodeWithTag("timeline-sound-hint").assertExists()
                 else onNode(hasText(My.breakSyllables(UiText.V3_PREVIEW_SCOPE.text(language))) and hasAnyAncestor(hasTestTag("recap-top-preview"))).assertExists()
                 fun click(tag: String) = onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performMouseInput { click() }

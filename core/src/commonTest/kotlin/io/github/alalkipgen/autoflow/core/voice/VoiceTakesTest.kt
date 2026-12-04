@@ -34,7 +34,7 @@ class VoiceTakesTest {
         assertEquals("Auto Flow rocks.", VoiceTakes.spoken(" AF rocks. ", lexicon))
     }
 
-    /** F5 U-6f (D-193, D-194): Elder is offered with the Edge voices only and is in the take key like any tone. */
+    /** Elder is offered with the Edge voices only and is in the take key like any tone. */
     @Test fun elderIsOfferedWithTheEdgeVoicesOnly() {
         val edge = VoiceLock("edge", "", "my-MM-ThihaNeural", "my")
         assertTrue(VoiceTakes.ELDER in VoiceTakes.TONES)

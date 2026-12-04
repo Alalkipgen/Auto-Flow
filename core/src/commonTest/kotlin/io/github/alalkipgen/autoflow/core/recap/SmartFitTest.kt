@@ -32,7 +32,7 @@ class SmartFitTest {
     @Test
     fun smartFitConfig_defaults() {
         val cfg = SmartFitConfig()
-        // The Voice Bench limits (P11-4b, D-149): no voice speed-up, the picture down to 0.8×.
+        // The Voice Bench limits: no voice speed-up, the picture down to 0.8×.
         assertEquals(1.0f, cfg.maxVoiceSpeed)
         assertEquals(0.8f, cfg.maxVideoSlow)
         assertEquals(350, cfg.silenceGapMs)

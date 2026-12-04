@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 
-/** P12-0 (next-level §8, §6.7): lines go as their own clips, speakers and samples carry over, repairs ask only the bad lines. */
+/** Lines go as their own clips, speakers and samples carry over, repairs ask only the bad lines. */
 class SpeakerPassTest {
     private fun line(id: String, start: Long, end: Long) = SpeakerPass.Line(id, start, end)
 
@@ -51,7 +51,7 @@ class SpeakerPassTest {
         val text = (parts.last() as WirePart.Text).text
         assertTrue(text.startsWith(SpeakerPrompt.INSTRUCTIONS), text)
         assertTrue("S1: FEMALE, ELDER, named Daw Mya, voice: soft, slow (voice sample above)\nS2: UNKNOWN, UNKNOWN\n" in text, text)
-        assertTrue("named Ko Ko" !in text, "an unconfirmed name is not sent (R7)")
+        assertTrue("named Ko Ko" !in text, "an unconfirmed name is not sent")
         assertTrue("Lines: 1, 2." in text && "probably zh" in text, text)
         assertTrue("Known speakers:\nnone yet" in SpeakerPrompt.text(SpeakerRequest(emptyList(), emptyList())))
     }
@@ -69,7 +69,7 @@ class SpeakerPassTest {
         assertEquals(listOf("S1", "S2"), r.speakers.map { it.id }, "S3 answered no line")
         assertEquals(KnownSpeaker("S1", CastGender.MALE, CastAge.ADULT, "deep"), r.speakers[0], "an unknown gender is filled in; the known voice stays")
         assertEquals(KnownSpeaker("S2", CastGender.FEMALE, CastAge.CHILD, "high"), r.speakers[1])
-        assertTrue(r.speakers.none { it.confirmed }, "everything stays a suggestion (R7)")
+        assertTrue(r.speakers.none { it.confirmed }, "everything stays a suggestion")
         assertEquals(listOf("S1" to 5, "S2" to 2), r.samples.map { it.speakerId to it.audio.single().toInt() }, "S1 keeps its sample; S2's is its line b")
         assertEquals(1, r.requests)
     }

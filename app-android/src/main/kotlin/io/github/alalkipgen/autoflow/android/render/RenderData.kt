@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.media.render.FfmpegProgress
 import io.github.alalkipgen.autoflow.media.render.RenderState
 
 /**
- * [RenderState] ↔ WorkManager [Data] (≤ 10 KB) for [RenderWorker] (D-26). Every render ends as a *succeeded* work
+ * [RenderState] ↔ WorkManager [Data] (≤ 10 KB) for [RenderWorker]. Every render ends as a *succeeded* work
  * whose [KEY_OUTCOME] says what happened: a failed or cancelled WorkManager work would fail or cancel every render
  * queued behind it in the chain.
  */
@@ -24,7 +24,7 @@ object RenderData {
     const val KEY_TAIL = "tail"
     const val KEY_FOREGROUND = "foreground"
 
-    /** 5B-4: how the loudness target was met — the target, the five pass-1 numbers (two-pass) or the fallback note. */
+    /** How the loudness target was met — the target, the five pass-1 numbers (two-pass) or the fallback note. */
     const val KEY_LOUDNESS_TARGET = "loudnessTarget"
     const val KEY_LOUDNESS_MEASURED = "loudnessMeasured"
     const val KEY_LOUDNESS_NOTE = "loudnessNote"
@@ -91,7 +91,7 @@ object RenderData {
     private fun tail(d: Data) = d.getStringArray(KEY_TAIL)?.toList().orEmpty()
 
     /**
-     * Null when no loudness target was asked, or the result is from an app before 5B-4 (no keys: nothing is made up).
+     * Null when no loudness target was asked, or the result is from an app before loudness targets (no keys: nothing is made up).
      * Pass-1 numbers that are missing a value or not finite read as "not two-pass" with a note saying so.
      */
     private fun loudness(d: Data): RenderState.Loudness? {

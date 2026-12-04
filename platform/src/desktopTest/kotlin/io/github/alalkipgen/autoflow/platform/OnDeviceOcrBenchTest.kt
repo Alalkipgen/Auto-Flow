@@ -23,12 +23,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * G-OCR, the on-device half (Phase 15 F4c, criteria in `docs/perf/ocr-on-device.md`, fixed before the run). No key, no
+ * The on-device OCR gate, the on-device half (criteria in `docs/perf/ocr-on-device.md`, fixed before the run). No key, no
  * request. Skipped unless AUTOFLOW_ON_DEVICE_MODELS, AUTOFLOW_WATCH_FILM, AUTOFLOW_WATCH_SRT (en), AUTOFLOW_OCR_ZH_SRT
  * and AUTOFLOW_OCR_ZH_FONT are set (the live workflow's `ocr-bench` suite sets them). Per language: the film's first
  * AUTOFLOW_OCR_SECONDS (570) with the `.srt` burned in as `OcrSubtitlesLiveTest` does (Clean, Medium, every cue whole,
- * x264 CRF 20) → the app's C-1 scan (`OcrDedupe`) → `PaddleOcr` reads the first strip of each run at the film's width
- * (every strip after the blind fallback) → each strip takes its run's reading → [SubtitleLines] (F4d) keeps the subtitle
+ * x264 CRF 20) → the app's changed-strips scan (`OcrDedupe`) → `PaddleOcr` reads the first strip of each run at the film's width
+ * (every strip after the blind fallback) → each strip takes its run's reading → [SubtitleLines] keeps the subtitle
  * lines. Output `platform/build/ocr-bench/<lang>/` (`burned.mp4`, `lines.csv`, `reads.csv`, `run.json`); `:ai`
  * `OcrGateLiveTest` scores and judges.
  */
@@ -59,7 +59,7 @@ class OnDeviceOcrBenchTest {
 
         /**
          * One language into [dir]: [srt] burned over the film's first [durationMs] in [font] ([extraAss] = more `Dialogue`
-         * lines burned with it — F4d's made-up film text) → C-1 scan → [ocr] on the picked strips → [SubtitleLines] over
+         * lines burned with it — the fix round's made-up film text) → changed-strips scan → [ocr] on the picked strips → [SubtitleLines] over
          * the film's strips. Writes `burned.mp4`, `lines.csv` (every strip's lines before the filter, with their boxes),
          * `reads.csv` (after it) and `run.json`, which it returns.
          */

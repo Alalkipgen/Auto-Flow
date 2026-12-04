@@ -5,8 +5,8 @@ import com.sun.jna.platform.win32.WinCrypt
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 
 /**
- * The desktop [SecureStorage] (D-19): `~/.autoflow/secrets.bin` sealed with Windows DPAPI for the current user.
- * Every other OS gets `Unsupported` for all calls; there is no environment-variable fallback (AGENTS.md §1), so
+ * The desktop [SecureStorage]: `~/.autoflow/secrets.bin` sealed with Windows DPAPI for the current user.
+ * Every other OS gets `Unsupported` for all calls; there is no environment-variable fallback (AGENTS.md), so
  * Real AI mode needs Windows.
  */
 fun desktopSecureStorage(

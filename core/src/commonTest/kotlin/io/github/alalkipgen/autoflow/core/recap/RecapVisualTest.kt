@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** 5B-2 Picture: blur boxes on the movie, their edits, captions on the lowest box, movie → output mapping. */
+/** Picture: blur boxes on the movie, their edits, captions on the lowest box, movie → output mapping. */
 class RecapVisualTest {
     @Test
     fun presetsToggleOnAndOffInAFixedOrderAndShareTheStrength() {

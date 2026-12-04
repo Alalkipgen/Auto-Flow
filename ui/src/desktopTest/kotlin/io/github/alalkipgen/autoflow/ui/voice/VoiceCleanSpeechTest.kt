@@ -55,7 +55,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 /**
- * N-11b (D-187), F5 U-6e (no flag): Speech (RNNoise) under Reduce noise — offered only with the model and an
+ * Speech denoise (no flag): Speech (RNNoise) under Reduce noise — offered only with the model and an
  * ffmpeg that has `arnndn` (asked once); chosen, Before / After and Save use the model's chain and their own file
  * name; without the model a saved Speech choice cleans with today's filter. The model is copied once and checked. The switch fits at
  * 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.

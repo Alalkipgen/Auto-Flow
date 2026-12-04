@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.ai.Availability
 import io.github.alalkipgen.autoflow.core.model.Ratio
 
 enum class ImageMode {
-    /** Copy the ImageDialect prompt, generate in AI Studio/Flow, import the file (D-14). */
+    /** Copy the ImageDialect prompt, generate in AI Studio/Flow, import the file. */
     MANUAL,
 
     /** `GeminiImageProvider`; only when configured and the quota probe did not report `limit: 0`. */

@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.recap.MaskStrength
 import kotlin.math.round
 
 /**
- * The blur boxes of a dub (D-107, specs/dubbing.md §2 Style): over the original video's own subtitles (the bottom or
+ * The blur boxes of a dub (docs/specs/dubbing.md, Style): over the original video's own subtitles (the bottom or
  * top strip), its logo (a corner) or anything else (custom boxes, as many as needed); each blurred or filled with a
  * colour. Rects are `[x, y, w, h]` in 0–1 of the video picture — the dub keeps the video's frame, so the same numbers
  * place the box in the preview and in the export.

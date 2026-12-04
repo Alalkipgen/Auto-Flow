@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** One Dub script row (specs/dubbing.md §2): number, times, slot, subtitle text and the spoken line. */
+/** One Dub script row: number, times, slot, subtitle text and the spoken line. */
 data class DubScriptRow(val n: Int, val id: String, val startMs: Long, val endMs: Long, val slotMs: Long,
     val textMy: String, val spoken: String, val own: Boolean, val speaker: String? = null,
     val speakerConfidence: io.github.alalkipgen.autoflow.core.subtitles.SpeakerConfidence? = null)
@@ -30,7 +30,7 @@ data class DubScriptUi(val dir: String? = null, val base: io.github.alalkipgen.a
 data class DubGates(val video: DubBlock?, val script: DubBlock?, val voice: DubBlock?, val notTranslated: Int, val approved: Boolean)
 
 /**
- * The Dub script step (D-1b). Every change is a new immutable `st` version (D-79) through [SubtitleVersions], whose
+ * The Dub script step. Every change is a new immutable `st` version through [SubtitleVersions], whose
  * same `project.json` write clears the approval when the spoken lines changed; Approve stores `DubRules.approve`.
  */
 class DubScriptModel(private val session: ProjectSession, fs: FileSystem, private val config: ToolsConfig = ToolsConfig(),
@@ -72,7 +72,7 @@ class DubScriptModel(private val session: ProjectSession, fs: FileSystem, privat
     }
 
     /**
-     * A new `st` version saved elsewhere (P12-3: a speaker edit) shown at once, so the Dub script neither blinks nor loses
+     * A new `st` version saved elsewhere (a speaker edit) shown at once, so the Dub script neither blinks nor loses
      * its place (scroll, filters, an open dialog) while [open] would read it again.
      */
     fun adopt(dir: String, base: io.github.alalkipgen.autoflow.core.model.ArtifactId, doc: SubtitleDoc) {
@@ -84,7 +84,7 @@ class DubScriptModel(private val session: ProjectSession, fs: FileSystem, privat
     /** Sets line [id]'s spoken line (blank or equal to the subtitle text = follow it); unchanged text saves nothing. */
     fun setSpoken(id: String, text: String): Boolean = setSpoken(mapOf(id to text), UiNotice(UiText.DUB_LINE_SAVED))
 
-    /** Several spoken lines at once (Shorten's chosen lines, D-2c): one new `st` version, then [notice]. */
+    /** Several spoken lines at once (Shorten's chosen lines): one new `st` version, then [notice]. */
     fun setSpoken(changes: Map<String, String>, notice: UiNotice): Boolean {
         val (open, doc) = current() ?: return false
         val next = changes.entries.fold(doc) { d, (id, text) -> DubRules.setSpoken(d, id, text) }

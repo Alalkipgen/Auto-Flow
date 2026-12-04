@@ -4,8 +4,8 @@ import java.io.File
 import kotlin.test.Test
 
 /**
- * F4d's tuning run (never Tears of Steel): Sintel (AUTOFLOW_OCR_DEV_FILM, the 720p `.mkv`) with its own lines shown over
- * its first 750 s and made-up film text in the band (`tools/ocr-dev/`, from `ocr-dev-set.py`), read as the G-OCR bench
+ * The OCR fix round's tuning run (never Tears of Steel): Sintel (AUTOFLOW_OCR_DEV_FILM, the 720p `.mkv`) with its own lines shown over
+ * its first 750 s and made-up film text in the band (`tools/ocr-dev/`, from `ocr-dev-set.py`), read as the OCR gate bench
  * reads (`OnDeviceOcrBenchTest.run`). Skipped unless AUTOFLOW_OCR_DEV_FILM, AUTOFLOW_ON_DEVICE_MODELS and
  * AUTOFLOW_OCR_ZH_FONT are set. Output `platform/build/ocr-dev/<lang>/`; `:ai` `SubtitleLinesTuneTest` scores it.
  */

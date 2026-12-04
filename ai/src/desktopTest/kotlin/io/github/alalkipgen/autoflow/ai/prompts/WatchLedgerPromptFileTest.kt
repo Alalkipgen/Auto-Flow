@@ -5,7 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** P13-0 golden test: `docs/prompts/watch-ledger.md` holds the beat ledger rules word for word (versioned prompts, R8). */
+/** Beat ledger golden test: `docs/prompts/watch-ledger.md` holds the beat ledger rules word for word (versioned prompts). */
 class WatchLedgerPromptFileTest {
     @Test fun theDocIsTheCodesText() {
         val block = File("../docs/prompts/watch-ledger.md").readText().substringAfter("```text\n").substringBefore("\n```")

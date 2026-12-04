@@ -1,9 +1,9 @@
 package io.github.alalkipgen.autoflow.media.render
 
 /**
- * Long → Shorts (F5 U-4, D-221): one clip of a long video made into a 9:16 Short as one direct ffmpeg command — the
+ * Long → Shorts: one clip of a long video made into a 9:16 Short as one direct ffmpeg command — the
  * same on Android, Windows and Linux. The picture fits inside [WIDTH]×[HEIGHT] (never cropped) on a blurred, filled
- * copy of itself (blurred at a quarter size, then scaled up — cheap on the phone, D-50), and the clip's captions are
+ * copy of itself (blurred at a quarter size, then scaled up — cheap on the phone), and the clip's captions are
  * burned below the picture from an `.ass` of clip times (the clip starts at 0). Input seeking (`-ss` before `-i`) is
  * frame-exact because the picture is made again (H.264), and the sound is AAC. Output = [MediaTaskJob.PART] →
  * [output] in the project's `shorts/` folder.

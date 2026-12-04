@@ -66,7 +66,7 @@ class TranscriptTest {
         assertEquals(2, tx.schemaVersion)
     }
 
-    // --- 5B-1 scene transcription --------------------------------------------------------------------------------
+    // --- Scene transcription --------------------------------------------------------------------------------
 
     @Test
     fun covers_usesTheUnionOfTranscribedRanges() {

@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** P11-2b: what the pill shows is worked out from the cached measurement, the speech text, the fit and the median take. */
+/** What the pill shows is worked out from the cached measurement, the speech text, the fit and the median take. */
 class AudioChecksTest {
     private val clean = AudioMetrics(2.0, leadSec = .1, tailSec = .2, longestPauseSec = .3, silenceSec = .6, lufs = -16.0, truePeakDb = -2.0)
     private val fs = InMemoryFileSystem()

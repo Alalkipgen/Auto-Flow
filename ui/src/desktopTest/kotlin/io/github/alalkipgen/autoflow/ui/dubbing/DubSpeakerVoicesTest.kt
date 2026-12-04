@@ -42,9 +42,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * P12-3b: a voice per speaker on the Voice step's Speakers card — Project voice until one is picked, the Gemini voices and
- * Edge Thiha / Nilar; Voices by gender fills the empty ones (the project voice's provider; none: Edge, else Gemini). F5
- * U-6g: each speaker's gender is the user's Male / Female chip (a tap on the chosen one clears it; the hint shows while one
+ * A voice per speaker on the Voice step's Speakers card — Project voice until one is picked, the Gemini voices and
+ * Edge Thiha / Nilar; Voices by gender fills the empty ones (the project voice's provider; none: Edge, else Gemini).
+ * Each speaker's gender is the user's Male / Female chip (a tap on the chosen one clears it; the hint shows while one
  * is not chosen). Every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -128,7 +128,7 @@ class DubSpeakerVoicesTest {
                     onNodeWithTag("dub-speaker-gender-hint").assertDoesNotExist()
                     onNodeWithTag("dub-speaker-voice-S1-gender-male").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
                     onNodeWithTag("dub-speaker-voice-S2-gender-female").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
-                    // The user's gender: a tap on the chosen one clears it (the hint shows, Voices by gender skips S2), a tap sets it.
+                    // The user's gender: a tap on the chosen one clears it (the hint shows, Voices by gender skips speaker S2), a tap sets it.
                     tap("dub-speaker-voice-S2-gender-female")
                     assertEquals(CastGender.UNKNOWN, h.gender("S2"), where)
                     onNodeWithTag("dub-speaker-gender-hint").assertExists()

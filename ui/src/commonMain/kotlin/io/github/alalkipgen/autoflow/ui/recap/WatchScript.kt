@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * P13-4 (D-176): the story outline of a Watch Mode script (`.cache/watch-outline.json`, safe to delete), kept by
+ * The story outline of a Watch Mode script (`.cache/watch-outline.json`, safe to delete), kept by
  * [key] = ledger, target, title and owner summary — a resumed or repeated ✨ Write script never asks for it again; any
  * change (a new ledger after an edit, another target or summary) asks once more.
  */
@@ -53,7 +53,7 @@ internal object WatchOutlines {
     }
 }
 
-/** P13-4 (D-176): Watch Mode's units ↔ the script prompt's scenes and the Story's blocks. */
+/** Watch Mode's units ↔ the script prompt's scenes and the Story's blocks. */
 internal object WatchScript {
     /** One prompt scene per unit: its time, the beats' words, what they show and the outline's notes for its anchors. */
     fun scenes(units: List<StoryUnit>, outline: StoryOutline): List<SceneBrief> {
@@ -69,7 +69,7 @@ internal object WatchScript {
     }
 
     /**
-     * P13-5 (D-177): every block that names beats gets the one film range [ClipMatcher] chose for its speech; a block the
+     * Every block that names beats gets the one film range [ClipMatcher] chose for its speech; a block the
      * matcher finds no room for (or without beats) keeps its clips. [cuts] = the scene detection's cuts.
      */
     fun match(blocks: List<RecapBlock>, beats: List<io.github.alalkipgen.autoflow.core.watch.Beat>, cuts: List<Long>, durationMs: Long,
@@ -95,7 +95,7 @@ internal object WatchScript {
     fun cuts(scenes: List<io.github.alalkipgen.autoflow.core.recap.RecapScene>): List<Long> =
         scenes.flatMap { listOf(it.startMs, it.endMs) }.distinct().sorted()
 
-    /** The measured pace: syllables ÷ take length over the takes of [story]'s blocks (D-177); the default without any. */
+    /** The measured pace: syllables ÷ take length over the takes of [story]'s blocks; the default without any. */
     fun pace(story: io.github.alalkipgen.autoflow.core.recap.RecapStory?, takes: List<io.github.alalkipgen.autoflow.core.recap.BlockTake>): Double {
         val byId = story?.blocks.orEmpty().associateBy { it.id }
         return io.github.alalkipgen.autoflow.core.watch.ClipMatcher.pace(takes.mapNotNull { t ->
@@ -103,7 +103,7 @@ internal object WatchScript {
         })
     }
 
-    /** One block per unit: the beats' ranges as clips (the matcher, P13-5, then picks one range) and the beats it tells. */
+    /** One block per unit: the beats' ranges as clips (the matcher, then picks one range) and the beats it tells. */
     fun blocks(units: List<StoryUnit>, texts: List<String>): List<RecapBlock> = units.zip(texts).mapIndexed { i, (u, text) ->
         RecapBlock(migratedBlockId(i, u.startMs, u.endMs), u.ranges.map { RecapClip(it.first, it.second) }, textMy = text, beatIds = u.ids)
     }

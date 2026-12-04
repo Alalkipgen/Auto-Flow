@@ -38,7 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P9-5a gallery (DESIGN.md §9.4): top bar, icon buttons, project top bar and step bars — EN + MY, font 1.0 / 2.0, phone + desktop. */
+/** Gallery (DESIGN.md): top bar, icon buttons, project top bar and step bars — EN + MY, font 1.0 / 2.0, phone + desktop. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class BarsGalleryTest(val width: Int, val font: Float, val language: UiLanguage) {
@@ -75,7 +75,7 @@ class BarsGalleryTest(val width: Int, val font: Float, val language: UiLanguage)
 
     @Test fun barsFitAndKeep48dpTargets() = check(glass = false)
 
-    /** P9-G4-1: the glass bar (Dubbing) keeps the same contract — fit, 48 dp tabs, roles, tags, progress semantics. */
+    /** The glass bar (Dubbing) keeps the same contract — fit, 48 dp tabs, roles, tags, progress semantics. */
     @Test fun glassBarsKeepTheSameContract() = check(glass = true)
 
     private fun check(glass: Boolean) = runDesktopComposeUiTest(width = width, height = if (font > 1f) 1500 else 900) {
@@ -99,7 +99,7 @@ class BarsGalleryTest(val width: Int, val font: Float, val language: UiLanguage)
         // Desktop at font 1.0 has room for numbered steps: the steps still to do show their number.
         if (width >= 600 && font == 1f) onNode(hasText("4") and hasAnyAncestor(hasTestTag("project-progress")), useUnmergedTree = true).assertExists()
         onNodeWithTag("project-back").assertContentDescriptionEquals(UiText.BACK.text(language))
-        // P9-13a: a step bar that also navigates — each step a ≥ 48 dp tab named by its step (labels shown or not), the
+        // A step bar that also navigates — each step a ≥ 48 dp tab named by its step (labels shown or not), the
         // current one selected, its bar still tagged; a tap picks the step.
         DubStep.entries.forEachIndexed { i, s ->
             onNodeWithTag("tab-${s.name}").assertHeightIsAtLeast(48.dp).assert(hasContentDescription(s.text.text(language)))
@@ -108,7 +108,7 @@ class BarsGalleryTest(val width: Int, val font: Float, val language: UiLanguage)
             onNode(hasTestTag("progress-segment-$i") and hasAnyAncestor(hasTestTag("tab-${s.name}")), useUnmergedTree = true).assertExists()
         }
         onNodeWithTag("tab-EXPORT").performMouseInput { click() }
-        assertEquals(DubStep.EXPORT.ordinal, picked) // D-105: the sixth step, after Style
+        assertEquals(DubStep.EXPORT.ordinal, picked) // The sixth step, after Style
         val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "gallery").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "bars-$width-$font-${language.name.lowercase()}${if (glass) "-glass" else ""}.png"))
         System.getenv("AUTOFLOW_PR_SHOTS_DIR")?.let { if (language == UiLanguage.BURMESE && !glass)

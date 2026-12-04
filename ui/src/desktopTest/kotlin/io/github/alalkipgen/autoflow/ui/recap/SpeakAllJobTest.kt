@@ -45,7 +45,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Audit F11 end to end: the Voice card's Speak All (RecapModel) → a TTS_ALL job in the app's runner → the
+ * The job queue end to end: the Voice card's Speak All (RecapModel) → a TTS_ALL job in the app's runner → the
  * project-bound processor ([RecapJobProcessor]) → takes in the job's own project. The job is persisted with the
  * project folder and block ids, goes on in its project when another one is opened, and after an app restart resumes
  * without voicing a block twice — also when its checkpoint was lost and blocks were inserted meanwhile.
@@ -151,7 +151,7 @@ class SpeakAllJobTest {
         val follow = assertNotNull(app.model.speakAll(confirmed = true))
         runCurrent()
 
-        open("/b", app.model) // while A1's answer is on its way
+        open("/b", app.model) // while block A1's answer is on its way
         gate!!.second.complete(Unit)
         follow.join()
         advanceUntilIdle()
@@ -171,11 +171,11 @@ class SpeakAllJobTest {
         first.model.speakAll()
         first.model.speakAll(confirmed = true)
         runCurrent()
-        first.scope.cancel() // the app is closed while A2 is being spoken
+        first.scope.cancel() // the app is closed while block A2 is being spoken
         runCurrent()
         val id = jobs.loadAll().single().id
         assertEquals(AiJobState.RUNNING, jobs.load(id)!!.state)
-        // The worst case: A1's take is saved but its checkpoint is lost; and the user inserts a block A0 in front.
+        // The worst case: A1's take is saved but its checkpoint is lost; and the user inserts a block A0 in front (blocks A0, A1).
         jobs.update(id) { it.copy(items = listOf("A1", "A2", "A3")) }
         val r = disk("/a")
         store.save("/a", (store.open("/a") as CoreResult.Ok).value.copy(recap = r.copy(story = putStory("/a", listOf(block("A0"), block("A1"), block("A2"), block("A3"))))))

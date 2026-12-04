@@ -5,9 +5,9 @@ import io.github.alalkipgen.autoflow.core.model.CoreJson
 import kotlinx.serialization.Serializable
 
 /**
- * What a finished render left beside its mp4 as `<name>.result.json` (5B-4): the video length, how long the render
+ * What a finished render left beside its mp4 as `<name>.result.json`: the video length, how long the render
  * took and how its loudness target was met ([RenderState.Loudness]: two-pass numbers, or the one-pass fallback and
- * why). The Export screen shows it again after the app restarts or after WorkManager has forgotten the render (D-26:
+ * why). The Export screen shows it again after the app restarts or after WorkManager has forgotten the render (render queue:
  * finished work is pruned after a day). [bytes] is the mp4 size when the record was written: another size means the
  * mp4 is no longer this render's (e.g. the app stopped between the rename and this file), so the record is ignored
  * rather than shown for the wrong video.

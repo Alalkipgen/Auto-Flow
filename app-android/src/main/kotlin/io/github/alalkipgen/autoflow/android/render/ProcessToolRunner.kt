@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.platform.ProcessRunner
 import io.github.alalkipgen.autoflow.platform.ProcessRunner.Exec
 import java.io.File
 
-/** The `:media` [ToolRunner] port over the platform [ProcessRunner] (the bundled ffmpeg and ffprobe, D-23). */
+/** The `:media` [ToolRunner] port over the platform [ProcessRunner] (the bundled ffmpeg and ffprobe). */
 class ProcessToolRunner : ToolRunner {
     override suspend fun run(command: List<String>, workDir: String, timeoutMs: Long, keepOutput: Boolean, onLine: (String) -> Unit): ToolExec =
         when (val r = ProcessRunner.run(command, File(workDir), timeoutMs, keepOutput, onLine)) {

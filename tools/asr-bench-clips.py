@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""G-ASR reference clips (Phase 15 F3c, docs/perf/on-device-asr.md): the first N distinct sentences of a FLEURS split
+"""Reference clips for the on-device transcription gate (docs/perf/on-device-asr.md): the first N distinct sentences of a FLEURS split
 (google/fleurs, CC BY 4.0) for en / zh / ja / ko, streamed from the Hugging Face tarballs (only the first members are
 read) and written as 16-bit mono 16 kHz WAV under <dir>/<lang>/, with <dir>/refs.json:
 [{"lang", "id", "file", "text", "onsetMs"}] — text = FLEURS's raw transcription; onsetMs = where the speech starts:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Matching source beside desktop QA binaries (D-69); no native VLC downloads.
+# Matching source beside desktop QA binaries; no native VLC downloads.
 set -euo pipefail
 out="${1:?output directory required}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"
 sha="$(git rev-parse HEAD)"

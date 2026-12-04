@@ -80,7 +80,7 @@ const val IMPORT_SONG_BUTTON = "သီချင်းဖိုင် ထည့�
 const val REPLACE_SONG_BUTTON = "သီချင်းဖိုင် ပြောင်းမယ်"
 const val NO_PROJECT_TEXT = "Dashboard မှာ project တစ်ခု အရင်ဖွင့်ပါ။ (Open a project on the Dashboard first.)"
 
-/** The Music Video card tiles (Group 3 B): Fill icon + colour, which also tints the card. */
+/** The Music Video card tiles: Fill icon + colour, which also tints the card. */
 internal object MvTiles {
     val Lyrics = CardTile(AfIcons.Fill.TextAlignLeft, AutoFlowColors.Cyan)
     val Song = CardTile(AfIcons.Fill.MusicNote, AutoFlowColors.Purple)
@@ -93,8 +93,8 @@ internal object MvTiles {
 internal fun Modifier.dimmed(locked: Boolean): Modifier = if (locked) alpha(.55f) else this
 
 /**
- * Input (DESIGN.md §3, Group 3 B): glass cards for the lyrics, song, video settings and characters, then "Storyboard
- * ထုတ်မယ်" behind a confirm dialog (it uses AI requests, DESIGN.md §5). No page title — the project bar names the page.
+ * Input (DESIGN.md): glass cards for the lyrics, song, video settings and characters, then "Storyboard
+ * ထုတ်မယ်" behind a confirm dialog (it uses AI requests, DESIGN.md). No page title — the project bar names the page.
  * Text fields save when the screen closes; [onGenerated] runs only if it is still open.
  */
 @Composable
@@ -140,7 +140,7 @@ private fun NoProjectBox() {
     }
 }
 
-/** A 12.5 sp Muted label (Group 2 `inputF`) above — or, for the lyrics, below — a glass field that shows no placeholder. */
+/** A 12.5 sp Muted label above — or, for the lyrics, below — a glass field that shows no placeholder. */
 @Composable
 private fun LabelledField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, lines: Int = 1,
     mono: Boolean = false, enabled: Boolean = true, error: Boolean = false, labelBelow: Boolean = false) {
@@ -206,7 +206,7 @@ private fun SongFileRow(file: String?, detail: String?) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SoftTile(AfIcons.Fill.MusicNote, AutoFlowColors.Purple, size = 36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // One line; a long name (font 2.0) ends in "…" and stays readable in full as the content description (D-100).
+            // One line; a long name (font 2.0) ends in "…" and stays readable in full as the content description.
             if (file != null) AfText(file, Modifier.semantics { contentDescription = file }, size = 14.sp, mono = true, maxLines = 1, ellipsis = true)
             detail?.let { AfText(it, color = AutoFlowColors.Muted, type = AfType.Caption) }
         }
@@ -229,14 +229,14 @@ internal fun VideoCard(state: InputUiState, model: InputModel, locked: Boolean) 
         OptionGroup(tr(UiText.STORYBOARD_MODE)) {
             ChipRow(StoryboardMode.entries, { storyboardModeLabel(it, language) }, { it == s.storyboardMode }, model::setMode, locked)
         }
-        // P10-7 (D-118): optional; the storyboard prompts carry them.
+        // Optional; the storyboard prompts carry them.
         LabelledField(tr(UiText.MV_IDEA), s.mvIdea, model::setMvIdea, Modifier.fillMaxWidth().testTag("input-mv-idea"), lines = 2, enabled = !locked)
         LabelledField(tr(UiText.MV_AVOID), s.avoid, model::setAvoid, Modifier.fillMaxWidth().testTag("input-avoid"), enabled = !locked)
-        // P10-1 / P10-2 (D-113, D-114): preselected by the lyrics' language until chosen; the lyrics themselves are never changed.
+        // Preselected by the lyrics' language until chosen; the lyrics themselves are never changed.
         val scene = LyricsLanguage.sceneLang(s.sceneLang, state.hasStoryboard, state.lyrics)
         val names = mapOf(SceneLang.BURMESE to tr(UiText.SCENE_LANG_BURMESE), SceneLang.ENGLISH to tr(UiText.SCENE_LANG_ENGLISH),
             SceneLang.BOTH to tr(UiText.SCENE_LANG_BOTH))
-        // UI clean-up 4 (D-131): "the lyrics never change" lives behind the group's ⓘ.
+        // UI clean-up 4: "the lyrics never change" lives behind the group's ⓘ.
         OptionGroup(tr(UiText.SCENE_LANGUAGE), info = { InfoParagraph(tr(UiText.SCENE_LANG_HINT)) }, infoTag = "input-scene-lang-info") {
             Box(Modifier.testTag("input-scene-lang")) {
                 ChipRow(SceneLang.entries, { names.getValue(it) },
@@ -246,7 +246,7 @@ internal fun VideoCard(state: InputUiState, model: InputModel, locked: Boolean) 
     }
 }
 
-/** A Muted group label (Group 1 `GroupLabel`) over its chips. */
+/** A Muted group label over its chips. */
 @Composable
 private fun OptionGroup(label: String, info: (@Composable ColumnScope.() -> Unit)? = null, infoTag: String? = null,
     content: @Composable ColumnScope.() -> Unit) {
@@ -260,11 +260,11 @@ private fun OptionGroup(label: String, info: (@Composable ColumnScope.() -> Unit
     }
 }
 
-/** Character Bible (PLAN Phase 2): each character once; the compiler puts its description into every shot. */
+/** Character Bible: each character once; the compiler puts its description into every shot. */
 @Composable
 internal fun CharactersCard(state: InputUiState, model: InputModel, locked: Boolean) {
     var removing by remember { mutableStateOf<Character?>(null) }
-    // UI clean-up 4 (D-131): how characters work lives behind the card's ⓘ; the after-storyboard note stays (it is state).
+    // UI clean-up 4: how characters work lives behind the card's ⓘ; the after-storyboard note stays (it is state).
     val title = tr(UiText.CHARACTERS)
     TileCard(title, MvTiles.Characters, Modifier.dimmed(locked), action = {
         GlassInfoButton(title, Modifier.testTag("characters-info")) { InfoParagraph(tr(UiText.CHARACTERS_HELP)) }
@@ -345,8 +345,8 @@ private fun <T> ChipRow(items: List<T>, label: (T) -> String, selected: (T) -> B
 }
 
 /**
- * Generate (Group 3 B 5): blockers as amber rows, the last job's error as a red callout, the full-width (phones) primary
- * button, and the confirm dialog (title, what it does and costs, Back / Generate). No sticky bar (🆕-13 not approved).
+ * Generate: blockers as amber rows, the last job's error as a red callout, the full-width (phones) primary
+ * button, and the confirm dialog (title, what it does and costs, Back / Generate). No sticky bar (not approved).
  */
 @Composable
 internal fun GenerateCard(state: InputUiState, job: JobState, jobs: StoryboardJobs,
@@ -368,7 +368,7 @@ internal fun GenerateCard(state: InputUiState, job: JobState, jobs: StoryboardJo
             GlassButton(tr(UiText.GENERATE_STORYBOARD), { jobs.clearLast(); confirming = true },
                 if (LocalCompact.current) Modifier.fillMaxWidth() else Modifier, ButtonKind.Primary,
                 enabled = state.blockers.isEmpty() && running == null, icon = AfIcons.Regular.Spark)
-            // P10-4 (D-115): no AI, so the lyrics are optional; a new version (old kept) asks first.
+            // No AI, so the lyrics are optional; a new version (old kept) asks first.
             GlassButton(My.breakSyllables(tr(UiText.WRITE_MYSELF)), { jobs.clearLast(); if (state.hasStoryboard) writing = true else onWrite() },
                 (if (LocalCompact.current) Modifier.fillMaxWidth() else Modifier).testTag("input-write-myself"),
                 enabled = state.blockers.all { it == io.github.alalkipgen.autoflow.core.workflow.Blocker.EMPTY_LYRICS } && running == null,
@@ -399,7 +399,7 @@ internal fun GenerateCard(state: InputUiState, job: JobState, jobs: StoryboardJo
     }
 }
 
-/** What generating will do and cost (DESIGN.md §5): shot count from ShotSplitter, AI requests, what becomes stale. */
+/** What generating will do and cost (DESIGN.md): shot count from ShotSplitter, AI requests, what becomes stale. */
 internal fun confirmText(state: InputUiState, language: UiLanguage = UiLanguage.ENGLISH): String {
     val s = state.settings
     val shots = (ShotSplitter.split(s.durationMs, s.clipMs) as? CoreResult.Ok)?.value?.size ?: 0

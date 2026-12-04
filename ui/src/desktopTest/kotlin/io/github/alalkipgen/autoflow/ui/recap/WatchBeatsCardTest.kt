@@ -74,10 +74,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * P13-3b: the Story step's Beats card — Watch the video asks first in a glass dialog (parts, upload, cost range, the
+ * The Story step's Beats card — Watch the video asks first in a glass dialog (parts, upload, cost range, the
  * copy deleted after the run), the running job with its progress and Resume, the beats with their problem in amber, the
  * edit dialog, and Approve only on a valid ledger; every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 ×
- * EN / MY; with no model provided the Story step shows no card. F5 U-3 (D-220): no flag — Watch is a visible opt-in with
+ * EN / MY; with no model provided the Story step shows no card. No flag — Watch is a visible opt-in with
  * 0.5 fps first on its cost card and 1 fps beside it, suggested when the device hears little speech.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -115,7 +115,7 @@ class WatchBeatsCardTest {
             check(session.update(dir, session.open!!.project.id) { it.copy(recap = it.recap!!.copy(watch = RecapWatch(id, l.movieKey))) } is CoreResult.Ok)
         }
 
-        /** Job `wl-1` stopped at its budget before its next window (P13-6). */
+        /** Job `wl-1` stopped at its budget before its next window. */
         fun budgetStop(stop: BudgetStop) {
             val folder = VideoTranscriber.jobDir(dir, "wl-1")
             fs.createDirectories(folder)
@@ -168,7 +168,7 @@ class WatchBeatsCardTest {
                     // No ledger yet: the intro and Watch the video, which asks first.
                     assertEquals(My.breakSyllables(UiText.WATCH_INTRO.text(language)), text("watch-intro"), where)
                     onNodeWithTag("watch-start").assertIsEnabled()
-                    // F5 U-3 (D-220): the device heard little speech (10 %), so a line suggests Watch; nothing was asked or sent.
+                    // The device heard little speech (10 %), so a line suggests Watch; nothing was asked or sent.
                     assertEquals(My.breakSyllables(UiText.WATCH_SUGGEST.text(language, "p" to 10)), text("watch-suggest"), where)
                     onNodeWithTag("watch-dialog").assertDoesNotExist()
                     assertTrue(h.runner.jobs.value.isEmpty())
@@ -176,7 +176,7 @@ class WatchBeatsCardTest {
                     onNodeWithTag("watch-start").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-dialog").assertExists()
                     assertTrue(text("watch-cost").isNotBlank() && "…" !in text("watch-cost"), where)
-                    // F5 U-3 (D-202): 0.5 fps first and picked, with its measured range and ≈ $; 1 fps beside it.
+                    // 0.5 fps first and picked, with its measured range and ≈ $; 1 fps beside it.
                     onNodeWithTag("watch-fps-slow").assertIsSelected()
                     onNodeWithTag("watch-fps-fast").assertIsNotSelected()
                     val slowText = text("watch-fps-slow").replace("\u200B", "")
@@ -190,7 +190,7 @@ class WatchBeatsCardTest {
                     onNodeWithTag("watch-fps-slow").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-upload").assertExists()
                     onNodeWithTag("watch-info").assertExists()
-                    // P13-6: the time and Google's upload notice (Appendix A); under the confirm line no budget line.
+                    // The time and Google's upload notice; under the confirm line no budget line.
                     assertEquals(UiText.WATCH_TIME.text(language, "m" to 1), text("watch-time"), where)
                     assertEquals(My.breakSyllables(UiText.UPLOAD_NOTE.text(language)), text("watch-upload-note"), where)
                     onNodeWithTag("watch-budget").assertDoesNotExist()
@@ -217,7 +217,7 @@ class WatchBeatsCardTest {
                     onNodeWithTag("watch-resume").assertIsEnabled()
                     onNodeWithTag("watch-cancel").assertIsEnabled()
                     fits()
-                    // P13-6: stopped at its budget — where and why in amber, and Continue this run instead of Resume.
+                    // Stopped at its budget — where and why in amber, and Continue this run instead of Resume.
                     h.budgetStop(BudgetStop(40_000, 21_000, 50_000))
                     h.job(AiJobState.PAUSED, listOf("w3"), "budget"); waitForIdle()
                     onNodeWithTag("watch-budget-stop").assertExists()
@@ -277,7 +277,7 @@ class WatchBeatsCardTest {
         } finally { scope.cancel() }
     }
 
-    /** F5 U-3 (D-220): no flag — every Recap shows the card with Watch the video, and nothing runs until Start; enough speech, no suggestion. */
+    /** No flag — every Recap shows the card with Watch the video, and nothing runs until Start; enough speech, no suggestion. */
     @Test fun watchIsAVisibleOptInThatRunsNothingByItself() = runDesktopComposeUiTest(width = 412, height = 1600) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -334,7 +334,7 @@ class WatchBeatsCardTest {
     }
 
     /**
-     * P13-7: a Quick Recap started with Watch the video (Watch Mode, no beats yet) says the gate in amber and offers Watch
+     * A Quick Recap started with Watch the video (Watch Mode, no beats yet) says the gate in amber and offers Watch
      * the video and Don't use Watch Mode; left, the card stays as the opt-in; every text fits.
      */
     @Test fun aQuickRecapInWatchModeWithNoBeatsSaysTheGateAndCanLeave() {

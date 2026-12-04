@@ -37,10 +37,10 @@ import org.koin.dsl.module
 /**
  * App bindings shared by desktop and Android. The app module must bind the platform: [AppDirs],
  * `core.io.FileSystem`, `SecureStorage`, `Clipboard`, `UrlOpener`, `FilePicker`, `ToolLocator` and `BundledConfig`; then load
- * `aiModule` too, which takes [AiHost] and `ModelConfig` from here. Optional: `ProjectBackup` (Settings → Backup, D-27)
+ * `aiModule` too, which takes [AiHost] and `ModelConfig` from here. Optional: `ProjectBackup` (Settings → Backup)
  * and `AppInfo` (Settings → About).
  */
-/** The prompt set (the only one since C-6, D-201) with lint's syllable rate. */
+/** The prompt set (the only one) with lint's syllable rate. */
 private fun org.koin.core.scope.Scope.promptsV2(): io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 =
     io.github.alalkipgen.autoflow.ai.prompts.PromptsV2(
         io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")).maxSyllablesPerSecond)
@@ -50,12 +50,12 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
     single { UsageCounter(get(), get<AppDirs>().usage) }
     single { io.github.alalkipgen.autoflow.ai.recap.ScriptPace(get(), get<AppDirs>().scriptPace) }
-    // M-1 (D-194): the repo's models.json, checked at most once a day by App(); fetched only where the app module binds WebGet.
+    // The repo's models.json, checked at most once a day by App; fetched only where the app module binds WebGet.
     single {
         io.github.alalkipgen.autoflow.ui.settings.RemoteModels(get(), get<AppDirs>().root, get(), getOrNull<io.github.alalkipgen.autoflow.ai.config.WebGet>(),
             getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     }
-    // M-2 (D-194): the latest GitHub release, at most once a day; Home shows a newer one. Nothing installs itself.
+    // The latest GitHub release, at most once a day; Home shows a newer one. Nothing installs itself.
     single {
         io.github.alalkipgen.autoflow.ui.settings.UpdateCheck(get(), get<AppDirs>().root, get(), getOrNull<io.github.alalkipgen.autoflow.ai.config.WebGet>(),
             getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
@@ -84,7 +84,7 @@ val uiModule = module {
                         (job.gemini?.dir ?: current.state.value?.dir)?.let(index::canonical) == key
                     } == true)
             }, packages = getOrNull(), library = get(),
-            // F5 U-6c (D-217): Remove the original voices is a new dub's default where on-device voice removal is offered.
+            // Remove the original voices is a new dub's default where on-device voice removal is offered.
             newDubOriginal = {
                 if (getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals>()?.models.isNullOrEmpty()) io.github.alalkipgen.autoflow.core.model.DubOriginal()
                 else io.github.alalkipgen.autoflow.core.model.DubOriginal(io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, 1.0)
@@ -96,26 +96,26 @@ val uiModule = module {
     single { StoryboardService(get(), get()) }
     single { StoryboardJobs(get(), MainScope()) }
     single { MediaTools(get(), get(), getOrNull()) }
-    // P11-5b (D-146): the Lexicon speech uses — the library's entries + numbers as words while the open project has it on.
+    // The Lexicon speech uses — the library's entries + numbers as words while the open project has it on.
     single { io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon(get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon, get(),
         io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers)) }
-    // P11-6b: Burmese lint pills; word lists from config/lint.json.
+    // Burmese lint pills; word lists from config/lint.json.
     single { io.github.alalkipgen.autoflow.ui.quality.LintChecks(io.github.alalkipgen.autoflow.core.text.BurmeseLint(
         io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")),
         io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers),
-        // P12-4: L11 pronoun pairs (dub lines with speakers) from config/pronouns.json.
+        // L11 pronoun pairs (dub lines with speakers) from config/pronouns.json.
         io.github.alalkipgen.autoflow.core.config.PronounConfig.parse(getOrNull<BundledConfig>()?.configJson("pronouns.json"))),
         get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon,
-        // P11-6c: ✨ Fix flagged lines (one ID-locked request, suggestions applied per line).
+        // ✨ Fix flagged lines (one ID-locked request, suggestions applied per line).
         io.github.alalkipgen.autoflow.ui.quality.LintFixes(getOrNull<io.github.alalkipgen.autoflow.ai.lint.LintFixer>(), MainScope(),
             getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates())) }
-    // P11-7: ✨ Suggest pronunciations: the starter list first, then one approved request.
+    // ✨ Suggest pronunciations: the starter list first, then one approved request.
     single { io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions(get(), getOrNull<io.github.alalkipgen.autoflow.ai.lexicon.LexiconSuggester>(),
         io.github.alalkipgen.autoflow.core.config.LexiconStarter.parse(getOrNull<BundledConfig>()?.configJson("lexicon-starter.json")), MainScope(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
-    // P11-13: the timing strip's sound levels.
+    // The timing strip's sound levels.
     single { io.github.alalkipgen.autoflow.ui.quality.TimingStrips(get(), getOrNull<MediaTools>(), joinPath(get<AppDirs>().root, "cache/timing-strip")) }
-    // P11-2b: AudioCheck pills; thresholds from config/audio-check.json.
+    // AudioCheck pills; thresholds from config/audio-check.json.
     single { io.github.alalkipgen.autoflow.ui.quality.AudioChecks(get(), getOrNull<MediaTools>(),
         io.github.alalkipgen.autoflow.core.config.AudioCheckConfig.parse(getOrNull<BundledConfig>()?.configJson("audio-check.json"))) }
     single {
@@ -125,11 +125,11 @@ val uiModule = module {
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
             dubMaxMs = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().dubbing.maxSourceMs)
     }
-    // P11-3b: ✨ Read back (every run asks first) with the transcription provider and the cost rates.
+    // ✨ Read back (every run asks first) with the transcription provider and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.quality.ReadBacks(get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
         get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().readBack,
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
-    // config/tools.json (D-84): Phase 7 tunables; the defaults when the app does not ship the file.
+    // config/tools.json: tool project tunables; the defaults when the app does not ship the file.
     single { io.github.alalkipgen.autoflow.core.config.ToolsConfig.parse(get<BundledConfig>().toolsJson()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleEditorModel(get(), get(), MainScope(), config = get()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubScriptModel(get(), get(), config = get()) }
@@ -137,12 +137,12 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get(),
         speech = getOrNull()) }
-    // N-9b: Read burned-in subtitles — ffmpeg cuts the sheets, the OCR provider reads them; F5 U-1: or the device (Chinese).
+    // Read burned-in subtitles — ffmpeg cuts the sheets, the OCR provider reads them; or the device (Chinese).
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr(get(), get(), getOrNull(), getOrNull<io.github.alalkipgen.autoflow.ai.ocr.OcrProvider>(),
         onDevice = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() },
         pronouns = get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns) }
-    // F5 U-6f (D-193, D-194): the Elder tone (Edge voices), made with ffmpeg after TTS in Voice & Audio and Dubbing.
+    // The Elder tone (Edge voices), made with ffmpeg after TTS in Voice & Audio and Dubbing.
     single { io.github.alalkipgen.autoflow.ui.voice.ElderStyle(get(), io.github.alalkipgen.autoflow.ui.voice.VoiceCleanModel.ffmpegWith(get())) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob(get(), get(), getOrNull(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
@@ -153,29 +153,29 @@ val uiModule = module {
         edgeRpm = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
         elder = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubShortenModel(getOrNull(), MainScope()) }
-    // P12-2: ✨ Find speakers (every run asks first) with the transcription provider, ffmpeg and the cost rates.
+    // ✨ Find speakers (every run asks first) with the transcription provider, ffmpeg and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
         getOrNull<MediaTools>(), getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
-    // P13-3a: Watch Mode's beat ledger (opt-in, F5 U-3): the Gemini File API and watch requests, ffmpeg for the proxy, cost rates.
+    // Watch Mode's beat ledger (opt-in): the Gemini File API and watch requests, ffmpeg for the proxy, cost rates.
     single { io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.watch.WatchProvider>(),
         getOrNull<io.github.alalkipgen.autoflow.ai.files.FileStore>(), getOrNull<MediaTools>(), get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().watch,
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.watch ?: io.github.alalkipgen.autoflow.ai.config.WatchModels(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
-    // P13-3b: the Story step's Beats card (opt-in, F5 U-3); a change re-reads the Recap screen.
+    // The Story step's Beats card (opt-in); a change re-reads the Recap screen.
     single { val koin = getKoin(); io.github.alalkipgen.autoflow.ui.recap.WatchBeatsModel(get(), getOrNull(), getOrNull(), MainScope(),
         changed = { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.RecapModel>()?.refresh() },
-        // P13-6: the budget per run of Settings → AI, read when the dialog opens.
+        // The budget per run of Settings → AI, read when the dialog opens.
         budget = { koin.getOrNull<SettingsStore>()?.state?.value?.budget() ?: io.github.alalkipgen.autoflow.core.recap.RunBudget() },
-        // N-12b: Shorts ideas → Copy times.
+        // Shorts ideas → Copy times.
         clipboard = { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>()?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok },
-        // N-12c: Shorts ideas → Save clip, on the media task queue.
+        // Shorts ideas → Save clip, on the media task queue.
         tasks = getOrNull(),
-        // F5 U-3 (D-220): little speech heard on the device suggests Watch — only with a VAD model already downloaded.
+        // Little speech heard on the device suggests Watch — only with a VAD model already downloaded.
         speech = io.github.alalkipgen.autoflow.ui.recap.SpeechShareCheck(
             getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
             { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
             getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), getOrNull<MediaTools>(), get())) }
-    // P12-4b: ✨ Check lines (every run asks first; answers saved per line in the project's .cache).
+    // ✨ Check lines (every run asks first; answers saved per line in the project's .cache).
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubAuditModel(get(), getOrNull(), MainScope(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
         get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns,
@@ -199,7 +199,7 @@ val uiModule = module {
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
             denoise = { get<io.github.alalkipgen.autoflow.ui.voice.DenoiseModel>().path })
     }
-    // N-11b (D-187): RNNoise's model, copied once into <app dir>/denoise/ when Speech (RNNoise) is first offered.
+    // RNNoise's model, copied once into <app dir>/denoise/ when Speech (RNNoise) is first offered.
     single { io.github.alalkipgen.autoflow.ui.voice.DenoiseModel(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.voice.DenoiseModel.DIR) },
         getOrNull()) }
     single {
@@ -207,7 +207,7 @@ val uiModule = module {
             probe = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.probeWith(get()),
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) })
     }
-    // F5 U-6b (D-217): Voice & Audio → Separate voices and music, on the device.
+    // Voice & Audio → Separate voices and music, on the device.
     single {
         io.github.alalkipgen.autoflow.ui.voice.VoiceSplitModel(get(), get(), get(), getOrNull(), get(), get(),
             getOrNull<io.github.alalkipgen.autoflow.platform.FileShare>(), MainScope(),
@@ -221,14 +221,14 @@ val uiModule = module {
         rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
         onDevice = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateModel(get(), get(), getOrNull(), get(), MainScope()) }
-    // F5 U-5 (D-223): Quick Subtitles / Quick Dub drive the same step models.
+    // Quick Subtitles / Quick Dub drive the same step models.
     single { io.github.alalkipgen.autoflow.ui.quick.QuickRunModel(get(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel(get(), get(), get(), MainScope(), library = getOrNull(),
         speech = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         models = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.chainFor("my").orEmpty(),
         edgeVoices = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.offeredWith(getOrNull())) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleBurnModel(get(), get(), get(), frames = getOrNull(), media = getOrNull(), config = get(), share = getOrNull()) }
-    // F5 U-4 (D-221): Export → Shorts in Movie Recap, Subtitles and Dubbing.
+    // Export → Shorts in Movie Recap, Subtitles and Dubbing.
     single { io.github.alalkipgen.autoflow.ui.export.ShortsModel(get(), get(), getOrNull(), frames = getOrNull(), config = get()) }
     factory { InputModel(get(), get(), picker = getOrNull(), media = get(), transcribe = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
     factory { StoryboardModel(get(), get(), get(), media = get()) }
@@ -252,41 +252,41 @@ val uiModule = module {
             media = get(),
         )
     }
-    // Movie Recap (D-33): a single, so copying / finding scenes keeps going off-screen.
-    // Exact frames (D-42): one recap job + still renderer shared by the Recap Style preview and Export.
+    // Movie Recap: a single, so copying / finding scenes keeps going off-screen.
+    // Exact frames: one recap job + still renderer shared by the Recap Style preview and Export.
     single { io.github.alalkipgen.autoflow.ui.export.RecapFrames(get(), get(), get(), media = getOrNull(), builtInFonts = getOrNull(), lexicon = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, previewCacheDir = joinPath(get<AppDirs>().root, "cache/export-preview"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit) }
     single { io.github.alalkipgen.autoflow.ui.recap.RecapModel(get(), get(), get(), picker = getOrNull(), scope = MainScope(), generator = getOrNull(), tts = getOrNull(), recorder = getOrNull(), library = getOrNull(), frames = getOrNull(), jobs = getOrNull(), lexicons = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, modelConfig = get(), transcriber = getOrNull(), usage = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, thumbnailCacheDir = joinPath(get<AppDirs>().root, "cache/scene-thumbnails-v1"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, promptsV2 = { promptsV2() }, outliner = getOrNull(), removals = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.memory.StoryMemoryModel(get()) }
-    // F-7 (D-96): render packages; the app modules bind RenderPackages (JvmRenderPackages on desktop and Android).
+    // Render packages; the app modules bind RenderPackages (JvmRenderPackages on desktop and Android).
     single { io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel(get(), get(), getOrNull(), getOrNull(),
         lexicon = { get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon.value }, share = getOrNull(), scope = MainScope(),
         app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty()) }
     single { io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel(get(), getOrNull(), MainScope(), config = get()) }
     single { ExportModel(get(), get(), get(), queue = getOrNull(), share = getOrNull(), battery = getOrNull(), scope = MainScope(), clipboard = getOrNull(), builtInFonts = getOrNull(), frames = getOrNull(), config = get(),
         library = getOrNull(), picker = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
-        // P11-12: lint, AudioCheck and read-back in the pre-flight.
+        // Lint, AudioCheck and read-back in the pre-flight.
         quality = io.github.alalkipgen.autoflow.ui.export.PreflightQuality(get(),
             lint = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.LintChecks>() },
             audio = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.AudioChecks>() },
             readBack = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.ReadBacks>() }),
-        // F5 U-6d (D-217): Recap → Remove the movie's voices.
+        // Recap → Remove the movie's voices.
         removals = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.jobs.RenderHistory(get(), get<AppDirs>().root) }
-    // DESIGN.md §9.5: row thumbnails, app cache only; they wait while an export runs.
+    // DESIGN.md: row thumbnails, app cache only; they wait while an export runs.
     single { io.github.alalkipgen.autoflow.ui.media.MediaThumbnails(get(), get(), joinPath(get<AppDirs>().root, "cache/media-thumbnails-v1"),
         busy = { getOrNull<ExportModel>()?.state?.value?.busy == true }) }
-    // Library (5A-7)
+    // Library
     single { io.github.alalkipgen.autoflow.core.library.LibraryStore(get(), get<AppDirs>().library) }
     single { io.github.alalkipgen.autoflow.ui.library.LibraryModel(get(), get(), MainScope(), fs = get(),
         edgeVoices = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.offeredWith(getOrNull())) }
-    // Phase 15 F3 (M-4, D-205): on-device model files in <app folder>/models; the app modules bind ModelFiles.
+    // On-device model files in <app folder>/models; the app modules bind ModelFiles.
     single { io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore(get(), get<AppDirs>().models, get()) }
-    // F5 U-6a (D-217): on-device voice removal — its three models on demand, a free-memory check, the queue task.
+    // On-device voice removal — its three models on demand, a free-memory check, the queue task.
     single { io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals(
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
         { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
         getOrNull<io.github.alalkipgen.autoflow.media.render.MemoryReader>(), MainScope()) }
-    // F5 U-1: on-device speech (Chinese, D-211) and burned-in subtitles (Chinese, D-212) — models on request.
+    // On-device speech (Chinese) and burned-in subtitles (Chinese) — models on request.
     single { io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice(
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
         { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
@@ -295,7 +295,7 @@ val uiModule = module {
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
         { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), MainScope()) }
-    // M-5 (D-194): Settings → Diagnostics → Check everything; one report per app session.
+    // Settings → Diagnostics → Check everything; one report per app session.
     single {
         val registry = get<ProviderRegistry>()
         val dirs = get<AppDirs>()
@@ -305,7 +305,7 @@ val uiModule = module {
             registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice,
             onDevice = getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get() })
     }
-    // M-7 (D-194): Settings → Diagnostics → Diagnostic report (no keys).
+    // Settings → Diagnostics → Diagnostic report (no keys).
     single {
         val registry = get<ProviderRegistry>()
         io.github.alalkipgen.autoflow.ui.settings.DiagnosticReport(get(), get(), get(), get(), get<AppDirs>().root, get(),

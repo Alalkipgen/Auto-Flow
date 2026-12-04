@@ -37,7 +37,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.shots.TonePill
 
 /**
- * References screen (D-14): copy ImageDialect prompt → paste in AI Studio → import image → approve.
+ * References screen: copy ImageDialect prompt → paste in AI Studio → import image → approve.
  */
 @Composable
 fun ReferencesScreen(
@@ -101,7 +101,7 @@ private fun RefCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AfText("Shot ${row.number}", bold = true, size = 14.sp)
             AfText(row.timecode, muted = true, size = 12.sp)
-            // Group 3 I: the shared status pill look (§3.2) — Approved green check-circle, Imported cyan download-simple.
+            // The shared status pill look — Approved green check-circle, Imported cyan download-simple.
             if (row.chosenRef != null) {
                 if (row.refApproved) TonePill(AutoFlowColors.Green, AfIcons.Fill.CheckCircle, tr(UiText.REF_APPROVED), Modifier.testTag("ref-pill-approved"))
                 else TonePill(AutoFlowColors.Cyan, AfIcons.Regular.DownloadSimple, tr(UiText.REF_IMPORTED), Modifier.testTag("ref-pill-imported"))
@@ -110,7 +110,7 @@ private fun RefCard(
         }
         row.lyric.takeIf { it.isNotBlank() }?.let { AfText(it, size = 12.sp) }
 
-        // Group 3 I (§3.1): the gate as an amber callout with lock-simple, not a "⚠ " line.
+        // The gate as an amber callout with lock-simple, not a "⚠ " line.
         row.copyGateMsg?.let {
             GlassCallout(AfIcons.Fill.Lock, My.breakSyllables(row.copyBlocker?.text(LocalUiLanguage.current) ?: it), AutoFlowColors.Amber,
                 Modifier.testTag("ref-gate"))

@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.model.Shot
 import kotlin.math.abs
 
 /**
- * Splits a song into shots (PLAN 1A, docs/prompts/02-phase1-core.md item 4):
+ * Splits a song into shots:
  * - equal clips of `clipMs`;
  * - a remainder of at least [MIN_LAST_CLIP_MS] becomes its own last shot, a shorter one merges into the previous shot;
  * - a cut within [SNAP_WINDOW_MS] of a section start moves onto it, as long as cuts stay strictly increasing.

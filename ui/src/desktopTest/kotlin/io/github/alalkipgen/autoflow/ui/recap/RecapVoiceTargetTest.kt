@@ -47,7 +47,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Audit F03 / F06 / F10: a voice take goes to the project and block it was made for, even when the user opens
+ * A voice take goes to the project and block it was made for, even when the user opens
  * another project before the answer comes; new takes are added to the block's history; TTS speaks the speak-as text
  * with the lexicon and the take's hash, provenance and staleness come from exactly that text.
  */

@@ -22,7 +22,7 @@ import java.nio.file.Files
 import kotlin.test.*
 
 /**
- * Group 2 C 11–12 (PR 6): the phone block detail in the glass look — the header's ← / → are 40 dp icon buttons (same
+ * C 11–12 (PR 6): the phone block detail in the glass look — the header's ← / → are 40 dp icon buttons (same
  * tags, their description is the label, no arrow text), no ← / ⏱ / ⚠ left in the detail's labels (icons carry them;
  * the caption window keeps its "→" between the two times), Back has no arrow, the Block tools tabs are one segmented
  * control (Record / Clean switch the tab) and the caption timing editor opens and cancels without saving.

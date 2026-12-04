@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * Voice Bench (P11-4, next-level §6.6). Real requests: skipped unless `-PliveAi=true` and `GEMINI_API_KEY` is set;
+ * Voice Bench. Real requests: skipped unless `-PliveAi=true` and `GEMINI_API_KEY` is set;
  * needs ffmpeg. Each voice speaks the five sentences once; the speeds are made locally with Smart Fit's [Atempo]
  * (no extra TTS); every take gets AudioCheck and a read-back CER; the report goes to `ai/build/voice-bench/`.
  * Gemini tokens are counted (upper estimate) against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000);
@@ -155,7 +155,7 @@ class VoiceBenchLiveTest {
     }
 
     /**
-     * The P11-5 numbers default gate (§6.2): [voice] speaks each line of `numbers.my.txt` with digits as written and
+     * The numbers-as-words default gate: [voice] speaks each line of `numbers.my.txt` with digits as written and
      * with numbers as words; every take gets AudioCheck and a read-back; [NumbersGate] scores the number spans. The
      * voice is AUTOFLOW_BENCH_NUMBERS_VOICE (the bench's default voice), else today's [CURRENT_VOICE]. Output:
      * `ai/build/voice-bench-numbers/numbers-gate.md`. Ten short takes and one read-back request — far below the cap.
@@ -216,7 +216,7 @@ class VoiceBenchLiveTest {
         assertTrue(heard.isNotEmpty(), "nothing was read back: " + notes.joinToString(" "))
     }
 
-    /** AUTOFLOW_BENCH_PART: `all` (default), `voices` (the §6.6 bench) or `numbers` (the P11-5 gate). */
+    /** AUTOFLOW_BENCH_PART: `all` (default), `voices` (the Voice Bench) or `numbers`. */
     private fun part(name: String) = (System.getenv("AUTOFLOW_BENCH_PART")?.trim()?.ifEmpty { null } ?: "all").let { it == "all" || it == name }
 
     companion object {

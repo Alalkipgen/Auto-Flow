@@ -16,7 +16,7 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /**
- * [ModelFiles] on java.net and java.nio, the same on Android, Windows and Linux (M-4, F3): a plain GET (redirects
+ * [ModelFiles] on java.net and java.nio, the same on Android, Windows and Linux: a plain GET (redirects
  * followed — GitHub release files live on a CDN), the bytes appended to `<file>.part` (a `Range` request goes on from a
  * part kept by an earlier try), the SHA-256 of the whole file checked, then an atomic rename. A wrong size or hash
  * deletes the part: the next try starts clean. Only https; no key, no cookie, no header beyond a User-Agent.

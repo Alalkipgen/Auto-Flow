@@ -31,7 +31,7 @@ import io.github.alalkipgen.autoflow.ui.theme.*
 import kotlinx.coroutines.launch
 
 /**
- * Group 2 A §1 (PR 2): one Recap step's link between its phone top preview card and the rest of the page — the mini bar
+ * One Recap step's link between its phone top preview card and the rest of the page — the mini bar
  * (while playing and the card is scrolled out of view) and the list thumbnails that seek the card (`block-preview-n`,
  * `scene-preview-n`) and mark the block that is playing. Only the card writes it; nothing here changes the project.
  */
@@ -104,7 +104,7 @@ internal fun TopPreviewHost(model: RecapModel, state: RecapUiState, phone: Boole
 }
 
 /**
- * A §1 mini bar (0-preview-states 4): 72 dp thumbnail of the playing block (Source: scene) · Block n (Source: "#n · movie
+ * Mini bar: 72 dp thumbnail of the playing block (Source: scene) · Block n (Source: "#n · movie
  * time") · mono time · Pause · caret-up back to the card; a 3 dp progress line at the bottom. Shown only while playing with
  * the card out of view.
  */
@@ -138,7 +138,7 @@ internal fun RecapMiniBar(model: RecapModel, state: RecapUiState, link: TopPrevi
     }
 }
 
-/** Cyan 1.5 dp outline of the block that is playing in the top card (A §1 "sync with the lists"). */
+/** Cyan 1.5 dp outline of the block that is playing in the top card ("sync with the lists"). */
 internal val PlayingOutline = 1.5.dp
 
 /**

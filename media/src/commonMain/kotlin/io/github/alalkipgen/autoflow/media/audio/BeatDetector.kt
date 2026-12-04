@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 data class Beats(val bpm: Double, val beatsMs: List<Long>)
 
 /**
- * Beat tracking for "Snap cuts to beat" (Q-12, D-32), in plain Kotlin (ffmpeg has no beat filter): spectral-flux
+ * Beat tracking for "Snap cuts to beat", in plain Kotlin (ffmpeg has no beat filter): spectral-flux
  * onset strength (Hann-windowed [FRAME] FFT, [HOP] hop, log magnitude, positive differences), tempo from the onset
  * autocorrelation (60–200 BPM, weighted towards 120 BPM), then dynamic-programming beat tracking (Ellis 2007:
  * each beat = onset strength + best earlier beat about one period back, penalised by `(ln(gap / period))²`).

@@ -17,7 +17,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The take dialog's read-back part (P11-3b): what was heard against the text (✓ or "{p} % different" with the
+ * The take dialog's read-back part: what was heard against the text (✓ or "{p} % different" with the
  * syllable diff — missing struck through, extra underlined), else ✨ Read back, which first shows the approval card with
  * the cost range. One ⓘ line says it is evidence, not proof. Nothing shows while [LocalReadBacks] is null.
  */
@@ -48,7 +48,7 @@ internal fun ReadBackSection(projectDir: String, clip: ReadBacks.Clip, tag: Stri
 }
 
 /**
- * "✨ Read back all" on a Voice step (P11-3b): the approval card lists the cost range of every take not read back yet;
+ * "✨ Read back all" on a Voice step: the approval card lists the cost range of every take not read back yet;
  * afterwards the step shows how many differ from their text (each take's dialog has the diff).
  */
 @Composable

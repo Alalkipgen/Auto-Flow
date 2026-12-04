@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** 5B-1 / D-44 planning: which picked scenes are sent, how they become ≤ 10-minute chunks, and the job items. */
+/** Scene transcription planning: which picked scenes are sent, how they become ≤ 10-minute chunks, and the job items. */
 class SceneAudioChunksTest {
     private fun r(a: Long, b: Long) = TranscriptRange(a, b)
 

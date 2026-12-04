@@ -13,7 +13,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Phase 15 F4a (D-207): ONNX models run on sherpa-onnx's own ONNX Runtime through the C API — one runtime in the process
+ * ONNX models run on sherpa-onnx's own ONNX Runtime through the C API — one runtime in the process
  * (Linux: one mapped file; Windows: one `onnxruntime.dll` module). Runs on the Linux `check` job and the Windows job.
  * The model is a tiny graph written here, so nothing is downloaded.
  */

@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * 5B-4: how the loudness target was met reaches the Export screen — live from the render, and again from the
+ * How the loudness target was met reaches the Export screen — live from the render, and again from the
  * `exports/<name>.result.json` record when a fresh model opens the project (an app restart; WorkManager pruned).
  */
 @OptIn(ExperimentalTestApi::class)

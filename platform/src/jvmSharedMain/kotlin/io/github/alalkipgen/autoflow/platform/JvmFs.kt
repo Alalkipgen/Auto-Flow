@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 
 /**
- * The :core [FileSystem] port on java.nio, shared by desktop and Android (D-18). Paths may use `/` or the native
+ * The :core [FileSystem] port on java.nio, shared by desktop and Android. Paths may use `/` or the native
  * separator. Writes are forced to storage (`FileChannel.force`) and renames use `ATOMIC_MOVE`; there is no fallback
  * to a non-atomic move. Failures are thrown as `IOException`s, which the stores map to `CoreError.Io`.
  *

@@ -52,7 +52,7 @@ class RenderDataTest {
 
     @Test
     fun loudnessComesBackFromTheWorkerAsItWasMet() {
-        // 5B-4: the worker's result carries how the target was met; before this the note was dropped on Android.
+        // The worker's result carries how the target was met; before this the note was dropped on Android.
         val m = LoudnessMeasurement(-29.7, -18.2, 3.1, -40.0, 0.4)
         val twoPass = RenderState.Done("/p/exports/export.mp4", 9_000, 60_000, null, RenderState.Loudness(-14.0, m, null))
         val back = roundTrip(twoPass) as RenderState.Done
@@ -72,7 +72,7 @@ class RenderDataTest {
     fun olderOrDamagedLoudnessDataNeverReadsAsTwoPass() {
         val old = Data.Builder().putString(RenderData.KEY_OUTCOME, RenderData.DONE).putString(RenderData.KEY_OUTPUT, "/p/a.mp4")
             .putLong(RenderData.KEY_WALL_MS, 1).putLong(RenderData.KEY_DURATION_MS, 2).build()
-        // A result written before 5B-4 has no loudness keys: nothing is invented.
+        // A result written before loudness targets has no loudness keys: nothing is invented.
         assertEquals(RenderState.Done("/p/a.mp4", 1, 2, null), RenderData.state(info(WorkInfo.State.SUCCEEDED, old)))
         fun read(measured: DoubleArray) = (RenderData.state(info(
             WorkInfo.State.SUCCEEDED,

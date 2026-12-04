@@ -15,10 +15,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P9-2a (DESIGN.md §9.3): the generated Phosphor vectors build, tiles draw them, tooltips follow the mouse.
- *  P9-11b adds Search, Volume, Scissors and Image to the generated set; the glass PR adds Box (Phosphor `package`); the
- *  Projects dialogs PR adds Trash, Drive (`hard-drives`), Archive, Info and FolderMinus (`folder-minus`); Settings (P9-17a)
- *  adds Shield, CheckCircle, Share, Globe, Key, CaretDown, Cpu, Wrench and Flask; Group 2 PR 1 adds MonitorPlay, CaretUp, ClockCounterClockwise, ClockClockwise, CornersOut, CornersIn, Swap and Crosshair; PR 3 adds FilmStrip; PR 4 adds Checks, RadioButton, Circle, ListMagnifyingGlass, NotePencil, CheckSquare, CaretLeft, ArrowsClockwise, Lock, Stack, DropHalf, TextT, Selection, PaintBucket, SlidersHorizontal, ArrowRight, FileVideo, Microphone and FileText; PR 5 adds FilmReel, BatteryWarning, DownloadSimple, FrameCorners, Megaphone, Eye, Export and ArrowSquareOut; PR 12 adds Copy; Group 4 (Dubbing) PR 1 adds Translate, Gauge, SpeakerLow, VideoCameraSlash and FolderOpen; Group 5 (Subtitles) PR 1 adds Minus; PR 4 adds CaretRight. */
+/** Icons (DESIGN.md): the generated Phosphor vectors build, tiles draw them, tooltips follow the mouse.
+ *  A later change adds Search, Volume, Scissors and Image to the generated set; the glass PR adds Box (Phosphor `package`); the
+ * Projects dialogs PR adds Trash, Drive (`hard-drives`), Archive, Info and FolderMinus (`folder-minus`); Settings
+ *  adds Shield, CheckCircle, Share, Globe, Key, CaretDown, Cpu, Wrench and Flask; the Movie Recap glass PRs add MonitorPlay, CaretUp, ClockCounterClockwise, ClockClockwise, CornersOut, CornersIn, Swap and Crosshair; PR 3 adds FilmStrip; PR 4 adds Checks, RadioButton, Circle, ListMagnifyingGlass, NotePencil, CheckSquare, CaretLeft, ArrowsClockwise, Lock, Stack, DropHalf, TextT, Selection, PaintBucket, SlidersHorizontal, ArrowRight, FileVideo, Microphone and FileText; PR 5 adds FilmReel, BatteryWarning, DownloadSimple, FrameCorners, Megaphone, Eye, Export and ArrowSquareOut; PR 12 adds Copy; the Dubbing PRs add Translate, Gauge, SpeakerLow, VideoCameraSlash and FolderOpen; the Subtitles PRs add Minus; PR 4 adds CaretRight. */
 @OptIn(ExperimentalTestApi::class)
 class AfIconsTest {
     @Test fun everyGeneratedIconBuildsInAllThreeWeights() {

@@ -30,7 +30,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P12-4b: with [LocalDubAudit] (AppShell provides it; no flag since F5 U-6g) the Dub script has ✨ Check lines; it asks first
+ * With [LocalDubAudit] (AppShell provides it; no flag) the Dub script has ✨ Check lines; it asks first
  * (lines sent, token range, what it flags), then lists each flagged line with what is wrong, before → after and Apply;
  * Apply changes the spoken line. The texts fit at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY. Without the model: no button.
  */

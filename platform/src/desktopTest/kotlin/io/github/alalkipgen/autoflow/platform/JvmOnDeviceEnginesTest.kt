@@ -14,7 +14,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlinx.coroutines.runBlocking
 
-/** F5 U-1: no engine until its models are ready; the same engine (models loaded once) while the files stay the same, a new one when they change. */
+/** No engine until its models are ready; the same engine (models loaded once) while the files stay the same, a new one when they change. */
 class JvmOnDeviceEnginesTest {
     private val fs = InMemoryFileSystem()
     private val store = OnDeviceModelStore(fs, "/m", object : ModelFiles {
@@ -50,7 +50,7 @@ class JvmOnDeviceEnginesTest {
         assertNotSame(read, assertNotNull(engines.ocr(store, next)))
     }
 
-    /** F5 U-3: the VAD alone, as soon as its model is ready — the speech models are not needed (nothing is loaded until it hears). */
+    /** The VAD alone, as soon as its model is ready — the speech models are not needed (nothing is loaded until it hears). */
     @Test
     fun theVadAloneOnceItsModelIsReady() {
         val engines = JvmOnDeviceEngines()

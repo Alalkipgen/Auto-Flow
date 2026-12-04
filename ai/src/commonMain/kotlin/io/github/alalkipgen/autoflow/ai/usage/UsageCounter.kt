@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * App-side requests-per-day counter per model (D-15: the API returns no rate-limit headers), persisted at [path]
+ * App-side requests-per-day counter per model (the API returns no rate-limit headers), persisted at [path]
  * (`~/.autoflow/usage.json`). Advisory only: I/O or parse errors never fail an AI call; a broken file starts over.
  * The day rolls over at midnight Pacific, when Gemini daily quotas reset (fixed UTC−8, DST ignored).
  */

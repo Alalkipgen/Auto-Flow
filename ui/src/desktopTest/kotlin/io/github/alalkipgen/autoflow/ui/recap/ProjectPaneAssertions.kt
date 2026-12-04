@@ -5,7 +5,7 @@ import kotlin.test.assertTrue
 
 /**
  * Assert actual production geometry in every existing matrix cell, without larger windows or click overrides.
- * [editorInMiddle] = the Music Video shot sheet's order (list · sheet · media pane, Group 3 E).
+ * [editorInMiddle] = the Music Video shot sheet's order (list · sheet · media pane).
  */
 internal fun SemanticsNodeInteractionsProvider.assertProjectPanesAndStickyActions(width: Int, vararg actions: String, editorInMiddle: Boolean = false) {
     val bar = onNodeWithTag("sticky-action-bar").assertIsDisplayed().fetchSemanticsNode().boundsInRoot

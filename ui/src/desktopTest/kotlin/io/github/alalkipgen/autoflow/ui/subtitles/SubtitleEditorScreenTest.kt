@@ -49,7 +49,7 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 import androidx.compose.ui.input.key.Key
 
-/** S-3c: the editor on the Subtitles screen — edit panel, Save · Discard, leave guard — and its fit (spec S-3). */
+/** The editor on the Subtitles screen — edit panel, Save · Discard, leave guard — and its fit. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleEditorScreenTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -112,15 +112,15 @@ class SubtitleEditorScreenTest {
             runDesktopComposeUiTest(width = width, height = 900) {
                 val f = Fixture()
                 show(f, width, font, language)
-                // P9-12a: the video's cue strip sits under it; at font 2.0 the first line can start below the fold.
+                // The video's cue strip sits under it; at font 2.0 the first line can start below the fold.
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-cues").fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithTag("subtitles-cues").performScrollToKey("c1")
                 assertTrue(io.github.alalkipgen.autoflow.core.subtitles.CueIssue.TOO_SHORT in f.editor.state.value.issues["c2"].orEmpty())
                 onNodeWithTag("subtitles-issue-c1-OVERLAP", useUnmergedTree = true).assertExists()
-                // Phase 9 buttons are 1 sp larger; at 360 dp × font 2.0 in Burmese the row starts below the fold.
+                // Glass UI buttons are 1 sp larger; at 360 dp × font 2.0 in Burmese the row starts below the fold.
                 onNodeWithTag("subtitles-cue-edit-c1").performScrollTo().performMouseInput { click() }
                 onNodeWithTag("subtitles-edit-panel").assertExists()
-                onNodeWithTag("subtitles-cues").performScrollToIndex(0) // at font 2.0 the video tops the list (P9-12a)
+                onNodeWithTag("subtitles-cues").performScrollToIndex(0) // at font 2.0 the video tops the list
                 onNodeWithTag("subtitles-preview-unavailable").assertIsDisplayed()
                 onNodeWithTag("subtitles-cues").performScrollToKey("c1")
                 onNodeWithTag("subtitles-start-plus").performScrollTo().performMouseInput { click() }
@@ -138,8 +138,8 @@ class SubtitleEditorScreenTest {
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png",
                         File(shots, "03-editor-$width-$font-${language.name.lowercase()}.png"))
                 }
-                // P9-12d: the edit panel's title and its Split / Add / Play line / Done buttons carry icons.
-                // Group 5 B: the 30 dp purple `pencil` tile before the title; the tools and the move row are small glass buttons (16 dp icons).
+                // The edit panel's title and its Split / Add / Play line / Done buttons carry icons.
+                // The 30 dp purple `pencil` tile before the title; the tools and the move row are small glass buttons (16 dp icons).
                 assertCardIcon("subtitles-edit-panel", My.breakSyllables(UiText.SUB_EDIT_LINE.text(language)), iconDp = 30f)
                 listOf("subtitles-split" to UiText.SUB_SPLIT, "subtitles-merge" to UiText.SUB_MERGE_NEXT, "subtitles-add" to UiText.SUB_ADD_AFTER,
                     "subtitles-delete" to UiText.SUB_DELETE, "subtitles-play-line" to UiText.SUB_PLAY_LINE, "subtitles-done" to UiText.SUB_DONE)
@@ -150,8 +150,8 @@ class SubtitleEditorScreenTest {
 
     @Test fun editThenSaveMakesANewVersionAndDiscardGoesBack() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture()
-        show(f, 412, 1f, UiLanguage.ENGLISH, onBack = {}) // 🆕-8: Undo / Redo live in the top bar
-        // Group 5 G: the preview card (strip seek bar + controls row) pushes line 3 just below the fold.
+        show(f, 412, 1f, UiLanguage.ENGLISH, onBack = {}) // Undo / Redo live in the top bar
+        // The preview card (strip seek bar + controls row) pushes line 3 just below the fold.
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-cues").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("subtitles-cues").performScrollToKey("c3")
         click("subtitles-cue-edit-c3")
@@ -191,7 +191,7 @@ class SubtitleEditorScreenTest {
         onNodeWithTag("subtitles-leave").assertDoesNotExist()
         assertEquals(1, left)
         click("subtitles-back")
-        assertIconButton("subtitles-leave-save", UiText.SAVE, UiLanguage.BURMESE, scroll = false) // the editor's Save icon (P9-12d)
+        assertIconButton("subtitles-leave-save", UiText.SAVE, UiLanguage.BURMESE, scroll = false) // the editor's Save icon
         click("subtitles-leave-save")
         assertEquals(2, left)
         assertNotEquals(f.first, f.saved())
@@ -211,7 +211,7 @@ class SubtitleEditorScreenTest {
         // A new editor reads the file, as after a restart.
         val editor = SubtitleEditorModel(f.session, f.fs, MainScope())
         setContent {
-            CompositionLocalProvider(LocalUiLanguage provides UiLanguage.ENGLISH) { SubtitlesScreen(f.model, f.session, editor, player = noDecoder, onBack = {}) } // 🆕-8: Undo is in its top bar
+            CompositionLocalProvider(LocalUiLanguage provides UiLanguage.ENGLISH) { SubtitlesScreen(f.model, f.session, editor, player = noDecoder, onBack = {}) } // Undo is in its top bar
         }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-restore").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("subtitles-undo").assertIsNotEnabled() // answer the offer first
@@ -224,7 +224,7 @@ class SubtitleEditorScreenTest {
         val f = Fixture()
         show(f, 412, 1f, UiLanguage.ENGLISH, ahead)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-cue-c1").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("subtitles-cues").performScrollToKey("c3") // under the video's cue strip (P9-12a)
+        onNodeWithTag("subtitles-cues").performScrollToKey("c3") // under the video's cue strip
         click("subtitles-cue-c3") // tap = seek + select
         onNodeWithTag("subtitles-playhead").assertTextEquals("0:04.0")
         onNodeWithTag("subtitles-preview-line").assertTextEquals("Third line")
@@ -269,7 +269,7 @@ class SubtitleEditorScreenTest {
         onNodeWithTag("subtitles-save").assertIsDisplayed()
     }
 
-    /** S-3f: from 840 dp the video and the edit panel sit left of the list; the editor's own keys. */
+    /** From 840 dp the video and the edit panel sit left of the list; the editor's own keys. */
     @Test fun wideTwoPanesAndKeys() = runDesktopComposeUiTest(width = 1440, height = 900) {
         val f = Fixture()
         show(f, 1440, 1f, UiLanguage.ENGLISH, ahead)

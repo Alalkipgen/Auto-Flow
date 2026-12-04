@@ -4,12 +4,12 @@ import androidx.compose.runtime.Composable
 import io.github.alalkipgen.autoflow.core.text.BurmeseSyllables
 
 /**
- * Burmese UI words shared by the Studio v2 screens (5B-13, D-41, DESIGN.md §6). Labels only: project files, job
+ * Burmese UI words shared by the Studio v2 screens (DESIGN.md). Labels only: project files, job
  * kinds, screen keys and test tags stay English, so a wording change never touches saved data or routing.
- * The seven DESIGN.md §6 strings are kept exactly as written there.
+ * The seven DESIGN.md strings are kept exactly as written there.
  */
 object My {
-    // DESIGN.md §6 — keep these exact.
+    // DESIGN.md — keep these exact.
     val APPROVE: String get() = UiText.APPROVE.my!!
     val EDIT: String get() = UiText.EDIT.my!!
     val REGENERATE: String get() = UiText.REGENERATE.my!!
@@ -39,7 +39,7 @@ object My {
 
     /**
      * [text] with a zero-width space between Burmese syllables, so a narrow label (nav tab) wraps between syllables
-     * instead of inside one when a word is wider than its slot at a large font (DESIGN.md §7 Accessibility).
+     * instead of inside one when a word is wider than its slot at a large font (DESIGN.md Accessibility).
      */
     fun breakSyllables(text: String): String = buildString(text.length + 8) {
         text.forEachIndexed { i, c ->

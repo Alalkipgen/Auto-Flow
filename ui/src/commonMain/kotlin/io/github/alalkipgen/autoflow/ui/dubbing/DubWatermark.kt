@@ -27,10 +27,10 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The watermark / logo on the dub (D-108, specs/dubbing.md §2 Style), Movie Recap's Watermark card: Set watermark…
+ * The watermark / logo on the dub (docs/specs/dubbing.md, Style), Movie Recap's Watermark card: Set watermark…
  * (an image chosen here) or a Brand Kit's watermark / logo image (only the image — the kit is not applied), then
  * Change… / Remove, its width (Small / Medium / Large / custom % of the frame) and its place (four corners, centre).
- * Over the boxes, under the Burmese subtitles; saved in the project. The Music Video uses it too (P10-10, [tag] "mv").
+ * Over the boxes, under the Burmese subtitles; saved in the project. The Music Video uses it too ([tag] "mv").
  */
 @Composable
 internal fun DubWatermarkCard(model: BrandEditor, open: OpenProject, idle: Boolean, notice: UiNotice?, ok: Boolean, tag: String = "dub",
@@ -89,7 +89,7 @@ internal fun DubWatermarkCard(model: BrandEditor, open: OpenProject, idle: Boole
 }
 
 /**
- * The watermark on the preview where the export puts it (D-108): [DubMarks.widthPx] of the picture's width, the image's
+ * The watermark on the preview where the export puts it: [DubMarks.widthPx] of the picture's width, the image's
  * own aspect, [DubMarks.PAD] from the edges at its anchor, at [DubMarks.OPACITY].
  */
 @Composable

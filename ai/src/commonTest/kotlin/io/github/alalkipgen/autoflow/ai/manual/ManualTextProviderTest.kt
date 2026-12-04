@@ -18,7 +18,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** N-14a spike (spec §10): a text stage answered only by pasted chatbot answers, checked by the stage's own rules (§6.7). */
+/** Manual AI spike: a text stage answered only by pasted chatbot answers, checked by the stage's own rules. */
 class ManualTextProviderTest {
     private val schema = JsonSchema(JsonObject(mapOf("type" to JsonPrimitive("object"))))
 
@@ -48,7 +48,7 @@ class ManualTextProviderTest {
         assertIs<AiResult.Deferred>(manual.json("Say bye.", schema, null), "another request is asked on its own")
     }
 
-    // Subtitles and Dubbing translation, lint fixes, lexicon suggestions and the dub audit share IdRepair (§6.7).
+    // Subtitles and Dubbing translation, lint fixes, lexicon suggestions and the dub audit share IdRepair.
     @Test fun translationAsksAgainOnlyForTheUnusableLineWithItsReasonAndKeepsTheGoodOne() = runTest {
         val desk = ManualDesk()
         val translator = SubtitleTranslator(ManualTextProvider(desk))
@@ -66,7 +66,7 @@ class ManualTextProviderTest {
         assertEquals(listOf("c3" to "ဒီည ထွက်ရမယ်။", "c4" to "အခုပဲ!"), ok.value)
     }
 
-    // The Recap script checks scene numbers (D-133); a wrong shape is one more round, then the step fails, never guessed.
+    // The Recap script checks scene numbers; a wrong shape is one more round, then the step fails, never guessed.
     @Test fun aRecapScriptOfTheWrongShapeIsAskedAgainAndForgetLetsAFailedStepStartOver() = runTest {
         val desk = ManualDesk()
         val writer = RecapScriptGenerator(ManualTextProvider(desk))

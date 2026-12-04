@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: No work labels in code comments or docs (docs/GLOSSARY.md has the feature names)
+        run: python3 tools/check-labels.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -52,13 +54,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - uses: actions/upload-artifact@v7
-        # S-3: a reference render per flow with its AudioCheck report (no clipping, loudness target, coverage).
+        # A reference render per flow with its AudioCheck report (no clipping, loudness target, coverage).
         if: always()
         with: { name: reference-renders-linux, path: ui/build/reference-renders, if-no-files-found: warn, retention-days: 30 }
 
   on-device:
-    # D-206 (Phase 15 F3b): the on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
-    # windows job); F4b (D-209): PP-OCRv5 on the same runtime; F3d and F5 U-6a (D-213, D-217): separation and voice
+    # The on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
+    # windows job); PP-OCRv5 on the same runtime; separation and voice
     # removal. The models come from the models-1 mirror, checked against config/models.json, and are cached.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -86,7 +88,7 @@ jobs:
           grep -h "VoiceRemovalRealTest:" platform/build/test-results/desktopTest/*VoiceRemovalRealTest*.xml
 
   desktop-smoke:
-    # D-61: build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,
+    # Build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,
     # a missing "Auto Flow" window, an early exit or a startup exception (e.g. "Main dispatcher is missing").
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -101,7 +103,7 @@ jobs:
       - name: Launch the packaged app headlessly (smoke test)
         env: { SMOKE_OUT: "${{ runner.temp }}/desktop-smoke" }
         run: bash tools/desktop-smoke.sh
-      - name: Command-line render (F-7, D-96) exit codes and the Linux app as a download
+      - name: Command-line render exit codes and the Linux app as a download
         env: { SMOKE_OUT: "${{ runner.temp }}/desktop-smoke" }
         run: bash tools/linux-app-package.sh
       - uses: actions/upload-artifact@v7
@@ -111,7 +113,7 @@ jobs:
         with: { name: "${{ env.LINUX_APP }}", path: "${{ runner.temp }}/linux-app", if-no-files-found: error, retention-days: 30 }
 
   windows:
-    # D-19: real DPAPI round trip (AUTOFLOW_EXPECT_DPAPI makes the test fail if it is not on Windows), and JvmFs on NTFS.
+    # Real DPAPI round trip (AUTOFLOW_EXPECT_DPAPI makes the test fail if it is not on Windows), and JvmFs on NTFS.
     # UI tests on Windows too: a system font must cover Myanmar, and screenshots are uploaded for review.
     runs-on: windows-latest
     # 45 min (owner, 2026-11-27): the :ui tests alone take 20–28 min on windows-latest; 30 min cancelled green runs.
@@ -122,7 +124,7 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v6
-      - name: On-device models (D-206, pinned SHA-256; cached)
+      - name: On-device models (pinned SHA-256; cached)
         uses: actions/cache@v6
         with: { path: "${{ runner.temp }}/on-device-models", key: "on-device-models-${{ hashFiles('config/models.json') }}", restore-keys: "on-device-models-" }
       - name: Fetch the on-device models
@@ -150,7 +152,7 @@ jobs:
           "AUTOFLOW_FFMPEG=$bin/ffmpeg.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "AUTOFLOW_FFPROBE=$bin/ffprobe.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           & "$bin/ffmpeg.exe" -version
-      - name: ":media denoise, voice style and OCR sheets on Windows (N-11a: arnndn, the model path escaped; N-18a: the elder voice filters; N-9a: fps, crop, scale, tile)"
+      - name: ":media denoise, voice style and OCR sheets on Windows (arnndn with the model path escaped, the elder voice filters, fps, crop, scale, tile)"
         env: { AUTOFLOW_EXPECT_FFMPEG: "1" }
         run: ./gradlew :media:desktopTest --tests "*DenoiseTest*" --tests "*VoiceStyleTest*" --tests "*OcrSheetsTest*"
       - name: ":ui tests on Windows (Myanmar font fallback, screenshots)"
@@ -172,7 +174,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v7
-        # S-3: the same reference renders and AudioCheck reports, made by the Windows ffmpeg.
+        # The same reference renders and AudioCheck reports, made by the Windows ffmpeg.
         if: always()
         with: { name: reference-renders-windows, path: ui/build/reference-renders, if-no-files-found: warn, retention-days: 30 }
       - name: Windows executed / failed / skipped counts
@@ -196,7 +198,7 @@ jobs:
           PY
 
   windows-installer:
-    # Q-01 / D-65 / D-66: the real Windows EXE installer (jpackage + WiX on Windows; it cannot be cross-built), then
+    # The real Windows EXE installer (jpackage + WiX on Windows; it cannot be cross-built), then
     # install -> launch the INSTALLED app -> close -> uninstall on this disposable runner (tools/windows-installer-smoke.ps1).
     # Unsigned and labelled so; an Actions artifact only, never a release. The SHA-256 is also printed as an annotation
     # because artifact downloads need a GitHub login.
@@ -255,13 +257,12 @@ jobs:
             "run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID",
             "install: per-user (no admin), %LOCALAPPDATA%\AutoFlow; uninstall from Settings > Apps; user data in %USERPROFILE%\.autoflow is kept.",
             "", "toolchain:") + (Get-Content (Join-Path $env:SMOKE_DIR 'toolchain.txt')) | Out-File -Encoding utf8 (Join-Path $env:DIST_DIR 'MANIFEST.txt')
-          Copy-Item docs/PHONE-QA.md (Join-Path $env:DIST_DIR 'PHONE-QA.md')
           Copy-Item docs/V1-QA.md (Join-Path $env:DIST_DIR 'V1-QA.md')
           "EXE=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "EXE_VERSION=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "EXE_ARTIFACT=autoflow-windows-exe-unsigned-$($env:GITHUB_SHA.Substring(0, 7))" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           Write-Output "::notice title=Windows EXE (unsigned) SHA-256::$sha  $name"
-      - name: Matching application and pinned VLCJ/JNA sources (D-69)
+      - name: Matching application and pinned VLCJ/JNA sources
         shell: bash
         run: bash tools/desktop-source-bundle.sh "$DIST_DIR"
       - name: Install -> launch the installed app -> uninstall (disposable runner only)
@@ -276,7 +277,7 @@ jobs:
         with: { name: "${{ env.EXE_ARTIFACT }}", path: "${{ env.DIST_DIR }}", if-no-files-found: error, retention-days: 30 }
 
   linux-deb:
-    # F7 (D-227): the Linux package (.deb, jpackage) — built, installed with apt, the INSTALLED app launched under Xvfb
+    # The Linux package (.deb, jpackage) — built, installed with apt, the INSTALLED app launched under Xvfb
     # (tools/desktop-smoke.sh) and removed again on this disposable runner (tools/linux-deb.sh). Only a package that
     # passed is offered for download. Like the EXE it carries GPL-3.0 VLCJ (licenses/ inside the app).
     runs-on: ubuntu-latest
@@ -289,7 +290,7 @@ jobs:
       - name: Build, install, launch and remove the .deb
         env: { SMOKE_OUT: "${{ runner.temp }}/linux-deb-smoke", DEB_DIST: "${{ runner.temp }}/deb" }
         run: bash tools/linux-deb.sh
-      - name: Matching application and pinned VLCJ/JNA sources (D-69)
+      - name: Matching application and pinned VLCJ/JNA sources
         run: bash tools/desktop-source-bundle.sh "$RUNNER_TEMP/deb"
       - uses: actions/upload-artifact@v7
         if: always()
@@ -298,7 +299,7 @@ jobs:
         with: { name: "${{ env.DEB_ARTIFACT }}", path: "${{ runner.temp }}/deb", if-no-files-found: error, retention-days: 30 }
 
   android:
-    # D-24, D-230: every push builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
+    # Every push builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
     # a change to .github/release-tag.txt on main, also publishes it as a GitHub Release so the owner can install it.
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -318,9 +319,9 @@ jobs:
           else
             echo "::warning::ANDROID_KEYSTORE_B64 is not set: the APK is signed with this runner's debug key and will not install over a previous build"
           fi
-      - name: Android unit tests (render queue/worker with fakes, D-26)
+      - name: Android unit tests (render queue/worker with fakes)
         run: chmod +x gradlew && ./gradlew :app-android:testDebugUnitTest
-      - name: ffmpeg for Android (D-23) — restore the cached build
+      - name: ffmpeg for Android — restore the cached build
         id: ffmpeg-cache
         uses: actions/cache/restore@v6
         with: { path: build/ffmpeg-android/out, key: "ffmpeg-android-${{ hashFiles('tools/ffmpeg-android/**') }}" }
@@ -343,30 +344,30 @@ jobs:
           cp -r build/ffmpeg-android/out/BUILDINFO.txt build/ffmpeg-android/out/licenses app-android/build/generated/bundled/ffmpeg/
           cat build/ffmpeg-android/out/BUILDINFO.txt
           echo "::notice title=Bundled ffmpeg::$(grep -E '^lib' build/ffmpeg-android/out/BUILDINFO.txt | tr '\n' ' ')"
-      - name: "ffmpeg for Android has arnndn (N-11a; a static check: the arm64 binary cannot run on this runner)"
+      - name: "ffmpeg for Android has arnndn (a static check: the arm64 binary cannot run on this runner)"
         run: |
-          grep -qa 'arnndn' build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=N-11a::the Android ffmpeg build has no arnndn filter"; exit 1; }
-          echo "::notice title=N-11a::arnndn is in the Android ffmpeg build"
-      - name: "ffmpeg for Android has the elder voice filters (N-18a; a static check)"
+          grep -qa 'arnndn' build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=Speech denoise::the Android ffmpeg build has no arnndn filter"; exit 1; }
+          echo "::notice title=Speech denoise::arnndn is in the Android ffmpeg build"
+      - name: "ffmpeg for Android has the elder voice filters (a static check)"
         run: |
           for f in asetrate atempo highpass volume equalizer lowpass adelay vibrato atrim asetpts alimiter; do
-            grep -qa "$f" build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=N-18a::the Android ffmpeg build has no $f filter"; exit 1; }
+            grep -qa "$f" build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=Elder voice::the Android ffmpeg build has no $f filter"; exit 1; }
           done
-          echo "::notice title=N-18a::the elder voice filters are in the Android ffmpeg build"
-      - name: "ffmpeg for Android has the OCR sheet filters (N-9a; a static check by each filter's own description)"
+          echo "::notice title=Elder voice::the elder voice filters are in the Android ffmpeg build"
+      - name: "ffmpeg for Android has the OCR sheet filters (a static check by each filter's own description)"
         run: |
           for d in "Force constant framerate." "Crop the input video." "Scale the input video size and/or convert the image format." \
                    "Tile several successive frames together." "MJPEG (Motion JPEG)"; do
-            grep -qaF "$d" build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=N-9a::the Android ffmpeg build lacks: $d"; exit 1; }
+            grep -qaF "$d" build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=OCR sheets::the Android ffmpeg build lacks: $d"; exit 1; }
           done
-          echo "::notice title=N-9a::fps, crop, scale, tile and the JPEG encoder are in the Android ffmpeg build"
-      - name: Self-test media (PLAN S6) — generated, not committed
+          echo "::notice title=OCR sheets::fps, crop, scale, tile and the JPEG encoder are in the Android ffmpeg build"
+      - name: Self-test media — generated, not committed
         timeout-minutes: 15
         run: |
           bash tools/ci-ffmpeg.sh
           export PATH="$RUNNER_TEMP/ffmpeg-static:$PATH"
           bash tools/selftest-fixtures.sh app-android/build/generated/bundled
-      - name: Assemble the release APK (D-230)
+      - name: Assemble the release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
           ANDROID_KEY_ALIAS: "${{ secrets.ANDROID_KEY_ALIAS }}"
@@ -376,7 +377,7 @@ jobs:
           ./gradlew :app-android:assembleRelease -PversionCode=${{ github.run_number }} -PgitSha=${GITHUB_SHA::7} 2>&1 | tee "$RUNNER_TEMP/apk.log"
           test "${PIPESTATUS[0]}" -eq 0
           VERSION="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app-android/build.gradle.kts)"
-          [ -n "$VERSION" ] || { echo "::error title=D-230::no versionName in app-android/build.gradle.kts"; exit 1; }
+          [ -n "$VERSION" ] || { echo "::error title=Release APK::no versionName in app-android/build.gradle.kts"; exit 1; }
           APK="autoflow-$VERSION-${GITHUB_SHA::7}.apk"
           cp app-android/build/outputs/apk/release/app-android-release.apk "$APK"
           echo "APK=$APK" >> "$GITHUB_ENV"
@@ -385,37 +386,37 @@ jobs:
           # The artifact zip digest is not the APK's hash: publish the APK's own SHA-256 (artifact downloads need a login).
           mkdir -p apk-dist && cp "$APK" apk-dist/ && (cd apk-dist && sha256sum "$APK" > "$APK.sha256")
           echo "::notice title=APK SHA-256::$(cat "apk-dist/$APK.sha256") (source $GITHUB_SHA)"
-      - name: "The APK is the release build: not debuggable, its version, the stable key (D-230)"
+      - name: "The APK is the release build: not debuggable, its version, the stable key"
         run: |
           BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
           "${BT}aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
-          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then echo "::error title=D-230::the APK is debuggable"; exit 1; fi
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then echo "::error title=Release APK::the APK is debuggable"; exit 1; fi
           grep -q "package: name='io.github.alalkipgen.autoflow' versionCode='${{ github.run_number }}' versionName='$APK_VERSION'" "$RUNNER_TEMP/badging.txt" \
-            || { head -n 1 "$RUNNER_TEMP/badging.txt"; echo "::error title=D-230::unexpected app ID / version"; exit 1; }
+            || { head -n 1 "$RUNNER_TEMP/badging.txt"; echo "::error title=Release APK::unexpected app ID / version"; exit 1; }
           "${BT}apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/apk-certs.txt"
           if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then
             grep -qi 'certificate SHA-256 digest: d7c3e543c25fa829b31b81cd459febdd10ff1cc67d9b16b32601a1962036f2f0' "$RUNNER_TEMP/apk-certs.txt" \
-              || { echo "::error title=D-230::the APK is not signed with the stable key"; exit 1; }
-            echo "::notice title=D-230::release build $APK_VERSION, not debuggable, signed with the stable key"
+              || { echo "::error title=Release APK::the APK is not signed with the stable key"; exit 1; }
+            echo "::notice title=Release APK::release build $APK_VERSION, not debuggable, signed with the stable key"
           else
-            echo "::warning title=D-230::release build $APK_VERSION, not debuggable, signed with this runner's debug key (no ANDROID_KEYSTORE_B64)"
+            echo "::warning title=Release APK::release build $APK_VERSION, not debuggable, signed with this runner's debug key (no ANDROID_KEYSTORE_B64)"
           fi
-      - name: "One ONNX Runtime in the APK (F4a, D-207; a static check: the arm64 code cannot run on this runner)"
+      - name: "One ONNX Runtime in the APK (a static check: the arm64 code cannot run on this runner)"
         run: |
           L="$RUNNER_TEMP/apk-files.txt"; unzip -l "$APK" > "$L"
           n=$(grep -cE 'lib/arm64-v8a/libonnxruntime\.so$' "$L" || true)
-          [ "$n" -eq 1 ] || { echo "::error title=D-207::$n libonnxruntime.so in the APK (1 expected: sherpa-onnx's)"; exit 1; }
-          if grep -qE 'onnxruntime4j|onnxruntime_providers' "$L"; then echo "::error title=D-207::a second ONNX Runtime binding is in the APK"; exit 1; fi
-          grep -qE 'lib/arm64-v8a/libjnidispatch\.so$' "$L" || { echo "::error title=D-207::JNA's libjnidispatch.so is missing"; exit 1; }
-          if grep -qE 'com/sun/jna/.*jnidispatch' "$L"; then echo "::error title=D-207::the JNA jar's desktop libraries are in the APK"; exit 1; fi
+          [ "$n" -eq 1 ] || { echo "::error title=ONNX Runtime::$n libonnxruntime.so in the APK (1 expected: sherpa-onnx's)"; exit 1; }
+          if grep -qE 'onnxruntime4j|onnxruntime_providers' "$L"; then echo "::error title=ONNX Runtime::a second ONNX Runtime binding is in the APK"; exit 1; fi
+          grep -qE 'lib/arm64-v8a/libjnidispatch\.so$' "$L" || { echo "::error title=ONNX Runtime::JNA's libjnidispatch.so is missing"; exit 1; }
+          if grep -qE 'com/sun/jna/.*jnidispatch' "$L"; then echo "::error title=ONNX Runtime::the JNA jar's desktop libraries are in the APK"; exit 1; fi
           unzip -p "$APK" lib/arm64-v8a/libonnxruntime.so > "$RUNNER_TEMP/libonnxruntime.so"
           readelf --dyn-syms -W "$RUNNER_TEMP/libonnxruntime.so" > "$RUNNER_TEMP/ort-syms.txt"
-          grep -qE ' OrtGetApiBase(@|$)' "$RUNNER_TEMP/ort-syms.txt" || { echo "::error title=D-207::libonnxruntime.so does not export OrtGetApiBase"; exit 1; }
-          echo "::notice title=D-207::one libonnxruntime.so (exports OrtGetApiBase) and libjnidispatch.so in the APK"
-          # D-213: sherpa-onnx's C API (vocal separation) is there and links to that same runtime by name.
-          unzip -p "$APK" lib/arm64-v8a/libsherpa-onnx-c-api.so > "$RUNNER_TEMP/libsherpa-onnx-c-api.so" || { echo "::error title=D-213::libsherpa-onnx-c-api.so is missing"; exit 1; }
-          readelf -d "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -q 'NEEDED.*\[libonnxruntime\.so\]' || { echo "::error title=D-213::libsherpa-onnx-c-api.so does not link libonnxruntime.so"; exit 1; }
-          readelf --dyn-syms -W "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -qE ' SherpaOnnxCreateOfflineSourceSeparation(@|$)' || { echo "::error title=D-213::no source separation in the C API"; exit 1; }
+          grep -qE ' OrtGetApiBase(@|$)' "$RUNNER_TEMP/ort-syms.txt" || { echo "::error title=ONNX Runtime::libonnxruntime.so does not export OrtGetApiBase"; exit 1; }
+          echo "::notice title=ONNX Runtime::one libonnxruntime.so (exports OrtGetApiBase) and libjnidispatch.so in the APK"
+          # Sherpa-onnx's C API (vocal separation) is there and links to that same runtime by name.
+          unzip -p "$APK" lib/arm64-v8a/libsherpa-onnx-c-api.so > "$RUNNER_TEMP/libsherpa-onnx-c-api.so" || { echo "::error title=Voice removal::libsherpa-onnx-c-api.so is missing"; exit 1; }
+          readelf -d "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -q 'NEEDED.*\[libonnxruntime\.so\]' || { echo "::error title=Voice removal::libsherpa-onnx-c-api.so does not link libonnxruntime.so"; exit 1; }
+          readelf --dyn-syms -W "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -qE ' SherpaOnnxCreateOfflineSourceSeparation(@|$)' || { echo "::error title=Voice removal::no source separation in the C API"; exit 1; }
       - name: Show the build error as an annotation
         if: failure()
         run: |
@@ -426,8 +427,7 @@ jobs:
       - name: Offline native-v2 QA backup and exact build manifest
         run: |
           ./gradlew :ui:qaRecapFixture -PqaFixtureDir="$GITHUB_WORKSPACE/apk-dist/qa-fixture" --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
-          printf '%s\n' "Source: $GITHUB_SHA" "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Status: combined 5A-8 QA candidate; verify this exact source run; physical-phone/emulator and owner-PC acceptance pending" > apk-dist/BUILD.txt
-          cp docs/PHONE-QA.md apk-dist/PHONE-QA.md
+          printf '%s\n' "Source: $GITHUB_SHA" "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Status: combined QA candidate; verify this exact source run; physical-phone/emulator and owner-PC acceptance pending" > apk-dist/BUILD.txt
           cp docs/V1-QA.md apk-dist/V1-QA.md
           python tools/ci-test-summary.py
       - name: Restore bytecode must link against the real minSdk API (not runtime proof)
@@ -443,7 +443,7 @@ jobs:
           ANDROID_KEY_PASSWORD: "${{ secrets.ANDROID_KEY_PASSWORD }}"
         run: |
           mkdir -p app-android/build/generated/restore-regression
-          cp apk-dist/qa-fixture/AutoFlow-5A8-synthetic-backup.zip app-android/build/generated/restore-regression/
+          cp apk-dist/qa-fixture/AutoFlow-QA-synthetic-backup.zip app-android/build/generated/restore-regression/
           ./gradlew :app-android:lintDebug :app-android:assembleDebugAndroidTest --continue --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
 
       - name: GitHub Release (tag v0.* or .github/release-tag.txt on main)
@@ -457,7 +457,7 @@ jobs:
           else
             echo "No release requested"; exit 0
           fi
-          if [[ "$TAG" == v1.* ]]; then echo "$TAG: the release job publishes the APK, EXE and .deb together (D-227)"; exit 0; fi
+          if [[ "$TAG" == v1.* ]]; then echo "$TAG: the release job publishes the APK, EXE and .deb together"; exit 0; fi
           [[ "$TAG" == v0.* ]] || { echo "::error::.github/release-tag.txt must hold a v0.* or v1.* tag, got '$TAG'"; exit 1; }
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
@@ -498,7 +498,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    # F7 (D-227): v1.* only after the owner's go — a pushed v1.* tag, or .github/release-tag.txt changed to v1.* on main.
+    # V1.* only after the owner's go — a pushed v1.* tag, or .github/release-tag.txt changed to v1.* on main.
     # One GitHub Release with the three packages that passed their jobs (APK, EXE installed/launched/uninstalled, .deb
     # installed/launched/removed), their .sha256 files and the notes in .github/release-notes.md. v0.* stays in android.
     needs: [android, windows-installer, linux-deb]

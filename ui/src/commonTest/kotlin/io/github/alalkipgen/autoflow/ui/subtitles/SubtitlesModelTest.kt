@@ -24,7 +24,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 
-/** S-1b create-on-pick (specs/quick-tools.md §3): Cancel and non-videos create nothing; the app never deletes. */
+/** Create on pick: Cancel and non-videos create nothing; the app never deletes. */
 class SubtitlesModelTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

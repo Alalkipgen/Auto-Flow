@@ -20,7 +20,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** F5 U-2 (D-222): character voice cards — save, use, replace, link, old files and take keys. */
+/** Character voice cards — save, use, replace, link, old files and take keys. */
 class VoiceCardsTest {
     private val nilar = VoiceLock("edge", "edge-tts", "my-MM-NilarNeural", "my")
     private val kore = VoiceLock("gemini", "tts-a", "Kore", "my")
@@ -34,7 +34,7 @@ class VoiceCardsTest {
         assertEquals(VoiceTakes.ELDER, other.tone)
         assertEquals(0.9, other.speed)
         assertEquals("v1", other.card)
-        assertEquals(io.github.alalkipgen.autoflow.core.model.CastGender.MALE, other.gender, "the gender stays the user's (D-162)")
+        assertEquals(io.github.alalkipgen.autoflow.core.model.CastGender.MALE, other.gender, "the gender stays the user's")
     }
 
     @Test fun aSpeakerWithoutItsOwnVoiceTakesTheProjectsVoiceAndStyle() {
@@ -99,7 +99,7 @@ class VoiceCardsTest {
 
     @Test fun takeKeysKeepTheirOldValueAtNormalSpeedAndFollowEachSpeakersStyleAndSpeed() {
         val old = RecapRules.textHash(listOf("hi", kore.provider, kore.model, kore.voice, kore.lang, "news").joinToString("\u0000"))
-        assertEquals(old, VoiceTakes.key("hi", kore, "news"), "the key of before U-2")
+        assertEquals(old, VoiceTakes.key("hi", kore, "news"), "the key from before voice cards")
         assertEquals(old, VoiceTakes.key("hi", kore, "news", 1.0), "normal speed = the same key")
         assertNotEquals(old, VoiceTakes.key("hi", kore, "news", 0.9))
         val cue = SubtitleCue("c1", 0, 1_000, "Hi", textMy = "ဟိုင်း", speaker = "S1")

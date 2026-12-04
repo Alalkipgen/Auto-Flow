@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.ondevice
 import kotlin.math.abs
 
 /**
- * Which on-device OCR lines are subtitles (Phase 15 F4d, G-OCR's fix round): the band also shows the film's own text —
+ * Which on-device OCR lines are subtitles (the on-device OCR gate's fix round): the band also shows the film's own text —
  * screen labels, signs, credits, lone letters — and Gemini's prompt leaves it out, on-device OCR does not. A film's
  * subtitles share a place and a size, so the film itself says what its subtitle lines look like: the centre and the text
  * height most of its letters are read at ([look]). Where the film's subtitles are centred, a line off that centre by more
@@ -12,7 +12,7 @@ import kotlin.math.abs
  * a short reply or a big line is still a subtitle): its text height outside [Tuning.minSize]…[Tuning.maxSize] × the
  * film's; fewer than [Tuning.minLetters] letters (CJK characters are letters); a confidence under [Tuning.confidence];
  * seen in fewer than [Tuning.minStrips] strips in a row. Tuned on Sintel with its own lines and made-up film text
- * (`tools/ocr-dev/`, `SubtitleLinesTuneTest`), never on Tears of Steel (G-OCR's film); the defaults are the lenient end
+ * (`tools/ocr-dev/`, `SubtitleLinesTuneTest`), never on Tears of Steel (the OCR gate's film); the defaults are the lenient end
  * of the best tunings, room for the next film. Shared Kotlin, the same on Android, Windows and Linux.
  */
 object SubtitleLines {

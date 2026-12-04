@@ -23,7 +23,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** D-129: target length = 1 / 3 / 5 / 10 min or Custom (whole minutes, no practical upper limit). */
+/** Target length = 1 / 3 / 5 / 10 min or Custom (whole minutes, no practical upper limit). */
 @OptIn(ExperimentalTestApi::class)
 class TargetLengthPickerTest {
     private fun ComposeUiTest.chosen(tag: String) =

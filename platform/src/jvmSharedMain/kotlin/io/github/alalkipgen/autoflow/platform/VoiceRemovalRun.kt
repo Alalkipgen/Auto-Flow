@@ -22,7 +22,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * Does a [VoiceRemovalJob] on the render queue (Phase 15 F5 U-6a, D-217) — the pipeline G-SEP passed at 3 dB (D-216),
+ * Does a [VoiceRemovalJob] on the render queue — the pipeline that passed the voice removal gate at 3 dB,
  * the same steps as `SeparationBenchTest`: ffmpeg decodes the sound to 44.1 kHz stereo float; pass 1 Spleeter's music
  * to a scratch file; pass 2 UVR-MDX-Net with min-spec → music and voice (original − music); the voice mixed down to
  * 16 kHz mono for Silero VAD; `Duck` lowers the music by the job's dB over the VAD's stretches; ffmpeg writes both as

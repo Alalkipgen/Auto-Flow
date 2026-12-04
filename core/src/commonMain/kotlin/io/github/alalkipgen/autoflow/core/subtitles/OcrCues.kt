@@ -3,11 +3,11 @@ package io.github.alalkipgen.autoflow.core.subtitles
 import io.github.alalkipgen.autoflow.core.quality.ReadBackCompare
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
-/** What one sampled frame shows in its subtitle band (N-9): [text] = "" when no subtitle is there. */
+/** What one sampled frame shows in its subtitle band: [text] = "" when no subtitle is there. */
 data class OcrRead(val atMs: Long, val text: String)
 
 /**
- * Burned-in subtitles → cues (N-9, next-level §10): frames sampled every `stepMs`, each band read on its own, then
+ * Burned-in subtitles → cues: frames sampled every `stepMs`, each band read on its own, then
  * deduped. Consecutive readings of the same line — at most [MAX_DIFF] apart by [ReadBackCompare]'s character error
  * rate, both ways — are one cue; one stray frame between two readings of the same line (blank or misread) belongs to
  * it; one frame that could not be read is bridged, two end the cue ([MAX_GAP_STEPS] between readings). A cue runs from half a

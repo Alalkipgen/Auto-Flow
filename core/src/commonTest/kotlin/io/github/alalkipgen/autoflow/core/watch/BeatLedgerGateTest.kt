@@ -21,7 +21,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P13-3a (next-level §6.9): the beat ledger's approval gate — no script, voice or render on an unapproved ledger. */
+/** The beat ledger's approval gate — no script, voice or render on an unapproved ledger. */
 class BeatLedgerGateTest {
     private val movie = RecapMovie("source/movie.mp4", 9_000, durationMs = 120_000)
     private val key = BeatLedgers.movieKey(movie)
@@ -55,7 +55,7 @@ class BeatLedgerGateTest {
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), WorkflowRules.canUseLedger(unapproved).blockers)
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canGenerateScript(unapproved, "summary", "").blockers)
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canGenerateScript(unapproved.copy(scenes = emptyList()), "", "").blockers,
-            "P13-4: in Watch Mode the ledger is the script's source, so picks, summary and subtitles are not asked for")
+            "in Watch Mode the ledger is the script's source, so picks, summary and subtitles are not asked for")
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canVoice(unapproved, story).blockers)
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canRender(unapproved, story).blockers)
         assertEquals(listOf(Blocker.LEDGER_NOT_APPROVED), RecapRulesV2.canVoice(unapproved, null).blockers, "before the story check")

@@ -52,13 +52,13 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 import io.github.alalkipgen.autoflow.ui.theme.Tone
 
 /**
- * F-6 (D-95): the dubbed video before Export, on Dub script, Voice and Export — the video with the movie's sound at
- * its mix level (muted when Mute), every spoken line's take where the mix puts it, the blur / colour boxes (D-107; a blur
+ * The dubbed video before Export, on Dub script, Voice and Export — the video with the movie's sound at
+ * its mix level (muted when Mute), every spoken line's take where the mix puts it, the blur / colour boxes (a blur
  * box frosted) and the Burmese subtitles as the burn draws them ([captions] off when Burmese subtitles are off). On Style
  * ([edit]) a touch on a box picks it, a drag moves it and a pinch / the mouse wheel resizes it. Nothing is rendered; the mix's exact levels,
  * the stems and the burn itself are Export's.
  *
- * Glass look (Group 4 D + 🆕-1, samples 11 / 11b / 11c; the Group 2 / 3 preview card): a cyan-tinted glass card —
+ * Glass look (the preview card): a cyan-tinted glass card —
  * `monitor-play` tile, PROJECT_PAGE_PREVIEW over the one-line scope (V3_DUB_PREVIEW_SCOPE), DUB_PREVIEW_HINT folded behind
  * ⓘ; the picture (radius 12, soft shadow, the big Play while paused); the glass scrubber with a tick per line (amber = too
  * long, faint = no voice); the mono time + "#n" chip of the line under the playhead; −5 s · Play / Pause · +5 s ·
@@ -74,17 +74,17 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
     val burned = remember(open.dir, open.project, doc, ex.fit, captions) {
         if (captions) export.previewCaptions(open, doc) else emptyList()
     }
-    // D-107: the blur / colour boxes where the export puts them; on Style ([edit]) picked, dragged and pinched there.
+    // The blur / colour boxes where the export puts them; on Style ([edit]) picked, dragged and pinched there.
     val masks = export.masks(open)
     val picked = if (edit) ex.box?.takeIf { ex.dir == open.dir } else null
     var draft by remember(open.dir) { mutableStateOf<Pair<Int, List<Float>>?>(null) }
     val editing = if (edit && masks.isNotEmpty()) dubBoxEditing(export, masks) { draft = it } else Modifier
-    // D-108: the watermark where the export puts it (over the boxes, under the subtitles).
+    // The watermark where the export puts it (over the boxes, under the subtitles).
     val mark = export.watermark(open)
     val markImage = remember(open.dir, mark?.file) {
         export.watermarkBytes(open)?.let { runCatching { io.github.alalkipgen.autoflow.ui.components.decodeImage(it) }.getOrNull() }
     }
-    // D-110: the original ducked in the voice spans, and the background music, as the export mixes them.
+    // The original ducked in the voice spans, and the background music, as the export mixes them.
     val spans = remember(open.dir, open.project, doc) { export.previewSpans(open, doc) }
     val musicFile = remember(open.dir, open.project) { export.previewMusicFile(open) }
     val originalLevel = export.previewOriginalAt(open, spans, playhead.positionMs).coerceIn(0f, 1f)
@@ -105,7 +105,7 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
             if (!playhead.playing && playhead.positionMs >= duration) playhead.seek(0)
             playhead.toggle()
         })
-    // 🆕-6: Space on the desktop = this Play / Pause button (no-op on a phone: no shortcut host there).
+    // Space on the desktop = this Play / Pause button (no-op on a phone: no shortcut host there).
     io.github.alalkipgen.autoflow.ui.components.PlayPauseShortcut(bar.toggle)
     // The picture lives in one place: the card, or the Fullscreen window (a new player there, from where the clock is).
     val picture: @Composable (Modifier) -> Unit = { modifier ->
@@ -258,7 +258,7 @@ private fun Controls(bar: DubBar, modifier: Modifier = Modifier, middle: (@Compo
 }
 
 /**
- * Fullscreen (Group 2 D 25c–d look, samples 11b / 11c): black, the picture centred, nothing over it but the burned line.
+ * Fullscreen: black, the picture centred, nothing over it but the burned line.
  * Portrait = picture · scrubber · time + "#n" chip · controls with exit; landscape = the picture fills the height above
  * one bar (controls, scrubber, time, chip, exit). Back (dismiss) also exits.
  */
@@ -314,7 +314,7 @@ internal object DubPreviewClock {
     fun offset(cue: DubCue, positionMs: Long): Long = cue.leadMs + ((positionMs - cue.atMs).coerceAtLeast(0) * cue.speed).toLong()
 
     /**
-     * The "#n" of the line under the playhead (🆕-1 chip): the line whose voice speaks now ([DubTick.voiceEndMs]) or whose
+     * The "#n" of the line under the playhead (the line chip): the line whose voice speaks now ([DubTick.voiceEndMs]) or whose
      * subtitle time holds [positionMs]; null between lines.
      */
     fun line(lines: List<DubTick>, positionMs: Long): Int? =

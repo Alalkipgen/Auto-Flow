@@ -70,7 +70,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlin.test.*
 
 /**
- * S-6b: Translate to Burmese in the Subtitles editor with the spec's fake translator (`"MY:" + text`): offered only
+ * Translate to Burmese in the Subtitles editor with the spec's fake translator (`"MY:" + text`): offered only
  * for lines that are not Burmese; the confirm card sends nothing; while the job runs the editor is read-only with
  * Cancel; Done opens one new version; a failed batch says how many lines and Retry sends only those.
  */
@@ -90,7 +90,7 @@ class SubtitleTranslateTest {
         val bad = mutableSetOf<Int>()
         val blocked = mutableSetOf<Int>()
         var gate: Pair<Int, CompletableDeferred<Unit>>? = null
-        /** Per request: whether it ran as a Manual AI run (C-5). */
+        /** Per request: whether it ran as a Manual AI run. */
         val manual = mutableListOf<Boolean>()
         val text = object : TextProvider {
             override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
@@ -101,7 +101,7 @@ class SubtitleTranslateTest {
                 gate?.takeIf { it.first == n }?.second?.await()
                 if (n in blocked) return AiResult.Failed(AiCodes.BLOCKED, "Answer blocked: SAFETY")
                 val lines = input["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content to it.jsonObject["text"]!!.jsonPrimitive.content }
-                // [bad] requests answer every line blank: unusable, so asked again (P11-10).
+                // [bad] requests answer every line blank: unusable, so asked again.
                 return AiResult.Ok(buildJsonObject { putJsonArray("lines") { lines.forEach { (id, t) -> addJsonObject { put("id", id); put("textMy", if (n in bad) " " else "MY:$t") } } } }, Usage("t"))
             }
         }
@@ -135,7 +135,7 @@ class SubtitleTranslateTest {
         manual: io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer? = null) = setContent {
         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family,
             io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manual) {
-            SubtitlesScreen(f.model, f.session, f.editor, player = noDecoder, exporter = null, translate = f.translate, onBack = {}) // 🆕-8: Undo in the top bar
+            SubtitlesScreen(f.model, f.session, f.editor, player = noDecoder, exporter = null, translate = f.translate, onBack = {}) // Undo in the top bar
         }
     }
 
@@ -196,7 +196,7 @@ class SubtitleTranslateTest {
 
     @Test fun aFailedBatchSaysHowManyAndRetrySendsOnlyThose() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture()
-        f.bad += setOf(1, 2, 3) // the first batch stays unusable after its two repair rounds (P11-10)
+        f.bad += setOf(1, 2, 3) // the first batch stays unusable after its two repair rounds
         show(f)
         waitTag("subtitles-translate")
         press("subtitles-translate")
@@ -215,7 +215,7 @@ class SubtitleTranslateTest {
         f.runScope.cancel()
     }
 
-    /** P11-10: the AI declined a batch — one plain notice; Skip keeps the rest, Edit and try again offers only those lines. */
+    /** The AI declined a batch — one plain notice; Skip keeps the rest, Edit and try again offers only those lines. */
     @Test fun aDeclinedBatchSaysSoAndOffersSkipOrEditAndTryAgain() {
         for (language in UiLanguage.entries) for (font in listOf(1f, 2f)) runDesktopComposeUiTest(width = 360, height = 900) {
             val f = Fixture()
@@ -251,7 +251,7 @@ class SubtitleTranslateTest {
         }
     }
 
-    /** C-5 (D-198): Manual AI on the confirm card is for this run only; the facts say what will happen; Gemini stays otherwise. */
+    /** Manual AI on the confirm card is for this run only; the facts say what will happen; Gemini stays otherwise. */
     @Test fun manualAiOnTheConfirmCardRunsThisJobManually() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture()
         show(f, manual = io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer(always = false))
@@ -312,11 +312,11 @@ class SubtitleTranslateTest {
                 f.gate = 1 to CompletableDeferred()
                 show(f, language, font)
                 waitTag("subtitles-translate")
-                assertIconButton("subtitles-translate", UiText.SUB_TRANSLATE, language, scroll = false) // P9-12d: spark, as Recap's AI
+                assertIconButton("subtitles-translate", UiText.SUB_TRANSLATE, language, scroll = false) // Spark, as Recap's AI
                 press("subtitles-translate")
                 waitTag("subtitles-translate-confirm")
                 tap("subtitles-translate-name-add")
-                assertCardIcon("subtitles-translate-confirm", My.breakSyllables(UiText.SUB_TRANSLATE.text(language)), 44f, "glass-dialog-tile") // 🆕-4
+                assertCardIcon("subtitles-translate-confirm", My.breakSyllables(UiText.SUB_TRANSLATE.text(language)), 44f, "glass-dialog-tile")
                 assertIconOnly("subtitles-translate-name-remove-0", UiText.SUB_NAME_REMOVE, language)
                 // E 1: the names grid — the In Burmese label sits over the second field.
                 val label = onAllNodes(hasText(My.breakSyllables(UiText.SUB_NAME_MY.text(language))) and hasAnyAncestor(hasTestTag("subtitles-translate-confirm")),

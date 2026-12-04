@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 
-/** S-2b source (specs/quick-tools.md §5): a text track or an `.srt` becomes the first `st`; nothing else is saved. */
+/** Subtitles source: a text track or an `.srt` becomes the first `st`; nothing else is saved. */
 class SubtitleSourceTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

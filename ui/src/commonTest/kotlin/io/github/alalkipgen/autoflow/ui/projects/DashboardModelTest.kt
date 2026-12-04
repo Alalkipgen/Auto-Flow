@@ -162,7 +162,7 @@ class DashboardModelTest {
         assertEquals("/videos/Quick Recap 2.autoflow", current.state.value!!.dir)
     }
 
-    /** P13-7 (D-179): Watch the video starts the recap in Watch Mode with no beats, so the same gates hold; off = as before. */
+    /** Watch the video starts the recap in Watch Mode with no beats, so the same gates hold; off = as before. */
     @Test
     fun quickRecapWithWatchTheVideoStartsInWatchModeBehindTheGate() {
         settings.update { it.copy(projectsDir = "/videos") }
@@ -177,7 +177,7 @@ class DashboardModelTest {
             io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger(recap).blockers)
     }
 
-    /** Audit F15: the chosen 1 min reaches the recap itself, is saved, survives a reopen and drives the consumers. */
+    /** The chosen 1 min reaches the recap itself, is saved, survives a reopen and drives the consumers. */
     @Test
     fun quickRecapMustApplyChosenDurationToActualRecap() {
         settings.update { it.copy(projectsDir = "/videos") }
@@ -216,7 +216,7 @@ class DashboardModelTest {
         assertTrue(RecapMigration.DAMAGED_FILE in model.state.value.message!!)
     }
 
-    // ---- true v1 projects (audit F02 / F13) ----
+    // ---- true v1 projects ----
 
     /** A real v1 Movie Recap project.json (as core's migration/recap-v1.json) whose script is a stored `rs` artifact. */
     private fun writeV1(dir: String, withScript: Boolean = true): ByteArray {

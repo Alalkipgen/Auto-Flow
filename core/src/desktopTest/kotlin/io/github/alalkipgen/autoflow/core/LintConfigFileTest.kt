@@ -5,7 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The shipped `config/lint.json` (P11-6a) reads, and equals the built-in defaults the app falls back to. */
+/** The shipped `config/lint.json` reads, and equals the built-in defaults the app falls back to. */
 class LintConfigFileTest {
     @Test
     fun theShippedFileEqualsTheDefaults() {

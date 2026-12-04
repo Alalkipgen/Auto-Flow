@@ -99,7 +99,7 @@ class LibraryApplyIsolationTest {
     }
 
     /**
-     * F5 U-2 (D-222): a voice card goes into any project — Voice & Audio gets its voice, style and speed, Dubbing the
+     * A voice card goes into any project — Voice & Audio gets its voice, style and speed, Dubbing the
      * project voice and style (speed is a speaker's), Movie Recap the narrator's voice; another kind of project is told
      * which ones take it; deleting the card leaves every project's voice.
      */

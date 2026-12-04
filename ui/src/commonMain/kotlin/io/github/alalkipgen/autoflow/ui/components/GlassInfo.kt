@@ -17,7 +17,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.*
 
 /**
- * ⓘ (UI clean-up, D-128): a screen's or section's rules live behind one small glass `info` button instead of
+ * ⓘ (UI clean-up): a screen's or section's rules live behind one small glass `info` button instead of
  * caption text on the screen. The button (tooltip and TalkBack label = [title]) opens a glass dialog — Info tile,
  * [title], the [content] (usually [InfoParagraph]s) and Close. The same on Android, Windows and Linux.
  */
@@ -33,7 +33,7 @@ fun GlassInfoButton(title: String, modifier: Modifier = Modifier, size: Dp = Inf
 }
 
 /**
- * ⌨ (UI clean-up 5, D-132): a desktop pane's keyboard shortcuts behind one small keyboard button instead of a caption
+ * ⌨ (UI clean-up 5): a desktop pane's keyboard shortcuts behind one small keyboard button instead of a caption
  * line. Its dialog ("Keyboard shortcuts") lists one shortcut per line — [keys] split at " · ".
  */
 @Composable

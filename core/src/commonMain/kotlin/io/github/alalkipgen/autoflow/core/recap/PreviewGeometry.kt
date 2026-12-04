@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.recap
 
 /**
- * Geometry helpers for the live preview (5A-8, studio-v2.md §4).
+ * Geometry helpers for the live preview.
  *
  * All coordinates are in the **output frame space** (0–1 normalized), where `(0,0)` is top-left
  * and `(1,1)` is bottom-right. The preview composable scales these by the available pixel size.
@@ -45,7 +45,7 @@ object PreviewGeometry {
         }
 
     /**
-     * One drag / pinch step on [rect] (5A-8): scale it by [zoom] around the gesture centre ([cx], [cy]) — the point
+     * One drag / pinch step on [rect]: scale it by [zoom] around the gesture centre ([cx], [cy]) — the point
      * under the fingers stays under the fingers — then move it by ([dx], [dy]); all 0–1, kept inside the frame with
      * sides ≥ [minSize]. A side that is already the full frame (a strip) stays full while it is zoomed bigger.
      */

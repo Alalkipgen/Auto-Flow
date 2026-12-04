@@ -4,11 +4,11 @@ import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import kotlin.math.log10
 import kotlin.math.round
 
-/** One mixed line's take (P12-6): who says it ([voice]), its integrated loudness [lufs] and sample [peak] (0–1); null = not measured. */
+/** One mixed line's take: who says it ([voice]), its integrated loudness [lufs] and sample [peak] (0–1); null = not measured. */
 data class DubLevel(val id: String, val voice: VoiceLock, val lufs: Double?, val peak: Double? = null)
 
 /**
- * Even levels when a dub has several voices (P12-6, D-170): each voice's lines are moved by one gain so its median
+ * Even levels when a dub has several voices: each voice's lines are moved by one gain so its median
  * loudness meets the reference voice's median (the project voice when it speaks, else the voice with the most lines),
  * at most ±[MAX_GAIN_DB] and never so far up that the voice's loudest take would clip ([HEADROOM_DB] kept). Gains under
  * [MIN_GAIN_DB] are left out. One voice (or fewer than two measured) = no gains: the mix is exactly as before.

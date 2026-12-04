@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import kotlin.test.*
 
-/** D-111 (specs/dubbing.md §2 Export, §6): Original · 1080p · 720p by the short side, never larger than the video. */
+/** Dub video size: Original · 1080p · 720p by the short side, never larger than the video. */
 class DubSizeTest {
     @Test fun theShortSideIsTheChoiceAndTheAspectIsKept() {
         assertEquals(1280 to 720, DubSize.of(1920, 1080, 720))

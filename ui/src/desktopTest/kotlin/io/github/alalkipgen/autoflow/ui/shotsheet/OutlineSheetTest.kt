@@ -33,7 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
-/** P10-7 (D-118): the collapsed story outline on the Shot sheet — edited without AI, then "Write shots from the outline" asks first. */
+/** The collapsed story outline on the Shot sheet — edited without AI, then "Write shots from the outline" asks first. */
 @OptIn(ExperimentalTestApi::class)
 class OutlineSheetTest {
     private val fs = InMemoryFileSystem()

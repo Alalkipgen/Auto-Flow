@@ -80,7 +80,7 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
     val project by model.state.collectAsState()
     DisposableEffect(project.projectDir) { onDispose { editor.cancel() } }
     val card: @Composable (@Composable ColumnScope.() -> Unit) -> Unit = { body ->
-        // UI clean-up 3 (D-130): the drawing-order rule behind the card's ⓘ.
+        // UI clean-up 3: the drawing-order rule behind the card's ⓘ.
         val info: @Composable () -> Unit = {
             GlassInfoButton(tr(UiText.NATIVE_LAYERS_CARD), Modifier.testTag("layers-info")) { InfoParagraph(tr(UiText.LAYER_ORDER_HINT)) }
         }
@@ -88,7 +88,7 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
         else AfCard(tr(UiText.NATIVE_LAYERS_CARD), Modifier.testTag("native-layers"), headerAction = info, content = body)
     }
     card {
-        // Studio (Group 2 A §2): small glass buttons with a plus icon (not "+ " in the label); rows = type tile · "n · type" · pencil.
+        // Studio: small glass buttons with a plus icon (not "+ " in the label); rows = type tile · "n · type" · pencil.
         if (state.draft == null) WrapRow {
             LayerType.entries.forEach { type ->
                 if (studio) GlassButton(type.labelMy(LocalUiLanguage.current), { editor.add(type) }, Modifier.testTag("layer-add-${type.name}"),
@@ -101,7 +101,7 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
             if (studio) {
                 val shape = GlassShapes.MenuRow
                 val tile = layer.type.tile()
-                // Group 2 C 14: the row being edited = primary .14 fill + 1.5 dp ring; the other rows fade to .45.
+                // The row being edited = primary .14 fill + 1.5 dp ring; the other rows fade to .45.
                 val editing = state.draft?.layer?.id == layer.id
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (enabled || editing) 1f else .45f).clip(shape)
                     .background(if (editing) GlassColors.OptionOnFill else GlassColors.RowFill)
@@ -122,7 +122,7 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
         }
         val d = state.draft
         if (d != null) {
-            // Studio (Group 2 C 14 / 17 · 4–7): the form = an inner glass card with the type tile, primary border.
+            // Studio: the form = an inner glass card with the type tile, primary border.
             val formCard: @Composable ColumnScope.(@Composable ColumnScope.() -> Unit) -> Unit = { body ->
                 if (studio) TileCard(d.layer.type.labelMy(LocalUiLanguage.current), d.layer.type.tile(), selected = true, content = body)
                 else body()
@@ -147,7 +147,7 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
                         field()
                     }
                 }
-                // Two exact numbers side by side (Group 2 C 17 · 4) while they fit; one per line at large font sizes.
+                // Two exact numbers side by side while they fit; one per line at large font sizes.
                 val pairs = studio && LocalDensity.current.fontScale <= 1.3f
                 @Composable fun pair(a: String, aLabel: String, b: String, bLabel: String) {
                     if (pairs) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -185,7 +185,7 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
                         AfText(d.layer.id, muted = true)
                         exact()
                     }
-                    // Group 2 C 17 · 7: a whole-frame layer says so under its More options card, always in view.
+                    // C 17 · 7: a whole-frame layer says so under its More options card, always in view.
                     if (!LayerEdits.usesRect(d.layer.type)) hint(tr(UiText.LAYER_FULL_FRAME))
                 } else exact()
                 when (d.layer.type) {
@@ -215,7 +215,7 @@ internal fun RecapLayerControls(recap: RecapV2, idle: Boolean, model: RecapModel
                     else AfButton(choose, { editor.importImage() }, Modifier.testTag("layer-image"), enabled = idle && !state.importing)
                 }
                 AfText(tr(UiText.LAYER_DRAW_ORDER, "index1" to (d.index + 1)), muted = true, type = if (studio) AfType.Caption else null)
-                // The arrows left the strings (Group 2 C §3): arrow-left before "Draw earlier", arrow-right after "Draw later".
+                // The arrows left the strings: arrow-left before "Draw earlier", arrow-right after "Draw later".
                 val earlier = idle && d.index > 0
                 val later = idle && d.index < recap.layers.size - if (d.isNew) 0 else 1
                 WrapRow {

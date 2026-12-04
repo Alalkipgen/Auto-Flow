@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.workflow
 import io.github.alalkipgen.autoflow.core.model.ShotSpec
 
 /**
- * P10-8 (D-119): shots that look alike, found without AI. Compares the English model fields (the same whatever the
+ * Shots that look alike, found without AI. Compares the English model fields (the same whatever the
  * scene language): the words of subject, action and setting, ignoring small words and {{TOKENS}}. A warning only —
  * nothing is ever changed automatically.
  */

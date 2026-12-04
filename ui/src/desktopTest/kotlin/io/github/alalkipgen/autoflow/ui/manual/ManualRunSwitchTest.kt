@@ -21,7 +21,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** C-5 (D-198): "Manual AI for this run" on a text confirm card — offered only with the dialog, one line when Settings is Manual. */
+/** "Manual AI for this run" on a text confirm card — offered only with the dialog, one line when Settings is Manual. */
 @OptIn(ExperimentalTestApi::class)
 class ManualRunSwitchTest {
     private fun ComposeUiTest.state(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.StateDescription]

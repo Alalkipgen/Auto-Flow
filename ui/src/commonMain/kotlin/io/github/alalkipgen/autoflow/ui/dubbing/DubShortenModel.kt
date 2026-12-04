@@ -22,7 +22,7 @@ data class DubShortenRow(val id: String, val n: Int, val old: String, val new: S
 data class DubShortenUi(val dir: String? = null, val rows: List<DubShortenRow> = emptyList(), val busy: Boolean = false, val notice: UiNotice? = null)
 
 /**
- * Shorten (specs/dubbing.md §5, D-2c): one Gemini request for the lines whose take is TOO_LONG, each with
+ * Shorten (docs/specs/dubbing.md): one Gemini request for the lines whose take is TOO_LONG, each with
  * `maxChars = floor(chars × slot / take × 0.95)`. The answer is only shown, old next to new; the owner chooses per line
  * and **Use n lines** saves them as one new `st` version through [DubScriptModel] — a spoken-line change, so the
  * approval is cleared and only those lines need a new voice.

@@ -91,12 +91,12 @@ fun interface SpeakerSound {
 }
 
 /**
- * Speaker pass of a Dubbing project (P12-2, next-level §8, D-164): a resumable DUB_SPEAKERS job of the project folder,
+ * Speaker pass of a Dubbing project: a resumable DUB_SPEAKERS job of the project folder,
  * one item per part ([SpeakerPass.plan]: ≤ 60 s, ≤ 30 lines), sent in order — each part gets the speakers of the parts
  * before and one voice sample each, so ids carry over. Only each line's own sound is sent (cut from the video), never
  * the words. Each answered part is saved in the job folder before the next is sent; Resume (or a restart) sends only
  * the parts not saved. When the last part is saved, the answers join the project: lines the user confirmed are never
- * touched, the others become SUGGESTED (or UNSURE), and new speakers join `dubbing.speakers` unconfirmed (R7).
+ * touched, the others become SUGGESTED (or UNSURE), and new speakers join `dubbing.speakers` unconfirmed.
  */
 class DubSpeakerJob(
     private val session: ProjectSession,
@@ -131,7 +131,7 @@ class DubSpeakerJob(
         return DubSpeakerRequest(VideoTranscriber.videoKey(p.subtitles!!.video!!), doc.lang, parts, known(p, doc))
     }
 
-    /** The cost range of [request] (§6.10): each line's clip (± the pad) and up to the known speakers' samples per part. */
+    /** The cost range of [request]: each line's clip (± the pad) and up to the known speakers' samples per part. */
     fun estimate(request: DubSpeakerRequest): CostEstimate {
         var speakers = request.known.size
         val parts = request.parts.map { part ->
@@ -299,7 +299,7 @@ class DubSpeakerJob(
         /** Requests per minute (a part is one request; the pass is light, like a translation batch). */
         const val RPM = 6
 
-        /** At most this many voice samples go with a request (the speakers with the most lines first would be better; P12-3). */
+        /** At most this many voice samples go with a request (the speakers with the most lines first would be better). */
         const val MAX_SAMPLES = 8
 
         /** New speakers assumed per part for the estimate. */
@@ -335,8 +335,8 @@ class DubSpeakerJob(
         /**
          * `dubbing.speakers` after a run: every confirmed speaker and every speaker a line still uses keeps what the user
          * set (an unconfirmed one may get the pass's age and description where it had none); the pass's new ones join
-         * unconfirmed; unconfirmed speakers no line uses any more are dropped. The pass's gender never joins (F5 U-6g,
-         * R-1: D-162's gender missed its gate, 65 % of 90 %) — it stays in the job's parts only; the user chooses it.
+         * unconfirmed; unconfirmed speakers no line uses any more are dropped. The pass's gender never joins (Find speakers'
+         * gender missed its gate, 65 % of 90 %) — it stays in the job's parts only; the user chooses it.
          */
         internal fun merge(old: List<DubSpeaker>, found: List<SpeakerSpec>, cues: List<io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue>): List<DubSpeaker> {
             val used = cues.mapNotNull { it.speaker }.toSet()

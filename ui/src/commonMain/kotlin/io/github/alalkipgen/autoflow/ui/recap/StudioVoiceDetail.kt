@@ -38,7 +38,7 @@ internal fun StudioVoiceDetail(model: RecapModel, state: RecapUiState, row: Voic
     val clips = source?.timeline?.clips.orEmpty().filter { it.blockId == row.block.id }
     val previousLabel = tr(UiText.V3_PREVIOUS_BLOCK)
     val nextLabel = tr(UiText.V3_NEXT_BLOCK)
-    // Group 2 C 11: one glass header card — 40 dp glass caret buttons (same tags / descriptions), the status chip
+    // One glass header card — 40 dp glass caret buttons (same tags / descriptions), the status chip
     // centred, the source (film-slate) and output (monitor-play) ranges as icon rows.
     GlassCard(Modifier.fillMaxWidth(), gap = 10.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -76,7 +76,7 @@ internal fun StudioVoiceDetail(model: RecapModel, state: RecapUiState, row: Voic
 @Composable
 private fun StudioTakeHistory(model: RecapModel, state: RecapUiState, block: RecapBlock, overSec: Double? = null) {
     val open by model.previewSource.projects.collectAsState()
-    // P11-2b: every selected take of the project is checked in the background, for the median take (QUIETER / LOUDER).
+    // Every selected take of the project is checked in the background, for the median take (QUIETER / LOUDER).
     val checks = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
     val chosen = remember(state.recap) { state.recap?.let { r -> r.takes.map { it.block }.distinct().mapNotNull { r.takeFor(it)?.audio } }.orEmpty() }
     LaunchedEffect(checks, state.projectDir, chosen) { state.projectDir?.let { dir -> checks?.requestArtifacts(dir, chosen) } }
@@ -106,7 +106,7 @@ private fun StudioTakeHistory(model: RecapModel, state: RecapUiState, block: Rec
             else if (rows.isEmpty()) StatusChip(StudioStatus.NO_VOICE)
             else {
                 val maxMs = rows.maxOf { it.take.durationMs }.coerceAtLeast(1).toFloat()
-                // Group 2 C 11: each take = an inner glass card (selected = primary .14 + 1.5 dp ring, check-circle Selected),
+                // Each take = an inner glass card (selected = primary .14 + 1.5 dp ring, check-circle Selected),
                 // its 40 dp glass play button in the header row.
                 val takeRow: @Composable (TakeHistoryEntry) -> Unit = { entry ->
                     val duration = RecapModel.seconds(entry.take.durationMs)
@@ -167,7 +167,7 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
     val allowed = idle && state.recap?.let { RecapRulesV2.canVoice(it, state.story).allowed } == true && SpokenText.of(row.block, state.lexicon).isNotBlank()
     val revoice = row.voiced || state.isStale(row.index)
     val label = tr(if (revoice) UiText.V3_REVOICE_BLOCK else UiText.V3_GENERATE_VOICE)
-    // Group 2 C 11 / 12·8: arrow-clockwise (Re-voice) or microphone (Generate) on the glass button.
+    // C 11 / 12·8: arrow-clockwise (Re-voice) or microphone (Generate) on the glass button.
     val action = StudioAction(label, {
         rejected = false
         pending = model.voiceInspector.begin(row.block.id)?.takeIf { it.dir == state.projectDir && it.project == open?.project }
@@ -179,7 +179,7 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
     } else StickyActionBar(action, caption = caption, glass = true)
     val request = pending?.takeIf { it.project == open?.project && it.dir == state.projectDir &&
         it.spoken == SpokenText.of(row.block, state.lexicon) } ?: return
-    // Group 2 C 13d: the glass dialog (the action's icon), the spoken text as an inner glass quote, info / history rows.
+    // The glass dialog (the action's icon), the spoken text as an inner glass quote, info / history rows.
     // The long spoken text scrolls; Cancel | Start stay pinned under it (the footer).
     GlassDialog({ pending = null }, if (revoice) AfIcons.Fill.Redo else AfIcons.Fill.Microphone, AutoFlowColors.Purple, label, footer = {
         GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { pending = null }, tag = "voice-block-cancel"),

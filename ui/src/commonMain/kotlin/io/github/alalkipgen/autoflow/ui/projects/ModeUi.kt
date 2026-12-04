@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.ui.projects
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 
-/** Localized mode name for Home, Projects and Continue (D-77): an explicit branch per mode, never a fallback. */
+/** Localized mode name for Home, Projects and Continue: an explicit branch per mode, never a fallback. */
 internal fun Mode.label(): UiText = when (this) {
     Mode.MUSIC_VIDEO -> UiText.MUSIC_VIDEO
     Mode.MOVIE_RECAP -> UiText.MOVIE_RECAP

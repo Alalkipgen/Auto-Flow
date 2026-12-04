@@ -10,7 +10,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 import kotlin.math.ceil
 
 /**
- * AudioCheck's measurements (P11-2a, next-level §6.4) with the ffmpeg every platform already uses: one audio-only
+ * AudioCheck's measurements with the ffmpeg every platform already uses: one audio-only
  * pass for the pauses (`silencedetect`) and the loudness (`loudnorm` pass 1, the same JSON as two-pass loudness),
  * then mono 16-bit PCM in windows of [WINDOW_SEC] for the clipping and last-frame scan ([PcmScanner]), so a long
  * export never sits in memory at once. Nothing is written next to the input; the PCM goes to one scratch file in the

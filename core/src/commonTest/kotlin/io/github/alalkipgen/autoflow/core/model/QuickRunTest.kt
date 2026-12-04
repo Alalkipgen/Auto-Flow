@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** F5 U-5 (D-223): the Quick run's order and how it is stored. */
+/** The Quick run's order and how it is stored. */
 class QuickRunTest {
     @Test fun subtitlesEndOnTheApprovalAndDubGoesOnToTheVoicesAndTheVideo() {
         assertEquals(listOf(QuickStage.CONFIRM, QuickStage.TRANSCRIBE, QuickStage.TRANSLATE, QuickStage.REVIEW), QuickRuns.stages(QuickTool.SUBTITLES))

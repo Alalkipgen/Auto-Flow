@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What Transcribe will send (nothing is sent before Start): sound length, requests, today's usage, spoken language, and
- * how ([engine], F5 U-1: [MediaTranscribeRequest.ON_DEVICE] — free, nothing sent — or [MediaTranscribeRequest.GEMINI]).
+ * how ([engine], [MediaTranscribeRequest.ON_DEVICE] — free, nothing sent — or [MediaTranscribeRequest.GEMINI]).
  */
 data class SubtitleTranscribeConfirm(val audioMs: Long, val requests: Int, val usedToday: Int?, val lang: String, val again: Boolean,
     val engine: String = MediaTranscribeRequest.GEMINI) {
@@ -35,7 +35,7 @@ data class SubtitleTranscribeUi(val dir: String? = null, val planning: Boolean =
     val notice: UiNotice? = null, val ok: Boolean = false)
 
 /**
- * Transcribe in the Subtitles tool (specs/quick-tools.md §5, S-5b): the confirm card, then the [VideoTranscriber] job
+ * Transcribe in the Subtitles tool: the confirm card, then the [VideoTranscriber] job
  * of this project on the app's runner. Progress, Pause / Resume / Cancel come from that job ([jobOf]), so a job
  * resumed after a restart shows the same way; Done makes a new version that the editor opens.
  */
@@ -47,7 +47,7 @@ class SubtitleTranscribeModel(
     private val config: ToolsConfig,
     private val scope: CoroutineScope,
     private val rates: CostRates = CostRates(),
-    /** F5 U-1: on-device speech (Chinese); null = not in this build. */
+    /** On-device speech (Chinese); null = not in this build. */
     val speech: SpeechOnDevice? = null,
 ) {
     private val _state = MutableStateFlow(SubtitleTranscribeUi())
@@ -61,7 +61,7 @@ class SubtitleTranscribeModel(
         list.lastOrNull { it.kind == AiJobKind.MEDIA_TRANSCRIBE && it.project == dir && it.state in OPEN }
 
     /**
-     * C-8: the ≈ range on the source card before anything is planned — [video]'s sound in pieces of at most
+     * The ≈ range on the source card before anything is planned — [video]'s sound in pieces of at most
      * `transcribe.chunkMaxMs` (the plan cuts at pauses, so it can be one more); null = nothing to transcribe.
      */
     fun estimate(video: SourceVideo): CostEstimate? {
@@ -73,14 +73,14 @@ class SubtitleTranscribeModel(
     /** Gemini can transcribe here (a key is set). */
     val aiAvailable: Boolean get() = transcriber?.available == true
 
-    /** F5 U-1: on-device speech is a choice for [lang] (Chinese only, D-211). */
+    /** On-device speech is a choice for [lang] (Chinese only). */
     fun onDeviceOffers(lang: String): Boolean = transcriber?.onDeviceOffers(lang) == true
 
     /** The languages on-device speech is offered for here (the source card's "free" line). */
     val onDeviceLanguages: List<String> get() = languages.filter(::onDeviceOffers)
 
     /**
-     * C-8 free first: for a language on-device can hear, the device when its models are here (or Gemini is not set up),
+     * Free first: for a language on-device can hear, the device when its models are here (or Gemini is not set up),
      * else Gemini with the device offered beside it; any other language, Gemini.
      */
     private fun engineFor(lang: String): String = when {
@@ -112,7 +112,7 @@ class SubtitleTranscribeModel(
         _state.value.confirm?.let { _state.value = _state.value.copy(confirm = it.copy(lang = lang, engine = engineFor(lang))) }
     }
 
-    /** F5 U-1: the device or Gemini, for a language the device can hear; Gemini only otherwise. */
+    /** The device or Gemini, for a language the device can hear; Gemini only otherwise. */
     fun setEngine(engine: String) {
         val c = _state.value.confirm ?: return
         if (engine == MediaTranscribeRequest.ON_DEVICE && !onDeviceOffers(c.lang)) return
@@ -139,7 +139,7 @@ class SubtitleTranscribeModel(
     }
 
     /**
-     * F5 U-5 (D-223): Quick Subtitles / Quick Dub — the Quick card already said what is sent and how ([lang], [engine]),
+     * Quick Subtitles / Quick Dub — the Quick card already said what is sent and how ([lang], [engine]),
      * so this finds the pauses and starts at once (no second card). The returned job ends when the transcription job
      * ends; done = [SubtitleTranscribeUi.ok]. Null = it could not start (the notice says why).
      */
@@ -163,7 +163,7 @@ class SubtitleTranscribeModel(
         }
     }
 
-    /** F5 U-5: the default way [lang] is heard here (free first, C-8) — what the Quick card starts on. */
+    /** The default way [lang] is heard here (free first) — what the Quick card starts on. */
     fun defaultEngine(lang: String): String = engineFor(lang)
 
     /** The chunk being sent finishes and is kept; the job then pauses. */

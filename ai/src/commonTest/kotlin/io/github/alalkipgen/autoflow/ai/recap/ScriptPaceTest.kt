@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** D-135: ✨ Write script learns its request time per second of picked scenes and sizes parts from it. */
+/** ✨ Write script learns its request time per second of picked scenes and sizes parts from it. */
 class ScriptPaceTest {
     private val path = "/home/u/.autoflow/script-pace.json"
     private val chunking = RecapScriptChunking()
@@ -71,8 +71,8 @@ class ScriptPaceTest {
     }
 
     /**
-     * The shipped defaults against the offline estimate (D-135), made without an API key. Narration: 4 syllables
-     * per second (spec §4) × 1.35 tokens per Burmese syllable (Gemma 3 tokenizer = Gemini 2.0's; 14 k syllables
+     * The shipped defaults against the offline estimate, made without an API key. Narration: 4 syllables
+     * per second × 1.35 tokens per Burmese syllable (Gemma 3 tokenizer = Gemini 2.0's; 14 k syllables
      * of app text and a narration sample) = 5.4 tokens, + 11 tokens of JSON per scene (~1.8 per second at 6 s
      * scenes) = 7.2 tokens per second of scenes. Worst case: 25 % longer than asked and as many thinking tokens as
      * answer tokens = 18 tokens; at Gemini 3.5 Flash's 181 tokens/s end to end (Artificial Analysis) ≈ 100 ms per

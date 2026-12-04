@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.watch.Beat
 import kotlin.random.Random
 
 /**
- * P13-0b T4b: how far two ledgers agree, by the definitions fixed before the run (`docs/perf/watch-bench.md`, "P13-0b
+ * How far two ledgers agree, by the definitions fixed before the run (`docs/perf/watch-bench.md`, "Watch levers
  * criteria"): F / F4 = the share of the baseline's beats (all / importance 4–5) an Arm A beat matches — two 1 fps runs,
  * the noise floor; R / R4 = the share of Arm A's beats an Arm B beat matches. Also a blind file for the owner's reading.
  */

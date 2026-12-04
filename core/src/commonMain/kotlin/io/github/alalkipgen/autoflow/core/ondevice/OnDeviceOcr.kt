@@ -16,8 +16,8 @@ class RgbImage(val width: Int, val height: Int, val rgb: ByteArray) {
 }
 
 /**
- * Burned-in text read on the device (Phase 15 F4b): no request, no token. The JVM implementation (`:platform`
- * `PaddleOcr`, PP-OCRv5 mobile on sherpa-onnx's ONNX Runtime, D-207) is the same on Android, Windows and Linux.
+ * Burned-in text read on the device: no request, no token. The JVM implementation (`:platform`
+ * `PaddleOcr`, PP-OCRv5 mobile on sherpa-onnx's ONNX Runtime) is the same on Android, Windows and Linux.
  */
 interface OnDeviceOcr {
     /** The lines [image] shows, top to bottom (a row's lines left to right), each with its box. */

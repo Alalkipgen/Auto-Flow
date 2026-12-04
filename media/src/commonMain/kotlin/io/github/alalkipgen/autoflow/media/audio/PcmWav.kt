@@ -5,7 +5,7 @@ class PcmWav(val rate: Int, val samples: FloatArray) {
     val durationMs: Long get() = if (rate <= 0) 0 else samples.size * 1000L / rate
 
     /**
-     * The voice inside the silence (Dubbing fit, specs/dubbing.md §4): ms of silence before the first sample above
+     * The voice inside the silence (Dubbing fit): ms of silence before the first sample above
      * [threshold] (≈ −40 dBFS) and ms from it to the last one. Null when everything is silent.
      */
     fun voicedMs(threshold: Float = VOICED): Pair<Long, Long>? {

@@ -30,7 +30,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** docs/specs/recap.md §6: movie clips per segment, takes 0.2 s in, scene runs on, looks, captions, mix. */
+/** Movie clips per segment, takes 0.2 s in, scene runs on, looks, captions, mix. */
 class RecapRenderTest {
     private val script = RecapScript(
         source = RecapScript.SOURCE_MANUAL,
@@ -55,7 +55,7 @@ class RecapRenderTest {
 
     @Test
     fun soundSettingsPolishTheVoiceDuckTheMusicAndEvenTheLoudness() {
-        // Defaults (5B-4): polish + −14 LUFS, no music.
+        // Defaults: polish + −14 LUFS, no music.
         val plain = RecapRender.graph(recap, script, Ratio.R9_16, Quality.PREVIEW, files, null)
         assertEquals(true, plain.voice?.polish)
         assertEquals(-14.0, plain.voice?.loudnessLufs)
@@ -167,7 +167,7 @@ class RecapRenderTest {
         val strip = RecapRender.graph(wide.copy(visual = RecapVisual(masks = listOf(RecapMask(MaskPreset.BOTTOM, MaskPreset.BOTTOM.rect)))), script, Ratio.R1_1, Quality.PREVIEW, files, "Noto Sans Myanmar")
         assertEquals(0.5f, assertNotNull(strip.overlays.first().centerX), 0.001f)
         assertNull(RecapRender.graph(wide, script, Ratio.R1_1, Quality.PREVIEW, files, "Noto Sans Myanmar").overlays.first().centerX)
-        // The preview's terms (S10): back in 0–1 of the picture, the caption em over the picture height.
+        // The preview's terms: back in 0–1 of the picture, the caption em over the picture height.
         val v2 = wide.copy(visual = visual).toV2(script).first
         val spot = assertNotNull(RecapRender.captionSpot(v2, g.output))
         assertEquals(0.28f, spot.x, 0.002f)

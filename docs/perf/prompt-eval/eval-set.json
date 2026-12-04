@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "P11-8b prompt eval set: five short transcripts written for this test (no media, no third-party text). Each item is one Recap script request (its scenes, with the lines inside them as dialogue) and one Dubbing / Subtitles translation batch (its lines).",
+  "note": "Prompt eval set: five short transcripts written for this test (no media, no third-party text). Each item is one Recap script request (its scenes, with the lines inside them as dialogue) and one Dubbing / Subtitles translation batch (its lines).",
   "items": [
     {
       "id": "t1", "title": "The Lighthouse Keeper", "category": "Movie / Series", "style": "PLAIN", "register": "SPOKEN", "translateStyle": "spoken",

@@ -45,19 +45,19 @@ fun interface OcrSheetCutter {
     suspend fun cut(movie: String, startMs: Long, durationMs: Long, picks: List<Int>, out: String, workDir: String): String?
 }
 
-/** F5 U-1: the band of the frames [picks] (0 = the frame at [startMs]) as raw RGB [width] × [height] each → [out]; null = done, else why not. */
+/** The band of the frames [picks] (0 = the frame at [startMs]) as raw RGB [width] × [height] each → [out]; null = done, else why not. */
 fun interface OcrStripCutter {
     suspend fun cut(movie: String, startMs: Long, durationMs: Long, picks: List<Int>, width: Int, height: Int, out: String, workDir: String): String?
 }
 
-/** C-1: [durationMs] of [movie] from [startMs] → [out], the subtitle band of each frame as raw gray strips [width] × [height]; null = done. */
+/** [durationMs] of [movie] from [startMs] → [out], the subtitle band of each frame as raw gray strips [width] × [height]; null = done. */
 fun interface OcrStripScanner {
     suspend fun scan(movie: String, startMs: Long, durationMs: Long, width: Int, height: Int, out: String, workDir: String): String?
 }
 
 /**
- * Read burned-in subtitles of a Subtitles project (N-9b, D-190; D-189's pipeline at the rate that passed): a resumable
- * OCR_SUBTITLES job of the project folder. C-1 (D-194): the first item scans the whole video once with ffmpeg — no
+ * Read burned-in subtitles of a Subtitles project (the Gemini OCR pipeline at the rate that passed): a resumable
+ * OCR_SUBTITLES job of the project folder. The changed-strips dedupe: the first item scans the whole video once with ffmpeg — no
  * request — and [OcrDedupe] keeps only the strips (2 fps) whose subtitle changed (`scan.json`); each item `g<n>` then
  * cuts the next [OcrSheets.rows] of those strips as one sheet, reads it ([SheetOcr], one request) and adds every
  * strip's reading in source time to `.cache/jobs/<job>/reads.json`; a read strip is never sent again (Resume sends only
@@ -67,10 +67,10 @@ fun interface OcrStripScanner {
  * `st` (`ocr`, after the current version) becomes `subtitles.current`; no cue found = no new version. Strips that stay
  * unreadable are left out (the cues bridge one).
  *
- * F5 U-1 (D-212): a job asked [Request.ON_DEVICE] reads the same strips on the device instead — Chinese only, no
+ * A job asked [Request.ON_DEVICE] reads the same strips on the device instead — Chinese only, no
  * request: each item cuts its strips' band at the film's width (at most 1280) as RGB, [OcrOnDevice]'s PP-OCRv5 reads
- * their lines (`lines.json`), and when every strip is read [SubtitleLines] keeps the film's subtitle lines (F4d, as
- * G-OCR ran them) before [OcrCues] makes the cues.
+ * their lines (`lines.json`), and when every strip is read [SubtitleLines] keeps the film's subtitle lines (as
+ * the OCR gate ran them) before [OcrCues] makes the cues.
  */
 class VideoOcr(
     private val session: ProjectSession,
@@ -103,14 +103,14 @@ class VideoOcr(
         }
     }
 
-    /** F5 U-1: every strip read on the device so far — its lines as PP-OCR found them (before [SubtitleLines]). */
+    /** Every strip read on the device so far — its lines as PP-OCR found them (before [SubtitleLines]). */
     @Serializable
     data class DeviceLines(val strips: Map<Int, List<OcrLine>> = emptyMap())
 
     @Serializable
     data class Read(val atMs: Long, val text: String)
 
-    /** C-1: the video's strips ([count], strip n at n steps), the first of each run ([reps]) and the ones without a stroke ([faint]). */
+    /** The video's strips ([count], strip n at n steps), the first of each run ([reps]) and the ones without a stroke ([faint]). */
     @Serializable
     data class Scan(val count: Int, val reps: List<Int>, val faint: List<Int>)
 
@@ -124,7 +124,7 @@ class VideoOcr(
 
     val available: Boolean get() = provider != null
 
-    /** F5 U-1: on-device reading is offered here (Chinese subtitles; downloaded or not). */
+    /** On-device reading is offered here (Chinese subtitles; downloaded or not). */
     val onDeviceOffered: Boolean get() = onDevice?.offers("zh") == true
 
     private val pausing = MutableStateFlow(emptySet<String>())
@@ -141,7 +141,7 @@ class VideoOcr(
         return Plan((0 until sheets.sheets(video.durationMs)).map { it * sheetMs }, video.durationMs)
     }
 
-    /** Queues the job of [plan]; [engine] = [Request.GEMINI] or [Request.ON_DEVICE] (F5 U-1). */
+    /** Queues the job of [plan]; [engine] = [Request.GEMINI] or [Request.ON_DEVICE]. */
     suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, engine: String = Request.GEMINI): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val video = project.subtitles?.video ?: error("${project.name} has no video")
@@ -227,7 +227,7 @@ class VideoOcr(
         }
     }
 
-    /** F5 U-1: [strips] read on the device — their band as RGB, PP-OCR's lines kept per strip; nothing is sent. */
+    /** [strips] read on the device — their band as RGB, PP-OCR's lines kept per strip; nothing is sent. */
     private suspend fun readOnDevice(dir: String, folder: String, movie: String, request: Request, s: OcrSheets,
         engine: io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr, strips: List<Int>, scan: Scan, reads: Reads) {
         val first = strips.first()
@@ -264,7 +264,7 @@ class VideoOcr(
         }
     }
 
-    /** C-1: the whole video's band in [SCAN_CHUNK_MS] parts (a small file at a time) → [OcrDedupe] → `scan.json`. */
+    /** The whole video's band in [SCAN_CHUNK_MS] parts (a small file at a time) → [OcrDedupe] → `scan.json`. */
     private suspend fun scanVideo(dir: String, folder: String, movie: String, request: Request, s: OcrSheets): Scan {
         val (w, h) = if (request.scanWidth > 0 && request.scanHeight > 0) request.scanWidth to request.scanHeight
             else OcrDedupe.size(0, 0, s.bottomShare)
@@ -334,7 +334,7 @@ class VideoOcr(
     }
 
     /**
-     * F5 U-1: each strip takes its own lines, else its run's (the dedupe's first strip), as G-OCR's bench did; then
+     * Each strip takes its own lines, else its run's (the dedupe's first strip), as the OCR gate's bench did; then
      * [SubtitleLines] keeps the film's subtitle lines over the whole video and each strip reads as their text.
      */
     private fun deviceReads(folder: String, request: Request, scan: Scan, step: Long): List<OcrRead> {
@@ -410,7 +410,7 @@ class VideoOcr(
     }
 
     companion object {
-        /** The pace the bench ran at (D-189): one sheet request every 7.5 s. */
+        /** The pace the bench ran at: one sheet request every 7.5 s. */
         const val RPM = 8
         const val REQUEST = "request.json"
         const val RESULT = "result.json"
@@ -420,7 +420,7 @@ class VideoOcr(
         /** On-device strips are not paced (no request). */
         const val ON_DEVICE_RPM = 6_000
         const val NO_ON_DEVICE = "The on-device subtitle model is not downloaded. Download it on the Read subtitles card, then Resume."
-        /** Request version with the dedupe (C-1); a job from before reads again. */
+        /** Request version with the dedupe; a job from before reads again. */
         const val DEDUPE = 2
         /** The scan looks at this much video at a time (≈ 6 MB of strips at 640 × 84). */
         const val SCAN_CHUNK_MS = 60_000L

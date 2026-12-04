@@ -23,9 +23,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * [OnDeviceSpeech] on sherpa-onnx's Java API (Phase 15 F3b, D-206) — one class for Android, Windows and Linux: the
+ * [OnDeviceSpeech] on sherpa-onnx's Java API — one class for Android, Windows and Linux: the
  * Silero VAD finds the stretches of speech in a level-matched copy of the sound, SenseVoice reads each one from the
- * original sound with a little padding ([SpeechCuts], tuned in F3c). The recognizer is loaded on first use
+ * original sound with a little padding ([SpeechCuts], tuned on FLEURS dev). The recognizer is loaded on first use
  * (≈ 240 MB) and kept for the next call while the language stays the same; [close] frees it. Calls run one at a time.
  *
  * sherpa-onnx stops the process on a config it cannot load, so the files are checked here first: [from] gives null

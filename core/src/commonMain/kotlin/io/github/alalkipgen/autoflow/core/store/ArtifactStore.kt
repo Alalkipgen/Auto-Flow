@@ -12,7 +12,7 @@ import io.github.alalkipgen.autoflow.core.model.CoreJson
 import kotlin.time.Clock
 
 /**
- * Immutable, content-hash named artifacts under `<project>/artifacts/` (specs/project-format.md §1).
+ * Immutable, content-hash named artifacts under `<project>/artifacts/`.
  * Data file `<kind>_<hash12>.<ext>` plus sidecar `<kind>_<hash12>.meta.json`. Files are written to a `.tmp-` name and
  * renamed into place, and an existing artifact file is never rewritten. Putting identical bytes again returns the
  * first record unchanged (dedupe).
@@ -59,7 +59,7 @@ class ArtifactStore(
     }
 
     /**
-     * D-29: re-record the [inputs] of an existing artifact when identical bytes were produced again from newer inputs
+     * Re-record the [inputs] of an existing artifact when identical bytes were produced again from newer inputs
      * (a recompile that gives the same prompt). Only the sidecar's `inputs` change (atomic rewrite); the data file
      * stays write-once. Without this, a deduplicated artifact would keep its first inputs and stay ⚠ Stale forever.
      */
@@ -104,7 +104,7 @@ class ArtifactStore(
 
     /**
      * Every artifact, found by scanning the `<kind>_<hash12>.meta.json` sidecars in `artifacts/`, oldest first.
-     * No index is needed, so the artifact list can always be rebuilt from the folder (Q-07). Unreadable sidecars are
+     * No index is needed, so the artifact list can always be rebuilt from the folder. Unreadable sidecars are
      * listed in [ArtifactScan.unreadable] instead of failing the scan.
      */
     fun scan(): CoreResult<ArtifactScan> = io(dir) {

@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 /**
- * Forward compatibility (D-78): tells a `project.json` written by a newer Auto Flow apart from a damaged one, so it
+ * Forward compatibility: tells a `project.json` written by a newer Auto Flow apart from a damaged one, so it
  * is shown as "needs a newer Auto Flow" and never "recovered" from an older backup.
  */
 object ProjectCompat {

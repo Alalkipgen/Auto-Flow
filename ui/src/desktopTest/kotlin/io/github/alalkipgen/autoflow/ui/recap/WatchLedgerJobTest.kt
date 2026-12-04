@@ -42,7 +42,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlin.test.*
 
 /**
- * P13-3a (next-level §6.9 / §9): Watch the video is a resumable job — proxy, resumable upload, one request per window in
+ * Watch the video is a resumable job — proxy, resumable upload, one request per window in
  * order with the beats so far; a restart sends only the windows not saved; the joined ledger is set unapproved, so no
  * script / voice / render runs until the user approves it; the upload is deleted after the run.
  */
@@ -101,7 +101,7 @@ class WatchLedgerJobTest {
         assertEquals(BeatLedgers.movieKey(movie), r.movieKey)
         assertEquals(listOf(0L to 55_000L, 50_000L to 105_000L, 100_000L to 150_000L), r.windows.map { it.startMs to it.endMs })
         assertEquals(1.0, r.fps)
-        assertEquals(0.5, job.plan(dir, slow = true)!!.fps, "the 0.5 fps option (P13-1)")
+        assertEquals(0.5, job.plan(dir, slow = true)!!.fps, "the 0.5 fps option")
         val e = job.estimate(r)
         assertEquals(3, e.requests)
         assertTrue(e.lowTokens in 1 until e.highTokens, "$e")
@@ -186,7 +186,7 @@ class WatchLedgerJobTest {
         scope2.cancel()
     }
 
-    /** P13-6 (§6.10): before each window the usage so far plus its high end is checked; the one that would pass is not sent. */
+    /** Before each window the usage so far plus its high end is checked; the one that would pass is not sent. */
     @Test fun aWindowThatWouldPassTheBudgetIsNotSentUntilTheUserContinues() = runTest {
         setUp()
         val (scope, r) = runner()

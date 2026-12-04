@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.recap
 import io.github.alalkipgen.autoflow.core.config.LexiconStarter
 import kotlin.test.*
 
-/** P11-7: suggested pronunciations — never spoken until confirmed; confirm / reject / edit round trip. */
+/** Suggested pronunciations — never spoken until confirmed; confirm / reject / edit round trip. */
 class LexiconSuggestTest {
     private val fb = LexiconSuggest.entry("Facebook", " ဖေ့စ်ဘွတ် ")
     private val block = RecapBlock("b1", emptyList(), "Facebook မှာ တင်လိုက်တယ်")

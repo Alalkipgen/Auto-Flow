@@ -76,7 +76,7 @@ class SettingsLayoutTest(val width: Int, val font: Float, val language: UiLangua
                     }
                 }
             }
-            // P9-17a: the main page, then every row's page (no clipping, no cut words), back to the main page each time.
+            // The main page, then every row's page (no clipping, no cut words), back to the main page each time.
             onNodeWithTag("settings-heading").assertIsDisplayed()
             assertEquals(emptyList(), textFitProblems(width, font, strict = true), "main")
             val rows = listOf("language", "gemini", "models", "defaults", "fonts", "tools") +

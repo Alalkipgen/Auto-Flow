@@ -18,10 +18,10 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * Shorts ideas (N-12b, D-184): under the approved beats, up to five clips of 15–60 s found by [Highlights.find] (no AI,
+ * Shorts ideas: under the approved beats, up to five clips of 15–60 s found by [Highlights.find] (no AI,
  * no upload), best first — the time in the movie, the length, the top importance and what happens — and Copy times;
- * Save clip (N-12c, D-185) copies one into the project's `shorts/` folder as a media task.
- * Hidden until the beats are approved (and still fit the script); no flag since F5 U-3 (D-220).
+ * Save clip copies one into the project's `shorts/` folder as a media task.
+ * Hidden until the beats are approved (and still fit the script); no flag.
  */
 @Composable
 internal fun ShortsIdeasCard(open: OpenProject?) {
@@ -64,7 +64,7 @@ internal fun ShortsIdeasCard(open: OpenProject?) {
     }
 }
 
-/** Save clip (N-12c): the button, then the run's progress, where it was saved, or why it failed (with the button again). */
+/** Save clip: the button, then the run's progress, where it was saved, or why it failed (with the button again). */
 @Composable
 private fun SaveClip(model: WatchBeatsModel, open: OpenProject, clip: Highlights.Highlight, i: Int, runs: List<MediaTaskRun>) {
     val run = model.clipRun(open, clip, runs)

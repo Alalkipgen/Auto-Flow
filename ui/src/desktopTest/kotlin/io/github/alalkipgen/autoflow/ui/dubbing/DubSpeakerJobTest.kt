@@ -45,7 +45,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 /**
- * P12-2 (next-level §8): Find speakers asks only about lines the user has not confirmed, part by part with the speakers
+ * Find speakers asks only about lines the user has not confirmed, part by part with the speakers
  * so far; a restart keeps the parts already answered; the answers stay suggestions and never touch a confirmed line.
  */
 class DubSpeakerJobTest {
@@ -57,7 +57,7 @@ class DubSpeakerJobTest {
     private val dir = "/p/Dub.autoflow"
     private val versions = SubtitleVersions(session, fs, kotlin.time.Clock.System)
 
-    // c1 is the user's (S1, confirmed); c2 + c3 are one part, c4 + c5 (more than a minute later) the next.
+    // c1 is the user's (confirmed); c2 + c3 are one part, c4 + c5 (more than a minute later) the next.
     private val doc = SubtitleDoc(source = "srt", nextId = 7, cues = listOf(
         SubtitleCue("c1", 5_000, 8_000, "I am Mya.", textMy = "မြပါ။", speaker = "S1"),
         SubtitleCue("c2", 10_000, 12_000, "Hello.", textMy = "မင်္ဂလာပါ။"),
@@ -157,13 +157,13 @@ class DubSpeakerJobTest {
         val speakers = project().dubbing!!.speakers
         assertEquals(mya, speakers[0], "a confirmed speaker never changes")
         assertEquals(DubSpeaker("S2", ageGroup = io.github.alalkipgen.autoflow.core.model.CastAge.ADULT, voiceEn = "low, calm",
-            sampleCue = "c2"), speakers[1], "a new speaker joins unconfirmed, without a name or the pass's gender (F5 U-6g)")
+            sampleCue = "c2"), speakers[1], "a new speaker joins unconfirmed, without a name or the pass's gender")
         assertEquals(DubSpeakerResult(2, 3, 1, 0), job.result(dir, id))
         assertEquals(4, DubSpeakers.toCheck(c.values.toList(), speakers).size)
         scope.cancel()
     }
 
-    /** F5 U-6g (R-1): D-162's gender missed its gate (65 % of 90 %), so the pass's gender never joins; the user's stays. */
+    /** Find speakers' gender missed its gate (65 % of 90 %), so the pass's gender never joins; the user's stays. */
     @Test fun thePassGenderNeverJoinsTheProject() {
         val found = listOf(SpeakerSpec("S1", CastGender.FEMALE, CastAge.ADULT, "soft"), SpeakerSpec("S2", CastGender.MALE, CastAge.CHILD, "high"))
         val lines = listOf(SubtitleCue("c1", 0, 1_000, "a", speaker = "S1"), SubtitleCue("c2", 1_000, 2_000, "b", speaker = "S2"))

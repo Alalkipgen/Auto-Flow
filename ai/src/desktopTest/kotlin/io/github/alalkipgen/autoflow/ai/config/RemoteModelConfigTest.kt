@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** M-1 (D-194 §5): a downloaded models.json is used only when it is small, valid, keyless and links to known hosts. */
+/** A downloaded models.json is used only when it is small, valid, keyless and links to known hosts. */
 class RemoteModelConfigTest {
     private val repo = File("../config/models.json").readText()
 

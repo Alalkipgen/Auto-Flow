@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor
 import kotlin.math.abs
 import kotlin.test.*
 
-/** D-108 (specs/dubbing.md §2 Style): where the dub's watermark goes — the same numbers for the preview and the export. */
+/** Dub watermark: where the dub's watermark goes — the same numbers for the preview and the export. */
 class DubMarksTest {
     @Test fun widthIsEvenPixelsOfTheVideoWithinRecapsLimits() {
         assertEquals(422, DubMarks.widthPx(22, 1920))

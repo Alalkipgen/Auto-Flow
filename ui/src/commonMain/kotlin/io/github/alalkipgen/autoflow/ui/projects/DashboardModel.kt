@@ -51,7 +51,7 @@ data class DashboardUiState(val rows: List<DashboardRow>, val removed: List<Remo
     val message: String? = null, val notice: UiNotice? = null, val newer: List<NewerProjectEntry> = emptyList())
 
 /**
- * Dashboard logic (DESIGN.md §3): project list, New Music Video, Open folder. With a [projectsHome] (Android, D-27)
+ * Dashboard logic (DESIGN.md): project list, New Music Video, Open folder. With a [projectsHome] (Android)
  * new projects always go there, nobody picks a folder, and project folders found there join the list on [refresh]
  * (after a lost `projects.json` or a restored backup).
  */
@@ -70,7 +70,7 @@ class DashboardModel(
     private val foregroundBusy: (String) -> Boolean = { false },
     private val packages: io.github.alalkipgen.autoflow.platform.RenderPackages? = null,
     private val library: io.github.alalkipgen.autoflow.core.library.LibraryStore? = null,
-    /** F5 U-6c (D-217): a new Dubbing project's original sound — Remove the original voices where the device offers it. */
+    /** A new Dubbing project's original sound — Remove the original voices where the device offers it. */
     private val newDubOriginal: () -> io.github.alalkipgen.autoflow.core.model.DubOriginal = { io.github.alalkipgen.autoflow.core.model.DubOriginal() },
 ) {
     private val _state = MutableStateFlow(snapshot(index.problem))
@@ -83,14 +83,14 @@ class DashboardModel(
     fun createMusicVideo(parent: String, name: String): Boolean = create(parent, name, Mode.MUSIC_VIDEO)
 
     /**
-     * New Movie Recap (docs/specs/recap.md §1): like [createMusicVideo], but only with the rights tick, which is
+     * New Movie Recap: like [createMusicVideo], but only with the rights tick, which is
      * kept in `recap.rightsConfirmed`.
      */
     /**
-     * Creates a Movie Recap project pre-wired for the Quick Recap wizard (5B-11, D-47).
+     * Creates a Movie Recap project pre-wired for the Quick Recap wizard.
      * Uses [lastParent] so the user is not prompted for a folder.
      * Returns false with a message if no parent is known.
-     * [watch] (P13-7, D-179; opt-in with no flag since F5 U-3): the recap starts in Watch Mode with no beats yet (`recap.watch`
+     * [watch] (opt-in, no flag): the recap starts in Watch Mode with no beats yet (`recap.watch`
      * without a ledger), so the same gates hold — ✨ Watch the video asks first, and no script, voice or render runs
      * until the user approves the beats ([io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger]).
      */
@@ -102,7 +102,7 @@ class DashboardModel(
             project.copy(
                 recap = RecapV2(
                     rightsConfirmed = true,
-                    // Audit F15: the chosen length is the recap's own target (what the Scenes header, the fit check
+                    // The chosen length is the recap's own target (what the Scenes header, the fit check
                     // and the target chips read), not only a copy inside the Quick Recap state.
                     targetMs = targetMs,
                     quick = quickJson,
@@ -120,14 +120,14 @@ class DashboardModel(
         return name
     }
 
-    /** New Subtitles project (D-77, S-1b): automatic free name, no naming dialog or settings form; then opens it. */
+    /** New Subtitles project: automatic free name, no naming dialog or settings form; then opens it. */
     fun createSubtitles(parent: String, name: String): Boolean = create(parent, freeName(parent, name), Mode.SUBTITLES)
 
-    /** New Dubbing project (D-1b): a Subtitles-shaped project (D-88) with an empty `project.dubbing` (its original sound: U-6c); then opens it. */
+    /** New Dubbing project: a Subtitles-shaped project with an empty `project.dubbing`; then opens it. */
     fun createDubbing(parent: String, name: String): Boolean =
         create(parent, freeName(parent, name), Mode.DUBBING) { it.copy(dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool(original = newDubOriginal())) }
 
-    /** New Voice & Audio project at its first real step (V-1c): automatic free name, the task's state; then opens it. */
+    /** New Voice & Audio project at its first real step: automatic free name, the task's state; then opens it. */
     fun createVoice(parent: String, name: String, voice: io.github.alalkipgen.autoflow.core.model.VoiceTool): Boolean =
         create(parent, freeName(parent, name), Mode.VOICE_AUDIO) { it.copy(voice = voice) }
 
@@ -171,7 +171,7 @@ class DashboardModel(
     val opensPackages: Boolean get() = packages != null
 
     /**
-     * F-7 (D-96) "Open package": a render package (or any backup zip) is unpacked into the projects home — on the
+     * "Open package": a render package (or any backup zip) is unpacked into the projects home — on the
      * desktop the last projects folder, else a folder the user picks — never over an existing folder; its pronunciation
      * fixes missing from the Library are added ([io.github.alalkipgen.autoflow.ui.pack.RenderPlan.mergeLexicon]); then
      * the first project opens and any others are listed.
@@ -204,14 +204,14 @@ class DashboardModel(
 
     /**
      * Opens [dir]. A v1 project is migrated first ([RecapMigration.migrateFolder]: checked, backed up, then written);
-     * one that cannot be migrated without losing work stays untouched and is not opened (audit F02). When
+     * one that cannot be migrated without losing work stays untouched and is not opened. When
      * `project.json` is missing or unreadable, a [RecapMigration.BACKUP_FILE] is validated (and migrated when v1)
-     * before it replaces anything; the damaged file is kept (audit F13).
+     * before it replaces anything; the damaged file is kept.
      */
     fun open(dir: String): Boolean {
         val burmeseTtsModel = modelConfig?.tts?.chainFor("my")?.firstOrNull()
         try {
-            // Under the folder lock (audit F04): no save of another window can land between the check and the write.
+            // Under the folder lock: no save of another window can land between the check and the write.
             fs.withFolderLock(dir) { RecapMigration.migrateFolder(fs, dir, burmeseTtsModel) }
         } catch (e: MigrationException) {
             return fail("Cannot update this project to the new format: ${e.message}. The project was not changed.")
@@ -220,7 +220,7 @@ class DashboardModel(
         }
         val firstTry = store.open(dir)
         if (firstTry is CoreResult.Ok) return opened(dir, firstTry.value)
-        // A newer app's project is not damaged: never replace it from an older backup (D-78).
+        // A newer app's project is not damaged: never replace it from an older backup.
         if (newerProject(dir)) return fail(UiText.NEEDS_NEWER_APP)
         val recovery = try {
             fs.withFolderLock(dir) { RecapMigration.recoverFromBackup(fs, dir, burmeseTtsModel) }

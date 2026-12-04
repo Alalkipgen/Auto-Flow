@@ -35,24 +35,24 @@ data class LibraryUiState(
     val message: String? = null,
     val messageOk: Boolean = false,
     val notice: UiNotice? = null,
-    /** Lexicon indices with the "Matches changed" mark for the open project (P11-1, next-level §6.1); read time only. */
+    /** Lexicon indices with the "Matches changed" mark for the open project; read time only. */
     val lexiconChanged: Set<Int> = emptySet(),
-    /** The open project's texts for ✨ Suggest pronunciations (P11-7): what TTS reads before the Lexicon, and the transcript. */
+    /** The open project's texts for ✨ Suggest pronunciations: what TTS reads before the Lexicon, and the transcript. */
     val speechTexts: List<String> = emptyList(),
     val transcriptTexts: List<String> = emptyList(),
 )
 
 /**
- * Library screen logic (5A-7, studio-v2.md §6).
- * "Apply" actions copy library assets into the current project (D-39).
- * "Save" actions snapshot current project state into the Library (D-51: 5B-3 Brand Kit, 5B-8 caption preset).
+ * Library screen logic.
+ * "Apply" actions copy library assets into the current project.
+ * "Save" actions snapshot current project state into the Library (Brand Kit, caption preset).
  */
 class LibraryModel(
     private val store: LibraryStore,
     private val session: ProjectSession,
     private val scope: CoroutineScope,
     private val fs: FileSystem? = null,
-    /** F5 U-2: the Edge voices' names for the voice card rows ("Nilar · Edge"); null = the voice ids. */
+    /** The Edge voices' names for the voice card rows ("Nilar · Edge"); null = the voice ids. */
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
 ) {
     private val _state = MutableStateFlow(LibraryUiState())
@@ -69,7 +69,7 @@ class LibraryModel(
             lexiconChanged = Lexicon(library.lexicon.toList()).matchesChanged(speech), speechTexts = speech, transcriptTexts = transcript)
     }
 
-    // ── Lexicon (P11-1, next-level §6.1) ────────────────────────────────────────────────────────
+    // ── Lexicon ────────────────────────────────────────────────────────
 
     /**
      * Saves "Also inside words" for the entry at [index]: `true` = also inside words, `false` = whole words only (Keep
@@ -83,7 +83,7 @@ class LibraryModel(
             .onFailure { say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
     }
 
-    /** Confirms the suggested entry at [index] (P11-7): TTS uses it from now on; takes whose spoken text changed show ⚠ Stale. */
+    /** Confirms the suggested entry at [index]: TTS uses it from now on; takes whose spoken text changed show ⚠ Stale. */
     fun confirmLexicon(index: Int) = changeLexicon(UiText.CONFIRMED) { LexiconSuggest.confirm(it, index) }
 
     /** Rejects (removes) the entry at [index]. */
@@ -116,16 +116,16 @@ class LibraryModel(
         return blocks + cues.map { DubRules.spoken(it) } to cues.map { it.text }
     }
 
-    /** Where a Library file (`files/…`, e.g. a Brand Kit's watermark) is, to read it (Dubbing's watermark, D-108). */
+    /** Where a Library file (`files/…`, e.g. a Brand Kit's watermark) is, to read it (Dubbing's watermark). */
     fun assetPath(relative: String): String = store.assetPath(relative)
 
-    /** A Library file's bytes (a Brand Kit's watermark for its row picture, D-128); null when it cannot be read. */
+    /** A Library file's bytes (a Brand Kit's watermark for its row picture); null when it cannot be read. */
     fun assetBytes(relative: String): ByteArray? = fs?.let { f -> runCatching { f.read(store.assetPath(relative)) }.getOrNull() }
 
     // ── Brand Kit ───────────────────────────────────────────────────────────────────────────────
 
     /**
-     * Save the current project's Recap settings as a Brand Kit (5B-3, D-51): copies logo/watermark from
+     * Save the current project's Recap settings as a Brand Kit: copies logo/watermark from
      * the project's `library/` folder (if present) and stores caption style + visual preset strings.
      */
     fun saveBrandKit(name: String) {
@@ -139,7 +139,7 @@ class LibraryModel(
             return runCatching { store.copyAssetFromPath(src, kitFileName(id, relative)) }.getOrNull()
         }
         val logoRel = copyIfExists("library/logo.png") ?: copyIfExists("library/logo.jpg")
-        // Also try the watermark file from recap.visual.watermarkFile (D-54)
+        // Also try the watermark file from recap.visual.watermarkFile
         val wmFromVisual = recap.visual.watermarkFile?.substringAfterLast('/')
             ?.let { copyIfExists("library/$it") }
         val wmRel = wmFromVisual ?: copyIfExists("library/watermark.png") ?: copyIfExists("library/watermark.jpg")
@@ -163,7 +163,7 @@ class LibraryModel(
     }
 
     /**
-     * Save a Brand Kit from another tool's look (D-112, Dubbing's Style): [captionStyle] and the image at [imagePath]
+     * Save a Brand Kit from another tool's look (Dubbing's Style): [captionStyle] and the image at [imagePath]
      * (copied into the Library) as its watermark, at [widthPercent]. The same kind Movie Recap saves, so either can use it.
      */
     fun saveBrandKitFrom(name: String, captionStyle: CaptionStyle, imagePath: String?, widthPercent: Int?) {
@@ -177,13 +177,13 @@ class LibraryModel(
     }
 
     /**
-     * Apply a Brand Kit to the current project (5B-3, D-51):
+     * Apply a Brand Kit to the current project:
      * - copies logo/watermark files into the project's `library/` folder
      * - restores `captionStyle` from the kit's JSON blob
      * The caller (LibraryModel or RecapModel) updates `project.recap` for captionStyle.
      * Returns the decoded [CaptionStyle] when present, so callers can apply it.
      */
-    /** Delete a Brand Kit by id (D-58). */
+    /** Delete a Brand Kit by id. */
     fun deleteBrandKit(id: String) {
         val lib = store.load()
         if (lib.brandKits.count { it.id == id } != 1) return say(UiText.V3_LIBRARY_NOT_FOUND)
@@ -206,7 +206,7 @@ class LibraryModel(
         val captionStyle = kit.captionStyle?.let {
             runCatching { CoreJson.decodeFromString(CaptionStyle.serializer(), it) }.getOrNull()
         }
-        // Apply captionStyle and watermark layer to the open recap (D-52).
+        // Apply captionStyle and watermark layer to the open recap.
         val recap = open.project.recap
         if (recap != null) {
             var updatedRecap = recap
@@ -233,7 +233,7 @@ class LibraryModel(
     // ── Voices ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * Uses voice card [id] in the open project (F5 U-2, D-222): Voice & Audio = its voice, style and speed; Dubbing = the
+     * Uses voice card [id] in the open project: Voice & Audio = its voice, style and speed; Dubbing = the
      * project voice and style (speed is a speaker's: Dubbing → Speakers); Movie Recap = the narrator's voice.
      */
     fun applyVoice(id: String) {
@@ -253,7 +253,7 @@ class LibraryModel(
         }
     }
 
-    /** Deletes voice card [id] (F5 U-2); projects that use its voice keep it. */
+    /** Deletes voice card [id]; projects that use its voice keep it. */
     fun deleteVoice(id: String) {
         val lib = store.load()
         if (lib.voices.none { it.id == id }) return say(UiText.V3_LIBRARY_NOT_FOUND)
@@ -264,7 +264,7 @@ class LibraryModel(
 
     /**
      * Copy the music file only. The existing Recap picker separately calls setBgmFromLibrary to
-     * store/wire the BGM artifact (D-51); the standalone Library must not claim that step happened.
+     * store/wire the BGM artifact; the standalone Library must not claim that step happened.
      */
     fun applyMusicAsBgm(id: String): String? {
         val music = _state.value.library.music.find { it.id == id } ?: return run { say(UiText.V3_LIBRARY_NOT_FOUND); null }
@@ -293,11 +293,11 @@ class LibraryModel(
             .onFailure { say(UiNotice(UiText.COPY_FAILED, "detail" to it.message)) }
     }
 
-    // ── Caption Presets (5B-8, D-51) ────────────────────────────────────────────────────────────
+    // ── Caption Presets ────────────────────────────────────────────────────────────
 
     /**
-     * Save the current project's [CaptionStyle] as a CAPTION preset in the Library (5B-8): a Movie Recap's, or a
-     * Dubbing project's burned subtitles (D-106) — the same preset either tool applies. Size, colour and box as
+     * Save the current project's [CaptionStyle] as a CAPTION preset in the Library: a Movie Recap's, or a
+     * Dubbing project's burned subtitles — the same preset either tool applies. Size, colour and box as
      * before, plus the custom colour, custom size and outline when they are set.
      */
     fun saveCaptionPreset(name: String) {
@@ -320,7 +320,7 @@ class LibraryModel(
         saveLibrary(lib.copy(presets = lib.presets + preset), UiNotice(UiText.V3_LIBRARY_SAVED, "name" to name))
     }
 
-    /** The caption style a project burns: Movie Recap's, or a Dubbing project's (D-106); null for other tools. */
+    /** The caption style a project burns: Movie Recap's, or a Dubbing project's; null for other tools. */
     private fun captionStyleOf(project: io.github.alalkipgen.autoflow.core.model.Project): CaptionStyle? =
         project.recap?.captionStyle ?: if (project.mode == io.github.alalkipgen.autoflow.core.model.Mode.DUBBING)
             project.dubbing?.captionStyle ?: io.github.alalkipgen.autoflow.core.model.DubbingTool.DEFAULT_CAPTIONS else null
@@ -333,7 +333,7 @@ class LibraryModel(
     }
 
     /**
-     * Apply a preset to the current project: for CAPTION presets, decodes and applies [CaptionStyle] (5B-8).
+     * Apply a preset to the current project: for CAPTION presets, decodes and applies [CaptionStyle].
      */
     fun applyPreset(id: String) {
         val preset = _state.value.library.presets.find { it.id == id } ?: return say(UiText.V3_LIBRARY_NOT_FOUND)
@@ -346,7 +346,7 @@ class LibraryModel(
                 val colour = text("colour") ?: "#FFFFFF"
                 val box = text("box")?.toBooleanStrictOrNull() ?: false
                 val size = runCatching { io.github.alalkipgen.autoflow.core.recap.CaptionSize.valueOf(sizeName) }.getOrElse { io.github.alalkipgen.autoflow.core.recap.CaptionSize.M }
-                // A preset saved before D-106 has only size / colour / box: the rest of the project's style stays.
+                // A preset saved before caption styles has only size / colour / box: the rest of the project's style stays.
                 val full = preset.value.containsKey("customColour") || preset.value.containsKey("customSizeFactor") || preset.value.containsKey("strokeWidth")
                 val newStyle = current.copy(size = size, colour = colour, box = box).let { s ->
                     if (!full) s else s.copy(customColour = text("customColour"),
@@ -387,7 +387,7 @@ class LibraryModel(
 private val KitFilePrefix = Regex("^(bk_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{10,})_)+")
 
 /**
- * A Brand Kit file's name in the Library (D-128): the kit's [id] + the source file's name without the `bk_<id>_`
+ * A Brand Kit file's name in the Library: the kit's [id] + the source file's name without the `bk_<id>_`
  * prefixes it already carries — applying a kit copies `bk_A_watermark.png` into the project and saving it again gave
  * `bk_B_bk_A_watermark.png`. An empty rest keeps the original name.
  */

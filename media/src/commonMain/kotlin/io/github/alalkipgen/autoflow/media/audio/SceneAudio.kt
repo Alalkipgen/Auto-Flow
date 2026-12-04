@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
- * The sound of one Transcribe request (5B-1, D-44, spec §7): only the movie ranges of [AudioChunk] — never the
+ * The sound of one Transcribe request: only the movie ranges of [AudioChunk] — never the
  * picture, never the whole movie — cut (`-ss <in> -t <length>` per range), joined in order and encoded as mono
  * 16 kHz AAC at 32 kbit/s (`.m4a`, ≈ 2.4 MB for the 10-minute maximum).
  */

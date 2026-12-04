@@ -2,7 +2,7 @@ package io.github.alalkipgen.autoflow.core
 
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 
-/** Result type at the :core boundary. No exceptions cross module boundaries (AGENTS.md §3). */
+/** Result type at the :core boundary. No exceptions cross module boundaries (AGENTS.md). */
 sealed interface CoreResult<out T> {
     data class Ok<out T>(val value: T) : CoreResult<T>
     data class Err(val error: CoreError) : CoreResult<Nothing>
@@ -36,7 +36,7 @@ sealed interface CoreError {
     }
 
     /**
-     * A save based on an older version of [path]: another save went in after this copy was read (audit F04). Nothing
+     * A save based on an older version of [path]: another save went in after this copy was read. Nothing
      * was written; re-read and apply the change again (e.g. with `ProjectStore.update`).
      */
     data class Conflict(val path: String) : CoreError {
@@ -52,7 +52,7 @@ sealed interface CoreError {
     }
 
     /**
-     * The prompt cannot be compiled (specs/prompt-compiler.md §4). [emptyFields] are `*En` field names;
+     * The prompt cannot be compiled. [emptyFields] are `*En` field names;
      * [unknownTokens] are character tokens with no character or an empty `descriptionEn`. Shown on the shot card.
      */
     data class CannotCompile(val shot: Int, val emptyFields: List<String>, val unknownTokens: List<String>) : CoreError {

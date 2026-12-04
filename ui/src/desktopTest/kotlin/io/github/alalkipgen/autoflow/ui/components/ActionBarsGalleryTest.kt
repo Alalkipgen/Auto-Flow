@@ -29,7 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P9-5b gallery (DESIGN.md §9.4): sticky action bars, segmented, switch rows — EN + MY, font 1.0 / 2.0, phone + desktop. */
+/** Gallery (DESIGN.md): sticky action bars, segmented, switch rows — EN + MY, font 1.0 / 2.0, phone + desktop. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class ActionBarsGalleryTest(val width: Int, val font: Float, val language: UiLanguage) {

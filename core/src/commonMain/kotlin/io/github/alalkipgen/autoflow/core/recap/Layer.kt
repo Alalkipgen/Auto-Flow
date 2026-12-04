@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One composited layer on the output frame (spec §4, D-37).
+ * One composited layer on the output frame.
  * [rect] = [x, y, w, h] in 0.0–1.0 of the output frame; BORDER and BACKGROUND ignore it.
  * [fromMs] / [toMs] = output time range (null toMs = to the end of the render).
  */

@@ -17,7 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
-/** P13-4 (next-level §9, D-176): the story outline over the approved beats — ids checked, one repair, nothing guessed. */
+/** The story outline over the approved beats — ids checked, one repair, nothing guessed. */
 class StoryOutlinePassTest {
     private class Answers(vararg val answers: String) : TextProvider {
         val prompts = mutableListOf<String>()

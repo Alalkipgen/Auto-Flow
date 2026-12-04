@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.io
 /**
  * Minimal file access used by the :core stores. Paths are `/`-separated strings. Implementations may throw; the
  * stores catch and map failures to `CoreError.Io`. There is deliberately no delete: artifacts are write-once and
- * the app never deletes them (AGENTS.md §1).
+ * the app never deletes them (AGENTS.md).
  */
 interface FileSystem {
     fun exists(path: String): Boolean
@@ -25,7 +25,7 @@ interface FileSystem {
     /** Renames [from] to [to] atomically, replacing [to] if it exists. */
     fun atomicMove(from: String, to: String)
 
-    /** M-5 (D-194): bytes free for the app on the storage that holds [path] (or its nearest existing parent); null = unknown. */
+    /** Bytes free for the app on the storage that holds [path] (or its nearest existing parent); null = unknown. */
     fun freeBytes(path: String): Long? = null
 
     /** Size of the file at [path] in bytes. Implementations should not read the file for this. */
@@ -33,7 +33,7 @@ interface FileSystem {
 
     /**
      * Up to [length] bytes of [path] from [offset] (fewer at the end of the file, none past it): a large file read a part
-     * at a time (P13-2: Watch Mode uploads its proxy in chunks). Implementations should not read the whole file.
+     * at a time (Watch Mode uploads its proxy in chunks). Implementations should not read the whole file.
      */
     fun readRange(path: String, offset: Long, length: Int): ByteArray {
         val all = read(path)
@@ -43,12 +43,12 @@ interface FileSystem {
 
     /**
      * Copies [from] to [to] (created or truncated) and forces it to storage. Implementations should stream: this is
-     * used for files too large for memory (a movie, D-33).
+     * used for files too large for memory (a movie).
      */
     fun copyDurably(from: String, to: String) = writeDurably(to, read(from))
 
     /**
-     * Runs [block] while holding the exclusive lock of the project folder [dir] (audit F04): other threads of this
+     * Runs [block] while holding the exclusive lock of the project folder [dir]: other threads of this
      * process wait, and on java.nio ([io.github.alalkipgen.autoflow.platform.JvmFs]) so do other processes (an OS
      * file lock on `<dir>/.cache/project.lock`, e.g. a second desktop window). Re-entrant. The default runs [block]
      * directly: for single-threaded test doubles such as [InMemoryFileSystem].

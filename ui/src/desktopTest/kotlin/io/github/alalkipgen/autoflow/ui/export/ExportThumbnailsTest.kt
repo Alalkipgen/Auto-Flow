@@ -55,7 +55,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 
 /**
- * 5B-9 Exact-frame thumbnails and 5B-10 Publish Kit thumbnail through the Export model and screen, with a scripted
+ * Exact-frame thumbnails and the Publish Kit thumbnail through the Export model and screen, with a scripted
  * ffmpeg (what the commands ask for; the real pictures are checked in [ExportThumbnailsFfmpegTest]): made one by one
  * from the export job, bound to their project, out of date after a recap change, the thumbnail saved with a record
  * that a reopen checks; plus the "Exact frame" crash with two or more captions.

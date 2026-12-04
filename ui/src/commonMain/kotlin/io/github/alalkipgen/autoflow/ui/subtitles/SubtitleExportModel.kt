@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 data class SubtitleExportUi(val file: String? = null, val notice: UiNotice? = null, val ok: Boolean = false, val busy: Boolean = false)
 
 /**
- * `.srt` export of a saved subtitle version (specs/quick-tools.md §5 Export, S-4a): written once to
+ * `.srt` export of a saved subtitle version (docs/specs/subtitles.md, Export): written once to
  * `<project>/exports/<name>.srt` through `<name>.srt.part` and a rename; the same version and language reuse the
  * file (versions are immutable), so nothing is overwritten. Then Share / Save to Downloads where the platform
  * shares files ([FileShare.sharesFiles]), else the path and Open folder (desktop).

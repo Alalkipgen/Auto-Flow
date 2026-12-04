@@ -35,7 +35,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import io.github.alalkipgen.autoflow.ui.theme.afTextStyle
 import io.github.alalkipgen.autoflow.ui.theme.cssLinearGradient
 
-/** The app's thumbnail cache (DESIGN.md §9.5); null (tests, previews) = placeholders only. */
+/** The app's thumbnail cache (DESIGN.md); null (tests, previews) = placeholders only. */
 val LocalMediaThumbnails = staticCompositionLocalOf<MediaThumbnails?> { null }
 
 /**
@@ -61,7 +61,7 @@ fun MediaThumb(source: MediaThumbnails.Source?, icon: ImageVector, modifier: Mod
 }
 
 /**
- * A thumbnail (bundle §4.9, radius 10, `AfSize.Thumb*`): [image] cropped to [size], or a gradient placeholder with the
+ * A thumbnail (radius 10, `AfSize.Thumb*`): [image] cropped to [size], or a gradient placeholder with the
  * Duotone type [icon] — never a fake picture. [durationMs] adds a bottom-right badge (pass only a real duration; the
  * badge is left out when it would not fit or would cover the play circle, e.g. large fonts on the 64 × 40 size; a
  * placeholder's icon moves up above it); [play]

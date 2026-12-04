@@ -38,7 +38,7 @@ class FakeTextProvider(
             return AiResult.Failed("http_503", "Fake: model overloaded")
         }
         val seed = fakeSeed(system.orEmpty(), prompt, schema.json.toString())
-        // D-133: the recap script schema has no array bounds; answer exactly the scenes the prompt lists.
+        // The recap script schema has no array bounds; answer exactly the scenes the prompt lists.
         val scenes = SCENE_LINE.findAll(prompt).map { it.groupValues[1].toLong() }.toList()
         val value = SchemaFaker(Random(seed), scenes).value(schema.json, key = "", index = 0)
         return AiResult.Ok(value, Usage(model = MODEL, latencyMs = delayMs))

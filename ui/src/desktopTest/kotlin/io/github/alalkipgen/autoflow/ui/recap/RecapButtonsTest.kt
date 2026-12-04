@@ -29,13 +29,13 @@ import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
-/** The 21 labels whose leading glyph / emoji P9-11b replaced with a Phosphor icon. */
+/** The 21 labels whose leading glyph / emoji the Glass UI replaced with a Phosphor icon. */
 internal val ICON_LABELS = listOf(UiText.FIND_SCENES_AGAIN, UiText.TRANSCRIBE_SCENES, UiText.START_PLAY, UiText.SPEAK_BLOCK,
     UiText.CLEAN_TAKE, UiText.IMPORT_MOVIE, UiText.FIND_SCENES, UiText.WRITE_SCRIPT, UiText.WRITE_MYSELF, UiText.APPROVE_SCRIPT,
     UiText.SPEAK_ALL, UiText.RECORD, UiText.STOP, UiText.OUTPUT_CARD, UiText.BACKGROUND_CARD, UiText.WATERMARK_CARD,
     UiText.CAPTIONS_CARD, UiText.HIDE_THINGS_CARD, UiText.PAUSE, UiText.PLAY, UiText.CLOSE_PLAYER)
 
-/** P9-11b: the catalog keeps no decorative glyph in front of these labels, in English or Burmese. */
+/** The catalog keeps no decorative glyph in front of these labels, in English or Burmese. */
 class RecapButtonLabelsTest {
     @Test fun iconLabelsStartWithAWordInBothLanguages() {
         UiLanguage.entries.forEach { language ->
@@ -49,7 +49,7 @@ class RecapButtonLabelsTest {
 }
 
 /**
- * P9-11b: Recap buttons and card titles draw a Phosphor icon (DESIGN.md §9.3) instead of a text glyph: the label alone
+ * Recap buttons and card titles draw a Phosphor icon (DESIGN.md) instead of a text glyph: the label alone
  * in the button, one 18 dp icon before it inside a ≥ 48 dp target, an icon before each picture card's title, EN + MY,
  * strict text fit (360 dp × font 2.0 included) and no project file written.
  */
@@ -96,7 +96,7 @@ class RecapButtonsTest(val width: Int, val font: Float, val language: UiLanguage
 
     /**
      * The card titled [key] (inside the [card] tag when the word also names a tab): one [size] dp icon / soft tile ([tag]) right
-     * before the title. Group 2 C 15–16: Studio's inner cards = a 26 dp `card-tile`, the Captions tile card = a 30 dp one.
+     * before the title. Studio's inner cards = a 26 dp `card-tile`, the Captions tile card = a 30 dp one.
      */
     private fun ComposeUiTest.iconCard(key: UiText, card: String? = null, tag: String = "card-tile", size: Float = 26f) {
         val title = onAllNodes(hasText(key.text(language)) and (card?.let { hasAnyAncestor(hasTestTag(it)) } ?: hasText(key.text(language))),
@@ -159,7 +159,7 @@ class RecapButtonsTest(val width: Int, val font: Float, val language: UiLanguage
                 iconButton(UiText.CLOSE_PLAYER, "timeline-close")
                 iconButton(UiText.EXACT_FRAME)
             } else {
-                // Group 2 A §1: the phone top card's controls are labelled icon buttons; Close player leaves the phone card.
+                // The phone top card's controls are labelled icon buttons; Close player leaves the phone card.
                 iconOnly(UiText.PLAY, "timeline-play")
                 iconOnly(UiText.EXACT_FRAME, "timeline-exact")
                 iconOnly(UiText.PREVIEW_FULLSCREEN, "timeline-fullscreen")

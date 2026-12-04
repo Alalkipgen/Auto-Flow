@@ -1,6 +1,6 @@
 package io.github.alalkipgen.autoflow.core.recap
 
-/** Scene list rules (docs/specs/recap.md §3): cut times → scenes, short ones merged, long ones split. */
+/** Scene list rules: cut times → scenes, short ones merged, long ones split. */
 object Scenes {
     const val THRESHOLD_MORE = 6
     const val THRESHOLD_NORMAL = 10

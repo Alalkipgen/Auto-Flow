@@ -35,9 +35,9 @@ import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.theme.*
 
 /**
- * The Subtitles tool (specs/quick-tools.md §5): the video's facts and its source (S-2b), then the editor (S-3c), under a
+ * The Subtitles tool: the video's facts and its source, then the editor, under a
  * pinned top bar when it has its own Back (Dubbing's steps bring their own bar; [onEditorShown] tells that bar when the
- * editor is shown, so it can carry Undo / Redo, 🆕-8).
+ * editor is shown, so it can carry Undo / Redo).
  * Back with unsaved changes asks first: Save, Discard, or Keep editing.
  */
 @Composable
@@ -46,7 +46,7 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
     exporter: SubtitleExportModel? = null, burner: SubtitleBurnModel? = null, transcribe: SubtitleTranscribeModel? = null,
     translate: SubtitleTranslateModel? = null, onEditorShown: ((Boolean) -> Unit)? = null,
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
-    /** F5 U-5 (D-223): Quick Subtitles / Quick Dub — the Quick card in place of the Source card while it waits on it. */
+    /** Quick Subtitles / Quick Dub — the Quick card in place of the Source card while it waits on it. */
     quick: io.github.alalkipgen.autoflow.ui.quick.QuickRunModel? = null,
     /** Whether this screen shows the Quick run's banner (Dubbing shows its own above every step). */
     quickBanner: Boolean = true) {
@@ -58,18 +58,18 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
     val video = tool?.video
     var choosing by remember(open?.dir, tool?.current) { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
-    // Group 5 F 1 (🆕-5): Export is a full page in place of the editor, under its own top bar (this bar hides meanwhile).
+    // Export is a full page in place of the editor, under its own top bar (this bar hides meanwhile).
     var exporting by remember(open?.dir) { mutableStateOf(false) }
     LaunchedEffect(open?.dir, tool?.current) { model.refresh(); editor.open() }
     val draft = ed.draft?.takeIf { ed.dir == open?.dir && it.base == tool?.current }
     val back = onBack?.let { b -> { if (draft?.dirty == true) leaving = true else b() } }
     val editing = video != null && draft != null && !choosing
-    // 🆕-8: a host bar (Dubbing) shows Undo / Redo only while the editor is shown, not on the source page.
+    // A host bar (Dubbing) shows Undo / Redo only while the editor is shown, not on the source page.
     SideEffect { onEditorShown?.invoke(editing) }
     val header: @Composable ColumnScope.() -> Unit = {
-        // Group 5 C 3: extracting / importing = a progress card on top (the choices under it are off while it runs).
+        // Extracting / importing = a progress card on top (the choices under it are off while it runs).
         state.busy?.let { SubProgressCard(My.breakSyllables(it.text(LocalUiLanguage.current)), "subtitles-busy") }
-        // Group 5 A 8: the notices as callouts — green `check-circle` saved, red `x-circle` cannot read, amber `warning`.
+        // The notices as callouts — green `check-circle` saved, red `x-circle` cannot read, amber `warning`.
         state.notice?.let {
             if (state.ok) GlassCallout(AfIcons.Fill.CheckCircle, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Green,
                 textModifier = Modifier.testTag("subtitles-notice"))
@@ -78,20 +78,20 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
         }
         state.warning?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-warning")) }
-        // F5 U-5: the Quick run's step, why it stopped (Continue) and, at its approval, Looks good — Export.
+        // The Quick run's step, why it stopped (Continue) and, at its approval, Looks good — Export.
         if (quick != null && quickBanner) io.github.alalkipgen.autoflow.ui.quick.QuickRunBanner(quick, open, onExport = { exporting = true })
         if (transcribe != null && open != null) TranscribePanel(transcribe, open!!.dir)
         if (translate != null && open != null) TranslatePanel(translate, open!!.dir)
         LocalSubtitleOcr.current?.let { ocr -> open?.let { OcrPanel(ocr, it.dir) } }
     }
-    // Group 5 A 2: the ambient background (Group 1), not the flat Background fill.
+    // The ambient background, not the flat Background fill.
     Column(modifier.fillMaxSize().ambientBackground()) {
-        // DESIGN.md §9.7 panel 5: a pinned top bar — the tool, the project, and a warning dot while edits are unsaved.
+        // DESIGN.md panel 5: a pinned top bar — the tool, the project, and a warning dot while edits are unsaved.
         if (back != null && !(editing && exporting && exporter != null && draft?.dirty == false)) {
             val name = open?.project?.name.orEmpty()
             val dirty = draft?.dirty == true
             SubtitlesTopBar(tr(UiText.V3_SUBTITLES), My.breakSyllables(if (dirty) "${tr(UiText.SUB_NOT_SAVED)} · $name" else name), dirty, back) {
-                // 🆕-8: Undo / Redo in the bar on the editor (not on the source page).
+                // Undo / Redo in the bar on the editor (not on the source page).
                 if (editing) SubtitleUndoRedo(editor, translate)
             }
         }
@@ -100,7 +100,7 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
                 Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) { // two panes from 840 dp
                     SubtitleEditor(editor, joinPath(open!!.dir, video.file), video, player, header = {
                         header()
-                        // Group 5 A 4: the `subtitles` icon + the doc facts 14 sp bold, the video facts 12 sp muted under the text.
+                        // The `subtitles` icon + the doc facts 14 sp bold, the video facts 12 sp muted under the text.
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AfIcon(AfIcons.Regular.Subtitles, tint = AutoFlowColors.Muted, size = 18.dp)
@@ -133,10 +133,10 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
 }
 
 /**
- * The Subtitles top bar (Group 5 A 1, the Group 2 `ProjectTopBar` look): the glass panel (White .08 → .03, a White .08
+ * The Subtitles top bar (the `ProjectTopBar` look): the glass panel (White .08 → .03, a White .08
  * line under it), the 40 dp glass back button, [title] 17 sp bold on one line, [subtitle] 12 sp muted — while [dirty] a
- * 6 dp amber dot and the text in WarningText — then [actions] (Undo / Redo, 🆕-8) at the right. Also the Voice & Audio
- * bar (Group 6 VA-1): no back button without [onBack], no subtitle line without [subtitle] (the task chooser).
+ * 6 dp amber dot and the text in WarningText — then [actions] (Undo / Redo) at the right. Also the Voice & Audio
+ * bar: no back button without [onBack], no subtitle line without [subtitle] (the task chooser).
  */
 @Composable
 internal fun SubtitlesTopBar(title: String, subtitle: String?, dirty: Boolean, onBack: (() -> Unit)?, tag: String = "subtitles-top-bar",
@@ -159,7 +159,7 @@ internal fun SubtitlesTopBar(title: String, subtitle: String?, dirty: Boolean, o
 }
 
 /**
- * 🆕-8: Undo / Redo as two 40 dp glass icon buttons (Undo = Redo's arrow mirrored, as before) for the Subtitles top bar
+ * Undo / Redo as two 40 dp glass icon buttons (Undo = Redo's arrow mirrored, as before) for the Subtitles top bar
  * and the Dubbing top bar on step 2 — the same rules as in the list header before: on only while the editor is idle (no
  * restore offer, no translation running) and the draft can undo / redo; tags `subtitles-undo` / `subtitles-redo`.
  */
@@ -178,7 +178,7 @@ internal fun SubtitleUndoRedo(editor: SubtitleEditorModel, translate: SubtitleTr
 }
 
 /**
- * Unsaved subtitle changes on leaving (Subtitles and Dubbing; Group 4 A 4): a glass dialog — Amber `floppy-disk` tile,
+ * Unsaved subtitle changes on leaving (Subtitles and Dubbing): a glass dialog — Amber `floppy-disk` tile,
  * SUB_LEAVE, then Save (primary, check), Discard (danger, trash) and Keep editing (secondary), stacked full width.
  */
 @Composable
@@ -199,7 +199,7 @@ private fun from(doc: SubtitleDoc) = when {
 }
 
 /**
- * The video (Group 5 C 1): a glass card with the cyan `film-strip` tile + SUBTITLES_VIDEO, then a 120 × 68 frame of the video
+ * The video: a glass card with the cyan `film-strip` tile + SUBTITLES_VIDEO, then a 120 × 68 frame of the video
  * (the app's thumbnail cache, as Home / Projects; the film placeholder until it is made) beside the file name (mono 14 sp;
  * a long name breaks after "." / "-" / "_", never inside a word) and the facts 12 sp muted — under the frame when that
  * column would be too narrow (large fonts).
@@ -219,10 +219,10 @@ private fun VideoCard(video: SourceVideo, dir: String) {
     }
 }
 
-/** The video frame of [VideoCard] (Group 5 C 1). */
+/** The video frame of [VideoCard]. */
 private val VideoThumb = DpSize(120.dp, 68.dp)
 
-/** No readable video (Group 5 C 3): the Group 3 dashed empty state — `video-camera-slash` Duotone + SUBTITLES_NO_VIDEO, centred. */
+/** No readable video: the dashed empty state — `video-camera-slash` Duotone + SUBTITLES_NO_VIDEO, centred. */
 @Composable
 private fun NoVideo() {
     Column(Modifier.fillMaxWidth().glassDashedBox(18.dp).padding(horizontal = 20.dp, vertical = 24.dp),
@@ -243,12 +243,12 @@ private fun VideoFacts(video: SourceVideo, modifier: Modifier = Modifier, size: 
 }
 
 /**
- * Where the lines come from: a text track, an `.srt` file, or the speech (S-5b, Gemini). Group 5 C 2–3: a glass card
+ * Where the lines come from: a text track, an `.srt` file, or the speech (Gemini). A glass card
  * (the purple `subtitles` tile + SUB_START_HOW), SUB_TRACKS as a small muted label, reading = an `hourglass` line, none /
  * unreadable = an `info` line, the text tracks as glass radio cards (recommended = the cyan pill), the picture tracks as an
  * `image` line, Use the subtitles inside the video (primary, `check`), a divider, then Import (.srt) (`folder-open`, primary
  * when there is no text track), the Free line, Transcribe and Read burned-in subtitles full width each with its ≈ token
- * range (C-8, free first), and Cancel (`x`) when choosing again. Busy = all off.
+ * range (free first), and Cancel (`x`) when choosing again. Busy = all off.
  */
 @Composable
 private fun SourceCard(state: SubtitlesUiState, model: SubtitlesModel, dir: String, video: SourceVideo, transcribe: SubtitleTranscribeModel?,
@@ -289,7 +289,7 @@ private fun SourceCard(state: SubtitlesUiState, model: SubtitlesModel, dir: Stri
         GlassHairline()
         GlassButton(My.breakSyllables(tr(UiText.IMPORT_SUBTITLES)), { model.importSrt() }, Modifier.fillMaxWidth().testTag("subtitles-import-srt"),
             kind = if (tracks?.any { it.isText } == true) ButtonKind.Secondary else ButtonKind.Primary, enabled = idle, icon = AfIcons.Regular.FolderOpen)
-        // C-8: the free ways (a track, an .srt) first, then the AI ones, each with its ≈ range.
+        // The free ways (a track, an .srt) first, then the AI ones, each with its ≈ range.
         SourceCost(null, "subtitles-cost-free")
         if (transcribe != null) TranscribeButton(transcribe, dir, video, idle)
         LocalSubtitleOcr.current?.let { OcrButton(it, dir, video, idle) }

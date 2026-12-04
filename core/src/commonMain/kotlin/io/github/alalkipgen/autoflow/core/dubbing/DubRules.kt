@@ -11,11 +11,11 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.voice.VoiceTakes
 
-/** Why a Dubbing step is closed (specs/dubbing.md §2); the UI says it, never decides it. */
+/** Why a Dubbing step is closed; the UI says it, never decides it. */
 enum class DubBlock { NO_VIDEO, TOO_LONG, NO_LINES, NOT_TRANSLATED, NOT_APPROVED }
 
 /**
- * Dubbing gates (specs/dubbing.md §1–§2, D-83). The subtitle text (`textMy`) and the spoken line (`spokenMy`) are
+ * Dubbing gates (docs/specs/dubbing.md). The subtitle text (`textMy`) and the spoken line (`spokenMy`) are
  * different fields; the spoken line follows the subtitle text until the owner changes it, and the approval is bound to
  * the spoken lines by [hash] — any change (a spoken line, or a subtitle text a line follows) needs a new approval
  * before any voice is made.
@@ -32,7 +32,7 @@ object DubRules {
         .encodeToByteArray()).take(16)
 
     /**
-     * Each line's slot (spec §4): from its start to `next.start − minGapMs`, the last one to [videoMs]; never below the
+     * Each line's slot: from its start to `next.start − minGapMs`, the last one to [videoMs]; never below the
      * line itself, so a line whose next one starts too soon still keeps its own time.
      */
     fun slots(doc: SubtitleDoc, videoMs: Long, minGapMs: Long): List<Long> = doc.cues.mapIndexed { i, c ->
@@ -40,7 +40,7 @@ object DubRules {
         maxOf(end, c.endMs) - c.startMs
     }
 
-    /** Over the limit (`dubbing.maxSourceMs`, Q-41): refused at Video with `DUB_LIMIT`. */
+    /** Over the limit (`dubbing.maxSourceMs`): refused at Video with `DUB_LIMIT`. */
     fun tooLong(durationMs: Long, maxSourceMs: Long): Boolean = maxSourceMs in 1 until durationMs
 
     /** Dub script opens when the video is within the limit and every line has Burmese subtitle text. */
@@ -74,14 +74,14 @@ object DubRules {
         })
     }
 
-    /** The spoken lines changed: the approval no longer holds, so it is cleared (spec §2). */
+    /** The spoken lines changed: the approval no longer holds, so it is cleared. */
     fun afterEdit(tool: DubbingTool, doc: SubtitleDoc): DubbingTool = if (isApproved(tool, doc)) tool else tool.copy(scriptApproved = null)
 
     /** The exact text the voice is asked to say for [cue]: its [spoken] line after the Lexicon. */
     fun sayText(cue: SubtitleCue, lexicon: Lexicon): String = VoiceTakes.spoken(spoken(cue), lexicon)
 
     /**
-     * Take key of [cue] (spec §5): hash of [sayText], the voice lock, the tone and the speed (F5 U-2) — a take is current
+     * Take key of [cue]: hash of [sayText], the voice lock, the tone and the speed — a take is current
      * only while it matches. The normal speed keeps the key of before.
      */
     fun takeKey(cue: SubtitleCue, lexicon: Lexicon, lock: VoiceLock?, tone: String?, speed: Double? = null): String =
@@ -91,16 +91,16 @@ object DubRules {
     private fun speakerOf(tool: DubbingTool?, cue: SubtitleCue): DubSpeaker? = cue.speaker?.let { s -> tool?.speakers?.firstOrNull { it.id == s } }
 
     /**
-     * The style [cue] is said in (F5 U-2, D-222): its speaker's own style when set, else the project's [DubbingTool.tone]
+     * The style [cue] is said in: its speaker's own style when set, else the project's [DubbingTool.tone]
      * (as before; Elder still styles only an Edge voice's take, `VoiceTakes.elder`).
      */
     fun toneFor(tool: DubbingTool?, cue: SubtitleCue): String? = speakerOf(tool, cue)?.tone ?: tool?.tone
 
-    /** The speed [cue] is said at (F5 U-2): its speaker's speed; null = normal. */
+    /** The speed [cue] is said at: its speaker's speed; null = normal. */
     fun speedFor(tool: DubbingTool?, cue: SubtitleCue): Double? = VoiceTakes.speedOrNull(speakerOf(tool, cue)?.speed)
 
     /**
-     * The voice that says [cue] (P12-6, D-170): its speaker's own voice (`DubSpeaker.voice`) when it has one, else the
+     * The voice that says [cue]: its speaker's own voice (`DubSpeaker.voice`) when it has one, else the
      * project's [DubbingTool.lock]. With no speakers, or speakers without voices, this is the project voice, as before.
      */
     fun lockFor(tool: DubbingTool?, cue: SubtitleCue): VoiceLock? =
@@ -126,7 +126,7 @@ object DubRules {
     fun toSpeak(tool: DubbingTool?, doc: SubtitleDoc, lexicon: Lexicon): List<String> =
         doc.cues.filter { currentTake(tool, it, lexicon) == null && sayText(it, lexicon).isNotEmpty() }.map { it.id }
 
-    /** Shorten's limit for a line (spec §5): floor(chars × slotMs / takeMs × 0.95), at least 1; no take → [chars]. */
+    /** Shorten's limit for a line: floor(chars × slotMs / takeMs × 0.95), at least 1; no take → [chars]. */
     fun maxChars(chars: Int, slotMs: Long, takeMs: Long): Int =
         if (takeMs <= 0) chars else (chars.toLong() * slotMs.coerceAtLeast(0) * 95 / (takeMs * 100)).toInt().coerceAtLeast(1)
 }

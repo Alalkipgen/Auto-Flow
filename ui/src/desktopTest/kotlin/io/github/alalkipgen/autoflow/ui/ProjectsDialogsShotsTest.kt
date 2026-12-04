@@ -60,8 +60,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
- * Projects dialogs screenshots (owner's Projects dialogs README §5): an Android phone 360 × 780 dp drawn at density 2,
- * font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu, over the Projects screen (the Group 1 demo projects with
+ * Projects dialogs screenshots : an Android phone 360 × 780 dp drawn at density 2,
+ * font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu, over the Projects screen (the demo projects with
  * real scene frames; two removed projects in the phone's app folder). Dialogs 1–5 and three variants (not app-managed,
  * a refusal, after a delete error); a fake deletion (184 600 000 bytes = "184 MB", one backup), nothing is deleted. A
  * dialog taller than the phone gets a taller window, so the whole dialog shows. Runs only when `AUTOFLOW_DIALOG_SHOTS_DIR`

@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** S-6 translation contract (spec §8): input shape, line-aligned answer, one retry with the reason, then the batch fails. */
+/** Subtitles translation contract: input shape, line-aligned answer, one retry with the reason, then the batch fails. */
 class SubtitleTranslatorTest {
     private val brief = TranslateBrief("en", SubtitleTranslator.STYLE_SPOKEN, names = listOf("Mira" to "မီရာ"),
         context = listOf("Hello." to "မင်္ဂလာပါ။", "Wait" to null), lines = listOf("c3" to "We have to leave tonight.", "c4" to "Mira, now!"))
@@ -46,7 +46,7 @@ class SubtitleTranslatorTest {
         assertTrue(io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.SUBTITLES_SYSTEM.contains("formal written Burmese"))
     }
 
-    // P11-10 (§6.7, D-140): lines are matched by id and only unusable lines are asked again (at most two rounds); the
+    // Lines are matched by id and only unusable lines are asked again (at most two rounds); the
     // usable ones are kept, nothing is invented, and a batch with no usable line still fails alone.
     @Test fun onlyUnusableLinesAreAskedAgainWithTheReasonAtMostTwiceThenTheBatchFails() = runTest {
         val swapped = Scripted(ok("""{"lines":[{"id":"c4","textMy":"b"},{"id":"c3","textMy":"a"}]}"""))
@@ -77,7 +77,7 @@ class SubtitleTranslatorTest {
         assertEquals(3, bad.prompts.size)
     }
 
-    // P11-6a (§6.3 L2 joins the §6.7 rules): a line left in another script is asked again with the reason.
+    // Burmese lint L2 joins the AI answer checks: a line left in another script is asked again with the reason.
     @Test fun aLineWithLettersFromAnotherScriptIsAskedAgain() = runTest {
         val p = Scripted(ok("""{"lines":[{"id":"c3","textMy":"ဒီည ထွက်ရမယ်။"},{"id":"c4","textMy":"米拉၊ အခုပဲ!"}]}"""),
             ok("""{"lines":[{"id":"c4","textMy":"မီရာ၊ အခုပဲ!"}]}"""))

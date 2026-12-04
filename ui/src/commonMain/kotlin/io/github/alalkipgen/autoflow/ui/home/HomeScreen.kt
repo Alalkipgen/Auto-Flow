@@ -38,7 +38,7 @@ import io.github.alalkipgen.autoflow.ui.theme.*
 private enum class WizardStep { IDLE, LENGTH, STYLE, CONFIRM }
 
 /**
- * Home (DESIGN.md §9.7 panel 1, glass look §9.10): header, the Quick Recap hero, Continue (the latest project with its
+ * Home (DESIGN.md): header, the Quick Recap hero, Continue (the latest project with its
  * thumbnail), Create tiles, quick tools and running jobs. Home never estimates progress: the bar shows only accepted /
  * total shots. [thumbSource] reads a project's recorded source (read-only, off the main thread) for its thumbnail; the
  * frame itself comes from the app cache ([io.github.alalkipgen.autoflow.ui.media.LocalMediaThumbnails]). Jobs uses
@@ -51,10 +51,10 @@ fun HomeScreen(
     onQuickRecapStart: (targetMs: Long, style: RecapStyle) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
-    /** The AI warning (fake mode / no key, [providerWarning]); null = AI is ready and Home shows no AI line (D-127). */
+    /** The AI warning (fake mode / no key, [providerWarning]); null = AI is ready and Home shows no AI line. */
     aiWarning: String? = null,
     notice: String? = null,
-    /** M-2 (D-194): a newer release on GitHub; [onOpenUpdate] opens its page, [onDismissUpdate] = Later for that version. */
+    /** A newer release on GitHub; [onOpenUpdate] opens its page, [onDismissUpdate] = Later for that version. */
     update: io.github.alalkipgen.autoflow.ui.settings.UpdateNotice? = null,
     onOpenUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
@@ -66,29 +66,29 @@ fun HomeScreen(
     continueProjectPath: String? = null,
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
     jobActions: io.github.alalkipgen.autoflow.ui.jobs.JobsActions? = null,
-    /** Opens the picker for a new Subtitles project; null = no tile (U-7, D-224: Home shows working tools only). */
+    /** Opens the picker for a new Subtitles project; null = no tile (Home shows working tools only). */
     onNewSubtitles: (() -> Unit)? = null,
-    /** Opens the Voice & Audio chooser; null = no tile (U-7, D-224). */
+    /** Opens the Voice & Audio chooser; null = no tile. */
     onNewVoice: (() -> Unit)? = null,
-    /** Opens the picker for a new Dubbing project; null = no tile (U-7, D-224). */
+    /** Opens the picker for a new Dubbing project; null = no tile. */
     onNewDubbing: (() -> Unit)? = null,
     /** "All" + `caret-right` beside Continue. */
     onOpenProjects: () -> Unit = {},
     /** A project's thumbnail source by folder; null = placeholders only. */
     thumbSource: (suspend (dir: String) -> MediaThumbnails.Source?)? = null,
     /**
-     * P13-7 (D-179): Quick Recap with "Watch the video" picked — offered on the Style step while this is set (no flag
-     * since F5 U-3, D-220; off until the user picks it).
+     * Quick Recap with "Watch the video" picked — offered on the Style step while this is set (no flag
+     * any more; off until the user picks it).
      */
     onQuickRecapWatchStart: ((targetMs: Long, style: RecapStyle) -> Unit)? = null,
-    /** F5 U-5 (D-223): Quick Subtitles — pick a video, one Quick card; null = not offered here (it cannot run end to end). */
+    /** Quick Subtitles — pick a video, one Quick card; null = not offered here (it cannot run end to end). */
     onQuickSubtitles: (() -> Unit)? = null,
-    /** F5 U-5 (D-223): Quick Dub — the same with the voices and the dubbed video; null = not offered here. */
+    /** Quick Dub — the same with the voices and the dubbed video; null = not offered here. */
     onQuickDub: (() -> Unit)? = null,
 ) {
     val watchStart = onQuickRecapWatchStart
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        // D1 (DESIGN.md §9.8): from AfDesktop.HomeWide the hero shares its row with the Jobs column, Continue shows up
+        // Desktop Home (DESIGN.md): from AfDesktop.HomeWide the hero shares its row with the Jobs column, Continue shows up
         // to 4 cards and the tiles form one row; below it the phone column (centred ≤ 720 dp).
         val wide = maxWidth >= AfDesktop.HomeWide
         val running = jobs.filter { it.running }
@@ -102,7 +102,7 @@ fun HomeScreen(
         GlassScrollColumn(Modifier.widthIn(max = if (wide) AfDesktop.HomeMax else AfSize.ContentMax).fillMaxSize().testTag("home-scroll"),
             PaddingValues(screenPadding), Arrangement.spacedBy(if (wide) AfDesktop.PaneGap else GlassShapes.SectionGap)) {
             HomeHeader(onOpenSettings)
-            // D-127: no provider line while AI is ready; otherwise one warning button that opens Settings.
+            // No provider line while AI is ready; otherwise one warning button that opens Settings.
             aiWarning?.let {
                 GlassButton(My.breakSyllables(it), onOpenSettings, Modifier.testTag("home-ai-warning"), icon = AfIcons.Regular.Warn,
                     small = true, trailingIcon = AfIcons.Regular.CaretRight, accent = AutoFlowColors.WarningText)
@@ -119,7 +119,7 @@ fun HomeScreen(
                 HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"), { SeeAll(onViewJobs, "home-view-jobs") }) {
                     running.take(AfDesktop.HomeJobs).forEachIndexed { i, row -> jobCard(i, row) }
                 }
-            // Phone and desktop: the hero spans the column, edge to edge with Continue and Create (owner, D-126).
+            // Phone and desktop: the hero spans the column, edge to edge with Continue and Create.
             } else QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide, watchStart = watchStart)
             if (onQuickSubtitles != null || onQuickDub != null) QuickToolsCard(onQuickSubtitles, onQuickDub, wide)
             val latest = recent.maxByOrNull { it.lastOpenedAt }
@@ -139,7 +139,7 @@ fun HomeScreen(
                 tr(UiText.HOME_VOICE_CAPTION), go, m.testTag("home-voice-tool"), stacked) } }
             val subs: Tile? = onNewSubtitles?.let { go -> { m, stacked -> HomeTile(Mode.SUBTITLES, tr(UiText.V3_SUBTITLES),
                 tr(UiText.HOME_SUBS_CAPTION), go, m.testTag("home-subtitles-tool"), stacked) } }
-            // U-7 (D-224): Home shows working tools only — a tool that cannot run here has no tile (no Planned
+            // Home shows working tools only — a tool that cannot run here has no tile (no Planned
             // placeholder), and the phone's Quick tools heading goes with its last tile.
             val create = listOfNotNull(recap, mv, dub)
             val quick = listOfNotNull(voice, subs)
@@ -160,7 +160,7 @@ fun HomeScreen(
 private typealias Tile = @Composable (Modifier, stacked: Boolean) -> Unit
 
 /**
- * D1 top row: the Jobs column ([AfDesktop.DetailPane], at most half the row) on the right, the hero takes the rest and
+ * Desktop top row: the Jobs column ([AfDesktop.DetailPane], at most half the row) on the right, the hero takes the rest and
  * is at least as tall (its content centred), so the two panes end on one line.
  */
 @Composable
@@ -177,7 +177,7 @@ private fun HeroRow(hero: @Composable () -> Unit, side: @Composable () -> Unit) 
     }
 }
 
-/** 44 dp filled spark tile, "Auto Flow" and the 40 dp glass gear (Settings); no greeting line (D-127). */
+/** 44 dp filled spark tile, "Auto Flow" and the 40 dp glass gear (Settings); no greeting line. */
 @Composable
 private fun HomeHeader(onOpenSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().testTag("home-header"), verticalAlignment = Alignment.CenterVertically,
@@ -227,7 +227,7 @@ private fun ContinueCard(entry: ProjectEntry, step: String?, onOpen: (String) ->
             AfText(entry.name, Modifier.semantics { contentDescription = entry.name }, type = AfType.RowTitle, maxLines = 1, ellipsis = true)
             GlassModeChip(entry.mode, Modifier.testTag("home-mode-${entry.mode.name}"))
             step?.let { AfText(My.breakSyllables(it), Modifier.testTag("home-continue-step"), color = glassCaptionColour(art), type = AfType.Caption) }
-            // D-127: an empty bar (nothing accepted yet) looks broken, so the bar starts with the first accepted shot.
+            // An empty bar (nothing accepted yet) looks broken, so the bar starts with the first accepted shot.
             if (entry.totalShots > 0 && entry.acceptedShots > 0) GlassProgress(entry.acceptedShots.coerceAtMost(entry.totalShots) / entry.totalShots.toFloat())
         }
     }
@@ -253,7 +253,7 @@ private fun ContinueCard(entry: ProjectEntry, step: String?, onOpen: (String) ->
 }
 
 /**
- * Desktop Continue (D1): the most recent projects as glass thumbnail cards in one row — as many as fit
+ * Desktop Continue: the most recent projects as glass thumbnail cards in one row — as many as fit
  * [AfDesktop.ContinueCardMin] × the font scale, at most 4. A card opens its project (tag `recent-<name>`); the first
  * (latest) card carries the step text and the `home-mode-<MODE>` tag. The click layer sits under the content, so
  * the texts stay separate nodes.
@@ -285,7 +285,7 @@ private fun ContinueRow(entries: List<ProjectEntry>, step: String?, onOpen: (Str
                         if (i == 0) step?.let {
                             AfText(My.breakSyllables(it), Modifier.testTag("home-continue-step"), color = glassCaptionColour(art), type = AfType.Caption)
                         }
-                        // D-127: as on the phone, no empty bar before the first accepted shot.
+                        // As on the phone, no empty bar before the first accepted shot.
                         if (entry.totalShots > 0 && entry.acceptedShots > 0) GlassProgress(entry.acceptedShots.coerceAtMost(entry.totalShots) / entry.totalShots.toFloat())
                     }
                 }
@@ -318,8 +318,8 @@ private fun TileGrid(max: Int, tiles: List<Tile>) {
 
 /**
  * Create / tool tile: a glass card tinted with the mode colour, the 40 dp filled tile (white Fill icon), title and a
- * one-line idea of what it makes, centred in the row's height. Every tile opens a working tool (U-7, D-224): a tool
- * that is off has no tile at all instead of D-84's muted Planned tile.
+ * one-line idea of what it makes, centred in the row's height. Every tile opens a working tool: a tool
+ * that is off has no tile at all instead of the old muted Planned tile.
  */
 @Composable
 private fun HomeTile(mode: Mode, title: String, caption: String, onClick: () -> Unit, modifier: Modifier, stacked: Boolean) {
@@ -338,8 +338,8 @@ private fun HomeTile(mode: Mode, title: String, caption: String, onClick: () -> 
 }
 
 /**
- * F5 U-5 (D-223): Quick Subtitles and Quick Dub under the Quick Recap hero — each only where it can run end to end here
- * (U-7), a tap picks the video and the project opens on its one Quick card. No explanation on Home (D-128, D-231): the
+ * Quick Subtitles and Quick Dub under the Quick Recap hero — each only where it can run end to end here
+ *, a tap picks the video and the project opens on its one Quick card. No explanation on Home: the
  * Quick card says it (QUICK_CONFIRM_LEAD).
  */
 @Composable
@@ -368,7 +368,7 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
     var step by remember { mutableStateOf(WizardStep.IDLE) }
     var targetMs by remember { mutableStateOf(300_000L) }
     var style by remember { mutableStateOf(RecapStyle.PLAIN) }
-    // P13-7: "Watch the video" (Appendix A `watch_mode`); off unless picked (F5 U-3: offered with no flag).
+    // "Watch the video" (Appendix A `watch_mode`); off unless picked (offered with no flag).
     var watch by remember(watchStart != null) { mutableStateOf(false) }
 
     backHandler(step != WizardStep.IDLE) { step = WizardStep.entries[(step.ordinal - 1).coerceAtLeast(0)] }
@@ -389,12 +389,12 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
                 if (wide) WrapRow(Modifier.align(Alignment.CenterHorizontally)) { start(Modifier); stepByStep(Modifier) }
                 else { start(Modifier.fillMaxWidth()); stepByStep(Modifier.fillMaxWidth()) }
             }
-            // 🆕 Q-1 (Group 6 J 1): each step = the head row (Quick Recap + the three step dots), its label, glass chips, then
+            // Each step = the head row (Quick Recap + the three step dots), its label, glass chips, then
             // Cancel / Back (secondary, own width) + the primary (rest of the row, trailing arrow-right; Confirm = sparkle Start).
             WizardStep.LENGTH -> {
                 WizardHead(step)
                 WizardLabel(tr(UiText.LENGTH))
-                // D-129: 1 / 3 / 5 / 10 min or Custom (whole minutes, no practical limit).
+                // 1 / 3 / 5 / 10 min or Custom (whole minutes, no practical limit).
                 TargetLengthPicker(targetMs, { targetMs = it }, "quick-length", { label, selected, onClick, m ->
                     GlassFilterChip(label, selected, onClick, m)
                 })
@@ -423,11 +423,11 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
                 val minLabel = My.minutes(targetMs / 60_000)
                 AfText(My.breakSyllables(tr(UiText.HOME_CONFIRM, "minLabel" to (minLabel), "styleLabelstyle" to (styleLabel(style, LocalUiLanguage.current)))),
                     color = Color.White, type = AfType.RowTitle, weight = FontWeight.Bold)
-                // 🆕 Q-2: what Start really does (a new recap opened at Source) and where the jobs go — two icon rows.
+                // What Start really does (a new recap opened at Source) and where the jobs go — two icon rows.
                 GlassFact(AfIcons.Regular.Film, My.breakSyllables(tr(UiText.HOME_CONFIRM_HINT)),
                     colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
                 GlassFact(AfIcons.Regular.Jobs, My.breakSyllables(tr(UiText.HOME_BACKGROUND)), colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
-                // P13-7: the same gates as Step by step — it asks first, and the script waits for the approved beats.
+                // The same gates as Step by step — it asks first, and the script waits for the approved beats.
                 if (watch && watchStart != null) GlassFact(AfIcons.Regular.Eye, My.breakSyllables(tr(UiText.WATCH_QUICK_HINT)), Modifier.testTag("quick-watch-hint"),
                     colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
                 WizardButtons(tr(UiText.BACK), AfIcons.Regular.Back, { step = WizardStep.STYLE }) {
@@ -441,7 +441,7 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
     }
 }
 
-/** Q-1 head: JOB_QUICK_RECAP (14 sp bold) and the three step dots ([quickDots]). */
+/** Quick Recap head: JOB_QUICK_RECAP (14 sp bold) and the three step dots ([quickDots]). */
 @Composable
 private fun WizardHead(step: WizardStep) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -451,7 +451,7 @@ private fun WizardHead(step: WizardStep) {
 }
 
 /**
- * 🆕 Q-1 step dots (`quick-dots`): Length · Style · Confirm — the current one a 20 dp gradient pill (purple → cyan), the done
+ * Quick Recap step dots (`quick-dots`): Length · Style · Confirm — the current one a 20 dp gradient pill (purple → cyan), the done
  * ones purple, the next ones grey; read as "2 / 3".
  */
 @Composable
@@ -469,12 +469,12 @@ private fun QuickDots(current: Int) {
     }
 }
 
-/** Q-1 step label (LENGTH / STYLE), 12 sp muted. */
+/** Quick Recap step label (LENGTH / STYLE), 12 sp muted. */
 @Composable
 private fun WizardLabel(text: String) = AfText(My.breakSyllables(text), muted = true, size = 12.sp)
 
 /**
- * Q-1 buttons: the secondary (Cancel, or Back with arrow-left) at its own width, then [primary] filling the rest of the row.
+ * Quick Recap buttons: the secondary (Cancel, or Back with arrow-left) at its own width, then [primary] filling the rest of the row.
  * A large font (≥ 1.5) stacks them — the primary full width on top, the secondary under it — so no label is squeezed into
  * a narrow column (a Burmese word would be cut inside a syllable).
  */

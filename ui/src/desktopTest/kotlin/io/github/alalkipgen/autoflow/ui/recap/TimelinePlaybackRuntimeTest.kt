@@ -30,10 +30,10 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
 
-/** P9-11b: Play / Pause carry an icon instead of the ⏸ glyph; the label alone tells the state. */
+/** Play / Pause carry an icon instead of the ⏸ glyph; the label alone tells the state. */
 private val PAUSE_LABELS = setOf(UiText.PAUSE.en, UiText.PAUSE.my)
 
-/** Real production screen + callback video surface + native decoder. Still S10 tests do not stand in for this. */
+/** Real production screen + callback video surface + native decoder. Still preview parity tests do not stand in for this. */
 @OptIn(ExperimentalTestApi::class)
 class TimelinePlaybackRuntimeTest {
     @Test fun embeddedFramesAndOutputClockCaptionSeekPauseResumeAndScreenDisposal() {

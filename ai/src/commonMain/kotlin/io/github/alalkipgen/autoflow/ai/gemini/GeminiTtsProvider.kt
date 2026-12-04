@@ -19,7 +19,7 @@ import kotlinx.serialization.json.contentOrNull
 /**
  * Gemini TTS: one prebuilt voice per request. [allCandidates] = every model entry from `config/models.json`
  * `tts.candidates`. On each [speak] call, only models that declare the requested language are tried (voice lock
- * language filter, D-35). The answer is always returned as a WAV file: Gemini 3.8 sends a complete WAV, older
+ * language filter, voice lock). The answer is always returned as a WAV file: Gemini 3.8 sends a complete WAV, older
  * models sent headerless 16-bit PCM (24 kHz mono), which is wrapped here.
  */
 class GeminiTtsProvider(
@@ -31,9 +31,9 @@ class GeminiTtsProvider(
     private val chain: ModelChain = ModelChain(),
     private val baseUrl: String = GeminiTextProvider.DEFAULT_BASE_URL,
     /**
-     * Voice lock (D-35, audit fix): when non-null, [speak] uses ONLY this model — never falls back to
+     * Voice lock: when non-null, [speak] uses ONLY this model — never falls back to
      * another candidate. On failure the call returns an error; the job pauses visibly rather than
-     * silently switching to a different model or voice (spec studio-v2 §3: "No automatic model or voice
+     * silently switching to a different model or voice (docs/specs/movie-recap.md: "No automatic model or voice
      * change, ever").
      */
     val lockedModel: String? = null,
@@ -42,8 +42,8 @@ class GeminiTtsProvider(
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", "Add a Gemini API key in Settings")
         if (text.isBlank()) return AiResult.Failed("empty_text", "There is no text to speak")
-        // Voice lock (D-35, spec §3): exactly one model per call — the lock, or with no lock (blank = none) the
-        // default lock = the first candidate that speaks [lang]. 429 / 5xx retry that model only (D-15 backoff),
+        // Voice lock: exactly one model per call — the lock, or with no lock (blank = none) the
+        // default lock = the first candidate that speaks [lang]. 429 / 5xx retry that model only (model fallback backoff),
         // 404 fails; never another model or voice ("No automatic model or voice change, ever").
         val model = resolveModel(allCandidates, lang, lockedModel ?: this.lockedModel) ?: return AiResult.Failed(
             "no_tts_model_for_lang",
@@ -52,7 +52,7 @@ class GeminiTtsProvider(
         return chain.run(listOf(model)) { model ->
             speakOnce(model, key, text, voice, style)
         }.let { r ->
-            // M-3 (D-194): a voice model that is gone is never swapped for another (the voice would change): the user picks.
+            // A voice model that is gone is never swapped for another (the voice would change): the user picks.
             if (r is AiResult.Failed && r.code == RetiredModels.MODEL_UNAVAILABLE) AiResult.Failed(r.code, "$model is no longer available. $PICK_VOICE") else r
         }
     }
@@ -74,7 +74,7 @@ class GeminiTtsProvider(
         fun resolveModel(candidates: List<io.github.alalkipgen.autoflow.ai.config.TtsCandidate>, lang: String, lock: String?): String? =
             lock?.takeIf { it.isNotBlank() } ?: candidates.firstOrNull { it.speaksLanguage(lang) }?.id
 
-        /** M-3: what a voice model that is gone asks of the user (D-35: no automatic voice change). */
+        /** What a voice model that is gone asks of the user (no automatic voice change). */
         const val PICK_VOICE = "Pick another voice in Change voice… — the new voice will sound different."
 
         /** Gemini TTS raw PCM rate. */

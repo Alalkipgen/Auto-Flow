@@ -10,7 +10,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One speaker a translation request names (P12-4): the [DubSpeaker][io.github.alalkipgen.autoflow.core.model.DubSpeaker]
+ * One speaker a translation request names: the [DubSpeaker][io.github.alalkipgen.autoflow.core.model.DubSpeaker]
  * [id], name, gender and age (the linked character's when the speaker has none), the character's [relationsMy], and
  * whether the user [confirmed] the speaker (false = the speaker pass's suggestion, a hint).
  */
@@ -32,13 +32,13 @@ data class CastFact(
 @OptIn(ExperimentalSerializationApi::class)
 data class CastLine(val speaker: String, @EncodeDefault(EncodeDefault.Mode.NEVER) val listener: String? = null)
 
-/** The register a speaker → listener pair already keeps in the Burmese lines (§6.8: one register per pair). */
+/** The register a speaker → listener pair already keeps in the Burmese lines (one register per pair). */
 @Serializable
 @SerialName("CastPair")
 data class CastPair(val speaker: String, val listener: String, val register: PronounRegister)
 
 /**
- * A Dubbing translation's speakers (P12-4, next-level §6.8), taken when the job starts and kept with it (a resumed job
+ * A Dubbing translation's speakers, taken when the job starts and kept with it (a resumed job
  * asks the same): [speakers], cue id → [lines], the [pairs] whose register the Burmese already shows, and the table's
  * words for a [male] and a [female] speaker (`config/pronouns.json`, the first word of each list).
  */

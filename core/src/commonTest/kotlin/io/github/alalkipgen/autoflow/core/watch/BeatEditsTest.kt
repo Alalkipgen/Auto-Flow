@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** P13-3b (next-level §9): the Beats card's edits — each a new ledger numbered B001… in time order again. */
+/** The Beats card's edits — each a new ledger numbered B001… in time order again. */
 class BeatEditsTest {
     private fun beat(n: Int, start: Long, end: Long, type: BeatType = BeatType.VISUAL, visual: String = "မြင်ကွင်း $n", said: String = "",
         cast: List<String> = emptyList(), importance: Int = 3) = Beat(BeatRules.id(n), start, end, type, visual, said, cast, importance)

@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.media.render
 
 /**
- * Overlays → the `.ass` file that the compiler's `ass=` filter draws (specs/render-graph.md "Text overlays", S4):
+ * Overlays → the `.ass` file that the compiler's `ass=` filter draws (docs/ARCHITECTURE.md, Rendering):
  * `PlayResX/Y` = output size, one `Style` per font / size / colour, one `Dialogue` per overlay with `\an` + `\pos`
  * from [Pos] and `\fad` for [Anim.FADE]. No auto-wrap (`WrapStyle: 2`): line breaks come only from `\n` in the text.
  */

@@ -87,7 +87,7 @@ import kotlin.time.Instant
 import kotlin.time.TimeMark
 
 /**
- * Phase 9 group 1 (glass look) screenshots, the owner's capture rules (v4 FINAL README): an Android phone 360 dp drawn
+ * Glass look screenshots, the owner's capture rules: an Android phone 360 dp drawn
  * at density 2, font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu, the shared demo data
  * (seven projects, two removed, five jobs, real scene frames through the real ffmpeg into a temporary cache) and the
  * full scroll height (window = 760 dp + the screen's scroll range). Runs only when `AUTOFLOW_GLASS_SHOTS_DIR` is set;
@@ -350,7 +350,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * Library follow-up on #288 (owner sample README §1–4): the empty Library (no chips, labelled sections with empty
+     * Library follow-up on #288: the empty Library (no chips, labelled sections with empty
      * rows), All with Music empty (labels without "(n)"), the Brand Kits chip (no label) and the delete dialog's two steps
      * for "Auto Flow Studio".
      */
@@ -377,7 +377,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
         }
     }
 
-    /** Library follow-up §3 on Jobs: the delete-from-history dialog for a finished job (Interstellar's voice, its frame). */
+    /** On Jobs: the delete-from-history dialog for a finished job (Interstellar's voice, its frame). */
     @Test fun jobsDelete() {
         if (out == null) return
         val f = Fixture()

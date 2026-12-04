@@ -57,8 +57,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * P9-17a screenshots (Settings sample README §6): every image of the sample — the main page, the nine pages, the
- * desktop Tools page and the §3 variants — on a 360 dp phone at density 2, font 1.0 and 2.0, English and Burmese, the
+ * Settings screenshots: every image of the sample — the main page, the nine pages, the
+ * desktop Tools page and the key-state variants — on a 360 dp phone at density 2, font 1.0 and 2.0, English and Burmese, the
  * bundled Pyidaungsu, with the sample's demo data (37 calls today, keys ••••7Kq2 / ••••c9d4, 7 projects, "Myanmar
  * Sagar", 9:16 · 8s, 12 flags with 6 on, version 0.4.2 (f3d49eb)), at the full page height like the sample. Runs only
  * when `AUTOFLOW_GLASS_SHOTS_DIR` is set; writes `<language>/settings-<name>-<font>.png` and checks that no text is cut,
@@ -84,7 +84,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
     private val out = System.getenv("AUTOFLOW_GLASS_SHOTS_DIR")?.let(::File)
     private val modelsJson = listOf(File("../config/models.json"), File("config/models.json")).first { it.exists() }.readText()
 
-    /** A key store that holds keys it cannot read back (README §3 "key saved but unreadable"). */
+    /** A key store that holds keys it cannot read back ("key saved but unreadable"). */
     private object Unreadable : SecureStorage {
         override fun get(name: String): PlatformResult<String?> = PlatformResult.Failed("cannot decrypt")
         override fun put(name: String, value: String): PlatformResult<Unit> = PlatformResult.Failed("cannot encrypt")
@@ -227,7 +227,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
     @Test fun backup() = shot("7-backup") { click("settings-row-backup") }
     @Test fun diagnostics() = shot("9-diagnostics") { click("settings-row-diagnostics") }
 
-    /** README §3: Gemini key MISSING · UNREADABLE (Chatbox follows the same rules) · Fonts empty · Backup 42 % · after a backup. */
+    /** Key states: Gemini key MISSING · UNREADABLE (Chatbox follows the same rules) · Fonts empty · Backup 42 % · after a backup. */
     @Test fun variants() {
         shot("10a-key-missing", { Demo(secrets = MemorySecureStorage()) }) { click("settings-row-gemini") }
         shot("10b-key-unreadable", { Demo(secrets = Unreadable) }) { click("settings-row-gemini") }

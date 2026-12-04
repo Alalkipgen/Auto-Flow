@@ -96,19 +96,19 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
-/** The Movie Recap workspace (docs/specs/recap.md §7): sidebar "Mode → Movie Recap", phone More. */
+/** The Movie Recap workspace: sidebar "Mode → Movie Recap", phone More. */
 const val RECAP_SCREEN = "Movie Recap"
 
-/** The Subtitles tool (D-77, specs/quick-tools.md §5); its only project screen in both shells. */
+/** The Subtitles tool; its only project screen in both shells. */
 const val SUBTITLES_SCREEN = "Subtitles"
 
-/** The Voice & Audio tool (specs/quick-tools.md §6): chooser and tasks on one project screen. */
+/** The Voice & Audio tool: chooser and tasks on one project screen. */
 const val VOICE_SCREEN = "Voice & Audio"
 
-/** Dubbing (specs/dubbing.md §2): five steps on one project screen. */
+/** Dubbing: five steps on one project screen. */
 const val DUBBING_SCREEN = "Dubbing"
 
-/** First Studio v2 project screen per mode (D-77); null when this build has no screen for it. */
+/** First Studio v2 project screen per mode; null when this build has no screen for it. */
 internal fun v2EntryScreen(mode: io.github.alalkipgen.autoflow.core.model.Mode): String? = when (mode) {
     io.github.alalkipgen.autoflow.core.model.Mode.MOVIE_RECAP -> "Recap"
     io.github.alalkipgen.autoflow.core.model.Mode.MUSIC_VIDEO -> "Input"
@@ -127,8 +127,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val aiWarning by model.warning.collectAsState(model.currentWarning())
     val project by koinInject<CurrentProject>().state.collectAsState()
     val koin = getKoin()
-    // M-1 (D-194): the repo's models.json, at most once a day; a good copy is used from the next start.
-    // M-2: the latest GitHub release, at most once a day; Home shows a newer one.
+    // The repo's models.json, at most once a day; a good copy is used from the next start.
+    // The latest GitHub release, at most once a day; Home shows a newer one.
     LaunchedEffect(koin) {
         withContext(Dispatchers.Default) {
             koin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>()?.checkIfDue()
@@ -176,7 +176,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory,
             io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips,
             io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions,
-            // C-5 (D-198): text confirm cards offer Manual AI for one run wherever the Manual AI dialog is mounted.
+            // Text confirm cards offer Manual AI for one run wherever the Manual AI dialog is mounted.
             io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manualDesk?.let {
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer(always = settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL)
             }) {
@@ -188,7 +188,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
                 backup = backup,
                 backHandler = backHandler,
             )
-            // N-14b (D-182, shipped by C-5, D-198): a text step waiting for a pasted answer opens the Manual AI dialog, on every screen.
+            // Manual AI: a text step waiting for a pasted answer opens the Manual AI dialog, on every screen.
             manualDesk?.let { desk ->
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiDialog(desk) { clipboard?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok }
             }
@@ -224,12 +224,12 @@ fun v2Select(nav: V2Nav, dest: StudioV2Dest): V2Nav = nav.copy(dest = dest, crea
 internal fun v2PreflightFix(nav: V2Nav, step: io.github.alalkipgen.autoflow.ui.recap.RecapStep): V2Nav =
     nav.copy(dest = StudioV2Dest.PROJECTS, projectScreen = "Recap", recapStep = step)
 
-/** Music Video in Studio v2 (5B-12): one shot sheet instead of the Storyboard / Shots / References / Flow Handoff tabs. */
+/** Music Video in Studio v2: one shot sheet instead of the Storyboard / Shots / References / Flow Handoff tabs. */
 const val SHOT_SHEET = "Shot sheet"
 
-/** The classic Music Video steps, kept for one release behind this entry (like Classic Recap, D-41). */
+/** The classic Music Video steps, kept for one release behind this entry (like Classic Recap). */
 const val MV_CLASSIC = "Classic steps"
-/** F-6: the Music Video Preview page (no render). */
+/** The Music Video Preview page (no render). */
 const val MV_PREVIEW = "Preview"
 val MV_CLASSIC_SCREENS = listOf("Storyboard", "Shots", "References", "Flow Handoff")
 
@@ -238,7 +238,7 @@ fun v2ProjectScreens(recap: Boolean): List<String> =
     if (recap) listOf("Recap", "Export") else listOf("Input", SHOT_SHEET, "Inbox", MV_PREVIEW, "Export", MV_CLASSIC)
 
 /**
- * Studio v2 root (5A-6): Home · Projects · Library · Jobs with adaptive shell.
+ * Studio v2 root: Home · Projects · Library · Jobs with adaptive shell.
  * Bottom nav < 600 dp, rail ≥ 600 dp, three-pane ≥ 840 dp.
  */
 @Composable
@@ -279,14 +279,14 @@ private fun StudioV2App(
         }
     }
     val scope = rememberCoroutineScope()
-    // Bug fix: share-sheet → Inbox navigate (D-52)
+    // Bug fix: share-sheet → Inbox navigate
     val shared = koinInject<io.github.alalkipgen.autoflow.ui.inbox.SharedInbox>()
     val arrivals by shared.state.collectAsState()
     androidx.compose.runtime.LaunchedEffect(arrivals.arrivals) {
         if (arrivals.arrivals > 0) nav = V2Nav(StudioV2Dest.PROJECTS, "Inbox")
     }
     val back = v2Back(nav, isRecap)
-    // Bug fix: Home Back → "Exit app?" dialog instead of immediate exit (D-52)
+    // Bug fix: Home Back → "Exit app?" dialog instead of immediate exit
     backHandler(true) {
         if (back != null) nav = back
         else showExitDialog = true
@@ -296,7 +296,7 @@ private fun StudioV2App(
 
     val content: @Composable () -> Unit = {
         if (nav.settings) {
-            // P9-17a: Settings draws its own Panel bar (back + title) and steps back from its pages first.
+            // Settings draws its own Panel bar (back + title) and steps back from its pages first.
             SettingsScreen(koinInject(), info = appInfo, backup = backup, runner = getKoin().getOrNull<AiJobRunner>(),
                 onOpenLexicon = { nav = nav.copy(settings = false, dest = StudioV2Dest.LIBRARY, libraryLexicon = true) },
                 onBack = { nav = nav.copy(settings = false) }, backHandler = backHandler)
@@ -328,7 +328,7 @@ private fun StudioV2App(
                     onQuickRecapStart = { targetMs, style ->
                         if (dashboard.createQuickRecap(targetMs, style)) openProjectScreen("Recap")
                     },
-                    // P13-7 (F5 U-3: no flag): offered whenever there is a Beats model; opt-in on the Style step.
+                    // Watch in Quick Recap (no flag): offered whenever there is a Beats model; opt-in on the Style step.
                     onQuickRecapWatchStart = io.github.alalkipgen.autoflow.ui.recap.LocalWatchBeats.current?.let { { targetMs: Long, style: io.github.alalkipgen.autoflow.core.recap.RecapStyle ->
                         if (dashboard.createQuickRecap(targetMs, style, watch = true)) openProjectScreen("Recap")
                     } },
@@ -351,7 +351,7 @@ private fun StudioV2App(
                             ?: My.screen(target.screen)
                     },
                     recent = recent,
-                    // F5 U-5 (D-223): Quick Subtitles / Quick Dub only where each can run end to end here.
+                    // Quick Subtitles / Quick Dub only where each can run end to end here.
                     onQuickSubtitles = quickRun?.takeIf { it.offered(io.github.alalkipgen.autoflow.core.model.QuickTool.SUBTITLES) }?.let { {
                         subtitlesModel.start(quick = io.github.alalkipgen.autoflow.core.model.QuickTool.SUBTITLES) { openProjectScreen(SUBTITLES_SCREEN) }
                     } },
@@ -378,7 +378,7 @@ private fun StudioV2App(
                     val store = koinInject<io.github.alalkipgen.autoflow.core.store.ProjectStore>()
                     val projectThumbSource: suspend (String) -> io.github.alalkipgen.autoflow.ui.media.MediaThumbnails.Source? =
                         remember(store) { { dir -> store.thumbSource(dir) } }
-                    // Desktop D2: "Show in folder" in the detail pane (no file manager where files are shared instead).
+                    // Desktop Projects: "Show in folder" in the detail pane (no file manager where files are shared instead).
                     val share = getKoin().getOrNull<io.github.alalkipgen.autoflow.platform.FileShare>()?.takeIf { !it.sharesFiles }
                     val showFolder: ((String) -> String?)? = remember(share) {
                         share?.let { s -> { dir: String ->
@@ -471,7 +471,7 @@ private fun StudioV2App(
         }
     }
 
-    // Desktop sidebar extras (DESIGN.md §9.8): the same create actions as Home.
+    // Desktop sidebar extras (DESIGN.md): the same create actions as Home.
     val subtitlesForNav = koinInject<io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel>()
     val voiceForNav = koinInject<io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel>()
     val shellActions = ShellActions(
@@ -496,15 +496,15 @@ private fun StudioV2App(
         onSelect = { nav = v2Select(nav, it) },
         jobsBadge = badge,
         windowWidthDp = windowWidthDp,
-        // An open project editor keeps the 72 dp rail for room (DESIGN.md §9.8).
+        // An open project editor keeps the 72 dp rail for room (DESIGN.md).
         editor = !nav.settings && nav.dest == StudioV2Dest.PROJECTS && nav.projectScreen != null,
         actions = shellActions,
-        // Glass screens (Phase 9): Home, the Projects list, Library, Jobs and Settings.
+        // Glass screens: Home, the Projects list, Library, Jobs and Settings.
         ambient = nav.settings || nav.dest == StudioV2Dest.HOME || nav.dest == StudioV2Dest.LIBRARY || nav.dest == StudioV2Dest.JOBS ||
             nav.dest == StudioV2Dest.PROJECTS && nav.projectScreen == null,
         content = content,
     )
-    // Exit confirmation dialog (D-52)
+    // Exit confirmation dialog
     if (showExitDialog) {
         val koin = getKoin()
         ExitDialog(
@@ -544,7 +544,7 @@ private fun V2ProjectScreen(screen: String, windowWidthDp: Float,
             io.github.alalkipgen.autoflow.ui.handoff.FlowHandoffScreen(model = koinInject(), readBytes = { path -> runCatching { fs.read(path) }.getOrNull() })
         }
         "Inbox" -> io.github.alalkipgen.autoflow.ui.inbox.InboxScreen(koinInject(), shared = koinInject())
-        // F-6 (D-95): the Music Video before any render, as its own page and on top of Export.
+        // The Music Video before any render, as its own page and on top of Export.
         MV_PREVIEW -> {
             val model = koinInject<io.github.alalkipgen.autoflow.ui.export.ExportModel>()
             Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()).padding(screenPadding).testTag("mv-preview-page")) {
@@ -553,7 +553,7 @@ private fun V2ProjectScreen(screen: String, windowWidthDp: Float,
         }
         "Export" -> {
             val model = koinInject<io.github.alalkipgen.autoflow.ui.export.ExportModel>()
-            // Group 3 H (🆕-4): the glass Export cards over a sticky Preview 540p / Export 1080p bar.
+            // The glass Export cards over a sticky Preview 540p / Export 1080p bar.
             io.github.alalkipgen.autoflow.ui.export.MusicVideoExportScreen(model, livePreview = {
                 io.github.alalkipgen.autoflow.ui.export.MusicVideoPreview(model, koinInject<io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel>(), io.github.alalkipgen.autoflow.ui.subtitles.moviePlayer(model.previewVlcDir()))
             })
@@ -563,7 +563,7 @@ private fun V2ProjectScreen(screen: String, windowWidthDp: Float,
 }
 
 /**
- * The classic Music Video steps for one release (5B-12; Group 3 I, sample 16): SHELL_CLASSIC_HINT as an info callout
+ * The classic Music Video steps for one release: SHELL_CLASSIC_HINT as an info callout
  * over one glass list of the four classic screens (Storyboard film-slate purple, Shots note-pencil cyan, References
  * image blue, Flow handoff arrow-square-out lavender), each row one button with a caret-right; each opens its old
  * screen and Back returns here. The project bar's subtitle names the page, so the page has no title of its own.
@@ -596,11 +596,11 @@ private fun classicStepTile(screen: String): Pair<androidx.compose.ui.graphics.v
 }
 
 /**
- * Project header in Studio v2 (Group 3 A, 🆕-1): the glass top bar of the Recap / Dubbing editor — the back icon
+ * Project header in Studio v2: the glass top bar of the Recap / Dubbing editor — the back icon
  * (to Projects), the project name (17 sp bold, one line) over the current page (Muted), and ⋮ holding Classic steps
- * (right-click on the bar opens it too, DESIGN.md §9.8) — over one scrolling row of page chips with their icons
- * (DESIGN.md §9.2: wrapped rows plus a running job card left no room for the page at font 2.0). The Inbox chip shows
- * [inboxWaiting] (the shared files Inbox can move here, its "Move here (n)") as a cyan badge, none at 0 (🆕-16).
+ * (right-click on the bar opens it too, DESIGN.md) — over one scrolling row of page chips with their icons
+ * (DESIGN.md: wrapped rows plus a running job card left no room for the page at font 2.0). The Inbox chip shows
+ * [inboxWaiting] (the shared files Inbox can move here, its "Move here (n)") as a cyan badge, none at 0.
  */
 @Composable
 internal fun V2ProjectBar(projectName: String?, screens: List<String>, selected: String, onBack: () -> Unit, onSelect: (String) -> Unit,
@@ -625,7 +625,7 @@ internal fun V2ProjectBar(projectName: String?, screens: List<String>, selected:
             if (menu) GlassIconButton(AfIcons.Regular.More, tr(UiText.V3_MORE_OPTIONS), { open = !open }, Modifier.testTag("mv-project-overflow"),
                 size = GlassShapes.IconButtonHeader, selected = open)
         }
-        // ⋮ (sample 15): Classic steps as a small glass button under the bar, like the Recap ⋮ actions (Group 2 D 25a).
+        // ⋮: Classic steps as a small glass button under the bar, like the Recap ⋮ actions.
         if (open) WrapRow(spacing = 8.dp) {
             GlassButton(My.screen(MV_CLASSIC), { open = false; onSelect(MV_CLASSIC) }, Modifier.testTag("mv-tab-${mvTabTag(MV_CLASSIC)}"),
                 icon = AfIcons.Regular.Archive, small = true)
@@ -639,7 +639,7 @@ internal fun V2ProjectBar(projectName: String?, screens: List<String>, selected:
 /** A Music Video page's tag part: `mv-tab-input`, `mv-tab-shot-sheet`, …, `mv-tab-classic-steps`. */
 internal fun mvTabTag(screen: String): String = screen.lowercase().replace(' ', '-')
 
-/** A Music Video page chip's icon (Group 3 A 2). */
+/** A Music Video page chip's icon. */
 private fun mvTabIcon(screen: String): ImageVector? = when (screen) {
     "Input" -> AfIcons.Regular.PencilLine
     SHOT_SHEET -> AfIcons.Regular.Film
@@ -649,7 +649,7 @@ private fun mvTabIcon(screen: String): ImageVector? = when (screen) {
     else -> null
 }
 
-/** "Exit Auto Flow?" confirmation (D-52) as a glass dialog (Group 3 A 6, sample 04d): Stay = secondary, Exit = danger. */
+/** "Exit Auto Flow?" confirmation as a glass dialog: Stay = secondary, Exit = danger. */
 @Composable
 internal fun ExitDialog(onExit: () -> Unit, onStay: () -> Unit) {
     GlassDialog(onStay) {
@@ -669,7 +669,7 @@ fun ScreenPlaceholder(name: String) {
     }
 }
 
-/** Logo — gradient purple→cyan rounded square with a white play triangle (docs/DESIGN.md §1). */
+/** Logo — gradient purple→cyan rounded square with a white play triangle (docs/DESIGN.md). */
 @Composable
 fun AutoFlowLogo(size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) {

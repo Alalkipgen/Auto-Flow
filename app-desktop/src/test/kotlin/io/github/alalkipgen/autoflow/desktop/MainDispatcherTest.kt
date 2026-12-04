@@ -13,7 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 
 /**
- * D-61: the desktop runtime classpath must provide Dispatchers.Main. `:ui` models are created with `MainScope()`
+ * The desktop runtime classpath must provide Dispatchers.Main. `:ui` models are created with `MainScope`
  * (UiModule); without kotlinx-coroutines-swing the packaged app crashes at start with
  * "Module with the Main dispatcher is missing".
  */

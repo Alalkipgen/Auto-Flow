@@ -13,7 +13,7 @@ import io.github.alalkipgen.autoflow.ui.quality.grouped
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * C-8 (Phase 15 F2g): the line under a source option — a free one (an `.srt`, a track) says nothing goes to an AI
+ * The line under a source option — a free one (an `.srt`, a track) says nothing goes to an AI
  * service (green `check-circle`); an AI one ([estimate] not null) shows its ≈ token range and requests (`coins`, muted),
  * so the card reads free first, then what the AI options cost. Tagged [tag].
  */

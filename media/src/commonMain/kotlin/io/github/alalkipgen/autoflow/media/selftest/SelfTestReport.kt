@@ -2,7 +2,7 @@ package io.github.alalkipgen.autoflow.media.selftest
 
 import io.github.alalkipgen.autoflow.media.FfmpegCapabilities
 
-/** Which engine produced a render: the bundled ffmpeg (D-23 primary) or Android Media3 Transformer (D-23 fallback). */
+/** Which engine produced a render: the bundled ffmpeg (the main path) or Android Media3 Transformer (the fallback). */
 enum class Engine(val label: String) { FFMPEG("ffmpeg"), MEDIA3("Media3") }
 
 sealed interface RenderOutcome {
@@ -28,17 +28,17 @@ data class RenderResult(
     val ok: Boolean get() = outcome is RenderOutcome.Ok
 }
 
-/** What the S6 run tells the D-23 decision (PLAN S6 exit criterion). */
+/** What the Self-test run tells about the Android ffmpeg render. */
 enum class Verdict(val summary: String) {
-    FFMPEG_OK("PASS — bundled ffmpeg runs all renders (D-23 primary path)"),
+    FFMPEG_OK("PASS — bundled ffmpeg runs all renders (primary path)"),
     FFMPEG_PARTIAL("PARTIAL — bundled ffmpeg runs, but some renders failed"),
-    MEDIA3_ONLY("FALLBACK — ffmpeg cannot run here; Media3 rendered (D-23 fallback path)"),
+    MEDIA3_ONLY("FALLBACK — ffmpeg cannot run here; Media3 rendered (fallback path)"),
     FAIL("FAIL — no engine produced a video"),
     INCOMPLETE("INCOMPLETE — cancelled or not run"),
 }
 
 /**
- * The on-device Self-test result (PLAN S6). Plain data so it is unit-testable; [toMarkdown] is what the owner copies
+ * The on-device Self-test result. Plain data so it is unit-testable; [toMarkdown] is what the owner copies
  * from the phone and pastes back. [sections] are ordered key/value groups (Device, App, ffmpeg binary, …).
  */
 data class SelfTestReport(

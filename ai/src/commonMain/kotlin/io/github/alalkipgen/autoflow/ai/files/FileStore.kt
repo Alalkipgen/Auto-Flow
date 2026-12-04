@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import kotlinx.serialization.Serializable
 
 /**
- * A file the AI service keeps for a while (P13-2, D-172: Gemini File API) so requests can name it instead of carrying
+ * A file the AI service keeps for a while (Gemini File API) so requests can name it instead of carrying
  * it: [name] is the service's id (`files/abc`), [uri] what a request sends ([io.github.alalkipgen.autoflow.ai.retry.WirePart.FileRef]).
  */
 @Serializable

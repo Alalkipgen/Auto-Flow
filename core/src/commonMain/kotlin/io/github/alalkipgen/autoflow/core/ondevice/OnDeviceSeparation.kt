@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.ondevice
 
 /**
- * On-device vocal separation (Phase 15 F3d, G-SEP; criteria in `docs/perf/separation.md`): stereo sound at
+ * On-device vocal separation (criteria in `docs/perf/separation.md`): stereo sound at
  * [SAMPLE_RATE] → the voices and the rest (music and effects). An engine holds one window of some tens of seconds;
  * [SeparationWindows] walks a whole film through it. Shared Kotlin; the engine is `:platform` `SherpaSeparation`.
  */

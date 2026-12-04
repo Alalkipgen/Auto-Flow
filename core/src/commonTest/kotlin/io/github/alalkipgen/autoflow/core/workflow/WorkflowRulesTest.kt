@@ -62,7 +62,7 @@ class WorkflowRulesTest {
         assertTrue(Stale.spec(project(fullShot, storyboard = sb2), fullShot, lookup))
     }
 
-    /** P10-5 (D-116): a version made for a lyric change carries the earlier version's specs — they stay fresh. */
+    /** A version made for a lyric change carries the earlier version's specs — they stay fresh. */
     @Test
     fun aVersionThatCarriesTheEarlierOneKeepsItsSpecsFresh() {
         record(sb2, Inputs.CARRIES to sb1.value)
@@ -87,7 +87,7 @@ class WorkflowRulesTest {
         assertTrue(Stale.video(newRef, lookup))
     }
 
-    /** P10-2 (D-114): specs made by scene-text-only changes (`sceneOf` chain) keep the prompt fresh; another spec does not. */
+    /** Specs made by scene-text-only changes (`sceneOf` chain) keep the prompt fresh; another spec does not. */
     @Test
     fun sceneTextOnlySpecsKeepThePromptFresh() {
         val sp3 = ArtifactId("sp_333333333335")

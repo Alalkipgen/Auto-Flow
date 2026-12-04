@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.JsonElement
 
 /**
- * N-14 Manual AI path (spec §10; D-14's manual pattern, for text): nothing is sent. [json] looks the exact request up
+ * Manual AI path (the manual handoff pattern, for text): nothing is sent. [json] looks the exact request up
  * on the [ManualDesk]; with no pasted answer yet it puts the request on the desk — the text to copy into any chatbot —
- * and returns [AiResult.Deferred]. The stage that asked checks a pasted answer with its own rules (§6.7), exactly like
+ * and returns [AiResult.Deferred]. The stage that asked checks a pasted answer with its own rules, exactly like
  * an API answer, so an unusable answer leads to the stage's own repair request: a new request on the desk that names
  * the problems, never a guess.
  */

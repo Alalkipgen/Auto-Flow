@@ -2,7 +2,7 @@ package io.github.alalkipgen.autoflow.media.tool
 
 /**
  * Port for starting ffmpeg / ffprobe (ARCHITECTURE.md: `:media` depends on `:core` only). The apps bind it to
- * `:platform` `ProcessRunner` (desktop: the located binary, Android: the bundled one, D-23); tests use a fake.
+ * `:platform` `ProcessRunner` (desktop: the located binary, Android: the bundled one); tests use a fake.
  * Cancelling the calling coroutine must kill the process.
  */
 fun interface ToolRunner {

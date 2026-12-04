@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * `config/speech.json` (P11-5, next-level §6.2): the words numbers-as-words needs. Data, not code; the app falls back to
+ * `config/speech.json`: the words numbers-as-words needs. Data, not code; the app falls back to
  * these defaults when the file is missing or cannot be read.
  */
 @Serializable

@@ -13,7 +13,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlin.time.Clock
 
-/** `st` versions of the open Subtitles project (D-79): read one, or save a new one and move only the pointer. */
+/** `st` versions of the open Subtitles project: read one, or save a new one and move only the pointer. */
 internal class SubtitleVersions(private val session: ProjectSession, private val fs: FileSystem, private val clock: Clock) {
     fun read(dir: String, id: ArtifactId): SubtitleDoc? =
         (ArtifactStore(fs, dir, clock).readBytes(id) as? CoreResult.Ok)?.value?.let {
@@ -23,7 +23,7 @@ internal class SubtitleVersions(private val session: ProjectSession, private val
     /**
      * Saves [doc] after the current version (`derivedFrom`) and points `project.subtitles.current` at it. In a Dubbing
      * project the same write clears the Dub script approval when the spoken lines changed (`DubRules.afterEdit`); [also]
-     * changes the rest of that same write (P12-3: the dub's speakers with their lines).
+     * changes the rest of that same write (the dub's speakers with their lines).
      */
     fun save(dir: String, doc: SubtitleDoc, also: (io.github.alalkipgen.autoflow.core.model.Project) -> io.github.alalkipgen.autoflow.core.model.Project = { it }):
         CoreResult<Pair<ArtifactId, SubtitleDoc>> {

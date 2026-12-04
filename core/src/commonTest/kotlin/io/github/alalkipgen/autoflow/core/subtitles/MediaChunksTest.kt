@@ -13,7 +13,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** S-5 (spec §9 "Chunk cut points"): chunk plan, item keys, joining overlapping chunks; the new job kind on disk. */
+/** Chunk plan, item keys, joining overlapping chunks; the new job kind on disk. */
 class MediaChunksTest {
     private val max = 300_000L
     private val window = 30_000L

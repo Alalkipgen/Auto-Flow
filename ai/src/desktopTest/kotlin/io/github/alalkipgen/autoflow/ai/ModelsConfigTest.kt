@@ -11,7 +11,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * 5A-1 (D-35): the checked-in `config/models.json` offers only Burmese-capable TTS models for Burmese.
+ * The checked-in `config/models.json` offers only Burmese-capable TTS models for Burmese.
  *
  * Burmese-capable = listed with Burmese in Google's Gemini speech-generation language table
  * (ai.google.dev/gemini-api/docs/speech-generation, checked 2026-11-15: Burmese ✔ on gemini-3.8-flash-tts only;
@@ -21,12 +21,12 @@ import kotlin.test.assertTrue
 class ModelsConfigTest {
     private val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(File("../config/models.json").readText())).value
 
-    /** P13-2 (D-172): Watch Mode looks at the video at LOW resolution and uploads it in 8 MiB chunks. */
+    /** Watch Mode looks at the video at LOW resolution and uploads it in 8 MiB chunks. */
     @Test fun watchModeShipsLowResolutionAndResumableChunks() {
         assertEquals(io.github.alalkipgen.autoflow.ai.config.WatchModels(), config.watch.copy(thinking = emptyMap()))
-        // C-7: every watch request asks `watch.thinking` (the P13-0b switch is gone); every watch model has a setting.
+        // Every watch request asks `watch.thinking` (the old switch is gone); every watch model has a setting.
         assertEquals("minimal", config.watch.thinkingByModel(config.text.candidates.first()).label)
-        // C-3 (F2j, D-203): Gemini text requests ask `text.thinking` — minimal on the first model, a setting for every one.
+        // Gemini text requests ask `text.thinking` — minimal on the first model, a setting for every one.
         assertEquals("minimal", config.text.thinkingByModel(config.text.candidates.first()).label)
         assertEquals(emptyList(), config.text.candidates - config.text.thinking.keys, "a text model without a thinking setting")
         assertEquals(emptyList(), config.text.candidates - config.watch.thinking.keys, "a watch model without a thinking setting")
@@ -44,7 +44,7 @@ class ModelsConfigTest {
         assertEquals(emptyList(), chain - BURMESE_TTS, "models offered for Burmese that cannot speak it")
     }
 
-    /** Settings → "Test Gemini TTS (S5)" speaks Burmese: every model it may call must be Burmese-capable. */
+    /** Settings → "Test Gemini TTS" speaks Burmese: every model it may call must be Burmese-capable. */
     @Test fun s5TestOnlyCallsBurmeseCapableModels() = kotlinx.coroutines.test.runTest {
         val models = mutableListOf<String>()
         val http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine) {

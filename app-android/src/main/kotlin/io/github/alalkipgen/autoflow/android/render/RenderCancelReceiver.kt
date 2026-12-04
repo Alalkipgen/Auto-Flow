@@ -5,7 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** The render notification's Cancel (D-26): stops only that render ([RenderJobs.cancel]); the queue goes on. */
+/** The render notification's Cancel: stops only that render ([RenderJobs.cancel]); the queue goes on. */
 class RenderCancelReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         intent.getStringExtra(EXTRA_ID)?.let { RenderJobs.of(context).cancel(it) }

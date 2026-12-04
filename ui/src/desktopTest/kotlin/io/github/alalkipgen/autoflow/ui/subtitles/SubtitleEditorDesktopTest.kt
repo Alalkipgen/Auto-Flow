@@ -20,7 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
-/** P9-12c: the Subtitles editor from 840 dp (DESIGN.md §9.7 D4, §9.8): video left, the lines in a pane right, key hints. */
+/** The Subtitles editor from 840 dp (DESIGN.md): video left, the lines in a pane right, key hints. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleEditorDesktopTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -63,7 +63,7 @@ class SubtitleEditorDesktopTest {
         }
     }
 
-    /** 🆕-7 (P9-G5-8): "Lines" + the count over the pane's list; "#2 / 3" once line 2 is selected. */
+    /** "Lines" + the count over the pane's list; "#2 / 3" once line 2 is selected. */
     @Test fun theListPaneHasALinesHeader() {
         for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 1440, height = 900) {
             val f = fixture()
@@ -83,7 +83,7 @@ class SubtitleEditorDesktopTest {
         }
     }
 
-    /** H 2 (P9-G5-8): keys left, then 🆕-6's caption, Discard 170 dp and Save 200 dp on the right. */
+    /** Keys left, then the edited-lines caption, Discard 170 dp and Save 200 dp on the right. */
     @Test fun theDesktopBarHasTheCaptionBeforeFixedButtons() {
         for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 1440, height = 900) {
             val f = fixture()
@@ -131,7 +131,7 @@ class SubtitleEditorDesktopTest {
         }
     }
 
-    /** 1024 × 680 (the smallest window, P9-18) and 1440 × 900, fonts 1.0 / 1.3, both languages, Both view: strict no-clip. */
+    /** 1024 × 680 (the smallest window) and 1440 × 900, fonts 1.0 / 1.3, both languages, Both view: strict no-clip. */
     @Test fun fitsWithoutClippingOnTheDesktop() {
         for ((size, font) in listOf((1024 to 680) to 1f, (1024 to 680) to 1.3f, (1440 to 900) to 1f, (1440 to 900) to 1.3f, (1440 to 900) to 2f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = size.first, height = size.second) {

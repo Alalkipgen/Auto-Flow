@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.recap
 
 /**
- * One movie range inside a transcription chunk (5B-1, spec §7): movie time `[inMs, outMs)`, starting at [offsetMs]
+ * One movie range inside a transcription chunk: movie time `[inMs, outMs)`, starting at [offsetMs]
  * in the chunk's audio (the ranges are joined one after another).
  */
 data class ChunkScene(val inMs: Long, val outMs: Long, val offsetMs: Long) {
@@ -19,14 +19,14 @@ data class AudioChunk(val scenes: List<ChunkScene>) {
 }
 
 /**
- * "Transcribe picked scenes" planning (5B-1, D-44, spec §7), pure: which picked scenes need a transcript, how their
+ * "Transcribe picked scenes" planning, pure: which picked scenes need a transcript, how their
  * ranges are packed into chunks of at most 10 minutes (one request each), and the job item of each chunk.
  *
  * Item = `m<movie key>:<in>-<out>,<in>-<out>…` (movie ms): a TRANSCRIBE job item names its ranges and the movie they
  * were cut from, so a resumed job works on exactly those ranges and refuses a movie that changed meanwhile.
  */
 object SceneAudioChunks {
-    /** Spec §7: chunks ≤ 10 min (≈ 2.4 MB at 32 kbit/s, inside the inline-request limit). */
+    /** Chunks ≤ 10 min (≈ 2.4 MB at 32 kbit/s, inside the inline-request limit). */
     const val MAX_CHUNK_MS = 600_000L
 
     /** The picked scenes to transcribe: no `.srt` line inside and not already in [transcript]. */

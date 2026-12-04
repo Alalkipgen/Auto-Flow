@@ -34,7 +34,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
-/** D-2b (specs/dubbing.md §4): voice / tone / original saved on the project, Speak confirm first, rows with the fit. */
+/** Dub Voice step: voice / tone / original saved on the project, Speak confirm first, rows with the fit. */
 class DubVoiceModelTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)
@@ -75,7 +75,7 @@ class DubVoiceModelTest {
         assertEquals(VoiceLock("gemini", "tts-a", "Charon", "my"), tool().lock)
         assertEquals("news", tool().tone)
         assertEquals(DubOriginal(DubOriginal.MUTE, 0.0), tool().original)
-        m.setOriginal(DubOriginal.REMOVE) // F5 U-6c: the music & effects at full
+        m.setOriginal(DubOriginal.REMOVE) // The music & effects at full
         assertEquals(DubOriginal(DubOriginal.REMOVE, 1.0), tool().original)
         assertFalse(m.removeOffered, "not offered without on-device voice removal")
         m.setOriginal(DubOriginal.LOWER)
@@ -102,7 +102,7 @@ class DubVoiceModelTest {
         scope.cancel()
     }
 
-    /** F5 U-6f (D-193, D-194): the Elder chip is for the Edge voices; another voice clears it. */
+    /** The Elder chip is for the Edge voices; another voice clears it. */
     @Test fun elderIsKeptOnlyWithAnEdgeVoice() = runTest {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
         val speak = DubSpeakJob(session, fs, FakeTtsProvider(), config)

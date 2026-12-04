@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.model.Project
 import io.github.alalkipgen.autoflow.core.model.Shot
 
 /**
- * Shots-grid badge (DESIGN.md §3 "Shots"): computed at read time from pointers, approvals and the handoff state,
+ * Shots-grid badge (DESIGN.md "Shots"): computed at read time from pointers, approvals and the handoff state,
  * never stored. [STALE] wins, because a stale pointer blocks downstream work until it is redone.
  */
 enum class ShotStatus {

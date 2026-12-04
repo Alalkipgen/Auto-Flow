@@ -78,7 +78,7 @@ class StoryboardServiceTest {
         assertEquals(p, (store.open(dir) as CoreResult.Ok).value, "saved to disk")
     }
 
-    /** P10-1 (D-113): English lyrics → English scenes asked for, the original lines as captions, the language kept. */
+    /** English lyrics → English scenes asked for, the original lines as captions, the language kept. */
     @Test
     fun englishLyricsKeepTheirLinesAndTheSceneLanguageIsSaved() = runTest {
         val systems = mutableListOf<String?>()
@@ -94,7 +94,7 @@ class StoryboardServiceTest {
         val lines = listOf("Rain falls on the city", "I still remember you", "So I sing")
         session.writeLyrics(lines.joinToString("\n"))
         assertEquals(StoryboardResult.Done, englishService.generateAll())
-        assertEquals(SceneLang.BOTH, project.settings.sceneLang, "English song → Both (P10-2); saved for later regenerates")
+        assertEquals(SceneLang.BOTH, project.settings.sceneLang, "English song → Both; saved for later regenerates")
         assertTrue(systems.all { it == StoryboardPrompts.systemBoth(SceneLang.ENGLISH) })
         assertTrue(project.shots.all { s -> service.spec(s)!!.let { it.sceneLang == SceneLang.ENGLISH && it.sceneAltMy.isNotBlank() } })
         val captions = project.shots.flatMap { it.lyricsMy.split('\n') }.filter { it.isNotEmpty() }
@@ -105,7 +105,7 @@ class StoryboardServiceTest {
         assertTrue(systems.isNotEmpty() && systems.all { it == StoryboardPrompts.systemBoth(SceneLang.ENGLISH) }, "a regenerate keeps the language")
     }
 
-    /** P10-2 (D-114): editing one scene marks the other out of date; "✨ Re-sync" rewrites only it, the prompt and approval stay. */
+    /** Editing one scene marks the other out of date; "✨ Re-sync" rewrites only it, the prompt and approval stay. */
     @Test
     fun editMarksTheOtherSceneAndResyncFixesOnlyThatShot() = runTest {
         open(ProjectSettings(durationMs = 16_000, clipMs = 8_000, sceneLang = SceneLang.BOTH))
@@ -131,7 +131,7 @@ class StoryboardServiceTest {
         assertNotEquals(approved.spec, synced.spec)
     }
 
-    /** P10-4 (D-115): "✎ Write it myself" = empty shots with the original lyrics, no AI call, lyrics optional. */
+    /** "✎ Write it myself" = empty shots with the original lyrics, no AI call, lyrics optional. */
     @Test
     fun writeItMyselfMakesEmptyShotsWithoutAi() = runTest {
         open()
@@ -151,7 +151,7 @@ class StoryboardServiceTest {
         assertTrue(project.shots.none { it.approvals.storyboard })
     }
 
-    /** P10-4 (D-115): "✨ English prompt" without an analysis keeps the hand-written scene and the original lyrics. */
+    /** "✨ English prompt" without an analysis keeps the hand-written scene and the original lyrics. */
     @Test
     fun englishPromptAndTranslateWorkOnAHandWrittenStoryboard() = runTest {
         open(ProjectSettings(durationMs = 16_000, clipMs = 8_000, sceneLang = SceneLang.BOTH))
@@ -177,7 +177,7 @@ class StoryboardServiceTest {
         assertEquals("မင်းကိုသတိရတယ်", service.spec(project.shots[1])!!.lyricsMy)
     }
 
-    /** P10-5 (D-116): a lyric change = a banner; Captions only (no AI) makes a new version that keeps approvals and prompts. */
+    /** A lyric change = a banner; Captions only (no AI) makes a new version that keeps approvals and prompts. */
     @Test
     fun captionsOnlyFollowsTheNewLyricsWithoutAi() = runTest {
         open(ProjectSettings(durationMs = 16_000, clipMs = 8_000))
@@ -202,7 +202,7 @@ class StoryboardServiceTest {
         assertEquals(null, service.lyricsChange())
     }
 
-    /** P10-5: Rewrite affected shots = one request for the picked shots; the others keep their specs. */
+    /** Rewrite affected shots = one request for the picked shots; the others keep their specs. */
     @Test
     fun rewriteAffectedShotsRewritesOnlyThePickedOnes() = runTest {
         open(ProjectSettings(durationMs = 16_000, clipMs = 8_000))
@@ -220,7 +220,7 @@ class StoryboardServiceTest {
         project.shots.forEach { assertFalse(Stale.spec(project, it, session.lookup())) }
     }
 
-    /** P10-6 (D-117): synced lyrics = cuts on the sung lines and exact lyrics per shot; otherwise estimated (labelled). */
+    /** Synced lyrics = cuts on the sung lines and exact lyrics per shot; otherwise estimated (labelled). */
     @Test
     fun syncedLyricsDriveTheCutsAndTheLyrics() = runTest {
         open(ProjectSettings(durationMs = 24_000, clipMs = 8_000))
@@ -240,7 +240,7 @@ class StoryboardServiceTest {
         assertTrue(project.shots.none { service.spec(it)!!.lyricsEstimated })
     }
 
-    /** P10-2: one language → Both = "✨ Add … scenes": only empty scenes are filled, in one request per language. */
+    /** One language → Both = "✨ Add … scenes": only empty scenes are filled, in one request per language. */
     @Test
     fun addScenesFillsOnlyTheMissingLanguage() = runTest {
         open()
@@ -334,7 +334,7 @@ class StoryboardServiceTest {
         assertIs<StoryboardResult.Failed>(service.regenerateShot(9))
     }
 
-    /** P10-7 (D-118): the outline comes with the analysis, is edited without AI, and "Write shots from the outline" skips the analysis. */
+    /** The outline comes with the analysis, is edited without AI, and "Write shots from the outline" skips the analysis. */
     @Test
     fun outlineIsEditableAndDrivesANewVersionWithoutAnotherAnalysis() = runTest {
         open()

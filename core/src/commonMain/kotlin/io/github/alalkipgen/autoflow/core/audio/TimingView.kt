@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.audio
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 
 /**
- * Timing by eye (P11-13, next-level §7, D-160): what the timing strip draws for one line — the short-term level as
+ * Timing by eye: what the timing strip draws for one line — the short-term level as
  * bars, the measured speech ([AdaptiveSilence] with [DISPLAY], shorter pauses than cutting so a breath between words
  * shows) and the line marks, all in a [Window] around the line. Pure; the levels come from [LevelMeter]. Nothing here
  * says how the speech sounds — only where there is sound.

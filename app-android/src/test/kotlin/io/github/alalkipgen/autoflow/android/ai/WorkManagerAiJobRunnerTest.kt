@@ -14,7 +14,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
 /**
- * Audit F11 (Android): every AI job goes to the one "ai" chain (one at a time, one shared pacer) instead of a unique
+ * Android job queue: every AI job goes to the one "ai" chain (one at a time, one shared pacer) instead of a unique
  * work per job; finished jobs are not run again; a damaged job file is kept aside; cancel is a locked write.
  * WorkManager itself (and an OS process kill) is not exercised here: that needs a device.
  */

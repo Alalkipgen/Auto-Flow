@@ -14,8 +14,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * What a media file holds (PLAN 1D / 1F MediaProbe): length, displayed video size (rotation applied), frame rate,
- * codecs. Read with ffprobe on both platforms (Android bundles it, D-23).
+ * What a media file holds (MediaProbe): length, displayed video size (rotation applied), frame rate,
+ * codecs. Read with ffprobe on both platforms (Android bundles it).
  */
 data class MediaInfo(
     val durationMs: Long,
@@ -24,7 +24,7 @@ data class MediaInfo(
     val fps: Double?,
     val videoCodec: String?,
     val audioCodec: String?,
-    /** Subtitle streams found in the file (5B-1). Empty when none or not yet probed. */
+    /** Subtitle streams found in the file. Empty when none or not yet probed. */
     val subtitleTracks: List<io.github.alalkipgen.autoflow.core.recap.SubtitleTrack> = emptyList(),
 ) {
     val hasVideo: Boolean get() = videoCodec != null
@@ -59,7 +59,7 @@ class MediaProbe(private val tools: ToolRunner, private val ffprobe: String) {
 
         fun args(file: String): List<String> = listOf(
             "-v", "error", "-print_format", "json",
-            // `index` + `language` / `title` tags: subtitle tracks are extracted by their real stream index (audit F14).
+            // `index` + `language` / `title` tags: subtitle tracks are extracted by their real stream index.
             "-show_entries", "format=duration:stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration" +
                 ":stream_tags=rotate,language,title:stream_side_data=rotation",
             file,
@@ -81,7 +81,7 @@ class MediaProbe(private val tools: ToolRunner, private val ffprobe: String) {
             val w = video?.get("width")?.jsonPrimitive?.intOrNull
             val h = video?.get("height")?.jsonPrimitive?.intOrNull
             // A subtitle stream without its index cannot be extracted (`-map 0:<index>`), so it is left out — never
-            // given a made-up index (audit F14: both tracks became 0, the video stream).
+            // given a made-up index (both tracks became 0, the video stream).
             val subtitleTracks = streams
                 .filter { it.str("codec_type") == "subtitle" }
                 .mapNotNull { s ->

@@ -15,7 +15,7 @@ import io.github.alalkipgen.autoflow.core.text.BurmesePronouns
 import io.github.alalkipgen.autoflow.core.text.PronounLine
 
 /**
- * What a Dubbing translation is told about who speaks (P12-4, next-level §6.8): each line's speaker and listener
+ * What a Dubbing translation is told about who speaks: each line's speaker and listener
  * ([DubSpeakers.listeners]), the speakers' gender, age and relations, and the register each pair already keeps in the
  * Burmese. Pure.
  */

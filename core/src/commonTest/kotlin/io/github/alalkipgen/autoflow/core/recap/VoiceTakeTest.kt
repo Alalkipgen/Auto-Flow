@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Voice lock consistency checks (voice lock, D-35). */
+/** Voice lock consistency checks (voice lock). */
 class VoiceTakeTest {
     private val lock = VoiceLock(provider = "gemini", model = "gemini-3.8-flash-tts", voice = "Charon", lang = "my")
 

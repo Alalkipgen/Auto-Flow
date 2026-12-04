@@ -74,7 +74,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * S-2c (PLAN Track S, Phase 15 F6) and Quick Dub (F5 U-5): automated end-to-end runs of Dubbing — fakes for Gemini
+ * Dubbing and Quick Dub: automated end-to-end runs of Dubbing — fakes for Gemini
  * (speech → text, translation, voices), a real ffmpeg for everything else (desktop; the Android run is
  * `DubbingAndroidGraphTest`). Home → Dubbing → pick a film (copied in, ffprobe) → Transcribe (the sound cut by ffmpeg,
  * fake Gemini) → Translate → Dub script → Approve → Voice (Speak every line, fake TTS, real WAV) → Export (the desktop
@@ -153,7 +153,7 @@ class DubbingEndToEndTest {
                 assertTrue(line > gap + 6, "$label line ${c.id}: voice $line dB, film alone $gap dB")
             }
             assertEquals(emptyList(), out.parentFile.list()!!.filter { ".part" in it })
-            // S-3: the reference render and its AudioCheck report — every dub line heard, no clipping.
+            // The reference render and its AudioCheck report — every dub line heard, no clipping.
             ReferenceRender.check(flow, out, null, doc.cues.map { ReferenceRender.Span("dub line ${it.id}", it.startMs, it.endMs) })
             println("$label: ${out.name} ${out.length()} bytes, streams $streams, film alone ${gap} dB")
         }

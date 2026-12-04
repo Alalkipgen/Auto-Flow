@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** N-9a: the bench's matching, the criteria fixed before the run and the decision rule. */
+/** The bench's matching, the criteria fixed before the run and the decision rule. */
 class OcrBenchTest {
     private val truth = listOf(SrtCue(23_000, 24_500, "You're a jerk, Thom."), SrtCue(25_000, 27_000, "Look Celia, we have to follow our passions;"),
         SrtCue(27_000, 30_500, "...you have your robotics, and I\njust want to be awesome in space."))

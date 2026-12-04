@@ -1,10 +1,10 @@
 package io.github.alalkipgen.autoflow.media.render
 
 /**
- * "Exact frame" (D-42, studio-v2.md §4): one still of the output at [atMs] made by the export compiler itself —
+ * "Exact frame": one still of the output at [atMs] made by the export compiler itself —
  * the same [RenderCompiler] graph (blur boxes, background, looks, layers, burned-in captions through libass with the
  * same font), then `-ss <t> … -frames:v 1` into a PNG / JPEG instead of the mp4. Used by the live preview, the export
- * pre-flight thumbnails (5B-9) and the Publish Kit thumbnail (5B-10).
+ * pre-flight thumbnails and the Publish Kit thumbnail.
  *
  * To stay quick on a phone the graph is cut down to the one clip under [atMs] ([window]): only that movie range is
  * opened and decoded, overlays and layers are moved into the clip's own time, and the sound is dropped. Crossfades
@@ -54,6 +54,6 @@ object ExactFrame {
             (if (jpeg) listOf("-q:v", "2") else emptyList()) + image
     }
 
-    /** `.cache/frames/<t>.png` (spec §4): one file per output time in ms, so each time is rendered once per change. */
+    /** `.cache/frames/<t>.png`: one file per output time in ms, so each time is rendered once per change. */
     fun cacheName(atMs: Long, ext: String = "png"): String = "$atMs.$ext"
 }

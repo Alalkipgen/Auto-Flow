@@ -60,7 +60,7 @@ import java.util.Base64
 import kotlin.test.*
 import kotlinx.coroutines.MainScope
 
-/** F-6 (D-95): the previews before a render — Dub / Subtitles burn, the phone Preview page and the Music Video page. */
+/** The previews before a render — Dub / Subtitles burn, the phone Preview page and the Music Video page. */
 @OptIn(ExperimentalTestApi::class)
 class ToolPreviewTest {
     @Test fun theDubPreviewPlaysEachTakeInItsSlotFromItsLeadAtItsSpeed() {
@@ -236,7 +236,7 @@ class ToolPreviewTest {
         assertTrue(runCatching { fs.list("$dir/exports") }.getOrDefault(emptyList()).isEmpty(), "nothing was rendered")
     }
 
-    /** P10-3: the lyric fit chips under the picture are saved in the project and used by the preview (and the render). */
+    /** The lyric fit chips under the picture are saved in the project and used by the preview (and the render). */
     @Test fun theMusicPreviewLyricFitIsSavedInTheProject() = runDesktopComposeUiTest(width = 412, height = 1400) {
         musicVideo()
         val long = "မိုးတွေရွာနေတယ် ညမှာတစ်ယောက်တည်း လမ်းလျှောက်နေတယ်\nမင်းကိုသတိရနေတယ် အမြဲတမ်း\nနောက်တစ်ကြောင်း ရှိသေးတယ်"
@@ -260,7 +260,7 @@ class ToolPreviewTest {
         assertEquals("LONG", session.open!!.project.settings.lyricLength)
     }
 
-    /** P10-9 (D-120): Style & Preview — the lyric style and place are saved and the preview draws the render's overlays. */
+    /** Style & Preview — the lyric style and place are saved and the preview draws the render's overlays. */
     @Test fun theMusicLyricStyleIsSavedAndDrawnInsideTheSafeArea() = runDesktopComposeUiTest(width = 412, height = 1800) {
         musicVideo()
         val m = model()
@@ -298,7 +298,7 @@ class ToolPreviewTest {
     }.toByteArray()
 
     /**
-     * P10-10 (D-121): Style & Preview has the Dubbing Brand Kit and Watermark cards; Apply sets the kit's lyric style and
+     * Style & Preview has the Dubbing Brand Kit and Watermark cards; Apply sets the kit's lyric style and
      * its watermark in the Music Video settings, drawn on the preview and in the export inside the safe area at the
      * image's own aspect; a corner and Remove are saved at once.
      */
@@ -349,7 +349,7 @@ class ToolPreviewTest {
     }
 
     /**
-     * P10-10b (D-122): Song & transitions saves the fades, the volume and the section dissolve; the preview's graph mixes
+     * Song & transitions saves the fades, the volume and the section dissolve; the preview's graph mixes
      * them like the export, and its clock starts a dissolving shot on its own song time.
      */
     @Test fun theMusicSongSoundAndDissolveAreSavedAndPlayedByThePreview() = runDesktopComposeUiTest(width = 412, height = 2600) {
@@ -389,7 +389,7 @@ class ToolPreviewTest {
         onNodeWithTag("mv-volume-50").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected"))
     }
 
-    /** P10-11b (D-124): the title / end cards are saved with Save and drawn with the lyric; karaoke waits for synced timings. */
+    /** The title / end cards are saved with Save and drawn with the lyric; karaoke waits for synced timings. */
     @Test fun theMusicTitleCardIsSavedAndDrawnAndKaraokeNeedsTimings() = runDesktopComposeUiTest(width = 412, height = 2600) {
         musicVideo()
         val m = model()
@@ -417,7 +417,7 @@ class ToolPreviewTest {
         onNode(hasText("မိုး", substring = true) and hasAnyAncestor(hasTestTag("mv-preview-lyric"))).assertExists()
         onNodeWithTag("mv-karaoke").assertIsNotEnabled()
         onNode(hasText(My.breakSyllables(UiText.MV_KARAOKE_NEEDS_TIMING.text(UiLanguage.ENGLISH)))).assertExists()
-        // UI clean-up 4 (D-131): where the cards show and how karaoke looks are behind the box's one ⓘ.
+        // UI clean-up 4: where the cards show and how karaoke looks are behind the box's one ⓘ.
         onNode(hasText(My.breakSyllables(UiText.MV_CARDS_HINT.text(UiLanguage.ENGLISH)))).assertDoesNotExist()
         onNodeWithTag("mv-cards-info").performScrollTo().performMouseInput { click() }
         onNode(hasText(My.breakSyllables(UiText.MV_KARAOKE_HINT.text(UiLanguage.ENGLISH)))).performScrollTo().assertIsDisplayed()
@@ -444,7 +444,7 @@ class ToolPreviewTest {
     }
 
     /**
-     * P10-11 (D-123): Caption languages — choosing Original + Burmese opens the confirm card (no AI call), Translate sends
+     * Caption languages — choosing Original + Burmese opens the confirm card (no AI call), Translate sends
      * only lines without Burmese, the captions show both; a changed lyric line is the only one sent again.
      */
     @Test fun theMusicCaptionsTranslateOnlyAfterTheConfirmCardAndOnlyNewLines() = runDesktopComposeUiTest(width = 412, height = 2600) {
@@ -495,7 +495,7 @@ class ToolPreviewTest {
         assertTrue(assertNotNull(m.musicPreview()).graph.overlays.none { "MY " in it.text })
     }
 
-    /** 🆕-3: −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */
+    /** −5 s / +5 s on the one clock, a shot tick goes to that shot, "#n · lyric" under the picture, Fullscreen opens and exits. */
     @Test fun theMusicPreviewSeeksFiveSecondsJumpsToAShotAndOpensFullscreen() = runDesktopComposeUiTest(width = 412, height = 860) {
         musicVideo()
         val m = model()

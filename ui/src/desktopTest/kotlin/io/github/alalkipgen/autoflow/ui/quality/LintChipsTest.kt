@@ -37,7 +37,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** P11-6b: lint pills with Preview fix → Apply, "Only lines with warnings" in Subtitles and Dub script, flag off = nothing. */
+/** Lint pills with Preview fix → Apply, "Only lines with warnings" in Subtitles and Dub script, flag off = nothing. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class LintChipsTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -151,7 +151,7 @@ class LintChipsTest {
         }
     }
 
-    /** Layout matrix (next-level R2): the dialog with its preview open, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
+    /** Layout matrix: the dialog with its preview open, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
     @Test fun theDialogFitsEveryWidthFontAndLanguage() {
         val found = checks.check(listOf(LintLine("a", marked, "ထွက်ပါတယ် ဗီဒီယိုထဲမှာ ပြထားပါတယ်")))["a"].orEmpty()
         for (width in listOf(360, 412, 840, 1024)) for (font in listOf(1f, 1.3f, 2f)) for (language in UiLanguage.entries) {

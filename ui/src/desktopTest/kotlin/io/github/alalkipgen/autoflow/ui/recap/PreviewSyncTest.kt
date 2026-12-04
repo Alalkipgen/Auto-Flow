@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.ui.recap
 import io.github.alalkipgen.autoflow.ui.components.SongPlayer
 import kotlin.test.*
 
-/** F-5 (D-94): the live preview's voice and music follow the muted picture's clock. */
+/** The live preview's voice and music follow the muted picture's clock. */
 class PreviewSyncTest {
     private class FakePlayer(override val durationMs: Long?) : SongPlayer {
         override var positionMs = 0L

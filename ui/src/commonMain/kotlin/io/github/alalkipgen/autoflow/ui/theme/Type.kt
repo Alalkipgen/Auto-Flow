@@ -10,9 +10,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /**
- * Phase 9 type scale (docs/DESIGN.md §9.2), sizes in sp. Line height stays the font's own: Pyidaungsu's is 1.72 × the
+ * Glass UI type scale (docs/DESIGN.md), sizes in sp. Line height stays the font's own: Pyidaungsu's is 1.72 × the
  * size and Noto Sans Myanmar's 2.18 ×, both above every bundle value (1.3–1.65); a fixed lower one would let stacked
- * marks (ျ ြ ွ ှ ု ူ ့ ်) overlap the next line or be clipped (D-100).
+ * marks (ျ ြ ွ ှ ု ူ ့ ်) overlap the next line or be clipped.
  */
 enum class AfType(val size: TextUnit, val weight: FontWeight, val numbers: Boolean = false) {
     ScreenTitle(22.sp, FontWeight.Bold),

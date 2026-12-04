@@ -14,7 +14,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
 
-/** Select all (Group 2 A §2): every scene picked through the model's write path; Clear picks undoes it. */
+/** Select all: every scene picked through the model's write path; Clear picks undoes it. */
 @OptIn(ExperimentalTestApi::class)
 class SourceSelectAllTest {
     private fun model(name: String, scope: CoroutineScope): Triple<RecapModel, ProjectStore, File> {

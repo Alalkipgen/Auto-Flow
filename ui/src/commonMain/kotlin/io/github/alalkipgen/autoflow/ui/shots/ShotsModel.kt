@@ -30,7 +30,7 @@ data class ShotRow(
     val timecode: String,
     val lyric: String,
     val status: ShotStatus,
-    /** Where the shot ends ("0:08"), for the shot sheet's "0:00–0:08" (Group 3 sample 05). */
+    /** Where the shot ends ("0:08"), for the shot sheet's "0:00–0:08". */
     val endTimecode: String = "",
 )
 
@@ -48,7 +48,7 @@ data class ShotDetail(
     val approvedPrompt: Boolean,
     /** Absolute path to the accepted video file, or null if none yet. */
     val acceptedVideoPath: String? = null,
-    /** The shot's Flow pass (label only, specs/workflow-and-approval.md): Draft = Veo Fast, Final = Veo Quality. */
+    /** The shot's Flow pass (label only): Draft = Veo Fast, Final = Veo Quality. */
     val pass: Pass = Pass.DRAFT,
     /** Every imported video for this shot, oldest first (v1, v2…): the version browser. */
     val versions: List<VideoVersion> = emptyList(),
@@ -176,7 +176,7 @@ class ShotsModel(private val session: ProjectSession) {
         val inputs = PromptCompiler.inputsFor(project, shot, spec)
         val put = (artifacts.put(json.encodeToByteArray(), ArtifactKind.PROMPT_IR, "json", shot.number, inputs) as? CoreResult.Ok)?.value
             ?: return "Failed to save prompt artifact"
-        // Same prompt from newer inputs (e.g. only the Burmese scene text changed): refresh them, D-29.
+        // Same prompt from newer inputs (e.g. only the Burmese scene text changed): refresh them.
         val artifact = (artifacts.recordInputs(put.id, inputs) as? CoreResult.Ok)?.value ?: return "Failed to save prompt artifact"
         val shots = project.shots.map { s ->
             if (s.number == shot.number) s.copy(promptIr = artifact.id, approvals = s.approvals.copy(prompt = false)) else s

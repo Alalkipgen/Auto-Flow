@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
- * Movie scene cuts with ffmpeg's `scdet` filter (docs/specs/recap.md §3): decodes a 320 px proxy of the picture
+ * Movie scene cuts with ffmpeg's `scdet` filter: decodes a 320 px proxy of the picture
  * only and reads the `lavfi.scd.time` log lines. Progress comes from `-progress pipe:1`.
  */
 class SceneDetect(private val tools: ToolRunner, private val ffmpeg: String) {

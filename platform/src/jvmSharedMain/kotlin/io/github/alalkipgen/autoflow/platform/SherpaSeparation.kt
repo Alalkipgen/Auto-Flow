@@ -15,13 +15,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * On-device vocal separation (Phase 15 F3d, D-213): Spleeter 2-stem (Deezer, MIT; sherpa-onnx's int8 export) through
+ * On-device vocal separation: Spleeter 2-stem (Deezer, MIT; sherpa-onnx's int8 export) through
  * sherpa-onnx's **C API** (`SherpaOnnxCreateOfflineSourceSeparation`; its Java API has no separation), called with JNA
  * — the same Kotlin on Android, Windows and Linux. The C API library links to `libonnxruntime.so` / `onnxruntime.dll`
  * by name and is loaded only after sherpa-onnx's Java API has loaded that runtime, so the loader reuses it (one runtime,
- * D-207; the release's copy is the same file byte for byte). Each window ([OnDeviceSeparation.separate]) is copied in,
+ * the shared ONNX runtime; the release's copy is the same file byte for byte). Each window ([OnDeviceSeparation.separate]) is copied in,
  * separated and copied out; `SeparationWindows` walks a film through. F3d-3 adds UVR-MDX-Net ([openUvr]), the second
- * engine of `VoiceRemoval`. Not offered in the app until G-SEP passes.
+ * engine of `VoiceRemoval`. Not offered in the app until the voice removal gate passes.
  */
 class SherpaSeparation private constructor(private val api: NativeLibrary, private var engine: Pointer?) : OnDeviceSeparation, AutoCloseable {
     override suspend fun separate(left: FloatArray, right: FloatArray): Stems = withContext(Dispatchers.Default) { process(left, right) }
@@ -90,7 +90,7 @@ class SherpaSeparation private constructor(private val api: NativeLibrary, priva
             return SherpaSeparation(api, engine ?: error("sherpa-onnx could not load the separation models"))
         }
 
-        /** G-SEP's fix-round second engine (UVR-MDX-Net, the second separation model) from [store], or null until it is downloaded and checked. */
+        /** The fix round's second engine (UVR-MDX-Net, the second separation model) from [store], or null until it is downloaded and checked. */
         fun uvrFrom(store: OnDeviceModelStore, catalog: OnDeviceCatalog): SherpaSeparation? {
             val model = catalog.models.filter { it.task == OnDeviceModel.SEPARATION }.getOrNull(1)?.takeIf { store.ready(listOf(it)) } ?: return null
             val file = model.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null

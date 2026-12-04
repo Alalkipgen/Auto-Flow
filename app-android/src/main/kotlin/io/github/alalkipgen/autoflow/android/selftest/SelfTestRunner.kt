@@ -25,8 +25,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
- * PLAN S6 on the phone: device info → test media from the APK → exec the bundled ffmpeg (capabilities) → the three
- * renders with time / peak RSS / ffprobe / a frame each. If exec is refused, the Media3 fallback runs instead (D-23).
+ * Self-test on the phone: device info → test media from the APK → exec the bundled ffmpeg (capabilities) → the three
+ * renders with time / peak RSS / ffprobe / a frame each. If exec is refused, the Media3 fallback runs instead.
  */
 class SelfTestRunner(
     private val context: Context,
@@ -104,7 +104,7 @@ class SelfTestRunner(
                     if (cancelRequested) break
                 }
             } else if (!cancelRequested) {
-                notes += "ffmpeg could not run, so the Media3 fallback ran instead (D-23)"
+                notes += "ffmpeg could not run, so the Media3 fallback ran instead"
             }
         }
         if (inputs != null && !cancelRequested && (mode == Mode.MEDIA3_ONLY || execError != null)) {
@@ -202,7 +202,7 @@ class SelfTestRunner(
         (o as? RenderOutcome.Ok)?.framePng?.let { SelfTestState.frame(r.id, it) }
     }
 
-    /** N-11b (D-187): `arnndn` once with the shipped RNNoise model, on 2 s of the test song; the result as a report note. */
+    /** `arnndn` once with the shipped RNNoise model, on 2 s of the test song; the result as a report note. */
     private suspend fun denoiseCheck(ffmpeg: String, caps: FfmpegCapabilities?, song: String): String {
         val label = "Speech denoise (arnndn)"
         fun failed(detail: String) = "Speech denoise: $detail".also { SelfTestState.step(label, Status.FAILED, detail) }

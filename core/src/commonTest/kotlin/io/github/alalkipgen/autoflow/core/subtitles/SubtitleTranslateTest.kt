@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** S-6 (D-81): which lines are sent, batches and context, and how the Burmese joins a version. */
+/** Which lines are sent, batches and context, and how the Burmese joins a version. */
 class SubtitleTranslateTest {
     private fun cue(id: String, start: Long, text: String, my: String? = null, from: String? = my?.let { myHash(text) }, edited: Boolean = false) =
         SubtitleCue(id, start, start + 1_000, text, textMy = my, myFrom = from, myEdited = edited)

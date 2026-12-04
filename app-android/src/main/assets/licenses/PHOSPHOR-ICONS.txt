@@ -2,7 +2,7 @@ Auto Flow icons - third-party notice
 
 The app icons (ui/src/commonMain/kotlin/io/github/alalkipgen/autoflow/ui/icons/AfIcons.kt) are
 Phosphor Icons 2.1 (https://phosphoricons.com), converted from SVG into Compose ImageVectors with
-docs/mockups/ui-polish/icons/phosphor_to_kotlin.py. Their licence:
+tools/icons/phosphor_to_kotlin.py. Their licence:
 
 MIT License
 

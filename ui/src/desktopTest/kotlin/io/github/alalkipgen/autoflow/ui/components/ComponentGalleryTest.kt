@@ -32,7 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** P9-3 gallery (DESIGN.md §9.4): every button kind and chip in every state, EN + MY, font 1.0 / 2.0, phone + desktop. */
+/** Gallery (DESIGN.md): every button kind and chip in every state, EN + MY, font 1.0 / 2.0, phone + desktop. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class ComponentGalleryTest(val width: Int, val font: Float, val language: UiLanguage) {
@@ -83,7 +83,7 @@ class ComponentGalleryTest(val width: Int, val font: Float, val language: UiLang
     }
 }
 
-/** Hover, press and keyboard focus change the drawn button; disabled cannot be clicked (DESIGN.md §9.4). */
+/** Hover, press and keyboard focus change the drawn button; disabled cannot be clicked (DESIGN.md). */
 @OptIn(ExperimentalTestApi::class)
 class ButtonStatesTest {
     @Test fun hoverAndFocusDrawAndDisabledDoesNotClick() = runDesktopComposeUiTest(width = 300, height = 200) {

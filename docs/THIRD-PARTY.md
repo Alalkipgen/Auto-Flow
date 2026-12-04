@@ -1,15 +1,15 @@
 # Third-party software, models, fonts and services — Auto Flow v1.0.0
 
-Auto Flow's own source is MIT ([README](../README.md#license)). What the v1.0.0 packages contain, or download on first
+Auto Flow's own source is MIT ([README](../README.md#licence)). What the v1.0.0 packages contain, or download on first
 use, keeps its own licence; the texts ship in the apps under `licenses/` (desktop resources, Android assets) and beside
 each file listed here. Versions are the pinned ones (`gradle/libs.versions.toml`, `config/models.json`,
-`tools/ffmpeg-android/`). This page is the release's notice list (Phase 15 F7, D-228).
+`tools/ffmpeg-android/`). This page is the release's notice list.
 
 ## What decides the licence of each package
 
 | Package | Licence of the combined binary | Why |
 |---|---|---|
-| Windows EXE, Linux `.deb` | **GPL-3.0** | links VLCJ 4.8.3 (GPL-3.0); the matching application source and the pinned VLCJ / JNA sources come with every CI build (`desktop-corresponding-source`, D-69). Native VLC is not included. |
+| Windows EXE, Linux `.deb` | **GPL-3.0** | links VLCJ 4.8.3 (GPL-3.0); the matching application source and the pinned VLCJ / JNA sources come with every CI build (`desktop-corresponding-source`). Native VLC is not included. |
 | Android APK | MIT app + **GPL-2.0-or-later** ffmpeg run as a separate program | the bundled ffmpeg build (with libx264); its pinned sources and build script are `tools/ffmpeg-android/`, its licence texts and build info are inside the APK. |
 
 ## Libraries in the apps
@@ -21,7 +21,7 @@ each file listed here. Versions are the pinned ones (`gradle/libs.versions.toml`
 | Ktor client (core, CIO, OkHttp, content negotiation, JSON) | 3.6.1 | Apache-2.0 | all |
 | Koin | 4.2.2 | Apache-2.0 | all |
 | sherpa-onnx (Java API, native libraries, C API) | 2.0.1 | Apache-2.0 | all — on-device speech, voice activity and voice removal |
-| ONNX Runtime (inside sherpa-onnx's native libraries; used by the on-device OCR through its C API, D-207) | 1.28.2 | MIT | all |
+| ONNX Runtime (inside sherpa-onnx's native libraries; used by the on-device OCR through its C API) | 1.28.2 | MIT | all |
 | JNA, JNA Platform | 5.17.0 | Apache-2.0 / LGPL-2.1 (either) | all |
 | AndroidX Media3 (Transformer, Effect, ExoPlayer, UI), WorkManager | 1.11.1 / 2.12.0 | Apache-2.0 | Android |
 | ffmpeg (Auto Flow's own build) | 9.0.2 | GPL-2.0-or-later (with libx264) | Android (separate program; `licenses/` from the build inside the APK) |
@@ -36,31 +36,31 @@ On a PC, ffmpeg and VLC are the user's own installs (Settings → Diagnostics �
 ## On-device models (downloaded on first use, never bundled)
 
 Each file is mirrored unchanged on this repository's prerelease `models-1` and checked by SHA-256 before use
-(`config/models.json` → `onDevice`, F3a). The download card shows each model's size and licence before anything is
-fetched (M-4).
+(`config/models.json` → `onDevice`). The download card shows each model's size and licence before anything is
+fetched.
 
 | Model | Task | Licence | Upstream |
 |---|---|---|---|
-| SenseVoice Small (int8) | speech to text, zh / yue / en / ja / ko (offered for Chinese, G-ASR) | FunASR Model License 1.1 | https://github.com/FunAudioLLM/SenseVoice |
+| SenseVoice Small (int8) | speech to text, zh / yue / en / ja / ko (offered for Chinese only) | FunASR Model License 1.1 | https://github.com/FunAudioLLM/SenseVoice |
 | Silero VAD | voice activity | MIT | https://github.com/snakers4/silero-vad |
-| PP-OCRv5 mobile (RapidOCR's ONNX export) + `ppocrv5_dict.txt` | burned-in subtitles (offered for Chinese, G-OCR) | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR |
+| PP-OCRv5 mobile (RapidOCR's ONNX export) + `ppocrv5_dict.txt` | burned-in subtitles (offered for Chinese only) | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR |
 | Spleeter 2-stem (int8, sherpa-onnx's export) | voice removal | MIT | https://github.com/deezer/spleeter |
-| UVR-MDX-Net 9482 | voice removal (with Spleeter, D-216) | MIT (credit: Ultimate Vocal Remover) | https://github.com/Anjok07/ultimatevocalremovergui |
+| UVR-MDX-Net 9482 | voice removal (with Spleeter) | MIT (credit: Ultimate Vocal Remover) | https://github.com/Anjok07/ultimatevocalremovergui |
 
 ## Fonts
 
 | Font | Licence | Where |
 |---|---|---|
-| Noto Sans Myanmar Regular / Bold | SIL Open Font License 1.1 (`fonts/NotoSansMyanmar-OFL.txt`) | built into both apps (D-49) |
-| Pyidaungsu 2.5.3 Regular / Bold | free Myanmar Unicode font; open source, free to use and share — confirmed by the owner (D-229) | built into both apps (D-49) |
+| Noto Sans Myanmar Regular / Bold | SIL Open Font License 1.1 (`fonts/NotoSansMyanmar-OFL.txt`) | built into both apps |
+| Pyidaungsu 2.5.3 Regular / Bold | free Myanmar Unicode font; open source, free to use and share — confirmed by the owner | built into both apps |
 
 ## Online services (used only with the user's own key or choice)
 
 | Service | Used for | Terms |
 |---|---|---|
 | Google Gemini API | transcribe, translate, scripts, read back, OCR, Watch (the user's key) | Google's Gemini API terms |
-| Chatbox AI | text and transcribe through the user's Chatbox licence key (F-4) | Chatbox AI's terms |
-| Microsoft Edge read-aloud voices (Thiha, Nilar) | free Burmese voices, no key — unofficial (D-86) | Microsoft's service; it may refuse at any time, then the job fails visibly |
+| Chatbox AI | text and transcribe through the user's Chatbox licence key | Chatbox AI's terms |
+| Microsoft Edge read-aloud voices (Thiha, Nilar) | free Burmese voices, no key — unofficial | Microsoft's service; it may refuse at any time, then the job fails visibly |
 
 ## Media used only by tests and benches (not in any package)
 

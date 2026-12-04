@@ -84,7 +84,7 @@ class StoryboardGeneratorTest {
     fun promptsCarryTheBriefTimingsCharactersAndNotes() = runTest {
         val withHero = brief.copy(characters = listOf(Character("HERO", nameMy = "ကို", descriptionEn = "young man, 25")))
         val a = StoryboardPrompts.analysisPrompt(withHero)
-        assertTrue(a.startsWith("Analyse these song lyrics for a 9:16"), "language-neutral (P10-1)")
+        assertTrue(a.startsWith("Analyse these song lyrics for a 9:16"), "language-neutral")
         assertTrue(a.endsWith("Lyrics (numbered lines):\n1: မိုးတွေရွာနေတယ်\n2: မင်းကိုသတိရတယ်"))
         assertTrue("colloquial Burmese descriptions of the" in a)
         assertTrue("Song style: ballad." in a)
@@ -100,7 +100,7 @@ class StoryboardGeneratorTest {
         assertTrue("one or two colloquial Burmese sentences" in b)
     }
 
-    /** P10-1 (D-113): English lyrics → English scenes and the original English lines as each shot's lyrics. */
+    /** English lyrics → English scenes and the original English lines as each shot's lyrics. */
     @Test
     fun englishLyricsComeBackAsTheOriginalLinesByNumber() = runTest {
         val english = StoryboardBrief("Rain falls on the city\n\n  I still remember you  \nSo I sing", ProjectSettings(durationMs = 24_000),
@@ -133,7 +133,7 @@ class StoryboardGeneratorTest {
         assertTrue(specs.all { s -> s.lyricsMy.isEmpty() || s.lyricsMy.split('\n').all { it in lines } }, specs.map { it.lyricsMy }.toString())
         assertTrue(specs.any { it.lyricsMy == lines[0] })
     }
-    /** P10-7 (D-118): the outline comes from the same analysis request; the story rules, idea and neighbours reach the prompt. */
+    /** The outline comes from the same analysis request; the story rules, idea and neighbours reach the prompt. */
     @Test
     fun outlineIdeaAndNeighboursReachThePrompts() = runTest {
         val idea = brief.copy(settings = brief.settings.copy(mvIdea = "a girl waits for a bus", avoid = "crying"))
@@ -156,7 +156,7 @@ class StoryboardGeneratorTest {
     }
 }
 
-/** P10-2 (D-114): Both in one request, and the scene-only request behind "✨ Re-sync" / "✨ Add … scenes". */
+/** Both in one request, and the scene-only request behind "✨ Re-sync" / "✨ Add … scenes". */
 class StoryboardBothTest {
     private val both = StoryboardBrief("Rain falls on the city\nI still remember you", ProjectSettings(durationMs = 16_000),
         sceneLang = io.github.alalkipgen.autoflow.core.model.SceneLang.BOTH)

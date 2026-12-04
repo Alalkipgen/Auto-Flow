@@ -23,7 +23,7 @@ data class RestoredProject(val folder: String, val original: String) {
 }
 
 /**
- * Settings → "Back up all projects" (D-25, D-27): one zip with every project folder, saved where uninstalling the app
+ * Settings → "Back up all projects": one zip with every project folder, saved where uninstalling the app
  * does not delete it, then offered to the share sheet. Android binds it; desktop has none (projects live in folders
  * the user picked). Cancelling the coroutine deletes the half-written zip.
  */
@@ -36,7 +36,7 @@ interface ProjectBackup {
     /**
      * Restores a backup zip at [zipPath] into [destDir] and returns the restored project folders. Never replaces an
      * existing folder (a same-named one gets `Name (restored).autoflow`), and a damaged or unsafe zip changes
-     * nothing (audit F01). [zipPath] is a plain file path (already copied from the content URI by the file picker).
+     * nothing. [zipPath] is a plain file path (already copied from the content URI by the file picker).
      */
     suspend fun restore(zipPath: String, destDir: String): PlatformResult<List<RestoredProject>>
 }

@@ -28,7 +28,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * What the caption look / size options edit (P10-9, D-120): the Dubbing project's subtitles ([DubExportModel]) or the
+ * What the caption look / size options edit: the Dubbing project's subtitles ([DubExportModel]) or the
  * Music Video lyrics (`ExportModel`). Every change is saved in the project at once.
  */
 interface CaptionStyleEditor {
@@ -49,7 +49,7 @@ interface CaptionStyleEditor {
 }
 
 /**
- * The caption style of the burned Burmese subtitles on Style (D-106): Movie Recap's caption choices on the Dubbing
+ * The caption style of the burned Burmese subtitles on Style: Movie Recap's caption choices on the Dubbing
  * project's own [CaptionStyle] (never RecapModel) — Clean / Boxed / Outline, the colour (swatches and a free `#RRGGBB`),
  * the outline width and colour (without the box), the dark box; then the size (Small / Medium / Large / XL and a free
  * factor). Every change is saved in the project and shown on the preview at once; the export burns the same overlays.
@@ -109,7 +109,7 @@ internal fun DubCaptionLook(model: CaptionStyleEditor, style: CaptionStyle, idle
     }
 }
 
-/** The size of the burned subtitles (D-106): Small / Medium / Large as before, XL, and a free factor (0.5–3.0 × Medium). */
+/** The size of the burned subtitles: Small / Medium / Large as before, XL, and a free factor (0.5–3.0 × Medium). */
 @Composable
 internal fun DubCaptionSize(model: CaptionStyleEditor, style: CaptionStyle, idle: Boolean, projectKey: String?, tag: String = "dub") {
     var sizeInput by remember(projectKey) { mutableStateOf(style.customSizeFactor?.toString() ?: "") }
@@ -134,7 +134,7 @@ internal fun DubCaptionSize(model: CaptionStyleEditor, style: CaptionStyle, idle
 }
 
 /**
- * Save caption style… (floppy disk, D-106): a name, then Save to Library — the same Library caption preset Movie Recap
+ * Save caption style… (floppy disk): a name, then Save to Library — the same Library caption preset Movie Recap
  * saves and applies. The Library's answer shows under it.
  */
 @Composable

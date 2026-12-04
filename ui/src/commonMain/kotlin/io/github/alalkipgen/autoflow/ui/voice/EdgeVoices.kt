@@ -21,12 +21,12 @@ import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Edge "Read aloud" voices in the voice-lock pickers (V-1b, D-86): free, no API key, next to the Gemini voices. */
+/** Edge "Read aloud" voices in the voice-lock pickers: free, no API key, next to the Gemini voices. */
 object EdgeVoices {
     /** [VoiceLock.provider] of an Edge lock; its model is `tts.edge.model`. */
     const val PROVIDER = "edge"
 
-    /** A voice job's pace (F-3): Edge's own `tts.edge.rpm` for an Edge lock, else Gemini's [VoiceSpeakJob.RPM]. */
+    /** A voice job's pace: Edge's own `tts.edge.rpm` for an Edge lock, else Gemini's [VoiceSpeakJob.RPM]. */
     fun rpm(lock: VoiceLock?, edgeRpm: Int): Int = if (lock?.provider == PROVIDER) edgeRpm.coerceAtLeast(1) else VoiceSpeakJob.RPM
 
     /** Whole minutes [n] requests take at [rpm] (at least 1). */
@@ -47,8 +47,8 @@ object EdgeVoices {
 }
 
 /**
- * Thiha / Nilar chips; a tap locks to that Edge voice ([tag] prefixes the test tags). [glass] (Dubbing Group 4 F 1, Voice &
- * Audio Group 6 C 3): the short label V3_EDGE_VOICES_SHORT with ⓘ (the full EDGE_VOICES caveat; [infoTag] on it) and glass
+ * Thiha / Nilar chips; a tap locks to that Edge voice ([tag] prefixes the test tags). [glass] (Dubbing and Voice &
+ * Audio): the short label V3_EDGE_VOICES_SHORT with ⓘ (the full EDGE_VOICES caveat; [infoTag] on it) and glass
  * filter chips.
  */
 @Composable
@@ -66,13 +66,13 @@ fun EdgeVoiceChips(edge: EdgeTtsConfig, lock: VoiceLock?, enabled: Boolean, tag:
     }
 }
 
-/** "Nilar · Edge" / "Charon · Gemini": a voice lock as people say it (not the raw id and model, §8.4). */
+/** "Nilar · Edge" / "Charon · Gemini": a voice lock as people say it (not the raw id and model). */
 fun voiceLabel(lock: VoiceLock, edge: EdgeTtsConfig?): String =
     if (lock.provider == EdgeVoices.PROVIDER) "${edge?.voicesFor(lock.lang.ifBlank { "my" })?.firstOrNull { it.id == lock.voice }?.name ?: lock.voice} · Edge"
     else "${lock.voice} · Gemini"
 
 /**
- * Edge sends mp3; takes and joins need PCM WAV (D-86). ffmpeg decodes it through two fixed files in [dir] (one decode
+ * Edge sends mp3; takes and joins need PCM WAV. ffmpeg decodes it through two fixed files in [dir] (one decode
  * at a time, overwritten each time, so nothing piles up). Null when ffmpeg or the folder is missing or it fails.
  */
 class EdgeMp3Decoder(private val fs: FileSystem, private val dir: String?, private val media: () -> MediaTools?) {

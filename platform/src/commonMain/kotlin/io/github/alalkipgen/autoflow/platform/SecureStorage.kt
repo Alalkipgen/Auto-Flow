@@ -6,7 +6,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * Small secrets (the Gemini API key), encrypted at rest for the current OS user (D-19). Values never appear in
+ * Small secrets (the Gemini API key), encrypted at rest for the current OS user. Values never appear in
  * results, messages or logs. On desktop use `desktopSecureStorage(appDirs)`.
  */
 interface SecureStorage {
@@ -21,7 +21,7 @@ interface SecureStorage {
 object SecretNames {
     const val GEMINI_API_KEY = "gemini.apiKey"
 
-    /** F-4 (D-93): the Chatbox AI license key, used as its API key. */
+    /** The Chatbox AI license key, used as its API key. */
     const val CHATBOX_LICENSE_KEY = "chatbox.licenseKey"
 }
 

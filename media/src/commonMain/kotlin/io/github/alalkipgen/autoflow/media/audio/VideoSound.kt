@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.media.audio
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 
 /**
- * Video sound (specs/quick-tools.md §6, §9; V-3): Save the sound only · Replace the sound · Add voice or music on
+ * Video sound: Save the sound only · Replace the sound · Add voice or music on
  * top. The picture is never re-encoded (`-c:v copy`) and the video keeps its length: a shorter new sound is padded with
  * silence, a longer one is cut. Results go to `MediaTaskJob.PART` as one ffmpeg command each.
  */

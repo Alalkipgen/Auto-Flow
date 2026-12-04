@@ -13,13 +13,13 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import kotlinx.serialization.json.JsonElement
 
 /**
- * F2 cost bench (Phase 15, `docs/perf/cost-bench.md`): what each flow spends on a 10-min reference — AI requests,
+ * Cost bench (`docs/perf/cost-bench.md`): what each flow spends on a 10-min reference — AI requests,
  * tokens and wall time per step, with the app's own providers, prompts, chunking and batching. [CostMeter] counts
  * every answer the steps' providers give ([MeteredText], [MeteredTranscribe]) and refuses a request that could pass
  * the run's token cap; Edge voice requests are counted as free. Pure, so [CostBenchTest] checks it without a key.
  */
 object CostBench {
-    /** The flows of spec §3.6 that spend AI on a 10-min source, and the steps each one runs (in order). */
+    /** The flows that spend AI on a 10-min source, and the steps each one runs (in order). */
     enum class Flow(val label: String, val steps: List<String>) {
         SUBTITLES("Subtitles", listOf(TRANSCRIBE, TRANSLATE_SUBTITLES)),
         DUBBING("Dubbing", listOf(TRANSCRIBE, TRANSLATE_DUB, EDGE_DUB, READ_BACK)),
@@ -52,10 +52,10 @@ object CostBench {
         return "| $name | ${s.requests} | ${s.failed} | ${s.tokens} | ${s.prompt} (${s.audio}) | ${s.output} | ${s.thinking} | ${s.cached} | ${s.free} | ${seconds(s.ms)} | $usd |"
     }
 
-    /** The run's report: every step, then each flow's total (spec §4 "flow တိုင်း token / request / time"). */
+    /** The run's report: every step, then each flow's total (tokens, requests and time per flow). */
     fun report(date: String, film: String, durationMs: Long, use: Map<String, StepUse>, cap: Long, notes: List<String>): String = buildString {
         append("# Cost bench — ").append(date).append("\n\n")
-        append("F2 (Phase 15). ").append(film).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ").append(durationMs / 1000)
+        append(film).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ").append(durationMs / 1000)
         append(" s, through each flow with the app's providers, prompts, chunks and batches. Tokens = prompt + output + thinking (")
         append(use.values.sumOf { it.tokens }).append(" in all, cap ").append(cap).append("); cached = the part of the prompt read from Gemini's cache.\n\n")
         append("## Steps\n\n").append(HEADER).append('\n')

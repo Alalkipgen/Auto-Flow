@@ -14,11 +14,11 @@ import kotlin.math.abs
 import kotlin.test.*
 
 /**
- * N-18a (D-188, D-193): the elder voice chains' golden strings, every filter they use in this ffmpeg build (Linux and
+ * The elder voice chains' golden strings, every filter they use in this ffmpeg build (Linux and
  * Windows CI; the Android build is checked in its CI job), then real ffmpeg on a voice-like tone at 24 kHz (Gemini's
  * rate) — the measured pitch falls by the preset's ratio, the length grows by 1 ÷ its tempo, the peaks stay at the
  * limiter's ceiling — on a take near full scale, AudioCheck finds nothing the bench would count as new, and silence
- * stays silence (the tremor's lead, D-193).
+ * stays silence (the tremor's lead).
  */
 class VoiceStyleTest {
     @Test fun goldenChains() {
@@ -33,7 +33,7 @@ class VoiceStyleTest {
         assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-i", "takes/a.wav", "-vn", "-af", VoiceStyle.filter(VoiceStyle.STRONG), "-ac", "1",
             "-c:a", "pcm_s16le", "-f", "wav", "takes/a-elder.wav"), VoiceStyle.args("takes/a.wav", VoiceStyle.STRONG, "takes/a-elder.wav"))
         assertFailsWith<IllegalArgumentException> { VoiceStyle.Preset("x", pitch = 1.2, tempo = 0.9, lowpassHz = 6_000, warmthDb = 0.0) }
-        assertEquals(listOf("elder-strong"), VoiceStyle.PRESETS.map { it.id }, "D-193: elder-light removed")
+        assertEquals(listOf("elder-strong"), VoiceStyle.PRESETS.map { it.id }, "elder-light removed")
     }
 
     @Test fun realFfmpegLowersThePitchAndSlowsTheSpeech() {
@@ -66,8 +66,8 @@ class VoiceStyleTest {
     }
 
     /**
-     * Run 46690657352's failure (D-188): Kore's plain takes sit near full scale (−1.9 to −0.8 dBTP), and the chain
-     * pushed them over — new `PEAK` and `CLIPPING` findings. The same tone at −2.5 dBTP (the D-188 chain clips it in
+     * Run 46690657352's failure: Kore's plain takes sit near full scale (−1.9 to −0.8 dBTP), and the chain
+     * pushed them over — new `PEAK` and `CLIPPING` findings. The same tone at −2.5 dBTP (the elder chain clips it in
      * hundreds of places): each preset's take has no peak, clipping or loudness finding against the plain take (the
      * bench's rule) and stays within 1.5 LU of it. A steady tone hits its peak every cycle, so the limiter takes more
      * off it than off speech (run 46690657352's Kore takes through this chain: −0.9 to −0.1 LU).

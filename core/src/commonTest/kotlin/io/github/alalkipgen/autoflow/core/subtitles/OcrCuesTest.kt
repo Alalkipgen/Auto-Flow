@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** N-9: frame readings every 500 ms → deduped cues. */
+/** Frame readings every 500 ms → deduped cues. */
 class OcrCuesTest {
     private fun reads(vararg texts: String) = texts.mapIndexed { i, t -> OcrRead(i * 500L, t) }
 

@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** F5 U-3 (D-220): the spans the VAD hears and the share of speech that suggests Watch. */
+/** The spans the VAD hears and the share of speech that suggests Watch. */
 class SpeechShareTest {
     @Test fun sixMinutesSpreadOverALongFilm() {
         // 10 min: centres at 50, 150, … 550 s

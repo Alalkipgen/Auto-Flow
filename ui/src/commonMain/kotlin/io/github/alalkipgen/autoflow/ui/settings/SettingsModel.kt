@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class GeminiDiagnosticRun(val id: String, val label: UiText)
 
-/** D-109: the chat models Chatbox AI offers now (Settings → Choose model), while [loading], or why they could not be read. */
+/** The chat models Chatbox AI offers now (Settings → Choose model), while [loading], or why they could not be read. */
 data class ChatboxModelList(val ids: List<String> = emptyList(), val loading: Boolean = false, val problem: String? = null)
 
 /** Everything the Settings screen shows. [message] is the result of the last action. */
@@ -42,12 +42,12 @@ data class SettingsUiState(
     val maskedKey: String?,
     val geminiTest: GeminiDiagnosticRun? = null,
     val usageToday: Map<String, Int> = emptyMap(),
-    /** The VLC folder playback will use: the configured one if valid, else the detected one (D-16). */
+    /** The VLC folder playback will use: the configured one if valid, else the detected one. */
     val vlcDir: String?,
-    /** ffmpeg ships inside the app (Android, D-23): no path or VLC rows; [ffmpegFound] says if the install has it. */
+    /** ffmpeg ships inside the app (Android): no path or VLC rows; [ffmpegFound] says if the install has it. */
     val toolsBundled: Boolean = false,
     val ffmpegFound: Boolean = true,
-    /** Last ffmpeg version check (PLAN 1D), e.g. `ffmpeg 7.0.2 · libass ✓ → text overlays: libass`; null = not run. */
+    /** Last ffmpeg version check, e.g. `ffmpeg 7.0.2 · libass ✓ → text overlays: libass`; null = not run. */
     val ffmpegCheck: String? = null,
     val ffmpegNotice: UiNotice? = null,
     /** True when the check found a problem (no libass or ffmpeg did not answer). */
@@ -55,9 +55,9 @@ data class SettingsUiState(
     val models: LoadedModelConfig,
     val message: String? = null,
     val notice: UiNotice? = null,
-    /** WAV of the last "Test Gemini TTS (S5)", for ▶. */
+    /** WAV of the last "Test Gemini TTS", for ▶. */
     val ttsSample: String? = null,
-    /** F-4 (D-93): the Chatbox AI license key's state and `••••abcd`; never the whole key. */
+    /** The Chatbox AI license key's state and `••••abcd`; never the whole key. */
     val chatboxKeyState: KeyState = KeyState.MISSING,
     val maskedChatboxKey: String? = null,
 ) {
@@ -77,18 +77,18 @@ class SettingsModel(
     private val testKeyCall: suspend () -> AiResult<Unit>,
     /** Runs ffmpeg for the version check; null = no check (tests, previews). */
     private val ffmpegRunner: ToolRunner? = null,
-    /** S5 (D-34): one real Gemini TTS request; Ok = WAV bytes. Null = no button. */
+    /** One real Gemini TTS request; Ok = WAV bytes. Null = no button. */
     private val testTtsCall: (suspend () -> AiResult<ByteArray>)? = null,
-    /** Keeps the S5 sample for ▶; returns its path or null. */
+    /** Keeps the "Test Gemini TTS" sample for ▶; returns its path or null. */
     private val saveTtsSample: (ByteArray) -> String? = { null },
     private val builtInFonts: BuiltInFonts? = null,
-    /** F-4: one tiny Chatbox AI request with the saved license key; null = no Chatbox AI section. */
+    /** One tiny Chatbox AI request with the saved license key; null = no Chatbox AI section. */
     private val testChatboxCall: (suspend () -> AiResult<Unit>)? = null,
-    /** D-109: Chatbox AI's chat models now (`GET /models`); null = no model list (choosing stays on models.json). */
+    /** Chatbox AI's chat models now (`GET /models`); null = no model list (choosing stays on models.json). */
     private val chatboxModelsCall: (suspend () -> AiResult<List<String>>)? = null,
-    /** M-5: Diagnostics → Check everything; null = no card. */
+    /** Diagnostics → Check everything; null = no card. */
     val checkEverything: CheckEverything? = null,
-    /** M-7: Diagnostics → Diagnostic report; null = no card. */
+    /** Diagnostics → Diagnostic report; null = no card. */
     val diagnosticReport: DiagnosticReport? = null,
 ) {
     val appSettings: StateFlow<AppSettings> get() = settings.state
@@ -117,7 +117,7 @@ class SettingsModel(
 
     fun removeKey() = result(secrets.remove(SecretNames.GEMINI_API_KEY), UiNotice(UiText.KEY_REMOVED))
 
-    /** F-4: Chatbox AI is offered when the app can test it and `config/models.json` sets it up. */
+    /** Chatbox AI is offered when the app can test it and `config/models.json` sets it up. */
     val chatboxOffered: Boolean get() = testChatboxCall != null && models.config.chatbox.available
 
     fun saveChatboxKey(input: String) {
@@ -136,14 +136,14 @@ class SettingsModel(
 
     fun setTranscribeService(service: String) = change { it.copy(transcribeService = service) }
 
-    /** D-109: the first `chatbox.text` / `chatbox.transcribe` model of models.json — used when none is picked. */
+    /** The first `chatbox.text` / `chatbox.transcribe` model of models.json — used when none is picked. */
     val chatboxDefaultTextModel: String get() = models.config.chatbox.text.firstOrNull().orEmpty()
     val chatboxDefaultTranscribeModel: String get() = models.config.chatbox.transcribeModels.firstOrNull().orEmpty()
 
     private val _chatboxModels = MutableStateFlow(ChatboxModelList())
     val chatboxModels: StateFlow<ChatboxModelList> = _chatboxModels.asStateFlow()
 
-    /** D-109: reads the model list from Chatbox AI (no points are used); a failure keeps the last list and says why. */
+    /** Reads the model list from Chatbox AI (no points are used); a failure keeps the last list and says why. */
     suspend fun loadChatboxModels() {
         val call = chatboxModelsCall ?: return
         if (_chatboxModels.value.loading) return
@@ -159,13 +159,13 @@ class SettingsModel(
         }
     }
 
-    /** D-109: the Chatbox AI model for text calls; blank = the models.json chain. */
+    /** The Chatbox AI model for text calls; blank = the models.json chain. */
     fun setChatboxTextModel(id: String) = change { it.copy(chatboxTextModel = id.trim()) }
 
-    /** D-109: the Chatbox AI model for Transcribe; blank = the models.json chain. */
+    /** The Chatbox AI model for Transcribe; blank = the models.json chain. */
     fun setChatboxTranscribeModel(id: String) = change { it.copy(chatboxTranscribeModel = id.trim()) }
 
-    /** D-109: `low` / `medium` / `high`, or blank = no `reasoning_effort` sent. */
+    /** `low` / `medium` / `high`, or blank = no `reasoning_effort` sent. */
     fun setChatboxEffort(effort: String) = change { it.copy(chatboxEffort = effort.trim().lowercase()) }
 
     suspend fun testChatboxKey() = runDiagnostic(UiText.JOB_TEST_CHATBOX_KEY) {
@@ -189,7 +189,7 @@ class SettingsModel(
         report(text)
     }
 
-    /** Settings → Test Gemini TTS (S5): speaks one Burmese sentence and names the model that answered. */
+    /** Settings → Test Gemini TTS: speaks one Burmese sentence and names the model that answered. */
     suspend fun testTts() = runDiagnostic(UiText.TEST_TTS) {
         val call = testTtsCall ?: return@runDiagnostic
         val result = call()
@@ -236,10 +236,10 @@ class SettingsModel(
 
     fun setUseFakes(fake: Boolean) = change { it.copy(useFakeProviders = fake) }
 
-    /** P13-6 (§6.10): the cap per run in tokens; null (or 0) = no cap. */
+    /** The cap per run in tokens; null (or 0) = no cap. */
     fun setBudgetTokens(tokens: Long?) = change { it.copy(aiBudgetTokensPerRun = tokens?.takeIf { t -> t > 0 }) }
 
-    /** P13-6 (§6.10): a run above this many tokens must be started anyway. */
+    /** A run above this many tokens must be started anyway. */
     fun setConfirmTokens(tokens: Long) = change { it.copy(aiConfirmTokensPerRun = tokens.takeIf { t -> t > 0 } ?: RunBudget.DEFAULT_CONFIRM_TOKENS) }
 
     fun setDefaultRatio(ratio: Ratio) = change { it.copy(defaultRatio = ratio) }
@@ -252,7 +252,7 @@ class SettingsModel(
     }
 
     /**
-     * ffmpeg version check (PLAN 1D): `-version` / `-filters` / `-encoders` of the configured ffmpeg (else the one on
+     * ffmpeg version check: `-version` / `-filters` / `-encoders` of the configured ffmpeg (else the one on
      * PATH; on Android the bundled one) → version and overlay backend (libass, else the PNG fallback).
      */
     suspend fun checkFfmpeg() {
@@ -368,9 +368,9 @@ class SettingsModel(
 
         const val VLC_DOWNLOAD_URL = "https://www.videolan.org/vlc/"
         val CLIP_LENGTHS_MS = listOf(8_000L, 10_000L, 5_000L)
-        /** P13-6: the caps offered per run (tokens); the first is used when the cap is turned on. */
+        /** The caps offered per run (tokens); the first is used when the cap is turned on. */
         val BUDGET_CHOICES = listOf(500_000L, 100_000L, 250_000L, 1_000_000L, 2_000_000L)
-        /** P13-6: the confirm lines offered (tokens); 300 k is the default (Q-57). */
+        /** The confirm lines offered (tokens); 300 k is the default. */
         val CONFIRM_CHOICES = listOf(100_000L, 300_000L, 600_000L, 1_000_000L)
     }
 }

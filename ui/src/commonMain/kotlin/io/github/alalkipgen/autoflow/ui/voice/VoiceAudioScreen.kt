@@ -38,10 +38,10 @@ import androidx.compose.ui.text.style.TextAlign
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
 /**
- * Voice & Audio (specs/quick-tools.md §6): the task chooser (Text → voice, Clean up sound, Video sound), then Text → voice with the text, its counter and part count; once the project exists also the voice
- * lock, tone chips and the parts list (V-1d) with play / redo and Speak (V-1e, [speak]); once every part is voiced Save m4a /
- * Save wav (V-1f, [export]). Clean up sound (V-2b, [clean]). Video sound (V-3b, [video]). Separate voices and music
- * (F5 U-6b, [split]; offered only with on-device voice removal). [onBack] leaves the tool.
+ * Voice & Audio: the task chooser (Text → voice, Clean up sound, Video sound), then Text → voice with the text, its counter and part count; once the project exists also the voice
+ * lock, tone chips and the parts list with play / redo and Speak ([speak]); once every part is voiced Save m4a /
+ * Save wav ([export]). Clean up sound ([clean]). Video sound ([video]). Separate voices and music
+ * ([split]; offered only with on-device voice removal). [onBack] leaves the tool.
  */
 @Composable
 fun VoiceAudioScreen(model: VoiceAudioModel, session: ProjectSession, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null,
@@ -55,9 +55,9 @@ fun VoiceAudioScreen(model: VoiceAudioModel, session: ProjectSession, modifier: 
     LaunchedEffect(open?.project) { model.sync() }
     DisposableEffect(Unit) { onDispose { model.flush() } }
     val back: (() -> Unit)? = if (s.fresh && s.task != null) model::backToChooser else onBack
-    // Group 6 A 1: the ambient background (Group 1), not the flat Background fill.
+    // The ambient background, not the flat Background fill.
     Column(modifier.fillMaxSize().ambientBackground(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // 🆕 VA-1: the glass project bar, fixed above the scroll — back (the same rule), the project (or Voice & Audio while
+        // The glass project bar, fixed above the scroll — back (the same rule), the project (or Voice & Audio while
         // fresh / on the chooser) and the task under it.
         val task = when (s.task) {
             VoiceTool.TASK_TEXT -> UiText.VA_TEXT_TO_VOICE
@@ -70,12 +70,12 @@ fun VoiceAudioScreen(model: VoiceAudioModel, session: ProjectSession, modifier: 
             task?.let { My.breakSyllables(tr(it)) }, dirty = false, onBack = back, tag = "voice-top-bar", backTag = "voice-back")
         val title = open?.project?.name.orEmpty()
         val notice = @Composable {
-            // Group 6 A 4: the notice = a red callout under the top bar.
+            // The notice = a red callout under the top bar.
             s.notice?.let { GlassCallout(AfIcons.Fill.XCircle, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Failed,
                 textModifier = Modifier.testTag("voice-notice")) }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            // 🆕 VA-5 (Group 6 I): from 840 dp Text → voice is two panes — left (≈ 46 %) the text, the voice card (open) and
+            // From 840 dp Text → voice is two panes — left (≈ 46 %) the text, the voice card (open) and
             // the tone; right the Speak / Save panels and the parts (own scroll) with the sticky under them. Everything else
             // (and Text → voice before the project exists) is one column, at most 720 dp, centred.
             val wide = maxWidth >= 840.dp
@@ -121,14 +121,14 @@ private fun Stickies(model: VoiceAudioModel, s: VoiceAudioUi, hasSource: Boolean
         ) else if (s.task == VoiceTool.TASK_CLEAN && clean != null && hasSource) {
             val c by clean.state.collectAsState()
             val idle = c.busy == null || c.dir != s.dir
-            // Group 6 G 5: both download-simple.
+            // Both download-simple.
             StickyActionBar(primary = StudioAction(My.breakSyllables(tr(UiText.VA_SAVE_M4A)), { clean.save("m4a") }, enabled = idle, tag = "voice-clean-m4a", icon = AfIcons.Regular.DownloadSimple),
                 secondary = StudioAction(My.breakSyllables(tr(UiText.VA_SAVE_WAV)), { clean.save("wav") }, enabled = idle, tag = "voice-clean-wav", icon = AfIcons.Regular.DownloadSimple))
         } else if (s.task == VoiceTool.TASK_VIDEO_SOUND && video != null && hasSource) {
             val v by video.state.collectAsState()
             val idle = v.busy == null || v.dir != s.dir
             val action = v.action.takeIf { v.dir == s.dir } ?: SOUND_ONLY
-            // Group 6 H 6: Save wav / m4a download-simple; Make the video film-strip.
+            // Save wav / m4a download-simple; Make the video film-strip.
             if (action == SOUND_ONLY) StickyActionBar(
                 primary = StudioAction(My.breakSyllables(tr(UiText.VA_SAVE_M4A)), { video.save("m4a") }, enabled = idle, tag = "video-sound-m4a", icon = AfIcons.Regular.DownloadSimple),
                 secondary = StudioAction(My.breakSyllables(tr(UiText.VA_SAVE_WAV)), { video.save("wav") }, enabled = idle, tag = "video-sound-wav", icon = AfIcons.Regular.DownloadSimple))
@@ -138,13 +138,13 @@ private fun Stickies(model: VoiceAudioModel, s: VoiceAudioUi, hasSource: Boolean
         else if (s.task == VoiceTool.TASK_TEXT) TextSticky(model, s, speak, job, export)
 }
 
-/** Text → voice's sticky (Group 6 D 3): all voiced → Save wav · Save m4a; else Speak n parts + 🆕 VA-6 caption; none while a job is open. */
+/** Text → voice's sticky: all voiced → Save wav · Save m4a; else Speak n parts + the parts caption; none while a job is open. */
 @Composable
 private fun TextSticky(model: VoiceAudioModel, s: VoiceAudioUi, speak: VoiceSpeakModel?, job: io.github.alalkipgen.autoflow.core.recap.AiJob?,
     export: VoiceExportModel?) {
         if (job == null) {
             val n = s.rows.count { !it.voiced }
-            // Group 6 D 3: all voiced → Save wav · Save m4a (download-simple); else Speak n parts (microphone) + 🆕 VA-6 "3 of 5 parts voiced".
+            // All voiced → Save wav · Save m4a (download-simple); else Speak n parts (microphone) + "3 of 5 parts voiced".
             if (n == 0 && s.rows.isNotEmpty() && export != null) StickyActionBar(
                 primary = StudioAction(My.breakSyllables(tr(UiText.VA_SAVE_M4A)), { export.saveM4a() }, tag = "voice-save-m4a", icon = AfIcons.Regular.DownloadSimple),
                 secondary = StudioAction(My.breakSyllables(tr(UiText.VA_SAVE_WAV)), { export.saveWav() }, tag = "voice-save-wav", icon = AfIcons.Regular.DownloadSimple),
@@ -157,7 +157,7 @@ private fun TextSticky(model: VoiceAudioModel, s: VoiceAudioUi, speak: VoiceSpea
 
 @Composable
 private fun Chooser(model: VoiceAudioModel, clean: VoiceCleanModel?, video: VideoSoundModel?, split: VoiceSplitModel?, onOpened: () -> Unit) {
-    // Group 6 B 1: the title H2 (22 sp bold).
+    // The title H2 (22 sp bold).
     AfText(My.breakSyllables(tr(UiText.VA_CHOOSE)), type = AfType.ScreenTitle)
     // B 2: three glass task cards (tile, title, info, caret-right); B 3: a task not built here = the planned card.
     TaskCard(AfIcons.Fill.Microphone, GlassColors.RecapPink, UiText.VA_TEXT_TO_VOICE, UiText.VA_TEXT_TO_VOICE_INFO,
@@ -175,7 +175,7 @@ private fun Chooser(model: VoiceAudioModel, clean: VoiceCleanModel?, video: Vide
         val v by video.state.collectAsState()
         v.notice?.takeIf { v.dir == null }?.let { ChooserNotice(it, "video-sound-notice") }
     }
-    // F5 U-6b (D-217): only where on-device voice removal can run (U-7: no planned card for it).
+    // Only where on-device voice removal can run (no planned card for it).
     if (split != null && split.offered) {
         TaskCard(AfIcons.Fill.ArrowsSplit, AutoFlowColors.Purple, UiText.VA_SPLIT, UiText.VA_SPLIT_INFO, { split.start(onOpened) }, "voice-task-split")
         val p by split.state.collectAsState()
@@ -183,7 +183,7 @@ private fun Chooser(model: VoiceAudioModel, clean: VoiceCleanModel?, video: Vide
     }
 }
 
-/** One task of the chooser (Group 6 B 2): a glass card tinted with its tile colour (α .14), radius 20, min 96 dp. */
+/** One task of the chooser: a glass card tinted with its tile colour (α .14), radius 20, min 96 dp. */
 @Composable
 private fun TaskCard(icon: ImageVector, colour: Color, title: UiText, info: UiText, onClick: () -> Unit, tag: String) {
     GlassCard(Modifier.fillMaxWidth().heightIn(min = 96.dp).testTag(tag).semantics { role = Role.Button }, onClick = onClick, tint = colour,
@@ -199,7 +199,7 @@ private fun TaskCard(icon: ImageVector, colour: Color, title: UiText, info: UiTe
     }
 }
 
-/** A task not built here (B 3, the Group 3 planned look): dashed frame, grey tile with the task's icon, the Planned pill. */
+/** A task not built here (the planned look): dashed frame, grey tile with the task's icon, the Planned pill. */
 @Composable
 private fun PlannedTaskCard(icon: ImageVector, title: UiText, tag: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 96.dp).glassDashedBox(20.dp).padding(16.dp).testTag(tag).semantics { disabled() },
@@ -223,7 +223,7 @@ private fun ChooserNotice(notice: UiNotice, tag: String) {
 @Composable
 private fun TextTop(model: VoiceAudioModel, s: VoiceAudioUi, job: io.github.alalkipgen.autoflow.core.recap.AiJob?, wide: Boolean) {
     val idle = job == null
-    // Group 6 C 1: no H2 (the top bar's subtitle names the task); the glass text field, its count right-aligned under it.
+    // No H2 (the top bar's subtitle names the task); the glass text field, its count right-aligned under it.
     AfTextField(s.text, model::setText, tr(UiText.VA_PASTE), Modifier.fillMaxWidth().testTag("voice-text"), lines = 8, mono = false, enabled = idle,
         glass = true)
     val parts = remember(s.text) { model.parts(s.text) }
@@ -234,13 +234,13 @@ private fun TextTop(model: VoiceAudioModel, s: VoiceAudioUi, job: io.github.alal
     // C 4: the tone — a 14 sp bold label and glass filter chips (off while speaking).
     AfText(tr(UiText.VA_TONE), size = 14.sp, bold = true)
     WrapRow {
-        // F5 U-6f: Elder only with an Edge voice.
+        // Elder only with an Edge voice.
         TONES.filter { VoiceTakes.offered(it.first, s.lock) }.forEach { (id, label) ->
             GlassFilterChip(My.breakSyllables(tr(label)), s.tone == id, { model.setTone(id) }, Modifier.testTag("voice-tone-$id"), enabled = idle)
         }
     }
     if (s.tone == VoiceTakes.ELDER) AfText(My.breakSyllables(tr(UiText.VA_TONE_ELDER_HINT)), Modifier.testTag("voice-tone-elder-hint"), muted = true, size = 12.sp)
-    // F5 U-2 (D-222): the speed, and this voice + style + speed saved as a character voice card.
+    // The speed, and this voice + style + speed saved as a character voice card.
     SpeedChips(s.speed, idle, "voice") { model.setSpeed(it) }
     if (s.lock != null) VoiceCardSave(idle, "voice", "") { model.saveCard(it) }
     s.cardNotice?.let { n -> GlassCallout(AfIcons.Fill.CheckCircle, My.breakSyllables(n.text(LocalUiLanguage.current)), AutoFlowColors.Green,
@@ -258,7 +258,7 @@ private fun TextBottom(model: VoiceAudioModel, s: VoiceAudioUi, speak: VoiceSpea
 }
 
 /**
- * Group 6 D 1–2: the parts card — the list-numbers tile (Amber), "5 parts" and ⓘ (VA-4: the take rule) — and one glass row
+ * The parts card — the list-numbers tile (Amber), "5 parts" and ⓘ (the take rule) — and one glass row
  * per part: the number tile, the text, the status pill (Voiced · Not voiced yet · Running for the part being spoken), and
  * for a voiced part play + speak again (40 dp icon buttons). The playing row has the cyan outline.
  */
@@ -317,7 +317,7 @@ internal val TONES = listOf("calm" to UiText.VA_TONE_CALM, "lively" to UiText.VA
     "story" to UiText.VA_TONE_STORY, VoiceTakes.ELDER to UiText.VA_TONE_ELDER)
 
 /**
- * 🆕 VA-2 the voice card (Group 6 C 2–3; Dubbing's Group 4 card): a summary row — the 44 dp avatar, "Nilar · Edge" and
+ * The voice card (Dubbing's card): a summary row — the 44 dp avatar, "Nilar · Edge" and
  * under it "Edge voices · free" (Edge) or the model id (Gemini) — and a caret that opens the same controls as before, each
  * group under a small label: saved voices first (Library), the Burmese models (ⓘ = where they come from; none = the amber
  * callout), the Gemini voices, the Edge voices (ⓘ = the caveat). Closed at first when a voice is chosen and models exist;
@@ -328,7 +328,7 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
     val lock = s.lock
     val edge = model.edgeVoices()
     val noModels = model.models.isEmpty()
-    // VA-5: open by default on a computer (two panes).
+    // Open by default on a computer (two panes).
     var expanded by remember(s.dir, wide) { mutableStateOf(wide || lock == null || noModels) }
     val open = expanded && idle
     val voiceTitle = tr(UiText.VA_VOICE)
@@ -356,7 +356,7 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
             if (s.savedVoices.isNotEmpty()) {
                 SmallLabel(tr(UiText.VA_SAVED_VOICES))
-                // F5 U-2 (D-222): a saved voice is a character voice card — its voice, style and speed in one tap.
+                // A saved voice is a character voice card — its voice, style and speed in one tap.
                 WrapRow {
                     s.savedVoices.forEach { v ->
                         GlassFilterChip(My.breakSyllables(v.name), lock == v.lock && s.tone == v.tone && (s.speed ?: 1.0) == v.speed, { model.useCard(v) },
@@ -364,7 +364,7 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
                     }
                 }
             }
-            // VA-4: the long models text behind ⓘ.
+            // The long models text behind ⓘ.
             InfoLabel(tr(UiText.V3_TTS_MODELS_SHORT), tr(UiText.BURMESE_TTS_MODELS), "voice-info-models")
             if (noModels) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.BURMESE_MODELS_MISSING)), AutoFlowColors.Amber)
             else WrapRow {
@@ -385,11 +385,11 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
     }
 }
 
-/** A group's small 12 sp muted label (Group 1 / 4 size). */
+/** A group's small 12 sp muted label. */
 @Composable
 private fun SmallLabel(text: String) = AfText(My.breakSyllables(text), muted = true, size = 12.sp)
 
-/** VA-4: a small label with ⓘ at its end; ⓘ opens [hint] (the long helper text) under it. */
+/** A small label with ⓘ at its end; ⓘ opens [hint] (the long helper text) under it. */
 @Composable
 internal fun InfoLabel(label: String, hint: String, tag: String?, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(false) }

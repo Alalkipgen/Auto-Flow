@@ -14,7 +14,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.serialization.Serializable
 
-/** Golden tests (specs/prompt-compiler.md §3): `golden/<case>.spec.json` → `.veo.txt` and `.image.txt`. */
+/** Golden tests: `golden/<case>.spec.json` → `.veo.txt` and `.image.txt`. */
 class PromptGoldenTest {
     @Serializable
     private data class Case(

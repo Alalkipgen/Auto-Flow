@@ -39,7 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * Group 4 H (PR 7): Dubbing on a ≥ 840 dp window — two panes. Voice: the lines with their source line on the left, the
+ * H (PR 7): Dubbing on a ≥ 840 dp window — two panes. Voice: the lines with their source line on the left, the
  * selected line open in place (read-only spoken line, room, Speak this line again) and its waveform card `dub-line-wave` on
  * the right with the voice card; Dub script: the cards with the two fields side by side from 1200 dp and the selected line's
  * facts on the right; Export: the checklist and options on the left, the job card on the right. A phone keeps one column.
@@ -177,7 +177,7 @@ class DubDesktopPanesTest {
         } finally { scope.cancel() }
     }
 
-    /** D-105: Style on a desktop — the Captions options on the left, the preview on the right; Previous step / Next: Export. */
+    /** Style on a desktop — the Captions options on the left, the preview on the right; Previous step / Next: Export. */
     @Test fun styleHasTheOptionsLeftAndThePreviewRight() = runDesktopComposeUiTest(width = 1440, height = 900) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
@@ -209,7 +209,7 @@ class DubDesktopPanesTest {
             onNodeWithTag("dub-line-wave").assertDoesNotExist()
             onNodeWithTag("dub-voice-rows").performScrollToKey("c2"); waitForIdle()
             onNodeWithTag("dub-redo-c2").assertExists()
-            onNode(hasText("Before the rain starts.")).assertDoesNotExist() // 🆕-7: no source line on the phone
+            onNode(hasText("Before the rain starts.")).assertDoesNotExist() // No source line on the phone
         } finally { scope.cancel() }
     }
 
@@ -222,14 +222,14 @@ class DubDesktopPanesTest {
         assertNull(wavePeaks(wav(5), 10))
     }
 
-    /** 🆕-6 (PR 8): Space = the preview's Play / Pause, ↑ / ↓ = previous / next line (chosen + seek), Enter = Edit line; the hint row. */
+    /** Keyboard: Space = the preview's Play / Pause, ↑ / ↓ = previous / next line (chosen + seek), Enter = Edit line; the hint row. */
     @Test fun voiceKeysChooseTheLineAndEnterOpensTheScript() {
         for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 1440, height = 900) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             try {
                 val h = Harness(scope)
                 run(h, language)
-                // UI clean-up 5 (D-132): the keys are one ⌨ button ("Keyboard shortcuts") in the bar, not a caption line.
+                // UI clean-up 5: the keys are one ⌨ button ("Keyboard shortcuts") in the bar, not a caption line.
                 onNodeWithTag("dub-shortcuts").assertContentDescriptionEquals(UiText.V3_SHORTCUTS_TITLE.text(language))
                 val host = onNodeWithTag("project-shortcuts").assertIsFocused()
                 onNodeWithTag("dub-voice-slot-c1").assertExists() // at first the too-long line

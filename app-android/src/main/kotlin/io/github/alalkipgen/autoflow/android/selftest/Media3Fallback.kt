@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * D-23 fallback: the same S6 composition with Media3 Transformer (hardware codecs, no exec) — concat of the two
+ * Android ffmpeg render fallback: the same Self-test composition with Media3 Transformer (hardware codecs, no exec) — concat of the two
  * clips, the Burmese lines as a bitmap overlay (Android's text stack shapes Myanmar), the mp3 mixed in.
  */
 @OptIn(UnstableApi::class)

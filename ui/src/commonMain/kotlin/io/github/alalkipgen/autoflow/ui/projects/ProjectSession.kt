@@ -22,7 +22,7 @@ import kotlinx.serialization.KSerializer
 
 /**
  * File access for the open project ([CurrentProject]): lyrics in `source/lyrics.txt`, the song in
- * `source/song.<ext>` (specs/project-format.md), artifacts, and saves that also refresh the Dashboard row. Every method answers [noProject] when nothing is open.
+ * `source/song.<ext>`, artifacts, and saves that also refresh the Dashboard row. Every method answers [noProject] when nothing is open.
  */
 class ProjectSession(
     private val fs: FileSystem,
@@ -116,7 +116,7 @@ class ProjectSession(
     }
 
     /**
-     * Streams the movie at [from] into `source/movie.<ext>` (temp file + atomic rename; D-33: never in memory). Like
+     * Streams the movie at [from] into `source/movie.<ext>` (temp file + atomic rename; never in memory). Like
      * [importSong], a movie with another extension moves to `.cache/replaced/`. Answers the new path.
      */
     fun importMovie(from: String): CoreResult<String> = withSourceWriter { dir ->
@@ -178,7 +178,7 @@ class ProjectSession(
     /**
      * Saves [project], makes it current and refreshes its Dashboard row (progress) without reordering the list.
      * Refused when [project] is not the open project (a copy taken before the user switched projects must never be
-     * written into the new one's folder, audit F03) or when it is older than the file ([CoreError.Conflict], F04).
+     * written into the new one's folder) or when it is older than the file ([CoreError.Conflict]).
      */
     fun save(project: Project): CoreResult<Project> {
         val open = open ?: return noProject()
@@ -188,7 +188,7 @@ class ProjectSession(
 
     /**
      * Read-modify-write of the project in [dir] — the folder the caller captured, which need not be the open one any
-     * more (audit F03): [change] gets that folder's `project.json` as it is now, under its folder lock (F04).
+     * more: [change] gets that folder's `project.json` as it is now, under its folder lock.
      * [projectId] guards against a different project having been put in that folder. The open project is
      * refreshed only when it is that folder.
      */
@@ -244,7 +244,7 @@ class ProjectSession(
     /** SHA-256 hex of the song file, or null without a readable song. */
     fun songSha256(): String? = songPath()?.let(::readFile)?.takeIf { it.isNotEmpty() }?.let { Sha256.hex(it) }
 
-    /** Cached beats (`.cache/beats.json`, D-32) when they were found for the current song, else null. */
+    /** Cached beats (`.cache/beats.json`) when they were found for the current song, else null. */
     fun readBeats(): SongBeats? {
         val path = cacheFile(BEATS_FILE) ?: return null
         val bytes = readFile(path) ?: return null
@@ -273,7 +273,7 @@ class ProjectSession(
         return readJson(id, LyricTimings.serializer()).getOrNull()
     }
 
-    /** Stores [timings] as a `tx` artifact and points `project.lyricTiming` at it (D-30); null clears the pointer. */
+    /** Stores [timings] as a `tx` artifact and points `project.lyricTiming` at it; null clears the pointer. */
     fun saveLyricTimings(timings: LyricTimings?): CoreResult<Project> {
         val project = open?.project ?: return noProject()
         if (timings == null) return if (project.lyricTiming == null) CoreResult.Ok(project) else save(project.copy(lyricTiming = null))

@@ -65,7 +65,7 @@ data class WatchWindowPart(
 )
 
 /**
- * The run's budget (`budget.json`, P13-6, §6.10): the cap set in Settings → AI when it started ([limitTokens], null =
+ * The run's budget (`budget.json`): the cap set in Settings → AI when it started ([limitTokens], null =
  * none), where it stopped ([stop]: nothing was sent), and whether the user let this run go on past it ([lifted]).
  */
 @Serializable
@@ -81,9 +81,9 @@ fun interface WatchProxyMaker {
 }
 
 /**
- * Watch Mode's beat ledger of a Movie Recap (P13-3a, next-level §6.9 / §9, D-174): a resumable WATCH_LEDGER job of the
+ * Watch Mode's beat ledger of a Movie Recap: a resumable WATCH_LEDGER job of the
  * project folder, one item per window of the film ([BeatRules.windows]: 55 s, 5 s overlap), sent in order. Every item
- * first makes sure of the proxy (P13-1, cached in `.cache/watch/`) and of its upload (P13-2: the upload state is saved
+ * first makes sure of the proxy (cached in `.cache/watch/`) and of its upload (the upload state is saved
  * per chunk in the job folder, so a cut-off upload resumes and an ACTIVE file is reused); then [BeatLedgerPass] asks for
  * that window with the beats already listed. Each answered window is saved before the next is sent, so Resume (or a
  * restart) sends only the windows not saved. After the last window the beats are joined (duplicates on film time
@@ -91,7 +91,7 @@ fun interface WatchProxyMaker {
  * voice or render runs until the user approves it ([io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger]).
  * The uploaded file is deleted after the run.
  *
- * Budget (P13-6, §6.10, D-178): a cap set in Settings → AI is kept with the job; before each window (and each repair of
+ * Budget: a cap set in Settings → AI is kept with the job; before each window (and each repair of
  * it) the high end of that request's estimate plus the usage recorded so far ([BudgetCheck]) is checked, and a window
  * that would pass the cap is not sent — the job pauses with [budgetStop] until the user continues this run
  * ([continuePastBudget]) or cancels it. The cap cannot promise exactly-once billing (a request accepted just before the
@@ -121,7 +121,7 @@ class WatchLedgerJob(
         return if (movie.durationMs <= 0) Blocker.NO_MOVIE else null
     }
 
-    /** What "Watch the video" would send now: the whole film in windows, at 1 fps (0.5 with [slow], the default on the card, D-202). Null when blocked. */
+    /** What "Watch the video" would send now: the whole film in windows, at 1 fps (0.5 with [slow], the default on the card). Null when blocked. */
     fun plan(dir: String, slow: Boolean = false): WatchLedgerRequest? {
         if (blocker(dir) != null) return null
         val movie = session.projectAt(dir)?.recap?.movie ?: return null
@@ -129,8 +129,8 @@ class WatchLedgerJob(
     }
 
     /**
-     * The cost range of [request] (§6.10): at `watch.slowFps` or `watch.fps` the measured run scaled to the film (F5 U-3,
-     * D-202); at another rate frames at the configured media resolution, sound, output and prompts. Plus the upload.
+     * The cost range of [request]: at `watch.slowFps` or `watch.fps` the measured run scaled to the film;
+     * at another rate frames at the configured media resolution, sound, output and prompts. Plus the upload.
      */
     fun estimate(request: WatchLedgerRequest): CostEstimate {
         val upload = WatchProxy.estimateBytes(request.durationMs, tools)
@@ -138,19 +138,19 @@ class WatchLedgerJob(
             ?: CostEstimate.watch(request.windows, request.fps, models.frameTokens, upload, rates)
     }
 
-    /** About what [request] costs on the paid tier in US dollars (D-202), or null at a rate that was not measured. */
+    /** About what [request] costs on the paid tier in US dollars, or null at a rate that was not measured. */
     fun usd(request: WatchLedgerRequest): Double? = when (request.fps) {
         tools.slowFps -> CostEstimate.usd(request.durationMs, rates.watchSlowUsdPer10Min)
         tools.fps -> CostEstimate.usd(request.durationMs, rates.watchUsdPer10Min)
         else -> null
     }
 
-    /** The high end of one request for [window] (§6.10: what is checked before it is sent), on the same rates as [estimate]. */
+    /** The high end of one request for [window] (what is checked before it is sent), on the same rates as [estimate]. */
     fun requestHigh(request: WatchLedgerRequest, window: BeatWindow): Long =
         measured(request.fps)?.let { CostEstimate.watchMeasured(window.endMs - window.startMs, 1, it, 0, rates).highTokens }
             ?: CostEstimate.watch(listOf(window), request.fps, models.frameTokens, 0, rates).highTokens
 
-    /** The measured tokens per 10 min at [fps] (D-202), or null at a rate the bench did not run. */
+    /** The measured tokens per 10 min at [fps], or null at a rate the bench did not run. */
     private fun measured(fps: Double): Int? = when (fps) {
         tools.slowFps -> rates.watchSlowTokensPer10Min
         tools.fps -> rates.watchTokensPer10Min
@@ -348,7 +348,7 @@ class WatchLedgerJob(
         /** The item of [window]: `w1`, `w2`… */
         fun item(window: BeatWindow): String = "w${window.index + 1}"
 
-        /** Where the project's proxies are cached (P13-1). */
+        /** Where the project's proxies are cached. */
         fun proxyDir(dir: String): String = joinPath(joinPath(dir, ProjectSession.CACHE_DIR), "watch")
     }
 }

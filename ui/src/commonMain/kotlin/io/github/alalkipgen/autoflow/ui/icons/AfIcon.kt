@@ -42,7 +42,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import io.github.alalkipgen.autoflow.ui.theme.afTextStyle
 
 /**
- * A Phosphor icon (DESIGN.md §9.3) in [tint]: Regular by default, Fill for the active nav item and play / pause,
+ * A Phosphor icon (DESIGN.md) in [tint]: Regular by default, Fill for the active nav item and play / pause,
  * Duotone inside [IconTile]. Decorative unless [contentDescription] is given.
  */
 @Composable

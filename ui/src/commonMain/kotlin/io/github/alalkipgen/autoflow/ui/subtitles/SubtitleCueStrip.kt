@@ -35,7 +35,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.theme.*
 import kotlin.math.roundToInt
 
-/** A line's block on the cue strip (DESIGN.md §9.7, panel 5). */
+/** A line's block on the cue strip (DESIGN.md, panel 5). */
 internal enum class CueMark {
     NORMAL, SELECTED, WARNING, UNTRANSLATED;
 
@@ -60,7 +60,7 @@ internal fun stripTimeAt(x: Float, width: Float, totalMs: Long): Long =
     if (width <= 0f) 0L else ((x / width).coerceIn(0f, 1f) * totalMs).toLong()
 
 /**
- * The cue strip under the video, the editor's seek bar (Group 5 🆕-2; DESIGN.md §9.7, panel 5): every line as a block
+ * The cue strip under the video, the editor's seek bar (DESIGN.md, panel 5): every line as a block
  * over the video's length (`cueMark`: selected primary, not translated red, other checks amber, idle primary α .33) on a
  * 32 dp track (`Card`, 1 dp `Line` edge) in a 48 dp touch row, the playhead a 2 dp `Text` line with a 14 dp white knob in
  * a 3 dp purple ring above the track (`$tag-strip-knob`, drawn outside the `$tag-strip-track` Canvas). Tap or drag =
@@ -109,8 +109,8 @@ internal fun CueStrip(cues: List<SubtitleCue>, durationMs: Long, positionMs: Lon
     }
 }
 
-/** Lines that need nothing are primary at a third (DESIGN.md §9.7, panel 5). */
+/** Lines that need nothing are primary at a third (DESIGN.md, panel 5). */
 private const val IDLE_BLOCK_ALPHA = .33f
-/** 🆕-2: the 14 dp white knob and its 3 dp purple ring. */
+/** The 14 dp white knob and its 3 dp purple ring. */
 private val KNOB = 14.dp
 private val KNOB_RING = 3.dp

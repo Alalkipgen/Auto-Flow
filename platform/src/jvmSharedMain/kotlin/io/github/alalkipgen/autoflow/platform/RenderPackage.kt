@@ -11,7 +11,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * Which files of a project a render reads (F-7, D-96). Everything in the folder except: `exports/`, `inbox/`,
+ * Which files of a project a render reads. Everything in the folder except: `exports/`, `inbox/`,
  * `packages/` and every `.cache/` (made again), backups of `project.json`, half-written files, and artifacts that
  * nothing points at (old takes, versions and drafts the project moved on from). An artifact counts as used when its id
  * (`<kind>_<12 hex>`) is in a kept text file (`project.json`, lyrics…) or in a used text artifact (a story, a subtitle

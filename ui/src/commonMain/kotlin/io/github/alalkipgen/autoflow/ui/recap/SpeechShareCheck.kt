@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * How much of a film is speech (F5 U-3, D-220), heard on the device to suggest Watch — never to run it, and never by
+ * How much of a film is speech, heard on the device to suggest Watch — never to run it, and never by
  * downloading a model: the Silero VAD (when the user already has it, from the Source card's on-device speech or Voice
  * removal) hears [SpeechShare.spans] read with ffmpeg ([SpanPcm]). A film with no sound is 0 % with no VAD. Nothing is
  * sent anywhere. The same on Android, Windows and Linux (shared Kotlin).

@@ -34,7 +34,7 @@ data class LexiconSuggestPlan(val starter: List<LexiconEntry> = emptyList(), val
 data class LexiconSuggestRun(val busy: Boolean = true, val added: Int = 0, val unresolved: Int = 0, val error: String? = null)
 
 /**
- * ✨ Suggest pronunciations (P11-7, next-level §6.1, R5, R7): the Latin words TTS would still meet in the open project
+ * ✨ Suggest pronunciations: the Latin words TTS would still meet in the open project
  * (L1) and the transcript's names; the starter list answers first, the rest go in one approved request
  * ([LexiconSuggester]). Every answer is saved as a `suggested` Library entry — shown with Confirm / Edit / Reject and
  * never spoken until confirmed. One run at a time.
@@ -58,7 +58,7 @@ class LexiconSuggestions(
     fun estimate(plan: LexiconSuggestPlan): CostEstimate = CostEstimate.text(plan.ask.sumOf { it.word.length + it.context.length }, rates)
 
     /** Runs [plan] (after the user approved it); [saved] once the new entries are in the Library. */
-    /** [manual] (C-5, D-198): Manual AI for this run — each request waits for a pasted answer. */
+    /** [manual]: Manual AI for this run — each request waits for a pasted answer. */
     fun start(plan: LexiconSuggestPlan, saved: () -> Unit = {}, manual: Boolean = false): Job? {
         if (plan.isEmpty || _run.value?.busy == true) return null
         _run.value = LexiconSuggestRun()

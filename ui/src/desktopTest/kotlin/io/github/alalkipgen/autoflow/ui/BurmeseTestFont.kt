@@ -7,8 +7,8 @@ import java.io.File
 import java.util.Base64
 
 /**
- * The app's built-in UI font (D-49: Pyidaungsu regular + bold from the repo's `fonts/`) for layout tests, so Burmese
- * labels are measured with real glyphs instead of the headless fallback's boxes (5B-13 large-font pass).
+ * The app's built-in UI font (Pyidaungsu regular + bold from the repo's `fonts/`) for layout tests, so Burmese
+ * labels are measured with real glyphs instead of the headless fallback's boxes (large-font pass).
  */
 object BurmeseTestFont {
     val family: FontFamily by lazy {
@@ -23,7 +23,7 @@ object BurmeseTestFont {
 }
 
 /**
- * DESIGN.md §7 Accessibility: Burmese text wraps, never cut inside a syllable. A line may not start with a dependent
+ * DESIGN.md Accessibility: Burmese text wraps, never cut inside a syllable. A line may not start with a dependent
  * mark (vowel sign, medial, tone, asat), right after a stacking virama, or with a final consonant (its marks carry
  * asat or a virama). Returns the offsets of the bad line starts.
  */
@@ -56,8 +56,8 @@ fun wordCuts(layout: androidx.compose.ui.text.TextLayoutResult): List<Int> {
 /**
  * Every laid-out text on screen: inside the window, not truncated (unless the full text is its content description),
  * no Burmese line break inside a syllable. With
- * [strict] also not clipped by its own box or a parent (Phase 9 no-clipping rule, D-100). Strict is opt-in: each
- * Phase 9 PR turns it on for the screens it polishes (older screens still draw emoji glyphs wider than their box).
+ * [strict] also not clipped by its own box or a parent (the no-clipping rule). Strict is opt-in: each
+ * PR turns it on for the screens it polishes (older screens still draw emoji glyphs wider than their box).
  * [minNodes] guards against checking an empty screen; a small page (Settings → Language at 840 dp, no nav labels) lowers it.
  */
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
@@ -75,7 +75,7 @@ fun androidx.compose.ui.test.ComposeUiTest.textFitProblems(width: Int, font: Flo
         val b = node.boundsInRoot
         when {
             syllableCuts(layout).isNotEmpty() -> "cut inside a syllable at ${syllableCuts(layout)}: $text"
-            // D-100: an ellipsis is allowed only when the full text stays readable (contentDescription / tooltip).
+            // An ellipsis is allowed only when the full text stays readable (contentDescription / tooltip).
             layout.multiParagraph.didExceedMaxLines &&
                 node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)
                     ?.contains(text) != true -> "truncated: $text"
@@ -88,7 +88,7 @@ fun androidx.compose.ui.test.ComposeUiTest.textFitProblems(width: Int, font: Flo
 }
 
 /**
- * DESIGN.md §9.6: a text drawn bigger than its own box (`hasVisualOverflow`), or cut by a parent's clip — a fixed
+ * DESIGN.md: a text drawn bigger than its own box (`hasVisualOverflow`), or cut by a parent's clip — a fixed
  * height, a clipped card. Only a scroll viewport or the window edge may hide part of a text.
  */
 private fun clipProblem(node: androidx.compose.ui.semantics.SemanticsNode, layout: androidx.compose.ui.text.TextLayoutResult): String? {

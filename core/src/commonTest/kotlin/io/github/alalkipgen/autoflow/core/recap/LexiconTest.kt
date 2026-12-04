@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Lexicon and spoken text (5B-7, studio-v2 §2); whole-word matching (P11-1, next-level §6.1). */
+/** Lexicon and spoken text; whole-word matching. */
 class LexiconTest {
     private val lexicon = Lexicon(
         listOf(
@@ -20,7 +20,7 @@ class LexiconTest {
     @Test
     fun longestEntryWinsAndReplacedTextIsNotScannedAgain() {
         assertEquals("နာဆာ ဌာနချုပ် နဲ့ နာဆာ", lexicon.apply("NASA HQ နဲ့ NASA"))
-        // Rewritten for P11-1: "AA" is one word now (no match inside it), so non-recursion is shown on two words.
+        // Rewritten for Lexicon matching: "AA" is one word now (no match inside it), so non-recursion is shown on two words.
         assertEquals("AB AB", lexicon.apply("A A"))
         assertEquals("AA", lexicon.apply("AA"))
         assertEquals("ဘာမှမပြောင်း", lexicon.apply("ဘာမှမပြောင်း"))
@@ -67,7 +67,7 @@ class LexiconTest {
         val lex = Lexicon(listOf(ann.copy(inside = true), LexiconEntry("Bo", "ဘို", inside = false)))
         assertEquals("အန်a met အန်. Bob ဘို", lex.apply("Anna met Ann. Bob Bo"))
         assertEquals("Anna", Lexicon(listOf(ann.copy(inside = false))).apply("Anna"))
-        assertEquals("Anna", Lexicon(listOf(ann)).apply("Anna"), "null (saved before P11-1) matches like false")
+        assertEquals("Anna", Lexicon(listOf(ann)).apply("Anna"), "null (saved before lexicon matching) matches like false")
     }
 
     @Test

@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Phase 15 F3c: the G-ASR verdict, offline. */
+/** The on-device speech gate verdict, offline. */
 class AsrBenchTest {
     private fun row(lang: String, od: Int, gm: Int, model: String = "gemini-3.5-flash", timing: Pair<Int, Int> = 24 to 25) =
         AsrRow(lang, 25, AsrScore.Count(od, 100), AsrScore.Count(od, 100), AsrScore.Count(gm, 100), AsrScore.Count(gm, 100), model,
@@ -30,6 +30,6 @@ class AsrBenchTest {
         assertTrue("| no baseline |" in md && "| not judged |" in md, md)
         assertTrue("| PASS | 20 / 25 FAIL | 10 / 25 | FAIL |" in md, md)
         assertTrue("6 / 6 passes" in md && "peak RSS 1024 MB" in md && "18 / 76 Tears of Steel cue starts" in md)
-        assertTrue("Languages that pass G-ASR on the runner: zh." in md)
+        assertTrue("Languages that pass the gate on the runner: zh." in md)
     }
 }

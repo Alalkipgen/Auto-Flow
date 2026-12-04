@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.text.MyNumberWords
 import io.github.alalkipgen.autoflow.core.text.NumberSpeech
 import kotlin.math.roundToInt
 
-/** How far what was heard is from the text (next-level §6.5). */
+/** How far what was heard is from the text. */
 enum class ReadBackFinding { SAME, DIFF, BAD }
 
 /** One step of the syllable diff: [intended] missing from what was heard, [heard] extra, or one changed into the other. */
@@ -22,7 +22,7 @@ data class ReadBackResult(val cer: Double, val finding: ReadBackFinding, val ops
 }
 
 /**
- * Compares the text a voice was given with what read-back heard (P11-3, §6.5), on Android, Windows and Linux alike.
+ * Compares the text a voice was given with what read-back heard, on Android, Windows and Linux alike.
  * Both sides are normalised the same way — Myanmar NFC ([nfc]), SAFE numbers read as words ([NumberSpeech]),
  * remaining Myanmar digits as ASCII, Latin lower case, and only letters, marks and digits kept (spaces, punctuation,
  * ၊ ။ and zero-width characters go) — then split into Burmese syllables ([BurmeseSyllables]; any other character is

@@ -15,7 +15,7 @@ data class ImageInfo(val width: Int, val height: Int, val format: String) {
 
 /**
  * Reads the size from a PNG (IHDR) or JPEG (SOFn) header without decoding the image, so `:core` stays free of image
- * libraries. Used for the "image ratio ≠ project ratio" warning (specs/flow-handoff.md "Import Image").
+ * libraries. Used for the "image ratio ≠ project ratio" warning (docs/specs/music-video.md).
  */
 object ImageHeader {
     private val PNG = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 0x0D, 0x0A, 0x1A, 0x0A)

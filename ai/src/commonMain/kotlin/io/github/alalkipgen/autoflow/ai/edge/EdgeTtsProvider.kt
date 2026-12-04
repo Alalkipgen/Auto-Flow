@@ -27,9 +27,9 @@ fun interface EdgeSocket {
 }
 
 /**
- * Microsoft Edge "Read aloud" voices (V-1b, D-86, Q-45 → (a)): free, no API key, only the text is sent. The service
+ * Microsoft Edge "Read aloud" voices: free, no API key, only the text is sent. The service
  * answers mp3 only, so [mp3ToWav] (ffmpeg, from the host) turns it into the PCM WAV every [TtsProvider] returns.
- * Unofficial: any refusal is a normal provider error; the voice lock never switches to Gemini by itself (D-35).
+ * Unofficial: any refusal is a normal provider error; the voice lock never switches to Gemini by itself.
  * [style] (the tone sentence) is not used: Edge voices have no style prompt.
  */
 class EdgeTtsProvider(

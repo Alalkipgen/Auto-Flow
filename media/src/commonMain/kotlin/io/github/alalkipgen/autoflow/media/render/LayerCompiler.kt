@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.recap.LayerType
 
 /**
  * Compiles a list of [Layer]s into extra ffmpeg filter chains that sit on top of the base video
- * strip (spec §4, D-37).  Called by [RenderCompiler.compile] after the base strip is assembled.
+ * strip. Called by [RenderCompiler.compile] after the base strip is assembled.
  *
  * The compiled output is designed to be appended to [RenderCompiler]'s `chains` list.  The final output label is
  * always `[vlayer]`, which the caller replaces `[vout]` with when any layers are present.
@@ -80,7 +80,7 @@ object LayerCompiler {
                 LayerType.IMAGE -> {
                     val path = p.image?.let(resolveImage)
                     if (path == null) {
-                        // RenderCompiler refuses a graph whose image is missing (audit F08); a direct caller gets a relay.
+                        // RenderCompiler refuses a graph whose image is missing; a direct caller gets a relay.
                         chains += "[$prev]null[$next]"
                     } else {
                         val (rx, ry, rw, _) = rectPx(layer.rect, w, h)
@@ -115,7 +115,7 @@ object LayerCompiler {
 
                 LayerType.BACKGROUND -> {
                     // A BACKGROUND fills what the fitted picture leaves free, so RenderCompiler composes it per clip
-                    // behind the picture (spec §4, audit F08 / F12). Over the finished frame it would be hidden by the
+                    // behind the picture. Over the finished frame it would be hidden by the
                     // bars (or cover the picture), so here it passes the picture on unchanged.
                     chains += "[$prev]null[$next]"
                 }

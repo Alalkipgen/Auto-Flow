@@ -51,13 +51,13 @@ internal enum class LibrarySection(val chip: UiText, val tag: String, val colour
 }
 
 /**
- * Library (P9-16, Exact UI v4 glass; UI clean-up 2, D-128): the title with one ⓘ (the copy rules of every section in a
+ * Library (Exact UI v4 glass; UI clean-up 2): the title with one ⓘ (the copy rules of every section in a
  * dialog, instead of hint lines on the screen), filter chips ("All" + the six sections with their counts — a chip
  * shows only its section) and the sections, each its label (the chip's name; with one chip selected only a TalkBack
  * heading), a glass list tinted in the section colour (the lexicon a card of small rows) and its save action. "All"
  * skips an empty section that has nothing to tap (Voices, Pronunciation, Music, Fonts); Brand Kits and Presets stay
  * for their Save button, and a chip still shows its empty section with its empty row. An empty Library: no chips and
- * no ⓘ, every section with its label and empty row (Library follow-up README §1–2). [focusLexicon] (Settings →
+ * no ⓘ, every section with its label and empty row. [focusLexicon] (Settings →
  * Pronunciation) selects the Lexicon chip — in an empty Library it brings Lexicon into view. An open kit / preset name
  * draft survives filtering.
  */
@@ -76,7 +76,7 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
         LibrarySection.FONTS to library.fonts.size, LibrarySection.PRESETS to library.presets.size)
     // An empty Library shows every section (with its label) and no chips, whatever chip was selected.
     val empty = counts.values.all { it == 0 }
-    // D-128: "All" skips an empty section without a save action; Brand Kits and Presets keep their Save button.
+    // "All" skips an empty section without a save action; Brand Kits and Presets keep their Save button.
     fun shown(section: LibrarySection) = empty || filter == section ||
         (filter == null && (counts.getValue(section) > 0 || section == LibrarySection.KITS || section == LibrarySection.PRESETS))
     val names = LibrarySection.entries.associateWith { tr(it.chip) }
@@ -84,7 +84,7 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
     LaunchedEffect(focusLexicon, empty) { if (focusLexicon && empty) { withFrameNanos { }; lexicon.bringIntoView() } }
     // Saving the first kit / preset from an empty Library shows All (not a chip picked before, e.g. by focusLexicon).
     fun saved() { if (empty) filter = null }
-    // No background of its own: the shell's ambient shows through the glass lists (DESIGN.md §9.10).
+    // No background of its own: the shell's ambient shows through the glass lists (DESIGN.md).
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         GlassScrollColumn(Modifier.widthIn(max = AfSize.ContentMax).fillMaxSize().imePadding().testTag("library-content"),
             PaddingValues(screenPadding), Arrangement.spacedBy(GlassShapes.SectionGap), rememberScrollState()) {
@@ -186,7 +186,7 @@ private fun BrandKitsSection(items: List<BrandKit>, model: LibraryModel, label: 
             CardRemoval(tag, UiText.CARD_DELETE, tr(UiText.LIBRARY_DELETE_KIT, "name" to kit.name),
                 UiText.LIBRARY_DELETE_KEEPS_STYLE, { { model.deleteBrandKit(kit.id) } }, apply, name = kit.name,
                 caption = tr(UiText.V3_LIBRARY_KITS), leading = { KitBadge(kit, model, GlassShapes.DialogTile) }) { context ->
-                // D-128: what the kit holds, not its file names; the watermark itself is the row's picture.
+                // What the kit holds, not its file names; the watermark itself is the row's picture.
                 val parts = listOfNotNull(tr(UiText.LIBRARY_CAPTION_SAVED).takeIf { kit.captionStyle != null },
                     tr(UiText.LIBRARY_WATERMARK).takeIf { kit.watermark != null })
                 GlassListRow(kit.name, Modifier.testTag(tag).then(context), parts.joinToString(" · ").ifEmpty { null },
@@ -225,7 +225,7 @@ private fun KitSwatch(colours: List<String>, size: Dp = GlassShapes.ListTile) {
 }
 
 /**
- * A Brand Kit's picture (D-128): its watermark (or logo) image, fitted with a small inset on a 34 dp (44 in the delete
+ * A Brand Kit's picture: its watermark (or logo) image, fitted with a small inset on a 34 dp (44 in the delete
  * dialog) tile in the kit's first colour (else a faint glass fill), 1 dp White .18 border, tag `library-kit-watermark`;
  * the colour [KitSwatch] when the kit has no image or it cannot be read.
  */
@@ -244,7 +244,7 @@ private fun KitBadge(kit: BrandKit, model: LibraryModel, size: Dp = GlassShapes.
 }
 
 /**
- * The Library's ⓘ (D-128): what Apply and Copy do — the general copy rule, then one paragraph per section that has a
+ * The Library's ⓘ: what Apply and Copy do — the general copy rule, then one paragraph per section that has a
  * rule (Brand Kits, Pronunciation, Music, Fonts), in place of the hint lines the screen showed before.
  */
 @Composable
@@ -260,7 +260,7 @@ private fun LibraryInfo() {
 }
 
 /**
- * The voice cards (F5 U-2, D-222): each row = the character's name, "Nilar · Edge · Calm · Slower" (the style and speed
+ * The voice cards: each row = the character's name, "Nilar · Edge · Calm · Slower" (the style and speed
  * only when set) and Apply; a long press / right click deletes it (projects that use it keep their voice).
  */
 @Composable
@@ -284,7 +284,7 @@ private fun VoicesSection(items: List<SavedVoice>, model: LibraryModel, label: S
 }
 
 /**
- * The Lexicon section. With ✨ Suggest pronunciations (P11-7) its button comes first —
+ * The Lexicon section. With ✨ Suggest pronunciations its button comes first —
  * shown while the open project has words to suggest — and suggested entries are listed first, each with the Suggested
  * pill and Confirm / Edit / Reject.
  */
@@ -309,8 +309,8 @@ private fun LexiconSection(items: List<LexiconEntry>, state: LibraryUiState, mod
  * The lexicon: one glass card (padding 10, Voices tint .16) of small rows (radius 10, White .04, padding 6 × 4, gap
  * 6): the written form on one line in an 84 dp column (the full form as its description), a Muted `arrow-right`, the
  * spoken form in lavender (wraps). With larger text the column grows to the widest written form, at most 84 dp × the
- * font scale, so the spoken forms keep their room. Under each row (P11-1, next-level §6.1): the "Also inside words" switch
- * and, for an entry saved before P11-1 whose matches in the open project changed, the "Matches changed" mark with
+ * font scale, so the spoken forms keep their room. Under each row: the "Also inside words" switch
+ * and, for an entry saved before Lexicon matching whose matches in the open project changed, the "Matches changed" mark with
  * Keep whole words. Either choice saves the entry and removes the mark.
  */
 @Composable
@@ -421,7 +421,7 @@ private fun PresetsSection(items: List<Preset>, model: LibraryModel, label: Stri
                 leading = { SoftTile(preset.kind.icon(), GlassColors.LibraryPresets, size = GlassShapes.DialogTile) }) { context ->
                 GlassListRow(preset.name, Modifier.testTag(tag).then(context), tr(preset.kind.label()),
                     leading = { SoftTile(preset.kind.icon(), GlassColors.LibraryPresets, size = GlassShapes.ListTile) }) {
-                    // Style / export presets cannot be applied here yet: the Planned chip says so (no extra note, D-128).
+                    // Style / export presets cannot be applied here yet: the Planned chip says so (no extra note).
                     if (supported) RowAction(tr(UiText.APPLY), apply, "library-apply-preset-${preset.id}")
                     else StatusChip(StudioStatus.PLANNED)
                 }

@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * What a project's Shorts are cut from (F5 U-4, D-221): the long [file] (relative to the project), its lines ([cues]:
+ * What a project's Shorts are cut from: the long [file] (relative to the project), its lines ([cues]:
  * the speech for the picks and the captions), its scene [cuts], the AI [ideas] when the Watch beats are approved, and
  * the captions' look. [needsDub] = a Dubbing project with no finished dub yet (Shorts are cut from the dub, so they
  * speak Burmese).
@@ -60,7 +60,7 @@ data class ShortsSource(
 data class ShortsUi(val captions: Boolean = true, val notice: UiNotice? = null, val dir: String? = null)
 
 /**
- * Export → Shorts (F5 U-4, v1-final-plan §3.4 #3, D-221) in Movie Recap, Subtitles and Dubbing: up to five rule picks
+ * Export → Shorts in Movie Recap, Subtitles and Dubbing: up to five rule picks
  * ([ShortPicks.find] — speech and scene cuts, no AI) plus, when Watch was used and its beats approved, the AI ideas
  * ([Highlights.find]) first; Make Short renders one as a 9:16 video ([ShortRender]: blurred fill, captions below the
  * picture) into the project's `shorts/` as a media task (Jobs, progress, Cancel). A Burmese caption needs a Burmese font

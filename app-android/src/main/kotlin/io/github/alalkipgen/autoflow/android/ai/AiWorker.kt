@@ -23,11 +23,11 @@ import io.github.alalkipgen.autoflow.platform.JvmFs
 import java.io.File
 
 /**
- * WorkManager worker for one AI job (5A-5, D-51).
+ * WorkManager worker for one AI job.
  *
  * Runs in the one "ai" WorkManager chain (see [WorkManagerAiJobRunner]): one job at a time, so the shared per-model
  * pacer ([RpmPacers]) holds for all of them. Shows a foreground notification (dataSync type) so it keeps running
- * with the screen off. The loop is the shared [AiJobExecutor] (audit F11, the same as desktop): checkpoints after
+ * with the screen off. The loop is the shared [AiJobExecutor] (the same as desktop): checkpoints after
  * every item, items already done in the job's project are checked off without a request, a CANCELLED state is never
  * overwritten, busy → PAUSED, other errors → FAILED. A job file that cannot be read is left as it is and reported
  * (never treated as a finished job); a missing one means there is nothing to do.

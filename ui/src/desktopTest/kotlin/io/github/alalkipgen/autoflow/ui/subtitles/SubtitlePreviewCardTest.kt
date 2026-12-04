@@ -26,7 +26,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 
 /**
- * Group 5 PR 2 (G, 🆕-1, 🆕-2; samples 01 / 11 / 11b / 11c): the editor's preview card — the time chip on the video, the
+ * PR 2 (G): the editor's preview card — the time chip on the video, the
  * cue strip as the seek bar (tap / drag / SetProgress seek, never retime; the knob over the track), −5 s / +5 s, the "#n"
  * chip, Fullscreen and the video that cannot play.
  */

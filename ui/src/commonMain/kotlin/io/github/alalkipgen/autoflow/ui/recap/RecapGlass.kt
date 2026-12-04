@@ -52,7 +52,7 @@ import io.github.alalkipgen.autoflow.ui.components.StatusChip
 import io.github.alalkipgen.autoflow.ui.components.StudioStatus
 import io.github.alalkipgen.autoflow.ui.i18n.My
 
-/** The Movie Recap step cards' header tiles (Group 2 A §2): Fill icon · colour (also the card's tint). */
+/** The Movie Recap step cards' header tiles: Fill icon · colour (also the card's tint). */
 internal object RecapTiles {
     val Movie get() = CardTile(AfIcons.Fill.Film, GlassColors.RecapMovie)
     val Split get() = CardTile(AfIcons.Fill.Scissors, GlassColors.RecapSplit)
@@ -65,13 +65,13 @@ internal object RecapTiles {
     val Layers get() = CardTile(AfIcons.Fill.Stack, GlassColors.RecapLavender)
     val MoreOptions get() = CardTile(AfIcons.Fill.SlidersHorizontal, GlassColors.Neutral)
     val WritingOptions get() = CardTile(AfIcons.Fill.Spark, GlassColors.RecapLavender)
-    // Block detail (Group 2 C 11).
+    // Block detail.
     val Script get() = CardTile(AfIcons.Fill.NotePencil, GlassColors.RecapLavender)
     val Clips get() = CardTile(AfIcons.Fill.Scissors, GlassColors.RecapSplit)
     val FixTiming get() = CardTile(AfIcons.Fill.Wrench, AutoFlowColors.Amber)
     val Takes get() = CardTile(AfIcons.Fill.Wave, AutoFlowColors.Purple)
     val BlockTools get() = CardTile(AfIcons.Fill.Dub, GlassColors.RecapTeal)
-    // Style · More options / Captions / Look / Audio (Group 2 C 15–17).
+    // Style · More options / Captions / Look / Audio.
     val Output get() = CardTile(AfIcons.Fill.FilmStrip, AutoFlowColors.Purple)
     val HideThings get() = CardTile(AfIcons.Fill.EyeSlash, AutoFlowColors.Failed)
     val FrameBackground get() = CardTile(AfIcons.Fill.Image, GlassColors.RecapTeal)
@@ -83,7 +83,7 @@ internal object RecapTiles {
     val Music get() = CardTile(AfIcons.Fill.MusicNote, GlassColors.RecapTeal)
 }
 
-/** A Style layer's tile: Image · Text · Border · Blur · Background (Group 2 A §2). */
+/** A Style layer's tile: Image · Text · Border · Blur · Background. */
 internal fun LayerType.tile(): CardTile = when (this) {
     LayerType.IMAGE -> CardTile(AfIcons.Fill.Image, GlassColors.LayerImage)
     LayerType.TEXT -> CardTile(AfIcons.Fill.TextT, GlassColors.LayerText)
@@ -107,7 +107,7 @@ internal fun SceneCheck(checked: Boolean) {
 }
 
 /**
- * An inner glass card (Group 2 C §1, 15): radius 14, White .04 fill, 1 dp White .10 line, padding 12, gap [gap]; the
+ * An inner glass card: radius 14, White .04 fill, 1 dp White .10 line, padding 12, gap [gap]; the
  * header = a 26 dp soft [tile] (tagged `card-tile`) and the [title] (14 sp bold) when given.
  */
 @Composable
@@ -161,7 +161,7 @@ internal fun RecapSwitch(label: String, checked: Boolean, onChange: (Boolean) ->
 }
 
 /**
- * The busy line as one small glass strip (Group 2 D 19 · 1–3): the Running chip and the job's [text] in cyan (no "⏳ ": the
+ * The busy line as one small glass strip: the Running chip and the job's [text] in cyan (no "⏳ ": the
  * chip says it), then the job's bar when it reports [progress] (the same value as its "n %"; no bar when it reports none).
  */
 @Composable
@@ -175,7 +175,7 @@ internal fun RecapBusyStrip(text: String, progress: Double?, modifier: Modifier 
     }
 }
 
-/** A step's last message (Group 2 D 19 · 2): done = the green check-circle callout, else the amber warning one. */
+/** A step's last message: done = the green check-circle callout, else the amber warning one. */
 @Composable
 internal fun RecapMessage(text: String, ok: Boolean, modifier: Modifier = Modifier) {
     if (ok) GlassCallout(AfIcons.Fill.CheckCircle, text, AutoFlowColors.Green, modifier)
@@ -183,7 +183,7 @@ internal fun RecapMessage(text: String, ok: Boolean, modifier: Modifier = Modifi
 }
 
 /**
- * An empty card's body (Group 2 D §1, 18): a framed box (radius 12, black .22, 1 dp White .10) with the [size] Duotone
+ * An empty card's body: a framed box (radius 12, black .22, 1 dp White .10) with the [size] Duotone
  * [icon] in [tint] and the centred Muted [text].
  */
 @Composable

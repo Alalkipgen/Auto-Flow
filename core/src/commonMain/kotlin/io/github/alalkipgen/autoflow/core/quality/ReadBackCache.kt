@@ -6,13 +6,13 @@ import io.github.alalkipgen.autoflow.core.model.CoreJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** What read-back heard in one take or line (P11-3b), with the model that heard it. */
+/** What read-back heard in one take or line, with the model that heard it. */
 @Serializable
 @SerialName("ReadBackHeard")
 data class ReadBackHeard(val hash: String, val heard: String, val model: String? = null)
 
 /**
- * Read-back results of one project by artifact hash, under `<project>/.cache/read-back/<hash>.json` (§6.5): a take is
+ * Read-back results of one project by artifact hash, under `<project>/.cache/read-back/<hash>.json`: a take is
  * read back once and the paid answer kept; the comparison is worked out each time it is shown. Safe to delete (the
  * next run asks again); artifacts are never touched.
  */

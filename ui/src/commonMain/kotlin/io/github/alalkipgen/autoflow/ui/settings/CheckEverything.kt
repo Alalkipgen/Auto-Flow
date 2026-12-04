@@ -26,9 +26,9 @@ data class CheckRow(val id: String, val label: UiText, val status: CheckStatus, 
 data class CheckReport(val rows: List<CheckRow> = emptyList(), val running: Boolean = false)
 
 /**
- * M-5 (D-194 §5) "Check everything": one button, one report — AI mode, the Gemini and Chatbox AI keys (one tiny request
+ * "Check everything": one button, one report — AI mode, the Gemini and Chatbox AI keys (one tiny request
  * each, only when a key is saved), the Edge voices (one free sentence: endpoint + Sec-MS-GEC token), the model config,
- * free storage, the on-device models (F3) and ffmpeg. Never shows a key. In fake mode nothing leaves the device: the key and Edge rows are skipped.
+ * free storage, the on-device models and ffmpeg. Never shows a key. In fake mode nothing leaves the device: the key and Edge rows are skipped.
  */
 class CheckEverything(
     private val settings: SettingsStore,
@@ -41,7 +41,7 @@ class CheckEverything(
     private val geminiKey: suspend () -> AiResult<Unit>,
     private val chatboxKey: (suspend () -> AiResult<Unit>)? = null,
     private val edgeVoice: (suspend () -> AiResult<ByteArray>)? = null,
-    /** Phase 15 F3 (M-4): the on-device model files, when this build can run them. */
+    /** The on-device model files, when this build can run them. */
     private val onDevice: OnDeviceModelStore? = null,
 ) {
     private val _report = MutableStateFlow(CheckReport())
@@ -74,7 +74,7 @@ class CheckEverything(
         return when (val r = call()) {
             is AiResult.Ok -> {
                 val answered = r.usage?.model
-                // M-3: the first models.json candidate did not answer (retired or not in the plan): the next one did.
+                // The first models.json candidate did not answer (retired or not in the plan): the next one did.
                 if (first != null && answered != null && answered != first) CheckRow(id, label, CheckStatus.WARN,
                     UiNotice(UiText.CHECK_MODEL_FELL_BACK, "first" to first, "model" to answered))
                 else CheckRow(id, label, CheckStatus.OK, UiNotice(UiText.KEY_WORKS, "model" to (answered?.let { " ($it)" } ?: "")))

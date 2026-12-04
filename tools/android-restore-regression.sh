@@ -8,7 +8,7 @@ fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 ./gradlew :ui:qaRecapFixture -PqaFixtureDir="$fixture" --max-workers=2
 mkdir -p app-android/build/generated/restore-regression
-cp "$fixture/AutoFlow-5A8-synthetic-backup.zip" app-android/build/generated/restore-regression/
+cp "$fixture/AutoFlow-QA-synthetic-backup.zip" app-android/build/generated/restore-regression/
 ./gradlew :app-android:assembleDebug :app-android:assembleDebugAndroidTest --max-workers=2
 adb install -r app-android/build/outputs/apk/debug/app-android-debug.apk
 adb install -r app-android/build/outputs/apk/androidTest/debug/app-android-debug-androidTest.apk

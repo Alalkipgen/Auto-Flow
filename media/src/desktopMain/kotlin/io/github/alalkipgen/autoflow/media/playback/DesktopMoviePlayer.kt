@@ -18,7 +18,7 @@ import uk.co.caprica.vlcj.player.embedded.videosurface.callback.format.RV32Buffe
 import java.io.File
 import java.nio.ByteBuffer
 
-/** D-07 / D-16: lazy installed-VLC discovery. Merely starting Auto Flow does not load libVLC. */
+/** Lazy installed-VLC discovery. Merely starting Auto Flow does not load libVLC. */
 object DesktopMoviePlayer {
     private val discoveryLock = Any()
     private var loadedFrom: String? = null
@@ -75,7 +75,7 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
     @Volatile private var sourceHeight = 0
     private val serial = java.util.concurrent.atomic.AtomicLong()
     private var pendingSeek: Long? = null
-    /** D-134: a seek made while paused that has not shown its own picture yet (see [seek]). */
+    /** A seek made while paused that has not shown its own picture yet (see [seek]). */
     @Volatile private var pausedSeek: PausedSeek? = null
     private var pendingRate = 1f
     private var started = false
@@ -129,7 +129,7 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
     }
 
     /**
-     * D-134: a seek made right after Pause, into another group of pictures, can make libVLC 3 report the target while
+     * A seek made right after Pause, into another group of pictures, can make libVLC 3 report the target while
      * showing a picture from BEFORE the seek, once, and nothing after (CI probe: 15 of 15 seeks made at once after the
      * PAUSED event from 4.05 s back to 3.5 s; a second seek always showed the right picture). So a paused seek more
      * than one frame away is sent twice: pictures are kept back until the confirming seek (sent from the 40 ms
@@ -187,7 +187,7 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
         if (!closed && phase != MoviePhase.FAILED) try { block() } catch (e: Throwable) { fail(e) }
         Unit
     }
-    /** A paused seek waiting for its confirming seek's picture (D-134). Times are [System.nanoTime]. */
+    /** A paused seek waiting for its confirming seek's picture. Times are [System.nanoTime]. */
     private class PausedSeek(val targetMs: Long, val sentAt: Long) {
         @Volatile var confirmedAt = 0L
         @Volatile var kept: MovieFrame? = null

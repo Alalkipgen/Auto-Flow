@@ -6,7 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * ffmpeg audio filter text for the Recap Audio step (5B-4, spec §2 `recap.audio`): voice polish, silence trim
+ * ffmpeg audio filter text for the Recap Audio step (`recap.audio`): voice polish, silence trim
  * (pause finder + cut, [SilenceTrim] runs them), background music (volume, loop, fades), ducking under the narration
  * and two-pass `loudnorm`. Pure strings so the render compiler and tests share one source; nothing here runs ffmpeg.
  */
@@ -24,7 +24,7 @@ object AudioFilters {
         "highpass=f=80,afftdn=nf=-25,acompressor=threshold=-18dB:ratio=3:attack=5:release=80:makeup=2"
 
     /**
-     * The pause finder for the silence trim (D-46 fix 1, studio-v2 §8): ffmpeg arguments (after the binary) whose
+     * The pause finder for the silence trim : ffmpeg arguments (after the binary) whose
      * `silencedetect` log lists every pause of at least [gapMs] below [thresholdDb] in [input] ([parseSilences]).
      * Audio only, nothing is written.
      */

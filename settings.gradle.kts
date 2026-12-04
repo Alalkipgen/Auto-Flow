@@ -25,7 +25,7 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
-        // D-206: sherpa-onnx is not on Maven Central; its jars and AAR come from its GitHub release, this group only,
+        // Sherpa-onnx is not on Maven Central; its jars and AAR come from its GitHub release, this group only,
         // each file pinned by SHA-256 in gradle/verification-metadata.xml.
         exclusiveContent {
             forRepository {
@@ -34,7 +34,7 @@ dependencyResolutionManagement {
                     url = uri("https://github.com/k2-fsa/sherpa-onnx/releases/download")
                     patternLayout {
                         artifact("v[revision]/[artifact]-[revision].[ext]")
-                        // D-213: the release's library archives (`sherpa-onnx-v2.0.1-<os>-…-lib.tar.bz2`), as classifiers.
+                        // The release's library archives (`sherpa-onnx-v2.0.1-<os>-…-lib.tar.bz2`), as classifiers.
                         artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]")
                     }
                     metadataSources { artifact() }

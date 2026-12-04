@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * S-4c with a real ffmpeg: a 640×266 23.976 fps source with AAC sound, burned by [SubtitleBurn.args] as the task runs
+ * Subtitle burn with a real ffmpeg: a 640×266 23.976 fps source with AAC sound, burned by [SubtitleBurn.args] as the task runs
  * it — the size, frame rate and sound codec are kept, and the text is on screen exactly while its cue runs (±1 frame).
  */
 class RealSubtitleBurnTest {

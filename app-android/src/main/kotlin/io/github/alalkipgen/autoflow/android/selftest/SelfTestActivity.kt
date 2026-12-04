@@ -51,7 +51,7 @@ import io.github.alalkipgen.autoflow.ui.settings.SettingsModel
 import org.koin.android.ext.android.inject
 import java.io.File
 
-/** PLAN S6 Self-test screen (Settings → About → long-press the version). */
+/** Self-test screen (Settings → About → long-press the version). */
 class SelfTestActivity : ComponentActivity() {
     private val settingsStore: io.github.alalkipgen.autoflow.ui.settings.SettingsStore by inject()
     private val settingsModel: SettingsModel by inject()
@@ -73,7 +73,7 @@ class SelfTestActivity : ComponentActivity() {
         SelfTestService.start(this, media3Only)
     }
 
-    /** PLAN 1F check: one real render through the WorkManager queue, started while this screen is visible. */
+    /** Render queue check: one real render through the WorkManager queue, started while this screen is visible. */
     private fun runJob() {
         if (Battery.read(this).lowWarning) {
             android.app.AlertDialog.Builder(this)

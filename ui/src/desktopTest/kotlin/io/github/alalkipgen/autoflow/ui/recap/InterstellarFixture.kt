@@ -15,7 +15,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * The Group 2 sample's demo project (A `src/gen6.js`): "Interstellar", Interstellar.2014.mkv (2:49:03, 16:9), 12 approved
+ * The design sample's demo project: "Interstellar", Interstellar.2014.mkv (2:49:03, 16:9), 12 approved
  * blocks of Burmese narration, output 4:12 with block starts at the sample's ticks, voice lock Gemini · Kore, Style layers
  * 1 Image (logo) · 2 Text · 3 Border, burned captions. The movie is made offline by ffmpeg from the sample's eight demo
  * pictures (`recap-demo/<scene>.jpg.b64`, base64 like the bundled fonts, one per scene range); screenshots only, no provider calls.

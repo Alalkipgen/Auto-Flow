@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# F7 (D-227): the Linux .deb — build it (jpackage, :app-desktop:packageDeb), label it with its SHA-256 and a manifest,
+# The Linux .deb — build it (jpackage, :app-desktop:packageDeb), label it with its SHA-256 and a manifest,
 # then on this disposable runner install it with apt, launch the INSTALLED app headlessly (tools/desktop-smoke.sh) and
 # remove it again. Only a package that passed is copied to $DEB_DIST for the artifact. Usage: tools/linux-deb.sh
 set -euo pipefail

@@ -10,7 +10,7 @@ import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
 import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
 
 /**
- * Group 5 §8.1 / Group 6 §8.2: an AI job's `error` as the job card says it in [language] (shared by the Subtitles panels,
+ * An AI job's `error` as the job card says it in [language] (shared by the Subtitles panels,
  * Voice & Audio's Speak card and the Jobs card). The engines keep their English texts (and the jobs file its old ones, so
  * old jobs still read); the known ones get the UI's words: the pause request says nothing (the card already says Paused),
  * "Gemini is busy (…)" drops the raw API detail, a TTS model's "… is busy (…). Resume to go on." names the TTS

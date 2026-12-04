@@ -40,7 +40,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
-/** D-2 (specs/dubbing.md §4–§5): one take per line, only for an approved script; a redo of one line leaves the others. */
+/** Dub voices: one take per line, only for an approved script; a redo of one line leaves the others. */
 class DubSpeakJobTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)
@@ -91,7 +91,7 @@ class DubSpeakJobTest {
         return scope to DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { null }, { null }, { with }), pacer = { RpmPacer(1_000) })
     }
 
-    /** P12-6 (D-170): each line is spoken in its speaker's voice (no flag since F5 U-6g); a line without one keeps the project voice. */
+    /** Each line is spoken in its speaker's voice (no flag); a line without one keeps the project voice. */
     @Test fun eachSpeakerSpeaksInTheirOwnVoiceAndAChangedVoiceRedoesOnlyTheirLines() = runTest {
         val puck = VoiceLock("gemini", "tts-b", "Puck", "my")
         val edge = VoiceLock("edge", "edge", "my-MM-NilarNeural", "my")
@@ -115,7 +115,7 @@ class DubSpeakJobTest {
         assertTrue(cast.cues.all { DubRules.currentTake(tool, it, lexicon) != null }, "every line is current for its own voice")
         assertTrue(on.plan(dir)!!.lines.isEmpty())
 
-        // S2 gets a voice: only S2's line is planned again, with that voice.
+        // Speaker S2 gets a voice: only its line is planned again, with that voice.
         store.save(dir, project().let { p -> p.copy(dubbing = p.dubbing!!.copy(speakers = p.dubbing!!.speakers.map { s -> if (s.id == "S2") s.copy(voice = edge) else s })) })
         val again = on.plan(dir)!!
         assertEquals(listOf("c2"), again.lines.map { it.id })
@@ -124,7 +124,7 @@ class DubSpeakJobTest {
         scope.cancel()
     }
 
-    /** F5 U-6f (D-193, D-194): Elder on an Edge voice — each line is restyled by ffmpeg, then measured and stored. */
+    /** Elder on an Edge voice — each line is restyled by ffmpeg, then measured and stored. */
     @Test fun elderRestylesEachEdgeLineBeforeItIsMeasuredAndStored() = runTest {
         val edge = VoiceLock("edge", "", "my-MM-NilarNeural", "my")
         setUp(voice = edge, tone = io.github.alalkipgen.autoflow.core.voice.VoiceTakes.ELDER)
@@ -154,7 +154,7 @@ class DubSpeakJobTest {
     }
 
     /**
-     * F5 U-2 (D-222): a speaker's own style and speed (a voice card's) — its lines get that style's TTS text and are made
+     * A speaker's own style and speed (a voice card's) — its lines get that style's TTS text and are made
      * slower with ffmpeg after TTS, then measured; the other lines keep the project's style at the normal speed, and their
      * request lines write nothing new.
      */
@@ -186,7 +186,7 @@ class DubSpeakJobTest {
         assertEquals(2_000L, takes().getValue("c1").ms, "the take is measured after the speed change")
         val tool = project().dubbing!!
         assertTrue(cast.cues.all { DubRules.currentTake(tool, it, lexicon) != null })
-        // S1 back to normal speed: only its line is planned again.
+        // Speaker S1 back to normal speed: only its line is planned again.
         store.save(dir, project().let { p -> p.copy(dubbing = p.dubbing!!.copy(speakers = p.dubbing!!.speakers.map { s -> if (s.id == "S1") s.copy(speed = null) else s })) })
         assertEquals(listOf("c1"), on.plan(dir)!!.lines.map { it.id })
         scope.cancel()

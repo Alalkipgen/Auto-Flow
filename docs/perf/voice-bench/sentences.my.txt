@@ -1,4 +1,4 @@
-# Voice Bench (P11-4, next-level §6.6): five fixed Burmese sentences written for the bench, one per line, in this
+# Voice Bench: five fixed Burmese sentences written for the bench, one per line, in this
 # order — a name, numbers, one long sentence, a question, a loanword. Lines starting with # are ignored. Changing a
 # sentence makes older bench results incomparable: note it in docs/perf/voice-bench.md.
 ဦးအောင်ကျော်မိုးက မနက်ဖြန် ရန်ကုန်ကို ပြန်လာမယ်လို့ ပြောပါတယ်။

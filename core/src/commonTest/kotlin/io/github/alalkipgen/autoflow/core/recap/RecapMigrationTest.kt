@@ -17,7 +17,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Migration 1 → 2 (studio-v2 §2, D-36). */
+/** Migration 1 → 2. */
 class RecapMigrationTest {
     private val v1 = Json.parseToJsonElement(readTestResource("migration/recap-v1.json")).jsonObject
     private val script = RecapScript(
@@ -102,7 +102,7 @@ class RecapMigrationTest {
         assertNull(r.voiceLock) // no Burmese TTS model known
     }
 
-    /** Audit F02: a referenced script that cannot be read stops the migration instead of dropping the story. */
+    /** A referenced script that cannot be read stops the migration instead of dropping the story. */
     @Test
     fun unreadableReferencedScriptStopsTheMigration() {
         for (read in listOf<(ArtifactId) -> RecapScript?>({ null }, { throw IllegalStateException("io") })) {

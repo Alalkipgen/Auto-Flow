@@ -101,13 +101,13 @@ const val HIDE_ON_MOVIE = "ရုပ်ရှင်ပေါ်က အရာတ�
 const val CAPTIONS_ON_BOX = "ကျွန်ုပ်ရဲ့ စာတန်းကို အောက်ဘက် ဘောင်ပေါ် တင်မယ်"
 
 /**
- * Picture (5B-2) in card 5: blur boxes over the movie with a frame preview, the space around the movie when its shape
+ * Picture in card 5: blur boxes over the movie with a frame preview, the space around the movie when its shape
  * differs from the video's, and captions on the bottom box. Applied when the video is rendered.
  */
 @Composable
 internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapModel, section: PictureSection? = null) {
     val v = recap.visual
-    // Studio Style (a [section], Group 2 C 15 / 16): each group = an inner glass card with a soft tile; glass chips,
+    // Studio Style (a [section]): each group = an inner glass card with a soft tile; glass chips,
     // buttons, switches and fields. Classic (no section) keeps its cards; only the emoji literals became icons.
     val glass = section != null
     val language = LocalUiLanguage.current
@@ -159,7 +159,7 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
             v.masks.forEach { m ->
                 val moves: @Composable () -> Unit = {
                     if (glass) {
-                        // Group 2 C 15: 36 dp glass caret buttons, small glass buttons; one darker box per blur box.
+                        // 36 dp glass caret buttons, small glass buttons; one darker box per blur box.
                         GlassIconButton(AfIcons.Regular.CaretUp, tr(UiText.MOVE_UP), { if (idle) model.setVisual { RecapVisuals.move(it, m.preset, -RecapVisuals.STEP) } })
                         GlassIconButton(AfIcons.Regular.CaretDown, tr(UiText.MOVE_DOWN), { if (idle) model.setVisual { RecapVisuals.move(it, m.preset, RecapVisuals.STEP) } })
                     } else {
@@ -241,7 +241,7 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
         hint(tr(UiText.WATERMARK_HINT))
         val file = v.watermarkFile?.substringAfterLast('/')
         if (glass) {
-            // Group 2 C 15: the file = an image icon + its name (one line; the full name stays readable); Change… / Remove (danger) under it.
+            // The file = an image icon + its name (one line; the full name stays readable); Change… / Remove (danger) under it.
             if (file != null) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AfIcon(AfIcons.Regular.Image, tint = AutoFlowColors.Muted, size = 17.dp)
@@ -397,13 +397,13 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
         // Dark box toggle
         switch(tr(UiText.DARK_CAPTION_BOX), recap.captionStyle.box, { on -> manualChange { model.update { it.copy(captionStyle = it.captionStyle.copy(box = on)) } } })
         }
-        // Group 2 C 16: the Captions card = a glass card with the blue subtitles tile.
+        // The Captions card = a glass card with the blue subtitles tile.
         if (glass) TileCard(tr(UiText.CAPTIONS_CARD), RecapTiles.Captions, Modifier.testTag("caption-controls"), content = body)
         else AfCard(tr(UiText.CAPTIONS_CARD), Modifier.testTag("caption-controls"), icon = AfIcons.Regular.Subtitles, content = body)
     }
 }
 
-/** The icon a watermark position chip shows before its name (Group 2 C 15; the names lost their arrows). */
+/** The icon a watermark position chip shows before its name (the names lost their arrows). */
 internal fun WatermarkAnchor.icon(): ImageVector = when (this) {
     WatermarkAnchor.TOP_LEFT -> AfIcons.Regular.ArrowUpLeft
     WatermarkAnchor.TOP_RIGHT -> AfIcons.Regular.ArrowUpRight
@@ -415,7 +415,7 @@ internal fun WatermarkAnchor.icon(): ImageVector = when (this) {
 /** Test tag of the live mask preview (drag / pinch target). */
 internal const val MASK_PREVIEW_TAG = "mask-preview"
 
-// Blur-box controls in Burmese (5B-13); presets and strengths keep their saved English enum names.
+// Blur-box controls in Burmese; presets and strengths keep their saved English enum names.
 internal const val TALLER = "ပိုမြင့်"
 internal const val SHORTER = "ပိုနိမ့်"
 internal const val WIDER = "ပိုကျယ်"
@@ -425,7 +425,7 @@ internal const val PLAY_PLAYBACK = "▶ ရုပ်ရှင် ဖွင့်
 internal const val STOP_PLAYBACK = "⏹ ပုံရိပ်ပဲ ပြမယ်"
 internal const val PLAYBACK_TAG = "preview-playback"
 
-/** Burmese name of a blur-box preset (5B-13). */
+/** Burmese name of a blur-box preset. */
 internal fun maskLabel(p: MaskPreset, language: UiLanguage = UiLanguage.ENGLISH): String = when (p) {
     MaskPreset.BOTTOM -> UiText.MASK_BOTTOM.text(language)
     MaskPreset.TOP -> UiText.MASK_TOP.text(language)
@@ -443,9 +443,9 @@ internal fun strengthLabel(s: MaskStrength, language: UiLanguage = UiLanguage.EN
 internal fun boxHint(p: MaskPreset, language: UiLanguage = UiLanguage.ENGLISH): String = UiText.MASK_GESTURE_HINT.text(language, "maskLabelp" to (maskLabel(p, language)))
 
 /**
- * Live preview (5A-8, D-42): a frame of the first picked scene with the blur boxes drawn on it (what the render will
+ * Live preview: a frame of the first picked scene with the blur boxes drawn on it (what the render will
  * hide). Touch a box to pick it, drag to move it, pinch (or the mouse wheel on a computer) to resize it around the
- * fingers; the box follows the fingers and is saved when they lift. Rects are 0–1 of the movie picture (D-50), the
+ * fingers; the box follows the fingers and is saved when they lift. Rects are 0–1 of the movie picture, the
  * same numbers the export compiler uses.
  */
 @Composable
@@ -518,7 +518,7 @@ private fun MaskPreview(recap: RecapV2, model: RecapModel, glass: Boolean = fals
         )
     }
     val touch = selected?.let { boxHint(it, LocalUiLanguage.current) } ?: tr(UiText.MASK_TOUCH_HINT)
-    // Glass (Group 2 C 15): the gesture hint = a muted hand-tap row.
+    // Glass: the gesture hint = a muted hand-tap row.
     if (glass) GlassFact(AfIcons.Regular.HandTap, touch, colour = AutoFlowColors.Muted, caption = true)
     else AfText(touch, muted = true, size = 12.sp)
 }
@@ -531,10 +531,10 @@ internal fun previewCaption(recap: RecapV2, story: RecapStory?, output: Output):
 }
 
 /**
- * The Recap preview picture (5A-8, D-42; S10): the movie frame, the blur boxes where the render puts them, and the
+ * The Recap preview picture: the movie frame, the blur boxes where the render puts them, and the
  * caption where the export burns it ([RecapRender.captionSpot]: on the caption box, centred on it, or the usual
  * bottom place) at the export's size relative to the picture, with its colour and outline or box. The export draws
- * the same numbers with ffmpeg / libass; `PreviewExportParityTest` (S10) measures both.
+ * the same numbers with ffmpeg / libass; `PreviewExportParityTest` measures both.
  */
 @Composable
 internal fun RecapPreviewPicture(
@@ -593,7 +593,7 @@ private fun hexColour(hex: String): Color =
     hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) } ?: Color.White
 
 /**
- * "Exact frame" (D-42): the export compiler renders one still of the recap (blur boxes, background, looks,
+ * "Exact frame": the export compiler renders one still of the recap (blur boxes, background, looks,
  * watermark, burned-in captions with the real font) — the preview above is close, this is exact.
  */
 @Composable
@@ -610,7 +610,7 @@ private fun ExactFrameContent(model: RecapModel, enabled: Boolean) {
     var working by remember { mutableStateOf(false) }
     // The button names the card (a title would repeat "Exact frame"); its image icon replaces the old 🎯 title.
     AfCard {
-        // UI clean-up 3 (D-130): what an exact frame is, behind an ⓘ beside the button.
+        // UI clean-up 3: what an exact frame is, behind an ⓘ beside the button.
         WrapRow {
             AfButton(if (working) tr(UiText.RENDERING) else tr(UiText.EXACT_FRAME), {
                 if (!working) {
@@ -651,7 +651,7 @@ internal fun WatermarkWidth(value: Int, enabled: Boolean, glass: Boolean = false
             preset?.let(onSize)
         }
     }
-    // Glass (Group 2 C 15): glass chips and a caption for the value.
+    // Glass: glass chips and a caption for the value.
     if (glass) WrapRow(Modifier.testTag("watermark-size")) { labels.forEach { RecapChip(it, it == labels[selection], { choose(it) }) } }
     else OptionChips(labels, labels[selection], choose, Modifier.testTag("watermark-size"))
     val percent = My.breakSyllables(tr(UiText.WATERMARK_WIDTH_VALUE, "n" to value))

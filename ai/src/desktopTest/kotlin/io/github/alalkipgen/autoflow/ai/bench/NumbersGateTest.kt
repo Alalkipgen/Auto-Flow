@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** The P11-5 numbers gate (next-level §6.2) with made-up read-backs; the live run is `VoiceBenchLiveTest.numbersGate`. */
+/** The numbers-as-words gate with made-up read-backs; the live run is `VoiceBenchLiveTest.numbersGate`. */
 class NumbersGateTest {
     private val lines = File("../docs/perf/voice-bench/numbers.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
     private val numbers = NumberSpeech()

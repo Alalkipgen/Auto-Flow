@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.media.audio
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 
 /**
- * On-device voice removal as a render-queue task (Phase 15 F5 U-6a, D-217; G-SEP passed at 3 dB, D-216): the sound of
+ * On-device voice removal as a render-queue task (the voice removal gate passed at 3 dB): the sound of
  * [source] through `VoiceRemoval` — Spleeter 2-stem and UVR-MDX-Net 9482, min-spec, the music lowered [db] where the
  * voice stem has speech (Silero VAD) — into two m4a files: the music and effects (the task's output) and the voices
  * ([voice]). `:platform` `VoiceRemovalRun` does it ([KIND], an `InProcessTask`). The model files are absolute paths from

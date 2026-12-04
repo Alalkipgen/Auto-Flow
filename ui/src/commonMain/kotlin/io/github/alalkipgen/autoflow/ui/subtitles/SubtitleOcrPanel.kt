@@ -20,7 +20,7 @@ import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
-/** AppShell (no flag since F5 U-1): null = no Read burned-in subtitles button, panel or job card (no reader in this build). */
+/** AppShell: null = no Read burned-in subtitles button, panel or job card (no reader in this build). */
 val LocalSubtitleOcr = staticCompositionLocalOf<SubtitleOcrModel?> { null }
 
 /** Read burned-in subtitles on the source card, under Transcribe: full width, secondary with a cyan outline (`eye`). */
@@ -31,7 +31,7 @@ internal fun OcrButton(model: SubtitleOcrModel, dir: String, video: SourceVideo,
     val free = model.jobOf(dir, jobs) == null && !(s.dir == dir && s.confirm != null)
     GlassButton(My.breakSyllables(tr(UiText.SUB_OCR)), { model.ask() }, Modifier.fillMaxWidth().testTag("subtitles-ocr"),
         enabled = idle && free, icon = AfIcons.Regular.Eye, accent = AutoFlowColors.Cyan)
-    // C-8 free first: Chinese subtitles free on this device (F5 U-1), then Gemini's ≈ range.
+    // Free first: Chinese subtitles free on this device, then Gemini's ≈ range.
     if (model.onDeviceOffered) GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_OCR_FREE)), colour = AutoFlowColors.SuccessText,
         iconColour = AutoFlowColors.Green, caption = true, textModifier = Modifier.testTag("subtitles-ocr-free"))
     val estimate = remember(video) { model.estimate(video) }
@@ -75,7 +75,7 @@ private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
                 Modifier.testTag("subtitles-ocr-today"), muted = true, size = 12.sp)
             LastRunFact(model.jobs.collectAsState().value, AiJobKind.OCR_SUBTITLES, "subtitles-ocr-last")
         }
-        // F5 U-1 (C-8): the device first (Chinese subtitles, free), then Gemini.
+        // The device first (Chinese subtitles, free), then Gemini.
         val device = model.onDevice
         if (model.onDeviceOffered && device != null) {
             EngineChoice(c.onDevice, model.aiAvailable, "subtitles-ocr-engine") { model.setEngine(it) }

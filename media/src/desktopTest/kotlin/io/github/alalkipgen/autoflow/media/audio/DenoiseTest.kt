@@ -14,7 +14,7 @@ import kotlin.math.log10
 import kotlin.test.*
 
 /**
- * N-11a (D-186): the denoise chain's golden string, the shipped model file, the filter in this ffmpeg build (Linux and
+ * The denoise chain's golden string, the shipped model file, the filter in this ffmpeg build (Linux and
  * Windows CI; the Android build is checked in its CI job), then real ffmpeg on a synthetic noisy voice — the noise
  * between phrases falls, the voice keeps its level, the length and the timing stay, and AudioCheck hears the pauses again.
  */

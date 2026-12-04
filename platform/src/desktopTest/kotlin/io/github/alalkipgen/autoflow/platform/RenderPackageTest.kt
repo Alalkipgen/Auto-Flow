@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** F-7 (D-96): a render package holds only what a render reads, and unpacks like a backup. */
+/** A render package holds only what a render reads, and unpacks like a backup. */
 class RenderPackageTest {
     private val tmp: File = Files.createTempDirectory("af-pack").toFile()
 

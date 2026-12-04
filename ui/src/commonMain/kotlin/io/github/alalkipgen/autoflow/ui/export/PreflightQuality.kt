@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.merge
 
 /**
- * P11-12 (next-level §7): the quality part of the Export pre-flight, by story block — lint, AMBIGUOUS numbers, the
+ * The quality part of the Export pre-flight, by story block — lint, AMBIGUOUS numbers, the
  * AudioCheck of each playing take and of the last export's mix, and read-back. Read from what is already known (the
  * project's `.cache/audio-check/` and `.cache/read-back/`); nothing is sent or paid for here, and a take not measured
  * yet is only asked of the local AudioCheck. Each part comes through its lambda (null = not set up): [lint],

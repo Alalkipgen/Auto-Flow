@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * `config/models.json` (specs/ai-providers.md, D-10). Model ids, quotas and credit costs are data, never code.
+ * `config/models.json`. Model ids, quotas and credit costs are data, never code.
  * Values are hints: the loader is lenient, and callers must behave correctly when they are wrong or missing.
  */
 @Serializable
@@ -20,13 +20,13 @@ data class ModelConfig(
     val image: ImageModels = ImageModels(),
     val tts: TtsModels = TtsModels(),
     val flow: FlowHints = FlowHints(),
-    /** F-4 (D-93): the second AI service for text and transcription, paid with a Chatbox AI license key. */
+    /** The second AI service for text and transcription, paid with a Chatbox AI license key. */
     val chatbox: ChatboxConfig = ChatboxConfig(),
-    /** P11-3 / next-level §6.10: rates for the cost range shown before a run. */
+    /** Rates for the cost range shown before a run. */
     val cost: CostRates = CostRates(),
-    /** P13-2 / next-level §9: Watch Mode's upload and how the AI looks at the video. */
+    /** Watch Mode's upload and how the AI looks at the video. */
     val watch: WatchModels = WatchModels(),
-    /** Phase 15 F3 (M-4, D-205): the pinned on-device engine and its models (downloaded on demand, SHA-256 checked). */
+    /** The pinned on-device engine and its models (downloaded on demand, SHA-256 checked). */
     val onDevice: OnDeviceCatalog = OnDeviceCatalog(),
 ) {
     companion object {
@@ -54,7 +54,7 @@ data class ModelConfig(
 }
 
 /**
- * Chatbox AI (F-4, D-93): an OpenAI-compatible API at [baseUrl] whose key is the Chatbox AI license key (a paid plan;
+ * Chatbox AI: an OpenAI-compatible API at [baseUrl] whose key is the Chatbox AI license key (a paid plan;
  * every call uses its points). [text] and [transcribe] are model chains like `text.candidates`; Transcribe sends audio,
  * so its models must take audio input (empty = [text]).
  */
@@ -72,8 +72,8 @@ data class ChatboxConfig(
 }
 
 /**
- * Watch Mode (P13-2, D-172). [mediaResolution] goes to Gemini's `generationConfig.mediaResolution`; [tokensPerFrame] is
- * what one video frame costs at each resolution (the cost range, §6.10). The proxy is uploaded [chunkBytes] per request
+ * Watch Mode. [mediaResolution] goes to Gemini's `generationConfig.mediaResolution`; [tokensPerFrame] is
+ * what one video frame costs at each resolution (the cost range). The proxy is uploaded [chunkBytes] per request
  * (a multiple of 256 KiB, as the resumable protocol wants); the uploaded file must turn ACTIVE within
  * [activeTimeoutSeconds], checked every [pollSeconds]; a copy within [expiryMarginMinutes] of its expiry (Gemini keeps a
  * file 48 h) is uploaded again rather than used.
@@ -88,9 +88,9 @@ data class WatchModels(
     val pollSeconds: Int = 5,
     val expiryMarginMinutes: Int = 60,
     /**
-     * Per model of the watch chain, what its watch (and OCR, D-189) requests ask to think — always sent since C-7 (the
-     * P13-0b switch `watch.levers.thinking` is gone; an old file's `levers` is ignored) — a `thinkingLevel` ("minimal", "low" …), `budget:<n>` (`thinkingBudget`, the Gemini 2.5 models) or `none` (nothing
-     * is sent: the model's default). A model not listed counts as `none`. Data, like the model ids (D-10).
+     * Per model of the watch chain, what its watch (and OCR) requests ask to think — always sent (the
+     * old switch `watch.levers.thinking` is gone; an old file's `levers` is ignored) — a `thinkingLevel` ("minimal", "low" …), `budget:<n>` (`thinkingBudget`, the Gemini 2.5 models) or `none` (nothing
+     * is sent: the model's default). A model not listed counts as `none`. Data, like the model ids.
      */
     val thinking: Map<String, String> = emptyMap(),
 ) {
@@ -115,7 +115,7 @@ data class WatchModels(
 }
 
 /**
- * P13-0b T1: what one watch request asks Gemini to think (`generationConfig.thinkingConfig`), parsed from
+ * What one watch request asks Gemini to think (`generationConfig.thinkingConfig`), parsed from
  * [WatchModels.thinking]; [label] is how a request records it.
  */
 sealed interface WatchThinking {
@@ -153,15 +153,15 @@ sealed interface WatchThinking {
     }
 }
 
-/** Stage model chain: tried in order at every stage call (D-15). The first entry is the default. */
+/** Stage model chain: tried in order at every stage call. The first entry is the default. */
 @Serializable
 @SerialName("TextModels")
 data class TextModels(
     val candidates: List<String> = emptyList(),
-    /** D-133: how ✨ Write script splits a long recap into parts (hints; clamped by [RecapScriptChunking.safe]). */
+    /** How ✨ Write script splits a long recap into parts (hints; clamped by [RecapScriptChunking.safe]). */
     val recapScript: RecapScriptChunking = RecapScriptChunking(),
     /**
-     * C-3 (Phase 15 F2j, D-203): per model, what a Gemini text request (Recap script, Dubbing and Subtitles translation,
+     * Per model, what a Gemini text request (Recap script, Dubbing and Subtitles translation,
      * every JSON text call) asks to think — the same forms as [WatchModels.thinking]; a model not listed gets nothing
      * (its default). Chatbox AI's requests never carry it.
      */
@@ -172,11 +172,11 @@ data class TextModels(
 }
 
 /**
- * D-133. A recap whose picked scenes last at most [singleMaxSeconds] is written in one request (as before);
+ * A recap whose picked scenes last at most [singleMaxSeconds] is written in one request (as before);
  * a longer one in consecutive parts of at most [chunkSeconds] of scenes, each told the last [contextBlocks]
  * finished texts. A part cut off at the output limit or timed out is halved and asked again.
  *
- * D-135: [chunkSeconds] is only the first guess. Once real answers are timed (`ScriptPace`), parts are sized so one
+ * [chunkSeconds] is only the first guess. Once real answers are timed (`ScriptPace`), parts are sized so one
  * request is predicted to take [targetSeconds] (well inside the 120 s attempt timeout), and a recap within
  * [singleMaxSeconds] stays one request only while it is predicted to take at most 1.5 × [targetSeconds].
  */
@@ -197,7 +197,7 @@ data class RecapScriptChunking(
     )
 }
 
-/** [provider]: `"manual"` (D-14, default) or `"gemini"` (capability-gated by a quota probe). */
+/** [provider]: `"manual"` (default) or `"gemini"` (capability-gated by a quota probe). */
 @Serializable
 @SerialName("ImageModels")
 data class ImageModels(
@@ -233,10 +233,10 @@ data class TtsCandidate(
 @Serializable
 @SerialName("TtsModels")
 data class TtsModels(
-    /** Candidates with per-language declarations; replaces the old bare-string list (voice lock, D-35). */
+    /** Candidates with per-language declarations; replaces the old bare-string list (voice lock). */
     val candidates: List<TtsCandidate> = emptyList(),
     val replication: String = "unknown",
-    /** Edge "Read aloud" voices (V-1b, D-86); empty = not offered. */
+    /** Edge "Read aloud" voices; empty = not offered. */
     val edge: EdgeTtsConfig = EdgeTtsConfig(),
 ) {
     /** Model ids that can speak [lang]; preserves declaration order. */
@@ -254,7 +254,7 @@ data class TtsModels(
 }
 
 /**
- * `tts.edge` (D-86): the unofficial Microsoft Edge "Read aloud" service — no API key. Every endpoint value is data:
+ * `tts.edge`: the unofficial Microsoft Edge "Read aloud" service — no API key. Every endpoint value is data:
  * Microsoft changes them, and then only this file changes. [model] is the voice-lock model id for these voices.
  */
 @Serializable
@@ -271,7 +271,7 @@ data class EdgeTtsConfig(
     val maxTextBytes: Int = 4000,
     val voices: List<EdgeVoice> = emptyList(),
     /**
-     * Requests per minute a voice job sends to Edge (F-3). The free service has no key and no published limit, so the
+     * Requests per minute a voice job sends to Edge. The free service has no key and no published limit, so the
      * app keeps a polite pace of its own instead of Gemini's 3 rpm; a refusal (429) pauses the job (Resume goes on).
      */
     val rpm: Int = 20,
@@ -286,7 +286,7 @@ data class EdgeTtsConfig(
 @SerialName("EdgeVoice")
 data class EdgeVoice(val id: String, val name: String, val gender: String = "", val lang: String = "")
 
-/** Flow is manual (D-04); these are display hints only. */
+/** Flow is manual; these are display hints only. */
 @Serializable
 @SerialName("FlowHints")
 data class FlowHints(

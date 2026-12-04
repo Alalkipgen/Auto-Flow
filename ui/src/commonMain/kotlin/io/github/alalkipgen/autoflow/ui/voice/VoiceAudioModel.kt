@@ -36,17 +36,17 @@ import kotlin.time.Clock
 data class VoiceAudioUi(val fresh: Boolean = false, val task: String? = null, val text: String = "", val dir: String? = null,
     val notice: UiNotice? = null, val lock: VoiceLock? = null, val tone: String? = null, val rows: List<VoicePartRow> = emptyList(),
     val savedVoices: List<SavedVoice> = emptyList(),
-    /** F5 U-2 (D-222): the speed (`VoiceTakes.SPEEDS`), null = normal; [cardNotice] = the last voice card save / use, green. */
+    /** The speed (`VoiceTakes.SPEEDS`), null = normal; [cardNotice] = the last voice card save / use, green. */
     val speed: Double? = null, val cardNotice: UiNotice? = null)
 
 /** One row of the parts list: its text and whether it has a current take. */
 data class VoicePartRow(val id: String, val text: String, val voiced: Boolean, val take: ArtifactId? = null)
 
 /**
- * The Voice & Audio tool (specs/quick-tools.md §6, V-1c): task chooser, then the Text → voice text with its counter
+ * The Voice & Audio tool: task chooser, then the Text → voice text with its counter
  * and part count. The project is made at the first real step (Continue with text, locked to the first Burmese model of
- * [models]); after that the text is saved a moment after typing stops. V-1d: voice lock (saved voices first), tone and the
- * parts list — every save re-splits with [VoiceTakes.plan], so only changed parts lose their take. Speak comes with V-1e.
+ * [models]); after that the text is saved a moment after typing stops. Voice lock (saved voices first), tone and the
+ * parts list — every save re-splits with [VoiceTakes.plan], so only changed parts lose their take. Speak runs the parts.
  */
 class VoiceAudioModel(
     private val session: ProjectSession,
@@ -57,11 +57,11 @@ class VoiceAudioModel(
     private val offsetMs: (Long) -> Int = ::localOffsetMs,
     private val saveDelayMs: Long = 800,
     private val library: LibraryStore? = null,
-    /** P11-5b: the speech Lexicon (numbers as words when the project has it on); null = the library's. */
+    /** The speech Lexicon (numbers as words when the project has it on); null = the library's. */
     private val speech: (() -> Lexicon)? = null,
     /** Burmese-capable TTS models (`config/models.json`), first = default. */
     val models: List<String> = emptyList(),
-    /** Edge voices to offer next to the Gemini ones (D-86); null = none (not set up in `config/models.json`). */
+    /** Edge voices to offer next to the Gemini ones; null = none (not set up in `config/models.json`). */
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
 ) {
     private val _state = MutableStateFlow(VoiceAudioUi())
@@ -110,16 +110,16 @@ class VoiceAudioModel(
     /** Tone chip; the chosen one again clears it. */
     fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && VoiceTakes.offered(t, it.lock) && t != it.tone }) }
 
-    /** F5 U-2: the speed chip (`VoiceTakes.SPEEDS`; Normal = none); parts spoken at another speed lose their take. */
+    /** The speed chip (`VoiceTakes.SPEEDS`; Normal = none); parts spoken at another speed lose their take. */
     fun setSpeed(speed: Double?) = change { it.copy(speed = VoiceTakes.speedOrNull(speed)) }
 
-    /** F5 U-2: a Library voice card — its voice, style and speed in one save. */
+    /** A Library voice card — its voice, style and speed in one save. */
     fun useCard(card: SavedVoice) {
         change { io.github.alalkipgen.autoflow.core.library.VoiceCards.apply(card, it) }
         _state.value = _state.value.copy(cardNotice = UiNotice(UiText.VOICE_CARD_USED, "name" to card.name))
     }
 
-    /** F5 U-2: this voice, its style and speed saved in the Library as the card [name] (the same name replaces that card). */
+    /** This voice, its style and speed saved in the Library as the card [name] (the same name replaces that card). */
     fun saveCard(name: String): Boolean {
         val store = library ?: return false
         val lib = store.load()
@@ -162,7 +162,7 @@ class VoiceAudioModel(
     private fun rows(voice: VoiceTool): List<VoicePartRow> =
         VoiceTakes.texts(voice, maxChars).zip(VoiceTakes.plan(voice, maxChars, lexicon()).parts) { t, p -> VoicePartRow(p.id, t, p.take != null, p.take) }
 
-    /** Continue with text: makes and opens the project (automatic name, D-77); [onOpened] once it is open. */
+    /** Continue with text: makes and opens the project (automatic name); [onOpened] once it is open. */
     fun createWithText(onOpened: () -> Unit = {}): Job? {
         val s = _state.value.takeIf { it.fresh && it.task == VoiceTool.TASK_TEXT && it.text.isNotBlank() } ?: return null
         return scope.launch {

@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * Elder voice bench (N-18a, D-188). Real requests: skipped unless `-PliveAi=true` and `GEMINI_API_KEY` is set; needs
+ * Elder voice bench. Real requests: skipped unless `-PliveAi=true` and `GEMINI_API_KEY` is set; needs
  * ffmpeg. Kore (Gemini) and the Edge Burmese voices say the five Voice Bench sentences once; each preset of
  * [VoiceStyle] is made locally from that take (no extra TTS); every take gets AudioCheck, its median pitch
  * ([Pitch]) and a read-back CER — one read-back request per voice and style, so a request never hears the same
@@ -128,7 +128,7 @@ class ElderVoiceLiveTest {
     }
 
     companion object {
-        /** Today's default Burmese Gemini voice (Voice Bench, D-149). */
+        /** Today's default Burmese Gemini voice (Voice Bench). */
         const val GEMINI_VOICE = "Kore"
     }
 }

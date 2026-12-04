@@ -39,7 +39,7 @@ interface RenderWork {
 }
 
 /**
- * Android [RenderQueue] (PLAN 1F, D-26). Every job is a [RenderWorker] appended to one unique WorkManager chain, so
+ * Android [RenderQueue]. Every job is a [RenderWorker] appended to one unique WorkManager chain, so
  * renders run one at a time, in order; each worker ends as a succeeded work whatever the render did, so the next
  * one always starts. Cancel goes through [RenderJobs] (a queued job is skipped, the running one stopped) — never
  * through WorkManager, which would also cancel every render queued behind it. Enqueue failures (the job file or

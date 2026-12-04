@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * D-133: the finished parts of a ✨ Write script run (`.cache/script-draft.json`, safe to delete). [key] ties them to
+ * The finished parts of a ✨ Write script run (`.cache/script-draft.json`, safe to delete). [key] ties them to
  * exactly the request that wrote them (title, summary, style, register, names, hook, credit, scenes and their
  * dialogue): any change starts over. The Story itself only changes when every scene has a text.
  */
@@ -20,7 +20,7 @@ internal object RecapScriptDrafts {
     const val FILE = "script-draft.json"
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** P11-8a: the prompt set is in the key, so a draft written by the deleted v1 prompts (C-6, D-201) is never resumed. */
+    /** The prompt set is in the key, so a draft written by the deleted v1 prompts is never resumed. */
     fun key(brief: RecapBrief, v2: io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = io.github.alalkipgen.autoflow.ai.prompts.PromptsV2()): String =
         Sha256.hex((brief.toString() + "|$v2").encodeToByteArray())
 

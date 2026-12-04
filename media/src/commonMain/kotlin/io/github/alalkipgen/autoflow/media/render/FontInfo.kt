@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.media.render
 
 /**
- * Family name and libass size factor of a TrueType/OpenType font file (S4). libass sizes a font so that
+ * Family name and libass size factor of a TrueType/OpenType font file. libass sizes a font so that
  * `usWinAscent + usWinDescent` equals the ASS `Fontsize`, so an em of `sizePx` needs
  * `Fontsize = sizePx × assScale` with `assScale = (usWinAscent + usWinDescent) / unitsPerEm`
  * (Noto Sans Myanmar 2.184, Pyidaungsu 1.724). Only the `name`, `head` and `OS/2` tables are read.

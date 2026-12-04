@@ -18,7 +18,7 @@ class AppAiHost(
     private val secrets: SecureStorage,
     private val clipboard: Clipboard,
     private val urls: UrlOpener,
-    /** Edge voices (D-86): mp3 → WAV with ffmpeg; null = cannot decode here. */
+    /** Edge voices: mp3 → WAV with ffmpeg; null = cannot decode here. */
     private val mp3Decoder: (suspend (ByteArray) -> ByteArray?)? = null,
 ) : AiHost {
     override fun useFakeProviders(): Boolean = settings.state.value.useFakeProviders
@@ -61,9 +61,9 @@ internal fun PlatformResult<String?>.toKeyState(): KeyState = when (this) {
 }
 
 /**
- * Home's AI line (D-127): null while AI calls can run — a Gemini key, or the Chatbox AI key when Settings sends text
+ * Home's AI line: null while AI calls can run — a Gemini key, or the Chatbox AI key when Settings sends text
  * calls there — so Home shows nothing; otherwise the provider state (fake mode, no key, Windows-only key storage)
- * as a warning that opens Settings. "Flow ● Manual" is never shown: Flow is always manual (D-04).
+ * as a warning that opens Settings. "Flow ● Manual" is never shown: Flow is always manual.
  */
 fun providerWarning(useFakes: Boolean, key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null): String? = when {
     useFakes -> UiText.AI_FAKE.text(language)
@@ -74,7 +74,7 @@ fun providerWarning(useFakes: Boolean, key: KeyState, language: UiLanguage = UiL
     else -> UiText.AI_NO_KEY.text(language)
 }
 
-/** Live AI provider warning for Home (D-127). Call [refreshKey] after the key is saved or removed. */
+/** Live AI provider warning for Home. Call [refreshKey] after the key is saved or removed. */
 class ProviderStatusModel(private val settings: SettingsStore, private val secrets: SecureStorage) {
     private val key = MutableStateFlow(secrets.geminiKeyState())
     private val chatbox = MutableStateFlow(secrets.chatboxKeyState())

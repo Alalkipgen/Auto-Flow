@@ -29,7 +29,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/** N-9 (D-189): one sheet → each strip's text, through the shared answer rules; the Gemini request shape. */
+/** One sheet → each strip's text, through the shared answer rules; the Gemini request shape. */
 class SheetOcrTest {
     private class Scripted(private vararg val answers: String?) : OcrProvider {
         val asked = mutableListOf<List<Int>>()

@@ -41,7 +41,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * S-5a with a real ffmpeg: `silencedetect` finds the pause the plan cuts at, each chunk's sound is cut to a small
+ * Whole-video transcription with a real ffmpeg: `silencedetect` finds the pause the plan cuts at, each chunk's sound is cut to a small
  * mono AAC file, and the job ends with a new subtitles version (Gemini is a fake).
  */
 class RealVideoTranscriberTest {

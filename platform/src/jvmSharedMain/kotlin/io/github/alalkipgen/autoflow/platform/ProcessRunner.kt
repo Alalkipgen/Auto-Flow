@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Runs an external binary (the bundled ffmpeg on Android, D-23; ffmpeg on desktop, 1D) with `ProcessBuilder`:
+ * Runs an external binary (the bundled ffmpeg on Android; ffmpeg on desktop, 1D) with `ProcessBuilder`:
  * a refused exec and the exit code become values, never exceptions. stdout and stderr are merged.
  */
 object ProcessRunner {
@@ -19,7 +19,7 @@ object ProcessRunner {
         /** [output] is the whole output when asked for, else empty; [tail] the last lines (progress lines collapsed). */
         data class Done(val exitCode: Int, val output: String, val tail: List<String>, val wallMs: Long, val timedOut: Boolean) : Exec
 
-        /** Android refused to start the binary (noexec mount, SELinux, missing file): the D-23 fallback trigger. */
+        /** Android refused to start the binary (noexec mount, SELinux, missing file): the Media3 fallback trigger. */
         data class CannotStart(val message: String) : Exec
     }
 
@@ -66,7 +66,7 @@ object ProcessRunner {
                     delay(POLL_MS)
                 }
             } finally {
-                // Cancel / timeout: kill it and wait until it is really gone (audit F16), so the caller's clean-up of
+                // Cancel / timeout: kill it and wait until it is really gone, so the caller's clean-up of
                 // the files it was writing runs after its last write and no ffmpeg is left behind.
                 if (process.isAlive) {
                     process.destroyForcibly()

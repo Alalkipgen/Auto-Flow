@@ -23,9 +23,9 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
 /**
- * The AudioCheck pill (P11-2b): "✓" or "⚠ n" once [file] is measured (asked in the background on first show); a tap
+ * The AudioCheck pill: "✓" or "⚠ n" once [file] is measured (asked in the background on first show); a tap
  * opens a glass dialog with each finding in plain words, the measured loudness, peak and length, [extra] (the take's
- * waveform) and ✨ Read back for [readBack] (P11-3b; a read-back that differs counts as one more finding). Nothing
+ * waveform) and ✨ Read back for [readBack] (a read-back that differs counts as one more finding). Nothing
  * shows while [LocalAudioChecks] is null, no ffmpeg is set up or the measurement has not landed.
  * [tag] prefixes the test tags.
  */
@@ -41,7 +41,7 @@ internal fun AudioCheckPill(projectDir: String?, hash: String, file: String?, ta
     val measured by checks.measured.collectAsState()
     val m = measured[AudioChecks.Key(projectDir, hash)] ?: return
     val list = findings(checks, m)
-    // P11-3b: a read-back that differs from the text counts like one more finding.
+    // A read-back that differs from the text counts like one more finding.
     val differs = remember(heard, projectDir, readBack) { readBack != null && readBacks?.result(projectDir, readBack)?.let { it.finding != ReadBackFinding.SAME } == true }
     val count = list.size + if (differs) 1 else 0
     val language = LocalUiLanguage.current
@@ -81,7 +81,7 @@ internal fun AudioCheckPill(projectDir: String?, hash: String, file: String?, ta
 }
 
 /**
- * The export's mix check (P11-2b): the finished [file] as a MIX against its loudness [targetLufs] (no speech rules),
+ * The export's mix check: the finished [file] as a MIX against its loudness [targetLufs] (no speech rules),
  * kept under the project's `.cache/audio-check/` by a hash of the file and [stamp] (exports are not artifacts).
  */
 @Composable

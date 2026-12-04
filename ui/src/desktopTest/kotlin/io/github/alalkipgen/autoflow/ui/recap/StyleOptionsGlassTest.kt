@@ -31,10 +31,10 @@ import java.nio.file.Files
 import kotlin.test.*
 
 /**
- * Group 2 C 15 / 16 / 17 · 1–3, 8–9 (PR 9): Style · More options / Captions / Look / Audio in the glass look — the strings
+ * C 15 / 16 / 17 · 1–3, 8–9 (PR 9): Style · More options / Captions / Look / Audio in the glass look — the strings
  * lost their glyphs (the icons carry them), each group has its soft tile, the fit rows and watermark positions have their
  * icons, the burn captions line is a switch, the Brand Kit / caption style name forms open in place of their button and
- * close on Cancel and on Save to Library, every text fits on a 360 dp phone and looking writes nothing. D3: the Script
+ * close on Cancel and on Save to Library, every text fits on a 360 dp phone and looking writes nothing. On a desktop: the Script
  * dialog's caption field shows the 1.5 dp cyan focus ring when focused (like the other glass fields).
  */
 @OptIn(ExperimentalTestApi::class)
@@ -132,7 +132,7 @@ class StyleOptionsGlassTest {
         }
     }
 
-    /** D3: the Script dialog's caption field (`block-script-input`) — no ring at rest, a 1.5 dp cyan ring while focused. */
+    /** The Script dialog's caption field (`block-script-input`) — no ring at rest, a 1.5 dp cyan ring while focused. */
     @Test fun scriptCaptionFieldShowsTheCyanFocusRing() = runDesktopComposeUiTest(width = 360, height = 760) {
         val fixture = QaRecapFixture.create(Files.createTempDirectory("g2c-focus").toFile())
         val fs = JvmFs(); val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }

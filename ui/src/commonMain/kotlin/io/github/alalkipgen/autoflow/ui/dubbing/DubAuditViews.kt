@@ -16,7 +16,7 @@ import io.github.alalkipgen.autoflow.ui.quality.grouped
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
-/** ✨ Check lines (AppShell provides it; F5 U-6g: no flag); null hides the button. */
+/** ✨ Check lines (AppShell provides it; no flag); null hides the button. */
 val LocalDubAudit = staticCompositionLocalOf<DubAuditModel?> { null }
 
 private fun issueText(i: AuditIssue) = when (i) {
@@ -27,7 +27,7 @@ private fun issueText(i: AuditIssue) = when (i) {
 }
 
 /**
- * ✨ Check lines (P12-4b) on the Dub script: the button asks first (lines to send, lines checked before, token range,
+ * ✨ Check lines on the Dub script: the button asks first (lines to send, lines checked before, token range,
  * what it flags); while it runs, "Checking lines… n / m"; then the results dialog — each flagged line with what is
  * wrong, before → after and Apply ([apply] returns false when the line changed since). "Results (n)" opens the saved
  * results of the script as it is now.

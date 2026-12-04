@@ -32,7 +32,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
-/** Movie Recap slice (b): summary, subtitles, Gemini / manual script, edit, approve (docs/specs/recap.md §4). */
+/** Movie Recap slice (b): summary, subtitles, Gemini / manual script, edit, approve. */
 class RecapScriptTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)
@@ -83,9 +83,9 @@ class RecapScriptTest {
         assertTrue(recap().scriptApproved)
         assertTrue(RecapRulesV2.canVoice(recap(), m.state.value.story).allowed)
 
-        // Editing again clears the approval. Changing the picks does not make a v2 story outdated (studio-v2 §2:
+        // Editing again clears the approval. Changing the picks does not make a v2 story outdated (docs/specs/movie-recap.md:
         // picks only build the first story; only a clip outside the movie does) — the v1 "segments = picks" rule
-        // is gone (audit F05).
+        // is gone.
         assertTrue(m.saveSegment(1, "ဒီမှာ"))
         assertFalse(recap().scriptApproved)
         val clips = m.state.value.story!!.blocks.map { it.clips }
@@ -123,7 +123,7 @@ class RecapScriptTest {
         }
     }
 
-    /** Seven picked scenes of 100 s: longer than one request (D-133), so three parts of three, three and one. */
+    /** Seven picked scenes of 100 s: longer than one request, so three parts of three, three and one. */
     private fun openLong() {
         val p = (store.create("/p/R.autoflow", "R", Mode.MOVIE_RECAP) as CoreResult.Ok).value
         val scenes = List(7) { RecapScene(it * 100_000L, (it + 1) * 100_000L, picked = true) }

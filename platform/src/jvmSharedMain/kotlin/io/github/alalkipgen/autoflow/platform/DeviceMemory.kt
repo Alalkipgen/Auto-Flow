@@ -4,7 +4,7 @@ import java.io.File
 import java.lang.management.ManagementFactory
 
 /**
- * Memory this device can give a task now (F5 U-6a: voice removal needs ≈ 3 GB while UVR runs, D-217), or null when it
+ * Memory this device can give a task now (voice removal needs ≈ 3 GB while UVR runs), or null when it
  * cannot be read. Linux and Android: `MemAvailable` in `/proc/meminfo` (free plus what the kernel can reclaim); the app
  * module on Android may use `ActivityManager.MemoryInfo.availMem` instead. Windows and macOS: the JVM's operating-system
  * bean (free physical memory).

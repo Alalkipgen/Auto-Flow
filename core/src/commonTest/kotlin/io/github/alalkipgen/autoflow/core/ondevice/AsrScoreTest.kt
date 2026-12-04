@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Phase 15 F3c (G-ASR): one scoring for both engines. */
+/** One scoring for both engines. */
 class AsrScoreTest {
     @Test
     fun wordsForEnglishCharactersForCjk() {

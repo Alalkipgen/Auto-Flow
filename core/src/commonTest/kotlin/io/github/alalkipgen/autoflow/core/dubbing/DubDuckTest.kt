@@ -12,7 +12,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import kotlin.test.*
 
-/** D-110 (specs/dubbing.md §6): ducking follows the dub's own timeline — the same spans and curve in preview and export. */
+/** Ducking follows the dub's own timeline — the same spans and curve in preview and export. */
 class DubDuckTest {
     private val lex = Lexicon.EMPTY
     private val lock = VoiceLock("gemini", "tts-a", "Kore", "my")

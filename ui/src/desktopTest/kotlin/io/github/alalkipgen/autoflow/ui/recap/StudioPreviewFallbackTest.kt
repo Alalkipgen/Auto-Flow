@@ -63,7 +63,7 @@ class StudioPreviewFallbackTest {
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("VLC path does not contain", substring = true).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("timeline-video").assertDoesNotExist()
             assertEquals(4_000L, model.previewSource.currentPosition())
-            // Group 2 A §1: on a phone the Exact frame is the top card's frame button; the still replaces the picture and
+            // On a phone the Exact frame is the top card's frame button; the still replaces the picture and
             // the time-row chip names its time (the desktop keeps the Exact frame card).
             val phone = width < 840
             (if (phone) onNodeWithTag("timeline-exact").assert(hasContentDescription(UiText.EXACT_FRAME.text(language)))
@@ -76,7 +76,7 @@ class StudioPreviewFallbackTest {
                 onNode(hasContentDescription(UiText.EXACT_FRAME_DESCRIPTION.text(language)) and hasAnyAncestor(hasTestTag("recap-top-preview")) and !hasClickAction())
                     .assertIsDisplayed()
             } else {
-                // UI clean-up 3 (D-130): the card's ⓘ has its own name, so only the still is described "Exact frame".
+                // UI clean-up 3: the card's ⓘ has its own name, so only the still is described "Exact frame".
                 onNodeWithTag("exact-frame-info").assertContentDescriptionEquals(UiText.EXACT_FRAME_INFO.text(language))
                 waitUntil(timeoutMillis = 30_000) { onAllNodesWithContentDescription(UiText.EXACT_FRAME_DESCRIPTION.text(language)).fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithContentDescription(UiText.EXACT_FRAME_DESCRIPTION.text(language)).performScrollTo().assertIsDisplayed()

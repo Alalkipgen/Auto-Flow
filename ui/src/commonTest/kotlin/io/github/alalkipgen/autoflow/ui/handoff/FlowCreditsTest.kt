@@ -21,7 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Manual Flow credit counter (specs/flow-handoff.md §Credit log, DESIGN.md §6) and the Draft/Final default. */
+/** Manual Flow credit counter (docs/specs/music-video.md) and the Draft/Final default. */
 class FlowCreditsTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

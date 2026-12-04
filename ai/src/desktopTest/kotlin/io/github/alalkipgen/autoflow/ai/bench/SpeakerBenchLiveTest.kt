@@ -26,10 +26,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * Speaker bench (P12-0, next-level §8). Each script `docs/perf/speaker-bench/clip-*.txt` is spoken line by line with its
+ * Speaker bench. Each script `docs/perf/speaker-bench/clip-*.txt` is spoken line by line with its
  * Edge voices (free, no key) and joined on a timeline with gaps and a little noise, so who speaks each line is known
  * without listening; then the speaker pass ([SpeakerPass], prompt v1) runs part by part — each line's own sound, the
- * speakers so far and one voice sample each — as the Dubbing job will (P12-2). Real requests: skipped unless `-PliveAi=true`; `AUTOFLOW_BENCH_PART=clips` only makes
+ * speakers so far and one voice sample each — as the Dubbing job will. Real requests: skipped unless `-PliveAi=true`; `AUTOFLOW_BENCH_PART=clips` only makes
  * the clips (no key). Gemini tokens are counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
  */
 class SpeakerBenchLiveTest {
@@ -107,7 +107,7 @@ class SpeakerBenchLiveTest {
         }
         http.close()
         notes += "Clips: the bench scripts spoken by Edge voices (one voice per person) on a timeline with gaps and light noise — " +
-            "clean studio voices, easier than a film's sound with music and effects; real-film accuracy shows when the user confirms speakers (P12-3)."
+            "clean studio voices, easier than a film's sound with music and effects; real-film accuracy shows when the user confirms speakers."
         notes += "Parts of at most ${CHUNK_MS / 1000} s of lines (the app uses ${SpeakerPass.DEFAULT_CHUNK_MS / 1000} s): speakers carry over between parts in every clip — the harder case."
         notes += "Models tried in order: ${candidates.joinToString()}; tries per answered request: ${attempts.joinToString().ifEmpty { "–" }} (more than 1 = an earlier model was busy or at its limit)."
         notes += "Models that answered: ${models.joinToString().ifEmpty { "none" }}; $requests requests; Gemini tokens (upper estimate where the answer gave no usage): $spent of the $cap cap."

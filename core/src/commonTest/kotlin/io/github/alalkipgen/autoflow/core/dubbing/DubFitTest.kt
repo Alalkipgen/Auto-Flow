@@ -11,7 +11,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import kotlin.test.*
 
-/** D-2 (specs/dubbing.md §4–§5): every fit branch and its edges; take keys bound to the spoken line, lock and tone. */
+/** Dub fit: every fit branch and its edges; take keys bound to the spoken line, lock and tone. */
 class DubFitTest {
     @Test fun eachBranchAndItsBoundary() {
         // line 2 000 ms, slot 3 000 ms
@@ -19,7 +19,7 @@ class DubFitTest {
         assertEquals(DubFitKind.FITS, DubFit.of(2_000, 2_000, 3_000, 1.0).kind, "exactly the line fits")
         assertEquals(DubFit(DubFitKind.USES_PAUSE), DubFit.of(2_001, 2_000, 3_000, 1.0))
         assertEquals(DubFitKind.USES_PAUSE, DubFit.of(3_000, 2_000, 3_000, 1.0).kind, "exactly the slot uses the pause")
-        assertEquals(DubFit(DubFitKind.TOO_LONG, overMs = 1), DubFit.of(3_001, 2_000, 3_000, 1.0), "1.0× max: never FASTER (Q-42)")
+        assertEquals(DubFit(DubFitKind.TOO_LONG, overMs = 1), DubFit.of(3_001, 2_000, 3_000, 1.0), "1.0× max: never FASTER")
         assertEquals(DubFit(DubFitKind.TOO_LONG, overMs = 2_000), DubFit.of(5_000, 2_000, 3_000, 1.0))
     }
 

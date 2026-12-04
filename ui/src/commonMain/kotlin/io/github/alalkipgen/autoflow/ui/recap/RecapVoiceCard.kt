@@ -38,7 +38,7 @@ const val SPEAK_ALL = "🔊 Speak all (Gemini TTS)"
 const val RECORD = "● အသံသွင်းမယ်"
 const val STOP = "■ ရပ်မယ်"
 
-/** Card 4 · Voice (docs/specs/recap.md §5, D-34): recorded or Gemini TTS narration per segment. */
+/** Card 4 · Voice: recorded or Gemini TTS narration per segment. */
 @Composable
 internal fun VoiceCard(model: RecapModel, state: RecapUiState, recap: RecapV2, blockIndex: Int? = null) {
     AfCard(tr(UiText.RECAP_VOICE_CARD)) {
@@ -53,7 +53,7 @@ internal fun VoiceCard(model: RecapModel, state: RecapUiState, recap: RecapV2, b
         run {
             val eta = state.speakAllEta
             if (eta != null) {
-                // ETA confirmation card (5A-5, D-51): show before the loop starts
+                // ETA confirmation card: show before the loop starts
                 val etaStr = eta.etaSeconds?.let { tr(UiText.SPEAK_ALL_ETA, "it60" to (it / 60)) } ?: ""
                 AfText(tr(UiText.SPEAK_ALL_CONFIRM, "count" to (eta.count), "etaStr" to (etaStr)), bold = true)
                 WrapRow {
@@ -67,7 +67,7 @@ internal fun VoiceCard(model: RecapModel, state: RecapUiState, recap: RecapV2, b
         val voiced = script.segments.indices.count { state.currentTake(it) != null }
         AfText(tr(UiText.SCENES_VOICED, "voiced" to (voiced), "size" to (script.segments.size)), bold = true, color = if (voiced == script.segments.size) AutoFlowColors.Green else null)
         var playing by remember(state.projectDir, blockIndex) { mutableStateOf<Int?>(null) }
-        // Block detail: tap "Voice & Audio" on a row to open the teleprompter / tab view (5B-5).
+        // Block detail: tap "Voice & Audio" on a row to open the teleprompter / tab view.
         var blockDetail by remember(state.projectDir, blockIndex) { mutableStateOf<Int?>(null) }
         if (blockDetail != null) {
             VoiceBlockCard(model, state, recap, script, blockDetail!!, onClose = { blockDetail = null })
@@ -109,7 +109,7 @@ private fun VoiceRow(model: RecapModel, state: RecapUiState, recap: RecapV2, scr
             }
             val file = state.takeFiles[i]
             if (take != null && file != null) AudioPlayButton(file, playing, onPlay)
-            // Voice & Audio block detail (5B-5)
+            // Voice & Audio block detail
             AfButton(tr(UiText.VOICE_AUDIO_DETAIL), onOpenBlock, enabled = idle)
         }
     }

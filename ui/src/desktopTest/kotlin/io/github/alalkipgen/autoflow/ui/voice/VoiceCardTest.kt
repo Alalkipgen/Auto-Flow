@@ -26,7 +26,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 
-/** VA-2: the voice card is closed while a voice is chosen and models exist; open when there is no voice or no Burmese model. VA-4: ⓘ opens the long text. */
+/** The voice card is closed while a voice is chosen and models exist; open when there is no voice or no Burmese model. ⓘ opens the long text. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class VoiceCardTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -56,7 +56,7 @@ class VoiceCardTest {
         onNodeWithTag("voice-expand").performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { shown("voice-model-tts-a") }
         assertEquals(UiText.V3_EXPANDED.en, state("voice-expand"))
-        // VA-4: the long models text sits behind ⓘ.
+        // The long models text sits behind ⓘ.
         assertEquals(UiText.V3_COLLAPSED.en, state("voice-info-models"))
         onNodeWithTag("voice-info-models").performScrollTo().performMouseInput { click() }
         assertEquals(UiText.V3_EXPANDED.en, state("voice-info-models"))

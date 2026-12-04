@@ -12,7 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P11-9 (next-level §7, D-156): the adaptive floor on synthetic quiet speech, speech over a music bed and noise. */
+/** The adaptive floor on synthetic quiet speech, speech over a music bed and noise. */
 class AdaptiveSilenceTest {
     private val rate = 8_000
     private val c = ToolsConfig.Silence(mode = ToolsConfig.Silence.ADAPTIVE)

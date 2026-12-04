@@ -5,7 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Unsaved edits of one `st` version (specs/quick-tools.md §5). [base] is the version the edits started from;
+ * Unsaved edits of one `st` version. [base] is the version the edits started from;
  * [doc] the edited document. Undo/redo keep the last [LIMIT] steps in memory only; the draft file keeps [doc].
  */
 class SubtitleDraft private constructor(
@@ -21,7 +21,7 @@ class SubtitleDraft private constructor(
     val canRedo: Boolean get() = redos.isNotEmpty()
 
     /**
-     * How many lines the unsaved edits touch (Group 5 🆕-6, the sticky caption): lines that are new or differ from the
+     * How many lines the unsaved edits touch (the sticky caption): lines that are new or differ from the
      * saved version, plus saved lines that were deleted. Read-only; 0 when not [dirty].
      */
     val changedLines: Int get() {
@@ -58,7 +58,7 @@ class SubtitleDraft private constructor(
     }
 }
 
-/** `.cache/st-draft.json`: not an artifact, safe to delete (project-format.md `.cache/`). */
+/** `.cache/st-draft.json`: not an artifact, safe to delete (docs/ARCHITECTURE.md, Project format: `.cache/`). */
 @Serializable
 @SerialName("SubtitleDraftFile")
 data class DraftFile(

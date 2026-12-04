@@ -87,7 +87,7 @@ fun AfTopBar(title: String, modifier: Modifier = Modifier, subtitle: String? = n
  * `progress-segment-<i>`; the whole bar reports its progress to screen readers. With [onSelect] (and [labels]) every
  * step is a ≥ 48 dp tab — its label the description and tooltip, the current one "selected", tagged [tags]`[i]` — so
  * the bar also moves between the steps (Dubbing); without labels on a phone the bars alone are the targets.
- * [glass] (Dubbing, Group 4 A 2): done bars the primary gradient, the current one Purple → Cyan with a glow, later
+ * [glass] (Dubbing): done bars the primary gradient, the current one Purple → Cyan with a glow, later
  * ones White .14, the current label bold; desktop numbered steps as 22 dp dots — done green with a check, current a
  * Cyan ring and number, later a White .22 ring — joined by 2 dp lines (green after a done step).
  */
@@ -300,7 +300,7 @@ internal fun StickyActions(primary: @Composable (Modifier) -> Unit, secondary: (
 private val HintMin = 200.dp
 
 /**
- * One choice from a few (DESIGN.md §9.4): `Card` track with a `LineStrong` outline, radius 12, padding 3; the selected
+ * One choice from a few (DESIGN.md): `Card` track with a `LineStrong` outline, radius 12, padding 3; the selected
  * segment `Surface3`. Each segment is a 48 dp target around its 34 dp visual; labels take ≤ 2 lines, then "…" with the
  * full text kept for screen readers. When a word does not fit its equal share, the segments stack (one per line).
  * [tags]: optional test tags, one per option.
@@ -389,7 +389,7 @@ internal fun SwitchTrack(checked: Boolean) = Box(Modifier.size(40.dp, 24.dp).cli
 }
 
 /**
- * Keyboard shortcuts for a desktop sticky bar (DESIGN.md §9.8, D4): each key in a small outlined cap, then what it does
+ * Keyboard shortcuts for a desktop sticky bar (DESIGN.md): each key in a small outlined cap, then what it does
  * ([keys] = key name to its label). Only list keys the screen really handles.
  */
 @Composable

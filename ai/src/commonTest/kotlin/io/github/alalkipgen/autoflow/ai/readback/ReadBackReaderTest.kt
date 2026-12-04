@@ -16,7 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
-/** P11-3 (§6.5): clips in batches with markers, every clip once, repairs ask only the missing ones. */
+/** Clips in batches with markers, every clip once, repairs ask only the missing ones. */
 class ReadBackReaderTest {
     /** Answers with the scripted JSON texts in turn and records what each request asked. */
     private class Scripted(private vararg val answers: String?) : TranscribeProvider {

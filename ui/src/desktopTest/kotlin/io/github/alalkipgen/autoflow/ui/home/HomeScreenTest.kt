@@ -72,14 +72,14 @@ class HomeScreenTest(val width: Int, val font: Float, val language: UiLanguage, 
         onNodeWithTag("home-new-recap").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         onNodeWithTag("home-new-mv").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(2, recap); assertEquals(1, mv)
-        // U-7 (D-224): tools that cannot run here (no callback) have no tile — no Planned placeholder, no empty heading.
+        // Tools that cannot run here (no callback) have no tile — no Planned placeholder, no empty heading.
         listOf("home-dubbing", "home-voice-tool", "home-subtitles-tool", "home-quick-tools-tiles").forEach { onNodeWithTag(it).assertDoesNotExist() }
         onNodeWithTag("home-view-jobs").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(1, jobs)
         onNodeWithTag("home-job-0").assertExists()
         onNodeWithTag("home-quick-start").performScrollTo().assertIsDisplayed()
         assertTrue(onNodeWithTag("home-quick-start").fetchSemanticsNode().boundsInRoot.height >= 48)
-        // D-126: the phone-column hero is as wide as Continue and Create (the ≥ 900 dp desktop row shares it with Jobs).
+        // The phone-column hero is as wide as Continue and Create (the ≥ 900 dp desktop row shares it with Jobs).
         if (width < 900) {
             val edges = listOf("home-quick", "home-continue").map { tag ->
                 onNodeWithTag(tag).fetchSemanticsNode().let { it.positionInRoot.x to it.positionInRoot.x + it.size.width }
@@ -117,7 +117,7 @@ class HomeFlowTest {
         assertEquals(180_000L, recap.targetMs); assertEquals(RecapStyle.COMMENTARY, quick.style)
         assertFalse(recap.storyApproved)
     }
-    /** P13-7 (D-179): Watch the video on the Style step, off until picked (no flag since F5 U-3, D-220); picked, the project starts behind the gates. */
+    /** Watch the video on the Style step, off until picked (no flag); picked, the project starts behind the gates. */
     @Test fun watchTheVideoIsAQuickRecapOptionOffUntilPicked() = runDesktopComposeUiTest(width = 412, height = 760) {
         val fs = InMemoryFileSystem(); val current = CurrentProject(); val store = ProjectStore(fs)
         val model = DashboardModel(fs, store, ProjectIndex(fs, "/app/index.json"), SettingsStore(fs, "/app/settings.json"),

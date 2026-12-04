@@ -15,10 +15,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * Speaker pass (next-level §8; benched by P12-0, run as a job by P12-2): who says each line, a group of lines at a time,
+ * Speaker pass (benched by the speaker bench, run as a job by Find speakers): who says each line, a group of lines at a time,
  * each line's own sound, with the speakers of the earlier groups and one voice sample each. The answer is checked by the
- * shared rules (§6.7): every line once, its speaker a listed id or "unsure", the line's voice gender not against its
- * speaker's; repair rounds ask again only the lines still invalid. Everything stays a suggestion (R7).
+ * shared rules: every line once, its speaker a listed id or "unsure", the line's voice gender not against its
+ * speaker's; repair rounds ask again only the lines still invalid. Everything stays a suggestion.
  */
 class SpeakerPass(private val provider: TranscribeProvider, private val repair: IdRepair = IdRepair()) {
     /** A line by the caller's [id] (a cue id), in source time. */
@@ -131,7 +131,7 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()
 
     companion object {
-        /** A request's lines span at most a minute of source (P12-2 may move it to config/tools.json). */
+        /** A request's lines span at most a minute of source (it may move to config/tools.json). */
         const val DEFAULT_CHUNK_MS = 60_000L
 
         /** At most this many lines (clips) in one request. */

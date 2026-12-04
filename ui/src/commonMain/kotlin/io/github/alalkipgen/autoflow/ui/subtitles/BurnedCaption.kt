@@ -20,16 +20,16 @@ import io.github.alalkipgen.autoflow.media.render.Overlay
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 
 /**
- * F-6 (D-95): the burned caption at [positionMs] as the render will draw it — the burn's own [Overlay] (its line
- * breaks, its parts one after another, its size as a share of the [videoHeight]), scaled to this box: its colour (D-106;
- * white unless a caption style says otherwise), the see-through box (`BOX_COLOUR` ≈ 62 % black, padding size/6) or the
+ * The burned caption at [positionMs] as the render will draw it — the burn's own [Overlay] (its line
+ * breaks, its parts one after another, its size as a share of the [videoHeight]), scaled to this box: its colour
+ * (white unless a caption style says otherwise), the see-through box (`BOX_COLOUR` ≈ 62 % black, padding size/6) or the
  * outline (size/24 black, or the style's width and colour), bottom centre [AssWriter.MARGIN_PERCENT] above the edge —
  * or centred at the overlay's `centerY` (on a blur band). The `.ass` never wraps by itself, so neither does this.
  */
 @Composable
 internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, videoHeight: Int, tag: String, all: Boolean = false) {
     val active = overlays.filter { positionMs >= it.startMs && positionMs < it.endMs }
-    // P10-11b (D-124): [all] draws every overlay shown at once (the karaoke's next line, a title card), as the render does.
+    // [all] draws every overlay shown at once (the karaoke's next line, a title card), as the render does.
     if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoHeight, if (i == 0) tag else "$tag-$i") }
     else active.lastOrNull()?.let { BurnedOverlay(it, videoHeight, tag) }
 }

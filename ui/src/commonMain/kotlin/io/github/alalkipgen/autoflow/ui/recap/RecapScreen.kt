@@ -61,7 +61,7 @@ const val FIND_SCENES = "🔍 Find scenes"
 const val SCENES_PER_PAGE = 30
 
 /**
- * Movie Recap screen (docs/specs/recap.md §7): numbered cards 1 Movie · 2 Scenes · 3 Script · 4 Voice · 5 Fit check,
+ * Movie Recap screen: numbered cards 1 Movie · 2 Scenes · 3 Script · 4 Voice · 5 Fit check,
  * whose button calls [onGoToExport]. Locked cards say what to do first ([RecapRulesV2]).
  */
 @Composable

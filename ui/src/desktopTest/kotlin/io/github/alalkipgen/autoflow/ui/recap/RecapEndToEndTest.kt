@@ -52,7 +52,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * S-2a (PLAN Track S): one automated end-to-end run of Movie Recap — fakes for the AI, a real ffmpeg for the media
+ * One automated end-to-end run of Movie Recap — fakes for the AI, a real ffmpeg for the media
  * (desktop; the Android run is `RecapAndroidGraphTest`). Home → Quick Recap → import the film (ffprobe) → Find scenes
  * (`scdet`) → pick all → ✨ Write script (fake Gemini) → Approve → Speak all (fake TTS, real WAV) → Export (the desktop
  * render queue) → the file is checked with ffprobe: H.264 + AAC, the export size, the length of the fit, the `.srt` in
@@ -199,7 +199,7 @@ class RecapEndToEndTest {
             assertTrue(srt.isFile, "the captions are written next to the video")
             assertTrue((1..3).all { "ဇာတ်ကွက် $it" in srt.readText() }, srt.readText())
             assertEquals(emptyList(), File(dir, "exports").list()!!.filter { it.endsWith(".tmp") || ".part." in it })
-            // S-3: the reference render and its AudioCheck report — at the render's loudness target, every take heard.
+            // The reference render and its AudioCheck report — at the render's loudness target, every take heard.
             val cues = assertNotNull(RecapFrames(session, settings, fs, media).job(session.open!!, Quality.EXPORT, null, "exports/e", "e")).graph.voice!!.cues
             ReferenceRender.check("recap", out, done.loudness?.targetLufs, cues.mapIndexed { i, c ->
                 val ms = (RealMedia.seconds(File(c.file).let { f -> if (f.isAbsolute) f else File(dir, c.file) }) * 1000 / c.speedFactor).toLong()

@@ -87,7 +87,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
-// Group 3 C (samples 05, 06, 09a): the shot list in the glass look. The sheet's own copies of the Storyboard header,
+// C (06, 09a): the shot list in the glass look. The sheet's own copies of the Storyboard header,
 // the credit counter and the batch panel — same model calls; the classic Storyboard / Flow Handoff screens keep theirs.
 
 /** The list head (sample 05): SHOTS as the card title and V3_MV_SUMMARY as one Muted caption after the film-slate icon. */
@@ -162,7 +162,7 @@ internal fun NoStoryboardBox(onGoToInput: () -> Unit, onWrite: (() -> Unit)? = n
     DashedNote(AfIcons.Duotone.Film, AutoFlowColors.Purple, tr(UiText.STORYBOARD_EMPTY), "shot-sheet-empty") {
         WrapRow {
             GlassButton(tr(UiText.GO_INPUT), onGoToInput, kind = ButtonKind.Primary, icon = AfIcons.Regular.PencilLine)
-            // P10-4 (D-115): empty shots with the lyrics attached, no AI.
+            // Empty shots with the lyrics attached, no AI.
             onWrite?.let { GlassButton(My.breakSyllables(tr(UiText.WRITE_MYSELF)), it, Modifier.testTag("shot-sheet-write-myself"),
                 icon = AfIcons.Regular.NotePencil) }
         }
@@ -213,7 +213,7 @@ internal fun AllShotsRow(open: Boolean, onToggle: () -> Unit, content: @Composab
 /**
  * The storyboard box (sample 06, plan C inner 1): film-slate tile, STORYBOARD and the approved count (PrimaryText); the
  * approved / shots bar; the version chips; Approve all (checks) and Regenerate all (arrow-clockwise, no "↻ "); the snap
- * switch line with the metronome. Regenerate all asks in a glass dialog (🆕-5, sample 09a). Same calls as the classic header.
+ * switch line with the metronome. Regenerate all asks in a glass dialog. Same calls as the classic header.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -247,7 +247,7 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         state.lyricsStale?.let { LyricsChangedCard(it, model, busy, onNewVersion = { fromOutline = false; confirming = true }) }
         if (state.cards.isNotEmpty()) OutlineBox(state, model, busy, onWrite = { fromOutline = true; confirming = true })
         AddScenesCard(state, model, busy)
-        // P10-4 (D-115): shots written by hand get their English fields on press, all in one request.
+        // Shots written by hand get their English fields on press, all in one request.
         if (state.missingEnglish > 0) {
             GlassButton(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_ALL, "n" to state.missingEnglish)), { model.englishPrompt() },
                 Modifier.testTag("sheet-english-all"), enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
@@ -268,7 +268,7 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
 }
 
 /**
- * P10-7 (D-118): the story outline (one line per section) in a collapsed box — edited as text and saved without AI;
+ * The story outline (one line per section) in a collapsed box — edited as text and saved without AI;
  * "Write shots from the outline" makes a new version from it (the Regenerate all question first), with no new analysis.
  */
 @Composable
@@ -290,7 +290,7 @@ private fun OutlineBox(state: StoryboardUiState, model: StoryboardModel, busy: B
                 GlassButton(My.breakSyllables(tr(UiText.STORY_OUTLINE_WRITE)), { if (!changed || model.editOutline(lines)) onWrite() },
                     Modifier.testTag("sheet-outline-write"), ButtonKind.Primary, enabled = !busy && lines.any { it.isNotBlank() },
                     icon = AfIcons.Regular.MagicWand, small = true)
-                // UI clean-up 4 (D-131): how the outline is used lives behind ⓘ.
+                // UI clean-up 4: how the outline is used lives behind ⓘ.
                 GlassInfoButton(tr(UiText.STORY_OUTLINE), Modifier.testTag("sheet-outline-info")) { InfoParagraph(tr(UiText.STORY_OUTLINE_HINT)) }
             }
         }
@@ -298,7 +298,7 @@ private fun OutlineBox(state: StoryboardUiState, model: StoryboardModel, busy: B
 }
 
 /**
- * P10-5 (D-116): "Lyrics changed — n lines, m shots affected" with Captions only (no AI) · ✨ Rewrite affected shots (asks
+ * "Lyrics changed — n lines, m shots affected" with Captions only (no AI) · ✨ Rewrite affected shots (asks
  * first: approved / hand-edited shots are kept unless picked) · New version (the Regenerate all question). Nothing runs
  * on its own.
  */
@@ -335,7 +335,7 @@ private fun LyricsChangedCard(stale: io.github.alalkipgen.autoflow.ui.storyboard
 }
 
 /**
- * P10-2 "✨ Add … scenes" (D-114): the project shows a language some shots have no scene in yet (one language → Both, or
+ * "✨ Add … scenes": the project shows a language some shots have no scene in yet (one language → Both, or
  * Burmese ↔ English). A confirm card with the shot count and one AI request per language; Add writes the scene texts only,
  * Not now hides it until the missing set changes. Nothing runs before Add.
  */
@@ -361,7 +361,7 @@ private fun AddScenesCard(state: StoryboardUiState, model: StoryboardModel, busy
     }
 }
 
-/** 🆕-5 (sample 09a): the Regenerate all question in a glass dialog — arrow-clockwise Purple, the hint, Back / Regenerate all. */
+/** The Regenerate all question in a glass dialog — arrow-clockwise Purple, the hint, Back / Regenerate all. */
 @Composable
 internal fun RegenerateAllDialog(text: String, onBack: () -> Unit, onConfirm: () -> Unit) {
     GlassDialog(onBack, AfIcons.Fill.Redo, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.STORYBOARD_NEW_VERSION)),
@@ -373,7 +373,7 @@ internal fun RegenerateAllDialog(text: String, onBack: () -> Unit, onConfirm: ()
     }
 }
 
-/** What the last snap moved (sample 06): a green callout with the metronome, in the UI language (Group 3 §8-2). */
+/** What the last snap moved: a green callout with the metronome, in the UI language. */
 @Composable
 internal fun SnapDoneCallout(summary: SnapSummary) =
     GlassCallout(AfIcons.Fill.Metronome, My.breakSyllables(summary.text(LocalUiLanguage.current)), AutoFlowColors.Green, Modifier.testTag("snap-done"))

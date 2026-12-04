@@ -14,12 +14,12 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 @Composable
 fun AudioPlayButton(path: String, playing: Boolean, onToggle: () -> Unit, glass: Boolean = false,
     glassIcon: androidx.compose.ui.graphics.vector.ImageVector = AfIcons.Fill.Volume,
-    /** Glass while playing (Voice & Audio parts, Group 6 D 2: `pause` Fill on [playingTone] = the cyan button); default: Stop. */
+    /** Glass while playing (Voice & Audio parts, `pause` Fill on [playingTone] = the cyan button); default: Stop. */
     playingIcon: androidx.compose.ui.graphics.vector.ImageVector = AfIcons.Fill.Square,
     playingTone: androidx.compose.ui.graphics.Color? = null) {
     if (!playing) {
-        // Glass (Movie Recap block cards, Group 2 A §2): a 40 dp speaker, so it is not taken for the picture's Play;
-        // the take rows of a block (Group 2 C 11) pass [glassIcon] = play.
+        // Glass (Movie Recap block cards): a 40 dp speaker, so it is not taken for the picture's Play;
+        // the take rows of a block pass [glassIcon] = play.
         if (glass) GlassIconButton(glassIcon, tr(UiText.AUDIO_PLAY), onToggle, size = GlassShapes.IconButtonHeader)
         else AfIconButton(AfIcons.Fill.Play, tr(UiText.AUDIO_PLAY), onToggle)
         return

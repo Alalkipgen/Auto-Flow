@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P11-11 (next-level §6.8, D-157): confirmed facts are locked context, suggested ones are hints; old projects load unchanged. */
+/** Confirmed facts are locked context, suggested ones are hints; old projects load unchanged. */
 class StoryMemoryTest {
     private val john = Character("JOHN", "ဂျွန်", castId = "P001", gender = CastGender.MALE, ageGroup = CastAge.ADULT, relationsMy = "မေရီ၏ အစ်ကို")
     private val mary = Character("MARY", "မေရီ")

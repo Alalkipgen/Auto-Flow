@@ -26,10 +26,10 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * Phase 15 F4b. With the real PP-OCRv5 mobile models in `AUTOFLOW_ON_DEVICE_MODELS` (the `on-device` job and the
+ * With the real PP-OCRv5 mobile models in `AUTOFLOW_ON_DEVICE_MODELS` (the `on-device` job and the
  * Windows job fetch them from the `models-1` mirror), subtitle bands drawn here — white text with a black outline on a
  * noisy dark picture — are read on sherpa-onnx's runtime. Chinese needs a CJK font on the runner (else it is skipped and
- * said so); the accuracy gate is G-OCR on the film (F4c, `docs/perf/ocr-on-device.md`).
+ * said so); the accuracy gate is the on-device OCR gate on the film (`docs/perf/ocr-on-device.md`).
  */
 class PaddleOcrTest {
     @Test

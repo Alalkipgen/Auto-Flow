@@ -91,7 +91,7 @@ class AppShellSmokeTest {
     fun theAppIsTheStudioShellWithNoFlag() = runComposeUiTest {
         startKoin { modules(fakePlatformModule(), uiModule, aiModule) }
         setContent { TestApp() }
-        // F1 (D-194): no `studioV2` flag and no classic shell — Home is selected from the first frame.
+        // No `studioV2` flag and no classic shell — Home is selected from the first frame.
         // Wide layouts intentionally show an icon-only rail. Assert the actual selected,
         // accessible destination, not a coincidentally matching Home-screen heading.
         onNodeWithContentDescription(io.github.alalkipgen.autoflow.ui.shell.StudioV2Dest.HOME.label).assertIsSelected().assertIsDisplayed()

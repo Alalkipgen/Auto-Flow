@@ -53,7 +53,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlin.test.*
 
-/** V-1f: the takes joined once into `project.voice.joined`, Save wav into exports/, Save m4a as a media task (real ffmpeg). */
+/** The takes joined once into `project.voice.joined`, Save wav into exports/, Save m4a as a media task (real ffmpeg). */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class VoiceExportTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -98,7 +98,7 @@ class VoiceExportTest {
         assertEquals("This app cannot make audio files here.", export.state.value.notice?.arguments?.get("detail"))
     }
 
-    /** D-125: Save to Music publishes a wav as `audio/x-wav` (Android's own type, so MediaStore keeps `.wav`). */
+    /** Save to Music publishes a wav as `audio/x-wav` (Android's own type, so MediaStore keeps `.wav`). */
     @Test fun saveToMusicPublishesTheWavWithAndroidsType() = runBlocking {
         val fs = InMemoryFileSystem(); val dir = "/p/Voice.autoflow"
         val (session, _) = project(fs, dir)
@@ -186,7 +186,7 @@ class VoiceExportTest {
             assertIs<RenderState.Done>(tasks.run(run.id)!!.state, tasks.run(run.id)!!.state.toString())
             val out = File(export.ready()!!)
             assertTrue(out.name.endsWith(".m4a") && out.parentFile.name == "exports" && out.length() > 0, out.path)
-            // D-125: an audio m4a (brand "M4A "), not the isom brand of a video that phones listed in their video player.
+            // An audio m4a (brand "M4A "), not the isom brand of a video that phones listed in their video player.
             assertEquals("ftypM4A ", String(out.readBytes().copyOfRange(4, 12)), "an audio m4a")
         } finally {
             scope.cancel()

@@ -71,7 +71,7 @@ class RecapPreviewSourceTest {
             val state = RecapUiState(projectDir = dir, recap = r, story = story)
             val source = assertNotNull(resolver.resolve(state))
             assertEquals(2_400L, source.timeline.durationMs)
-            // F-5 (D-94): the preview plays the export's voice cue (the take at the block start + lead) and no music yet.
+            // The preview plays the export's voice cue (the take at the block start + lead) and no music yet.
             val takePath = File(dir, "artifacts/" + file.file).path
             assertEquals(listOf(takePath), source.timeline.voice.map { File(it.file).path })
             assertEquals(RecapFit.LEAD_MS, source.timeline.voice.single().startMs)

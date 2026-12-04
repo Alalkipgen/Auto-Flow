@@ -36,9 +36,9 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
 /**
- * One line Speak sends: its cue id, take key and the exact text after the Lexicon. [lock] (P12-6, D-170): the voice of
+ * One line Speak sends: its cue id, take key and the exact text after the Lexicon. [lock]: the voice of
  * the line's speaker when it is not the request's own voice (never written otherwise, so one-voice jobs are as before).
- * F5 U-2 (D-222): [tone] / [style] the speaker's own style when it is not the request's ("" = no style), [speed] the
+ * [tone] / [style] the speaker's own style when it is not the request's ("" = no style), [speed] the
  * speaker's speed (null = normal) — none written otherwise.
  */
 @Serializable
@@ -66,7 +66,7 @@ data class DubSpeakRequest(val lock: VoiceLock, val tone: String? = null, val st
     /** The voice that says [line]: its own, else the request's. */
     fun lockOf(line: DubSpeakLine): VoiceLock = line.lock ?: lock
 
-    /** The style [line] is said in: its own (F5 U-2), else the request's. */
+    /** The style [line] is said in: its own, else the request's. */
     fun toneOf(line: DubSpeakLine): String? = if (line.tone == null) tone else line.tone.ifEmpty { null }
 
     /** The TTS style text for [line]: its own with its own tone, else the request's. */
@@ -81,11 +81,11 @@ data class DubSpeakRequest(val lock: VoiceLock, val tone: String? = null, val st
 data class DubSpokenLine(val take: String, val key: String, val ms: Long, val leadMs: Long)
 
 /**
- * Dub voices (specs/dubbing.md §5, D-2): a resumable DUB_TTS job of the project folder, one item per line (cue id),
+ * Dub voices (docs/specs/dubbing.md): a resumable DUB_TTS job of the project folder, one item per line (cue id),
  * with the project's voice lock (exact model) and tone. Nothing is planned or sent unless `DubRules.canSpeak` allows
  * it (approved, unchanged script); each answer is an `au` artifact measured for its voice (silence trimmed) and
  * becomes that line's take only while the line still has the key it was spoken for — the other lines are untouched.
- * P12-6 (D-170): each line is spoken with its speaker's voice (`DubRules.lockFor`); a line without one keeps the
+ * Each line is spoken with its speaker's voice (`DubRules.lockFor`); a line without one keeps the
  * project voice.
  */
 class DubSpeakJob(
@@ -95,9 +95,9 @@ class DubSpeakJob(
     private val config: ToolsConfig = ToolsConfig(),
     private val lexicon: () -> Lexicon = { Lexicon.EMPTY },
     private val clock: Clock = Clock.System,
-    /** `tts.edge.rpm` (F-3): an Edge lock's pace. */
+    /** `tts.edge.rpm`: an Edge lock's pace. */
     private val edgeRpm: Int = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
-    /** F5 U-6f: the Elder tone after TTS (lines with an Edge voice); null = no ffmpeg (an Elder line then fails, saying so). */
+    /** The Elder tone after TTS (lines with an Edge voice); null = no ffmpeg (an Elder line then fails, saying so). */
     private val elder: io.github.alalkipgen.autoflow.ui.voice.ElderStyle? = null,
 ) {
     private val versions = SubtitleVersions(session, fs, clock)
@@ -188,11 +188,11 @@ class DubSpeakJob(
         val model = lock.model.takeIf { it.isNotBlank() }
         return when (val r = t.speak(line.spoken, VoiceRef(lock.voice), lock.lang, request.styleOf(line), model)) {
             is AiResult.Ok -> {
-                // F5 U-6f: Elder = the Edge take restyled with ffmpeg before it is measured and stored.
+                // Elder = the Edge take restyled with ffmpeg before it is measured and stored.
                 val elderly = io.github.alalkipgen.autoflow.core.voice.VoiceTakes.elder(lock, request.toneOf(line))
                 val styled = if (!elderly) r.value
                     else (elder ?: error(io.github.alalkipgen.autoflow.ui.voice.ElderStyle.NO_FFMPEG)).apply(folder, line.id, r.value)
-                // F5 U-2: the speaker's speed, after the style, so the take is measured as it is heard.
+                // The speaker's speed, after the style, so the take is measured as it is heard.
                 val bytes = if (line.speed == null) styled
                     else (elder ?: error(io.github.alalkipgen.autoflow.ui.voice.ElderStyle.NO_FFMPEG_SPEED)).speed(folder, line.id, styled, line.speed)
                 val wav = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes) } ?: error("The speech audio cannot be read")

@@ -1,4 +1,4 @@
-# Pinned sources for the bundled Android ffmpeg (D-23). Changing anything here rebuilds the binary in CI.
+# Pinned sources for the bundled Android ffmpeg. Changing anything here rebuilds the binary in CI.
 NDK_VERSION=29.0.14206865
 ANDROID_API=26
 

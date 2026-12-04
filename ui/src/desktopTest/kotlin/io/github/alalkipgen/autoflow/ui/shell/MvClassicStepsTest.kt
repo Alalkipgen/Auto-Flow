@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Group 3 I (PR 12, sample 16): the Classic steps page — SHELL_CLASSIC_HINT in an info callout over one glass list of
+ * The Classic steps page — SHELL_CLASSIC_HINT in an info callout over one glass list of
  * the four classic screens; each row is one ≥ 48 dp button that opens its old screen (the same targets as the buttons
  * it replaces), in English and Burmese at font 1.0 and 2.0 on a 360 dp phone with nothing cut.
  */

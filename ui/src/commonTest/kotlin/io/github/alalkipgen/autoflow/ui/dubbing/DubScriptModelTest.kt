@@ -22,7 +22,7 @@ import io.github.alalkipgen.autoflow.ui.projects.StepClock
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleVersions
 import kotlin.test.*
 
-/** D-1b (specs/dubbing.md §2): spoken-line edits are new `st` versions, and any change after Approve clears it. */
+/** Dub script: spoken-line edits are new `st` versions, and any change after Approve clears it. */
 class DubScriptModelTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

@@ -13,11 +13,11 @@ internal data class LayerEditFramePrime(
     val sourceAcknowledged: Boolean = false,
     val frameReceived: Boolean = false,
     /**
-     * D-134, SEEKING: [print] of the paused picture from before the seek. The same picture again (a decoder showing its
+     * Paused seek, SEEKING: [print] of the paused picture from before the seek. The same picture again (a decoder showing its
      * old picture, or a copy taken before the seek reached it) is not the seek's frame.
      */
     val stale: Int? = null,
-    /** D-134, SEEKING: how long the source has stood at the target with only [stale]-looking pictures. */
+    /** Paused seek, SEEKING: how long the source has stood at the target with only [stale]-looking pictures. */
     val heldMs: Long = 0,
 ) {
     enum class Stage { WARMING, PAUSING, SEEKING }

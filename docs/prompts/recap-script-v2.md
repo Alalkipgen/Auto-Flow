@@ -1,12 +1,11 @@
 # Recap script — prompt v2
 
-- **Version:** v2 (P11-8a, next-level §7). v1 = `RecapPrompts.SYSTEM` and the D-133 prompts, unchanged.
-- **Used when:** flag `prompts.v2` is on (Self-test → Preview features; off in `config/features.json`). v1 stays the
-  default until the P11-8b gate and the owner's blind reading (D-153).
-- **Code:** `ai/prompts/PromptsV2.RECAP_SYSTEM`; the request lines in `RecapPrompts.prompt` / `partPrompt` with `v2`.
+- **Version:** v2, the only Recap script prompt; a story written with it is saved with `prompts = "v2"`.
+- **Used when:** ✨ Write script runs (one request, or every part of a long recap).
+- **Code:** `ai/prompts/PromptsV2.RECAP_SYSTEM`; the request lines in `RecapPrompts.prompt` / `partPrompt`.
   `PromptsV2FileTest` checks that the block below is the code's text, word for word.
-- **Checked in code:** BurmeseLint L1–L10 (P11-6) count what these rules ask to avoid; a story written with v2 is saved
-  with `prompts = "v2"`, so L9 (quote marks in reported speech) checks it.
+- **Checked in code:** Burmese lint counts what these rules ask to avoid; its Quote rule (quote marks in reported
+  speech) checks stories saved with `prompts = "v2"`.
 
 ## System text
 
@@ -24,22 +23,24 @@ Rules for every textMy:
 9. Write numbers as digits (3, 1990, 25%); the app turns them into words for speech.
 ```
 
-## Request changes (v2 only)
+## Request
 
 - Each scene line says `at most N syllables`, N = scene seconds × `lint.maxSyllablesPerSecond` (`config/lint.json`,
-  4 today), instead of v1's `about N syllables` at a fixed 4 per second; the style line says the same rate.
-- Commentary style: reactions are about the story, never about the video (v1 asked for "what the viewer should notice").
-- Hook "Quote": a memorable line retold as reported speech (v1: a quote).
-- Everything else (register line, names, summary, parts, context, schema, retries) is the v1 request.
+  4 today); the style line says the same rate.
+- Commentary style: reactions are about the story, never about the video.
+- Hook "Quote": a memorable line retold as reported speech.
+- Register line, names, summary, parts, context, schema and retries as described in
+  [specs/movie-recap.md](../specs/movie-recap.md#story).
 
 ## Why each rule
 
 1. One register per project — mixed endings are the first thing a listener notices.
 2. Reported speech — one narrator voice; quote marks are not spoken.
-3. No talk about the video — the narration tells the story (lint L5).
-4. Varied endings — three of the same ending in a row sound flat (lint L4).
-5. No Latin letters — the voice cannot say them well; names come from the Character Bible / Lexicon (lint L1, L2).
-6. Nothing outside the source — the meaning-drift audit (P11-8b) counts added facts.
-7. One idea per sentence within the scene's syllables — what can be said in time (lint L6).
+3. No talk about the video — the narration tells the story (lint: Meta talk).
+4. Varied endings — three of the same ending in a row sound flat (lint: Same ending).
+5. No Latin letters — the voice cannot say them well; names come from the characters and Pronunciation (lint: Latin,
+   Other script).
+6. Nothing outside the source — the meaning-drift check of the prompt eval counts added facts.
+7. One idea per sentence within the scene's syllables — what can be said in time (lint: Too long).
 8. Connectors — beats follow one another instead of starting fresh each time.
-9. Digits — code turns numbers into words for speech (P11-5), so the text stays exact on screen.
+9. Digits — code can turn numbers into words for speech (Numbers as words), so the text stays exact on screen.

@@ -1,4 +1,4 @@
-# Speaker bench clip 2 (P12-0) — written for this bench (R12). Truth = the name before ":".
+# Speaker bench clip 2 — written for this bench. Truth = the name before ":".
 # Chinese, three speakers: two men and a woman.
 @lang zh
 @voice WANG zh-CN-YunjianNeural MALE ADULT

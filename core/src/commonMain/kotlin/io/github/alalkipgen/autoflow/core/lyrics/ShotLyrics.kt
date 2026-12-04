@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.lyrics
 import io.github.alalkipgen.autoflow.core.model.Shot
 
 /**
- * P10-4 "✎ Write it myself" (D-115): the lyrics of each shot without AI. Synced lyrics ([LyricTimings] made for these
+ * "✎ Write it myself": the lyrics of each shot without AI. Synced lyrics ([LyricTimings] made for these
  * lyrics) place every line exactly; otherwise the song is shared out by line length and the result is marked estimated.
  * A line goes to the shot it overlaps most (the earlier one on a tie); lines keep their original text and order.
  */

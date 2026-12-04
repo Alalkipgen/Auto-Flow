@@ -26,7 +26,7 @@ data class AiTimingSample(
 )
 
 /**
- * C-4 (D-197): what a run's answered requests reported, summed — [prompt] includes the [cached] part (Gemini
+ * What a run's answered requests reported, summed — [prompt] includes the [cached] part (Gemini
  * `cachedContentTokenCount`: the prefix it read from its implicit cache, billed at a lower rate). Counts only.
  */
 @Serializable
@@ -52,7 +52,7 @@ class AiRunTiming(previous: List<AiTimingSample> = emptyList(), private val id: 
     val samples: List<AiTimingSample> get() = events.value
     fun add(sample: AiTimingSample) = events.update { it + sample }
     private val counted = MutableStateFlow(previousTokens)
-    /** C-4: null until a request of this run answered. */
+    /** Null until a request of this run answered. */
     val tokens: AiTokens? get() = counted.value
     fun addTokens(t: AiTokens) = counted.update { (it ?: AiTokens()) + t }
 

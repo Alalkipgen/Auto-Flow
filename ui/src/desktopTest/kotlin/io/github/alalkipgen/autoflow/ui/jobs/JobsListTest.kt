@@ -41,7 +41,7 @@ private class ListJobsRunner(initial: List<AiJob>) : AiJobRunner {
 }
 
 /**
- * P9-10a Jobs (DESIGN.md §9.7, panel 3): title with the group counts, Running / Needs you / Finished as caption
+ * Jobs (DESIGN.md, panel 3): title with the group counts, Running / Needs you / Finished as caption
  * labels, running and finished cards with the project thumbnail and progress, Needs-you cards as warning / error
  * attention cards with the plain reason; the same Open / Resume remaining / Retry / Cancel controls (≥ 48 dp);
  * strict no-clipping at phone / medium widths and font 1.0 / 1.3 / 2.0. Project files stay unchanged.

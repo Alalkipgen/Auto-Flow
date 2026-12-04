@@ -16,7 +16,7 @@ import io.github.alalkipgen.autoflow.ui.dubbing.SpeakerSound
 import kotlinx.coroutines.runBlocking
 
 /**
- * F5 U-3 fakes: the Silero VAD model (downloaded with [vadReady], else never — [downloads] counts any fetch), a VAD that
+ * On-device speech fakes: the Silero VAD model (downloaded with [vadReady], else never — [downloads] counts any fetch), a VAD that
  * hears [share] of every span as speech, and spans of 1 000 samples ([read]: each span asked for; [fail] = not read).
  */
 internal class SpeechShareFake(private val fs: InMemoryFileSystem = InMemoryFileSystem(), var share: Double = 0.1, vadReady: Boolean = true) {

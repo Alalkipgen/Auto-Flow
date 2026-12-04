@@ -24,7 +24,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * ✨ Suggest pronunciations (next-level §6.1, §6.7, R7; P11-7) on any [TextProvider]: one request with the words only,
+ * ✨ Suggest pronunciations on any [TextProvider]: one request with the words only,
  * `{words:[{id, written, context}]}` → `{words:[{id, spoken}]}`, checked by the shared [IdRepair] — each ID once, no
  * blank answer, a sane length, Myanmar script only (no Latin or other letters). Invalid IDs are asked again (≤ 2 rounds);
  * the rest come back in `unresolved`. The answers are suggestions: the caller saves them as `suggested` entries.
@@ -72,7 +72,7 @@ class LexiconSuggester(private val text: TextProvider) {
             putJsonArray("required") { add("words") }
         })
 
-        /** A spoken form longer than this is a runaway answer (§6.7 length bounds). */
+        /** A spoken form longer than this is a runaway answer (the AI answer check's length bound). */
         fun maxLength(written: String): Int = 4 * written.length + 16
 
         /** Why [spoken] is not usable, or null: it must be Myanmar script, without Latin or other letters. */

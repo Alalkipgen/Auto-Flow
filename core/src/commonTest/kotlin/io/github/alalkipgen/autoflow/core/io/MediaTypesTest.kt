@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** D-125: one table of audio / video types — saved MIME types, picked files without a name, picker filters. */
+/** One table of audio / video types — saved MIME types, picked files without a name, picker filters. */
 class MediaTypesTest {
     @Test
     fun savedFilesUseAndroidsOwnMimeNames() {

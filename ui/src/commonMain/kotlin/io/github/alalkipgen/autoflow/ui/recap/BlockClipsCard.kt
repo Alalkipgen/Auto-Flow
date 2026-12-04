@@ -22,7 +22,7 @@ internal fun BlockClipsCard(model: RecapModel, state: RecapUiState, block: Recap
     val edit by editor.state.collectAsState()
     val idle = !state.busy && state.recording == null
     DisposableEffect(state.projectDir, block.id) { onDispose { editor.cancel() } }
-    // Group 2 C 11: scissors tile, each range a film-strip row in mono (never broken), Edit = glass pencil button.
+    // Scissors tile, each range a film-strip row in mono (never broken), Edit = glass pencil button.
     TileCard(tr(UiText.V3_CLIPS), RecapTiles.Clips) {
         block.clips.forEach {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -39,7 +39,7 @@ internal fun BlockClipsCard(model: RecapModel, state: RecapUiState, block: Recap
         val clips = rows.mapNotNull { it.clip() }
         val valid = clips.size == rows.size && ClipRangeInput.valid(clips, draft.project.recap?.movie?.durationMs ?: 0)
         fun replace(i: Int, values: List<ClipRangeInput>) { rows = rows.take(i) + values + rows.drop(i + 1) }
-        // Group 2 C 13b: the glass dialog (scissors tile, the hint under the title), each range a film-strip card with Start | End
+        // The glass dialog (scissors tile, the hint under the title), each range a film-strip card with Start | End
         // side by side (stacked above font 1.3; an invalid range = amber rings), tools with icons, problems as amber callouts.
         GlassDialog(editor::cancel, RecapTiles.Clips.icon, RecapTiles.Clips.colour, tr(UiText.V3_CLIPS), subtitle = tr(UiText.V3_CLIPS_HINT), footer = {
             GlassDialogButtons(GlassDialogAction(tr(UiText.DISCARD), editor::cancel, tag = "block-clips-discard"),
@@ -87,7 +87,7 @@ internal fun BlockClipsCard(model: RecapModel, state: RecapUiState, block: Recap
                         }
                     }
                 }
-                // UI clean-up 3 (D-130): the clip rules behind one ⓘ beside Add clip (they repeated under every clip).
+                // UI clean-up 3: the clip rules behind one ⓘ beside Add clip (they repeated under every clip).
                 WrapRow {
                     GlassButton(tr(UiText.V3_CLIP_ADD), { rows = rows + ClipRangeInput() }, Modifier.testTag("clip-add"), enabled = idle,
                         icon = AfIcons.Regular.Plus)

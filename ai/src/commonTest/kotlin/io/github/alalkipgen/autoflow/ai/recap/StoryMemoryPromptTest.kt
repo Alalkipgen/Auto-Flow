@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P11-11 (§6.8, D-157): every Recap part and every Dubbing chunk carries the story memory — confirmed locked, suggested as hints. */
+/** Every Recap part and every Dubbing chunk carries the story memory — confirmed locked, suggested as hints. */
 class StoryMemoryPromptTest {
     private val memory = StoryFacts(confirmed = listOf("P001 ဂျွန် (JOHN): male, adult"), suggested = listOf("ဘော့စ် (BOSS): female, elder"))
     private val brief = RecapBrief("Rain", "A boy waits.", RecapStyle.PLAIN,

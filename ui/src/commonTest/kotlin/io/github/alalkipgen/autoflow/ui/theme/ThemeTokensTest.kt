@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** DESIGN.md §9.2: text roles reach WCAG AA (4.5:1) on the backgrounds they are allowed on. */
+/** DESIGN.md: text roles reach WCAG AA (4.5:1) on the backgrounds they are allowed on. */
 class ThemeTokensTest {
     private fun contrast(a: Color, b: Color): Float {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()

@@ -31,12 +31,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** P10-11 (D-123): the caption-languages box — [confirm] = lines the confirm card offers to translate; [busy] while it runs. */
+/** The caption-languages box — [confirm] = lines the confirm card offers to translate; [busy] while it runs. */
 data class MvCaptionsUi(val dir: String? = null, val confirm: Int? = null, val busy: Boolean = false, val notice: UiNotice? = null,
     val ok: Boolean = false)
 
 /**
- * P10-11 (D-123): which languages the Music Video captions show, and the lyric translation behind them. The AI is
+ * Which languages the Music Video captions show, and the lyric translation behind them. The AI is
  * called only from the confirm card ("Translate N lines"), only for lines with no Burmese yet (a lyric change sends
  * just the new or changed lines), with the Subtitles translator; translations are saved by original line and never
  * replaced. The original lyrics stay as they are.
@@ -78,8 +78,8 @@ class MvCaptionsModel(
     fun cancel() = _state.update { it.copy(confirm = null) }
 
     /**
-     * Translate (from the confirm card): the missing lines in batches, each batch saved as it comes back. [manual] (C-5,
-     * D-198): Manual AI for this run — each batch waits for a pasted answer.
+     * Translate (from the confirm card): the missing lines in batches, each batch saved as it comes back. [manual]:
+     * Manual AI for this run — each batch waits for a pasted answer.
      */
     fun translate(manual: Boolean = false): Job? {
         val open = session.open ?: return null
@@ -115,7 +115,7 @@ class MvCaptionsModel(
 }
 
 /**
- * P10-11 (D-123): Caption languages — Original (default) / Original + Burmese / Burmese only; the confirm card before
+ * Caption languages — Original (default) / Original + Burmese / Burmese only; the confirm card before
  * any translation, "N lines have no Burmese yet" after a lyric change, and the answer.
  */
 @Composable

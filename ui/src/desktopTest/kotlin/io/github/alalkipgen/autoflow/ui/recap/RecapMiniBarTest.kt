@@ -32,7 +32,7 @@ import org.junit.runners.Parameterized
 import kotlin.test.*
 
 /**
- * Group 2 PR 2 (A §1 "Mini bar", "Sync with the lists", 0-preview-states 4): on a phone a block thumbnail plays its block in
+ * Mini bar and "Sync with the lists": on a phone a block thumbnail plays its block in
  * the top card (Pause badge on the one playing; the card is not opened), the mini bar shows only while playing with the
  * card scrolled away, its caret brings the card back and its Pause stops it; a Source scene's badge is its own target that
  * seeks the card without toggling the pick. Desktop: no badges, no mini bar. No project file changes.

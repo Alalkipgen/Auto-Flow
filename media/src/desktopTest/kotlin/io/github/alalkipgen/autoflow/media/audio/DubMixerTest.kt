@@ -15,7 +15,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.test.*
 
-/** D-3a (specs/dubbing.md §6, §8 D-3): the dub mix — cues on time, never overlapping, Lower / Mute, the picture copied. */
+/** The dub mix — cues on time, never overlapping, Lower / Mute, the picture copied. */
 class DubMixerTest {
     private val cues = listOf(
         DubCue("takes/a.wav", 500, 150, 1_400),
@@ -56,7 +56,7 @@ class DubMixerTest {
     private val fmt = "aformat=sample_rates=48000:channel_layouts=stereo"
 
     @Test fun theSoundDucksAndAddsMusicOnlyWhenAsked() {
-        // D-110: no ducking, no music = the command of before
+        // No ducking, no music = the command of before
         assertEquals(DubMixer.exportArgs("v.mp4", "v.wav", 6_000, 0.15, true, "mp4", "192k", DubPicture()),
             DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.15), true, "mp4", "192k", DubPicture()))
         val spans = listOf(DubSpan(1_000, 2_000), DubSpan(200, 900))
@@ -89,7 +89,7 @@ class DubMixerTest {
         assertTrue("afade" !in graph(DubMixer.exportArgs("v.mp4", "v.wav", 0, DubSound(0.0, music = DubBgm("m.m4a", 0.3)), true, "mp4", "192k", DubPicture())))
     }
 
-    /** F5 U-6c (D-217): Remove the original voices — the original's sound read from the separated music & effects. */
+    /** Remove the original voices — the original's sound read from the separated music & effects. */
     @Test fun theOriginalCanBeTheSeparatedMusicAndEffects() {
         val mark = DubPicture(mark = DubMark("library/w.png", 64, WatermarkAnchor.BOTTOM_RIGHT))
         val sound = DubSound(1.0, music = DubBgm("m.m4a", 0.3), originalFile = "exports/voice-removal/k-music.m4a")

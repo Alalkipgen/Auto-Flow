@@ -13,10 +13,10 @@ enum class Blocker {
     NO_PROMPT, PROMPT_NOT_APPROVED, PROMPT_STALE,
     NO_CHOSEN_REF, REF_NOT_APPROVED,
     NO_VIDEOS, NO_ACCEPTED_VIDEOS,
-    // Movie Recap (RecapRules, D-33)
+    // Movie Recap (RecapRules)
     NO_RIGHTS, NO_MOVIE, NO_PICKED_SCENES, NO_SCRIPT_SOURCE, NO_SCRIPT, SCRIPT_OUTDATED, BLANK_SEGMENT,
     SCRIPT_NOT_APPROVED, NO_VOICE,
-    // Watch Mode beat ledger (P13-3a, next-level §6.9, D-174)
+    // Watch Mode beat ledger
     NO_LEDGER, LEDGER_OUTDATED, LEDGER_EMPTY, LEDGER_INVALID, LEDGER_NOT_APPROVED,
 }
 
@@ -32,7 +32,7 @@ data class Gate(val blockers: List<Blocker>) {
 
 enum class ApprovalStep { STORYBOARD, PROMPT, REF, VIDEO }
 
-/** Approval gates (specs/workflow-and-approval.md "Gates"). Pure functions; the UI only reflects their result. */
+/** Approval gates (docs/ARCHITECTURE.md, "Workflow, approval and stale"). Pure functions; the UI only reflects their result. */
 object WorkflowRules {
     /** Lyrics live in `source/`, not in project.json, so the caller passes them in. */
     fun canGenerateStoryboard(project: Project, lyricsMy: String): Gate = Gate.of(
@@ -41,7 +41,7 @@ object WorkflowRules {
         (project.settings.clipMs > 0) to Blocker.INVALID_CLIP_LENGTH,
     )
 
-    /** P10-4 "✎ Write it myself": no AI, so lyrics are optional; only the song length and clip length are needed. */
+    /** "✎ Write it myself": no AI, so lyrics are optional; only the song length and clip length are needed. */
     fun canWriteStoryboard(project: Project): Gate = Gate.of(
         (project.settings.durationMs > 0) to Blocker.NO_DURATION,
         (project.settings.clipMs > 0) to Blocker.INVALID_CLIP_LENGTH,
@@ -71,7 +71,7 @@ object WorkflowRules {
         Gate.of(project.shots.any { it.acceptedVideo != null } to Blocker.NO_ACCEPTED_VIDEOS)
 
     /**
-     * P13-3a (next-level §6.9): the ledger can be approved when it is the current movie's, has beats, and every beat is
+     * The ledger can be approved when it is the current movie's, has beats, and every beat is
      * valid (1–20 s inside the film, importance 1–5, something seen) with continuous ids.
      */
     fun canApproveLedger(recap: RecapV2, ledger: BeatLedger?): Gate {
@@ -87,7 +87,7 @@ object WorkflowRules {
     }
 
     /**
-     * P13-3a: the Watch Mode approval gate. A recap without Watch Mode (`watch` null) is allowed as before; with it, no
+     * The Watch Mode approval gate. A recap without Watch Mode (`watch` null) is allowed as before; with it, no
      * script, voice or render runs until its ledger exists, belongs to the current movie and is approved.
      */
     fun canUseLedger(recap: RecapV2): Gate {

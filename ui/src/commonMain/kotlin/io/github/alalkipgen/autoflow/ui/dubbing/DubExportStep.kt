@@ -31,9 +31,9 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import kotlinx.coroutines.launch
 
 /**
- * The Export step (D-3b, Group 4 §G): the checklist of the three real checks (green rows, or amber with Go to), the
+ * The Export step: the checklist of the three real checks (green rows, or amber with Go to), the
  * options card (the original sound chosen on Voice, whether the Burmese subtitles go in the video — chosen on Style
- * (D-105), with Go to Style — and the `.wav` switch), the mix's job card with progress / Cancel, the finished files with Play · Share · Save to Gallery (phone)
+ *, with Go to Style — and the `.wav` switch), the mix's job card with progress / Cancel, the finished files with Play · Share · Save to Gallery (phone)
  * or Open folder (desktop), and the sticky Make the dubbed video with its reason while a check fails.
  */
 @Composable
@@ -43,7 +43,7 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
     val runs by model.runs.collectAsState()
     val s = all.takeIf { it.dir == open?.dir } ?: DubExportUi()
     val check = remember(open?.project, doc) { model.check(open, doc) }
-    // P12-5: coverage, from the timelines and each take's AudioCheck (asked here).
+    // Coverage, from the timelines and each take's AudioCheck (asked here).
     val audio = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
     val measured = audio?.measured?.collectAsState()?.value
     val coverage = remember(open?.project, doc, measured) { model.coverage(open, doc) }
@@ -53,13 +53,13 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
     val spoken = remember(doc) { model.spokenLines(doc) }
     val run = remember(runs, s.runs) { model.current() }
     val tool = open?.project?.dubbing
-    // Desktop (Group 4 H, sample 12c): the checklist, options and package on the left; the preview and the job / done card on the right.
+    // Desktop: the checklist, options and package on the left; the preview and the job / done card on the right.
     val left = @Composable { modifier: Modifier -> Column(modifier.paneScroll(rememberScrollState()).padding(screenPadding).testTag("dub-export"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!wide) preview() // F-6: scrolls with the step
+            if (!wide) preview() // Scrolls with the step
             if (check != null) Checklist(check, spoken, go)
             if (coverage != null) CoverageCard(coverage, go)
-            // UI clean-up 4 (D-131): when the picture is copied or made again lives behind the card's ⓘ.
+            // UI clean-up 4: when the picture is copied or made again lives behind the card's ⓘ.
             val optionsTitle = tr(UiText.DUB_STEP_EXPORT)
             TileCard(My.breakSyllables(optionsTitle), CardTile(AfIcons.Fill.SlidersHorizontal, AutoFlowColors.Purple),
                 Modifier.testTag("dub-export-options"), action = {
@@ -70,29 +70,29 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                 val remove = original.mode == DubOriginal.REMOVE
                 val percent = kotlin.math.round(original.volume * 100).toInt()
                 val level = originalLabel(original.mode, percent)
-                // D-110: lowered only while the Burmese voice speaks (chosen on Style).
+                // Lowered only while the Burmese voice speaks (chosen on Style).
                 GlassFact(if (mute) AfIcons.Regular.SpeakerMuted else if (remove) AfIcons.Regular.Eraser else AfIcons.Regular.SpeakerLow,
                     My.breakSyllables(tr(UiText.DUB_ORIGINAL) + ": " + (if (original.ducked) tr(UiText.DUB_EXPORT_DUCKED, "original" to level) else level)),
                     textModifier = Modifier.testTag("dub-export-original"))
-                // F5 U-6c (D-217): Remove needs the voice-removal models here before Export (else the original plays lowered).
+                // Remove needs the voice-removal models here before Export (else the original plays lowered).
                 if (remove) model.removals?.takeIf { it.models.isNotEmpty() }?.let {
                     io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalCard(it, tag = "dub-export-remove-models")
                 }
                 Divider()
-                // D-105: the Burmese subtitles (and D-107 the boxes) are chosen on Style; here only what was chosen, and the way back there.
+                // The Burmese subtitles (and the boxes) are chosen on Style; here only what was chosen, and the way back there.
                 val burn = tool?.burnSubtitles == true
                 GlassFact(AfIcons.Regular.Subtitles, My.breakSyllables(tr(if (burn) UiText.DUB_BURN_ON else UiText.DUB_BURN_OFF)),
                     textModifier = Modifier.testTag("dub-export-burn"))
-                // D-107: the boxes chosen on Style (blur / colour), counted.
+                // The boxes chosen on Style (blur / colour), counted.
                 val boxes = tool?.masks.orEmpty().size
                 GlassFact(AfIcons.Regular.EyeSlash, My.breakSyllables(if (boxes > 0) tr(UiText.DUB_EXPORT_BOXES, "n" to boxes) else tr(UiText.DUB_EXPORT_NO_BOXES)),
                     textModifier = Modifier.testTag("dub-export-boxes"))
-                // D-108: the watermark chosen on Style, where and how wide.
+                // The watermark chosen on Style, where and how wide.
                 val mark = tool?.watermark
                 GlassFact(AfIcons.Regular.Image, My.breakSyllables(if (mark != null) tr(UiText.DUB_EXPORT_WATERMARK, "where" to mark.anchor.uiLabel(),
                     "n" to io.github.alalkipgen.autoflow.core.dubbing.DubMarks.width(mark.widthPercent)) else tr(UiText.DUB_EXPORT_NO_WATERMARK)),
                     textModifier = Modifier.testTag("dub-export-watermark"))
-                // D-110: the background music chosen on Style, and how loud.
+                // The background music chosen on Style, and how loud.
                 val music = tool?.music
                 GlassFact(AfIcons.Regular.MusicNote, My.breakSyllables(if (music != null) tr(UiText.DUB_EXPORT_MUSIC,
                     "name" to music.name.ifBlank { music.file.substringAfterLast('/') }, "volume" to bgmVolumeLabel(music.volume))
@@ -101,7 +101,7 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                     Modifier.padding(start = 25.dp).testTag("dub-export-go-style"), icon = DubStep.STYLE.icon,
                     trailingIcon = AfIcons.Regular.ArrowRight, enabled = !s.busy)
                 Divider()
-                // D-111: Original · 1080p · 720p (short side); a size that is not smaller than the video is greyed out.
+                // Original · 1080p · 720p (short side); a size that is not smaller than the video is greyed out.
                 open?.let { o -> o.project.subtitles?.video?.let { v -> DubSizeChoice(model, o, v.width, v.height, !s.busy) } }
                 Divider()
                 GlassSwitchRow(My.breakSyllables(tr(UiText.DUB_SAVE_WAV)), s.wav, { model.setWav(it) }, Modifier.testTag("dub-save-wav"),
@@ -112,14 +112,14 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                     textModifier = Modifier.testTag("dub-export-remove-fallback"))
             }
             if (run != null && !wide) Progress(model, s, run.kind, run.state)
-            // F-7 (D-96): this export's choices and script in a render package, to render it elsewhere (the caption style,
-            // size included, travels in the project itself, D-106).
+            // This export's choices and script in a render package, to render it elsewhere (the caption style,
+            // size included, travels in the project itself).
             RenderPackageCard({
                 val fit = model.fit(open)
                 RenderPlan(mode = Mode.DUBBING, lines = fit.lines, length = fit.length.name, wav = s.wav,
                     docVersion = open?.project?.subtitles?.current?.value, doc = doc)
             }, tile = CardTile(AfIcons.Fill.Box, GlassColors.ExportTeal))
-            // F5 U-4 (D-221): Shorts cut from the finished dub, so they speak Burmese.
+            // Shorts cut from the finished dub, so they speak Burmese.
             io.github.alalkipgen.autoflow.ui.export.ShortsExportCard()
             s.notice?.let {
                 val tone = if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber
@@ -143,7 +143,7 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
 }
 
 /**
- * Video size (D-111, specs/dubbing.md §2 Export): Original · W×H, 1080p, 720p as chips (short side, aspect kept); a
+ * Video size (docs/specs/dubbing.md, Export): Original · W×H, 1080p, 720p as chips (short side, aspect kept); a
  * choice that would not make the video smaller is greyed out. Saved in the project, so a render package keeps it.
  */
 @Composable
@@ -172,7 +172,7 @@ private fun DubSizeChoice(model: DubExportModel, open: OpenProject, width: Int, 
 private fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
 
 /**
- * The checklist card (sample 07 / 08 §1): list-checks tile Green when all three pass (Ready to export) or Amber (Before the
+ * The checklist card: list-checks tile Green when all three pass (Ready to export) or Amber (Before the
  * export:), the k / 3 pill, then one row per check: green check-circle, or amber warning with the reason and Go to.
  */
 @Composable
@@ -221,7 +221,7 @@ private fun lineList(f: List<io.github.alalkipgen.autoflow.core.dubbing.DubCover
 private fun seconds(ms: Long): String = (kotlin.math.round(ms / 100.0) / 10.0).toString()
 
 /**
- * P12-5 coverage card, under the checklist: green when the dub covers the original, amber with what
+ * Dub coverage card, under the checklist: green when the dub covers the original, amber with what
  * was found — the original's spoken lines without a dub line (Go to Script), voices running into the next (Go to Voice),
  * and, while the original is ducked, where it comes back up (Go to Style) — with the line numbers. Warn only: Make the
  * dubbed video stays as the checklist says. The caption says how many voices AudioCheck placed.
@@ -301,7 +301,7 @@ private fun Progress(model: DubExportModel, s: DubExportUi, kind: String, state:
                     icon = AfIcons.Regular.FolderOpen)
             }
         }
-        // §8.3: a cancelled export says Cancelled (the job state), not the Cancel button.
+        // A cancelled export says Cancelled (the job state), not the Cancel button.
         state is RenderState.Failed || state is RenderState.Cancelled -> GlassCallout(AfIcons.Fill.XCircle, My.breakSyllables(tr(UiText.DUB_EXPORT_STOPPED, "k" to k,
             "detail" to ((state as? RenderState.Failed)?.reason?.let { "$it." } ?: tr(UiText.JOB_CANCELLED) + "."))), AutoFlowColors.Failed,
             textModifier = Modifier.testTag("dub-export-stopped"))

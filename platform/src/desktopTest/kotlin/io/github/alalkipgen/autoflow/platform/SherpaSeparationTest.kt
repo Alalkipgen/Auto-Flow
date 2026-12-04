@@ -19,10 +19,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Phase 15 F3d. With Spleeter's two models and UVR-MDX-Net 9482 (F3d-3) in `AUTOFLOW_ON_DEVICE_MODELS` (the `on-device`
+ * With Spleeter's two models and UVR-MDX-Net 9482 (F3d-3) in `AUTOFLOW_ON_DEVICE_MODELS` (the `on-device`
  * job and the Windows job fetch them from the `models-1` mirror): an upstream speech clip over made-up chords is split on sherpa-onnx's own runtime
  * (one ONNX Runtime in the process), window by window with joins inside the clip. Skipped (and said so) without the
- * models; the quality gate is G-SEP on a film (`docs/perf/separation.md`).
+ * models; the quality gate is the voice removal gate on a film (`docs/perf/separation.md`).
  */
 class SherpaSeparationTest {
     private val dir = System.getenv("AUTOFLOW_ON_DEVICE_MODELS")?.let(::File)?.takeIf { File(it, "vocals.int8.onnx").isFile && File(it, "UVR_MDXNET_9482.onnx").isFile }

@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** P12-4 (next-level §6.8): the pronoun table's words found on syllable boundaries, and the register each pair keeps. */
+/** The pronoun table's words found on syllable boundaries, and the register each pair keeps. */
 class BurmesePronounsTest {
     private val p = BurmesePronouns()
     private fun words(text: String) = p.find(text).map { it.word }

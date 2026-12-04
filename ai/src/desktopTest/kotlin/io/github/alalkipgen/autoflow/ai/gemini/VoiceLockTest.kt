@@ -20,7 +20,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
 /**
- * 5A-1 voice lock (D-35, studio-v2 §3): `speak()` uses exactly one model. A 503 / 429 / 404 on the locked model
+ * Voice lock: `speak` uses exactly one model. A 503 / 429 / 404 on the locked model
  * never falls through to another candidate; 429 / 5xx are "busy" (the job pauses), 404 is not (the job fails).
  */
 class VoiceLockTest {
@@ -54,7 +54,7 @@ class VoiceLockTest {
         val r = provider(HttpStatusCode.ServiceUnavailable, err(503, "overloaded")).speak("က", VoiceRef("Charon"), "my", null, locked)
         assertIs<AiResult.Failed>(r)
         assertTrue(r.isBusy(), "503 after retries → the job pauses")
-        assertEquals(List(3) { locked }, models, "D-15: 3 tries, all on the locked model")
+        assertEquals(List(3) { locked }, models, "3 tries, all on the locked model")
     }
 
     @Test fun locked429_neverFallsThrough_andIsBusy() = runTest {
@@ -68,7 +68,7 @@ class VoiceLockTest {
         val r = provider(HttpStatusCode.NotFound, err(404, "model not found")).speak("က", VoiceRef("Charon"), "en", null, locked)
         val failed = assertIs<AiResult.Failed>(r)
         assertEquals("model_unavailable", failed.code)
-        assertEquals("$locked is no longer available. ${GeminiTtsProvider.PICK_VOICE}", failed.msg, "M-3: the user picks the new voice")
+        assertEquals("$locked is no longer available. ${GeminiTtsProvider.PICK_VOICE}", failed.msg, "the user picks the new voice")
         assertFalse(r.isBusy(), "404 → the job fails: Model unavailable · Change voice…")
         assertEquals(listOf(locked), models)
     }
@@ -97,7 +97,7 @@ class VoiceLockTest {
         assertEquals(setOf(locked), models.toSet())
     }
 
-    /** No lock yet: the default lock = the first model that speaks the language, and only that one (spec §3). */
+    /** No lock yet: the default lock = the first model that speaks the language, and only that one. */
     @Test fun noLock_usesOnlyTheFirstModelForTheLanguage() = runTest {
         val all = listOf(
             TtsCandidate("a-tts", langs = listOf("en", "my")),

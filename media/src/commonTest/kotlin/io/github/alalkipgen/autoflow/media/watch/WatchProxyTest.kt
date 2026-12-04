@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** P13-1 (next-level §9, D-171): the proxy graph, its size estimate, the cache name and the make / cached / failed paths. */
+/** The proxy graph, its size estimate, the cache name and the make / cached / failed paths. */
 class WatchProxyTest {
     @Test
     fun theGraphIsLowResolutionOneFrameASecondAndMonoSixteenKilohertz() {

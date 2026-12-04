@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import kotlin.math.abs
 
 /**
- * N-9a bench (D-189, `docs/perf/ocr-subtitles.md`): cues read from burned-in subtitles against the `.srt` that was
+ * Burned-in subtitles bench (`docs/perf/ocr-subtitles.md`): cues read from burned-in subtitles against the `.srt` that was
  * burned in. A subtitle is **found** when an OCR cue overlapping it in time reads it with CER ≤ [MATCH_CER] (each OCR
  * cue used once, best CER first); [Score.recall] = found ÷ subtitles, [Score.precision] = OCR cues used ÷ OCR cues;
  * text CER and the start / end errors over the found ones.
@@ -61,7 +61,7 @@ object OcrBench {
         return Score(truth.size, ocr.size, pairs.sortedBy { it.truth.startMs }, truth.filter { it !in usedT }, ocr.filter { it !in usedO })
     }
 
-    /** The decision rule: the lowest rate that passes every criterion; null = none, so no N-9b. */
+    /** The decision rule: the lowest rate that passes every criterion; null = none, so no Read burned-in subtitles. */
     fun decide(byFps: Map<Double, Score>): Double? = byFps.entries.filter { it.value.failures.isEmpty() }.minOfOrNull { it.key }
 
     private fun percentile(values: List<Long>, q: Double): Long {

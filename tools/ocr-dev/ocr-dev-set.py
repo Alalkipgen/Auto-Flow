@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""F4d's tuning set (never Tears of Steel): Sintel (Blender Foundation, CC BY 3.0) with its own subtitle lines, and
+"""The on-device OCR fix round's tuning set (never Tears of Steel): Sintel (Blender Foundation, CC BY 3.0) with its own subtitle lines, and
 made-up film text in the subtitle band. Writes, for a 1280 x 544 picture and the burn's Medium text (30 px):
   sintel-en-dense.srt / sintel-zh-dense.srt  Sintel's 26 lines (zh folded to Simplified) shown one after another over
                                               the first 750 s, so every scene carries a subtitle;

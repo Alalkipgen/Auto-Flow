@@ -23,7 +23,7 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.*
 
-/** Extended S10: captures the PRODUCTION native output surface, not shared geometry or a test-side renderer.
+/** Extended preview parity test: captures the PRODUCTION native output surface, not shared geometry or a test-side renderer.
  * Real ffmpeg/libass native-v2 exports; 3 clips / 2 stable blocks with non-identity source timestamps.
  * Pixel geometry tolerance ±2% of output edge; RGB MAE <= 0.08 (not bit-identical text/blur/YUV).
  * Static parity is NOT live synchronization evidence: TimelinePlaybackRuntimeTest owns that gate. */
@@ -64,7 +64,7 @@ class NativeOutputParityTest {
     }
     private fun compare(name: String, ratio: Ratio, looks: List<Look>, mode: BackgroundMode?, overlap: Boolean = false) {
         if (runCatching { ProcessBuilder(bin, "-version").start().waitFor() == 0 }.getOrDefault(false).not()) {
-            if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("ffmpeg required by S10")
+            if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("ffmpeg required by the preview–export parity test")
             throw AssumptionViolatedException("NativeOutputParityTest not executed: ffmpeg unavailable")
         }
         val root = Files.createTempDirectory("s10-native").toFile()

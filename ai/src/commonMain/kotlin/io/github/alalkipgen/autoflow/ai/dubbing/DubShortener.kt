@@ -22,7 +22,7 @@ import kotlinx.serialization.json.putJsonObject
 data class ShortenLine(val id: String, val spokenMy: String, val maxChars: Int)
 
 /**
- * Shorten (specs/dubbing.md §5, D-2c) on any [TextProvider]: `{lines:[{id, spokenMy, maxChars}]}` →
+ * Shorten (docs/specs/dubbing.md) on any [TextProvider]: `{lines:[{id, spokenMy, maxChars}]}` →
  * `{lines:[{id, spokenMy}]}`. Valid = the same ids, each once, in order, non-empty text. An answer that is invalid,
  * or has a line over its `maxChars`, is asked again once with the reason; then invalid → `Failed("invalid_output")`,
  * while a line still over its limit is returned as it is (the owner sees it and decides per line).

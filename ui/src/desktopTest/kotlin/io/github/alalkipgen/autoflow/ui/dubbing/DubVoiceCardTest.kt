@@ -37,7 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Group 4 F 1–5 (🆕-3, 🆕-4, §8.4): the Voice step's voice card — a summary row ("Nilar · Edge", Locked, "Calm · Original
+ * The Voice step's voice card — a summary row ("Nilar · Edge", Locked, "Calm · Original
  * sound: Lower · 15%"), closed when a voice is chosen and models exist, open with no voice or no models, closed with the
  * caret off while Speak runs; the original sound as two segments with their hint; the Speak confirm as a glass dialog that
  * names the voice as people say it (Edge: its own facts line); the Speak job card with progress, Resume and Cancel.
@@ -107,7 +107,7 @@ class DubVoiceCardTest {
                 val lower = UiText.V3_DUB_LOWER.text(language, "percent" to 15)
                 assertEquals(My.breakSyllables(UiText.V3_DUB_VOICE_SUMMARY.text(language, "tone" to UiText.VA_TONE_CALM.text(language), "original" to lower)),
                     text("dub-voice-summary-text"))
-                // 🆕-4: closed — no chips until the caret opens the card.
+                // Closed — no chips until the caret opens the card.
                 onNodeWithTag("dub-model-tts-a").assertDoesNotExist()
                 assertEquals(UiText.V3_COLLAPSED.text(language), expandState())
                 assertEquals(emptyList(), textFitProblems(360, font))
@@ -158,7 +158,7 @@ class DubVoiceCardTest {
                 onNodeWithTag("dub-speak").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                 onNodeWithTag("dub-speak-confirm").assertExists()
                 onNode(hasText(My.breakSyllables(UiText.V3_DUB_SPEAK_TITLE.text(language, "n" to 3)))).assertExists()
-                // §8.4: Edge says Edge and names "Nilar · Edge", not the raw id and model.
+                // Edge says Edge and names "Nilar · Edge", not the raw id and model.
                 assertEquals(My.breakSyllables(UiText.V3_DUB_EDGE_CONFIRM.text(language, "n" to 3, "voice" to "Nilar · Edge", "minutes" to h.voice.minutes(3, nilar))),
                     text("dub-speak-facts"))
                 assertEquals(emptyList(), textFitProblems(360, font))
@@ -203,7 +203,7 @@ class DubVoiceCardTest {
         }
     }
 
-    /** F5 U-6c (D-217): with on-device voice removal, Remove voices comes first; chosen, its models card is under the hint. */
+    /** With on-device voice removal, Remove voices comes first; chosen, its models card is under the hint. */
     @Test fun removeVoicesIsOfferedWithOnDeviceVoiceRemovalAndShowsItsModels() {
         val sha = "b".repeat(64)
         val catalog = io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog(models = listOf(

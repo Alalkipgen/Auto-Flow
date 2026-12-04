@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.ai.bench
 import io.github.alalkipgen.autoflow.media.audio.VoiceStyle
 import kotlin.test.*
 
-/** N-18a (D-188): the elder-voice decision rule on made-up takes — pass, each way to fail, the strongest preset, the report. */
+/** The elder-voice decision rule on made-up takes — pass, each way to fail, the strongest preset, the report. */
 class ElderVoiceTest {
     private val light = ElderVoice.LIGHT
     private val strong = VoiceStyle.STRONG
@@ -53,7 +53,7 @@ class ElderVoiceTest {
         val r = ElderVoice.results(takes)
         val md = ElderVoice.markdown(takes, r, ElderVoice.decide(r), "2026-12-01", listOf("Gemini tokens: 12 000 of the 250 000 cap."))
         assertTrue("| Kore | elder-strong | 0.015 | 0.010 | ×0.890 | ×1.176 | 0 | pass |" in md, md)
-        assertTrue("N-18b offers **elder-strong**" in md && "- Gemini tokens: 12 000" in md)
+        assertTrue("the app offers **elder-strong**" in md && "- Gemini tokens: 12 000" in md)
         assertEquals("voice,sentence,style,seconds,cer,f0,findings", ElderVoice.csv(takes).lines().first())
         assertEquals("Kore,1,elder-light,4.35,0.015,169.2,", ElderVoice.csv(takes).lines()[2])
     }

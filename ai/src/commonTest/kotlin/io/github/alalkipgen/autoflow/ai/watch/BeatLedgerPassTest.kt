@@ -48,7 +48,7 @@ class BeatLedgerPassTest {
 
     @Test
     fun onlyWhatNeedsThePictureOrSoundIsAskedAgainOnceAndWhatStaysInvalidIsLeftOut() = runTest {
-        // C-7: an empty visual and a DIALOGUE beat without words need the window again; one round at most (ROUNDS).
+        // An empty visual and a DIALOGUE beat without words need the window again; one round at most (ROUNDS).
         val fake = FakeWatchProvider(listOf(
             answer(beat(1, 101.0, 108.0), beat(2, 120.0, 126.0, "DIALOGUE"), beat(3, 130.0, 136.0, visual = "")),
             answer(beat(2, 120.0, 126.0, "DIALOGUE", dialogue = "Run!"), beat(3, 130.0, 136.0, visual = ""), beat(1, 0.0, 0.5)),
@@ -69,7 +69,7 @@ class BeatLedgerPassTest {
 
     @Test
     fun aRepairThatWouldPassTheBudgetIsNotSent() = runTest {
-        // P13-6 (§6.10): before each repair the run is asked with what this window sent so far; false = no more requests.
+        // Before each repair the run is asked with what this window sent so far; false = no more requests.
         val fake = FakeWatchProvider(listOf(
             answer(beat(1, 101.0, 108.0), beat(2, 120.0, 126.0, "DIALOGUE")),
             answer(beat(2, 120.0, 126.0, "DIALOGUE", dialogue = "Run!")),
@@ -132,7 +132,7 @@ class BeatLedgerPassTest {
 
     @Test
     fun codeFixesWhatItCanWithNoRequest() = runTest {
-        // C-7: swapped times, a beat past the part's end, an importance outside 1–5, times as text, a too short beat.
+        // Swapped times, a beat past the part's end, an importance outside 1–5, times as text, a too short beat.
         val clockTimes = """{"n":4,"start":"2:10","end":"138 s","type":"VISUAL","visualMy":"ကား ထွက်သွားသည်","dialogue":"","castIds":[],"importance":2}"""
         val fake = FakeWatchProvider(listOf(answer(
             beat(1, 101.0, 108.0, importance = 0), beat(2, 150.0, 160.0, importance = 9), beat(3, 120.0, 112.0), clockTimes, beat(5, 125.0, 125.4),

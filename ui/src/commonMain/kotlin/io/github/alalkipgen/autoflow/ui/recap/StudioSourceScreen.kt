@@ -55,7 +55,7 @@ internal fun StudioSourceScreen(model: RecapModel, windowWidthDp: Float, navigat
                 key(state.projectDir) {
                     Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()).padding(14.dp).testTag("source-content"),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Phone / narrow window: the top preview (A §1) instead of a ▶ preview page — the picked scenes
+                        // Phone / narrow window: the top preview instead of a ▶ preview page — the picked scenes
                         // with the movie's own sound (PR 3; there is no output timeline before a story).
                         if (!wide) SourceTopPreview(model)
                         SourceBusy(state)
@@ -82,7 +82,7 @@ internal fun StudioSourceScreen(model: RecapModel, windowWidthDp: Float, navigat
         else navigation?.let { StickyActionBar(StudioAction(tr(UiText.NEXT_STEP, "step" to tr(UiText.STORY)),
             it.next, idle, "recap-next", trailingIcon = AfIcons.Regular.ArrowRight), glass = true) }
     }
-    // Replace movie (Group 2 D 20): the glass dialog — arrows-clockwise tile (amber), the warning as an amber callout, then
+    // Replace movie: the glass dialog — arrows-clockwise tile (amber), the warning as an amber callout, then
     // Replace movie (primary) and Cancel (stacked when the row does not fit).
     if (replacing) GlassDialog({ replacing = false }, AfIcons.Fill.ArrowsClockwise, AutoFlowColors.Amber, tr(UiText.REPLACE_MOVIE)) {
         GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.V3_REPLACE_MOVIE_CONFIRM)), AutoFlowColors.Amber,
@@ -94,7 +94,7 @@ internal fun StudioSourceScreen(model: RecapModel, windowWidthDp: Float, navigat
 }
 
 /**
- * The busy line and the last message (Group 2 D 19 · 1–3): the glass busy strip (Running chip · the job's text and "n %" ·
+ * The busy line and the last message: the glass busy strip (Running chip · the job's text and "n %" ·
  * its bar) while a job that is not a runner job works; the message as the green done / amber warning callout.
  */
 @Composable
@@ -106,7 +106,7 @@ internal fun SourceBusy(state: RecapUiState) {
     state.message?.let { RecapMessage(state.notice?.text(language) ?: it, state.messageOk) }
 }
 
-/** The Movie card (Group 2 A §2 / D 18, 19 · 2, 12): the empty box, else file · facts · sound · Replace movie ([onReplace]). */
+/** The Movie card: the empty box, else file · facts · sound · Replace movie ([onReplace]). */
 @Composable
 internal fun SourceMovieCard(state: RecapUiState, recap: RecapV2, idle: Boolean, onReplace: () -> Unit) {
     SectionCard(tr(UiText.V3_MOVIE), tile = RecapTiles.Movie) {
@@ -115,9 +115,9 @@ internal fun SourceMovieCard(state: RecapUiState, recap: RecapV2, idle: Boolean,
                 iconColour = AutoFlowColors.Amber)
         }
         val movie = recap.movie
-        // No movie yet: the empty box (32 dp Duotone file-video and the centred hint, Group 2 D 18).
+        // No movie yet: the empty box (32 dp Duotone file-video and the centred hint).
         if (movie == null) RecapEmptyBox(AfIcons.Duotone.FileVideo, GlassColors.RecapLavender, tr(UiText.RECAP_MOVIE_IMPORT_HINT)) else {
-            // File icon · name; the facts (length · size, sound) as icon lines (Group 2 A §2).
+            // File icon · name; the facts (length · size, sound) as icon lines.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AfIcon(AfIcons.Regular.FileVideo, tint = AutoFlowColors.Muted, size = 18.dp)
                 AfText(state.movieName ?: movie.file.substringAfterLast('/'), Modifier.weight(1f).testTag("source-movie-name"), size = 14.sp, bold = true)
@@ -127,7 +127,7 @@ internal fun SourceMovieCard(state: RecapUiState, recap: RecapV2, idle: Boolean,
                 .joinToString(" · "), textModifier = Modifier.testTag("source-movie-metadata"))
             if (movie.hasAudio) GlassFact(AfIcons.Regular.Volume, tr(UiText.V3_AUDIO_FOUND), colour = AutoFlowColors.SuccessText,
                 iconColour = AutoFlowColors.Green)
-            // No sound: the amber speaker-slash row (Group 2 D 19 · 12).
+            // No sound: the amber speaker-slash row.
             else GlassFact(AfIcons.Regular.SpeakerMuted, tr(UiText.NO_SOUND_SUFFIX).trim(' ', '·'), colour = AutoFlowColors.WarningText,
                 iconColour = AutoFlowColors.Amber)
             GlassButton(tr(UiText.REPLACE_MOVIE), onReplace, Modifier.testTag("source-replace"),
@@ -136,10 +136,10 @@ internal fun SourceMovieCard(state: RecapUiState, recap: RecapV2, idle: Boolean,
     }
 }
 
-/** Split (density options, scan hint, Find scenes) and Scan result (Group 2 A §2 / D 19 · 3–4); [threshold] is the picked density. */
+/** Split (density options, scan hint, Find scenes) and Scan result; [threshold] is the picked density. */
 @Composable
 internal fun SourceSplitCards(model: RecapModel, recap: RecapV2, idle: Boolean, threshold: Int, onThreshold: (Int) -> Unit) {
-    // UI clean-up 3 (D-130): the scan rule behind the card's ⓘ instead of a caption above Find scenes.
+    // UI clean-up 3: the scan rule behind the card's ⓘ instead of a caption above Find scenes.
     SectionCard(My.breakSyllables(tr(UiText.V3_SPLIT_MOVIE)), tile = RecapTiles.Split, info = { InfoParagraph(tr(UiText.V3_SCAN_HINT)) },
         infoTag = "source-split-info") {
         listOf(Triple(Scenes.THRESHOLD_FEWER, UiText.FEWER_SCENES, UiText.V3_DENSITY_FEWER),
@@ -161,11 +161,11 @@ internal fun SourceSplitCards(model: RecapModel, recap: RecapV2, idle: Boolean, 
     }
 }
 
-/** Transcribe picked scenes (Group 2 D 19 · 8–12): the glass Transcribe section, or the no-sound row for a movie without sound. */
+/** Transcribe picked scenes: the glass Transcribe section, or the no-sound row for a movie without sound. */
 @Composable
 internal fun SourceTranscribeCard(model: RecapModel, state: RecapUiState, recap: RecapV2) {
     if (state.transcribe.available) SectionCard(tr(UiText.TRANSCRIBE_SCENES), tile = RecapTiles.Transcribe) {
-        // A movie without sound: the Muted speaker-slash row (Group 2 D 19 · 12).
+        // A movie without sound: the Muted speaker-slash row.
         if (recap.movie?.hasAudio != true) GlassFact(AfIcons.Regular.SpeakerMuted, tr(UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE), colour = AutoFlowColors.Muted)
         else TranscribeSection(model, state, recap, pinnedRun = true, glass = true)
     }
@@ -189,7 +189,7 @@ internal fun SourcePicks(model: RecapModel, state: RecapUiState, recap: RecapV2)
         var pickedOnly by remember(state.projectDir) { mutableStateOf(false) }
         var page by remember(state.projectDir, recap.scenes.size, pickedOnly) { mutableIntStateOf(0) }
         AfSwitch(tr(UiText.SHOW_PICKED), pickedOnly, { pickedOnly = it }, Modifier.testTag("source-picked-only"))
-        // Select all (Group 2 A §2) while a scene is not picked; Clear picks while one is.
+        // Select all while a scene is not picked; Clear picks while one is.
         if (recap.picked.size < recap.scenes.size || recap.picked.isNotEmpty()) WrapRow(spacing = 8.dp) {
             if (recap.picked.size < recap.scenes.size) GlassButton(tr(UiText.SELECT_ALL_SCENES), model::pickAll,
                 Modifier.testTag("source-select-all"), enabled = idle, icon = AfIcons.Regular.Checks, small = true)
@@ -200,7 +200,7 @@ internal fun SourcePicks(model: RecapModel, state: RecapUiState, recap: RecapV2)
         val pages = maxOf(1, (rows.size + SCENES_PER_PAGE - 1) / SCENES_PER_PAGE)
         LaunchedEffect(pages) { page = page.coerceAtMost(pages - 1) }
         rows.drop(page * SCENES_PER_PAGE).take(SCENES_PER_PAGE).forEach { (index, scene) ->
-            // A check-box row (Group 2 A §2): check-square · scene frame · "#n" and its real time in mono (the row is the
+            // A check-box row: check-square · scene frame · "#n" and its real time in mono (the row is the
             // checkbox); picked = primary .10 fill + purple ring.
             val shape = GlassShapes.MenuRow
             Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)

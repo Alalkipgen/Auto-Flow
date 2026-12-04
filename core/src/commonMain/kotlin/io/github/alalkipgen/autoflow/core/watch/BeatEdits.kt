@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.watch
 
 /**
- * The user's edits of a beat ledger on the Story step's Beats card (P13-3b, next-level §9, D-175). Each returns the new
+ * The user's edits of a beat ledger on the Story step's Beats card. Each returns the new
  * ledger — its beats numbered B001… in time order again, so a beat moved in time may get another id — or null when the
  * edit cannot be made (no such beat, an end before its start, a merge longer than 20 s). The caller saves it as a new
  * `bl` artifact and the ledger is no longer approved; [BeatLedgers.issue] still marks what blocks the approval.

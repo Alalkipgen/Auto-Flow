@@ -9,17 +9,17 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 
-/** An AI service that can look at a part of an uploaded video (P13-0, D-173): Gemini; a Fake offline. */
+/** An AI service that can look at a part of an uploaded video: Gemini; a Fake offline. */
 interface WatchProvider {
     /** Asks [prompt] about [video] (one window of an uploaded file); Ok = the raw JSON answer, checked by the caller. */
     suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String? = null): AiResult<JsonElement>
 }
 
-/** A person the ledger may name by id: [description] is how to recognise them (a name only when the user confirmed it, R7). */
+/** A person the ledger may name by id: [description] is how to recognise them (a name only when the user confirmed it). */
 data class CastHint(val id: String, val description: String)
 
 /**
- * Beat ledger prompt v1 (next-level §6.9, D-173). The request is the window of the uploaded proxy (`fileData` +
+ * Beat ledger prompt v1. The request is the window of the uploaded proxy (`fileData` +
  * `videoMetadata`), then [text] = [INSTRUCTIONS] (word for word in `docs/prompts/watch-ledger.md`) + the window's times +
  * the cast + the last beats already listed + a repair note. The answer `{"beats":[{n, start, end, type, visualMy,
  * dialogue, castIds, importance}]}` (times in seconds of the whole film) is checked by [BeatLedgerPass].
@@ -59,7 +59,7 @@ object WatchLedgerPrompt {
         if (!note.isNullOrBlank()) append('\n').append(note)
     }
 
-    /** The repair note (§6.7): which beats to answer again, and why. */
+    /** The repair note: which beats to answer again, and why. */
     fun repairNote(problems: Map<Int, String>): String =
         "Your previous answer had problems: " + problems.entries.sortedBy { it.key }.joinToString("; ") { (n, p) -> "beat $n: $p" } +
             ". Answer again only beats " + problems.keys.sorted().joinToString(", ") + " (keep their n), with the problems fixed, in the same JSON shape."

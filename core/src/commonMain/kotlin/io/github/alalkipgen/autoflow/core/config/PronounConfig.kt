@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * One speaker gender's words for "I" and "you" (next-level §6.8 table), polite and close. The first word of each list
+ * One speaker gender's words for "I" and "you" (the pronoun rules table), polite and close. The first word of each list
  * is the table's word (what prompts and suggestions give); the others are spellings and forms lint also counts
  * (ကျနော်, the possessive ငါ့ …).
  */
@@ -17,7 +17,7 @@ data class PronounWords(
 )
 
 /**
- * `config/pronouns.json` (P12-4, next-level §6.8): the Burmese pronoun table by the speaker's gender, the words that
+ * `config/pronouns.json`: the Burmese pronoun table by the speaker's gender, the words that
  * only look like a pronoun, and how near another speaker's line must be to be the listener. Data, not code; the app
  * falls back to these defaults when the file is missing or cannot be read. Our own starting lists — the owner may
  * add or remove words. A speaker of unknown gender has no row: no "I" / "you" word, the name or the role instead.

@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.ui.theme.AfDesktop
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
-/** DESIGN.md §9.8 width classes: compact < 600 dp (phone layouts), medium 600–839 (phone layouts, rail), expanded ≥ 840. */
+/** DESIGN.md width classes: compact < 600 dp (phone layouts), medium 600–839 (phone layouts, rail), expanded ≥ 840. */
 enum class WidthClass { COMPACT, MEDIUM, EXPANDED }
 
 fun widthClass(windowWidthDp: Float): WidthClass = when {
@@ -34,7 +34,7 @@ fun widthClass(windowWidthDp: Float): WidthClass = when {
 internal expect val PointerFirst: Boolean
 
 /**
- * [verticalScroll] plus, on the desktop, a visible scrollbar (DESIGN.md §9.8): a 6 dp `LineStrong` thumb at the right
+ * [verticalScroll] plus, on the desktop, a visible scrollbar (DESIGN.md): a 6 dp `LineStrong` thumb at the right
  * edge whose length is the visible share; dragging the thumb scrolls. Touch platforms only scroll.
  */
 fun Modifier.paneScroll(state: ScrollState): Modifier = if (!PointerFirst) verticalScroll(state) else composed {
@@ -74,7 +74,7 @@ private val ThumbWidth = 6.dp
 private val ThumbInset = 2.dp
 private val ThumbMin = 32.dp
 
-/** Right-click (desktop) runs [onMenu] — the same items as the ⋮ button (DESIGN.md §9.8); touch keeps long-press menus. */
+/** Right-click (desktop) runs [onMenu] — the same items as the ⋮ button (DESIGN.md); touch keeps long-press menus. */
 fun Modifier.onSecondaryClick(onMenu: () -> Unit): Modifier = pointerInput(onMenu) {
     awaitPointerEventScope {
         while (true) {
@@ -104,7 +104,7 @@ fun ListDetailPane(windowWidthDp: Float, showDetail: Boolean, list: @Composable 
 }
 
 /**
- * Editor layout (Subtitles, Dubbing — mockup D3 / D4): expanded = [main] (video, timeline, table) with a fixed
+ * Editor layout (Subtitles, Dubbing): expanded = [main] (video, timeline, table) with a fixed
  * [sideWidth] column on the right; below 840 dp the side column follows the main one in a single column.
  */
 @Composable
@@ -120,7 +120,7 @@ fun EditorPanes(windowWidthDp: Float, main: @Composable () -> Unit, side: @Compo
     }
 }
 
-/** Medium width (600–839 dp): the phone layout, at most 640 dp wide and centred (DESIGN.md §9.8). */
+/** Medium width (600–839 dp): the phone layout, at most 640 dp wide and centred (DESIGN.md). */
 @Composable
 internal fun MediumContent(windowWidthDp: Float, content: @Composable () -> Unit) =
     if (widthClass(windowWidthDp) != WidthClass.MEDIUM) content()

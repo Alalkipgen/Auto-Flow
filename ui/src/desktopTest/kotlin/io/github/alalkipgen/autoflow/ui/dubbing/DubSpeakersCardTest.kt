@@ -41,7 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P12-2: the Voice step's Speakers card — the summary, ✨ Find speakers asking first in a glass dialog with the cost range
+ * The Voice step's Speakers card — the summary, ✨ Find speakers asking first in a glass dialog with the cost range
  * and what is sent, the job card with progress and Resume; every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 /
  * 2.0 × EN / MY; without the model the Voice step shows no card.
  */
@@ -100,7 +100,7 @@ class DubSpeakersCardTest {
                     assertEquals(My.breakSyllables(UiText.DUB_SPEAKERS_NONE.text(language)), text("dub-speakers-summary"), where)
                     onNodeWithTag("dub-speakers-find").assertIsEnabled()
                     fits()
-                    // C-4 (D-197): a finished run (another project) — the cost card says what it used and what came from the cache.
+                    // A finished run (another project) — the cost card says what it used and what came from the cache.
                     h.runner.jobs.value = listOf(AiJob("ds-0", AiJobKind.DUB_SPEAKERS, "/p/Other.autoflow", state = AiJobState.DONE,
                         tokens = io.github.alalkipgen.autoflow.core.recap.AiTokens(4, 12_000, 4_096, 900, 0)))
                     onNodeWithTag("dub-speakers-find").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()

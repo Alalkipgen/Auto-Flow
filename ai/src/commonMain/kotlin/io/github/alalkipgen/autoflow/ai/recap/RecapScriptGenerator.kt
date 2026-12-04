@@ -27,49 +27,49 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * One picked scene for the script prompt: movie time and the subtitle lines inside it ("" when none). P13-4 (Watch Mode,
- * D-176): [seen] = what the ledger's beats show, [note] = what the story outline says must be told here; both are
+ * One picked scene for the script prompt: movie time and the subtitle lines inside it ("" when none). In Watch Mode
+ * [seen] = what the ledger's beats show, [note] = what the story outline says must be told here; both are
  * printed only when not blank, so every other prompt stays byte-identical.
  */
 data class SceneBrief(val startMs: Long, val endMs: Long, val dialogue: String = "", val seen: String = "", val note: String = "")
 
-/** Everything the recap script prompt needs (docs/specs/recap.md §4). [summary] may be Burmese or English. */
+/** Everything the recap script prompt needs. [summary] may be Burmese or English. */
 data class RecapBrief(
     val title: String,
     val summary: String,
     val style: RecapStyle,
     val scenes: List<SceneBrief>,
-    /** Spoken (casual) vs Written (formal) Burmese; affects the prompt and TTS (5B-7). */
+    /** Spoken (casual) vs Written (formal) Burmese; affects the prompt and TTS. */
     val register: io.github.alalkipgen.autoflow.core.recap.RecapRegister = io.github.alalkipgen.autoflow.core.recap.RecapRegister.SPOKEN,
     /**
-     * Character names (Burmese + English) from the Character Bible (5B-7).
+     * Character names (Burmese + English) from the Character Bible.
      * Each entry: "နာမည် (English Name)" or just the Burmese name. Inserted into the prompt so the AI
      * uses them consistently instead of making up romanisations.
      */
     val names: List<String> = emptyList(),
-    /** Hook style for the first block (5B-7). [io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.DEFAULT] = no instruction. */
+    /** Hook style for the first block. [io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.DEFAULT] = no instruction. */
     val hookStyle: io.github.alalkipgen.autoflow.core.recap.RecapHookStyle = io.github.alalkipgen.autoflow.core.recap.RecapHookStyle.DEFAULT,
     /**
-     * Source / credit line appended to the last block (5B-7).
+     * Source / credit line appended to the last block.
      * Example: "ကား — The Avengers (2012) မှ". Empty = no credit.
      */
     val creditLine: String = "",
-    /** P11-8c: Category × Tone × Telling modules (D-155); empty = no preset lines, the prompt of before. */
-    val preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset = io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),    /** P11-11: the story memory beyond the names (D-157); empty = no memory lines, the prompt of before. */
+    /** Category × Tone × Telling modules; empty = no preset lines, the prompt of before. */
+    val preset: io.github.alalkipgen.autoflow.core.recap.ScriptPreset = io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),    /** The story memory beyond the names; empty = no memory lines, the prompt of before. */
     val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
 )
 
 /**
- * Burmese recap narration, one text per picked scene (spec §4), on any [TextProvider].
+ * Burmese recap narration, one text per picked scene, on any [TextProvider].
  *
- * D-133: a recap of at most [RecapScriptChunking.singleMaxSeconds] of scenes is one request (as before); a longer one,
+ * A recap of at most [RecapScriptChunking.singleMaxSeconds] of scenes is one request (as before); a longer one,
  * or one whose single answer was cut off / timed out, is written in consecutive parts that each carry the summary,
  * names and the last finished texts. Every answer is matched by scene number, never by position. A wrong count,
  * order or shape is retried once with the error appended, then `Failed("invalid_output")`. A part cut off at the
  * output limit or timed out is halved and asked again; a 429 stops at once. Finished parts are reported through
  * `progress` so the caller can keep them and resume ([write] `resume`).
  *
- * D-135: every timed answer teaches [pace]; parts are then sized to the measured speed (the first part of a run that
+ * Every timed answer teaches [pace]; parts are then sized to the measured speed (the first part of a run that
  * has no measurement yet uses `chunkSeconds`), the parts still to ask are cut again after each answer, and a recap
  * within the single limit that is predicted to be too slow goes in parts. Once a part had to be halved in a run, the
  * remaining parts are left as they are.
@@ -84,7 +84,7 @@ class RecapScriptGenerator(
     /**
      * [resume]: texts by 0-based scene index kept from an earlier run of the same brief (only the rest is asked for).
      * [progress]: after each finished part, every text so far, the finished part count and the current part total.
-     * [v2]: the prompt set (P11-8a's rule pack, the only one since C-6, D-201) with lint's syllable rate.
+     * [v2]: the prompt set (the v2 rule pack, the only one) with lint's syllable rate.
      */
     suspend fun write(
         brief: RecapBrief,
@@ -175,7 +175,7 @@ class RecapScriptGenerator(
         val items = (json as JsonObject)["segments"]?.jsonArray ?: error("missing \"segments\"")
         val count = scenes.count()
         require(items.size == count) { "expected $count segments, got ${items.size}" }
-        // P11-10: the shared ID rules (§6.7), stopping at the first problem with the same words as before (D-133).
+        // The shared ID rules, stopping at the first problem with the same words as before.
         val checker = IdChecker(scenes.map { (it + 1).toString() })
         items.forEach { item ->
             val o = item.jsonObject
@@ -191,7 +191,7 @@ class RecapScriptGenerator(
         return checker.result().valid.mapKeys { (id, _) -> id.toInt() - 1 }
     }
 
-    /** D-135: time per second of scenes, from the attempt that answered. */
+    /** Time per second of scenes, from the attempt that answered. */
     private suspend fun learn(u: Usage?, brief: RecapBrief, part: IntRange) {
         if (u != null) pace.record(u.model, RecapPrompts.seconds(brief.scenes.slice(part)), u.latencyMs)
     }
@@ -226,11 +226,11 @@ class RecapScriptGenerator(
 
 /** Prompt and schema for [RecapScriptGenerator]. */
 object RecapPrompts {
-    /** Subtitle text sent per scene (spec §4). */
+    /** Subtitle text sent per scene. */
     const val DIALOGUE_CHARS = 600
 
     /**
-     * D-133: no `minItems` / `maxItems`. Array bounds multiply the constrained-decoding state per position (Gemini
+     * No `minItems` / `maxItems`. Array bounds multiply the constrained-decoding state per position (Gemini
      * structured-output guide); the count and scene numbers are checked in code instead.
      */
     fun schema(): JsonSchema = JsonSchema(
@@ -259,8 +259,8 @@ object RecapPrompts {
     fun seconds(scenes: List<SceneBrief>): Long = scenes.sumOf { seconds(it) }
 
     /**
-     * D-133: consecutive scene runs (0-based) of at most [chunkSeconds] each; a longer scene is a part on its own.
-     * [within] limits the cut to those scenes (D-135 re-planning).
+     * Consecutive scene runs (0-based) of at most [chunkSeconds] each; a longer scene is a part on its own.
+     * [within] limits the cut to those scenes (Write script re-planning).
      */
     fun parts(scenes: List<SceneBrief>, chunkSeconds: Int, within: IntRange = scenes.indices): List<IntRange> {
         val parts = mutableListOf<IntRange>()
@@ -276,7 +276,7 @@ object RecapPrompts {
         return parts
     }
 
-    /** D-135: the parts still to ask ([rest], in order) cut again at [chunkSeconds]; scenes already written stay gaps. */
+    /** The parts still to ask ([rest], in order) cut again at [chunkSeconds]; scenes already written stay gaps. */
     fun replan(scenes: List<SceneBrief>, rest: List<IntRange>, chunkSeconds: Int): List<IntRange> {
         val runs = mutableListOf<IntRange>()
         rest.forEach { r ->
@@ -287,12 +287,12 @@ object RecapPrompts {
     }
 
     /**
-     * D-133: the prompt for one part ([part] = 0-based scene indexes). Scene numbers stay those of the whole recap;
+     * The prompt for one part ([part] = 0-based scene indexes). Scene numbers stay those of the whole recap;
      * [previous] = the last finished texts before it. The hook only reaches the part with scene 1; no credit here.
      */
     fun partPrompt(brief: RecapBrief, part: IntRange, previous: List<String>, contextBlocks: Int = previous.size, v2: PromptsV2 = PromptsV2()): String = buildString {
         val last = part.last == brief.scenes.size - 1
-        // C-4 (D-197): what every part shares comes first, the same text each time (Gemini's implicit cache reads that
+        // What every part shares comes first, the same text each time (Gemini's implicit cache reads that
         // prefix at a lower rate); this part's scenes, place, hook and context follow.
         appendLine("Write part of the narration of a recap of the movie \"${brief.title}\" (${brief.scenes.size} scenes in all).")
         styleLines(brief, v2)
@@ -322,7 +322,7 @@ object RecapPrompts {
         appendLine(
             when (brief.style) {
                 RecapStyle.PLAIN -> "Style: neutral storytelling — tell what happens and why it matters, like a calm narrator."
-                // P11-8a: never talks to the viewer (rule 3).
+                // Never talks to the viewer (rule 3).
                 RecapStyle.COMMENTARY -> "Style: commentary — tell what happens and add short reactions (surprise, humour) " +
                     "about the story, never about the video, like a popular recap channel. Keep it respectful."
             },
@@ -335,7 +335,7 @@ object RecapPrompts {
                     "Register: formal written Burmese — grammatically complete sentences, as used in books or news."
             },
         )
-        // P11-8c: the chosen preset modules, after Style and Register, in every prompt (one request or each part).
+        // The chosen preset modules, after Style and Register, in every prompt (one request or each part).
         io.github.alalkipgen.autoflow.ai.prompts.ScriptPresetPrompts.lines(brief.preset).forEach { appendLine(it) }
         appendLine("Each textMy must fit its scene read aloud: at most ${v2.rate} Burmese syllables per second, so at most the syllables given for its scene.")
     }
@@ -345,7 +345,7 @@ object RecapPrompts {
             appendLine("Character names (use exactly these spellings in textMy, never invent alternatives):")
             appendLine(brief.names.joinToString(", "))
         }
-        // P11-11: read-only story memory in the one request and every part — confirmed facts locked, suggested ones hints.
+        // Read-only story memory in the one request and every part — confirmed facts locked, suggested ones hints.
         io.github.alalkipgen.autoflow.core.prompt.StoryMemory.promptLines(brief.memory).forEach { appendLine(it) }
     }
 
@@ -376,7 +376,7 @@ object RecapPrompts {
         appendLine(if (s.dialogue.isBlank()) "" else " — dialogue: ${s.dialogue}")
     }
 
-    /** The one-request prompt (unchanged by D-133 for recaps of at most `singleMaxSeconds`). */
+    /** The one-request prompt (unchanged by Write script in parts for recaps of at most `singleMaxSeconds`). */
     fun prompt(brief: RecapBrief, v2: PromptsV2 = PromptsV2()): String = buildString {
         appendLine("Write the narration of a recap of the movie \"${brief.title}\": ${brief.scenes.size} segment(s), one per scene below, in this order.")
         styleLines(brief, v2)

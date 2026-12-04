@@ -87,7 +87,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Group 2 PR 1 screenshots (plan README-FIRST §3): steps 1–5 with the phone top preview, A `0-preview-states` and
+ * Screenshots: steps 1–5 with the phone top preview, its states and
  * D 25a–d, on a 360 dp phone at density 2, font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu, with the
  * sample's demo project ([InterstellarFixture]). The decoder is a stand-in that shows the sample's demo picture for the
  * requested movie time (the real desktop decoder needs a display); the Exact frame is the real ffmpeg render. Runs only
@@ -324,7 +324,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * D 21–22 (PR 11): the Story step with no story yet (Writing options open first, Blocks' empty box, no gate line §2.1;
+     * The Story step with no story yet (Writing options open first, Blocks' empty box, no gate line;
      * no top preview: no story to play) · the Story states sheet (StoryStatesGlassTest.StoryStates, 8 labelled states).
      */
     @Test fun storyStates() {
@@ -451,7 +451,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * D3 (PR 9): the C 12 shots PR 6 could not take — 12·2 Record tab while recording (a recorder stand-in), 12·6 the caption
+     * The voice shots an earlier PR could not take — the Record tab while recording (a recorder stand-in), the caption
      * window after a custom timing was saved (Automatic resets), 12·7 the Takes card with the selected take's waveform still
      * reading (the audio read waits) and Other takes open — and 13a with the caption field focused (its 1.5 dp cyan ring).
      */
@@ -753,7 +753,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 2 (A §1 "Mini bar", "Sync with the lists"): 0-preview-states 4 = playing, scrolled down → the mini bar under the top
+     * Mini bar and "Sync with the lists": playing, scrolled down → the mini bar under the top
      * bar; Story with block 3 playing from its thumbnail (Cyan outline + Pause badge); Source with the scene badges.
      */
     @Test fun miniBarAndThumbnails() {

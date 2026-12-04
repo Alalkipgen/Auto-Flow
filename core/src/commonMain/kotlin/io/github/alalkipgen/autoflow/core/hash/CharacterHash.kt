@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.model.Character
 import kotlinx.serialization.json.Json
 
 /**
- * The `characters` input of a prompt (Q-10): `"CHAR1,CHAR2|ch_<12 hex>"` — the tokens the shot uses, sorted, and a
+ * The `characters` input of a prompt: `"CHAR1,CHAR2|ch_<12 hex>"` — the tokens the shot uses, sorted, and a
  * hash of their current English descriptions (a missing character hashes as ""). The tokens travel with the value so
  * `Stale.prompt` can recompute it from `project.characters` alone. Null when the shot uses no character.
  */

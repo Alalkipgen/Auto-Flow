@@ -42,17 +42,17 @@ import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
 
-/** Rights notice of New Movie Recap (docs/specs/recap.md §1); repeated on Movie Recap and Export. */
+/** Rights notice of New Movie Recap; repeated on Movie Recap and Export. */
 const val RIGHTS_NOTICE = "Use only footage you own or have permission to use. Recaps of other people's movies can be " +
     "blocked, muted or demonetized by YouTube / Facebook / TikTok."
 const val RIGHTS_TICK = "I own this footage or have permission to use it"
 
 /**
- * Projects (DESIGN.md §9.7, panel 2): title with the project count and "+" (opens the create card — open by itself
+ * Projects (DESIGN.md, panel 2): title with the project count and "+" (opens the create card — open by itself
  * while the list is empty), filter chips All + one per mode with projects, thumbnail rows (mode chip, a status chip
  * only for a running / failed job of that project, relative date · ratio · shots, ⋮ = the existing options; long-press
  * and right-click open them too), the removed-projects row and Open package at the bottom. One column ≤ 720 dp.
- * From [AfDesktop.GridWide] (D2, §9.8) the projects are a card grid: a click selects (the detail pane on the right),
+ * From [AfDesktop.GridWide] the projects are a card grid: a click selects (the detail pane on the right),
  * a double-click or Continue editing opens. [createOpen] / [onCreateOpenChange] let the shell open the create card
  * (sidebar "New project"); [jobs] are the Jobs rows; [thumbSource] reads a project's recorded source for its
  * thumbnail (read-only, off the main thread); [onShowFolder] shows a project folder in the file manager (desktop
@@ -94,12 +94,12 @@ fun DashboardScreen(model: DashboardModel, onOpened: () -> Unit, modifier: Modif
     val now = clock.now()
     val openProject: (DashboardRow) -> Unit = { row -> if (model.open(row.entry.path)) onOpened() }
     val scroll = rememberScrollState()
-    // No background of its own: the shell's ambient shows through the glass cards (DESIGN.md §9.10).
+    // No background of its own: the shell's ambient shows through the glass cards (DESIGN.md).
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
       val wide = maxWidth >= AfDesktop.GridWide
       val picked = if (wide) visible.firstOrNull { it.entry.path == selected && !it.missing } else null
       val list: @Composable (Modifier) -> Unit = { listModifier -> Column(listModifier, verticalArrangement = Arrangement.spacedBy(GlassShapes.SectionGap)) {
-        // With a projects home (Android, D-27) every project lives there; there is no folder to open.
+        // With a projects home (Android) every project lives there; there is no folder to open.
         val openFolder: @Composable () -> Unit = {
             if (model.projectsHome == null) GlassButton(tr(UiText.OPEN_FOLDER), { scope.launch { if (model.openFolder()) onOpened() } })
         }
@@ -152,7 +152,7 @@ fun DashboardScreen(model: DashboardModel, onOpened: () -> Unit, modifier: Modif
             }
         }
         if (state.removed.isNotEmpty()) RemovedRow(state.removed.size) { showRemoved = true }
-        // F-7 (D-96): a render package (or backup zip) from another phone or computer.
+        // A render package (or backup zip) from another phone or computer.
         if (model.opensPackages) GlassButton(My.breakSyllables(tr(UiText.PACKAGE_OPEN)), { scope.launch { if (model.openPackage()) onOpened() } },
             Modifier.fillMaxWidth().testTag("projects-open-package"), enabled = creating == null, icon = AfIcons.Regular.Box)
       } }
@@ -253,7 +253,7 @@ private fun dt(key: UiText, vararg args: Pair<String, Any?>): String = My.breakS
 private fun folderName(dir: String): String = dir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
 
 /**
- * Removed projects (DESIGN.md §9.10 dialogs): the list (3) → one removed project (4: Restore / Delete permanently… when
+ * Removed projects (DESIGN.md dialogs): the list (3) → one removed project (4: Restore / Delete permanently… when
  * Ready) → the delete confirm (5). One glass dialog; Cancel, Back and a tap outside step back one level, never while
  * deleting.
  */
@@ -432,7 +432,7 @@ private fun ProjectRow(row: DashboardRow, now: Instant, status: StudioStatus?, t
 }
 
 /**
- * D2 grid: as many equal columns as fit [AfDesktop.ProjectCardMin] × the font scale. Each row measures its cards'
+ * Desktop Projects grid: as many equal columns as fit [AfDesktop.ProjectCardMin] × the font scale. Each row measures its cards'
  * content first and then sizes every card's click layer to the tallest, so a row's cards are equally tall (no
  * intrinsic measuring — a wrapped chip row would be dropped by it).
  */
@@ -461,7 +461,7 @@ private fun ProjectGrid(rows: List<DashboardRow>, back: @Composable (DashboardRo
 }
 
 /**
- * The click layer of a D2 card: selected = primary border. Click selects, double-click or Enter opens; long-press,
+ * The click layer of a desktop Projects card: selected = primary border. Click selects, double-click or Enter opens; long-press,
  * right-click (and ⋮ on the card) open the options. A missing folder cannot be selected or opened.
  */
 @Composable
@@ -478,7 +478,7 @@ private fun ProjectCardLayer(row: DashboardRow, selected: Boolean, onSelect: () 
         onClick = if (row.missing) null else onSelect, onLongClick = onOptions, onDoubleClick = if (row.missing) null else onOpen) {}
 }
 
-/** A D2 card's content (`project-card-<name>`): 16:9 thumbnail (duration badge), the row's facts and ⋮. */
+/** A desktop Projects card's content (`project-card-<name>`): 16:9 thumbnail (duration badge), the row's facts and ⋮. */
 @Composable
 private fun ProjectCardContent(row: DashboardRow, now: Instant, status: StudioStatus?, thumbSource: (suspend (String) -> MediaThumbnails.Source?)?,
     thumb: DpSize, onOptions: () -> Unit, onRemove: () -> Unit) {
@@ -495,7 +495,7 @@ private fun ProjectCardContent(row: DashboardRow, now: Instant, status: StudioSt
 }
 
 /**
- * D2 detail pane of the selected project: big thumbnail, title, chips, the facts the index has (last opened, ratio,
+ * Desktop Projects detail pane of the selected project: big thumbnail, title, chips, the facts the index has (last opened, ratio,
  * shots, folder), Continue editing, Show in folder (desktop) and Remove from list (the confirm dialog). No player,
  * steps list or per-project package (render packages live on Export).
  */

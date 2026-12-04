@@ -16,7 +16,7 @@ import kotlin.test.fail
 import kotlin.time.Instant
 
 /**
- * P10-3 with a real ffmpeg: a Music Video shot whose lyrics have four long lines is rendered as the Export render does
+ * Lyric fit with a real ffmpeg: a Music Video shot whose lyrics have four long lines is rendered as the Export render does
  * ([ProjectRender.job]); the frame shows as many text rows at the bottom as the chosen fit (1 or 2), never four.
  */
 class ProjectLyricFitFfmpegTest {

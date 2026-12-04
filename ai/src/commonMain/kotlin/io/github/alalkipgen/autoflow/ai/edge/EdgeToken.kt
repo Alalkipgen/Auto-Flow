@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.ai.edge
 
 /**
- * The rotating `Sec-MS-GEC` value the Edge "Read aloud" endpoint wants on every connection (Q-45 → (a), D-90): the
+ * The rotating `Sec-MS-GEC` value the Edge "Read aloud" endpoint wants on every connection: the
  * Windows file time of now, rounded down to 5 minutes, plus the trusted client token, hashed into
  * `<16 hex CS64>-<64 hex SHA-256 variant>`. A straight port of edge-tts 7.3 `drm.py` (`generate_sec_ms_gec_v2`); the
  * constants are Microsoft's, not settings. Unofficial: when Microsoft changes it again, calls fail with `http_403`

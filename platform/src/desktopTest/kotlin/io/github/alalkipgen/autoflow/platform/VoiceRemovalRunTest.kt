@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * F5 U-6a (D-217): `VoiceRemovalRun` — the G-SEP pipeline as a queue task. With stand-in engines (music = half the
+ * `VoiceRemovalRun` — the voice removal pipeline as a queue task. With stand-in engines (music = half the
  * input from both, so min-spec keeps it) and the real ffmpeg (skipped without one): both m4a files, the music lowered
  * 3 dB only where the VAD heard speech, the voice the other half, the scratch folder gone; and the refusals before any
  * work. The real engines run in `SherpaSeparationTest` and `VoiceRemovalRealTest`.

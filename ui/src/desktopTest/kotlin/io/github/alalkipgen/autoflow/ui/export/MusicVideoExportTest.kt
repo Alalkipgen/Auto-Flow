@@ -43,7 +43,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Group 3 H (PR 11, 🆕-4): the Music Video Export page of Studio v2 — Preview / Export in the sticky bar, the Render
+ * The Music Video Export page of Studio v2 — Preview / Export in the sticky bar, the Render
  * card only once there is a run, and the Video card's facts as icon rows with amber callouts (no "♪ " / "⚠ " text).
  */
 @OptIn(ExperimentalTestApi::class)

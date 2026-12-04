@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** D-129: the Custom target length — whole minutes, 1 … 999, typed with Latin or Myanmar digits. */
+/** The Custom target length — whole minutes, 1 … 999, typed with Latin or Myanmar digits. */
 class RecapCustomTargetTest {
     @Test fun wholeMinutesBecomeTheTarget() {
         assertEquals(60_000L, Recap.customTargetMs("1"))

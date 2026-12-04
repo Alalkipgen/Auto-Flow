@@ -13,9 +13,9 @@ import kotlinx.serialization.json.JsonElement
 
 /**
  * Gemini structured-output text generation (`responseMimeType: application/json` + `responseJsonSchema`) over the
- * stage's ordered [candidates] (D-15), with retries, fallbacks and usage counting delegated to [chain].
+ * stage's ordered [candidates], with retries, fallbacks and usage counting delegated to [chain].
  * The API key is fetched per call from secure storage and sent only as the `x-goog-api-key` header.
- * C-3: [thinking] = what each model is asked to think (`generationConfig.thinkingConfig`, built into that model's
+ * [thinking] = what each model is asked to think (`generationConfig.thinkingConfig`, built into that model's
  * request and recorded in the answer's usage); null = nothing asked, every request byte for byte as before.
  */
 class GeminiTextProvider(
@@ -25,9 +25,9 @@ class GeminiTextProvider(
     private val chain: ModelChain = ModelChain(),
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val temperature: Double? = 0.7,
-    /** F-4: Chatbox AI sends the same calls as OpenAI-compatible chat completions. */
+    /** Chatbox AI sends the same calls as OpenAI-compatible chat completions. */
     private val wire: JsonWire = GeminiJsonWire(http, baseUrl),
-    /** D-109: the model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
+    /** The model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
     private val picked: () -> String? = { null },
     private val thinking: ((String) -> WatchThinking)? = null,
 ) : TextProvider {

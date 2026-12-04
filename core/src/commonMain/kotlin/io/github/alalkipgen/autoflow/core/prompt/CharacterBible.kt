@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.prompt
 import io.github.alalkipgen.autoflow.core.model.Character
 
 /**
- * Character Bible rules (PLAN Phase 2; specs/prompt-compiler.md): each character is written once — a `{{TOKEN}}`,
+ * Character Bible rules : each character is written once — a `{{TOKEN}}`,
  * a Burmese name for the owner and an English description for the models — and [PromptCompiler] puts the
  * description into every shot that uses the token, so the person looks the same in every shot.
  */

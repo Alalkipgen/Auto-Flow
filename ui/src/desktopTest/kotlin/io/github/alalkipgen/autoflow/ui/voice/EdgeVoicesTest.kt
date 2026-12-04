@@ -31,7 +31,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 
-/** V-1b (D-86): Edge voices sit next to the Gemini ones in the voice lock; Gemini voices never keep the Edge model. */
+/** Edge voices sit next to the Gemini ones in the voice lock; Gemini voices never keep the Edge model. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class EdgeVoicesTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -51,7 +51,7 @@ class EdgeVoicesTest {
         assertEquals("tts-b", EdgeVoices.geminiModel(VoiceLock("gemini", "tts-b", "Kore", "my"), listOf("tts-a", "tts-b")))
     }
 
-    /** F-3: an Edge job keeps Edge's own pace (`tts.edge.rpm`), a Gemini job Gemini's; the wait shown is whole minutes. */
+    /** An Edge job keeps Edge's own pace (`tts.edge.rpm`), a Gemini job Gemini's; the wait shown is whole minutes. */
     @Test fun edgeJobsKeepTheirOwnPace() {
         assertEquals(20, EdgeTtsConfig().rpm)
         assertEquals(20, EdgeVoices.rpm(thiha, 20))
@@ -77,7 +77,7 @@ class EdgeVoicesTest {
         fun saved() = assertNotNull(store.open(dir).getOrNull()?.voice).lock
         fun tap(tag: String) = onNodeWithTag(tag).performScrollTo().performMouseInput { click() }
         setContent { VoiceAudioScreen(model, session, onBack = {}) }
-        // VA-2: a chosen voice with models keeps the voice card closed; open it first.
+        // A chosen voice with models keeps the voice card closed; open it first.
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-expand").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithTag("voice-edge-Thiha").fetchSemanticsNodes().isEmpty(), "closed by default")
         tap("voice-expand")

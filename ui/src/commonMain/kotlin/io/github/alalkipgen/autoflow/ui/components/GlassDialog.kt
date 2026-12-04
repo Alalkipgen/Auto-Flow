@@ -39,7 +39,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.*
 
 /*
- * The glass dialog (Projects dialogs README §1, docs/DESIGN.md §9.10): one shell for every confirm / options dialog —
+ * The glass dialog (docs/DESIGN.md): one shell for every confirm / options dialog —
  * the Projects dialogs first, later Library and Jobs. Same Dialog window and dismiss logic as before: Back and a tap
  * outside call onDismissRequest.
  */
@@ -81,7 +81,7 @@ fun GlassDialogSurface(icon: ImageVector, tone: Color, title: String, modifier: 
 }
 
 /**
- * The dialog surface for one item (Library follow-up README §3): header = the item's own [leading] (44 dp tall) + its
+ * The dialog surface for one item: header = the item's own [leading] (44 dp tall) + its
  * [title] + optional Muted [subtitle]; no header at all when [title] is null.
  */
 @Composable
@@ -284,7 +284,7 @@ class GlassDialogAction(val text: String, val onClick: () -> Unit, val kind: But
     val icon: ImageVector? = null, val enabled: Boolean = true, val tag: String? = null)
 
 /**
- * Dialog buttons (README §1): [cancel] alone = full width; one action + [cancel] = one row of two equal buttons (gap
+ * Dialog buttons: [cancel] alone = full width; one action + [cancel] = one row of two equal buttons (gap
  * 10, Cancel at the start, the action at the end), stacked full width (the action on top, Cancel last) when a label
  * needs two lines at half width or at font 2.0; two or more actions = stacked full width, Cancel last.
  */

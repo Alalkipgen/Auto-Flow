@@ -21,7 +21,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Version browser per shot (PLAN Phase 2): every imported video, Draft / Final labels, preview and pick. */
+/** Version browser per shot: every imported video, Draft / Final labels, preview and pick. */
 class VersionBrowserTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

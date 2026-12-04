@@ -46,7 +46,7 @@ class RecapTimelineTest {
         assertEquals(emptyList(), timeline(r, exists = false).captions)
     }
 
-    /** F-5: the live preview plays the same voice cues the export mixes. */
+    /** The live preview plays the same voice cues the export mixes. */
     @Test fun voiceCuesAreTheExportGraphsCues() {
         val chosen = take(a, 6_000); val other = take(b, 1_500, "abcdef012345")
         val r = RecapV2(movie = movie, takes = listOf(chosen, other), fit = mapOf(a.id to FitChoice.SPEED.name))

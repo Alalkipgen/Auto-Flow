@@ -19,14 +19,14 @@ import kotlinx.coroutines.launch
 
 /** What Translate will send (nothing is sent before Start): [lines] in [requests], the style, the names, "replace my edits". */
 data class SubtitleTranslateConfirm(val lines: Int, val requests: Int, val style: String, val names: List<TranslateName>, val replaceEdited: Boolean,
-    /** C-5 (D-198): Manual AI for this run — copy each request, paste the answer; nothing is sent. */
+    /** Manual AI for this run — copy each request, paste the answer; nothing is sent. */
     val manual: Boolean = false)
 
 data class SubtitleTranslateUi(val dir: String? = null, val confirm: SubtitleTranslateConfirm? = null, val notice: UiNotice? = null,
     val ok: Boolean = false, val retry: Boolean = false, val refused: Boolean = false)
 
 /**
- * Translate to Burmese in the Subtitles editor (specs/quick-tools.md §5, S-6b, D-81): the confirm card, then the
+ * Translate to Burmese in the Subtitles editor: the confirm card, then the
  * [SubtitleTranslateJob] of this project on the app's runner. Only offered when the lines are not Burmese already
  * ([offers]); nothing is ever translated without Start. While the job is open the editor is read-only ([locks]).
  * Done makes one new version that the editor opens; lines of a failed batch say so and Retry sends only them.
@@ -66,7 +66,7 @@ class SubtitleTranslateModel(
 
     fun setStyle(style: String) = edit { it.copy(style = style) }
 
-    /** C-5: Manual AI (copy and paste) for this run instead of the text service in Settings. */
+    /** Manual AI (copy and paste) for this run instead of the text service in Settings. */
     fun setManual(on: Boolean) = edit { it.copy(manual = on) }
 
     /** "Also replace my edits" (off by default): hand-edited Burmese is sent again; the counts follow. */
@@ -98,11 +98,11 @@ class SubtitleTranslateModel(
         return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.style, kept, c.replaceEdited, c.manual)) }
     }
 
-    /** F5 U-5: Translate can run here (a text service is set up). */
+    /** Translate can run here (a text service is set up). */
     val available: Boolean get() = translate?.available == true && runner != null
 
     /**
-     * F5 U-5 (D-223): Quick Subtitles / Quick Dub — the lines without Burmese, in the default style with this project's
+     * Quick Subtitles / Quick Dub — the lines without Burmese, in the default style with this project's
      * names, started at once (the Quick card was the confirm). The returned job ends when the translate job ends; done =
      * [SubtitleTranslateUi.ok] (also when nothing was left to translate). Null with ok = nothing to translate.
      */

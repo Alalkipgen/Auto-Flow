@@ -45,7 +45,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.math.abs
 import kotlin.test.*
 
-/** V-3b: pick a video → project with it in source/ → Save the sound only, Replace and Add as media tasks (real ffmpeg), picture kept. */
+/** Pick a video → project with it in source/ → Save the sound only, Replace and Add as media tasks (real ffmpeg), picture kept. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class VideoSoundTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }

@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** N-12a: the Shorts finder's rules (`docs/perf/highlights.md`). */
+/** The Shorts finder's rules (`docs/perf/highlights.md`). */
 class HighlightsTest {
     private var n = 0
     private fun beat(fromS: Int, toS: Int, importance: Int) =

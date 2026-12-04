@@ -23,10 +23,10 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * Clean up sound (V-2b; Group 6 G): the file card (Teal), the choices card (three switches, at least one stays on), the
+ * Clean up sound: the file card (Teal), the choices card (three switches, at least one stays on), the
  * Before / After card (`ear`; the two rows with play), the busy strip and the amber notice, then the saved result ([export]).
- * What is cleaned and saved is unchanged. N-11b / F5 U-6e (D-187): with RNNoise's model and an ffmpeg that has `arnndn`,
- * Reduce noise gets a fourth switch, Speech (RNNoise), under it (no flag since F5).
+ * What is cleaned and saved is unchanged. With RNNoise's model and an ffmpeg that has `arnndn`,
+ * Reduce noise gets a fourth switch, Speech (RNNoise), under it (no flag).
  */
 
 @Composable
@@ -39,7 +39,7 @@ internal fun CleanStep(clean: VoiceCleanModel, voice: VoiceTool?, dir: String?, 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftTile(AfIcons.Regular.FileAudio, GlassColors.RecapTeal, size = 40.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // D-100: the cut name stays readable in full (content description).
+                    // The cut name stays readable in full (content description).
                     val name = source.file.substringAfterLast('/')
                     AfText(name, Modifier.semantics { contentDescription = name }, mono = true, bold = true, maxLines = 1, ellipsis = true)
                     AfText(RecapModel.clock(source.durationMs), muted = true, size = 12.sp)
@@ -59,7 +59,7 @@ internal fun CleanStep(clean: VoiceCleanModel, voice: VoiceTool?, dir: String?, 
                     SwitchRow(My.breakSyllables(tr(label.first)), null, on, { clean.setChoice(next) }, Modifier.testTag("voice-clean-choice-$i"),
                         icon = label.second, enabled = idle && next.any)
                 }
-            // N-11b (D-187), F5 U-6e: Speech (RNNoise) for Reduce noise; voice recordings only (the note says so).
+            // Speech (RNNoise) for Reduce noise; voice recordings only (the note says so).
             LaunchedEffect(dir) { clean.checkSpeech() }
             val offered by clean.speechOffered.collectAsState()
             if (offered && choice.noise) {

@@ -78,7 +78,7 @@ class ProviderRegistryTest {
         registry.close()
     }
 
-    /** C-3 (F2j, D-203): a Gemini text request asks the model's `text.thinking`; a model not listed gets nothing. */
+    /** A Gemini text request asks the model's `text.thinking`; a model not listed gets nothing. */
     @Test
     fun geminiTextAsksTheModelsThinking() = runTest {
         val thinking = ModelConfig(text = TextModels(candidates = listOf("gemini-3.5-flash"), thinking = mapOf("gemini-3.5-flash" to "minimal")))
@@ -93,7 +93,7 @@ class ProviderRegistryTest {
         plain.close()
     }
 
-    /** N-14b (D-182): Manual sends nothing — the request waits on the desk, a pasted answer is the stage's answer. */
+    /** Manual sends nothing — the request waits on the desk, a pasted answer is the stage's answer. */
     @Test
     fun manualTextWaitsOnTheDeskAndSendsNothing() = runTest {
         val host = Host(fake = false, service = AiService.MANUAL)
@@ -119,7 +119,7 @@ class ProviderRegistryTest {
         registry.close()
     }
 
-    /** C-5 (D-198): Manual chosen on one confirm card — only the run inside [ManualRun] waits on the desk. */
+    /** Manual chosen on one confirm card — only the run inside [ManualRun] waits on the desk. */
     @Test
     fun aManualRunAsksTheDeskWhileGeminiStaysTheService() = runTest {
         val host = Host(fake = false, service = AiService.GEMINI)
@@ -156,7 +156,7 @@ class ProviderRegistryTest {
         assertEquals(false, http.isInitialized(), "Edge never calls Gemini")
         assertTrue(registry.isEdge("edge-tts") && !registry.isEdge("gemini-3.8-flash-tts") && !registry.isEdge(null))
         assertTrue(!ProviderRegistry(Host(fake = false), config, http = http, fakeDelayMs = 0).isEdge(""), "no Edge config → never Edge")
-        // M-5 Check everything: one Burmese sentence with the Burmese Edge voice, no key, no Gemini.
+        // Check everything: one Burmese sentence with the Burmese Edge voice, no key, no Gemini.
         assertEquals("http_403", assertIs<AiResult.Failed>(registry.testEdgeVoice()).code)
         assertEquals(2, urls.size)
         assertEquals("edge_not_configured", assertIs<AiResult.Failed>(ProviderRegistry(Host(fake = false), config, http = http, fakeDelayMs = 0).testEdgeVoice()).code)

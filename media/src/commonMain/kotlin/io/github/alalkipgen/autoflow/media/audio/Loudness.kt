@@ -7,7 +7,7 @@ import kotlin.math.pow
 import kotlin.math.tan
 
 /**
- * Integrated loudness (ITU-R BS.1770-4, the measure `loudnorm` / EBU R128 use) of mono PCM, in LUFS (P12-6, D-170):
+ * Integrated loudness (ITU-R BS.1770-4, the measure `loudnorm` / EBU R128 use) of mono PCM, in LUFS:
  * K-weighting (the shelf and high-pass biquads, made for any sample rate), mean square in 400 ms blocks every 100 ms,
  * then the −70 LUFS absolute and −10 LU relative gates. A take shorter than one block is one block. Null = silence.
  */

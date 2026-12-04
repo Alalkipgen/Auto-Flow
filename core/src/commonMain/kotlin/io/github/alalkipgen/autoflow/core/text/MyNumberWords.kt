@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.text
 
 /**
- * Burmese number words for speech (P11-5a, next-level §6.2): integers 0 … 9,999,999 and decimals. Pure Kotlin, the
+ * Burmese number words for speech: integers 0 … 9,999,999 and decimals. Pure Kotlin, the
  * same on every platform. Places ဆယ် / ရာ / ထောင် take the creaky tone (ဆယ့် / ရာ့ / ထောင့်) when more digits follow;
  * the numbers 10–19 are read without a leading တစ် (ဆယ်, ဆယ့်ငါး). Myanmar digits ၀–၉ count as digits.
  */

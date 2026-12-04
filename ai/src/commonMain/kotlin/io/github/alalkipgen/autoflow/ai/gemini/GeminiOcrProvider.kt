@@ -11,7 +11,7 @@ import io.ktor.client.HttpClient
 import kotlinx.serialization.json.JsonElement
 
 /**
- * N-9 (D-189): one sheet picture inline, then [SheetOcr.prompt], over the stage's [candidates] with [chain]'s retries;
+ * One sheet picture inline, then [SheetOcr.prompt], over the stage's [candidates] with [chain]'s retries;
  * [mediaResolution] null = the service's own for pictures; [thinking] = what each model is asked to think (as Watch
  * Mode's lever, built into that model's request and recorded in the answer's usage), null = nothing asked.
  */

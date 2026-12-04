@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.core.text.BurmeseSyllables
 import kotlinx.serialization.Serializable
 
 /**
- * What AudioCheck measured in one audio file (P11-2a, next-level §6.4), in seconds, LUFS, dBTP and LU. Silences come
+ * What AudioCheck measured in one audio file, in seconds, LUFS, dBTP and LU. Silences come
  * from `silencedetect`, loudness from `loudnorm` pass 1, clipping and the last frame from a PCM scan ([PcmScanner]).
  * [syllables] = the intended speech text's syllables ([AudioCheck.syllables]); [slotSec] = its clip or line length.
  */
@@ -46,7 +46,7 @@ enum class AudioSubject { SPEECH, MIX }
 @Serializable
 data class AudioCheckResult(val hash: String, val metrics: AudioMetrics, val findings: List<AudioFinding>, val schemaVersion: Int = 1)
 
-/** The §6.4 rules: pure, the same on every platform; thresholds from `config/audio-check.json`. */
+/** The AudioCheck rules: pure, the same on every platform; thresholds from `config/audio-check.json`. */
 object AudioCheck {
     /**
      * Findings for [m]. [medianLufs] = the project's median take (QUIETER / LOUDER for speech; none without it);

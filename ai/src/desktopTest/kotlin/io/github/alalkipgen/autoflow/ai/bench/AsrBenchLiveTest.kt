@@ -28,7 +28,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 
 /**
- * G-ASR, the Gemini half and the verdict (Phase 15 F3c, `docs/perf/on-device-asr.md`, criteria fixed before the run).
+ * The on-device speech gate, the Gemini half and the verdict (`docs/perf/on-device-asr.md`, criteria fixed before the run).
  * The same FLEURS clips (AUTOFLOW_ASR_CLIPS) go to Gemini as the app sends a Subtitles chunk — one Transcribe request a
  * language, the clips joined with 1 s of silence as scenes, the language given, the first `text.candidates` model
  * (Chatbox AI's Gemini only past its usage limit) — then both engines are scored by [AsrScore] and judged per language,

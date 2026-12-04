@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * `config/lint.json` (P11-6a, next-level §6.3): the word lists and limits of Burmese lint. Data, not code; the app
+ * `config/lint.json`: the word lists and limits of Burmese lint. Data, not code; the app
  * falls back to these defaults when the file is missing or cannot be read. Our own starting lists — the owner may
  * add or remove words.
  */

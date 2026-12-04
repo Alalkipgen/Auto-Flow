@@ -51,7 +51,7 @@ class BlockScriptLayoutTest(val width: Int, val font: Float, val language: UiLan
             onNodeWithContentDescription(UiText.V3_CAPTION_TEXT.text(language)).performTextReplacement("ပြင်ထားသော်လည်း မသိမ်းပါ")
             onNodeWithTag("block-spoken-input").performScrollTo().assertIsDisplayed().performMouseInput { click() }
             onNodeWithContentDescription(UiText.V3_SPOKEN_OVERRIDE.text(language)).performTextReplacement("အသံထွက် မူကြမ်း")
-            // UI clean-up 3 (D-130): the spoken-override rule lives behind the label's ⓘ, not in a More options card.
+            // UI clean-up 3: the spoken-override rule lives behind the label's ⓘ, not in a More options card.
             onNode(hasContentDescription(UiText.V3_MORE_OPTIONS.text(language)) and hasAnyAncestor(hasTestTag("block-script-form"))).assertDoesNotExist()
             onNodeWithTag("block-spoken-info").performScrollTo().assertIsDisplayed().performMouseInput { click() }
             onNodeWithText(My.breakSyllables(UiText.V3_SPOKEN_HINT.text(language))).assertIsDisplayed()

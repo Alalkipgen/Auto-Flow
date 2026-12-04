@@ -13,7 +13,7 @@ import io.github.alalkipgen.autoflow.media.render.Output
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 
-/** The production output-frame surface, also captured by S10 (not a test-only replica). */
+/** The production output-frame surface, also captured by the screenshot test (not a test-only replica). */
 @Composable
 internal fun NativeOutputPicture(source: ImageBitmap, recap: RecapV2, output: Output, timeMs: Long, cues: List<SrtCue>, images: Map<String, ImageBitmap>, modifier: Modifier = Modifier, overlay: (@Composable () -> Unit)? = null) {
     val measurer = rememberTextMeasurer()

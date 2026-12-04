@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The prompt set (P11-8a's rule pack, the only one since C-6, D-201): the rules, the syllable budgets, the Dubbing fields. */
+/** The prompt set (the v2 rule pack, the only one): the rules, the syllable budgets, the Dubbing fields. */
 class PromptsV2Test {
     private class Recorder(private val answer: (String) -> String) : TextProvider {
         val prompts = mutableListOf<String>(); val systems = mutableListOf<String?>()

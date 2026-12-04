@@ -33,7 +33,7 @@ class ProjectRenderTest {
         ),
     )
 
-    /** P10-9 (D-120): a 9:16 lyric of [lines] lines sits above the apps' bottom 20 %. */
+    /** A 9:16 lyric of [lines] lines sits above the apps' bottom 20 %. */
     private fun tallBottom(lines: Int) = SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM,
         RenderPresets.export(Ratio.R9_16), lines, 72, false)
 
@@ -185,7 +185,7 @@ class ProjectRenderTest {
         assertFits(g.overlays, 1, 22, 2_000, 7_000)
     }
 
-    /** P10-9 (D-120): the project's lyric style reaches every overlay; lyrics stay inside the safe area. */
+    /** The project's lyric style reaches every overlay; lyrics stay inside the safe area. */
     @Test
     fun lyricStyleAndPositionStayInsideTheSafeArea() {
         val styled = project().let { p ->
@@ -212,7 +212,7 @@ class ProjectRenderTest {
     }
 
     /**
-     * P10-10b (D-122): the song's fades and volume go to its audio chain; a section change dissolves for 0.5 s while
+     * The song's fades and volume go to its audio chain; a section change dissolves for 0.5 s while
      * every shot keeps its start (the shot before is held longer) and the video keeps its length.
      */
     @Test
@@ -242,7 +242,7 @@ class ProjectRenderTest {
         assertTrue("xfade=transition=fade:duration=0.500:offset=8.000" in filter, filter)
     }
 
-    /** P10-11 (D-123): captions in the original, both languages (the translation under each line) or the translation only. */
+    /** Captions in the original, both languages (the translation under each line) or the translation only. */
     @Test
     fun captionsShowTheChosenLanguages() {
         val tr = listOf(io.github.alalkipgen.autoflow.core.lyrics.LyricTranslation("နောက်ဆုံး", "The last"))
@@ -256,7 +256,7 @@ class ProjectRenderTest {
         assertTrue(only.any { "မိုးတွေရွာနေတယ်" in it }, "a line with no translation stays in its original")
     }
 
-    /** P10-11b (D-124): the title and end cards over the first / last 3 s, 1.4× the lyrics, centred; none without a font. */
+    /** The title and end cards over the first / last 3 s, 1.4× the lyrics, centred; none without a font. */
     @Test
     fun titleAndEndCardsShowAtTheStartAndTheEnd() {
         val p = project().let { it.copy(settings = it.settings.copy(titleCard = "  Rain  ", endCard = "Thanks for watching")) }
@@ -274,7 +274,7 @@ class ProjectRenderTest {
         assertEquals(ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font).overlays.size + 2, g.overlays.size)
     }
 
-    /** P10-11b (D-124): line karaoke — with synced timings the next line shows dimmed under the sung one; without, nothing changes. */
+    /** Line karaoke — with synced timings the next line shows dimmed under the sung one; without, nothing changes. */
     @Test
     fun karaokeShowsTheNextLineDimmedBelow() {
         val timings = listOf(LyricLine("one", 0, 2_000), LyricLine("two", 2_000, 4_000), LyricLine("three", 12_000, 14_000))
@@ -292,7 +292,7 @@ class ProjectRenderTest {
             ProjectRender.graph(p, Quality.EXPORT, null, { onDisk[it] }, font).overlays, "without timings karaoke changes nothing")
     }
 
-    /** P10-10 (D-121): the watermark is one IMAGE layer over the whole video, inside the 9:16 safe area at any corner. */
+    /** The watermark is one IMAGE layer over the whole video, inside the 9:16 safe area at any corner. */
     @Test
     fun theWatermarkIsAnImageLayerInsideTheSafeArea() {
         assertTrue(ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font).layers.isEmpty())

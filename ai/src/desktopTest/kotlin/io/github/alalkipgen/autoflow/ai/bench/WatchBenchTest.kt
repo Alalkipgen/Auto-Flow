@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** P13-0 / P13-0b: the watch bench's scoring and report, offline. */
+/** The watch bench's scoring and report, offline. */
 class WatchBenchTest {
     private val ledger = listOf(
         Beat("B001", 10_000, 18_000, BeatType.DIALOGUE, "နှစ်ယောက် စကားပြော", "You're late, Thom."),
@@ -44,7 +44,7 @@ class WatchBenchTest {
 
     @Test
     fun noAudioEntryKeepsTheMeasuredSplitAsReported() {
-        // P13-0b: with no AUDIO entry the old split took a computed sound out of the text prompt, so "text prompt" showed 0.
+        // With no AUDIO entry the old split took a computed sound out of the text prompt, so "text prompt" showed 0.
         val first = Usage("gemini-x", promptTokens = 5_140, outputTokens = 600, promptByModality = mapOf("TEXT" to 470, "VIDEO" to 4_670))
         val s = WatchBench.split(listOf(Call(0, first)), 55.0, 1.0, 66, 32)
         assertEquals(WatchBench.Split(4_670, 0, 470, 600, 0, measured = true, soundNotItemized = true), s)
@@ -81,16 +81,16 @@ class WatchBenchTest {
         val b = WatchBench.WindowRun(0, 0, 55_000, 2, 0, 1, 3_000, 600, 200, "gemini-y", 7_000, false,
             WatchBench.Split(1_815, 1_000, 185, 600, 200), thinking = "low", usd = null)
         val md = WatchBench.markdown(WatchBench.Run("2026-12-01", "Test film", 55_000, listOf(arm("A", 1.0, a), arm("B", 0.5, b)), listOf("a note"),
-            card = "C-7", setup = "Repairs: C-7"))
-        assertTrue(md.startsWith("# Watch bench (C-7) — 2026-12-01"), md)
-        assertTrue("media resolution LOW; Arm A proxy 1 fps, Arm B proxy 0.5 fps. Repairs: C-7." in md, md)
+            round = "watch repairs", setup = "Repairs: in code first"))
+        assertTrue(md.startsWith("# Watch bench (watch repairs) — 2026-12-01"), md)
+        assertTrue("media resolution LOW; Arm A proxy 1 fps, Arm B proxy 0.5 fps. Repairs: in code first." in md, md)
         assertTrue("| Tokens per 10-min part (prompt + output + thinking), Arm A, 1 fps | ≤ 60 000 | 70 909 (prompt only 60 000) | FAIL |" in md, md)
         assertTrue("| Tokens per 10-min part (prompt + output + thinking), Arm B, 0.5 fps | ≤ 60 000 | 41 454 (prompt only 32 727) | PASS |" in md, md)
         assertTrue("| The estimate range holds, Arm B, 0.5 fps | 5 000–9 000 | 3 800 | FAIL |" in md, md)
         assertTrue("| – frames | 39 600 | 19 800 |" in md && "| – repairs (with the video) | 7 090 | 0 |" in md, md)
         assertTrue("| USD per 10 min (paid tier) | \$0.0436 | – |" in md, md)
         assertTrue("| Beats fixed in code · repairs sent | 1 · 1 | 0 · 0 |" in md, md)
-        assertTrue("## G-WATCH (C-7)" in md && "| Tokens per 10 min ≤ 60 000 | 70 909 FAIL | 41 454 PASS |" in md, md)
+        assertTrue("## Watch gate" in md && "| Tokens per 10 min ≤ 60 000 | 70 909 FAIL | 41 454 PASS |" in md, md)
         assertTrue("| A | gemini-x | 1 | 70 909 | 2.0 | 1 |" in md, "the models differ: metrics per model\n$md")
         assertTrue("| 1 | 0:00–0:55 | 2 | 1 | 2 | 1 | 1 | 5 500 | 700 | 300 | gemini-x | minimal | 9 |" in md, md)
         assertTrue("| B002 | 0:20–0:26 | VISUAL | 3 | စက်ရုပ် ပေါ်လာ |  |" in md, md)
@@ -113,7 +113,7 @@ class WatchBenchTest {
         val b = arms[1].windows.first()
         assertEquals(WatchBench.Split(1_815, 1_760, 1_425, 600, 0), b.split, "the fake reports no details: computed at 0.5 fps")
         assertEquals(5_600 / 1_000_000.0, b.usd!!, 1e-12)
-        val md = WatchBench.markdown(WatchBench.Run("2026-12-01", "Fake", 120_000, arms, emptyList(), card = "P13-0b", baseline = arms[0].ledger))
+        val md = WatchBench.markdown(WatchBench.Run("2026-12-01", "Fake", 120_000, arms, emptyList(), round = "watch levers", baseline = arms[0].ledger))
         assertTrue("| Requests | ${arms[0].windows.size} | ${arms[1].windows.size} |" in md, md)
         val n = arms[0].ledger.size
         assertTrue("| F — baseline beats an Arm A beat matches (noise floor) | 100 % ($n / $n) |" in md && "### Arm A beats no Arm B beat matches (0)" in md, md)
@@ -122,7 +122,7 @@ class WatchBenchTest {
 
     @Test
     fun gWatchJudgesOneArmByTheCoverageBarsAndTheTokenGate() {
-        // C-7 criteria (docs/perf/watch-bench.md § C-7): P13-0b's Arm B numbers — cost and VISUAL fail, the rest pass.
+        // Watch gate criteria (docs/perf/watch-bench.md): the watch levers' arm B numbers — cost and VISUAL fail, the rest pass.
         val w = WatchBench.WindowRun(0, 0, 600_000, 57, 1, 12, 58_000, 5_500, 0, "gemini-x", 9_000, false)
         val b = WatchBench.Arm("B", 0.5, 0, 0, 0, 0, 1, listOf(w), CostEstimate(0, 1, 1, 0, 0), WatchBench.SubtitleScore(76, 57, 0.88, 24, 57), emptyList())
         assertEquals(listOf(

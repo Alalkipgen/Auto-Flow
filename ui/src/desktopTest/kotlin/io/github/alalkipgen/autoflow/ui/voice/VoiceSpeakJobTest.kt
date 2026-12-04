@@ -37,7 +37,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
-/** V-1e with the offline fake TTS: only parts without a take are sent, with the exact lock and tone; busy pauses, Resume goes on. */
+/** Speak with the offline fake TTS: only parts without a take are sent, with the exact lock and tone; busy pauses, Resume goes on. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceSpeakJobTest {
     private val fs = InMemoryFileSystem()
@@ -98,7 +98,7 @@ class VoiceSpeakJobTest {
         scope.cancel()
     }
 
-    /** F5 U-6f (D-193, D-194): Elder on an Edge voice = the plain take restyled by ffmpeg (`elder-strong`), stored as the take. */
+    /** Elder on an Edge voice = the plain take restyled by ffmpeg (`elder-strong`), stored as the take. */
     @Test fun elderRestylesTheEdgeTakeWithFfmpegBeforeItIsStored() = runTest {
         val edge = VoiceLock("edge", "", "my-MM-ThihaNeural", "my")
         val p = (store.open(dir) as CoreResult.Ok).value

@@ -4,12 +4,12 @@ import io.github.alalkipgen.autoflow.core.model.Shot
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** P10-11 (D-123): one lyric line's Burmese, kept by its original [line] (a changed line has none until translated). */
+/** One lyric line's Burmese, kept by its original [line] (a changed line has none until translated). */
 @Serializable
 @SerialName("LyricTranslation")
 data class LyricTranslation(val line: String, val textMy: String)
 
-/** P10-11 (D-123): the languages the Music Video captions show. */
+/** The languages the Music Video captions show. */
 @Serializable
 enum class CaptionLangs {
     @SerialName("original") ORIGINAL,
@@ -18,7 +18,7 @@ enum class CaptionLangs {
 }
 
 /**
- * P10-11 (D-123): lyric translations for the captions. The original lyrics stay the source of truth (D-113); a
+ * Lyric translations for the captions. The original lyrics stay the source of truth; a
  * translation belongs to the exact original line it was made from, so after a lyric change only the new or changed
  * lines need translating, and a line without one is shown in its original.
  */

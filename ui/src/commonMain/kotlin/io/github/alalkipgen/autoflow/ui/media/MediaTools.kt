@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.platform.ToolLocator
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 
 /**
- * Where ffmpeg / ffprobe are for the screens (desktop: the Settings path, else `PATH`; Android: bundled, D-23) and
+ * Where ffmpeg / ffprobe are for the screens (desktop: the Settings path, else `PATH`; Android: bundled) and
  * the [runner] that starts them. [runner] is null when the app binds no `ToolRunner`; then nothing is probed.
  */
 class MediaTools(private val settings: SettingsStore, private val tools: ToolLocator, val runner: ToolRunner?) {

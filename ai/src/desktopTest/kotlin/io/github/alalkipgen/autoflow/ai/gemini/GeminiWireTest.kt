@@ -28,7 +28,7 @@ class GeminiWireTest {
 
     @Test
     fun anAnswerCutOffAtTheOutputLimitIsFatalNotRetried() {
-        // D-133: retrying a MAX_TOKENS answer only repeats the same cost; the caller splits the request instead.
+        // Retrying a MAX_TOKENS answer only repeats the same cost; the caller splits the request instead.
         val cut = """{"candidates":[{"content":{"parts":[{"text":"{\"segments\":[{\"scene\":1,"}]},"finishReason":"MAX_TOKENS"}]}"""
         assertEquals(AiCodes.OUTPUT_TRUNCATED, assertIs<Attempt.Fatal>(GeminiWire.classify(200, cut)).code)
         val thoughtOnly = """{"candidates":[{"content":{"parts":[{"text":"…","thought":true}]},"finishReason":"MAX_TOKENS"}]}"""
@@ -42,7 +42,7 @@ class GeminiWireTest {
 
     @Test
     fun thePartReadFromTheImplicitCacheIsKept() {
-        // C-4 (D-197): cachedContentTokenCount is part of promptTokenCount; absent = null (nothing cached).
+        // CachedContentTokenCount is part of promptTokenCount; absent = null (nothing cached).
         val body = """{"candidates":[{"content":{"parts":[{"text":"{\"a\":1}"}]},"finishReason":"STOP"}],""" +
             """"usageMetadata":{"promptTokenCount":3000,"cachedContentTokenCount":2048,"candidatesTokenCount":5}}"""
         assertEquals(2048, assertIs<Attempt.Success<*>>(GeminiWire.classify(200, body)).cachedTokens)

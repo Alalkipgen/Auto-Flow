@@ -54,7 +54,7 @@ private val TONES = listOf("calm" to UiText.VA_TONE_CALM, "lively" to UiText.VA_
 
 internal fun sec(ms: Long) = ((ms + 99) / 100) / 10.0
 
-/** The Voice step's line filters (Group 4 F 7): To fix = too long; No voice = no take or an old one; Done = the rest. */
+/** The Voice step's line filters: To fix = too long; No voice = no take or an old one; Done = the rest. */
 internal enum class DubLineFilter(val tag: String) {
     ALL("all"), FIX("fix"), NONE("none"), DONE("done");
 
@@ -67,10 +67,10 @@ internal enum class DubLineFilter(val tag: String) {
 }
 
 /**
- * The Voice step (D-2b; Group 4 F 6–9): the preview, the voice card, Speak, Shorten, the line filters with counts and every
- * line as a glass card with its fit pill; the sticky Speak with the "33 of 40 lines spoken" caption, or Next: Style (D-105).
- * [playhead] / [export] give the preview's line (🆕-2: the playing outline, a head tap seeks there); [editLine] opens Dub
- * script at a too-long line with its field focused (🆕-5).
+ * The Voice step: the preview, the voice card, Speak, Shorten, the line filters with counts and every
+ * line as a glass card with its fit pill; the sticky Speak with the "33 of 40 lines spoken" caption, or Next: Style.
+ * [playhead] / [export] give the preview's line (the playing outline, a head tap seeks there); [editLine] opens Dub
+ * script at a too-long line with its field focused.
  */
 @Composable
 internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDoc, next: () -> Unit,
@@ -84,11 +84,11 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     val idle = job == null
     val s = all.takeIf { it.dir == dir } ?: DubVoiceUi()
     val rows = remember(open?.project, doc) { model.rows(open, doc) }
-    // P11-2b: every line's take is checked in the background (cached by its hash), for the pills and the median take.
+    // Every line's take is checked in the background (cached by its hash), for the pills and the median take.
     val checks = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
     val takeIds = remember(rows) { rows.mapNotNull { it.take?.au } }
     LaunchedEffect(checks, dir, takeIds) { if (dir != null) checks?.requestArtifacts(dir, takeIds) }
-    // P11-3b: "Read back all" offers every voiced line whose take still matches its text.
+    // "Read back all" offers every voiced line whose take still matches its text.
     val readBacks = io.github.alalkipgen.autoflow.ui.quality.LocalReadBacks.current
     val readClips = remember(rows, readBacks) {
         if (readBacks == null) emptyList() else rows.mapNotNull { r ->
@@ -107,13 +107,13 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val shortenOn = shorten != null && script != null && dir != null
-    // P12-2: the Speakers card (F5 U-6g: no flag; phone: after Shorten; desktop: on the right after Speak).
+    // The Speakers card (no flag; phone: after Shorten; desktop: on the right after Speak).
     val speakersOn = LocalDubSpeakers.current != null && dir != null
-    // Desktop (Group 4 H): the selected line opens in place and its waveform shows on the right; at first the first too-long line.
+    // Desktop: the selected line opens in place and its waveform shows on the right; at first the first too-long line.
     var selected by keys::selected
     val chosen = if (!wide) null else selected?.let { id -> rows.firstOrNull { it.id == id } }
         ?: rows.firstOrNull { it.fit?.kind == DubFitKind.TOO_LONG } ?: rows.firstOrNull()
-    // 🆕-6: ↑ / ↓ move through the lines the filter shows; Enter = Edit line (Dub script at the chosen line).
+    // ↑ / ↓ move through the lines the filter shows; Enter = Edit line (Dub script at the chosen line).
     if (wide) {
         BindLineKeys(keys, shown.map { it.id to it.startMs }, chosen?.id, playhead?.let { p -> { ms: Long -> p.seek(ms) } }, editLine)
         // The list on desktop: (shorten,) filters, (empty,) the lines.
@@ -121,7 +121,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     }
     val lines = @Composable { modifier: Modifier -> LazyColumn(modifier.testTag("dub-voice-rows"), state = list, contentPadding = PaddingValues(screenPadding),
             verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 12.dp)) {
-            // F-6: the preview scrolls with the step, so a phone with a large font keeps room for the controls (desktop: on the right).
+            // The preview scrolls with the step, so a phone with a large font keeps room for the controls (desktop: on the right).
             if (!wide) {
                 item(key = "preview") { preview() }
                 item(key = "settings") { Settings(model, open, idle) }
@@ -188,9 +188,9 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
 }
 
 /**
- * One line (Group 4 F 8, samples 05 / 06): a glass card — the head "#n" + times (a tap seeks the preview, 🆕-2) and the
+ * One line: a glass card — the head "#n" + times (a tap seeks the preview) and the
  * fit pill; the spoken line with the 40 dp Redo and Play buttons; the room and take as facts. A too-long line gets the
- * amber bar and outline and its two fixes: Edit line (🆕-5) and Shorten. [playingLine] = the preview's line (Cyan outline).
+ * amber bar and outline and its two fixes: Edit line and Shorten. [playingLine] = the preview's line (Cyan outline).
  */
 @Composable
 private fun LineRow(model: DubVoiceModel, r: DubVoiceRow, idle: Boolean, playing: Boolean, toggle: () -> Unit, playingLine: Boolean,
@@ -238,7 +238,7 @@ private fun LineRow(model: DubVoiceModel, r: DubVoiceRow, idle: Boolean, playing
 }
 
 /**
- * One line on the desktop (Group 4 H, sample 12): a table row — "#n", the start time (mono), the spoken line with the source
+ * One line on the desktop: a table row — "#n", the start time (mono), the spoken line with the source
  * line under it (muted 12 sp), the take's length, the fit pill and Play; the head selects the line and seeks the preview
  * there. The [selected] line opens in place: its spoken line (read-only here; Edit line opens Dub script), the room, and
  * Edit line · Shorten (too long) · Speak this line again.
@@ -293,7 +293,7 @@ private fun DeskLineRow(model: DubVoiceModel, r: DubVoiceRow, selected: Boolean,
     }
 }
 
-/** The line's AudioCheck pill (P11-2b): its take against the project's median take; NO_FIT = the fit pill's Too long. */
+/** The line's AudioCheck pill: its take against the project's median take; NO_FIT = the fit pill's Too long. */
 @Composable
 private fun LineAudio(model: DubVoiceModel, r: DubVoiceRow) {
     val take = r.take ?: return
@@ -314,7 +314,7 @@ private fun Fact(icon: androidx.compose.ui.graphics.vector.ImageVector, text: St
 }
 
 /**
- * The fit pill (Group 3's pill look): Fits Green · Uses the pause Cyan timer · Faster Cyan gauge · Too long Amber warning ·
+ * The fit pill : Fits Green · Uses the pause Cyan timer · Faster Cyan gauge · Too long Amber warning ·
  * No voice / Script changed Muted. One node for tests and screen readers (the text is the pill's).
  */
 @Composable
@@ -332,7 +332,7 @@ internal fun FitPill(r: DubVoiceRow, modifier: Modifier) {
 }
 
 /**
- * The voice card (Group 4 F 1–2, 🆕-4; samples 03 / 04): a summary row — the 40 dp Pink → Purple avatar, "Nilar · Edge",
+ * The voice card: a summary row — the 40 dp Pink → Purple avatar, "Nilar · Edge",
  * the Locked pill, "Calm · Original sound: Lower · 15%" and a caret — that opens the same controls as before, each group
  * under a small label: models (or the amber callout when none), Gemini voices, Edge voices, Tone, and the original sound as a
  * two-option segmented control with its hint. Closed at first when a voice is chosen and models exist; while Speak runs
@@ -395,7 +395,7 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
             edge?.let { io.github.alalkipgen.autoflow.ui.voice.EdgeVoiceChips(it, lock, idle, "dub", glass = true) { l -> model.setLock(l) } }
             Label(tr(UiText.VA_TONE))
             WrapRow {
-                // F5 U-6f: Elder only with an Edge voice (lines a speaker says with a Gemini voice stay plain).
+                // Elder only with an Edge voice (lines a speaker says with a Gemini voice stay plain).
                 TONES.filter { io.github.alalkipgen.autoflow.core.voice.VoiceTakes.offered(it.first, d?.lock) }.forEach { (id, label) ->
                     GlassFilterChip(My.breakSyllables(tr(label)), d?.tone == id, { model.setTone(id) }, Modifier.testTag("dub-tone-$id"), enabled = idle)
                 }
@@ -403,7 +403,7 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
             if (d?.tone == io.github.alalkipgen.autoflow.core.voice.VoiceTakes.ELDER)
                 AfText(My.breakSyllables(tr(UiText.VA_TONE_ELDER_HINT)), Modifier.testTag("dub-tone-elder-hint"), muted = true, size = 12.sp)
             Label(tr(UiText.DUB_ORIGINAL))
-            // F5 U-6c (D-217): Remove voices first where the device offers on-device voice removal (a project already on it keeps it).
+            // Remove voices first where the device offers on-device voice removal (a project already on it keeps it).
             val modes = listOfNotNull(DubOriginal.REMOVE.takeIf { model.removeOffered || mode == DubOriginal.REMOVE }, DubOriginal.LOWER, DubOriginal.MUTE)
             GlassSegmented(modes.map { m ->
                 when (m) {
@@ -424,7 +424,7 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
     }
 }
 
-/** The original sound as the Voice step says it: Remove voices (U-6c), Lower · n %, or Mute. */
+/** The original sound as the Voice step says it: Remove voices, Lower · n %, or Mute. */
 @Composable
 internal fun originalLabel(mode: String, percent: Int): String = when (mode) {
     DubOriginal.MUTE -> tr(UiText.V3_DUB_MUTE)
@@ -432,7 +432,7 @@ internal fun originalLabel(mode: String, percent: Int): String = when (mode) {
     else -> tr(UiText.V3_DUB_LOWER, "percent" to percent)
 }
 
-/** A group's small 12 sp muted label (Group 1 `GroupLabel` size; not bold, Group 3 rule). */
+/** A group's small 12 sp muted label (not bold). */
 @Composable
 private fun Label(text: String) = AfText(My.breakSyllables(text), muted = true, size = 12.sp)
 
@@ -449,7 +449,7 @@ private fun LockedPill() {
 }
 
 /**
- * Speak (Group 4 F 3, 5): the glass job card (`microphone-stage` in Purple: progress, Resume, Cancel), or how the last
+ * Speak (5): the glass job card (`microphone-stage` in Purple: progress, Resume, Cancel), or how the last
  * Speak ended as a green / amber callout. The confirm is [SpeakDialog].
  */
 @Composable
@@ -479,13 +479,13 @@ private fun Speak(model: DubVoiceModel, s: DubVoiceUi, job: AiJob?) {
     }
 }
 
-/** 🆕-3: the Speak confirm as a glass dialog (sample 06a) — outside the list, so it stays while the list scrolls. */
+/** The Speak confirm as a glass dialog — outside the list, so it stays while the list scrolls. */
 @Composable
 private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProject?) {
     val edge = model.edgeVoices()
     val label = voiceLabel(c.lock, edge)
     val minutes = model.minutes(c)
-    // §8.4: Edge says Edge (and free); both name the voice as people say it, not the raw id and model.
+    // Edge says Edge (and free); both name the voice as people say it, not the raw id and model.
     val facts = if (c.lock.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER)
         tr(UiText.V3_DUB_EDGE_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
     else tr(UiText.VA_SPEAK_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
@@ -514,7 +514,7 @@ private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProj
 }
 
 /**
- * Shorten (D-2c; Group 4 F 6): offered for TOO_LONG lines in a Purple sparkle tile card; Gemini's lines next to the current
+ * Shorten: offered for TOO_LONG lines in a Purple sparkle tile card; Gemini's lines next to the current
  * ones (old struck through), chosen per line with a glass Use chip, then Use n lines. While Gemini works: the job-card look.
  */
 @Composable

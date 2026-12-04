@@ -33,7 +33,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** P11-6c: ✨ Fix flagged lines — approval with the lines and the token range, one request, suggestions applied per line. */
+/** ✨ Fix flagged lines — approval with the lines and the token range, one request, suggestions applied per line. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class LintFixesTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -129,7 +129,7 @@ class LintFixesTest {
         } finally { scope.cancel() }
     }
 
-    /** Layout matrix (next-level R2): the approval and the suggestions, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
+    /** Layout matrix: the approval and the suggestions, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
     @Test fun bothDialogsFitEveryWidthFontAndLanguage() {
         val checks = LintChecks()
         val asks = listOfNotNull(LintFixes.ask("c1", 12, checks.check(listOf(LintLine("c1", han)))["c1"], han),

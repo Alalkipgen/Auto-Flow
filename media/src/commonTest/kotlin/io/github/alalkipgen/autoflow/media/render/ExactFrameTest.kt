@@ -17,7 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** "Exact frame" (D-42, 5A-8): the export graph cut to one clip, then one still with `-ss … -frames:v 1`. */
+/** "Exact frame": the export graph cut to one clip, then one still with `-ss … -frames:v 1`. */
 class ExactFrameTest {
     private val out = RenderPresets.preview(Ratio.R9_16)
     private val movie = "source/movie.mp4"

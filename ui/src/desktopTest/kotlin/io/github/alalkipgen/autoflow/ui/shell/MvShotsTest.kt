@@ -112,7 +112,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 3 (Music Video) screenshots (plan §5 / §10): the samples' demo project "Bagan Sunset" (a 1:36 song, 16:9, 8 s
+ * Music Video screenshots: the samples' demo project "Bagan Sunset" (a 1:36 song, 16:9, 8 s
  * clips, the sample's Burmese lyrics) on a 360 dp phone at density 2, font 1.0 and 2.0, English and Burmese, the bundled
  * Pyidaungsu; desktop 1280 × 800 for PRs 1, 5 and 8. The page sits under the project bar and the Gemini run card as in
  * `AppShell` (V2ProjectScreen). Runs only when `AUTOFLOW_GLASS_SHOTS_DIR` is set; writes `<language>/mv-<name>-<font>.png`
@@ -360,7 +360,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
         }
     }
 
-    /** PR 1 (A, 🆕-1 / 🆕-16, sample 15 / 15b / 04d): the bar on Input, ⋮ open, the variants, the exit dialog, desktop. */
+    /** PR 1 (A): the bar on Input, ⋮ open, the variants, the exit dialog, desktop. */
     @Test fun projectBar() {
         shot("15-input")
         shot("15-menu", full = false) { click("mv-project-overflow") }
@@ -423,7 +423,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
         LyricTimingCard { TimingStatusBody(state, running, locked = running, {}, {}, {}) }
     }
 
-    /** PR 3 (B 2, 🆕-5, samples 03 / 02 / 04b): the tap panel's three states, the card's states, the Suggest dialog. */
+    /** PR 3 (B 2): the tap panel's three states, the card's states, the Suggest dialog. */
     @Test fun lyricsTiming() {
         val starts = listOf(5_000L, 11_000L, 17_000L, 29_000L, 41_000L, 53_000L, 65_000L, 77_000L)
         sheet("03-lyrics-tap", if (font > 1.5f) 4600 else 2300, listOf(
@@ -457,7 +457,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
             windowWidthDp = width.toFloat(), onGoToInput = {})
     }
 
-    /** PR 4 (§3.2, C, 🆕-5, samples 05 / 06 / 09a): the shot list, All shots open, the empty states, the Regenerate all dialog. */
+    /** PR 4 (C): the shot list, All shots open, the empty states, the Regenerate all dialog. */
     @Test fun shotList() {
         shot("05-shot-list", screen = SHOT_SHEET, body = sheetPage, prep = Demo::statuses)
         shot("06a-all-shots-open", screen = SHOT_SHEET, body = sheetPage, prep = Demo::statuses) {
@@ -473,7 +473,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 5 (D outer, 🆕-15, samples 07 / 08 / 10): shot 3 (imported: steps 1–4 done) on its phone sheet; shot 1 (accepted, all
+     * PR 5 (D outer): shot 3 (imported: steps 1–4 done) on its phone sheet; shot 1 (accepted, all
      * five done, no previous) and shot 12 (draft, none done, no next) at the top; the desktop three panes at 1280 dp.
      */
     @Test fun shotSheet() {
@@ -488,7 +488,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 6 (D inner 1–2, 🆕-5, samples 07 / 08 / 09b / 09c): the Storyboard and Prompt step cards of one shot — shot 3
+     * PR 6 (D inner 1–2): the Storyboard and Prompt step cards of one shot — shot 3
      * (both approved), shot 8 (draft: the prompt is behind the gate), shot 11 (prompt compiled, not approved), shot 12
      * (storyboard approved, prompt not compiled), shot 4 with the edit form open; the New take and Recompile questions.
      */
@@ -614,7 +614,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 10 (G + 🆕-3, samples 12 / 12b–d): playing on shot 3 at 0:19; a pending shot (8, its card); the hint open, paused
+     * Preview: playing on shot 3 at 0:19; a pending shot (8, its card); the hint open, paused
      * on shot 1 (the big Play); nothing to preview yet (the dashed box); Fullscreen portrait and landscape.
      */
     @Test fun preview() {
@@ -645,7 +645,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 11 (H + 🆕-4, samples 13 / 14): the page on shot 3 at 0:19 (6 videos pending, the song, 8 synced lines); a render
+     * Export: the page on shot 3 at 0:19 (6 videos pending, the song, 8 synced lines); a render
      * running at 62 % with a low battery; the last Export read back; not available here + no song; every video
      * accepted with no Burmese font and lyric timings older than the lyrics.
      */
@@ -679,7 +679,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 12 (I + §8, sample 16): the Classic steps page; the classic References screen (shot 1 approved, shot 2 imported,
+     * The Classic steps page; the classic References screen (shot 1 approved, shot 2 imported,
      * shot 3 behind the prompt gate); Snap cuts to beat done (All shots and the
      * sheet's Storyboard card) and failed without ffmpeg; the Character Bible's problem lines.
      */

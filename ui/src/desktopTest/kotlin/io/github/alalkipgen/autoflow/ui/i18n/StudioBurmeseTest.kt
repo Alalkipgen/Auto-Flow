@@ -65,7 +65,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * 5B-13 (D-41/D-65, DESIGN.md §6/§7): the Studio v2 labels are Burmese, the seven §6 strings are exact, and the
+ * Burmese labels (DESIGN.md): the Studio v2 labels are Burmese, the seven fixed strings are exact, and the
  * Burmese labels fit at font scale 1.0 / 1.3 / 2.0 with the app's own Burmese font (Pyidaungsu): inside the window,
  * 48 dp touch targets, never cut inside a syllable. The owner's phone pass stays a phone-QA step.
  */

@@ -21,7 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The v2-native recap render (audit F05 / F07): every clip, every layer, the chosen take, caption chunk edits. */
+/** The v2-native recap render: every clip, every layer, the chosen take, caption chunk edits. */
 class RecapRenderV2Test {
     private val block = RecapBlock("b_a", listOf(RecapClip(0, 1_000), RecapClip(3_000, 5_000)), "ကောင်လေး")
     private val second = RecapBlock("b_b", listOf(RecapClip(6_000, 8_000)), "သူငယ်ချင်း")
@@ -50,7 +50,7 @@ class RecapRenderV2Test {
         assertEquals(RecapFit.totalMs(RecapFit.rows(recap, story)), job.graph.clips.sumOf { it.durationMs })
     }
 
-    /** F5 U-6d: the movie's music & effects are the clips' sound only while the movie's sound is on. */
+    /** The movie's music & effects are the clips' sound only while the movie's sound is on. */
     @Test fun theMovieSoundIsTheMusicAndEffectsFileWhenGiven() {
         val bed = "exports/voice-removal/k-music.m4a"
         val g = RecapRender.graph(recap, story, Ratio.R16_9, Quality.PREVIEW, files, null, movieSound = bed)

@@ -32,7 +32,7 @@ import kotlin.test.*
 import kotlin.time.Instant
 
 /**
- * The Projects dialogs on the shared glass dialog (DESIGN.md §9.10, owner's Projects dialogs README): Project actions →
+ * The Projects dialogs on the shared glass dialog (DESIGN.md, owner's Projects dialogs README): Project actions →
  * Remove confirm → removed; Removed projects → one project → Restore; → Delete permanently (fake deletion); a refusal
  * hides Delete; deleting disables both buttons and blocks Back / outside taps; two-button rows stack at font 2.0.
  */

@@ -8,7 +8,7 @@ import java.nio.file.Files
 import kotlin.math.abs
 import kotlin.test.*
 
-/** V-2: golden Clean up sound commands, then a real ffmpeg run — the long pause shortened and −14 LUFS ± 1. */
+/** Golden Clean up sound commands, then a real ffmpeg run — the long pause shortened and −14 LUFS ± 1. */
 class CleanAudioTest {
     private val all = CleanChoice()
     private val c = ToolsConfig().clean
@@ -42,7 +42,7 @@ class CleanAudioTest {
         assertEquals("My-talk-clean-pnl${1234L.toString(36)}.m4a", CleanAudio.fileName("/x/My talk!.mp3", all, 1234, "m4a"))
     }
 
-    /** N-11b (D-187): Speech (RNNoise) puts the model's chain where today's Reduce noise was, only with a model path. */
+    /** Speech (RNNoise) puts the model's chain where today's Reduce noise was, only with a model path. */
     @Test fun speechUsesTheModelChainInsteadOfTodaysFilter() {
         val model = "/app/denoise/${Denoise.MODEL}"
         val polish = CleanAudio.speechPolish(model)

@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import kotlin.test.*
 
-/** The labels whose leading glyph P9-12d replaced with an icon ("📄 Import subtitles", "+ Add a name"). */
+/** The labels whose leading glyph the Glass UI replaced with an icon ("📄 Import subtitles", "+ Add a name"). */
 internal val SUBTITLE_ICON_LABELS = listOf(UiText.IMPORT_SUBTITLES, UiText.SUB_NAME_ADD)
 
 class SubtitleIconLabelsTest {
@@ -20,7 +20,7 @@ class SubtitleIconLabelsTest {
 }
 
 /**
- * P9-12d: the button tagged [tag] shows [key]'s label only (no glyph) with one 18 dp icon before it, in a ≥ 48 dp
+ * The button tagged [tag] shows [key]'s label only (no glyph) with one 18 dp icon before it, in a ≥ 48 dp
  * target ([iconDp] 16 for a small glass button). [scroll] = false for the sticky bar, which does not scroll.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -39,7 +39,7 @@ internal fun ComposeUiTest.assertIconButton(tag: String, key: UiText, language: 
 }
 
 /**
- * P9-12d: the icon-only button tagged [tag] — no text, [key]'s label as its description (and tooltip), a 48 dp target;
+ * The icon-only button tagged [tag] — no text, [key]'s label as its description (and tooltip), a 48 dp target;
  * [scroll] = false for a button outside a scroll (a top bar).
  */
 @OptIn(ExperimentalTestApi::class)
@@ -51,8 +51,8 @@ internal fun ComposeUiTest.assertIconOnly(tag: String, key: UiText, language: Ui
 }
 
 /**
- * P9-12d: the card tagged [tag] has one 18 dp icon (or [iconDp] tile, Group 5) right before its [title]. [iconTag] =
- * "card-tile" for a Group 5 TileCard, "glass-dialog-tile" for a GlassDialog header.
+ * The card tagged [tag] has one 18 dp icon (or [iconDp] tile) right before its [title]. [iconTag] =
+ * "card-tile" for a Subtitles TileCard, "glass-dialog-tile" for a GlassDialog header.
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.assertCardIcon(tag: String, title: String, iconDp: Float = 18f, iconTag: String = "card-icon") {

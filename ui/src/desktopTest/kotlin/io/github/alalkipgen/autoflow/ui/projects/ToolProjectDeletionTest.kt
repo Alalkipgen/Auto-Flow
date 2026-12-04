@@ -15,7 +15,7 @@ import java.nio.file.Files
 import kotlin.test.*
 import kotlinx.coroutines.test.runTest
 
-/** A Subtitles project follows the same remove → restore → delete permanently rules as the others (D-76, D-77). */
+/** A Subtitles project follows the same remove → restore → delete permanently rules as the others. */
 class ToolProjectDeletionTest {
     @Test fun subtitlesProjectCanBeHiddenRestoredAndDeletedPermanently() = runTest {
         val root = Files.createTempDirectory("autoflow-tool-delete").toFile()

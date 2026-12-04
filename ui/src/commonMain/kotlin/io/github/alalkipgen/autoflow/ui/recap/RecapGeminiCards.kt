@@ -27,7 +27,7 @@ internal val AiJob.active get() = state == AiJobState.QUEUED || state == AiJobSt
 private val pinned @Composable get() = Modifier.fillMaxWidth().padding(horizontal = screenPadding)
 
 /**
- * The pinned foreground runs under the top bar: the Script run and a block's voice run. [glass] (Studio Story, Group 2 D
+ * The pinned foreground runs under the top bar: the Script run and a block's voice run. [glass] (Studio Story
  * 22 · 1–2) = the Script run as the glass job card (Writing options tile, small danger Cancel with x).
  */
 @Composable
@@ -62,7 +62,7 @@ internal fun RecapSpeakAllCard(model: RecapModel, job: AiJob, pin: Boolean) {
         (if (pin) pinned else Modifier).testTag("recap-speak-all-run"), onResume = { model.resumeVoiceRun(job.id) })
 }
 
-/** The Transcribe job's card; [glass] = the Studio glass job card with the Transcribe tile (Group 2 D 19 · 9). */
+/** The Transcribe job's card; [glass] = the Studio glass job card with the Transcribe tile. */
 @Composable
 internal fun RecapTranscribeRun(model: RecapModel, job: AiJob, pin: Boolean = false, glass: Boolean = false) {
     ProjectAiJobCard(job, { model.cancelTranscribeRun(job.id) }, (if (pin) pinned else Modifier).testTag("transcribe-progress"),

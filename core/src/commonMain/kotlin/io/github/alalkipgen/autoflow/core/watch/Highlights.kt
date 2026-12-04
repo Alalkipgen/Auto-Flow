@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.watch
 
 /**
- * N-12 Shorts finder (spec §10; `docs/perf/highlights.md`): clips of [MIN_MS]…[MAX_MS] from runs of a beat ledger's
+ * Shorts finder (`docs/perf/highlights.md`): clips of [MIN_MS]…[MAX_MS] from runs of a beat ledger's
  * important beats — no AI request, no picture: only the beats' times and importance. A clip is a whole number of
  * consecutive beats of one run (beats at most [JOIN_GAP_MS] apart), holds at least one beat of importance ≥ [SEED],
  * and is scored by its seconds weighted by importance ([weight]); the best clips that do not overlap are kept, at most
@@ -78,7 +78,7 @@ object Highlights {
         }
     }
 
-    /** Two clips of different ledgers match when they overlap by ≥ 50 % of the shorter one (the beats' rule, P13-0b T4b). */
+    /** Two clips of different ledgers match when they overlap by ≥ 50 % of the shorter one (the beats' rule). */
     fun matches(a: Highlight, b: Highlight): Boolean {
         val overlap = minOf(a.endMs, b.endMs) - maxOf(a.startMs, b.startMs)
         val shorter = minOf(a.durationMs, b.durationMs)

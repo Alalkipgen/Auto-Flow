@@ -81,7 +81,7 @@ class GeminiTextProviderTest {
         assertEquals(585, ok.usage.outputTokens)
     }
 
-    /** C-3: each model gets its own thinking setting; without one the body is the one built before. */
+    /** Each model gets its own thinking setting; without one the body is the one built before. */
     @Test
     fun thinkingIsAskedPerModelAndRecorded() = runTest {
         val levels = mapOf("gemini-3.5-flash" to "minimal", "gemini-flash-latest" to "low")
