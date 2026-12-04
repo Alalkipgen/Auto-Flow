@@ -16,7 +16,8 @@ on-device engines. Feature names follow [GLOSSARY.md](GLOSSARY.md); the reasons 
 4. **Stale is computed, not stored.** Every generated artifact records what it was made from; stale
    means a recorded input no longer matches. No cascading updates.
 5. **Every platform renders.** Android, Windows and Linux share the render compiler and run ffmpeg.
-6. **Everything runs with fakes.** Development and CI need no network and no key.
+6. **Every test runs with fakes.** Development and CI need no network and no key; the app itself always
+   uses the real services (Gemini, Chatbox AI, Edge or Manual AI).
 7. **Video is manual.** Google Flow has no API; the app prepares, tracks and takes back.
 
 ## Modules
@@ -24,7 +25,7 @@ on-device engines. Feature names follow [GLOSSARY.md](GLOSSARY.md); the reasons 
 ```
 :core         model · project I/O · ArtifactStore · WorkflowRules · PromptCompiler · ShotSplitter ·
               recap, subtitles, dubbing, voice, watch, quality, text, library and lyrics rules
-:ai           provider interfaces · Gemini, Chatbox AI, Edge and Manual providers · fakes ·
+:ai           provider interfaces · Gemini, Chatbox AI, Edge and Manual providers · test fakes ·
               CapabilityRouter · prompts · validate / repair · read back · speakers · watch passes
 :media        RenderGraph → ffmpeg compiler · ffmpeg runner with progress · probe · frame grab ·
               audio measuring · OCR sheets · watch proxy · playback (VLCJ on desktop, ExoPlayer on Android)
@@ -99,7 +100,7 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
 ```
 
 - **Capability router.** `CapabilityRouter` maps each kind of work (text, transcribe, OCR, watch,
-  TTS, image) to an engine — fake, Gemini, Chatbox AI, Edge, Manual or on-device — from Settings on
+  TTS, image) to an engine — Gemini, Chatbox AI, Edge, Manual or on-device — from Settings on
   every call. `ProviderRegistry` asks it.
 - **Gemini.** REST through Ktor with the key from secure storage and structured JSON output. Each task
   tries the `candidates` of `config/models.json` in order: backoff on 500 / 503, on 429 only with a

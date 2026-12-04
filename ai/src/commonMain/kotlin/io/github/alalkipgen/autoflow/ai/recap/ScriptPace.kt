@@ -1,7 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.recap
 
 import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
-import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,10 +22,10 @@ class ScriptPace(private val fs: FileSystem? = null, private val path: String? =
 
     /**
      * One successful answer: [seconds] of picked scenes written by [model] in [latencyMs] (the answering attempt).
-     * Fake answers, untimed answers and spans under [MIN_SAMPLE_SECONDS] (mostly fixed cost) teach nothing.
+     * Untimed answers and spans under [MIN_SAMPLE_SECONDS] (mostly fixed cost) teach nothing.
      */
     suspend fun record(model: String, seconds: Long, latencyMs: Long) {
-        if (model == FakeTextProvider.MODEL || latencyMs <= 0 || seconds < MIN_SAMPLE_SECONDS) return
+        if (latencyMs <= 0 || seconds < MIN_SAMPLE_SECONDS) return
         mutex.withLock {
             val next = PaceFile((load().samples + PaceSample(model, seconds, latencyMs)).takeLast(KEEP))
             cache = next

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
+import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
@@ -129,7 +130,7 @@ class StudioProjectsRoutingTest {
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
     @Test fun actualAppProjectsDestinationMountsDashboardSectionsAndRetainsNavigation() =
         runDesktopComposeUiTest(width = 412, height = 760) {
-            val koin = startKoin { modules(fakePlatformModule(InMemoryFileSystem()), uiModule, aiModule) }.koin
+            val koin = startKoin { modules(fakePlatformModule(InMemoryFileSystem()), uiModule, aiModule, fakeAiModule()) }.koin
             try {
                 setContent { TestApp() }
                 onNodeWithContentDescription(UiText.PROJECTS.en).assertIsDisplayed().performMouseInput { click() }

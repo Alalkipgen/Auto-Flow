@@ -164,7 +164,6 @@ class ChatboxProviderTest {
     private class Host(var text: String, var transcribe: String = AiService.GEMINI) : AiHost {
         var textModel: String? = null
         var effort: String? = null
-        override fun useFakeProviders() = false
         override suspend fun apiKey() = "gemini-key"
         override suspend fun chatboxKey() = "LIC"
         override fun textService() = text

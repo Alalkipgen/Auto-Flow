@@ -126,9 +126,6 @@ private fun LanguageChoices(model: SettingsModel) {
 @Composable
 internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope, chatboxModifier: Modifier) {
     Column(Modifier.fillMaxWidth().testTag("settings-ai"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        GlassCard(padding = PaddingValues(vertical = 4.dp), gap = 0.dp) {
-            GlassSwitchRow(tr(UiText.USE_FAKE_AI), state.settings.useFakeProviders, model::setUseFakes)
-        }
         GeminiKeyCard(state, model, scope)
         if (model.chatboxOffered) {
             ChatboxKeyCard(state, model, scope, chatboxModifier)

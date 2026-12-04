@@ -61,7 +61,7 @@ class WindowsUiCheckTest {
         dir.mkdirs()
         runComposeUiTest {
             val fs = InMemoryFileSystem()
-            val koin = startKoin { modules(fakePlatformModule(fs), uiModule, aiModule) }.koin
+            val koin = startKoin { modules(fakePlatformModule(fs), uiModule, aiModule, fakeAiModule()) }.koin
             val store = koin.get<ProjectStore>()
             store.create("D:/Videos/မိုးရေစက်.autoflow", "မိုးရေစက် (Rain drops)", Mode.MUSIC_VIDEO)
             store.create("D:/Videos/ကျွန်တော့်ညများ.autoflow", "ကျွန်တော် မိုးရွာနေတဲ့ ညမှာ", Mode.MUSIC_VIDEO)
@@ -90,7 +90,7 @@ class WindowsUiCheckTest {
                     fakePlatformModule(InMemoryFileSystem()),
                     module { single { AppDirs("/data/app", projectsHome = "/data/app/projects") } },
                     uiModule,
-                    aiModule,
+                    aiModule, fakeAiModule(),
                 )
             }.koin
             val dashboard = koin.get<DashboardModel>()

@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.platform.FilePicker
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.di.uiModule
+import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
@@ -63,7 +64,7 @@ class VoiceAudioRouteTest {
             val app = koinApplication {
                 modules(fakePlatformModule(), module {
                     single<FileSystem> { fs }; single { appDirs }; single<FilePicker> { FakePicker() }
-                }, uiModule, aiModule)
+                }, uiModule, aiModule, fakeAiModule())
             }
             try {
                 setContent { KoinIsolatedContext(app) { App() } }

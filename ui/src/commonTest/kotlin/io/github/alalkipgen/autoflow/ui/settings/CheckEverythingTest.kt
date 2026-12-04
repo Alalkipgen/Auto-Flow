@@ -23,7 +23,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** One button, one report — keys, Edge, models, storage, ffmpeg; nothing leaves the device in fake mode. */
+/** One button, one report — keys, Edge, models, storage, ffmpeg; a key is never written in it. */
 class CheckEverythingTest {
     private class FreeFs(val inner: InMemoryFileSystem = InMemoryFileSystem(), var free: Long? = 50_000_000_000L) : FileSystem by inner {
         override fun freeBytes(path: String): Long? = free
@@ -48,24 +48,19 @@ class CheckEverythingTest {
     private fun List<CheckRow>.detail(id: String) = first { it.id == id }.detail.text(UiLanguage.ENGLISH)
 
     @Test
-    fun fakeModeSendsNothingAndSaysSo() = runTest {
+    fun theReportListsEveryCheckAndNeverAKey() = runTest {
         secrets.put(SecretNames.GEMINI_API_KEY, "AIza-secret")
         val rows = check().run()
-        assertEquals(listOf("mode", "gemini", "chatbox", "edge", "models", "storage-0", "storage-1", "ffmpeg"), rows.map { it.id })
-        assertEquals(CheckStatus.WARN, rows.status("mode"))
-        assertEquals(CheckStatus.SKIPPED, rows.status("gemini"))
-        assertEquals(CheckStatus.SKIPPED, rows.status("edge"))
-        assertEquals(emptyList(), calls)
+        assertEquals(listOf("gemini", "chatbox", "edge", "models", "storage-0", "storage-1", "ffmpeg"), rows.map { it.id })
+        assertEquals(CheckStatus.SKIPPED, rows.status("chatbox"), "no Chatbox AI key saved")
         assertTrue(rows.none { "AIza-secret" in it.detail.text(UiLanguage.ENGLISH) }, "never a key in the report")
     }
 
     @Test
-    fun realModeAsksEachSavedKeyAndEdgeOnce() = runTest {
-        settings.update { it.copy(useFakeProviders = false) }
+    fun asksEachSavedKeyAndEdgeOnce() = runTest {
         secrets.put(SecretNames.GEMINI_API_KEY, "k")
         val rows = check().run()
         assertEquals(listOf("gemini", "edge"), calls, "no Chatbox AI key saved = not asked")
-        assertEquals(CheckStatus.OK, rows.status("mode"))
         assertEquals(CheckStatus.OK, rows.status("gemini"))
         assertEquals("Key works (text-a)", rows.detail("gemini"))
         assertEquals(CheckStatus.SKIPPED, rows.status("chatbox"))
@@ -81,7 +76,6 @@ class CheckEverythingTest {
 
     @Test
     fun problemsAreFlagged() = runTest {
-        settings.update { it.copy(useFakeProviders = false) }
         secrets.put(SecretNames.GEMINI_API_KEY, "k")
         gemini = AiResult.Ok(Unit, Usage("text-b", 2, 10))
         edge = AiResult.Failed("http_403", "Edge said 403")
@@ -112,7 +106,7 @@ class CheckEverythingTest {
         assertTrue(c.report.value.rows.isEmpty())
         c.runAll()
         assertFalse(c.report.value.running)
-        assertEquals(UiText.CHECK_AI_MODE, c.report.value.rows.first().label)
+        assertEquals(UiText.CHECK_GEMINI_KEY, c.report.value.rows.first().label)
     }
 
     @Test
@@ -132,7 +126,7 @@ class CheckEverythingTest {
         fun rows() = CheckEverything(settings, secrets, models, fs, { listOf("/app") }, tools, geminiKey = { gemini }, onDevice = store)
 
         val missing = rows().run()
-        assertEquals(listOf("mode", "gemini", "models", "on-device", "storage-0", "ffmpeg"), missing.map { it.id })
+        assertEquals(listOf("gemini", "models", "on-device", "storage-0", "ffmpeg"), missing.map { it.id })
         assertEquals(CheckStatus.SKIPPED, missing.status("on-device"))
         assertTrue("optional" in missing.detail("on-device"))
         assertEquals(emptyList(), fetched)

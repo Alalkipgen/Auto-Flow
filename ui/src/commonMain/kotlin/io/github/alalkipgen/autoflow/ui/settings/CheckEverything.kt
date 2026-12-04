@@ -26,9 +26,9 @@ data class CheckRow(val id: String, val label: UiText, val status: CheckStatus, 
 data class CheckReport(val rows: List<CheckRow> = emptyList(), val running: Boolean = false)
 
 /**
- * "Check everything": one button, one report — AI mode, the Gemini and Chatbox AI keys (one tiny request
+ * "Check everything": one button, one report — the Gemini and Chatbox AI keys (one tiny request
  * each, only when a key is saved), the Edge voices (one free sentence: endpoint + Sec-MS-GEC token), the model config,
- * free storage, the on-device models and ffmpeg. Never shows a key. In fake mode nothing leaves the device: the key and Edge rows are skipped.
+ * free storage, the on-device models and ffmpeg. Never shows a key.
  */
 class CheckEverything(
     private val settings: SettingsStore,
@@ -55,12 +55,9 @@ class CheckEverything(
     }
 
     internal suspend fun run(): List<CheckRow> = buildList {
-        val fake = settings.state.value.useFakeProviders
-        add(if (fake) CheckRow("mode", UiText.CHECK_AI_MODE, CheckStatus.WARN, UiNotice(UiText.CHECK_FAKE_ON))
-            else CheckRow("mode", UiText.CHECK_AI_MODE, CheckStatus.OK, UiNotice(UiText.CHECK_REAL_ON)))
-        add(key("gemini", UiText.CHECK_GEMINI_KEY, SecretNames.GEMINI_API_KEY, geminiKey.takeUnless { fake }, models.config.text.candidates.firstOrNull()))
-        chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it.takeUnless { fake }, null)) }
-        edgeVoice?.let { add(if (fake) CheckRow("edge", UiText.CHECK_EDGE, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_FAKE_SKIPPED)) else edge(it)) }
+        add(key("gemini", UiText.CHECK_GEMINI_KEY, SecretNames.GEMINI_API_KEY, geminiKey, models.config.text.candidates.firstOrNull()))
+        chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it, null)) }
+        edgeVoice?.let { add(edge(it)) }
         add(modelConfig())
         onDevice?.let { store -> models.config.onDevice.asrPair.takeIf { it.isNotEmpty() }?.let { add(onDevice(store, it)) } }
         folders().distinct().forEachIndexed { i, f -> add(storage(i, f, write = i == 0)) }
@@ -68,9 +65,8 @@ class CheckEverything(
             else CheckRow("ffmpeg", UiText.CHECK_FFMPEG_ROW, CheckStatus.FAIL, UiNotice(UiText.FFMPEG_NOT_FOUND)))
     }
 
-    private suspend fun key(id: String, label: UiText, secret: String, call: (suspend () -> AiResult<Unit>)?, first: String?): CheckRow {
+    private suspend fun key(id: String, label: UiText, secret: String, call: suspend () -> AiResult<Unit>, first: String?): CheckRow {
         if (secrets.get(secret).getOrNull().isNullOrBlank()) return CheckRow(id, label, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_NO_KEY))
-        if (call == null) return CheckRow(id, label, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_FAKE_SKIPPED))
         return when (val r = call()) {
             is AiResult.Ok -> {
                 val answered = r.usage?.model

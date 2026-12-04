@@ -6,7 +6,6 @@ import io.github.alalkipgen.autoflow.platform.SecretNames
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -22,7 +21,7 @@ class ProviderStatusTest {
         assertEquals("gemini", host.transcribeService())
         assertNull(host.chatboxKey())
         secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "LIC")
-        settings.update { it.copy(textService = "chatbox", useFakeProviders = false) }
+        settings.update { it.copy(textService = "chatbox") }
         assertEquals("chatbox", host.textService())
         assertEquals("gemini", host.transcribeService())
         assertEquals("LIC", host.chatboxKey())
@@ -39,10 +38,7 @@ class ProviderStatusTest {
         val settings = SettingsStore(fs, "/d/settings.json")
         val secrets = MemorySecureStorage()
         val model = ProviderStatusModel(settings, secrets)
-        assertEquals("AI ● Fake (offline)", model.warning.first())
-
-        settings.update { it.copy(useFakeProviders = false) }
-        assertEquals("Gemini API ● No key", model.warning.first())
+        assertEquals("Gemini API ● No key", model.warning.first(), "a fresh install asks for a key")
 
         secrets.put(SecretNames.GEMINI_API_KEY, "test-key-not-real")
         model.refreshKey()
@@ -55,23 +51,20 @@ class ProviderStatusTest {
         model.refreshKey()
         assertNull(model.warning.first())
 
-        assertEquals("Gemini API ● Windows only", providerWarning(false, MemorySecureStorage(unsupported = true).geminiKeyState()))
-        assertEquals("Gemini API ● Key မရှိ", providerWarning(false, KeyState.UNREADABLE, io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
+        assertEquals("Gemini API ● Windows only", providerWarning(MemorySecureStorage(unsupported = true).geminiKeyState()))
+        assertEquals("Gemini API ● Key မရှိ", providerWarning(KeyState.UNREADABLE, io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
     }
 
     @Test
-    fun hostReadsTheKeyFromSecureStorageAndModeFromSettings() = runTest {
+    fun hostReadsTheKeyFromSecureStorage() = runTest {
         val settings = SettingsStore(fs, "/a/settings.json")
         val secrets = MemorySecureStorage()
         val copied = mutableListOf<String>()
         val opened = mutableListOf<String>()
         val host = AppAiHost(settings, secrets, { copied += it; PlatformResult.Ok(Unit) }, { opened += it; PlatformResult.Ok(Unit) })
-        assertTrue(host.useFakeProviders())
         assertNull(host.apiKey())
         secrets.put(SecretNames.GEMINI_API_KEY, "test-key-not-real")
         assertEquals("test-key-not-real", host.apiKey())
-        settings.update { it.copy(useFakeProviders = false) }
-        assertEquals(false, host.useFakeProviders())
         host.copyToClipboard("prompt")
         host.openUrl("https://aistudio.google.com/")
         assertEquals(listOf("prompt"), copied)

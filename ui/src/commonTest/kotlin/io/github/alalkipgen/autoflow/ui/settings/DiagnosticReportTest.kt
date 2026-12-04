@@ -56,8 +56,8 @@ class DiagnosticReportTest {
             tokens = io.github.alalkipgen.autoflow.core.recap.AiTokens(3, 5_000, 2_048, 300, 0))
         check.runAll()
         val text = report().text()
-        listOf("Build: 1.0.0 (abc1234)", "System: Linux 6.1 (amd64)", "AI mode: fake", "Gemini key: set", "Chatbox AI key: set",
-            "Text models: text-a, text-b", "Retired this session: text-a", "ffmpeg: /bin/ffmpeg", "Check everything:", "[WARN] AI mode",
+        listOf("Build: 1.0.0 (abc1234)", "System: Linux 6.1 (amd64)", "AI services: text: gemini · transcribe: gemini", "Gemini key: set", "Chatbox AI key: set",
+            "Text models: text-a, text-b", "Retired this session: text-a", "ffmpeg: /bin/ffmpeg", "Check everything:", "[OK] Gemini key",
             "MEDIA_TRANSCRIBE FAILED · 3/4 done", "TTS_ALL DONE · 2/2 done", "5300 tokens (2048 cached) in 3 requests").forEach { assertTrue(it in text, "missing \"$it\" in:\n$text") }
         assertFalse(key in text, "the Gemini key never appears")
         assertFalse("thisIsTheUsersOwnKey" in text)

@@ -7,8 +7,7 @@ import kotlin.test.assertTrue
 
 /** One router decides who answers every AI task, from Settings, on every call. */
 class CapabilityRouterTest {
-    private class Host(var fake: Boolean = false, var text: String = AiService.GEMINI, var transcribe: String = AiService.GEMINI) : AiHost {
-        override fun useFakeProviders() = fake
+    private class Host(var text: String = AiService.GEMINI, var transcribe: String = AiService.GEMINI) : AiHost {
         override suspend fun apiKey(): String? = null
         override fun copyToClipboard(text: String) = Unit
         override fun openUrl(url: String) = Unit
@@ -19,13 +18,12 @@ class CapabilityRouterTest {
     private val edge = "edge-tts"
 
     @Test
-    fun fakesAnswerEveryTaskOffline() {
-        val router = CapabilityRouter(Host(fake = true, text = AiService.MANUAL, transcribe = AiService.CHATBOX), edge)
-        AiTask.entries.forEach { assertEquals(Engine.FAKE, router.engine(it, lockedModel = edge), "$it") }
+    fun theAppHasNoOfflineEngine() {
+        assertEquals(listOf("GEMINI", "CHATBOX", "EDGE", "MANUAL"), Engine.entries.map { it.name })
     }
 
     @Test
-    fun realModeFollowsSettingsPerTask() {
+    fun eachTaskFollowsSettings() {
         val host = Host()
         val router = CapabilityRouter(host, edge)
         assertEquals(

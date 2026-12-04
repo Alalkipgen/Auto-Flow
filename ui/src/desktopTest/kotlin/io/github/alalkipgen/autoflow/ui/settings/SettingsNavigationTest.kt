@@ -80,11 +80,10 @@ class SettingsNavigationTest {
             FakeTools(ffmpeg = "/ffmpeg"), { AiResult.Ok(Unit) })
         setContent { SettingsScreen(model(check = check), info = AppInfo("0.1.0")) }
         open("diagnostics")
-        onNodeWithTag("check-mode").assertDoesNotExist()
+        onNodeWithTag("check-gemini-skipped").assertDoesNotExist()
         onNodeWithTag("check-everything").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         waitForIdle()
-        onNodeWithTag("check-mode-warn").performScrollTo().assertIsDisplayed()
-        onNodeWithTag("check-gemini-skipped").assertExists()
+        onNodeWithTag("check-gemini-skipped").performScrollTo().assertIsDisplayed()
         onNodeWithTag("check-storage-0-skipped").assertExists()
         onNodeWithTag("check-ffmpeg-ok").performScrollTo().assertIsDisplayed()
         onNodeWithTag("check-everything").assertIsEnabled()

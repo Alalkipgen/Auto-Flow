@@ -56,7 +56,6 @@ class SettingsModelTest {
         assertEquals("test-key-not-real", secrets.values[SecretNames.GEMINI_API_KEY])
         assertEquals(KeyState.SET, m.state.value.keyState)
         assertEquals("••••real", m.state.value.maskedKey)
-        m.setUseFakes(false)
         assertNull(status.currentWarning(), "Home's AI warning refreshed")
 
         m.removeKey()
@@ -89,7 +88,6 @@ class SettingsModelTest {
         assertEquals(1, tested)
         assertEquals("Key works (gemini-2.5-flash)", model.state.value.message)
 
-        model.setUseFakes(false)
         model.setTextService("chatbox")
         model.setTranscribeService("chatbox")
         assertEquals("chatbox", settings.state.value.textService)
@@ -210,13 +208,12 @@ class SettingsModelTest {
     }
 
     @Test
-    fun modeAndDefaultsArePersisted() {
+    fun defaultsArePersisted() {
         val m = model()
-        m.setUseFakes(false)
         m.setDefaultRatio(Ratio.R16_9)
         m.setDefaultClipMs(10_000)
         val saved = SettingsStore(fs, "/a/settings.json").state.value
-        assertEquals(AppSettings(useFakeProviders = false, defaultRatio = Ratio.R16_9, defaultClipMs = 10_000), saved)
+        assertEquals(AppSettings(defaultRatio = Ratio.R16_9, defaultClipMs = 10_000), saved)
     }
 
     @Test

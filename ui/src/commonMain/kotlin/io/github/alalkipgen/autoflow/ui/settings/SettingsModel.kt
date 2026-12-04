@@ -234,8 +234,6 @@ class SettingsModel(
     /** Reopening Settings after Self-test must show what the other settings model saved. */
     fun refresh() { _state.value = snapshot(message = settings.problem ?: models.problem).copy(geminiTest = _state.value.geminiTest) }
 
-    fun setUseFakes(fake: Boolean) = change { it.copy(useFakeProviders = fake) }
-
     /** The cap per run in tokens; null (or 0) = no cap. */
     fun setBudgetTokens(tokens: Long?) = change { it.copy(aiBudgetTokensPerRun = tokens?.takeIf { t -> t > 0 }) }
 

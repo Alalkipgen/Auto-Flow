@@ -52,11 +52,11 @@ import io.github.alalkipgen.autoflow.ui.settings.BundledConfig
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.FakeTools
 import io.github.alalkipgen.autoflow.ui.settings.MemorySecureStorage
-import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.settings.TEST_MODELS_JSON
 import io.github.alalkipgen.autoflow.ui.shell.App
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
@@ -99,20 +99,24 @@ class AppShellSmokeTest {
     }
 
     @Test
-    fun wiredAppStartsInFakeModeAndFollowsTheSetting() = runComposeUiTest {
-        val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule) }.koin
+    fun aFreshInstallWithoutAKeyAsksForOneOnHome() = runComposeUiTest {
+        startKoin { modules(fakePlatformModule(), uiModule, aiModule) }
         setContent { TestApp() }
         onNodeWithTag("home-ai-warning").assertExists()
-        onNodeWithText(UiText.AI_FAKE.en).assertExists()
-        koin.get<SettingsStore>().update { it.copy(useFakeProviders = false) }
-        waitForIdle()
-        onNodeWithText(UiText.AI_FAKE.en).assertDoesNotExist()
         onNodeWithText(UiText.AI_NO_KEY.en).assertExists()
     }
 
+    /** The app has no offline mode: without a key a text call fails at once and nothing is sent. */
     @Test
-    fun fakeTextProviderAnswersOfflineThroughTheGraph() = runTest {
+    fun theWiredGraphAnswersOnlyWithARealService() = runTest {
         val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule) }.koin
+        val schema = JsonSchema(buildJsonObject { put("type", "object") })
+        assertEquals("no_api_key", assertIs<AiResult.Failed>(koin.get<TextProvider>().json("hello", schema)).code)
+    }
+
+    @Test
+    fun theTestFakesAnswerOfflineThroughTheGraph() = runTest {
+        val koin = startKoin { modules(fakePlatformModule(), uiModule, aiModule, fakeAiModule()) }.koin
         val schema = JsonSchema(buildJsonObject { put("type", "object") })
         assertIs<AiResult.Ok<*>>(koin.get<TextProvider>().json("hello", schema))
     }

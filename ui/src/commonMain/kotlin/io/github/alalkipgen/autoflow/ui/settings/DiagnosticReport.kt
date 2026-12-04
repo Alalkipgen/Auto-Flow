@@ -57,7 +57,7 @@ class DiagnosticReport(
             add("Build: ${info?.version ?: "unknown"}")
             add("System: ${info?.system ?: "unknown"}")
             add("UI language: ${s.uiLanguage}")
-            add("AI mode: ${if (s.useFakeProviders) "fake" else "real"} · text: ${s.textService} · transcribe: ${s.transcribeService}")
+            add("AI services: text: ${s.textService} · transcribe: ${s.transcribeService}")
             add("Gemini key: ${secrets.get(SecretNames.GEMINI_API_KEY).toKeyState().name.lowercase()}")
             add("Chatbox AI key: ${secrets.get(SecretNames.CHATBOX_LICENSE_KEY).toKeyState().name.lowercase()}")
             add("Model config: ${models.source}")

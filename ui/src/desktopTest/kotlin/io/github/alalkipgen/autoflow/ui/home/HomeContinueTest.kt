@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.di.uiModule
+import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
@@ -94,7 +95,7 @@ class HomeContinueRoutingTest {
         index.record(otherPath, other)
         index.record(path, project)
         val fakes = module { single<FileSystem> { fs }; single { appDirs } }
-        fun graph() = koinApplication { modules(fakePlatformModule(), fakes, uiModule, aiModule) }
+        fun graph() = koinApplication { modules(fakePlatformModule(), fakes, uiModule, aiModule, fakeAiModule()) }
         val first = graph()
         var active by mutableStateOf<KoinApplication?>(first)
         var firstClosed = false

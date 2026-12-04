@@ -24,8 +24,8 @@ owner. Optimise for correctness, small diffs, tests without API keys, and never 
   `config/models.json` and change.
 - **API keys** live only in platform secure storage (Windows DPAPI through `:platform`, Android
   Keystore) — never in code, logs, test fixtures or `project.json`.
-- **All AI calls go through `:ai` interfaces.** UI and `:core` run with `Fake*Provider`s; CI uses
-  fakes only.
+- **All AI calls go through `:ai` interfaces.** Tests of UI and `:core` run with `Fake*Provider`s;
+  CI uses fakes only. The app itself has no offline AI mode: only tests wire the fakes.
 - **Human-facing vs model-facing text:** human text is in `…My` fields (Burmese by default, or the
   language the user works in; lyrics stay exactly as written). Text sent to image or video models is
   in `…En` fields, always English. Never mix them, never translate silently.

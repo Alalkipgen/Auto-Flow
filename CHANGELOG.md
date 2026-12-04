@@ -4,6 +4,7 @@
 
 - **Home no longer crashes on a computer**: on Windows and Linux, going back to Home (for example from Dubbing while Gemini speaks) could close the app with "Can't represent a width of 0 and height of 2147483647" once a project in Continue editing had a picture. The cards' picture now takes its size from the card only.
 - **Crash log**: on Windows and Linux an error the app did not catch is saved to `~/.autoflow/logs/crash-<time>.txt` (the newest 10 are kept) before the error box, so a crash can be read later.
+- **No more Fake AI switch**: the app always uses the real AI services. A fresh install now asks for a Gemini key on Home instead of answering with offline samples; Manual AI and Edge voices still work without a key. Check everything, the update check and the daily model list no longer skip anything in an offline mode. A settings file that still has the old switch loads as before.
 
 ## v1.0.0
 

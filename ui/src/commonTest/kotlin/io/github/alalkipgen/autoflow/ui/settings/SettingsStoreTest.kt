@@ -16,17 +16,16 @@ class SettingsStoreTest {
     private val path = "/home/a/.autoflow/settings.json"
 
     @Test
-    fun firstRunIsFakeModeWithDefaults() {
+    fun firstRunHasTheDefaults() {
         val store = SettingsStore(fs, path)
         assertEquals(AppSettings(), store.state.value)
-        assertTrue(store.state.value.useFakeProviders)
         assertNull(store.problem)
     }
 
     @Test
     fun changesArePersistedAtomically() {
         val store = SettingsStore(fs, path)
-        assertEquals(PlatformResult.Ok(Unit), store.update { it.copy(useFakeProviders = false, defaultRatio = Ratio.R16_9) })
+        assertEquals(PlatformResult.Ok(Unit), store.update { it.copy(defaultRatio = Ratio.R16_9) })
         assertEquals(listOf("write $path.tmp", "move $path.tmp -> $path"), fs.log.filter { !it.startsWith("mkdirs") })
         assertEquals(store.state.value, SettingsStore(fs, path).state.value)
         assertEquals(Ratio.R16_9, SettingsStore(fs, path).state.value.defaultRatio)
@@ -48,18 +47,32 @@ class SettingsStoreTest {
     @Test
     fun unknownKeysAndBadValuesFromANewerVersionAreTolerated() {
         fs.createDirectories("/home/a/.autoflow")
-        fs.writeDurably(path, """{"useFakeProviders": false, "defaultRatio": "7:3", "futureThing": 1}""".encodeToByteArray())
+        fs.writeDurably(path, """{"uiLanguage": "my", "defaultRatio": "7:3", "futureThing": 1}""".encodeToByteArray())
         val s = SettingsStore(fs, path).state.value
-        assertEquals(false, s.useFakeProviders)
+        assertEquals("my", s.uiLanguage)
         assertEquals(Ratio.R9_16, s.defaultRatio)
+    }
+
+    /** v1.0.0 saved an offline-answers switch; the app no longer has one, so the old key is read past and dropped. */
+    @Test
+    fun aV1SettingsFileWithTheOldOfflineSwitchStillLoads() {
+        fs.createDirectories("/home/a/.autoflow")
+        fs.writeDurably(path, """{"schemaVersion":1,"uiLanguage":"my","useFakeProviders":true,"textService":"manual"}""".encodeToByteArray())
+        val store = SettingsStore(fs, path)
+        assertNull(store.problem)
+        assertEquals("my", store.state.value.uiLanguage)
+        assertEquals("manual", store.state.value.textService)
+        store.update { it.copy(ffmpegPath = "/usr/bin/ffmpeg") }
+        assertTrue("useFakeProviders" !in fs.read(path).decodeToString())
+        assertEquals("manual", SettingsStore(fs, path).state.value.textService)
     }
 
     @Test
     fun failedSaveKeepsTheOldState() {
         val store = SettingsStore(fs, path)
         fs.failWhen = { op, _ -> op == "move" }
-        assertIs<PlatformResult.Failed>(store.update { it.copy(useFakeProviders = false) })
-        assertTrue(store.state.value.useFakeProviders)
+        assertIs<PlatformResult.Failed>(store.update { it.copy(ffmpegPath = "/usr/bin/ffmpeg") })
+        assertNull(store.state.value.ffmpegPath)
     }
 }
 

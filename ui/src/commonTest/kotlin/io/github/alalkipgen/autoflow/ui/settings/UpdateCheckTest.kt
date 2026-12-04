@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** A newer GitHub release shows on Home — once a day, Later per version, never in fake mode. */
+/** A newer GitHub release shows on Home — once a day, Later per version, never without network. */
 class UpdateCheckTest {
     private val fs = InMemoryFileSystem()
     private val settings = SettingsStore(fs, "/a/settings.json")
@@ -46,9 +46,7 @@ class UpdateCheckTest {
     }
 
     @Test
-    fun nothingIsAskedInFakeModeOrWithoutNetwork() = runTest {
-        check().checkIfDue()
-        settings.update { it.copy(useFakeProviders = false) }
+    fun nothingIsAskedWithoutNetwork() = runTest {
         check(get = null).checkIfDue()
         assertEquals(0, calls)
         assertNull(check().notice.value)
@@ -56,7 +54,6 @@ class UpdateCheckTest {
 
     @Test
     fun aNewerReleaseShowsAndIsAskedOnceADay() = runTest {
-        settings.update { it.copy(useFakeProviders = false) }
         val c = check()
         c.checkIfDue()
         assertEquals(UpdateNotice("1.0.0", PAGE + "v1.0.0"), c.notice.value)
@@ -75,7 +72,6 @@ class UpdateCheckTest {
 
     @Test
     fun laterHidesThatVersionUntilANewerOne() = runTest {
-        settings.update { it.copy(useFakeProviders = false) }
         val c = check()
         c.checkIfDue()
         c.dismiss()

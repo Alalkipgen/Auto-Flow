@@ -16,7 +16,8 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
   open and ship beside every package.
 - **v1.0.1 in progress:** the computer's Home no longer crashes once a project has a picture (the
   card art answered an intrinsic size by asking for an infinite height); an error nothing caught on
-  the computer now leaves a crash log.
+  the computer now leaves a crash log; the Fake AI switch is gone, so a fresh install asks for a
+  Gemini key instead of answering with samples (the fakes are test-only).
 - The repository was cleaned after the release: old plans, handoff notes, spikes and screenshots
   removed, docs rewritten per topic, work labels in comments replaced by feature names.
 

@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.platform.FilePicker
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.di.uiModule
+import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
@@ -70,7 +71,7 @@ class SubtitlesRouteTest {
                 modules(fakePlatformModule(), module {
                     single<FileSystem> { fs }; single { appDirs }
                     single<FilePicker> { FakePicker(files = listOf(picked.invariantSeparatorsPath)) }
-                }, uiModule, aiModule)
+                }, uiModule, aiModule, fakeAiModule())
             }
             try {
                 setContent { KoinIsolatedContext(app) { App() } }
