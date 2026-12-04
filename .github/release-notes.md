@@ -10,7 +10,7 @@ removed (Phase 15, "ship or delete").
 
 | File | For | Notes |
 |---|---|---|
-| `autoflow-debug-<sha>.apk` | Android 8.0+ (arm64) | ffmpeg built in; signed with the app's stable key |
+| `autoflow-1.0.0-<sha>.apk` | Android 8.0+ (arm64) | release build; ffmpeg built in; signed with the app's stable key |
 | `AutoFlow-1.0.0-<sha>-unsigned-setup.exe` | Windows 10 / 11 (x64) | per-user install, no admin; **unsigned** — SmartScreen warns ("More info → Run anyway") |
 | `autoflow_1.0.0_amd64.deb` | Debian / Ubuntu (x64) with a desktop | `sudo apt install ./autoflow_1.0.0_amd64.deb` |
 

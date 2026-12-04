@@ -1089,3 +1089,37 @@ model terms, D-205), the fonts and the services the app calls. It ships **inside
 desktop test (`ThirdPartyNoticeTest`) fails when the packaged copy is missing, an on-device model or its licence is not on it, or a library whose licence decides the packages (sherpa-onnx, VLCJ, JNA, Kotlin, Compose, Ktor, Koin, Media3) is listed at another version than the one pinned. Pyidaungsu's distribution terms are not written anywhere in the repository, so the list marks them
 "owner to confirm before the go" instead of guessing. Rejected: a generated licence report plugin (a new dependency
 for a list of about thirty entries); an About screen (new UI in the release step — the file is enough for the notice).
+
+D-229 The owner answers Q-74, confirms Pyidaungsu and gives the go for v1.0.0 (2026-12-04, Phase 15 F6 / F7): **Q-74
+(b)** — G-COST stays failed as measured (Dubbing 10 min with on-device speech is 46 % of D-204's now, the gate asks 30
+% or less; on Gemini 100 %): Dubbing keeps its 10-min source limit (`dubbing.maxSourceMs` 600 000, a longer video is
+refused at the Video step), Read back all stays on, no bar moves after the run (R-5), and the release notes say so
+(D-228). F6 closes with its gate recorded as failed; spec §10's "G-COST pass" and Dubbing 45 min are not part of
+v1.0.0. **Pyidaungsu** — the owner confirms the font is open source, free to use and share, so it stays built into
+both apps (D-49) and `docs/THIRD-PARTY.md` says so in place of "owner to confirm". **The go** — v1.0.0 as a release
+build (D-230); the order agreed: this PR's release APK is tried on the owner's phone (install over the current build),
+then the chain is merged and the release job publishes the APK, EXE and `.deb` (D-227). The full phone + PC session
+(`docs/V1-QA.md`) is not a condition of the go; the checklist ships beside every package. **Signing on Windows and
+Linux** — the Android key is not reused: it is self-signed, and Windows trusts only certificates that chain to its
+Trusted Root Program (a self-signed one is blocked harder than no signature), and one key for three systems is one
+leak for all of them. The EXE stays unsigned for v1.0.0 (the notes say so); a free open-source certificate (SignPath
+Foundation: every component under an OSI licence, a manual approval per release, "SignPath Foundation" as the
+publisher) is for after v1.0.0. The `.deb` keeps its `.sha256` (apt checks no signature on a single `.deb`). Rejected:
+(a) Read back all off by default (a quality loss to pass a gate); (c) G-COST judged by §4's target (a bar moved after
+the run).
+
+D-230 The released APK is the release build (2026-12-04, Phase 15 F7c): every APK so far, the v0.* releases included,
+was `assembleDebug` (`autoflow-debug-<sha>.apk`, debuggable); the owner asked for a release build. `app-android` gets
+a `release` build type: not debuggable, no R8 shrinking (`isMinifyEnabled = false` — the app was never tested shrunk,
+and Koin, JNA and sherpa-onnx reach classes by name), signed with the same stable key as the debug builds, so it
+installs over them with every project kept (same key, higher versionCode); without the key (a fork, a local build) it
+falls back to the debug key and Self-test says "signing runner-debug". CI's `android` job builds
+`:app-android:assembleRelease` and names the file `autoflow-<versionName>-<sha7>.apk` (`autoflow-1.0.0-<sha7>.apk`); a
+new step fails the job when `aapt2 dump badging` shows `application-debuggable`, when the app ID, versionCode or
+versionName differ, or — with the key — when `apksigner` does not show the stable certificate (SHA-256
+`d7c3e543…f2f0`, the one `V1-QA.md` checks). Unit tests, lint and the restore instrumentation stay on the debug
+variant (`testDebugUnitTest`, `lintDebug`, `assembleDebugAndroidTest`; `tools/android-restore-regression.sh` is for
+disposable emulators only). The Windows EXE and the `.deb` were never debug builds (Compose Desktop's `packageExe` /
+`packageDeb`); Compose's ProGuard `packageRelease*` tasks stay unused for the same reason as R8. Rejected: R8 /
+resource shrinking now (an untested change in the release step); shipping both a debug and a release APK (one APK, the
+one the phone checks).

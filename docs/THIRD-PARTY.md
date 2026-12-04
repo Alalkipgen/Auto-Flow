@@ -52,7 +52,7 @@ fetched (M-4).
 | Font | Licence | Where |
 |---|---|---|
 | Noto Sans Myanmar Regular / Bold | SIL Open Font License 1.1 (`fonts/NotoSansMyanmar-OFL.txt`) | built into both apps (D-49) |
-| Pyidaungsu 2.5.3 Regular / Bold | free Myanmar Unicode font; its distribution terms are not written in this repository — **owner to confirm before the go** | built into both apps (D-49) |
+| Pyidaungsu 2.5.3 Regular / Bold | free Myanmar Unicode font; open source, free to use and share — confirmed by the owner (D-229) | built into both apps (D-49) |
 
 ## Online services (used only with the user's own key or choice)
 
