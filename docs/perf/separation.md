@@ -76,3 +76,39 @@ The measured runner speed is not a phone result. The unchanged words bar failed,
 R-1 allows one fix round, tuned only on other material and judged against the original criteria on a new run; if it
 fails, remove the separation engine, its C API library and model entry. Dubbing keeps the 15 % original fallback until
 a qualifying separation path passes all gates, including phone QA (D-214).
+
+## Fix round (dev) — 2026-12-03 (F3d-3, before any new run)
+
+R-1's one fix round may be tuned only on other material, so every number here is from three other CC films, never
+Tears of Steel: **Sintel** (CC BY 3.0, `tools/ocr-dev/sintel-en.srt`), **Elephants Dream** (CC BY 2.5) and **Cosmos
+Laundromat** (CC BY 4.0), each its first 600 s, through a Python replica of the bench (sherpa-onnx 2.0.1's Python
+package: the same models, 30 s windows with 2 s margins, the level-matched VAD, `VadTuning`, SenseVoice `en`, the same
+word count and loudness rule; it gives the Kotlin bench's Sintel figures exactly). Elephants Dream and Cosmos have no
+subtitle file, so their "nobody speaks" stretches are taken from the original sound's own transcript. Sandbox, 2 cores.
+
+Words left in the music stem (and loudness where nobody speaks, music − original); no candidate added clipping:
+
+| Candidate | Sintel (104 words) | Elephants Dream (350) | Cosmos (302) | Pooled |
+|---|---|---|---|---|
+| Spleeter, as gated | 6 = 5.8 %, −0.7 LU | 61 = 17.4 %, −0.3 | 11 = 3.6 %, −0.2 | 10.3 % |
+| Spleeter again on its music stem | 6.7 % | 16.3 % | — | — |
+| Spleeter, soft mask with power 2 / 4 | 8.7 / 7.7 % | 14.9 / 15.7 % | — | — |
+| Spleeter + music 6 / 12 dB lower where the voice stem has speech | — / 3.8 %, −0.8 | 13.4 / 11.4 % | — / 2.3 %, −1.2 | — |
+| UVR-MDX-Net 9482 (10 s windows, 1 s margins) | 48 = 46.2 %, −0.2 | 24 = 6.9 %, +0.0 | 166 = 55.0 %, +0.1 | 31.5 % |
+| UVR 9482 + 12 dB lower under speech | 23.1 %, −0.4 | 3.1 % | 26.2 %, −1.9 | — |
+| **min-spec**: Spleeter ∧ UVR, per STFT bin the quieter | 5.8 %, −0.7 | 8.0 %, −0.3 | 3.3 %, −0.1 | 5.8 % |
+| min-spec + 3 dB lower under speech | 5.8 %, −1.0 | 3.7 %, −0.4 | 2.6 %, −0.8 | 3.6 % |
+| min-spec + 6 dB lower under speech | 4.8 %, −1.1 | 2.9 %, −0.5 | 1.3 %, −1.2 | 2.5 % |
+
+"Lower under speech": Silero VAD (the app's settings) on the voice stem (original − music), each stretch ±50 ms,
+smoothed over 100 ms. Other UVR models: Inst_HQ_4 ran at ≈ 1.3 × real time on 2 cores with 2.1 GB at 6 s windows,
+Voc_FT ran out of the sandbox's 4 GB — neither fits a phone. UVR 9482 (MIT; UVR's README asks for credit) is 28 MB and
+takes ≈ 220 s per 600 s on 2 cores (Spleeter ≈ 46 s) with a peak RSS of 2.6 GB at 10 s windows (≈ 3.5 GB at 34 s);
+min-spec adds an STFT pair. Most words left by every candidate are one-word lines ("The.", "Yeah.", "Oh."): Big Buck
+Bunny's original sound (no dialogue) gives 8 such words in 10 min, and 15 of the gate run's 32 words were one-word
+lines. That is recorded only; the criteria count them as written.
+
+**Finding.** No candidate passes both words ≤ 5 % and ±1 LU on all three films; the best (min-spec + 3 dB) fails
+Sintel's words and sits at Sintel's loudness limit, and it costs ≈ 6 × the time and twice the memory, which puts the
+phone criterion at risk. The owner chooses whether to spend the fix round on it or to delete separation now (Q-73,
+default: delete). Nothing has been run on Tears of Steel since the gate run.
