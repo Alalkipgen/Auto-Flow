@@ -1,6 +1,6 @@
 # Auto Flow
 
-A personal Burmese video studio for Android, Windows and Linux. **v1.0.0** —
+A personal Burmese video studio for Android, Windows and Linux. **v1.0.1** —
 [download from Releases](https://github.com/Alalkipgen/Auto-Flow/releases).
 
 | Tool | What it makes |

@@ -49,7 +49,7 @@ val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
 }
 
 // Real packaged identity for Settings/About; a local build is labelled local, never a guessed commit.
-val desktopVersion = "1.0.0"
+val desktopVersion = "1.0.1"
 val desktopSha = providers.gradleProperty("gitSha").orElse(providers.environmentVariable("GITHUB_SHA")).getOrElse("local")
 val writeBuildIdentity = tasks.register("writeBuildIdentity") {
     val out = layout.buildDirectory.file("generated/build-info/build.txt")

@@ -1,42 +1,35 @@
-Installs over v0.4.x — on Android tap **Update** (same signing key, no data lost); on a PC install over the old app.
+Installs over v1.0.0 — on Android tap **Update** (same signing key, no data lost); on a PC install over the old app.
 Projects, the Library and settings stay in `~/.autoflow` (Windows `%USERPROFILE%\.autoflow`).
 
-## Auto Flow v1.0.0
+## Auto Flow v1.0.1
 
-The first full release: every tool that was built is in its step, with no Labs flags — what did not pass its test was
-removed ("ship or delete").
+A fix release for v1.0.0.
 
 ### Packages
 
 | File | For | Notes |
 |---|---|---|
-| `autoflow-1.0.0-<sha>.apk` | Android 8.0+ (arm64) | release build; ffmpeg built in; signed with the app's stable key |
-| `AutoFlow-1.0.0-<sha>-unsigned-setup.exe` | Windows 10 / 11 (x64) | per-user install, no admin; **unsigned** — SmartScreen warns ("More info → Run anyway") |
-| `autoflow_1.0.0_amd64.deb` | Debian / Ubuntu (x64) with a desktop | `sudo apt install ./autoflow_1.0.0_amd64.deb` |
+| `autoflow-1.0.1-<sha>.apk` | Android 8.0+ (arm64) | release build; ffmpeg built in; signed with the app's stable key |
+| `AutoFlow-1.0.1-<sha>-unsigned-setup.exe` | Windows 10 / 11 (x64) | per-user install, no admin; **unsigned** — SmartScreen warns ("More info → Run anyway") |
+| `autoflow_1.0.1_amd64.deb` | Debian / Ubuntu (x64) with a desktop | `sudo apt install ./autoflow_1.0.1_amd64.deb` |
 
 Each file has a `.sha256` beside it. On a PC, playback needs VLC 3.0.x (64-bit) and the render needs ffmpeg — Settings →
 Diagnostics → **Check everything** says what is missing. Still frames and Exact frame work without VLC.
 
-### What is new since v0.4
+### What is fixed
 
-- **Free first, on the device** — Subtitles' Source card offers on-device **Transcribe** for Chinese speech and on-device
-  **Read burned-in subtitles** for Chinese subtitles, with no AI request (models ≈ 240 MB / ≈ 22 MB, downloaded once);
-  other languages use Gemini as before.
-- **Remove voices, keep music & effects** — on the device: Dubbing's new default background, Movie Recap's
-  **Remove the movie's voices**, and Voice & Audio → **Separate voices and music**. The models (≈ 83 MB) download once,
-  with their size and licences shown first.
-- **Quick Subtitles and Quick Dub** on Home, like Quick Recap: one confirm, then it runs to the export draft by itself.
-- **Speakers in Dubbing** — Find speakers, a voice per speaker, Check lines; **voice cards** in the Library keep a
-  character's voice, tone and speed for the next project.
-- **Elder** voice tone for the free Edge voices (Thiha, Nilar).
-- **Shorts** — Export → Shorts in Movie Recap, Subtitles and Dubbing: up to five 30 / 45 / 60 s clips from the project's
-  own times, no AI.
-- **Watch** in Movie Recap is a visible opt-in with its cost shown first; **Speech (RNNoise)** noise reduction has no flag.
-- **Home shows only tools that work on this device**; Settings → Diagnostics → **Check everything** and
-  **Diagnostic report**; the app tells you when a newer release is out.
-- **Fewer tokens** — burned-in subtitles read only the strips that changed, the cheaper model where it scored as well,
-  requests ordered for Gemini's cache, and **Manual AI** on every AI confirm card.
-- **Linux package** — a `.deb` beside the Windows installer.
+- **Home no longer crashes on a computer** — on Windows and Linux, going back to Home (for example from Dubbing while
+  Gemini speaks) could close the app with "Can't represent a width of 0 and height of 2147483647" once a project in
+  Continue editing had a picture. The cards' picture now takes its size from the card only.
+- **Crash log** — on Windows and Linux an error the app did not catch is saved to `~/.autoflow/logs/crash-<time>.txt`
+  (the newest 10 are kept) before the error box, so a crash can be read later.
+- **No more Fake AI switch** — the app always uses the real AI services. A fresh install now asks for a Gemini key on
+  Home instead of answering with offline samples; Manual AI and Edge voices still work without a key. Check everything,
+  the update check and the daily model list no longer skip anything in an offline mode. A settings file that still has
+  the old switch loads as before.
+
+Everything that came with v1.0.0 is listed in
+[CHANGELOG.md](https://github.com/Alalkipgen/Auto-Flow/blob/main/CHANGELOG.md#v100).
 
 ### Known limits
 
