@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.core.ondevice
 
+import kotlinx.serialization.Serializable
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -45,6 +46,7 @@ data class BoxRead(val box: TextBox, val text: String, val confidence: Float)
  * One line read in a picture: [text], its box in picture pixels (right / bottom exclusive), the detector's text height
  * [core], the recogniser's mean [confidence] (weighted by characters) and the [row] it shares with lines beside it.
  */
+@Serializable
 data class OcrLine(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int, val core: Int, val confidence: Float, val row: Int = 0) {
     val centre: Double get() = (left + right) / 2.0
 }

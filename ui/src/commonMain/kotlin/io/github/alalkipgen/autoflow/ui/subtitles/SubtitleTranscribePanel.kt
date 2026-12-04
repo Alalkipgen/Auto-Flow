@@ -34,6 +34,11 @@ internal fun TranscribeButton(model: SubtitleTranscribeModel, dir: String, video
     val free = model.jobOf(dir, jobs) == null && !(s.dir == dir && (s.planning || s.confirm != null))
     GlassButton(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE)), { model.ask() }, Modifier.fillMaxWidth().testTag("subtitles-transcribe"),
         enabled = idle && hasSound && free, icon = AfIcons.Regular.Wave, accent = AutoFlowColors.Purple)
+    // C-8 free first: the languages heard free on this device (F5 U-1), then Gemini's ≈ range.
+    model.onDeviceLanguages.takeIf { it.isNotEmpty() && hasSound }?.let { langs ->
+        GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_SPEECH_FREE, "langs" to langs.joinToString(", ") { it.uppercase() })),
+            colour = AutoFlowColors.SuccessText, iconColour = AutoFlowColors.Green, caption = true, textModifier = Modifier.testTag("subtitles-transcribe-free"))
+    }
     remember(video) { model.estimate(video) }?.let { SourceCost(it, "subtitles-cost-transcribe") }
     if (!hasSound) GlassFact(AfIcons.Regular.SpeakerMuted, My.breakSyllables(tr(UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE)), colour = AutoFlowColors.Muted,
         textModifier = Modifier.testTag("subtitles-transcribe-no-sound"))
@@ -85,12 +90,18 @@ internal fun SubProgressCard(text: String, tag: String, modifier: Modifier = Mod
 private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscribeConfirm) {
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Wave, GlassColors.RecapPink, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE)),
         Modifier.testTag("subtitles-transcribe-confirm")) {
-        AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_CONFIRM, "minutes" to maxOf(1L, (c.audioMs + 30_000) / 60_000), "requests" to c.requests)),
-            Modifier.testTag("subtitles-transcribe-facts"), type = AfType.Button, weight = FontWeight.Bold)
-        AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
-            Modifier.testTag("subtitles-transcribe-today"), muted = true, size = 12.sp)
-        io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
-            io.github.alalkipgen.autoflow.core.recap.AiJobKind.MEDIA_TRANSCRIBE, "subtitles-transcribe-last")
+        val minutes = maxOf(1L, (c.audioMs + 30_000) / 60_000)
+        if (c.onDevice) {
+            AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_ON_DEVICE, "minutes" to minutes)),
+                Modifier.testTag("subtitles-transcribe-facts"), type = AfType.Button, weight = FontWeight.Bold)
+        } else {
+            AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_CONFIRM, "minutes" to minutes, "requests" to c.requests)),
+                Modifier.testTag("subtitles-transcribe-facts"), type = AfType.Button, weight = FontWeight.Bold)
+            AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
+                Modifier.testTag("subtitles-transcribe-today"), muted = true, size = 12.sp)
+            io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
+                io.github.alalkipgen.autoflow.core.recap.AiJobKind.MEDIA_TRANSCRIBE, "subtitles-transcribe-last")
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_LANG)), muted = true, type = AfType.Caption)
             WrapRow {
@@ -101,10 +112,20 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
                 }
             }
         }
+        // F5 U-1 (C-8): how — the device first (free), then Gemini — for a language the device can hear.
+        if (model.onDeviceOffers(c.lang)) EngineChoice(c.onDevice, model.aiAvailable, "subtitles-transcribe-engine") { model.setEngine(it) }
+        val speech = model.speech
+        val status = speech?.status?.collectAsState()?.value
+        if (c.onDevice && speech != null) io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(speech, tr(UiText.OD_SPEECH_TITLE),
+            tag = "subtitles-transcribe-models")
+        if (!c.onDevice && !model.aiAvailable) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.V3_SUB_NO_GEMINI)), AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("subtitles-transcribe-no-gemini"))
         if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-transcribe-again"))
+        val ready = if (c.onDevice) status == io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus.Ready else model.aiAvailable
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-transcribe-back"),
-            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, tag = "subtitles-transcribe-start"))
+            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = ready,
+                tag = "subtitles-transcribe-start"))
     }
 }
 
@@ -144,6 +165,25 @@ private fun JobCard(model: SubtitleTranscribeModel, job: AiJob) {
             }
             GlassButton(My.breakSyllables(tr(UiText.CANCEL_JOB)), { model.cancel(job) }, Modifier.testTag("subtitles-transcribe-cancel"),
                 kind = ButtonKind.Danger, icon = AfIcons.Regular.Close)
+        }
+    }
+}
+
+/**
+ * F5 U-1 (C-8, free first): "On this device · Free" then "AI (Gemini)" as glass filter chips, tagged `[tag]-on-device` /
+ * `[tag]-gemini`; Gemini's chip is off when it is not set up. Shared by Transcribe and Read burned-in subtitles.
+ */
+@Composable
+internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, choose: (String) -> Unit) {
+    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AfText(My.breakSyllables(tr(UiText.OD_HOW)), muted = true, type = AfType.Caption)
+        WrapRow {
+            val device = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.ON_DEVICE
+            val gemini = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.GEMINI
+            GlassFilterChip(My.breakSyllables(tr(UiText.OD_ON_DEVICE_FREE)), onDevice, { choose(device) }, Modifier.testTag("$tag-on-device"),
+                leading = if (onDevice) ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) }) else null)
+            GlassFilterChip(My.breakSyllables(tr(UiText.OD_AI_GEMINI)), !onDevice, { choose(gemini) }, Modifier.testTag("$tag-gemini"),
+                enabled = aiAvailable, leading = if (!onDevice) ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) }) else null)
         }
     }
 }

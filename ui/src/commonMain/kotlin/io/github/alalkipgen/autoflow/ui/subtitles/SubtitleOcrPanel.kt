@@ -20,7 +20,7 @@ import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
-/** Flag `labs.ocrSubtitles` (AppShell, D-191): null = no Read burned-in subtitles button, panel or job card. */
+/** AppShell (no flag since F5 U-1): null = no Read burned-in subtitles button, panel or job card (no reader in this build). */
 val LocalSubtitleOcr = staticCompositionLocalOf<SubtitleOcrModel?> { null }
 
 /** Read burned-in subtitles on the source card, under Transcribe: full width, secondary with a cyan outline (`eye`). */
@@ -31,6 +31,9 @@ internal fun OcrButton(model: SubtitleOcrModel, dir: String, video: SourceVideo,
     val free = model.jobOf(dir, jobs) == null && !(s.dir == dir && s.confirm != null)
     GlassButton(My.breakSyllables(tr(UiText.SUB_OCR)), { model.ask() }, Modifier.fillMaxWidth().testTag("subtitles-ocr"),
         enabled = idle && free, icon = AfIcons.Regular.Eye, accent = AutoFlowColors.Cyan)
+    // C-8 free first: Chinese subtitles free on this device (F5 U-1), then Gemini's ≈ range.
+    if (model.onDeviceOffered) GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_OCR_FREE)), colour = AutoFlowColors.SuccessText,
+        iconColour = AutoFlowColors.Green, caption = true, textModifier = Modifier.testTag("subtitles-ocr-free"))
     val estimate = remember(video) { model.estimate(video) }
     estimate?.let { SourceCost(it, "subtitles-cost-ocr") }
 }
@@ -61,17 +64,38 @@ internal fun OcrPanel(model: SubtitleOcrModel, dir: String) {
 private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Eye, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.SUB_OCR)),
         Modifier.testTag("subtitles-ocr-confirm")) {
-        AfText(My.breakSyllables(tr(UiText.SUB_OCR_CONFIRM, "minutes" to maxOf(1L, (c.videoMs + 30_000) / 60_000), "requests" to c.requests)),
-            Modifier.testTag("subtitles-ocr-facts"), type = AfType.Button, weight = FontWeight.Bold)
-        AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
-            Modifier.testTag("subtitles-ocr-today"), muted = true, size = 12.sp)
-        LastRunFact(model.jobs.collectAsState().value, AiJobKind.OCR_SUBTITLES, "subtitles-ocr-last")
+        val minutes = maxOf(1L, (c.videoMs + 30_000) / 60_000)
+        if (c.onDevice) {
+            AfText(My.breakSyllables(tr(UiText.SUB_OCR_ON_DEVICE, "minutes" to minutes)),
+                Modifier.testTag("subtitles-ocr-facts"), type = AfType.Button, weight = FontWeight.Bold)
+        } else {
+            AfText(My.breakSyllables(tr(UiText.SUB_OCR_CONFIRM, "minutes" to minutes, "requests" to c.requests)),
+                Modifier.testTag("subtitles-ocr-facts"), type = AfType.Button, weight = FontWeight.Bold)
+            AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
+                Modifier.testTag("subtitles-ocr-today"), muted = true, size = 12.sp)
+            LastRunFact(model.jobs.collectAsState().value, AiJobKind.OCR_SUBTITLES, "subtitles-ocr-last")
+        }
+        // F5 U-1 (C-8): the device first (Chinese subtitles, free), then Gemini.
+        val device = model.onDevice
+        if (model.onDeviceOffered && device != null) {
+            EngineChoice(c.onDevice, model.aiAvailable, "subtitles-ocr-engine") { model.setEngine(it) }
+            if (c.onDevice) {
+                GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_OCR_CHINESE_ONLY)), colour = AutoFlowColors.Muted,
+                    textModifier = Modifier.testTag("subtitles-ocr-chinese-only"))
+                io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(device, tr(UiText.OD_OCR_TITLE), tag = "subtitles-ocr-models")
+            }
+        }
+        val status = device?.status?.collectAsState()?.value
+        val ready = if (c.onDevice) status == io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus.Ready else model.aiAvailable
+        if (!c.onDevice && !model.aiAvailable) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.V3_SUB_NO_GEMINI)), AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("subtitles-ocr-no-gemini"))
         GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_OCR_HINT)), colour = AutoFlowColors.Muted,
             textModifier = Modifier.testTag("subtitles-ocr-hint"))
         if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-ocr-again"))
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-ocr-back"),
-            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, tag = "subtitles-ocr-start"))
+            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = ready,
+                tag = "subtitles-ocr-start"))
     }
 }
 

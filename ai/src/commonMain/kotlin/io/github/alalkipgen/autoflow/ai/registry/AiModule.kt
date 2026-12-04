@@ -27,7 +27,7 @@ val aiModule = module {
     // P13-3a: Watch Mode (labs.watchMode) — Gemini File API and the beat ledger's watch requests.
     single<io.github.alalkipgen.autoflow.ai.watch.WatchProvider> { get<ProviderRegistry>().watch }
     single<io.github.alalkipgen.autoflow.ai.files.FileStore> { get<ProviderRegistry>().files }
-    // N-9b: Read burned-in subtitles (labs.ocrSubtitles) — one sheet picture per request.
+    // N-9b: Read burned-in subtitles (F5 U-1: no flag; Gemini for every language but Chinese on the device) — one sheet picture per request.
     single<io.github.alalkipgen.autoflow.ai.ocr.OcrProvider> { get<ProviderRegistry>().ocr }
     single { StoryboardGenerator(get()) }
     single {

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -60,7 +61,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlin.test.*
 
 /**
- * N-9b (UI): Read burned-in subtitles on the source card (flag `labs.ocrSubtitles`) — the confirm card (nothing sent),
+ * N-9b (UI): Read burned-in subtitles on the source card (no flag since F5 U-1) — the confirm card (nothing sent),
  * the job with progress, Pause / Resume / Cancel, Done = a new `ocr` version; flag off = no button.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -72,7 +73,8 @@ class SubtitleOcrTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
 
-    private inner class Fixture(withDoc: Boolean = false, gemini: Boolean = true, val burned: Boolean = true, val everySecond: Boolean = false) {
+    private inner class Fixture(withDoc: Boolean = false, gemini: Boolean = true, val burned: Boolean = true, val everySecond: Boolean = false,
+        onDevice: Boolean = false) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -103,12 +105,15 @@ class SubtitleOcrTest {
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
         }
         val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val videoOcr = VideoOcr(session, fs, null, reader.takeIf { gemini }, cutter = OcrFakes.cutter(fs), scanner = OcrFakes.scanner(fs, ::truth))
+        val od = OnDeviceFakes(fs, ::truth)
+        val device = if (onDevice) od.ocr(MainScope()) else null
+        val videoOcr = VideoOcr(session, fs, null, reader.takeIf { gemini }, cutter = OcrFakes.cutter(fs), scanner = OcrFakes.scanner(fs, ::truth),
+            onDevice = device, stripCutter = od.stripCutter)
         val jobs = AiJobStore(fs, "/app/ai-jobs")
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { null }, ocr = { videoOcr }), pacer = { RpmPacer(6_000) })
         val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, MainScope(), probe = { null })
         val editor = SubtitleEditorModel(session, fs, MainScope())
-        val ocr = SubtitleOcrModel(session, videoOcr, runner, usage, MainScope())
+        val ocr = SubtitleOcrModel(session, videoOcr, runner, usage, MainScope(), onDevice = device)
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
         fun doc(id: ArtifactId): SubtitleDoc =
             CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(id) as CoreResult.Ok).value.decodeToString())
@@ -256,5 +261,46 @@ class SubtitleOcrTest {
                 f.runScope.cancel()
             }
         }
+    }
+    /** F5 U-1 (D-219): no Gemini key — Chinese subtitles are read on this device once its model is downloaded; nothing is sent. */
+    @Test fun chineseSubtitlesAreReadFreeOnThisDeviceOnceTheModelIsDownloaded() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(gemini = false, onDevice = true)
+        show(f)
+        waitTag("subtitles-ocr-free")
+        onNodeWithTag("subtitles-ocr-free").assertTextEquals("Chinese subtitles: free on this device, nothing is sent")
+        tap("subtitles-ocr")
+        waitTag("subtitles-ocr-confirm")
+        onNodeWithTag("subtitles-ocr-engine-on-device").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
+        onNodeWithTag("subtitles-ocr-facts").assertTextEquals("1 min of video · read on this device · free, nothing is sent")
+        onNodeWithTag("subtitles-ocr-chinese-only").assertExists()
+        onNodeWithTag("subtitles-ocr-start").assertIsNotEnabled()
+        tap("subtitles-ocr-models-download")
+        waitTag("subtitles-ocr-models-ready")
+        tap("subtitles-ocr-start")
+        waitTag("subtitles-ocr-notice")
+        val st = f.doc(f.tool().current!!)
+        assertEquals(listOf("Hello there.", "Second line"), st.cues.map { it.text })
+        assertTrue(f.sent.isEmpty(), "nothing sent")
+        assertEquals(listOf(0L, 1_000L, 3_000L, 6_000L, 7_500L), f.od.read)
+        f.runScope.cancel()
+    }
+
+    /** F5 U-1: with Gemini and the model not here, Gemini is chosen and the device is offered first; Gemini sends as before. */
+    @Test fun withGeminiTheDeviceIsOfferedFirstAndGeminiStillReads() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onDevice = true)
+        show(f)
+        tap("subtitles-ocr")
+        waitTag("subtitles-ocr-engine")
+        onNodeWithTag("subtitles-ocr-engine-gemini").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
+        onNodeWithTag("subtitles-ocr-models").assertDoesNotExist()
+        tap("subtitles-ocr-engine-on-device")
+        waitTag("subtitles-ocr-models")
+        onNodeWithTag("subtitles-ocr-start").assertIsNotEnabled()
+        tap("subtitles-ocr-engine-gemini")
+        tap("subtitles-ocr-start")
+        waitTag("subtitles-ocr-notice")
+        assertEquals(1, f.sent.size)
+        assertTrue(f.od.read.isEmpty())
+        f.runScope.cancel()
     }
 }

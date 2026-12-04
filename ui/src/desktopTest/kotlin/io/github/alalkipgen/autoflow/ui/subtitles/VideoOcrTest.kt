@@ -4,6 +4,18 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.ocr.OcrProvider
 import io.github.alalkipgen.autoflow.core.CoreResult
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
+import io.github.alalkipgen.autoflow.core.ondevice.OcrLine
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
+import io.github.alalkipgen.autoflow.core.ondevice.RgbImage
+import io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
@@ -46,7 +58,9 @@ import kotlinx.serialization.json.JsonElement
  * sheet holds only the first strip of each run (blank, a line, blank, …); every strip still gets its run's reading, and
  * the deduped cues become a new `st` (`ocr`) after the current version. Busy pauses and Resume sends only the strips
  * left; a subtitle the scan cannot see means every strip is read; no subtitle = no new version; a new source video is
- * refused; a job from before the dedupe asks to read again.
+ * refused; a job from before the dedupe asks to read again. F5 U-1: on-device (Chinese) cuts the same picked strips as
+ * RGB, reads their lines on the device (nothing sent), and [io.github.alalkipgen.autoflow.core.ondevice.SubtitleLines]
+ * keeps only the film's subtitle lines before the cues.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VideoOcrTest {
@@ -190,6 +204,78 @@ class VideoOcrTest {
         val request = "${VideoOcr.jobDir(dir, id)}/${VideoOcr.REQUEST}"
         fs.writeDurably(request, fs.read(request).decodeToString().replace(Regex(""",\s*"version":\s*2"""), "").encodeToByteArray())
         assertEquals(VideoOcr.OLD_JOB, assertFailsWith<IllegalStateException> { t.runItem(dir, id, VideoOcr.item(0)) }.message)
+        scope.cancel()
+    }
+    /** F5 U-1: each strip's first 8 bytes say its source time; [stripCuts] = (start+length|picks, width×height) of each cut. */
+    private val stripCuts = mutableListOf<String>()
+    private val stripCutter = OcrStripCutter { movie, start, length, picks, w, h, out, _ ->
+        stripCuts += "$movie|$start+$length|${picks.joinToString(",")}|${w}x$h"
+        val bytes = ByteArray(picks.size * w * h * 3)
+        picks.forEachIndexed { k, pick -> val at = start + pick * 500L; for (b in 0 until 8) bytes[k * w * h * 3 + b] = (at shr (8 * b)).toByte() }
+        fs.writeDurably(out, bytes)
+        null
+    }
+    private val readAt = mutableListOf<Long>()
+    private val sha = "e".repeat(64)
+    private val catalog = OnDeviceCatalog(models = listOf(OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)))))
+    private val modelStore = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
+        override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+            fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done
+        }
+        override fun deleteDir(dir: String) = true
+    })
+    /** The subtitle centred at the bottom; with "Hello there." also a sign at the left (the film's own text, dropped by SubtitleLines). */
+    private val engines = object : OnDeviceEngines {
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? = null
+        override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr? = if (!store.ready(catalog.models)) null else object : OnDeviceOcr {
+            override suspend fun lines(image: RgbImage): List<OcrLine> {
+                var at = 0L
+                for (b in 0 until 8) at = at or ((image.rgb[b].toLong() and 0xFF) shl (8 * b))
+                readAt += at
+                val sub = truth(at).takeIf { it.isNotBlank() }?.let { OcrLine(it, image.width / 2 - 200, 150, image.width / 2 + 200, 190, 36, 0.95f) }
+                val sign = if (at == 1_000L) OcrLine("EXIT", 20, 20, 120, 60, 36, 0.9f) else null
+                return listOfNotNull(sign, sub)
+            }
+            override fun close() {}
+        }
+    }
+
+    private fun TestScope.onDeviceOcr(provider: OcrProvider? = null): Pair<VideoOcr, OcrOnDevice> {
+        val read = OcrOnDevice(modelStore, { catalog }, engines, this)
+        return VideoOcr(session, fs, null, provider, cutter = OcrFakes.cutter(fs, cuts), scanner = OcrFakes.scanner(fs, { truth(it) }, { seen(it) }, scans),
+            onDevice = read, stripCutter = stripCutter) to read
+    }
+
+    @Test fun onDeviceReadsThePickedStripsSendsNothingAndKeepsOnlyTheSubtitleLines() = runTest {
+        val (t, read) = onDeviceOcr()
+        assertTrue(t.onDeviceOffered)
+        read.download()!!.join()
+        val (scope, runner) = runner(t)
+        val id = t.enqueue(runner, dir, t.plan(video), VideoOcr.Request.ON_DEVICE)
+        advanceUntilIdle()
+        val job = jobs.load(id)!!
+        assertEquals(AiJobState.DONE, job.state, job.error)
+        assertEquals(VideoOcr.ON_DEVICE_RPM, job.rpm)
+        assertTrue(sent.isEmpty() && cuts.isEmpty(), "no sheet, no request")
+        assertEquals(listOf("0+12300"), scans, "the same scan")
+        assertEquals(listOf("$dir/source/movie.mp4|0+8000|0,2,6,12,15|1280x230"), stripCuts, "the same picked strips, at the film's width")
+        assertEquals(listOf(0L, 1_000L, 3_000L, 6_000L, 7_500L), readAt)
+        val st = doc(tool().current!!)
+        assertEquals(old, st.derivedFrom)
+        assertEquals(SubtitleDoc.SOURCE_OCR, st.source)
+        assertEquals(listOf(Triple(750L, 2_750L, "Hello there."), Triple(5_750L, 7_250L, "Second line")),
+            st.cues.map { Triple(it.startMs, it.endMs, it.text) }, "the sign at the left is not a subtitle")
+        scope.cancel()
+    }
+
+    @Test fun onDeviceWithoutItsModelFailsAndSaysWhy() = runTest {
+        val (t, _) = onDeviceOcr(provider = reader)
+        val (scope, runner) = runner(t)
+        val id = t.enqueue(runner, dir, t.plan(video), VideoOcr.Request.ON_DEVICE)
+        advanceUntilIdle()
+        assertEquals(VideoOcr.NO_ON_DEVICE, jobs.load(id)!!.error)
+        assertTrue(sent.isEmpty() && stripCuts.isEmpty(), "no fallback to Gemini by itself")
+        assertEquals(old, tool().current)
         scope.cancel()
     }
 }

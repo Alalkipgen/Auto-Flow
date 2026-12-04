@@ -620,7 +620,7 @@ internal fun FlagsContent(state: SettingsUiState, model: SettingsModel) {
 
 /**
  * A raw flag key with line-break chances (zero-width spaces) after each dot and before each capitalised word, so
- * `labs.ocrSubtitles` wraps as "labs. ocr Subtitles" at font 2.0 instead of cutting a word. A key like `fooV2`
+ * `labs.watchMode` wraps as "labs. watch Mode" at font 2.0 instead of cutting a word. A key like `fooV2`
  * (a capital before a digit) stays one word.
  */
 internal fun breakableKey(key: String): String = buildString {

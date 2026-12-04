@@ -19,13 +19,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** What Read burned-in subtitles will send (nothing is sent before Start): video length, requests, today's usage. */
-data class SubtitleOcrConfirm(val videoMs: Long, val requests: Int, val usedToday: Int?, val again: Boolean)
+/**
+ * What Read burned-in subtitles will send (nothing is sent before Start): video length, requests, today's usage, and
+ * how ([engine], F5 U-1: on the device — Chinese, free — or Gemini).
+ */
+data class SubtitleOcrConfirm(val videoMs: Long, val requests: Int, val usedToday: Int?, val again: Boolean,
+    val engine: String = VideoOcr.Request.GEMINI) {
+    val onDevice: Boolean get() = engine == VideoOcr.Request.ON_DEVICE
+}
 
 data class SubtitleOcrUi(val dir: String? = null, val confirm: SubtitleOcrConfirm? = null, val notice: UiNotice? = null, val ok: Boolean = false)
 
 /**
- * N-9b (UI, D-191): Read burned-in subtitles on the Subtitles source card (flag `labs.ocrSubtitles`): the confirm card,
+ * N-9b (UI, D-191): Read burned-in subtitles on the Subtitles source card (no flag since F5 U-1): the confirm card,
  * then the [VideoOcr] job of this project on the app's runner. Progress, Pause / Resume / Cancel come from that job
  * ([jobOf]), so a job resumed after a restart shows the same way; Done makes a new version that the editor opens.
  */
@@ -36,6 +42,8 @@ class SubtitleOcrModel(
     private val usage: UsageCounter?,
     private val scope: CoroutineScope,
     private val rates: CostRates = CostRates(),
+    /** F5 U-1: on-device reading (Chinese); null = not in this build. */
+    val onDevice: io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice? = null,
 ) {
     private val _state = MutableStateFlow(SubtitleOcrUi())
     val state: StateFlow<SubtitleOcrUi> = _state.asStateFlow()
@@ -52,22 +60,39 @@ class SubtitleOcrModel(
         return CostEstimate.ocr(p.videoMs, p.requests, rates).takeIf { it.requests > 0 }
     }
 
+    /** Gemini can read here (a key is set). */
+    val aiAvailable: Boolean get() = ocr?.available == true
+
+    /** F5 U-1: on-device reading (Chinese subtitles) is offered here. */
+    val onDeviceOffered: Boolean get() = ocr?.onDeviceOffered == true
+
+    /** C-8 free first: the device when its model is here (or Gemini is not set up), else Gemini with the device beside it. */
+    private fun engine(): String =
+        if (onDeviceOffered && (onDevice?.ready == true || !aiAvailable)) VideoOcr.Request.ON_DEVICE else VideoOcr.Request.GEMINI
+
+    /** F5 U-1: the device (Chinese) or Gemini. */
+    fun setEngine(engine: String) {
+        val c = _state.value.confirm ?: return
+        if (engine == VideoOcr.Request.ON_DEVICE && !onDeviceOffered) return
+        _state.value = _state.value.copy(confirm = c.copy(engine = engine))
+    }
+
     /** "Read burned-in subtitles": plans the sheets (nothing is sent), then shows the confirm card. */
     fun ask(): Job? {
         val open = session.open ?: return null
         val video = open.project.subtitles?.video ?: return null
-        val o = ocr?.takeIf { it.available && runner != null } ?: return say(open.dir, UiNotice(UiText.V3_SUB_NO_GEMINI))
+        val o = ocr?.takeIf { (it.available || it.onDeviceOffered) && runner != null } ?: return say(open.dir, UiNotice(UiText.V3_SUB_NO_GEMINI))
         if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
         val p = o.plan(video)
         if (p.requests == 0) return say(open.dir, UiNotice(UiText.SUB_OCR_NONE))
         plan = p
-        val confirm = SubtitleOcrConfirm(p.videoMs, p.requests, null, again = open.project.subtitles?.current != null)
+        val confirm = SubtitleOcrConfirm(p.videoMs, p.requests, null, again = open.project.subtitles?.current != null, engine = engine())
         _state.value = SubtitleOcrUi(open.dir, confirm = confirm)
         val u = usage ?: return null
         return scope.launch {
             val today = runCatching { u.today().values.sum() }.getOrNull() ?: return@launch
             val now = _state.value
-            if (now.dir == open.dir && now.confirm == confirm) _state.value = now.copy(confirm = confirm.copy(usedToday = today))
+            if (now.dir == open.dir && now.confirm != null) _state.value = now.copy(confirm = now.confirm.copy(usedToday = today))
         }
     }
 
@@ -76,14 +101,15 @@ class SubtitleOcrModel(
 
     /** Start on the confirm card: the job of this project; the cues arrive as a new version when every sheet is read. */
     fun start(): Job? {
-        _state.value.confirm ?: return null
+        val c = _state.value.confirm ?: return null
         val p = plan ?: return null
         val dir = _state.value.dir ?: return null
         val o = ocr ?: return null
         val r = runner ?: return null
+        if (if (c.onDevice) onDevice?.ready != true else !aiAvailable) return null
         plan = null
         _state.value = SubtitleOcrUi(dir)
-        return scope.launch { follow(r, o, dir, o.enqueue(r, dir, p)) }
+        return scope.launch { follow(r, o, dir, o.enqueue(r, dir, p, c.engine)) }
     }
 
     /** The sheet being read finishes and is kept; the job then pauses. */

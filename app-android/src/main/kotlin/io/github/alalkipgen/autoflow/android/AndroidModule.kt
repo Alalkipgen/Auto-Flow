@@ -48,6 +48,8 @@ fun androidModule(app: Application) = module {
     single { androidAppDirs(app.filesDir, app.getExternalFilesDir(null)) }
     single<FileSystem> { JvmFs() }
     single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
+    // F5 U-1: on-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
+    single<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines> { io.github.alalkipgen.autoflow.platform.JvmOnDeviceEngines() }
     // D-25: secrets.bin sealed with an AES-256-GCM key in the Android Keystore.
     single<SecureStorage> { androidSecureStorage(get(), get()) }
     single<Clipboard> { AndroidClipboard(app) }

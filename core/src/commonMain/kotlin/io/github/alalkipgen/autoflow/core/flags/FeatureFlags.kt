@@ -14,11 +14,10 @@ data class FeatureFlags(
     val schemaVersion: Int = SCHEMA_VERSION,
     val labs: Labs = Labs(),
 ) {
-    /** Every flag by its override key: `labs.watchMode`, … (`prompts.v2` deleted by C-6, D-201; `labs.denoise` by F5 U-6e; `labs.speakerDub` by U-6g). */
+    /** Every flag by its override key: `labs.watchMode`, … (`prompts.v2` deleted by C-6, D-201; `labs.denoise` by F5 U-6e; `labs.speakerDub` by U-6g; `labs.ocrSubtitles` by U-1). */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
         LABS_WATCH_MODE to labs.watchMode,
         LABS_HIGHLIGHTS to labs.highlights,
-        LABS_OCR_SUBTITLES to labs.ocrSubtitles,
     )
 
     /** These flags with [overrides] applied; unknown keys are ignored (an old settings file must not break start-up). */
@@ -29,7 +28,6 @@ data class FeatureFlags(
             labs = Labs(
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
                 highlights = v(LABS_HIGHLIGHTS, labs.highlights),
-                ocrSubtitles = v(LABS_OCR_SUBTITLES, labs.ocrSubtitles),
             ),
         )
     }
@@ -38,7 +36,6 @@ data class FeatureFlags(
         const val SCHEMA_VERSION = 1
         const val LABS_WATCH_MODE = "labs.watchMode"
         const val LABS_HIGHLIGHTS = "labs.highlights"
-        const val LABS_OCR_SUBTITLES = "labs.ocrSubtitles"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
@@ -70,9 +67,4 @@ data class Labs(
      * ledger (D-183). Needs [watchMode] too (no ledger without it). Off until the owner tries it.
      */
     val highlights: Boolean = false,
-    /**
-     * Phase 14 N-9b (D-190): the Subtitles source card offers "Read burned-in subtitles" — the bottom of the picture read
-     * every half second by Gemini (D-189's 2 fps, the rate that passed), deduped into a new version. Off until the owner tries it.
-     */
-    val ocrSubtitles: Boolean = false,
 )

@@ -41,6 +41,23 @@ data class OcrSheets(val fps: Double = 2.0, val rows: Int = 10, val width: Int =
         listOf("-y", "-nostdin", "-ss", RenderCompiler.sec(startMs), "-t", RenderCompiler.sec(durationMs), "-i", source,
             "-an", "-sn", "-dn", "-vf", scanFilter(scanWidth, height), "-f", "rawvideo", out)
 
+    /** F5 U-1: only [picks] (0 = the first frame from the start time), the band at [width] × [height] as RGB for on-device OCR. */
+    fun stripFilter(picks: List<Int>, width: Int, height: Int): String =
+        "fps=${num(fps)}:round=up,select='${picks.joinToString("+") { "eq(n,$it)" }}',${band()},scale=$width:$height,format=rgb24"
+
+    /** [durationMs] of [source] from [startMs] → [out]: the [picks]' strips of [stripFilter] as raw RGB, one after another. */
+    fun stripArgs(source: String, startMs: Long, durationMs: Long, picks: List<Int>, width: Int, height: Int, out: String): List<String> =
+        listOf("-y", "-nostdin", "-ss", RenderCompiler.sec(startMs), "-t", RenderCompiler.sec(durationMs), "-i", source,
+            "-an", "-sn", "-dn", "-vf", stripFilter(picks, width, height), "-fps_mode", "passthrough", "-f", "rawvideo", out)
+
+    /** F5 U-1: the band of a [videoWidth] × [videoHeight] picture as on-device OCR reads it — the film's width, at most [maxWidth], even sides. */
+    fun bandSize(videoWidth: Int, videoHeight: Int, maxWidth: Int = 1280): Pair<Int, Int> {
+        if (videoWidth <= 0 || videoHeight <= 0) return maxWidth to ((maxWidth * 9 / 16) * bottomShare).toInt() / 2 * 2
+        val w = minOf(videoWidth, maxWidth) / 2 * 2
+        val h = (videoHeight * bottomShare * w / videoWidth).toInt() / 2 * 2
+        return w to maxOf(2, h)
+    }
+
     private fun band(): String {
         val share = num(bottomShare)
         return "crop=iw:ih*$share:0:ih-ih*$share"

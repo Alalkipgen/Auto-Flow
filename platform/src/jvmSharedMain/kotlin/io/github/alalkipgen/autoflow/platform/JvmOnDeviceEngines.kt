@@ -1,0 +1,35 @@
+package io.github.alalkipgen.autoflow.platform
+
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
+
+/**
+ * The on-device engines on sherpa-onnx (F5 U-1) — one class for Android, Windows and Linux: [SherpaSpeech] and
+ * [PaddleOcr] once their models are ready, each kept (and its models loaded) for the next job while the files stay the
+ * same; a new model list gives a new engine and frees the old one.
+ */
+class JvmOnDeviceEngines : OnDeviceEngines {
+    private var speech: Pair<String, SherpaSpeech>? = null
+    private var ocr: Pair<String, PaddleOcr>? = null
+
+    @Synchronized
+    override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? {
+        val pair = catalog.asrPair.takeIf { store.ready(it) } ?: return null
+        val key = pair.joinToString("|") { m -> m.id + m.files.joinToString(",") { it.sha256 } }
+        speech?.takeIf { it.first == key }?.let { return it.second }
+        speech?.second?.close()
+        return SherpaSpeech.from(store, catalog)?.also { speech = key to it }
+    }
+
+    @Synchronized
+    override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr? {
+        val model = catalog.forTask(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.OCR)?.takeIf { store.ready(listOf(it)) } ?: return null
+        val key = model.id + model.files.joinToString(",") { it.sha256 }
+        ocr?.takeIf { it.first == key }?.let { return it.second }
+        ocr?.second?.close()
+        return PaddleOcr.from(store, catalog)?.also { ocr = key to it }
+    }
+}

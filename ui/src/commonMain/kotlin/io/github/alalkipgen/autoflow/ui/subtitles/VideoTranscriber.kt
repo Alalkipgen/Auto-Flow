@@ -33,6 +33,8 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.media.audio.PauseFinder
 import io.github.alalkipgen.autoflow.media.audio.SceneAudio
+import io.github.alalkipgen.autoflow.media.audio.SpanPcm
+import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
@@ -50,6 +52,10 @@ import kotlin.time.Clock
  * it as one scene, and saves the lines in source time to `.cache/jobs/<job>/k<start>.json`; a saved chunk is never
  * sent again (Resume sends only the rest). When the last chunk is saved, all are joined ([MediaChunks.merge]) into a
  * `tx` (`gemini-media`) and a new `st` (`tx:<id>`, after the current version) that becomes `subtitles.current`.
+ *
+ * F5 U-1: a job asked [MediaTranscribeRequest.ON_DEVICE] hears each chunk on the device instead ([SpeechOnDevice]:
+ * SenseVoice + Silero VAD, Chinese only, D-211) — the chunk's sound read as 16 kHz PCM ([SpanPcm]), nothing sent, the
+ * same chunks, files and Resume; its `tx` is `on-device`.
  */
 class VideoTranscriber(
     private val session: ProjectSession,
@@ -60,6 +66,9 @@ class VideoTranscriber(
     private val cutter: SceneAudioCutter? = null,
     private val pauses: (suspend (file: String, dir: String) -> List<MediaChunks.Pause>?)? = null,
     private val clock: Clock = Clock.System,
+    private val speech: SpeechOnDevice? = null,
+    /** Reads [fromMs]–[toMs] of a movie as mono PCM at [SpanPcm.RATE]; null = ffmpeg's [SpanPcm]. */
+    private val pcm: (suspend (movie: String, fromMs: Long, toMs: Long, workDir: String) -> SpanPcm.Result)? = null,
 ) {
     /** What Transcribe would send: [chunks], one request each, [audioMs] of sound. */
     data class Plan(val chunks: List<MediaChunk>) {
@@ -68,6 +77,12 @@ class VideoTranscriber(
     }
 
     val available: Boolean get() = provider != null
+
+    /** On-device speech is a choice for [lang] here (F5 U-1; downloaded or not). */
+    fun onDeviceOffers(lang: String): Boolean = speech?.offers(lang) == true
+
+    /** Something can transcribe here: Gemini, or on-device for one of [languages]. */
+    fun canTranscribe(languages: List<String>): Boolean = available || languages.any(::onDeviceOffers)
 
     /** Jobs asked to pause: their next unsent chunk pauses the job instead (the one being sent finishes and is kept). */
     private val pausing = MutableStateFlow(emptySet<String>())
@@ -85,17 +100,22 @@ class VideoTranscriber(
         return Plan(MediaChunks.plan(video.durationMs, found, t.chunkMaxMs, t.silenceWindowMs, t.overlapMs))
     }
 
-    /** Queues the job of [plan] for project [dir] ([lang] = a `transcribe.languages` entry, `auto` = not given). */
-    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, lang: String): String {
+    /**
+     * Queues the job of [plan] for project [dir] ([lang] = a `transcribe.languages` entry, `auto` = not given; [engine]
+     * = [MediaTranscribeRequest.GEMINI] or [MediaTranscribeRequest.ON_DEVICE]).
+     */
+    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, lang: String, engine: String = MediaTranscribeRequest.GEMINI): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val video = project.subtitles?.video ?: error("${project.name} has no video")
         val id = "mt-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
-        val request = MediaTranscribeRequest(videoKey(video), lang, plan.chunks.map { TranscriptRange(it.startMs, it.endMs) })
+        val request = MediaTranscribeRequest(videoKey(video), lang, plan.chunks.map { TranscriptRange(it.startMs, it.endMs) }, engine)
         fs.createDirectories(jobDir(dir, id))
         fs.writeDurably(joinPath(jobDir(dir, id), REQUEST), CoreJson.encodeToString(MediaTranscribeRequest.serializer(), request).encodeToByteArray())
         val items = plan.chunks.map { it.item }
-        val key = Sha256.hex((listOf(project.id, videoKey(video), lang) + items).joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.MEDIA_TRANSCRIBE, dir, items, rpm = RecapModel.TRANSCRIBE_RPM, inputKey = key))
+        val onDevice = engine == MediaTranscribeRequest.ON_DEVICE
+        val key = Sha256.hex((listOf(project.id, videoKey(video), lang) + (if (onDevice) listOf(engine) else emptyList()) + items)
+            .joinToString("|").encodeToByteArray())
+        return runner.enqueue(AiJob(id, AiJobKind.MEDIA_TRANSCRIBE, dir, items, rpm = if (onDevice) ON_DEVICE_RPM else RecapModel.TRANSCRIBE_RPM, inputKey = key))
     }
 
     /** The chunk's lines are saved (spec §7: found from the project folder, not only from the job file). */
@@ -109,7 +129,10 @@ class VideoTranscriber(
     suspend fun runItem(dir: String, jobId: String, item: String) {
         val chunk = MediaChunk.parse(item) ?: error("This Transcribe job has an unreadable item: $item")
         val request = request(dir, jobId) ?: error("This Transcribe job's request is missing in $dir")
-        if (!isItemDone(dir, jobId, item)) {
+        if (!isItemDone(dir, jobId, item) && request.engine == MediaTranscribeRequest.ON_DEVICE) {
+            if (jobId in pausing.value) throw AiItemPaused(PAUSED)
+            hear(dir, jobId, chunk, request)
+        } else if (!isItemDone(dir, jobId, item)) {
             if (jobId in pausing.value) throw AiItemPaused(PAUSED)
             val p = provider ?: error(NO_GEMINI)
             val video = video(dir, request)
@@ -135,6 +158,35 @@ class VideoTranscriber(
         finish(dir, jobId, request)
     }
 
+    /** F5 U-1: [chunk] heard on the device — its sound as 16 kHz PCM, SenseVoice + VAD, the lines in source time saved like Gemini's. */
+    private suspend fun hear(dir: String, jobId: String, chunk: MediaChunk, request: MediaTranscribeRequest) {
+        val engine = speech?.engine() ?: error(NO_ON_DEVICE)
+        val video = video(dir, request)
+        val folder = jobDir(dir, jobId)
+        val movie = joinPath(dir, video.file)
+        val read = timedAiStage(AiTimingStage.MEDIA_PREP) {
+            pcm?.invoke(movie, chunk.startMs, chunk.endMs, folder) ?: withContext(Dispatchers.Default) {
+                val runner = media?.runner ?: error(NO_FFMPEG)
+                val ffmpeg = media.ffmpeg() ?: error(NO_FFMPEG)
+                SpanPcm(runner, ffmpeg, fs).read(movie, chunk.startMs, chunk.endMs, folder)
+            }
+        }
+        val samples = when (read) {
+            is SpanPcm.Result.Read -> read
+            is SpanPcm.Result.Failed -> error("Cannot read the sound: ${read.reason}")
+        }
+        val lang = request.lang.takeUnless { it == AUTO }
+        val heard = engine.transcribe(samples.samples, samples.rate, lang)
+        timedAiStage(AiTimingStage.SAVE) {
+            val lines = heard.map { TranscriptLine(chunk.startMs + it.startMs, chunk.startMs + it.endMs, it.text) }
+            val part = Transcript(source = Transcript.SOURCE_ON_DEVICE, lang = lang ?: Transcript.LANG_UNKNOWN, lines = lines,
+                scenes = listOf(TranscriptRange(chunk.startMs, chunk.endMs)))
+            val path = joinPath(folder, chunk.file)
+            fs.writeDurably("$path.tmp", CoreJson.encodeToString(Transcript.serializer(), part).encodeToByteArray())
+            fs.atomicMove("$path.tmp", path)
+        }
+    }
+
     /** Once every chunk is saved (and not yet joined): `tx` + new `st` → `subtitles.current`; `result.json` marks it done. */
     private fun finish(dir: String, jobId: String, request: MediaTranscribeRequest) {
         val folder = jobDir(dir, jobId)
@@ -145,10 +197,11 @@ class VideoTranscriber(
         }
         val lines = MediaChunks.merge(parts)
         val lang = request.lang.takeUnless { it == AUTO } ?: Transcript.LANG_UNKNOWN
-        val tx = Transcript(source = Transcript.SOURCE_GEMINI_MEDIA, lang = lang, lines = lines, scenes = request.chunks)
+        val source = if (request.engine == MediaTranscribeRequest.ON_DEVICE) Transcript.SOURCE_ON_DEVICE else Transcript.SOURCE_GEMINI_MEDIA
+        val tx = Transcript(source = source, lang = lang, lines = lines, scenes = request.chunks)
         val store = ArtifactStore(fs, dir, clock)
         val txId = when (val r = store.put(CoreJson.encodeToString(Transcript.serializer(), tx).encodeToByteArray(), ArtifactKind.TRANSCRIPT, "json",
-            provider = Transcript.SOURCE_GEMINI_MEDIA)) {
+            provider = source)) {
             is CoreResult.Ok -> r.value.id
             is CoreResult.Err -> error(r.error.message)
         }
@@ -214,6 +267,9 @@ class VideoTranscriber(
         const val RESULT = "result.json"
         const val PAUSED = "Paused. Resume sends only the chunks left."
         const val NO_GEMINI = "Gemini is not set up, so the video cannot be transcribed. Add a key in Settings."
+        const val NO_ON_DEVICE = "The on-device speech models are not downloaded. Download them on the Transcribe card, then Resume."
+        /** On-device chunks are not paced (no request): the runner only keeps them in order. */
+        const val ON_DEVICE_RPM = 6_000
         const val NO_SOUND = "This video has no sound to transcribe."
         const val NO_FFMPEG = "ffmpeg is not available, so the video's sound cannot be cut."
         const val VIDEO_CHANGED = "The video changed since this transcription started. Transcribe again."

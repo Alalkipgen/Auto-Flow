@@ -896,3 +896,24 @@ dub ducks 0.4 s longer per line than before. `DubRules.oneVoice` (D-170's flag-o
 its speaker's voice, else the project's. Alternatives rejected: showing the pass's gender as a suggestion (65 % is worse
 than a pre-filled guess the user must check every time; R-1 says do not show it); keeping the flag (D-194: no built
 feature waits behind a flag).
+
+### D-219 — The Source card offers on-device first, only where its gate passed (Phase 15 F5 U-1, 2026-12-03)
+
+Speech to text and burned-in subtitles each get **On this device · Free** beside **AI (Gemini)**, only for Chinese: G-ASR
+passed for zh only (D-208, D-211) and G-OCR for zh only (D-212); en, ja, ko and the rest stay on Gemini (R-1, R-5 — no
+bar moved after a run). `OnDeviceOffer` (`:core`) holds the two language sets, so a later gate pass is one line. Free
+first (C-8): the button says what is free here, the confirm card shows the device chip first, and the choice defaults to
+the device when its models are already here or Gemini is not set up — otherwise to Gemini, so a user with a key is
+never sent into a 230 MB download by default. The models are fetched only when the user taps Download on the models
+card (size and licence shown, real progress, a stopped fetch kept); Start is enabled only when the chosen way can run.
+The on-device job is the same job as Gemini's — the same chunks (Transcribe) or the same scan and picked strips (Read
+burned-in subtitles), the same files, Pause / Resume / Cancel and a new version after the current one — with nothing
+sent and no request pace. Speech: each chunk's sound as 16 kHz PCM (`SpanPcm`) → `OnDeviceSpeech`, lines in source time,
+`tx` source `on-device`. OCR: the picked strips as RGB at the film's width (≤ 1280 px), PP-OCR's lines kept per strip,
+and at the end each strip takes its own lines or its run's (as the G-OCR bench did), `SubtitleLines.keep` keeps the
+film's subtitle lines, then `OcrCues` — exactly what passed G-OCR. A job whose models are gone fails and says so; it
+never falls back to Gemini by itself (that would send without a confirm). `JvmOnDeviceEngines` keeps one engine loaded
+while its model files stay the same (Android, Windows, Linux — the same sherpa-onnx Kotlin). `labs.ocrSubtitles` is
+deleted (D-194: no built feature behind a flag). Movie Recap's scene transcription stays Gemini's scenes request: it is
+not the Source card and its per-scene request has no on-device twin yet. Rejected: defaulting to the device whenever it
+is offered (an unasked download), a silent Gemini fallback, on-device for English OCR (failed G-OCR recall by one line).

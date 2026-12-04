@@ -37,6 +37,8 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
     single { AppDirs.desktop() }
     single<FileSystem> { JvmFs() }
     single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
+    // F5 U-1: on-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
+    single<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines> { io.github.alalkipgen.autoflow.platform.JvmOnDeviceEngines() }
     single<SecureStorage> { desktopSecureStorage(get(), get()) }
     single<Clipboard> { AwtClipboard() }
     single<UrlOpener> { DesktopUrlOpener() }

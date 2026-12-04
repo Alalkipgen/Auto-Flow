@@ -29,6 +29,14 @@ class OcrSheetsTest {
         assertEquals(listOf("-y", "-nostdin", "-ss", "60.000", "-t", "60.000", "-i", "in.mp4", "-an", "-sn", "-dn", "-vf",
             "fps=2:round=up,crop=iw:ih*0.32:0:ih-ih*0.32,scale=640:84,format=gray", "-f", "rawvideo", "scan.gray"),
             s.scanArgs("in.mp4", 60_000, 60_000, 640, 84, "scan.gray"))
+        // F5 U-1: the picked strips as raw RGB for on-device OCR, one frame each.
+        assertEquals(listOf("-y", "-nostdin", "-ss", "1.500", "-t", "4.000", "-i", "in.mp4", "-an", "-sn", "-dn", "-vf",
+            "fps=2:round=up,select='eq(n,0)+eq(n,3)',crop=iw:ih*0.32:0:ih-ih*0.32,scale=1280:170,format=rgb24",
+            "-fps_mode", "passthrough", "-f", "rawvideo", "s.rgb"), s.stripArgs("in.mp4", 1_500, 4_000, listOf(0, 3), 1280, 170, "s.rgb"))
+        assertEquals(1280 to 170, s.bandSize(1280, 534), "the film's width, the band's share of its height, even sides")
+        assertEquals(1280 to 230, s.bandSize(1920, 1080), "at most 1280 wide")
+        assertEquals(640 to 96, s.bandSize(640, 300))
+        assertEquals(1280 to 230, s.bandSize(0, 0), "unknown size: a 16:9 picture 1280 wide")
         assertEquals(500, s.stepMs)
         assertEquals(1_500L + 6 * 500, s.atMs(1_500, 1, 2))
         assertEquals(3, s.sheets(4_600))
@@ -87,6 +95,18 @@ class OcrSheetsTest {
         val picked = ImageIO.read(File(dir, "picked-01.jpg"))
         assertEquals(first.height, picked.height, "a short sheet keeps its size")
         assertEquals(listOf(false, true, false), (0 until 3).map { j -> bright(picked, j * (h + 6), h) > 30 })
+
+        // F5 U-1: the same picks as raw RGB strips at the band size, exactly one frame per pick.
+        val (bw, bh) = sheets.bandSize(1280, 534)
+        RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner") + sheets.stripArgs("burned.mp4", 0, 2_500, dedupe.reps, bw, bh, "picked.rgb"), dir)
+        val rgb = File(dir, "picked.rgb").readBytes()
+        assertEquals(3 * bw * bh * 3, rgb.size, "three strips")
+        val lit2 = (0 until 3).map { j ->
+            var n = 0
+            for (i in 0 until bw * bh) { val o = (j * bw * bh + i) * 3; if ((0..2).all { rgb[o + it].toInt() and 0xFF > 200 }) n++ }
+            n > 30
+        }
+        assertEquals(listOf(false, true, false), lit2)
         dir.deleteRecursively()
     }
 }
