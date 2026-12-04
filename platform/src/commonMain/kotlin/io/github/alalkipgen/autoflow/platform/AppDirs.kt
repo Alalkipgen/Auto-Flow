@@ -17,7 +17,7 @@ class AppDirs(root: String, projectsHome: String? = null) {
     /** Rebuildable project list. */
     val projectsIndex: String get() = joinPath(root, "projects.json")
 
-    /** App settings: Fake/Real AI, tool paths. Never holds the API key. */
+    /** App settings: AI services, tool paths, language. Never holds the API key. */
     val settings: String get() = joinPath(root, "settings.json")
 
     /** DPAPI-encrypted API key. */

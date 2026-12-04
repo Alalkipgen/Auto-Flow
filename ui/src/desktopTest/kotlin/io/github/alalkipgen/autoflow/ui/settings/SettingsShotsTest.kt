@@ -109,7 +109,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
         val fs = InMemoryFileSystem()
         private val store = SettingsStore(fs, "/app/settings.json").apply {
             update {
-                it.copy(uiLanguage = language.code, useFakeProviders = false, defaultRatio = Ratio.R9_16, defaultClipMs = 8_000,
+                it.copy(uiLanguage = language.code, defaultRatio = Ratio.R9_16, defaultClipMs = 8_000,
                     fontPaths = if (fonts) listOf("/storage/emulated/0/Download/Fonts/Myanmar Sagar.ttf") else emptyList(),
                     ffmpegPath = if (desktop) "C:\\ffmpeg\\bin\\ffmpeg.exe" else null)
             }

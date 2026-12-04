@@ -55,7 +55,7 @@ class StudioBrowseOnlyTreeTest {
         val store = ProjectStore(fs)
         val index = ProjectIndex(fs, dirs.projectsIndex)
         val graph = koinApplication {
-            modules(fakePlatformModule(), module { single<FileSystem> { fs }; single { dirs } }, uiModule, aiModule)
+            modules(fakePlatformModule(), module { single<FileSystem> { fs }; single { dirs } }, uiModule, aiModule, fakeAiModule())
         }
         try {
             // Persist the fixtures before recording the baseline. No fixture callback is used during browse.

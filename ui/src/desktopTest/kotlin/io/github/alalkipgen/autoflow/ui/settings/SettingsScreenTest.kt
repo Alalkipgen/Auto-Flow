@@ -223,8 +223,7 @@ class SettingsScreenTest {
     fun modeDefaultsAndToolsChangeSettings() = runComposeUiTest {
         setContent { SettingsScreen(model) }
         open("gemini")
-        onNodeWithText("Use fake AI providers (offline, no key needed)").performScrollTo().assertIsDisplayed()
-            .assertIsOn().performMouseInput { click() }
+        onNodeWithText("Use fake AI providers (offline, no key needed)").assertDoesNotExist()
         back()
         open("defaults")
         onNodeWithText("16:9").performScrollTo().assertIsDisplayed().performMouseInput { click() }
@@ -235,7 +234,6 @@ class SettingsScreenTest {
         onNodeWithText("Detect").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         waitForIdle()
         val s = settings.state.value
-        assertFalse(s.useFakeProviders)
         assertEquals(Ratio.R16_9, s.defaultRatio)
         assertEquals(10_000L, s.defaultClipMs)
         assertEquals("C:/ffmpeg/bin/ffmpeg.exe", s.ffmpegPath)

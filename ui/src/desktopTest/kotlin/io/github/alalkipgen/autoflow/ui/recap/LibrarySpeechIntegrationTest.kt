@@ -15,6 +15,7 @@ import io.github.alalkipgen.autoflow.media.render.*
 import io.github.alalkipgen.autoflow.ui.di.uiModule
 import io.github.alalkipgen.autoflow.ui.export.ExportModel
 import io.github.alalkipgen.autoflow.ui.export.RecapFrames
+import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
 import io.github.alalkipgen.autoflow.ui.jobs.DesktopAiJobRunner
 import io.github.alalkipgen.autoflow.ui.jobs.RecapJobProcessor
@@ -69,7 +70,7 @@ class LibrarySpeechIntegrationTest {
     @Test fun savedLibraryEditsReachSingleAndQueuedSpeechStalenessPreviewAndExport() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val fs = InMemoryFileSystem(); val speech = Speech(); val queue = Queue()
-        val app = koinApplication { modules(fakePlatformModule(fs), uiModule, aiModule, module {
+        val app = koinApplication { modules(fakePlatformModule(fs), uiModule, aiModule, fakeAiModule(), module {
             single<TtsProvider> { speech }
             single<RenderQueue> { queue }
             single<AiJobRunner> {
@@ -144,7 +145,7 @@ class LibrarySpeechIntegrationTest {
     @Test fun inFlightSpeechKeepsOriginalTextLexiconAndProjectAfterEditsAndSwitch() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val fs = InMemoryFileSystem(); val speech = Speech().apply { waitFor = CompletableDeferred() }
-        val app = koinApplication { modules(fakePlatformModule(fs), uiModule, aiModule, module { single<TtsProvider> { speech } }) }
+        val app = koinApplication { modules(fakePlatformModule(fs), uiModule, aiModule, fakeAiModule(), module { single<TtsProvider> { speech } }) }
         try {
             val k = app.koin; val store = k.get<ProjectStore>(); val current = k.get<CurrentProject>(); val session = k.get<ProjectSession>()
             val lib = k.get<LibraryStore>()

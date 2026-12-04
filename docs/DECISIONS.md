@@ -89,8 +89,13 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Model fallback.** Each task tries its candidates in order with backoff on 500 / 503 and on 429 with
   a short retry delay; a model that answers "not available" goes last for the session. Voices never
   change silently. (2026-11-10, 2026-12-02)
-- **Capability router.** One place picks who answers each kind of AI work (fake, Gemini, Chatbox AI,
-  Edge, Manual), read from Settings on every call. (2026-12-02)
+- **Capability router.** One place picks who answers each kind of AI work (Gemini, Chatbox AI, Edge,
+  Manual), read from Settings on every call. (2026-12-02, 2026-12-04)
+- **No offline AI mode.** The Fake AI switch is gone: the app always uses the real services, and a
+  fresh install asks for a Gemini key on Home. Manual AI and Edge voices still work without a key. The
+  fakes stay in `:ai` for tests only, and a test checks that no app code uses them; an old settings
+  file with the switch still loads. Why: an offline mode on by default made new users think AI worked
+  when it only returned samples. (2026-12-04)
 - **Chatbox AI.** A Chatbox AI key is a second service for text and transcription, with its model and
   effort picked in Settings; voices stay Gemini or Edge. Why: the owner has a Chatbox plan.
   (2026-11-21, 2026-11-29)

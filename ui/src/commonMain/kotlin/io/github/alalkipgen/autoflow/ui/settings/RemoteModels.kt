@@ -8,8 +8,8 @@ import io.github.alalkipgen.autoflow.core.io.joinPath
 /**
  * The repo's `config/models.json`, checked at most once a day ([RemoteModelConfig.CHECK_EVERY_MS]) and
  * kept as the last good copy in `<root>/models.remote.json`; [loadModelConfig] uses it at the next start, after the
- * user's own file and before the bundled one. Nothing is fetched in fake mode, with the user's own file, or without
- * [web] (tests, CI). The copy is tied to the [build] that fetched it, so an app update starts from its own bundled file.
+ * user's own file and before the bundled one. Nothing is fetched with the user's own file or without [web]
+ * (tests, CI). The copy is tied to the [build] that fetched it, so an app update starts from its own bundled file.
  */
 class RemoteModels(
     private val fs: FileSystem,
@@ -31,7 +31,7 @@ class RemoteModels(
 
     suspend fun checkIfDue(): Check {
         val s = settings.state.value
-        if (web == null || s.useFakeProviders || !s.modelsConfigPath.isNullOrBlank()) return Check.SKIPPED
+        if (web == null || !s.modelsConfigPath.isNullOrBlank()) return Check.SKIPPED
         val last = stamp()
         if (last != null && last.second == build && now() - last.first in 0 until RemoteModelConfig.CHECK_EVERY_MS) return Check.NOT_DUE
         val text = web.text(RemoteModelConfig.URL, RemoteModelConfig.MAX_BYTES) ?: return Check.OFFLINE

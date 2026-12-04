@@ -10,7 +10,6 @@ import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.config.ImageMode
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import io.github.alalkipgen.autoflow.ai.config.TextModels
-import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.ai.manual.ManualImageProvider
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.ktor.client.HttpClient
@@ -35,10 +34,9 @@ import org.koin.dsl.module
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProviderRegistryTest {
-    private class Host(var fake: Boolean, var service: String = AiService.GEMINI) : AiHost {
+    private class Host(var service: String = AiService.GEMINI) : AiHost {
         val clipboard = mutableListOf<String>()
         val opened = mutableListOf<String>()
-        override fun useFakeProviders() = fake
         override fun textService() = service
         override suspend fun apiKey() = "k"
         override fun copyToClipboard(text: String) { clipboard += text }
@@ -64,16 +62,16 @@ class ProviderRegistryTest {
         }
     }
 
+    /** A fresh registry has no offline mode: text goes to Gemini, and the text service is read on every call. */
     @Test
-    fun settingsFlagSwitchesBetweenFakesAndGeminiPerCall() = runTest {
-        val host = Host(fake = true)
+    fun textGoesToTheServiceInSettingsOnEveryCall() = runTest {
+        val host = Host()
         val http = http()
-        val registry = ProviderRegistry(host, config, http = http, fakeDelayMs = 0)
-        assertEquals(FakeTextProvider.MODEL, assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
-        assertEquals(false, http.isInitialized(), "no HTTP client in fake mode")
-
-        host.fake = false
+        val registry = ProviderRegistry(host, config, http = http)
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        assertEquals(1, httpCalls)
+        host.service = AiService.MANUAL
+        assertIs<AiResult.Deferred>(registry.text.json("p", schema))
         assertEquals(1, httpCalls)
         registry.close()
     }
@@ -82,12 +80,12 @@ class ProviderRegistryTest {
     @Test
     fun geminiTextAsksTheModelsThinking() = runTest {
         val thinking = ModelConfig(text = TextModels(candidates = listOf("gemini-3.5-flash"), thinking = mapOf("gemini-3.5-flash" to "minimal")))
-        val registry = ProviderRegistry(Host(fake = false), thinking, http = http(), fakeDelayMs = 0)
+        val registry = ProviderRegistry(Host(), thinking, http = http())
         val r = assertIs<AiResult.Ok<*>>(registry.text.json("p", schema))
         assertTrue(""""thinkingConfig":{"thinkingLevel":"minimal"}""" in bodies.single(), bodies.single())
         assertEquals("minimal", r.usage?.thinking)
         registry.close()
-        val plain = ProviderRegistry(Host(fake = false), config, http = http(), fakeDelayMs = 0)
+        val plain = ProviderRegistry(Host(), config, http = http())
         assertIs<AiResult.Ok<*>>(plain.text.json("p", schema))
         assertTrue("thinkingConfig" !in bodies.last(), "no setting, nothing asked")
         plain.close()
@@ -96,9 +94,9 @@ class ProviderRegistryTest {
     /** Manual sends nothing — the request waits on the desk, a pasted answer is the stage's answer. */
     @Test
     fun manualTextWaitsOnTheDeskAndSendsNothing() = runTest {
-        val host = Host(fake = false, service = AiService.MANUAL)
+        val host = Host(service = AiService.MANUAL)
         val http = http()
-        val registry = ProviderRegistry(host, config, http = http, fakeDelayMs = 0)
+        val registry = ProviderRegistry(host, config, http = http)
         assertIs<AiResult.Deferred>(registry.text.json("p", schema, "sys"))
         val asked = registry.manualDesk.pending.value!!
         assertTrue(asked.startsWith("sys\n\np") && "themeMy" in asked, asked)
@@ -111,9 +109,7 @@ class ProviderRegistryTest {
         assertEquals("manual", ok.usage!!.model)
         assertEquals("y", ok.value.jsonObject["themeMy"].toString().trim('"'))
         assertEquals(false, http.isInitialized(), "no HTTP client for Manual")
-        host.fake = true // fakes still win, as for every service
-        assertEquals(FakeTextProvider.MODEL, assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
-        host.fake = false; host.service = AiService.GEMINI
+        host.service = AiService.GEMINI
         assertIs<AiResult.Ok<*>>(registry.text.json("p", schema))
         assertEquals(1, httpCalls)
         registry.close()
@@ -122,9 +118,9 @@ class ProviderRegistryTest {
     /** Manual chosen on one confirm card — only the run inside [ManualRun] waits on the desk. */
     @Test
     fun aManualRunAsksTheDeskWhileGeminiStaysTheService() = runTest {
-        val host = Host(fake = false, service = AiService.GEMINI)
+        val host = Host(service = AiService.GEMINI)
         val http = http()
-        val registry = ProviderRegistry(host, config, http = http, fakeDelayMs = 0)
+        val registry = ProviderRegistry(host, config, http = http)
         assertIs<AiResult.Deferred>(kotlinx.coroutines.withContext(io.github.alalkipgen.autoflow.ai.manual.ManualRun()) { registry.text.json("p", schema) })
         assertTrue("themeMy" in registry.manualDesk.pending.value!!)
         assertEquals(false, http.isInitialized(), "a Manual run sends nothing")
@@ -132,13 +128,10 @@ class ProviderRegistryTest {
         val ok = assertIs<AiResult.Ok<kotlinx.serialization.json.JsonElement>>(
             kotlinx.coroutines.withContext(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(true)) { registry.text.json("p", schema) })
         assertEquals("manual", ok.usage!!.model)
-        // Any other run still goes to the service in Settings, and fakes still win over a Manual run.
+        // Any other run still goes to the service in Settings.
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(kotlinx.coroutines.withContext(
             io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(false)) { registry.text.json("p", schema) }).usage!!.model)
         assertEquals(1, httpCalls)
-        host.fake = true
-        assertEquals(FakeTextProvider.MODEL, assertIs<AiResult.Ok<*>>(
-            kotlinx.coroutines.withContext(io.github.alalkipgen.autoflow.ai.manual.ManualRun()) { registry.text.json("p", schema) }).usage!!.model)
         registry.close()
     }
 
@@ -150,23 +143,23 @@ class ProviderRegistryTest {
         val urls = mutableListOf<String>()
         val socket = io.github.alalkipgen.autoflow.ai.edge.EdgeSocket { url, _, _ -> urls += url; AiResult.Failed("http_403", "refused") }
         val http = http()
-        val registry = ProviderRegistry(Host(fake = false), withEdge, http = http, edgeSocket = lazy { socket }, fakeDelayMs = 0)
+        val registry = ProviderRegistry(Host(), withEdge, http = http, edgeSocket = lazy { socket })
         assertEquals("http_403", assertIs<AiResult.Failed>(registry.tts.speak("x", VoiceRef("my-MM-ThihaNeural"), "my", lockedModel = "edge-tts")).code)
         assertTrue(urls.single().startsWith("wss://edge.test?TrustedClientToken=T"))
         assertEquals(false, http.isInitialized(), "Edge never calls Gemini")
         assertTrue(registry.isEdge("edge-tts") && !registry.isEdge("gemini-3.8-flash-tts") && !registry.isEdge(null))
-        assertTrue(!ProviderRegistry(Host(fake = false), config, http = http, fakeDelayMs = 0).isEdge(""), "no Edge config → never Edge")
+        assertTrue(!ProviderRegistry(Host(), config, http = http).isEdge(""), "no Edge config → never Edge")
         // Check everything: one Burmese sentence with the Burmese Edge voice, no key, no Gemini.
         assertEquals("http_403", assertIs<AiResult.Failed>(registry.testEdgeVoice()).code)
         assertEquals(2, urls.size)
-        assertEquals("edge_not_configured", assertIs<AiResult.Failed>(ProviderRegistry(Host(fake = false), config, http = http, fakeDelayMs = 0).testEdgeVoice()).code)
+        assertEquals("edge_not_configured", assertIs<AiResult.Failed>(ProviderRegistry(Host(), config, http = http).testEdgeVoice()).code)
         assertEquals(false, http.isInitialized())
         registry.close()
     }
 
     @Test
-    fun keyTestAlwaysCallsGeminiEvenInFakeMode() = runTest {
-        val registry = ProviderRegistry(Host(fake = true), config, http = http(), fakeDelayMs = 0)
+    fun keyTestCallsGeminiWhateverTheTextService() = runTest {
+        val registry = ProviderRegistry(Host(service = AiService.MANUAL), config, http = http())
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<Unit>>(registry.testGeminiKey()).usage!!.model)
         assertEquals(1, httpCalls)
         registry.close()
@@ -174,8 +167,8 @@ class ProviderRegistryTest {
 
     @Test
     fun realImagesAreManualAndRealSpeechUsesGeminiTts() = runTest {
-        val host = Host(fake = false)
-        val registry = ProviderRegistry(host, config, http = http(), fakeDelayMs = 0)
+        val host = Host()
+        val registry = ProviderRegistry(host, config, http = http())
         val deferred = assertIs<AiResult.Deferred>(registry.image.image("Shot 1 prompt", Ratio.R9_16))
         assertEquals(ManualImageProvider.INSTRUCTION, deferred.instruction)
         assertEquals(listOf("Shot 1 prompt"), host.clipboard)
@@ -185,16 +178,12 @@ class ProviderRegistryTest {
         assertIs<AiResult.Failed>(registry.transcribe.transcribe(byteArrayOf(1), "my"), "real transcription asks Gemini (this mock answer has no segments)")
         assertTrue(httpCalls > before)
         assertEquals(ImageMode.MANUAL, registry.capability(imageApiProbe = Availability.AVAILABLE).imageMode)
-
-        host.fake = true
-        assertIs<AiResult.Ok<ByteArray>>(registry.image.image("Shot 1 prompt", Ratio.R9_16))
-        assertTrue(registry.tts.capabilities.burmese)
-        assertEquals(ImageMode.API, registry.capability().imageMode)
+        assertEquals(ImageMode.MANUAL, registry.capability().imageMode)
     }
 
     @Test
     fun koinModuleResolvesStableDelegates() {
-        val host = Host(fake = true)
+        val host = Host()
         val app = koinApplication {
             modules(module { single<AiHost> { host }; single { config } }, aiModule)
         }

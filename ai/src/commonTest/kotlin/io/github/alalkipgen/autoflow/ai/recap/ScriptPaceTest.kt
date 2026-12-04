@@ -1,7 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.recap
 
 import io.github.alalkipgen.autoflow.ai.config.RecapScriptChunking
-import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,10 +15,9 @@ class ScriptPaceTest {
     private val chunking = RecapScriptChunking()
 
     @Test
-    fun notMeasuredUntilARealTimedAnswer() = runTest {
+    fun notMeasuredUntilATimedAnswer() = runTest {
         val p = ScriptPace()
         assertNull(p.msPerSecond())
-        p.record(FakeTextProvider.MODEL, 300, 40_000)
         p.record("m", 30, 40_000) // too short: mostly the fixed cost
         p.record("m", 300, 0) // not timed
         assertNull(p.msPerSecond())

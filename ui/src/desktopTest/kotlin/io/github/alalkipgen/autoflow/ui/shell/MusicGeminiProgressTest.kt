@@ -20,6 +20,7 @@ import io.github.alalkipgen.autoflow.core.model.*
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.ui.di.uiModule
+import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
@@ -56,7 +57,7 @@ class MusicGeminiProgressTest {
         fs.writeDurably("$dir/source/lyrics.txt", "Synthetic test lyrics".encodeToByteArray())
         ProjectIndex(fs, appDirs.projectsIndex).record(dir, project)
         val staged = PausingStoryboard()
-        val graph = koinApplication { modules(fakePlatformModule(), uiModule, aiModule, module {
+        val graph = koinApplication { modules(fakePlatformModule(), uiModule, aiModule, fakeAiModule(), module {
             single<FileSystem> { fs }
             single { appDirs }
             single { StoryboardGenerator(staged) }
@@ -124,7 +125,7 @@ class MusicGeminiProgressTest {
         val waiting = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val fake = FakeTranscribeProvider()
-        val graph = koinApplication { modules(fakePlatformModule(), uiModule, aiModule, module {
+        val graph = koinApplication { modules(fakePlatformModule(), uiModule, aiModule, fakeAiModule(), module {
             single<FileSystem> { fs }
             single { appDirs }
             single<TranscribeProvider> { object : TranscribeProvider {

@@ -60,12 +60,11 @@ class ModelsConfigTest {
             }
         }
         val host = object : AiHost {
-            override fun useFakeProviders() = false
             override suspend fun apiKey(): String = "k"
             override fun copyToClipboard(text: String) {}
             override fun openUrl(url: String) {}
         }
-        val registry = ProviderRegistry(host, config, http = lazy { http }, fakeDelayMs = 0)
+        val registry = ProviderRegistry(host, config, http = lazy { http })
         registry.testGeminiTts()
         assertTrue(models.isNotEmpty())
         assertEquals(emptyList(), models.distinct() - BURMESE_TTS, "S5 called a model that cannot speak Burmese")

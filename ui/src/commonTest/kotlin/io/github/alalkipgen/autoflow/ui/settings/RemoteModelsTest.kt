@@ -25,9 +25,8 @@ class RemoteModelsTest {
     private fun remote(build: String = "v1", get: WebGet? = web) = RemoteModels(fs, "/a", settings, get, build) { now }
 
     @Test
-    fun nothingIsFetchedInFakeModeWithTheUsersFileOrWithoutNetwork() = runTest {
-        assertEquals(RemoteModels.Check.SKIPPED, remote().checkIfDue(), "fake mode is offline")
-        settings.update { it.copy(useFakeProviders = false, modelsConfigPath = "/mine/models.json") }
+    fun nothingIsFetchedWithTheUsersFileOrWithoutNetwork() = runTest {
+        settings.update { it.copy(modelsConfigPath = "/mine/models.json") }
         assertEquals(RemoteModels.Check.SKIPPED, remote().checkIfDue(), "the user's own file wins")
         settings.update { it.copy(modelsConfigPath = null) }
         assertEquals(RemoteModels.Check.SKIPPED, remote(get = null).checkIfDue(), "tests and CI bind no WebGet")
@@ -36,7 +35,6 @@ class RemoteModelsTest {
 
     @Test
     fun aGoodFileIsKeptAndCheckedOnceADay() = runTest {
-        settings.update { it.copy(useFakeProviders = false) }
         val r = remote()
         assertNull(r.lastGood())
         assertEquals(RemoteModels.Check.SAVED, r.checkIfDue())
@@ -54,7 +52,6 @@ class RemoteModelsTest {
 
     @Test
     fun aBadOrMissingAnswerKeepsTheLastGoodCopy() = runTest {
-        settings.update { it.copy(useFakeProviders = false) }
         val r = remote()
         r.checkIfDue()
         now += RemoteModelConfig.CHECK_EVERY_MS
@@ -71,7 +68,6 @@ class RemoteModelsTest {
 
     @Test
     fun anAppUpdateStartsFromItsOwnBundledFile() = runTest {
-        settings.update { it.copy(useFakeProviders = false) }
         remote("v1").checkIfDue()
         val updated = remote("v2")
         assertNull(updated.lastGood(), "fetched by another build")

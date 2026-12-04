@@ -20,10 +20,6 @@ import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import io.github.alalkipgen.autoflow.ai.edge.EdgeSocket
 import io.github.alalkipgen.autoflow.ai.edge.EdgeTtsProvider
 import io.github.alalkipgen.autoflow.ai.edge.KtorEdgeSocket
-import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
-import io.github.alalkipgen.autoflow.ai.fake.FakeImageProvider
-import io.github.alalkipgen.autoflow.ai.fake.FakeOcrProvider
-import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
 import io.github.alalkipgen.autoflow.ai.files.FileStore
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.files.UploadStatus
@@ -32,9 +28,6 @@ import io.github.alalkipgen.autoflow.ai.gemini.GeminiOcrProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiWatchProvider
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.ai.watch.WatchProvider
-import io.github.alalkipgen.autoflow.ai.fake.FakeTextProvider
-import io.github.alalkipgen.autoflow.ai.fake.FakeTranscribeProvider
-import io.github.alalkipgen.autoflow.ai.fake.FakeTtsProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTextProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTtsProvider
@@ -53,9 +46,6 @@ import kotlinx.serialization.json.JsonElement
 
 /** What :ai needs from the host app; bound in the app modules from :platform (settings, secure storage, clipboard). */
 interface AiHost {
-    /** The settings flag: true → offline fakes, false → Gemini text + manual images. Read on every call. */
-    fun useFakeProviders(): Boolean
-
     /** From SecureStorage; null or blank when not set. Never logged or persisted by :ai. */
     suspend fun apiKey(): String?
 
@@ -109,20 +99,13 @@ class ProviderRegistry(
     usage: UsageCounter? = null,
     private val http: Lazy<HttpClient> = lazy { defaultAiHttpClient() },
     private val edgeSocket: Lazy<EdgeSocket> = lazy { KtorEdgeSocket() },
-    fakeDelayMs: Long = 400,
 ) {
     /** Who answers each task. */
     val router = CapabilityRouter(host, config.tts.edge.model)
 
-    val usingFakes: Boolean get() = host.useFakeProviders()
-
     /** Text models that answered "not found" this session go last in every text chain. */
     val retired = RetiredModels()
 
-    private val fakeText = FakeTextProvider(fakeDelayMs)
-    private val fakeImage = FakeImageProvider(fakeDelayMs)
-    private val fakeTts = FakeTtsProvider(fakeDelayMs)
-    private val fakeTranscribe = FakeTranscribeProvider(fakeDelayMs)
     private val gemini by lazy {
         GeminiTextProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired),
             thinking = config.text.thinkingByModel)
@@ -160,34 +143,31 @@ class ProviderRegistry(
     }
 
     /**
-     * Fakes, else the service chosen in Settings; Chatbox AI calls are not counted in Gemini's daily usage, and
+     * The service chosen in Settings; Chatbox AI calls are not counted in Gemini's daily usage, and
      * Manual sends nothing at all. A run started with Manual on its confirm card ([manual]) asks the desk.
      */
     private fun textNow(manual: Boolean): TextProvider = when (router.engine(AiTask.TEXT)) {
-        Engine.FAKE -> fakeText
         Engine.CHATBOX -> if (manual) manualText else chatboxText
         Engine.MANUAL -> manualText
         else -> if (manual) manualText else gemini
     }
 
     private fun transcribeNow(): TranscribeProvider = when (router.engine(AiTask.TRANSCRIBE)) {
-        Engine.FAKE -> fakeTranscribe
         Engine.CHATBOX -> chatboxTranscribe
         else -> geminiTranscribe
     }
 
     val image: ImageProvider = object : ImageProvider {
         override suspend fun image(prompt: String, ratio: Ratio, refImages: List<ByteArray>): AiResult<ByteArray> =
-            (if (router.engine(AiTask.IMAGE) == Engine.FAKE) fakeImage else manualImage).image(prompt, ratio, refImages)
+            manualImage.image(prompt, ratio, refImages)
     }
 
     val tts: TtsProvider = object : TtsProvider {
         override val capabilities: TtsCapabilities
-            get() = if (router.engine(AiTask.TTS) == Engine.FAKE) fakeTts.capabilities else TtsCapabilities(replication = config.tts.replicationAvailability)
+            get() = TtsCapabilities(replication = config.tts.replicationAvailability)
 
         override suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String?, lockedModel: String?): AiResult<ByteArray> =
             when (router.engine(AiTask.TTS, lockedModel)) {
-                Engine.FAKE -> fakeTts
                 Engine.EDGE -> edgeTts
                 else -> geminiTts
             }.speak(text, voice, lang, style, lockedModel)
@@ -209,8 +189,6 @@ class ProviderRegistry(
         override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> = transcribeNow().speakerLines(request)
     }
 
-    private val fakeWatch = FakeWatchProvider()
-    private val fakeFiles = FakeFiles(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     private val geminiWatch by lazy {
         GeminiWatchProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired), config.watch.mediaResolution,
             thinking = config.watch.thinkingByModel)
@@ -219,16 +197,13 @@ class ProviderRegistry(
 
     /**
      * Watch Mode: always Gemini with the Gemini key — an uploaded file is tied to the key that uploaded it and
-     * only Gemini's wire reads one, so Settings' text / transcription service does not apply. Fakes offline.
+     * only Gemini's wire reads one, so Settings' text / transcription service does not apply.
      */
     val watch: WatchProvider = object : WatchProvider {
-        private fun now(): WatchProvider = if (router.engine(AiTask.WATCH) == Engine.FAKE) fakeWatch else geminiWatch
-
         override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
-            now().watch(video, prompt, schema, system)
+            geminiWatch.watch(video, prompt, schema, system)
     }
 
-    private val fakeOcr = FakeOcrProvider()
     private val geminiOcr by lazy {
         GeminiOcrProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired),
             thinking = config.watch.thinkingByModel)
@@ -237,39 +212,28 @@ class ProviderRegistry(
     /**
      * Read burned-in subtitles: Gemini with the Gemini key, the models and thinking levels of the bench that
      * passed (`text.candidates`, `watch.thinking`, the service's own picture resolution) — a picture request,
-     * so Settings' text service (Chatbox AI, Manual) does not apply. Fakes offline.
+     * so Settings' text service (Chatbox AI, Manual) does not apply.
      */
     val ocr: io.github.alalkipgen.autoflow.ai.ocr.OcrProvider = object : io.github.alalkipgen.autoflow.ai.ocr.OcrProvider {
         override suspend fun readStrips(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?) =
-            (if (router.engine(AiTask.OCR) == Engine.FAKE) fakeOcr else geminiOcr).readStrips(sheet, mime, rows, ask, note)
+            geminiOcr.readStrips(sheet, mime, rows, ask, note)
     }
 
-    /** The File API Watch Mode uploads its proxy to (Gemini; offline fakes keep the bytes in memory). */
+    /** The File API Watch Mode uploads its proxy to (Gemini). */
     val files: FileStore = object : FileStore {
-        private fun now(): FileStore = if (router.engine(AiTask.WATCH) == Engine.FAKE) fakeFiles else geminiFiles
-        override suspend fun start(sizeBytes: Long, mime: String, displayName: String): AiResult<String> = now().start(sizeBytes, mime, displayName)
-        override suspend fun query(url: String): AiResult<UploadStatus> = now().query(url)
-        override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> = now().send(url, offset, bytes, last)
-        override suspend fun get(name: String): AiResult<RemoteFile?> = now().get(name)
-        override suspend fun delete(name: String): AiResult<Unit> = now().delete(name)
+        override suspend fun start(sizeBytes: Long, mime: String, displayName: String): AiResult<String> = geminiFiles.start(sizeBytes, mime, displayName)
+        override suspend fun query(url: String): AiResult<UploadStatus> = geminiFiles.query(url)
+        override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> = geminiFiles.send(url, offset, bytes, last)
+        override suspend fun get(name: String): AiResult<RemoteFile?> = geminiFiles.get(name)
+        override suspend fun delete(name: String): AiResult<Unit> = geminiFiles.delete(name)
     }
 
-    /** What the UI may offer right now. Fakes can do everything offline. */
+    /** What the UI may offer right now. Pictures are made by hand. */
     fun capability(imageApiProbe: Availability = Availability.UNKNOWN): ModelCapability =
-        if (usingFakes) {
-            ModelCapability(
-                textModels = listOf(FakeTextProvider.MODEL),
-                imageMode = ImageMode.API,
-                imageRatios = Ratio.entries,
-                ttsBurmese = true,  // fakes support all languages
-                ttsReplication = Availability.UNAVAILABLE,
-            )
-        } else {
-            ModelCapability.from(config, imageApiProbe).copy(imageMode = ImageMode.MANUAL) // GeminiImageProvider deferred
-        }
+        ModelCapability.from(config, imageApiProbe).copy(imageMode = ImageMode.MANUAL)
 
     /**
-     * Settings → "Test": one tiny real Gemini request with the saved key, whatever the Fake/Real setting. It counts
+     * Settings → "Test": one tiny Gemini request with the saved key, whatever text service Settings picks. It counts
      * toward today's usage like any other call. `RateLimited` still means the key itself was accepted.
      */
     suspend fun testGeminiKey(): AiResult<Unit> = when (val r = gemini.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA)) {
@@ -290,19 +254,19 @@ class ProviderRegistry(
         is AiResult.Deferred -> r
     }
 
-    /** Settings → Chatbox AI → Choose model: the chat models Chatbox AI offers now, whatever the Fake/Real setting. */
+    /** Settings → Chatbox AI → Choose model: the chat models Chatbox AI offers now. */
     suspend fun chatboxModels(): AiResult<List<String>> = chatboxWire.models(host.chatboxKey())
 
     /**
-     * Settings → "Test Gemini TTS": speaks [TTS_TEST_TEXT] with the real Gemini TTS chain, whatever the
-     * Fake/Real setting. Ok = WAV bytes; `usage.model` names the model that answered.
+     * Settings → "Test Gemini TTS": speaks [TTS_TEST_TEXT] with the Gemini TTS chain, whatever voice a
+     * project picked. Ok = WAV bytes; `usage.model` names the model that answered.
      */
     suspend fun testGeminiTts(voice: String = TTS_TEST_VOICE): AiResult<ByteArray> =
         geminiTts.speak(TTS_TEST_TEXT, VoiceRef(voice), "my", TTS_TEST_STYLE)
 
     /**
      * "Check everything": one short Burmese sentence with the first Burmese Edge voice — the Edge endpoint and its
-     * Sec-MS-GEC token, whatever the Fake/Real setting. Free (no key). Ok = WAV bytes.
+     * Sec-MS-GEC token. Free (no key). Ok = WAV bytes.
      */
     suspend fun testEdgeVoice(): AiResult<ByteArray> {
         val edge = config.tts.edge

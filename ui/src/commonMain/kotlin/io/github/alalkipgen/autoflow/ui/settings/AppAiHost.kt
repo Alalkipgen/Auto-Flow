@@ -21,8 +21,6 @@ class AppAiHost(
     /** Edge voices: mp3 → WAV with ffmpeg; null = cannot decode here. */
     private val mp3Decoder: (suspend (ByteArray) -> ByteArray?)? = null,
 ) : AiHost {
-    override fun useFakeProviders(): Boolean = settings.state.value.useFakeProviders
-
     override suspend fun apiKey(): String? = secrets.get(SecretNames.GEMINI_API_KEY).getOrNull()?.takeIf { it.isNotBlank() }
 
     override fun copyToClipboard(text: String) {
@@ -62,11 +60,10 @@ internal fun PlatformResult<String?>.toKeyState(): KeyState = when (this) {
 
 /**
  * Home's AI line: null while AI calls can run — a Gemini key, or the Chatbox AI key when Settings sends text
- * calls there — so Home shows nothing; otherwise the provider state (fake mode, no key, Windows-only key storage)
+ * calls there — so Home shows nothing; otherwise the provider state (no key, Windows-only key storage)
  * as a warning that opens Settings. "Flow ● Manual" is never shown: Flow is always manual.
  */
-fun providerWarning(useFakes: Boolean, key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null): String? = when {
-    useFakes -> UiText.AI_FAKE.text(language)
+fun providerWarning(key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null): String? = when {
     chatbox == KeyState.SET -> null
     chatbox != null -> UiText.AI_CHATBOX_NO_KEY.text(language)
     key == KeyState.SET -> null
@@ -85,7 +82,7 @@ class ProviderStatusModel(private val settings: SettingsStore, private val secre
     fun currentWarning(): String? = warningText(settings.state.value, key.value, chatbox.value)
 
     private fun warningText(s: AppSettings, k: KeyState, c: KeyState) =
-        providerWarning(s.useFakeProviders, k, UiLanguage.fromCode(s.uiLanguage), c.takeIf { s.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX })
+        providerWarning(k, UiLanguage.fromCode(s.uiLanguage), c.takeIf { s.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX })
 
     fun refreshKey() {
         key.value = secrets.geminiKeyState()

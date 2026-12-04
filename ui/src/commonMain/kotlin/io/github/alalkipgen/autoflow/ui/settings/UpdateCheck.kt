@@ -19,7 +19,7 @@ data class UpdateNotice(val version: String, val url: String)
 /**
  * The latest Auto Flow release on GitHub, asked at most once a day; Home shows a newer one until the user
  * picks Later for that version. Nothing is downloaded or installed. The answer is kept in
- * `<root>/update-check.json`, so the notice also shows offline. No request in fake mode or without [web] (tests, CI).
+ * `<root>/update-check.json`, so the notice also shows offline. No request without [web] (tests, CI).
  */
 class UpdateCheck(
     private val fs: FileSystem,
@@ -39,7 +39,7 @@ class UpdateCheck(
     val notice: StateFlow<UpdateNotice?> = _notice.asStateFlow()
 
     suspend fun checkIfDue() {
-        if (web == null || settings.state.value.useFakeProviders) return
+        if (web == null) return
         if (saved.checkedAtMs > 0 && now() - saved.checkedAtMs in 0 until EVERY_MS) return
         // No answer (offline, or no release yet: 404) keeps the last one; either way the next ask is a day later.
         val found = web.text(URL, MAX_BYTES)?.let(::parse)

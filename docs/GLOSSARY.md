@@ -235,6 +235,7 @@ feature gets its name here first.
 | Numbers gate | Checks Numbers as words on a fixed list | `NumbersGate` |
 | Preview–export parity | Compose preview and ffmpeg export draw the same caption and layer cases within ±2 % | `NativeOutputParityTest`, `LayerMatrixFfmpegTest` |
 | Reference renders | One render per flow with its AudioCheck report in CI | `.github/workflows/ci.yml` |
+| Test fakes | Offline answers for every AI service, used only by tests; the app has no offline mode | `ai/fake/`, `fakeAiModule`, `FakesStayInTestsTest` |
 | Android end-to-end runs | Each flow on Android with fakes for the AI and a real ffmpeg | `*AndroidGraphTest` |
 
 ## Old labels

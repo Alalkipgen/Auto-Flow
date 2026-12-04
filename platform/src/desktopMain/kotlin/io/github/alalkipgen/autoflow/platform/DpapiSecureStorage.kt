@@ -17,7 +17,7 @@ fun desktopSecureStorage(
     fs = fs,
     path = dirs.secrets,
     cipher = if (osName.startsWith("Windows")) DpapiCipher else null,
-    unsupportedReason = "Saving the API key needs Windows (DPAPI). Use Fake AI mode on this system.",
+    unsupportedReason = "Saving the API key needs Windows (DPAPI). On this system use Manual AI for text and Edge voices.",
 )
 
 /** `CryptProtectData` in current-user scope, never showing UI, with app-specific entropy. */

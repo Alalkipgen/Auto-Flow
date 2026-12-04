@@ -13,8 +13,7 @@ class UiLanguageTest {
         val store = SettingsStore(fs, "/app/settings.json")
         assertEquals("en", store.state.value.uiLanguage)
         assertEquals(UiLanguage.ENGLISH, UiLanguage.fromCode(store.state.value.uiLanguage))
-        assertFalse(store.state.value.useFakeProviders)
-        // `featureOverrides` was deleted with the last flag; a file that still has it loads.
+        // `featureOverrides` and `useFakeProviders` were deleted; a file that still has them loads.
         assertNull(store.problem)
         assertEquals(UiLanguage.ENGLISH, UiLanguage.fromCode("future-language"))
     }

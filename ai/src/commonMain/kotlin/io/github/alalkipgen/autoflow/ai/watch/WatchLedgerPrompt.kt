@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 
-/** An AI service that can look at a part of an uploaded video: Gemini; a Fake offline. */
+/** An AI service that can look at a part of an uploaded video: Gemini (tests use a fake). */
 interface WatchProvider {
     /** Asks [prompt] about [video] (one window of an uploaded file); Ok = the raw JSON answer, checked by the caller. */
     suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String? = null): AiResult<JsonElement>
