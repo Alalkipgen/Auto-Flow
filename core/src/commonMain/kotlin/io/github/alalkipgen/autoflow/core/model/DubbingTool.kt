@@ -26,6 +26,9 @@ data class DubTake(val au: ArtifactId, val key: String, val ms: Long, val leadMs
 /**
  * Original sound under the dub (D-83): [LOWER] to [volume] (music and effects stay) or [MUTE] (everything goes). [duck]
  * (D-110, Lower only): [volume] only while the Burmese voice speaks, back up to `dubbing.betweenVolume` between lines.
+ * [REMOVE] (F5 U-6c, D-217): the original voices removed on the device (`voice-removal`), its music and effects at
+ * [volume] (1.0) under the dub; where voice removal cannot run, the export plays the original as Lower at
+ * `dubbing.originalVolume` instead and says why. A new Dubbing project starts at Remove where the device offers it.
  */
 @Serializable
 @SerialName("DubOriginal")
@@ -39,7 +42,11 @@ data class DubOriginal(
     companion object {
         const val LOWER = "lower"
         const val MUTE = "mute"
+        const val REMOVE = "remove"
     }
+
+    /** Lower with Louder between lines (D-110): the only mode whose original is ducked (Mute and Remove never are). */
+    val ducked: Boolean get() = mode == LOWER && duck
 }
 
 /** Where a dub's blur box starts (D-107): a strip, a logo corner, or a box placed anywhere ([CUSTOM], as many as needed). */

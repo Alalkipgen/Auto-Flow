@@ -91,7 +91,12 @@ val uiModule = module {
                     (storyboard()?.takeIf { it.running != null }?.let { job ->
                         (job.gemini?.dir ?: current.state.value?.dir)?.let(index::canonical) == key
                     } == true)
-            }, packages = getOrNull(), library = get())
+            }, packages = getOrNull(), library = get(),
+            // F5 U-6c (D-217): Remove the original voices is a new dub's default where on-device voice removal is offered.
+            newDubOriginal = {
+                if (getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals>()?.models.isNullOrEmpty()) io.github.alalkipgen.autoflow.core.model.DubOriginal()
+                else io.github.alalkipgen.autoflow.core.model.DubOriginal(io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, 1.0)
+            })
     }
     single { BackupModel(getOrNull(), get(), get(), MainScope(), filePicker = getOrNull(), appDirs = getOrNull(),
         language = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
@@ -177,12 +182,12 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubExportModel(get(), get(), get(), MainScope(), frames = getOrNull(), config = get(),
         share = getOrNull(), lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, library = getOrNull(), picker = getOrNull(),
-        speakerDub = { speakerDubOn() }) }
+        speakerDub = { speakerDubOn() }, removals = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel(get(), getOrNull(), getOrNull(), MainScope(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         models = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.chainFor("my").orEmpty(),
         edgeVoices = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.offeredWith(getOrNull()),
-        speakerDub = { speakerDubOn() }) }
+        speakerDub = { speakerDubOn() }, removals = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakModel(get(), getOrNull(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceExportModel(get(), get(), get(), get(), getOrNull(), MainScope()) }
     single {

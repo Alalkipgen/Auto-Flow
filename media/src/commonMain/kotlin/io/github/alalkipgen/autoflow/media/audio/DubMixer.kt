@@ -22,10 +22,13 @@ data class DubBgm(val file: String, val volume: Double, val underVoice: Double? 
 /**
  * The sound of a dub export (D-83, D-110): the original at [originalVolume] (0 = Mute) — or, with [betweenVolume], at
  * [originalVolume] only in the voice [spans] and [betweenVolume] between them, with [rampMs] fades — under the voice,
- * and the [music]. The spans are `DubDuck.merge`d already.
+ * and the [music]. The spans are `DubDuck.merge`d already. [originalFile] (F5 U-6c, D-217): the original's sound
+ * read from this file instead of the video — the music & effects of `voice-removal` — its own input after the
+ * watermark's.
  */
 data class DubSound(val originalVolume: Double, val betweenVolume: Double? = null,
-    val spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan> = emptyList(), val rampMs: Long = 300, val music: DubBgm? = null)
+    val spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan> = emptyList(), val rampMs: Long = 300, val music: DubBgm? = null,
+    val originalFile: String? = null)
 
 /** The voice track as queue tasks: the stems, then the voice that mixes them (run in this order). */
 data class DubVoicePlan(val stems: List<MediaTaskJob>, val voice: MediaTaskJob) {
@@ -98,12 +101,14 @@ object DubMixer {
      */
     fun exportArgs(video: String, voice: String, totalMs: Long, sound: DubSound, hasSound: Boolean, outExt: String, bitrate: String,
         picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20): List<String> {
-        val musicInput = 2 + (if (picture.mark != null) 1 else 0)
+        val originalInput = 2 + (if (picture.mark != null) 1 else 0)
+        val musicInput = originalInput + (if (sound.originalFile != null) 1 else 0)
         val chains = mutableListOf<String>()
         val mixed = mutableListOf<String>()
-        if (hasSound && (sound.originalVolume > 0 || (sound.betweenVolume ?: 0.0) > 0)) {
+        if ((hasSound || sound.originalFile != null) && (sound.originalVolume > 0 || (sound.betweenVolume ?: 0.0) > 0)) {
             val level = sound.betweenVolume?.let { envelope(sound.spans, sound.originalVolume, it, sound.rampMs) }
-            chains += "[0:a]$FORMAT,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(sound.originalVolume)}"}[orig]"
+            val from = if (sound.originalFile != null) "[$originalInput:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS" else "[0:a]$FORMAT"
+            chains += "$from,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(sound.originalVolume)}"}[orig]"
             mixed += "[orig]"
         }
         chains += "[1:a]$FORMAT[dub]"
@@ -123,7 +128,7 @@ object DubMixer {
             else listOf("-map", "[vout]", "-c:v", "libx264", "-preset", x264Preset, "-crf", crf.toString(), "-pix_fmt", "yuv420p")
         val graph = if (!drawn) audio else "${picture.chain()};$audio"
         val container = if (!drawn && outExt == "mkv") listOf("-f", "matroska") else listOf("-movflags", "+faststart", "-f", "mp4")
-        val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty()
+        val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty() + sound.originalFile?.let { listOf("-i", it) }.orEmpty()
         val music = sound.music?.let { listOf("-stream_loop", "-1", "-i", it.file) }.orEmpty()
         return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-i", voice) + mark + music + listOf("-filter_complex", graph) + pictureArgs +
             listOf("-map", "[aout]", "-c:a", "aac", "-b:a", bitrate, "-t", sec(totalMs)) + container + MediaTaskJob.PART

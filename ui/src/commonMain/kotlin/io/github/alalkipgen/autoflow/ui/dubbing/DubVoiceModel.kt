@@ -54,8 +54,13 @@ class DubVoiceModel(
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
     /** P12-6 (D-170): flag `labs.speakerDub` — each speaker's own voice counts only while it is on. */
     private val speakerDub: () -> Boolean = { false },
+    /** F5 U-6c (D-217): on-device voice removal — Remove the original voices is offered where it can run. */
+    val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) {
     private val _state = MutableStateFlow(DubVoiceUi())
+
+    /** Remove the original voices (F5 U-6c): offered where this build lists the voice-removal models. */
+    val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
 
     /** Whole minutes Speak of [n] lines with [lock] takes at the job's pace (Edge faster than Gemini, F-3). */
     fun minutes(n: Int, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Int =
@@ -87,14 +92,17 @@ class DubVoiceModel(
     /** Tone chip; the chosen one again clears it. */
     fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && t != it.tone }) }
 
-    /** Original sound under the dub (D-83): Lower keeps `dubbing.originalVolume`, Mute is 0. */
+    /** Original sound under the dub (D-83): Lower keeps `dubbing.originalVolume`, Mute is 0, Remove (U-6c) the music & effects at 1. */
     /** The original-sound volume that Lower sets (the Lower segment shows it while Mute is on, not 0 %). */
     val lowerVolume: Double get() = config.dubbing.originalVolume
 
     fun setOriginal(mode: String) = change {
         // D-110: the Sound card's "Louder between lines" is kept across Mute and back.
-        it.copy(original = if (mode == DubOriginal.MUTE) DubOriginal(DubOriginal.MUTE, 0.0, it.original.duck)
-            else DubOriginal(DubOriginal.LOWER, config.dubbing.originalVolume, it.original.duck))
+        it.copy(original = when (mode) {
+            DubOriginal.MUTE -> DubOriginal(DubOriginal.MUTE, 0.0, it.original.duck)
+            DubOriginal.REMOVE -> DubOriginal(DubOriginal.REMOVE, 1.0, it.original.duck)
+            else -> DubOriginal(DubOriginal.LOWER, config.dubbing.originalVolume, it.original.duck)
+        })
     }
 
     fun defaultLock(): VoiceLock? = models.firstOrNull()?.let { VoiceLock("gemini", it, "Charon", "my") }

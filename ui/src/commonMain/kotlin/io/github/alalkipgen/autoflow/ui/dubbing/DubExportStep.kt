@@ -67,12 +67,17 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                 }) {
                 val original = tool?.original ?: DubOriginal()
                 val mute = original.mode == DubOriginal.MUTE
+                val remove = original.mode == DubOriginal.REMOVE
                 val percent = kotlin.math.round(original.volume * 100).toInt()
-                val level = if (mute) tr(UiText.V3_DUB_MUTE) else tr(UiText.V3_DUB_LOWER, "percent" to percent)
+                val level = originalLabel(original.mode, percent)
                 // D-110: lowered only while the Burmese voice speaks (chosen on Style).
-                GlassFact(if (mute) AfIcons.Regular.SpeakerMuted else AfIcons.Regular.SpeakerLow,
-                    My.breakSyllables(tr(UiText.DUB_ORIGINAL) + ": " + (if (!mute && original.duck) tr(UiText.DUB_EXPORT_DUCKED, "original" to level) else level)),
+                GlassFact(if (mute) AfIcons.Regular.SpeakerMuted else if (remove) AfIcons.Regular.Eraser else AfIcons.Regular.SpeakerLow,
+                    My.breakSyllables(tr(UiText.DUB_ORIGINAL) + ": " + (if (original.ducked) tr(UiText.DUB_EXPORT_DUCKED, "original" to level) else level)),
                     textModifier = Modifier.testTag("dub-export-original"))
+                // F5 U-6c (D-217): Remove needs the voice-removal models here before Export (else the original plays lowered).
+                if (remove) model.removals?.takeIf { it.models.isNotEmpty() }?.let {
+                    io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalCard(it, tag = "dub-export-remove-models")
+                }
                 Divider()
                 // D-105: the Burmese subtitles (and D-107 the boxes) are chosen on Style; here only what was chosen, and the way back there.
                 val burn = tool?.burnSubtitles == true
@@ -101,6 +106,10 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
                 Divider()
                 GlassSwitchRow(My.breakSyllables(tr(UiText.DUB_SAVE_WAV)), s.wav, { model.setWav(it) }, Modifier.testTag("dub-save-wav"),
                     icon = AfIcons.Regular.FileAudio, enabled = !s.busy)
+            }
+            s.removeFallback?.takeIf { s.dir == open?.dir }?.let {
+                GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
+                    textModifier = Modifier.testTag("dub-export-remove-fallback"))
             }
             if (run != null && !wide) Progress(model, s, run.kind, run.state)
             // F-7 (D-96): this export's choices and script in a render package, to render it elsewhere (the caption style,
@@ -295,7 +304,7 @@ private fun Progress(model: DubExportModel, s: DubExportUi, kind: String, state:
             "detail" to ((state as? RenderState.Failed)?.reason?.let { "$it." } ?: tr(UiText.JOB_CANCELLED) + "."))), AutoFlowColors.Failed,
             textModifier = Modifier.testTag("dub-export-stopped"))
         else -> {
-            val what = tr(if (kind == DubMixer.EXPORT) UiText.DUB_EXPORT_MAKING else UiText.DUB_EXPORT_MIXING)
+            val what = tr(stepText(kind))
             val fraction = (state as? RenderState.Running)?.fraction ?: if (state is RenderState.Done) 1.0 else 0.0
             JobCard(tr(UiText.DUB_STEP_EXPORT), if (state is RenderState.Queued) StudioStatus.QUEUED else StudioStatus.RUNNING,
                 tr(UiText.DUB_EXPORT_STEP, "k" to k, "n" to s.total, "what" to what, "percent" to (fraction * 100).toInt()),

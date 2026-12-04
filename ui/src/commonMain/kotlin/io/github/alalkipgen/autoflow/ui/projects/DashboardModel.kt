@@ -70,6 +70,8 @@ class DashboardModel(
     private val foregroundBusy: (String) -> Boolean = { false },
     private val packages: io.github.alalkipgen.autoflow.platform.RenderPackages? = null,
     private val library: io.github.alalkipgen.autoflow.core.library.LibraryStore? = null,
+    /** F5 U-6c (D-217): a new Dubbing project's original sound — Remove the original voices where the device offers it. */
+    private val newDubOriginal: () -> io.github.alalkipgen.autoflow.core.model.DubOriginal = { io.github.alalkipgen.autoflow.core.model.DubOriginal() },
 ) {
     private val _state = MutableStateFlow(snapshot(index.problem))
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
@@ -121,9 +123,9 @@ class DashboardModel(
     /** New Subtitles project (D-77, S-1b): automatic free name, no naming dialog or settings form; then opens it. */
     fun createSubtitles(parent: String, name: String): Boolean = create(parent, freeName(parent, name), Mode.SUBTITLES)
 
-    /** New Dubbing project (D-1b): a Subtitles-shaped project (D-88) with an empty `project.dubbing`; then opens it. */
+    /** New Dubbing project (D-1b): a Subtitles-shaped project (D-88) with an empty `project.dubbing` (its original sound: U-6c); then opens it. */
     fun createDubbing(parent: String, name: String): Boolean =
-        create(parent, freeName(parent, name), Mode.DUBBING) { it.copy(dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool()) }
+        create(parent, freeName(parent, name), Mode.DUBBING) { it.copy(dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool(original = newDubOriginal())) }
 
     /** New Voice & Audio project at its first real step (V-1c): automatic free name, the task's state; then opens it. */
     fun createVoice(parent: String, name: String, voice: io.github.alalkipgen.autoflow.core.model.VoiceTool): Boolean =

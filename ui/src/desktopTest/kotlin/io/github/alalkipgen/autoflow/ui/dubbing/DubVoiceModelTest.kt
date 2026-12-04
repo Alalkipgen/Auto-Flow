@@ -75,6 +75,9 @@ class DubVoiceModelTest {
         assertEquals(VoiceLock("gemini", "tts-a", "Charon", "my"), tool().lock)
         assertEquals("news", tool().tone)
         assertEquals(DubOriginal(DubOriginal.MUTE, 0.0), tool().original)
+        m.setOriginal(DubOriginal.REMOVE) // F5 U-6c: the music & effects at full
+        assertEquals(DubOriginal(DubOriginal.REMOVE, 1.0), tool().original)
+        assertFalse(m.removeOffered, "not offered without on-device voice removal")
         m.setOriginal(DubOriginal.LOWER)
         assertEquals(DubOriginal(DubOriginal.LOWER, 0.15), tool().original)
         assertNotNull(tool().scriptApproved, "voice settings never touch the approval")

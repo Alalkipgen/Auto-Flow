@@ -38,6 +38,7 @@ import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.DubMark
 import io.github.alalkipgen.autoflow.media.render.DubPicture
+import io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus
 import io.github.alalkipgen.autoflow.ui.subtitles.maxChars
 import io.github.alalkipgen.autoflow.ui.subtitles.nameSuffix
 import io.github.alalkipgen.autoflow.media.render.FontInfo
@@ -93,7 +94,9 @@ data class DubExportUi(val dir: String? = null, val wav: Boolean = false, val ru
     /** Style: what setting the background music answered (set, or why not). */
     val soundNotice: UiNotice? = null, val soundOk: Boolean = false,
     /** Style: what applying or saving a Brand Kit answered. */
-    val kitNotice: UiNotice? = null, val kitOk: Boolean = false)
+    val kitNotice: UiNotice? = null, val kitOk: Boolean = false,
+    /** F5 U-6c: Remove the original voices could not run for this export, so the original plays lowered — and why. */
+    val removeFallback: UiNotice? = null)
 
 /**
  * The Export step (specs/dubbing.md §2, §6): pre-flight ([DubExport.check]), then the [DubMixer] tasks one after
@@ -118,6 +121,8 @@ class DubExportModel(
     private val picker: FilePicker? = null,
     /** P12-5 (`labs.speakerDub`): the duck spans are padded and Preflight shows the dub's coverage. */
     private val speakerDub: () -> Boolean = { false },
+    /** F5 U-6c (D-217): on-device voice removal for Remove the original voices (null = not in this build). */
+    val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) : CaptionStyleEditor, BrandEditor {
     private val _state = MutableStateFlow(DubExportUi())
     val state: StateFlow<DubExportUi> = _state.asStateFlow()
@@ -318,7 +323,7 @@ class DubExportModel(
     }
 
     private fun spans(tool: DubbingTool, doc: SubtitleDoc, videoMs: Long): List<DubSpan> {
-        val ducks = (tool.original.mode != DubOriginal.MUTE && tool.original.duck) || tool.music?.duck == true
+        val ducks = tool.original.ducked || tool.music?.duck == true
         if (!ducks) return emptyList()
         return DubDuck.spans(tool, doc, videoMs, config.dubbing, lexicon(), padded = speakerDub())
     }
@@ -348,7 +353,7 @@ class DubExportModel(
     fun previewOriginalAt(open: OpenProject?, spans: List<DubSpan>, atMs: Long): Float {
         val o = open?.project?.dubbing?.original ?: return DubOriginal().volume.toFloat()
         if (o.mode == DubOriginal.MUTE) return 0f
-        if (!o.duck) return o.volume.toFloat()
+        if (!o.ducked) return previewOriginal(open)
         return DubDuck.level(atMs, spans, o.volume, config.dubbing.betweenVolume, config.dubbing.duckRampMs).toFloat()
     }
 
@@ -430,9 +435,17 @@ class DubExportModel(
             centerY = DubMasks.captionY(open.project.dubbing))
     }
 
-    /** F-6: the movie's own sound in the mix, 0–1 (0 = muted), as chosen on Voice. */
-    fun previewOriginal(open: OpenProject?): Float = open?.project?.dubbing?.original
-        ?.let { if (it.mode == DubOriginal.MUTE) 0f else it.volume.toFloat() } ?: DubOriginal().volume.toFloat()
+    /**
+     * F-6: the movie's own sound in the mix, 0–1 (0 = muted), as chosen on Voice. Remove (U-6c) previews as Lower at
+     * `dubbing.originalVolume`: the voices are removed only in the export.
+     */
+    fun previewOriginal(open: OpenProject?): Float = open?.project?.dubbing?.original?.let {
+        when (it.mode) {
+            DubOriginal.MUTE -> 0f
+            DubOriginal.REMOVE -> config.dubbing.originalVolume.toFloat()
+            else -> it.volume.toFloat()
+        }
+    } ?: DubOriginal().volume.toFloat()
 
     /** A choice for the open project (another project's state starts fresh); none while an export runs. */
     private fun edit(f: (DubExportUi) -> DubExportUi) {
@@ -502,25 +515,47 @@ class DubExportModel(
             if (!fs.exists(joinPath(open.dir, m.file))) return say(open.dir, UiNotice(UiText.DUB_MUSIC_MISSING))
             DubBgm(m.file, m.volume, if (m.duck) m.volume * DubDuck.MUSIC_UNDER_VOICE else null)
         }
-        val sound = DubSound(if (mute) 0.0 else tool.original.volume, if (!mute && tool.original.duck) config.dubbing.betweenVolume else null,
-            spans(tool, doc, video.durationMs), config.dubbing.duckRampMs, music)
+        // F5 U-6c (D-217): Remove = the music & effects of a `voice-removal` task (run first, reused when already made)
+        // at full under the dub; where it cannot run now, Lower at `dubbing.originalVolume`, and the step says why.
+        val removing = tool.original.mode == DubOriginal.REMOVE && video.hasAudio
+        val status = if (removing) removals?.refresh() ?: VoiceRemovalStatus.Unavailable else null
+        val removal = if (status == VoiceRemovalStatus.Ready) removals?.task(video.file, video.sizeBytes, video.durationMs) else null
+        val fallback = if (removing && removal == null) removeFallback(status) else null
+        val volume = when {
+            mute -> 0.0
+            fallback != null -> config.dubbing.originalVolume
+            else -> tool.original.volume
+        }
+        val sound = DubSound(volume, if (tool.original.ducked) config.dubbing.betweenVolume else null,
+            spans(tool, doc, video.durationMs), config.dubbing.duckRampMs, music, originalFile = removal?.output)
         val args = DubMixer.exportArgs(video.file, voice.voice.output, video.durationMs, sound, video.hasAudio, ext, config.tts.m4aBitrate,
             picture, config.burn.x264Preset, config.burn.crf)
-        val all = voice.tasks + listOfNotNull(keep) + MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
+        val all = listOfNotNull(removal) + voice.tasks + listOfNotNull(keep) + MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
         val kept = _state.value.takeIf { it.dir == open.dir }
         _state.value = DubExportUi(open.dir, wav, total = all.size, srt = srt,
-            voice = keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, busy = true, fit = kept?.fit)
+            voice = keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, busy = true, fit = kept?.fit, removeFallback = fallback)
         return scope.launch {
             for (t in all) {
                 // §8.2: the Jobs / notification title in the owner's language (was always `.en`).
-                val title = "${open.project.name} · ${(if (t.kind == DubMixer.EXPORT) UiText.DUB_EXPORT_MAKING else UiText.DUB_EXPORT_MIXING).text(uiLanguage())}"
+                val title = "${open.project.name} · ${stepText(t.kind).text(uiLanguage())}"
                 val run = tasks.start(t, open.dir, title, DUBBING_SCREEN) ?: break
                 _state.update { it.copy(runs = it.runs + run.id) }
                 val end = tasks.runs.first { l -> l.firstOrNull { it.id == run.id }?.state?.finished == true }.first { it.id == run.id }.state
                 if (end !is RenderState.Done) break
             }
             _state.update { it.copy(busy = false) }
+        }
+    }
+
+    /** Why Remove the original voices plays the original lowered instead (U-6c), from voice removal's [status]. */
+    private fun removeFallback(status: VoiceRemovalStatus?): UiNotice {
+        val percent = "percent" to kotlin.math.round(config.dubbing.originalVolume * 100).toInt()
+        return when (status) {
+            is VoiceRemovalStatus.LowMemory -> UiNotice(UiText.DUB_REMOVE_LOW_MEMORY, "free" to io.github.alalkipgen.autoflow.ui.ondevice.sizeText(status.free),
+                "need" to io.github.alalkipgen.autoflow.ui.ondevice.sizeText(io.github.alalkipgen.autoflow.core.ondevice.VoiceRemoval.MEMORY_BYTES), percent)
+            null, VoiceRemovalStatus.Unavailable -> UiNotice(UiText.DUB_REMOVE_NO_ENGINE, percent)
+            else -> UiNotice(UiText.DUB_REMOVE_NO_MODELS, percent)
         }
     }
 
@@ -615,4 +650,11 @@ internal object CaptionStyles {
         if (look == DubbingTool.DEFAULT_CAPTIONS) return ""
         return "-" + Sha256.hex("${look.effectiveColour}|${look.box}|${look.strokeWidth}|${look.strokeColour}".encodeToByteArray()).take(8)
     }
+}
+
+/** What a step of the export does, for its Jobs title and the step's progress (U-6c: removing the original voices first). */
+internal fun stepText(kind: String): UiText = when (kind) {
+    DubMixer.EXPORT -> UiText.DUB_EXPORT_MAKING
+    io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND -> UiText.DUB_EXPORT_REMOVING
+    else -> UiText.DUB_EXPORT_MIXING
 }
