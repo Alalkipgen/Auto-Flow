@@ -1,0 +1,760 @@
+1
+00:00:01,000 --> 00:00:02,682
+This blade has a dark past.
+
+2
+00:00:04,438 --> 00:00:08,860
+It has shed much innocent blood.
+
+3
+00:00:09,668 --> 00:00:13,112
+You're a fool for traveling alone,
+so completely unprepared.
+
+4
+00:00:14,231 --> 00:00:17,466
+You're lucky your blood's still flowing.
+
+5
+00:00:19,128 --> 00:00:20,007
+Thank you.
+
+6
+00:00:20,452 --> 00:00:22,154
+So...
+
+7
+00:00:23,246 --> 00:00:28,108
+What brings you to
+the land of the gatekeepers?
+
+8
+00:00:28,511 --> 00:00:30,957
+I'm searching for someone.
+
+9
+00:00:32,511 --> 00:00:36,256
+Someone very dear?
+A kindred spirit?
+
+10
+00:00:38,168 --> 00:00:40,025
+A dragon.
+
+11
+00:00:40,474 --> 00:00:42,823
+A dangerous quest for a lone hunter.
+
+12
+00:00:44,090 --> 00:00:47,523
+I've been alone for
+as long as I can remember.
+
+13
+00:00:48,532 --> 00:00:51,414
+We're almost done. Shhh...
+
+14
+00:00:52,489 --> 00:00:54,721
+Hey, sit still.
+
+15
+00:00:55,476 --> 00:00:59,377
+Good night, Scales.
+
+16
+00:01:00,570 --> 00:01:03,696
+Get him, Scales! Come on!
+
+17
+00:01:04,466 --> 00:01:07,128
+Scales?
+
+18
+00:01:08,264 --> 00:01:11,469
+Yeah! Come on!
+
+19
+00:01:11,904 --> 00:01:15,593
+Scales!
+
+20
+00:01:16,883 --> 00:01:18,627
+I have failed.
+
+21
+00:01:19,324 --> 00:01:23,753
+You've only failed to see...
+
+22
+00:01:25,529 --> 00:01:27,820
+These are dragon lands, Sintel.
+
+23
+00:01:28,752 --> 00:01:32,181
+You are closer than you know.
+
+24
+00:01:33,719 --> 00:01:35,951
+Scales!
+
+25
+00:01:37,026 --> 00:01:39,743
+Scales?
+
+26
+00:01:41,215 --> 00:01:44,532
+Scales...
+
+27
+00:01:45,872 --> 00:01:48,144
+This blade has a dark past.
+
+28
+00:01:49,898 --> 00:01:53,906
+It has shed much innocent blood.
+
+29
+00:01:55,248 --> 00:01:58,056
+You're a fool for traveling alone,
+so completely unprepared.
+
+30
+00:01:58,845 --> 00:02:02,257
+You're lucky your blood's still flowing.
+
+31
+00:02:03,320 --> 00:02:04,233
+Thank you.
+
+32
+00:02:05,511 --> 00:02:07,133
+So...
+
+33
+00:02:08,612 --> 00:02:12,791
+What brings you to
+the land of the gatekeepers?
+
+34
+00:02:13,894 --> 00:02:16,402
+I'm searching for someone.
+
+35
+00:02:18,048 --> 00:02:22,283
+Someone very dear?
+A kindred spirit?
+
+36
+00:02:23,312 --> 00:02:24,906
+A dragon.
+
+37
+00:02:25,353 --> 00:02:27,723
+A dangerous quest for a lone hunter.
+
+38
+00:02:29,249 --> 00:02:32,733
+I've been alone for
+as long as I can remember.
+
+39
+00:02:34,082 --> 00:02:37,194
+We're almost done. Shhh...
+
+40
+00:02:37,866 --> 00:02:40,619
+Hey, sit still.
+
+41
+00:02:42,590 --> 00:02:47,023
+Good night, Scales.
+
+42
+00:02:48,286 --> 00:02:52,291
+Get him, Scales! Come on!
+
+43
+00:02:53,062 --> 00:02:56,079
+Scales?
+
+44
+00:02:58,003 --> 00:03:01,612
+Yeah! Come on!
+
+45
+00:03:02,746 --> 00:03:05,696
+Scales!
+
+46
+00:03:06,973 --> 00:03:08,925
+I have failed.
+
+47
+00:03:09,334 --> 00:03:13,454
+You've only failed to see...
+
+48
+00:03:15,167 --> 00:03:18,284
+These are dragon lands, Sintel.
+
+49
+00:03:19,868 --> 00:03:23,408
+You are closer than you know.
+
+50
+00:03:24,638 --> 00:03:26,584
+Scales!
+
+51
+00:03:27,666 --> 00:03:29,640
+Scales?
+
+52
+00:03:31,432 --> 00:03:35,133
+Scales...
+
+53
+00:03:35,853 --> 00:03:37,826
+This blade has a dark past.
+
+54
+00:03:39,002 --> 00:03:42,773
+It has shed much innocent blood.
+
+55
+00:03:43,727 --> 00:03:47,230
+You're a fool for traveling alone,
+so completely unprepared.
+
+56
+00:03:48,628 --> 00:03:51,815
+You're lucky your blood's still flowing.
+
+57
+00:03:52,948 --> 00:03:53,800
+Thank you.
+
+58
+00:03:54,567 --> 00:03:55,873
+So...
+
+59
+00:03:57,208 --> 00:04:02,244
+What brings you to
+the land of the gatekeepers?
+
+60
+00:04:03,921 --> 00:04:06,718
+I'm searching for someone.
+
+61
+00:04:08,425 --> 00:04:12,214
+Someone very dear?
+A kindred spirit?
+
+62
+00:04:13,960 --> 00:04:15,671
+A dragon.
+
+63
+00:04:16,204 --> 00:04:18,544
+A dangerous quest for a lone hunter.
+
+64
+00:04:18,967 --> 00:04:22,185
+I've been alone for
+as long as I can remember.
+
+65
+00:04:22,985 --> 00:04:25,727
+We're almost done. Shhh...
+
+66
+00:04:27,127 --> 00:04:29,706
+Hey, sit still.
+
+67
+00:04:30,217 --> 00:04:33,672
+Good night, Scales.
+
+68
+00:04:34,916 --> 00:04:37,951
+Get him, Scales! Come on!
+
+69
+00:04:38,788 --> 00:04:42,042
+Scales?
+
+70
+00:04:43,170 --> 00:04:46,420
+Yeah! Come on!
+
+71
+00:04:47,578 --> 00:04:50,209
+Scales!
+
+72
+00:04:51,228 --> 00:04:52,825
+I have failed.
+
+73
+00:04:53,526 --> 00:04:56,647
+You've only failed to see...
+
+74
+00:04:58,487 --> 00:05:01,198
+These are dragon lands, Sintel.
+
+75
+00:05:01,932 --> 00:05:05,216
+You are closer than you know.
+
+76
+00:05:06,923 --> 00:05:08,459
+Scales!
+
+77
+00:05:08,887 --> 00:05:10,948
+Scales?
+
+78
+00:05:12,498 --> 00:05:15,609
+Scales...
+
+79
+00:05:17,136 --> 00:05:19,246
+This blade has a dark past.
+
+80
+00:05:20,518 --> 00:05:24,071
+It has shed much innocent blood.
+
+81
+00:05:26,032 --> 00:05:29,893
+You're a fool for traveling alone,
+so completely unprepared.
+
+82
+00:05:31,119 --> 00:05:33,832
+You're lucky your blood's still flowing.
+
+83
+00:05:35,269 --> 00:05:36,275
+Thank you.
+
+84
+00:05:37,597 --> 00:05:38,989
+So...
+
+85
+00:05:40,399 --> 00:05:44,022
+What brings you to
+the land of the gatekeepers?
+
+86
+00:05:44,900 --> 00:05:47,868
+I'm searching for someone.
+
+87
+00:05:49,669 --> 00:05:53,544
+Someone very dear?
+A kindred spirit?
+
+88
+00:05:55,317 --> 00:05:56,796
+A dragon.
+
+89
+00:05:58,699 --> 00:06:01,882
+A dangerous quest for a lone hunter.
+
+90
+00:06:02,947 --> 00:06:05,578
+I've been alone for
+as long as I can remember.
+
+91
+00:06:05,992 --> 00:06:09,734
+We're almost done. Shhh...
+
+92
+00:06:10,195 --> 00:06:13,296
+Hey, sit still.
+
+93
+00:06:15,236 --> 00:06:19,348
+Good night, Scales.
+
+94
+00:06:20,022 --> 00:06:24,037
+Get him, Scales! Come on!
+
+95
+00:06:25,995 --> 00:06:29,240
+Scales?
+
+96
+00:06:30,454 --> 00:06:33,784
+Yeah! Come on!
+
+97
+00:06:34,739 --> 00:06:37,606
+Scales!
+
+98
+00:06:39,085 --> 00:06:40,691
+I have failed.
+
+99
+00:06:41,401 --> 00:06:44,516
+You've only failed to see...
+
+100
+00:06:45,981 --> 00:06:48,461
+These are dragon lands, Sintel.
+
+101
+00:06:49,661 --> 00:06:52,591
+You are closer than you know.
+
+102
+00:06:54,385 --> 00:06:56,589
+Scales!
+
+103
+00:06:57,018 --> 00:06:59,131
+Scales?
+
+104
+00:07:00,055 --> 00:07:04,356
+Scales...
+
+105
+00:07:06,009 --> 00:07:07,852
+This blade has a dark past.
+
+106
+00:07:08,593 --> 00:07:12,872
+It has shed much innocent blood.
+
+107
+00:07:14,612 --> 00:07:18,659
+You're a fool for traveling alone,
+so completely unprepared.
+
+108
+00:07:19,609 --> 00:07:23,125
+You're lucky your blood's still flowing.
+
+109
+00:07:24,625 --> 00:07:25,668
+Thank you.
+
+110
+00:07:27,645 --> 00:07:28,986
+So...
+
+111
+00:07:30,547 --> 00:07:34,216
+What brings you to
+the land of the gatekeepers?
+
+112
+00:07:34,887 --> 00:07:37,798
+I'm searching for someone.
+
+113
+00:07:38,539 --> 00:07:43,174
+Someone very dear?
+A kindred spirit?
+
+114
+00:07:44,535 --> 00:07:46,353
+A dragon.
+
+115
+00:07:47,342 --> 00:07:50,057
+A dangerous quest for a lone hunter.
+
+116
+00:07:50,922 --> 00:07:54,272
+I've been alone for
+as long as I can remember.
+
+117
+00:07:55,638 --> 00:07:59,479
+We're almost done. Shhh...
+
+118
+00:08:01,298 --> 00:08:03,647
+Hey, sit still.
+
+119
+00:08:04,929 --> 00:08:08,296
+Good night, Scales.
+
+120
+00:08:08,758 --> 00:08:11,661
+Get him, Scales! Come on!
+
+121
+00:08:13,447 --> 00:08:16,793
+Scales?
+
+122
+00:08:18,518 --> 00:08:21,795
+Yeah! Come on!
+
+123
+00:08:23,180 --> 00:08:26,796
+Scales!
+
+124
+00:08:27,801 --> 00:08:29,498
+I have failed.
+
+125
+00:08:30,256 --> 00:08:33,337
+You've only failed to see...
+
+126
+00:08:34,163 --> 00:08:37,285
+These are dragon lands, Sintel.
+
+127
+00:08:38,589 --> 00:08:42,274
+You are closer than you know.
+
+128
+00:08:43,407 --> 00:08:45,137
+Scales!
+
+129
+00:08:46,796 --> 00:08:49,511
+Scales?
+
+130
+00:08:49,931 --> 00:08:53,776
+Scales...
+
+131
+00:08:54,323 --> 00:08:55,990
+This blade has a dark past.
+
+132
+00:08:57,806 --> 00:09:01,070
+It has shed much innocent blood.
+
+133
+00:09:01,853 --> 00:09:05,977
+You're a fool for traveling alone,
+so completely unprepared.
+
+134
+00:09:07,051 --> 00:09:09,632
+You're lucky your blood's still flowing.
+
+135
+00:09:10,299 --> 00:09:11,241
+Thank you.
+
+136
+00:09:12,831 --> 00:09:14,093
+So...
+
+137
+00:09:15,950 --> 00:09:20,136
+What brings you to
+the land of the gatekeepers?
+
+138
+00:09:22,088 --> 00:09:24,997
+I'm searching for someone.
+
+139
+00:09:25,868 --> 00:09:29,654
+Someone very dear?
+A kindred spirit?
+
+140
+00:09:30,817 --> 00:09:32,161
+A dragon.
+
+141
+00:09:33,604 --> 00:09:35,970
+A dangerous quest for a lone hunter.
+
+142
+00:09:36,387 --> 00:09:39,871
+I've been alone for
+as long as I can remember.
+
+143
+00:09:40,744 --> 00:09:44,119
+We're almost done. Shhh...
+
+144
+00:09:45,239 --> 00:09:47,783
+Hey, sit still.
+
+145
+00:09:48,284 --> 00:09:52,946
+Good night, Scales.
+
+146
+00:09:54,897 --> 00:09:59,055
+Get him, Scales! Come on!
+
+147
+00:09:59,633 --> 00:10:02,291
+Scales?
+
+148
+00:10:03,680 --> 00:10:07,852
+Yeah! Come on!
+
+149
+00:10:09,121 --> 00:10:12,615
+Scales!
+
+150
+00:10:14,074 --> 00:10:15,565
+I have failed.
+
+151
+00:10:16,832 --> 00:10:20,246
+You've only failed to see...
+
+152
+00:10:21,041 --> 00:10:23,289
+These are dragon lands, Sintel.
+
+153
+00:10:24,138 --> 00:10:27,897
+You are closer than you know.
+
+154
+00:10:29,014 --> 00:10:31,029
+Scales!
+
+155
+00:10:32,459 --> 00:10:35,282
+Scales?
+
+156
+00:10:36,306 --> 00:10:39,628
+Scales...
+
+157
+00:10:40,552 --> 00:10:42,377
+This blade has a dark past.
+
+158
+00:10:44,133 --> 00:10:48,762
+It has shed much innocent blood.
+
+159
+00:10:49,647 --> 00:10:52,868
+You're a fool for traveling alone,
+so completely unprepared.
+
+160
+00:10:54,139 --> 00:10:57,285
+You're lucky your blood's still flowing.
+
+161
+00:10:58,639 --> 00:10:59,582
+Thank you.
+
+162
+00:11:00,015 --> 00:11:01,361
+So...
+
+163
+00:11:01,877 --> 00:11:06,367
+What brings you to
+the land of the gatekeepers?
+
+164
+00:11:06,880 --> 00:11:08,955
+I'm searching for someone.
+
+165
+00:11:10,372 --> 00:11:14,220
+Someone very dear?
+A kindred spirit?
+
+166
+00:11:15,888 --> 00:11:17,484
+A dragon.
+
+167
+00:11:19,264 --> 00:11:21,763
+A dangerous quest for a lone hunter.
+
+168
+00:11:22,965 --> 00:11:26,230
+I've been alone for
+as long as I can remember.
+
+169
+00:11:26,753 --> 00:11:30,587
+We're almost done. Shhh...
+
+170
+00:11:31,264 --> 00:11:34,318
+Hey, sit still.
+
+171
+00:11:36,294 --> 00:11:40,808
+Good night, Scales.
+
+172
+00:11:41,720 --> 00:11:44,669
+Get him, Scales! Come on!
+
+173
+00:11:45,892 --> 00:11:49,396
+Scales?
+
+174
+00:11:50,265 --> 00:11:54,317
+Yeah! Come on!
+
+175
+00:11:54,943 --> 00:11:58,727
+Scales!
+
+176
+00:11:59,178 --> 00:12:00,706
+I have failed.
+
+177
+00:12:02,551 --> 00:12:06,701
+You've only failed to see...
+
+178
+00:12:08,552 --> 00:12:11,620
+These are dragon lands, Sintel.
+
+179
+00:12:13,214 --> 00:12:16,603
+You are closer than you know.
+
+180
+00:12:17,288 --> 00:12:19,137
+Scales!
+
+181
+00:12:19,790 --> 00:12:22,396
+Scales?
+
+182
+00:12:23,864 --> 00:12:27,108
+Scales...
+
+183
+00:12:27,611 --> 00:12:29,946
+This blade has a dark past.
+

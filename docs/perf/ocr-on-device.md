@@ -164,5 +164,48 @@ line is dropped only on **two** of: text height outside 0.6–1.35 × the film's
 letters); confidence < 0.7; seen in fewer than 2 strips in a row (one alone never drops a line — a short reply such as
 `谢谢` is big and short, a new line is seen once). A film whose subtitles are not centred is not judged by place.
 
-The thresholds are set on other material (next PR: the dev set, its tuning and the re-run); nothing is tuned on Tears of
-Steel.
+**Dev set (never Tears of Steel).** Sintel (Blender, CC BY 3.0), its first 750 s at 1280 × 544, with its own 26
+subtitle lines (the film's English and Traditional Chinese tracks, `tools/ocr-dev/sintel-en.srt` / `sintel-zh-hant.srt`;
+zh folded to Simplified; short replies and two-line cues among them) shown one after another by a seeded generator
+(`ocr-dev-set.py`: 183 en / 176 zh cues) and 236 made-up pieces of film text burned with them (`signs.ass`: signs and
+codes left, right and centred, Chinese signs, lone letters and digits, some on a subtitle's row) — far more film text
+than Tears of Steel shows. `:platform` `OnDeviceOcrDevTest` burns and reads them as the bench does (the same code path,
+`OnDeviceOcrBenchTest.run`); `:ai` `SubtitleLinesTuneTest` scores a grid (2 fps, `OcrCues`, `OcrBench`; 240 tunings) from the read lines.
+
+| dev set (Sintel 750 s) | en found / cues | en recall · precision | zh found / cues | zh recall · precision |
+|---|---|---|---|---|
+| no filter | 167 / 377 | 91.3 % · 44.3 % | 150 / 451 | 85.2 % · 33.3 % |
+| best dev precision (centre 0.03, 3 letters, conf 0.8, 3 strips) | 173 / 217 | 94.5 % · 79.7 % | 160 / 209 | 90.9 % · 76.6 % |
+| **frozen** (above) | 178 / 230 | **97.3 % · 77.4 %** | 173 / 233 | **98.3 % · 74.2 %** |
+
+The filter raises recall as well (film text on a subtitle's row no longer spoils it). The defaults are the lenient end of
+the best tunings — more recall than the strictest, 2–3 points of dev precision less — because G-OCR's en recall has the
+least room (97.4 % vs 97.0 %). What the dev set still lets through is mostly made-up text standing at the subtitles'
+centre (by design no rule can tell a centred sign from a subtitle by place) and lines split by a sign drawn over
+them; a "subtitle slot" rule (the band's lowest rows) was left out — two-line Chinese cues stack 2.9 cores apart, too
+close to a sign above. Parameters frozen before the re-run; nothing is changed after it.
+
+## Re-run (F4d, 2026-12-03)
+
+Run [47094351526](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47094351526) (`live-ai.yml` suite `ocr-fix`): the
+same burns, the same path, `SubtitleLines` at the frozen defaults; no request (zh's bar from run 47072783133). Full
+report: [`ocr-on-device/run-47094351526.md`](ocr-on-device/run-47094351526.md).
+
+| lang | engine | subtitles | cues | found | recall (bar) | precision | text CER | starts / ends ±250 ms | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| en | on-device, F4c (no filter) | 76 | 88 | 74 | 97.4 % | 84.1 % | 0.006 | 100 / 100 % | fail |
+| en | on-device + `SubtitleLines` | 76 | 75 | 73 | **96.1 % (≥ 97.0) ✗** | 97.3 % ✓ | 0.001 ✓ | 100 / 100 % ✓ | **FAIL** |
+| zh | on-device, F4c (no filter) | 77 | 94 | 75 | 97.4 % | 79.8 % | 0.004 | 100 / 96 % | fail |
+| zh | on-device + `SubtitleLines` | 77 | 76 | 76 | 98.7 % (≥ 95.7) ✓ | 100.0 % ✓ | 0.003 ✓ | 100 / 98.7 % ✓ | **PASS** |
+
+Verdict by the criteria fixed before F4c (unchanged): **G-OCR passes for zh** — on-device OCR (engine + `SubtitleLines`
+as run here) is offered for burned-in Chinese subtitles in F5 U-1; **en fails** on recall by one subtitle (73 of 76;
+74 would be 97.4 %) and stays on Gemini OCR with C-1. The fix round is spent (R-1): nothing more is tuned for en. The
+engine stays (zh passed), so nothing is deleted.
+
+What the numbers show (observations, not new rules): precision rose to 97.3 / 100 %; zh's 0:50 and 3:21 lines, spoiled
+in F4c by a screen label on their row, are found. en's new miss is the same 0:50 shot: there the detector drew **one**
+box over the screen label and the subtitle (`90-0 Robot's memory synced and locked!`, 2.7 × the film's text height,
+centre 0.07 W off), so no row split could part them and the centre rule dropped the line; zh's box of that shot was
+dropped the same way (`00:03:1 机器人记忆同步完成，锁定 OV`) — zh's one miss. en's other two misses are F4c's reads
+(`No0000!`, `'m-`). Runner unchanged (≈ 48 s per 10 min, peak RSS 399 / 522 MB); phone PHONE_PENDING.
