@@ -167,9 +167,9 @@ private typealias Tile = @Composable (Modifier, stacked: Boolean) -> Unit
 private fun HeroRow(hero: @Composable () -> Unit, side: @Composable () -> Unit) {
     Layout({ Box(propagateMinConstraints = true) { hero() }; Box { side() } }) { (heroPart, sidePart), c ->
         val gap = AfDesktop.PaneGap.roundToPx()
-        val sideWidth = AfDesktop.DetailPane.roundToPx().coerceAtMost((c.maxWidth - gap) / 2)
+        val sideWidth = AfDesktop.DetailPane.roundToPx().coerceAtMost((c.maxWidth - gap) / 2).coerceAtLeast(0)
         val sidePlaced = sidePart.measure(Constraints.fixedWidth(sideWidth))
-        val heroWidth = c.maxWidth - sideWidth - gap
+        val heroWidth = (c.maxWidth - sideWidth - gap).coerceAtLeast(0)
         val heroPlaced = heroPart.measure(Constraints(heroWidth, heroWidth, sidePlaced.height, Constraints.Infinity))
         layout(c.maxWidth, maxOf(heroPlaced.height, sidePlaced.height)) {
             heroPlaced.place(0, 0); sidePlaced.place(heroWidth + gap, 0)

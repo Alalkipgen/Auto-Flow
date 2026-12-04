@@ -14,6 +14,9 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
   Quick Subtitles and Quick Dub run on Android, Windows and Linux.
 - The phone + PC session in [V1-QA.md](V1-QA.md) was not a condition of the release; its rows are
   open and ship beside every package.
+- **v1.0.1 in progress:** the computer's Home no longer crashes once a project has a picture (the
+  card art answered an intrinsic size by asking for an infinite height); an error nothing caught on
+  the computer now leaves a crash log.
 - The repository was cleaned after the release: old plans, handoff notes, spikes and screenshots
   removed, docs rewritten per topic, work labels in comments replaced by feature names.
 
