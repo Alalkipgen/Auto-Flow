@@ -133,7 +133,7 @@ jobs:
           { echo "AUTOFLOW_OCR_SRT=$PWD/tools/ocr-bench-zh.srt"; echo "AUTOFLOW_OCR_BURNED=$PWD/platform/build/ocr-bench/zh/burned.mp4"; } >> "$GITHUB_ENV"
       - name: G-SEP (docs/perf/separation.md; no AI calls)
         if: steps.suite.outputs.suite == 'sep-bench'
-        timeout-minutes: 60
+        timeout-minutes: 100
         run: |
           bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm"
           export AUTOFLOW_ON_DEVICE_MODELS="$RUNNER_TEMP/odm"

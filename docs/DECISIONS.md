@@ -845,3 +845,20 @@ depth in the order 3 dB, 6 dB that passes criteria 1, 2, 3 and 5 is the one offe
 if neither passes, separation is deleted — `SherpaSeparation`, `VoiceRemoval`, `OnDeviceSeparation` /
 `SeparationWindows`, the C API library and its CI / APK checks, both model entries, `SeparationBenchTest` and suite
 `sep-bench` — and Dubbing keeps "the original at 15 %". No further round, no bar changed.
+
+### D-216 — G-SEP passes at 3 dB after the fix round; `VoiceRemoval` is the separation F5 offers (Phase 15 F3d-3b, 2026-12-03)
+
+Fix-round run [47124554684](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47124554684) (one `sep-bench` run, no
+AI request, nothing tuned on Tears of Steel), judged by D-215's rule fixed before the run: **min-spec + 3 dB passes** —
+words left **6 / 304 (2.0 %)**, loudness −0.8 LU where nobody speaks, clipped samples 117 vs the original's 247, the
+whole pipeline over 45 min in 562.8 s without a crash (peak RSS 2.93 GB). 6 dB also passed (7 words, the same loudness
+and clipping) and is not used: the rule takes the first depth. Criterion 4 stays **PHONE_PENDING** (runner 127.6 s per
+10 min on 4 cores for both depths; owner phone QA). So separation ships as `VoiceRemoval` at `OFFERED_DB` = 3 dB
+(Spleeter 2-stem int8 ∧ UVR-MDX-Net 9482, two passes with one engine loaded at a time) — nothing is deleted; both model
+entries stay, UVR credited per its MIT licence (`UVR-LICENSE.txt` on `models-1`; the third-party licences in F7). F5
+offers it where the plan says: Dubbing's default "remove the original voices, keep music & effects" (the original at
+15 % stays as the fallback), Recap's music bed, and U-6's vocals / music split. Two conditions on F5: it downloads both
+models on demand like the speech pair, and it checks free memory before the run (≈ 3 GB peak while UVR is loaded) and
+falls back with a plain message instead of crashing. If the phone QA misses the 10-min bar, the owner decides then
+(R-1 has no second fix round).
+
