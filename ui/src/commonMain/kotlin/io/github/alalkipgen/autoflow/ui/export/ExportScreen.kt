@@ -155,6 +155,8 @@ fun ExportScreen(model: ExportModel, modifier: Modifier = Modifier, studio: Bool
             androidx.compose.runtime.key(open?.dir, open?.project?.id) {
                 PublishKitCard(recap.publishKit, recap.chapters, state.publishThumb, model, studio)
             }
+            // F5 U-4 (D-221): Shorts from the movie (its lines and scene cuts; the Watch ideas first when approved).
+            ShortsExportCard()
         }
         // F-7 (D-96): the files this render needs, to render it on another device or a server.
         open?.project?.mode?.let { mode -> RenderPackageCard({ RenderPlan(mode = mode, quality = Quality.EXPORT.name) },
