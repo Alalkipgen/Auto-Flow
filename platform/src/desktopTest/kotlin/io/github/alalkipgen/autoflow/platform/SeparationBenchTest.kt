@@ -239,7 +239,7 @@ class SeparationBenchTest {
                 "|| $k | ${c.v("musicWords")} / ${r.v("wordsOriginal")} — ${ok(c.v("wordsPass"))} | ${c.v("musicLufs")} vs ${r.v("originalLufs")} LUFS (${c.v("lu")} LU) — ${ok(c.v("loudnessPass"))} | ${c.v("musicClips")} vs ${r.v("clipsOriginal")} — ${ok(c.v("clippingPass"))} |"
             }
             return """
-                |# G-SEP fix-round run — ${r.v("engine")}, ${r.v("cores")} cores
+                |# Voice removal gate, fix-round run — ${r.v("engine")}, ${r.v("cores")} cores
                 |
                 || Lowered | 1 words left ≤ 5 % | 2 loudness ±1 LU (${l.v("stretches")} stretches, ${l.v("quietMs")} ms) | 3 no clipping |
                 ||---|---|---|---|
@@ -249,7 +249,7 @@ class SeparationBenchTest {
                 |
                 |5 — 45 min, one run: ${n.v("frames")} frames in ${n.v("wallMs")} ms; non-finite ${r.v("nonFiniteMusic")}; peak RSS ${n["peakRssKbAfter10Min"]} → ${n["peakRssKbAfter45Min"]} kB — ${ok(n.v("pass"))}
                 |
-                |Verdict (D-215: the first depth passing 1, 2, 3 and 5): **${r.v("verdict")}**
+                |Verdict (the first depth passing 1, 2, 3 and 5): **${r.v("verdict")}**
                 |""".trimMargin()
         }
     }

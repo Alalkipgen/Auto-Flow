@@ -84,7 +84,7 @@ class StoryboardGeneratorTest {
     fun promptsCarryTheBriefTimingsCharactersAndNotes() = runTest {
         val withHero = brief.copy(characters = listOf(Character("HERO", nameMy = "ကို", descriptionEn = "young man, 25")))
         val a = StoryboardPrompts.analysisPrompt(withHero)
-        assertTrue(a.startsWith("Analyse these song lyrics for a 9:16"), "language-neutral (P10-1)")
+        assertTrue(a.startsWith("Analyse these song lyrics for a 9:16"), "language-neutral")
         assertTrue(a.endsWith("Lyrics (numbered lines):\n1: မိုးတွေရွာနေတယ်\n2: မင်းကိုသတိရတယ်"))
         assertTrue("colloquial Burmese descriptions of the" in a)
         assertTrue("Song style: ballad." in a)

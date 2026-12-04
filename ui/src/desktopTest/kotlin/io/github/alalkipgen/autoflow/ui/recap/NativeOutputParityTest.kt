@@ -64,7 +64,7 @@ class NativeOutputParityTest {
     }
     private fun compare(name: String, ratio: Ratio, looks: List<Look>, mode: BackgroundMode?, overlap: Boolean = false) {
         if (runCatching { ProcessBuilder(bin, "-version").start().waitFor() == 0 }.getOrDefault(false).not()) {
-            if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("ffmpeg required by S10")
+            if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("ffmpeg required by the preview–export parity test")
             throw AssumptionViolatedException("NativeOutputParityTest not executed: ffmpeg unavailable")
         }
         val root = Files.createTempDirectory("s10-native").toFile()

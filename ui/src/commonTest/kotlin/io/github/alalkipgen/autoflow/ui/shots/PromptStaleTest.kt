@@ -96,6 +96,6 @@ class PromptStaleTest {
         val before = session.open!!.project.shots[1].promptIr
         assertNull(model.compilePrompt(2))
         assertEquals(before, session.open!!.project.shots[1].promptIr, "same prompt bytes → same artifact")
-        assertFalse(stale(2), "D-29: its inputs were refreshed")
+        assertFalse(stale(2), "its inputs were refreshed")
     }
 }

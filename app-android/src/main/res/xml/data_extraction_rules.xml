@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+. D-25: the API key file is sealed with a Keystore key that never leaves this phone, so a restored or
-     transferred copy could not be read; leave it out. Phase 15 F3: on-device models are downloaded again, not copied.
+<!-- Android 12+. The API key file is sealed with a Keystore key that never leaves this phone, so a restored or
+     transferred copy could not be read; leave it out. On-device models are downloaded again, not copied.
      Everything else keeps the default behaviour. -->
 <data-extraction-rules>
     <cloud-backup>

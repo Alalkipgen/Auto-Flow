@@ -123,7 +123,7 @@ object WatchBench {
     }
 
     /** [baseline] = the watch bench ledger (`docs/perf/watch-bench/ledger.json`) for F / F4; null = not compared. */
-    class Run(val date: String, val film: String, val durationMs: Long, val arms: List<Arm>, val notes: List<String>, val card: String = "P13-0",
+    class Run(val date: String, val film: String, val durationMs: Long, val arms: List<Arm>, val notes: List<String>, val round: String = "",
         val setup: String = "", val baseline: List<Beat>? = null)
 
     /**
@@ -147,7 +147,7 @@ object WatchBench {
 
     fun markdown(run: Run): String = buildString {
         val models = run.arms.flatMap { a -> a.windows.map { it.model } }.filter { it.isNotEmpty() }.distinct()
-        appendLine("# Watch bench (${run.card}) — ${run.date}").appendLine()
+        appendLine("# Watch bench${if (run.round.isEmpty()) "" else " (${run.round})"} — ${run.date}").appendLine()
         appendLine("Film: ${run.film}, ${clock(run.durationMs)}. Models: ${models.joinToString().ifEmpty { "none" }}; prompt `docs/prompts/watch-ledger.md` v1; " +
             "media resolution LOW; ${run.arms.joinToString { "${if (run.arms.size > 1) "Arm ${it.name} " else ""}proxy ${num(it.fps)} fps" }}." +
             if (run.setup.isEmpty()) "" else " ${run.setup}.").appendLine()
@@ -189,7 +189,7 @@ object WatchBench {
         row("Thinking asked") { a -> a.windows.map { "${it.model.ifEmpty { "–" }}: ${it.thinking.ifEmpty { "–" }}" }.distinct().joinToString("; ") }
         appendLine()
         run.arms.mapNotNull { a -> gWatch(a)?.let { a to it } }.takeIf { it.isNotEmpty() }?.let { rows ->
-            appendLine("## G-WATCH (C-7)").appendLine()
+            appendLine("## Watch gate").appendLine()
             appendLine("| Criterion | ${rows.joinToString(" | ") { it.first.label }} |")
             appendLine("|---|${rows.joinToString("") { "---|" }}")
             rows.first().second.indices.forEach { i ->

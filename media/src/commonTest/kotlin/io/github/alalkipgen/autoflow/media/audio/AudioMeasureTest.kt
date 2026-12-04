@@ -18,7 +18,7 @@ class AudioMeasureTest {
             "-f", "s16le", "w/audio-check.pcm"), AudioMeasure.pcmArgs("a.m4a", "w/audio-check.pcm", 0, 60))
         assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-ss", "120", "-i", "a.m4a", "-vn"), AudioMeasure.pcmArgs("a.m4a", "o.pcm", 120, null).take(8),
             "the last window runs to the end")
-        assertTrue("8000" in AudioMeasure.pcmArgs("a.m4a", "o.pcm", 0, 60, rate = 8_000), "P11-9's level scan reads 8 kHz")
+        assertTrue("8000" in AudioMeasure.pcmArgs("a.m4a", "o.pcm", 0, 60, rate = 8_000), "adaptive silence's level scan reads 8 kHz")
     }
 
     @Test fun theLogAndTheScanBecomeMetrics() {

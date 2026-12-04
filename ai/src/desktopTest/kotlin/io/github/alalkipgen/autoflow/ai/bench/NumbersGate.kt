@@ -65,7 +65,7 @@ object NumbersGate {
         fun warn(line: Int, v: Variant) = take(line, v)?.findings?.takeIf { it.isNotEmpty() }?.joinToString(" ") ?: "—"
         appendLine("# Numbers gate — $date")
         appendLine()
-        appendLine("Next-level §6.2 (P11-5). Voice **$voice** speaks each line of `numbers.my.txt` twice: digits as written, then numbers as words (the P11-5 converter). Errors = SAFE numbers whose words are not in the read-back (both sides normalised the read-back way, §6.3); findings = AudioCheck.")
+        appendLine("Voice **$voice** speaks each line of `numbers.my.txt` twice: digits as written, then numbers as words (the numbers-as-words converter). Errors = SAFE numbers whose words are not in the read-back (both sides normalised the read-back way); findings = AudioCheck.")
         appendLine()
         appendLine("| # | Numbers | Errors (digits) | Errors (words) | Findings (digits) | Findings (words) |")
         appendLine("|---|---|---|---|---|---|")

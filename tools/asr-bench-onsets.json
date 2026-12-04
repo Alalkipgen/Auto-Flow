@@ -1,5 +1,5 @@
 {
- "about": "G-ASR timing reference (Phase 15 F3c, docs/perf/on-device-asr.md): where the speech starts in each FLEURS test clip that asr-bench-clips.py fetches, in ms. 'loudness' = the loudness onset, kept where SenseVoice's own alignment of the whole clip put its first word within 150 ms of it; 'eye' = the two disagreed by more than 150 ms (breath, microphone noise, clicks before the first word) and the start was read off the clip's spectrogram and waveform.",
+ "about": "Timing reference for the on-device transcription gate (docs/perf/on-device-asr.md): where the speech starts in each FLEURS test clip that asr-bench-clips.py fetches, in ms. 'loudness' = the loudness onset, kept where SenseVoice's own alignment of the whole clip put its first word within 150 ms of it; 'eye' = the two disagreed by more than 150 ms (breath, microphone noise, clicks before the first word) and the start was read off the clip's spectrogram and waveform.",
  "onsets": {
   "en/1003119935936341070.wav": {"ms": 1050, "by": "loudness"},
   "en/10052240106321793346.wav": {"ms": 480, "by": "eye"},

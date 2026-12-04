@@ -61,7 +61,7 @@ class StoryboardModelTest {
         val edited = m.current().cards[2]
         assertEquals("ကော်ဖီဆိုင်ထဲမှာ", edited.spec!!.sceneMy)
         assertEquals("v1 · edited", edited.tag)
-        assertFalse(edited.approved, "D-21: a changed spec needs approval again")
+        assertFalse(edited.approved, "a changed spec needs approval again")
         assertNull(m.message.value)
         assertFalse(m.edit(9) { it }, "unknown shot")
         assertEquals("Shot 9 has no storyboard yet", m.message.value)

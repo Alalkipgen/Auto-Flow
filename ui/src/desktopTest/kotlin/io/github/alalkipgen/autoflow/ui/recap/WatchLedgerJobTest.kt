@@ -101,7 +101,7 @@ class WatchLedgerJobTest {
         assertEquals(BeatLedgers.movieKey(movie), r.movieKey)
         assertEquals(listOf(0L to 55_000L, 50_000L to 105_000L, 100_000L to 150_000L), r.windows.map { it.startMs to it.endMs })
         assertEquals(1.0, r.fps)
-        assertEquals(0.5, job.plan(dir, slow = true)!!.fps, "the 0.5 fps option (P13-1)")
+        assertEquals(0.5, job.plan(dir, slow = true)!!.fps, "the 0.5 fps option")
         val e = job.estimate(r)
         assertEquals(3, e.requests)
         assertTrue(e.lowTokens in 1 until e.highTokens, "$e")

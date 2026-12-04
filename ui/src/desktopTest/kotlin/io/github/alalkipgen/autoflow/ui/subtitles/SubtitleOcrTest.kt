@@ -162,7 +162,7 @@ class SubtitleOcrTest {
         onNodeWithTag("subtitles-doc-facts").assertTextContains("read from the picture", substring = true)
         waitTag("subtitles-ocr-notice")
         onNodeWithTag("subtitles-ocr-notice").assertTextContains("Done: 2 lines read from the picture", substring = true)
-        assertEquals(listOf(0L), f.sent, "C-1: one sheet holds every change")
+        assertEquals(listOf(0L), f.sent, "one sheet holds every change")
         assertEquals(AiJobState.DONE, f.jobs.loadAll().single().state)
         val doc = f.doc(f.tool().current!!)
         assertEquals(SubtitleDoc.SOURCE_OCR, doc.source)

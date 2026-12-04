@@ -126,7 +126,7 @@ class RealRenderCancelTest {
             withTimeout(15_000) { while (part.exists() || ffmpegsFor(part.path) > 0) delay(25) }
             delay(300) // nothing comes back afterwards
             val state = q.observe(second).first()
-            println("F16 real cancel: state=$state; partBytesBefore=$partBefore; partExistsAfter=${part.exists()}; " +
+            println("Real cancel: state=$state; partBytesBefore=$partBefore; partExistsAfter=${part.exists()}; " +
                 "ffmpegLeft=${ffmpegsFor(part.path)}; goodSameBytes=${goodSha.contentEquals(sha(good))}")
             assertEquals(RenderState.Cancelled, state)
             assertFalse(part.exists(), "a cancelled render leaves no .part.mp4")

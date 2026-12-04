@@ -50,17 +50,17 @@ class OcrGateLiveTest {
                 fun n(k: String) = gr?.get(k)?.jsonPrimitive?.content
                 if (g == null) {
                     // The fix round's re-run (live suite `ocr-fix`): no Gemini pass; the one on the same burn in run 47072783133 counts.
-                    notes += "zh bar from Gemini's pass on the same burn in G-OCR run 47072783133 (${OcrGate.pct(OcrGate.GEMINI_ZH_RECALL)}), reused — no request."
+                    notes += "zh bar from Gemini's pass on the same burn in the on-device OCR gate run 47072783133 (${OcrGate.pct(OcrGate.GEMINI_ZH_RECALL)}), reused — no request."
                     OcrGate.GEMINI_ZH_RECALL to OcrGate.minRecall(OcrGate.GEMINI_ZH_RECALL)
                 } else {
                     val bar = OcrGate.minRecall(g.recall, n("sheets")?.toInt() ?: 0, n("noAnswer")?.toInt() ?: 0, n("stopped") == "true")
-                    if (bar == OcrGate.FALLBACK_RECALL) notes += "zh judged against N-9a's recall floor (95 %): the Gemini pass did not count."
+                    if (bar == OcrGate.FALLBACK_RECALL) notes += "zh judged against the burned-in subtitle bench's recall floor (95 %): the Gemini pass did not count."
                     g.recall to bar
                 }
             }
             val failures = OcrGate.failures(score, bar)
             verdicts[lang] = failures
-            if (lang == "en") rows.append("| en | Gemini (C-1 run 46947522097) | 76 | 76 | 76 | 100.0 % | 100.0 % | 0.000 | 100.0 % | 100.0 % | baseline |\n")
+            if (lang == "en") rows.append("| en | Gemini (changed-strips run 46947522097) | 76 | 76 | 76 | 100.0 % | 100.0 % | 0.000 | 100.0 % | 100.0 % | baseline |\n")
             rows.append(row(lang, "on-device", score, failures))
             notes += "$lang on-device: $run; bar recall ≥ ${OcrGate.pct(bar)}" + (geminiRecall?.let { " (Gemini ${OcrGate.pct(it)} − 3 points)" } ?: "") + "."
             score.missed.forEach { notes += "$lang missed ${Srt.stamp(it.startMs)} ${it.text.replace("\n", " / ")}" }
@@ -68,8 +68,8 @@ class OcrGateLiveTest {
             score.pairs.filter { it.cer > 0 }.forEach { notes += "$lang read ${Srt.stamp(it.truth.startMs)} \"${it.ocr.text.replace("\n", " / ")}\" for \"${it.truth.text.replace("\n", " / ")}\" (CER ${"%.3f".format(it.cer)})" }
         }
         val md = buildString {
-            append("# G-OCR — ").append(LocalDate.now()).append("\n\n")
-            append("Criteria fixed before the run (`docs/perf/ocr-on-device.md`). Tears of Steel, the subtitles burned in by `SubtitleBurn`; 2 fps, C-1 scan, `OcrCues`, `OcrBench`.\n\n")
+            append("# On-device OCR gate — ").append(LocalDate.now()).append("\n\n")
+            append("Criteria fixed before the run (`docs/perf/ocr-on-device.md`). Tears of Steel, the subtitles burned in by `SubtitleBurn`; 2 fps, changed-strips scan, `OcrCues`, `OcrBench`.\n\n")
             append("| lang | engine | subtitles | cues | found | recall | precision | text CER | starts ±250 ms | ends ±250 ms | verdict |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
             append(rows).append('\n')
             verdicts.forEach { (lang, f) -> append("- **").append(lang).append(": ").append(if (f.isEmpty()) "PASS" else "FAIL").append("**").append(if (f.isEmpty()) "" else " — " + f.joinToString("; ")).append('\n') }

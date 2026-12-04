@@ -3,13 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Self-test (PLAN S6): renders keep running with the screen off, with a progress notification. -->
+    <!-- Self-test: renders keep running with the screen off, with a progress notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Movie Recap: recording the narration (D-34); asked the first time ● Record is tapped. -->
+    <!-- Movie Recap: recording the narration; asked the first time ● Record is tapped. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
@@ -46,12 +46,12 @@
             android:name=".android.selftest.SelfTestService"
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
-        <!-- D-26: the render worker's foreground service (WorkManager declares it without a type). -->
+        <!-- Render queue: the render worker's foreground service (WorkManager declares it without a type). -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync|mediaProcessing"
             tools:node="merge" />
-        <!-- D-26: the render notification's Cancel (stops that render only; the queue goes on). -->
+        <!-- Render queue: the render notification's Cancel (stops that render only; the queue goes on). -->
         <receiver
             android:name=".android.render.RenderCancelReceiver"
             android:exported="false" />

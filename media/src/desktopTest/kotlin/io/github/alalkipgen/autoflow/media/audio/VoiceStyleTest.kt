@@ -33,7 +33,7 @@ class VoiceStyleTest {
         assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-i", "takes/a.wav", "-vn", "-af", VoiceStyle.filter(VoiceStyle.STRONG), "-ac", "1",
             "-c:a", "pcm_s16le", "-f", "wav", "takes/a-elder.wav"), VoiceStyle.args("takes/a.wav", VoiceStyle.STRONG, "takes/a-elder.wav"))
         assertFailsWith<IllegalArgumentException> { VoiceStyle.Preset("x", pitch = 1.2, tempo = 0.9, lowpassHz = 6_000, warmthDb = 0.0) }
-        assertEquals(listOf("elder-strong"), VoiceStyle.PRESETS.map { it.id }, "D-193: elder-light removed")
+        assertEquals(listOf("elder-strong"), VoiceStyle.PRESETS.map { it.id }, "elder-light removed")
     }
 
     @Test fun realFfmpegLowersThePitchAndSlowsTheSpeech() {

@@ -73,13 +73,13 @@ fun main(args: Array<String>) = runBlocking {
         QaRecapFixture.create(projects, "QA Portrait", Ratio.R9_16, listOf(Look.MIRROR, Look.ZOOM, Look.FILL), BackgroundMode.BLUR),
         QaRecapFixture.create(projects, "QA Square", Ratio.R1_1, listOf(Look.ZOOM), BackgroundMode.IMAGE),
     )
-    val backup = File(output, "AutoFlow-5A8-synthetic-backup.zip")
+    val backup = File(output, "AutoFlow-QA-synthetic-backup.zip")
     backup.outputStream().use { ProjectZip.write(ProjectZip.plan(fixtures.map { BackupProject(it.dir.path, it.dir.name) }), it, "2026-11-16T00:00:00Z") }
     File(output, "EXPECTED.txt").writeText("""
-        Auto-Flow 5A-8 synthetic combined-QA fixture (no network/providers/paid services)
-        Restore AutoFlow-5A8-synthetic-backup.zip through the existing Android backup restore.
+        Auto-Flow synthetic combined-QA fixture (no network/providers/paid services)
+        Restore AutoFlow-QA-synthetic-backup.zip through the existing Android backup restore.
         Desktop: open a projects/*.autoflow folder. Never replace an owner's real project.
-        Native output-frame preview/S10 are implemented. Verify this exact source run; physical owner acceptance is still pending.
+        The native output-frame preview and preview–export parity are implemented. Verify this exact source run; physical owner acceptance is still pending.
 
         All projects: approved native-v2 story, stable-a/stable-b, valid 1-second 440/660 Hz recorded WAV takes.
         No voice-audio playback is claimed for the muted native output-frame player.

@@ -52,7 +52,7 @@ class PromptEvalLiveTest {
         http.close()
         val notes = listOf(
             "Models that answered: ${budget.models.joinToString().ifEmpty { "none" }}; ${budget.requests} requests; ${budget.refused} not sent because of the token cap.",
-            "Gemini tokens (upper estimate where the answer gave no usage): ${budget.spent} of the $cap cap; ${budget.cached} of them read from the implicit cache (C-4). " +
+            "Gemini tokens (upper estimate where the answer gave no usage): ${budget.spent} of the $cap cap; ${budget.cached} of them read from the implicit cache. " +
                 "By model: " + budget.byModel.entries.joinToString { "${it.key} ${it.value}" } + ".",
             "Thinking asked: " + listOf(MAIN, LITE).joinToString { "$it ${config.watch.thinking[it] ?: "none"}" } + ".",
             "Chatbox fallback: " + if (chatboxKey.isNullOrBlank()) "no CHATBOX_API_KEY." else texts.entries.joinToString { "${it.key} ${if (it.value.switched) "switched to Chatbox" else "not needed"}" } + ".",

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  CI only (Q-01 / D-65 / D-66): silently install the real, unsigned Auto Flow EXE installer on a disposable
+  CI only: silently install the real, unsigned Auto Flow EXE installer on a disposable
   GitHub-hosted Windows runner, launch the INSTALLED app, close it, uninstall it, and check that the app is gone
   while user data (~/.autoflow) is untouched. Writes report.json, msiexec logs and a screenshot to -OutDir.
 
@@ -217,7 +217,7 @@ try {
     $javaVersion = (Select-String -Path $releaseFile -Pattern '^JAVA_VERSION=' | Select-Object -First 1).Line
     $jars = @(Get-ChildItem (Join-Path $installDir 'app') -Filter *.jar)
     $swingJar = $jars | Where-Object { $_.Name -like 'kotlinx-coroutines-swing*' } | Select-Object -First 1
-    if (-not $swingJar) { throw 'kotlinx-coroutines-swing (Dispatchers.Main, D-61) is not installed' }
+    if (-not $swingJar) { throw 'kotlinx-coroutines-swing (Dispatchers.Main) is not installed' }
     $mainJar = $null; $resources = @()
     foreach ($j in $jars) {
         $names = Get-ZipEntries $j.FullName
@@ -227,7 +227,7 @@ try {
     if (-not $mainJar) { throw 'no installed jar contains the desktop MainKt class' }
     foreach ($r in @('config/models.json')) { if ($resources -notcontains $r) { throw "bundled resource missing: $r" } }
     $fonts = @($resources | Where-Object { $_ -like 'config/fonts/*.ttf' })
-    if ($fonts.Count -eq 0) { throw 'no built-in Burmese font (config/fonts/*.ttf, D-49) is installed' }
+    if ($fonts.Count -eq 0) { throw 'no built-in Burmese font (config/fonts/*.ttf) is installed' }
     $report.steps.files = [ordered]@{
         installDir = $installDir; launcherSha256 = $launcherSha; runtime = $javaVersion; jarCount = $jars.Count
         foundBy = $foundBy; mainJar = $mainJar; coroutinesSwing = $swingJar.Name; fonts = $fonts; shortcuts = @(Get-AutoFlowShortcuts)

@@ -69,7 +69,7 @@ object VoiceBenchReport {
     fun markdown(takes: List<BenchTake>, decision: BenchDecision?, current: String, date: String, notes: List<String>): String = buildString {
         appendLine("# Voice Bench — $date")
         appendLine()
-        appendLine("Next-level §6.6 (P11-4). Mean read-back CER per voice and speed (lower is better); ⚠ n = takes with AudioCheck findings. Waveforms: `voice-bench/<voice>.png` (rows = sentences, columns = speeds).")
+        appendLine("Mean read-back CER per voice and speed (lower is better); ⚠ n = takes with AudioCheck findings. Waveforms: `voice-bench/<voice>.png` (rows = sentences, columns = speeds).")
         appendLine()
         appendLine("| Voice | " + SPEEDS.joinToString(" | ") { "${f2(it)}×" } + " |")
         appendLine("|---|" + SPEEDS.joinToString("") { "---|" })
@@ -86,7 +86,7 @@ object VoiceBenchReport {
         if (decision == null) {
             appendLine("**No decision:** no voice was read back at 1.00×; today's values stay (Smart Fit 1.0 / 1.0, Dubbing 1.0, voice $current).")
         } else {
-            appendLine("**Decision rule (§6.6):** default Burmese voice = **${decision.defaultVoice}** (current: $current); " +
+            appendLine("**Decision rule:** default Burmese voice = **${decision.defaultVoice}** (current: $current); " +
                 "maxVoiceSpeed = **${f2(decision.maxVoiceSpeed)}×** (per voice: " +
                 decision.maxSpeedByVoice.entries.joinToString(", ") { "${it.key} ${f2(it.value)}×" } + "); maxVideoSlow = **${decision.maxVideoSlow}**.")
         }

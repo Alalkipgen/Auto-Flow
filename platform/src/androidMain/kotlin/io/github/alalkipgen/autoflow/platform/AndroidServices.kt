@@ -60,11 +60,3 @@ class AndroidToolLocator(private val nativeLibraryDir: String) : ToolLocator {
         const val FFPROBE = "libffprobe.so"
     }
 }
-
-/** Until the SAF picker lands, picking reports Unsupported instead of failing silently. */
-class UnsupportedFilePicker(private val reason: String = "File picking on Android arrives with PLAN 1F (D-08)") : FilePicker {
-    override suspend fun pickFolder(title: String, startDir: String?): PlatformResult<String?> = PlatformResult.Unsupported(reason)
-
-    override suspend fun pickFiles(title: String, extensions: Set<String>, multiple: Boolean, startDir: String?): PlatformResult<List<String>> =
-        PlatformResult.Unsupported(reason)
-}

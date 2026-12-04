@@ -468,7 +468,7 @@ class ShotSheetTest {
                 androidx.compose.ui.test.hasTestTag(within)), useUnmergedTree = true).fetchSemanticsNodes().size
         }
         for (n in 1..4) assertEquals(1, pills("shot-sheet-select-$n"), "one status pill on shot row $n")
-        assertEquals(1, pills("shot-sheet-navigator"), "the open shot's navigator shows the same pill (Group 3 D 2)")
+        assertEquals(1, pills("shot-sheet-navigator"), "the open shot's navigator shows the same pill")
         for (n in 1..4) onNodeWithTag("shot-number-$n", useUnmergedTree = true).assertExists()
         // Prompt ready is the new key in both languages (the classic badge said English-only "✓ Prompt"); no symbols in the words.
         assertEquals("Prompt ready", io.github.alalkipgen.autoflow.core.workflow.ShotStatus.PROMPT_READY.pillLabel())

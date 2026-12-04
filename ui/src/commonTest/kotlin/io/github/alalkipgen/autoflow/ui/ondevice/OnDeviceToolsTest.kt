@@ -95,7 +95,7 @@ class OnDeviceToolsTest {
 
         val read = OcrOnDevice(store, { catalog }, engines, this)
         assertTrue(read.offers("zh"))
-        assertFalse(read.offers("en"), "English burned-in subtitles stay on Gemini (G-OCR failed, D-212)")
+        assertFalse(read.offers("en"), "English burned-in subtitles stay on Gemini (the on-device OCR gate failed)")
         assertEquals(ModelSetStatus.NeedsDownload(4, 4, started = false), read.status.value)
         assertNotNull(read.download()).join()
         assertSame(ocrEngine, read.engine())

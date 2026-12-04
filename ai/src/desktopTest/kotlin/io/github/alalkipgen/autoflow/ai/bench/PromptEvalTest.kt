@@ -93,7 +93,7 @@ class PromptEvalTest {
         assertFalse(models.getValue(EvalTask.SUBTITLES).liteWins)
 
         val md = PromptEvalReport.markdown(set, outputs, score, main, lite, "2026-12-02", listOf("fake run"))
-        assertTrue("# Model eval (C-3 G-MODEL)" in md && "G-PROMPT" !in md, md)
+        assertTrue(md.startsWith("# Model eval\n") && "## Model gate" in md, md)
         assertTrue(Regex("""(?m)^\| recap \| 10 \| 0 \| .* \| $lite \|$""").containsMatchIn(md), md)
         assertTrue(Regex("""(?m)^\| dub \| 10 \| 0 \| .* \| $main \|$""").containsMatchIn(md), md)
         assertEquals(60, Json.parseToJsonElement(PromptEvalReport.outputsJson(outputs)).jsonArray.size)

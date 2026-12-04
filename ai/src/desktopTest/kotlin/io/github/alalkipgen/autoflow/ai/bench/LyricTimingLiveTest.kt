@@ -46,9 +46,9 @@ class LyricTimingLiveTest {
         val out = File("build/lyric-timing").apply { deleteRecursively(); mkdirs() }
         val songs = File("../docs/perf/lyric-timing").listFiles().orEmpty()
             .filter { it.extension.lowercase() in setOf("mp3", "wav", "ogg", "flac", "m4a") && File(it.parentFile, it.nameWithoutExtension + ".lrc").exists() }
-        val report = StringBuilder("# Lyric timing (S7) — next-level §6.6\n\n")
+        val report = StringBuilder("# Lyric timing\n\n")
         if (songs.isEmpty()) {
-            report.append("No free-licence song with a time-synced `.lrc` under `docs/perf/lyric-timing/` — S7 stays open; it blocks nothing.\n")
+            report.append("No free-licence song with a time-synced `.lrc` under `docs/perf/lyric-timing/` — the lyric timing check stays open; it blocks nothing.\n")
             File(out, "lyric-timing.md").writeText(report.toString()); println(report)
             return
         }

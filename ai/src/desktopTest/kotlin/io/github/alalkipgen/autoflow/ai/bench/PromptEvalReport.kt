@@ -45,13 +45,13 @@ object PromptEvalReport {
     fun markdown(set: EvalSet, outputs: List<EvalOutput>, score: PromptEvalScore, main: String, lite: String, date: String, notes: List<String>): String = buildString {
         val items = set.items.associateBy { it.id }
         val runs = outputs.maxOfOrNull { it.run } ?: 0
-        appendLine("# Model eval (C-3 G-MODEL)")
+        appendLine("# Model eval")
         appendLine()
         appendLine("Run $date on `docs/perf/prompt-eval/eval-set.json`: ${set.items.size} transcripts × Recap script, Dubbing and Subtitles translation × " +
-            "$main / $lite × $runs runs, the prompt set (C-6, D-201), thinking as `watch.thinking` asks. Criteria: `docs/perf/model-prompt-eval.md` (written before the run). " +
+            "$main / $lite × $runs runs, the prompt set, thinking as `watch.thinking` asks. Criteria: `docs/perf/model-prompt-eval.md` (written before the run). " +
             "Written by `PromptEvalLiveTest` (Live AI test, suite = prompt-eval).")
         appendLine()
-        appendLine("## G-MODEL")
+        appendLine("## Model gate")
         appendLine()
         appendLine("| Task | Cells compared | Left out | Score $main | Score $lite | Needed | Model |")
         appendLine("|---|---|---|---|---|---|---|")

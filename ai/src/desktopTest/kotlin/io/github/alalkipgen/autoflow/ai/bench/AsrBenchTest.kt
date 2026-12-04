@@ -30,6 +30,6 @@ class AsrBenchTest {
         assertTrue("| no baseline |" in md && "| not judged |" in md, md)
         assertTrue("| PASS | 20 / 25 FAIL | 10 / 25 | FAIL |" in md, md)
         assertTrue("6 / 6 passes" in md && "peak RSS 1024 MB" in md && "18 / 76 Tears of Steel cue starts" in md)
-        assertTrue("Languages that pass G-ASR on the runner: zh." in md)
+        assertTrue("Languages that pass the gate on the runner: zh." in md)
     }
 }

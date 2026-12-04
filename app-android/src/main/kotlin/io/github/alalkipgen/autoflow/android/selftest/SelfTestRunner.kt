@@ -104,7 +104,7 @@ class SelfTestRunner(
                     if (cancelRequested) break
                 }
             } else if (!cancelRequested) {
-                notes += "ffmpeg could not run, so the Media3 fallback ran instead (D-23)"
+                notes += "ffmpeg could not run, so the Media3 fallback ran instead"
             }
         }
         if (inputs != null && !cancelRequested && (mode == Mode.MEDIA3_ONLY || execError != null)) {

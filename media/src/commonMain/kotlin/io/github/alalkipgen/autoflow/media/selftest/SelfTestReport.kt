@@ -30,9 +30,9 @@ data class RenderResult(
 
 /** What the Self-test run tells about the Android ffmpeg render. */
 enum class Verdict(val summary: String) {
-    FFMPEG_OK("PASS — bundled ffmpeg runs all renders (D-23 primary path)"),
+    FFMPEG_OK("PASS — bundled ffmpeg runs all renders (primary path)"),
     FFMPEG_PARTIAL("PARTIAL — bundled ffmpeg runs, but some renders failed"),
-    MEDIA3_ONLY("FALLBACK — ffmpeg cannot run here; Media3 rendered (D-23 fallback path)"),
+    MEDIA3_ONLY("FALLBACK — ffmpeg cannot run here; Media3 rendered (fallback path)"),
     FAIL("FAIL — no engine produced a video"),
     INCOMPLETE("INCOMPLETE — cancelled or not run"),
 }

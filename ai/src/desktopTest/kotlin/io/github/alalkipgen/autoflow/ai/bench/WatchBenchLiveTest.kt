@@ -149,7 +149,7 @@ class WatchBenchLiveTest {
             notes += "Blind reading: blind.md (ledgers X and Y in a random order); the key is in blind-key.txt — open it after reading."
         }
         val run = WatchBench.Run(LocalDate.now().toString(), "${film.name} (Tears of Steel, Blender Foundation, CC BY 3.0)", durationMs, arms, notes,
-            card = "C-7", setup = "Repairs as the app makes them (C-7): fixed in code, one repair with the video at most per part; thinking `watch.thinking`", baseline = baseline)
+            round = "watch repairs", setup = "Repairs as the app makes them: fixed in code, one repair with the video at most per part; thinking `watch.thinking`", baseline = baseline)
         val md = WatchBench.markdown(run)
         File(out, "watch-bench.md").writeText(md)
         println(md)

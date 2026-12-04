@@ -113,7 +113,7 @@ cp "$SRC/freetype/docs/FTL.TXT" "$OUT/licenses/freetype-FTL.TXT"
 
 needed() { "$TOOLS/llvm-readelf" -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | tr '\n' ' '; }
 {
-  echo "Auto Flow bundled ffmpeg (D-23) — arm64-v8a, Android API $ANDROID_API, NDK $(sed -n 's/Pkg.Revision = //p' "$NDK/source.properties")"
+  echo "Auto Flow bundled ffmpeg — arm64-v8a, Android API $ANDROID_API, NDK $(sed -n 's/Pkg.Revision = //p' "$NDK/source.properties")"
   echo "License: GPL-2.0-or-later (built with --enable-gpl and libx264); texts in licenses/"
   echo "ffmpeg   $FFMPEG_VERSION  $FFMPEG_URL  sha256 $FFMPEG_SHA256"
   echo "x264     $X264_COMMIT  $X264_GIT (stable)"

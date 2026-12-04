@@ -113,7 +113,7 @@ object SpeakerBench {
 
     fun markdown(scores: List<SpeakerScore>, perLine: List<List<String>>, date: String, model: String, notes: List<String>): String = buildString {
         val n = scores.sumOf { it.lines }
-        append("# Speaker bench (P12-0) — next-level §8\n\n")
+        append("# Speaker bench\n\n")
         append("Date: ").append(date).append(" · model: ").append(model).append(" · prompt: `docs/prompts/speaker-pass.md` v1\n\n")
         append("Gate: speaker ≥ ").append(pct(SPEAKER_GATE)).append(", gender ≥ ").append(pct(GENDER_GATE)).append(" over all lines → **")
         append(if (passes(scores)) "passed" else "not passed").append("**\n\n")

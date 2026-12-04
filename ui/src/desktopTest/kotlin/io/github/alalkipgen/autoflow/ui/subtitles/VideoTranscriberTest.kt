@@ -240,7 +240,7 @@ class VideoTranscriberTest {
         val (t, speech) = onDevice(gemini = null)
         assertFalse(t.available, "no Gemini key")
         assertTrue(t.onDeviceOffers("zh"))
-        assertFalse(t.onDeviceOffers("en"), "English stays on Gemini (G-ASR, D-211)")
+        assertFalse(t.onDeviceOffers("en"), "English stays on Gemini (the on-device transcription gate)")
         assertTrue(t.canTranscribe(listOf("auto", "zh", "en")))
         assertFalse(t.canTranscribe(listOf("auto", "en")))
         speech.download()!!.join()

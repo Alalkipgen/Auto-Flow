@@ -94,7 +94,7 @@ class StoryboardServiceTest {
         val lines = listOf("Rain falls on the city", "I still remember you", "So I sing")
         session.writeLyrics(lines.joinToString("\n"))
         assertEquals(StoryboardResult.Done, englishService.generateAll())
-        assertEquals(SceneLang.BOTH, project.settings.sceneLang, "English song → Both (P10-2); saved for later regenerates")
+        assertEquals(SceneLang.BOTH, project.settings.sceneLang, "English song → Both; saved for later regenerates")
         assertTrue(systems.all { it == StoryboardPrompts.systemBoth(SceneLang.ENGLISH) })
         assertTrue(project.shots.all { s -> service.spec(s)!!.let { it.sceneLang == SceneLang.ENGLISH && it.sceneAltMy.isNotBlank() } })
         val captions = project.shots.flatMap { it.lyricsMy.split('\n') }.filter { it.isNotEmpty() }

@@ -76,7 +76,7 @@ class GeminiWatchThinkingTest {
         assertTrue("thinkingConfig" !in config(sent.single().second))
         assertNull(r.usage?.thinking)
         assertEquals(120, r.usage?.thoughtTokens)
-        assertEquals(mapOf("TEXT" to 600, "VIDEO" to 3_630, "AUDIO" to 770), r.usage?.promptByModality, "P13-0b T4a: the prompt by modality")
+        assertEquals(mapOf("TEXT" to 600, "VIDEO" to 3_630, "AUDIO" to 770), r.usage?.promptByModality, "watch levers: the prompt by modality")
     }
 
     @Test

@@ -107,7 +107,7 @@ class SpeakerBenchLiveTest {
         }
         http.close()
         notes += "Clips: the bench scripts spoken by Edge voices (one voice per person) on a timeline with gaps and light noise — " +
-            "clean studio voices, easier than a film's sound with music and effects; real-film accuracy shows when the user confirms speakers (P12-3)."
+            "clean studio voices, easier than a film's sound with music and effects; real-film accuracy shows when the user confirms speakers."
         notes += "Parts of at most ${CHUNK_MS / 1000} s of lines (the app uses ${SpeakerPass.DEFAULT_CHUNK_MS / 1000} s): speakers carry over between parts in every clip — the harder case."
         notes += "Models tried in order: ${candidates.joinToString()}; tries per answered request: ${attempts.joinToString().ifEmpty { "–" }} (more than 1 = an earlier model was busy or at its limit)."
         notes += "Models that answered: ${models.joinToString().ifEmpty { "none" }}; $requests requests; Gemini tokens (upper estimate where the answer gave no usage): $spent of the $cap cap."

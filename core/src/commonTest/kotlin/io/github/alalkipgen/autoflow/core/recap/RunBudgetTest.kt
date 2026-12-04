@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class RunBudgetTest {
     @Test fun defaultsAreNoCapAndAConfirmAbove300k() {
         val b = RunBudget()
-        assertNull(b.limitTokens, "Q-57: no cap until the owner sets one")
+        assertNull(b.limitTokens, "no cap until the owner sets one")
         assertEquals(300_000L, b.confirmTokens)
         assertEquals(BudgetVerdict.SEND, BudgetCheck.start(300_000, b), "the line itself is not above it")
         assertEquals(BudgetVerdict.CONFIRM, BudgetCheck.start(300_001, b))

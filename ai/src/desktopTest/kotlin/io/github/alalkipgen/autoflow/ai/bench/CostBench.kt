@@ -55,7 +55,7 @@ object CostBench {
     /** The run's report: every step, then each flow's total (tokens, requests and time per flow). */
     fun report(date: String, film: String, durationMs: Long, use: Map<String, StepUse>, cap: Long, notes: List<String>): String = buildString {
         append("# Cost bench — ").append(date).append("\n\n")
-        append("F2 (Phase 15). ").append(film).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ").append(durationMs / 1000)
+        append(film).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ").append(durationMs / 1000)
         append(" s, through each flow with the app's providers, prompts, chunks and batches. Tokens = prompt + output + thinking (")
         append(use.values.sumOf { it.tokens }).append(" in all, cap ").append(cap).append("); cached = the part of the prompt read from Gemini's cache.\n\n")
         append("## Steps\n\n").append(HEADER).append('\n')

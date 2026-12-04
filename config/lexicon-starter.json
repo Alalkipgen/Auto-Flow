@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "_note": "P11-7: our own starter list of common loanwords, brands and letter words with their Burmese sound. ✨ Suggest pronunciations takes a word from here (any letter case) before it asks the AI; every entry is only Suggested until the user confirms it in Library → Pronunciation. Add or change entries freely.",
+  "_note": "Our own starter list of common loanwords, brands and letter words with their Burmese sound. ✨ Suggest pronunciations takes a word from here (any letter case) before it asks the AI; every entry is only Suggested until the user confirms it in Library → Pronunciation. Add or change entries freely.",
   "entries": [
     { "written": "OK", "spoken": "အိုကေ" },
     { "written": "Facebook", "spoken": "ဖေ့စ်ဘွတ်" },

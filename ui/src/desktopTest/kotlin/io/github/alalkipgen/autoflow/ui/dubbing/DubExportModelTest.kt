@@ -324,7 +324,7 @@ class DubExportModelTest {
         assertTrue(twoName.endsWith("-dub-small-2l-long.ass"), twoName)
         assertTrue(f.queue.task(5).output != f.queue.task(2).output, "another choice makes another video")
         assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionSize.S, f.session.open!!.project.dubbing!!.captionStyle.size,
-            "the choice stays in the project (D-106)")
+            "the choice stays in the project")
     }
 
     @Test fun burningWithoutABurmeseFontSaysSo() {

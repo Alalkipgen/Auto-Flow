@@ -1,4 +1,4 @@
-# Speaker bench clip 3 (P12-0) — written for this bench (R12). Truth = the name before ":".
+# Speaker bench clip 3 — written for this bench. Truth = the name before ":".
 # English, four speakers: a man, two women and a girl.
 @lang en
 @voice RYAN en-GB-RyanNeural MALE ADULT

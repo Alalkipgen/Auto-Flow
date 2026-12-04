@@ -81,7 +81,7 @@ object ElderVoice {
     fun markdown(takes: List<StyleTake>, results: List<StyleResult>, decision: String?, date: String, notes: List<String>): String = buildString {
         appendLine("# Elder voice bench — $date")
         appendLine()
-        appendLine("N-18a (D-188). Mean read-back CER (lower is better), median pitch and length against the plain take, takes with a new AudioCheck finding. Waveforms: `elder-voice/<voice>.png` (rows = sentences, columns = plain, " +
+        appendLine("Mean read-back CER (lower is better), median pitch and length against the plain take, takes with a new AudioCheck finding. Waveforms: `elder-voice/<voice>.png` (rows = sentences, columns = plain, " +
             PRESETS.joinToString(", ") { it.id } + ").")
         appendLine()
         appendLine("| Voice | Style | CER | plain CER | pitch | length | new findings | verdict |")
@@ -94,8 +94,8 @@ object ElderVoice {
         val plain = takes.filter { it.style == PLAIN }
         appendLine("Plain takes: ${plain.size}, read back ${plain.count { it.cer != null }}; styled takes: ${takes.size - plain.size}, read back ${takes.count { it.style != PLAIN && it.cer != null }}.")
         appendLine()
-        appendLine(if (decision == null) "**Decision rule (N-18a):** no preset passed on every voice (or fewer than $MIN_VOICES voices were measured) → no N-18b; N-18 stays a spike."
-            else "**Decision rule (N-18a):** N-18b offers **$decision** (the strongest preset that passed on every voice).")
+        appendLine(if (decision == null) "**Decision rule:** no preset passed on every voice (or fewer than $MIN_VOICES voices were measured) → no elder preset is offered."
+            else "**Decision rule:** the app offers **$decision** (the strongest preset that passed on every voice).")
         if (notes.isNotEmpty()) { appendLine(); notes.forEach { appendLine("- $it") } }
     }
 

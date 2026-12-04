@@ -54,7 +54,7 @@ class VoiceLockTest {
         val r = provider(HttpStatusCode.ServiceUnavailable, err(503, "overloaded")).speak("က", VoiceRef("Charon"), "my", null, locked)
         assertIs<AiResult.Failed>(r)
         assertTrue(r.isBusy(), "503 after retries → the job pauses")
-        assertEquals(List(3) { locked }, models, "D-15: 3 tries, all on the locked model")
+        assertEquals(List(3) { locked }, models, "3 tries, all on the locked model")
     }
 
     @Test fun locked429_neverFallsThrough_andIsBusy() = runTest {
@@ -68,7 +68,7 @@ class VoiceLockTest {
         val r = provider(HttpStatusCode.NotFound, err(404, "model not found")).speak("က", VoiceRef("Charon"), "en", null, locked)
         val failed = assertIs<AiResult.Failed>(r)
         assertEquals("model_unavailable", failed.code)
-        assertEquals("$locked is no longer available. ${GeminiTtsProvider.PICK_VOICE}", failed.msg, "M-3: the user picks the new voice")
+        assertEquals("$locked is no longer available. ${GeminiTtsProvider.PICK_VOICE}", failed.msg, "the user picks the new voice")
         assertFalse(r.isBusy(), "404 → the job fails: Model unavailable · Change voice…")
         assertEquals(listOf(locked), models)
     }

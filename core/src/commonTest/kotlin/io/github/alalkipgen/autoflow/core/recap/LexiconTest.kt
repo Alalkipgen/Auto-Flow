@@ -67,7 +67,7 @@ class LexiconTest {
         val lex = Lexicon(listOf(ann.copy(inside = true), LexiconEntry("Bo", "ဘို", inside = false)))
         assertEquals("အန်a met အန်. Bob ဘို", lex.apply("Anna met Ann. Bob Bo"))
         assertEquals("Anna", Lexicon(listOf(ann.copy(inside = false))).apply("Anna"))
-        assertEquals("Anna", Lexicon(listOf(ann)).apply("Anna"), "null (saved before P11-1) matches like false")
+        assertEquals("Anna", Lexicon(listOf(ann)).apply("Anna"), "null (saved before lexicon matching) matches like false")
     }
 
     @Test

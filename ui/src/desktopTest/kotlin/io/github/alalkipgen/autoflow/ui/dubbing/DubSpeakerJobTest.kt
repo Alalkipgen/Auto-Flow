@@ -157,7 +157,7 @@ class DubSpeakerJobTest {
         val speakers = project().dubbing!!.speakers
         assertEquals(mya, speakers[0], "a confirmed speaker never changes")
         assertEquals(DubSpeaker("S2", ageGroup = io.github.alalkipgen.autoflow.core.model.CastAge.ADULT, voiceEn = "low, calm",
-            sampleCue = "c2"), speakers[1], "a new speaker joins unconfirmed, without a name or the pass's gender (F5 U-6g)")
+            sampleCue = "c2"), speakers[1], "a new speaker joins unconfirmed, without a name or the pass's gender")
         assertEquals(DubSpeakerResult(2, 3, 1, 0), job.result(dir, id))
         assertEquals(4, DubSpeakers.toCheck(c.values.toList(), speakers).size)
         scope.cancel()

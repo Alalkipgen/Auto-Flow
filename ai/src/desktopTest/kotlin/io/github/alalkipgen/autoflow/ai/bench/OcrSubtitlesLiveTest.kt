@@ -94,7 +94,7 @@ class OcrSubtitlesLiveTest {
         val withoutDedupe = sheets.sheets(durationMs)
         notes += "Burned with $burnedWith, Clean look, Medium size; ${truth.size} subtitles in the first ${durationMs / 1000} s; " +
             "$strips strips at ${sheets.fps} fps (${sheets.width} px wide, bottom ${(sheets.bottomShare * 100).toInt()} %), ${sheets.rows} a sheet; " +
-            (if (dedupe) "C-1 dedupe: ${reps.size} strips to read (${reps.size * 100 / strips} %), ≈ ${(reps.size + sheets.rows - 1) / sheets.rows} sheets instead of $withoutDedupe." else "no dedupe.")
+            (if (dedupe) "Changed-strips dedupe: ${reps.size} strips to read (${reps.size * 100 / strips} %), ≈ ${(reps.size + sheets.rows - 1) / sheets.rows} sheets instead of $withoutDedupe." else "no dedupe.")
 
         val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
         val thinking = { model: String -> WatchThinking.parse(config.watch.thinking[model]) }
@@ -174,7 +174,7 @@ class OcrSubtitlesLiveTest {
         files.take(3).forEach { it.copyTo(File(out, "sample-${it.name}"), overwrite = true) }
         val md = buildString {
             append("# Burned-in subtitle OCR bench — ").append(LocalDate.now()).append("\n\n")
-            append("N-9a (D-189). ").append(film.name).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ")
+            append(film.name).append(" (Tears of Steel, Blender Foundation, CC BY 3.0), the first ")
             append(durationMs / 1000).append(" s, its subtitles (").append(srt.name).append(") burned in by `SubtitleBurn`; 1 fps = every other 2 fps reading.\n\n")
             append(OcrBench.HEADER).append('\n').append(OcrBench.row(2.0, score2)).append('\n').append(OcrBench.row(1.0, score1)).append("\n\n")
             append("Requests: ").append(requests).append(" (").append(sent).append(" sheets — ").append(withoutDedupe).append(" without the dedupe; repairs ").append(requests - sent).append("); strips not read: ").append(unresolved).append(".\n")
@@ -184,8 +184,8 @@ class OcrSubtitlesLiveTest {
                 .append("%.4f".format(usd.sumOf { it ?: 0.0 })).append(" — ≈ USD ").append("%.4f".format(usd.sumOf { it ?: 0.0 } * per10)).append(" per 10 min.\n")
             append("Models tried in order: ").append(candidates.joinToString()).append("; models that answered: ").append(usages.groupingBy { it.model }.eachCount()).append("; thinking asked: ")
             append(candidates.joinToString { "$it ${thinking(it).label}" }).append(".\n\n")
-            append("**Decision rule (N-9a):** N-9b reads at the lowest rate that passes every criterion; none → no N-9b. Result: ")
-            append(decision?.let { "**${it.toLong()} fps passes** → N-9b at ${it.toLong()} fps." } ?: "**no rate passes** → no N-9b; N-9 stays a spike.").append("\n\n")
+            append("**Decision rule:** the app reads at the lowest rate that passes every criterion; none → Gemini reads the strips. Result: ")
+            append(decision?.let { "**${it.toLong()} fps passes** → the app reads at ${it.toLong()} fps." } ?: "**no rate passes** → the feature is not offered.").append("\n\n")
             listOf(2.0 to score2, 1.0 to score1).forEach { (fps, s) ->
                 append("## ").append(fps.toLong()).append(" fps — subtitles not found (").append(s.missed.size).append(")\n\n")
                 s.missed.forEach { append("- ").append(Srt.stamp(it.startMs)).append(' ').append(it.text.replace("\n", " / ")).append('\n') }
