@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** 5B-4: the record a finished render leaves beside its mp4, read back after a restart. */
+/** The record a finished render leaves beside its mp4, read back after a restart. */
 class RenderResultTest {
     private val fs = InMemoryFileSystem().apply {
         createDirectories("/p/exports")

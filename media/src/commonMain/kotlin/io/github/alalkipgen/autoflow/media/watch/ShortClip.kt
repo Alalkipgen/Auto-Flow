@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.media.audio.VideoSound
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 
 /**
- * Save clip of Shorts ideas (N-12c, D-185): one ffmpeg command that copies a stretch of the source film into the
+ * Save clip of Shorts ideas: one ffmpeg command that copies a stretch of the source film into the
  * project's [DIR] — picture and sound copied as they are (`-c copy`, no re-encode), so it is quick and the same on
  * Android, Windows and Linux. A copy can only start on a key frame: the clip starts at the key frame at or before
  * [args]' start (a moment early, never late) and ends at the asked end. Subtitle and data streams are left out.

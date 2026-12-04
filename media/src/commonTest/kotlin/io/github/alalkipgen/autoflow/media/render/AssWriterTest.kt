@@ -68,7 +68,7 @@ class AssWriterTest {
 
     @Test
     fun outlinedCaptionsUseTheirOwnStyle() {
-        // 5B-8 outline: the Dialogue must name the Style line written for it (it named "s0", which does not exist,
+        // Caption outline: the Dialogue must name the Style line written for it (it named "s0", which does not exist,
         // so libass fell back to its Default style — wrong font and size — whenever an outline was picked).
         val overlays = listOf(
             Overlay("ည", 0, 1_000, noto, 64, strokeWidth = 3, strokeColour = "#FF0000"),

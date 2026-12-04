@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import kotlin.math.roundToInt
 
-/** How burned subtitles look (specs/quick-tools.md §5 Export): a thin outline, a see-through box, or a thick outline. */
+/** How burned subtitles look (docs/specs/subtitles.md, Export): a thin outline, a see-through box, or a thick outline. */
 enum class BurnLook { CLEAN, BOXED, OUTLINE }
 
 /** Text height as a share of the video height. */
@@ -28,7 +28,7 @@ data class BurnFit(val lines: Int, val length: BurnLength) {
 }
 
 /**
- * A subtitle burn as one direct ffmpeg command (spec §9; no render graph, whose `Output.fps` is an Int and whose
+ * A subtitle burn as one direct ffmpeg command (no render graph, whose `Output.fps` is an Int and whose
  * sizes are presets): the `.ass` from [AssWriter] with `PlayResX/Y` = the source size, then
  * `-i src -vf ass=… -map 0:v:0 -map 0:a:0? -c:v libx264 -c:a copy` (AAC when the sound cannot be copied into mp4),
  * so the picture keeps its exact size and frame rate and the sound is untouched.
@@ -55,7 +55,7 @@ object SubtitleBurn {
     }
 
     /**
-     * Dubbing's burned subtitles in a caption style (D-106, Movie Recap's [CaptionStyle]): its colour, the dark box or
+     * Dubbing's burned subtitles in a caption style (Movie Recap's [CaptionStyle]): its colour, the dark box or
      * the outline ([CaptionStyle.strokeWidth] is pixels at 1080, scaled to the video's short side; 0 = the thin
      * automatic outline), at [share] of the video height. Cues are broken and split as in the [BurnLook] overlays;
      * [centerY] (0–1 of the frame) = centred there instead of the usual bottom place (on a blur band).
@@ -73,7 +73,7 @@ object SubtitleBurn {
     }
 
     /**
-     * A caption style's text height as a share of the video height (D-106): Small / Medium / Large = [BurnSize]'s (the
+     * A caption style's text height as a share of the video height: Small / Medium / Large = [BurnSize]'s (the
      * sizes Dubbing always had); a custom factor (XL = 1.4) × Medium.
      */
     fun share(style: CaptionStyle): Double = if (style.customSizeFactor != null) BurnSize.MEDIUM.share * style.effectiveSizeFactor
@@ -87,7 +87,7 @@ object SubtitleBurn {
 
     /**
      * The shown cues (split into parts of [maxLines], each inside its cue's time) with every line at most the fitting
-     * characters for [px] text ([fitChars]); never broken inside a Burmese syllable. Music Video lyrics use it too (P10-3).
+     * characters for [px] text ([fitChars]); never broken inside a Burmese syllable. Music Video lyrics use it too.
      */
     fun parts(cues: List<SrtCue>, width: Int, px: Int, maxChars: Int, maxLines: Int): List<SrtCue> {
         val fit = fit(width, px, maxChars)
@@ -109,7 +109,7 @@ object SubtitleBurn {
         maxLines: Int = 0): String =
         AssWriter.write(overlays(cues, width, height, font, look, size, maxChars, maxLines), Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })
 
-    /** The `.ass` of a caption style (D-106), as the styled [overlays]. */
+    /** The `.ass` of a caption style, as the styled [overlays]. */
     fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, maxChars: Int, assScale: Double?,
         maxLines: Int = 0, centerY: Float? = null): String =
         AssWriter.write(overlays(cues, width, height, font, style, maxChars, maxLines, centerY), Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })

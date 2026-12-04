@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
- * "Cut long pauses" for a new take (D-46 fix 1, studio-v2 §8, audit F09): every pause longer than 350 ms becomes
+ * "Cut long pauses" for a new take: every pause longer than 350 ms becomes
  * 200 ms; shorter pauses and the speech stay exactly as they are. Two audio-only ffmpeg runs: `silencedetect` finds
  * the pauses ([AudioFilters.silenceDetectArgs]), then the kept ranges are cut sample-exact and joined into a mono
  * 48 kHz WAV ([AudioFilters.cutArgs]). One `silenceremove` cannot do this: it keeps `stop_duration + stop_silence`

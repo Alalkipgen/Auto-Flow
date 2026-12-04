@@ -1,11 +1,11 @@
 package io.github.alalkipgen.autoflow.platform
 
-/** Plain-text clipboard. Used for "Copy prompt" / "Copy image prompt" (D-14). */
+/** Plain-text clipboard. Used for "Copy prompt" / "Copy image prompt". */
 fun interface Clipboard {
     fun copyText(text: String): PlatformResult<Unit>
 }
 
-/** Opens a web page in the user's browser: Flow, AI Studio, the VLC download page (D-16). Only http(s). */
+/** Opens a web page in the user's browser: Flow, AI Studio, the VLC download page. Only http(s). */
 fun interface UrlOpener {
     fun open(url: String): PlatformResult<Unit>
 }

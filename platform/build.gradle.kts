@@ -7,7 +7,7 @@ plugins {
 }
 
 kotlin {
-    // D-18: java.nio code (JvmFs) is shared by desktop and Android in `jvmShared`. The AGP KMP library target is not a
+    // Java.nio code (JvmFs) is shared by desktop and Android in `jvmShared`. The AGP KMP library target is not a
     // KotlinAndroidTarget, so it is matched by name instead of withAndroidTarget().
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     applyDefaultHierarchyTemplate {
@@ -33,19 +33,19 @@ kotlin {
         commonMain.dependencies {
             api(project(":core"))
         }
-        // D-19: DPAPI (CryptProtectData) for the API key. Desktop only; Android uses its Keystore in phase 3.
+        // DPAPI (CryptProtectData) for the API key. Desktop only; Android uses its Keystore.
         named("desktopMain").dependencies {
             implementation(libs.jna.platform)
         }
-        // D-206: on-device speech (sherpa-onnx's Java API, the same classes on Android and desktop). Desktop gets the
+        // On-device speech (sherpa-onnx's Java API, the same classes on Android and desktop). Desktop gets the
         // engine for the OS it is built on (the Windows installer is built on Windows); Android takes the arm64-v8a
         // libraries from the AAR in :app-android.
-        // D-207: JNA for ONNX Runtime's C API on sherpa-onnx's own runtime (SharedOrt) — the same classes on Android
+        // JNA for ONNX Runtime's C API on sherpa-onnx's own runtime (SharedOrt) — the same classes on Android
         // (its arm64-v8a libjnidispatch.so comes from the JNA AAR in :app-android) and desktop.
         named("jvmSharedMain").dependencies {
             implementation(libs.sherpa.onnx.jvm)
             implementation(libs.jna)
-            // F5 U-6a (D-217): voice removal is a render-queue task (`:media` InProcessTask, ffmpeg in and out).
+            // Voice removal is a render-queue task (`:media` InProcessTask, ffmpeg in and out).
             implementation(project(":media"))
         }
         named("desktopMain").dependencies {
@@ -55,14 +55,14 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
-        // F4c (G-OCR bench): the app's own subtitle burn and OCR strips (`:media`) for the on-device half; tests only.
+        // On-device OCR gate bench: the app's own subtitle burn and OCR strips (`:media`) for the on-device half; tests only.
         named("desktopTest").dependencies {
             implementation(project(":media"))
         }
     }
 }
 
-// D-213: sherpa-onnx's C API (vocal separation, F3d — its Java API has none): only libsherpa-onnx-c-api from the
+// Sherpa-onnx's C API (vocal separation, its Java API has none): only libsherpa-onnx-c-api from the
 // release's library archive for the OS this is built on (pinned in gradle/verification-metadata.xml); it links to the
 // ONNX Runtime the Java API's native jar loads (the same file). Android takes its copy from the AAR in :app-android.
 val sherpaCApi: Configuration by configurations.creating { isTransitive = false }

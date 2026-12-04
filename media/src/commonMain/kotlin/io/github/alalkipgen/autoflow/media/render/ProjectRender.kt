@@ -13,12 +13,12 @@ import io.github.alalkipgen.autoflow.core.recap.LayerType
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
 /**
- * Project → [RenderGraph] / [RenderJob] for the Export screen (PLAN Q-09 b): one clip per shot in number order (the
+ * Project → [RenderGraph] / [RenderJob] for the Export screen: one clip per shot in number order (the
  * accepted video, cut or held to the shot length; else a "#NN — pending" card), the song from 0:00 replacing the
  * clips' sound, each shot's `lyricsMy` at the bottom for that shot's time, and the ratio preset. Shots are joined
  * with cuts only, so the lyrics stay on their shots. No font = no lyric overlays (libass must not fall back to a
- * system font for Burmese, specs/render-graph.md). With synced line timings (PLAN Q-11, D-30) each line shows at its
- * own time instead. Lyrics are fitted like burned subtitles (P10-3, D-91): at most [BurnFit.lines] lines of the fitting
+ * system font for Burmese, docs/ARCHITECTURE.md Rendering). With synced line timings each line shows at its
+ * own time instead. Lyrics are fitted like burned subtitles: at most [BurnFit.lines] lines of the fitting
  * length on screen; a longer lyric is shown in parts one after another inside its own time, never mid-syllable.
  */
 object ProjectRender {
@@ -27,7 +27,7 @@ object ProjectRender {
      * is missing on disk; [songFile] likewise for the song; [font] is the font family for lyrics and cards.
      * [timings] (song time) replace the per-shot lyrics: one overlay per line, cut at the video's end.
      * [fit] = lines on screen (null = [BurnFit.auto] for the frame); [maxChars] = the longest line for its length.
-     * [markAspect] = the watermark image's height / width (P10-10, so a bottom logo sits inside the safe area).
+     * [markAspect] = the watermark image's height / width (so a bottom logo sits inside the safe area).
      */
     fun graph(
         project: Project,
@@ -46,10 +46,10 @@ object ProjectRender {
             val video = shot.acceptedVideo?.takeIf { videoFile(it) != null }
             Clip(video, trimOutMs = shot.durationMs, label = if (video == null) pendingLabel(shot.number) else "")
         })
-        // P10-9 (D-120): the project's lyric style and place; the preview draws these same overlays.
+        // The project's lyric style and place; the preview draws these same overlays.
         val style = project.settings.lyricStyle ?: CaptionStyle()
         val size = kotlin.math.round(lyricSizePx(output) * style.effectiveSizeFactor).toInt()
-        // P10-11 (D-123): the captions' languages; two languages = room for each line's translation under it.
+        // The captions' languages; two languages = room for each line's translation under it.
         val langs = project.settings.captionLangs
         val translated = LyricTranslations.map(project.lyricTranslations)
         val lines = (fit ?: BurnFit.auto(output.width, output.height)).lines * (if (langs == CaptionLangs.BOTH) 2 else 1)
@@ -76,7 +76,7 @@ object ProjectRender {
             font!!, px, color = colour, anim = Anim.FADE, centerY = centerY, box = style.box, strokeWidth = style.strokeWidth,
             strokeColour = style.strokeColour)
         val parts = if (font == null) emptyList() else SubtitleBurn.parts(cues, SafeArea.width(output), size, maxChars, lines)
-        // P10-11b (D-124): line karaoke (synced timings only) — the next part, dimmed, waits under the part being sung.
+        // Line karaoke (synced timings only) — the next part, dimmed, waits under the part being sung.
         val karaoke = project.settings.karaoke && !timings.isNullOrEmpty()
         val lyricOverlays = parts.flatMapIndexed { i, c ->
             val next = parts.getOrNull(i + 1)?.takeIf { karaoke && it.startMs - c.endMs <= KARAOKE_GAP_MS }
@@ -89,7 +89,7 @@ object ProjectRender {
             listOf(overlay(c, size, top + own / 2f),
                 overlay(c.copy(text = next.text), size, top + own + (both - own) / 2f, KARAOKE_DIM + style.effectiveColour.removePrefix("#")))
         }
-        // P10-11b (D-124): the title card over the first seconds, the end card over the last, 1.4× the lyrics, centred
+        // The title card over the first seconds, the end card over the last, 1.4× the lyrics, centred
         // (at the top when the lyrics are in the middle).
         val cardMs = minOf(CARD_MS, total / 2)
         val cardSize = kotlin.math.round(size * CARD_SCALE).toInt()
@@ -103,12 +103,12 @@ object ProjectRender {
                 SafeArea.blockCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, output, n, cardSize, style.box) else 0.5f)
         }
         val overlays = lyricOverlays + cards
-        // P10-10 (D-121): the watermark / logo over the whole video, inside the safe area (a project path, as Recap's).
+        // The watermark / logo over the whole video, inside the safe area (a project path, as Recap's).
         val layers = listOfNotNull(project.settings.mvWatermark?.let { m ->
             Layer(id = "watermark", type = LayerType.IMAGE, rect = SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect),
                 fromMs = 0, toMs = null, params = LayerParams(image = m.file, opacity = DubMarks.OPACITY))
         })
-        // P10-10b (D-122): the song's fades (at most half the video each) and volume.
+        // The song's fades (at most half the video each) and volume.
         val settings = project.settings
         val audio = songFile?.let {
             AudioTrack(it, fadeInMs = settings.songFadeInMs.coerceIn(0, (total / 2).toInt()),
@@ -117,20 +117,20 @@ object ProjectRender {
         return RenderGraph(clips = clips, audio = audio, overlays = overlays, output = output, layers = layers)
     }
 
-    /** P10-11b (D-124): a card's time (at most half the video), size (× the lyrics') and lines. */
+    /** A card's time (at most half the video), size (× the lyrics') and lines. */
     const val CARD_MS = 3_000L
     const val CARD_SCALE = 1.4
     const val CARD_LINES = 3
 
-    /** P10-11b (D-124): the karaoke's next line shows only when it follows within this; its colour's alpha (≈ 55 %). */
+    /** The karaoke's next line shows only when it follows within this; its colour's alpha (≈ 55 %). */
     const val KARAOKE_GAP_MS = 5_000L
     const val KARAOKE_DIM = "#8C"
 
-    /** P10-10b (D-122): the dissolve at a section change (at most half the new shot). */
+    /** The dissolve at a section change (at most half the new shot). */
     const val DISSOLVE_MS = 500L
 
     /**
-     * P10-10b (D-122): when [on], a shot whose section differs from the one before starts with a [DISSOLVE_MS]
+     * When [on], a shot whose section differs from the one before starts with a [DISSOLVE_MS]
      * crossfade; the shot before is held that much longer, so the crossfade overlaps it and every shot (and its
      * lyrics) still starts at its own song time — the video's length does not change.
      */

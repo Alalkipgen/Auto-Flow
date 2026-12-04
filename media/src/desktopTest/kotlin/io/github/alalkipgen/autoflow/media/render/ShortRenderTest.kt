@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** F5 U-4 (D-221): the Short's golden command and names, then real ffmpeg — 9:16, the clip's length, a blurred fill, captions in clip time. */
+/** The Short's golden command and names, then real ffmpeg — 9:16, the clip's length, a blurred fill, captions in clip time. */
 class ShortRenderTest {
     @Test fun goldenCommandAndNames() {
         val args = ShortRender.args("source/movie.mp4", 346_200, 405_900, ".cache/shorts/movie-346-406.ass", ".cache/fonts", "veryfast", 20)

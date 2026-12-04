@@ -4,11 +4,11 @@ import io.github.alalkipgen.autoflow.media.FfmpegCapabilities
 import io.github.alalkipgen.autoflow.media.render.RenderCompiler
 
 /**
- * Speech denoise (N-11a spike, D-186; docs/perf/denoise.md): RNNoise through ffmpeg's own `arnndn` filter — no new
+ * Speech denoise (docs/perf/denoise.md): RNNoise through ffmpeg's own `arnndn` filter — no new
  * library, the same filter in the Linux, Windows and Android ffmpeg builds — with the model shipped as data
  * ([MODEL], RNNoise's original model, BSD-3-Clause). `arnndn` answers [DELAY_SEC] late (480 samples at its 48 kHz), so
  * the chain pads that much at the end and trims it at the start: the sound stays in sync with the picture and keeps
- * its length. Not wired into any screen yet (N-11b, behind `labs.denoise`).
+ * its length. Not wired into any screen yet (behind `labs.denoise`).
  */
 object Denoise {
     const val FILTER = "arnndn"

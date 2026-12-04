@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.media.render
 import io.github.alalkipgen.autoflow.core.model.Ratio
 
 /**
- * Preview (540p proxy) and Export (1080p) outputs per ratio — one table for desktop and Android (PLAN 1D, 1F).
+ * Preview (540p proxy) and Export (1080p) outputs per ratio — one table for desktop and Android (1F).
  * The short side is 540 / 1080 px; the long side follows the ratio, rounded down to an even number for yuv420p.
  */
 object RenderPresets {
@@ -15,7 +15,7 @@ object RenderPresets {
 
     fun export(ratio: Ratio): Output = output(ratio, EXPORT_SHORT_SIDE, Quality.EXPORT)
 
-    /** Export at a chosen short side (Recap quality Auto / 720 / 1080 / 1440, studio-v2 §9). */
+    /** Export at a chosen short side (Recap quality Auto / 720 / 1080 / 1440). */
     fun exportAt(ratio: Ratio, shortSidePx: Int): Output = output(ratio, shortSidePx - shortSidePx % 2, Quality.EXPORT)
 
     fun of(ratio: Ratio, quality: Quality): Output = if (quality == Quality.PREVIEW) preview(ratio) else export(ratio)

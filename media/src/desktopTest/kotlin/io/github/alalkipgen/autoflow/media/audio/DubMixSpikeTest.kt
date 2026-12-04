@@ -10,7 +10,7 @@ import kotlin.math.abs
 import kotlin.test.*
 
 /**
- * D-0 (specs/dubbing.md §7 c): mixing 50 / 150 / 300 dub cues (one 1.2 s take every 2 s, so 300 cues = a 10 min
+ * Dubbing spike: mixing 50 / 150 / 300 dub cues (one 1.2 s take every 2 s, so 300 cues = a 10 min
  * video) with real ffmpeg — one `amix` with every cue as an input, and stems of `dubbing.stemGroup` (50) cues mixed
  * afterwards. Measures wall time and command length, checks every cue starts within ±40 ms of its line, and prints
  * `D0|…` rows for docs/perf/dubbing-d0.md. Also the request count and the rpm-paced time for the same line counts.

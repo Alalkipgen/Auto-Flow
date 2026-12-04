@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
- * One PNG frame of a video (specs/render-graph.md `EndFrame.extract`): the last frame for Frames-to-Video shot
+ * One PNG frame of a video (`EndFrame.extract`): the last frame for Frames-to-Video shot
  * chaining, or the frame at a time for thumbnails. Storing the PNG as an `im` artifact is the caller's job.
  */
 class FrameGrab(private val tools: ToolRunner, private val ffmpeg: String) {

@@ -13,7 +13,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** F5 U-6a (D-217): a media task of an in-process kind runs in the app, not ffmpeg, with the same part-file rename. */
+/** A media task of an in-process kind runs in the app, not ffmpeg, with the same part-file rename. */
 class InProcessTaskTest {
     private val fs = InMemoryFileSystem().apply { createDirectories("/p/source") }
     private val ffmpegCalls = mutableListOf<List<String>>()

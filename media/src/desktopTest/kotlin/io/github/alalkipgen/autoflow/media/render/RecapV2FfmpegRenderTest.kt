@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * Audit F07 with a real render: a block of two movie clips ([0, 1 s] blue + [3 s, 5 s] red; the green 1–3 s between
+ * Movie clips with a real render: a block of two movie clips ([0, 1 s] blue + [3 s, 5 s] red; the green 1–3 s between
  * them must never show), a BORDER layer and two takes (the chosen older one: 1 s of 1 kHz; a newer one: 2 s of
  * 440 Hz). The mp4 must be 3 s long, show blue then red inside a magenta border, and play only the 1 kHz take — in
  * 16:9, 9:16 and 1:1, through the production [RenderJobRunner].

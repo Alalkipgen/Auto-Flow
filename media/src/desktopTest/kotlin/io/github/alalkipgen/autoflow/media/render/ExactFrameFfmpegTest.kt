@@ -23,7 +23,7 @@ import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
 
 /**
- * "Exact frame" with a real ffmpeg (D-42, 5A-8): the still that [RenderJobRunner.frame] makes from one clip must be
+ * "Exact frame" with a real ffmpeg: the still that [RenderJobRunner.frame] makes from one clip must be
  * the frame the full export shows at that time — same blur box, background, captions — and not a neighbour's.
  * ffmpeg as in [LayerFfmpegRenderTest] (`AUTOFLOW_FFMPEG` / PATH; CI sets `AUTOFLOW_EXPECT_FFMPEG=1`).
  */

@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** N-12c: Save clip's golden command and name, then real ffmpeg — the clip's length, picture and sound, no re-encode. */
+/** Save clip's golden command and name, then real ffmpeg — the clip's length, picture and sound, no re-encode. */
 class ShortClipTest {
     @Test fun goldenCommandAndName() {
         assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-ss", "346.200", "-i", "source/movie.mp4", "-t", "59.700", "-map", "0:v:0",

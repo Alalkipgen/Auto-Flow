@@ -34,7 +34,7 @@ data class RestoreLimits(val maxEntries: Int = 200_000, val maxNameLength: Int =
 class RestoreException(message: String) : IOException(message)
 
 /**
- * The backup zip (D-27), shared by desktop tests and Android: `<name>.autoflow/…` per project plus
+ * The backup zip, shared by desktop tests and Android: `<name>.autoflow/…` per project plus
  * [MANIFEST] at the root. Leaves out what can be rebuilt or is half-written: `.cache/`, `*.part.*` renders and
  * `*.tmp` files. Videos, images and audio are stored without compression (they are compressed already), the rest
  * (JSON, lyrics, subtitles) deflated.
@@ -49,7 +49,7 @@ object ProjectZip {
 
     data class ProjectPlan(val name: String, val files: Int, val bytes: Long)
 
-    /** [kind] goes into the manifest (`render-package`); restore ignores it, so a render package restores like a backup. */
+    /** [kind] goes into the manifest; restore ignores it, so a render package restores like a backup. */
     data class Plan(val entries: List<Entry>, val projects: List<ProjectPlan>, val kind: String? = null) {
         val totalBytes: Long get() = entries.sumOf { it.size }
     }
@@ -113,7 +113,7 @@ object ProjectZip {
 
     /**
      * Restores a backup zip from [input] into [destDir] (the projects home folder) without ever touching what is
-     * already there (audit F01):
+     * already there:
      *
      * 1. every entry name is checked before anything is written: no absolute, `..`, `.`, empty, backslash or `:`
      *    (drive letter / NTFS stream) segments, no duplicates (case-insensitive), no hidden top-level folders;

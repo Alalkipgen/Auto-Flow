@@ -24,7 +24,7 @@ data class RecapTimelineClip(
 
 /**
  * Shared explicit output timeline for player seeking, active block/clip, captions and native layers. [voice] are the
- * render's voice cues (F-5): each voiced block's take at its output start + `RecapFit.LEAD_MS`, at its SmartFit speed.
+ * render's voice cues: each voiced block's take at its output start + `RecapFit.LEAD_MS`, at its SmartFit speed.
  */
 data class RecapTimeline(val clips: List<RecapTimelineClip>, val captions: List<SrtCue>, val voice: List<VoiceCue> = emptyList()) {
     val durationMs: Long get() = clips.lastOrNull()?.outputToMs ?: 0

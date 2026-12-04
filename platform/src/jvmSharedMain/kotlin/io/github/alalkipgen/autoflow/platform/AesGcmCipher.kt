@@ -7,7 +7,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * AES-256-GCM [SecretCipher] (D-25). On Android the key lives in the Android Keystore and never leaves it; tests use
+ * AES-256-GCM [SecretCipher]. On Android the key lives in the Android Keystore and never leaves it; tests use
  * a plain JCE key. Sealed bytes: version `1` · 12-byte IV · ciphertext + 16-byte tag, with [AAD] bound in, and a
  * fresh random IV for every seal (the provider picks it).
  *

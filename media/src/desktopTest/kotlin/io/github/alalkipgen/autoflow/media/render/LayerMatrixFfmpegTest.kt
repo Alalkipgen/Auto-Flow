@@ -16,7 +16,7 @@ import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
 
 /**
- * The layer matrix of audit F08 / F12 with a real ffmpeg through the production [RenderJobRunner] (compile, `.ass`,
+ * The layer matrix with a real ffmpeg through the production [RenderJobRunner] (compile, `.ass`,
  * ffmpeg, rename): every layer type at 16:9, 9:16 and 1:1 over a 4:3 movie (so every ratio has bars), each mp4
  * checked for its length and streams and its decoded pixels compared with the plain render — the region the layer
  * owns must change (or show the layer's colour) and the rest must not.

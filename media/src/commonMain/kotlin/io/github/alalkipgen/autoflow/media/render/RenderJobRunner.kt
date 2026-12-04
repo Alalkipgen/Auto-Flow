@@ -16,7 +16,7 @@ class RenderJobRunner(
     private val fs: FileSystem,
     private val ffmpeg: FfmpegRunner,
     private val probe: MediaProbe,
-    /** Media tasks done in this process, by [MediaTaskJob.kind] (F5 U-6a: voice removal); any other kind is ffmpeg. */
+    /** Media tasks done in this process, by [MediaTaskJob.kind] (voice removal); any other kind is ffmpeg. */
     private val inProcess: Map<String, InProcessTask> = emptyMap(),
 ) {
     /** Compiled [graph] of [job] with its [env]; or why it cannot be compiled. */
@@ -27,7 +27,7 @@ class RenderJobRunner(
     }
 
     /**
-     * "Exact frame" (D-42, [ExactFrame]): the still at [atMs] of [job]'s output, written to [image] (relative to the
+     * "Exact frame" ([ExactFrame]): the still at [atMs] of [job]'s output, written to [image] (relative to the
      * project folder or absolute; `.png` or `.jpg`). Only the clip under [atMs] is decoded. A failure never leaves a
      * half-written image: ffmpeg writes `<name>.part.<ext>` first.
      */
@@ -107,8 +107,8 @@ class RenderJobRunner(
             resolveSource = { sources[it] },
             voicePath = { f -> abs(f).takeIf { fs.exists(it) } },
             backgroundImageFile = graph.backgroundImageFile?.let { abs(it).takeIf { p -> fs.exists(p) } },
-            // Layer images (audit F08): an artifact id (`im_…`) through the job's files, else a project path such as
-            // the Brand Kit watermark (D-52); null when the file is not there, which fails the compile.
+            // Layer images: an artifact id (`im_…`) through the job's files, else a project path such as
+            // the Brand Kit watermark; null when the file is not there, which fails the compile.
             resolveLayerImage = { image -> abs(job.files[image] ?: image).takeIf { p -> fs.exists(p) } },
         )
         return when (val c = RenderCompiler.compile(graph, env)) {
@@ -134,7 +134,7 @@ class RenderJobRunner(
         } catch (e: Exception) {
             return RenderState.Failed("cannot write to ${out.substringBeforeLast('/')}: ${e.message}")
         }
-        // 5B-4 two-pass loudness (D-51, audit F09): pass 1 runs only the sound chains with a measuring `loudnorm`
+        // Two-pass loudness: pass 1 runs only the sound chains with a measuring `loudnorm`
         // (no picture, nothing written); its JSON numbers go into pass 2 — the real render — as measured_I / TP /
         // LRA / thresh / offset. Numbers missing or not finite (silence, a failed pass) → the one-pass `loudnorm`
         // the graph was compiled with, and the result says so ([RenderState.Loudness]).
@@ -160,7 +160,7 @@ class RenderJobRunner(
                 fs.atomicMove(env.outputPath, "$out.mp4")
                 job.srt?.let { fs.writeDurably("$out.srt", it.encodeToByteArray()) }
                 RenderState.Done("$out.mp4", r.wallMs, compiled.durationMs, r.maxRssKb, loudness).also { done ->
-                    // 5B-4: how this render ended, beside the mp4 for the Export screen after a restart. Best effort:
+                    // How this render ended, beside the mp4 for the Export screen after a restart. Best effort:
                     // the video is already saved, and a missing or stale record is simply not shown (RenderResult.read).
                     runCatching { fs.writeDurably(RenderResult.path(done.output), RenderResult.of(done, fs.size(done.output)).encode()) }
                 }
@@ -225,7 +225,7 @@ class RenderJobRunner(
         /**
          * Where [run] writes [job]'s video before the rename: `<workDir>/<outputName>.part.mp4` (a media task: its
          * [MediaTaskJob.partPath]). Owned by that job
-         * alone, so the queue deletes it after a cancel or a failure (audit F16) — never the finished `<name>.mp4`.
+         * alone, so the queue deletes it after a cancel or a failure — never the finished `<name>.mp4`.
          */
         fun partPath(job: RenderJob): String = job.mediaTask?.partPath(job.workDir)
             ?: (job.outputName.let { if (isAbsolute(it)) it else joinPath(job.workDir, it) } + ".part.mp4")

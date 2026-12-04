@@ -14,7 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * N-9 (D-189): the sheet command, and with a real ffmpeg a 1280×534 picture with one cue burned in by
+ * The sheet command, and with a real ffmpeg a 1280×534 picture with one cue burned in by
  * [SubtitleBurn] — the text is on exactly the strips whose times are inside the cue, the sheets have the planned size.
  */
 class OcrSheetsTest {
@@ -29,7 +29,7 @@ class OcrSheetsTest {
         assertEquals(listOf("-y", "-nostdin", "-ss", "60.000", "-t", "60.000", "-i", "in.mp4", "-an", "-sn", "-dn", "-vf",
             "fps=2:round=up,crop=iw:ih*0.32:0:ih-ih*0.32,scale=640:84,format=gray", "-f", "rawvideo", "scan.gray"),
             s.scanArgs("in.mp4", 60_000, 60_000, 640, 84, "scan.gray"))
-        // F5 U-1: the picked strips as raw RGB for on-device OCR, one frame each.
+        // The picked strips as raw RGB for on-device OCR, one frame each.
         assertEquals(listOf("-y", "-nostdin", "-ss", "1.500", "-t", "4.000", "-i", "in.mp4", "-an", "-sn", "-dn", "-vf",
             "fps=2:round=up,select='eq(n,0)+eq(n,3)',crop=iw:ih*0.32:0:ih-ih*0.32,scale=1280:170,format=rgb24",
             "-fps_mode", "passthrough", "-f", "rawvideo", "s.rgb"), s.stripArgs("in.mp4", 1_500, 4_000, listOf(0, 3), 1280, 170, "s.rgb"))
@@ -81,7 +81,7 @@ class OcrSheetsTest {
         // Strips at 0, 0.5 … 3.5 s: the cue (0.8–1.7 s) is on the 1.0 and 1.5 s strips only.
         assertEquals(listOf(1_000L, 1_500L), lit.filter { it.second > 30 }.map { it.first }, lit.toString())
 
-        // C-1: the scan sees the cue start and end; only those frames are stacked on one sheet.
+        // The scan sees the cue start and end; only those frames are stacked on one sheet.
         val (width, height) = OcrDedupe.size(1280, 534, 0.32)
         RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner") + sheets.scanArgs("burned.mp4", 0, 4_000, width, height, "scan.gray"), dir)
         val gray = File(dir, "scan.gray").readBytes()
@@ -96,7 +96,7 @@ class OcrSheetsTest {
         assertEquals(first.height, picked.height, "a short sheet keeps its size")
         assertEquals(listOf(false, true, false), (0 until 3).map { j -> bright(picked, j * (h + 6), h) > 30 })
 
-        // F5 U-1: the same picks as raw RGB strips at the band size, exactly one frame per pick.
+        // The same picks as raw RGB strips at the band size, exactly one frame per pick.
         val (bw, bh) = sheets.bandSize(1280, 534)
         RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner") + sheets.stripArgs("burned.mp4", 0, 2_500, dedupe.reps, bw, bh, "picked.rgb"), dir)
         val rgb = File(dir, "picked.rgb").readBytes()

@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.io.joinPath
 import kotlinx.serialization.Serializable
 
 /**
- * One direct ffmpeg command on the render queue (specs/quick-tools.md §7: burned subtitles, cleaned sound, sound
+ * One direct ffmpeg command on the render queue (burned subtitles, cleaned sound, sound
  * swaps — no render graph, no AI). [args] are ffmpeg's arguments without the global `-progress` ones; [PART] marks
  * where the output goes. ffmpeg writes `<output>.part.<ext>`, renamed to [output] only on success, so a failed or
  * cancelled task never leaves a half file under the real name; Resume = run the same task again. [output] is

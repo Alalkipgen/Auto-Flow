@@ -11,14 +11,14 @@ import kotlin.math.ceil
 import kotlin.math.roundToLong
 
 /**
- * Watch Mode's low-resolution copy of the movie (P13-1, next-level §9, D-171): what is uploaded to the AI instead of the
+ * Watch Mode's low-resolution copy of the movie: what is uploaded to the AI instead of the
  * movie itself. One ffmpeg graph for Android, Windows and Linux: the picture at [ToolsConfig.Watch.fps] (1 fps, or the
  * 0.5 fps option) with its short side at most [ToolsConfig.Watch.proxyShortSide] (never scaled up), H.264 at a low
  * bitrate; the first sound stream as mono AAC at [ToolsConfig.Watch.audioRate] Hz (no sound = no audio stream).
  *
  * The copy is cached in [cacheDir] under a name made of the source key and the settings, so the same movie with the
  * same settings is made once (a source key is the movie's size and length, like the other caches: a movie is too
- * large to hash, D-33). It is written to a temporary name and moved into place only when ffmpeg finished, so a killed
+ * large to hash). It is written to a temporary name and moved into place only when ffmpeg finished, so a killed
  * run never leaves a half copy that looks done.
  */
 class WatchProxy(private val tools: ToolRunner, private val ffmpeg: String, private val fs: FileSystem) {

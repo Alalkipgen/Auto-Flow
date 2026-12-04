@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
- * Runs one compiled render ([RenderCompiler.Compiled.Ok.args]) with progress (PLAN 1D / 1F): adds
+ * Runs one compiled render ([RenderCompiler.Compiled.Ok.args]) with progress: adds
  * `-progress pipe:1 -nostats -benchmark`, turns the output into [FfmpegProgress.Progress] and the end into an
  * [Outcome] value. Cancelling the caller stops ffmpeg (the [ToolRunner] contract).
  */

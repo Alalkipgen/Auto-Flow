@@ -65,7 +65,7 @@ class DesktopMoviePlayerTest {
     }
 
     /**
-     * D-134 (CI probe: 15 of 15 before the fix): paused just after the 4 s keyframe, a paused seek made at once back to
+     * Paused seek (CI probe: 15 of 15 before the fix): paused just after the 4 s keyframe, a paused seek made at once back to
      * 3.5 s made libVLC report 3500 but show a picture from before the seek. The target picture must arrive, and no
      * other picture may be published after the seek. Also paused later (4.5 s) and seeking 30 ms after the pause.
      */

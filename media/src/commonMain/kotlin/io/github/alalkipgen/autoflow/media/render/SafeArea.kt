@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.model.LyricPosition
 import io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor
 
 /**
- * P10-9 (D-120): the part of the frame that stays clear of the apps' buttons and captions. A tall frame (9:16) keeps
+ * The part of the frame that stays clear of the apps' buttons and captions. A tall frame (9:16) keeps
  * 12 % at the top, 20 % at the bottom and 6 % at each side clear; other frames keep the burn's own 8 % bottom margin
  * and 5 % elsewhere. Lyrics (and later the logo) are placed inside it, so they are never cut or covered.
  */
@@ -39,7 +39,7 @@ object SafeArea {
     }
 
     /**
-     * P10-11b (D-124): like [lyricCenterY] but always a height — the bottom of a frame that is not tall uses the
+     * Like [lyricCenterY] but always a height — the bottom of a frame that is not tall uses the
      * burn's own bottom margin — for blocks placed against each other (the karaoke's next line, the cards).
      */
     fun blockCenterY(position: LyricPosition, output: Output, lines: Int, sizePx: Int, box: Boolean): Float =
@@ -51,7 +51,7 @@ object SafeArea {
         if (output.height <= 0) 0f else (lines.coerceAtLeast(1) * sizePx * LINE_HEIGHT + if (box) sizePx / 3f else 0f) / output.height
 
     /**
-     * P10-10 (D-121): the watermark's rect (x, y, w, h in 0–1) at [anchor], [widthPercent] of the frame's width, inside
+     * The watermark's rect (x, y, w, h in 0–1) at [anchor], [widthPercent] of the frame's width, inside
      * the safe area. The image keeps its own aspect: [aspect] = its height / width (1 = square until it is known); the
      * export draws it from the rect's top-left corner, the preview the same.
      */

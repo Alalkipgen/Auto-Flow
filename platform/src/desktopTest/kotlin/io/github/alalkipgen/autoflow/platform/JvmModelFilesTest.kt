@@ -16,7 +16,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
-/** Phase 15 F3a (M-4): a local server stands in for the GitHub release; the real `open` only allows https. */
+/** A local server stands in for the GitHub release; the real `open` only allows https. */
 class JvmModelFilesTest {
     private val body = ByteArray(300_000) { (it % 251).toByte() }
     private val sha = MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }

@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.media.render
 
 /**
- * The `atempo` filters of Smart Fit SPEED (5B-6), shared with the Voice Bench (P11-4) so the bench speeds a take
+ * The `atempo` filters of Smart Fit SPEED, shared with the Voice Bench so the bench speeds a take
  * up exactly as a render does: nothing at ≤ 1.01×, else one filter per factor of at most 2 (ffmpeg's limit per filter).
  */
 object Atempo {

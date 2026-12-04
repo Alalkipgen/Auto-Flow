@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** P11-2a with a real ffmpeg on synthetic audio (next-level §6.4): what is measured and which findings follow. */
+/** AudioCheck with a real ffmpeg on synthetic audio: what is measured and which findings follow. */
 class AudioMeasureRealTest {
     private fun measure(name: String, expr: String, seconds: Int, syllables: Int? = null): AudioMetrics {
         val (ffmpeg, _) = RealFfmpeg.orSkip("AudioMeasureRealTest")!!

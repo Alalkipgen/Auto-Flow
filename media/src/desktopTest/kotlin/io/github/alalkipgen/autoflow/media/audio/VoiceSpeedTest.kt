@@ -7,7 +7,7 @@ import kotlin.math.abs
 import kotlin.test.*
 
 /**
- * F5 U-2 (D-222): a voice card's speed — the golden args, then real ffmpeg on a voice-like 24 kHz tone: at each of the
+ * A voice card's speed — the golden args, then real ffmpeg on a voice-like 24 kHz tone: at each of the
  * card speeds the take's length is 1 ÷ the speed, the pitch stays, and the take is 16-bit mono wav.
  */
 class VoiceSpeedTest {

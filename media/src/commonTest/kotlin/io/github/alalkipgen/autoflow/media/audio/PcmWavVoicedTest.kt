@@ -2,7 +2,7 @@ package io.github.alalkipgen.autoflow.media.audio
 
 import kotlin.test.*
 
-/** D-2 (specs/dubbing.md §4): a take is measured without its leading and trailing silence. */
+/** Dub fit: a take is measured without its leading and trailing silence. */
 class PcmWavVoicedTest {
     @Test fun voicedSpanSkipsSilenceAtBothEnds() {
         val rate = 1_000

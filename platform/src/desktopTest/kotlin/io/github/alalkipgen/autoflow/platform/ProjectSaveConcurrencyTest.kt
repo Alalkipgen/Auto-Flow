@@ -23,7 +23,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Audit F04 on a real disk: two saves of one project folder — two threads, many threads, or two processes — never
+ * Project save on a real disk: two saves of one project folder — two threads, many threads, or two processes — never
  * interleave, and a save made from an older copy is refused instead of reporting success for bytes it did not write.
  */
 class ProjectSaveConcurrencyTest {

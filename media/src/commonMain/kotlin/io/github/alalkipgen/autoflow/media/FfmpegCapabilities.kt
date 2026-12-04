@@ -1,10 +1,10 @@
 package io.github.alalkipgen.autoflow.media
 
-/** Text overlay backend for exports (specs/render-graph.md): libass `ass=` when available, else Skia PNG + `overlay`. */
+/** Text overlay backend for exports: libass `ass=` when available, else Skia PNG + `overlay`. */
 enum class OverlayBackend { LIBASS, PNG_OVERLAY }
 
 /**
- * What an ffmpeg binary can do, read from `ffmpeg -version`, `-filters` and `-encoders` (PLAN 1D version check;
+ * What an ffmpeg binary can do, read from `ffmpeg -version`, `-filters` and `-encoders` (the version check;
  * the Android Self-test reports it too). Parsing never throws: unknown output gives empty sets.
  */
 data class FfmpegCapabilities(
@@ -13,12 +13,12 @@ data class FfmpegCapabilities(
     val filters: Set<String>,
     val encoders: Set<String>,
 ) {
-    /** The `ass` filter, or a build configured `--enable-libass` (PLAN 1D: either one picks libass). */
+    /** The `ass` filter, or a build configured `--enable-libass` (either one picks libass). */
     val hasAss: Boolean get() = "ass" in filters || configuration?.contains("--enable-libass") == true
     val hasXfade: Boolean get() = "xfade" in filters
     val hasLibx264: Boolean get() = "libx264" in encoders
     val hasAac: Boolean get() = "aac" in encoders
-    /** RNNoise speech denoise (N-11, D-186). */
+    /** RNNoise speech denoise. */
     val hasArnndn: Boolean get() = "arnndn" in filters
     val overlayBackend: OverlayBackend get() = if (hasAss) OverlayBackend.LIBASS else OverlayBackend.PNG_OVERLAY
 

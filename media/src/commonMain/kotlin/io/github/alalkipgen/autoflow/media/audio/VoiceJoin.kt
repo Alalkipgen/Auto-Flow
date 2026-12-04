@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.media.audio
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 import kotlin.math.roundToInt
 
-/** Text → voice Save (specs/quick-tools.md §6, §9; V-1f): the takes in order with a gap, as one wav and an m4a. */
+/** Text → voice Save: the takes in order with a gap, as one wav and an m4a. */
 object VoiceJoin {
     const val VOICE_M4A = "voice-m4a"
 
@@ -26,7 +26,7 @@ object VoiceJoin {
         return encode(rate, out)
     }
 
-    /** m4a (AAC) of the joined wav [source] (relative to the project folder), spec §9 "Sound only". */
+    /** m4a (AAC) of the joined wav [source] (relative to the project folder) ("Sound only"). */
     fun m4aArgs(source: String, bitrate: String): List<String> =
         listOf("-y", "-nostdin", "-i", source, "-vn", "-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", M4A_MUXER, MediaTaskJob.PART)
 

@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-2a: AudioCheck's ffmpeg commands (the same on Android, Windows and Linux) and how their output becomes metrics. */
+/** AudioCheck's ffmpeg commands (the same on Android, Windows and Linux) and how their output becomes metrics. */
 class AudioMeasureTest {
     @Test fun goldenCommands() {
         assertEquals(listOf("-hide_banner", "-nostdin", "-nostats", "-i", "takes/b1.wav", "-vn", "-af",

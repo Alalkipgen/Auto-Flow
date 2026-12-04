@@ -10,9 +10,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * What one render produces (specs/render-graph.md): an ordered clip strip, an optional music track, text overlays
+ * What one render produces: an ordered clip strip, an optional music track, text overlays
  * and the output format. Written next to every render as `exports/<name>.rendergraph.json` (artifact kind `rg`)
- * and kept as `project.timeline`. The same graph compiles to the same ffmpeg command on desktop and Android (D-23).
+ * and kept as `project.timeline`. The same graph compiles to the same ffmpeg command on desktop and Android.
  */
 @Serializable
 @SerialName("RenderGraph")
@@ -22,20 +22,20 @@ data class RenderGraph(
     val audio: AudioTrack? = null,
     val overlays: List<Overlay> = emptyList(),
     val output: Output,
-    /** Narration takes over the clips' own sound (Movie Recap, D-33); not used together with [audio]. */
+    /** Narration takes over the clips' own sound (Movie Recap); not used together with [audio]. */
     val voice: VoiceTrack? = null,
-    /** Picture changes for every [Clip.source] clip (Movie Recap looks, docs/specs/recap.md §6). */
+    /** Picture changes for every [Clip.source] clip (Movie Recap looks). */
     val looks: List<Look> = emptyList(),
-    /** Composited layers (spec §4, D-37): BLUR, IMAGE, TEXT, BORDER, BACKGROUND drawn in list order. */
+    /** Composited layers: BLUR, IMAGE, TEXT, BORDER, BACKGROUND drawn in list order. */
     val layers: List<Layer> = emptyList(),
-    /** Blur boxes over every [Clip.source] clip, 0–1 of the source picture, drawn before the looks (5B-2). */
+    /** Blur boxes over every [Clip.source] clip, 0–1 of the source picture, drawn before the looks. */
     val masks: List<RecapMask> = emptyList(),
-    /** What fills the frame around a [Clip.source] clip whose shape differs from the output (5B-2). */
+    /** What fills the frame around a [Clip.source] clip whose shape differs from the output. */
     val background: FrameBackground = FrameBackground.BARS,
     /** `#RRGGBB` for [FrameBackground.COLOUR]. */
     val backgroundColour: String = "#000000",
     /**
-     * Absolute path to the background image for [FrameBackground.IMAGE] (D-51); resolved by the runner.
+     * Absolute path to the background image for [FrameBackground.IMAGE]; resolved by the runner.
      * Null = not set.
      */
     val backgroundImageFile: String? = null,
@@ -64,7 +64,7 @@ data class Clip(
     val transitionMs: Int = 0,
     val label: String = "",
     val source: String? = null,
-    /** < 1.0 slows the clip with `setpts` (5B-6 SmartFit SLOW_VIDEO). 1.0 = no change. */
+    /** < 1.0 slows the clip with `setpts` (Smart Fit SLOW_VIDEO). 1.0 = no change. */
     val slowFactor: Float = 1f,
 ) {
     val durationMs: Long get() = trimOutMs - trimInMs
@@ -91,7 +91,7 @@ data class AudioTrack(
     val fadeOutMs: Int = 0,
     val muteClips: Boolean = true,
     val clipsVolume: Double = 0.3,
-    /** The song's own volume (1.0 = as it is; P10-10b). */
+    /** The song's own volume (1.0 = as it is). */
     val volume: Double = 1.0,
 )
 
@@ -104,14 +104,14 @@ data class AudioTrack(
 data class VoiceTrack(
     val cues: List<VoiceCue>,
     val clipsVolume: Double = 0.2,
-    /** Voice polish on every cue (high-pass, de-noise, compressor; 5B-4 `AudioFilters.voicePolish`). */
+    /** Voice polish on every cue (high-pass, de-noise, compressor; `AudioFilters.voicePolish`). */
     val polish: Boolean = false,
     /** Background music under everything, looped and faded, ducked under the narration when [MusicBed.duck]. */
     val music: MusicBed? = null,
     /** Final loudness target (single-pass `loudnorm`), e.g. −14 LUFS; null = left as mixed. */
     val loudnessLufs: Double? = null,
     /**
-     * F5 U-6d: the movie clips' sound (`Clip.source`) is read from this file at the same times instead of the movie's
+     * The movie clips' sound (`Clip.source`) is read from this file at the same times instead of the movie's
      * own track — the movie's music & effects from voice removal, as long as the movie; like [VoiceCue.file].
      */
     val clipsSound: String? = null,
@@ -124,17 +124,17 @@ data class MusicBed(val file: String, val volume: Double = 0.18, val duck: Boole
 
 /**
  * [file] is relative to the project folder (an `au` artifact) or absolute.
- * [speedFactor] > 1.0 applies `atempo` to fit the voice in a shorter scene (5B-6 SmartFit SPEED).
- * [slowFactor] < 1.0 applies `setpts` to slow down the companion video clip (5B-6 SmartFit SLOW_VIDEO).
+ * [speedFactor] > 1.0 applies `atempo` to fit the voice in a shorter scene (Smart Fit SPEED).
+ * [slowFactor] < 1.0 applies `setpts` to slow down the companion video clip (Smart Fit SLOW_VIDEO).
  */
 @Serializable
 @SerialName("VoiceCue")
 data class VoiceCue(val file: String, val startMs: Long, val speedFactor: Float = 1f)
 
 /**
- * A text overlay (lyrics, title card), drawn by libass from the fonts dir (S4). [font] is the family name inside a
+ * A text overlay (lyrics, title card), drawn by libass from the fonts dir. [font] is the family name inside a
  * font file of that dir, [sizePx] the em size in output pixels (as in the Compose preview), [color] `#RRGGBB` or
- * `#AARRGGBB`. Long Burmese lines are broken by the caller with `\n` (no auto-wrap, specs/render-graph.md).
+ * `#AARRGGBB`. Long Burmese lines are broken by the caller with `\n` (no auto-wrap).
  */
 @Serializable
 @SerialName("Overlay")
@@ -149,13 +149,13 @@ data class Overlay(
     val anim: Anim = Anim.NONE,
     /** When set, the text is centred at this height (0–1 of the frame) instead of [position] (captions on a mask). */
     val centerY: Float? = null,
-    /** A see-through dark box behind the text instead of the outline (caption style, 5B-8). */
+    /** A see-through dark box behind the text instead of the outline (caption style). */
     val box: Boolean = false,
-    /** Outline / stroke width in pixels at the output resolution (D-57). 0 = use default auto outline. */
+    /** Outline / stroke width in pixels at the output resolution. 0 = use default auto outline. */
     val strokeWidth: Int = 0,
-    /** Outline colour `#RRGGBB` (D-57). Used when [strokeWidth] > 0. */
+    /** Outline colour `#RRGGBB`. Used when [strokeWidth] > 0. */
     val strokeColour: String = "#000000",
-    /** When set, the text is centred at this x (0–1 of the frame) instead of the middle (a TEXT layer's rect, F08). */
+    /** When set, the text is centred at this x (0–1 of the frame) instead of the middle (a TEXT layer's rect). */
     val centerX: Float? = null,
 )
 
@@ -174,7 +174,7 @@ enum class Anim {
     @SerialName("FADE") FADE,
 }
 
-/** Encoder settings of a [RenderPreset]: Preview = fast proxy, Export = final quality (specs/render-graph.md). */
+/** Encoder settings of a [RenderPreset]: Preview = fast proxy, Export = final quality. */
 @Serializable
 @SerialName("Quality")
 enum class Quality(val x264Preset: String, val crf: Int, val audioBitrate: String) {

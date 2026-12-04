@@ -4,7 +4,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * An older-sounding voice made from any take (N-18a spike, D-188; docs/perf/elder-voice.md), with ffmpeg's own
+ * An older-sounding voice made from any take (docs/perf/elder-voice.md), with ffmpeg's own
  * filters only, so the same chain runs on Android, Windows and Linux: the pitch lowered to [Preset.pitch]
  * (`asetrate` + `aresample`; the tempo change that brings is undone by `atempo`), the speech slowed to
  * [Preset.tempo], the highs rolled off above [Preset.lowpassHz], [Preset.warmthDb] more body around 200 Hz (with half
@@ -12,8 +12,8 @@ import kotlin.math.roundToInt
  * with a short silent lead cut off again: [TREMOR_LEAD_MS]);
  * last, a look-ahead limiter (`alimiter`) holds the peaks at [LIMIT_DB], under AudioCheck's true-peak limit — the
  * resampling, `atempo` and the warmth raise the peaks of a take already near full scale (run 46690657352: new `PEAK`
- * and `CLIPPING` findings on Kore; Q-66 (b), D-193). Judged by read-back CER, AudioCheck and the measured pitch and
- * length — not by ear (D-136). F5 U-6f (D-193, D-194): [STRONG] is the Elder tone of the Edge voices (`ElderStyle` in `:ui`);
+ * and `CLIPPING` findings on Kore). Judged by read-back CER, AudioCheck and the measured pitch and
+ * length — not by ear. [STRONG] is the Elder tone of the Edge voices (`ElderStyle` in `:ui`);
  * `elder-light` failed the bench (CER) and was removed.
  */
 object VoiceStyle {
@@ -35,7 +35,7 @@ object VoiceStyle {
     /** About two semitones lower, 15 % slower, highs from 5 kHz, a 5 Hz tremor. */
     val STRONG = Preset("elder-strong", pitch = 0.89, tempo = 0.85, lowpassHz = 5_000, warmthDb = 3.0, tremorHz = 5.0, tremorDepth = 0.06)
 
-    /** The presets the app offers (D-193: `elder-strong` only). */
+    /** The presets the app offers (`elder-strong` only). */
     val PRESETS = listOf(STRONG)
 
     /** The working rate: every take is brought to it first, so `asetrate` means the same for a 24 kHz and a 48 kHz take. */

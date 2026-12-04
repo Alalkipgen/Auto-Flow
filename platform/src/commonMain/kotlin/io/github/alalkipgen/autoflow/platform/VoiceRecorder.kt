@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.platform
 
 /**
- * Microphone recording for Movie Recap narration (D-34, docs/specs/recap.md §5). One recording at a time:
+ * Microphone recording for Movie Recap narration. One recording at a time:
  * [start] writes to a file (Android asks for the microphone permission the first time), [stop] finishes it and
  * returns its length in ms. [extension] is the file type written (`m4a` on Android, `wav` on desktop).
  */

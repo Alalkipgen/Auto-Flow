@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * 5B-1 with a real ffmpeg: the Transcribe request sound ([SceneAudio]) of two picked ranges of a movie whose sound is
+ * Scene transcription with a real ffmpeg: the Transcribe request sound ([SceneAudio]) of two picked ranges of a movie whose sound is
  * 440 Hz for 10 s, then 880 Hz for 10 s. The chunk must be only those ranges, joined in movie order — its length is
  * their sum (±150 ms) and its pitch changes where the second range starts — mono 16 kHz AAC (`.m4a`), small.
  */

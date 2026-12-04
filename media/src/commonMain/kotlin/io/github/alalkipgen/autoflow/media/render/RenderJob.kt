@@ -8,9 +8,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One queued render (PLAN 1F "Render in a WorkManager foreground worker", desktop the same in-process): the graph
+ * One queued render (Android: a WorkManager foreground worker; desktop the same in-process): the graph
  * plus where its files are. Paths are absolute or relative to [workDir] (the project folder). [outputName] has no
- * extension: the render writes `<outputName>.mp4`, `.ass` and `.rendergraph.json` (specs/render-graph.md).
+ * extension: the render writes `<outputName>.mp4`, `.ass` and `.rendergraph.json`.
  */
 @Serializable
 @SerialName("RenderJob")
@@ -29,7 +29,7 @@ data class RenderJob(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val projectIdentity: String? = null,
-    /** A direct ffmpeg command instead of [graph] (specs/quick-tools.md §7); null = a graph render. */
+    /** A direct ffmpeg command instead of [graph]; null = a graph render. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val mediaTask: MediaTaskJob? = null,
@@ -49,7 +49,7 @@ sealed interface RenderState {
 
     /**
      * A loudness target of [targetLufs]: two-pass with the pass-1 [measured] numbers, or — [measured] null — the
-     * one-pass `loudnorm` fallback, with [note] saying why (audit F09: never reported as two-pass when it was not).
+     * one-pass `loudnorm` fallback, with [note] saying why (never reported as two-pass when it was not).
      */
     @Serializable
     data class Loudness(val targetLufs: Double, val measured: LoudnessMeasurement?, val note: String?) {
@@ -64,7 +64,7 @@ sealed interface RenderState {
     val finished: Boolean get() = this is Done || this is Failed || this is Cancelled
 }
 
-/** Runs renders one at a time (PLAN 1F): Android = WorkManager foreground worker, desktop = in-process. */
+/** Runs renders one at a time: Android = WorkManager foreground worker, desktop = in-process. */
 interface RenderQueue {
     /** Queues [job] behind any running render and returns its id. */
     fun enqueue(job: RenderJob): String
@@ -76,7 +76,7 @@ interface RenderQueue {
     suspend fun hasPendingProject(key: String, canonical: (String) -> String): Boolean = false
 }
 
-/** PLAN 1F thermal/battery guard: warn (do not block) below 20 % when not charging. */
+/** Thermal / battery guard: warn (do not block) below 20 % when not charging. */
 object BatteryGuard {
     const val LOW_PERCENT = 20
 
@@ -94,7 +94,7 @@ fun interface BatteryReader {
 }
 
 /**
- * Memory the device can give a task now, in bytes; null = unknown (F5 U-6a, D-217: voice removal checks it before it
+ * Memory the device can give a task now, in bytes; null = unknown (voice removal checks it before it
  * offers to run). Android binds `ActivityManager.MemoryInfo.availMem`, desktop `:platform` `DeviceMemory`.
  */
 fun interface MemoryReader {

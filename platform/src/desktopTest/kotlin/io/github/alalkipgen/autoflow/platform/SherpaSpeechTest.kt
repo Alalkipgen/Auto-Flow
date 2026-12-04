@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * Phase 15 F3b (D-206). The engine loads at its pinned version on every desktop CI runner (Linux and Windows). With the
+ * The engine loads at its pinned version on every desktop CI runner (Linux and Windows). With the
  * real models in `AUTOFLOW_ON_DEVICE_MODELS` (the on-device workflow fetches them from the `models-1` mirror and the
  * upstream test clips), the four test clips are read in their language.
  */
@@ -70,7 +70,7 @@ class SherpaSpeechTest {
                 val text = lines.joinToString(" ") { it.text }
                 println("on-device $lang: ${lines.map { "${it.startMs}-${it.endMs} ${it.lang} ${it.text}" }}")
                 assertTrue(lines.isNotEmpty() && lines.all { it.lang == lang && it.endMs > it.startMs }, "$lang: $lines")
-                // Compared without spaces: SenseVoice spaces Korean by its tokens ("조 금만 생각 을"), a G-ASR display finding.
+                // Compared without spaces: SenseVoice spaces Korean by its tokens ("조 금만 생각 을"), an on-device speech gate display finding.
                 val plain = text.lowercase().replace(" ", "")
                 assertTrue(words.all { it.replace(" ", "") in plain }, "$lang: \"$text\" lacks one of $words")
             }

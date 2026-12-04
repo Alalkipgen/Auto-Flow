@@ -12,8 +12,8 @@ import io.github.alalkipgen.autoflow.core.recap.Look
 import io.github.alalkipgen.autoflow.core.recap.RecapMask
 
 /**
- * RenderGraph → one `ffmpeg -filter_complex` command (specs/render-graph.md), the only filtergraph code for desktop
- * and Android (D-23). Per clip: input seek/length (or a dark placeholder card / silence made by `color` / `anullsrc`
+ * RenderGraph → one `ffmpeg -filter_complex` command, the only filtergraph code for desktop
+ * and Android. Per clip: input seek/length (or a dark placeholder card / silence made by `color` / `anullsrc`
  * source filters in the graph — no `-f lavfi` inputs), scale/pad to the output, fps, exact
  * length; clips joined with `concat` (cuts) and `xfade` (crossfades); `.ass` overlays (libass, fonts only from
  * `fontsdir`); song with offset / fades, alone or mixed over the clips' sound; `-t` = graph length.
@@ -42,7 +42,7 @@ object RenderCompiler {
         val voicePath: (String) -> String? = { null },
         /** Layer image id → an absolute file path, or null when the artifact is missing. */
         val resolveLayerImage: (String) -> String? = { null },
-        /** Background image absolute path for [FrameBackground.IMAGE] (D-51); null = not found. */
+        /** Background image absolute path for [FrameBackground.IMAGE]; null = not found. */
         val backgroundImageFile: String? = null,
     )
 
@@ -84,8 +84,8 @@ object RenderCompiler {
         // Output start of every clip (a crossfade overlaps the previous one).
         val starts = mutableListOf<Long>()
         graph.clips.forEachIndexed { k, clip -> starts += if (k == 0) 0 else starts.last() + graph.clips[k - 1].durationMs - clip.crossfadeMs }
-        // BACKGROUND layers (spec §4) fill what the fitted picture leaves free, so they are composed per clip, behind
-        // the picture (audit F08 / F12) — never painted over the finished frame, where the opaque bars would hide them.
+        // BACKGROUND layers fill what the fitted picture leaves free, so they are composed per clip, behind
+        // the picture — never painted over the finished frame, where the opaque bars would hide them.
         val backdrops = graph.layers.filter { it.type == LayerType.BACKGROUND }
         graph.clips.forEachIndexed { k, clip ->
             val d = sec(clip.durationMs)
@@ -97,20 +97,20 @@ object RenderCompiler {
             // Generated sources are filters inside the graph, never `-f lavfi` inputs: the Android build has no input devices.
             val videoSource = if (v != null) "[$v:v]" else "color=c=$PLACEHOLDER_COLOR:s=${out.width}x${out.height}:r=${out.fps}:d=$d,"
             val looks = if (fromSource) graph.looks.toSet() else emptySet()
-            // 5B-2: blur boxes on the movie picture itself (before the looks), so they follow the movie at any ratio.
+            // Blur boxes on the movie picture itself (before the looks), so they follow the movie at any ratio.
             val masked = if (fromSource && v != null && graph.masks.isNotEmpty()) {
                 chains += maskChains(v, k, graph.masks)
                 "[mk${k}_${graph.masks.lastIndex}]"
             } else videoSource
             val pre = (if (Look.MIRROR in looks) "hflip," else "") + (if (Look.ZOOM in looks) "crop=iw*0.9:ih*0.9," else "")
             val background = if (fromSource) graph.background else FrameBackground.BARS
-            /** The project-wide fit (5B-2 / D-51): Fill, image, blur, colour or bars. [tag] keeps the labels unique. */
+            /** The project-wide fit: Fill, image, blur, colour or bars. [tag] keeps the labels unique. */
             fun legacyFit(tag: String): String {
                 val imgBg = background == FrameBackground.IMAGE && graph.backgroundImageFile != null
                 return when {
                     Look.FILL in looks -> "scale=${out.width}:${out.height}:force_original_aspect_ratio=increase,crop=${out.width}:${out.height},"
                     imgBg -> {
-                        // IMAGE background (D-51): a still image opens as a separate input, blurred and scaled to cover the
+                        // IMAGE background: a still image opens as a separate input, blurred and scaled to cover the
                         // frame; the movie picture is fitted on top (like BLUR but the backing comes from a file, not the movie).
                         val bi = input("-loop", "1", "-i", graph.backgroundImageFile)
                         chains += "[$bi:v]scale=${out.width}:${out.height}:force_original_aspect_ratio=increase,crop=${out.width}:${out.height},gblur=sigma=4,setsar=1[imgbg$tag]"
@@ -155,7 +155,7 @@ object RenderCompiler {
                 else -> listOf(null to "${k}_0") + behind.mapIndexed { j, l -> l to "${k}_${j + 1}" }
             }
             val warm = if (Look.WARM in looks) "eq=saturation=1.15:contrast=1.05," else ""
-            // 5B-6 SmartFit SLOW_VIDEO: setpts slows the picture (factor < 1 → PTS multiplied by 1/factor).
+            // SmartFit SLOW_VIDEO: setpts slows the picture (factor < 1 → PTS multiplied by 1/factor).
             val slowPts = if (clip.slowFactor in 0.01f..0.999f) "setpts=${String.format("%.4f", 1f / clip.slowFactor)}*PTS," else ""
             val tail = "setsar=1,format=yuv420p,$warm$slowPts" +
                 // fps last: setpts clears the constant frame rate that xfade requires.
@@ -181,7 +181,7 @@ object RenderCompiler {
                 }
             }
             if (useClipAudio) {
-                // F5 U-6d: a movie clip's sound from the movie's music & effects (voice removal) at the clip's own times.
+                // A movie clip's sound from the movie's music & effects (voice removal) at the clip's own times.
                 val bed = voice?.clipsSound?.takeIf { fromSource && media != null }?.let { f ->
                     input(*(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", d, "-i", env.voicePath(f) ?: "")
                 }
@@ -202,7 +202,7 @@ object RenderCompiler {
             }
         }.orEmpty()
 
-        // Compile composited layers (5A-4); images for layers follow the base clips and song in the input list.
+        // Compile composited layers; images for layers follow the base clips and song in the input list.
         // BACKGROUND layers are already behind each clip's picture; the rest is drawn over the strip in list order.
         // A TEXT layer without a style uses the captions' font (else the placeholder font), never an unknown family.
         val layerAssFiles = mutableMapOf<String, String>()
@@ -237,14 +237,14 @@ object RenderCompiler {
             val volume = if (a.volume != 1.0) ",volume=${a.volume.coerceIn(0.0, 4.0)}" else ""
             "[$s:a]$AUDIO_FORMAT$delay$volume$fadeIn$fadeOut,apad=whole_dur=${sec(total)},atrim=duration=${sec(total)}"
         }
-        // 5B-6 SmartFit SPEED: atempo filter — chain multiple atempos if factor > 2 (ffmpeg limit per filter).
+        // SmartFit SPEED: atempo filter — chain multiple atempos if factor > 2 (ffmpeg limit per filter).
         fun atempoChain(speed: Float): String = Atempo.chain(speed).let { if (it.isEmpty()) "" else "$it," }
         data class CueTuple(val inputIdx: Int, val startMs: Long, val speed: Float)
         val cues = voice?.cues.orEmpty().map { c -> CueTuple(input("-i", env.voicePath(c.file) ?: ""), c.startMs, c.speedFactor) }
         val musicInput = voice?.music?.let { m -> input("-i", env.voicePath(m.file) ?: "") }
         /** The narrated mix ending in `[aout]`, with [loud] (`,loudnorm…` or nothing) as its last filters. */
         fun narrated(voice: VoiceTrack, loud: String): String {
-            // 5B-4: polished takes are mixed on their own ([vo]) so the music can duck under the voice only.
+            // Polished takes are mixed on their own ([vo]) so the music can duck under the voice only.
             val base = if (useClipAudio) "[aseq]volume=${voice.clipsVolume}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
             val polish = if (voice.polish) "," + AudioFilters.voicePolish() else ""
             val delayed = cues.mapIndexed { k, (i, at, spd) -> "[${i}:a]$AUDIO_FORMAT,${atempoChain(spd)}$polish,adelay=$at|$at[c$k]".replace(",,", ",") }
@@ -257,7 +257,7 @@ object RenderCompiler {
             return (listOf(base) + delayed + bed + vo + music).joinToString(";") +
                 ";[base][$narration]amix=inputs=2:duration=first:normalize=0,atrim=duration=${sec(total)}$loud[aout]"
         }
-        // Loudness (5B-4, audit F09): with the pass-1 [loudness] numbers, `loudnorm` applies them (two-pass);
+        // Loudness: with the pass-1 [loudness] numbers, `loudnorm` applies them (two-pass);
         // without them it is the one-pass fallback, which [RenderJobRunner] reports as such.
         val lufs = voice?.loudnessLufs
         val finalSound = when {
@@ -331,7 +331,7 @@ object RenderCompiler {
             }
         }
         graph.overlays.forEachIndexed { k, o -> if (o.endMs <= o.startMs) return "overlay ${k + 1} ends before it starts" }
-        // An image layer whose file cannot be found fails the render (audit F08) instead of quietly leaving it out.
+        // An image layer whose file cannot be found fails the render instead of quietly leaving it out.
         graph.layers.forEach { l ->
             val needsImage = l.type == LayerType.IMAGE || (l.type == LayerType.BACKGROUND && l.params.mode == BackgroundMode.IMAGE)
             if (needsImage) {
@@ -364,7 +364,7 @@ object RenderCompiler {
     }
 
     /**
-     * The picture fitted inside [w] × [h] over a blurred copy of itself that covers the frame (5B-2). The copy is
+     * The picture fitted inside [w] × [h] over a blurred copy of itself that covers the frame. The copy is
      * blurred at a quarter size (cheap on the phone) and scaled back up. Ends with a `,` so the chain continues.
      */
     private fun blurredBackground(k: String, w: Int, h: Int): String {

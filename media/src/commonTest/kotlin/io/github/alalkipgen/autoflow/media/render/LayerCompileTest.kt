@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Golden tests for layer compilation (spec §4, D-37): every layer type × 16:9 / 9:16 / 1:1.
+ * Golden tests for layer compilation: every layer type × 16:9 / 9:16 / 1:1.
  * We compile a minimal RenderGraph that includes each layer type and check the
  * filter-complex string for the expected ffmpeg constructs.
  */
@@ -85,7 +85,7 @@ class LayerCompileTest {
     }
 
     @Test fun imageMissing_failsTheRender() {
-        // Audit F08: a missing image is an explicit failure, never a render that quietly leaves the layer out.
+        // A missing image is an explicit failure, never a render that quietly leaves the layer out.
         val layer = Layer("l1", LayerType.IMAGE, params = LayerParams(image = "im_missing"))
         val g = RenderGraph(clips = listOf(Clip(clip, trimOutMs = 10_000)), output = RenderPresets.export(Ratio.R16_9), layers = listOf(layer))
         val invalid = assertIs<Compiled.Invalid>(RenderCompiler.compile(g, env(Ratio.R16_9)))
@@ -113,7 +113,7 @@ class LayerCompileTest {
     }
 
     @Test fun textLayer_onItsRect() {
-        // 5B-10 thumbnail title: a rect smaller than the frame puts the text on the rect's centre line, sized to it.
+        // Thumbnail title: a rect smaller than the frame puts the text on the rect's centre line, sized to it.
         val layer = Layer("t", LayerType.TEXT, rect = listOf(0.05f, 0.05f, 0.9f, 0.2f),
             params = LayerParams(textMy = "ခေါင်းစဉ်", style = "Pyidaungsu"))
         val ass = compile(Ratio.R9_16, layer).layerAssFiles.values.single()
@@ -124,7 +124,7 @@ class LayerCompileTest {
     }
 
     @Test fun textLayer_offCentreRect_usesItsXAndTheCaptionFont() {
-        // Audit F08: the rect's x counts too (the text was always at the frame's middle); no style = the captions' font.
+        // The rect's x counts too (the text was always at the frame's middle); no style = the captions' font.
         val layer = Layer("t", LayerType.TEXT, rect = listOf(0.02f, 0.02f, 0.3f, 0.15f), params = LayerParams(textMy = "AUDIT"))
         val caption = Overlay("cap", 0, 1_000, "Padauk", 60)
         val g = RenderGraph(clips = listOf(Clip(clip, trimOutMs = 10_000)), output = RenderPresets.export(Ratio.R16_9),
@@ -155,7 +155,7 @@ class LayerCompileTest {
     }
 
     // ── BACKGROUND ────────────────────────────────────────────────────────────
-    // Audit F08 / F12: a BACKGROUND is composed inside each clip's own chain, behind the fitted picture (the pixels
+    // A BACKGROUND is composed inside each clip's own chain, behind the fitted picture (the pixels
     // are checked with a real ffmpeg in LayerMatrixFfmpegTest); it is not painted over the finished strip.
 
     /** The chain that ends in the clip's picture `[v0]`. */
@@ -181,7 +181,7 @@ class LayerCompileTest {
         val layer = Layer("l1", LayerType.BACKGROUND, params = LayerParams(mode = BackgroundMode.COLOUR, colour = "#1A1A2E"))
         val fc = filterComplex(compile(Ratio.R16_9, layer))
         assertContains(clipChain(fc), "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x1A1A2E")
-        // F12: no split output is left unconnected.
+        // No split output is left unconnected.
         assertTrue("split" !in fc, fc)
     }
 

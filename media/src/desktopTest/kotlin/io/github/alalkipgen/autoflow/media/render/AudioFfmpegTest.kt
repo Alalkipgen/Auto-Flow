@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * Audit F09 with a real ffmpeg, measured on the output (not on filter strings): two-pass loudness through the
+ * Loudness with a real ffmpeg, measured on the output (not on filter strings): two-pass loudness through the
  * production [RenderJobRunner], the background music (loop, fades, ducking under the voice) and the take silence
  * trim ([SilenceTrim]). The numbers are printed (`AUDIO …`) so a run records them.
  */
@@ -97,7 +97,7 @@ class AudioFfmpegTest {
             assertTrue(AudioFilters.loudnormApply(m, -14.0) in fc, "pass 2 does not use the measured numbers: $fc")
             assertEquals(m, done.loudness?.measured)
             assertTrue(done.loudness!!.twoPass && done.loudness.note == null)
-            // 5B-4: the same result is kept beside the real mp4 for the Export screen after a restart.
+            // The same result is kept beside the real mp4 for the Export screen after a restart.
             assertEquals(done.loudness, assertNotNull(RenderResult.read(LocalFs(), done.output)).loudness)
 
             // The output: −14 LUFS within 1 LU (EBU R128's ±1 LU; AAC and the 4:2 gating move it a little), true
@@ -175,7 +175,7 @@ class AudioFfmpegTest {
     }
 
     /**
-     * F5 U-6d: with [VoiceTrack.clipsSound] the movie clips play the music & effects file at each clip's own times
+     * With [VoiceTrack.clipsSound] the movie clips play the music & effects file at each clip's own times
      * (300 Hz before 5 s, 500 Hz after), not the movie's 200 Hz track, at the movie's volume.
      */
     @Test fun movieClipsPlayTheirMusicAndEffectsFileAtTheirOwnTimes() {

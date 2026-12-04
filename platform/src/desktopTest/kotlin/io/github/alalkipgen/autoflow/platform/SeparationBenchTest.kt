@@ -22,10 +22,10 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * G-SEP (Phase 15 F3d-2; criteria in `docs/perf/separation.md`, fixed before the run). No key, no request. Skipped unless
+ * The voice removal gate (criteria in `docs/perf/separation.md`, fixed before the run). No key, no request. Skipped unless
  * AUTOFLOW_ON_DEVICE_MODELS (Spleeter, UVR-MDX-Net 9482, SenseVoice + Silero VAD), AUTOFLOW_WATCH_FILM and
  * AUTOFLOW_WATCH_SRT (Tears of Steel) are set; the live workflow's `sep-bench` suite sets them. F3d-3 (the fix round,
- * D-215): the film's first 600 s, decoded as the app decodes it, go through `VoiceRemoval` (min-spec of both engines, 2
+ * ): the film's first 600 s, decoded as the app decodes it, go through `VoiceRemoval` (min-spec of both engines, 2
  * threads each), the VAD on the voice stem, and `Duck` at each of [VoiceRemoval.DUCK_DB]; then for each depth words
  * left, loudness where nobody speaks and clipping, the runner's time, and 45 min (the 10 min looped) in one run. Output
  * `platform/build/sep-bench/`: `sep-bench.md`, `run.json`, the transcripts and 60 s listening samples. The verdict is
@@ -111,7 +111,7 @@ class SeparationBenchTest {
                 val clips = Raw(f).use(Raw::clips)
                 Candidate(db, w, lf, lu, clips, w * 100 <= wordsOrig * 5, abs(lu) <= 1.0, clips <= clipsOrig)
             }
-            // D-215: the first depth that passes 1, 2, 3 (and 5) ships; none → separation is deleted.
+            // The first depth that passes 1, 2, 3 (and 5) ships; none → separation is deleted.
             val chosen = candidates.firstOrNull { it.words && it.loud && it.clip && lengthPass }
             buildJsonObject {
                 put("engine", "sherpa-onnx ${SherpaSpeech.engineVersion()} C API: Spleeter 2-stem int8 ∧ UVR-MDX-Net 9482 (min-spec), lowered under speech; 2 threads each")

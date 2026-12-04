@@ -7,35 +7,35 @@ import io.github.alalkipgen.autoflow.core.io.joinPath
  * Android passes its app files directory. Nothing here is project data: every file can be lost without losing work,
  * except the encrypted API key, which the user can enter again.
  *
- * [projectsHome] is where new projects go without asking: Android's external files dir (D-27); null on desktop,
+ * [projectsHome] is where new projects go without asking: Android's external files dir; null on desktop,
  * where the user picks a folder for each project.
  */
 class AppDirs(root: String, projectsHome: String? = null) {
     val root: String = root.toPortablePath().trimEnd('/')
     val projectsHome: String? = projectsHome?.toPortablePath()?.trimEnd('/')
 
-    /** Rebuildable project list (D-20). */
+    /** Rebuildable project list. */
     val projectsIndex: String get() = joinPath(root, "projects.json")
 
     /** App settings: Fake/Real AI, tool paths. Never holds the API key. */
     val settings: String get() = joinPath(root, "settings.json")
 
-    /** DPAPI-encrypted API key (D-19). */
+    /** DPAPI-encrypted API key. */
     val secrets: String get() = joinPath(root, "secrets.bin")
 
-    /** Daily request counter (specs/ai-providers.md). */
+    /** Daily request counter. */
     val usage: String get() = joinPath(root, "usage.json")
 
-    /** ✨ Write script speed per model (D-135), used to size long-recap parts. */
+    /** ✨ Write script speed per model, used to size long-recap parts. */
     val scriptPace: String get() = joinPath(root, "script-pace.json")
 
-    /** AI job files (`ai-jobs/<id>.json`), 5A-5. */
+    /** AI job files (`ai-jobs/<id>.json`). */
     val aiJobs: String get() = joinPath(root, "ai-jobs")
 
-    /** Library root (`library/library.json` + `library/files/`), 5A-7. */
+    /** Library root (`library/library.json` + `library/files/`). */
     val library: String get() = joinPath(root, "library")
 
-    /** On-device models (`models/<id>/`, Phase 15 F3, M-4): downloaded on demand, can be deleted and fetched again. */
+    /** On-device models (`models/<id>/`): downloaded on demand, can be deleted and fetched again. */
     val models: String get() = joinPath(root, "models")
 
     override fun equals(other: Any?): Boolean = other is AppDirs && other.root == root && other.projectsHome == projectsHome

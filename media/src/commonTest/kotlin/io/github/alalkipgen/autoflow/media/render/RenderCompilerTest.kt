@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/** Golden commands (specs/render-graph.md): the exact ffmpeg arguments for three timeline shapes, plus validation. */
+/** Golden commands: the exact ffmpeg arguments for three timeline shapes, plus validation. */
 class RenderCompilerTest {
     private val a = ArtifactId("vd_aaaaaaaaaaaa")
     private val b = ArtifactId("vd_bbbbbbbbbbbb")
@@ -168,7 +168,7 @@ class RenderCompilerTest {
         assertEquals(audio, args[args.indexOf("-b:a") + 1])
     }
 
-    /** F5 U-6d: a movie clip's sound is read from [VoiceTrack.clipsSound] at the clip's own times; a missing file fails. */
+    /** A movie clip's sound is read from [VoiceTrack.clipsSound] at the clip's own times; a missing file fails. */
     @Test
     fun movieClipsReadTheirSoundFromTheMusicAndEffectsFile() {
         val bed = "exports/voice-removal/k-music.m4a"

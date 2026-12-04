@@ -14,7 +14,7 @@ import java.nio.file.Paths
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.util.UUID
 
-/** D-76: the only whole-project deletion boundary. Never follows links or deletes backup archives. */
+/** The only whole-project deletion boundary. Never follows links or deletes backup archives. */
 class JvmProjectFolderDeletion(private val fs: JvmFs = JvmFs()) : ProjectFolderDeletion {
     private class Denied(val reason: Refusal) : Exception()
     private data class Scan(val target: DeleteTarget, val paths: List<Path>, val backups: List<Path>)

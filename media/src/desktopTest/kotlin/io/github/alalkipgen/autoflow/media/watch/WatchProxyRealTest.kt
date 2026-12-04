@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * P13-1 with a real ffmpeg (next-level §9): the proxy of synthetic movies — landscape, portrait, small without sound —
+ * Watch proxy with a real ffmpeg: the proxy of synthetic movies — landscape, portrait, small without sound —
  * has its short side at most 360 (never larger than the source), one frame a second (or one in two), mono 16 kHz sound
  * when the source has sound, and about the estimated size. The same graph runs on Android and Windows (`WatchProxy.args`).
  */

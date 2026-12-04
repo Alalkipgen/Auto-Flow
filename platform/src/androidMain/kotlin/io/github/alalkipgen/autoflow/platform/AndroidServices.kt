@@ -8,8 +8,8 @@ import android.net.Uri
 import java.io.File
 import android.content.ClipboardManager as AndroidClipboardManager
 
-// PLAN 1F "Android bindings": the first Android implementations of the :platform interfaces. The file picker (SAF
-// document trees, D-08) is the remaining 1F item; the Keystore-backed SecureStorage is in AndroidSecureStorage.kt.
+// Android bindings: the Android implementations of the :platform interfaces. The file picker (SAF
+// document trees) is not here; the Keystore-backed SecureStorage is in AndroidSecureStorage.kt.
 
 /** [Clipboard] on the Android clipboard service. */
 class AndroidClipboard(private val context: Context) : Clipboard {
@@ -41,7 +41,7 @@ class AndroidUrlOpener(private val context: Context) : UrlOpener {
 
 /**
  * [ToolLocator] for the APK: ffmpeg is bundled as `libffmpeg.so` and extracted to [nativeLibraryDir] — the only
- * place Android 10+ lets an app execute a binary (D-23). There is no VLC on Android (preview uses Media3, D-22).
+ * place Android 10+ lets an app execute a binary. There is no VLC on Android (preview uses Media3).
  */
 class AndroidToolLocator(private val nativeLibraryDir: String) : ToolLocator {
     override val bundled: Boolean get() = true
@@ -61,7 +61,7 @@ class AndroidToolLocator(private val nativeLibraryDir: String) : ToolLocator {
     }
 }
 
-/** Until the SAF picker lands (PLAN 1F), picking reports Unsupported instead of failing silently. */
+/** Until the SAF picker lands, picking reports Unsupported instead of failing silently. */
 class UnsupportedFilePicker(private val reason: String = "File picking on Android arrives with PLAN 1F (D-08)") : FilePicker {
     override suspend fun pickFolder(title: String, startDir: String?): PlatformResult<String?> = PlatformResult.Unsupported(reason)
 

@@ -17,7 +17,7 @@ import java.io.File
 
 /**
  * [OnDeviceOcr] with PP-OCRv5 mobile (Apache-2.0, RapidOCR's ONNX export) on sherpa-onnx's own ONNX Runtime
- * ([SharedOrt], D-207) — one class for Android, Windows and Linux: the detector finds the lines, the recogniser reads
+ * ([SharedOrt]) — one class for Android, Windows and Linux: the detector finds the lines, the recogniser reads
  * each ([PpOcr] does the steps around them). Both models (≈ 21 MB) load on first use and stay until [close]; reads run
  * one at a time. [from] gives null until the model store says the model is ready (size + SHA-256 at download).
  */

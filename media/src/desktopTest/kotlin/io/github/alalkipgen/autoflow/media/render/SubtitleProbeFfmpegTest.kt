@@ -9,7 +9,7 @@ import kotlin.test.assertIs
 import kotlinx.coroutines.runBlocking
 
 /**
- * Audit F14 with a real ffprobe / ffmpeg: a movie with a video, a sound and two subtitle streams (2 = English,
+ * Subtitle streams with a real ffprobe / ffmpeg: a movie with a video, a sound and two subtitle streams (2 = English,
  * 3 = Burmese, made here — no binary fixture). The probe must report the real stream indexes and tags, and the
  * app's extraction ([MediaProbe.extractSubtitleArgs], used by the Script step) must get each track's own text.
  */

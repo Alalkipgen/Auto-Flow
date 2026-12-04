@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * 5B-2 custom box with a real render: a detailed test picture with one Custom box moved and widened to the left
+ * Custom box with a real render: a detailed test picture with one Custom box moved and widened to the left
  * side (not a full-width strip, not a corner preset). Rendered twice through the production [RenderJobRunner] — with
  * the box and without — in 16:9, 9:16 and 1:1: inside the box (mapped into the fitted picture) the frame must be
  * blurred, everywhere else it must be the same picture.

@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.media.audio
 
 /**
- * A voice card's speed (F5 U-2, D-222): a spoken take made slower or faster after TTS with ffmpeg's own `atempo` (the
+ * A voice card's speed: a spoken take made slower or faster after TTS with ffmpeg's own `atempo` (the
  * pitch is kept), so every voice — Gemini and Edge — changes speed the same way on Android, Windows and Linux. The take
  * is measured after this, so its length (and the dub's fit) is the length heard.
  */

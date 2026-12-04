@@ -8,7 +8,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVad
 
 /**
- * The on-device engines on sherpa-onnx (F5 U-1) — one class for Android, Windows and Linux: [SherpaSpeech] and
+ * The on-device engines on sherpa-onnx — one class for Android, Windows and Linux: [SherpaSpeech] and
  * [PaddleOcr] once their models are ready, each kept (and its models loaded) for the next job while the files stay the
  * same; a new model list gives a new engine and frees the old one.
  */
@@ -34,7 +34,7 @@ class JvmOnDeviceEngines : OnDeviceEngines {
         return PaddleOcr.from(store, catalog)?.also { ocr = key to it }
     }
 
-    /** F5 U-3: the VAD alone — a [SherpaSpeech] with no ASR files, made per call and freed by [OnDeviceVad.close]. */
+    /** The VAD alone — a [SherpaSpeech] with no ASR files, made per call and freed by [OnDeviceVad.close]. */
     override fun vad(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceVad? {
         val model = catalog.forTask(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.VAD)?.takeIf { store.ready(listOf(it)) } ?: return null
         val file = model.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null

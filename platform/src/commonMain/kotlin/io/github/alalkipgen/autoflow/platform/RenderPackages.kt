@@ -7,7 +7,7 @@ class PackageFile(val path: String, val bytes: ByteArray)
 data class PackedProject(val zip: String, val zipBytes: Long, val files: Int, val bytes: Long)
 
 /**
- * F-7 render package (D-96): one project as a zip with only what its render reads — `project.json`, `source/`, the
+ * Render package: one project as a zip with only what its render reads — `project.json`, `source/`, the
  * artifacts the project points at, and [PackageFile]s — no exports, inbox, cache or old versions. It is a backup zip of
  * one project (same manifest, `kind` = `render-package`), so [unpack] (and Settings → Restore on a phone) puts it back
  * safely; another phone, a Windows PC or a Linux server opens it and renders there.

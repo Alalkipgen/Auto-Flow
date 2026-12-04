@@ -13,7 +13,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * Android SAF file picker (D-08). The activity calls [onResult] from its `ActivityResultCallback`; the caller
+ * Android SAF file picker. The activity calls [onResult] from its `ActivityResultCallback`; the caller
  * registers a launcher with [contract] = `Intent.ACTION_GET_CONTENT` and passes the URI list back here.
  *
  * Usage: register in MainActivity, inject the same instance into Koin.
@@ -77,7 +77,7 @@ class AndroidFilePicker(private val context: Context) : FilePicker {
     }
 
     /**
-     * The extension the copy gets (D-125): the file name's own when wanted, else by the provider's MIME type
+     * The extension the copy gets: the file name's own when wanted, else by the provider's MIME type
      * ([MediaTypes] first, then the phone's `MimeTypeMap`), so a provider that gives no file name still works and an
      * older `.m4a` that a provider calls `video/mp4` is taken as a song; null = not one of [extensions].
      */

@@ -11,7 +11,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.test.*
 
-/** P12-6 (D-170): BS.1770 loudness of a take, and a dub with 2–3 voices mixed within ±2 LU of each other. */
+/** BS.1770 loudness of a take, and a dub with 2–3 voices mixed within ±2 LU of each other. */
 class DubVoiceLevelsTest {
     private fun sine(hz: Double, amp: Double, rate: Int, ms: Long, leadMs: Long = 0, tailMs: Long = 0): FloatArray {
         val lead = (leadMs * rate / 1000).toInt(); val n = (ms * rate / 1000).toInt(); val tail = (tailMs * rate / 1000).toInt()

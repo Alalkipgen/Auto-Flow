@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
  * The song as small mono 16-bit PCM WAV, decoded with the bundled / located ffmpeg: what Gemini hears for "Suggest
- * timings" (D-31) and what beat detection reads (D-32). ffmpeg always has `pcm_s16le`, so no extra encoder is needed.
+ * timings" and what beat detection reads. ffmpeg always has `pcm_s16le`, so no extra encoder is needed.
  */
 object SongAudio {
     /** 16 kHz: speech quality (Gemini resamples audio to 16 kHz anyway); about 1.9 MB per minute. */

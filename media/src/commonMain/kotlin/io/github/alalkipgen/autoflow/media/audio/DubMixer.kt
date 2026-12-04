@@ -8,21 +8,21 @@ import io.github.alalkipgen.autoflow.media.render.SubtitleBurn
 /**
  * One dub line for [DubMixer]: take [file] (relative to the project folder or absolute) placed at [atMs] with its
  * first [leadMs] of silence skipped, at [speed] (`atempo` only above 1.0), cut at [maxMs] (its slot) so it never
- * reaches the next line. [gainDb] (P12-6, D-170): the take's level change when a dub has several voices
+ * reaches the next line. [gainDb]: the take's level change when a dub has several voices
  * (`DubLevels`); 0 = none, and the chain is exactly as before.
  */
 data class DubCue(val file: String, val atMs: Long, val leadMs: Long, val maxMs: Long, val speed: Double = 1.0, val gainDb: Double = 0.0)
 
 /**
- * Background music in a dub export (D-110): [file] looped to the video's length (`-stream_loop -1`, no memory buffer) at
+ * Background music in a dub export: [file] looped to the video's length (`-stream_loop -1`, no memory buffer) at
  * [volume] with Movie Recap's fades; [underVoice] = its level while the voice speaks (null = no ducking).
  */
 data class DubBgm(val file: String, val volume: Double, val underVoice: Double? = null)
 
 /**
- * The sound of a dub export (D-83, D-110): the original at [originalVolume] (0 = Mute) — or, with [betweenVolume], at
+ * The sound of a dub export: the original at [originalVolume] (0 = Mute) — or, with [betweenVolume], at
  * [originalVolume] only in the voice [spans] and [betweenVolume] between them, with [rampMs] fades — under the voice,
- * and the [music]. The spans are `DubDuck.merge`d already. [originalFile] (F5 U-6c, D-217): the original's sound
+ * and the [music]. The spans are `DubDuck.merge`d already. [originalFile]: the original's sound
  * read from this file instead of the video — the music & effects of `voice-removal` — its own input after the
  * watermark's.
  */
@@ -36,8 +36,8 @@ data class DubVoicePlan(val stems: List<MediaTaskJob>, val voice: MediaTaskJob) 
 }
 
 /**
- * The dub mix and export (specs/dubbing.md §6, D-87) as direct ffmpeg commands on the render queue, one per task:
- * stems of `dubbing.stemGroup` cues (every cue an `amix` input over a silent bed of the video's length, as D-0
+ * The dub mix and export (docs/specs/dubbing.md) as direct ffmpeg commands on the render queue, one per task:
+ * stems of `dubbing.stemGroup` cues (every cue an `amix` input over a silent bed of the video's length, as the Dubbing spike
  * measured), the voice track mixing the stems, then the export — the original sound at its Lower volume (none for
  * Mute) under the voice, the picture copied (`-c:v copy`) or, with Burmese subtitles, burned like [SubtitleBurn].
  * Stem and voice names come from their own arguments, so the same lines give the same files and a finished one is
@@ -85,7 +85,7 @@ object DubMixer {
         exportArgs(video, voice, totalMs, originalVolume, hasSound, outExt, bitrate, DubPicture(ass = ass, fontsDir = fontsDir), x264Preset, crf)
 
     /**
-     * The export with what Style draws on the picture (D-107 / D-108): [picture] = the blur / colour boxes, the
+     * The export with what Style draws on the picture: [picture] = the blur / colour boxes, the
      * watermark (its image the third input) and the burned subtitles, made into a new libx264 mp4; nothing drawn = the
      * picture copied, as above. Subtitles only make the same command as before.
      */
@@ -94,7 +94,7 @@ object DubMixer {
         exportArgs(video, voice, totalMs, DubSound(originalVolume), hasSound, outExt, bitrate, picture, x264Preset, crf)
 
     /**
-     * The export with its [sound] (D-110): the original constant or ducked in the voice spans (`volume` with a timeline
+     * The export with its [sound]: the original constant or ducked in the voice spans (`volume` with a timeline
      * expression, `eval=frame`), the voice, and the background music (its own input after the watermark's, looped by the
      * demuxer, trimmed to the video, ducked the same way, faded in and out), mixed without normalising. Without
      * ducking or music this is the command of before.

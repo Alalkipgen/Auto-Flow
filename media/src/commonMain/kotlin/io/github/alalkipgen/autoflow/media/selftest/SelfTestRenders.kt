@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.media.selftest
 
 /**
- * The three S6 renders (PLAN S6, D-23) as ffmpeg argument lists — the filtergraph shapes of specs/render-graph.md
+ * The three Self-test renders as ffmpeg argument lists — the filtergraph shapes of docs/ARCHITECTURE.md Rendering
  * (scale/pad per clip, concat, `ass=` with `fontsdir`, music mixed with `amix`, `-shortest`, preview/export presets).
  * Stage 2 replaces these with the shared RenderGraph compiler; until then they only serve the on-device check.
  */

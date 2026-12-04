@@ -9,7 +9,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
- * The pauses of a sound, for cutting it (P11-9, next-level §7, D-156). `silence.mode` fixed = `silencedetect` at the
+ * The pauses of a sound, for cutting it. `silence.mode` fixed = `silencedetect` at the
  * caller's own threshold and gap, as before. Adaptive = the sound read as mono [RATE] Hz PCM in windows of
  * [AudioMeasure.WINDOW_SEC] into one scratch file of [scratchDir] → [LevelMeter] → [AdaptiveSilence]; when the samples
  * cannot be read or there are none, `silencedetect` at [AudioFilters.SILENCE_THRESHOLD_DB] with the adaptive min pause.

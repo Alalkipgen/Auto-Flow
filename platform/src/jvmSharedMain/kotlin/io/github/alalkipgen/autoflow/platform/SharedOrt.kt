@@ -13,12 +13,12 @@ import com.sun.jna.ptr.LongByReference
 import com.sun.jna.ptr.PointerByReference
 
 /**
- * ONNX Runtime's C API on the one runtime sherpa-onnx has already loaded (Phase 15 F4a, D-207) — the same Kotlin on
+ * ONNX Runtime's C API on the one runtime sherpa-onnx has already loaded — the same Kotlin on
  * Android, Windows and Linux, for ONNX models sherpa-onnx has no Java API for (on-device OCR).
  *
  * ONNX Runtime's own Java package cannot use that copy: its JNI library asks for the symbol version of the runtime it
  * was built with (`VERS_1.28.0` on Maven Central) and sherpa-onnx 2.0.1 ships 1.28.2 (`VERS_1.28.2`), which Linux's and
- * Android's loaders refuse — and a second runtime is what D-194 rules out. So the few calls a model needs go through
+ * Android's loaders refuse — and a second runtime is what the v1.0 plan rules out. So the few calls a model needs go through
  * the C function table (`OrtGetApiBase` → `GetApi(28)`, indices from `onnxruntime_c_api.h`; the table only grows, so
  * they hold for later runtimes) with JNA. The library is looked up only among the loaded ones (`dlopen` with
  * `RTLD_NOLOAD`, `GetModuleHandleW`), so this never loads another copy.

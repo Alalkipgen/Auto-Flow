@@ -22,7 +22,7 @@ kotlin {
             api(project(":core"))
         }
         named("desktopMain").dependencies {
-            // D-69: JVM wrappers only. Native VLC is a separate user install, never bundled.
+            // JVM wrappers only. Native VLC is a separate user install, never bundled.
             implementation(libs.vlcj.get().toString()) {
                 exclude(group = "net.java.dev.jna", module = "jna-jpms")
                 exclude(group = "net.java.dev.jna", module = "jna-platform-jpms")

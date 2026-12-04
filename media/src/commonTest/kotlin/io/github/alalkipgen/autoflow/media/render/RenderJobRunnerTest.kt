@@ -111,7 +111,7 @@ class RenderJobRunnerTest {
 
     @Test
     fun aFinishedRenderLeavesItsResultBesideTheVideo() = runTest {
-        // 5B-4: `<name>.result.json` lets the Export screen show the render again after a restart.
+        // `<name>.result.json` lets the Export screen show the render again after a restart.
         val done = assertIs<RenderState.Done>(runner(tools()).run(job(AudioTrack("audio/song.mp3"))))
         val saved = assertNotNull(RenderResult.read(fs, done.output))
         assertEquals(RenderResult("mv-tiktok1080.mp4", 16_000, 900, 3, null), saved)

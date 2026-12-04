@@ -8,7 +8,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * The Android [SecureStorage] (D-25): the same `secrets.bin` as the desktop, sealed with [AesGcmCipher] under a
+ * The Android [SecureStorage]: the same `secrets.bin` as the desktop, sealed with [AesGcmCipher] under a
  * non-exportable AES-256 key in the Android Keystore. The file is left out of Android backups (manifest rules), since
  * the key never leaves this phone.
  */

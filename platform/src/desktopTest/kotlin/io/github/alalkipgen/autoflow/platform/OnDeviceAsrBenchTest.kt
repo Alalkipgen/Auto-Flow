@@ -23,7 +23,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * G-ASR, the on-device half (Phase 15 F3c, criteria in `docs/perf/on-device-asr.md`, fixed before the run). No key, no
+ * The on-device speech gate, the on-device half (criteria in `docs/perf/on-device-asr.md`, fixed before the run). No key, no
  * request. Skipped unless AUTOFLOW_ASR_CLIPS (from `tools/asr-bench-clips.py`) and AUTOFLOW_ON_DEVICE_MODELS are set;
  * the live workflow's `asr-bench` suite sets them, then `:ai` `AsrBenchLiveTest` adds Gemini and judges. Per clip:
  * the text and whether a line starts within ±300 ms of the clip's speech start (`onsetMs`, by loudness). With

@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
 /**
- * One span of a video's sound as mono 16-bit samples (P12-2, the speaker pass): a single ffmpeg run from [fromMs] to
+ * One span of a video's sound as mono 16-bit samples (the speaker pass): a single ffmpeg run from [fromMs] to
  * [toMs] at [RATE] Hz into a scratch file of the work folder, read back whole (a part is at most about a minute).
  */
 class SpanPcm(private val tools: ToolRunner, private val ffmpeg: String, private val fs: FileSystem) {

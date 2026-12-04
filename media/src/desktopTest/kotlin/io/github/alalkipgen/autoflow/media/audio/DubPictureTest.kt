@@ -11,7 +11,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.test.*
 
-/** D-107 / D-108 (specs/dubbing.md §2 Style): what the dub draws on the picture — blur / colour boxes, the watermark, the subtitles. */
+/** What the dub draws on the picture — blur / colour boxes, the watermark, the subtitles. */
 class DubPictureTest {
     private val bottom = DubMask(DubMaskKind.BOTTOM, DubMaskKind.BOTTOM.rect)
     private val red = DubMask(DubMaskKind.LOGO_TR, DubMaskKind.LOGO_TR.rect, "#FF0000")
@@ -52,7 +52,7 @@ class DubPictureTest {
         assertFalse("-loop" in args, "one picture, held by overlay (no endless input)")
     }
 
-    /** D-111: a smaller size scales the finished picture last (boxes, watermark and subtitles keep their place). */
+    /** A smaller size scales the finished picture last (boxes, watermark and subtitles keep their place). */
     @Test fun aSmallerSizeScalesTheFinishedPictureLast() {
         assertEquals("[0:v]ass=filename=a.ass:fontsdir=fonts,scale=1280:720[vout]", DubPicture(ass = "a.ass", fontsDir = "fonts", size = 1280 to 720).chain())
         assertEquals("[0:v]drawbox=x=iw*0.76:y=ih*0.03:w=iw*0.22:h=ih*0.13:color=0xFF0000@1:t=fill[dm0];[dm0]scale=720:1280[vout]",
