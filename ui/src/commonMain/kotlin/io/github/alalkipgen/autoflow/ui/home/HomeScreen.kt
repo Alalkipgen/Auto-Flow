@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -27,7 +26,6 @@ import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.recap.RecapStyle
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.i18n.*
-import io.github.alalkipgen.autoflow.ui.icons.AfIcon
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.icons.afTooltip
 import io.github.alalkipgen.autoflow.ui.jobs.*
@@ -68,11 +66,11 @@ fun HomeScreen(
     continueProjectPath: String? = null,
     backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
     jobActions: io.github.alalkipgen.autoflow.ui.jobs.JobsActions? = null,
-    /** Opens the picker for a new Subtitles project; null keeps the tile Planned (D-84). */
+    /** Opens the picker for a new Subtitles project; null = no tile (U-7, D-224: Home shows working tools only). */
     onNewSubtitles: (() -> Unit)? = null,
-    /** Opens the Voice & Audio chooser; null keeps the tile Planned (D-84). */
+    /** Opens the Voice & Audio chooser; null = no tile (U-7, D-224). */
     onNewVoice: (() -> Unit)? = null,
-    /** Opens the picker for a new Dubbing project; null keeps the tile Planned (D-84). */
+    /** Opens the picker for a new Dubbing project; null = no tile (U-7, D-224). */
     onNewDubbing: (() -> Unit)? = null,
     /** "All" + `caret-right` beside Continue. */
     onOpenProjects: () -> Unit = {},
@@ -135,17 +133,20 @@ fun HomeScreen(
                 tr(UiText.HOME_RECAP_CAPTION), onNewRecap, m.testTag("home-new-recap"), stacked) }
             val mv: Tile = { m, stacked -> HomeTile(Mode.MUSIC_VIDEO, tr(UiText.MUSIC_VIDEO),
                 tr(UiText.HOME_MV_CAPTION), onNewMusicVideo, m.testTag("home-new-mv"), stacked) }
-            val dub: Tile = { m, stacked -> HomeTile(Mode.DUBBING, tr(UiText.V3_DUBBING),
-                tr(UiText.HOME_DUB_CAPTION), onNewDubbing, m.testTag("home-dubbing"), stacked) }
-            val voice: Tile = { m, stacked -> HomeTile(Mode.VOICE_AUDIO, tr(UiText.V3_VOICE_AUDIO),
-                tr(UiText.HOME_VOICE_CAPTION), onNewVoice, m.testTag("home-voice-tool"), stacked) }
-            val subs: Tile = { m, stacked -> HomeTile(Mode.SUBTITLES, tr(UiText.V3_SUBTITLES),
-                tr(UiText.HOME_SUBS_CAPTION), onNewSubtitles, m.testTag("home-subtitles-tool"), stacked) }
-            // D-127: a tool that is off already says Planned on its tile, so no extra note under the tiles.
-            if (wide) HomeSection(tr(UiText.CREATE)) { TileGrid(5, listOf(recap, mv, dub, voice, subs)) }
+            val dub: Tile? = onNewDubbing?.let { go -> { m, stacked -> HomeTile(Mode.DUBBING, tr(UiText.V3_DUBBING),
+                tr(UiText.HOME_DUB_CAPTION), go, m.testTag("home-dubbing"), stacked) } }
+            val voice: Tile? = onNewVoice?.let { go -> { m, stacked -> HomeTile(Mode.VOICE_AUDIO, tr(UiText.V3_VOICE_AUDIO),
+                tr(UiText.HOME_VOICE_CAPTION), go, m.testTag("home-voice-tool"), stacked) } }
+            val subs: Tile? = onNewSubtitles?.let { go -> { m, stacked -> HomeTile(Mode.SUBTITLES, tr(UiText.V3_SUBTITLES),
+                tr(UiText.HOME_SUBS_CAPTION), go, m.testTag("home-subtitles-tool"), stacked) } }
+            // U-7 (D-224): Home shows working tools only — a tool that cannot run here has no tile (no Planned
+            // placeholder), and the phone's Quick tools heading goes with its last tile.
+            val create = listOfNotNull(recap, mv, dub)
+            val quick = listOfNotNull(voice, subs)
+            if (wide) HomeSection(tr(UiText.CREATE)) { TileGrid(5, create + quick) }
             else {
-                HomeSection(tr(UiText.CREATE)) { TileGrid(3, listOf(recap, mv, dub)) }
-                HomeSection(tr(UiText.V3_QUICK_TOOLS)) { TileGrid(2, listOf(voice, subs)) }
+                HomeSection(tr(UiText.CREATE)) { TileGrid(3, create) }
+                if (quick.isNotEmpty()) HomeSection(tr(UiText.V3_QUICK_TOOLS), Modifier.testTag("home-quick-tools-tiles")) { TileGrid(2, quick) }
             }
             if (!wide && running.isNotEmpty()) HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"),
                 { SeeAll(onViewJobs, "home-view-jobs") }) {
@@ -317,31 +318,21 @@ private fun TileGrid(max: Int, tiles: List<Tile>) {
 
 /**
  * Create / tool tile: a glass card tinted with the mode colour, the 40 dp filled tile (white Fill icon), title and a
- * one-line idea of what it makes, centred in the row's height. Without [onClick] the tool is switched off (D-84): a
- * muted icon on Surface3, no tint, "Planned" with the clock instead of the caption, and no tap (a chip would wrap
- * into a blob in a narrow tile).
+ * one-line idea of what it makes, centred in the row's height. Every tile opens a working tool (U-7, D-224): a tool
+ * that is off has no tile at all instead of D-84's muted Planned tile.
  */
 @Composable
-private fun HomeTile(mode: Mode, title: String, caption: String, onClick: (() -> Unit)?, modifier: Modifier, stacked: Boolean) {
+private fun HomeTile(mode: Mode, title: String, caption: String, onClick: () -> Unit, modifier: Modifier, stacked: Boolean) {
     val texts: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            AfText(My.breakSyllables(title), type = AfType.TileTitle, muted = onClick == null)
-            if (onClick != null) AfText(My.breakSyllables(caption), color = AutoFlowColors.Muted, type = AfType.Caption)
-            else Row(horizontalArrangement = Arrangement.spacedBy(AfSpace.Xs)) {
-                AfIcon(StudioStatus.PLANNED.icon, tint = AutoFlowColors.Muted, size = AfSize.IconXs, modifier = Modifier.padding(top = AfSpace.Xs / 2))
-                AfText(My.breakSyllables(StudioStatus.PLANNED.label(LocalUiLanguage.current)), color = AutoFlowColors.Muted, type = AfType.Caption)
-            }
+            AfText(My.breakSyllables(title), type = AfType.TileTitle)
+            AfText(My.breakSyllables(caption), color = AutoFlowColors.Muted, type = AfType.Caption)
         }
     }
-    val tile: @Composable () -> Unit = {
-        if (onClick != null) FilledTile(mode.fillIcon(), mode.glassColour, size = TileIcon)
-        else FilledTile(mode.fillIcon(), AutoFlowColors.Surface3, size = TileIcon, ink = AutoFlowColors.Muted)
-    }
-    GlassCard(if (onClick == null) modifier.semantics { disabled() } else modifier, onClick = onClick,
-        tint = mode.glassColour.takeIf { onClick != null }, tintAlpha = GlassColors.TintHomeTile, gap = 10.dp, centred = true) {
-        if (stacked) { tile(); texts(Modifier) }
+    GlassCard(modifier, onClick = onClick, tint = mode.glassColour, tintAlpha = GlassColors.TintHomeTile, gap = 10.dp, centred = true) {
+        if (stacked) { FilledTile(mode.fillIcon(), mode.glassColour, size = TileIcon); texts(Modifier) }
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AfSpace.M)) {
-            tile(); texts(Modifier.weight(1f))
+            FilledTile(mode.fillIcon(), mode.glassColour, size = TileIcon); texts(Modifier.weight(1f))
         }
     }
 }

@@ -1011,3 +1011,15 @@ Windows and Linux. Rejected: a separate Quick engine or project type (two ways t
 Dub script (the plan keeps one human approval; D-162 keeps speakers the user's); Manual AI inside a Quick run (it needs a
 paste for every request — that is step by step); rendering the burned-in Subtitles video by itself (Export's choices —
 SRT, burn-in, style — are the user's, so the draft is Export opened with the lines ready).
+
+D-224 Home shows working tools only (2026-12-03, Phase 15 F5 U-7, v1-final-plan §3.4 #7): Home's Create and Quick tools tiles are only the tools that run on
+this device. A tool whose Home callback is null (not offered here) has **no tile** — D-84's muted Planned tile (Surface3
+icon, clock, "Planned", disabled) is gone from Home — on the phone column and on the computer's one row alike; the
+phone's **Quick tools** heading appears only with at least one tile, so Home never shows an empty section. Every
+`HomeTile` now opens its tool. Today all five tools are on (the last feature flags went in U-3 / U-6), so Home looks the
+same; the rule decides what a future platform or a tool without its engine shows. Quick Subtitles and Quick Dub (U-5,
+D-223) already follow it (their buttons only where the run can go end to end), and so does Voice & Audio's chooser
+(U-6b: the Separate tile only where on-device voice removal runs). In-tool honest states (a step that cannot start yet
+and says why) are not placeholders and stay. Rejected: keeping Planned tiles as a roadmap on Home (the user cannot use
+them, and they cost the phone a row); hiding the tiles through flags again (the flags are gone; availability is decided
+where the tool's callback is made).

@@ -72,9 +72,8 @@ class HomeScreenTest(val width: Int, val font: Float, val language: UiLanguage, 
         onNodeWithTag("home-new-recap").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         onNodeWithTag("home-new-mv").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(2, recap); assertEquals(1, mv)
-        listOf("home-dubbing", "home-voice-tool", "home-subtitles-tool").forEach {
-            onNodeWithTag(it).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
-        }
+        // U-7 (D-224): tools that cannot run here (no callback) have no tile — no Planned placeholder, no empty heading.
+        listOf("home-dubbing", "home-voice-tool", "home-subtitles-tool", "home-quick-tools-tiles").forEach { onNodeWithTag(it).assertDoesNotExist() }
         onNodeWithTag("home-view-jobs").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(1, jobs)
         onNodeWithTag("home-job-0").assertExists()
