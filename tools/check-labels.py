@@ -30,9 +30,11 @@ LABEL = re.compile(
 # Tokens that look like labels but are values in code (docs/GLOSSARY.md "Tokens that look like labels").
 NOT_LABELS = [
     (r"\bS\d{1,2}\b", r"[Ss]peaker|DubSpeaker|\bid\b|ids|S1…|\"S\d"),   # speaker ids S1, S2 …
+    (r"\b[FR]4?\b", r"importance|[FR] / [FR]4"),                           # watch bench agreement scores F, F4, R, R4
+    (r"\bD0\b", r"\brows?\b|D0\|"),                                    # row ids in test logs
     (r"\bR8\b", r"shrink|minif|ProGuard|proguard|R8 "),                  # Android's R8 shrinker
     (r"\bF0\b", r"pitch|Hz|[Mm]edian"),                                  # fundamental frequency
-    (r"\b[AB][12]\b", r"[Aa]rm|window"),                                 # watch bench windows A1, B1 …
+    (r"\b[AB][0-2]\b", r"[Aa]rm|window|block"),                          # watch bench windows A1, B1 …; block ids
 ]
 BROKEN = re.compile(r"(?<![\w>\]`)])\(\s*[/;,·]?\s*\)|\(\s*[/;,·]\s|\s[/;,·]\s*\)|\s/\s+/\s|§(?!\s?\d)|\(\s*,|,\s*,")
 CODE = (".kt", ".kts", ".java", ".sh", ".yml", ".yaml", ".py", ".properties", ".toml", ".pro", ".ps1")

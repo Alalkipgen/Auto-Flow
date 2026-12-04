@@ -659,5 +659,6 @@ These stay in code and docs; they are names from tools, formats or test data, no
 | `H1` … `H3` | Markdown heading levels |
 | `A0`, `A1`, `B1` … | Block and window ids in test fixtures and bench clips |
 | `D0` … | Row ids in test logs |
+| `F`, `F4`, `R`, `R4` | Agreement scores of the watch bench (all beats, and beats of importance 4–5) |
 | `BS.1770`, `EBU R128` | Loudness standards behind AudioCheck |
 | `H.264`, `AAC`, `x264` | Codecs and encoders |
