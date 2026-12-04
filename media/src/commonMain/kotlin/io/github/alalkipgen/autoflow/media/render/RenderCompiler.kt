@@ -181,7 +181,15 @@ object RenderCompiler {
                 }
             }
             if (useClipAudio) {
-                val audioSource = if (media?.hasAudio == true) "[$v:a]" else "anullsrc=r=48000:cl=stereo:d=$d,"
+                // F5 U-6d: a movie clip's sound from the movie's music & effects (voice removal) at the clip's own times.
+                val bed = voice?.clipsSound?.takeIf { fromSource && media != null }?.let { f ->
+                    input(*(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", d, "-i", env.voicePath(f) ?: "")
+                }
+                val audioSource = when {
+                    bed != null -> "[$bed:a]"
+                    media?.hasAudio == true -> "[$v:a]"
+                    else -> "anullsrc=r=48000:cl=stereo:d=$d,"
+                }
                 sound += "$audioSource$AUDIO_FORMAT,apad=whole_dur=$d,atrim=duration=$d,asetpts=PTS-STARTPTS[a$k]".also { chains += it }
             }
         }
@@ -336,6 +344,7 @@ object RenderCompiler {
             if (graph.audio != null) return "a song and a narration cannot be mixed in one render"
             v.cues.forEachIndexed { k, c -> if (env.voicePath(c.file) == null) return "narration ${k + 1}: the file ${c.file} is missing" }
             v.music?.let { m -> if (env.voicePath(m.file) == null) return "the background music file ${m.file} is missing" }
+            v.clipsSound?.let { f -> if (env.voicePath(f) == null) return "the movie's music & effects file $f is missing" }
         }
         return null
     }

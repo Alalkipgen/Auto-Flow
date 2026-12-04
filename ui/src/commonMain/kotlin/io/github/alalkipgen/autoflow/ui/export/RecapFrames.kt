@@ -140,8 +140,11 @@ class RecapFrames(
         return joinPath(ArtifactStore.ARTIFACTS_DIR, artifact.file).takeIf { fs.exists(joinPath(open.dir, it)) }
     }
 
-    /** The recap render (spec §6): movie clips, takes, looks, captions (burned in when wanted and a font is set) + `.srt`. */
-    fun job(open: OpenProject, quality: Quality, font: String?, name: String, title: String): RenderJob? {
+    /**
+     * The recap render (spec §6): movie clips, takes, looks, captions (burned in when wanted and a font is set) + `.srt`;
+     * [movieSound] = the movie's music & effects from voice removal (F5 U-6d), played as the movie's sound.
+     */
+    fun job(open: OpenProject, quality: Quality, font: String?, name: String, title: String, movieSound: String? = null): RenderJob? {
         val recap = open.project.recap ?: return null
         val story = story(open) ?: return null
         if (recap.movie == null) return null
@@ -157,6 +160,7 @@ class RecapFrames(
             imageFile = { id -> ArtifactId(id).takeIf { it.isWellFormed }?.let { artifactFile(open, it) } },
             lexicon = lexicon?.value ?: Lexicon.EMPTY,
             fit = smartFit,
+            movieSound = movieSound,
         )
     }
 

@@ -269,7 +269,7 @@ private fun RecapSummary(recap: RecapExport, font: String?, model: ExportModel, 
             tr(UiText.RECAP_VOICED_COUNT, "voiced" to (recap.voiced), "segments" to (recap.segments)) + if (silent > 0) tr(UiText.RECAP_SILENT_COUNT, "silent" to (silent)) else "",
             color = if (silent > 0) AutoFlowColors.Amber else null,
         )
-        val sound = movieVolumeLabel(recap.movieVolume)
+        val sound = recapSoundLabel(recap)
         AfText(tr(UiText.RECAP_SOUND_LOOKS, "sound" to (sound), "toString" to (if (recap.looks == 0) tr(UiText.NONE) else recap.looks.toString())))
         AfText(
             when {
@@ -306,9 +306,13 @@ private fun GlassRecapSummary(recap: RecapExport, font: String?, model: ExportMo
         GlassFact(AfIcons.Regular.Microphone, tr(UiText.RECAP_VOICED_COUNT, "voiced" to (recap.voiced), "segments" to (recap.segments)) +
             if (silent > 0) tr(UiText.RECAP_SILENT_COUNT, "silent" to (silent)) else "",
             colour = voiceTone ?: AutoFlowColors.Text, iconColour = voiceTone ?: AutoFlowColors.Muted)
-        val sound = movieVolumeLabel(recap.movieVolume)
+        val sound = recapSoundLabel(recap)
         GlassFact(AfIcons.Regular.Volume, tr(UiText.RECAP_SOUND_LOOKS, "sound" to (sound),
-            "toString" to (if (recap.looks == 0) tr(UiText.NONE) else recap.looks.toString())))
+            "toString" to (if (recap.looks == 0) tr(UiText.NONE) else recap.looks.toString())), textModifier = Modifier.testTag("export-recap-sound"))
+        // F5 U-6d (D-217): the music & effects need the voice-removal models here before the render (else the movie's own sound).
+        if (recap.removeVoices) model.removals?.takeIf { it.models.isNotEmpty() }?.let {
+            io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalCard(it, tag = "export-remove-models")
+        }
         val captionTone = if (recap.burnCaptions && font == null) AutoFlowColors.Amber else null
         GlassFact(AfIcons.Regular.Subtitles, when {
             !recap.burnCaptions -> tr(UiText.CAPTIONS_SRT_ONLY)
@@ -406,9 +410,22 @@ private fun LastRenderStatus(last: LastRender, model: ExportModel, glass: Boolea
     }
 }
 
+/** The movie's sound in the recap summary: Off / Low / Full, and "music & effects" when its voices are removed (F5 U-6d). */
+@Composable
+private fun recapSoundLabel(recap: RecapExport): String = movieVolumeLabel(recap.movieVolume).let {
+    if (recap.removeVoices) tr(UiText.RECAP_SOUND_REMOVED, "sound" to it) else it
+}
+
 @Composable
 private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass: Boolean = false) {
-    val what = outputLabel(run.quality, LocalUiLanguage.current)
+    // F5 U-6d: why the movie keeps its own sound in this render (voice removal could not run now).
+    run.removeFallback?.let {
+        if (glass) GlassCallout(AfIcons.Fill.Warn, it.text(LocalUiLanguage.current), AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("export-remove-fallback"))
+        else AfText(it.text(LocalUiLanguage.current), Modifier.testTag("export-remove-fallback"), color = AutoFlowColors.Amber)
+    }
+    // Step 1 of a recap whose movie plays as music & effects: removing the movie's voices (the render follows).
+    val what = if (run.removing) tr(UiText.RECAP_EXPORT_REMOVING) else outputLabel(run.quality, LocalUiLanguage.current)
     StatusChip(when (run.state) {
         RenderState.Queued -> StudioStatus.QUEUED
         is RenderState.Running -> StudioStatus.RUNNING
@@ -428,7 +445,8 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
         }
         is RenderState.Running -> {
             val percent = (s.fraction * 100).toInt().coerceIn(0, 100)
-            AfText(tr(UiText.RENDER_PROGRESS, "what" to (what), "coerceIn0100" to (percent)), Modifier.testTag("export-status"))
+            AfText(if (run.removing) tr(UiText.RECAP_REMOVING_PROGRESS, "percent" to percent)
+                else tr(UiText.RENDER_PROGRESS, "what" to (what), "coerceIn0100" to (percent)), Modifier.testTag("export-status"))
             // The same fraction as the text, as a bar.
             if (glass) GlassProgress(percent / 100f)
             cancel()

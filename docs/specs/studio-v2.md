@@ -44,7 +44,7 @@ Only the UI reads flags; `:core` rules (RecapRules, WorkflowRules) never depend 
   "fit": { "b_1a2b3c4d": "EXTEND" },
   "layers": [],
   "audio": { "movieVolume": 0.2, "bgm": "au_…", "bgmVolume": 0.18, "duck": true, "polish": true,
-             "trimSilence": false, "loudnessLufs": -14 },
+             "trimSilence": false, "loudnessLufs": -14, "removeVoices": false },
   "captions": { "burn": true, "style": "default", "rect": [0.05, 0.78, 0.9, 0.17],
                 "chunkEdits": { "b_1a2b3c4d": [1800, 3600] } },
   "looks": ["ZOOM"],

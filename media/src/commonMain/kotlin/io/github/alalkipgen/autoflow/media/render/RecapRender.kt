@@ -31,7 +31,8 @@ import io.github.alalkipgen.autoflow.core.recap.toV2
  * the movie's sound at `movieVolume`, the looks, every `recap.layers` layer plus the Brand Kit watermark, and the
  * captions (each voiced block's text over its take in two-line chunks, or at the owner's chunk edges
  * `captions.chunkEdits`, F05; burned in when `captions.burn` and a font is set; always as `.srt` — the same cues), and
- * the sound settings (`recap.audio`, 5B-4): voice polish, background music [bgmFile] with ducking, loudness.
+ * the sound settings (`recap.audio`, 5B-4): voice polish, background music [bgmFile] with ducking, loudness; with
+ * `audio.removeVoices` (F5 U-6d) the caller passes the movie's music & effects as `movieSound`, read at each clip's times.
  * The v1 overloads convert with [toV2] (lossless) and use the same code.
  */
 object RecapRender {
@@ -48,6 +49,8 @@ object RecapRender {
         bgmFile: String? = null,
         lexicon: Lexicon = Lexicon.EMPTY,
         fit: SmartFitConfig = SmartFitConfig(),
+        /** F5 U-6d: the movie's music & effects (voice removal) played as the movie's sound; null = the movie's own. */
+        movieSound: String? = null,
     ): RenderGraph {
         val movie = requireNotNull(recap.movie) { "no movie" }
         val output = outputFor(recap, ratio, quality)
@@ -85,6 +88,7 @@ object RecapRender {
                 polish = recap.audio.polish,
                 music = bgmFile?.let { MusicBed(it, recap.audio.bgmVolume, recap.audio.duck) },
                 loudnessLufs = recap.audio.loudnessLufs.takeIf { recap.audio.loudness },
+                clipsSound = movieSound?.takeIf { recap.movieVolume > 0 },
             ),
             looks = recap.looks,
             // The project's own layers (spec §4, 5A-4) in their order, the watermark on top.
@@ -218,8 +222,9 @@ object RecapRender {
         lexicon: Lexicon = Lexicon.EMPTY,
         imageFile: (String) -> String? = { null },
         fit: SmartFitConfig = SmartFitConfig(),
+        movieSound: String? = null,
     ): RenderJob {
-        val graph = graph(recap, story, ratio, quality, takeFile, font, bgmFile, lexicon, fit)
+        val graph = graph(recap, story, ratio, quality, takeFile, font, bgmFile, lexicon, fit, movieSound)
         return RenderJob(
             title = title,
             graph = graph,

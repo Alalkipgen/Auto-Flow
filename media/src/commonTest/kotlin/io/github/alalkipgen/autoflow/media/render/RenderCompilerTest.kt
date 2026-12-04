@@ -167,4 +167,28 @@ class RenderCompilerTest {
         assertEquals(crf, args[args.indexOf("-crf") + 1])
         assertEquals(audio, args[args.indexOf("-b:a") + 1])
     }
+
+    /** F5 U-6d: a movie clip's sound is read from [VoiceTrack.clipsSound] at the clip's own times; a missing file fails. */
+    @Test
+    fun movieClipsReadTheirSoundFromTheMusicAndEffectsFile() {
+        val bed = "exports/voice-removal/k-music.m4a"
+        val g = RenderGraph(
+            clips = listOf(Clip(null, trimInMs = 3_000, trimOutMs = 5_000, source = "source/movie.mp4"), Clip(null, trimOutMs = 1_000, source = "source/movie.mp4")),
+            output = RenderPresets.preview(Ratio.R16_9),
+            voice = VoiceTrack(listOf(VoiceCue("artifacts/va.wav", 200)), clipsVolume = 0.2, clipsSound = bed),
+        )
+        val withFiles = env.copy(resolveSource = { ClipMedia("/p/$it", hasAudio = true) }, voicePath = { "/p/$it" })
+        val args = assertIs<Compiled.Ok>(RenderCompiler.compile(g, withFiles)).args
+        val inputs = args.indices.filter { args[it] == "-i" }.map { args[it + 1] }
+        assertEquals(listOf("/p/source/movie.mp4", "/p/$bed", "/p/source/movie.mp4", "/p/$bed", "/p/artifacts/va.wav"), inputs)
+        // The bed is opened at each clip's own times: from 3 s for 2 s, then from 0 for 1 s.
+        val firstBed = args.indexOf("/p/$bed")
+        assertEquals(listOf("-ss", "3.000", "-t", "2.000", "-i"), args.subList(firstBed - 5, firstBed))
+        val chains = graphOf(args)
+        assertEquals(true, chains.any { it.startsWith("[1:a]") && it.endsWith("[a0]") }, chains.toString())
+        assertEquals(true, chains.any { it.startsWith("[3:a]") && it.endsWith("[a1]") }, chains.toString())
+        assertEquals(false, chains.any { it.startsWith("[0:a]") || it.startsWith("[2:a]") }, "the movie's own sound is not used")
+        val missing = withFiles.copy(voicePath = { f -> "/p/$f".takeIf { f != bed } })
+        assertEquals("the movie's music & effects file $bed is missing", assertIs<Compiled.Invalid>(RenderCompiler.compile(g, missing)).reason)
+    }
 }
