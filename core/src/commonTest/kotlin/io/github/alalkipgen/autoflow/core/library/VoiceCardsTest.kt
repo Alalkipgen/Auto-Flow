@@ -20,7 +20,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** F5 U-2 (D-222): character voice cards — save, use, replace, link, old files and take keys. */
+/** Character voice cards — save, use, replace, link, old files and take keys. */
 class VoiceCardsTest {
     private val nilar = VoiceLock("edge", "edge-tts", "my-MM-NilarNeural", "my")
     private val kore = VoiceLock("gemini", "tts-a", "Kore", "my")

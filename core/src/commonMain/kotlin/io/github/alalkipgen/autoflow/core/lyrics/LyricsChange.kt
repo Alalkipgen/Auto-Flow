@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.lyrics
 
 /**
- * P10-5 `mv-lyrics-stale` (D-116): what changed between the lyrics a storyboard version was made from (one hash per
+ * Lyrics change (`mv-lyrics-stale`): what changed between the lyrics a storyboard version was made from (one hash per
  * sung line, [hashes]) and the current lyrics. Lines are matched in order (longest common subsequence), so each
  * occurrence of a repeated chorus is matched on its own; nothing is matched by text alone.
  */

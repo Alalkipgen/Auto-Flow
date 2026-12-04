@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.model
 
 /**
- * P10-2 (D-114): a shot's scene in each language. [ShotSpec.sceneMy] is in [ShotSpec.sceneLang] (null = Burmese) and
+ * A shot's scene in each language. [ShotSpec.sceneMy] is in [ShotSpec.sceneLang] (null = Burmese) and
  * [ShotSpec.sceneAltMy] in the other, so switching the project between Burmese / English / Both never moves text.
  */
 object SceneText {

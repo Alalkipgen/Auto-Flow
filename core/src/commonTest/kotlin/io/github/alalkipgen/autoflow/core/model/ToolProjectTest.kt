@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-/** Phase 7 tool projects (D-77) and forward compatibility (D-78). */
+/** Tool projects and forward compatibility. */
 class ToolProjectTest {
     private fun subtitlesProject() = Project(
         id = "id-sub", name = "Clip", mode = Mode.SUBTITLES,

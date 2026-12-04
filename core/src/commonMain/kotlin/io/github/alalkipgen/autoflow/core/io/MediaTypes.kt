@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.io
 
 /**
- * One table of media file types for every module (D-125): the audio and video extensions the app accepts, the MIME
+ * One table of media file types for every module: the audio and video extensions the app accepts, the MIME
  * type a saved or shared file is published with, and the extension of a picked file whose provider gives no usable
  * file name. The MIME names are Android's own (`MimeTypeMap`: `wav` = `audio/x-wav`), so MediaStore keeps a saved
  * file's name and kind as given; the AI upload types (LyricSyncModel, ChatCompletionsWire) are a separate matter.

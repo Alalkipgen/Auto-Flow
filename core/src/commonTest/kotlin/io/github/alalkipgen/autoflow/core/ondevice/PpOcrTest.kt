@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** Phase 15 F4b: PP-OCR's steps around its models, on made-up maps and pictures (the real models: `PaddleOcrTest`). */
+/** PP-OCR's steps around its models, on made-up maps and pictures (the real models: `PaddleOcrTest`). */
 class PpOcrTest {
     private fun image(w: Int, h: Int, r: Int, g: Int, b: Int) = RgbImage(w, h, ByteArray(w * h * 3) { byteArrayOf(r.toByte(), g.toByte(), b.toByte())[it % 3] })
 

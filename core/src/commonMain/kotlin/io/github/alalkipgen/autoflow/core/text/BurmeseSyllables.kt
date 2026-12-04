@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.text
 /**
  * Where a Burmese syllable starts. One rule for the UI's line breaks (`My.breakSyllables` puts a zero-width space there)
  * and for core text cuts (`PublishKitText.chapterTitle`), so a cut never leaves a vowel sign or an asat without its
- * consonant (P9-G2-13).
+ * consonant.
  */
 object BurmeseSyllables {
     /** A character of the Myanmar block (U+1000–U+109F). */
@@ -28,7 +28,7 @@ object BurmeseSyllables {
     }
 
     /**
-     * A syllable boundary at [at] (P11-1, P11-5): a text end, a change between Burmese and other text, or a Burmese
+     * A syllable boundary at [at]: a text end, a change between Burmese and other text, or a Burmese
      * character that is not part of the syllable before it. Marks (vowel signs, medials, tones, asat, virama) belong
      * to the syllable before them; Myanmar digits and ၊ ။ do not.
      */

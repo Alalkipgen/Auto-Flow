@@ -10,7 +10,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import kotlin.test.*
 
-/** P12-6 (D-170): each speaker's own voice, a one-voice view for the flag off, and even levels across voices. */
+/** Each speaker's own voice, a one-voice view for the flag off, and even levels across voices. */
 class DubVoicesTest {
     private val kore = VoiceLock("gemini", "tts-a", "Kore", "my")
     private val puck = VoiceLock("gemini", "tts-a", "Puck", "my")

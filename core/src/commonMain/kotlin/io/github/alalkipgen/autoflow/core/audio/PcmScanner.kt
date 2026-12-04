@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.audio
 import kotlin.math.abs
 
 /**
- * Clipping and the last frame from mono 16-bit little-endian PCM (P11-2a, §6.4), fed in chunks of any size so a long
+ * Clipping and the last frame from mono 16-bit little-endian PCM, fed in chunks of any size so a long
  * export never has to sit in memory at once. A clipped run = at least [minRun] samples in a row at |x| ≥ [level]
  * (full scale = 1.0) on the same side of zero; a run that goes on across chunks counts once.
  */

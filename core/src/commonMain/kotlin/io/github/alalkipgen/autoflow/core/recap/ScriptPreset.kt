@@ -5,7 +5,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** P11-8c: what the video is about — one prompt module for ✨ Write script (next-level §7 P11-8c). */
+/** What the video is about — one prompt module for ✨ Write script. */
 @Serializable
 enum class ScriptCategory {
     @SerialName("MOVIE_SERIES") MOVIE_SERIES,
@@ -16,7 +16,7 @@ enum class ScriptCategory {
     @SerialName("MYSTERY") MYSTERY,
 }
 
-/** P11-8c: how the narrator sounds. */
+/** How the narrator sounds. */
 @Serializable
 enum class ScriptTone {
     @SerialName("CASUAL") CASUAL,
@@ -24,7 +24,7 @@ enum class ScriptTone {
     @SerialName("DRAMATIC_HOOK") DRAMATIC_HOOK,
 }
 
-/** P11-8c: how much of each scene is told. The length itself stays the target-length picker (D-129). */
+/** How much of each scene is told. The length itself stays the target-length picker. */
 @Serializable
 enum class ScriptTelling {
     @SerialName("TO_THE_POINT") TO_THE_POINT,
@@ -33,7 +33,7 @@ enum class ScriptTelling {
 }
 
 /**
- * P11-8c (D-155): the ✨ Write script presets of a recap — Category × Tone × Telling. `null` = "AI decides": no instruction,
+ * The ✨ Write script presets of a recap — Category × Tone × Telling. `null` = "AI decides": no instruction,
  * so an empty preset sends exactly the prompt of before. Only chosen parts are written to `project.json`.
  */
 @OptIn(ExperimentalSerializationApi::class)

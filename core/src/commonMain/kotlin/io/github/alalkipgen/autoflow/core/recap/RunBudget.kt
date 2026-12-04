@@ -3,12 +3,12 @@ package io.github.alalkipgen.autoflow.core.recap
 import kotlinx.serialization.Serializable
 
 /**
- * The token budget of one AI run (next-level §6.10, P13-6, D-178), from Settings → AI: [limitTokens] = the optional cap
- * (null = off, the default; Q-57: no cap until the owner sets one) and [confirmTokens] = `ai.confirmTokensPerRun`, above
+ * The token budget of one AI run, from Settings → AI: [limitTokens] = the optional cap
+ * (null = off, the default; no cap until the owner sets one) and [confirmTokens] = `ai.confirmTokensPerRun`, above
  * which the high end of a run's estimate must be confirmed (default 300 k). Pure and in `:core`, so Android, Windows and
  * Linux check alike.
  *
- * Limit (§6.10): the budget cannot promise exactly-once billing. If the app dies after the provider accepted a request
+ * Limit: the budget cannot promise exactly-once billing. If the app dies after the provider accepted a request
  * but before the answer was saved, the resumed run sends it again and both may be billed.
  */
 @Serializable
@@ -25,7 +25,7 @@ enum class BudgetVerdict { SEND, CONFIRM, OVER }
 @Serializable
 data class BudgetStop(val usedTokens: Long, val nextTokens: Long, val limitTokens: Long)
 
-/** §6.10's budget check, the same for every run that has a budget (P13-6: Watch the video). */
+/** The run budget check, the same for every run that has a budget (Watch the video). */
 object BudgetCheck {
     /** Before Start, on the whole run's estimate: [BudgetVerdict.OVER] past a set cap, [BudgetVerdict.CONFIRM] past the confirm line. */
     fun start(highTokens: Long, budget: RunBudget): BudgetVerdict {

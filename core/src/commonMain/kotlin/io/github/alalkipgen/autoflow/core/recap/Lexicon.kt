@@ -7,15 +7,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
 /**
- * Pronunciation fixes applied before TTS (5B-7, D-39): each [LexiconEntry.written] in the text is spoken as
- * [LexiconEntry.spoken]. Captions always show the written text. Matching follows next-level §6.1 (P11-1, D-138).
+ * Pronunciation fixes applied before TTS: each [LexiconEntry.written] in the text is spoken as
+ * [LexiconEntry.spoken]. Captions always show the written text. Matching follows docs/specs/burmese-quality.md.
  */
 @Serializable
 @SerialName("Lexicon")
 data class Lexicon(
     val entries: List<LexiconEntry> = emptyList(),
     /**
-     * P11-5b (D-146): set while the open project reads numbers as words — after the entries, SAFE numbers become
+     * Set while the open project reads numbers as words — after the entries, SAFE numbers become
      * Burmese words ([NumberSpeech.speak]). Never saved; part of the speech text, so its hash and stale takes follow.
      */
     @Transient val numbers: NumberSpeech? = null,
@@ -25,8 +25,8 @@ data class Lexicon(
      * replaced text is not scanned again (so `A → AB` cannot loop). Blank entries are ignored. An entry matches only
      * as a whole word ([LexiconEntry.inside] `false` or `null`): a Latin edge (A–Z, a–z, 0–9) must not touch another
      * Latin letter or digit, and a Myanmar edge must lie on a syllable boundary ([BurmeseSyllables]); `inside = true`
-     * matches anywhere, as before P11-1. Case handling is unchanged (exact). A [LexiconEntry.suggested] entry is never
-     * used until the user confirms it (P11-7, R7).
+     * matches anywhere, as before Lexicon matching. Case handling is unchanged (exact). A [LexiconEntry.suggested] entry is never
+     * used until the user confirms it.
      */
     fun apply(text: String): String = entries(text).let { numbers?.speak(it) ?: it }
 
@@ -47,8 +47,8 @@ data class Lexicon(
     }
 
     /**
-     * Indices of entries saved before P11-1 (`inside == null`) whose matches in [texts] differ from the old
-     * anywhere-match — the "Matches changed" mark (§6.1). Computed at read time, never stored.
+     * Indices of entries saved before Lexicon matching (`inside == null`) whose matches in [texts] differ from the old
+     * anywhere-match — the "Matches changed" mark. Computed at read time, never stored.
      */
     fun matchesChanged(texts: List<String>): Set<Int> = entries.indices.filter { i ->
         val entry = entries[i]
@@ -66,16 +66,16 @@ data class Lexicon(
 }
 
 /**
- * One pronunciation fix. [inside] (P11-1, optional, no migration): `true` = also replaced inside words (the old
- * anywhere-match); `false` = whole words only; `null` = saved before P11-1 and not reviewed yet — matched like `false`.
- * [suggested] (P11-7, optional): `true` = made by ✨ Suggest pronunciations or the starter list and not confirmed yet —
+ * One pronunciation fix. [inside] (optional, no migration): `true` = also replaced inside words (the old
+ * anywhere-match); `false` = whole words only; `null` = saved before Lexicon matching and not reviewed yet — matched like `false`.
+ * [suggested] (optional): `true` = made by ✨ Suggest pronunciations or the starter list and not confirmed yet —
  * shown in the Library, never spoken; `null` / `false` = the user's own or confirmed entry.
  */
 @Serializable
 @SerialName("LexiconEntry")
 data class LexiconEntry(val written: String, val spoken: String, val inside: Boolean? = null, val suggested: Boolean? = null)
 
-/** The §6.1 edge rules. */
+/** The Lexicon matching edge rules. */
 internal object LexiconMatch {
     fun isLatin(c: Char): Boolean = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9'
 
@@ -100,7 +100,7 @@ internal object LexiconMatch {
     fun syllableBoundary(text: CharSequence, at: Int): Boolean = BurmeseSyllables.isBoundary(text, at)
 }
 
-/** What TTS speaks for a block, and the hash that marks its takes stale (studio-v2 §2). */
+/** What TTS speaks for a block, and the hash that marks its takes stale. */
 object SpokenText {
     /** `lexicon(speakMy ?: textMy)`, trimmed; a blank [RecapBlock.speakMy] counts as unset. */
     fun of(block: RecapBlock, lexicon: Lexicon = Lexicon.EMPTY): String =

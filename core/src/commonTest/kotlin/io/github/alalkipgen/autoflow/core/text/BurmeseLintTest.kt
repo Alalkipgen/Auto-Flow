@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Next-level §6.3: every rule with a hit, a miss and an edge case. */
+/** Burmese lint: every rule with a hit, a miss and an edge case. */
 class BurmeseLintTest {
     private val lint = BurmeseLint()
     private fun line(display: String, speech: String = display, slot: Double? = null, id: String = "1") = LintLine(id, display, speech, slot)
@@ -122,7 +122,7 @@ class BurmeseLintTest {
         assertEquals(emptyList(), rules(line("မောင်မောင်က ဈေးကို သွားတယ်။", id = "1"), line("ပြီးတော့ ငါး ဝယ်ခဲ့ပါတယ်။", id = "2")))
     }
 
-    // P12-4 (§6.8): L11 on the speech text of dub lines with speakers.
+    // L11 on the speech text of dub lines with speakers.
     private fun said(id: String, text: String, speaker: String?, listener: String?, gender: io.github.alalkipgen.autoflow.core.model.CastGender =
         io.github.alalkipgen.autoflow.core.model.CastGender.UNKNOWN) = LintLine(id, text, speaker = speaker, listener = listener, gender = gender)
 

@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * `config/audio-check.json` (P11-2a, next-level §6.4): AudioCheck thresholds. Starting values are hypotheses the
- * Voice Bench calibrates (P11-4b); the app falls back to these defaults when the file is missing or cannot be read.
+ * `config/audio-check.json`: AudioCheck thresholds. Starting values are hypotheses the
+ * Voice Bench calibrates; the app falls back to these defaults when the file is missing or cannot be read.
  */
 @Serializable
 data class AudioCheckConfig(

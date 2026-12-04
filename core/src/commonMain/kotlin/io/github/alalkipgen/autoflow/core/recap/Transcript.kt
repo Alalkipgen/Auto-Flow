@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Subtitle track discovered via ffprobe (5B-1, studio-v2.md §7).
+ * Subtitle track discovered via ffprobe.
  * Text codecs: subrip, ass, ssa, mov_text, webvtt, text.
  * Picture codecs (hdmv_pgs_subtitle, dvd_subtitle, dvb_subtitle, xsub) → show message + offer Transcribe.
  */
@@ -27,7 +27,7 @@ data class SubtitleTrack(
 }
 
 /**
- * One line of a transcript (5B-1, studio-v2.md §7).
+ * One line of a transcript.
  * [startMs] / [endMs] are in movie time.
  */
 @Serializable
@@ -38,13 +38,13 @@ data class TranscriptLine(
     val text: String,
 )
 
-/** A movie range `[inMs, outMs)` that was transcribed (5B-1): its lines, if any, are in [Transcript.lines]. */
+/** A movie range `[inMs, outMs)` that was transcribed: its lines, if any, are in [Transcript.lines]. */
 @Serializable
 @SerialName("TranscriptRange")
 data class TranscriptRange(val inMs: Long, val outMs: Long)
 
 /**
- * Transcript artifact (`tx`) saved after Transcribe (5B-1, studio-v2.md §7).
+ * Transcript artifact (`tx`) saved after Transcribe.
  * [schemaVersion] = 2. Source = "subtitle" (extracted from track) or "gemini-scenes" (transcribed by AI).
  * [scenes] = the movie ranges already transcribed (also those without speech), so a scene is sent once; older
  * files without it read as none transcribed.
@@ -64,9 +64,9 @@ data class Transcript(
         const val SCHEMA_VERSION = 2
         const val SOURCE_SUBTITLE = "subtitle"
         const val SOURCE_GEMINI_SCENES = "gemini-scenes"
-        /** Whole-video transcription of a Subtitles project (S-5, D-80). */
+        /** Whole-video transcription of a Subtitles project. */
         const val SOURCE_GEMINI_MEDIA = "gemini-media"
-        /** Heard on the device (F5 U-1, D-211: SenseVoice + Silero VAD, no request). */
+        /** Heard on the device (SenseVoice + Silero VAD, no request). */
         const val SOURCE_ON_DEVICE = "on-device"
         const val LANG_UNKNOWN = "und"
     }

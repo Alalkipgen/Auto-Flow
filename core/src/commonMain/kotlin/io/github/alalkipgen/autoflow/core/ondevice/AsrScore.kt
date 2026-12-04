@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.ondevice
 
 /**
- * G-ASR scoring (Phase 15 F3c, `docs/perf/on-device-asr.md`): the same rules for the on-device engine and for Gemini.
+ * On-device speech gate scoring (`docs/perf/on-device-asr.md`): the same rules for the on-device engine and for Gemini.
  * Text is lower-cased, full-width ASCII made plain, and everything that is not a letter or digit becomes a space.
  * zh / yue / ja / ko are scored by character with spaces dropped (CER); other languages by word (WER). With
  * [numberFree] the numbers are left out on both sides — FLEURS spells them, both engines write digits.
@@ -68,7 +68,7 @@ object AsrScore {
     }
 
     /**
-     * The G-ASR rule for one language: on-device error ≤ Gemini's + [marginPoints] percentage points, both scored
+     * The on-device speech gate rule for one language: on-device error ≤ Gemini's + [marginPoints] percentage points, both scored
      * number-free over the same clips.
      */
     fun passes(onDevice: Count, gemini: Count, marginPoints: Double = 3.0): Boolean = onDevice.rate * 100 <= gemini.rate * 100 + marginPoints

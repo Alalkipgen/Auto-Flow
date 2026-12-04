@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** Phase 15 F3d: a film through a separation engine one window at a time (the real engine: `SherpaSeparationTest`). */
+/** A film through a separation engine one window at a time (the real engine: `SherpaSeparationTest`). */
 class SeparationWindowsTest {
     /** Music = the input, no voice; it also checks that every window carries its margins of sound or silence. */
     private class Echo : OnDeviceSeparation {

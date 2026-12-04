@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** P10-5 (D-116): which lyric lines and shots a lyric change touches; repeated chorus lines are matched one by one. */
+/** Which lyric lines and shots a lyric change touches; repeated chorus lines are matched one by one. */
 class LyricsChangeTest {
     private val before = "Rain falls\nChorus line\nI miss you\nChorus line"
     private val shots = listOf(1 to "Rain falls", 2 to "Chorus line", 3 to "I miss you", 4 to "Chorus line")

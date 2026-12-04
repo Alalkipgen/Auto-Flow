@@ -63,7 +63,7 @@ class PreflightCheckTest {
         assertTrue(items.any { "longer than the clip" in it.message && it.kind == PreflightCheck.Kind.WARNING })
     }
 
-    // P11-12: the quality items — one per check, its lines in story order, warn only.
+    // The quality items — one per check, its lines in story order, warn only.
     private val story3 = RecapStory(source = "manual", blocks = listOf("a", "b", "c").map { RecapBlock(it, listOf(RecapClip(0, 1_000)), "t") })
 
     @Test

@@ -21,7 +21,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P13-3a (next-level §6.9): the beat ledger's approval gate — no script, voice or render on an unapproved ledger. */
+/** The beat ledger's approval gate — no script, voice or render on an unapproved ledger. */
 class BeatLedgerGateTest {
     private val movie = RecapMovie("source/movie.mp4", 9_000, durationMs = 120_000)
     private val key = BeatLedgers.movieKey(movie)

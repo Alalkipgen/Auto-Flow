@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.audio.TimingView.Line
 import io.github.alalkipgen.autoflow.core.audio.TimingView.Window
 import kotlin.test.*
 
-/** P11-13 (D-160): the timing strip's window, measured sound and line offsets. */
+/** The timing strip's window, measured sound and line offsets. */
 class TimingViewTest {
     /** Frames of 20 ms: (count, level dB) in order. */
     private fun levels(vararg parts: Pair<Int, Float>): FloatArray = parts.flatMap { (n, db) -> List(n) { db } }.toFloatArray()

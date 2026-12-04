@@ -19,11 +19,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Project folder create/open and atomic `project.json` writes (specs/project-format.md).
+ * Project folder create/open and atomic `project.json` writes.
  * Save = serialize → `project.json.tmp` (fsync) → copy current to `project.json.bak` → rename tmp over `project.json`.
  * A crash at any step leaves a readable `project.json` (old or new) in place.
  *
- * Audit F04: the whole read → check → write → backup → rename runs under [FileSystem.withFolderLock], so the temp
+ * The whole read → check → write → backup → rename runs under [FileSystem.withFolderLock], so the temp
  * files belong to one save at a time (threads and, with JvmFs, processes), and `updatedAt` is the revision: a save
  * whose copy has another `updatedAt` than the file on disk is refused with [CoreError.Conflict] instead of
  * overwriting newer work, and every save stamps a strictly later `updatedAt`. [update] re-reads under the lock.

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Quick Recap wizard state stored in `recap.quick` (5B-11, D-47, studio-v2.md §10).
+ * Quick Recap wizard state stored in `recap.quick`.
  * A normal Recap project; this field tracks wizard progress.
  */
 @Serializable
@@ -16,7 +16,7 @@ data class QuickRecap(
 )
 
 /**
- * Stages of the Quick Recap pipeline (5B-11):
+ * Stages of the Quick Recap pipeline:
  * SCENES → scene detection done.
  * PICK   → AI picked scenes (`recapPick` text stage).
  * SCRIPT → script generated (`source: "quick"`).

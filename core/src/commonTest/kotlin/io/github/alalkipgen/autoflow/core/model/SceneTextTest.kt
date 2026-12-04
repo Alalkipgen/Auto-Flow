@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P10-2 (D-114): scenes by language, the missing ones, and the out-of-date mark after an edit. */
+/** Scenes by language, the missing ones, and the out-of-date mark after an edit. */
 class SceneTextTest {
     private val burmeseFirst = ShotSpec(shot = 1, sceneMy = "မိုးထဲမှာ လမ်းလျှောက်", sceneAltMy = "She walks in the rain")
     private val englishFirst = ShotSpec(shot = 1, sceneMy = "She walks in the rain", sceneLang = SceneLang.ENGLISH)

@@ -9,8 +9,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * N-12a: the Shorts finder on the three committed ledgers of the same film (`docs/perf/watch-bench/`: the P13-0
- * baseline and P13-0b Arms A and B) — pins the clips and the agreement in `docs/perf/highlights.md`.
+ * The Shorts finder on the three committed ledgers of the same film (`docs/perf/watch-bench/`: the watch bench
+ * baseline and the watch levers' arms A and B) — pins the clips and the agreement in `docs/perf/highlights.md`.
  */
 class HighlightsLedgersTest {
     private fun ledger(name: String): List<Beat> = Json { ignoreUnknownKeys = true }

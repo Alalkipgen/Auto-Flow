@@ -5,7 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The shipped `config/speech.json` (P11-5a) reads, and equals the built-in defaults the app falls back to. */
+/** The shipped `config/speech.json` reads, and equals the built-in defaults the app falls back to. */
 class SpeechConfigFileTest {
     @Test
     fun theShippedFileEqualsTheDefaults() {

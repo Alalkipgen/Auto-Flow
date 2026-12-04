@@ -18,7 +18,7 @@ kotlin {
     }
 
     sourceSets {
-        // ARCHITECTURE.md §2: :core depends on nothing but kotlinx.
+        // ARCHITECTURE.md: :core depends on nothing but kotlinx.
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.serialization.json)

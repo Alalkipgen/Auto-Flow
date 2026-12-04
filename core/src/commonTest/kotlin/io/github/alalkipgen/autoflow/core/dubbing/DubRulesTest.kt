@@ -15,7 +15,7 @@ import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
-/** D-1 (specs/dubbing.md §2–§3, D-83): the Dub script gates — translated lines, the length limit, approval bound to the spoken lines. */
+/** The Dub script gates — translated lines, the length limit, approval bound to the spoken lines. */
 class DubRulesTest {
     private val max = 600_000L
     private val doc = SubtitleDoc(source = "srt", nextId = 4, cues = listOf(

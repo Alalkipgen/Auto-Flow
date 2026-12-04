@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import kotlin.math.log10
 
 /**
- * Short-term level of mono 16-bit little-endian PCM (P11-9, next-level §7): the RMS of every [frameMs] frame in dBFS
+ * Short-term level of mono 16-bit little-endian PCM: the RMS of every [frameMs] frame in dBFS
  * (digital silence = [SILENT_DB]), fed in chunks of any size like [PcmScanner]. A last frame counts when at least half full.
  */
 class LevelMeter(sampleRate: Int, val frameMs: Int = 50) {
@@ -47,7 +47,7 @@ class LevelMeter(sampleRate: Int, val frameMs: Int = 50) {
 }
 
 /**
- * The adaptive pause finder (P11-9, next-level §4 / §7, D-156): the noise floor is the `percentile`th percentile of the
+ * The adaptive pause finder: the noise floor is the `percentile`th percentile of the
  * short-term levels + `marginDb`, clamped to `floorMinDb … floorMaxDb`; a frame below it is silent. A silent stretch of
  * at least `minPauseMs` is a pause — always measured silence, so a cut inside one never lands on a sound. Between the
  * pauses is speech; a stretch shorter than `minSpeechMs` (a click, a breath) is not speech. Pure; [LevelMeter] makes the levels.

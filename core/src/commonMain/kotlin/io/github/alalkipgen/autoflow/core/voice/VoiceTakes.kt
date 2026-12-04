@@ -6,10 +6,10 @@ import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.RecapRules
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 
-/** Text → voice take keys (specs/quick-tools.md §6); pure. */
+/** Text → voice take keys; pure. */
 object VoiceTakes {
     /**
-     * F5 U-6f (D-193, D-194): Elder — the take made older-sounding after TTS (`elder-strong`, ffmpeg's own filters), offered
+     * Elder — the take made older-sounding after TTS (`elder-strong`, ffmpeg's own filters), offered
      * with the Edge voices only (Thiha and Nilar passed the elder bench; Gemini did not). No TTS `style` text.
      */
     const val ELDER = "elder"
@@ -29,7 +29,7 @@ object VoiceTakes {
     fun spoken(part: String, lexicon: Lexicon): String = lexicon.apply(part).trim()
 
     /**
-     * F5 U-2 (D-222): the speeds a voice card offers — slower, normal, faster — made after TTS with ffmpeg's `atempo`
+     * The speeds a voice card offers — slower, normal, faster — made after TTS with ffmpeg's `atempo`
      * (`VoiceSpeed`), so every voice changes speed the same way.
      */
     val SPEEDS = listOf(0.9, 1.0, 1.1)
@@ -39,7 +39,7 @@ object VoiceTakes {
 
     /**
      * The take key: [spoken] text, voice lock, tone and speed — a take is current only while all four are unchanged.
-     * At the normal speed the key is the one before speeds existed, so no take made before U-2 goes stale.
+     * At the normal speed the key is the one before speeds existed, so no take made before speeds goes stale.
      */
     fun key(spoken: String, lock: VoiceLock?, tone: String?, speed: Double? = null): String =
         RecapRules.textHash((listOf(spoken, lock?.provider, lock?.model, lock?.voice, lock?.lang, tone) +

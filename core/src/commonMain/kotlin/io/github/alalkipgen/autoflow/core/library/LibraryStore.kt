@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Loads and saves the [Library] from `<libraryRoot>/library.json` (5A-7, studio-v2.md §6).
+ * Loads and saves the [Library] from `<libraryRoot>/library.json`.
  *
  * [libraryRoot] = `<app data>/library`.
  * File assets sit in `<libraryRoot>/files/`.
- * Projects never reference library paths — Apply copies each file into the project (D-39).
+ * Projects never reference library paths — Apply copies each file into the project.
  */
 class LibraryStore(
     private val fs: FileSystem,

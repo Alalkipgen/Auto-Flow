@@ -4,7 +4,7 @@ package io.github.alalkipgen.autoflow.core.ondevice
 data class HeardLine(val startMs: Long, val endMs: Long, val text: String, val lang: String?)
 
 /**
- * How on-device speech is cut (Silero VAD, F3b; tuned in F3c on FLEURS dev, `docs/perf/on-device-asr.md`): a frame is
+ * How on-device speech is cut (Silero VAD; tuned on FLEURS dev, `docs/perf/on-device-asr.md`): a frame is
  * speech at or above [threshold]; speech shorter than [minSpeechMs] is dropped; a pause of [minSilenceMs] ends a
  * stretch; a stretch is cut at [maxSpeechMs] (a subtitle line is never longer). The VAD hears the sound with its loud
  * frames at [levelDb] (at most [maxGainDb] louder — quiet recordings lost their first word); SenseVoice reads each
@@ -22,7 +22,7 @@ data class VadTuning(
 )
 
 /**
- * Speech to text on the device (Phase 15 F3b, D-206): no request, no token. The JVM implementation (`:platform`
+ * Speech to text on the device: no request, no token. The JVM implementation (`:platform`
  * `SherpaSpeech`, sherpa-onnx SenseVoice + Silero VAD) is the same on Android, Windows and Linux.
  */
 interface OnDeviceSpeech {

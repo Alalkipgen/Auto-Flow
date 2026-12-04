@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.workflow.Blocker
 import io.github.alalkipgen.autoflow.core.workflow.Gate
 
-/** Movie Recap gates (docs/specs/recap.md, D-33). Pure functions; the UI only reflects their result. */
+/** Movie Recap gates. Pure functions; the UI only reflects their result. */
 object RecapRules {
     fun canImportMovie(recap: Recap): Gate = Gate.of(recap.rightsConfirmed to Blocker.NO_RIGHTS)
 
@@ -65,9 +65,9 @@ object RecapRules {
 }
 
 /**
- * One fit-check row (spec §6). [clipMs] is the output clip length; [overMs] > 0 when the scene runs on.
- * [voiceSpeed] > 1.0 when FitChoice.SPEED is selected: the voice is atempo-filtered to fit the scene (5B-6).
- * [videoSlow] < 1.0 when FitChoice.SLOW_VIDEO: setpts slows the picture to match the take (5B-6).
+ * One fit-check row. [clipMs] is the output clip length; [overMs] > 0 when the scene runs on.
+ * [voiceSpeed] > 1.0 when FitChoice.SPEED is selected: the voice is atempo-filtered to fit the scene.
+ * [videoSlow] < 1.0 when FitChoice.SLOW_VIDEO: setpts slows the picture to match the take.
  */
 data class FitRow(val segment: Int, val sceneMs: Long, val takeMs: Long?, val clipMs: Long, val status: FitStatus,
                   val voiceSpeed: Float = 1f, val videoSlow: Float = 1f, val block: String? = null) {
@@ -76,7 +76,7 @@ data class FitRow(val segment: Int, val sceneMs: Long, val takeMs: Long?, val cl
 
 enum class FitStatus { FITS, RUNS_ON, NO_VOICE, STALE }
 
-/** Narration-to-scene fit (spec §6): clip = max(scene, take + [TAIL_MS]); past the movie end the last frame holds. */
+/** Narration-to-scene fit: clip = max(scene, take + [TAIL_MS]); past the movie end the last frame holds. */
 object RecapFit {
     const val LEAD_MS = 200L
     const val TAIL_MS = 400L
@@ -88,7 +88,7 @@ object RecapFit {
         }
 
     /**
-     * v2 rows (audit F07): one per story block, in story order; the scene is the block's clips together, the take
+     * v2 rows: one per story block, in story order; the scene is the block's clips together, the take
      * is [RecapRulesV2.currentTake] (chosen, else newest, when not stale) and the choice is `recap.fit[block.id]`.
      */
     fun rows(recap: RecapV2, story: RecapStory, lexicon: Lexicon = Lexicon.EMPTY, fit: SmartFitConfig = SmartFitConfig()): List<FitRow> =
@@ -103,15 +103,15 @@ object RecapFit {
                 val want = maxOf(scene, takeMs + TAIL_MS)
                 val runsOn = want > scene
                 when {
-                    // 5B-6 SmartFit SPEED: speed up voice to fit in the scene, at most [maxVoiceSpeed]; what is still
-                    // too long runs on (P11-4b). At 1.0× there is no speed-up, so the choice acts as EXTEND.
+                    // SmartFit SPEED: speed up voice to fit in the scene, at most [maxVoiceSpeed]; what is still
+                    // too long runs on. At 1.0× there is no speed-up, so the choice acts as EXTEND.
                     runsOn && choice == FitChoice.SPEED && takeMs > 0 && maxVoiceSpeed > 1.0f -> {
                         val rawSpeed = (takeMs + TAIL_MS).toFloat() / scene.toFloat()
                         if (rawSpeed <= maxVoiceSpeed) FitRow(i, scene, takeMs, scene, FitStatus.FITS, voiceSpeed = rawSpeed.coerceAtLeast(1.0f))
                         else FitRow(i, scene, takeMs, kotlin.math.ceil((takeMs + TAIL_MS) / maxVoiceSpeed.toDouble()).toLong(), FitStatus.RUNS_ON,
                             voiceSpeed = maxVoiceSpeed)
                     }
-                    // 5B-6 SmartFit SLOW_VIDEO: slow down the picture so it fills the take duration.
+                    // SmartFit SLOW_VIDEO: slow down the picture so it fills the take duration.
                     runsOn && choice == FitChoice.SLOW_VIDEO && scene > 0 -> {
                         val rawSlow = scene.toFloat() / (takeMs + TAIL_MS).toFloat()
                         val slow = rawSlow.coerceIn(maxVideoSlow.coerceAtMost(0.99f), 1.0f)
@@ -136,6 +136,6 @@ fun RecapRules.canGenerateScript(recap: RecapV2, summary: String, subtitles: Str
 fun RecapRules.canWriteManually(recap: RecapV2): Gate = canWriteManually(recap.toV1())
 
 // The story / take v2 overloads (isCurrent / canApproveScript / canVoice / currentTake / isStale / canRender /
-// withTake / RecapFit.rows with a RecapScript) were removed (audit F05 / F06 / F07): through `toV1()` they compared
+// withTake / RecapFit.rows with a RecapScript) were removed: through `toV1` they compared
 // only first clips with the picks and mapped takes by list position, which is wrong for multi-clip blocks and once a
 // block keeps a take history. Use RecapRulesV2 and RecapFit.rows(RecapV2, RecapStory).

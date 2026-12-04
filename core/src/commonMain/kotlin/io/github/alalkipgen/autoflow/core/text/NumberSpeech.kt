@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.text
 import io.github.alalkipgen.autoflow.core.config.SpeechConfig
 
 /**
- * Finds the numbers in a speech text and says which ones are safe to read as words (P11-5a, next-level §6.2):
+ * Finds the numbers in a speech text and says which ones are safe to read as words:
  * - [Kind.SAFE] — converted in the speech text: plain integers (`,` groups allowed), decimals, `%`, currency symbols
  *   from `config/speech.json`, a number before a unit or counter word (the space between them is dropped);
  * - [Kind.AMBIGUOUS] — left as written, with a suggestion when one is clear: `1/2`, `2-1`, `10:30`, ranges, numbers

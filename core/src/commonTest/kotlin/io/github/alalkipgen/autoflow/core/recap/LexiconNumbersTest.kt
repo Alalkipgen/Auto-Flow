@@ -12,7 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** P11-5b (next-level §6.2): numbers as words in the speech text — after the Lexicon, in every tool's hash, never in captions. */
+/** Numbers as words in the speech text — after the Lexicon, in every tool's hash, never in captions. */
 class LexiconNumbersTest {
     private val entries = listOf(LexiconEntry("AF", "Auto Flow", inside = false), LexiconEntry("2025", "twenty twenty-five", inside = false))
     private val off = Lexicon(entries)

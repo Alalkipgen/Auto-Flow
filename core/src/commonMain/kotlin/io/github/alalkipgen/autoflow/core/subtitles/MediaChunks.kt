@@ -6,7 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One request of a whole-video transcription (D-80, specs/quick-tools.md §7): source time `[startMs, endMs)`.
+ * One request of a whole-video transcription: source time `[startMs, endMs)`.
  * Job item `k<startMs>-<endMs>` — the spec's key `k<startMs>` plus the end, so a resumed job needs nothing else to
  * cut the same sound; its saved lines are `.cache/jobs/<job>/k<startMs>.json`.
  */
@@ -29,8 +29,8 @@ data class MediaChunk(val startMs: Long, val endMs: Long) {
 /**
  * What a MEDIA_TRANSCRIBE job was asked (written once at enqueue, `.cache/jobs/<job>/request.json`): the source video
  * it was planned for ([videoKey] = size-length, a new source fails the job), the spoken language hint and every chunk,
- * so the last saved chunk can join them all. [engine] (F5 U-1): [GEMINI] sends each chunk's sound; [ON_DEVICE] hears it on
- * the device (no request) — a job written before U-1 has none and is Gemini's.
+ * so the last saved chunk can join them all. [engine]: [GEMINI] sends each chunk's sound; [ON_DEVICE] hears it on
+ * the device (no request) — a job written before on-device speech has none and is Gemini's.
  */
 @Serializable
 @SerialName("MediaTranscribeRequest")
@@ -43,7 +43,7 @@ data class MediaTranscribeRequest(val videoKey: String, val lang: String, val ch
     }
 }
 
-/** Planning and joining whole-video transcription chunks (spec §9 "Chunk cut points", D-80); pure. */
+/** Planning and joining whole-video transcription chunks; pure. */
 object MediaChunks {
     /** A pause found by `silencedetect`, source ms. */
     data class Pause(val startMs: Long, val endMs: Long)

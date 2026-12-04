@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** P10-1 (D-113): numbered lyric lines, the original lines back by number, and the scene language. */
+/** Numbered lyric lines, the original lines back by number, and the scene language. */
 class LyricsLanguageTest {
     private val lyrics = "  Rain falls on the city \n\nI still remember you\nမိုးတွေ ရွာနေတယ် ။\n"
 

@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Publish Kit text (5B-10, studio-v2 §9). */
+/** Publish Kit text. */
 class PublishKitTest {
     @Test
     fun blockStartsComeFromBlockLengths() {
@@ -73,7 +73,7 @@ class PublishKitTest {
 
     @Test
     fun chapterTitlesDoNotStopAtAbbreviations() {
-        // P9-G2-13 (Group 2 D §5): "Dr. Mann …" used to become the chapter "Dr".
+        // "Dr. Mann …" used to become the chapter "Dr".
         assertEquals("Dr. Mann lies about the ice planet", PublishKitText.chapterTitle("Dr. Mann lies about the ice planet. Then he runs."))
         assertEquals("Mr. Brand stays behind", PublishKitText.chapterTitle("Mr. Brand stays behind! Cooper leaves."))
         assertEquals("Mrs. Cooper meets Ms. Brand", PublishKitText.chapterTitle("Mrs. Cooper meets Ms. Brand. The end."))
@@ -93,7 +93,7 @@ class PublishKitTest {
 
     @Test
     fun longChapterTitlesAreCutBetweenWordsAndSyllables() {
-        // The demo story's block (Group 2 D 23 · 1): whole sentence, cut at a syllable start within 40.
+        // The demo story's block: whole sentence, cut at a syllable start within 40.
         assertEquals("Dr. Mann ရဲ့ ရေခဲဂြိုဟ်က သူတို့ မျှော်…",
             PublishKitText.chapterTitle("Dr. Mann ရဲ့ ရေခဲဂြိုဟ်က သူတို့ မျှော်လင့်ထားသလို မဟုတ်ခဲ့ဘူး။"))
         // Today: "… ကယ်တင်ဖို…" (the dot below of ဖို့ cut off) and "… စောင့်နေဆဲ ဖ…" (ဖြစ် cut after its consonant).

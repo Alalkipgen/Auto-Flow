@@ -5,7 +5,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.withContext
 
 /**
- * Runs one persisted [AiJob] to its end (audit F11, spec §5) — the one loop behind both the desktop runner and the
+ * Runs one persisted [AiJob] to its end — the one loop behind both the desktop runner and the
  * Android `AiWorker`:
  * - no [processor] → the job FAILS with [NO_PROCESSOR]; an unprocessed job is never reported DONE;
  * - each item: an item already done in the project ([AiItemProcessor.alreadyDone]) is checked off without a request;
@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
  *   leaves `items`). A job killed between an item's output and its checkpoint finds that output on the next run and
  *   does not make it again (a request already sent to the provider may have been sent twice: no exactly-once
  *   promise for remote calls);
- * - [AiItemPaused] → PAUSED (spec §3, PR #137), anything else → FAILED, both keeping the remaining items;
+ * - [AiItemPaused] → PAUSED, anything else → FAILED, both keeping the remaining items;
  * - a coroutine cancel is rethrown and leaves the state as it is (CANCELLED when the user cancelled; RUNNING when the
  *   app closed — a restart resumes it);
  * - CANCELLED on disk always wins: no checkpoint or end state overwrites it ([AiJobStore.update]).
@@ -119,7 +119,7 @@ class AiJobExecutor(
 }
 
 /**
- * One [RpmPacer] per job kind and limit for the whole process (spec §5: "at most rpm requests per rolling minute per
+ * One [RpmPacer] per job kind and limit for the whole process (docs/ARCHITECTURE.md Jobs: "at most rpm requests per rolling minute per
  * model"; a TTS job always uses the project's locked model), shared by every job and runner, so jobs one after
  * another never go over it. Not thread-safe, like [RpmPacer]: both runners run one job at a time (desktop: one
  * in-process queue; Android: the one "ai" WorkManager chain).

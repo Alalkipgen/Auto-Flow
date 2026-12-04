@@ -1,6 +1,6 @@
 package io.github.alalkipgen.autoflow.core.prompt
 
-/** Renders a [PromptIR] into the text one target expects (specs/prompt-compiler.md §3). Plain text, no markdown. */
+/** Renders a [PromptIR] into the text one target expects. Plain text, no markdown. */
 interface PromptDialect {
     fun render(ir: PromptIR): String
 
@@ -12,7 +12,7 @@ interface PromptDialect {
 
 /**
  * Google Flow / Veo: subject + action, setting. Camera, lighting, mood, style. Avoid: negative.
- * Copied into Flow by hand (D-04).
+ * Copied into Flow by hand.
  */
 object VeoFlowDialect : PromptDialect {
     override fun render(ir: PromptIR): String =

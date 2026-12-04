@@ -5,14 +5,14 @@ import io.github.alalkipgen.autoflow.core.io.joinPath
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** One file of an [OnDeviceModel]: where it is mirrored (M-4), its size and its SHA-256 (R-7: pinned). */
+/** One file of an [OnDeviceModel]: where it is mirrored, its size and its SHA-256 (pinned). */
 @Serializable
 @SerialName("ModelFile")
 data class ModelFile(val name: String, val url: String, val bytes: Long, val sha256: String)
 
 /**
- * A model the on-device engine runs (F3, D-194 / D-205): downloaded on demand, never in the APK. [task] is
- * [OnDeviceModel.ASR], [OnDeviceModel.VAD], [OnDeviceModel.OCR] (F4b) or [OnDeviceModel.SEPARATION] (F3d); [languages]
+ * A model the on-device engine runs: downloaded on demand, never in the APK. [task] is
+ * [OnDeviceModel.ASR], [OnDeviceModel.VAD], [OnDeviceModel.OCR] or [OnDeviceModel.SEPARATION]; [languages]
  * are the sources it may transcribe or read (ISO codes, `yue` for Cantonese); [license] and [source] are shown beside it
  * (the SenseVoice terms ask for the source and the model name).
  */
@@ -43,7 +43,7 @@ data class OnDeviceModel(
 data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceModel> = emptyList()) {
     fun forTask(task: String): OnDeviceModel? = models.firstOrNull { it.task == task && it.files.isNotEmpty() }
 
-    /** On-device transcription needs both — the recognizer and the voice-activity model that cuts speech out (F3) — or neither (empty). */
+    /** On-device transcription needs both — the recognizer and the voice-activity model that cuts speech out — or neither (empty). */
     val asrPair: List<OnDeviceModel> get() {
         val asr = forTask(OnDeviceModel.ASR) ?: return emptyList()
         val vad = forTask(OnDeviceModel.VAD) ?: return emptyList()
@@ -51,7 +51,7 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
     }
 
     /**
-     * On-device voice removal (F5 U-6a, D-217) needs all three — Spleeter (the separation model with `vocals` and
+     * On-device voice removal needs all three — Spleeter (the separation model with `vocals` and
      * `accompaniment` files), UVR-MDX-Net (the other separation model, one `.onnx`) and the VAD — or none (empty).
      */
     val voiceRemoval: List<OnDeviceModel> get() {
@@ -106,7 +106,7 @@ interface ModelFiles {
 }
 
 /**
- * On-device models in `<app folder>/models/<id>/` (M-4, F3). A model is [ModelState.READY] when every file is there at
+ * On-device models in `<app folder>/models/<id>/`. A model is [ModelState.READY] when every file is there at
  * its pinned size with the `<file>.sha256` mark written after its hash matched — the hash is checked once, at
  * download, not on every start. Same on Android, Windows and Linux (shared Kotlin over [FileSystem] and [ModelFiles]).
  */

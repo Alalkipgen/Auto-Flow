@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 data class LyricLine(val text: String, val startMs: Long, val endMs: Long)
 
 /**
- * Line timings of the song (PLAN Q-11, D-30): stored as a `tx` artifact, pointed to by `project.lyricTiming`.
+ * Line timings of the song: stored as a `tx` artifact, pointed to by `project.lyricTiming`.
  * [source] is `tap` (tap-to-sync) or `gemini` ("Suggest timings").
  */
 @Serializable

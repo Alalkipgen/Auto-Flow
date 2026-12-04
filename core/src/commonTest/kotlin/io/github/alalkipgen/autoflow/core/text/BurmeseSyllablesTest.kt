@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The syllable rule shared by `My.breakSyllables` and `PublishKitText.chapterTitle` (P9-G2-13). */
+/** The syllable rule shared by `My.breakSyllables` and `PublishKitText.chapterTitle`. */
 class BurmeseSyllablesTest {
     private fun starts(text: String) = text.indices.filter { BurmeseSyllables.startsAt(text, it) }
 

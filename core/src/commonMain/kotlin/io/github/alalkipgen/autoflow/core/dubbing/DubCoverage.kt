@@ -18,7 +18,7 @@ enum class DubCoverageKind { NOT_DUBBED, OVERLAP, LEAK }
 data class DubCoverageFinding(val kind: DubCoverageKind, val id: String, val n: Int, val ms: Long = 0, val other: String? = null)
 
 /**
- * P12-5 for the Export pre-flight: the original's spoken lines with no dub voice in the mix ([notDubbed]: nothing to
+ * Dub coverage for the Export pre-flight: the original's spoken lines with no dub voice in the mix ([notDubbed]: nothing to
  * say, or no current take yet), voices running into another by more than `dubbing.maxOverlapMs` ([overlaps]), and —
  * only while the original is lowered under the voice (Lower + duck) — the dubbed lines where the original is heard
  * back up for `dubbing.minLeakMs` or more ([leaks]; a line without a voice is only in [notDubbed]; null = it is not ducked, so there are no gaps). [measured] of the [voices] were placed by AudioCheck. Warn only.
@@ -29,7 +29,7 @@ data class DubCoverageReport(val notDubbed: List<DubCoverageFinding>, val overla
 }
 
 /**
- * Coverage of a dub (P12-5, next-level §8), measured from the timelines and AudioCheck, never by listening: the
+ * Coverage of a dub, measured from the timelines and AudioCheck, never by listening: the
  * subtitle times say where the original speaks, the mix's placement (as [DubExport.voiced]: at the line's start, the
  * take's lead skipped, at its speed, cut at its slot) and each take's AudioCheck (its lead and tail silences, when
  * measured) say where the dub's voice speaks, and the duck spans ([DubDuck.spans], padded) say where the original is down.

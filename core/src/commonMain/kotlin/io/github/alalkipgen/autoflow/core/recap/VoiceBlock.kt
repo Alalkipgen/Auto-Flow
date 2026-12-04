@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Voice & Audio block context (5B-5, studio-v2.md Voice step).
+ * Voice & Audio block context (docs/specs/movie-recap.md, Voice).
  * Represents one block's voice actions: Speak, Record (teleprompter), Clean, Clone (Labs).
  * The active tab is stored transiently in the UI; not persisted.
  */
@@ -13,7 +13,7 @@ enum class VoiceTab {
 }
 
 /**
- * Teleprompter recording state (5B-5): the owner sees the current segment text large,
+ * Teleprompter recording state: the owner sees the current segment text large,
  * the next segment muted. Recording captures audio for one [blockId].
  */
 @Serializable
@@ -28,7 +28,7 @@ data class TeleprompterState(
 )
 
 /**
- * "Speak all" request (5B-5): triggers a TTS_ALL job for all blocks in the project.
+ * "Speak all" request: triggers a TTS_ALL job for all blocks in the project.
  * [blocksRemaining] is the item list; each = block id.
  * [estimatedRpm] comes from the voice lock model's RPM limit.
  */

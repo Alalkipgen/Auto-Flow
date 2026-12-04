@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.subtitles
 
 /**
- * C-1 (D-194 §4, `docs/perf/ocr-dedupe.md`): which subtitle strips need reading. Strips are [add]ed in time order as
+ * Changed-strips dedupe (`docs/perf/ocr-dedupe.md`): which subtitle strips need reading. Strips are [add]ed in time order as
  * 8-bit gray pictures of the subtitle band ([width] × [height], [size]); a strip whose text strokes are the same as the first
  * strip of its run joins the run and is not sent — it shows what that first strip shows. Text strokes are thin bright
  * lines with darker pixels on both sides ([mask]), so a moving picture behind the same subtitle stays the same run,

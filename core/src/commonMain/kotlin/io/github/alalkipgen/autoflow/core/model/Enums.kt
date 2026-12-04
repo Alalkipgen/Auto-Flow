@@ -3,17 +3,17 @@ package io.github.alalkipgen.autoflow.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Project mode (docs/DESIGN.md §1). */
+/** Project mode (docs/DESIGN.md). */
 @Serializable
 @SerialName("Mode")
 enum class Mode {
     @SerialName("MUSIC_VIDEO") MUSIC_VIDEO,
     @SerialName("MOVIE_RECAP") MOVIE_RECAP,
-    /** Phase 7 quick tool (D-77, specs/quick-tools.md §3). */
+    /** Tool project. */
     @SerialName("SUBTITLES") SUBTITLES,
-    /** Phase 7 quick tool: Text → voice, Clean up sound, Video sound (specs/quick-tools.md §6). */
+    /** Tool project: Text → voice, Clean up sound, Video sound. */
     @SerialName("VOICE_AUDIO") VOICE_AUDIO,
-    /** Phase 7 Dubbing (specs/dubbing.md, D-83): one Burmese voice over a fixed picture. */
+    /** Dubbing (specs/dubbing.md): one Burmese voice over a fixed picture. */
     @SerialName("DUBBING") DUBBING,
 }
 
@@ -41,7 +41,7 @@ enum class StoryboardMode {
     @SerialName("MIXED") MIXED,
 }
 
-/** Song section. Same set as the S1 structured-output schema. */
+/** Song section. Same set as the spike's structured-output schema. */
 @Serializable
 @SerialName("Section")
 enum class Section {
@@ -53,7 +53,7 @@ enum class Section {
     @SerialName("OUTRO") OUTRO,
 }
 
-/** Per-shot Flow handoff state (specs/workflow-and-approval.md "Handoff state"). */
+/** Per-shot Flow handoff state (docs/ARCHITECTURE.md, "Workflow, approval and stale"). */
 @Serializable
 @SerialName("HandoffState")
 enum class HandoffState {
@@ -63,7 +63,7 @@ enum class HandoffState {
     @SerialName("ACCEPTED") ACCEPTED,
 }
 
-/** Label only: Draft = Veo Fast, Final = Veo Quality (specs/workflow-and-approval.md "Pass"). */
+/** Label only: Draft = Veo Fast, Final = Veo Quality. */
 @Serializable
 @SerialName("Pass")
 enum class Pass {

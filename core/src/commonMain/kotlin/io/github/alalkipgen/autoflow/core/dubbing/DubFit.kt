@@ -1,6 +1,6 @@
 package io.github.alalkipgen.autoflow.core.dubbing
 
-/** How a line's take fits its time (specs/dubbing.md §4); the picture never moves. */
+/** How a line's take fits its time (docs/specs/dubbing.md); the picture never moves. */
 enum class DubFitKind { FITS, USES_PAUSE, FASTER, TOO_LONG }
 
 /** [kind] with the voice [speed] it plays at (1.0 unless FASTER) and, when TOO_LONG, [overMs] still too long at the top speed. */

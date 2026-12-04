@@ -8,7 +8,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.Zawgyi
 
 /**
  * One line to check: [display] = what is shown (`text` / `textMy`), [speech] = the effective speech text (after the
- * Lexicon and numbers). P12-4 (L11, dub lines only): [speaker] / [listener] = who says it to whom (speaker ids, null =
+ * Lexicon and numbers). Pronoun rules (L11, dub lines only): [speaker] / [listener] = who says it to whom (speaker ids, null =
  * not known), [gender] = the speaker's when the user confirmed it.
  */
 data class LintLine(
@@ -24,10 +24,10 @@ data class LintLine(
 /** Project choices lint needs: L7 runs only while numbers-as-words is on, L9 only for reported-speech narration. */
 data class LintOptions(val numbersAsWords: Boolean = false, val reportedSpeech: Boolean = false)
 
-/** L1's word: Latin letters with ' ’ . - inside (Coca-Cola, don't); ✨ Suggest pronunciations (P11-7) looks for the same words. */
+/** L1's word: Latin letters with ' ’. - inside (Coca-Cola, don't); ✨ Suggest pronunciations looks for the same words. */
 val LATIN_WORD = Regex("[A-Za-z]+(?:['’.-][A-Za-z]+)*")
 
-/** The rules of next-level §6.3; L11 (P12-4) needs the dub lines' speakers. */
+/** The Burmese lint rules; L11 needs the dub lines' speakers. */
 enum class LintRule(val code: String) {
     LATIN("L1"), OTHER_SCRIPT("L2"), ZAWGYI("L3"), SAME_ENDING("L4"), META_TALK("L5"), TOO_LONG("L6"), NUMBER("L7"),
     REPEAT("L8"), QUOTE("L9"), FORMATTING("L10"), PRONOUN("L11"),
@@ -35,7 +35,7 @@ enum class LintRule(val code: String) {
 
 enum class LintField { DISPLAY, SPEECH }
 
-/** Lint never blocks (R5): a finding is information or a warning. */
+/** Lint never blocks: a finding is information or a warning. */
 enum class LintSeverity { INFO, WARN }
 
 /** NONE = warn only; DETERMINISTIC = [LintFinding.suggestion] is the fix (Preview → Apply); AI = ✨ fix / shorten. */
@@ -64,9 +64,9 @@ data class LintFinding(
 }
 
 /**
- * Burmese lint (P11-6a, next-level §6.3): pure, the same on every platform; word lists and limits from
+ * Burmese lint: pure, the same on every platform; word lists and limits from
  * `config/lint.json`. Checks the display text and the effective speech text of each line and returns findings in
- * line order, then rule order. Nothing here changes a text; P11-6b shows the findings as chips.
+ * line order, then rule order. Nothing here changes a text; the UI shows the findings as chips.
  */
 class BurmeseLint(
     private val config: LintConfig = LintConfig(),
@@ -103,7 +103,7 @@ class BurmeseLint(
         }
     }
 
-    /** L2 as a line check for AI answers (§6.7 `IdRules.checks`): a problem in plain English, or null. */
+    /** L2 as a line check for AI answers (the AI answer checks, `IdRules.checks`): a problem in plain English, or null. */
     fun otherScriptProblem(text: String): String? =
         otherScriptRuns(text).firstOrNull()?.let { (s, e) -> "it has letters from another script (\"${text.substring(s, e)}\"); write it in Burmese" }
 
@@ -114,7 +114,7 @@ class BurmeseLint(
         return out.replace(Regex(" {2,}"), " ").trim()
     }
 
-    // L1: Latin letters left in the speech text after the Lexicon → add a pronunciation (P11-7 suggests one).
+    // L1: Latin letters left in the speech text after the Lexicon → add a pronunciation (Pronunciation suggestions offer one).
     private fun latin(line: LintLine): List<LintFinding> =
         LATIN_WORD.findAll(line.speech).map { m ->
             finding(line, LintRule.LATIN, LintField.SPEECH, m.range.first, m.range.last + 1, "lint_latin", LintSeverity.WARN, LintFix.AI, params = mapOf("p" to m.value))
@@ -225,7 +225,7 @@ class BurmeseLint(
     }
 
     /**
-     * L11 (P12-4, §6.8) on the speech text — the words the dub voice says — of the lines with a [LintLine.speaker]: a
+     * L11 on the speech text — the words the dub voice says — of the lines with a [LintLine.speaker]: a
      * confirmed man's line with a woman's "I" (ကျွန်မ) or the other way round (warn), and a speaker → listener pair
      * leaving the register most of its lines keep (info; [BurmesePronouns.registers]). [LintFinding.params]: `p` = the
      * word, `w` = the word to use (the pair's own word for that person, else the table's), `n` = the pair's lines in

@@ -8,7 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Library store root (5A-7, studio-v2.md §6).
+ * Library store root.
  * Stored at `<app data>/library/library.json`.
  */
 @Serializable
@@ -31,7 +31,7 @@ data class Library(
     }
 }
 
-/** Brand Kit (studio-v2.md §6). */
+/** Brand Kit. */
 @Serializable
 @SerialName("BrandKit")
 data class BrandKit(
@@ -52,9 +52,9 @@ data class BrandKit(
 )
 
 /**
- * Saved voice preset (studio-v2.md §6) — a character voice card (F5 U-2, D-222, `VoiceCards`): [name] (the character),
+ * Saved voice preset — a character voice card (`VoiceCards`): [name] (the character),
  * the voice [lock], its style [tone] (`VoiceTakes.TONES`, null = none) and its [speed] (`VoiceTakes.SPEEDS`). A card
- * saved before U-2 has neither and loads as before; neither is written while it keeps its default.
+ * saved before voice cards had them has neither and loads as before; neither is written while it keeps its default.
  */
 @Serializable
 @SerialName("SavedVoice")
@@ -70,7 +70,7 @@ data class SavedVoice(
     val speed: Double = 1.0,
 )
 
-/** Background music item (studio-v2.md §6). */
+/** Background music item. */
 @Serializable
 @SerialName("MusicItem")
 data class MusicItem(
@@ -81,7 +81,7 @@ data class MusicItem(
     val durationMs: Long = 0L,
 )
 
-/** Custom font item (studio-v2.md §6). */
+/** Custom font item. */
 @Serializable
 @SerialName("FontItem")
 data class FontItem(
@@ -91,7 +91,7 @@ data class FontItem(
     val file: String,
 )
 
-/** Project preset (studio-v2.md §6): capture of CAPTION / STYLE / EXPORT settings. */
+/** Project preset: capture of CAPTION / STYLE / EXPORT settings. */
 @Serializable
 @SerialName("Preset")
 data class Preset(

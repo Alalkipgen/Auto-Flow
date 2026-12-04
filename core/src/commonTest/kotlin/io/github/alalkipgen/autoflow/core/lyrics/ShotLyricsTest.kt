@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P10-4 (D-115): "✎ Write it myself" attaches the original lyrics to empty shots without AI. */
+/** "✎ Write it myself" attaches the original lyrics to empty shots without AI. */
 class ShotLyricsTest {
     private val shots = listOf(Shot(number = 1, startMs = 0, durationMs = 8_000), Shot(number = 2, startMs = 8_000, durationMs = 8_000))
 

@@ -15,13 +15,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * A v1 project that cannot be migrated without losing saved work (audit F02): its recap is unreadable, or the script
+ * A v1 project that cannot be migrated without losing saved work: its recap is unreadable, or the script
  * it references is missing or damaged. Nothing has been written when this is thrown.
  */
 class MigrationException(message: String) : Exception(message)
 
 /**
- * Project migration 1 → 2 for Movie Recap (docs/specs/studio-v2.md §2, D-36). Works on the `project.json` tree so
+ * Project migration 1 → 2 for Movie Recap. Works on the `project.json` tree so
  * every non-recap key passes through untouched. Running it on a v2 project changes nothing. The Dashboard runs it on
  * open (backup first, then the migrated file); v0.2.0 ran it too early, which [restoreV1Backup] undid.
  */
@@ -94,7 +94,7 @@ object RecapMigration {
      * Steps 3–5: [v1] as `project.recap` v2. [story] / [storyId] are the migrated story and its new `rs` id (null when
      * the project had no script); [burmeseTtsModel] = the first `tts.candidates` model that speaks `my`.
      * Takes and fit choices whose segment has no block are dropped from the list (audio artifacts stay on disk).
-     * Every other v1 field the v2 schema has is carried over (audit F02): subtitle track, transcript, fit (segment
+     * Every other v1 field the v2 schema has is carried over: subtitle track, transcript, fit (segment
      * index → block id), caption style, publish kit, Quick Recap state, quality, looks, picture and sound.
      */
     fun recapV2(v1: Recap, story: RecapStory?, storyId: ArtifactId?, burmeseTtsModel: String?): RecapV2 {
@@ -144,7 +144,7 @@ object RecapMigration {
      * Steps 2–6 on the `project.json` tree. [readScript] loads the v1 `rs` (null or a throw = missing / damaged);
      * [writeStory] stores the v2 story and returns its id. A v2 [project] (or one without a recap) only gets
      * `schemaVersion` = 2. A recap without a `script` migrates without a story; a recap whose `script` cannot be read
-     * throws [MigrationException] before [writeStory] runs, so the caller keeps the v1 file as it is (audit F02).
+     * throws [MigrationException] before [writeStory] runs, so the caller keeps the v1 file as it is.
      */
     fun migrate(
         project: JsonObject,
@@ -246,7 +246,7 @@ object RecapMigration {
     }
 
     /**
-     * Recovery when `project.json` is missing or cannot be opened (audit F13): [BACKUP_FILE] is read, migrated when it
+     * Recovery when `project.json` is missing or cannot be opened: [BACKUP_FILE] is read, migrated when it
      * is v1 ([migrateInFolder]) and decoded *before* anything is replaced. Only then a present main file is kept as
      * [DAMAGED_FILE] (never overwriting an earlier one) and the recovered project goes in via `.tmp` + atomic rename.
      * The backup itself is never changed, so a later open can recover again.

@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.recap
 import kotlinx.coroutines.delay
 
 /**
- * Token-bucket RPM pacer (5A-5, studio-v2.md §5).
+ * Token-bucket RPM pacer.
  *
  * Tracks the timestamps of recent requests in a rolling 60-second window.
  * [pace] suspends until there is a free slot under [rpm].

@@ -26,7 +26,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /**
- * Migration and recovery on a real project folder with the true v1 fixture (audit F02 / F13): nothing is committed
+ * Migration and recovery on a real project folder with the true v1 fixture: nothing is committed
  * before every referenced file was read, the v1 backup is exact, and a second open changes nothing.
  */
 class RecapMigrationFolderTest {

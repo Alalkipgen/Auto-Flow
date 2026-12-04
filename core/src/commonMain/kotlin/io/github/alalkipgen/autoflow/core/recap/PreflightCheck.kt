@@ -1,14 +1,14 @@
 package io.github.alalkipgen.autoflow.core.recap
 
 /**
- * Pre-flight check for a Recap export (docs/specs/studio-v2.md §9): a list of warnings and blockers computed
+ * Pre-flight check for a Recap export: a list of warnings and blockers computed
  * entirely from project data (no render needed). Shown on the Export screen before each render.
  */
 object PreflightCheck {
 
     /**
      * One pre-flight item. [fix] = the navigation destination to fix it, e.g. "Voice" or "Script"; [lines] = the
-     * story lines it is about (P11-12), each one opens on its own.
+     * story lines it is about, each one opens on its own.
      */
     data class Item(val message: String, val kind: Kind, val fix: String? = null,
         val reason: Reason = Reason.UNKNOWN, val count: Int = 0, val lines: List<Line> = emptyList())
@@ -20,7 +20,7 @@ object PreflightCheck {
     enum class Reason { UNKNOWN, UNVOICED, STALE, RUNS_ON, RIGHTS, LINT, NUMBERS, AUDIO, READ_BACK, NOT_READ_BACK, MIX }
 
     /**
-     * P11-12 (next-level §7): what the quality checks found, by block id — null = that check is off (its flag). [lint]
+     * What the quality checks found, by block id — null = that check is off (its flag). [lint]
      * = writing findings (L7 numbers not counted), [numbers] = AMBIGUOUS numbers left in the speech, [audio] =
      * AudioCheck findings of the chosen take (measured takes only), [readBack] = each voiced block's read-back
      * (null = not read back yet), [mix] = findings of the last export's mix. Warn only: nothing here gates an export.
@@ -43,7 +43,7 @@ object PreflightCheck {
     }
 
     /**
-     * Runs all pre-flight checks for [recap] and its [story] (v2, audit F07: by block, with the chosen takes).
+     * Runs all pre-flight checks for [recap] and its [story] (v2, by block, with the chosen takes).
      */
     fun check(recap: RecapV2, story: RecapStory?, lexicon: Lexicon = Lexicon.EMPTY, fit: SmartFitConfig = SmartFitConfig(),
         quality: Quality = Quality()): List<Item> {
@@ -82,7 +82,7 @@ object PreflightCheck {
             )
         }
 
-        // 4. P11-12: the quality checks (warn only), each with its lines
+        // 4. Quality warnings: the quality checks (warn only), each with its lines
         items += quality(story, quality)
 
         // 5. Rights notice reminder

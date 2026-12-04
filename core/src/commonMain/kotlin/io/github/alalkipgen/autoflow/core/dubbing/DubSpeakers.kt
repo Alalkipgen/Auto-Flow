@@ -8,13 +8,13 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 
 /**
- * Rules for a dub's speakers (P12-1, next-level §6.8, D-163): ids, how sure a line's speaker is, and how many lines each
- * speaker has. Pure; the speaker pass (P12-2) and the speaker card (P12-3) build on it.
+ * Rules for a dub's speakers: ids, how sure a line's speaker is, and how many lines each
+ * speaker has. Pure; the speaker pass and the speaker card build on it.
  */
 object DubSpeakers {
     private val ID = Regex("S([1-9][0-9]{0,2})")
 
-    /** True for `S1` … `S999`. */
+    /** True for speaker ids `S1` … `S999`. */
     fun isId(id: String): Boolean = ID.matches(id)
 
     /** The next free id after every `S<n>` in [speakers] (`S1` for none); other ids are skipped. */
@@ -48,7 +48,7 @@ object DubSpeakers {
         }
     }
 
-    /** A speaker the user adds (P12-3, splitting a voice off): the next id, confirmed, nothing else known yet. */
+    /** A speaker the user adds (splitting a voice off): the next id, confirmed, nothing else known yet. */
     fun added(speakers: List<DubSpeaker>): DubSpeaker = DubSpeaker(nextId(speakers), confirmed = true)
 
     /**
@@ -89,7 +89,7 @@ object DubSpeakers {
     }
 
     /**
-     * Who each line is said to (P12-4, §6.8): cue id → the listener's speaker id = the speaker of the nearest line
+     * Who each line is said to: cue id → the listener's speaker id = the speaker of the nearest line
      * before or after it said by someone else, at most [gapMs] away (the gap between the two lines; a tie goes to the
      * line before — a line usually answers the one before it). Lines without a speaker, "unsure" ones, and lines with
      * nobody else near have none.

@@ -6,8 +6,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One storyboard shot (specs/prompt-compiler.md §1, Stage B). `*My` fields are for humans and `*En` fields go to
- * models; they are never translated into each other (D-12). Stored as an `sp` artifact.
+ * One storyboard shot (Stage B). `*My` fields are for humans and `*En` fields go to
+ * models; they are never translated into each other. Stored as an `sp` artifact.
  */
 @Serializable
 @SerialName("ShotSpec")
@@ -27,13 +27,13 @@ data class ShotSpec(
     val motifEn: String = "",
     val transitionEn: String = "",
     /**
-     * P10-2 (D-114, Q-54): the same scene in the other language when the project shows Both. The three scene fields
-     * below are never written while empty, so older specs keep their bytes (D-78).
+     * The same scene in the other language when the project shows Both. The three scene fields
+     * below are never written while empty, so older specs keep their bytes.
      */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneAltMy: String = "",
-    /** The language of [sceneMy] (null = Burmese, as every spec before P10-1); [sceneAltMy] is the other one. */
+    /** The language of [sceneMy] (null = Burmese, as every spec before scene languages); [sceneAltMy] is the other one. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneLang: SceneLang? = null,
@@ -42,7 +42,7 @@ data class ShotSpec(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneOutOfDate: SceneLang? = null,
     /**
-     * P10-4 (D-115): [lyricsMy] was placed by line length, not by synced timings ("✎ Write it myself" without lyric
+     * [lyricsMy] was placed by line length, not by synced timings ("✎ Write it myself" without lyric
      * sync) — shown as estimated. Never written while false.
      */
     @OptIn(ExperimentalSerializationApi::class)
@@ -54,7 +54,7 @@ data class ShotSpec(
     }
 }
 
-/** Stage A result (specs/prompt-compiler.md §1). Stored as an `an` artifact. */
+/** Stage A result. Stored as an `an` artifact. */
 @Serializable
 @SerialName("SongAnalysis")
 data class SongAnalysis(
@@ -66,7 +66,7 @@ data class SongAnalysis(
     val paletteEn: String = "",
     val charactersMy: List<String> = emptyList(),
     /**
-     * P10-7 (D-118): the story outline, one short line per section (purpose, location, motif), from the same analysis
+     * The story outline, one short line per section (purpose, location, motif), from the same analysis
      * request. The user may edit it before "Write shots from the outline". Never written while empty.
      */
     @OptIn(ExperimentalSerializationApi::class)

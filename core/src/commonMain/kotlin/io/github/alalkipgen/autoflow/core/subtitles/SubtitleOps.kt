@@ -23,7 +23,7 @@ sealed interface Edit {
 
 enum class TextChoice { ORIGINAL, BURMESE, BOTH }
 
-/** Pure editing operations on a [SubtitleDoc] (specs/quick-tools.md §4). Each returns a new document. */
+/** Pure editing operations on a [SubtitleDoc]. Each returns a new document. */
 object SubtitleOps {
     /** A first version from SubRip cues: ids `c1…cn` in time order. */
     fun fromCues(cues: List<SrtCue>, source: String, lang: String? = null): SubtitleDoc {
@@ -51,7 +51,7 @@ object SubtitleOps {
         return Edit.Done(doc.copy(cues = doc.cues.map { if (it.id == id) it.copy(text = text) else it }))
     }
 
-    /** The owner typed the Burmese of [id]: marked as theirs (D-81) and stamped with the current original. Blank = none. */
+    /** The owner typed the Burmese of [id]: marked as theirs and stamped with the current original. Blank = none. */
     fun setTextMy(doc: SubtitleDoc, id: String, textMy: String): Edit {
         val cue = doc.cues.firstOrNull { it.id == id } ?: return Edit.Refused(EditRefusal.NoSuchLine)
         val my = textMy.takeIf { it.isNotBlank() }
@@ -77,7 +77,7 @@ object SubtitleOps {
         val first = c.copy(endMs = atMs, text = c.text.take(cut).trim(), textMy = if (myAt != null) my!!.take(myAt).trim() else my)
         val second = SubtitleCue("c${doc.nextId}", atMs, c.endMs, c.text.drop(cut).trim(),
             textMy = myAt?.let { my!!.drop(it).trim() }, myFrom = myAt?.let { c.myFrom }, myEdited = myAt != null && c.myEdited,
-            speaker = c.speaker, speakerConfidence = c.speakerConfidence) // the same person says both halves (P12-1)
+            speaker = c.speaker, speakerConfidence = c.speakerConfidence) // the same person says both halves
         val cues = doc.cues.toMutableList().apply { this[i] = first; add(i + 1, second) }
         return Edit.Done(doc.copy(nextId = doc.nextId + 1, cues = cues))
     }

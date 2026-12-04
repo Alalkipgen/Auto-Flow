@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P13-5 (next-level §6.9, D-177): the clip matcher — examples and property tests (no overlaps, ±15 %, cut snapping). */
+/** The clip matcher — examples and property tests (no overlaps, ±15 %, cut snapping). */
 class ClipMatcherTest {
     private fun beat(n: Int, start: Long, end: Long) = Beat(BeatRules.id(n), start, end, BeatType.VISUAL, "မြင်ကွင်း $n")
     private fun input(id: String, vararg beats: Int, syllables: Int, repeat: Boolean = false) =

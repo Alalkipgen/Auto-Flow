@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** C-1: a moving picture behind the same subtitle is one run; a new, changed or gone subtitle starts the next one. */
+/** A moving picture behind the same subtitle is one run; a new, changed or gone subtitle starts the next one. */
 class OcrDedupeTest {
     private val w = 160
     private val h = 40

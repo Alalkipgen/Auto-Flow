@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The shipped `config/tools.json` (D-84) reads, and equals the built-in defaults the app falls back to. */
+/** The shipped `config/tools.json` reads, and equals the built-in defaults the app falls back to. */
 class ToolsConfigFileTest {
     @Test
     fun theShippedFileEqualsTheDefaults() {

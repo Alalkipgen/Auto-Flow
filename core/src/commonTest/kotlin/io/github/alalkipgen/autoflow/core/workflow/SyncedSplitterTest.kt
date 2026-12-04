@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P10-6 (D-117): with synced lyrics the cuts follow the sung lines; never longer than the clip; instrumental parts too. */
+/** With synced lyrics the cuts follow the sung lines; never longer than the clip; instrumental parts too. */
 class SyncedSplitterTest {
     private fun line(text: String, start: Long, end: Long) = LyricLine(text, start, end)
     private fun split(duration: Long, clip: Long, lines: List<LyricLine>, sections: List<AnalysisSection>? = null): List<Shot> =

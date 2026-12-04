@@ -3,14 +3,14 @@ package io.github.alalkipgen.autoflow.core.subtitles
 import io.github.alalkipgen.autoflow.core.recap.Srt
 
 /**
- * The `.srt` export (specs/quick-tools.md §5 Export, Q-38): the saved version as SubRip text in the chosen language,
+ * The `.srt` export (docs/specs/subtitles.md, Export): the saved version as SubRip text in the chosen language,
  * named after the project, the language and the version, so the same version and language is the same file.
  */
 object SubtitleExport {
     const val SRT_MIME = "application/x-subrip"
     const val EXPORTS_DIR = "exports"
 
-    /** Burmese once some line has Burmese (Q-38), else the original. */
+    /** Burmese once some line has Burmese, else the original. */
     fun defaultChoice(doc: SubtitleDoc): TextChoice =
         if (doc.cues.any { !it.textMy.isNullOrBlank() }) TextChoice.BURMESE else TextChoice.ORIGINAL
 

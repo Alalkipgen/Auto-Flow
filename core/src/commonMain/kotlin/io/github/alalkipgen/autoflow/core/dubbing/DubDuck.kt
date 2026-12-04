@@ -9,7 +9,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 data class DubSpan(val startMs: Long, val endMs: Long)
 
 /**
- * Ducking by the dub's own timeline (D-110): the voice spans are known before the mix (each line from its start to where
+ * Ducking by the dub's own timeline: the voice spans are known before the mix (each line from its start to where
  * its voice stops), so the original sound and the background music go down while the Burmese voice speaks and come back
  * between lines — the same in the preview and in the export, with no compressor guessing from the sound. Lines closer than
  * [holdMs] stay down together (no pumping in short pauses); each change is a [rampMs] linear fade outside the span.
@@ -34,8 +34,8 @@ object DubDuck {
     }
 
     /**
-     * The spans the original and the music go down in (D-110): [voiceSpans], padded (P12-5, D-169; every project since
-     * F5 U-6g) by `dubbing.duckPadStartMs` before each voice and `duckPadEndMs` after it, then [merge]d.
+     * The spans the original and the music go down in: [voiceSpans], padded (dub coverage; every project now
+     * ) by `dubbing.duckPadStartMs` before each voice and `duckPadEndMs` after it, then [merge]d.
      */
     fun spans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, c: ToolsConfig.Dubbing, lexicon: Lexicon): List<DubSpan> {
         val voice = voiceSpans(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon)

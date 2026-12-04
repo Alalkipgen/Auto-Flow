@@ -6,17 +6,17 @@ import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 
 /**
- * A line in the dub mix (specs/dubbing.md §6): take [au] from the line's start [atMs] with its first [leadMs] of
+ * A line in the dub mix (docs/specs/dubbing.md): take [au] from the line's start [atMs] with its first [leadMs] of
  * silence skipped, at [speed] (1.0 unless FASTER), cut at [slotMs] so it never reaches the next line.
  */
 data class DubMixLine(val id: String, val au: ArtifactId, val atMs: Long, val leadMs: Long, val slotMs: Long, val speed: Double)
 
-/** The Export pre-flight (spec §2): the script must be approved; [noVoice] lines have no current take, [tooLong] do not fit. */
+/** The Export pre-flight: the script must be approved; [noVoice] lines have no current take, [tooLong] do not fit. */
 data class DubExportCheck(val approved: Boolean, val noVoice: List<String>, val tooLong: List<String>) {
     val ok: Boolean get() = approved && noVoice.isEmpty() && tooLong.isEmpty()
 }
 
-/** What Export may mix (D-3); the UI shows [check], never decides it. */
+/** What Export may mix; the UI shows [check], never decides it. */
 object DubExport {
     /** Lines with nothing to say (blank) are neither spoken nor blocking. */
     fun check(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon): DubExportCheck {
@@ -40,7 +40,7 @@ object DubExport {
     }
 
     /**
-     * The preview before Export (F-6, D-95): the same placement as [lines] for every line that has a current take,
+     * The preview before Export: the same placement as [lines] for every line that has a current take,
      * whether or not the script is approved or every line is spoken (a line too long is cut at its slot, as the mix would).
      */
     fun voiced(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon): List<DubMixLine> {

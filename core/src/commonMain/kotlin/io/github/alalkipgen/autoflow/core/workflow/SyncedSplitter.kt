@@ -9,7 +9,7 @@ import io.github.alalkipgen.autoflow.core.model.Section
 import io.github.alalkipgen.autoflow.core.model.Shot
 
 /**
- * P10-6 `mv-lyrics-timing` (D-117): shots cut on synced lyric lines. Section boundaries move to the synced start of
+ * Synced splitting (`mv-lyrics-timing`): shots cut on synced lyric lines. Section boundaries move to the synced start of
  * their first line; within a section a shot ends on a line start near its target length — the clip length for verses,
  * about 60 % of it for a chorus — and never runs past the clip length. Gaps with no lines (intro, solos, outro) get
  * their own shots, split evenly. Without synced lines use [ShotSplitter] (estimated, labelled).

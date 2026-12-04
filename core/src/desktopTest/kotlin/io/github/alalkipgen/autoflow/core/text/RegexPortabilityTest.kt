@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 /**
  * Android compiles regexes with ICU, which rejects a bare `{` or `}` that is not a `{n}` / `{n,m}` quantifier; the
  * JVM (and so every desktop test) accepts it. A `Regex("\\{\\{[^}]*}}")` therefore passed CI and crashed the app on
- * Android (P10-8 RepeatCheck). This scans every app source's regex literals so a bare brace fails here instead.
+ * Android (RepeatCheck). This scans every app source's regex literals so a bare brace fails here instead.
  */
 class RegexPortabilityTest {
     @Test

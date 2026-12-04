@@ -12,7 +12,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import kotlin.test.*
 
-/** P12-5 (next-level §8): coverage, overlap and the ducked original's gaps — measured from the timelines and AudioCheck. */
+/** Coverage, overlap and the ducked original's gaps — measured from the timelines and AudioCheck. */
 class DubCoverageTest {
     private val lex = Lexicon.EMPTY
     private val lock = VoiceLock("gemini", "tts-a", "Kore", "my")

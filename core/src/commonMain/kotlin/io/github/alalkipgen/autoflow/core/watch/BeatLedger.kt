@@ -6,7 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * A Watch Mode beat ledger, a `bl` artifact (next-level §6.9, D-174): every beat seen in the film [movieKey] at [fps],
+ * A Watch Mode beat ledger, a `bl` artifact: every beat seen in the film [movieKey] at [fps],
  * numbered B001… in time order, after the windows' answers were joined (duplicates on film time dropped). [gaps] are the
  * beats the model gave that stayed invalid after the repairs (never guessed); [tokens] / [requests] what the run used.
  * Each edit writes a new ledger; the project keeps the current one in [RecapWatch].
@@ -35,7 +35,7 @@ data class BeatLedger(
 data class LedgerGap(val window: Int, val beat: Int, val reason: String)
 
 /**
- * `project.recap.watch` (P13-3a): the project's current ledger, the movie it was watched from ([movieKey]) and whether
+ * `project.recap.watch`: the project's current ledger, the movie it was watched from ([movieKey]) and whether
  * the user approved it. While it is set, no script, voice or render runs until the ledger is approved
  * ([io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger]); null = the project does not use Watch Mode.
  */
@@ -59,10 +59,10 @@ enum class BeatIssue(val english: String) {
 
 /** Pure helpers for a ledger: which movie it belongs to, and whether it can be approved. */
 object BeatLedgers {
-    /** The movie's identity for Watch Mode: its size and length, like the other movie caches (a movie is too large to hash, D-33). */
+    /** The movie's identity for Watch Mode: its size and length, like the other movie caches (a movie is too large to hash). */
     fun movieKey(movie: RecapMovie): String = "${movie.sizeBytes}-${movie.durationMs}"
 
-    /** Why [beat] cannot stay in an approved ledger of a film [durationMs] long, or null (P13-3b shows it on the beat). */
+    /** Why [beat] cannot stay in an approved ledger of a film [durationMs] long, or null (the Beats card shows it on the beat). */
     fun issue(beat: Beat, durationMs: Long): BeatIssue? {
         val len = beat.endMs - beat.startMs
         return when {

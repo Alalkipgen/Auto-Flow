@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.recap.MaskStrength
 import kotlin.test.*
 
-/** D-107 (specs/dubbing.md §2 Style): the dub's blur / colour boxes and where the Burmese subtitles sit on them. */
+/** The dub's blur / colour boxes and where the Burmese subtitles sit on them. */
 class DubMasksTest {
     @Test fun stripsAndCornersToggleAndCustomBoxesAddUp() {
         var m = DubMasks.toggle(emptyList(), DubMaskKind.BOTTOM)

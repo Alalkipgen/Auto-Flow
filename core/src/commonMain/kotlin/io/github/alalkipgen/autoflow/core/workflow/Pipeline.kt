@@ -3,11 +3,11 @@ package io.github.alalkipgen.autoflow.core.workflow
 import io.github.alalkipgen.autoflow.core.model.HandoffState
 import io.github.alalkipgen.autoflow.core.model.Project
 
-/** Pipeline steps in order (specs/workflow-and-approval.md "Pipeline steps"). */
+/** Pipeline steps in order (docs/ARCHITECTURE.md, "Workflow, approval and stale"). */
 enum class PipelineStep { INPUT, STORYBOARD, PROMPTS, REFERENCES, FLOW_VIDEO, ASSEMBLY }
 
 /**
- * Project-level view of the gates for the shell: which step screens may open (sidebar locks, DESIGN.md §2) and how
+ * Project-level view of the gates for the shell: which step screens may open (sidebar locks, DESIGN.md) and how
  * far the project is (stepper). Pure functions over the per-shot gates in [WorkflowRules]; the UI only reflects them.
  */
 object Pipeline {

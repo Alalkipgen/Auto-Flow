@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** P13-4 (next-level §9, D-176): the approved ledger → the units the Watch Mode script is written over. */
+/** The approved ledger → the units the Watch Mode script is written over. */
 class WatchStoryTest {
     private fun beat(n: Int, start: Long, end: Long, importance: Int = 3) = Beat(BeatRules.id(n), start, end, BeatType.VISUAL, "မြင်ကွင်း $n", importance = importance)
 

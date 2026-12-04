@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.recap.LexiconEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** P11-3 (§6.5): what read-back heard against the text, after the same normalisation on both sides. */
+/** What read-back heard against the text, after the same normalisation on both sides. */
 class ReadBackCompareTest {
     private val compare = ReadBackCompare()
 

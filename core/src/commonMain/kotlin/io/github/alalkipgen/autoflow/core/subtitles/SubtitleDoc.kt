@@ -8,7 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One immutable version of a subtitle document — artifact kind `st` (D-79, specs/quick-tools.md §4). Cue ids never
+ * One immutable version of a subtitle document — artifact kind `st`. Cue ids never
  * change; a save writes a new version and only `project.subtitles.current` moves.
  */
 @Serializable
@@ -29,7 +29,7 @@ data class SubtitleDoc(
         const val SCHEMA_VERSION = 1
         const val SOURCE_SRT = "srt"
         const val SOURCE_EDIT = "edit"
-        /** Read from the subtitles burned into the picture (N-9b, D-190). */
+        /** Read from the subtitles burned into the picture. */
         const val SOURCE_OCR = "ocr"
         fun trackSource(streamIndex: Int) = "track:$streamIndex"
         fun transcriptSource(tx: ArtifactId) = "tx:${tx.value}"
@@ -48,14 +48,14 @@ data class SubtitleCue(
     val textMy: String? = null,
     /** [myHash] of [text] when [textMy] was made; a different value means the original changed since. */
     val myFrom: String? = null,
-    /** The owner typed [textMy]; translation never replaces it unless asked (D-81). */
+    /** The owner typed [textMy]; translation never replaces it unless asked. */
     val myEdited: Boolean = false,
-    /** Dubbing only (D-83). */
+    /** Dubbing only. */
     val spokenMy: String? = null,
-    /** Dubbing (P12-1, §6.8): who says the line — a `DubSpeaker.id` (S1…) of `project.dubbing.speakers`; null = not known. */
+    /** Dubbing: who says the line — a `DubSpeaker.id` (S1…) of `project.dubbing.speakers`; null = not known. */
     val speaker: String? = null,
     /**
-     * How [speaker] was set (P12-1): [SpeakerConfidence.SUGGESTED] by the speaker pass, [SpeakerConfidence.UNSURE] the
+     * How [speaker] was set: [SpeakerConfidence.SUGGESTED] by the speaker pass, [SpeakerConfidence.UNSURE] the
      * pass could not tell ([speaker] null), [SpeakerConfidence.CONFIRMED] by the user. Null = nothing said (a [speaker]
      * without it was set by hand and counts as confirmed). Never written while null.
      */
@@ -64,7 +64,7 @@ data class SubtitleCue(
     val speakerConfidence: SpeakerConfidence? = null,
 )
 
-/** How sure a cue's speaker is (P12-1, R7): only [CONFIRMED] speakers count as facts. */
+/** How sure a cue's speaker is: only [CONFIRMED] speakers count as facts. */
 @Serializable
 @SerialName("SpeakerConfidence")
 enum class SpeakerConfidence { @SerialName("SUGGESTED") SUGGESTED, @SerialName("UNSURE") UNSURE, @SerialName("CONFIRMED") CONFIRMED }

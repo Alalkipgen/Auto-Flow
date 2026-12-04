@@ -1,4 +1,4 @@
-# Numbers as words (P11-5a, next-level §6.2). Columns: written, spoken (the speech text), kind of the first number.
+# Numbers as words. Columns: written, spoken (the speech text), kind of the first number.
 # The owner may correct any row; the tests read this file. Written by us.
 0	သုည	SAFE
 10	ဆယ်	SAFE

@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** Phase 15 F3a (M-4, D-205): models are fetched once, checked by SHA-256 at download, and state is read from disk. */
+/** Models are fetched once, checked by SHA-256 at download, and state is read from disk. */
 class OnDeviceModelStoreTest {
     private val sha = "a".repeat(64)
     private val asr = OnDeviceModel(

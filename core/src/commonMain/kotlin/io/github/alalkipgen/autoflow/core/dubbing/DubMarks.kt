@@ -5,11 +5,11 @@ import io.github.alalkipgen.autoflow.core.recap.WatermarkSize
 import kotlin.math.roundToInt
 
 /**
- * Where a dub's watermark / logo goes (D-108, specs/dubbing.md §2 Style), the same numbers for the preview and the
+ * Where a dub's watermark / logo goes (docs/specs/dubbing.md, Style), the same numbers for the preview and the
  * export: [widthPercent] of the video's width, the image's own aspect, [PAD] of the frame from the edges at its anchor.
  */
 object DubMarks {
-    /** Movie Recap's watermark opacity (its IMAGE layer, D-52). */
+    /** Movie Recap's watermark opacity (its IMAGE layer). */
     const val OPACITY = 0.75f
 
     /** From the edges: 2 % of the frame's width (left / right) and height (top / bottom), as [WatermarkAnchor.rect]. */

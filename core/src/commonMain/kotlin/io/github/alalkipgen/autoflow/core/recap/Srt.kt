@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.recap
 /** One subtitle cue (movie time). */
 data class SrtCue(val startMs: Long, val endMs: Long, val text: String)
 
-/** SubRip read / write (docs/specs/recap.md §4, §6). Reading is lenient: malformed blocks are skipped. */
+/** SubRip read / write. Reading is lenient: malformed blocks are skipped. */
 object Srt {
     private val TIME = Regex("""(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})""")
     private val TAG = Regex("""<[^>]+>|\{\\[^}]*\}""")

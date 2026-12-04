@@ -6,8 +6,8 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * G-SEP's fix round (Phase 15 F3d-3; Q-73 → D-215), frozen from dev on three other films (`docs/perf/separation.md`
- * § Fix round (dev)): the music stems of two engines — Spleeter (30 s windows with 2 s margins) and UVR-MDX-Net 9482
+ * The voice removal gate's fix round, frozen from dev on three other films (`docs/perf/separation.md`
+ * "Fix round (dev)"): the music stems of two engines — Spleeter (30 s windows with 2 s margins) and UVR-MDX-Net 9482
  * ([SECOND_KEEP] with [SECOND_MARGIN]) — combined per STFT bin, the quieter kept ([MinSpec]); then [Duck] lowers that
  * music where the voice stem (original − music) has speech. Two passes, so only one engine is loaded at a time: [first]
  * writes Spleeter's music (to a scratch file), [second] runs UVR and combines. Shared Kotlin; memory flat for any length.
@@ -108,16 +108,16 @@ object VoiceRemoval {
     const val SECOND_KEEP = 8 * OnDeviceSeparation.SAMPLE_RATE
     const val SECOND_MARGIN = 1 * OnDeviceSeparation.SAMPLE_RATE
 
-    /** The two depths G-SEP's fix round judges, in the order they are preferred (D-215). */
+    /** The two depths the voice removal gate's fix round judges, in the order they are preferred. */
     val DUCK_DB = listOf(3.0, 6.0)
 
-    /** G-SEP passed at 3 dB (run 47124554684, D-216): the depth the app offers; 6 dB is not used. */
+    /** The voice removal gate passed at 3 dB (run 47124554684): the depth the app offers; 6 dB is not used. */
     const val OFFERED_DB = 3.0
 
     /**
-     * Free memory a device needs before it starts (F5 U-6a, D-217): UVR's pass is the peak — G-SEP's run measured
+     * Free memory a device needs before it starts: UVR's pass is the peak — the gate's run measured
      * 2.93 GB peak RSS for the whole bench process, and `VoiceRemovalRealTest` 86 MB → 2 451 MB for the task alone in a
-     * fresh process (≈ 2.4 GB more); 3 GB leaves ≈ 25 % over that (`docs/perf/separation.md` § In the app).
+     * fresh process (≈ 2.4 GB more); 3 GB leaves ≈ 25 % over that (`docs/perf/separation.md`, "In the app").
      */
     const val MEMORY_BYTES = 3_000_000_000L
     private const val BLOCK = 1280L * MinSpec.HOP

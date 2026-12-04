@@ -1,11 +1,11 @@
 package io.github.alalkipgen.autoflow.core.watch
 
-/** A beat the story outline says must be told, with what to say about it (P13-4, D-176). */
+/** A beat the story outline says must be told, with what to say about it. */
 @kotlinx.serialization.Serializable
 data class StoryAnchor(val beat: String, val note: String = "")
 
 /**
- * Watch Mode's story outline (P13-4, D-176): one request over the approved beats → the recap's [title], the story in
+ * Watch Mode's story outline: one request over the approved beats → the recap's [title], the story in
  * Burmese ([summaryMy]), the beats that must be told ([anchors]) and those to leave out ([skip]); ids are ledger ids.
  */
 @kotlinx.serialization.Serializable
@@ -17,7 +17,7 @@ data class StoryOutline(
 )
 
 /**
- * A run of consecutive beats the script tells as one scene (P13-4, D-176): one script part / block per unit. [ranges] =
+ * A run of consecutive beats the script tells as one scene: one script part / block per unit. [ranges] =
  * the beats' movie ranges with touching or overlapping ones joined (the gaps between beats are not shown).
  */
 data class StoryUnit(val beats: List<Beat>) {
@@ -33,7 +33,7 @@ data class StoryUnit(val beats: List<Beat>) {
 }
 
 /**
- * Watch Mode's story (next-level §9 P13-4, D-176), pure: the approved ledger's beats → the units the script is written
+ * Watch Mode's story, pure: the approved ledger's beats → the units the script is written
  * over. The outline's skip list goes first (an anchor is never skipped); when the beats still run longer than the
  * recap's target, the least important ones that are not anchors go (ties: the shorter, then the later one); what is left
  * is grouped in time order into units of beats at most [GAP_MS] apart and at most [SPAN_MS] long.

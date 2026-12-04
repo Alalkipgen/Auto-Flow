@@ -6,10 +6,10 @@ import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 
 /**
- * Loads and saves [AiJob] records to `<jobsDir>/<id>.json` (5A-5).
+ * Loads and saves [AiJob] records to `<jobsDir>/<id>.json`.
  * [jobsDir] = `filesDir/ai-jobs`.
  *
- * Audit F11: a save is atomic — `<id>.json.tmp` forced to storage, then renamed over `<id>.json` — so a crash or a
+ * A save is atomic — `<id>.json.tmp` forced to storage, then renamed over `<id>.json` — so a crash or a
  * power cut mid-write leaves the previous state, never a truncated file; [update] is a read-modify-write under the
  * folder lock, so a Cancel and a runner's checkpoint never overwrite each other. A file that cannot be read is
  * [Read.Damaged] (kept as it is and listed by [damaged]), not the same as a missing job.

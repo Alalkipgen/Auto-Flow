@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.watch
 import kotlinx.serialization.Serializable
 
 /**
- * One story beat Watch Mode saw in the film (next-level §6.9, D-173): [id] B001… in time order, [startMs]…[endMs] in film
+ * One story beat Watch Mode saw in the film: [id] B001… in time order, [startMs]…[endMs] in film
  * time (absolute), what is seen in Burmese ([visualMy], for the user), what is said word for word in the original
  * language ([dialogue]), who is in it ([castIds]) and how much it matters to the story ([importance] 1–5).
  */
@@ -26,7 +26,7 @@ enum class BeatType { DIALOGUE, VISUAL, MIXED }
 @Serializable
 data class BeatWindow(val index: Int, val startMs: Long, val endMs: Long)
 
-/** The §6.9 rules for beats: the windows a film is watched in, what makes a beat valid, duplicates, numbering. */
+/** The rules for beats: the windows a film is watched in, what makes a beat valid, duplicates, numbering. */
 object BeatRules {
     const val WINDOW_MS = 55_000L
     const val OVERLAP_MS = 5_000L
@@ -66,7 +66,7 @@ object BeatRules {
     /**
      * [beat]'s first problem in [window]: [Problem.text] as [problem] says it. A beat may reach [edgeMs] past the window
      * ([EDGE_MS]: at 1 fps the model only sees whole seconds). After [fix] only an empty `visualMy` or a DIALOGUE beat
-     * without words can be left — the problems that need the window's picture or sound again (C-7).
+     * without words can be left — the problems that need the window's picture or sound again.
      */
     fun check(beat: Beat, window: BeatWindow, edgeMs: Long = EDGE_MS): Problem? {
         val len = beat.endMs - beat.startMs
@@ -87,7 +87,7 @@ object BeatRules {
     data class Problem(val text: String)
 
     /**
-     * C-7 (Phase 15 F2i): what code fixes in [beat] with no request, keeping what it says — start and end swapped; a beat
+     * What code fixes in [beat] with no request, keeping what it says — start and end swapped; a beat
      * reaching past [window] cut to it; one shorter than [MIN_MS] widened to [MIN_MS] around its middle, inside the
      * window; one longer than [MAX_MS] cut into equal parts of at most [MAX_MS] (each with the beat's fields); an
      * importance outside 1–5 brought to the nearest end. A beat with less than [MIN_MS] inside the window is dropped: the

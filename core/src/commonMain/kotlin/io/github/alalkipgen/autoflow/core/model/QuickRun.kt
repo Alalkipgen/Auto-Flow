@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The two Quick tools of F5 U-5 (D-223). */
+/** The two Quick tools (Quick Subtitles and Quick Dub). */
 @Serializable
 @SerialName("QuickTool")
 enum class QuickTool {
@@ -12,7 +12,7 @@ enum class QuickTool {
 }
 
 /**
- * Where a Quick run is (D-223): [CONFIRM] waits on the one Quick card; [TRANSCRIBE], [TRANSLATE], [SPEAK] and [EXPORT]
+ * Where a Quick run is: [CONFIRM] waits on the one Quick card; [TRANSCRIBE], [TRANSLATE], [SPEAK] and [EXPORT]
  * run by themselves; [REVIEW] waits on the one approval (Quick Subtitles: the lines, then Export opens; Quick Dub: the
  * Dub script's own Approve).
  */
@@ -28,7 +28,7 @@ enum class QuickStage {
 }
 
 /**
- * `project.subtitles.quick` (F5 U-5, D-223): a Quick Subtitles or Quick Dub run of a normal Subtitles / Dubbing project —
+ * `project.subtitles.quick`: a Quick Subtitles or Quick Dub run of a normal Subtitles / Dubbing project —
  * one confirm card ([QuickStage.CONFIRM]: how the speech is heard, and for Dub the voice), one approval
  * ([QuickStage.REVIEW]), everything else by itself up to the export draft. [lang] / [engine] are the confirm card's
  * spoken language and how it is heard (`MediaTranscribeRequest.ON_DEVICE` / `GEMINI`); null = the Transcribe defaults.
@@ -43,7 +43,7 @@ data class QuickRun(
     val engine: String? = null,
 )
 
-/** The order of a Quick run (D-223); pure. */
+/** The order of a Quick run; pure. */
 object QuickRuns {
     /** [tool]'s stages in order: Subtitles ends on the approval (Export opens), Dub goes on to the voices and the video. */
     fun stages(tool: QuickTool): List<QuickStage> = when (tool) {

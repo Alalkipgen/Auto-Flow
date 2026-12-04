@@ -12,7 +12,7 @@ import io.github.alalkipgen.autoflow.core.model.ShotSpec
 import io.github.alalkipgen.autoflow.core.workflow.Inputs
 
 /**
- * ShotSpec → PromptIR (specs/prompt-compiler.md §2, §4). Deterministic, no model call, never translates.
+ * ShotSpec → PromptIR. Deterministic, no model call, never translates.
  * `{{TOKEN}}` in a `*En` field is replaced by that character's `descriptionEn`.
  */
 object PromptCompiler {
@@ -68,7 +68,7 @@ object PromptCompiler {
 
     /**
      * `inputs` to record on the `pr` artifact, so `Stale.prompt` can detect later changes. With the shot's [spec], the
-     * characters it uses are recorded too (Q-10: a changed description marks the prompt stale).
+     * characters it uses are recorded too (a changed description marks the prompt stale).
      */
     fun inputsFor(project: Project, shot: Shot, spec: ShotSpec? = null): Map<String, String> = buildMap {
         shot.spec?.let { put(Inputs.SPEC, it.value) }

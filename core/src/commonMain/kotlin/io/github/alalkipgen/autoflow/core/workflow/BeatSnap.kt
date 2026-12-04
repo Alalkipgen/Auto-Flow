@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 data class SongBeats(val songSha256: String, val bpm: Double, val beatsMs: List<Long>)
 
 /**
- * "Snap cuts to beat" (Q-12, D-32): every cut moves to the nearest beat within [WINDOW_MS], unless that would make a
+ * "Snap cuts to beat": every cut moves to the nearest beat within [WINDOW_MS], unless that would make a
  * shot shorter than [MIN_SHOT_MS] (or shorter than it already was, for a shot that was shorter to begin with); a cut
  * without a usable beat stays. Cuts stay strictly increasing; the song end never moves.
  */

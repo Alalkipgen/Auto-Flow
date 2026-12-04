@@ -22,7 +22,7 @@ fun RecapV2.toV1(story: RecapStory? = null): Recap = Recap(
     ttsVoice = voiceLock?.voice ?: Recap.DEFAULT_TTS_VOICE,
     voiceLock = voiceLock,
     // By block id only (a take of a block not in [story] is left out, never mapped by its position in the list), and
-    // per block the take that plays last: v1 plays a segment's newest take, v2 the chosen one (audit F06 / F07).
+    // per block the take that plays last: v1 plays a segment's newest take, v2 the chosen one.
     takes = takes.mapNotNull { bt ->
         val segIndex = story?.blocks?.indexOfFirst { it.id == bt.block }?.takeIf { it >= 0 } ?: return@mapNotNull null
         VoiceTake(
@@ -55,7 +55,7 @@ fun RecapV2.toV1(story: RecapStory? = null): Recap = Recap(
 )
 
 /**
- * The lossless direction (audit F07): a v1 recap and its script as v2 — one block per segment (id as the migration
+ * The lossless direction: a v1 recap and its script as v2 — one block per segment (id as the migration
  * makes it, [migratedBlockId]), one clip each, the takes by block id in the same order (v1's newest = v2's newest),
  * fit by block id. v1-shaped callers (and their tests) use the v2 rules and render path through this instead of a
  * second implementation.

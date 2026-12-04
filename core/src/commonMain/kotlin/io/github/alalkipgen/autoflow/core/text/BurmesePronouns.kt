@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.core.model.CastGender
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** How a pronoun speaks to someone (next-level §6.8): POLITE (ကျွန်တော် · ခင်ဗျား) or CLOSE (ငါ · မင်း). */
+/** How a pronoun speaks to someone: POLITE (ကျွန်တော် · ခင်ဗျား) or CLOSE (ငါ · မင်း). */
 @Serializable
 @SerialName("PronounRegister")
 enum class PronounRegister { @SerialName("POLITE") POLITE, @SerialName("CLOSE") CLOSE }
@@ -27,14 +27,14 @@ data class PronounLine(val id: String, val text: String, val speaker: String?, v
 data class SpeakerPair(val speaker: String, val listener: String)
 
 /**
- * The register a pair keeps (§6.8: one register through the project): [register] = what most of its lines use (a tie:
+ * The register a pair keeps (one register through the project): [register] = what most of its lines use (a tie:
  * the first line's; polite when that line has both), [lines] = how many lines use it, [words] = the words those lines
  * use, most used first.
  */
 data class PairRegister(val register: PronounRegister, val lines: Int, val words: List<String>)
 
 /**
- * Burmese "I" / "you" words of `config/pronouns.json` (P12-4, next-level §6.8). Pure. Words are matched on syllable
+ * Burmese "I" / "you" words of `config/pronouns.json`. Pure. Words are matched on syllable
  * boundaries (ငါ is not in ငါး "fish"), longest first, never inside a [PronounConfig.notPronouns] word (ရုပ်ရှင်).
  */
 class BurmesePronouns(val config: PronounConfig = PronounConfig()) {

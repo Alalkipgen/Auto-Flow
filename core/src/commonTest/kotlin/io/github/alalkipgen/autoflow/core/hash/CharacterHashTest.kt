@@ -9,7 +9,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** D-29 / Q-10: the `characters` prompt input covers only the characters a shot uses. */
+/** The `characters` prompt input covers only the characters a shot uses. */
 class CharacterHashTest {
     private val a = Character("CHAR1", "မမ", "young woman, red raincoat")
     private val b = Character("CHAR2", "ကိုကို", "tall man, grey coat")

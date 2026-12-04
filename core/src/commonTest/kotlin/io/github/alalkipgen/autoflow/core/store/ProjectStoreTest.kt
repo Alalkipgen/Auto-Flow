@@ -98,7 +98,7 @@ class ProjectStoreTest {
         assertEquals(CoreJson.encodeToString(p), text("$dir/project.json"))
     }
 
-    // Audit F04: a save is a compare-and-swap on `updatedAt` under the folder lock.
+    // A save is a compare-and-swap on `updatedAt` under the folder lock.
 
     @Test
     fun staleSaveIsRefusedAsConflictAndWritesNothing() {

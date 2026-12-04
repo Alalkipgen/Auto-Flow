@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.voice.VoiceTakes
 
 /**
- * Character voice cards (F5 U-2, v1-final-plan §3.4 #4, D-222): one character = a [SavedVoice] in the Library — a name,
+ * Character voice cards: one character = a [SavedVoice] in the Library — a name,
  * the voice, its style ([VoiceTakes.TONES]) and its speed ([VoiceTakes.SPEEDS]) — saved from a Dubbing speaker or the
  * Voice & Audio voice and used again in any project: a Dubbing speaker (voice + style + speed, linked by [DubSpeaker.card]),
  * the Voice & Audio voice (the same three) or the Movie Recap narrator (the voice; Recap has no style or speed).
@@ -26,7 +26,7 @@ object VoiceCards {
         return card(library, name, lock, voice.tone, voice.speed ?: 1.0)
     }
 
-    /** [speaker] speaking as [card]: its voice, style (offered with that voice) and speed; the gender stays the user's (D-162). */
+    /** [speaker] speaking as [card]: its voice, style (offered with that voice) and speed; the gender stays the user's. */
     fun apply(card: SavedVoice, speaker: DubSpeaker): DubSpeaker = speaker.copy(voice = card.lock,
         tone = card.tone?.takeIf { VoiceTakes.offered(it, card.lock) }, speed = VoiceTakes.speedOrNull(card.speed), card = card.id)
 

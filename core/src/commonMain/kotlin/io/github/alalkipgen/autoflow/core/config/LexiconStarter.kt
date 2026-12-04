@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * `config/lexicon-starter.json` (P11-7, next-level §6.1): our own starter list of common loanwords, brands and letter
+ * `config/lexicon-starter.json`: our own starter list of common loanwords, brands and letter
  * words with their Burmese sound. Data, not code. ✨ Suggest pronunciations takes a word from here before it asks the
  * AI; like the AI's answers the entry is only `suggested` until the user confirms it. Missing or broken file = empty.
  */

@@ -27,7 +27,7 @@ data class ClipMatch(val blockId: String, val inMs: Long?, val outMs: Long?, val
 }
 
 /**
- * The clip matcher (next-level §6.9, P13-5, D-177), pure and enforced by code: each block names its beats; its film
+ * The clip matcher, pure and enforced by code: each block names its beats; its film
  * range is one stretch whose length lies within ±[TOLERANCE] of the block's estimated speech (syllables ÷ measured pace),
  * starts as near as it can to its first beat inside the beats' span (past it only when the beats are shorter than the
  * speech), has its edges moved to the nearest shot cut within ±[SNAP_MS] when the length still holds, and never overlaps

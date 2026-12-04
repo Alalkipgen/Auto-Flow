@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Phase 15 F3d-3: min-spec of two engines' music and the lowering under speech (the real engines: `SeparationBenchTest`). */
+/** F3d-3: min-spec of two engines' music and the lowering under speech (the real engines: `SeparationBenchTest`). */
 class VoiceRemovalTest {
     /** Music = [k] × the input, the voice the rest. */
     private class Scale(val k: Float) : OnDeviceSeparation {

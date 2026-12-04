@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
-/** P12-4 (§6.8): who each dub line is said to, and what a translation is told about the speakers. */
+/** Who each dub line is said to, and what a translation is told about the speakers. */
 class DubCastTest {
     private fun cue(id: String, start: Long, end: Long, speaker: String?, my: String? = null, conf: SpeakerConfidence? = null) =
         SubtitleCue(id, start, end, "x", textMy = my, speaker = speaker, speakerConfidence = conf)
@@ -35,7 +35,7 @@ class DubCastTest {
             cue("c7", 33_000, 34_000, "S4", conf = SpeakerConfidence.UNSURE),
         )
         val l = DubSpeakers.listeners(cues, 8_000)
-        // c1 → S2 (after it); c2 → S1 (before, 500 ms); c3 → S1 (after, 1 000 ms, nearer than c1's 1 600 ms); c4 → S2.
+        // Speakers: c1 → S2 (after it); c2 → S1 (before, 500 ms); c3 → S1 (after, 1 000 ms, nearer than c1's 1 600 ms); c4 → S2.
         assertEquals(mapOf("c1" to "S2", "c2" to "S1", "c3" to "S1", "c4" to "S2"), l, "S3 has nobody near; unsure and empty lines count for nothing")
         // Edge: a tie goes to the line before; a gap beyond the limit is nobody.
         val tie = DubSpeakers.listeners(listOf(cue("a", 0, 1_000, "S1"), cue("b", 2_000, 3_000, "S2"), cue("c", 4_000, 5_000, "S3")), 8_000)

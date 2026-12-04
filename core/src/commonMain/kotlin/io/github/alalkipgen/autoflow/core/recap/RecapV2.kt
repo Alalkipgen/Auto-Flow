@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 /*
- * Recap data v2 (docs/specs/studio-v2.md §2, D-36). Read and written by Studio v2 screens; v1 ([Recap], [RecapScript])
+ * Recap data v2. Read and written by Studio v2 screens; v1 ([Recap], [RecapScript])
  * stays readable and is converted by [RecapMigration].
  */
 
@@ -24,7 +24,7 @@ data class RecapStory(
     val style: RecapStyle = RecapStyle.PLAIN,
     val register: RecapRegister = RecapRegister.SPOKEN,
     val blocks: List<RecapBlock>,
-    /** P11-8a: `v2` when ✨ Write script used the v2 rule pack (reported speech, so lint L9 checks it); null = v1 or by hand. */
+    /** `v2` when ✨ Write script used the v2 rule pack (reported speech, so lint L9 checks it); null = v1 or by hand. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val prompts: String? = null,
@@ -39,7 +39,7 @@ data class RecapStory(
     }
 }
 
-/** Spoken (everyday) or written (literary) Burmese for the narration (5B-7). */
+/** Spoken (everyday) or written (literary) Burmese for the narration. */
 @Serializable
 @SerialName("RecapRegister")
 enum class RecapRegister {
@@ -47,7 +47,7 @@ enum class RecapRegister {
     @SerialName("WRITTEN") WRITTEN,
 }
 
-/** Hook style for the first narration block (5B-7). */
+/** Hook style for the first narration block. */
 @Serializable
 @SerialName("RecapHookStyle")
 enum class RecapHookStyle {
@@ -69,11 +69,11 @@ data class RecapBlock(
     val clips: List<RecapClip>,
     val textMy: String = "",
     val speakMy: String? = null,
-    /** P13-4: the ledger beats this block tells (Watch Mode, D-176); empty = not from a ledger, and never written then. */
+    /** The ledger beats this block tells (Watch Mode); empty = not from a ledger, and never written then. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val beatIds: List<String> = emptyList(),
-    /** P13-5: the clip matcher may show film an earlier block already uses (D-177); never written while false. */
+    /** The clip matcher may show film an earlier block already uses; never written while false. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val repeat: Boolean = false,
@@ -137,7 +137,7 @@ data class RecapAudio(
     /** Off = the mix is left as it is (no `loudnorm`). */
     val loudness: Boolean = true,
     /**
-     * F5 U-6d (D-217): the movie's sound under the narration is its music & effects — the movie's voices removed on
+     * The movie's sound under the narration is its music & effects — the movie's voices removed on
      * the device (`voice-removal`) — at [movieVolume]; off (and old projects) = the movie's own sound.
      */
     val removeVoices: Boolean = false,
@@ -154,7 +154,7 @@ data class RecapCaptions(
     val chunkEdits: Map<String, List<Long>> = emptyMap(),
 )
 
-/** `project.recap` v2 (spec §2). [layers] and [quick] stay opaque until their tasks (5A-4, 5B-11) type them. */
+/** `project.recap` v2. [layers] and [quick] stay opaque until their tasks type them. */
 @Serializable
 @SerialName("RecapV2")
 data class RecapV2(
@@ -170,30 +170,30 @@ data class RecapV2(
     val takes: List<BlockTake> = emptyList(),
     /** Block id → chosen take's audio. */
     val chosenTakes: Map<String, ArtifactId> = emptyMap(),
-    /** Block id → Smart Fit choice (5B-6). */
+    /** Block id → Smart Fit choice. */
     val fit: Map<String, String> = emptyMap(),
-    /** Composited layers (spec §4, D-37). */
+    /** Composited layers. */
     val layers: List<Layer> = emptyList(),
     val audio: RecapAudio = RecapAudio(),
     val captions: RecapCaptions = RecapCaptions(),
     val looks: List<Look> = emptyList(),
     val quality: ExportQuality = ExportQuality.AUTO,
     val quick: JsonElement? = null,
-    /** Picture (5B-2): blur boxes over the movie, the space around it. */
+    /** Picture: blur boxes over the movie, the space around it. */
     val visual: RecapVisual = RecapVisual(),
     /** Caption appearance (colour, size, stroke). Stored here for direct access; `captions.burn` controls whether captions are burned. */
     val captionStyle: CaptionStyle = CaptionStyle(),
-    /** Publish Kit text (docs/specs/studio-v2.md §9, 5B-10). */
+    /** Publish Kit text. */
     val publishKit: PublishKit? = null,
-    /** Hook style for the first narration block (5B-7). */
+    /** Hook style for the first narration block. */
     val hookStyle: RecapHookStyle = RecapHookStyle.DEFAULT,
-    /** Credit / source line appended to the last block (5B-7). Empty = no credit. */
+    /** Credit / source line appended to the last block. Empty = no credit. */
     val creditLine: String = "",
-    /** P11-8c: ✨ Write script presets (D-155); null = none chosen. Never written while null — older projects load unchanged. */
+    /** ✨ Write script presets; null = none chosen. Never written while null — older projects load unchanged. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val preset: ScriptPreset? = null,
-    /** P13-3a: Watch Mode's beat ledger and its approval (D-174); null = no Watch Mode. Never written while null. */
+    /** Watch Mode's beat ledger and its approval; null = no Watch Mode. Never written while null. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val watch: io.github.alalkipgen.autoflow.core.watch.RecapWatch? = null,

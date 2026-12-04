@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Numbers as words (P11-5a, next-level §6.2): the converter, the SAFE / AMBIGUOUS / SKIP rules and the fixture file. */
+/** Numbers as words: the converter, the SAFE / AMBIGUOUS / SKIP rules and the fixture file. */
 class NumberSpeechTest {
     private val speech = NumberSpeech()
 

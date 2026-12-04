@@ -1,7 +1,7 @@
 package io.github.alalkipgen.autoflow.core.dubbing
 
 /**
- * The dubbed video's size (D-111): the original, or smaller with its short side at 1080 or 720 px (Movie Recap's 1080p /
+ * The dubbed video's size: the original, or smaller with its short side at 1080 or 720 px (Movie Recap's 1080p /
  * 720p), the aspect kept and both sides even (yuv420p). Never larger than the video: a choice that is not smaller keeps
  * the original size.
  */

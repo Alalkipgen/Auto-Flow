@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** F5 U-4 (D-221): rule-based Shorts picks from speech and scene cuts, AI ideas first, clip-time captions. */
+/** Rule-based Shorts picks from speech and scene cuts, AI ideas first, clip-time captions. */
 class ShortPicksTest {
     private fun cue(from: Long, to: Long, text: String = "line") = SrtCue(from, to, text)
 

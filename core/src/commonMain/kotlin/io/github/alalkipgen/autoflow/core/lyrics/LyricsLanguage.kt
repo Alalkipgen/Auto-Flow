@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.lyrics
 import io.github.alalkipgen.autoflow.core.model.SceneLang
 
 /**
- * P10-1 (D-113): the original lyrics are the source of truth. The storyboard model is shown the lyrics as numbered lines
+ * The original lyrics are the source of truth. The storyboard model is shown the lyrics as numbered lines
  * and answers with line numbers; [text] puts the original lines back, so a lyric is never rewritten or translated.
  */
 object LyricsLanguage {
@@ -20,7 +20,7 @@ object LyricsLanguage {
     }
 
     /**
-     * P10-6: for each sung line ([LyricSync.lines], no section markers) its 1-based number in [numbered] (which counts
+     * For each sung line ([LyricSync.lines], no section markers) its 1-based number in [numbered] (which counts
      * every non-empty line), so synced line k can be named to a model.
      */
     fun numbers(lyrics: String): List<Int> {
@@ -41,7 +41,7 @@ object LyricsLanguage {
     }
 
     /**
-     * The scene language for new lyrics (P10-2, D-114): Burmese-only lyrics → Burmese; English or mixed lyrics → Both
+     * The scene language for new lyrics: Burmese-only lyrics → Burmese; English or mixed lyrics → Both
      * (mixed = the smaller script has at least 15 % of the letters).
      */
     fun defaultScene(lyrics: String): SceneLang {

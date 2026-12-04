@@ -2,10 +2,10 @@ package io.github.alalkipgen.autoflow.core.subtitles
 
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 
-/** What a line may need checking for (specs/quick-tools.md §5). Checks never block Save. */
+/** What a line may need checking for. Checks never block Save. */
 enum class CueIssue { OVERLAP, TOO_SHORT, LINE_TOO_LONG, TOO_MANY_LINES, EMPTY, NOT_TRANSLATED, ORIGINAL_CHANGED }
 
-/** Why an export cannot start (the Burmese-font check is the export screen's, S-4). */
+/** Why an export cannot start (the Burmese-font check is the export screen's). */
 enum class ExportBlock { NO_LINES, BAD_TIMES }
 
 object SubtitleChecks {

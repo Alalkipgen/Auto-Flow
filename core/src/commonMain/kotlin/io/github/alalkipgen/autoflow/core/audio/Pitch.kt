@@ -4,7 +4,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /**
- * The median speaking pitch of a sound (N-18a, D-188): the fundamental of each voiced 40 ms frame (20 ms hop) by
+ * The median speaking pitch of a sound: the fundamental of each voiced 40 ms frame (20 ms hop) by
  * normalised autocorrelation between [MIN_HZ] and [MAX_HZ], then the median over the voiced frames. A frame is voiced
  * when it is at most 30 dB below the loudest frame and its best correlation is at least 0.6; of the lags within 10 %
  * of the best correlation the shortest wins, so a period's multiple (an octave too low) is not taken. A measurement

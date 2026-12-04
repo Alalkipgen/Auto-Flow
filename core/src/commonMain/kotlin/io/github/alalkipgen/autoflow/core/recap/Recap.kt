@@ -4,11 +4,11 @@ import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Movie Recap state in `project.recap` (docs/specs/recap.md §2, D-33). Only `MOVIE_RECAP` projects have one. */
+/** Movie Recap state in `project.recap`. Only `MOVIE_RECAP` projects have one. */
 @Serializable
 @SerialName("Recap")
 data class Recap(
-    /** The rights tick of New Movie Recap (spec §1). */
+    /** The rights tick of New Movie Recap. */
     val rightsConfirmed: Boolean = false,
     val movie: RecapMovie? = null,
     /** The length the owner aims for; a guide for picking scenes. */
@@ -18,12 +18,12 @@ data class Recap(
     val sceneThreshold: Int = Scenes.THRESHOLD_NORMAL,
     /** `source/subtitles.srt` when imported. */
     val subtitles: String? = null,
-    /** Selected subtitle track stream index (ffprobe 0-based, 5B-1). */
+    /** Selected subtitle track stream index (ffprobe 0-based). */
     val subtitleTrack: Int? = null,
-    /** Transcript artifact id (`tx_…`, schemaVersion 2, 5B-1). */
+    /** Transcript artifact id (`tx_…`, schemaVersion 2). */
     val transcript: ArtifactId? = null,
     val style: RecapStyle = RecapStyle.PLAIN,
-    /** Spoken (casual) vs Written (formal) Burmese register for TTS (5B-7, D-36). */
+    /** Spoken (casual) vs Written (formal) Burmese register for TTS. */
     val register: RecapRegister = RecapRegister.SPOKEN,
     /** Current `rs` artifact ([RecapScript]). */
     val script: ArtifactId? = null,
@@ -31,7 +31,7 @@ data class Recap(
     val voiceSource: VoiceSource = VoiceSource.RECORDED,
     val ttsVoice: String = DEFAULT_TTS_VOICE,
     /**
-     * Voice lock for TTS consistency (voice lock, D-35): null until the user picks a voice or the
+     * Voice lock for TTS consistency (voice lock): null until the user picks a voice or the
      * first TTS take is recorded. Every subsequent TTS call must use exactly these settings.
      */
     val voiceLock: VoiceLock? = null,
@@ -41,25 +41,25 @@ data class Recap(
     /** The movie's own sound under the narration: 0 (off) … 1 (full). */
     val movieVolume: Double = MOVIE_VOLUME_LOW,
     val burnCaptions: Boolean = true,
-    /** Export size (5B-9, studio-v2 §9). Preview renders stay 540p. */
+    /** Export size. Preview renders stay 540p. */
     val quality: ExportQuality = ExportQuality.AUTO,
-    /** Publish Kit text (5B-10, studio-v2 §9): title, description, hashtags, chapters. */
+    /** Publish Kit text: title, description, hashtags, chapters. */
     val publishKit: PublishKit? = null,
-    /** Quick Recap wizard state (5B-11, D-47); null = not a Quick Recap. */
+    /** Quick Recap wizard state; null = not a Quick Recap. */
     val quick: QuickRecap? = null,
     /**
-     * Smart Fit choices per segment (5A-8, studio-v2.md §8): segment index → [FitChoice].
+     * Smart Fit choices per segment: segment index → [FitChoice].
      * Absent key = default EXTEND. Applied when take + 0.4 s > scene length.
      */
     val fit: Map<Int, FitChoice> = emptyMap(),
     /**
-     * Sound (5B-4): voice polish, background music (`bgm` = an `au` artifact), ducking, loudness. Its `movieVolume`
+     * Sound: voice polish, background music (`bgm` = an `au` artifact), ducking, loudness. Its `movieVolume`
      * is not used in v1 ([movieVolume] is); the migration copies [movieVolume] into it.
      */
     val audio: RecapAudio = RecapAudio(),
-    /** Picture (5B-2): blur boxes over the movie, the space around it, captions on a box. */
+    /** Picture: blur boxes over the movie, the space around it, captions on a box. */
     val visual: RecapVisual = RecapVisual(),
-    /** Caption look (5B-8): size, colour, outline or box. */
+    /** Caption look: size, colour, outline or box. */
     val captionStyle: CaptionStyle = CaptionStyle(),
 ) {
     val picked: List<RecapScene> get() = scenes.filter { it.picked }
@@ -71,7 +71,7 @@ data class Recap(
         const val MOVIE_VOLUME_LOW = 0.2
         val TARGETS_MS = listOf(60_000L, 180_000L, 300_000L, 600_000L)
 
-        /** D-129: a Custom target length is whole minutes, 1 … 999 (16 h 39 min — no practical limit for a movie recap). */
+        /** A Custom target length is whole minutes, 1 … 999 (16 h 39 min — no practical limit for a movie recap). */
         const val MAX_CUSTOM_MINUTES = 999L
 
         /** The digits of a typed minutes value (Myanmar digits ၀–၉ become 0–9; anything else is dropped), at most 3. */
@@ -79,7 +79,7 @@ data class Recap(
             typed.mapNotNull { c -> when (c) { in '0'..'9' -> c; in '\u1040'..'\u1049' -> '0' + (c - '\u1040'); else -> null } }
                 .joinToString("").take(MAX_CUSTOM_MINUTES.toString().length)
 
-        /** The Custom target (D-129) for typed [minutes] (read through [minutesDigits]); null while it is empty or 0. */
+        /** The Custom target for typed [minutes] (read through [minutesDigits]); null while it is empty or 0. */
         fun customTargetMs(minutes: String): Long? =
             minutesDigits(minutes).toLongOrNull()?.takeIf { it in 1..MAX_CUSTOM_MINUTES }?.let { it * 60_000 }
     }
@@ -118,7 +118,7 @@ enum class RecapStyle {
     @SerialName("COMMENTARY") COMMENTARY,
 }
 
-/** Where the narration comes from (D-34). [REPLICATED] is hidden unless models.json says it is available. */
+/** Where the narration comes from. [REPLICATED] is hidden unless models.json says it is available. */
 @Serializable
 @SerialName("VoiceSource")
 enum class VoiceSource {
@@ -127,7 +127,7 @@ enum class VoiceSource {
     @SerialName("REPLICATED") REPLICATED,
 }
 
-/** Picture changes for the movie clips (spec §6); any combination. */
+/** Picture changes for the movie clips; any combination. */
 @Serializable
 @SerialName("Look")
 enum class Look {
@@ -140,7 +140,7 @@ enum class Look {
 /**
  * The narration of segment [segment] (0-based): an `au` artifact.
  * Stale when [textHash] ≠ the segment's text hash.
- * [model] and [voice] are null for takes recorded before the voice lock (D-35); Export pre-flight warns about these.
+ * [model] and [voice] are null for takes recorded before the voice lock; Export pre-flight warns about these.
  */
 @Serializable
 @SerialName("VoiceTake")
@@ -164,7 +164,7 @@ data class VoiceTake(
 
 
 /**
- * Voice lock for one Recap project (voice lock, D-35): every TTS call uses exactly this
+ * Voice lock for one Recap project (voice lock): every TTS call uses exactly this
  * provider / model / voice / lang — no silent fallback to another model or voice.
  * Set on the Voice step (or by the first TTS take if still empty).
  */
@@ -177,7 +177,7 @@ data class VoiceLock(
     val lang: String,
 )
 
-/** The narration script, an `rs` artifact (spec §4): one segment per picked scene, in movie order. */
+/** The narration script, an `rs` artifact: one segment per picked scene, in movie order. */
 @Serializable
 @SerialName("RecapScript")
 data class RecapScript(
@@ -205,7 +205,7 @@ data class RecapSegment(
 }
 
 /**
- * Export quality (docs/specs/studio-v2.md §9): [AUTO] = the movie's short side, at most 1080 (1080 when unknown);
+ * Export quality: [AUTO] = the movie's short side, at most 1080 (1080 when unknown);
  * [P1440] only when picked. The value is the output's short side in px.
  */
 @Serializable

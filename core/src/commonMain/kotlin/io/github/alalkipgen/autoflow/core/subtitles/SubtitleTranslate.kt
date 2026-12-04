@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.subtitles
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** A name kept the same in every line: original → Burmese (D-81 names list). */
+/** A name kept the same in every line: original → Burmese (the names list). */
 @Serializable
 @SerialName("TranslateName")
 data class TranslateName(val from: String, val my: String)
@@ -21,17 +21,17 @@ data class TranslateRequest(
     val replaceEdited: Boolean = false,
     val contextLines: Int = 5,
     val batches: List<List<String>>,
-    /** P11-8a: null = the v1 prompts; `dub-v2` / `subtitles-v2` = the v2 rule pack chosen when the job started. */
+    /** Null = the v1 prompts; `dub-v2` / `subtitles-v2` = the v2 rule pack chosen when the job started. */
     val prompts: String? = null,
-    /** P11-11 (D-157): a Dubbing project's story memory when the job started; never written while there is none. */
+    /** A Dubbing project's story memory when the job started; never written while there is none. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts? = null,
-    /** P12-4: a Dubbing project's speakers when the job started; never written while there are none. */
+    /** A Dubbing project's speakers when the job started; never written while there are none. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val cast: TranslateCast? = null,
-    /** C-5 (D-198): Manual AI chosen on the confirm card — each batch waits for a pasted answer; never written while off. */
+    /** Manual AI chosen on the confirm card — each batch waits for a pasted answer; never written while off. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val manual: Boolean = false,
@@ -44,7 +44,7 @@ data class TranslatedLine(val id: String, val textMy: String, val myFrom: String
 
 /**
  * A saved batch (`b<id>.json`): its lines, or why the model's answer could not be used ([failed]; the batch failed
- * alone). P11-10: [unresolved] = ids still unusable after the repair rounds (they stay untranslated); [refused] = the
+ * alone). Validate and repair: [unresolved] = ids still unusable after the repair rounds (they stay untranslated); [refused] = the
  * AI declined the batch (a safety block), shown as its own notice.
  */
 @Serializable
@@ -56,7 +56,7 @@ data class TranslatedBatch(
     val refused: Boolean = false,
 )
 
-/** Which lines Translate sends and how its answer joins a version (specs/quick-tools.md §5 Translate, §7, D-81); pure. */
+/** Which lines Translate sends and how its answer joins a version (docs/specs/subtitles.md, Translate); pure. */
 object SubtitleTranslate {
     /**
      * Lines with text that have no Burmese for their current original ("Only new or changed lines"). A line whose

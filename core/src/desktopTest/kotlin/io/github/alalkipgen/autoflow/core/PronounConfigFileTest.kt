@@ -5,7 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The shipped `config/pronouns.json` (P12-4) reads, and equals the built-in defaults the app falls back to. */
+/** The shipped `config/pronouns.json` reads, and equals the built-in defaults the app falls back to. */
 class PronounConfigFileTest {
     @Test fun theShippedFileEqualsTheDefaults() {
         assertEquals(PronounConfig(), PronounConfig.parse(File("../config/pronouns.json").readText()))

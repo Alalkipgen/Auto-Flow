@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.watch
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 
 /**
- * Long → Shorts (F5 U-4, v1-final-plan §3.4 #3, D-221): rule-based clips for any project with a long video — no AI, no
+ * Long → Shorts: rule-based clips for any project with a long video — no AI, no
  * upload, only the times the project already has. A window of [LENGTHS] starts on a boundary (a line's start or a scene
  * cut) and ends on a line's edge or a cut near its length ([snap]), so a clip does not start or end in the middle of a
  * sentence where it can help it. It is scored by how busy it is: the milliseconds someone speaks in it (overlapping

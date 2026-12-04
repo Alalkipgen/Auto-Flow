@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.recap
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * In-process AI job runner (5A-5, studio-v2.md §5).
+ * In-process AI job runner.
  *
  * Platform impls (Android WorkManager chain, desktop in-process) implement [enqueue] and
  * [cancel]. The runner persists state via [AiJobStore] and exposes it as a [StateFlow].
@@ -42,7 +42,7 @@ fun interface AiItemProcessor {
     suspend fun process(job: AiJob, item: String)
 
     /**
-     * True when [item]'s result is already in the job's project (e.g. a current take for the block, spec §5: "finished
+     * True when [item]'s result is already in the job's project (e.g. a current take for the block, "finished
      * items are found from the project, not only from the file"): the runner then checks it off without a request.
      */
     suspend fun alreadyDone(job: AiJob, item: String): Boolean = false
@@ -51,12 +51,12 @@ fun interface AiItemProcessor {
     fun hasSavedClip(job: AiJob, item: String): Boolean = false
 }
 
-/** Thrown by an [AiItemProcessor] for a job kind it does not run: the job FAILS (never a silent Done, audit F11). */
+/** Thrown by an [AiItemProcessor] for a job kind it does not run: the job FAILS (never a silent Done). */
 class UnsupportedAiJob(kind: AiJobKind) : Exception("$kind jobs cannot run in this app yet")
 
 /**
  * Thrown by an [AiItemProcessor] when the item could not run *for now* (the locked model is busy: 429 / 5xx after
- * retries, spec §3). The runner keeps the remaining items and marks the job PAUSED with [message] so the user can
+ * retries). The runner keeps the remaining items and marks the job PAUSED with [message] so the user can
  * Resume; any other exception marks it FAILED.
  */
 class AiItemPaused(message: String) : Exception(message)

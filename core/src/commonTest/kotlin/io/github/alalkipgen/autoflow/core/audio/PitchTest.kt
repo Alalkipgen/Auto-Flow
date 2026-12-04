@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** N-18a (D-188): the median pitch of voiced frames — harmonic tones, a gliding tone, pauses, silence and noise. */
+/** The median pitch of voiced frames — harmonic tones, a gliding tone, pauses, silence and noise. */
 class PitchTest {
     private val rate = 16_000
 
