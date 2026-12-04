@@ -54,7 +54,8 @@ jobs:
 
   on-device:
     # D-206 (Phase 15 F3b): the on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
-    # windows job). The models come from the models-1 mirror, checked against config/models.json, and are cached.
+    # windows job); F4b (D-209): PP-OCRv5 on the same runtime. The models come from the models-1 mirror, checked
+    # against config/models.json, and are cached.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -66,12 +67,12 @@ jobs:
         with: { path: "${{ runner.temp }}/on-device-models", key: "on-device-models-${{ hashFiles('config/models.json') }}", restore-keys: "on-device-models-" }
       - name: Fetch the on-device models
         run: bash tools/ci-on-device-models.sh "$RUNNER_TEMP/on-device-models"
-      - name: On-device speech with the real models
+      - name: On-device speech and OCR with the real models
         env: { AUTOFLOW_ON_DEVICE_MODELS: "${{ runner.temp }}/on-device-models" }
         run: |
           chmod +x gradlew
-          ./gradlew :platform:desktopTest --tests '*SherpaSpeechTest*' --rerun-tasks
-          grep -h "on-device " platform/build/test-results/desktopTest/*SherpaSpeechTest*.xml
+          ./gradlew :platform:desktopTest --tests '*SherpaSpeechTest*' --tests '*PaddleOcrTest*' --rerun-tasks
+          grep -h "on-device " platform/build/test-results/desktopTest/*SherpaSpeechTest*.xml platform/build/test-results/desktopTest/*PaddleOcrTest*.xml
 
   desktop-smoke:
     # D-61: build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,

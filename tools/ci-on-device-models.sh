@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# D-206 (Phase 15 F3b): fetch the on-device pair pinned in config/models.json (from this repo's models-1 mirror) and
-# the upstream SenseVoice test clips into $1, checking every model file's size and SHA-256. Linux and Windows (Git Bash).
+# D-206 (Phase 15 F3b): fetch the on-device models pinned in config/models.json (from this repo's models-1 mirror; the
+# speech pair and, F4b, the OCR model) and the upstream SenseVoice test clips into $1, checking every model file's size
+# and SHA-256. Linux and Windows (Git Bash).
 set -euo pipefail
 dir="${1:?usage: ci-on-device-models.sh <dir>}"
 mkdir -p "$dir/test_wavs"
