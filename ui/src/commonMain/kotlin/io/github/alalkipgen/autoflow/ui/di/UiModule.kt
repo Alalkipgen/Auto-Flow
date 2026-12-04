@@ -256,6 +256,8 @@ val uiModule = module {
     // Library (5A-7)
     single { io.github.alalkipgen.autoflow.core.library.LibraryStore(get(), get<AppDirs>().library) }
     single { io.github.alalkipgen.autoflow.ui.library.LibraryModel(get(), get(), MainScope(), fs = get()) }
+    // Phase 15 F3 (M-4, D-205): on-device model files in <app folder>/models; the app modules bind ModelFiles.
+    single { io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore(get(), get<AppDirs>().models, get()) }
     // M-5 (D-194): Settings → Diagnostics → Check everything; one report per app session.
     single {
         val registry = get<ProviderRegistry>()
@@ -263,7 +265,8 @@ val uiModule = module {
         val settings = get<SettingsStore>()
         io.github.alalkipgen.autoflow.ui.settings.CheckEverything(settings, get(), get(), get(),
             { listOfNotNull(dirs.root, dirs.projectsHome ?: settings.state.value.projectsDir) }, get(),
-            registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice)
+            registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice,
+            onDevice = getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get() })
     }
     // M-7 (D-194): Settings → Diagnostics → Diagnostic report (no keys).
     single {

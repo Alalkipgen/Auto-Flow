@@ -8,6 +8,12 @@ import io.github.alalkipgen.autoflow.ai.config.TtsCandidate
 import io.github.alalkipgen.autoflow.ai.config.TtsModels
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.platform.SecretNames
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
@@ -107,5 +113,35 @@ class CheckEverythingTest {
         c.runAll()
         assertFalse(c.report.value.running)
         assertEquals(UiText.CHECK_AI_MODE, c.report.value.rows.first().label)
+    }
+
+    @Test
+    fun onDeviceModelsAreOptionalAndNeverFetchedByTheCheck() = runTest {
+        val sha = "a".repeat(64)
+        val asr = OnDeviceModel("asr", OnDeviceModel.ASR, "SenseVoice", files = listOf(ModelFile("m.onnx", "https://x/m", 4, sha)))
+        val vad = OnDeviceModel("vad", OnDeviceModel.VAD, "Silero VAD", files = listOf(ModelFile("v.onnx", "https://x/v", 2, sha)))
+        models = LoadedModelConfig(config.copy(onDevice = OnDeviceCatalog("sherpa-onnx", listOf(asr, vad))), "{}", LoadedModelConfig.BUNDLED, null)
+        val fetched = mutableListOf<String>()
+        val files = object : ModelFiles {
+            override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+                fetched += url; fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done
+            }
+            override fun deleteDir(dir: String) = true
+        }
+        val store = OnDeviceModelStore(fs, "/app/models", files)
+        fun rows() = CheckEverything(settings, secrets, models, fs, { listOf("/app") }, tools, geminiKey = { gemini }, onDevice = store)
+
+        val missing = rows().run()
+        assertEquals(listOf("mode", "gemini", "models", "on-device", "storage-0", "ffmpeg"), missing.map { it.id })
+        assertEquals(CheckStatus.SKIPPED, missing.status("on-device"))
+        assertTrue("optional" in missing.detail("on-device"))
+        assertEquals(emptyList(), fetched)
+
+        store.fetch(asr)
+        assertEquals(CheckStatus.WARN, rows().run().status("on-device"))
+        store.fetch(vad)
+        assertEquals("Ready: SenseVoice, Silero VAD (0 MB)", rows().run().detail("on-device"))
+        assertEquals(CheckStatus.OK, rows().run().status("on-device"))
+        assertTrue(check().run().none { it.id == "on-device" }, "no store (a build without the engine) = no row")
     }
 }

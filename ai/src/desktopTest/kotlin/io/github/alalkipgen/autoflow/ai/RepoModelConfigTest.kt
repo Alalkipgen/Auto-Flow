@@ -28,5 +28,11 @@ class RepoModelConfigTest {
         assertEquals(50, config.text.recapScript.targetSeconds)
         // P11-3: the shipped cost rates are the built-in ones.
         assertEquals(io.github.alalkipgen.autoflow.ai.usage.CostRates(), config.cost)
+        // Phase 15 F3a (M-4, D-205): the on-device pair is pinned (https mirror, size, SHA-256) and nothing was dropped as unsafe.
+        val raw = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(ModelConfig.serializer(), File("../config/models.json").readText())
+        assertEquals(raw.onDevice, config.onDevice)
+        assertEquals(listOf("asr", "vad"), config.onDevice.asrPair.map { it.task })
+        assertTrue(config.onDevice.asrPair.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
+        assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
     }
 }

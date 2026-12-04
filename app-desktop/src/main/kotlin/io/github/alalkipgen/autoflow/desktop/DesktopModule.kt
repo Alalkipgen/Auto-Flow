@@ -36,6 +36,7 @@ import org.koin.dsl.module
 fun desktopModule(window: () -> Frame? = { null }) = module {
     single { AppDirs.desktop() }
     single<FileSystem> { JvmFs() }
+    single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
     single<SecureStorage> { desktopSecureStorage(get(), get()) }
     single<Clipboard> { AwtClipboard() }
     single<UrlOpener> { DesktopUrlOpener() }

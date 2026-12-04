@@ -47,6 +47,7 @@ internal fun androidAppDirs(filesDir: File, externalFilesDir: File?) =
 fun androidModule(app: Application) = module {
     single { androidAppDirs(app.filesDir, app.getExternalFilesDir(null)) }
     single<FileSystem> { JvmFs() }
+    single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
     // D-25: secrets.bin sealed with an AES-256-GCM key in the Android Keystore.
     single<SecureStorage> { androidSecureStorage(get(), get()) }
     single<Clipboard> { AndroidClipboard(app) }

@@ -1,0 +1,94 @@
+package io.github.alalkipgen.autoflow.core.ondevice
+
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+/** Phase 15 F3a (M-4, D-205): models are fetched once, checked by SHA-256 at download, and state is read from disk. */
+class OnDeviceModelStoreTest {
+    private val sha = "a".repeat(64)
+    private val asr = OnDeviceModel(
+        "asr-1", OnDeviceModel.ASR, "ASR", files = listOf(ModelFile("model.onnx", "https://x/m", 4, sha), ModelFile("tokens.txt", "https://x/t", 2, sha)),
+    )
+    private val vad = OnDeviceModel("vad-1", OnDeviceModel.VAD, files = listOf(ModelFile("vad.onnx", "https://x/v", 3, sha)))
+
+    /** Writes the right number of bytes, or answers what [next] says (once). */
+    private inner class FakeFiles(val fs: InMemoryFileSystem) : ModelFiles {
+        val asked = mutableListOf<String>()
+        var next: ModelFetch? = null
+        override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+            asked += url
+            next?.let { next = null; if (it is ModelFetch.Failed) fs.writeDurably(to + OnDeviceModelStore.PART, ByteArray(1)); return it }
+            fs.writeDurably(to, ByteArray(bytes.toInt()))
+            progress(bytes)
+            return ModelFetch.Done
+        }
+        override fun deleteDir(dir: String): Boolean { asked += "delete $dir"; return true }
+    }
+
+    private val fs = InMemoryFileSystem()
+    private val files = FakeFiles(fs)
+    private val store = OnDeviceModelStore(fs, "/app/models", files)
+
+    @Test
+    fun fetchesEachFileOnceAndMarksItChecked() = runTest {
+        assertEquals(ModelState.MISSING, store.state(asr))
+        val seen = mutableListOf<Pair<Long, Long>>()
+        assertEquals(ModelFetch.Done, store.fetch(asr) { done, all -> seen += done to all })
+        assertEquals(ModelState.READY, store.state(asr))
+        assertEquals("/app/models/asr-1/model.onnx", store.path(asr, asr.files[0]))
+        assertEquals(sha, fs.read("/app/models/asr-1/model.onnx.sha256").decodeToString())
+        assertEquals(6L to 6L, seen.last())
+        assertTrue(seen.all { it.second == 6L })
+
+        assertEquals(ModelFetch.Done, store.fetch(asr))
+        assertEquals(listOf("https://x/m", "https://x/t"), files.asked, "a ready file is not fetched again")
+    }
+
+    @Test
+    fun aFailedFileLeavesThePartForTheNextTry() = runTest {
+        files.next = ModelFetch.Failed("HTTP 503")
+        assertEquals(ModelFetch.Failed("HTTP 503"), store.fetch(asr))
+        assertEquals(ModelState.PARTIAL, store.state(asr))
+        assertEquals(ModelFetch.Done, store.fetch(asr))
+        assertEquals(ModelState.READY, store.state(asr))
+    }
+
+    @Test
+    fun aWrongSizeOrMarkIsNotReady() = runTest {
+        store.fetch(vad)
+        assertTrue(store.ready(listOf(vad)))
+        fs.writeDurably("/app/models/vad-1/vad.onnx", ByteArray(2)) // changed on disk
+        assertEquals(ModelState.PARTIAL, store.state(vad))
+        fs.writeDurably("/app/models/vad-1/vad.onnx", ByteArray(3))
+        fs.writeDurably("/app/models/vad-1/vad.onnx.sha256", "b".repeat(64).encodeToByteArray()) // the pin changed
+        assertFalse(store.ready(listOf(vad)))
+        assertFalse(store.ready(emptyList()))
+    }
+
+    @Test
+    fun deleteRemovesOnlyTheModelFolder() {
+        assertTrue(store.delete(asr))
+        assertEquals(listOf("delete /app/models/asr-1"), files.asked)
+    }
+
+    @Test
+    fun theCatalogKeepsOnlySafeModels() {
+        val bad = listOf(
+            vad.copy(id = "../up"),
+            vad.copy(id = "a", files = listOf(ModelFile("../x.onnx", "https://x/v", 3, sha))),
+            vad.copy(id = "b", files = listOf(ModelFile("x.onnx", "http://x/v", 3, sha))),
+            vad.copy(id = "c", files = listOf(ModelFile("x.onnx", "https://x/v", 0, sha))),
+            vad.copy(id = "d", files = listOf(ModelFile("x.onnx", "https://x/v", 3, "abc"))),
+            vad.copy(id = "e", files = emptyList()),
+        )
+        val catalog = OnDeviceCatalog("engine", listOf(asr, vad, vad.copy(name = "again")) + bad).safe()
+        assertEquals(listOf("asr-1", "vad-1"), catalog.models.map { it.id })
+        assertEquals(listOf(asr, vad), catalog.asrPair)
+        assertEquals(6L, asr.bytes)
+        assertEquals(emptyList(), OnDeviceCatalog(models = listOf(asr)).asrPair, "the recognizer without its VAD cannot run")
+    }
+}

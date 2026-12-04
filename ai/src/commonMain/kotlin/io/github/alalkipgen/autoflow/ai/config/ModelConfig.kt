@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Availability
 import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.core.model.Ratio
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -25,6 +26,8 @@ data class ModelConfig(
     val cost: CostRates = CostRates(),
     /** P13-2 / next-level §9: Watch Mode's upload and how the AI looks at the video. */
     val watch: WatchModels = WatchModels(),
+    /** Phase 15 F3 (M-4, D-205): the pinned on-device engine and its models (downloaded on demand, SHA-256 checked). */
+    val onDevice: OnDeviceCatalog = OnDeviceCatalog(),
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -39,6 +42,7 @@ data class ModelConfig(
                     tts = config.tts,  // TtsCandidate ids are validated by the JSON deserializer
                     chatbox = config.chatbox.copy(text = clean(config.chatbox.text), transcribe = clean(config.chatbox.transcribe)),
                     watch = config.watch.safe(),
+                    onDevice = config.onDevice.safe(),
                 ),
             )
         } catch (e: IllegalArgumentException) { // includes SerializationException
