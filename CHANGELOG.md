@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.1
 
 - **Home no longer crashes on a computer**: on Windows and Linux, going back to Home (for example from Dubbing while Gemini speaks) could close the app with "Can't represent a width of 0 and height of 2147483647" once a project in Continue editing had a picture. The cards' picture now takes its size from the card only.
 - **Crash log**: on Windows and Linux an error the app did not catch is saved to `~/.autoflow/logs/crash-<time>.txt` (the newest 10 are kept) before the error box, so a crash can be read later.

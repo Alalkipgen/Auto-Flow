@@ -1,4 +1,4 @@
-# Auto Flow v1.0.0 — phone and PC QA
+# Auto Flow v1.0.1 — phone and PC QA
 
 The one checklist for a phone + PC session on a release candidate. It ships beside the APK and the
 Windows installer. Run it once, on the packages of **one** CI run — not after every pull request.
@@ -13,9 +13,9 @@ install, speed, memory, touch, files and the device's own players.
 | Field | Value |
 | --- | --- |
 | Source commit (full SHA) / CI run | from `BUILD.txt` beside the APK |
-| Android APK / SHA-256 | `autoflow-1.0.0-<sha7>.apk` (release build) + its `.sha256`; app ID `io.github.alalkipgen.autoflow`, version 1.0.0, signed with the stable key (certificate SHA-256 `d7c3e543c25fa829b31b81cd459febdd10ff1cc67d9b16b32601a1962036f2f0`) |
-| Windows EXE / SHA-256 | `AutoFlow-1.0.0-<sha7>-unsigned-setup.exe` + `.sha256` (the `windows-installer` job installs, launches and uninstalls it first) |
-| Linux `.deb` / SHA-256 | `autoflow_1.0.0_amd64.deb` + `.sha256` (the `linux-deb` job installs, launches and removes it first) |
+| Android APK / SHA-256 | `autoflow-1.0.1-<sha7>.apk` (release build) + its `.sha256`; app ID `io.github.alalkipgen.autoflow`, version 1.0.1, signed with the stable key (certificate SHA-256 `d7c3e543c25fa829b31b81cd459febdd10ff1cc67d9b16b32601a1962036f2f0`) |
+| Windows EXE / SHA-256 | `AutoFlow-1.0.1-<sha7>-unsigned-setup.exe` + `.sha256` (the `windows-installer` job installs, launches and uninstalls it first) |
+| Linux `.deb` / SHA-256 | `autoflow_1.0.1_amd64.deb` + `.sha256` (the `linux-deb` job installs, launches and removes it first) |
 | Phone / Android version / RAM / font scale | owner |
 | PC / OS / CPU / RAM / VLC version | owner |
 | Gemini key / Chatbox key used | owner (which key; never the key itself) |
@@ -29,9 +29,9 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 
 | # | Where | Do | Expected | Phone | PC |
 |---|---|---|---|---|---|
-| 1.1 | Android | Install the APK over the installed build | Updates in place; projects, Library and settings are there; a saved key stays masked; About shows 1.0.0 | | — |
+| 1.1 | Android | Install the APK over the installed build | Updates in place; projects, Library and settings are there; a saved key stays masked; About shows 1.0.1 | | — |
 | 1.2 | Windows | Run the EXE (no admin) | SmartScreen may warn (More info → Run anyway); per-user install in `%LOCALAPPDATA%\AutoFlow`, Start menu and desktop shortcut; uninstall keeps `%USERPROFILE%\.autoflow` | — | |
-| 1.3 | Linux | `sudo apt install ./autoflow_1.0.0_amd64.deb` | Installs to `/opt/autoflow` with a menu entry; starts; `sudo apt remove autoflow` keeps `~/.autoflow` | — | |
+| 1.3 | Linux | `sudo apt install ./autoflow_1.0.1_amd64.deb` | Installs to `/opt/autoflow` with a menu entry; starts; `sudo apt remove autoflow` keeps `~/.autoflow` | — | |
 | 1.4 | PC | Play a preview with VLC 3.0.x installed, then without it | With VLC: plays. Without: still frames and Exact Frame work and the screen says VLC is needed | — | |
 | 1.5 | All | Settings → Diagnostics → **Check everything** | One report; every row OK or a clear reason (ffmpeg, VLC on a PC, keys, models) | | |
 

@@ -7,17 +7,18 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 
 ## Where things stand
 
-- **v1.0.0 is released** (2026-12-04): the Android APK (release build, stable key), the unsigned
+- **v1.0.0 was released** (2026-12-04): the Android APK (release build, stable key), the unsigned
   Windows EXE and the Linux `.deb`, from `main`. Every built tool is in its step with no feature
   flags; what did not pass its gate was removed.
 - The five tools — Movie Recap, Music Video, Subtitles, Voice & Audio and Dubbing — plus Quick Recap,
   Quick Subtitles and Quick Dub run on Android, Windows and Linux.
 - The phone + PC session in [V1-QA.md](V1-QA.md) was not a condition of the release; its rows are
   open and ship beside every package.
-- **v1.0.1 in progress:** the computer's Home no longer crashes once a project has a picture (the
-  card art answered an intrinsic size by asking for an infinite height); an error nothing caught on
-  the computer now leaves a crash log; the Fake AI switch is gone, so a fresh install asks for a
-  Gemini key instead of answering with samples (the fakes are test-only).
+- **v1.0.1 is released** (2026-12-04), from `main` like v1.0.0: the computer's Home no longer
+  crashes once a project has a picture (the card art answered an intrinsic size by asking for an
+  infinite height); an error nothing caught on the computer now leaves a crash log; the Fake AI
+  switch is gone, so a fresh install asks for a Gemini key instead of answering with samples (the
+  fakes are test-only).
 - The repository was cleaned after the release: old plans, handoff notes, spikes and screenshots
   removed, docs rewritten per topic, work labels in comments replaced by feature names.
 
