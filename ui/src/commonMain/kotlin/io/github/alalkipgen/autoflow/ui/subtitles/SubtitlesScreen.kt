@@ -45,7 +45,11 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
     vlcDir: String? = null, player: SubtitlePlayer = moviePlayer(vlcDir), onBack: (() -> Unit)? = null,
     exporter: SubtitleExportModel? = null, burner: SubtitleBurnModel? = null, transcribe: SubtitleTranscribeModel? = null,
     translate: SubtitleTranslateModel? = null, onEditorShown: ((Boolean) -> Unit)? = null,
-    backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> }) {
+    backHandler: @Composable (Boolean, () -> Unit) -> Unit = { _, _ -> },
+    /** F5 U-5 (D-223): Quick Subtitles / Quick Dub — the Quick card in place of the Source card while it waits on it. */
+    quick: io.github.alalkipgen.autoflow.ui.quick.QuickRunModel? = null,
+    /** Whether this screen shows the Quick run's banner (Dubbing shows its own above every step). */
+    quickBanner: Boolean = true) {
     val all by model.state.collectAsState()
     val open by session.state.collectAsState()
     val ed by editor.state.collectAsState()
@@ -74,6 +78,8 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
         }
         state.warning?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-warning")) }
+        // F5 U-5: the Quick run's step, why it stopped (Continue) and, at its approval, Looks good — Export.
+        if (quick != null && quickBanner) io.github.alalkipgen.autoflow.ui.quick.QuickRunBanner(quick, open, onExport = { exporting = true })
         if (transcribe != null && open != null) TranscribePanel(transcribe, open!!.dir)
         if (translate != null && open != null) TranslatePanel(translate, open!!.dir)
         LocalSubtitleOcr.current?.let { ocr -> open?.let { OcrPanel(ocr, it.dir) } }
@@ -111,7 +117,10 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
                 header()
                 if (video != null) {
                     VideoCard(video, open!!.dir)
-                    SourceCard(state, model, open!!.dir, video, transcribe, onCancel = if (draft != null) ({ choosing = false }) else null)
+                    val run = tool.quick
+                    if (quick != null && run != null && run.stage == io.github.alalkipgen.autoflow.core.model.QuickStage.CONFIRM && state.busy == null)
+                        io.github.alalkipgen.autoflow.ui.quick.QuickConfirmCard(quick, open!!, run, video)
+                    else SourceCard(state, model, open!!.dir, video, transcribe, onCancel = if (draft != null) ({ choosing = false }) else null)
                 } else if (state.busy == null) NoVideo()
             }
         }

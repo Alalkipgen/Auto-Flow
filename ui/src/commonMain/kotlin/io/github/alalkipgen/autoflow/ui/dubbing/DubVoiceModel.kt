@@ -119,6 +119,20 @@ class DubVoiceModel(
 
     fun dismiss() { _state.value = DubVoiceUi(_state.value.dir) }
 
+    /**
+     * F5 U-5 (D-223): Quick Dub — every line without a current take, started at once (the Quick card chose the voice and
+     * the Dub script's Approve was the one approval). The returned job ends when the Speak job ends; done =
+     * [DubVoiceUi.ok]. Null with ok = every line already has its take.
+     */
+    fun startQuick(): Job? {
+        ask()
+        if (_state.value.confirm == null) return null
+        return start()
+    }
+
+    /** F5 U-5: Speak can run here (a voice service is set up). */
+    val available: Boolean get() = speak?.available == true && runner != null
+
     fun start(): Job? {
         val c = _state.value.confirm ?: return null
         val dir = _state.value.dir ?: return null

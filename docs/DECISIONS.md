@@ -986,3 +986,28 @@ told which ones take it — and a long press / right click deletes it (projects 
 rate (Gemini has none; Edge's would make the two voices differ); cards that follow later edits into every project (a
 project keeps the voice it was spoken with, D-35); a card per project (the plan's point is reuse across projects); voice
 cloning (no, Q-65).
+
+D-223 Quick Subtitles and Quick Dub (2026-12-03, Phase 15 F5 U-5, v1-final-plan §3.4 #5): like Quick Recap — **one confirm
+card, one approval, the rest by itself up to the export draft** — built on the project's own steps, not a second engine.
+Home shows **Quick Subtitles** and **Quick Dub** under the Quick Recap hero, each only where it can run end to end here
+(speech heard on this device or by Gemini, a text service for Translate, and for Dub a voice; U-7). A tap picks the video
+exactly like the Subtitles / Dubbing tiles (same refusals, Dubbing's length limit) and the new project starts with
+`project.subtitles.quick` (`QuickRun`: tool, stage, the card's spoken language and how it is heard; not written while null,
+so every project before U-5 is unchanged). **The Quick card** replaces the Source card while the run is at `confirm`: the
+video, then each step with its cost before anything is sent — 1 Speech → text (the spoken language, How: on this device
+free first, else Gemini's ≈ range, C-8, with the on-device models card), 2 Translate to Burmese (Gemini), for Dub the voice
+(Edge free first, else the Voice step's Gemini default; the project's original sound shown), then the one approval and
+what follows it. A blocker (no Gemini, the device's models missing, no text service, no voice) is said on the card and
+Start stays off. **Start** (the one confirm) runs Transcribe then Translate (`startQuick`: the same jobs, Jobs rows, pause /
+resume / cancel and versions as step by step, with no second confirm card) → **the approval**: Quick Subtitles stops on the
+editor with **Looks good — Export**, which ends the run and opens Export (the SRT and the burned-in video are made there,
+as always); Quick Dub stops on the Dub script and waits, sending nothing, for its own **Approve** → Speak every line
+without a take → the dubbed video (`DubExportModel.start`, the export draft) → "Quick Dub is done". A banner above the
+step says "Quick Dub · step 3 of 5", what it is doing, that it can be left (the jobs are the app's own), and when a job
+pauses or fails, why with **Continue** (from the saved stage: an open job is waited on or resumed, a done one counted);
+**Step by step** ends the run at any point and leaves the project and its jobs as they are. Dubbing's step bar follows the
+run (Video → Translate → Dub script → Voice → Export). `QuickRunModel` (`:ui`), `QuickRuns` (`:core`); same on Android,
+Windows and Linux. Rejected: a separate Quick engine or project type (two ways to make the same thing); auto-approving the
+Dub script (the plan keeps one human approval; D-162 keeps speakers the user's); Manual AI inside a Quick run (it needs a
+paste for every request — that is step by step); rendering the burned-in Subtitles video by itself (Export's choices —
+SRT, burn-in, style — are the user's, so the draft is Export opened with the lines ready).

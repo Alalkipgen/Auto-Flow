@@ -307,6 +307,8 @@ private fun StudioV2App(
                 val subtitlesModel = koinInject<io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel>()
                 val subtitlesState by subtitlesModel.state.collectAsState()
                 val voiceModel = koinInject<io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel>()
+                val homeKoin = getKoin()
+                val quickRun = remember(homeKoin) { homeKoin.getOrNull<io.github.alalkipgen.autoflow.ui.quick.QuickRunModel>() }
                 val recent = dashboardState.rows.filterNot { it.missing }.map { it.entry }
                 val latest = recent.maxByOrNull { it.lastOpenedAt }
                 val cached = remember(continueCache, latest?.path, latest?.mode) {
@@ -349,6 +351,13 @@ private fun StudioV2App(
                             ?: My.screen(target.screen)
                     },
                     recent = recent,
+                    // F5 U-5 (D-223): Quick Subtitles / Quick Dub only where each can run end to end here.
+                    onQuickSubtitles = quickRun?.takeIf { it.offered(io.github.alalkipgen.autoflow.core.model.QuickTool.SUBTITLES) }?.let { {
+                        subtitlesModel.start(quick = io.github.alalkipgen.autoflow.core.model.QuickTool.SUBTITLES) { openProjectScreen(SUBTITLES_SCREEN) }
+                    } },
+                    onQuickDub = quickRun?.takeIf { it.offered(io.github.alalkipgen.autoflow.core.model.QuickTool.DUB) }?.let { {
+                        subtitlesModel.start(dubbing = true, quick = io.github.alalkipgen.autoflow.core.model.QuickTool.DUB) { openProjectScreen(DUBBING_SCREEN) }
+                    } },
                     onNewSubtitles = { subtitlesModel.start { openProjectScreen(SUBTITLES_SCREEN) } },
                     onNewDubbing = { subtitlesModel.start(dubbing = true) { openProjectScreen(DUBBING_SCREEN) } },
                     onNewVoice = { voiceModel.begin(); openProjectScreen(VOICE_SCREEN) },
@@ -392,9 +401,9 @@ private fun StudioV2App(
                             io.github.alalkipgen.autoflow.ui.voice.VoiceAudioScreen(koinInject(), koinInject(), onBack = { openProjectScreen(null) },
                                 speak = koinInject(), export = koinInject(), clean = koinInject(), video = koinInject(), split = koinInject())
                         } else if (open?.project?.mode == io.github.alalkipgen.autoflow.core.model.Mode.DUBBING && screen == DUBBING_SCREEN) {
-                            io.github.alalkipgen.autoflow.ui.dubbing.DubbingScreen(koinInject(), koinInject(), koinInject(), koinInject(), onBack = { openProjectScreen(null) }, vlcDir = subtitlesVlcDir(), transcribe = koinInject(), translate = koinInject(), voice = koinInject(), shorten = koinInject(), export = koinInject())
+                            io.github.alalkipgen.autoflow.ui.dubbing.DubbingScreen(koinInject(), koinInject(), koinInject(), koinInject(), onBack = { openProjectScreen(null) }, vlcDir = subtitlesVlcDir(), transcribe = koinInject(), translate = koinInject(), voice = koinInject(), shorten = koinInject(), export = koinInject(), quick = getKoin().getOrNull())
                         } else if (open?.project?.mode == io.github.alalkipgen.autoflow.core.model.Mode.SUBTITLES && screen == SUBTITLES_SCREEN) {
-                            io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesScreen(koinInject(), koinInject(), koinInject(), vlcDir = subtitlesVlcDir(), exporter = koinInject(), burner = koinInject(), transcribe = koinInject(), translate = koinInject(), onBack = { openProjectScreen(null) }, backHandler = backHandler)
+                            io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesScreen(koinInject(), koinInject(), koinInject(), vlcDir = subtitlesVlcDir(), exporter = koinInject(), burner = koinInject(), transcribe = koinInject(), translate = koinInject(), onBack = { openProjectScreen(null) }, backHandler = backHandler, quick = getKoin().getOrNull())
                         } else if (isRecap && screen in listOf("Recap", "Export")) {
                             val nativeBlocks = screen == "Export" || screen == "Recap" && nav.recapStep in listOf(
                                 io.github.alalkipgen.autoflow.ui.recap.RecapStep.SOURCE,

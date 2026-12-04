@@ -85,8 +85,9 @@ class SubtitlesModel(
      * Home tile: pick a video and make a Subtitles project from it — or a Dubbing project when [dubbing] (D-1b, same
      * source and editor, D-88); [onOpened] runs once the project is open. A video known to be over the Dubbing limit
      * creates nothing; one found over it only after the copy keeps its project, says `DUB_LIMIT` and stays locked.
+     * [quick] (F5 U-5): Home's Quick Subtitles / Quick Dub — the project starts on its one Quick card.
      */
-    fun start(dubbing: Boolean = false, onOpened: () -> Unit): Job? {
+    fun start(dubbing: Boolean = false, quick: io.github.alalkipgen.autoflow.core.model.QuickTool? = null, onOpened: () -> Unit): Job? {
         val p = picker ?: run { _state.value = SubtitlesUiState(notice = UiNotice(UiText.CHOOSE_FILES_UNAVAILABLE)); return null }
         if (job?.isActive == true) return null
         _state.value = SubtitlesUiState()
@@ -128,7 +129,9 @@ class SubtitlesModel(
                 hasAudio = info.hasAudio,
             )
             val saved = session.update(folder, session.open?.project?.id ?: return@launch fail(null)) {
-                it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).copy(video = video))
+                // F5 U-5 (D-223): Quick Subtitles / Quick Dub start on their one Quick card once the video is in.
+                it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).let { t -> t.copy(video = video,
+                    quick = quick?.let { q -> io.github.alalkipgen.autoflow.core.model.QuickRun(q) } ?: t.quick) })
             }
             when (saved) {
                 is CoreResult.Ok -> if (dubbing && DubRules.tooLong(video.durationMs, dubMaxMs)) fail(limit()) else _state.value = SubtitlesUiState(dir,
