@@ -112,7 +112,7 @@ class OnDeviceAsrBenchTest {
         assertTrue(refs.isNotEmpty() && "langs" in report)
     }
 
-    private companion object {
+    internal companion object {
         const val TIMING_MS = 600_000L
         const val TOLERANCE_MS = 300L
         const val PASSES = 6

@@ -44,3 +44,35 @@ the app decodes it (ffmpeg, stereo, 44.1 kHz, float); its speech times from `TOS
 
 Pass → F5 offers separation: Dubbing's default "remove the original voices, keep music & effects" (the original at 15 %
 stays as the fallback), Recap's music bed, a Voice & Audio tool. The live suite and the run come with F3d-2.
+
+## Bench (F3d-2)
+
+`SeparationBenchTest` (`:platform` desktop test; no key, no request) runs the criteria above as written; the live
+workflow's suite `sep-bench` fetches the film and the models (`tools/ci-on-device-models.sh`) and uploads
+`platform/build/sep-bench/` (`sep-bench.md`, `run.json`, both transcripts, 60 s listening samples of the original, music
+and voice from 0:20). The test fails only if the bench cannot run; the verdict is the report's.
+
+Dev check of the bench itself (Sintel 600 s, not the gate material; this sandbox, 2 cores): words 6 / 104 (5.8 % — with
+language `en`; the F3d-1 dev figure 4.1 % was language `auto`), loudness −0.7 LU, clips 10 130 vs the original's 12 300,
+10 min in 45.8 s, 45 min in 212.7 s with peak RSS 1.34 GB both after 10 min and after 45 min (memory flat). Criteria not
+changed.
+
+
+## Run — 2026-12-03 (F3d-2)
+
+[Live run 47100377576](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47100377576) completed the bench
+without an AI request. The workflow succeeded in running the test; the **gate verdict is FAIL**. The uploaded
+`live-ai-sep-bench` artifact contains the report, `run.json`, transcripts and listening samples.
+
+| Criterion | Result | Verdict |
+|---|---|---|
+| Words left ≤ 5 % | 32 / 304 = 10.5 % | FAIL |
+| Loudness ±1 LU (33 stretches, 403500 ms) | music −11.8 vs original −11.1 LUFS = −0.7 LU | PASS |
+| No added clipping | music 132 vs original 247 samples; 0 non-finite | PASS |
+| Phone: 10 min ≤ 10 min | runner 27363 ms for 600000 ms; phone not measured | PHONE_PENDING |
+| 45 min, one run | 119070000 frames in 119434 ms; peak RSS 1293616 → 1338488 kB | PASS |
+
+The measured runner speed is not a phone result. The unchanged words bar failed, so separation is **not offered**.
+R-1 allows one fix round, tuned only on other material and judged against the original criteria on a new run; if it
+fails, remove the separation engine, its C API library and model entry. Dubbing keeps the 15 % original fallback until
+a qualifying separation path passes all gates, including phone QA (D-214).
