@@ -25,11 +25,9 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 /**
  * Clean up sound (V-2b; Group 6 G): the file card (Teal), the choices card (three switches, at least one stays on), the
  * Before / After card (`ear`; the two rows with play), the busy strip and the amber notice, then the saved result ([export]).
- * What is cleaned and saved is unchanged. N-11b: with [LocalDenoise] and an ffmpeg that has `arnndn`, Reduce noise gets a
- * fourth switch, Speech (RNNoise), under it.
+ * What is cleaned and saved is unchanged. N-11b / F5 U-6e (D-187): with RNNoise's model and an ffmpeg that has `arnndn`,
+ * Reduce noise gets a fourth switch, Speech (RNNoise), under it (no flag since F5).
  */
-/** Flag `labs.denoise` (AppShell, D-187); off hides the Speech (RNNoise) switch. */
-val LocalDenoise = staticCompositionLocalOf { false }
 
 @Composable
 internal fun CleanStep(clean: VoiceCleanModel, voice: VoiceTool?, dir: String?, export: VoiceExportModel?, title: String) {
@@ -61,11 +59,10 @@ internal fun CleanStep(clean: VoiceCleanModel, voice: VoiceTool?, dir: String?, 
                     SwitchRow(My.breakSyllables(tr(label.first)), null, on, { clean.setChoice(next) }, Modifier.testTag("voice-clean-choice-$i"),
                         icon = label.second, enabled = idle && next.any)
                 }
-            // N-11b (labs.denoise, D-187): Speech (RNNoise) for Reduce noise; voice recordings only (the note says so).
-            val denoise = LocalDenoise.current
-            LaunchedEffect(denoise, dir) { if (denoise) clean.checkSpeech() }
+            // N-11b (D-187), F5 U-6e: Speech (RNNoise) for Reduce noise; voice recordings only (the note says so).
+            LaunchedEffect(dir) { clean.checkSpeech() }
             val offered by clean.speechOffered.collectAsState()
-            if (denoise && offered && choice.noise) {
+            if (offered && choice.noise) {
                 SwitchRow(My.breakSyllables(tr(UiText.VA_SPEECH_DENOISE)), My.breakSyllables(tr(UiText.VA_SPEECH_DENOISE_NOTE)), choice.speech,
                     { clean.setChoice(choice.copy(speech = !choice.speech)) }, Modifier.testTag("voice-clean-speech"),
                     icon = AfIcons.Regular.Microphone, enabled = idle)

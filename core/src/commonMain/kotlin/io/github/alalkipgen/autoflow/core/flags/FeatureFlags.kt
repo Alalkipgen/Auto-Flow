@@ -14,12 +14,11 @@ data class FeatureFlags(
     val schemaVersion: Int = SCHEMA_VERSION,
     val labs: Labs = Labs(),
 ) {
-    /** Every flag by its override key: `labs.speakerDub`, `labs.watchMode`, … (`prompts.v2` deleted by C-6, D-201). */
+    /** Every flag by its override key: `labs.speakerDub`, `labs.watchMode`, … (`prompts.v2` deleted by C-6, D-201; `labs.denoise` by F5 U-6e). */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
         LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
         LABS_HIGHLIGHTS to labs.highlights,
-        LABS_DENOISE to labs.denoise,
         LABS_OCR_SUBTITLES to labs.ocrSubtitles,
     )
 
@@ -32,7 +31,6 @@ data class FeatureFlags(
                 speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
                 highlights = v(LABS_HIGHLIGHTS, labs.highlights),
-                denoise = v(LABS_DENOISE, labs.denoise),
                 ocrSubtitles = v(LABS_OCR_SUBTITLES, labs.ocrSubtitles),
             ),
         )
@@ -43,7 +41,6 @@ data class FeatureFlags(
         const val LABS_SPEAKER_DUB = "labs.speakerDub"
         const val LABS_WATCH_MODE = "labs.watchMode"
         const val LABS_HIGHLIGHTS = "labs.highlights"
-        const val LABS_DENOISE = "labs.denoise"
         const val LABS_OCR_SUBTITLES = "labs.ocrSubtitles"
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
@@ -81,11 +78,6 @@ data class Labs(
      * ledger (D-183). Needs [watchMode] too (no ledger without it). Off until the owner tries it.
      */
     val highlights: Boolean = false,
-    /**
-     * Phase 14 N-11b (D-187): Clean up sound → Reduce noise offers "Speech (RNNoise)" — ffmpeg's `arnndn` with the
-     * shipped model (D-186), only when the ffmpeg build has the filter. Voice recordings only. Off until the owner tries it.
-     */
-    val denoise: Boolean = false,
     /**
      * Phase 14 N-9b (D-190): the Subtitles source card offers "Read burned-in subtitles" — the bottom of the picture read
      * every half second by Gemini (D-189's 2 fps, the rate that passed), deduped into a new version. Off until the owner tries it.
