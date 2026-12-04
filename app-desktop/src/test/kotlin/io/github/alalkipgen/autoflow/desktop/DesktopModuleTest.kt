@@ -60,7 +60,7 @@ class DesktopModuleTest {
         assertIs<InProcessRenderQueue>(app.koin.get<RenderQueue>(), "Export renders on the desktop")
         val info = app.koin.get<AppInfo>()
         assertEquals(javaClass.getResource("/config/build.txt")!!.readText().trim(), info.version)
-        assertTrue(info.version.startsWith("0.4.2 ("))
+        assertTrue(info.version.startsWith("1.0.0 ("))
         assertNull(info.onVersionLongPress, "Android-only Self-test must not become an inert desktop action")
     }
 

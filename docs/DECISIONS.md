@@ -1060,3 +1060,20 @@ changes the product (Read back all off by default: on-device Dubbing 6 599 token
 Gemini's transcript, which alone cannot reach 30 % because the rest is already 46 %), so it waits for the owner
 (Q-74). Rejected: re-basing "now" on the 28 385-token run to get closer (both fail, and the larger run is
 the fuller transcript); counting the free Edge requests (0 tokens either way).
+
+D-227 v1.0.0 packaging: a `.deb` checked like the EXE, one release job behind the owner's go (2026-12-04, Phase 15
+F7a): spec §10 asks for "APK + EXE + Linux .deb". The Linux package is Compose Desktop's `TargetFormat.Deb` (jpackage,
+the same runtime image as the EXE — no new dependency): package `autoflow`, version from `desktopVersion` (now 1.0.0,
+Android `versionName` 1.0.0), installed to `/opt/autoflow` with a menu entry in AudioVideo. It is offered only after
+the same kind of check as the Windows installer (D-66): CI job `linux-deb` builds it, checks its name, version and
+contents with `dpkg-deb`, installs it with apt, launches the **installed** app headlessly with `desktop-smoke.sh`, and
+removes it (`tools/linux-deb.sh`); the artifact carries the `.deb`, its `.sha256`, a MANIFEST, the matching
+application and VLCJ / JNA sources (D-69, GPL-3.0) and `V1-QA.md`. The release is one GitHub Release made by a new
+`release` job that needs `android`, `windows-installer` and `linux-deb`, so only packages that passed their jobs are
+attached; it runs **only after the owner's go** — a pushed `v1.*` tag, or `.github/release-tag.txt` changed to `v1.*`
+on main (a go the owner can give from the GitHub web editor) — and the `android` job keeps releasing `v0.*` only, so a
+v1 tag makes one release, not two. The phone + PC QA session is one checklist, `docs/V1-QA.md` (install over v0.4,
+Home, each flow, the on-device steps, Diagnostics, release files, sign-off), copied beside every package. Rejected:
+AppImage / Flatpak (spec names `.deb`; another format is another check to keep); building the `.deb` inside the
+`desktop-smoke` job (a failed package would hide the app smoke); releasing from every main push (the owner's go is
+the spec's last step).

@@ -256,6 +256,7 @@ jobs:
             "install: per-user (no admin), %LOCALAPPDATA%\AutoFlow; uninstall from Settings > Apps; user data in %USERPROFILE%\.autoflow is kept.",
             "", "toolchain:") + (Get-Content (Join-Path $env:SMOKE_DIR 'toolchain.txt')) | Out-File -Encoding utf8 (Join-Path $env:DIST_DIR 'MANIFEST.txt')
           Copy-Item docs/PHONE-QA.md (Join-Path $env:DIST_DIR 'PHONE-QA.md')
+          Copy-Item docs/V1-QA.md (Join-Path $env:DIST_DIR 'V1-QA.md')
           "EXE=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "EXE_VERSION=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "EXE_ARTIFACT=autoflow-windows-exe-unsigned-$($env:GITHUB_SHA.Substring(0, 7))" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
@@ -273,6 +274,28 @@ jobs:
       - uses: actions/upload-artifact@v7
         # Only an EXE that passed the install/launch/uninstall check is offered for download.
         with: { name: "${{ env.EXE_ARTIFACT }}", path: "${{ env.DIST_DIR }}", if-no-files-found: error, retention-days: 30 }
+
+  linux-deb:
+    # F7 (D-227): the Linux package (.deb, jpackage) — built, installed with apt, the INSTALLED app launched under Xvfb
+    # (tools/desktop-smoke.sh) and removed again on this disposable runner (tools/linux-deb.sh). Only a package that
+    # passed is offered for download. Like the EXE it carries GPL-3.0 VLCJ (licenses/ inside the app).
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build, install, launch and remove the .deb
+        env: { SMOKE_OUT: "${{ runner.temp }}/linux-deb-smoke", DEB_DIST: "${{ runner.temp }}/deb" }
+        run: bash tools/linux-deb.sh
+      - name: Matching application and pinned VLCJ/JNA sources (D-69)
+        run: bash tools/desktop-source-bundle.sh "$RUNNER_TEMP/deb"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: linux-deb-smoke, path: "${{ runner.temp }}/linux-deb-smoke", if-no-files-found: warn }
+      - uses: actions/upload-artifact@v7
+        with: { name: "${{ env.DEB_ARTIFACT }}", path: "${{ runner.temp }}/deb", if-no-files-found: error, retention-days: 30 }
 
   android:
     # D-24: every push builds a debug APK (Actions artifact); a v0.* tag, or a change to .github/release-tag.txt on main,
@@ -387,6 +410,7 @@ jobs:
           ./gradlew :ui:qaRecapFixture -PqaFixtureDir="$GITHUB_WORKSPACE/apk-dist/qa-fixture" --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
           printf '%s\n' "Source: $GITHUB_SHA" "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Status: combined 5A-8 QA candidate; verify this exact source run; physical-phone/emulator and owner-PC acceptance pending" > apk-dist/BUILD.txt
           cp docs/PHONE-QA.md apk-dist/PHONE-QA.md
+          cp docs/V1-QA.md apk-dist/V1-QA.md
           python tools/ci-test-summary.py
       - name: Restore bytecode must link against the real minSdk API (not runtime proof)
         run: |
@@ -415,7 +439,8 @@ jobs:
           else
             echo "No release requested"; exit 0
           fi
-          [[ "$TAG" == v0.* ]] || { echo "::error::.github/release-tag.txt must hold a v0.* tag, got '$TAG'"; exit 1; }
+          if [[ "$TAG" == v1.* ]]; then echo "$TAG: the release job publishes the APK, EXE and .deb together (D-227)"; exit 0; fi
+          [[ "$TAG" == v0.* ]] || { echo "::error::.github/release-tag.txt must hold a v0.* or v1.* tag, got '$TAG'"; exit 1; }
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
@@ -453,3 +478,45 @@ jobs:
             ui/build/test-results/desktopTest
             ui/build/reports/playback
           if-no-files-found: error
+
+  release:
+    # F7 (D-227): v1.* only after the owner's go — a pushed v1.* tag, or .github/release-tag.txt changed to v1.* on main.
+    # One GitHub Release with the three packages that passed their jobs (APK, EXE installed/launched/uninstalled, .deb
+    # installed/launched/removed), their .sha256 files and the notes in .github/release-notes.md. v0.* stays in android.
+    needs: [android, windows-installer, linux-deb]
+    if: startsWith(github.ref, 'refs/tags/v1.') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      - name: Which release
+        id: tag
+        run: |
+          TAG=""
+          if [[ "$GITHUB_REF" == refs/tags/v1.* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif git diff --name-only HEAD~1 HEAD | grep -qx .github/release-tag.txt; then
+            t="$(tr -d '[:space:]' < .github/release-tag.txt)"
+            [[ "$t" == v1.* ]] && TAG="$t"
+          fi
+          [ -n "$TAG" ] || echo "No v1 release requested"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v7
+        if: steps.tag.outputs.tag != ''
+        with: { pattern: "autoflow-*", path: dist, merge-multiple: true }
+      - name: GitHub Release (APK + EXE + .deb)
+        if: steps.tag.outputs.tag != ''
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.tag.outputs.tag }}" }
+        run: |
+          shopt -s nullglob
+          files=(dist/*.apk dist/*.apk.sha256 dist/*.exe dist/*.exe.sha256 dist/*.deb dist/*.deb.sha256)
+          for want in '*.apk' '*.exe' '*.deb'; do
+            compgen -G "dist/$want" > /dev/null || { echo "::error title=Release::no $want among the artifacts"; exit 1; }
+          done
+          ls -l "${files[@]}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "Auto Flow $TAG" --notes-file .github/release-notes.md
+          fi

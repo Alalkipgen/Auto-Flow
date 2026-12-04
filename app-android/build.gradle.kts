@@ -57,7 +57,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = ciVersionCode
-        versionName = "0.4.2"
+        versionName = "1.0.0"
         testInstrumentationRunner = "io.github.alalkipgen.autoflow.android.RestoreRegressionInstrumentation"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "SIGNING", "\"${if (keystoreFile != null) "stable" else "runner-debug"}\"")
