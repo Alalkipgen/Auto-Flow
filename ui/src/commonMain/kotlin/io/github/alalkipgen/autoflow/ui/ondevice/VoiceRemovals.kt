@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Where on-device voice removal stands on this device (F5 U-6a, D-217). */
+/** Where on-device voice removal stands on this device. */
 sealed interface VoiceRemovalStatus {
     /** This build has no on-device engine, or the model list has no voice-removal set: nothing to offer. */
     data object Unavailable : VoiceRemovalStatus
@@ -39,7 +39,7 @@ sealed interface VoiceRemovalStatus {
 }
 
 /**
- * On-device voice removal for the screens that offer it (F5 U-6: Dubbing's "Remove the original voices", Recap's music
+ * On-device voice removal for the screens that offer it (Dubbing's "Remove the original voices", Recap's music
  * bed, Voice & Audio's Vocals / Music) — shared Kotlin, the same on Android, Windows and Linux. The three models
  * ([OnDeviceCatalog.voiceRemoval]: Spleeter, UVR-MDX-Net 9482, Silero VAD — ≈ 83 MB) are fetched only when the user
  * asks ([download]); [status] says what can be offered now, including a device with too little free memory
@@ -103,7 +103,7 @@ class VoiceRemovals(
 
     /**
      * The voice-removal task for [source] (project-relative or absolute, [sourceBytes] long, [durationMs] of sound) at
-     * the depth G-SEP passed ([VoiceRemoval.OFFERED_DB]); null unless the models are ready. Free memory is checked again
+     * the depth that passed the voice removal gate ([VoiceRemoval.OFFERED_DB]); null unless the models are ready. Free memory is checked again
      * when the task runs.
      */
     fun task(source: String, sourceBytes: Long, durationMs: Long): MediaTaskJob? {

@@ -49,7 +49,7 @@ import org.koin.compose.getKoin
 /** Where a job row came from; also where its "Open" button goes. */
 enum class JobSource { RECAP, RECAP_VOICE, RENDER, STORYBOARD, AI, MEDIA }
 
-/** One row of the Jobs screen (5A-5). [progress] 0…1 when known; [running] = still working (counts in the badge). */
+/** One row of the Jobs screen. [progress] 0…1 when known; [running] = still working (counts in the badge). */
 data class JobRow(
     val source: JobSource,
     val title: String,
@@ -145,7 +145,7 @@ fun jobRows(recap: RecapUiState?, render: ExportRun?, storyboard: JobState?, ai:
                 UiText.JOB_ITEMS_LEFT.text(language, "size" to job.items.size)
             else -> null
         }
-        // Voice jobs speak one item per request, so their bar is the items done (F-2), like a multi-part transcription.
+        // Voice jobs speak one item per request, so their bar is the items done, like a multi-part transcription.
         val voiceItems = (job.kind == AiJobKind.TEXT_TTS || job.kind == AiJobKind.DUB_TTS) && total != null && total > 1
         val progress = total?.let { n -> (clips ?: completed?.takeIf { multi || voiceItems })?.toDouble()?.div(n) }
         add(
@@ -179,7 +179,7 @@ internal fun musicGeminiRow(state: JobState, language: UiLanguage): JobRow? {
         projectScreen = run.screen, timedRun = true, indeterminate = true)
 }
 
-/** Burmese name of an AI job kind (5B-13); the saved kind stays the enum. */
+/** Burmese name of an AI job kind; the saved kind stays the enum. */
 internal fun aiKindLabel(kind: AiJobKind, language: UiLanguage = UiLanguage.ENGLISH): String = when (kind) {
     AiJobKind.TTS_ALL -> UiText.JOB_TTS_ALL.text(language)
     AiJobKind.TRANSCRIBE -> UiText.JOB_TRANSCRIBE.text(language)
@@ -195,7 +195,7 @@ internal fun aiKindLabel(kind: AiJobKind, language: UiLanguage = UiLanguage.ENGL
     AiJobKind.PUBLISH_KIT -> "Publish Kit"
 }
 
-/** Burmese job state (5B-13). */
+/** Burmese job state. */
 internal fun aiStateLabel(state: AiJobState, language: UiLanguage = UiLanguage.ENGLISH): String = when (state) {
     AiJobState.QUEUED -> UiText.JOB_QUEUED.text(language)
     AiJobState.RUNNING -> UiText.JOB_RUNNING.text(language)
@@ -220,7 +220,7 @@ fun jobsBadgeValue(rows: List<JobRow>): Int {
 @kotlin.jvm.JvmName("aiJobsBadgeValue")
 fun jobsBadgeValue(jobs: List<AiJob>): Int = jobsBadgeValue(jobRows(null, null, null, jobs))
 
-/** A media task (§7): the same Queued / Done / Failed / Cancelled wording as a render, named by its kind. */
+/** A media task: the same Queued / Done / Failed / Cancelled wording as a render, named by its kind. */
 private fun mediaTaskRow(run: MediaTaskRun, language: UiLanguage, name: String?): JobRow {
     val kind = when (run.kind) {
         MediaTaskJob.SUBTITLE_BURN -> UiText.SUB_EXPORT_VIDEO
@@ -285,7 +285,7 @@ internal fun rememberJobsActions(scope: CoroutineScope): JobsActions {
 }
 
 /**
- * Studio v2 Jobs screen (5A-5; DESIGN.md §9.7 panel 3): title with the group counts, then Running (thumbnail, title,
+ * Studio v2 Jobs screen (DESIGN.md panel 3): title with the group counts, then Running (thumbnail, title,
  * kind · detail · live timing, progress), Needs you (warning / error cards with the plain reason; Resume remaining /
  * Retry) and Finished (thumbnail, file actions where the platform has them). Every job keeps its "Open" to the screen
  * it belongs to ([onOpen]) and Cancel where the job supports it; finished jobs keep long-press / right-click → remove
@@ -324,13 +324,13 @@ fun JobsScreen(
         }
         val external = noticeRow?.identity == row.identity
         val feedback = if (external) notice else live.notice?.takeIf { live.noticeTarget == row.identity }?.text(language)
-        // Saved to Gallery: green with the check-circle (the string has no "✓", Group 4 §4).
+        // Saved to Gallery: green with the check-circle (the string has no "✓").
         feedback?.let { if (!external && live.notice?.key == UiText.EXPORT_GALLERY_SAVED)
             io.github.alalkipgen.autoflow.ui.components.GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(it), colour = AutoFlowColors.Green,
                 iconColour = AutoFlowColors.Green, textModifier = Modifier.testTag("job-notice-$key"))
             else AfText(My.breakSyllables(it), Modifier.testTag("job-notice-$key"), color = AutoFlowColors.Failed) }
     }
-    // No background of its own: the shell's ambient shows through the glass cards (DESIGN.md §9.10).
+    // No background of its own: the shell's ambient shows through the glass cards (DESIGN.md).
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // Desktop (expanded Jobs width): list left, the selected job right; the top job is selected until a card is clicked.
         val wide = widthClass(maxWidth.value) == WidthClass.EXPANDED && rows.isNotEmpty()
@@ -460,7 +460,7 @@ internal fun JobItemCard(row: JobRow, thumbSource: (suspend (String) -> MediaThu
 private fun jobKind(row: JobRow): String = (row.kindLabel ?: row.title).takeIf { row.projectTitle != null } ?: tr(row.group.label)
 
 /**
- * A job in the delete dialog (Library follow-up README §3): its card's leading at 44 dp — the Needs-you tone tile, else
+ * A job in the delete dialog: its card's leading at 44 dp — the Needs-you tone tile, else
  * the project's thumbnail (16:10, 70 × 44; the job's type icon until a frame is cached).
  */
 @Composable

@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What Read burned-in subtitles will send (nothing is sent before Start): video length, requests, today's usage, and
- * how ([engine], F5 U-1: on the device — Chinese, free — or Gemini).
+ * how ([engine], on the device — Chinese, free — or Gemini).
  */
 data class SubtitleOcrConfirm(val videoMs: Long, val requests: Int, val usedToday: Int?, val again: Boolean,
     val engine: String = VideoOcr.Request.GEMINI) {
@@ -31,7 +31,7 @@ data class SubtitleOcrConfirm(val videoMs: Long, val requests: Int, val usedToda
 data class SubtitleOcrUi(val dir: String? = null, val confirm: SubtitleOcrConfirm? = null, val notice: UiNotice? = null, val ok: Boolean = false)
 
 /**
- * N-9b (UI, D-191): Read burned-in subtitles on the Subtitles source card (no flag since F5 U-1): the confirm card,
+ * Read burned-in subtitles on the Subtitles source card: the confirm card,
  * then the [VideoOcr] job of this project on the app's runner. Progress, Pause / Resume / Cancel come from that job
  * ([jobOf]), so a job resumed after a restart shows the same way; Done makes a new version that the editor opens.
  */
@@ -42,7 +42,7 @@ class SubtitleOcrModel(
     private val usage: UsageCounter?,
     private val scope: CoroutineScope,
     private val rates: CostRates = CostRates(),
-    /** F5 U-1: on-device reading (Chinese); null = not in this build. */
+    /** On-device reading (Chinese); null = not in this build. */
     val onDevice: io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice? = null,
 ) {
     private val _state = MutableStateFlow(SubtitleOcrUi())
@@ -54,7 +54,7 @@ class SubtitleOcrModel(
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? =
         list.lastOrNull { it.kind == AiJobKind.OCR_SUBTITLES && it.project == dir && it.state in OPEN }
 
-    /** C-8: the ≈ range on the source card ([CostEstimate.ocr] over [video]'s sheets); null = no reader or nothing to read. */
+    /** The ≈ range on the source card ([CostEstimate.ocr] over [video]'s sheets); null = no reader or nothing to read. */
     fun estimate(video: SourceVideo): CostEstimate? {
         val p = ocr?.takeIf { it.available }?.plan(video) ?: return null
         return CostEstimate.ocr(p.videoMs, p.requests, rates).takeIf { it.requests > 0 }
@@ -63,14 +63,14 @@ class SubtitleOcrModel(
     /** Gemini can read here (a key is set). */
     val aiAvailable: Boolean get() = ocr?.available == true
 
-    /** F5 U-1: on-device reading (Chinese subtitles) is offered here. */
+    /** On-device reading (Chinese subtitles) is offered here. */
     val onDeviceOffered: Boolean get() = ocr?.onDeviceOffered == true
 
-    /** C-8 free first: the device when its model is here (or Gemini is not set up), else Gemini with the device beside it. */
+    /** Free first: the device when its model is here (or Gemini is not set up), else Gemini with the device beside it. */
     private fun engine(): String =
         if (onDeviceOffered && (onDevice?.ready == true || !aiAvailable)) VideoOcr.Request.ON_DEVICE else VideoOcr.Request.GEMINI
 
-    /** F5 U-1: the device (Chinese) or Gemini. */
+    /** The device (Chinese) or Gemini. */
     fun setEngine(engine: String) {
         val c = _state.value.confirm ?: return
         if (engine == VideoOcr.Request.ON_DEVICE && !onDeviceOffered) return

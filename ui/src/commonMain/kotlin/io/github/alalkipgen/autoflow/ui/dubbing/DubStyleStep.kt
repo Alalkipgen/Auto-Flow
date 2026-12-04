@@ -15,12 +15,12 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * The Style step (D-105): how the dubbed video looks, between Voice and Export as in Movie Recap. The Captions card holds
- * the Burmese subtitles in the picture: the switch, then (D-106) their caption style — look, colour, outline, box — and
- * size, lines and line length, and Save caption style… (the `.srt` is always saved too). Hide things on the video (D-107):
- * blur / colour boxes, edited in the card or on the preview. Watermark (D-108): an image or a Brand Kit's watermark / logo
- * image, its width and place. Sound (D-110): the original louder between lines, and background music. Brand Kit (D-112,
- * first): a Library kit's caption style and watermark in one tap, or this look saved as a kit (specs/dubbing.md §2).
+ * The Style step: how the dubbed video looks, between Voice and Export as in Movie Recap. The Captions card holds
+ * the Burmese subtitles in the picture: the switch, then their caption style — look, colour, outline, box — and
+ * size, lines and line length, and Save caption style… (the `.srt` is always saved too). Hide things on the video:
+ * blur / colour boxes, edited in the card or on the preview. Watermark: an image or a Brand Kit's watermark / logo
+ * image, its width and place. Sound: the original louder between lines, and background music. Brand Kit
+ * (first): a Library kit's caption style and watermark in one tap, or this look saved as a kit (docs/specs/dubbing.md).
  * Phone: the preview scrolls with the options; desktop (from 840 dp): the options on the left, the preview on the right.
  * The sticky bar is Next: Export with Previous step (Voice).
  */
@@ -34,7 +34,7 @@ internal fun StyleStep(model: DubExportModel, open: OpenProject?, go: (DubStep) 
     val idle = !s.busy
     val options = @Composable { modifier: Modifier -> Column(modifier.paneScroll(rememberScrollState()).padding(screenPadding).testTag("dub-style"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!wide) preview() // F-6: scrolls with the step
+            if (!wide) preview() // Scrolls with the step
             open?.let { DubBrandKitCard(model, it, idle, s.kitNotice, s.kitOk) }
             TileCard(My.breakSyllables(tr(UiText.V3_STYLE_CAPTIONS)), CardTile(AfIcons.Fill.Subtitles, GlassColors.RecapSubtitles),
                 Modifier.testTag("dub-style-captions")) {

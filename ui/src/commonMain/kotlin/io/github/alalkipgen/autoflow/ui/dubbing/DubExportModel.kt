@@ -70,17 +70,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** A Brand Kit image Style can use as the watermark (D-108): the kit's watermark, or its logo when [logo]. */
+/** A Brand Kit image Style can use as the watermark: the kit's watermark, or its logo when [logo]. */
 data class DubKitImage(val kitId: String, val name: String, val logo: Boolean)
 
-/** A Library Brand Kit on Style (D-112): whether it has a caption style and an image ([logo] = only a logo) to set here. */
+/** A Library Brand Kit on Style: whether it has a caption style and an image ([logo] = only a logo) to set here. */
 data class DubKit(val id: String, val name: String, val captions: Boolean, val image: Boolean, val logo: Boolean)
 
-/** A line on the preview's scrubber (Group 4 🆕-1): its number, its subtitle time and how it sounds now. */
+/** A line on the preview's scrubber: its number, its subtitle time and how it sounds now. */
 data class DubTick(val n: Int, val startMs: Long, val endMs: Long, val kind: DubTickKind, val voiceEndMs: Long = startMs)
 enum class DubTickKind { VOICED, NO_VOICE, TOO_LONG }
 
-/** Export (D-3b): the runs of the last start in order ([runs], of [total] tasks), the files it makes, and why it stopped. */
+/** Export: the runs of the last start in order ([runs], of [total] tasks), the files it makes, and why it stopped. */
 data class DubExportUi(val dir: String? = null, val wav: Boolean = false, val runs: List<String> = emptyList(), val total: Int = 0,
     val srt: String? = null, val voice: String? = null, val busy: Boolean = false, val notice: UiNotice? = null, val ok: Boolean = false,
     /** Burned Burmese subtitles: lines / line length (null = [BurnFit.auto] by the video's frame); the size is in the caption style. */
@@ -95,11 +95,11 @@ data class DubExportUi(val dir: String? = null, val wav: Boolean = false, val ru
     val soundNotice: UiNotice? = null, val soundOk: Boolean = false,
     /** Style: what applying or saving a Brand Kit answered. */
     val kitNotice: UiNotice? = null, val kitOk: Boolean = false,
-    /** F5 U-6c: Remove the original voices could not run for this export, so the original plays lowered — and why. */
+    /** Remove the original voices could not run for this export, so the original plays lowered — and why. */
     val removeFallback: UiNotice? = null)
 
 /**
- * The Export step (specs/dubbing.md §2, §6): pre-flight ([DubExport.check]), then the [DubMixer] tasks one after
+ * The Export step (docs/specs/dubbing.md): pre-flight ([DubExport.check]), then the [DubMixer] tasks one after
  * another on the render queue — stems, the voice track, the video (picture copied, or the boxes and Burmese subtitles drawn) —
  * each a Jobs row; a step that fails or is cancelled stops the chain, and Export again reuses the finished files.
  * Also writes the Burmese `.srt` of the current version and, when asked, keeps the voice track as a `.wav` in exports.
@@ -113,13 +113,13 @@ class DubExportModel(
     private val config: ToolsConfig = ToolsConfig(),
     private val share: FileShare? = null,
     private val lexicon: () -> Lexicon = { Lexicon.EMPTY },
-    /** The owner's UI language: the Jobs title of each step is written in it (§8.2), not always in English. */
+    /** The owner's UI language: the Jobs title of each step is written in it, not always in English. */
     private val uiLanguage: () -> UiLanguage = { UiLanguage.ENGLISH },
-    /** Save caption style… keeps the style in the Library, shared with Movie Recap (D-106). */
+    /** Save caption style… keeps the style in the Library, shared with Movie Recap. */
     private val library: LibraryModel? = null,
-    /** Set watermark… chooses the image (D-108). */
+    /** Set watermark… chooses the image. */
     private val picker: FilePicker? = null,
-    /** F5 U-6c (D-217): on-device voice removal for Remove the original voices (null = not in this build). */
+    /** On-device voice removal for Remove the original voices (null = not in this build). */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) : CaptionStyleEditor, BrandEditor {
     private val _state = MutableStateFlow(DubExportUi())
@@ -127,7 +127,7 @@ class DubExportModel(
     val runs: StateFlow<List<MediaTaskRun>> get() = tasks.runs
     val sharesFiles: Boolean get() = share?.sharesFiles ?: false
 
-    /** The project's dub settings as the mix reads them (P12-6, D-170): each speaker's own voice, else the project voice. */
+    /** The project's dub settings as the mix reads them: each speaker's own voice, else the project voice. */
     private fun mixTool(open: OpenProject?): DubbingTool? = open?.project?.dubbing
 
     fun check(open: OpenProject?, doc: SubtitleDoc): DubExportCheck? = open?.project?.subtitles?.video?.let {
@@ -146,7 +146,7 @@ class DubExportModel(
 
     fun setWav(on: Boolean) = edit { it.copy(wav = on) }
 
-    /** How the burned subtitles look (D-106): saved in the project (`captionStyle`); the default = boxed white Medium. */
+    /** How the burned subtitles look: saved in the project (`captionStyle`); the default = boxed white Medium. */
     fun style(open: OpenProject? = session.open): CaptionStyle = open?.project?.dubbing?.captionStyle ?: DubbingTool.DEFAULT_CAPTIONS
 
     override fun currentStyle(): CaptionStyle = style()
@@ -161,10 +161,10 @@ class DubExportModel(
         }
     }
 
-    // setSize / setCustomColour / setCustomSize: CaptionStyleEditor (shared with the Music Video lyrics, P10-9).
+    // setSize / setCustomColour / setCustomSize: CaptionStyleEditor (shared with the Music Video lyrics).
 
     /**
-     * Save caption style… (D-106): the open project's caption style into the Library as a caption preset, the same
+     * Save caption style…: the open project's caption style into the Library as a caption preset, the same
      * kind Movie Recap saves, so either tool can use it. The answer shows on Style.
      */
     fun saveCaptionStyle(name: String) {
@@ -185,7 +185,7 @@ class DubExportModel(
         session.update(open.dir, open.project.id) { p -> p.copy(dubbing = f(p.dubbing ?: DubbingTool())) }
     }
 
-    /** The blur / colour boxes over the video (D-107), saved in the project. */
+    /** The blur / colour boxes over the video, saved in the project. */
     fun masks(open: OpenProject? = session.open): List<DubMask> = open?.project?.dubbing?.masks.orEmpty()
 
     private fun setMasks(f: (List<DubMask>) -> List<DubMask>) = setTool { it.copy(masks = f(it.masks)) }
@@ -222,7 +222,7 @@ class DubExportModel(
         _state.update { (if (it.dir == dir) it else DubExportUi(dir)).copy(box = index) }
     }
 
-    // ── Watermark and Brand Kit (D-108, D-112): the actions are BrandEditor's, saved in `dubbing` ───────────
+    // ── Watermark and Brand Kit: the actions are BrandEditor's, saved in `dubbing` ───────────
 
     override val brandSession: ProjectSession get() = session
     override val brandFs: FileSystem get() = fs
@@ -232,7 +232,7 @@ class DubExportModel(
     override fun brandLanguage(): UiLanguage = uiLanguage()
     override fun brandBusy(): Boolean = _state.value.busy
 
-    /** The watermark / logo on every frame (D-108), saved in the project; null = none. */
+    /** The watermark / logo on every frame, saved in the project; null = none. */
     override fun watermark(open: OpenProject?): DubWatermark? = open?.project?.dubbing?.watermark
     fun watermark(): DubWatermark? = watermark(session.open)
     override fun writeMark(f: (DubWatermark?) -> DubWatermark?) = setTool { it.copy(watermark = f(it.watermark)) }
@@ -249,18 +249,18 @@ class DubExportModel(
         _state.update { (if (it.dir == dir) it else DubExportUi(dir)).copy(kitNotice = notice, kitOk = ok) }
     }
 
-    // ── Sound (D-110) ──────────────────────────────────────────────────────────────────────────────
+    // ── Sound ──────────────────────────────────────────────────────────────────────────────
 
     /** Lower the original only while the Burmese voice speaks (back up between lines); Lower only. */
     fun setOriginalDuck(on: Boolean) = setTool { it.copy(original = it.original.copy(duck = on)) }
 
-    /** The background music (D-110), saved in the project; null = none. */
+    /** The background music, saved in the project; null = none. */
     fun music(open: OpenProject? = session.open): DubMusic? = open?.project?.dubbing?.music
 
     /** The Library's music (Use … copies the file into the project). */
     fun libraryMusic(): List<io.github.alalkipgen.autoflow.core.library.MusicItem> = library?.state?.value?.library?.music.orEmpty()
 
-    /** Add music… (D-110): an audio file chosen with the picker, copied into the project as `library/music-<hash>.<ext>`. */
+    /** Add music…: an audio file chosen with the picker, copied into the project as `library/music-<hash>.<ext>`. */
     fun importMusic(): Job? {
         val dir = session.open?.dir ?: return null
         val p = picker ?: return soundSaid(dir, UiNotice(UiText.CHOOSE_FILES_UNAVAILABLE), false)
@@ -310,7 +310,7 @@ class DubExportModel(
     private fun audioExt(path: String): String =
         path.substringAfterLast('.', "m4a").lowercase().takeIf { it in RecapModel.AUDIO_EXTENSIONS } ?: "m4a"
 
-    /** D-110: the voice spans the ducking follows (merged as the export merges them); none when nothing ducks. */
+    /** The voice spans the ducking follows (merged as the export merges them); none when nothing ducks. */
     fun previewSpans(open: OpenProject?, doc: SubtitleDoc): List<DubSpan> {
         val tool = mixTool(open) ?: return emptyList()
         val video = open?.project?.subtitles?.video ?: return emptyList()
@@ -324,7 +324,7 @@ class DubExportModel(
     }
 
     /**
-     * P12-5: the coverage part of Preflight (null without a video) — lines of the original without a
+     * The coverage part of Preflight (null without a video) — lines of the original without a
      * dub line, voices running into each other, and where the ducked original comes back up — placed by each take's
      * AudioCheck when it is measured (`.cache/audio-check/`, nothing is asked here). Warn only.
      */
@@ -343,7 +343,7 @@ class DubExportModel(
         return doc.cues.mapNotNull { c -> DubRules.currentTake(tool, c, lex)?.au }
     }
 
-    /** D-110: the movie's own sound at [atMs] in the preview, 0–1: constant, or ducked in [spans] as the export does. */
+    /** The movie's own sound at [atMs] in the preview, 0–1: constant, or ducked in [spans] as the export does. */
     fun previewOriginalAt(open: OpenProject?, spans: List<DubSpan>, atMs: Long): Float {
         val o = open?.project?.dubbing?.original ?: return DubOriginal().volume.toFloat()
         if (o.mode == DubOriginal.MUTE) return 0f
@@ -351,17 +351,17 @@ class DubExportModel(
         return DubDuck.level(atMs, spans, o.volume, config.dubbing.betweenVolume, config.dubbing.duckRampMs).toFloat()
     }
 
-    /** D-110: the background music's file (absolute) for the preview, null = none or gone. */
+    /** The background music's file (absolute) for the preview, null = none or gone. */
     fun previewMusicFile(open: OpenProject?): String? = open?.project?.dubbing?.music?.let { joinPath(open.dir, it.file) }?.takeIf { fs.exists(it) }
 
-    /** D-110: the music's level at [atMs] in the preview, as the export mixes it. */
+    /** The music's level at [atMs] in the preview, as the export mixes it. */
     fun previewMusicAt(open: OpenProject?, spans: List<DubSpan>, atMs: Long): Float {
         val m = open?.project?.dubbing?.music ?: return 0f
         if (!m.duck) return m.volume.toFloat()
         return DubDuck.level(atMs, spans, m.volume * DubDuck.MUSIC_UNDER_VOICE, m.volume, config.dubbing.duckRampMs).toFloat()
     }
 
-    // ── Video size (D-111) ─────────────────────────────────────────────────────────────────────────
+    // ── Video size ─────────────────────────────────────────────────────────────────────────
 
     /** The export's short side (`DubSize`: 0 = the video's own size, 1080, 720), saved in the project. */
     fun videoSize(open: OpenProject? = session.open): Int = open?.project?.dubbing?.size ?: DubSize.ORIGINAL
@@ -385,7 +385,7 @@ class DubExportModel(
     }
 
     /**
-     * F-6 (D-95): the dub's voice before Export — every line that has a current take, where the mix puts it
+     * The dub's voice before Export — every line that has a current take, where the mix puts it
      * ([DubExport.voiced]: from the line's start, lead skipped, at its speed, cut at its slot), as absolute paths.
      */
     fun previewVoice(open: OpenProject?, doc: SubtitleDoc): List<DubCue> {
@@ -398,7 +398,7 @@ class DubExportModel(
     }
 
     /**
-     * Group 4 🆕-1: one scrubber tick per line of the dub script (its start), with how the line sounds now —
+     * One scrubber tick per line of the dub script (its start), with how the line sounds now —
      * [DubTickKind.NO_VOICE] without a current take, [DubTickKind.TOO_LONG] when the take does not fit even at the top speed.
      * Read only (the same [DubRules] / [DubFit] the Voice step shows).
      */
@@ -420,7 +420,7 @@ class DubExportModel(
         }
     }
 
-    /** F-6: the Burmese subtitles exactly as the burn draws them now (the caption style, lines and line length). */
+    /** The Burmese subtitles exactly as the burn draws them now (the caption style, lines and line length). */
     fun previewCaptions(open: OpenProject?, doc: SubtitleDoc): List<Overlay> {
         val video = open?.project?.subtitles?.video ?: return emptyList()
         val fit = fit(open)
@@ -430,7 +430,7 @@ class DubExportModel(
     }
 
     /**
-     * F-6: the movie's own sound in the mix, 0–1 (0 = muted), as chosen on Voice. Remove (U-6c) previews as Lower at
+     * The movie's own sound in the mix, 0–1 (0 = muted), as chosen on Voice. Remove previews as Lower at
      * `dubbing.originalVolume`: the voices are removed only in the export.
      */
     fun previewOriginal(open: OpenProject?): Float = open?.project?.dubbing?.original?.let {
@@ -452,7 +452,7 @@ class DubExportModel(
     fun current(): MediaTaskRun? = _state.value.runs.lastOrNull()?.let(tasks::run)
 
     /**
-     * P12-6 (D-170): with two or more voices in the mix, each voice's gain so the voices sound equally loud
+     * With two or more voices in the mix, each voice's gain so the voices sound equally loud
      * (`DubLevels`, from each take's BS.1770 loudness and peak, read from its wav). One voice = no gains, as before.
      */
     private fun levels(tool: DubbingTool, doc: SubtitleDoc, lines: List<io.github.alalkipgen.autoflow.core.dubbing.DubMixLine>,
@@ -477,7 +477,7 @@ class DubExportModel(
         val open = session.open ?: return null
         val video = open.project.subtitles?.video ?: return null
         val tool = mixTool(open) ?: return null
-        if (!tasks.available) return say(open.dir, UiNotice(UiText.V3_DUB_CANNOT_MAKE)) // §8.1: in the owner's language
+        if (!tasks.available) return say(open.dir, UiNotice(UiText.V3_DUB_CANNOT_MAKE)) // In the owner's language
         val lines = DubExport.lines(tool, doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
             ?: return say(open.dir, UiNotice(UiText.DUB_EXPORT_NOT_READY))
         val store = session.artifacts() ?: return null
@@ -493,23 +493,23 @@ class DubExportModel(
         // the kept .wav is the same mix written once more into exports, so the video's name never depends on it
         val keep = if (!wav) null else voice.voice.copy(output = "${SubtitleExport.EXPORTS_DIR}/$base-voice-${voice.voice.output.substringAfterLast('-').take(8)}.wav")
         val ass = if (tool.burnSubtitles) burnAss(open, doc, base) ?: return null else null
-        // D-108: the watermark's image must still be in the project.
+        // The watermark's image must still be in the project.
         val mark = tool.watermark?.let { w ->
             if (!fs.exists(joinPath(open.dir, w.file))) return say(open.dir, UiNotice(UiText.DUB_WATERMARK_MISSING))
             DubMark(w.file, DubMarks.widthPx(w.widthPercent, video.width.takeIf { it > 0 } ?: 1280), w.anchor)
         }
-        // D-107 / D-108: the boxes, the watermark, then the subtitles; nothing drawn = the picture copied as before.
-        // D-111: a smaller size scales the finished picture last (never larger than the video).
+        // The boxes, the watermark, then the subtitles; nothing drawn = the picture copied as before.
+        // A smaller size scales the finished picture last (never larger than the video).
         val picture = DubPicture(tool.masks, DubMasks.sigma(tool.blurStrength, video.height.takeIf { it > 0 } ?: 1080), ass, RecapFrames.FONTS_DIR, mark,
             DubSize.of(video.width, video.height, tool.size))
         val ext = if (picture.drawn) "mp4" else VideoSound.videoExt(video.file.substringAfterLast('.', "mp4"))
-        // D-110: the original (ducked in the voice spans when asked) and the background music, whose file must still be here.
+        // The original (ducked in the voice spans when asked) and the background music, whose file must still be here.
         val mute = tool.original.mode == DubOriginal.MUTE
         val music = tool.music?.let { m ->
             if (!fs.exists(joinPath(open.dir, m.file))) return say(open.dir, UiNotice(UiText.DUB_MUSIC_MISSING))
             DubBgm(m.file, m.volume, if (m.duck) m.volume * DubDuck.MUSIC_UNDER_VOICE else null)
         }
-        // F5 U-6c (D-217): Remove = the music & effects of a `voice-removal` task (run first, reused when already made)
+        // Remove = the music & effects of a `voice-removal` task (run first, reused when already made)
         // at full under the dub; where it cannot run now, Lower at `dubbing.originalVolume`, and the step says why.
         val removing = tool.original.mode == DubOriginal.REMOVE && video.hasAudio
         val status = if (removing) removals?.refresh() ?: VoiceRemovalStatus.Unavailable else null
@@ -531,7 +531,7 @@ class DubExportModel(
             voice = keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, busy = true, fit = kept?.fit, removeFallback = fallback)
         return scope.launch {
             for (t in all) {
-                // §8.2: the Jobs / notification title in the owner's language (was always `.en`).
+                // The Jobs / notification title in the owner's language (was always `.en`).
                 val title = "${open.project.name} · ${stepText(t.kind).text(uiLanguage())}"
                 val run = tasks.start(t, open.dir, title, DUBBING_SCREEN) ?: break
                 _state.update { it.copy(runs = it.runs + run.id) }
@@ -542,7 +542,7 @@ class DubExportModel(
         }
     }
 
-    /** Why Remove the original voices plays the original lowered instead (U-6c), from voice removal's [status]. */
+    /** Why Remove the original voices plays the original lowered instead, from voice removal's [status]. */
     private fun removeFallback(status: VoiceRemovalStatus?): UiNotice {
         val percent = "percent" to kotlin.math.round(config.dubbing.originalVolume * 100).toInt()
         return when (status) {
@@ -617,7 +617,7 @@ class DubExportModel(
         return null
     }
 
-    /** mp4 or mkv (a dub that keeps a Matroska picture) by the file (D-125), so the gallery keeps the name. */
+    /** mp4 or mkv (a dub that keeps a Matroska picture) by the file, so the gallery keeps the name. */
     private fun mime(path: String) = io.github.alalkipgen.autoflow.core.io.MediaTypes.mimeOf(path)
 
     private companion object {
@@ -626,7 +626,7 @@ class DubExportModel(
     }
 }
 
-/** Dubbing caption style helpers (D-106): the hex check, and the parts of the burn's name. */
+/** Dubbing caption style helpers: the hex check, and the parts of the burn's name. */
 internal object CaptionStyles {
     /** `#RRGGBB` (with or without `#`), else null. */
     fun hex(text: String?): String? = text?.trim()?.let { if (it.startsWith("#")) it else "#$it" }?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) }?.uppercase()
@@ -646,7 +646,7 @@ internal object CaptionStyles {
     }
 }
 
-/** What a step of the export does, for its Jobs title and the step's progress (U-6c: removing the original voices first). */
+/** What a step of the export does, for its Jobs title and the step's progress (removing the original voices first). */
 internal fun stepText(kind: String): UiText = when (kind) {
     DubMixer.EXPORT -> UiText.DUB_EXPORT_MAKING
     io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND -> UiText.DUB_EXPORT_REMOVING

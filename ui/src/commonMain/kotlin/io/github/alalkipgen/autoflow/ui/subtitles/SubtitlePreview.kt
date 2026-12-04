@@ -74,20 +74,20 @@ internal fun moviePlayer(vlcDir: String?): SubtitlePlayer = { path, request, mod
 }
 
 /**
- * A seek bar for [SubtitlePreview]: the editor's cue strip (🆕-2). [fullscreen] = the copy in the Fullscreen window
+ * A seek bar for [SubtitlePreview]: the editor's cue strip. [fullscreen] = the copy in the Fullscreen window
  * (its own tags); [enabled] is false while the video cannot play — the strip still seeks then (plan G 4).
  */
 internal typealias PreviewSeekBar = @Composable (modifier: Modifier, fullscreen: Boolean) -> Unit
 
 /**
  * The video with the line under the playhead drawn over it (the chosen view), kept to a share of the window height
- * ([heightShare]) so the lines stay in sight on a phone. Group 5 G (🆕-1, the Group 4 pieces; samples 01 / 11 / 11b /
+ * ([heightShare]) so the lines stay in sight on a phone. The preview
  * 11c): in a cyan-tinted glass card ([card]; the burn preview sits in its page's card) — the picture (radius 12, soft
  * shadow, the big Play while paused) with the time chip "0:42.3 / 12:40.0" on it ([timeOnVideo]; else the time is in the
  * controls row, the desktop), then [seekBar] (the editor's cue strip; else the glass scrubber `$tag-scrubber`), then
  * −5 s · Play / Pause · +5 s · the "#n" chip of the line under the playhead · Fullscreen (a dark window on the same
  * [playhead]; the picture moves there). Without a decoder: a dark glass box that says so; the seek bar still sets the time.
- * F-6 (D-95), the preview before a render: [burned] = the burn's own overlays, drawn as the video will show them instead
+ * The preview before a render: [burned] = the burn's own overlays, drawn as the video will show them instead
  * of the plain line (empty = no subtitles on the video); the movie's sound at [volume] (0 = muted) and [sound] for
  * what plays beside it (the dub's voices); [tag] prefixes the test tags so two previews never share them.
  */
@@ -177,7 +177,7 @@ private fun TimeLabel(bar: PreviewBar, modifier: Modifier = Modifier, size: andr
     }
 }
 
-/** The editor's cue strip, else the glass scrubber (the Group 2 one: cyan → purple fill, 16 dp knob, no blocks). */
+/** The editor's cue strip, else the glass scrubber (cyan → purple fill, 16 dp knob, no blocks). */
 @Composable
 private fun SeekBar(bar: PreviewBar, modifier: Modifier, fullscreen: Boolean) {
     val custom = bar.seekBar
@@ -220,7 +220,7 @@ private fun Controls(bar: PreviewBar, modifier: Modifier = Modifier, time: Boole
 }
 
 /**
- * Fullscreen (Group 2 D 25c–d look, samples 11b / 11c): black, the picture centred with only the line (and, portrait,
+ * Fullscreen: black, the picture centred with only the line (and, portrait,
  * the time chip) over it. Portrait = picture · seek bar · controls with exit; landscape = the picture fills the height
  * above one bar (−5 · Play · +5 · seek bar · time · #n · exit). Back (dismiss) also exits.
  */

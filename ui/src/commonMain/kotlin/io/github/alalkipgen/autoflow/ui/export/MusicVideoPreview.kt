@@ -50,12 +50,12 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 import io.github.alalkipgen.autoflow.ui.theme.Tone
 
 /**
- * F-6 (D-95): the Music Video before any render — the render's own graph ([ExportModel.musicPreview]) played on one
+ * The Music Video before any render — the render's own graph ([ExportModel.musicPreview]) played on one
  * clock: each shot's accepted clip from its start for the shot's length (muted, the render drops the clips' sound),
  * a pending shot as its "#NN — pending" card, the song from 0:00 and the lyric overlays drawn as they will be burned.
  * Nothing is rendered; transitions, the exact fit of each clip and the encode are the render's.
  *
- * Glass look (Music Video plan G + 🆕-3, samples 12 / 12b–d): one blue-tinted glass card — `monitor-play` tile, the
+ * Glass look: one blue-tinted glass card — `monitor-play` tile, the
  * hint folded behind ⓘ; the picture (radius 12, soft shadow) with the time as a glass chip, a pending shot as a dark
  * glass card, the big Play while paused; the glass scrubber with a tick per shot (a tap on a tick goes to that shot);
  * "#n · lyric" + the time; −5 s · Play / Pause · +5 s · Fullscreen. Fullscreen opens as a dialog (the picture moves
@@ -65,9 +65,9 @@ import io.github.alalkipgen.autoflow.ui.theme.Tone
 internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = null, player: SubtitlePlayer) {
     val state by model.state.collectAsState()
     LaunchedEffect(model) { model.refresh() }
-    // P10-3: lines on screen × line length, saved in the project; the Export render uses the same fit.
+    // Lines on screen × line length, saved in the project; the Export render uses the same fit.
     var fit by remember(state.projectDir) { mutableStateOf(model.lyricFit()) }
-    // P10-9 (D-120): the lyric style and place are saved in the project; the preview redraws the render's own overlays.
+    // The lyric style and place are saved in the project; the preview redraws the render's own overlays.
     val look by model.lyricLook.collectAsState()
     val project by model.projects.collectAsState()
     val brand by model.brand.collectAsState()
@@ -157,7 +157,7 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
                     .testTag("mv-preview-time"), mono = true, size = 11.5.sp, color = Color.White, weight = FontWeight.Bold)
             }
         }
-        // P10-10b (D-122): the song's volume and fades as the export mixes them (the preview cannot go above 100 %).
+        // The song's volume and fades as the export mixes them (the preview cannot go above 100 %).
         val sound = graph.audio
         val gain = (sound?.volume?.toFloat() ?: 1f) * MusicPreviewClock.fade(positionMs, duration, sound?.fadeInMs ?: 0, sound?.fadeOutMs ?: 0)
         preview.song?.let { song -> key(song) { PreviewTrack(song, positionMs, playing, 1f, gain.coerceIn(0f, 1f), loop = false) } }
@@ -174,7 +174,7 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
         captions?.let { MvCaptionLangs(it, project) }
         MvCards(model, look, state.projectDir, state.syncedLines > 0)
         MvSongSound(model, look, state.projectDir)
-        // P10-10 (D-121): the Dubbing Brand Kit and Watermark cards, saved in this project's settings.
+        // The Dubbing Brand Kit and Watermark cards, saved in this project's settings.
         project?.let { o ->
             val said = brand.takeIf { it.dir == o.dir } ?: MvBrandUi()
             io.github.alalkipgen.autoflow.ui.dubbing.DubBrandKitCard(model, o, true, said.kitNotice, said.kitOk, tag = "mv",
@@ -186,7 +186,7 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
     }
 }
 
-/** P10-10 (D-121): the watermark where the export draws it — the rect's top-left, its width, the image's own aspect. */
+/** The watermark where the export draws it — the rect's top-left, its width, the image's own aspect. */
 @Composable
 private fun BoxScope.MvWatermark(rect: List<Float>, image: androidx.compose.ui.graphics.ImageBitmap) {
     BoxWithConstraints(Modifier.matchParentSize().testTag("mv-preview-watermark")) {
@@ -197,7 +197,7 @@ private fun BoxScope.MvWatermark(rect: List<Float>, image: androidx.compose.ui.g
 }
 
 /**
- * P10-9 (D-120): the lyric style in a collapsed box — the Recap / Dubbing caption look and size (the same options and
+ * The lyric style in a collapsed box — the Recap / Dubbing caption look and size (the same options and
  * saved style), Bottom / Middle / Top, and the safe-area guide. Every change is saved and drawn on the preview at once.
  */
 @Composable
@@ -216,7 +216,7 @@ private fun MvLyricStyle(model: ExportModel, look: Int, projectKey: String?, sho
                 io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip(tr(label), position == p, { model.setLyricPosition(p) }, "mv-lyric-pos-${p.name}", true)
             }
         }
-        // UI clean-up 4 (D-131): the rule lives behind ⓘ at the end of its switch row.
+        // UI clean-up 4: the rule lives behind ⓘ at the end of its switch row.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SAFE_AREA)), showSafe, onSafe, Modifier.weight(1f).testTag("mv-safe-area-toggle"))
             GlassInfoButton(tr(UiText.MV_SAFE_AREA), Modifier.testTag("mv-safe-area-info")) { InfoParagraph(tr(UiText.MV_SAFE_AREA_HINT)) }
@@ -225,7 +225,7 @@ private fun MvLyricStyle(model: ExportModel, look: Int, projectKey: String?, sho
 }
 
 /**
- * P10-10b (D-122): the song in a collapsed box — fade in, fade out (Off / 1 / 2 / 3 s), volume (50–150 %) and a
+ * The song in a collapsed box — fade in, fade out (Off / 1 / 2 / 3 s), volume (50–150 %) and a
  * dissolve at section changes that keeps every shot on its song time. Saved at once; the preview plays it so.
  */
 @Composable
@@ -256,7 +256,7 @@ private fun MvSongSound(model: ExportModel, look: Int, projectKey: String?) {
 }
 
 /**
- * P10-11b (D-124): the title card and end card (plain text, saved with Save; empty = none) and line karaoke (only with
+ * The title card and end card (plain text, saved with Save; empty = none) and line karaoke (only with
  * synced timings — the next line waits dimmed under the sung one). The preview and the export draw them the same.
  */
 @Composable
@@ -270,7 +270,7 @@ private fun MvCards(model: ExportModel, look: Int, projectKey: String?, synced: 
         AfTextField(title, { title = it }, tr(UiText.MV_TITLE_CARD), Modifier.fillMaxWidth().testTag("mv-title-card"), mono = false, glass = true)
         io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.MV_END_CARD))
         AfTextField(end, { end = it }, tr(UiText.MV_END_CARD), Modifier.fillMaxWidth().testTag("mv-end-card"), mono = false, glass = true)
-        // UI clean-up 4 (D-131): one ⓘ for the box (where the cards show, how karaoke looks); "needs timing" stays on screen.
+        // UI clean-up 4: one ⓘ for the box (where the cards show, how karaoke looks); "needs timing" stays on screen.
         WrapRow {
             GlassButton(tr(UiText.SAVE), { model.setCards(title, end) }, Modifier.testTag("mv-cards-save"), small = true,
                 enabled = title.trim() != s.titleCard || end.trim() != s.endCard)
@@ -285,7 +285,7 @@ private fun MvCards(model: ExportModel, look: Int, projectKey: String?, synced: 
     }
 }
 
-/** P10-9: the safe area drawn on the picture (a thin dashed-look frame); lyrics are always placed inside it. */
+/** The safe area drawn on the picture (a thin dashed-look frame); lyrics are always placed inside it. */
 @Composable
 private fun BoxScope.SafeAreaGuide(insets: io.github.alalkipgen.autoflow.media.render.SafeArea.Insets) {
     BoxWithConstraints(Modifier.matchParentSize()) {
@@ -395,7 +395,7 @@ private fun Controls(bar: MvBar, modifier: Modifier = Modifier, middle: (@Compos
 }
 
 /**
- * Fullscreen (Group 2 D 25c–d look, samples 12c / 12d): black, the picture centred, nothing over it but the burned lyric.
+ * Fullscreen: black, the picture centred, nothing over it but the burned lyric.
  * Portrait = picture · scrubber · time + "#n" chip · controls with exit; landscape = the picture fills the height above
  * one bar (controls, scrubber, time, chip, exit).
  */
@@ -444,7 +444,7 @@ private fun MvFullscreen(bar: MvBar, aspect: Float, picture: @Composable (Modifi
 
 /** Shots are joined with cuts only, so each clip starts where the one before it ends. */
 internal object MusicPreviewClock {
-    /** Each clip's start on the output clock: a crossfade (P10-10b dissolve) starts the clip that much earlier. */
+    /** Each clip's start on the output clock: a crossfade (section dissolve) starts the clip that much earlier. */
     fun starts(clips: List<Clip>): List<Long> =
         clips.indices.runningFold(0L) { at, k -> at + clips[k].durationMs - (clips.getOrNull(k + 1)?.crossfadeMs ?: 0L) }.dropLast(1)
 

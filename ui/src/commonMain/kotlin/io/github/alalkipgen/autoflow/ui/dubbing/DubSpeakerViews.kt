@@ -32,7 +32,7 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 import io.github.alalkipgen.autoflow.ui.theme.Tone
 
 /**
- * A Dub script line's speaker pill (P12-3a): the speaker's name (else S1…) — Confirmed plain,
+ * A Dub script line's speaker pill: the speaker's name (else S1…) — Confirmed plain,
  * Suggested amber with ✨ and "· suggested", Unsure amber, none muted "Speaker". A tap opens [LinePicker]. Nothing shows
  * while [LocalDubSpeakers] is null.
  */
@@ -63,7 +63,7 @@ internal fun SpeakerPill(row: DubScriptRow, open: OpenProject?, doc: SubtitleDoc
 }
 
 /**
- * Who says line #n (P12-3a): the picture when the line starts (see who talks), the line, every speaker (with their line
+ * Who says line #n: the picture when the line starts (see who talks), the line, every speaker (with their line
  * count; the line's own one marked), New speaker (split this voice off) and No speaker. A choice is the user's (confirmed)
  * and closes; Confirm keeps a suggestion as it is.
  */
@@ -118,7 +118,7 @@ private fun gender(g: CastGender): String? = when (g) {
 }
 
 /**
- * The Dub script's speaker row (P12-3a): Speakers (n) opens [SpeakersDialog]; "To check n" shows only the lines whose
+ * The Dub script's speaker row: Speakers (n) opens [SpeakersDialog]; "To check n" shows only the lines whose
  * speaker needs the user.
  */
 @Composable
@@ -138,7 +138,7 @@ internal fun SpeakerTools(open: OpenProject?, doc: SubtitleDoc, onlyCheck: Boole
 }
 
 /**
- * The dub's speakers (P12-3a): each with its state (Suggested / Confirmed + Confirm), name, gender and age chips, its
+ * The dub's speakers: each with its state (Suggested / Confirmed + Confirm), name, gender and age chips, its
  * lines ("n lines · m to check" + Confirm m lines) and "Same person as" chips to merge it into another speaker.
  */
 @Composable

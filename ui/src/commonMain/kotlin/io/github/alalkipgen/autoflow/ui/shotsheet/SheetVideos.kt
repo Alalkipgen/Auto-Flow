@@ -73,7 +73,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /*
- * Group 3 D inner 5 and E (samples 07 / 08 / 10): the shot sheet's Videos step body and the desktop media pane in the glass
+ * D inner 5 and E: the shot sheet's Videos step body and the desktop media pane in the glass
  * look. Same model calls as the classic `VersionBrowser` (preview, use this version) and the classic Flow handoff thumbnails
  * (open the reference image, play the video); the classic Shots screen keeps `VersionBrowser`.
  */
@@ -170,7 +170,7 @@ internal fun SheetMediaPane(number: Int, row: HandoffRow?, model: FlowHandoffMod
                     onClick = if (row.shownVideo != null) ({ model.playVideo(row.number) }) else null)
             }
         }
-        // UI clean-up 5 (D-132): the keys behind one ⌨ button, not a caption line.
+        // UI clean-up 5: the keys behind one ⌨ button, not a caption line.
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.End) {
             ShortcutsButton(tr(UiText.V3_MV_SHORTCUTS_HINT), Modifier.testTag("shortcuts-hint"))
         }

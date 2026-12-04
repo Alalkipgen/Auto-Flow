@@ -20,9 +20,9 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * Desktop shortcuts (Group 4 🆕-6), only for actions that already exist: ↑ / ↓ choose the previous / next line of the step
+ * Desktop shortcuts, only for actions that already exist: ↑ / ↓ choose the previous / next line of the step
  * (the same as a head click: chosen + the preview seeks there), Enter edits the chosen line (Dub script: its spoken field
- * gets the focus; Voice: Dub script opens at it, = Edit line 🆕-5). Space (play / pause) is the preview's own button,
+ * gets the focus; Voice: Dub script opens at it, = Edit line). Space (play / pause) is the preview's own button,
  * registered with [io.github.alalkipgen.autoflow.ui.components.PlayPauseShortcut]. The keys work only while the step's
  * [io.github.alalkipgen.autoflow.ui.components.ProjectShortcutHost] has the focus itself (never while typing in a field).
  * [selected] is the chosen line shared by Dub script and Voice (desktop), so a line chosen in one step stays chosen in the other.
@@ -83,6 +83,6 @@ internal fun FollowLineKeys(keys: DubLineKeys, list: LazyListState, index: Int?)
     }
 }
 
-/** The desktop keys (🆕-6; UI clean-up 5, D-132): one ⌨ button in the sticky bar's keys slot (`dub-shortcuts`) opens V3_DUB_SHORTCUTS. */
+/** The desktop keys (UI clean-up 5): one ⌨ button in the sticky bar's keys slot (`dub-shortcuts`) opens V3_DUB_SHORTCUTS. */
 @Composable
 internal fun DubShortcutsHint() = ShortcutsButton(tr(UiText.V3_DUB_SHORTCUTS), Modifier.testTag("dub-shortcuts"))

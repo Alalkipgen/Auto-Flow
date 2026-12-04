@@ -37,7 +37,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.*
 
 /*
- * Phase 9 cards and rows (docs/DESIGN.md §9.4): rows ≥ 48 dp, title 1 line (full text in the content description),
+ * Glass UI cards and rows (docs/DESIGN.md): rows ≥ 48 dp, title 1 line (full text in the content description),
  * subtitle ≤ 2 lines, dividers only inside one card; desktop rows hover one step lighter, selected = primary
  * container + 3 dp left accent.
  */

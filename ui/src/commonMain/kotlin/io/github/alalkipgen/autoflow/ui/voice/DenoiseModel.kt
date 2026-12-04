@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.media.audio.Denoise
 import io.github.alalkipgen.autoflow.ui.settings.BundledConfig
 
 /**
- * N-11b (D-187): RNNoise's model (`config/denoise/rnnoise-std.rnnn`, D-186) copied once into `<app dir>/denoise/`,
+ * RNNoise's model (`config/denoise/rnnoise-std.rnnn`) copied once into `<app dir>/denoise/`,
  * because ffmpeg's `arnndn` reads it from a file. Rewritten when missing or not the pinned SHA-256; [path] is null when
  * the app does not ship it, the shipped bytes are not the pinned model, or the folder cannot be written.
  */

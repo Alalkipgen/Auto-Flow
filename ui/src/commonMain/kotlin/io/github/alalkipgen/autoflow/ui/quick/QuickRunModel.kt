@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 data class QuickRunUi(val dir: String? = null, val running: Boolean = false, val notice: UiNotice? = null, val finished: QuickTool? = null)
 
 /**
- * Quick Subtitles / Quick Dub (F5 U-5, D-223): like Quick Recap — one confirm card, one approval, everything else by itself
+ * Quick Subtitles / Quick Dub: like Quick Recap — one confirm card, one approval, everything else by itself
  * up to the export draft. It drives the project's own steps through their own models (the same jobs, cards and Jobs rows
  * as step by step; nothing new is sent or made): Transcribe ([SubtitleTranscribeModel.startQuick]) → Translate to Burmese
  * ([SubtitleTranslateModel.startQuick]) → the one approval ([QuickStage.REVIEW]: Quick Subtitles = "Looks good — Export",
@@ -71,7 +71,7 @@ class QuickRunModel(
     /** The confirm card's spoken language (the Transcribe default until a chip is picked). */
     fun language(run: QuickRun): String = run.lang?.takeIf { transcribe?.languages?.contains(it) == true } ?: transcribe?.languages?.firstOrNull().orEmpty()
 
-    /** How [run]'s speech is heard: the card's choice, else free first (C-8). */
+    /** How [run]'s speech is heard: the card's choice, else free first. */
     fun engine(run: QuickRun): String = run.engine?.takeIf { it != MediaTranscribeRequest.ON_DEVICE || transcribe?.onDeviceOffers(language(run)) == true }
         ?: transcribe?.defaultEngine(language(run)) ?: MediaTranscribeRequest.GEMINI
 

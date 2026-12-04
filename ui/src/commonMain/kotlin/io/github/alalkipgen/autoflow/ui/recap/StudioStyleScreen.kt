@@ -65,14 +65,14 @@ internal fun StudioStyleScreen(model: RecapModel, windowWidthDp: Float, navigati
                 }, editor = {
                     Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()).padding(14.dp).testTag("style-content"),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Phone / narrow window: the top preview (A §1) edits layers on the picture; Exact frame waits for Save.
+                        // Phone / narrow window: the top preview edits layers on the picture; Exact frame waits for Save.
                         if (!wide) RecapTopPreview(model, diagnostics, editLayers = true, exactEnabled = !draft)
                         if (state.busy) StatusChip(StudioStatus.RUNNING)
                         state.job?.let { AfText(state.jobNotice?.text(LocalUiLanguage.current) ?: it, color = AutoFlowColors.Cyan) }
                         state.message?.let { AfText(state.notice?.text(LocalUiLanguage.current) ?: it,
                             color = if (state.messageOk) AutoFlowColors.Green else AutoFlowColors.Amber) }
                         if (!wide) sections()
-                        // Group 2 C 14: the unsaved note = an amber warning row.
+                        // The unsaved note = an amber warning row.
                         if (draft) GlassFact(AfIcons.Fill.Warn, tr(UiText.V3_UNSAVED), colour = AutoFlowColors.Amber, iconColour = AutoFlowColors.Amber)
                         if (!ready.allowed) ready.blockers.forEach { AfText(it.text(LocalUiLanguage.current), muted = true) }
                         else when (section) {
@@ -85,7 +85,7 @@ internal fun StudioStyleScreen(model: RecapModel, windowWidthDp: Float, navigati
                                     StyleTimingControls(model, state, recap, idle && !draft)
                                 }
                             }
-                            // Group 2 C 16: the burn switch in a slim glass card, the Captions tile card, Save caption style, SRT note row.
+                            // The burn switch in a slim glass card, the Captions tile card, Save caption style, SRT note row.
                             StyleSection.CAPTIONS -> {
                                 GlassCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
                                     RecapSwitch(tr(UiText.BURN_CAPTIONS), recap.burnCaptions, { if (idle) model.setBurnCaptions(it) })
@@ -94,7 +94,7 @@ internal fun StudioStyleScreen(model: RecapModel, windowWidthDp: Float, navigati
                                 if (recap.burnCaptions) SaveCaptionPresetControls(recap, idle, model, state.projectDir, glass = true)
                                 GlassFact(AfIcons.Regular.FileText, tr(UiText.CAPTIONS_SRT_ALWAYS), colour = AutoFlowColors.Muted, caption = true)
                             }
-                            // Group 2 C 17·1: Look tile card (magic-wand, pink) + glass filter chips.
+                            // Look tile card (magic-wand, pink) + glass filter chips.
                             StyleSection.LOOK -> TileCard(tr(UiText.V3_STYLE_LOOK), RecapTiles.Look, Modifier.testTag("style-look")) {
                                 AfText(tr(UiText.LOOKS_HINT), muted = true, type = AfType.Caption)
                                 WrapRow { RecapModel.LOOKS.forEach { (look, _) ->
@@ -102,7 +102,7 @@ internal fun StudioStyleScreen(model: RecapModel, windowWidthDp: Float, navigati
                                         Modifier.testTag("style-look-${look.name}"), enabled = idle)
                                 } }
                             }
-                            // Group 2 C 17·2–3: Audio tile card (speaker-high, teal): movie sound chips, then the glass sound controls.
+                            // Audio tile card (speaker-high, teal): movie sound chips, then the glass sound controls.
                             StyleSection.AUDIO -> TileCard(tr(UiText.V3_STYLE_AUDIO), RecapTiles.Audio, Modifier.testTag("style-audio")) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     AfText(tr(UiText.MOVIE_SOUND_UNDER_VOICE), muted = true, type = AfType.Caption)
@@ -133,7 +133,7 @@ internal fun StudioStyleScreen(model: RecapModel, windowWidthDp: Float, navigati
 private fun StyleTimingControls(model: RecapModel, state: RecapUiState, recap: RecapV2, idle: Boolean) {
     val story = state.story ?: return
     val rows = RecapFit.rows(recap, story, state.lexicon, model.smartFit)
-    // Group 2 C 15: the timing box = an inner glass card (timer tile, the footer as its title); each row = status icon + "n · label";
+    // The timing box = an inner glass card (timer tile, the footer as its title); each row = status icon + "n · label";
     // a long run-on row gets the Smart Fit choices in an amber inset box.
     InnerGlassCard(fitFooter(recap, rows, LocalUiLanguage.current), RecapTiles.Timing) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { rows.forEach { row ->
@@ -157,7 +157,7 @@ private fun StyleTimingControls(model: RecapModel, state: RecapUiState, recap: R
 }
 
 /**
- * F5 U-6d (D-217): the movie's sound as its music & effects — its voices removed on this device when the video is
+ * The movie's sound as its music & effects — its voices removed on this device when the video is
  * made — offered where on-device voice removal is (a recap already on it keeps the switch); only with a movie sound on.
  * On, the voice-removal models card is under the hint.
  */

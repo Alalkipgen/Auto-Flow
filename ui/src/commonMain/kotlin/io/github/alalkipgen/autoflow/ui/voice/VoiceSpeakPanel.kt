@@ -27,8 +27,8 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * Above the parts list (V-1e): the job (progress · Resume · Cancel), or how the last Speak ended; the confirm is a glass
- * dialog (🆕 VA-3, Group 6 E 1) over the screen. [s] = the screen's state (voice, tone, which parts are voiced) and
+ * Above the parts list: the job (progress · Resume · Cancel), or how the last Speak ended; the confirm is a glass
+ * dialog over the screen. [s] = the screen's state (voice, tone, which parts are voiced) and
  * [edge] the Edge voices, so the dialog names the voice as the voice card does.
  */
 @Composable
@@ -40,8 +40,8 @@ internal fun SpeakPanel(model: VoiceSpeakModel, dir: String, job: AiJob?, s: Voi
     val language = LocalUiLanguage.current
     if (c != null && job == null) SpeakDialog(model, c, s, edge)
     when {
-        // E 2: the Group 1 job card (microphone in Pink, the state pill, the bar); paused = the reason on its own amber line,
-        // stopped = a red callout; the engine's English error is said in the UI language (§8.2, jobErrorText).
+        // The job card (microphone in Pink, the state pill, the bar); paused = the reason on its own amber line,
+        // stopped = a red callout; the engine's English error is said in the UI language (jobErrorText).
         job != null -> ToolAiJobCard(job, Modifier.testTag("voice-speak-job"), tile = CardTile(AfIcons.Fill.Microphone, GlassColors.RecapPink)) {
             val n = maxOf(job.initialItemCount ?: 0, job.items.size)
             val done = n - job.items.size
@@ -82,9 +82,9 @@ private fun IconLine(icon: ImageVector, text: String, colour: Color) {
 }
 
 /**
- * 🆕 VA-3: the Speak confirm as a glass dialog (Group 6 E 1; Dubbing's look): the microphone tile, "Speak 2 parts?" (one
+ * The Speak confirm as a glass dialog (Dubbing's look): the microphone tile, "Speak 2 parts?" (one
  * voiced part again = "Speak this part again"), the facts — Edge says Edge requests (free), Gemini Gemini requests, both with
- * the voice as the card names it, never the raw model id (§8.1) — the voice, tone and parts rows, then Back · Start.
+ * the voice as the card names it, never the raw model id — the voice, tone and parts rows, then Back · Start.
  */
 @Composable
 private fun SpeakDialog(model: VoiceSpeakModel, c: VoiceSpeakRequest, s: VoiceAudioUi?, edge: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig?) {

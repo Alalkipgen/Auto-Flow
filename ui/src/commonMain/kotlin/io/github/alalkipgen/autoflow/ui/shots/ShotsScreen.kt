@@ -188,7 +188,7 @@ private fun ShotDetailPanel(detail: ShotDetail, model: ShotsModel) {
     }
 }
 
-/** Prompt (Veo / Flow): compiled text, approve, recompile — Shots detail and the Studio v2 shot sheet (5B-12). */
+/** Prompt (Veo / Flow): compiled text, approve, recompile — Shots detail and the Studio v2 shot sheet. */
 @Composable
 internal fun PromptSection(detail: ShotDetail, model: ShotsModel) {
     var confirmCompile by remember(detail.number) { mutableStateOf(false) }
@@ -217,7 +217,7 @@ internal fun PromptSection(detail: ShotDetail, model: ShotsModel) {
                     }, kind = ButtonKind.Danger)
                     AfButton(tr(UiText.CANCEL), { confirmCompile = false })
                 } else {
-                    // RECOMPILE dropped its "↻ " (Group 3 §4): the arrow-clockwise icon keeps the cue on the classic Shots screen.
+                    // RECOMPILE dropped its "↻ ": the arrow-clockwise icon keeps the cue on the classic Shots screen.
                     AfButton(tr(UiText.RECOMPILE), { confirmCompile = true }, kind = ButtonKind.Secondary, icon = io.github.alalkipgen.autoflow.ui.icons.AfIcons.Regular.Redo)
                 }
             }
@@ -269,7 +269,7 @@ internal fun versionLine(v: VideoVersion, language: io.github.alalkipgen.autoflo
 }.joinToString(" · ")
 
 internal const val PREVIEW_VERSION_BUTTON = "ကြည့်မယ်"
-/** Accepts this one version (the Flow handoff card's "ဗွီဒီယို လက်ခံမယ်" accepts the newest import). Group 3 PR 8: no "▶ " / "✓ " (icons). */
+/** Accepts this one version (the Flow handoff card's "ဗွီဒီယို လက်ခံမယ်" accepts the newest import). No "▶ " / "✓ " (icons). */
 internal const val USE_VERSION_BUTTON = "ဒီဗားရှင်း လက်ခံမယ်"
 
 @Composable

@@ -39,7 +39,7 @@ import io.github.alalkipgen.autoflow.ui.input.NO_PROJECT_TEXT
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowShapes
 
-/** DESIGN.md §6 copy. */
+/** DESIGN.md copy. */
 const val APPROVE = "✓ အတည်ပြုမယ်"
 const val EDIT = "✎ ပြင်မယ်"
 const val REGENERATE = "↻ ပြန်ထုတ်မယ်"
@@ -48,7 +48,7 @@ const val SNAP_TO_BEAT = "Snap cuts to beat"
 const val NO_STORYBOARD_TEXT = "Storyboard မရှိသေးပါ။ Input မှာ \"Storyboard ထုတ်မယ်\" ကို နှိပ်ပါ။"
 
 /**
- * Storyboard (DESIGN.md §3): one card per shot with ✎ edit inline, ↻ regenerate (confirm, optional keep scene) and
+ * Storyboard (DESIGN.md): one card per shot with ✎ edit inline, ↻ regenerate (confirm, optional keep scene) and
  * ✓ approve; header with progress, Approve all, versions and regenerate all (confirm states what becomes stale).
  */
 @Composable
@@ -80,7 +80,7 @@ fun StoryboardScreen(model: StoryboardModel, jobs: StoryboardJobs, onGoToInput: 
     }
 }
 
-/** Approved count, versions, Approve all / Regenerate all, snap to beat; also on the Studio v2 shot sheet (5B-12). */
+/** Approved count, versions, Approve all / Regenerate all, snap to beat; also on the Studio v2 shot sheet. */
 @Composable
 internal fun Header(state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
     var confirming by remember { mutableStateOf(false) }
@@ -119,7 +119,7 @@ internal fun Header(state: StoryboardUiState, model: StoryboardModel, busy: Bool
     }
 }
 
-/** One storyboard card; [showHeader] = false on the shot sheet (5B-12), which shows the shot number itself. */
+/** One storyboard card; [showHeader] = false on the shot sheet, which shows the shot number itself. */
 @Composable
 internal fun ShotCard(card: StoryCard, model: StoryboardModel, busy: Boolean, showHeader: Boolean = true) {
     var mode by remember(card.number) { mutableStateOf(CardMode.VIEW) }

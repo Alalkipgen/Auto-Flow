@@ -20,7 +20,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The Sound card on Style (D-110, specs/dubbing.md §2): the original sound chosen on Voice (Lower · n % or Mute) with
+ * The Sound card on Style (docs/specs/dubbing.md): the original sound chosen on Voice (Lower · n % or Mute) with
  * Louder between lines (Lower only: the original at n % only while the Burmese voice speaks, full between lines), then
  * the background music as in Movie Recap's Style · Audio — Add music… or a Library item, the file, Change… / Remove,
  * Quiet / Medium / Loud and Lower the music while the Burmese voice speaks. Saved in the project; the preview plays it.
@@ -34,7 +34,7 @@ internal fun DubSoundCard(model: DubExportModel, open: OpenProject, idle: Boolea
     val music = model.music(open)
     val library = remember(open.dir, open.project) { model.libraryMusic() }
     val language = LocalUiLanguage.current
-    // UI clean-up 4 (D-131): how the original sound and the music play live behind the card's ⓘ.
+    // UI clean-up 4: how the original sound and the music play live behind the card's ⓘ.
     val title = tr(UiText.DUB_SOUND_CARD)
     TileCard(My.breakSyllables(title), RecapTiles.Music, Modifier.testTag("dub-style-sound"), action = {
         GlassInfoButton(title, Modifier.testTag("dub-sound-info")) {
@@ -46,7 +46,7 @@ internal fun DubSoundCard(model: DubExportModel, open: OpenProject, idle: Boolea
         GlassFact(if (mute) AfIcons.Regular.SpeakerMuted else if (remove) AfIcons.Regular.Eraser else AfIcons.Regular.SpeakerLow,
             My.breakSyllables(originalLabel(original.mode, percent)), textModifier = Modifier.testTag("dub-sound-original"))
         if (mute) AfText(My.breakSyllables(tr(UiText.DUB_ORIGINAL_MUTED)), Modifier.testTag("dub-sound-muted"), muted = true, type = AfType.Caption)
-        // F5 U-6c: Remove plays the music and effects at full; nothing to duck.
+        // Remove plays the music and effects at full; nothing to duck.
         else if (remove) AfText(My.breakSyllables(tr(UiText.DUB_ORIGINAL_REMOVED)), Modifier.testTag("dub-sound-removed"), muted = true, type = AfType.Caption)
         else {
             GlassSwitchRow(My.breakSyllables(tr(UiText.DUB_ORIGINAL_DUCK)), original.duck, { model.setOriginalDuck(it) },

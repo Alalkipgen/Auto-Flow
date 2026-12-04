@@ -40,7 +40,7 @@ enum class StudioStatus(val text: UiText) {
         FAILED, SAVE_FAILED -> AutoFlowColors.Failed
         else -> AutoFlowColors.Muted
     }
-    /** §7 mapping as a tone: container + readable word colour (DESIGN.md §9.2). */
+    /** Status mapping as a tone: container + readable word colour (DESIGN.md). */
     val tone: Tone get() = when (this) {
         FITS, DONE, ACCEPTED, SAVED -> Tone.Success
         TIMING, SCRIPT_CHANGED, PAUSED, UNSAVED -> Tone.Warning
@@ -48,7 +48,7 @@ enum class StudioStatus(val text: UiText) {
         FAILED, SAVE_FAILED -> Tone.Error
         else -> Tone.Neutral
     }
-    /** Status icons are Fill, except the Regular check (DESIGN.md §9.3). */
+    /** Status icons are Fill, except the Regular check (DESIGN.md). */
     val icon: ImageVector get() = when (this) {
         FITS, DONE, ACCEPTED, SAVED -> AfIcons.Regular.Check
         TIMING, SCRIPT_CHANGED, UNSAVED -> AfIcons.Fill.Warn
@@ -68,7 +68,7 @@ enum class StudioStatus(val text: UiText) {
     }
 }
 
-/** Tone container + 15 dp icon + word (never colour alone); 25 dp pill (DESIGN.md §9.4). */
+/** Tone container + 15 dp icon + word (never colour alone); 25 dp pill (DESIGN.md). */
 @Composable
 fun StatusChip(status: StudioStatus, modifier: Modifier = Modifier, deltaMs: Long? = null, showIcon: Boolean = true) {
     val label = status.label(LocalUiLanguage.current, deltaMs)
@@ -76,7 +76,7 @@ fun StatusChip(status: StudioStatus, modifier: Modifier = Modifier, deltaMs: Lon
         status.icon.takeIf { showIcon })
 }
 
-/** A [tone] pill with an optional 15 dp [icon] and its word, for states that are not a [StudioStatus] (DESIGN.md §9.4). */
+/** A [tone] pill with an optional 15 dp [icon] and its word, for states that are not a [StudioStatus] (DESIGN.md). */
 @Composable
 fun ToneChip(text: String, tone: Tone, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Row(modifier.heightIn(min = AfSize.StatusChip).clip(RoundedCornerShape(50)).background(tone.container)
@@ -87,7 +87,7 @@ fun ToneChip(text: String, tone: Tone, modifier: Modifier = Modifier, icon: Imag
     }
 }
 
-/** Neutral chip: the mode's icon + its name (DESIGN.md §9.4). */
+/** Neutral chip: the mode's icon + its name (DESIGN.md). */
 @Composable
 fun ModeChip(mode: Mode, modifier: Modifier = Modifier) {
     Row(modifier.heightIn(min = AfSize.StatusChip).clip(RoundedCornerShape(50)).background(Tone.Neutral.container)
@@ -98,7 +98,7 @@ fun ModeChip(mode: Mode, modifier: Modifier = Modifier) {
     }
 }
 
-/** Regular in chips and rows; [duotone] inside tiles (DESIGN.md §8). */
+/** Regular in chips and rows; [duotone] inside tiles (DESIGN.md). */
 internal fun Mode.icon(duotone: Boolean = false): ImageVector = when (this) {
     Mode.MOVIE_RECAP -> if (duotone) AfIcons.Duotone.Film else AfIcons.Regular.Film
     Mode.MUSIC_VIDEO -> if (duotone) AfIcons.Duotone.Music else AfIcons.Regular.Music

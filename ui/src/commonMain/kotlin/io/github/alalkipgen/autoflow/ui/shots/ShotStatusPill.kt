@@ -27,7 +27,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
-/** The status pill's tone (Group 3 §3.2): the badge colours, Needs Flow in the lighter purple (sample 05). */
+/** The status pill's tone: the badge colours, Needs Flow in the lighter purple. */
 internal fun ShotStatus.pillColour(): Color = when (this) {
     ShotStatus.DRAFT -> AutoFlowColors.Muted
     ShotStatus.PROMPT_READY -> AutoFlowColors.Cyan
@@ -37,7 +37,7 @@ internal fun ShotStatus.pillColour(): Color = when (this) {
     ShotStatus.STALE -> AutoFlowColors.Stale
 }
 
-/** The pill's 14 dp icon (Group 3 §3.2): Regular, Accepted and Stale (and Prompt ready) in Fill. */
+/** The pill's 14 dp icon: Regular, Accepted and Stale (and Prompt ready) in Fill. */
 internal fun ShotStatus.pillIcon(): ImageVector = when (this) {
     ShotStatus.DRAFT -> AfIcons.Regular.CircleDashed
     ShotStatus.PROMPT_READY -> AfIcons.Fill.NotePencil
@@ -58,7 +58,7 @@ internal fun ShotStatus.pillLabel(language: UiLanguage = UiLanguage.ENGLISH): St
 }.text(language)
 
 /**
- * The shared shot status pill (Group 3 §3.2, sample 05 `.pl`): min height 24, radius full, padding 7 / 9, the tone at
+ * The shared shot status pill (sample 05 `.pl`): min height 24, radius full, padding 7 / 9, the tone at
  * .14 fill and .38 line, the 14 dp icon and the 11.5 sp label in the tone. Tagged `shot-status-<STATUS>`.
  */
 @Composable

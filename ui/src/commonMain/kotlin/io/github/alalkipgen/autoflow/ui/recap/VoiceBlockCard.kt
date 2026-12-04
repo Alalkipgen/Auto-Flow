@@ -51,7 +51,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 
 /**
- * Voice & Audio for a single block (5B-5, DESIGN.md §7 Voice step).
+ * Voice & Audio for a single block (DESIGN.md Voice step).
  * Tabs: Speak · Record (teleprompter) · Clean · Clone (Labs-only placeholder).
  * Shown when the owner taps a block row and opens its detail.
  */
@@ -78,7 +78,7 @@ fun VoiceBlockCard(
     var playing by remember { mutableStateOf(false) }
 
     val card: @Composable (@Composable ColumnScope.() -> Unit) -> Unit = { body ->
-        // Studio (Group 2 C 11): the microphone-stage tile card.
+        // Studio: the microphone-stage tile card.
         if (studio) TileCard(tr(UiText.V3_BLOCK_TOOLS), RecapTiles.BlockTools, modifier, content = body)
         else AfCard(tr(UiText.VOICE_BLOCK_TITLE, "segmentIndex1" to (segmentIndex + 1)), modifier = modifier, content = body)
     }
@@ -133,7 +133,7 @@ private fun SpeakTab(
         AfButton(tr(UiText.SPEAK_BLOCK), { model.speak(index) },
             kind = ButtonKind.Primary, enabled = idle && text.isNotBlank(), icon = AfIcons.Regular.Volume)
     }
-    // Per-chunk caption timing edit (D-53, audit F05): the caption window in voice time (0 = the take starts);
+    // Per-chunk caption timing edit: the caption window in voice time (0 = the take starts);
     // saved as captions.chunkEdits — the movie clips are not changed.
     val window = state.captionWindow(index) ?: return
     val timing: @Composable () -> Unit = {
@@ -147,7 +147,7 @@ private fun SpeakTab(
 }
 
 /**
- * Inline caption timing editor (D-53, audit F05): the caption's start / end in the voice take (m:ss.s, 0 = the take
+ * Inline caption timing editor: the caption's start / end in the voice take (m:ss.s, 0 = the take
  * starts), two text fields, Save; "Automatic" drops the owner's timing.
  */
 @Composable
@@ -157,7 +157,7 @@ internal fun TimingEditRow(startMs: Long, endMs: Long, custom: Boolean, onReset:
     var endText by remember(endMs) { mutableStateOf(msToField(endMs)) }
 
     if (glass) {
-        // Group 2 C 12·4–6: clock row; Edit (pencil) / Automatic (arrow-counter-clockwise); editing = mono fields with an
+        // Clock row; Edit (pencil) / Automatic (arrow-counter-clockwise); editing = mono fields with an
         // arrow-right icon between them, Cancel / Save (check) side by side.
         val save = {
             val s = fieldToMs(startText)
@@ -254,7 +254,7 @@ private fun RecordTab(
     val next = script.segments.getOrNull(index + 1)
     TeleprompterDisplay(seg.textMy, next?.textMy, recording = glass && state.recording == index, glass = glass)
     if (glass) {
-        // Group 2 C 12·1–2: glass Record (microphone-stage) / Import file (upload-simple) / play; recording = Stop (danger, stop) + Cancel.
+        // Glass Record (microphone-stage) / Import file (upload-simple) / play; recording = Stop (danger, stop) + Cancel.
         WrapRow {
             if (state.recording == index) {
                 GlassButton(tr(UiText.STOP), { model.stopRecording() }, kind = ButtonKind.Danger, icon = AfIcons.Fill.Stop)
@@ -303,22 +303,22 @@ private fun CleanTab(
         return
     }
     if (glass) {
-        // Group 2 C 12·3: info row + primary Clean (scissors).
+        // Info row + primary Clean (scissors).
         GlassFact(AfIcons.Regular.Info, tr(UiText.CLEAN_HINT), colour = AutoFlowColors.Muted, caption = true)
         WrapRow { GlassButton(tr(UiText.CLEAN_TAKE), { model.cleanTake(index) }, enabled = idle, kind = ButtonKind.Primary, icon = AfIcons.Regular.Scissors) }
         return
     }
     AfText(tr(UiText.CLEAN_HINT), muted = true, size = 12.sp)
-    // Polish / trim silence via ffmpeg silenceremove (available after render, D-54).
+    // Polish / trim silence via ffmpeg silenceremove (available after render).
     AfButton(tr(UiText.CLEAN_TAKE), { model.cleanTake(index) }, enabled = idle, kind = ButtonKind.Primary, icon = AfIcons.Regular.Scissors)
 }
 
 /**
- * Teleprompter display (5B-5): current segment text large, next segment text muted below.
+ * Teleprompter display: current segment text large, next segment text muted below.
  */
 @Composable
 private fun TeleprompterDisplay(current: String, next: String?, recording: Boolean = false, glass: Boolean = false) {
-    // Glass (Group 2 C 12·1–2): inner glass box; recording = a red 1.5 dp outline and a red dot.
+    // Glass: inner glass box; recording = a red 1.5 dp outline and a red dot.
     val shape = if (glass) GlassShapes.MenuRow else AutoFlowShapes.Card
     Column(
         Modifier
@@ -342,7 +342,7 @@ private fun TeleprompterDisplay(current: String, next: String?, recording: Boole
     }
 }
 
-/** Burmese Voice & Audio tab name (5B-13, DESIGN.md §7 "Voice"). */
+/** Burmese Voice & Audio tab name (DESIGN.md "Voice"). */
 internal fun voiceTabLabel(tab: VoiceTab, language: UiLanguage = UiLanguage.ENGLISH): String = when (tab) {
     VoiceTab.SPEAK -> UiText.VOICE_TAB_SPEAK.text(language)
     VoiceTab.RECORD -> UiText.VOICE_TAB_RECORD.text(language)
@@ -350,7 +350,7 @@ internal fun voiceTabLabel(tab: VoiceTab, language: UiLanguage = UiLanguage.ENGL
     VoiceTab.CLONE -> UiText.VOICE_TAB_CLONE.text(language)
 }
 
-/** The studio tab's icon (Group 2 C 11): Speak waveform · Record microphone · Clean broom. */
+/** The studio tab's icon: Speak waveform · Record microphone · Clean broom. */
 private fun VoiceTab.icon() = when (this) {
     VoiceTab.SPEAK -> AfIcons.Regular.Wave
     VoiceTab.RECORD -> AfIcons.Regular.Microphone

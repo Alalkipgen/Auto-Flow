@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class SharedInboxState(val waiting: List<String> = emptyList(), val arrivals: Int = 0, val message: String? = null, val notice: UiNotice? = null)
 
 /**
- * Share-sheet import → Inbox (PLAN 1F): files shared to Auto Flow from another app (Gallery, Telegram, Files…)
+ * Share-sheet import → Inbox: files shared to Auto Flow from another app (Gallery, Telegram, Files…)
  * are first copied by the platform into [holdDir] — next to the projects, so moving them is a rename — and then
  * moved into the open project's `inbox/`, where the Inbox screen attaches them to a shot. With no project open
  * they wait in [holdDir] (nothing is lost) until the user opens one and taps "Move here" on Inbox.

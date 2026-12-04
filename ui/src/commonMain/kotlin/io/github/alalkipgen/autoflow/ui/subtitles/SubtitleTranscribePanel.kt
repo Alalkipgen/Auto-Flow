@@ -23,7 +23,7 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import io.github.alalkipgen.autoflow.ui.icons.AfIcon
 
 /**
- * The Transcribe button of the source card (S-5b; Group 5 C 2): full width, secondary with a purple outline (`waveform`);
+ * The Transcribe button of the source card: full width, secondary with a purple outline (`waveform`);
  * without sound it is off and a muted `speaker-slash` line says why.
  */
 @Composable
@@ -34,7 +34,7 @@ internal fun TranscribeButton(model: SubtitleTranscribeModel, dir: String, video
     val free = model.jobOf(dir, jobs) == null && !(s.dir == dir && (s.planning || s.confirm != null))
     GlassButton(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE)), { model.ask() }, Modifier.fillMaxWidth().testTag("subtitles-transcribe"),
         enabled = idle && hasSound && free, icon = AfIcons.Regular.Wave, accent = AutoFlowColors.Purple)
-    // C-8 free first: the languages heard free on this device (F5 U-1), then Gemini's ≈ range.
+    // Free first: the languages heard free on this device, then Gemini's ≈ range.
     model.onDeviceLanguages.takeIf { it.isNotEmpty() && hasSound }?.let { langs ->
         GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_SPEECH_FREE, "langs" to langs.joinToString(", ") { it.uppercase() })),
             colour = AutoFlowColors.SuccessText, iconColour = AutoFlowColors.Green, caption = true, textModifier = Modifier.testTag("subtitles-transcribe-free"))
@@ -45,8 +45,8 @@ internal fun TranscribeButton(model: SubtitleTranscribeModel, dir: String, video
 }
 
 /**
- * Above the source card and the editor (Group 5 D): finding the pauses = a small glass progress card; the confirm =
- * a glass dialog (🆕-4, [TranscribeDialog]); the job = the glass job card ([JobCard]); how it ended = a callout.
+ * Above the source card and the editor: finding the pauses = a small glass progress card; the confirm =
+ * a glass dialog ([TranscribeDialog]); the job = the glass job card ([JobCard]); how it ended = a callout.
  */
 @Composable
 internal fun TranscribePanel(model: SubtitleTranscribeModel, dir: String) {
@@ -67,7 +67,7 @@ internal fun TranscribePanel(model: SubtitleTranscribeModel, dir: String) {
 }
 
 /**
- * Something running with no progress to show (Group 5 C 3 busy, D 1 finding the pauses): a glass card tinted Cyan — a 30 dp
+ * Something running with no progress to show (busy, or finding the pauses): a glass card tinted Cyan — a 30 dp
  * `hourglass` tile, the [text] 14 sp bold (tagged [tag]) — and the indeterminate glass bar.
  */
 @Composable
@@ -82,7 +82,7 @@ internal fun SubProgressCard(text: String, tag: String, modifier: Modifier = Mod
 }
 
 /**
- * 🆕-4 (sample 07a / 07c): the Transcribe confirm as a glass dialog — Pink `waveform` tile + SUB_TRANSCRIBE, the facts 14 sp
+ * The Transcribe confirm as a glass dialog — Pink `waveform` tile + SUB_TRANSCRIBE, the facts 14 sp
  * bold, today 12 sp muted, the spoken language as glass filter chips, the again warning as an amber callout, Back + Start.
  * Outside the list, so it stays put while the page scrolls; dismissing it = Back (nothing is sent).
  */
@@ -112,7 +112,7 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
                 }
             }
         }
-        // F5 U-1 (C-8): how — the device first (free), then Gemini — for a language the device can hear.
+        // How — the device first (free), then Gemini — for a language the device can hear.
         if (model.onDeviceOffers(c.lang)) EngineChoice(c.onDevice, model.aiAvailable, "subtitles-transcribe-engine") { model.setEngine(it) }
         val speech = model.speech
         val status = speech?.status?.collectAsState()?.value
@@ -130,9 +130,9 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
 }
 
 /**
- * The Transcribe job (Group 5 D 3, the Group 1 Jobs card look): Pink `waveform` tile + the job, its status pill and bar, then
+ * The Transcribe job (the Jobs card look): Pink `waveform` tile + the job, its status pill and bar, then
  * running = the chunk line; paused = an amber `pause` callout; stopped = a red `x-circle` callout — the job's error in the UI
- * language (§8.1, [jobErrorText]). Running → Pause (SUB_PAUSE, the verb, §8.4) + Cancel job; paused / stopped → Resume N
+ * language ([jobErrorText]). Running → Pause (SUB_PAUSE, the verb) + Cancel job; paused / stopped → Resume N
  * remaining + Cancel job.
  */
 @Composable
@@ -170,7 +170,7 @@ private fun JobCard(model: SubtitleTranscribeModel, job: AiJob) {
 }
 
 /**
- * F5 U-1 (C-8, free first): "On this device · Free" then "AI (Gemini)" as glass filter chips, tagged `[tag]-on-device` /
+ * Free first: "On this device · Free" then "AI (Gemini)" as glass filter chips, tagged `[tag]-on-device` /
  * `[tag]-gemini`; Gemini's chip is off when it is not set up. Shared by Transcribe and Read burned-in subtitles.
  */
 @Composable

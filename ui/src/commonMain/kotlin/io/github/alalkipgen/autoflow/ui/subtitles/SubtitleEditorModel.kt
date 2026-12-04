@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * The editor of one Subtitles project (specs/quick-tools.md §5). [offer]: unsaved edits of the current version from
+ * The editor of one Subtitles project. [offer]: unsaved edits of the current version from
  * an earlier session (Restore · Discard). [notice]: why an edit was refused, or what was saved.
  */
 data class SubtitleEditorUi(

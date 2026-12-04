@@ -82,7 +82,7 @@ const val SHARE = "မျှဝေမယ်…"
 internal const val LOUDNESS = "အသံကျယ်မှု"
 
 /**
- * Export (PLAN Q-09 c): what goes into the video (shots, accepted videos, song, lyrics font), Preview / Export,
+ * Export: what goes into the video (shots, accepted videos, song, lyrics font), Preview / Export,
  * progress + Cancel, then Open / Share. The battery warning (below 20 % and not charging) warns, it does not block.
  * [studio] = the glass look of Studio v2 (Movie Recap step 5, the Music Video Export page): no page title, the Render
  * card only when there is a run, a last render or a notice (Preview / Export sit in the page's sticky bar).
@@ -90,9 +90,9 @@ internal const val LOUDNESS = "အသံကျယ်မှု"
 @Composable
 fun ExportScreen(model: ExportModel, modifier: Modifier = Modifier, studio: Boolean = false,
     onPreflightFix: ((RecapStep) -> Unit)? = null,
-    /** P11-12: opens one line of a pre-flight finding (its step, then that block); null = the step only. */
+    /** Opens one line of a pre-flight finding (its step, then that block); null = the step only. */
     onPreflightLine: ((RecapStep, String) -> Unit)? = null,
-    /** F-5: the Movie Recap live preview above the render controls (phone Export step); F-6: the Music Video one. */
+    /** The Movie Recap live preview above the render controls (phone Export step); also the Music Video one. */
     livePreview: (@Composable () -> Unit)? = null,
 ) {
     val state by model.state.collectAsState()
@@ -144,28 +144,28 @@ fun ExportScreen(model: ExportModel, modifier: Modifier = Modifier, studio: Bool
         if (studio && recap != null && recap.preflight.isNotEmpty()) PreflightCard(recap.preflight, fix, !state.busy, glass = true, onLine = line)
         if (!studio || state.run != null || state.lastRenders.isNotEmpty() ||
             state.unavailable != null || state.lowBattery || state.message != null) RenderCard(state, model, studio)
-        // Pre-flight (5B-9): blockers and warnings shown before export
+        // Pre-flight: blockers and warnings shown before export
         state.recap?.let { recap ->
             if (!studio && recap.preflight.isNotEmpty()) PreflightCard(recap.preflight)
-            // Exact-frame thumbnails (5B-9): stills made by the export compiler itself.
+            // Exact-frame thumbnails: stills made by the export compiler itself.
             ExactFramesCard(state.thumbs, canMake = recap.movieFile != null && !state.busy, model, glass = studio)
         }
-        // Publish Kit (5B-10): only for Recap projects
+        // Publish Kit: only for Recap projects
         state.recap?.let { recap ->
             androidx.compose.runtime.key(open?.dir, open?.project?.id) {
                 PublishKitCard(recap.publishKit, recap.chapters, state.publishThumb, model, studio)
             }
-            // F5 U-4 (D-221): Shorts from the movie (its lines and scene cuts; the Watch ideas first when approved).
+            // Shorts from the movie (its lines and scene cuts; the Watch ideas first when approved).
             ShortsExportCard()
         }
-        // F-7 (D-96): the files this render needs, to render it on another device or a server.
+        // The files this render needs, to render it on another device or a server.
         open?.project?.mode?.let { mode -> RenderPackageCard({ RenderPlan(mode = mode, quality = Quality.EXPORT.name) },
             tile = if (studio) ExportTiles.Package else null) }
     }
 }
 
 /**
- * The Movie Recap Export step's card tiles (Group 2 B, PR 5): Fill icon in the card colour, which also tints the card
+ * The Movie Recap Export step's card tiles: Fill icon in the card colour, which also tints the card
  * (.16). Render preview Blue · Output Purple · Preflight Green · Render Purple · Exact frames lavender · Publish Kit
  * Blue · Render package Teal.
  */
@@ -213,8 +213,8 @@ private fun lyricsLine(state: ExportUiState, font: String): String = when {
 }
 
 /**
- * Group 3 H (PR 11): the Video card of the Music Video Export page — the film-slate Purple tile, one 17 dp icon row
- * per fact (Group 2 B "Output" style): shots · accepted videos (green check-circle; an amber hourglass while some
+ * H (PR 11): the Video card of the Music Video Export page — the film-slate Purple tile, one 17 dp icon row
+ * per fact: shots · accepted videos (green check-circle; an amber hourglass while some
  * shots show as "pending" cards) · the song file on a mono row · the lyrics line. No song, no Burmese font and lyric
  * timings older than the lyrics are amber callouts.
  */
@@ -238,7 +238,7 @@ internal fun MusicVideoFacts(state: ExportUiState) {
 }
 
 /**
- * Group 3 H (PR 11, 🆕-4): the Music Video Export page of Studio v2 — the glass Export cards of the Movie Recap step
+ * The Music Video Export page of Studio v2 — the glass Export cards of the Movie Recap step
  * (`studio`: no page title, the Render card only when there is a run, a last render or a notice) under the live
  * preview, then a sticky bar with Preview 540p · Export 1080p (as on Recap step 5) and the background hint.
  */
@@ -259,7 +259,7 @@ fun MusicVideoExportScreen(model: ExportModel, livePreview: (@Composable () -> U
     }
 }
 
-/** Movie Recap project (docs/specs/recap.md §6): scenes, voice, sound, looks, captions, quality and the rights reminder. */
+/** Movie Recap project: scenes, voice, sound, looks, captions, quality and the rights reminder. */
 @Composable
 private fun RecapSummary(recap: RecapExport, font: String?, model: ExportModel, studio: Boolean, busy: Boolean) {
     if (studio) return GlassRecapSummary(recap, font, model, busy)
@@ -293,7 +293,7 @@ private fun RecapSummary(recap: RecapExport, font: String?, model: ExportModel, 
 }
 
 /**
- * Group 2 B (PR 5): the Output card of the Movie Recap Export step — the rights reminder as an amber callout, one 17 dp
+ * B (PR 5): the Output card of the Movie Recap Export step — the rights reminder as an amber callout, one 17 dp
  * icon row per fact (the movie file on its own mono row), glass quality chips (check when selected), the render hint.
  */
 @Composable
@@ -311,7 +311,7 @@ private fun GlassRecapSummary(recap: RecapExport, font: String?, model: ExportMo
         val sound = recapSoundLabel(recap)
         GlassFact(AfIcons.Regular.Volume, tr(UiText.RECAP_SOUND_LOOKS, "sound" to (sound),
             "toString" to (if (recap.looks == 0) tr(UiText.NONE) else recap.looks.toString())), textModifier = Modifier.testTag("export-recap-sound"))
-        // F5 U-6d (D-217): the music & effects need the voice-removal models here before the render (else the movie's own sound).
+        // The music & effects need the voice-removal models here before the render (else the movie's own sound).
         if (recap.removeVoices) model.removals?.takeIf { it.models.isNotEmpty() }?.let {
             io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalCard(it, tag = "export-remove-models")
         }
@@ -345,7 +345,7 @@ internal fun RenderCard(state: ExportUiState, model: ExportModel, studio: Boolea
     ExportCard(tr(UiText.RENDER_HEADING), ExportTiles.Render, glass = studio) {
         state.unavailable?.let {
             val why = if (it == ExportModel.NO_QUEUE) tr(UiText.EXPORT_NO_QUEUE) else tr(UiText.RESULT_DETAIL, "detail" to it)
-            // Group 2 D (24 · 5): an amber callout on the Movie Recap step.
+            // D (24 · 5): an amber callout on the Movie Recap step.
             if (studio) GlassCallout(AfIcons.Fill.Warn, why, AutoFlowColors.Amber) else AfText(why, color = AutoFlowColors.Amber)
         }
         if (state.lowBattery) {
@@ -365,7 +365,7 @@ internal fun RenderCard(state: ExportUiState, model: ExportModel, studio: Boolea
         }
         state.message?.let {
             val text = state.notice?.text(LocalUiLanguage.current) ?: tr(UiText.RESULT_DETAIL, "detail" to it)
-            // Saved to Gallery: green with the check-circle (the string has no "✓", Group 4 §4).
+            // Saved to Gallery: green with the check-circle (the string has no "✓").
             if (state.messageOk && state.notice?.key == UiText.EXPORT_GALLERY_SAVED)
                 io.github.alalkipgen.autoflow.ui.components.GlassFact(AfIcons.Fill.CheckCircle, text, colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green)
             else AfText(text, color = if (state.messageOk) AutoFlowColors.Green else AutoFlowColors.Amber)
@@ -373,7 +373,7 @@ internal fun RenderCard(state: ExportUiState, model: ExportModel, studio: Boolea
     }
 }
 
-/** Audit F09 / 5B-4: two-pass only when the pass-1 numbers are there; otherwise the fallback and why. */
+/** Two-pass only when the pass-1 numbers are there; otherwise the fallback and why. */
 internal fun loudnessLine(l: RenderState.Loudness, language: UiLanguage = UiLanguage.ENGLISH): String =
     if (l.twoPass) UiText.LOUDNESS_TWO_PASS.text(language, "target" to l.targetLufs, "measured" to l.measured!!.inputI)
     else UiText.LOUDNESS_NOTE.text(language, "note" to (l.note ?: UiText.LOUDNESS_ONE_PASS.text(language, "target" to l.targetLufs)))
@@ -383,8 +383,8 @@ private fun outputLabel(quality: Quality, language: UiLanguage): String =
     if (quality == Quality.EXPORT) UiText.EXPORT.text(language) else ExportModel.label(quality, language)
 
 /**
- * A finished render read back from its `exports/<name>.result.json` (5B-4), e.g. after the app restarted. [glass] = the
- * Movie Recap step (Group 2 D, 24 · 4): a green check-circle row, the file on a mono row, the loudness as a Muted caption,
+ * A finished render read back from its `exports/<name>.result.json`, e.g. after the app restarted. [glass] = the
+ * Movie Recap step (24 · 4): a green check-circle row, the file on a mono row, the loudness as a Muted caption,
  * small Open / Share.
  */
 @Composable
@@ -412,7 +412,7 @@ private fun LastRenderStatus(last: LastRender, model: ExportModel, glass: Boolea
     }
 }
 
-/** The movie's sound in the recap summary: Off / Low / Full, and "music & effects" when its voices are removed (F5 U-6d). */
+/** The movie's sound in the recap summary: Off / Low / Full, and "music & effects" when its voices are removed. */
 @Composable
 private fun recapSoundLabel(recap: RecapExport): String = movieVolumeLabel(recap.movieVolume).let {
     if (recap.removeVoices) tr(UiText.RECAP_SOUND_REMOVED, "sound" to it) else it
@@ -420,7 +420,7 @@ private fun recapSoundLabel(recap: RecapExport): String = movieVolumeLabel(recap
 
 @Composable
 private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass: Boolean = false) {
-    // F5 U-6d: why the movie keeps its own sound in this render (voice removal could not run now).
+    // Why the movie keeps its own sound in this render (voice removal could not run now).
     run.removeFallback?.let {
         if (glass) GlassCallout(AfIcons.Fill.Warn, it.text(LocalUiLanguage.current), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("export-remove-fallback"))
@@ -435,7 +435,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
         is RenderState.Failed -> StudioStatus.FAILED
         RenderState.Cancelled -> StudioStatus.CANCELLED
     })
-    // Group 2 B: Cancel is a Danger button on the Movie Recap step (as on Jobs).
+    // Cancel is a Danger button on the Movie Recap step (as on Jobs).
     val cancel: @Composable () -> Unit = {
         if (glass) GlassButton(tr(UiText.CANCEL), model::cancel, kind = ButtonKind.Danger, icon = AfIcons.Regular.Close)
         else AfButton(tr(UiText.CANCEL), model::cancel)
@@ -454,7 +454,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
             cancel()
         }
         is RenderState.Done -> {
-            // Inline video preview (D-57 / 5A-8): tap play to watch the render without leaving the app.
+            // Inline video preview: tap play to watch the render without leaving the app.
             if (run.quality == Quality.EXPORT) {
                 if (glass) VideoPreview(s.output, Modifier.shadow(8.dp, VideoShape).clip(VideoShape))
                 else VideoPreview(s.output)
@@ -465,7 +465,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
                 GlassFact(AfIcons.Fill.CheckCircle, done, colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green,
                     textModifier = Modifier.testTag("export-status"))
                 MonoFact(AfIcons.Regular.FileVideo, file)
-                // Audit F09: say how the loudness target was met — never claim two-pass when it fell back.
+                // Say how the loudness target was met — never claim two-pass when it fell back.
                 s.loudness?.let { GlassFact(AfIcons.Regular.Wave, loudnessLine(it, LocalUiLanguage.current), colour = AutoFlowColors.Muted,
                     caption = true, textModifier = Modifier.testTag("export-loudness")) }
                 WrapRow {
@@ -478,7 +478,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
             }
             AfText(done, Modifier.testTag("export-status"), color = AutoFlowColors.Green)
             AfText(file, muted = true, mono = true)
-            // Audit F09: say how the loudness target was met — never claim two-pass when it fell back.
+            // Say how the loudness target was met — never claim two-pass when it fell back.
             s.loudness?.let { AfText(loudnessLine(it, LocalUiLanguage.current), Modifier.testTag("export-loudness"), muted = true, size = 11.sp) }
             WrapRow {
                 AfButton(tr(UiText.OPEN), model::open, kind = ButtonKind.Primary)
@@ -488,7 +488,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
         }
         is RenderState.Failed -> {
             val failed = tr(UiText.RENDER_FAILED, "what" to (what), "reason" to (s.reason))
-            // Group 2 D (24 · 2): the reason as a red x-circle row, the log's last lines in a dark mono box.
+            // D (24 · 2): the reason as a red x-circle row, the log's last lines in a dark mono box.
             if (glass) {
                 GlassFact(AfIcons.Fill.XCircle, failed, colour = AutoFlowColors.Failed, iconColour = AutoFlowColors.Failed,
                     textModifier = Modifier.testTag("export-status"))
@@ -503,7 +503,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
 }
 
 /**
- * A failed render's log tail (Group 2 D, 24 · 2): a dark box (radius 12, black .22, 1 dp White .10), one mono Muted line
+ * A failed render's log tail (24 · 2): a dark box (radius 12, black .22, 1 dp White .10), one mono Muted line
  * each, wrapping at spaces and separators (never inside a word).
  */
 @Composable
@@ -514,11 +514,11 @@ private fun LogBox(lines: List<String>) {
     }
 }
 
-/** Videos and stills on the Movie Recap Export step: radius 12 (Group 2 B). */
+/** Videos and stills on the Movie Recap Export step: radius 12. */
 internal val VideoShape = RoundedCornerShape(12.dp)
 
 /**
- * Exact-frame thumbnails (5B-9, D-42): up to six stills of the recap made by the export compiler (blur boxes,
+ * Exact-frame thumbnails: up to six stills of the recap made by the export compiler (blur boxes,
  * background, looks, layers, burned-in captions exactly as rendered) at caption times; any one can become the
  * Publish Kit thumbnail. Marked out of date when the recap changes after they were made.
  */
@@ -558,7 +558,7 @@ internal fun ExactFramesCard(thumbs: ExportThumbs?, canMake: Boolean, model: Exp
                 else AfButton(tr(UiText.USE_THUMBNAIL), { model.makePublishThumbnail(f.atMs) }, Modifier.testTag("export-thumb-use-$i"), enabled = !thumbs.stale)
             }
         }
-        // Group 2 B: two columns on a phone ((content − 8) / 2, the button as wide as its column); one column at a large font
+        // Two columns on a phone ((content − 8) / 2, the button as wide as its column); one column at a large font
         // (2.0: "Use for thumbnail" no longer fits half a phone); the desktop keeps 176 dp tiles.
         val columns = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
         if (glass && LocalCompact.current) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -575,10 +575,10 @@ internal fun ExactFramesCard(thumbs: ExportThumbs?, canMake: Boolean, model: Exp
 }
 
 /**
- * Publish Kit (5B-10, studio-v2 §9): edit title / description / hashtags, copy each item, share the full text file;
+ * Publish Kit: edit title / description / hashtags, copy each item, share the full text file;
  * chapters come from the story blocks' start times when the kit has none of its own; the thumbnail
  * (`exports/export.thumb.jpg`) is an export-size Exact frame with the saved title as a TEXT layer.
- * [studio] = the glass card of the Movie Recap step (Group 2 D, 23 · 1–4): glass fields in the prose font, small Copy
+ * [studio] = the glass card of the Movie Recap step (23 · 1–4): glass fields in the prose font, small Copy
  * buttons, the chapters in a dark inner box (one line each), Save / Discard / Share file with icons, a divider before the
  * thumbnail.
  */
@@ -656,7 +656,7 @@ internal fun PublishKitCard(kit: PublishKit, chapters: List<io.github.alalkipgen
 }
 
 /**
- * The chapters on the Movie Recap step (Group 2 D, 23 · 1): a dark inner box (radius 12, black .22, 1 dp White .10) with
+ * The chapters on the Movie Recap step (23 · 1): a dark inner box (radius 12, black .22, 1 dp White .10) with
  * [heading] and one Muted caption line per chapter, cut with … when it does not fit (the whole line is its description).
  */
 @Composable
@@ -671,7 +671,7 @@ private fun ChapterBox(heading: String, lines: List<String>, modifier: Modifier 
 }
 
 /**
- * The thumbnail on the Movie Recap step (Group 2 D, 23 · 1–4): small Make (`image`; Remake / Making `arrow-clockwise` once
+ * The thumbnail on the Movie Recap step (23 · 1–4): small Make (`image`; Remake / Making `arrow-clockwise` once
  * there is one) and Share buttons, the title hint as a Muted info row, the image (radius 12 + shadow), failed / stale as
  * amber warning rows.
  */
@@ -710,7 +710,7 @@ internal fun GlassPublishThumb(kit: PublishKit, thumb: PublishThumb?, model: Exp
     }
 }
 
-/** Thumbnail (5B-10): make it from the saved title (and the chosen Exact frame time), see it, share it. */
+/** Thumbnail: make it from the saved title (and the chosen Exact frame time), see it, share it. */
 @Composable
 private fun PublishThumbSection(kit: PublishKit, thumb: PublishThumb?, model: ExportModel) {
     AfText(tr(UiText.THUMBNAIL_TITLE), muted = true, size = 12.sp)
@@ -741,10 +741,10 @@ private fun PublishThumbSection(kit: PublishKit, thumb: PublishThumb?, model: Ex
 }
 
 /**
- * Pre-flight checklist card (5B-9, studio-v2.md §9): blockers and warnings shown before export.
+ * Pre-flight checklist card: blockers and warnings shown before export.
  * Native Fix uses core's destination; Classic/no-router callers remain an honest read-only report.
  */
-/** P11-12: how many line buttons a pre-flight finding shows before "+n more". */
+/** How many line buttons a pre-flight finding shows before "+n more". */
 private const val PREFLIGHT_LINES = 6
 
 @Composable
@@ -756,7 +756,7 @@ internal fun PreflightCard(items: List<io.github.alalkipgen.autoflow.core.recap.
     ExportCard(tr(UiText.PREFLIGHT), ExportTiles.Preflight, glass, Modifier.testTag("preflight-report")) {
         items.forEachIndexed { index, item ->
             val message = preflightMessage(item, LocalUiLanguage.current)
-            // P11-12: a finding with lines offers each line (the first few, then "+n more") instead of the step.
+            // A finding with lines offers each line (the first few, then "+n more") instead of the step.
             val lines: (@Composable (Modifier) -> Unit)? = if (onLine == null || item.lines.isEmpty()) null else preflightStep(item)?.let { step -> { modifier ->
                 WrapRow(modifier.testTag("preflight-lines-${item.reason.name}")) {
                     item.lines.take(PREFLIGHT_LINES).forEach { l ->
@@ -799,7 +799,7 @@ internal fun PreflightCard(items: List<io.github.alalkipgen.autoflow.core.recap.
 }
 
 /**
- * Group 2 B: one preflight item on the Movie Recap step — a row tinted in its tone (.08 fill, .22 border) with the Fill
+ * One preflight item on the Movie Recap step — a row tinted in its tone (.08 fill, .22 border) with the Fill
  * x-circle / warning / info icon instead of ⛔ / ⚠ / ℹ, and its Fix button inside.
  */
 @Composable

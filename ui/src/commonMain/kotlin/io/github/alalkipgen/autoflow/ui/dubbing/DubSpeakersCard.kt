@@ -42,21 +42,21 @@ data class DubSpeakersUi(val dir: String? = null, val confirm: DubSpeakerRequest
 data class DubSpeakersSummary(val speakers: Int, val toCheck: Int, val asked: Int)
 
 /**
- * Find speakers (P12-2; F5 U-6g: no flag): the confirm card with the cost range (nothing is sent without Start), then
+ * Find speakers (no flag): the confirm card with the cost range (nothing is sent without Start), then
  * a resumable DUB_SPEAKERS job on the app's runner ([DubSpeakerJob]). Its answers are suggestions only: the user confirms
- * each speaker (P12-3).
+ * each speaker.
  */
 class DubSpeakersModel(
     private val session: ProjectSession,
     private val job: DubSpeakerJob?,
     private val runner: AiJobRunner?,
     private val scope: CoroutineScope,
-    /** For the user's edits (P12-3): each is a new `st` version and / or the speakers list, in one `project.json` write. */
+    /** For the user's edits: each is a new `st` version and / or the speakers list, in one `project.json` write. */
     private val fs: io.github.alalkipgen.autoflow.core.io.FileSystem? = null,
     private val clock: kotlin.time.Clock = kotlin.time.Clock.System,
     /** Shown a line edit's new version at once ([DubScriptModel.adopt]). */
     private val script: DubScriptModel? = null,
-    /** F5 U-2 (D-222): the Library's voice cards; null = no cards offered. */
+    /** The Library's voice cards; null = no cards offered. */
     private val library: io.github.alalkipgen.autoflow.core.library.LibraryStore? = null,
 ) {
     private val _state = MutableStateFlow(DubSpeakersUi())
@@ -134,29 +134,29 @@ class DubSpeakersModel(
     fun confirmSpeaker(id: String): Boolean = speaker(id) { it.copy(confirmed = true) }
 
     /**
-     * Speaker [id] speaks with [lock] (null = the project voice): saved now; Speak uses it from P12-6 (multi-voice). A
+     * Speaker [id] speaks with [lock] (null = the project voice): saved now; Speak uses it (multi-voice dubbing). A
      * style the new voice does not offer (Elder off Edge) is cleared.
      */
     fun setVoice(id: String, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Boolean = speaker(id) {
         it.copy(voice = lock, tone = it.tone?.takeIf { t -> VoiceTakes.offered(t, lock ?: projectLock()) })
     }
 
-    /** F5 U-2: speaker [id]'s own style (a tap on the chosen one clears it: the project's style again). */
+    /** Speaker [id]'s own style (a tap on the chosen one clears it: the project's style again). */
     fun setTone(id: String, tone: String?): Boolean = speaker(id) { sp ->
         sp.copy(tone = tone?.takeIf { it in VoiceTakes.TONES && it != sp.tone && VoiceTakes.offered(it, sp.voice ?: projectLock()) })
     }
 
-    /** F5 U-2: speaker [id]'s speed (`VoiceTakes.SPEEDS`; normal = null). */
+    /** Speaker [id]'s speed (`VoiceTakes.SPEEDS`; normal = null). */
     fun setSpeed(id: String, speed: Double?): Boolean = speaker(id) { it.copy(speed = VoiceTakes.speedOrNull(speed)) }
 
-    /** F5 U-2: the Library's voice cards, in their order. */
+    /** The Library's voice cards, in their order. */
     fun cards(): List<io.github.alalkipgen.autoflow.core.library.SavedVoice> = library?.load()?.voices.orEmpty()
 
-    /** F5 U-2: the card speaker [id] came from while it still matches ([VoiceCards.linked]). */
+    /** The card speaker [id] came from while it still matches ([VoiceCards.linked]). */
     fun linked(s: DubSpeaker): io.github.alalkipgen.autoflow.core.library.SavedVoice? =
         library?.load()?.let { VoiceCards.linked(it, s) }
 
-    /** F5 U-2: speaker [id] speaks as card [cardId] — its voice, style and speed; the gender stays the user's. */
+    /** Speaker [id] speaks as card [cardId] — its voice, style and speed; the gender stays the user's. */
     fun useCard(id: String, cardId: String): Boolean {
         val card = cards().firstOrNull { it.id == cardId } ?: return false
         val ok = speaker(id) { VoiceCards.apply(card, it) }
@@ -164,7 +164,7 @@ class DubSpeakersModel(
         return ok
     }
 
-    /** F5 U-2: speaker [id]'s voice, style and speed saved in the Library as the card [name] (same name = that card replaced). */
+    /** Speaker [id]'s voice, style and speed saved in the Library as the card [name] (same name = that card replaced). */
     fun saveCard(id: String, name: String): Boolean {
         val store = library ?: return false
         val open = session.open ?: return false
@@ -248,11 +248,11 @@ class DubSpeakersModel(
     }
 }
 
-/** The Speakers card's model (AppShell provides it; F5 U-6g: no flag); null hides the card. */
+/** The Speakers card's model (AppShell provides it; no flag); null hides the card. */
 val LocalDubSpeakers = staticCompositionLocalOf<DubSpeakersModel?> { null }
 
 /**
- * The Voice step's Speakers card (P12-2): "{n} speakers · {m} lines to check" and ✨ Find speakers, which first shows the
+ * The Voice step's Speakers card: "{n} speakers · {m} lines to check" and ✨ Find speakers, which first shows the
  * confirm dialog with the cost range and what is sent; while the job runs its progress, Resume and Cancel. Hidden while
  * [LocalDubSpeakers] is null.
  */

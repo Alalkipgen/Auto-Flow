@@ -49,10 +49,10 @@ import io.github.alalkipgen.autoflow.ui.shots.ShotStatusPill
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
-// Group 3 D outer (samples 07 / 08, 10): one shot's sheet in the glass look — the navigator hero card with the 5-dot
-// step strip and the 5 step cards' headers (🆕-15). The cards' insides stay the classic ones until Group 3 PR 6–8.
+// D outer (10): one shot's sheet in the glass look — the navigator hero card with the 5-dot
+// step strip and the 5 step cards' headers. The cards' insides stay the classic ones for now.
 
-/** 🆕-15: whether a step is done, on the step card (`sheet-step-n`) and its navigator dot (`shot-sheet-dot-n`). No text. */
+/** Whether a step is done, on the step card (`sheet-step-n`) and its navigator dot (`shot-sheet-dot-n`). No text. */
 internal val StepDone = SemanticsPropertyKey<Boolean>("StepDone")
 internal var SemanticsPropertyReceiver.stepDone by StepDone
 
@@ -99,7 +99,7 @@ internal fun StepCard(step: SheetStep, done: Boolean, outline: Color? = null, ou
 
 /**
  * The navigator (sample 07 `navigator`): glass hero card tinted Purple .22 — "Shot 3 · 0:16–0:24" 17 sp bold and the status
- * pill, the mono "3 / 12" chip; the lyric in a quote box; the 5-dot step strip (🆕-15); previous / next as small glass
+ * pill, the mono "3 / 12" chip; the lyric in a quote box; the 5-dot step strip; previous / next as small glass
  * buttons (caret-left "Shot 2" / "Shot 4" caret-right; none at either end). Presentation only: [onSelect] = shots.select.
  */
 @Composable
@@ -139,7 +139,7 @@ internal fun SheetNavigator(row: ShotRow, position: String, lyric: String?, step
 }
 
 /**
- * 🆕-15 step strip (sample 07 `.dots9`): five 24 dp dots joined by 2 dp lines — done = Green with a white `check`, the first
+ * Step strip: five 24 dp dots joined by 2 dp lines — done = Green with a white `check`, the first
  * open step = Cyan .14 with a 1.5 dp Cyan ring, the others White .06 with a .22 line and the number; a line is Green when both
  * its dots are done. Dot n = the same flag as step card n.
  */

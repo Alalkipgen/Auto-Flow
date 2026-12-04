@@ -47,12 +47,12 @@ import kotlin.time.Instant
 import kotlinx.coroutines.launch
 
 /**
- * The subtitle editor (specs/quick-tools.md §5): view and issues chips, undo/redo, Shift times, a list keyed by cue
- * id, Save · Discard while there are unsaved changes, else Export (S-4a). [header] is the screen's back row and notices. Tap a line =
+ * The subtitle editor: view and issues chips, undo/redo, Shift times, a list keyed by cue
+ * id, Save · Discard while there are unsaved changes, else Export. [header] is the screen's back row and notices. Tap a line =
  * seek + select; while the video plays the list follows the playhead unless the owner scrolled in the last 3 s.
  * Below [WIDE_DP] window width: the video and its cue strip pinned above the list when the list keeps its room
  * ([AfSize.SubtitlesPinMin] × font scale; else at the top of the list), the edit panel under its line. From [WIDE_DP]: the video
- * and the edit panel on the left, the list on the right (D-22: one tree, two panes). Keys on the editor surface
+ * and the edit panel on the left, the list on the right (one tree, two panes). Keys on the editor surface
  * (never inside a text field): Space play/pause, ↑/↓ previous/next line, Enter edit, Ctrl+S save, Ctrl+Z undo.
  */
 @Composable
@@ -67,11 +67,11 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
     val scope = rememberCoroutineScope()
     var editing by remember(s.dir) { mutableStateOf<String?>(null) }
     var shifting by remember(s.dir) { mutableStateOf(false) }
-    val translating = translate?.jobOf(s.dir, translate.jobs.collectAsState().value) // S-6b: read-only while it runs
+    val translating = translate?.jobOf(s.dir, translate.jobs.collectAsState().value) // Read-only while it runs
     val idle = s.offer == null && translating == null
     val playhead = remember(s.dir) { Playhead() }
     val live = cues.indexOfFirst { playhead.positionMs >= it.startMs && playhead.positionMs < it.endMs }
-    // P11-6b: lint on the Burmese lines (the rules about what is on screen); "Only lines with warnings" filters the list.
+    // Lint on the Burmese lines (the rules about what is on screen); "Only lines with warnings" filters the list.
     val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
     val lint = remember(cues, lintChecks) {
         lintChecks?.check(cues.mapNotNull { c -> c.textMy?.takeIf { it.isNotBlank() }?.let { io.github.alalkipgen.autoflow.core.text.LintLine(c.id, it) } },
@@ -119,14 +119,14 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
         wide = wide, onClose = { editing = null }, source = path, totalMs = video.durationMs,
         others = listOfNotNull(cues.getOrNull(i - 1), cues.getOrNull(i + 1)).map { io.github.alalkipgen.autoflow.core.audio.TimingView.Line(it.startMs, it.endMs) })
     val preview: @Composable () -> Unit = {
-        // Group 5 G: the preview card; 🆕-2 its seek bar = the cue strip (tap / drag seeks, never retimes); the desktop has
+        // The preview card; its seek bar = the cue strip (tap / drag seeks, never retimes); the desktop has
         // the time in the controls row (H 1), a phone on the video.
         SubtitlePreview(path, video, cues, s.view, playhead, player, if (wide) 0.45f else 0.34f, timeOnVideo = !wide,
             seekBar = { m, full -> CueStrip(cues, video.durationMs, playhead.positionMs, s.selected, s.issues, m, onSeek = playhead::seek,
                 tag = if (full) "subtitles-fullscreen" else "subtitles") })
     }
     val cueList: @Composable (Modifier, Boolean) -> Unit = { m, withPreview ->
-        // One list: the header scrolls away with the lines, so a phone at font 2.0 still shows them (D-22) — with the video
+        // One list: the header scrolls away with the lines, so a phone at font 2.0 still shows them — with the video
         // when there is no room to pin it.
         LazyColumn(m.testTag("subtitles-cues"), state = list,
             contentPadding = PaddingValues(screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -135,12 +135,12 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                     if (withPreview) preview()
                     header()
                     s.offer?.let { RestoreCard(it, editor) }
-                    s.notice?.let { // Group 5 A 8 / B: a callout — green `check-circle` done, amber `warning` refused
+                    s.notice?.let { // A 8 / B: a callout — green `check-circle` done, amber `warning` refused
                         GlassCallout(if (s.ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
                             if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("subtitles-editor-notice"))
                     }
-                    // Group 5 A 5: the glass view switch (as wide as its labels) + the amber "3 to check" chip; then two small glass
-                    // buttons (Shift times = the purple look while its card is open). 🆕-8: Undo / Redo are in the top bar (SubtitleUndoRedo).
+                    // The glass view switch (as wide as its labels) + the amber "3 to check" chip; then two small glass
+                    // buttons (Shift times = the purple look while its card is open). Undo / Redo are in the top bar (SubtitleUndoRedo).
                     WrapRow(spacing = 10.dp) {
                         GlassSegmented(TextChoice.entries.map { GlassSegment(tr(viewLabel(it)), "subtitles-view-${it.name}") },
                             TextChoice.entries.indexOf(s.view), { editor.setView(TextChoice.entries[it]) }, hug = true)
@@ -148,7 +148,7 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                             editor.nextIssue()?.let { id -> scope.launch { list.animateScrollToItem(row(cues.indexOfFirst { it.id == id })) } }
                         }
                         if (lintChecks != null) io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "subtitles-lint-only")
-                        // P11-6c: here only L2 (another script) is for the AI; a fix changes the Burmese line.
+                        // Here only L2 (another script) is for the AI; a fix changes the Burmese line.
                         lintChecks?.fixes?.let { fixes ->
                             val asks = remember(cues, lint) { cues.withIndex().mapNotNull { (i, c) -> c.textMy?.let { io.github.alalkipgen.autoflow.ui.quality.LintFixes.ask(c.id, i + 1, lint[c.id], it) } } }
                             io.github.alalkipgen.autoflow.ui.quality.LintFixButton(fixes, "subtitles:${s.dir}", asks, idle, "subtitles-fix-ai") { fix ->
@@ -178,20 +178,20 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
             }
         }
     }
-    // D4: the keys [onKey] handles, on the desktop bar (never while a translation locks the editor).
+    // The keys [onKey] handles, on the desktop bar (never while a translation locks the editor).
     val keys: (@Composable () -> Unit)? = if (wide && idle) ({
         KeyHints(listOf("Space" to tr(UiText.SUB_KEY_PLAY), "↑ ↓" to tr(UiText.SUB_KEY_LINE), "Enter" to tr(UiText.SUB_EDIT_LINE),
             "Ctrl S" to tr(UiText.SAVE), "Ctrl Z" to tr(UiText.SUB_UNDO)), Modifier.testTag("subtitles-keys"))
     }) else null
     // The editor's video waits while the export's own preview plays (one sound at a time).
     LaunchedEffect(exporting) { if (exporting) playhead.playing = false }
-    // Group 5 F 1 (🆕-5): Export is a full page in place of the editor (the editor's list, playhead and selection wait).
+    // Export is a full page in place of the editor (the editor's list, playhead and selection wait).
     if (exporting && exporter != null && !draft.dirty) SubtitleExportPage(exporter, draft.doc, draft.base, project, { onExporting(false) }, burner,
         cues.indexOfFirst { it.id == s.selected }.takeIf { it >= 0 }, BurnPreviewVideo(path, video, player), backHandler,
         wide = if (wide) windowWidthDp() else null)
     else ProjectShortcutHost(onKey = onKey) {
         Column(Modifier.fillMaxSize().testTag("subtitles-editor")) {
-            // D4: the video, its strip and the open line's panel left; the lines in a 460 dp pane right.
+            // The video, its strip and the open line's panel left; the lines in a 460 dp pane right.
             if (wide) EditorPanes(windowWidthDp(), main = {
                 Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()).testTag("subtitles-left"),
                     verticalArrangement = Arrangement.spacedBy(AfSpace.M)) {
@@ -203,7 +203,7 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                 val pane = RoundedCornerShape(AfDesktop.PaneRadius)
                 Column(Modifier.fillMaxSize().clip(pane).background(AutoFlowColors.Panel).border(AutoFlowShapes.Border, AutoFlowColors.Line, pane)
                     .testTag("subtitles-list-pane")) {
-                    // 🆕-7: "Lines" + "#12 / 128" pinned over the pane's list.
+                    // "Lines" + "#12 / 128" pinned over the pane's list.
                     LinesHeader(cues.indexOfFirst { it.id == s.selected }.takeIf { it >= 0 }?.plus(1), cues.size)
                     cueList(Modifier.weight(1f).fillMaxWidth(), false)
                 }
@@ -216,8 +216,8 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                     cueList(Modifier.weight(1f).fillMaxWidth(), !pin)
                 }
             }
-            // Group 5 A 10: the glass sticky bar. Translating = Cancel job (danger) + the lock caption; dirty = Discard (hugs its
-            // label) + Save (the room) + 🆕-6 "4 lines edited · not saved yet"; saved = Translate (purple outline, the room) + Export
+            // The glass sticky bar. Translating = Cancel job (danger) + the lock caption; dirty = Discard (hugs its
+            // label) + Save (the room) + "4 lines edited · not saved yet"; saved = Translate (purple outline, the room) + Export
             // (hugs), or Export alone; Dubbing (no exporter) = Translate primary only.
             if (translating != null) StickyActionBar(
                 primary = StudioAction(tr(UiText.CANCEL_JOB), { translate.cancel(translating) }, tag = "subtitles-translate-cancel",
@@ -225,7 +225,7 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                 caption = My.breakSyllables(tr(UiText.SUB_TRANSLATE_LOCKED)), glass = true, captionIcon = AfIcons.Regular.Lock,
             )
             else if (draft.dirty) {
-                // Group 5 H 2: on the desktop the keys left, then 🆕-6's caption right before Discard 170 dp + Save 200 dp.
+                // On the desktop the keys left, then the edited-lines caption right before Discard 170 dp + Save 200 dp.
                 val edited = My.breakSyllables(tr(UiText.V3_SUB_EDITED_CAPTION, "n" to draft.changedLines))
                 StickyActionBar(
                     primary = StudioAction(tr(UiText.SAVE), { editor.save() }, enabled = idle, tag = "subtitles-save", icon = AfIcons.Regular.Check,
@@ -238,7 +238,7 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
             }
             else {
                 val toMy = translate?.takeIf { it.offers(draft.doc.lang) }?.let { m ->
-                    StudioAction(My.breakSyllables(tr(UiText.SUB_TRANSLATE)), { m.ask() }, // 🆕-4: the confirm is a dialog, no jump to the top
+                    StudioAction(My.breakSyllables(tr(UiText.SUB_TRANSLATE)), { m.ask() }, // The confirm is a dialog, no jump to the top
                         enabled = idle, tag = "subtitles-translate", icon = AfIcons.Regular.Spark, accent = AutoFlowColors.Purple.takeIf { exporter != null })
                 }
                 val export = exporter?.let { StudioAction(tr(UiText.EXPORT), { onExporting(true) }, enabled = idle, tag = "subtitles-export-open",
@@ -251,7 +251,7 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
 }
 
 /**
- * 🆕-7: the desktop list pane's header — "Lines" 14 sp bold and, mono muted at the end, "#12 / 128" (the selected line /
+ * The desktop list pane's header — "Lines" 14 sp bold and, mono muted at the end, "#12 / 128" (the selected line /
  * all lines; all lines alone while none is selected), a hairline under it.
  */
 @Composable
@@ -266,7 +266,7 @@ private fun LinesHeader(selected: Int?, total: Int) {
     }
 }
 
-/** 🆕-6's caption beside the desktop bar's buttons (Group 5 H 2): `pencil-simple` + the text in WarningText. */
+/** The edited-lines caption beside the desktop bar's buttons: `pencil-simple` + the text in WarningText. */
 @Composable
 private fun EditedCaption(text: String) =
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -279,14 +279,14 @@ private fun EditedCaption(text: String) =
 private fun windowWidthDp(): Float = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp().value }
 
 /**
- * Shift times (spec §5): All lines, or From the selected line to the end; each amount moves at once (Undo undoes it).
+ * Shift times: All lines, or From the selected line to the end; each amount moves at once (Undo undoes it).
  * A shift before 0:00 is refused by `SubtitleOps.shift` with the largest allowed amount.
  */
 @Composable
 private fun ShiftCard(editor: SubtitleEditorModel, selected: Int?) {
     var fromLine by remember { mutableStateOf(false) }
     val from = fromLine && selected != null
-    // Group 5 A 6: a glass card with the cyan `clock` tile, the All / From line N filter chips and the four amounts.
+    // A glass card with the cyan `clock` tile, the All / From line N filter chips and the four amounts.
     GlassCard(Modifier.testTag("subtitles-shift-card"), tint = AutoFlowColors.Cyan, tintAlpha = .10f, gap = 10.dp) {
         GlassCardHeader(My.breakSyllables(tr(UiText.SUB_SHIFT)), { SoftTile(AfIcons.Fill.Clock, AutoFlowColors.Cyan, size = 30.dp) })
         WrapRow(spacing = 8.dp) {
@@ -307,7 +307,7 @@ private fun ShiftCard(editor: SubtitleEditorModel, selected: Int?) {
 @Composable
 private fun RestoreCard(offer: DraftFile, editor: SubtitleEditorModel) {
     val time = localStamp(Instant.fromEpochMilliseconds(offer.savedAtMs))
-    // Group 5 A 7: an amber glass card, the `clock-counter-clockwise` tile; Restore (primary) + Discard (`trash`).
+    // An amber glass card, the `clock-counter-clockwise` tile; Restore (primary) + Discard (`trash`).
     GlassCard(Modifier.testTag("subtitles-restore"), tint = AutoFlowColors.Amber, tintAlpha = .12f, gap = 10.dp) {
         GlassCardHeader(My.breakSyllables(tr(UiText.SUB_RESTORE_DRAFT, "time" to time)),
             { SoftTile(AfIcons.Fill.ClockCounterClockwise, AutoFlowColors.Amber, size = 30.dp) })
@@ -321,10 +321,10 @@ private fun RestoreCard(offer: DraftFile, editor: SubtitleEditorModel) {
 }
 
 /**
- * One line (DESIGN.md §9.7, panel 5; Group 5 A 9): a glass card — "#n" (14 sp bold) and "start → end · length" (mono 12 sp
+ * One line (DESIGN.md, panel 5): a glass card — "#n" (14 sp bold) and "start → end · length" (mono 12 sp
  * muted) with its checks as tone chips (red = not translated, amber = the rest; the card's left bar the same), the 40 dp
  * glass Edit button, then the text — in Both, the original (smaller, muted) above the Burmese line, in the export's order.
- * 🆕-3: [selected] (tapped) = purple tint .10 + purple outline; [live] (under the playhead) = a cyan .5 outline; purple wins.
+ * [selected] (tapped) = purple tint .10 + purple outline; [live] (under the playhead) = a cyan .5 outline; purple wins.
  */
 @Composable
 private fun CueRow(n: Int, c: SubtitleCue, view: TextChoice, issues: Set<CueIssue>?, selected: Boolean, live: Boolean, editing: Boolean, idle: Boolean,
@@ -358,7 +358,7 @@ private fun CueRow(n: Int, c: SubtitleCue, view: TextChoice, issues: Set<CueIssu
     }
 }
 
-/** The amber "3 to check" chip (Group 5 A 5): `warning` Fill 15 dp, amber .12 fill and .45 border; tap = the next line with a check. */
+/** The amber "3 to check" chip: `warning` Fill 15 dp, amber .12 fill and .45 border; tap = the next line with a check. */
 @Composable
 private fun IssuesChip(text: String, onClick: () -> Unit) {
     val shape = GlassShapes.Pill
@@ -372,8 +372,8 @@ private fun IssuesChip(text: String, onClick: () -> Unit) {
 }
 
 /**
- * The open line (Group 5 B): a purple glass card — the `pencil` tile + SUB_EDIT_LINE ([wide]: the "#n" pill at the
- * right of the head); one small label above each field (§8.3: no label inside); Start / End = label + a stepper
+ * The open line: a purple glass card — the `pencil` tile + SUB_EDIT_LINE ([wide]: the "#n" pill at the
+ * right of the head); one small label above each field (no label inside); Start / End = label + a stepper
  * [ − | time | + ] + Use playhead ([wide]: side by side); a divider, the line tools, then the move row with Done at the
  * end. Same edits, commit-on-move and Done rules as before.
  */
@@ -424,7 +424,7 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
                 startRow(Modifier.weight(1f)); endRow(Modifier.weight(1f))
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { startRow(Modifier); endRow(Modifier) }
         }
-        // P11-13: the sound around the line's saved times .
+        // The sound around the line's saved times.
         io.github.alalkipgen.autoflow.ui.quality.TimingStrip(source, io.github.alalkipgen.autoflow.core.audio.TimingView.Line(c.startMs, c.endMs),
             others, totalMs)
         GlassHairline()
@@ -454,12 +454,12 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
     }
 }
 
-/** One small muted label above a field (Group 5 B 2, 11.5 sp). */
+/** One small muted label above a field (11.5 sp). */
 @Composable
 private fun FieldLabel(text: UiText) = AfText(My.breakSyllables(tr(text)), color = AutoFlowColors.Muted, size = 11.5.sp)
 
 /**
- * Start or End (Group 5 B 3): a small label, then one glass pill [ − | typed `m:ss.t` (mono) | + ] (± one nudge at once,
+ * Start or End: a small label, then one glass pill [ − | typed `m:ss.t` (mono) | + ] (± one nudge at once,
  * `subtitles.nudgeMs` in `config/tools.json`; the − / + descriptions say the amount) and the small Use playhead button.
  */
 @Composable
@@ -533,13 +533,13 @@ private fun issueText(i: CueIssue, config: ToolsConfig): String {
     }
 }
 
-/** Two panes from this window width (spec §1.6). */
+/** Two panes from this window width. */
 private const val WIDE_DP = 840f
 
-/** Shift times amounts (spec §5). */
+/** Shift times amounts. */
 private val SHIFT_STEPS_MS = listOf(-1_000L, -100L, 100L, 1_000L)
 
-/** The list follows the playhead unless the owner scrolled within this long (spec §5). */
+/** The list follows the playhead unless the owner scrolled within this long. */
 private const val FOLLOW_PAUSE_MS = 3_000L
 
 private fun nowMs() = kotlin.time.Clock.System.now().toEpochMilliseconds()

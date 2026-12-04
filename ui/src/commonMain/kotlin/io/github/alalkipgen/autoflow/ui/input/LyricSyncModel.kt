@@ -38,9 +38,9 @@ data class LyricSyncUiState(
 )
 
 /**
- * Tap-to-sync on Input (PLAN Q-11, D-30): the song plays, each tap marks where the next lyric line starts, Save
+ * Tap-to-sync on Input: the song plays, each tap marks where the next lyric line starts, Save
  * stores the timings as a `tx` artifact. Export then shows each line at its own time. "Suggest timings" asks
- * [transcribe] (Gemini, D-31) instead; the owner checks them on Export → Preview and re-taps when they are off.
+ * [transcribe] (Gemini) instead; the owner checks them on Export → Preview and re-taps when they are off.
  */
 class LyricSyncModel(
     private val session: ProjectSession,
@@ -68,7 +68,7 @@ class LyricSyncModel(
         )
     }
 
-    /** The saved timings' lines (P11-13's timing strip), none when there are no timings. */
+    /** The saved timings' lines (the Timing by eye strip), none when there are no timings. */
     fun savedLines(): List<io.github.alalkipgen.autoflow.core.lyrics.LyricLine> = session.readLyricTimings()?.lines.orEmpty()
 
     /** Opens the panel for the lines of [lyrics]; false (with a message) when there is nothing to sync. */

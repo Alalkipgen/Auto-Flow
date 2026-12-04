@@ -24,7 +24,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
 /**
- * Above the editor's lines (S-6b; Group 5 E): the confirm = a glass dialog (🆕-4, [TranslateDialog]), the job = the glass
+ * Above the editor's lines: the confirm = a glass dialog ([TranslateDialog]), the job = the glass
  * job card ([TranslateJobCard]; Cancel job is the sticky's), how it ended = a callout (+ Retry when lines are left).
  */
 @Composable
@@ -42,7 +42,7 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
             val green = s.ok && it.key != UiText.SUB_TRANSLATE_NOTHING // "every line already has Burmese" is amber (sample 08 piece 4)
             GlassCallout(if (green) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)),
                 if (green) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag("subtitles-translate-notice"))
-            // P11-10: the AI declined lines — skip them (they stay untranslated) or edit the text and send them again.
+            // The AI declined lines — skip them (they stay untranslated) or edit the text and send them again.
             if (s.refused) WrapRow(Modifier.testTag("subtitles-translate-refused")) {
                 GlassButton(My.breakSyllables(tr(UiText.AI_REFUSED_SKIP)), { model.dismiss() }, Modifier.testTag("subtitles-translate-skip"), small = true)
                 GlassButton(My.breakSyllables(tr(UiText.AI_REFUSED_EDIT)), { model.ask() }, Modifier.testTag("subtitles-translate-edit"),
@@ -51,7 +51,7 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
                 kind = ButtonKind.Primary, icon = AfIcons.Regular.Redo, small = true)
         }
     }
-    // P11-11b (D-157): a Dubbing project's Characters card — the story memory every translation chunk reads.
+    // A Dubbing project's Characters card — the story memory every translation chunk reads.
     io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory.current?.let { memory ->
         val open by memory.open.collectAsState()
         if (open?.dir == dir && open?.project?.dubbing != null) io.github.alalkipgen.autoflow.ui.memory.StoryMemoryCard(memory, enabled = job == null)
@@ -59,7 +59,7 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
 }
 
 /**
- * 🆕-4 (sample 07b): the Translate confirm as a glass dialog — Purple `translate` tile (§8.5; Spark stays the sticky
+ * The Translate confirm as a glass dialog — Purple `translate` tile (Spark stays the sticky
  * button's) + SUB_TRANSLATE, the facts bold, only-new muted, the style as glass filter chips, the names as a grid (the
  * From / Burmese labels once, then rows `[field | field | ×]`), Add a name, a divider, the replace switch, Back + Start
  * (off when no line would be sent). It scrolls inside when tall; dismissing it = Back (nothing is sent).
@@ -126,9 +126,9 @@ private fun NameLabel(text: UiText, modifier: Modifier = Modifier) =
     AfText(My.breakSyllables(tr(text)), modifier, color = AutoFlowColors.Muted, size = 11.5.sp)
 
 /**
- * The Translate job (Group 5 E 2, the Group 1 Jobs card look): Purple `translate` tile + the job, its pill and bar; running =
+ * The Translate job (the Jobs card look): Purple `translate` tile + the job, its pill and bar; running =
  * the batch line; paused = an amber `pause` callout; stopped = a red `x-circle` callout — the job's error in the UI language
- * (§8.1, [jobErrorText]); no error = no double space (§8.2). Paused / stopped → Resume N remaining (Cancel job stays in the sticky).
+ * ([jobErrorText]); no error = no double space. Paused / stopped → Resume N remaining (Cancel job stays in the sticky).
  */
 @Composable
 private fun TranslateJobCard(model: SubtitleTranslateModel, job: AiJob) {
@@ -156,5 +156,5 @@ private fun TranslateJobCard(model: SubtitleTranslateModel, job: AiJob) {
     }
 }
 
-/** §8.2: an empty `{detail}` leaves "Stopped:  6 of 13…" — one space, and none at the ends. */
+/** An empty `{detail}` leaves "Stopped: 6 of 13…" — one space, and none at the ends. */
 internal fun String.collapseSpaces(): String = replace(Regex(" {2,}"), " ").trim()

@@ -35,7 +35,7 @@ data class RefRow(
     val status: ShotStatus,
     /** null = ok to copy prompt; non-null = gate message */
     val copyGateMsg: String?,
-    /** Every imported reference image, oldest first: Ref A, Ref B, … on the shot sheet (5B-12). */
+    /** Every imported reference image, oldest first: Ref A, Ref B, … on the shot sheet. */
     val refs: List<ArtifactId> = emptyList(),
     val copyBlocker: io.github.alalkipgen.autoflow.core.workflow.Blocker? = null,
 )
@@ -50,7 +50,7 @@ data class ReferencesUiState(
 )
 
 /**
- * References screen (D-14 manual ref-image handoff): copy ImageDialect prompt → paste in AI Studio / Flow →
+ * References screen (manual reference-image handoff): copy ImageDialect prompt → paste in AI Studio / Flow →
  * import the generated PNG/JPG → choose Ref A/B → approve.
  */
 class ReferencesModel(
@@ -210,7 +210,7 @@ class ReferencesModel(
     companion object {
         const val MAX_REF_THUMB_BYTES = 4 * 1024 * 1024
 
-        /** Ref A, Ref B, …, Ref Z, then Ref 27, … (DESIGN.md §3 "Ref A / Ref B"). */
+        /** Ref A, Ref B, …, Ref Z, then Ref 27, … (DESIGN.md "Ref A / Ref B"). */
         fun refLabel(index: Int): String = "Ref " + if (index < 26) ('A' + index).toString() else (index + 1).toString()
     }
 }

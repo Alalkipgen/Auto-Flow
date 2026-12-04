@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 
 /**
- * M-1 (D-194 §5): the repo's `config/models.json`, checked at most once a day ([RemoteModelConfig.CHECK_EVERY_MS]) and
+ * The repo's `config/models.json`, checked at most once a day ([RemoteModelConfig.CHECK_EVERY_MS]) and
  * kept as the last good copy in `<root>/models.remote.json`; [loadModelConfig] uses it at the next start, after the
  * user's own file and before the bundled one. Nothing is fetched in fake mode, with the user's own file, or without
  * [web] (tests, CI). The copy is tied to the [build] that fetched it, so an app update starts from its own bundled file.

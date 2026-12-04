@@ -45,7 +45,7 @@ data class SubtitleBurnUi(val look: BurnLook = BurnLook.CLEAN, val size: BurnSiz
 class BurnFrame(val line: Int, val atMs: Long, val bytes: ByteArray)
 
 /**
- * "Video with subtitles" (specs/quick-tools.md §5 Export, §9 Burn, S-4c): the saved version in the chosen language
+ * "Video with subtitles" (docs/specs/subtitles.md, Export): the saved version in the chosen language
  * burned into the source video as a [MediaTaskJob] — Jobs row, real progress, Cancel. Pre-flight: no lines / bad
  * times (as `.srt`), and a Burmese burn needs a Burmese font (Settings → Fonts or built in). The font is copied into
  * the project's `.cache/fonts` like the Recap export; the `.ass` goes to `.cache/burn/` (not an artifact). Output
@@ -74,7 +74,7 @@ class SubtitleBurnModel(
     }
 
     /**
-     * F-6 (D-95): the subtitles of [choice] exactly as Make video will burn them now (look, size, lines, line length;
+     * The subtitles of [choice] exactly as Make video will burn them now (look, size, lines, line length;
      * [SubtitleBurn.overlays], the same call as the `.ass`), for the live preview before the render.
      */
     fun previewOverlays(doc: SubtitleDoc, choice: TextChoice): List<Overlay> {
@@ -129,8 +129,8 @@ class SubtitleBurnModel(
     }
 
     /**
-     * Check one frame (S-4d): line [line]'s middle frame from the source with the same `.ass` and fonts as Make video
-     * (`-ss -copyts`, spec §9 Exact frame), written to `.cache/burn/` and shown before the long render.
+     * Check one frame: line [line]'s middle frame from the source with the same `.ass` and fonts as Make video
+     * (`-ss -copyts`, Exact frame), written to `.cache/burn/` and shown before the long render.
      */
     suspend fun checkFrame(doc: SubtitleDoc, version: ArtifactId?, choice: TextChoice, line: Int) {
         val cue = doc.cues.getOrNull(line) ?: return

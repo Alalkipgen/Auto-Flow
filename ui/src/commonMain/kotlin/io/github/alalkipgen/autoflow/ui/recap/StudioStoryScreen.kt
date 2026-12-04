@@ -26,7 +26,7 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
     if (open?.dir != state.projectDir || open?.project?.recap != recap) return
     val rows = remember(state) { voiceBlockViews(state, model.smartFit) }
     var selectedId by remember(state.projectDir) { mutableStateOf<String?>(null) }
-    // P11-12: a pre-flight finding's line opens that block here.
+    // A pre-flight finding's line opens that block here.
     val pending by model.pendingBlock.collectAsState()
     LaunchedEffect(pending, rows) { pending?.takeIf { id -> rows.any { it.block.id == id } }?.let { selectedId = it; model.tookBlock(it) } }
     var playing by remember(state.projectDir) { mutableStateOf<String?>(null) }
@@ -44,12 +44,12 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
         next = (if (detail == null) rows.firstOrNull() else rows.getOrNull(detail.index + 1))?.takeIf { state.recording == null }
             ?.let { n -> { selectedId = n.block.id } },
     )
-    // P11-6b: lint on each block's text and its speech (after the Lexicon), with its scene as the time it has.
+    // Lint on each block's text and its speech (after the Lexicon), with its scene as the time it has.
     val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
     val lint = remember(rows, state.lexicon, lintChecks, state.story?.prompts) {
         lintChecks?.check(rows.map { r -> io.github.alalkipgen.autoflow.core.text.LintLine(r.block.id, r.block.textMy,
             io.github.alalkipgen.autoflow.core.recap.SpokenText.of(r.block, state.lexicon), r.fit.sceneMs / 1000.0) },
-            // P11-8a: a story written with the v2 rules is reported speech, so L9 checks its quote marks.
+            // A story written with the v2 rules is reported speech, so L9 checks its quote marks.
             io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = state.lexicon.numbers != null,
                 reportedSpeech = state.story?.prompts == io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION)).orEmpty()
     }
@@ -58,7 +58,7 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
         AfText(tr(UiText.BLOCKS), size = 14.sp, bold = true)
         if (lintChecks != null) WrapRow {
             io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "story-lint-only")
-            // P11-6c: display findings fix the block text, speech-only ones its "Speak as" (R6).
+            // Display findings fix the block text, speech-only ones its "Speak as".
             lintChecks.fixes?.let { fixes ->
                 val asks = remember(rows, lint) { rows.mapNotNull { r -> io.github.alalkipgen.autoflow.ui.quality.LintFixes.ask(r.block.id, r.index + 1, lint[r.block.id],
                     r.block.textMy, r.block.speakMy?.takeIf { it.isNotBlank() } ?: r.block.textMy) } }
@@ -72,7 +72,7 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                 }
             }
         }
-        // No blocks yet: the 30 dp duotone note-pencil box with the hint (Group 2 D 21).
+        // No blocks yet: the 30 dp duotone note-pencil box with the hint.
         if (rows.isEmpty()) RecapEmptyBox(AfIcons.Duotone.NotePencil, GlassColors.RecapLavender, tr(UiText.WRITE_STORY_FIRST), size = 30.dp)
         val link = LocalTopPreviewLink.current
         rows.filter { !onlyLint || it.block.id in lint }.forEach { row -> key(row.block.id) {
@@ -88,7 +88,7 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                     AudioPlayButton(file, playing == row.block.id, { playing = if (playing == row.block.id) null else row.block.id }, glass = true)
                 }
                 val b = row.block
-                // Display fixes change the block text; speech fixes go to "Speak as" (captions keep the text, R6).
+                // Display fixes change the block text; speech fixes go to "Speak as" (captions keep the text).
                 io.github.alalkipgen.autoflow.ui.quality.LintPill(lint[b.id], "story-lint-${b.id}", fix = { f ->
                     if (!idle) null
                     else if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.DISPLAY) f.apply(b.textMy)
@@ -118,21 +118,21 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                 // The padding inside the scroll viewport (GlassScrollColumn): the inline glass Re-voice button ends the
                 // page, and its 48 dp target must count as on screen or "scroll to" it never finishes.
                 GlassScrollColumn(Modifier.fillMaxSize().testTag("story-content"), PaddingValues(14.dp), Arrangement.spacedBy(12.dp), scroll) {
-                    // Phone / narrow window: the top preview (A §1), at the open block, instead of a ▶ preview page.
+                    // Phone / narrow window: the top preview, at the open block, instead of a ▶ preview page.
                     if (!wide) RecapTopPreview(model, diagnostics, blockId = detail?.block?.id)
-                    // The busy strip and the message callout, as on Source (Group 2 D 19 · 1–3).
+                    // The busy strip and the message callout, as on Source.
                     if (state.job != null && state.scriptRunId == null) state.job?.let {
                         RecapBusyStrip(state.jobNotice?.text(LocalUiLanguage.current) ?: it, state.progress)
                     }
                     state.message?.let { RecapMessage(state.notice?.text(LocalUiLanguage.current) ?: it, state.messageOk) }
                     // The approve gate as a Muted info row; not while Blocks is empty and it would only repeat "Write the
-                    // story first" (Group 2 D §2.1) — every other blocker still shows.
+                    // story first" — every other blocker still shows.
                     gate.blockers.firstOrNull()?.takeUnless { rows.isEmpty() && it == Blocker.NO_SCRIPT }?.let {
                         GlassFact(AfIcons.Fill.Info, My.breakSyllables(it.text(LocalUiLanguage.current)), colour = AutoFlowColors.Muted, caption = true)
                     }
-                    // P13-3b: Watch Mode's Beats card (opt-in, F5 U-3) before the script, which waits for the approved beats.
+                    // Watch Mode's Beats card (opt-in) before the script, which waits for the approved beats.
                     if (detail == null) WatchBeatsCard(open, idle)
-                    // N-12b: Shorts ideas under the approved beats.
+                    // Shorts ideas under the approved beats.
                     if (detail == null) ShortsIdeasCard(open)
                     if (wide || (detail == null && rows.isEmpty())) ScriptCard(model, state, recap, studioOptions = true, pinnedRun = true)
                     if (detail == null) {
@@ -151,7 +151,7 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RecapTimelinePreview(model, blockId = detail?.block?.id, studio = true)
                     ExactFrameCard(model)
-                    // UI clean-up 5 (D-132): the keys behind one ⌨ button at the end of the pane, not a caption line.
+                    // UI clean-up 5: the keys behind one ⌨ button at the end of the pane, not a caption line.
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         ShortcutsButton(tr(UiText.V3_SHORTCUTS_HINT), Modifier.testTag("shortcuts-hint"))
                     }

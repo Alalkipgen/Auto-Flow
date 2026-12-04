@@ -14,7 +14,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 
 /**
- * C-5 (D-198): Manual AI can be offered — the Manual AI dialog is mounted ([ManualAiDialog]) — and whether Settings → AI
+ * Manual AI can be offered — the Manual AI dialog is mounted ([ManualAiDialog]) — and whether Settings → AI
  * already sends every text step to Manual ([always]). Null = not offered (no desk).
  */
 data class ManualAiOffer(val always: Boolean)
@@ -26,7 +26,7 @@ val LocalManualAi = staticCompositionLocalOf<ManualAiOffer?> { null }
 internal fun manualRunOffered(): Boolean = LocalManualAi.current?.always == false
 
 /**
- * C-5: on a text AI confirm card, "Manual AI: copy each request, paste the answer — free" for this run only (the
+ * On a text AI confirm card, "Manual AI: copy each request, paste the answer — free" for this run only (the
  * Settings service stays). On: what happens next. With Manual in Settings: one muted line instead (nothing is sent).
  */
 @Composable

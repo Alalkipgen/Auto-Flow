@@ -61,7 +61,7 @@ internal fun ExportPreviewCard(file: PreviewFile?, model: ExportModel, showOpen:
     }
 }
 
-/** Group 2 B: no preview yet — a framed box with the Duotone monitor-play and the hint, centred. */
+/** No preview yet — a framed box with the Duotone monitor-play and the hint, centred. */
 @Composable
 private fun PreviewEmpty() {
     val shape = RoundedCornerShape(12.dp)
@@ -163,7 +163,7 @@ internal fun PreviewPlayback(path: String, media: RecapFrames.PreviewMedia, vlc:
 }
 
 /**
- * Group 2 D 25c–d (PR 5): the Movie Recap Export preview in fullscreen, the timeline Fullscreen look — black, the picture
+ * D 25c–d (PR 5): the Movie Recap Export preview in fullscreen, the timeline Fullscreen look — black, the picture
  * centred (radius 12), nothing drawn over it; portrait = picture · controls, landscape = the picture fills the height
  * above one control bar. Controls = this player's own (Play / Pause / Replay) · spacer · exit `corners-in` (selected),
  * still `export-preview-fullscreen` with the label Exit fullscreen.

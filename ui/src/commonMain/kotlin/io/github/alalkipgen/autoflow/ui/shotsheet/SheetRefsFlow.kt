@@ -74,7 +74,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /*
- * Group 3 D inner 3–4 (samples 07, 08): the shot sheet's Reference images and Flow handoff step bodies in the glass look.
+ * D inner 3–4 (08): the shot sheet's Reference images and Flow handoff step bodies in the glass look.
  * Same model calls as the classic `RefSection` / `HandoffCard` (the classic References and Flow handoff screens keep
  * `HandoffCard` until PR 12): copy the image prompt, AI Studio, import, pick, approve; pass, batch, import, accept, credits.
  */

@@ -56,7 +56,7 @@ import io.github.alalkipgen.autoflow.ui.theme.*
 import kotlinx.coroutines.launch
 
 /**
- * The phone / narrow-window top preview (Group 2 A §1, D 25a–d): the presentation of `RecapTimelinePreview(top = true)` on the
+ * The phone / narrow-window top preview (D 25a–d): the presentation of `RecapTimelinePreview(top = true)` on the
  * same clock, decoder and output-frame compositor as the desktop card. One glass card (Cyan tint): header with collapse,
  * the output picture (radius 12, at most 45 % of the window high), the scrubber with block ticks, time + block chip,
  * −5 s · Play/Pause · +5 s · Exact frame · Fullscreen. Diagnostics (from ⋮) and Fullscreen open as dialogs.
@@ -106,7 +106,7 @@ internal fun TopPreview(
             still?.let { Image(it, tr(UiText.EXACT_FRAME_DESCRIPTION), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
     }
-    // PR 2 (A §1): the step's mini bar and list thumbnails follow this card and seek / play it.
+    // The step's mini bar and list thumbnails follow this card and seek / play it.
     val link = LocalTopPreviewLink.current
     val blockTitle = blockNumber?.let { tr(UiText.V3_BLOCK, "n" to it) }
     if (link != null) {
@@ -319,7 +319,7 @@ private fun Controls(ui: TopPreviewUi, modifier: Modifier = Modifier, middle: (@
 internal fun PlayCircle(playing: Boolean, onClick: () -> Unit, tag: String = "timeline-play", label: String = tr(if (playing) UiText.PAUSE else UiText.PLAY),
     enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
-    // [enabled] false (Group 5: the Subtitles preview without a decoder) = the same circle at α .38, no click.
+    // [enabled] false (the Subtitles preview without a decoder) = the same circle at α .38, no click.
     Box(Modifier.testTag(tag).afTooltip(label).size(48.dp).alpha(if (enabled) 1f else .38f)
         .shadow(10.dp, CircleShape, ambientColor = GlassColors.PrimaryGlow, spotColor = GlassColors.PrimaryGlow).clip(CircleShape)
         .drawBehind { drawRect(primaryBrush()) }
@@ -427,7 +427,7 @@ internal fun RecapTopPreview(model: RecapModel, diagnostics: MutableState<Boolea
     RecapTimelinePreview(model, blockId, studio = true, editLayers = editLayers, top = true, diagnostics = diagnostics,
         exactEnabled = exactEnabled)
 
-/** ⋮ Diagnostics (D §2.2, phone steps 2–5): opens the top preview's readouts; off while there is no timeline to read. */
+/** ⋮ Diagnostics (phone steps 2–5): opens the top preview's readouts; off while there is no timeline to read. */
 @Composable
 internal fun diagnosticsAction(model: RecapModel, state: RecapUiState, open: MutableState<Boolean>): StudioAction {
     val projects by model.previewSource.projects.collectAsState()
@@ -436,9 +436,9 @@ internal fun diagnosticsAction(model: RecapModel, state: RecapUiState, open: Mut
 }
 
 /**
- * Group 2 A §1 (PR 3): the Source step's phone top card. Before a story there is no output timeline, so it plays the picked
+ * The Source step's phone top card. Before a story there is no output timeline, so it plays the picked
  * scenes in order straight from the movie, with the movie's own sound ([PickedScenes] clock, one plain decoder: no output
- * frame, captions, layers, voice or music). Time "m:ss / m:ss", chip "#n · scene start" (D1), no Exact frame. No movie → no card.
+ * frame, captions, layers, voice or music). Time "m:ss / m:ss", chip "#n · scene start", no Exact frame. No movie → no card.
  * Watching never writes the project.
  */
 @Composable
@@ -472,7 +472,7 @@ internal fun SourceTopPreview(model: RecapModel) {
         val scene = clip?.let(PickedScenes::index)
         val movieMs = clip?.sourceAt(outputMs)
         SideEffect { movieMs?.let { lastMovieMs[0] = it } }
-        // The scene chip names the scene and its start time, as its row does (owner decision D1); the scrubber shows the playing time.
+        // The scene chip names the scene and its start time, as its row does; the scrubber shows the playing time.
         val sceneStart = scene?.let { recap.scenes.getOrNull(it)?.startMs ?: clip.sourceFromMs }
         val chip = if (scene != null && sceneStart != null) "#${scene + 1} · ${RecapModel.clock(sceneStart)}" else null
         val ticks = remember(source.timeline) {

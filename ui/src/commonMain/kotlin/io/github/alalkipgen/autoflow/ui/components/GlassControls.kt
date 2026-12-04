@@ -76,7 +76,7 @@ import io.github.alalkipgen.autoflow.ui.theme.*
 import kotlin.math.roundToInt
 
 /*
- * Glass controls (Exact UI v4, docs/DESIGN.md §9.10) for the tab screens, beside AfCard / AfButton with the same
+ * Glass controls (Exact UI v4, docs/DESIGN.md) for the tab screens, beside AfCard / AfButton with the same
  * APIs: onClick, selected, attention, enabled and a 48 dp touch target. A control's 48 dp target overflows into the
  * spacing around it ([touchOverflow]), so the visual control sits where the design puts it.
  */
@@ -107,7 +107,7 @@ fun GlassScrollColumn(modifier: Modifier, padding: PaddingValues, verticalArrang
 /** Base + the five ambient blobs over this box (drawn once behind a screen's scroll; it does not scroll). */
 fun Modifier.ambientBackground(): Modifier = drawBehind { drawAmbient() }
 
-/** Dashed drop box (Group 3 B 1, sample 02): black .22 fill and a 1.5 dp White .18 dashed frame (6 / 5) at radius [radius]. */
+/** Dashed drop box: black .22 fill and a 1.5 dp White .18 dashed frame (6 / 5) at radius [radius]. */
 fun Modifier.glassDashedBox(radius: Dp = 14.dp): Modifier = clip(RoundedCornerShape(radius)).background(GlassColors.PathFill)
     .drawBehind {
         val w = 1.5.dp.toPx()
@@ -317,7 +317,7 @@ internal fun DrawScope.primaryBrush(): Brush = cssLinearGradient(135f, size, 0f 
  * Secondary = White .08 fill + White .14 border, Danger = Failed .10 fill + .45 border, Text = no frame, Flow = cyan.
  * 44 dp ([small] 36) inside a 48 dp touch target that overflows into the spacing; icon 18 ([small] 16) before the label,
  * [trailingIcon] after it (Next step →). [accent] (Secondary only): an [accent] .12 fill and .70 border instead of the White
- * ones — a toggle that is on (Subtitles' Shift times while its card is open) or the offered next step (Translate, Group 5 A 10).
+ * ones — a toggle that is on (Subtitles' Shift times while its card is open) or the offered next step (Translate).
  */
 @Composable
 fun GlassButton(
@@ -400,7 +400,7 @@ fun GlassButton(
 /**
  * Glass icon button, the [AfIconButton] API: [size] 36 (in cards) / 40 (headers), radius 12, White .08 fill + White
  * .14 border, 18 dp icon; [selected] = primary container + primary border; [tone] = a coloured one, as the Danger button
- * ([tone] .10 fill + .45 border, icon in [tone]; Group 3 B 4 Remove). The 48 dp target overflows into the spacing.
+ * ([tone] .10 fill + .45 border, icon in [tone]). The 48 dp target overflows into the spacing.
  */
 @Composable
 fun GlassIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
@@ -512,7 +512,7 @@ fun GlassFilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
     }
 }
 
-/** Count badge (Group 3 A 🆕-16): 18 dp Cyan pill, the number in the dark Base colour, 11 sp bold. */
+/** Count badge: 18 dp Cyan pill, the number in the dark Base colour, 11 sp bold. */
 @Composable
 fun GlassCountBadge(count: Int, modifier: Modifier = Modifier) {
     Box(modifier.heightIn(min = 18.dp).widthIn(min = 18.dp).clip(GlassShapes.Pill).background(AutoFlowColors.Cyan).padding(horizontal = 5.dp),

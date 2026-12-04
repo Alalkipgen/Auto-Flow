@@ -4,7 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** Dark studio palette — docs/DESIGN.md §1. */
+/** Dark studio palette — docs/DESIGN.md. */
 object AutoFlowColors {
     val Background = Color(0xFF0B1020)
     val Panel = Color(0xFF131A2E)
@@ -28,10 +28,10 @@ object AutoFlowColors {
     val Amber = Color(0xFFF59E0B)
     val Failed = Color(0xFFF87171)
 
-    /** Title bar background, taken from docs/mockups/autoflow-ui.html; also the Phase 9 bar (bottom nav, sticky bar). */
+    /** Title bar background, taken from docs/mockups/autoflow-ui.html; also the Glass UI bar (bottom nav, sticky bar). */
     val TitleBar = Color(0xFF0E1428)
 
-    // Phase 9 roles (docs/DESIGN.md §9.2): only the ones UI v3 lacks. WCAG contrast in brackets.
+    // Glass UI roles (docs/DESIGN.md): only the ones UI v3 lacks. WCAG contrast in brackets.
     /** Selected segment, neutral icon tile (Text on it 10.98:1). */
     val Surface3 = Color(0xFF222E55)
 
@@ -62,7 +62,7 @@ object AutoFlowColors {
     val Hero = PrimaryFill.copy(alpha = .3f)
 }
 
-/** Radius 12, subtle 1px borders — docs/DESIGN.md §1. */
+/** Radius 12, subtle 1px borders — docs/DESIGN.md. */
 object AutoFlowShapes {
     val Radius = 12.dp
     val Border = 1.dp

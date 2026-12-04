@@ -37,7 +37,7 @@ fun interface SceneAudioCutter {
 }
 
 /**
- * "Transcribe picked scenes" (5B-1, D-44, spec §7), project-bound like Speak All (audit F11): a TRANSCRIBE job item
+ * "Transcribe picked scenes", project-bound like Speak All: a TRANSCRIBE job item
  * is one request ([SceneAudioChunks.item]: the movie key and its ranges) of the job's own project folder. The
  * ranges' sound only is cut ([SceneAudio], `.cache/transcribe/<hash>.m4a`), sent to the [provider]'s scene mode,
  * mapped back to movie time and merged into that project's `tx` artifact (`source: "gemini-scenes"`,
@@ -81,7 +81,7 @@ class SceneTranscriber(
         return runCatching { CoreJson.decodeFromString(Transcript.serializer(), bytes.decodeToString()) }.getOrNull()
     }
 
-    /** Spec §5 "finished items are found from the project": every range of [item] is in [dir]'s transcript, same movie. */
+    /** "Finished items are found from the project": every range of [item] is in [dir]'s transcript, same movie. */
     fun isItemDone(dir: String, item: String): Boolean {
         val recap = session.projectAt(dir)?.recap ?: return false
         val (key, chunk) = SceneAudioChunks.parseItem(item) ?: return false

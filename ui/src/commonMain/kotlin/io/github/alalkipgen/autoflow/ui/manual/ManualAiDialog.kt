@@ -12,11 +12,11 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * N-14b (D-182; C-5, D-198: always on; Settings → AI → text: Manual): opens when a text step waits on the [desk]. The
+ * Manual AI (always on; Settings → AI → text: Manual): opens when a text step waits on the [desk]. The
  * request to copy into any chatbot, a field for its JSON answer, **Check and save** (kept only when it is one JSON
  * value; the step checks it like an API answer when it runs again), **Clear pasted answers** (a step whose answers keep
  * failing starts over) and Close (the answers stay; the step asks again when it runs again). Nothing is sent from the
- * app: no WebView, no automation of chatbot sites (D-137). [copy] = the host clipboard; false when it failed.
+ * app: no WebView, no automation of chatbot sites. [copy] = the host clipboard; false when it failed.
  */
 @Composable
 fun ManualAiDialog(desk: ManualDesk, copy: (String) -> Boolean) {

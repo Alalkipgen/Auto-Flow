@@ -28,7 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
 /**
- * The sound levels behind the timing strip (P11-13, D-160): one window of [file] read as mono [PauseFinder.RATE] Hz PCM
+ * The sound levels behind the timing strip: one window of [file] read as mono [PauseFinder.RATE] Hz PCM
  * into one scratch file of [workDir] → [LevelMeter], one read at a time, the last [KEEP] windows kept in memory (a
  * nudge inside the same whole seconds reads nothing). Null = no ffmpeg, no file, no sound there, or the read failed.
  */
@@ -74,7 +74,7 @@ class TimingStrips(private val fs: FileSystem, private val media: MediaTools?, p
 val LocalTimingStrips = staticCompositionLocalOf<TimingStrips?> { null }
 
 /**
- * Timing by eye (P11-13): under a line's times, the sound around it — level bars, the measured speech in green, this
+ * Timing by eye: under a line's times, the sound around it — level bars, the measured speech in green, this
  * line purple, its neighbours as thin marks — so a start or end that misses the speech shows without listening.
  * Read-only: no tap, no drag, no playback. Hidden while the flag is off or there is no [file].
  */

@@ -70,7 +70,7 @@ internal fun MusicGeminiJobCard(jobs: StoryboardJobs, project: OpenProject?, mod
     val job by jobs.state.collectAsState()
     val run = job.gemini?.takeIf { it.belongsTo(project) } ?: return
     val row = musicGeminiRow(job, LocalUiLanguage.current) ?: return
-    // Group 3 A 4: the glass job card (sparkle tile in Purple, the cyan → purple bar) with the small danger Cancel (x).
+    // The glass job card (sparkle tile in Purple, the cyan → purple bar) with the small danger Cancel (x).
     JobRunCard(row.copy(projectTitle = null), modifier.testTag("gemini-project-run"), headerAction = {
         GlassButton(tr(UiText.CANCEL), { jobs.cancelRun(run.id) }, kind = ButtonKind.Danger,
             icon = io.github.alalkipgen.autoflow.ui.icons.AfIcons.Regular.Close, small = true)
@@ -78,7 +78,7 @@ internal fun MusicGeminiJobCard(jobs: StoryboardJobs, project: OpenProject?, mod
 }
 
 /**
- * A tool page's AI job (F-2: Subtitles Transcribe / Translate, Dubbing Voice, Voice & Audio Speak): the same card as
+ * A tool page's AI job (Subtitles Transcribe / Translate, Dubbing Voice, Voice & Audio Speak): the same card as
  * Movie Recap's runs — title with the state, status chip, progress bar, live timing and rate-limit wait — then the
  * tool's own [content] (its "line k of n" and Pause / Resume / Cancel).
  */
@@ -86,7 +86,7 @@ internal fun MusicGeminiJobCard(jobs: StoryboardJobs, project: OpenProject?, mod
 internal fun ToolAiJobCard(job: AiJob, modifier: Modifier = Modifier, tile: CardTile? = null, content: @Composable ColumnScope.() -> Unit) {
     val language = LocalUiLanguage.current
     val row = remember(job, language) { jobRows(null, null, null, listOf(job), language).single() }
-    // [tile] = the glass job card (Group 4 F 3: Dubbing's Speak with `microphone-stage` in Purple); the other tools keep theirs.
+    // [tile] = the glass job card (Dubbing's Speak with `microphone-stage` in Purple); the other tools keep theirs.
     JobRunCard(row.copy(projectTitle = null, detail = null, reason = null), modifier, tile = tile, actions = content)
 }
 
@@ -101,7 +101,7 @@ internal fun ToolAiRequestCard(title: String, modifier: Modifier = Modifier, con
         modifier, indeterminate = true, actions = content)
 }
 
-/** A project's AI job; [tile] = the glass job card (Group 2 D §1) with the small danger Cancel (x) in its header. */
+/** A project's AI job; [tile] = the glass job card with the small danger Cancel (x) in its header. */
 @Composable
 internal fun ProjectAiJobCard(job: AiJob, onCancel: () -> Unit, modifier: Modifier = Modifier,
     cancelModifier: Modifier = Modifier, onResume: (() -> Unit)? = null, tile: CardTile? = null) {

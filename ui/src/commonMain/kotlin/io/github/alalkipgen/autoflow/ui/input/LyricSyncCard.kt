@@ -82,8 +82,8 @@ const val SUGGEST_BUTTON = "Suggest timings (Gemini)"
 const val SYNC_NO_PLAYER = "Playing the song needs the Android app — desktop has no audio player yet."
 
 /**
- * Lyrics timing (PLAN Q-11, Group 3 B 2): the saved timings' status, the tap-to-sync panel, and "Suggest timings" behind a
- * confirm dialog (🆕-5). While this card's own Gemini job runs it shows the busy strip and stays at full strength; any
+ * Lyrics timing: the saved timings' status, the tap-to-sync panel, and "Suggest timings" behind a
+ * confirm dialog. While this card's own Gemini job runs it shows the busy strip and stays at full strength; any
  * other job dims it like the other locked cards.
  */
 @Composable
@@ -118,7 +118,7 @@ internal fun LyricSyncCard(model: InputModel, songFile: String, locked: Boolean,
 }
 
 /**
- * P11-13: one saved line at a time with the sound around it ([TimingStrip]) and Previous / Next,
+ * One saved line at a time with the sound around it ([TimingStrip]) and Previous / Next,
  * so a tap that landed early or late shows without listening. Read-only; Sync again re-taps.
  */
 @Composable
@@ -194,7 +194,7 @@ internal fun NoPlayer(onClose: () -> Unit) {
     WrapRow { GlassButton(tr(UiText.CLOSE), onClose, icon = AfIcons.Regular.Close, small = true) }
 }
 
-/** "Suggest timings" asks first (🆕-5): what it sends, Back / Send. */
+/** "Suggest timings" asks first: what it sends, Back / Send. */
 @Composable
 internal fun SuggestTimingsDialog(onBack: () -> Unit, onSend: () -> Unit) {
     GlassDialog(onBack, AfIcons.Fill.Spark, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.SUGGEST_TIMINGS)), Modifier.testTag("confirm-suggest-timings")) {
@@ -239,7 +239,7 @@ private fun TapPanel(sync: TapSync, player: SongPlayer, model: LyricSyncModel) {
 }
 
 /**
- * The tap panel (Group 3 B 2): Muted help; a dark inner box (radius 14, Black .22 + White .10 border) with the 48 dp
+ * The tap panel: Muted help; a dark inner box (radius 14, Black .22 + White .10 border) with the 48 dp
  * play / pause circle, "m:ss / m:ss", the line counter and its bar (the same numbers), the current line (22 sp bold in a
  * cyan box), the next line (or the green "all done" callout) and the big tap button; then Undo · Restart · Save · Cancel.
  */

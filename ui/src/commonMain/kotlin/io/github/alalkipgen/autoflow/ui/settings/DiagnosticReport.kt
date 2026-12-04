@@ -21,7 +21,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * M-7 (D-194 §5): a plain-text report of this install for finding a problem fast — build, system, settings, model
+ * A plain-text report of this install for finding a problem fast — build, system, settings, model
  * config, tools, storage, today's requests, the last [CheckEverything] report and the last AI jobs. **No key**: only
  * whether one is saved, and every saved key value (and anything shaped like a key or token) is masked wherever it
  * appears. Copy puts it on the clipboard; Save writes `<root>/diagnostics/report-<time>.txt` and shares it (Android)
@@ -85,7 +85,7 @@ class DiagnosticReport(
                     val ms = j.timings.sumOf { it.ms }
                     add("  ${j.kind} ${j.state} · ${total - j.items.size}/$total done · ${j.msPerItem?.let { "$it ms/item" } ?: "-"}" +
                         (if (ms > 0) " · ${ms} ms timed" else "") +
-                        (j.tokens?.let { " · ${it.total} tokens (${it.cached} cached) in ${it.requests} requests" } ?: "") + // C-4 (D-197)
+                        (j.tokens?.let { " · ${it.total} tokens (${it.cached} cached) in ${it.requests} requests" } ?: "") + // prompt cache order
                         (j.error?.let { " · error: $it" } ?: ""))
                 }
             }

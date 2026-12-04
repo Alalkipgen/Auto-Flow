@@ -23,7 +23,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The on-device models card of a Source card choice (F5 U-1): [title], what is downloaded and how big (each model with
+ * The on-device models card of a Source card choice: [title], what is downloaded and how big (each model with
  * its licence), Download / the rest / Try again with real progress, and "Ready on this device". Nothing when this build
  * cannot offer the set. Opening it reads the files again.
  */

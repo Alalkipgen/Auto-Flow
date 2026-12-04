@@ -35,9 +35,9 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
 /**
- * Export (spec §5, S-4a; Group 5 F, 🆕-5): a full page in place of the editor — the top bar (back = close, also system
- * Back), the subtitle language (Burmese by default once there is Burmese, Q-38), the `.srt` file (Share · Save to
- * Downloads on a phone, Save .srt · Open folder on the desktop), the video with the subtitles burned in (S-4c, [BurnCard];
+ * Export: a full page in place of the editor — the top bar (back = close, also system
+ * Back), the subtitle language (Burmese by default once there is Burmese), the `.srt` file (Share · Save to
+ * Downloads on a phone, Save .srt · Open folder on the desktop), the video with the subtitles burned in ([BurnCard];
  * Planned where there is no burner), the render package; Make video is the sticky. Same models and choices as the dialog
  * it replaces.
  */
@@ -52,7 +52,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
     DisposableEffect(Unit) { onDispose(exporter::clear) }
     backHandler(true, onClose)
     Column(Modifier.fillMaxSize().testTag("subtitles-export")) {
-        // F 1: the Group 2 top bar — back = close (`subtitles-export-close`), Export, "Subtitles · project"; no Undo / Redo.
+        // The top bar — back = close (`subtitles-export-close`), Export, "Subtitles · project"; no Undo / Redo.
         SubtitlesTopBar(tr(UiText.EXPORT), My.breakSyllables("${tr(UiText.V3_SUBTITLES)} · $project"), false, onClose, backTag = "subtitles-export-close")
         // F 2: Subtitle language — Teal `translate` tile, Burmese / Original filter chips.
         val language: @Composable () -> Unit = {
@@ -84,7 +84,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
                 s.notice?.let { Notice(it, s.ok, "subtitles-export-notice") }
             }
         }
-        // F 6: the render package — the Group 2–4 collapsible card at the bottom of the page (same plan as before).
+        // The render package — the collapsible card at the bottom of the page (same plan as before).
         val pack: @Composable () -> Unit = {
             if (burner != null) {
                 val b by burner.state.collectAsState()
@@ -117,7 +117,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
                         BurnOutcome(burner)
                     }
                     pack()
-                    io.github.alalkipgen.autoflow.ui.export.ShortsExportCard() // F5 U-4 (D-221)
+                    io.github.alalkipgen.autoflow.ui.export.ShortsExportCard() // Shorts
                 }
             }, Modifier.weight(1f), sideWidth = 540.dp)
         } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -127,7 +127,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
                 srt()
                 if (burner != null) BurnVideoCard(burner, doc, version, choice, line, preview, desktop = false) else planned()
                 pack()
-                io.github.alalkipgen.autoflow.ui.export.ShortsExportCard() // F5 U-4 (D-221)
+                io.github.alalkipgen.autoflow.ui.export.ShortsExportCard() // Shorts
             }
         }
         // F 5: Make video is the sticky (off while the video is queued / being made); its progress stays in the video card.
@@ -143,7 +143,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
     }
 }
 
-/** The `check` before a chosen filter chip's label (Group 1). */
+/** The `check` before a chosen filter chip's label. */
 private fun checkMark(selected: Boolean): (@Composable (androidx.compose.ui.graphics.Color) -> Unit)? =
     if (!selected) null else ({ ink -> io.github.alalkipgen.autoflow.ui.icons.AfIcon(AfIcons.Regular.Check, tint = ink, size = 14.dp) })
 
@@ -153,12 +153,12 @@ private fun Notice(notice: UiNotice, ok: Boolean, tag: String) =
     GlassCallout(if (ok) AfIcons.Fill.CheckCircle else AfIcons.Fill.Warn, My.breakSyllables(notice.text(LocalUiLanguage.current)),
         if (ok) AutoFlowColors.Green else AutoFlowColors.Amber, textModifier = Modifier.testTag(tag))
 
-/** The source video for the burn's live preview (F-6): its file, its size and length, and the platform player. */
+/** The source video for the burn's live preview: its file, its size and length, and the platform player. */
 internal class BurnPreviewVideo(val path: String, val video: SourceVideo, val player: SubtitlePlayer)
 
 /**
- * Video with subtitles (S-4c; Group 5 F 4–5): Purple `film-strip` tile + a 36 dp `info` button (the preview hint behind
- * it, Group 4 rule); the video playing with the subtitles drawn as they will be burned (F-6, D-95: each chip changes it at
+ * Video with subtitles: Purple `film-strip` tile + a 36 dp `info` button (the preview hint behind
+ * it); the video playing with the subtitles drawn as they will be burned (each chip changes it at
  * once); Look · Size · Lines on screen · Line length; Check one frame; then the video's job (Jobs card look, Cancel), done
  * (green card: Play · Share · Save to Gallery / Play · Open folder), cancelled (amber) or failed (red).
  */
@@ -192,7 +192,7 @@ private fun BurnVideoCard(burner: SubtitleBurnModel, doc: SubtitleDoc, version: 
     }
 }
 
-/** Look · Size · Lines on screen · Line length, the fit hint and what the video keeps (S-4c). */
+/** Look · Size · Lines on screen · Line length, the fit hint and what the video keeps. */
 @Composable
 private fun BurnChoices(burner: SubtitleBurnModel) {
     val s by burner.state.collectAsState()
@@ -257,7 +257,7 @@ private fun BurnOutcome(burner: SubtitleBurnModel) {
 }
 
 /**
- * Check one frame (S-4d; Group 5 F 4): ‹ "Line 12 · 0:41.0" › (the selected line first), a full-width glass button
+ * Check one frame: ‹ "Line 12 · 0:41.0" › (the selected line first), a full-width glass button
  * ("Making the frame…" + `hourglass` while it runs), then that line's middle frame exactly as it will be burned.
  */
 @Composable

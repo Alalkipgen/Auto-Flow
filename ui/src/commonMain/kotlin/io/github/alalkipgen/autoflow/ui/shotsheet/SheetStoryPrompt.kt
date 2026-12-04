@@ -55,7 +55,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /*
- * Group 3 D inner 1–2 (samples 07, 08, 09b, 09c): the shot sheet's Storyboard and Prompt step bodies in the glass look.
+ * D inner 1–2 (08, 09b, 09c): the shot sheet's Storyboard and Prompt step bodies in the glass look.
  * Same model calls as the classic `ShotCard` / `PromptSection` (which the classic Storyboard and Shots screens keep until
  * PR 12): edit, regenerate (new take), approve / undo approval; compile, approve / undo approval, recompile.
  */
@@ -71,7 +71,7 @@ internal fun StoryCard?.stepOutline(): Pair<Color?, androidx.compose.ui.unit.Dp>
  * Storyboard (sample 07 `sbCard`): the Approved (check-circle) / Stale (warning) pill and the mono version tag, the
  * Burmese scene 14 sp, the camera (`video-camera`) / mood (`smiley`) tag pills, small Edit `pencil-simple` · Regenerate
  * `arrow-clockwise` · Approve primary `check` / Undo approval `arrow-counter-clockwise`. Edit opens the glass form in the
- * card; Regenerate asks first in the New take dialog (🆕-5).
+ * card; Regenerate asks first in the New take dialog.
  */
 @Composable
 internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
@@ -104,7 +104,7 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
                     enabled = !busy, small = true)
             }
         }
-        // P10-8 (D-119): a hint only; "Rewrite this shot" opens the same New take question as Regenerate.
+        // A hint only; "Rewrite this shot" opens the same New take question as Regenerate.
         card.similarTo?.let { other ->
             WrapRow(spacing = 6.dp) {
                 TonePill(AutoFlowColors.Amber, AfIcons.Fill.Warn, tr(UiText.SIMILAR_TO, "n" to other.toString().padStart(2, '0')),
@@ -119,7 +119,7 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
         val tags = listOf(AfIcons.Regular.VideoCamera to spec.cameraEn, AfIcons.Regular.Smiley to spec.moodEn).filter { it.second.isNotBlank() }
         if (tags.isNotEmpty()) WrapRow(spacing = 6.dp) { tags.forEach { (icon, text) -> TagPill(icon, text) } }
         WrapRow {
-            // P10-4 (D-115): on press only — the English fields from the scene, or the other scene from this one.
+            // On press only — the English fields from the scene, or the other scene from this one.
             if (noEnglish) GlassButton(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_ONE)), { model.englishPrompt(card.number) },
                 Modifier.testTag("sheet-story-english"), enabled = !busy, icon = AfIcons.Regular.MagicWand, small = true)
             if (oneScene && state.sceneLang == SceneLang.BOTH) GlassButton(My.breakSyllables(tr(UiText.SCENE_TRANSLATE)),
@@ -140,7 +140,7 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
     }
 }
 
-/** P10-2: the shown scene languages, the lyrics' language first (Both = Burmese and English). */
+/** The shown scene languages, the lyrics' language first (Both = Burmese and English). */
 internal fun sceneOrder(state: StoryboardUiState): List<SceneLang> =
     SceneText.shown(state.sceneLang).sortedBy { if (it == state.lyricsLang) 0 else 1 }
 
@@ -148,7 +148,7 @@ internal fun sceneOrder(state: StoryboardUiState): List<SceneLang> =
 private fun langName(lang: SceneLang): String = tr(if (lang == SceneLang.ENGLISH) UiText.SCENE_LANG_ENGLISH else UiText.SCENE_LANG_BURMESE)
 
 /**
- * P10-2: the scenes in [langs] — the first 14 sp, the others muted 12.5 sp below; a language with no text yet is left
+ * The scenes in [langs] — the first 14 sp, the others muted 12.5 sp below; a language with no text yet is left
  * out. When none of them has text (a one-language project whose scenes are in the other language) the saved scene shows.
  */
 @Composable
@@ -162,7 +162,7 @@ private fun SheetScenes(spec: ShotSpec, langs: List<SceneLang>) {
     }
 }
 
-/** P10-2 display toggle MY / EN / Both (no AI, nothing saved). */
+/** Scene language display toggle MY / EN / Both (no AI, nothing saved). */
 @Composable
 private fun SceneViewChips(view: SceneLang, onPick: (SceneLang) -> Unit) {
     WrapRow(Modifier.testTag("sheet-scene-view"), spacing = 6.dp) {
@@ -194,7 +194,7 @@ private fun TagPill(icon: ImageVector, text: String) {
 private fun SheetEditSpec(spec: ShotSpec, langs: List<SceneLang>, onSave: (ShotSpec) -> Unit, onBack: () -> Unit) {
     var draft by remember(spec) { mutableStateOf(spec) }
     Column(Modifier.fillMaxWidth().testTag("sheet-story-form"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // P10-2: one scene field per shown language (Both = both fields); saving marks an unchanged other scene out of date.
+        // One scene field per shown language (Both = both fields); saving marks an unchanged other scene out of date.
         langs.forEach { lang ->
             val english = lang == SceneLang.ENGLISH
             Box(Modifier.testTag(if (english) "sheet-story-scene-en" else "sheet-story-scene-my")) {
@@ -217,7 +217,7 @@ private fun SheetEditSpec(spec: ShotSpec, langs: List<SceneLang>, onSave: (ShotS
     }
 }
 
-/** A 12.5 sp Muted label (with an optional 15 dp icon) above a glass field that shows no placeholder (Group 2 `inputF`). */
+/** A 12.5 sp Muted label (with an optional 15 dp icon) above a glass field that shows no placeholder. */
 @Composable
 private fun SheetField(icon: ImageVector?, label: String, value: String, onChange: (String) -> Unit, lines: Int = 1) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -230,7 +230,7 @@ private fun SheetField(icon: ImageVector?, label: String, value: String, onChang
 }
 
 /**
- * 🆕-5 (sample 09b): the New take question in a glass dialog — arrow-clockwise Purple, "New take for shot 3?", the hint
+ * The New take question in a glass dialog — arrow-clockwise Purple, "New take for shot 3?", the hint
  * (+ the stale note when the shot has a prompt, reference or video), the Keep my Burmese scene switch in a quote box,
  * Back / Regenerate primary.
  */
@@ -252,7 +252,7 @@ private fun NewTakeDialog(card: StoryCard, onBack: () -> Unit, onConfirm: (keepS
 /**
  * Prompt (sample 07 / 08 `promptCard`): FLOW_PROMPT label and the mono prompt in a quote box; approved = the Approved
  * pill + Undo approval · Recompile, else Approve prompt primary `check` · Recompile (`arrow-clockwise`, asks first in the
- * Recompile dialog, 🆕-5); not compiled = `note-pencil` line + Compile prompt primary `gear`; a compile error = red
+ * Recompile dialog); not compiled = `note-pencil` line + Compile prompt primary `gear`; a compile error = red
  * `x-circle` callout; the workflow gate (storyboard not approved) and no storyboard = amber `lock-simple` callouts.
  */
 @Composable
@@ -261,7 +261,7 @@ internal fun SheetPrompt(detail: ShotDetail, model: ShotsModel, busy: Boolean = 
     val prompt = detail.promptText
     val noEnglish = detail.spec?.let { s -> listOf(s.subjectEn, s.actionEn, s.settingEn).all { it.isBlank() } } == true
     when {
-        // P10-4 (D-115): a scene written by hand has no English fields yet — flagged here, where the clip prompt is made.
+        // A scene written by hand has no English fields yet — flagged here, where the clip prompt is made.
         prompt == null && noEnglish && onEnglish != null -> {
             GlassCallout(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.NO_ENGLISH_PROMPT)), AutoFlowColors.Amber, Modifier.testTag("sheet-prompt-no-english"))
             GlassButton(My.breakSyllables(tr(UiText.ENGLISH_PROMPT_ONE)), onEnglish, Modifier.testTag("sheet-prompt-english"), ButtonKind.Primary,
@@ -311,7 +311,7 @@ internal fun SheetPrompt(detail: ShotDetail, model: ShotsModel, busy: Boolean = 
 }
 
 /**
- * 🆕-5 (sample 09c): the Recompile question in a glass dialog — arrow-clockwise Cyan, V3_RECOMPILE_TITLE, the first 140
+ * The Recompile question in a glass dialog — arrow-clockwise Cyan, V3_RECOMPILE_TITLE, the first 140
  * characters of the prompt (mono, Muted), Cancel / Recompile danger. Recompile = the same `compilePrompt` as before.
  */
 @Composable

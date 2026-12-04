@@ -24,7 +24,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The on-device voice-removal card (F5 U-6, D-216 / D-217) for every screen that offers it: what is downloaded and how
+ * The on-device voice-removal card for every screen that offers it: what is downloaded and how
  * big (the three models with their licences — UVR credited), Download / the rest / Try again with real progress, a
  * device with too little free memory said plainly with Check again, and "Ready on this device". Nothing when this build
  * has no on-device engine ([VoiceRemovalStatus.Unavailable]). Opening it reads the files and free memory again.

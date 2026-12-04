@@ -24,7 +24,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * The last Save of this project (V-1f; Group 6 F): while it runs = the Group 1 job card (Save m4a `download-simple` Pink, Clean
+ * The last Save of this project: while it runs = the job card (Save m4a `download-simple` Pink, Clean
  * `broom` Teal, the video kinds `file-video` Blue) with the bar and Cancel; cancelled = an amber callout, failed = a red one;
  * saved = a green card (the path in mono) with Share / Save to Music (or Gallery) on a phone, Open folder on a computer;
  * then the save notice as a green / amber callout. What is saved and how is unchanged.

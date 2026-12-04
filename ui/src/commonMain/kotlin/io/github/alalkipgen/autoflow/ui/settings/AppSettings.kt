@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** App-wide settings in `~/.autoflow/settings.json`. Never holds the API key (that is SecureStorage, D-19). */
+/** App-wide settings in `~/.autoflow/settings.json`. Never holds the API key (that is SecureStorage). */
 @Serializable
 data class AppSettings(
     val schemaVersion: Int = 1,
@@ -19,7 +19,7 @@ data class AppSettings(
     /** First run uses offline fakes; the user switches to Real after saving and testing a key. */
     val useFakeProviders: Boolean = true,
     val ffmpegPath: String? = null,
-    /** VLC 3.x folder (D-16); null = auto-detect. */
+    /** VLC 3.x folder; null = auto-detect. */
     val vlcPath: String? = null,
     val fontPaths: List<String> = emptyList(),
     /** Used instead of the bundled `config/models.json` when set; read at start-up. */
@@ -28,22 +28,22 @@ data class AppSettings(
     val defaultClipMs: Long = 8_000,
     /** Parent folder used for the last new project; the Dashboard suggests it next time. */
     val projectsDir: String? = null,
-    /** F-4 (D-93): `gemini` or `chatbox` — who answers Script, Translate, Shorten and Storyboard calls. */
+    /** `gemini` or `chatbox` — who answers Script, Translate, Shorten and Storyboard calls. */
     val textService: String = "gemini",
-    /** F-4: `gemini` or `chatbox` — who answers Transcribe (audio) calls. */
+    /** `gemini` or `chatbox` — who answers Transcribe (audio) calls. */
     val transcribeService: String = "gemini",
-    /** D-109: the Chatbox AI model picked for text calls (tried before models.json's `chatbox.text`); blank = none. */
+    /** The Chatbox AI model picked for text calls (tried before models.json's `chatbox.text`); blank = none. */
     val chatboxTextModel: String = "",
-    /** D-109: the Chatbox AI model picked for Transcribe (before `chatbox.transcribe`); blank = none. */
+    /** The Chatbox AI model picked for Transcribe (before `chatbox.transcribe`); blank = none. */
     val chatboxTranscribeModel: String = "",
-    /** D-109: Chatbox AI `reasoning_effort`: `low`, `medium`, `high`; blank = none sent (the model's own). */
+    /** Chatbox AI `reasoning_effort`: `low`, `medium`, `high`; blank = none sent (the model's own). */
     val chatboxEffort: String = "",
-    /** P13-6 (next-level §6.10): a run stops before the request that would pass this many tokens; null = no cap (the default, Q-57). */
+    /** A run stops before the request that would pass this many tokens; null = no cap (the default). */
     val aiBudgetTokensPerRun: Long? = null,
-    /** P13-6 (§6.10 `ai.confirmTokensPerRun`): a run whose estimate's high end passes this must be started anyway. */
+    /** Run budget (`ai.confirmTokensPerRun`): a run whose estimate's high end passes this must be started anyway. */
     val aiConfirmTokensPerRun: Long = RunBudget.DEFAULT_CONFIRM_TOKENS,
 ) {
-    /** The budget per run of Settings → AI (§6.10); a cap or line of 0 or less counts as none / the default. */
+    /** The budget per run of Settings → AI; a cap or line of 0 or less counts as none / the default. */
     fun budget(): RunBudget = RunBudget(aiBudgetTokensPerRun?.takeIf { it > 0 },
         aiConfirmTokensPerRun.takeIf { it > 0 } ?: RunBudget.DEFAULT_CONFIRM_TOKENS)
 }

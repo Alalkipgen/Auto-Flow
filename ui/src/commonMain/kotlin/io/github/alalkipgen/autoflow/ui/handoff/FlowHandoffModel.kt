@@ -56,7 +56,7 @@ data class HandoffRow(
     val gateMsg: String?,
     /** Flow credits logged for this shot so far. */
     val creditsLogged: Int = 0,
-    /** Ask "Credits used?" — a video was imported and not logged or skipped yet (specs/flow-handoff.md §Credit log). */
+    /** Ask "Credits used?" — a video was imported and not logged or skipped yet (docs/specs/music-video.md). */
     val askCredits: Boolean = false,
     /** The suggested value for this shot's pass: Draft → Fast hint, Final → Quality hint. */
     val creditDefault: Int = 20,
@@ -96,7 +96,7 @@ data class FlowHandoffUiState(
 )
 
 /**
- * Flow Handoff screen logic (specs/flow-handoff.md): copy prompt → open Flow → import video → accept.
+ * Flow Handoff screen logic: copy prompt → open Flow → import video → accept.
  * File bytes are read by the caller (platform-specific) and passed to [importVideo].
  */
 class FlowHandoffModel(
@@ -225,7 +225,7 @@ class FlowHandoffModel(
         reportNotice(UiNotice(UiText.SHOT_ACCEPTED, "n" to number))
     }
 
-    /** Log [credits] Flow credits used for shot [number] (manual, specs/flow-handoff.md §Credit log). */
+    /** Log [credits] Flow credits used for shot [number] (manual, docs/specs/music-video.md). */
     fun logCredits(number: Int, credits: Int) {
         val project = session.open?.project ?: return
         if (credits !in 1..MAX_CREDITS) { reportNotice(UiNotice(UiText.CREDITS_RANGE, "max" to MAX_CREDITS)); return }
@@ -331,7 +331,7 @@ class FlowHandoffModel(
     }
 
     /**
-     * Write the batch sheet (specs/flow-handoff.md): `packages/batch-<date>.html` with every ticked pending shot —
+     * Write the batch sheet: `packages/batch-<date>.html` with every ticked pending shot —
      * prompt, chosen reference image inline, Copy buttons. Handoff states do not change (Copy Prompt does that).
      */
     fun exportBatch() {

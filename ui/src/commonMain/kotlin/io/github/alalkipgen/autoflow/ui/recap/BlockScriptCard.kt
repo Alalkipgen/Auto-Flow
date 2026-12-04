@@ -25,7 +25,7 @@ internal fun BlockScriptCard(model: RecapModel, state: RecapUiState, block: Reca
     val edit by editor.state.collectAsState()
     val idle = !state.busy && state.recording == null
     DisposableEffect(state.projectDir, block.id) { onDispose { editor.cancel() } }
-    // Group 2 C 11: note-pencil tile, a small glass Edit in the header, the caption in an inner box, the spoken line as a speaker row.
+    // Note-pencil tile, a small glass Edit in the header, the caption in an inner box, the spoken line as a speaker row.
     TileCard(tr(UiText.V3_SCRIPT), RecapTiles.Script, action = {
         GlassButton(tr(UiText.EDIT), { editor.edit(block.id) }, Modifier.testTag("block-script-edit"), enabled = idle,
             icon = AfIcons.Regular.Edit, small = true)
@@ -41,7 +41,7 @@ internal fun BlockScriptCard(model: RecapModel, state: RecapUiState, block: Reca
     key(draft.token) {
         var text by remember { mutableStateOf(draft.block.textMy) }
         var spoken by remember { mutableStateOf(draft.block.speakMy.orEmpty()) }
-        // Group 2 C 13a: the glass dialog (note-pencil tile), glass fields, info rows, More options card, Cancel | Save (check).
+        // The glass dialog (note-pencil tile), glass fields, info rows, More options card, Cancel | Save (check).
         GlassDialog(editor::cancel, RecapTiles.Script.icon, RecapTiles.Script.colour, tr(UiText.V3_SCRIPT), footer = {
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), editor::cancel, tag = "block-script-cancel"),
                 GlassDialogAction(tr(UiText.SAVE), { editor.save(text, spoken) }, ButtonKind.Primary, AfIcons.Regular.Check, idle, "block-script-save"))
@@ -50,7 +50,7 @@ internal fun BlockScriptCard(model: RecapModel, state: RecapUiState, block: Reca
                 AfText(tr(UiText.V3_CAPTION_TEXT), bold = true)
                 AfTextField(text, { text = it }, tr(UiText.V3_CAPTION_TEXT), Modifier.fillMaxWidth().testTag("block-script-input"), lines = 4,
                     mono = false, enabled = idle, glass = true)
-                // UI clean-up 3 (D-130): the label's ⓘ holds the rule (the help line and a More options card repeated it).
+                // UI clean-up 3: the label's ⓘ holds the rule (the help line and a More options card repeated it).
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AfText(tr(UiText.V3_SPOKEN_OVERRIDE), Modifier.weight(1f, fill = false), bold = true)
                     GlassInfoButton(tr(UiText.V3_SPOKEN_INFO), Modifier.testTag("block-spoken-info")) { InfoParagraph(tr(UiText.V3_SPOKEN_HINT)) }

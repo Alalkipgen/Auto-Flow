@@ -28,15 +28,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Burmese lint in the app (P11-6b, next-level §6.3): [BurmeseLint] with `config/lint.json`. The app shell provides it
- * as [LocalLintChecks]; lint only warns (R5) and changes a text only through a
+ * Burmese lint in the app: [BurmeseLint] with `config/lint.json`. The app shell provides it
+ * as [LocalLintChecks]; lint only warns and changes a text only through a
  * fix the user previews and applies. [lexicon] = what speech uses ([SpeechLexicon]): L1 looks after it, and L7 runs while it
  * reads numbers as words.
  */
 class LintChecks(private val lint: BurmeseLint = BurmeseLint(), val lexicon: StateFlow<Lexicon> = MutableStateFlow(Lexicon.EMPTY),
-    /** ✨ Fix flagged lines (P11-6c); null = no AI fix offered. */
+    /** ✨ Fix flagged lines; null = no AI fix offered. */
     val fixes: LintFixes? = null) {
-    /** P12-4: L11's words and the listener gap (`config/pronouns.json`). */
+    /** L11's words and the listener gap (`config/pronouns.json`). */
     val pronouns: io.github.alalkipgen.autoflow.core.text.BurmesePronouns get() = lint.pronouns
 
     /** Findings by line id; [rules] null = every rule. */

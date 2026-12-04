@@ -53,7 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 const val GO_TO_EXPORT = "ထုတ်ယူ သို့ သွားမယ် →"
 const val BURN_CAPTIONS = "စာတန်းကို ဗွီဒီယိုထဲ မြှုပ်မယ်"
 
-/** What a fit row says (spec §6): "✓ fits", "+1.8 s: the scene runs on", "No voice", "⚠ Stale". */
+/** What a fit row says: "✓ fits", "+1.8 s: the scene runs on", "No voice", "⚠ Stale". */
 fun FitRow.label(language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH): String = when (status) {
     FitStatus.FITS -> UiText.FIT_FITS.text(language)
     FitStatus.RUNS_ON -> UiText.FIT_RUNS_ON.text(language, "secondsoverMs" to (seconds(overMs)))
@@ -61,7 +61,7 @@ fun FitRow.label(language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io
     FitStatus.STALE -> UiText.FIT_STALE.text(language, "textlanguage" to (UiText.STALE.text(language)))
 }
 
-/** The icon a fit row's label shows before it (Group 2 C 15): check (green) · warning (amber) · waveform (muted, no voice). */
+/** The icon a fit row's label shows before it: check (green) · warning (amber) · waveform (muted, no voice). */
 internal fun FitRow.statusIcon(): Pair<ImageVector, Color> = when (status) {
     FitStatus.FITS -> AfIcons.Regular.Check to AutoFlowColors.Green
     FitStatus.RUNS_ON, FitStatus.STALE -> AfIcons.Fill.Warn to AutoFlowColors.Amber
@@ -72,7 +72,7 @@ internal fun FitRow.statusIcon(): Pair<ImageVector, Color> = when (status) {
 fun fitFooter(recap: RecapV2, rows: List<FitRow>, language: UiLanguage = UiLanguage.ENGLISH): String =
     UiText.FIT_FOOTER.text(language, "totalMsrows" to (clock(RecapFit.totalMs(rows))), "targetMs" to (clock(recap.targetMs)), "size" to (rows.size), "takeMsnull" to (rows.count { it.takeMs != null }))
 
-/** Card 5 · Fit check (docs/specs/recap.md §6): one row per scene, movie sound, looks, captions, then Export. */
+/** Card 5 · Fit check: one row per scene, movie sound, looks, captions, then Export. */
 @Composable
 internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onGoToExport: () -> Unit) {
     AfCard(tr(UiText.RECAP_FIT_CARD)) {
@@ -82,13 +82,13 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
             return@AfCard
         }
         story!!
-        // v2 rows (audit F07): by block id, every clip of a block, the chosen take.
+        // v2 rows: by block id, every clip of a block, the chosen take.
         val rows = RecapFit.rows(recap, story, state.lexicon, model.smartFit)
         rows.forEach { row ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AfText("${row.segment + 1}", muted = true, mono = true)
                 AfText(tr(UiText.FIT_SCENE_LENGTH, "sceneMs" to (seconds(row.sceneMs))) + (row.takeMs?.let { tr(UiText.FIT_VOICE_LENGTH, "secondsit" to (seconds(it))) } ?: ""), Modifier.weight(1f))
-                // The ✓ / ⚠ left the labels (Group 2 C §3): the row's icon goes before it.
+                // The ✓ / ⚠ left the labels: the row's icon goes before it.
                 row.statusIcon().let { (icon, tint) -> AfIcon(icon, tint = tint, size = 16.dp) }
                 AfText(
                     row.label(io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage.current),
@@ -100,7 +100,7 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
                     muted = row.status == FitStatus.NO_VOICE,
                 )
             }
-            // Smart Fit choices (5A-8): shown when the take runs over by > 400 ms
+            // Smart Fit choices: shown when the take runs over by > 400 ms
             if (row.status == FitStatus.RUNS_ON && row.overMs > 400) {
                 val block = row.block ?: story.blocks[row.segment].id
                 SmartFitChoices(model, recap, block, row)
@@ -119,7 +119,7 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
         }
         RecapPictureControls(recap, idle, model)
         AfSwitch(tr(UiText.BURN_CAPTIONS), recap.burnCaptions, { if (idle) model.setBurnCaptions(it) })
-        // Caption style settings are in RecapPictureControls → ✍️ Captions section (D-58).
+        // Caption style settings are in RecapPictureControls → ✍️ Captions section.
         if (recap.burnCaptions) SaveCaptionPresetControls(recap, idle, model)
         AfText(tr(UiText.CAPTIONS_SRT_ALWAYS), muted = true, size = 12.sp)
         SaveBrandKitControls(recap, idle, model)
@@ -143,15 +143,15 @@ internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, r
         listOf(FitChoice.EXTEND to UiText.FIT_EXTEND, FitChoice.NEXT_RANGE to UiText.FIT_NEXT_RANGE,
             FitChoice.SPEED to UiText.FIT_SPEED, FitChoice.SLOW_VIDEO to UiText.FIT_SLOW_VIDEO,
             FitChoice.FREEZE to UiText.FIT_FREEZE).filter { it.first != FitChoice.SPEED || model.smartFit.canSpeedUp }.forEach { (choice, text) ->
-            // P11-4b: "Speed up voice" only while config/tools.json allows a speed-up (the Voice Bench: 1.0 = none).
-            // [glass] (block detail, Group 2 C 11): glass filter chips.
+            // "Speed up voice" only while config/tools.json allows a speed-up (the Voice Bench: 1.0 = none).
+            // [glass] (block detail): glass filter chips.
             if (glass) RecapChip(tr(text), current == choice, { model.setFitChoice(block, choice) }, enabled = enabled)
             else AfChip(tr(text), current == choice, onClick = { model.setFitChoice(block, choice) }, enabled = enabled)
         }
     }
 }
 
-/** Sound (5B-4): voice polish, background music with ducking, even loudness. Applied when the video is rendered. */
+/** Sound: voice polish, background music with ducking, even loudness. Applied when the video is rendered. */
 @Composable
 internal fun RecapSoundControls(audio: io.github.alalkipgen.autoflow.core.recap.RecapAudio, bgmName: String?, idle: Boolean, model: RecapModel,
     glass: Boolean = false) {
@@ -167,7 +167,7 @@ internal fun RecapSoundControls(audio: io.github.alalkipgen.autoflow.core.recap.
         if (audio.bgm == null) {
             AfButton(tr(UiText.ADD_MUSIC), { if (idle) model.importBgm() }, icon = AfIcons.Regular.MusicNote)
         } else {
-            // The 🎵 left the file name (Group 2 C §3): a music-note icon before it.
+            // The 🎵 left the file name: a music-note icon before it.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AfIcon(AfIcons.Regular.MusicNote, tint = AutoFlowColors.Muted, size = 16.dp)
                 AfText(bgmName ?: tr(UiText.MUSIC_NAME), size = 12.sp)
@@ -185,7 +185,7 @@ internal fun RecapSoundControls(audio: io.github.alalkipgen.autoflow.core.recap.
 }
 
 /**
- * Studio Style · Audio (Group 2 C 17 · 2–3): glass switches, a hairline, "Background music", the file = a teal
+ * Studio Style · Audio: glass switches, a hairline, "Background music", the file = a teal
  * music-note tile + its name, small Change… / Remove (danger), glass volume chips, ducking; no music = Add music….
  */
 @Composable
@@ -204,7 +204,7 @@ private fun GlassSoundControls(audio: io.github.alalkipgen.autoflow.core.recap.R
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SoftTile(RecapTiles.Music.icon, RecapTiles.Music.colour, size = 30.dp)
         val name = bgmName ?: tr(UiText.MUSIC_NAME)
-        // One line like the sample; the full name stays readable (D-100).
+        // One line like the sample; the full name stays readable.
         AfText(name, Modifier.weight(1f).semantics { contentDescription = name }, type = AfType.Body, maxLines = 1, ellipsis = true)
     }
     WrapRow {
@@ -217,7 +217,7 @@ private fun GlassSoundControls(audio: io.github.alalkipgen.autoflow.core.recap.R
     RecapSwitch(tr(UiText.DUCK_MUSIC), audio.duck, { if (idle) model.setAudio { a -> a.copy(duck = it) } })
 }
 
-/** Caption look (5B-8): size, colour, outline or a dark box behind the text. */
+/** Caption look: size, colour, outline or a dark box behind the text. */
 @Composable
 private fun CaptionStyleControls(style: io.github.alalkipgen.autoflow.core.recap.CaptionStyle, idle: Boolean, model: RecapModel) {
     WrapRow {
@@ -241,7 +241,7 @@ internal fun SaveCaptionPresetControls(recap: RecapV2, idle: Boolean, model: Rec
     var name by remember(projectKey) { mutableStateOf("") }
     val open = { name = "Caption ${recap.captionStyle.size.label} ${if (recap.captionStyle.box) "box" else "outline"}" }
     if (glass) {
-        // Group 2 C 16 / 17 · 9: Save caption style… (floppy-disk) → a glass card with the name and Save to Library.
+        // C 16 / 17 · 9: Save caption style… (floppy-disk) → a glass card with the name and Save to Library.
         if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_CAPTION_PRESET), open, enabled = idle, icon = AfIcons.Regular.FloppyDisk) }
         else GlassCard(padding = PaddingValues(12.dp), gap = 8.dp) {
             LibraryNameForm(name, { name = it }, tr(UiText.CAPTION_PRESET_NAME), idle, { model.saveCaptionPreset(name); name = "" }, { name = "" })
@@ -266,7 +266,7 @@ internal fun SaveCaptionPresetControls(recap: RecapV2, idle: Boolean, model: Rec
 internal fun SaveBrandKitControls(recap: RecapV2, idle: Boolean, model: RecapModel, projectKey: String? = null, glass: Boolean = false) {
     var name by remember(projectKey) { mutableStateOf("") }
     if (glass) {
-        // Group 2 C 15 / 17 · 8: Save as Brand Kit… (briefcase) → an inner glass card with the name and Save to Library.
+        // C 15 / 17 · 8: Save as Brand Kit… (briefcase) → an inner glass card with the name and Save to Library.
         if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_BRAND_KIT), { name = "My Brand Kit" }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
         else InnerGlassCard(null, null, gap = 8.dp) {
             LibraryNameForm(name, { name = it }, tr(UiText.BRAND_KIT_NAME), idle, { model.saveBrandKit(name); name = "" }, { name = "" })
@@ -285,7 +285,7 @@ internal fun SaveBrandKitControls(recap: RecapV2, idle: Boolean, model: RecapMod
     }
 }
 
-/** A Library name form (Group 2 C 17 · 8–9): the label above a glass field, Save to Library (books, primary) and Cancel. */
+/** A Library name form: the label above a glass field, Save to Library (books, primary) and Cancel. */
 @Composable
 private fun LibraryNameForm(name: String, onName: (String) -> Unit, label: String, idle: Boolean, onSave: () -> Unit, onCancel: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

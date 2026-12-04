@@ -25,7 +25,7 @@ import io.github.alalkipgen.autoflow.ui.subtitles.SubProgressCard
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * Separate voices and music (F5 U-6b, D-217; the Clean up sound layout): the file card (Purple), the on-device card
+ * Separate voices and music (the Clean up sound layout): the file card (Purple), the on-device card
  * ([VoiceRemovalCard]: download, memory, ready), the note on the 3 dB, the run (the job card with the bar and Cancel;
  * cancelled amber, failed red with the reason), then the two files — Music & effects and Voices — each with play and
  * Share / Save to Music on a phone, Open folder on a computer.

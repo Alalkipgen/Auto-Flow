@@ -21,7 +21,7 @@ data class MediaTaskRun(
 )
 
 /**
- * The media tasks of this session (specs/quick-tools.md §7): queued on the shared [RenderQueue] (one render at a
+ * The media tasks of this session: queued on the shared [RenderQueue] (one render at a
  * time, the Android foreground worker / the desktop in-process queue), with real progress from ffmpeg's `-progress`,
  * Cancel, and a Jobs row each. Finished runs stay listed so the owner sees how they ended. No queue → [start] is null.
  */

@@ -22,12 +22,12 @@ fun StudioExportScreen(model: ExportModel, recapModel: RecapModel, windowWidthDp
     val open by model.projects.collectAsState()
     val current = open != null && state.projectDir == open?.dir
     val wide = windowWidthDp >= 840f
-    // F-5: the live preview (picture + voice + music) needs the Recap state of this project, before any render.
+    // The live preview (picture + voice + music) needs the Recap state of this project, before any render.
     LaunchedEffect(recapModel, open?.dir, open?.project?.updatedAt) { recapModel.refresh() }
     val diagnostics = remember(open?.dir) { mutableStateOf(false) }
     val recapState by recapModel.state.collectAsState()
     val diagnosticsAction = diagnosticsAction(recapModel, recapState, diagnostics)
-    // Phone / narrow window: the top preview (A §1) is ExportScreen's first item.
+    // Phone / narrow window: the top preview is ExportScreen's first item.
     val phonePreview: (@Composable () -> Unit)? =
         if (wide) null else ({ RecapTopPreview(recapModel, diagnostics) })
     key(open?.dir, open?.project?.id) {
@@ -43,7 +43,7 @@ fun StudioExportScreen(model: ExportModel, recapModel: RecapModel, windowWidthDp
                         AfText(tr(UiText.SHELL_EXPORT_HINT), muted = true)
                     }
                 }, editor = { ExportScreen(model, studio = true, onPreflightFix = onPreflightFix,
-                    // P11-12: a finding's line opens that block on the step (Recap's pending block, then the step).
+                    // A finding's line opens that block on the step (Recap's pending block, then the step).
                     onPreflightLine = onPreflightFix?.let { fix -> { step, block -> recapModel.openBlock(block); fix(step) } },
                     livePreview = phonePreview) },
                     preview = { Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -13,13 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The song's beats for "Snap cuts to beat" (D-32): cached in `.cache/beats.json`, else decoded with ffmpeg to an
+ * The song's beats for "Snap cuts to beat": cached in `.cache/beats.json`, else decoded with ffmpeg to an
  * 11 kHz mono WAV (`.cache/beats.wav`) and tracked by [BeatDetector]. [find] answers the beats or why not.
  */
 class BeatFinder(private val session: ProjectSession, private val media: MediaTools?) {
     sealed interface Found {
         data class Ok(val beats: SongBeats) : Found
-        /** [notice] = [message] in the UI language (Group 3 §8-2), when there is a key for it. */
+        /** [notice] = [message] in the UI language, when there is a key for it. */
         data class Failed(val message: String, val notice: UiNotice? = null) : Found
     }
 

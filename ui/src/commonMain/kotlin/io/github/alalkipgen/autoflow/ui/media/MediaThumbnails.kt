@@ -15,7 +15,7 @@ import kotlin.random.Random
 internal val ThumbnailGate = Mutex()
 
 /**
- * DESIGN.md §9.5 (D-99): one small frame (the scene thumbnails' 240 px `FrameGrab.thumb` JPEG) of a project's video,
+ * DESIGN.md: one small frame (the scene thumbnails' 240 px `FrameGrab.thumb` JPEG) of a project's video,
  * image or output for the Home, Projects, Jobs and Library rows. App cache only — never the project folder,
  * `project.json` or an artifact; deleting it is always safe and a missing frame is made again on demand. Runs off the
  * main thread, one at a time with the scene thumbnails, and waits while a render or export runs ([busy]); a 30-item
@@ -25,7 +25,7 @@ class MediaThumbnails(private val fs: FileSystem, private val media: MediaTools?
     private val busy: () -> Boolean = { false }) {
     /** [file] inside the project / library folder [dir] (or absolute); [revision] changes when that item is saved again. */
     data class Source(val dir: String, val file: String, val revision: String = "", val durationMs: Long? = null,
-        /** A chosen time (P12-3: the frame where a Dub line starts); null = the row thumbnail's time below. */
+        /** A chosen time (the frame where a Dub line starts); null = the row thumbnail's time below. */
         val at: Long? = null) {
         val path: String get() = if (file.startsWith("/") || file.getOrNull(1) == ':') file else joinPath(dir, file)
         val image: Boolean get() = file.substringAfterLast('.').lowercase() in IMAGES

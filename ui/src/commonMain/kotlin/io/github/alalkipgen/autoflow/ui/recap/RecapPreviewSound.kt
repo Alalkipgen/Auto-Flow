@@ -11,7 +11,7 @@ import io.github.alalkipgen.autoflow.ui.components.rememberSongPlayer
 import kotlin.math.abs
 
 /**
- * F-5 (D-94): the live preview's sound before any render — the take of the block under the output clock (the same
+ * The live preview's sound before any render — the take of the block under the output clock (the same
  * voice cues as the export, at its SmartFit speed) and the background music, looped from the start at its volume.
  * Each follows the muted picture's clock: it plays while the preview plays and is put back when it drifts. The
  * movie's own sound, voice polish, ducking and loudness are in the render only.

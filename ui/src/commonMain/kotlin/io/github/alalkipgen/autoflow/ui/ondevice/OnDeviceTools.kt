@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Where a set of on-device models stands on this device (F5 U-1). */
+/** Where a set of on-device models stands on this device. */
 sealed interface ModelSetStatus {
     /** This build has no on-device engine, or the model list has no such set: nothing to offer. */
     data object Unavailable : ModelSetStatus
@@ -103,8 +103,8 @@ open class OnDeviceModelSet(
 }
 
 /**
- * Speech to text on the device (F5 U-1): SenseVoice + Silero VAD ([OnDeviceCatalog.asrPair], ≈ 230 MB), offered only
- * for a language whose G-ASR passed ([OnDeviceOffer.speech]: Chinese, D-211).
+ * Speech to text on the device: SenseVoice + Silero VAD ([OnDeviceCatalog.asrPair], ≈ 230 MB), offered only
+ * for a language that passed the on-device speech gate ([OnDeviceOffer.speech]: Chinese).
  */
 class SpeechOnDevice(
     private val store: OnDeviceModelStore?,
@@ -120,8 +120,8 @@ class SpeechOnDevice(
 }
 
 /**
- * Burned-in subtitles read on the device (F5 U-1): PP-OCRv5 mobile (≈ 21 MB), offered only for subtitles whose G-OCR
- * passed ([OnDeviceOffer.ocr]: Chinese, D-212).
+ * Burned-in subtitles read on the device: PP-OCRv5 mobile (≈ 21 MB), offered only for subtitles whose on-device OCR gate
+ * passed ([OnDeviceOffer.ocr]: Chinese).
  */
 class OcrOnDevice(
     private val store: OnDeviceModelStore?,

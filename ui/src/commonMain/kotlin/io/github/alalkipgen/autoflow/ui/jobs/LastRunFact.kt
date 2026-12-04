@@ -14,7 +14,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.quality.grouped
 
 /**
- * C-4 (D-197): on a cost card, what the last finished run of [kind] really used and how much of it Gemini read from
+ * On a cost card, what the last finished run of [kind] really used and how much of it Gemini read from
  * its implicit cache (billed lower). Nothing before such a run. 12 sp muted, like the "Today" line.
  */
 @Composable

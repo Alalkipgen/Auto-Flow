@@ -40,11 +40,11 @@ data class VoiceCleanUi(val dir: String? = null, val busy: UiNotice? = null, val
     val before: String? = null, val after: String? = null)
 
 /**
- * Clean up sound (specs/quick-tools.md §6, V-2b): the chooser tile opens the picker at once (Cancel creates nothing);
+ * Clean up sound: the chooser tile opens the picker at once (Cancel creates nothing);
  * the picked audio or video is copied into `source/` of a new Voice & Audio project. Shorten long pauses · Reduce
  * noise · Even loudness; Before / After = the first `clean.previewMs`; Save m4a / wav = the whole file as a media
  * task into `exports/` (its progress, Share and Save to Music in [export]). One [CleanAudio] analysis per choice.
- * N-11b (D-187), F5 U-6e: [denoise] gives RNNoise's model (no flag since F5); with an ffmpeg that has `arnndn`
+ * [denoise] gives RNNoise's model (no flag); with an ffmpeg that has `arnndn`
  * ([speechOffered]) Reduce noise can be Speech (RNNoise). Otherwise a saved Speech choice cleans with today's filter.
  */
 class VoiceCleanModel(

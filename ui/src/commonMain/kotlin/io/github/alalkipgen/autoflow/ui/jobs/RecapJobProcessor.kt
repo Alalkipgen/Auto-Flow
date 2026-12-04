@@ -8,13 +8,13 @@ import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 
 /**
- * The app's [AiItemProcessor] (audit F11), the same on desktop and Android: a TTS_ALL item is a block id of the job's
+ * The app's [AiItemProcessor], the same on desktop and Android: a TTS_ALL item is a block id of the job's
  * own project folder (`job.project`), spoken and stored there by [RecapModel.speakJobItem] — never "the open
  * project" or a scene index. Items already voiced in that project are reported done without a request. A TRANSCRIBE
- * item (5B-1) is one request's movie ranges of the job's project ([RecapModel.transcribeJobItem]); ranges already in
- * that project's transcript are done without a request. A MEDIA_TRANSCRIBE item (S-5) is one chunk of a Subtitles
- * project's video ([VideoTranscriber.runItem]); a SUB_TRANSLATE item one batch of its lines (S-6); a TEXT_TTS item one
- * part of a Voice & Audio project's text (V-1e); a DUB_TTS item one line of a Dubbing project (D-2); a DUB_SPEAKERS item one part of its lines (P12-2); a WATCH_LEDGER item one window of a Movie Recap's film (P13-3a); an OCR_SUBTITLES item one sheet of a Subtitles project's picture (N-9b). Other job kinds FAIL with [UnsupportedAiJob]. [recap] is
+ * item is one request's movie ranges of the job's project ([RecapModel.transcribeJobItem]); ranges already in
+ * that project's transcript are done without a request. A MEDIA_TRANSCRIBE item is one chunk of a Subtitles
+ * project's video ([VideoTranscriber.runItem]); a SUB_TRANSLATE item one batch of its lines; a TEXT_TTS item one
+ * part of a Voice & Audio project's text; a DUB_TTS item one line of a Dubbing project; a DUB_SPEAKERS item one part of its lines; a WATCH_LEDGER item one window of a Movie Recap's film; an OCR_SUBTITLES item one sheet of a Subtitles project's picture. Other job kinds FAIL with [UnsupportedAiJob]. [recap] is
  * looked up when an item runs (the model and the runner need each
  * other in DI); none → the item fails.
  */

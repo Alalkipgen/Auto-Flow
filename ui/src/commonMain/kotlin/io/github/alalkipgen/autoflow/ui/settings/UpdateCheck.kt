@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 data class UpdateNotice(val version: String, val url: String)
 
 /**
- * M-2 (D-194 §5): the latest Auto Flow release on GitHub, asked at most once a day; Home shows a newer one until the user
+ * The latest Auto Flow release on GitHub, asked at most once a day; Home shows a newer one until the user
  * picks Later for that version. Nothing is downloaded or installed. The answer is kept in
  * `<root>/update-check.json`, so the notice also shows offline. No request in fake mode or without [web] (tests, CI).
  */

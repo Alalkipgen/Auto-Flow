@@ -140,7 +140,7 @@ fun InboxScreen(model: InboxModel, modifier: Modifier = Modifier, shared: Shared
 /** The notices that report a file attached to a shot (green); every other Inbox message is amber. */
 private val ATTACHED = setOf(UiText.VIDEO_ATTACHED, UiText.IMAGE_ATTACHED)
 
-/** The inbox folder (sample 11 `.pb9`): the Group 1 path box look, `folder` icon + FOLDER_PATH in one mono 11 sp text. */
+/** The inbox folder : the path box look, `folder` icon + FOLDER_PATH in one mono 11 sp text. */
 @Composable
 private fun InboxPathBox(path: String, modifier: Modifier) {
     val shape = GlassShapes.PathBox

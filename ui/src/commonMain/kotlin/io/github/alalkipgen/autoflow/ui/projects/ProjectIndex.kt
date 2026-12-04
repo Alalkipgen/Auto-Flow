@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** One Dashboard row (D-20). Copied from `project.json` whenever the project is opened or saved. */
+/** One Dashboard row. Copied from `project.json` whenever the project is opened or saved. */
 @Serializable
 data class ProjectEntry(
     val path: String,
@@ -28,7 +28,7 @@ data class ProjectEntry(
     val lastOpenedAt: Instant,
 )
 
-/** A row this build cannot read (e.g. a mode from a newer Auto Flow, D-78): kept verbatim, shown as "needs a newer app". */
+/** A row this build cannot read (e.g. a mode from a newer Auto Flow): kept verbatim, shown as "needs a newer app". */
 data class NewerProjectEntry(val path: String, val name: String)
 
 @Serializable
@@ -51,7 +51,7 @@ private data class RawIndexFile(
 )
 
 /**
- * `~/.autoflow/projects.json`: the rebuildable project list (D-20), most recently opened first. An unreadable file
+ * `~/.autoflow/projects.json`: the rebuildable project list, most recently opened first. An unreadable file
  * gives an empty list + [problem]; nothing is lost, the folders can be opened again. The index lock serializes
  * UI and background saves; it is independent of each project folder's lock.
  */
@@ -77,7 +77,7 @@ class ProjectIndex(private val fs: FileSystem, private val path: String, private
     }
     val entries: StateFlow<List<ProjectEntry>> = _entries.asStateFlow()
 
-    /** Rows written by a newer Auto Flow (D-78); this build keeps them and cannot open them. */
+    /** Rows written by a newer Auto Flow; this build keeps them and cannot open them. */
     fun newerEntries(): List<NewerProjectEntry> = disk.newer.mapNotNull { row ->
         val path = (row["path"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapNotNull null
         NewerProjectEntry(path, (row["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: path)
@@ -142,7 +142,7 @@ class ProjectIndex(private val fs: FileSystem, private val path: String, private
     private companion object {
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-        /** Rows are decoded one by one (D-78): an unreadable row is kept verbatim instead of emptying the list. */
+        /** Rows are decoded one by one: an unreadable row is kept verbatim instead of emptying the list. */
         fun decode(text: String): ProjectIndexFile {
             val raw = json.decodeFromString(RawIndexFile.serializer(), text)
             val known = mutableListOf<ProjectEntry>()

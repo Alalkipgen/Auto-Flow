@@ -15,10 +15,10 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * The Brand Kit card at the top of Style (D-112, specs/dubbing.md §2): each Library Brand Kit with what it sets here
+ * The Brand Kit card at the top of Style (docs/specs/dubbing.md): each Library Brand Kit with what it sets here
  * (caption style, watermark or logo image) and **Apply** — one tap sets them on this dub — then **Save this look as a
  * Brand Kit…** (the caption style and the watermark, with its width), shared with Movie Recap. The Music Video uses it
- * too (P10-10, [tag] "mv": the lyric style and its watermark).
+ * too ([tag] "mv": the lyric style and its watermark).
  */
 @Composable
 internal fun DubBrandKitCard(model: BrandEditor, open: OpenProject, idle: Boolean, notice: UiNotice?, ok: Boolean, tag: String = "dub",

@@ -37,7 +37,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * The Movie Recap render job and its "Exact frames" (D-42, 5A-8), shared by the Style controls on the Recap screen
+ * The Movie Recap render job and its "Exact frames", shared by the Style controls on the Recap screen
  * and the Export screen so both use one graph: [job] is exactly what Export renders, [frame] is one still of it made
  * by the export compiler ([RenderJobRunner.frame]) into `.cache/frames/<t>.png`. One ffmpeg at a time.
  */
@@ -50,7 +50,7 @@ class RecapFrames(
     /** The Library snapshot used by preview, Exact frames, export and their stale checks. */
     val lexicon: StateFlow<Lexicon>? = null,
     private val previewCacheDir: String? = null,
-    /** Smart Fit limits from `config/tools.json` (P11-4b): the same fit as the screens. */
+    /** Smart Fit limits from `config/tools.json`: the same fit as the screens. */
     private val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
 ) {
     private val lock = Mutex()
@@ -92,7 +92,7 @@ class RecapFrames(
 
     /**
      * The Burmese font (Pyidaungsu, else Noto Sans Myanmar; regular weight first) from Settings or built in, or null.
-     * F-7 (D-96): a project from a render package carries the font its render used in `fonts/`; then only those
+     * A project from a render package carries the font its render used in `fonts/`; then only those
      * count, so the video looks the same on the phone, the PC and the server that renders it.
      */
     fun font(projectDir: String? = session.open?.dir): LyricFont? {
@@ -141,22 +141,22 @@ class RecapFrames(
     }
 
     /**
-     * The recap render (spec §6): movie clips, takes, looks, captions (burned in when wanted and a font is set) + `.srt`;
-     * [movieSound] = the movie's music & effects from voice removal (F5 U-6d), played as the movie's sound.
+     * The recap render: movie clips, takes, looks, captions (burned in when wanted and a font is set) + `.srt`;
+     * [movieSound] = the movie's music & effects from voice removal, played as the movie's sound.
      */
     fun job(open: OpenProject, quality: Quality, font: String?, name: String, title: String, movieSound: String? = null): RenderJob? {
         val recap = open.project.recap ?: return null
         val story = story(open) ?: return null
         if (recap.movie == null) return null
-        // D-56: use per-recap output ratio when set; fall back to project-level ratio.
+        // Use per-recap output ratio when set; fall back to project-level ratio.
         val ratio = recap.visual.outputRatio ?: open.project.settings.ratio
-        // v2-native (audit F07): every clip of every block, all layers, the chosen take, the caption chunk edges.
+        // v2-native: every clip of every block, all layers, the chosen take, the caption chunk edges.
         return RecapRender.job(
             recap, story, ratio, open.dir, quality, { artifactFile(open, it.audio) }, font, FONTS_DIR,
             outputName = name,
             title = title,
             bgmFile = recap.audio.bgm?.let { artifactFile(open, it) },
-            // Layer images are artifacts (`im_…`, spec §4); the watermark is a project path the runner finds itself.
+            // Layer images are artifacts (`im_…`); the watermark is a project path the runner finds itself.
             imageFile = { id -> ArtifactId(id).takeIf { it.isWellFormed }?.let { artifactFile(open, it) } },
             lexicon = lexicon?.value ?: Lexicon.EMPTY,
             fit = smartFit,
@@ -165,7 +165,7 @@ class RecapFrames(
     }
 
     /**
-     * Output times worth a look (pre-flight thumbnails, 5B-9): the middle of each caption cue, else of each clip —
+     * Output times worth a look (pre-flight thumbnails): the middle of each caption cue, else of each clip —
      * at most [max], spread over the whole recap.
      */
     fun sampleTimes(max: Int = 6, open: OpenProject? = session.open): List<Long> {
@@ -224,7 +224,7 @@ class RecapFrames(
     }
 
     /**
-     * The Publish Kit thumbnail (5B-10): the export-size frame of [open] at [atMs] with [title] as a TEXT layer on
+     * The Publish Kit thumbnail: the export-size frame of [open] at [atMs] with [title] as a TEXT layer on
      * the lower third and no burned-in captions (they would cover the title), into [image] (`exports/<name>.thumb.jpg`).
      */
     suspend fun thumbnail(open: OpenProject, atMs: Long, title: String, image: String): Result {

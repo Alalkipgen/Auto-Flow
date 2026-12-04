@@ -52,12 +52,12 @@ data class DubAuditSaved(val issues: List<String> = emptyList(), val fixMy: Stri
 data class DubAuditCache(val schemaVersion: Int = 1, val lines: Map<String, DubAuditSaved> = emptyMap())
 
 /**
- * ✨ Check lines (P12-4b, next-level §8): the dub auditor ([DubAuditor]) over the Dub script's spoken lines, in chunks
- * of [chunk] lines, each with its original, its syllable limit and — with speakers (P12-4a) — who says
+ * ✨ Check lines: the dub auditor ([DubAuditor]) over the Dub script's spoken lines, in chunks
+ * of [chunk] lines, each with its original, its syllable limit and — with speakers — who says
  * it to whom. It only flags meaning drift, pronoun mismatch, Latin letters and length. Every answered chunk is saved at
  * once to `<project>/.cache/dub-audit.json` by line key, so a run that stopped (closed app, busy AI) sends only the rest,
  * and a line that did not change is never asked again. Answers are suggestions: nothing changes until the user applies
- * a line, and a line that changed since is not applied (R5). One run at a time for the whole app.
+ * a line, and a line that changed since is not applied. One run at a time for the whole app.
  */
 class DubAuditModel(
     private val fs: FileSystem,
@@ -65,7 +65,7 @@ class DubAuditModel(
     private val scope: CoroutineScope,
     private val rates: CostRates = CostRates(),
     private val pronouns: BurmesePronouns = BurmesePronouns(),
-    /** Lint's syllable rate: a line may have its slot seconds × this many syllables (L6, P11-8a). */
+    /** Lint's syllable rate: a line may have its slot seconds × this many syllables (L6). */
     private val maxSyllablesPerSecond: Double = 4.0,
     private val chunk: Int = CHUNK,
 ) {
@@ -110,7 +110,7 @@ class DubAuditModel(
     }
 
     /** Asks every line not checked yet (chunk by chunk, each saved at once); the flagged lines of the whole script come back. */
-    /** [manual] (C-5, D-198): Manual AI for this run — each chunk waits for a pasted answer. */
+    /** [manual]: Manual AI for this run — each chunk waits for a pasted answer. */
     fun start(open: OpenProject, doc: SubtitleDoc, rows: List<DubScriptRow>, speakers: Boolean, manual: Boolean = false): Job? {
         val a = auditor ?: return null
         if (_run.value?.busy == true) return null

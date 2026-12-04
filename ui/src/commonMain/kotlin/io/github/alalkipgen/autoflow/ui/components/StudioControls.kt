@@ -45,12 +45,12 @@ import io.github.alalkipgen.autoflow.ui.theme.Tone
 /**
  * UI callback, not a persisted command or engine state. [trailingIcon] = after the label (glass bars: Next →). [danger] = the
  * Danger button (Cancel job); [accent] = a glass Secondary with that outline ([GlassButton]); [hug] = on a phone's sticky bar
- * this button takes its label's width and the other one the rest (Group 5 A 10: Discard + Save, Translate + Export).
+ * this button takes its label's width and the other one the rest (Discard + Save, Translate + Export).
  */
 data class StudioAction(val label: String, val onClick: () -> Unit, val enabled: Boolean = true, val tag: String? = null,
     val icon: ImageVector? = null, val trailingIcon: ImageVector? = null, val danger: Boolean = false, val accent: Color? = null,
     val hug: Boolean = false,
-    /** The button's width in a desktop sticky bar (Group 5 H 2: Discard 170, Save 200, Make video 300); null = its label's (≥ 150 dp). */
+    /** The button's width in a desktop sticky bar (Discard 170, Save 200, Make video 300); null = its label's (≥ 150 dp). */
     val desktopWidth: androidx.compose.ui.unit.Dp? = null)
 
 @Composable
@@ -64,13 +64,13 @@ private fun Action(action: StudioAction, primary: Boolean = false, modifier: Mod
 }
 
 /**
- * Project editor header (DESIGN.md §9.4): [AfTopBar] (back, project name, "step k/n · label", page preview and ⋮ as
+ * Project editor header (DESIGN.md): [AfTopBar] (back, project name, "step k/n · label", page preview and ⋮ as
  * icon buttons) over a [StepBar] of [steps] (bars only when the caller passes no labels); n = the number of [steps]
- * (Movie Recap five, Dubbing six — D-105; five when no labels are passed); with [onStep] its steps are
- * tabs tagged [stepTags] (Dubbing moves between its steps there). [glass] (Dubbing, Group 4 A 1–2): the glass panel
+ * (Movie Recap five, Dubbing six; five when no labels are passed); with [onStep] its steps are
+ * tabs tagged [stepTags] (Dubbing moves between its steps there). [glass] (Dubbing): the glass panel
  * (White .08 → .03 with a White .08 line under it, as the Music Video project bar), the 40 dp glass back button, the
  * name 17 sp bold on one line, and the glass [StepBar]. [trailing] comes first among the right-hand icon buttons (Dubbing
- * step 2's Undo / Redo, Group 5 🆕-8).
+ * step 2's Undo / Redo).
  */
 @Composable
 fun ProjectTopBar(name: String, step: Int, stepLabel: String, onBack: () -> Unit,
@@ -103,7 +103,7 @@ fun ProjectTopBar(name: String, step: Int, stepLabel: String, onBack: () -> Unit
                 else AfIconButton(AfIcons.Regular.More, tr(UiText.V3_MORE_OPTIONS), { open = !open }, Modifier.testTag("project-overflow"), selected = open)
             }
         }
-        // Right-click on the bar opens the same ⋮ options (DESIGN.md §9.8).
+        // Right-click on the bar opens the same ⋮ options (DESIGN.md).
         val menu = if (options.isEmpty()) Modifier else Modifier.onSecondaryClick { open = true }
         if (glass) Row(menu.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassIconButton(AfIcons.Regular.Back, tr(UiText.BACK), onBack, Modifier.testTag("project-back"), size = GlassShapes.IconButtonHeader)
@@ -117,7 +117,7 @@ fun ProjectTopBar(name: String, step: Int, stepLabel: String, onBack: () -> Unit
         StepBar(steps, step, Modifier.padding(horizontal = if (glass) 0.dp else 6.dp).testTag("project-progress"), count = count, onSelect = onStep,
             tags = stepTags, glass = glass)
         saveState?.let { StatusChip(it) } // callers omit this when no reliable save state exists
-        // ⋮ actions (Group 2 D 25a): small glass buttons with their icons, inline under the step bar.
+        // ⋮ actions: small glass buttons with their icons, inline under the step bar.
         if (open) WrapRow(Modifier.padding(horizontal = if (glass) 0.dp else 6.dp), spacing = 8.dp) { options.forEach { action ->
             GlassButton(action.label, { open = false; action.onClick() }, action.tag?.let { Modifier.testTag(it) } ?: Modifier,
                 enabled = action.enabled, icon = action.icon, small = true)
@@ -128,8 +128,8 @@ fun ProjectTopBar(name: String, step: Int, stepLabel: String, onBack: () -> Unit
 /**
  * A measured sibling of the scrolling content, not an overlay with a guessed bottom spacer: bar colour with a top
  * divider, above the keyboard. [caption] is the hint (centred below on a phone, left on the desktop); [leading] is an
- * optional control before the buttons; [keys] = desktop keyboard hints above the caption (DESIGN.md §9.4, §9.8).
- * [glass] = glass buttons with their icons (Movie Recap steps, Group 2 A §2). [captionIcon] / [captionColour]: an icon before the
+ * optional control before the buttons; [keys] = desktop keyboard hints above the caption (DESIGN.md).
+ * [glass] = glass buttons with their icons (Movie Recap steps). [captionIcon] / [captionColour]: an icon before the
  * caption and its colour (default Muted); [captionTag] the caption's test tag.
  */
 @Composable
@@ -145,13 +145,13 @@ fun StickyActionBar(primary: StudioAction, secondary: StudioAction? = null, capt
     }
 }
 
-/** A glass card's header tile: the Fill [icon] in a 30 dp soft tile of [colour], which also tints the card (Group 2 A §2). */
+/** A glass card's header tile: the Fill [icon] in a 30 dp soft tile of [colour], which also tints the card. */
 class CardTile(val icon: ImageVector, val colour: Color)
 
 /**
- * A titled card whose body folds with the header button (+ / −, or with a [tile] the glass card of Group 2 A §2:
+ * A titled card whose body folds with the header button (+ / −, or with a [tile] the glass card:
  * tile · title · caret-up / caret-down); the button's description is the [title] and its state the fold.
- * [info] (UI clean-up, D-130): the section's rules behind one ⓘ ([GlassInfoButton], tag [infoTag]) before the fold button.
+ * [info] (UI clean-up): the section's rules behind one ⓘ ([GlassInfoButton], tag [infoTag]) before the fold button.
  */
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, initiallyExpanded: Boolean = true, tile: CardTile? = null,
@@ -178,7 +178,7 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, initiallyExpanded:
 }
 
 /**
- * Glass card with a header (Group 2 A §2): 30 dp soft [tile] · [title] (14 sp bold) · optional [action]; the card is
+ * Glass card with a header: 30 dp soft [tile] · [title] (14 sp bold) · optional [action]; the card is
  * tinted with the tile colour (.16, from the top start). Padding 12, gap 10; [selected] = the primary border (the layer being edited).
  */
 @Composable
@@ -234,7 +234,7 @@ private fun TitleAndAction(title: @Composable () -> Unit, action: @Composable ()
 
 /**
  * One choice of a set: a card with the [title] and its [explanation] (+ "Recommended"); [radio] = the glass radio row
- * of Group 2 A §2 (22 dp radio-button / circle, title + cyan Recommended chip, caption; selected = primary .14 fill with
+ * (22 dp radio-button / circle, title + cyan Recommended chip, caption; selected = primary .14 fill with
  * a 1.5 dp purple ring).
  */
 @Composable
@@ -274,12 +274,12 @@ fun OptionChips(options: List<String>, selected: String, onSelect: (String) -> U
 
 /**
  * A filter and its item count; [count] null hides the number. Glass rows only: [icon] before the label, [tag] on the
- * chip and a cyan [badge] after the label (> 0 only, tagged `<tag>-badge`; the Music Video Inbox chip, Group 3 A 🆕-16).
+ * chip and a cyan [badge] after the label (> 0 only, tagged `<tag>-badge`; the Music Video Inbox chip).
  */
 class FilterChipItem(val label: String, val count: Int? = null, val icon: ImageVector? = null, val tag: String? = null, val badge: Int? = null)
 
 /**
- * Filters scroll in one row with faded edges (DESIGN.md §9.2); options wrap instead ([OptionChips]). [glass] = glass
+ * Filters scroll in one row with faded edges (DESIGN.md); options wrap instead ([OptionChips]). [glass] = glass
  * filter chips (tab screens); the row's layer then reaches 6 dp above and below so the selected chip's glow is not cut.
  */
 @Composable
@@ -308,7 +308,7 @@ fun PresetTile(title: String, explanation: String, selected: Boolean, onSelect: 
     OptionCard(title, explanation, selected, onSelect, modifier)
 
 /**
- * A part that is not built here yet (Group 4 B, the glass empty-state look): a 56 dp soft tile `hourglass` (Muted), the
+ * A part that is not built here yet (the glass empty-state look): a 56 dp soft tile `hourglass` (Muted), the
  * [title], the muted Planned pill and the [explanation], centred on a glass card; disabled for screen readers.
  */
 @Composable
@@ -324,7 +324,7 @@ fun PlannedTile(title: String, explanation: String? = null, modifier: Modifier =
 }
 
 /**
- * A recap block row (P9-11; glass card, Group 2 A §2): [thumbnail] (the 128 × 72 scene frame) beside "Block n" and its
+ * A recap block row (glass card): [thumbnail] (the 128 × 72 scene frame) beside "Block n" and its
  * real [time] in mono (a clip range never breaks; ranges wrap at " · ") — above them when the text column would be
  * narrower than [AfSize.TileCardMin] × the font scale — then the [status] chip, the script's first line (two lines at
  * most; the full line stays its description and is in the editor), play and [actions]. [playing] = 1.5 dp Cyan outline.
@@ -391,7 +391,7 @@ fun CheckMark(checked: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * A job's card: title (+ [headerAction], e.g. Cancel), status chip, progress bar while it runs, Muted [detail], [actions].
- * [tile] = the glass job card of Group 2 D §1 (Movie Recap steps): the card's soft tile · title · small Cancel header,
+ * [tile] = the glass job card of the Movie Recap steps: the card's soft tile · title · small Cancel header,
  * the cyan → purple bar (indeterminate = the moving segment) and a Muted caption.
  */
 @Composable

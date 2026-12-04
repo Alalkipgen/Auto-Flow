@@ -32,7 +32,7 @@ internal class RecapThumbnails(private val fs: FileSystem, private val media: Me
     val enabled: Boolean get() = cacheDir != null
 
     /**
-     * One decoder at a time (shared with [io.github.alalkipgen.autoflow.ui.media.MediaThumbnails]). Revision is deliberately conservative: the movie is not hashed (D-33), so even
+     * One decoder at a time (shared with [io.github.alalkipgen.autoflow.ui.media.MediaThumbnails]). Revision is deliberately conservative: the movie is not hashed, so even
      * same-size replacements cannot reuse an earlier saved revision. Cache collisions are checked, not trusted.
      * 64 replaceable app-cache slots, plus temporary work files; no project file is written.
      */

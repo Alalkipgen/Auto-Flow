@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * The Lexicon speech uses (P11-5b, next-level §6.2): the library's entries, plus SAFE numbers as words while the open
+ * The Lexicon speech uses: the library's entries, plus SAFE numbers as words while the open
  * project has "Read numbers as words" on. Recap, Dubbing and Voice & Audio
  * take it instead of the bare library Lexicon, so the speech text, its hash and the stale marks all follow the switch.
  */

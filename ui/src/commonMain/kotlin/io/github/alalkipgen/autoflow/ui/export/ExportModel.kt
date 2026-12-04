@@ -50,13 +50,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 /**
- * A finished render of [quality] found in [projectDir]'s `exports/` with its [RenderResult] record (5B-4): shown when
+ * A finished render of [quality] found in [projectDir]'s `exports/` with its [RenderResult] record: shown when
  * no render of this session is on screen, e.g. after the app restarted. [output] is the mp4 (absolute).
  */
 data class LastRender(val projectDir: String, val quality: Quality, val output: String, val result: RenderResult)
 
 /**
- * Exact-frame thumbnails (5B-9) of [projectDir]'s recap: stills made by the export compiler at [times] of the output,
+ * Exact-frame thumbnails of [projectDir]'s recap: stills made by the export compiler at [times] of the output,
  * from the render job with [fingerprint] ([RecapFrames.fingerprint]); [frames] so far, in [times] order. [stale] =
  * the recap changed since, so they no longer show what Export will render.
  */
@@ -71,7 +71,7 @@ data class ExportThumbs(
 )
 
 /**
- * The Publish Kit thumbnail (5B-10) of [projectDir]: `exports/export.thumb.jpg` ([file], absolute) = the export-size
+ * The Publish Kit thumbnail of [projectDir]: `exports/export.thumb.jpg` ([file], absolute) = the export-size
  * frame at [atMs] with [title] on it. [frame] = the image on disk (null while the first one is being made). [stale] =
  * the title or the recap changed since it was made (or it has no record), so it should be made again.
  */
@@ -91,7 +91,7 @@ data class PublishThumb(
 internal data class PublishThumbRecord(val title: String, val atMs: Long, val fingerprint: String, val bytes: Long)
 
 /**
- * One render started from this screen; [output] is the mp4 it writes (absolute). F5 U-6d: [removing] = this is the
+ * One render started from this screen; [output] is the mp4 it writes (absolute). [removing] = this is the
  * first step, removing the movie's voices (the render follows when it is done); [removeFallback] = Remove the movie's
  * voices could not run for this render, so the movie plays with its own sound — and why.
  */
@@ -99,7 +99,7 @@ data class ExportRun(val projectDir: String, val quality: Quality, val id: Strin
     val removing: Boolean = false, val removeFallback: UiNotice? = null)
 
 /**
- * A Movie Recap project on the Export screen (docs/specs/recap.md §6): [segments] scenes, [voiced] with a current
+ * A Movie Recap project on the Export screen: [segments] scenes, [voiced] with a current
  * take, [durationMs] of output, captions burned in or not, [blocker] = why it cannot render yet (null = it can).
  */
 data class RecapExport(
@@ -111,28 +111,28 @@ data class RecapExport(
     val looks: Int,
     val movieVolume: Double,
     val blocker: String?,
-    /** F5 U-6d: the movie plays as its music & effects (its voices removed on the device); only with a movie sound on. */
+    /** The movie plays as its music & effects (its voices removed on the device); only with a movie sound on. */
     val removeVoices: Boolean = false,
     val quality: ExportQuality = ExportQuality.AUTO,
     val publishKit: PublishKit = PublishKit(),
-    /** Pre-flight items (5B-9): computed from data, no render required. */
+    /** Pre-flight items: computed from data, no render required. */
     val preflight: List<PreflightCheck.Item> = emptyList(),
     val workflowBlocker: io.github.alalkipgen.autoflow.core.workflow.Blocker? = null,
-    /** Chapters from the story blocks' start times in the export (5B-10), used when the kit has none of its own. */
+    /** Chapters from the story blocks' start times in the export, used when the kit has none of its own. */
     val chapters: List<io.github.alalkipgen.autoflow.core.recap.PublishChapter> = emptyList(),
 )
 
-/** F-6: the Music Video preview — the render graph, the accepted videos by artifact (absolute) and the song file. */
-/** P10-10b (D-122): the longest song fade offered (the render also keeps each fade within half the video). */
+/** The Music Video preview — the render graph, the accepted videos by artifact (absolute) and the song file. */
+/** The longest song fade offered (the render also keeps each fade within half the video). */
 const val MAX_FADE_MS = 5_000
 
-/** P10-10 (D-121): the Music Video watermark / Brand Kit cards' last answers, for project [dir]. */
+/** The Music Video watermark / Brand Kit cards' last answers, for project [dir]. */
 data class MvBrandUi(val dir: String? = null, val markNotice: UiNotice? = null, val markOk: Boolean = false,
     val kitNotice: UiNotice? = null, val kitOk: Boolean = false)
 
 internal data class MusicPreview(val graph: RenderGraph, val files: Map<ArtifactId, String>, val song: String?)
 
-/** What the Export screen shows (PLAN Q-09 c). [unavailable] = this app cannot render here (no render queue). */
+/** What the Export screen shows. [unavailable] = this app cannot render here (no render queue). */
 data class PreviewFile(val path: String, val bytes: Long, val completedRunId: String? = null)
 
 data class ExportUiState(
@@ -143,7 +143,7 @@ data class ExportUiState(
     val songFile: String? = null,
     val font: String? = null,
     val lyricShots: Int = 0,
-    /** Lines of the saved lyric timings that match the lyrics (PLAN Q-11); they replace the per-shot lyrics. */
+    /** Lines of the saved lyric timings that match the lyrics; they replace the per-shot lyrics. */
     val syncedLines: Int = 0,
     /** Timings exist but the lyrics changed since: per-shot lyrics are used. */
     val timingOutdated: Boolean = false,
@@ -158,12 +158,12 @@ data class ExportUiState(
     val savingToGallery: Boolean = false,
     /** Set in a Movie Recap project; then the music-video fields above stay empty. */
     val recap: RecapExport? = null,
-    /** Finished Preview / Export of the open project read back from `exports/<name>.result.json` (5B-4). */
+    /** Finished Preview / Export of the open project read back from `exports/<name>.result.json`. */
     val lastRenders: List<LastRender> = emptyList(),
     val preview: PreviewFile? = null,
-    /** Exact-frame thumbnails of the open recap (5B-9); null = not made in this session. */
+    /** Exact-frame thumbnails of the open recap; null = not made in this session. */
     val thumbs: ExportThumbs? = null,
-    /** The Publish Kit thumbnail of the open recap (5B-10); null = none yet. */
+    /** The Publish Kit thumbnail of the open recap; null = none yet. */
     val publishThumb: PublishThumb? = null,
     /** UI identity only; never persist a draft or show another project's result. */
     val projectDir: String? = null,
@@ -174,7 +174,7 @@ data class ExportUiState(
 }
 
 /**
- * Export screen logic (PLAN Q-09 c): builds the job with [ProjectRender] (accepted videos, song, lyrics in the
+ * Export screen logic: builds the job with [ProjectRender] (accepted videos, song, lyrics in the
  * Burmese Settings font), keeps the graph as `project.timeline`, queues it on [queue] (Android: the WorkManager
  * worker, which keeps going with the screen off) and follows its progress. A Koin single, so a render started here
  * is still shown after the user leaves and comes back. Preview = 540p `exports/preview.mp4`, Export = 1080p
@@ -192,16 +192,16 @@ class ExportModel(
     private val builtInFonts: io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts? = null,
     frames: RecapFrames? = null,
     private val config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig(),
-    /** P10-10 (D-121): the Brand Kits, the image picker and the UI language for the watermark and Brand Kit cards. */
+    /** The Brand Kits, the image picker and the UI language for the watermark and Brand Kit cards. */
     private val library: io.github.alalkipgen.autoflow.ui.library.LibraryModel? = null,
     private val picker: io.github.alalkipgen.autoflow.platform.FilePicker? = null,
     private val uiLanguage: () -> io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH },
-    /** P11-12: the quality checks in the pre-flight report (warn only); null = none. */
+    /** The quality checks in the pre-flight report (warn only); null = none. */
     private val quality: PreflightQuality? = null,
-    /** F5 U-6d (D-217): on-device voice removal for the recap's music bed (null = not in this build). */
+    /** On-device voice removal for the recap's music bed (null = not in this build). */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor {
-    /** The recap job and its Exact frames (D-42), the same graph as the Recap screen's Style preview. */
+    /** The recap job and its Exact frames, the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
 
     private val _state = MutableStateFlow(ExportUiState())
@@ -212,7 +212,7 @@ class ExportModel(
     init {
         refresh()
         this.frames.lexicon?.let { changes -> scope.launch { changes.collect { refresh() } } }
-        // P11-12: a take measured or read back meanwhile updates the report (at most one refresh per 300 ms burst).
+        // A take measured or read back meanwhile updates the report (at most one refresh per 300 ms burst).
         quality?.let { q -> scope.launch { q.changes.collectLatest { kotlinx.coroutines.delay(300); refresh() } } }
     }
 
@@ -284,7 +284,7 @@ class ExportModel(
     }
 
     /** The Preview and Export of [dir] that left a matching result record (absent, stale or damaged ones are skipped). */
-    /** P11-12: the mix of the last export (else the last preview), for its AudioCheck in the pre-flight. */
+    /** The mix of the last export (else the last preview), for its AudioCheck in the pre-flight. */
     private fun lastMix(dir: String): PreflightQuality.Mix? = lastRenders(dir).let { l -> l.firstOrNull { it.quality == Quality.EXPORT } ?: l.firstOrNull() }
         ?.let { PreflightQuality.Mix(io.github.alalkipgen.autoflow.ui.quality.AudioChecks.mixHash(it.output, "${it.result.durationMs}|${it.result.wallMs}"),
             it.result.loudness?.targetLufs) }
@@ -307,7 +307,7 @@ class ExportModel(
     }
 
     /**
-     * Makes the Exact-frame thumbnails (5B-9): up to [max] stills of the open recap, spread over captions (else
+     * Makes the Exact-frame thumbnails: up to [max] stills of the open recap, spread over captions (else
      * clips), each made by the export compiler one after another and shown as it comes. Bound to the project it was
      * started in: a switch to another project drops them; a newer request replaces them.
      */
@@ -346,7 +346,7 @@ class ExportModel(
     }
 
     /**
-     * Makes the Publish Kit thumbnail (5B-10) `exports/export.thumb.jpg`: the export-size frame at [atMs] (default:
+     * Makes the Publish Kit thumbnail `exports/export.thumb.jpg`: the export-size frame at [atMs] (default:
      * the time of the last thumbnail, else the first caption) with the saved title as a TEXT layer, no captions.
      * Written whole (temporary file + move) with a record of what it shows, so a reopen can tell when it is stale.
      */
@@ -464,7 +464,7 @@ class ExportModel(
         frames.installFont(open, font)?.let { return say(it) }
         val name = if (quality == Quality.PREVIEW) PREVIEW_NAME else EXPORT_NAME
         if (isRecap(open.project)) {
-            // F5 U-6d (D-217): the movie's music & effects (a `voice-removal` task first, reused when made before);
+            // The movie's music & effects (a `voice-removal` task first, reused when made before);
             // where it cannot run now, the movie's own sound, and the step says why.
             val (removal, fallback) = movieRemoval(open)
             val job = frames.job(open, quality, font?.family, joinPath(EXPORTS_DIR, name), "${open.project.name} · ${label(quality)}",
@@ -505,7 +505,7 @@ class ExportModel(
     }
 
     /**
-     * F5 U-6d: the voice-removal task for the recap's movie when its sound plays as music & effects and removal can
+     * The voice-removal task for the recap's movie when its sound plays as music & effects and removal can
      * run now (null otherwise), and, when it cannot, why the movie keeps its own sound.
      */
     private fun movieRemoval(open: OpenProject): Pair<io.github.alalkipgen.autoflow.media.render.MediaTaskJob?, UiNotice?> {
@@ -518,7 +518,7 @@ class ExportModel(
         return task to (if (task == null) removeFallback(status) else null)
     }
 
-    /** Why the recap's movie keeps its own sound instead of its music & effects (U-6d), from voice removal's [status]. */
+    /** Why the recap's movie keeps its own sound instead of its music & effects, from voice removal's [status]. */
     private fun removeFallback(status: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus): UiNotice = when (status) {
         is io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.LowMemory -> UiNotice(UiText.RECAP_REMOVE_LOW_MEMORY,
             "free" to io.github.alalkipgen.autoflow.ui.ondevice.sizeText(status.free),
@@ -528,7 +528,7 @@ class ExportModel(
     }
 
     /**
-     * U-6d: the voice-removal [task] runs first on the queue (progress and Cancel on this step, a Jobs row), then the
+     * The voice-removal [task] runs first on the queue (progress and Cancel on this step, a Jobs row), then the
      * recap [job] that reads its music & effects; a removal that fails or is cancelled stops there and says so.
      */
     private fun removeThenStart(q: RenderQueue, task: io.github.alalkipgen.autoflow.media.render.MediaTaskJob, job: RenderJob,
@@ -557,7 +557,7 @@ class ExportModel(
         if (!isRecap(open.project)) return null
         val recap = open.project.recap!!
         val story = recapStory()
-        // v2 rules (audit F07): fit rows by block id with every clip and the chosen take — what the render plays.
+        // v2 rules: fit rows by block id with every clip and the chosen take — what the render plays.
         val lexicon = frames.lexicon?.value ?: io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY
         val gate = RecapRulesV2.canRender(recap, story, lexicon)
         val rows = story?.takeIf { RecapRulesV2.isCurrent(recap, it) }?.let { RecapFit.rows(recap, it, lexicon, config.smartFit) }.orEmpty()
@@ -582,7 +582,7 @@ class ExportModel(
     }
 
     /**
-     * F-6 (D-95): what a Music Video render of the open project will show, for the Preview page — the render's own
+     * What a Music Video render of the open project will show, for the Preview page — the render's own
      * [ProjectRender.graph] (clips in shot order, pending cards, lyric overlays, song) with absolute files. Nothing is
      * rendered or saved. Null in a Movie Recap project or with no project open.
      */
@@ -597,7 +597,7 @@ class ExportModel(
     }
 
     /**
-     * P10-3: the Music Video lyric fit saved in the project settings — lines on screen (0 = [BurnFit.auto] for the
+     * The Music Video lyric fit saved in the project settings — lines on screen (0 = [BurnFit.auto] for the
      * ratio: landscape 1, else 2) and line length. Preview and Export use the same fit.
      */
     fun lyricFit(): BurnFit {
@@ -608,7 +608,7 @@ class ExportModel(
         return BurnFit.auto(out.width, out.height).copy(length = length)
     }
 
-    /** Saves [fit] as the project's Music Video lyric fit (P10-3). */
+    /** Saves [fit] as the project's Music Video lyric fit. */
     fun setLyricFit(fit: BurnFit) {
         val open = session.open ?: return
         val settings = open.project.settings.copy(lyricLines = fit.lines.coerceIn(1, 2), lyricLength = fit.length.name)
@@ -617,10 +617,10 @@ class ExportModel(
     }
 
     private val _lyricLook = MutableStateFlow(0)
-    /** P10-9: counts lyric style / position changes, so Style & Preview redraws with the saved look. */
+    /** Counts lyric style / position changes, so Style & Preview redraws with the saved look. */
     val lyricLook: StateFlow<Int> = _lyricLook.asStateFlow()
 
-    /** P10-9 (D-120): the Music Video lyric style saved in the project (white with an outline until chosen). */
+    /** The Music Video lyric style saved in the project (white with an outline until chosen). */
     override fun currentStyle(): io.github.alalkipgen.autoflow.core.recap.CaptionStyle =
         session.open?.project?.settings?.lyricStyle ?: io.github.alalkipgen.autoflow.core.recap.CaptionStyle()
 
@@ -630,10 +630,10 @@ class ExportModel(
     fun lyricPosition(): io.github.alalkipgen.autoflow.core.model.LyricPosition =
         session.open?.project?.settings?.lyricPosition ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM
 
-    /** P10-9: Bottom / Middle / Top — always inside the safe area. */
+    /** Bottom / Middle / Top — always inside the safe area. */
     fun setLyricPosition(position: io.github.alalkipgen.autoflow.core.model.LyricPosition) = saveSettings { it.copy(lyricPosition = position) }
 
-    /** P10-10b (D-122): the song's fade in / out, volume and the section dissolve, saved in the project. */
+    /** The song's fade in / out, volume and the section dissolve, saved in the project. */
     fun songSound(): io.github.alalkipgen.autoflow.core.model.ProjectSettings =
         session.open?.project?.settings ?: io.github.alalkipgen.autoflow.core.model.ProjectSettings()
     fun setSongFadeIn(ms: Int) = saveSettings { it.copy(songFadeInMs = ms.coerceIn(0, MAX_FADE_MS)) }
@@ -641,7 +641,7 @@ class ExportModel(
     fun setSongVolume(volume: Double) = saveSettings { it.copy(songVolume = volume.coerceIn(0.0, 2.0)) }
     fun setSectionDissolve(on: Boolean) = saveSettings { it.copy(sectionDissolve = on) }
 
-    /** P10-11b (D-124): the title / end card's text (trimmed; "" = none) and line karaoke, saved in the project. */
+    /** The title / end card's text (trimmed; "" = none) and line karaoke, saved in the project. */
     fun setCards(title: String, end: String) = saveSettings { it.copy(titleCard = title.trim(), endCard = end.trim()) }
     fun setKaraoke(on: Boolean) = saveSettings { it.copy(karaoke = on) }
 
@@ -653,7 +653,7 @@ class ExportModel(
         _lyricLook.value++
     }
 
-    // ── P10-10 (D-121): watermark and Brand Kit, the Dubbing cards' actions saved in `settings.mvWatermark` ──────
+    // ── Watermark and Brand Kit, the Dubbing cards' actions saved in `settings.mvWatermark` ──────
 
     private val _brand = MutableStateFlow(MvBrandUi())
     /** What the watermark / Brand Kit cards last answered, for the open project. */
@@ -758,7 +758,7 @@ class ExportModel(
         const val EXPORT_NAME = "export"
         const val MP4 = "video/mp4"
         const val JPEG = "image/jpeg"
-        /** Exact-frame thumbnails on the Export screen (5B-9). */
+        /** Exact-frame thumbnails on the Export screen. */
         const val THUMBS = 6
         const val NO_RECAP_JOB = "Import the movie and write the script first."
 

@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
-/** State tone (docs/DESIGN.md §9.2): always shown with an icon and a word, never by colour alone. */
+/** State tone (docs/DESIGN.md): always shown with an icon and a word, never by colour alone. */
 enum class Tone(val fill: Color, val text: Color, val container: Color) {
     Success(AutoFlowColors.Green, AutoFlowColors.SuccessText, AutoFlowColors.Green.copy(alpha = .12f)),
     Warning(AutoFlowColors.Amber, AutoFlowColors.WarningText, AutoFlowColors.Amber.copy(alpha = .13f)),
@@ -58,7 +58,7 @@ object AfSize {
     val StepSegment = 4.dp
     val StepGap = 6.dp
     val AttentionBar = 4.dp
-    /** The Subtitles editor's cue strip track (DESIGN.md §9.7, panel 5); Group 5 🆕-2: 32 dp, the seek bar (48 dp touch row). */
+    /** The Subtitles editor's cue strip track (DESIGN.md, panel 5); 32 dp, the seek bar (48 dp touch row). */
     val CueStrip = 32.dp
     /** Below 840 dp the Subtitles editor pins its video above the lines only when the list area is this tall × the font scale. */
     val SubtitlesPinMin = 440.dp
@@ -82,11 +82,11 @@ object AfSize {
     /** One-column screens are capped at this width and centred at 840 / 1440 dp. */
     val ContentMax = 720.dp
 
-    /** Medium width (600–839 dp): the phone layout, centred, beside the rail (DESIGN.md §9.8). */
+    /** Medium width (600–839 dp): the phone layout, centred, beside the rail (DESIGN.md). */
     val ContentMaxMedium = 640.dp
 }
 
-/** Desktop shell sizes and width classes (docs/DESIGN.md §9.8). */
+/** Desktop shell sizes and width classes (docs/DESIGN.md). */
 object AfDesktop {
     /** Width classes: compact < [Medium] ≤ medium < [Expanded] ≤ expanded; below [Wide] (and in editors) the rail replaces the sidebar. */
     val Medium = 600.dp
@@ -109,14 +109,14 @@ object AfDesktop {
     val StickyButtonMin = 150.dp
     val SelectedAccent = 3.dp
 
-    /** Home D1 from this Home width (window minus the nav): the hero beside the Jobs column (≤ [HomeJobs] cards). */
+    /** Desktop Home from this Home width (window minus the nav): the hero beside the Jobs column (≤ [HomeJobs] cards). */
     val HomeWide = 900.dp
     val HomeMax = 1280.dp
     const val HomeJobs = 3
     /** A desktop Continue card is at least this wide × the font scale (≤ 4 in the row). */
     val ContinueCardMin = 200.dp
 
-    /** Projects D2 from this Projects width: a card grid (cards ≥ [ProjectCardMin] × the font scale) + the detail pane. */
+    /** Desktop Projects from this Projects width: a card grid (cards ≥ [ProjectCardMin] × the font scale) + the detail pane. */
     val GridWide = 900.dp
     val ProjectCardMin = 240.dp
 

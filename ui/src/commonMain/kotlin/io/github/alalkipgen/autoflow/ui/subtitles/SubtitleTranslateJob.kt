@@ -38,10 +38,10 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 
 /**
- * Translate to Burmese of a Subtitles project (S-6, D-81, spec §7–§8): a resumable SUB_TRANSLATE job of the project
+ * Translate to Burmese of a Subtitles project: a resumable SUB_TRANSLATE job of the project
  * folder. Each item is one batch of `translate.batchLines` lines of the version it started from, sent with the lines
  * before it as context; the answer is saved to `.cache/jobs/<job>/b<id>.json` and never sent again. Lines still
- * unusable after the repair rounds (P11-10) stay untranslated and are counted; a batch with no usable line, or one the
+ * unusable after the repair rounds stay untranslated and are counted; a batch with no usable line, or one the
  * AI declined, is saved as failed and the others go on. When every batch is saved, the
  * Burmese joins the current version as one new `st` (only lines whose original did not change since).
  */
@@ -51,9 +51,9 @@ class SubtitleTranslateJob(
     private val translator: SubtitleTranslator?,
     private val config: ToolsConfig = ToolsConfig(),
     private val clock: Clock = Clock.System,
-    /** The prompt set with lint's syllable rate (the only one since C-6, D-201). */
+    /** The prompt set with lint's syllable rate (the only one). */
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = { PromptsV2() },
-    /** P12-4: `config/pronouns.json` (the table and the listener gap); a Dubbing project's speakers and this table reach every chunk. */
+    /** `config/pronouns.json` (the table and the listener gap); a Dubbing project's speakers and this table reach every chunk. */
     private val pronouns: io.github.alalkipgen.autoflow.core.text.BurmesePronouns = io.github.alalkipgen.autoflow.core.text.BurmesePronouns(),
 ) {
     /** What Translate would send from version [base]: [lines] in [batches] (one request each). */
@@ -79,11 +79,11 @@ class SubtitleTranslateJob(
         manual: Boolean = false): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "st-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
-        // P11-8a: a Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
+        // A Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
         val prompts = if (project.dubbing != null) PromptsV2.DUB else PromptsV2.SUBTITLES
-        // P11-11: a Dubbing project's characters reach every chunk as read-only story memory (D-157).
+        // A Dubbing project's characters reach every chunk as read-only story memory.
         val memory = project.dubbing?.let { StoryMemory.facts(project.characters, withNames = true) }?.takeUnless { it.isEmpty }
-        // P12-4: who says each line to whom, with the pronoun table, taken now and kept with the job (§6.8).
+        // Who says each line to whom, with the pronoun table, taken now and kept with the job.
         val cast = project.dubbing?.speakers?.takeIf { it.isNotEmpty() }?.let { speakers ->
             read(dir, plan.base)?.let { io.github.alalkipgen.autoflow.core.dubbing.DubCast.of(it, speakers, project.characters, pronouns) }
         }
@@ -113,7 +113,7 @@ class SubtitleTranslateJob(
             val brief = TranslateBrief(base.lang, request.style, request.names.map { it.from to it.my }, context, lines.map { it.id to it.text },
                 speech = request.prompts == PromptsV2.DUB, slotsMs = lines.associate { it.id to it.endMs - it.startMs },
                 memory = request.memory ?: StoryFacts(), cast = request.cast)
-            // C-6 (D-201): a job from before (v1, no prompts kept) resumes with the Subtitles rules, the nearest to v1.
+            // A job from before (v1, no prompts kept) resumes with the Subtitles rules, the nearest to v1.
             val v2 = promptsV2()
             val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = withContext(ManualRun.of(request.manual)) { t.translate(brief, v2) }) {
                 is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },
@@ -122,10 +122,10 @@ class SubtitleTranslateJob(
                 is AiResult.Failed -> when {
                     r.isBusy() -> throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.")
                     r.code == SubtitleTranslator.INVALID_OUTPUT -> TranslatedBatch(failed = r.msg)
-                    r.code == AiCodes.BLOCKED -> TranslatedBatch(failed = r.msg, refused = true) // P11-10: the rest goes on
+                    r.code == AiCodes.BLOCKED -> TranslatedBatch(failed = r.msg, refused = true) // The rest goes on
                     else -> error("Gemini: ${r.msg}")
                 }
-                // C-5: Manual AI — the request waits in the Manual AI window; Resume after the answer is pasted.
+                // Manual AI — the request waits in the Manual AI window; Resume after the answer is pasted.
                 is AiResult.Deferred -> throw AiItemPaused(r.instruction)
             }
             timedAiStage(AiTimingStage.SAVE) {

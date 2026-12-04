@@ -36,7 +36,7 @@ data class LintFixRow(val id: String, val n: Int, val old: String, val new: Stri
 data class LintFixRun(val key: String, val busy: Boolean = true, val rows: List<LintFixRow> = emptyList(), val unresolved: Int = 0, val error: String? = null)
 
 /**
- * ✨ Fix flagged lines (next-level §6.3, R5; P11-6c): asks first with the lines and the token range, then one ID-locked
+ * ✨ Fix flagged lines: asks first with the lines and the token range, then one ID-locked
  * request ([LintFixer]) with the flagged lines only. Answers are suggestions: nothing changes until the user applies a line,
  * and a line whose text changed since the request is not applied. One run at a time for the whole app.
  */
@@ -47,7 +47,7 @@ class LintFixes(private val fixer: LintFixer?, private val scope: CoroutineScope
 
     fun estimate(asks: List<LintFixAsk>): CostEstimate = CostEstimate.text(asks.sumOf { a -> a.line.text.length + a.line.problems.sumOf { it.length } }, rates)
 
-    /** [manual] (C-5, D-198): Manual AI for this run — the request waits for a pasted answer. */
+    /** [manual]: Manual AI for this run — the request waits for a pasted answer. */
     fun start(key: String, asks: List<LintFixAsk>, manual: Boolean = false): Job? {
         val f = fixer ?: return null
         if (asks.isEmpty() || _run.value?.busy == true) return null
@@ -75,7 +75,7 @@ class LintFixes(private val fixer: LintFixer?, private val scope: CoroutineScope
     companion object {
         /**
          * The line to send for [findings], or null when none is for the AI ([LintFixer.problem]). Display findings fix
-         * [display]; with only speech findings and a [speech] text, that is fixed instead (R6: captions keep their text).
+         * [display]; with only speech findings and a [speech] text, that is fixed instead (captions keep their text).
          */
         fun ask(id: String, n: Int, findings: List<LintFinding>?, display: String, speech: String? = null): LintFixAsk? {
             val ai = findings.orEmpty().mapNotNull { f -> LintFixer.problem(f)?.let { f to it } }

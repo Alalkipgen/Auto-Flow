@@ -19,7 +19,7 @@ import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 
-/** F5 U-2 (D-222): the speed chips' labels, in [VoiceTakes.SPEEDS] order. */
+/** The speed chips' labels, in [VoiceTakes.SPEEDS] order. */
 internal val SPEEDS = listOf(0.9 to UiText.VOICE_SPEED_SLOW, 1.0 to UiText.VOICE_SPEED_NORMAL, 1.1 to UiText.VOICE_SPEED_FAST)
 
 /** The style's chip label, or null for none / an unknown id. */
@@ -39,7 +39,7 @@ internal fun cardSummary(card: SavedVoice, edge: EdgeTtsConfig?): String {
 }
 
 /**
- * F5 U-2: the Speed chips — Slower / Normal / Faster (0.9 / 1 / 1.1, ffmpeg `atempo` after TTS, the pitch kept) under a
+ * The Speed chips — Slower / Normal / Faster (0.9 / 1 / 1.1, ffmpeg `atempo` after TTS, the pitch kept) under a
  * 12 sp label; [speed] null = Normal. Tags `<tag>-speed-<0.9|1.0|1.1>`.
  */
 @Composable
@@ -57,7 +57,7 @@ internal fun SpeedChips(speed: Double?, enabled: Boolean, tag: String, onSpeed: 
 }
 
 /**
- * F5 U-2: the Library's voice cards as chips under "Voice cards" ([selected] = the card in use); a tap uses that card.
+ * The Library's voice cards as chips under "Voice cards" ([selected] = the card in use); a tap uses that card.
  * Nothing shows without cards.
  */
 @Composable
@@ -72,7 +72,7 @@ internal fun VoiceCardChips(cards: List<SavedVoice>, selected: String?, enabled:
 }
 
 /**
- * F5 U-2: "Save as voice card" — a small glass button that opens the character name field ([defaultName] first) with
+ * "Save as voice card" — a small glass button that opens the character name field ([defaultName] first) with
  * Save / Cancel; Save keeps the voice, its style and its speed in the Library under that name (the same name replaces
  * that card). Tags `<tag>-save-card`, `<tag>-card-name`, `<tag>-card-save`.
  */

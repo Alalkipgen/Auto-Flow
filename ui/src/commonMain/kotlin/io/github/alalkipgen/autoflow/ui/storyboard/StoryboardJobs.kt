@@ -26,7 +26,7 @@ data class MusicGeminiRun(val id: String, val dir: String, val projectId: String
 
 /**
  * Runs one AI storyboard job at a time in an app-wide [scope], so it survives screen changes and every screen can
- * show it with a Cancel button (specs/ai-providers.md). While a job runs, screens disable edits: the job saves the
+ * show it with a Cancel button. While a job runs, screens disable edits: the job saves the
  * project at the end and would overwrite them.
  */
 class StoryboardJobs(private val service: StoryboardService, private val scope: CoroutineScope) {

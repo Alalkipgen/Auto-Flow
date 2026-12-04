@@ -52,7 +52,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 
 /**
- * Flow Handoff screen (specs/flow-handoff.md): shot list → copy prompt → open Flow → import video → accept.
+ * Flow Handoff screen: shot list → copy prompt → open Flow → import video → accept.
  * File bytes are read by [readBytes] (platform-provided).
  */
 @Composable
@@ -71,7 +71,7 @@ fun FlowHandoffScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AfText(tr(UiText.FLOW_HANDOFF), size = 18.sp, bold = true)
-            // OPEN_FLOW dropped its " ↗" (Group 3 D 4): the arrow-square-out icon keeps the "opens outside" cue here.
+            // OPEN_FLOW dropped its " ↗": the arrow-square-out icon keeps the "opens outside" cue here.
             AfButton(tr(UiText.OPEN_FLOW), { model.openFlow() }, kind = ButtonKind.Flow, icon = io.github.alalkipgen.autoflow.ui.icons.AfIcons.Regular.ArrowSquareOut)
         }
         AfText(tr(UiText.FLOW_MANUAL_STEPS), muted = true, size = 12.sp)
@@ -93,7 +93,7 @@ fun FlowHandoffScreen(
     }
 }
 
-/** One shot's handoff card; [showHeader] = false on the Studio v2 shot sheet (5B-12), which has its own header. */
+/** One shot's handoff card; [showHeader] = false on the Studio v2 shot sheet, which has its own header. */
 @Composable
 internal fun HandoffCard(
     row: HandoffRow,
@@ -307,7 +307,7 @@ private fun HandoffActions(
     }
 }
 
-/** "Credits used? [20] (Fast) / [100] (Quality) / custom / skip" (specs/flow-handoff.md §Credit log). */
+/** "Credits used? [20] (Fast) / [100] (Quality) / custom / skip" (docs/specs/music-video.md). */
 @Composable
 private fun CreditQuestion(
     row: HandoffRow,
@@ -336,7 +336,7 @@ private fun CreditQuestion(
     }
 }
 
-/** Manual Flow credit counter (DESIGN.md §6): today / this month, and the month's log with ✕ to fix a wrong line. */
+/** Manual Flow credit counter (DESIGN.md): today / this month, and the month's log with ✕ to fix a wrong line. */
 @Composable
 internal fun CreditCounter(state: FlowHandoffUiState, model: FlowHandoffModel) {
     var open by remember { mutableStateOf(false) }
@@ -365,7 +365,7 @@ internal fun CreditCounter(state: FlowHandoffUiState, model: FlowHandoffModel) {
     }
 }
 
-/** Batch handoff sheet (DESIGN.md §6): ticked pending shots → one offline HTML page with prompts, refs, Copy buttons. */
+/** Batch handoff sheet (DESIGN.md): ticked pending shots → one offline HTML page with prompts, refs, Copy buttons. */
 @Composable
 internal fun BatchPanel(state: FlowHandoffUiState, model: FlowHandoffModel) {
     val pending = state.rows.count { it.batchable }

@@ -36,7 +36,7 @@ data class BackupUiState(
 }
 
 /**
- * "Back up all projects" (D-27): every listed project whose `project.json` still exists goes into one zip through
+ * "Back up all projects": every listed project whose `project.json` still exists goes into one zip through
  * [backup]; the result stays for "Share…". Runs in [scope], so leaving Settings does not stop it. [backup] is null
  * where the platform has none (desktop), and Settings then shows no Backup card.
  */
@@ -116,7 +116,7 @@ class BackupModel(
                         val dir = joinPath(dest, entry.folder)
                         val project = (store.open(dir) as? CoreResult.Ok)?.value
                         if (project == null) {
-                            // Kept on disk untouched; say why it is not listed (D-78).
+                            // Kept on disk untouched; say why it is not listed.
                             if (newerProject(dir)) listError = UiText.NEEDS_NEWER_APP.text(language()) + " (${entry.folder})"
                             continue
                         }

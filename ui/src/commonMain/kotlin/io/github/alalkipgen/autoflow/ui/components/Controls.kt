@@ -84,15 +84,15 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import io.github.alalkipgen.autoflow.ui.theme.afTextStyle
 
 /*
- * Small foundation-only controls in the DESIGN.md §1 style. `:ui` has no Material dependency, so every screen builds
+ * Small foundation-only controls in the DESIGN.md style. `:ui` has no Material dependency, so every screen builds
  * on these.
  */
 
 private val ControlShape = RoundedCornerShape(8.dp)
 
 /**
- * Body text; [muted] for secondary lines, [mono] for prompts, paths and JSON. A Phase 9 [type] sets size and weight
- * (DESIGN.md §9.2); [maxLines] with [ellipsis] is for one-line titles whose full text is shown elsewhere (D-100).
+ * Body text; [muted] for secondary lines, [mono] for prompts, paths and JSON. A Glass UI [type] sets size and weight
+ * (DESIGN.md); [maxLines] with [ellipsis] is for one-line titles whose full text is shown elsewhere.
  */
 @Composable
 fun AfText(
@@ -156,7 +156,7 @@ fun AfText(
 enum class ButtonKind { Primary, Secondary, Flow, Danger, Text }
 
 /**
- * DESIGN.md §9.4: Primary = filled purple (one per area), Secondary = outline, Text = no frame, Flow = cyan (Flow /
+ * DESIGN.md: Primary = filled purple (one per area), Secondary = outline, Text = no frame, Flow = cyan (Flow /
  * external), Danger = error outline (destructive). 44 dp visual ([small] 36) inside a 48 dp touch target, optional
  * 18 dp [icon] (and [trailingIcon] after the label: Next step →); hover / press overlay, keyboard focus ring, disabled at 40 %.
  */
@@ -195,7 +195,7 @@ fun AfButton(
     }
 }
 
-/** A 48 dp touch target around a smaller [visual] control (DESIGN.md §9.2); disabled draws at 40 %. */
+/** A 48 dp touch target around a smaller [visual] control (DESIGN.md); disabled draws at 40 %. */
 internal fun Modifier.touchTarget(interaction: MutableInteractionSource, enabled: Boolean, role: Role, visual: Dp,
     onClick: () -> Unit): Modifier =
     heightIn(min = AfSize.Touch).widthIn(min = AfSize.Touch)
@@ -203,7 +203,7 @@ internal fun Modifier.touchTarget(interaction: MutableInteractionSource, enabled
         .padding(vertical = (AfSize.Touch - visual) / 2).heightIn(min = visual)
         .alpha(if (enabled) 1f else .4f)
 
-/** Hover lightens 5 %, press 8 %, keyboard focus draws a 2 dp primary ring (DESIGN.md §9.4). */
+/** Hover lightens 5 %, press 8 %, keyboard focus draws a 2 dp primary ring (DESIGN.md). */
 @Composable
 internal fun Modifier.interactionOverlay(interaction: InteractionSource, shape: Shape): Modifier {
     val hovered by interaction.collectIsHoveredAsState()
@@ -215,7 +215,7 @@ internal fun Modifier.interactionOverlay(interaction: InteractionSource, shape: 
 }
 
 /**
- * Filter / option chip (DESIGN.md §9.4): 34 dp pill in a 48 dp target, outline; selected = filled primary. A filter
+ * Filter / option chip (DESIGN.md): 34 dp pill in a 48 dp target, outline; selected = filled primary. A filter
  * shows its [count] at 80 %.
  */
 @Composable
@@ -262,8 +262,8 @@ fun AfSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modif
 /**
  * Text input; [placeholder] is also its content description. [secret] masks the value (API keys; the caller still
  * never echoes a saved secret). [lines] > 1 makes it multiline with that minimum height; [mono] off for prose.
- * [showPlaceholder] off = a labelled field (the label above it names it; Group 3 B): an empty field shows nothing.
- * [multiline] = line breaks allowed (it grows past [lines]); by default only when [lines] > 1 (Group 5 B: a 1-line-high desktop field).
+ * [showPlaceholder] off = a labelled field (the label above it names it): an empty field shows nothing.
+ * [multiline] = line breaks allowed (it grows past [lines]); by default only when [lines] > 1 (a 1-line-high desktop field).
  * [number] asks the phone for its number pad (the caller still filters what is typed).
  */
 @Composable
@@ -313,7 +313,7 @@ fun AfTextField(
             cursorBrush = SolidColor(AutoFlowColors.Cyan),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             // A password keyboard: no suggestions, so the phone's keyboard does not learn the API key.
-            // [number] (D-129): the phone shows its number pad.
+            // [number]: the phone shows its number pad.
             keyboardOptions = when {
                 secret -> KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
                 number -> KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false)
@@ -324,7 +324,7 @@ fun AfTextField(
 }
 
 /**
- * Section heading (H2) — 16 sp bold, used for top-level feature sections inside a screen or card (D-58).
+ * Section heading (H2) — 16 sp bold, used for top-level feature sections inside a screen or card.
  * Example: "✍️ Captions", "💧 Watermark"
  */
 @Composable
@@ -333,7 +333,7 @@ fun AfH2(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Sub-section heading (H3) — 13 sp bold, used for option groups within a section (D-58).
+ * Sub-section heading (H3) — 13 sp bold, used for option groups within a section.
  * Example: "Colour", "Stroke width"
  */
 @Composable
@@ -342,7 +342,7 @@ fun AfH3(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Panel card with a [title] (DESIGN.md §9.4: radius 18, 1 px border, no shadow); [selected] = primary border,
+ * Panel card with a [title] (DESIGN.md: radius 18, 1 px border, no shadow); [selected] = primary border,
  * [attention] = a 4 dp tone bar on the left, [onClick] makes the whole card a button with hover.
  */
 @Composable

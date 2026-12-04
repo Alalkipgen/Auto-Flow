@@ -13,7 +13,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /*
- * Phase 9 glass look (Exact UI v4, owner approved): translucent fills and borders over an ambient background on the
+ * Glass look (owner approved): translucent fills and borders over an ambient background on the
  * tab screens (Home, Projects, Library, Jobs, Settings). No backdrop blur and no new dependency — the look is the
  * fills alone. Typography, icons and status tones stay as in [AutoFlowColors] / [AfType].
  */
@@ -120,23 +120,23 @@ object GlassColors {
     val Voice = Color(0xFF22D3EE)
     val Dubbing = Color(0xFFF59E0B)
 
-    /** Music Video Input's Video card tile (Group 3 B 4, film-strip). */
+    /** Music Video Input's Video card tile (film-strip). */
     val MvVideoTile = Color(0xFF60A5FA)
 
-    /** The Needs Flow status pill and number tile (Group 3 §3.2, sample 05): the lighter purple, readable at 11.5 sp. */
+    /** The Needs Flow status pill and number tile: the lighter purple, readable at 11.5 sp. */
     val ShotNeedsFlow = Color(0xFFA78BFA)
 
-    /** A shot list row (Group 3 C, sample 05 `.srow`): White .04 + .09 line; the selected one Purple .12 + .55 line. */
+    /** A shot list row (sample 05 `.srow`): White .04 + .09 line; the selected one Purple .12 + .55 line. */
     val ShotRowFill = Color.White.copy(alpha = .04f)
     val ShotRowBorder = Color.White.copy(alpha = .09f)
     val ShotRowSelectedFill = AutoFlowColors.Purple.copy(alpha = .12f)
     val ShotRowSelectedBorder = AutoFlowColors.Purple.copy(alpha = .55f)
 
-    /** The All shots row (Group 3 C, sample 05 `.sub`): White .03 + .10 line. */
+    /** The All shots row (sample 05 `.sub`): White .03 + .10 line. */
     val AllShotsFill = Color.White.copy(alpha = .03f)
 
     /**
-     * One shot's sheet (Group 3 D, samples 07 / 08): step 3 References Blue; the step number badge (#4B5573, green when
+     * One shot's sheet: step 3 References Blue; the step number badge (#4B5573, green when
      * done, a 2 dp #151B33 ring); the navigator's "3 / 12" chip (`.ofn` White .06 + .12 line), lyric quote (`.quote`
      * Black .20 + White .08 line) and step dots (`.dt` White .06 + .22 line, the next one Cyan .14; `.dl` White .14).
      */
@@ -153,7 +153,7 @@ object GlassColors {
     val StepLine = Color.White.copy(alpha = .14f)
 
     /**
-     * The shot sheet's Storyboard and Prompt cards (Group 3 D inner, samples 07 / 08): the approved step card's outline
+     * The shot sheet's Storyboard and Prompt cards: the approved step card's outline
      * (`.okb` Green .45, 1 dp), the stale one (`.staleb` Stale .60, 1.5 dp) and the camera / mood tag pills (White .06 + .14).
      */
     val StepApprovedOutline = AutoFlowColors.Green.copy(alpha = .45f)
@@ -162,7 +162,7 @@ object GlassColors {
     val TagPillBorder = Color.White.copy(alpha = .14f)
 
     /**
-     * The shot sheet's References and Flow handoff cards (Group 3 D inner 3–4, samples 07 / 08): the chosen Ref tile
+     * The shot sheet's References and Flow handoff cards: the chosen Ref tile
      * (`.rt9.on` lavender .12 under a 2 dp [ShotNeedsFlow] line; the others a White .12 line), the thumbnail corner badge
      * (`.rk9` Base-dark .72) and the video tile's play mark (`.tp` .5 fill, a White .45 ring). Thumbnails keep [ThumbBorder].
      */
@@ -173,7 +173,7 @@ object GlassColors {
     val PlayMarkRing = Color.White.copy(alpha = .45f)
 
     /**
-     * The shot sheet's Videos card and desktop media pane (Group 3 D inner 5 / E, samples 07 / 08 / 10): the "v2" version tag
+     * The shot sheet's Videos card and desktop media pane: the "v2" version tag
      * (`.vt9` White .08 + .14 line), the big play mark on the pane's video (`.vplay.big` Base .55, a 1.5 dp White .55 ring)
      * and the media pane's Cyan tint (.14).
      */
@@ -183,7 +183,7 @@ object GlassColors {
     val BigPlayRing = Color.White.copy(alpha = .55f)
     const val TintMediaPane = .14f
 
-    // Music Video Inbox (Group 3 F, sample 11): the file kind tiles (video lavender, image blue, other Muted), each file's
+    // Music Video Inbox: the file kind tiles (video lavender, image blue, other Muted), each file's
     // row card (White .04 fill, 1 dp White .10 border, radius 16) and the Shared to Auto Flow card's 1 dp Cyan .5 line.
     val InboxVideo = Color(0xFFA78BFA)
     val InboxImage = Color(0xFF60A5FA)
@@ -192,7 +192,7 @@ object GlassColors {
     val InboxSharedLine = Color(0xFF22D3EE).copy(alpha = .5f)
     const val TintInboxShared = .16f
 
-    // Music Video Preview (Group 3 G + 🆕-3, samples 12 / 12b): the card's blue tint, the time chip on the picture, a
+    // Music Video Preview: the card's blue tint, the time chip on the picture, a
     // pending shot's dark glass (radial glow → deep, White .08 card with a White .16 line) and the picture's 1 dp edge.
     const val TintMvPreview = .16f
     val MvTimeChip = Color(0xFF050812).copy(alpha = .62f)
@@ -202,7 +202,7 @@ object GlassColors {
     val MvPendingBorder = Color.White.copy(alpha = .16f)
     val MvFrameEdge = Color.White.copy(alpha = .08f)
 
-    // Music Video Classic steps (Group 3 I, sample 16): the four steps' tiles — Storyboard purple, Shots cyan,
+    // Music Video Classic steps: the four steps' tiles — Storyboard purple, Shots cyan,
     // References blue, Flow handoff lavender.
     val ClassicStoryboard = Color(0xFF8B5CF6)
     val ClassicShots = Color(0xFF22D3EE)
@@ -226,7 +226,7 @@ object GlassColors {
     const val EmptyTileAlpha = .6f
 
     /**
-     * Dialogs ([io.github.alalkipgen.autoflow.ui.components.GlassDialog], Projects dialogs README §1): scrim Base
+     * Dialogs ([io.github.alalkipgen.autoflow.ui.components.GlassDialog]): scrim Base
      * `#04060E` .66; surface `#141B33` .97 under a 160° White .07 → .02 (55 %) gradient, 1 dp White .12 border with a
      * White .18 top highlight, black .55 shadow — opaque enough for AA over any card.
      */
@@ -240,7 +240,7 @@ object GlassColors {
     /** Path box: black .22 fill, White .10 border. */
     val PathFill = Color.Black.copy(alpha = .22f)
     val PathBorder = Color.White.copy(alpha = .10f)
-    /** The dashed drop box frame (Group 3 B 1). */
+    /** The dashed drop box frame. */
     val DashedBorder = Color.White.copy(alpha = .18f)
     /** Menu row: White .04 fill, White .09 border. */
     val MenuRowFill = Color.White.copy(alpha = .04f)
@@ -248,7 +248,7 @@ object GlassColors {
     /** Neutral dialog tiles (⋮, folder). */
     val Neutral = Color(0xFF94A3B8)
 
-    // Movie Recap step cards (Group 2 A §2): 30 dp soft header tiles and Style layer tiles.
+    // Movie Recap step cards: 30 dp soft header tiles and Style layer tiles.
     val RecapPink = Color(0xFFF472B6)
     val RecapMovie = AutoFlowColors.Purple
     val RecapSplit = AutoFlowColors.Cyan
@@ -262,7 +262,7 @@ object GlassColors {
     val LayerBorder = AutoFlowColors.Amber
     val LayerBlur = AutoFlowColors.Cyan
     val LayerBackground = AutoFlowColors.Info
-    // Movie Recap Export step (Group 2 B): Render preview / Publish Kit Blue, Exact frames lavender, Render package Teal.
+    // Movie Recap Export step: Render preview / Publish Kit Blue, Exact frames lavender, Render package Teal.
     val ExportBlue = Subtitles
     val ExportLavender = LibraryVoices
     val ExportTeal = MusicVideo
@@ -278,7 +278,7 @@ object GlassColors {
     /** The block card playing in the top preview: 1.5 dp Cyan .75. */
     val PlayingOutline = AutoFlowColors.Cyan.copy(alpha = .75f)
 
-    // Settings pages (P9-17a, Settings sample src/gen9.js).
+    // Settings pages (Settings sample src/gen9.js).
     /** Panel top bar: vertical White .08 → .03, 1 dp White .08 line under it. */
     val TopBarTop = Color.White.copy(alpha = .08f)
     val TopBarBottom = Color.White.copy(alpha = .03f)
@@ -313,7 +313,7 @@ object GlassColors {
     /** Key / font cards: their tile colour at .14 behind the glass. */
     const val TintSettingsCard = .14f
 
-    // Dubbing Style (D-107): a blur box on the preview picture is frosted — grey .62 with a White .10 sheen (Export
+    // Dubbing Style: a blur box on the preview picture is frosted — grey .62 with a White .10 sheen (Export
     // blurs it).
     val DubBlurFrost = Color(0xFF9AA3AD).copy(alpha = .62f)
     val DubBlurSheen = Color.White.copy(alpha = .10f)
@@ -387,7 +387,7 @@ object GlassShapes {
     val InSection = 8.dp
     val BetweenCards = 10.dp
 
-    // Settings pages (P9-17a): Panel bar padding 8 × 12, row min 56 (padding 8 × 12, 32 dp tile, gap 12), dividers
+    // Settings pages: Panel bar padding 8 × 12, row min 56 (padding 8 × 12, 32 dp tile, gap 12), dividers
     // inset 56; field 48 radius 12; pill radius 8; segment track radius 12 (padding 3) with 38 dp items radius 9;
     // mono box radius 10, JSON box radius 12 (max 240); radio 22; switch 46 × 28; option row min 52.
     val TopBarPadX = 12.dp

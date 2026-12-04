@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * The watermark and Brand Kit cards' actions (D-108, D-112), shared by Dubbing (`dubbing.watermark`, its caption style)
- * and the Music Video (P10-10, D-121: `settings.mvWatermark`, the lyric style). A model gives where the mark and the
+ * The watermark and Brand Kit cards' actions, shared by Dubbing (`dubbing.watermark`, its caption style)
+ * and the Music Video (`settings.mvWatermark`, the lyric style). A model gives where the mark and the
  * style are saved ([watermark], [writeMark], [brandStyle], [writeKitStyle]) and where notices go; the rest is here.
  */
 interface BrandEditor {
@@ -64,7 +64,7 @@ interface BrandEditor {
     }
 
     /**
-     * Set watermark… (D-108): an image chosen with the file picker, copied into the project as
+     * Set watermark…: an image chosen with the file picker, copied into the project as
      * `library/watermark-<hash>.<ext>` (a new image = a new name, so the export is made again), size and place kept.
      */
     fun importWatermark(): Job? {
@@ -118,7 +118,7 @@ interface BrandEditor {
     } }
 
     /**
-     * Apply a Brand Kit in one tap (D-112): its caption style and its watermark image (else its logo), copied into the
+     * Apply a Brand Kit in one tap: its caption style and its watermark image (else its logo), copied into the
      * project, at the kit's width; the watermark's place is kept. Font, colours, layers, intro / outro are Movie Recap's.
      */
     fun applyKit(id: String) {
@@ -146,7 +146,7 @@ interface BrandEditor {
         kitSaid(dir, UiNotice(key, "name" to kit.name, "what" to what), !partial)
     }
 
-    /** Save this look as a Brand Kit… (D-112): the caption style and the watermark image (with its width) into the Library. */
+    /** Save this look as a Brand Kit…: the caption style and the watermark image (with its width) into the Library. */
     fun saveKit(name: String) {
         val open = brandSession.open ?: return
         val lib = brandLibrary ?: return kitSaid(open.dir, UiNotice(UiText.LIBRARY_UNAVAILABLE), false)

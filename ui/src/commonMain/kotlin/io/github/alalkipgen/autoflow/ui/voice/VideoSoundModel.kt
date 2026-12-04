@@ -40,7 +40,7 @@ const val REPLACE = "replace"
 const val ADD = "add"
 
 /**
- * Video sound (specs/quick-tools.md §6, V-3b): the chooser tile opens the picker for a video at once (Cancel or a file
+ * Video sound: the chooser tile opens the picker for a video at once (Cancel or a file
  * without picture creates nothing), copied into `source/` of a new Voice & Audio project. Save the sound only (m4a /
  * wav), Replace the sound or Add voice or music on top (a picked sound, copied into `source/`), each a media task into
  * `exports/` with [VideoSound] — the picture is never re-encoded. The result is shown by [export].

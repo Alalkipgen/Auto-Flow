@@ -31,7 +31,7 @@ import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
 import io.github.alalkipgen.autoflow.ui.voice.voiceLabel
 
 /**
- * A voice per speaker (P12-3b, next-level §6.8 voiceId): null = the project voice. The default by gender takes the
+ * A voice per speaker (`voiceId`): null = the project voice. The default by gender takes the
  * project voice's provider (none set: Edge when offered — free, no key — else Gemini): a man Thiha / Charon, a woman
  * Nilar / Kore; an unknown gender keeps the project voice.
  */
@@ -51,10 +51,10 @@ internal object SpeakerVoices {
 }
 
 /**
- * The Speakers card's "Voice per speaker" (P12-3b): each speaker's gender — Male / Female chips, the user's choice only
- * (F5 U-6g, R-1: Find speakers never sets it, D-162) — and voice (Project voice until one is picked) with a caret that
+ * The Speakers card's "Voice per speaker": each speaker's gender — Male / Female chips, the user's choice only
+ * (Find speakers never sets it) — and voice (Project voice until one is picked) with a caret that
  * opens Project voice, the Gemini voices and Edge Thiha / Nilar (when offered); "Voices by gender (n)" gives every speaker
- * without a voice whose gender is chosen the default above. Speak says each speaker's lines in their voice (P12-6).
+ * without a voice whose gender is chosen the default above. Speak says each speaker's lines in their voice.
  */
 @Composable
 internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, voice: DubVoiceModel?, idle: Boolean) {
@@ -67,7 +67,7 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
         AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES)), muted = true, size = 12.sp)
         if (speakers.any { it.gender == CastGender.UNKNOWN }) AfText(My.breakSyllables(tr(UiText.SPEAKER_GENDER_HINT)),
             Modifier.testTag("dub-speaker-gender-hint"), muted = true, size = 12.sp)
-        // F5 U-2: the Library's voice cards, read again when the speakers change (a card saved from a row changes it).
+        // The Library's voice cards, read again when the speakers change (a card saved from a row changes it).
         val cards = remember(open.project.dubbing?.speakers) { model.cards() }
         speakers.forEach { s -> SpeakerVoiceRow(model, s, project, edge, models, idle, cards) }
         val missing = speakers.count { it.voice == null && SpeakerVoices.byGender(it.gender, project, edge, models) != null }
@@ -79,8 +79,8 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
 }
 
 /**
- * One speaker's row: name, the voice (with its own style and speed, F5 U-2), the card it came from, the gender chips;
- * open: the voice chips, then (F5 U-2, D-222) this speaker's style and speed chips, the Library's voice cards and
+ * One speaker's row: name, the voice (with its own style and speed), the card it came from, the gender chips;
+ * open: the voice chips, then this speaker's style and speed chips, the Library's voice cards and
  * Save as voice card.
  */
 @Composable
@@ -107,7 +107,7 @@ private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: Voi
                 tr(UiText.SPEAKER_VOICE_OF, "name" to DubSpeakers.label(s)), { expanded = !expanded },
                 Modifier.testTag("$tag-expand").semantics { stateDescription = state }, enabled = idle)
         }
-        // F5 U-6g: the gender is the user's; a tap on the chosen one clears it.
+        // The gender is the user's; a tap on the chosen one clears it.
         WrapRow(Modifier.testTag("$tag-gender")) {
             listOf(CastGender.MALE to UiText.CAST_MALE, CastGender.FEMALE to UiText.CAST_FEMALE).forEach { (g, label) ->
                 GlassFilterChip(My.breakSyllables(tr(label)), s.gender == g, { model.setGender(s.id, if (s.gender == g) CastGender.UNKNOWN else g) },
@@ -125,7 +125,7 @@ private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: Voi
                 }
             }
             edge?.let { EdgeVoiceChips(it, s.voice, true, tag, glass = true) { l -> model.setVoice(s.id, l) } }
-            // F5 U-2 (D-222): this speaker's own style (none chosen = the project's) and speed.
+            // This speaker's own style (none chosen = the project's) and speed.
             AfText(My.breakSyllables(tr(UiText.VA_TONE)), muted = true, size = 12.sp)
             WrapRow(Modifier.testTag("$tag-tones")) {
                 io.github.alalkipgen.autoflow.ui.voice.TONES.filter { io.github.alalkipgen.autoflow.core.voice.VoiceTakes.offered(it.first, s.voice ?: project) }

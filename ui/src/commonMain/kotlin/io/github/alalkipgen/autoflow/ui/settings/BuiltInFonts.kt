@@ -4,7 +4,7 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 
 /**
- * Burmese fonts shipped inside the app (D-49): Pyidaungsu and Noto Sans Myanmar, regular + bold, from `fonts/`.
+ * Burmese fonts shipped inside the app: Pyidaungsu and Noto Sans Myanmar, regular + bold, from `fonts/`.
  * They are copied once into `<app dir>/fonts/` (rewritten only when missing or a different size), because Android and
  * libass both load fonts from files. UI text and lyric / caption overlays use them without picking anything in
  * Settings; fonts added in Settings are still used too.

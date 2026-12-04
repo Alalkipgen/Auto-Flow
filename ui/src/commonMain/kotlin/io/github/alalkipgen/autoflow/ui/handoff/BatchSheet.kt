@@ -15,7 +15,7 @@ data class BatchShot(
 )
 
 /**
- * Batch handoff sheet (specs/flow-handoff.md): one offline HTML file with every selected shot — prompt, reference
+ * Batch handoff sheet: one offline HTML file with every selected shot — prompt, reference
  * image inline (data URI) and a Copy button (plain JS, no network). Opened in a phone or desktop browser next to Flow.
  */
 object BatchSheet {

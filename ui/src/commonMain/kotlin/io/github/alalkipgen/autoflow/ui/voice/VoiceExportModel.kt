@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 data class VoiceExportUi(val dir: String? = null, val file: String? = null, val notice: UiNotice? = null, val ok: Boolean = false)
 
 /**
- * Text → voice Save (specs/quick-tools.md §6, V-1f): every current take joined in order with `tts.partGapMs` of
+ * Text → voice Save: every current take joined in order with `tts.partGapMs` of
  * silence into one `au` wav (`project.voice.joined`, made once until a part changes), then Save wav copies it to
  * `exports/` and Save m4a encodes it there as a media task (Jobs row, Cancel). Share / Save to Music / Open folder.
  */
@@ -133,7 +133,7 @@ class VoiceExportModel(
 
     private fun file(dir: String, id: ArtifactId): String? =
         ArtifactStore(fs, dir).get(id).getOrNull()?.let { joinPath(joinPath(dir, ArtifactStore.ARTIFACTS_DIR), it.file) }
-    /** The shared table (D-125): wav = `audio/x-wav`, Android's own name, so Save to Music keeps `<name>.wav`. */
+    /** The shared table: wav = `audio/x-wav`, Android's own name, so Save to Music keeps `<name>.wav`. */
     private fun mime(path: String) = MediaTypes.mimeOf(path)
 
     /** A Video sound result (Replace / Add): Save to Gallery instead of Music. */

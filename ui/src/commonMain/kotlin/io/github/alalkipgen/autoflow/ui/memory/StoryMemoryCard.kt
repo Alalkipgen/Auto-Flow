@@ -44,7 +44,7 @@ import io.github.alalkipgen.autoflow.ui.theme.Tone
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * P11-11b (next-level §6.8, D-157): edits the open project's characters — the story memory every Recap script part and
+ * Edits the open project's characters — the story memory every Recap script part and
  * Dubbing translation chunk reads. Each change is one read-modify-write of `project.json` ([ProjectSession.update]).
  * Entries made here are confirmed; [confirm] turns a Suggested one (made by the AI) into a locked fact.
  */
@@ -84,7 +84,7 @@ class StoryMemoryModel(private val session: ProjectSession) {
 val LocalStoryMemory = staticCompositionLocalOf<StoryMemoryModel?> { null }
 
 /**
- * The Characters card (P11-11b): a [GlassCollapsible] with one block per character — cast id, a Confirmed (green) or
+ * The Characters card: a [GlassCollapsible] with one block per character — cast id, a Confirmed (green) or
  * Suggested (amber, + Confirm) pill, the Burmese name, the name in the movie, gender and age chips, relations, Save —
  * and Add character. Shown on Recap's ✨ Write script options and on Dubbing's Translate step.
  */

@@ -49,7 +49,7 @@ fun RecapStepHeader(step: RecapStep, onBack: () -> Unit, onNext: () -> Unit, onC
  * The 840 dp breakpoint is the WINDOW width, not the width remaining after the navigation rail.
  * At/above 840 dp: list · preview · inspector (UI v3 PR-8, concept 11). [editor] is the inspector; its pane keeps the
  * `project-editor` tag. Below 1200 dp the inspector keeps the former 44 % share so 840 dp editors do not get
- * narrower; from 1200 dp the preview takes the centre as in concept 11. [editorInMiddle] (the Music Video shot sheet, Group 3
+ * narrower; from 1200 dp the preview takes the centre as in concept 11. [editorInMiddle] (the Music Video shot sheet
  * E sample 10) = list · editor · preview: the editor in the centre with the wider share (.45 from 1200 dp, else .44), the
  * preview on the right (.32); Movie Recap keeps the order above.
  */
@@ -75,7 +75,7 @@ fun ProjectPanes(
             }
         }
     } else {
-        // F-6: phones have no room for the preview pane, so it is a second page; the top bar's ▶ / ✎ toggle switches it.
+        // Phones have no room for the preview pane, so it is a second page; the top bar's ▶ / ✎ toggle switches it.
         val page = LocalProjectPreviewPage.current?.takeIf { previewPage }
         if (page != null) DisposableEffect(page) { page.offer(); onDispose { page.withdraw() } }
         Box(Modifier.fillMaxSize().testTag("project-single-pane")) {

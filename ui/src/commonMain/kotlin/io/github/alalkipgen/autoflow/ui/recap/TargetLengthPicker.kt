@@ -28,7 +28,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.tr
 internal typealias TargetChip = @Composable (label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) -> Unit
 
 /**
- * Target length (D-129): the preset chips ([Recap.TARGETS_MS], tags `<tagPrefix>-<ms>`) plus Custom (`<tagPrefix>-custom`),
+ * Target length: the preset chips ([Recap.TARGETS_MS], tags `<tagPrefix>-<ms>`) plus Custom (`<tagPrefix>-custom`),
  * which opens a whole-minutes field (`<tagPrefix>-minutes`, number pad) with no practical upper limit
  * (1 … [Recap.MAX_CUSTOM_MINUTES]). A valid value is applied as it is typed; an empty or 0 field turns amber and keeps
  * the last target. A saved target that is not a preset opens with Custom chosen. [key] resets the choice (the project).

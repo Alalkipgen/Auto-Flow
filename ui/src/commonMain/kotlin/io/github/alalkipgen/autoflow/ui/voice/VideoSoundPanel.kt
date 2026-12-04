@@ -31,7 +31,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
- * Video sound (V-3b; Group 6 H): the file card (Blue), the action card (three radio rows), the sound card (Replace / Add: pick
+ * Video sound: the file card (Blue), the action card (three radio rows), the sound card (Replace / Add: pick
  * or the picked file + Change), the Add card (start · volume · lower the original), the busy strip and the amber notice, then
  * [export]. What is made and how is unchanged.
  */
@@ -46,7 +46,7 @@ internal fun VideoSoundStep(video: VideoSoundModel, voice: VoiceTool?, dir: Stri
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SoftTile(AfIcons.Regular.FileVideo, GlassColors.ExportBlue, size = 40.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // D-100: the cut name stays readable in full (content description).
+                    // The cut name stays readable in full (content description).
                     val name = source.file.substringAfterLast('/')
                     AfText(name, Modifier.semantics { contentDescription = name }, mono = true, bold = true, maxLines = 1, ellipsis = true)
                     AfText("${RecapModel.clock(source.durationMs)} · ${source.width}×${source.height}", muted = true, size = 12.sp)

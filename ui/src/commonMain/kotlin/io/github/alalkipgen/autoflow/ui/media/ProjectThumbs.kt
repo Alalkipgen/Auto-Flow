@@ -8,7 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * A project's thumbnail source (DESIGN.md §9.5): Movie Recap = its movie, Subtitles / Dubbing = the source video,
+ * A project's thumbnail source (DESIGN.md): Movie Recap = its movie, Subtitles / Dubbing = the source video,
  * Voice & Audio = the picked video (not an audio-only pick). Music Video has none yet, so its rows show the
  * placeholder. The revision is the recorded size + duration; the duration is the recorded one (badge), never a guess.
  */

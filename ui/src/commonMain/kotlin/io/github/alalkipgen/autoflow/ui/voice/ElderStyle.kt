@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.media.audio.VoiceSpeed
 import io.github.alalkipgen.autoflow.media.audio.VoiceStyle
 
 /**
- * F5 U-6f (D-193, D-194): the Elder tone — an Edge take made older-sounding with [VoiceStyle.STRONG] (`elder-strong`:
+ * The Elder tone — an Edge take made older-sounding with [VoiceStyle.STRONG] (`elder-strong`:
  * about two semitones lower, 15 % slower, highs from 5 kHz, a slight tremor; ffmpeg's own filters, so the same on
  * Android, Windows and Linux). The plain take and the styled one are written in the Speak job's [folder] as
  * `<name>.plain.wav` / `<name>.elder.wav`; [ffmpeg] runs the binary (args after it, the working folder, a timeout) and
@@ -28,7 +28,7 @@ class ElderStyle(
     }
 
     /**
-     * F5 U-2 (D-222): [wav] at a voice card's [speed] (`VoiceTakes.SPEEDS`, ffmpeg `atempo`, the pitch kept), written as
+     * [wav] at a voice card's [speed] (`VoiceTakes.SPEEDS`, ffmpeg `atempo`, the pitch kept), written as
      * `<name>.speed.wav` beside `<name>.plain.wav`; the normal speed gives [wav] back untouched.
      */
     suspend fun speed(folder: String, name: String, wav: ByteArray, speed: Double?): ByteArray {

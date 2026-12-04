@@ -40,7 +40,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The six Dubbing steps on the existing `ProjectTopBar`, whose step bar chooses them (specs/dubbing.md §2; D-105: Style
+ * The six Dubbing steps on the existing `ProjectTopBar`, whose step bar chooses them (docs/specs/dubbing.md; Style
  * sits between Voice and Export, as in Movie Recap).
  */
 enum class DubStep(val text: UiText) {
@@ -59,9 +59,9 @@ enum class DubStep(val text: UiText) {
 }
 
 /**
- * Dubbing (D-1b). Video and Translate are the Subtitles source chooser and editor (D-88); Dub script shows every line
- * with its spoken line and the sticky Approve (then Next: Voice); Voice (D-2b) makes and checks each line's take; Style
- * (D-105) chooses how the video looks (the Burmese subtitles in the picture for now); Export (D-3b) mixes and saves the
+ * Dubbing. Video and Translate are the Subtitles source chooser and editor; Dub script shows every line
+ * with its spoken line and the sticky Approve (then Next: Voice); Voice makes and checks each line's take; Style
+ * chooses how the video looks (the Burmese subtitles in the picture for now); Export mixes and saves the
  * dubbed video. Each finished step's sticky bar names the next one. A locked step says why and where to go.
  */
 @Composable
@@ -69,7 +69,7 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
     onBack: () -> Unit, modifier: Modifier = Modifier, vlcDir: String? = null, player: SubtitlePlayer = moviePlayer(vlcDir),
     transcribe: SubtitleTranscribeModel? = null, translate: SubtitleTranslateModel? = null, voice: DubVoiceModel? = null,
     shorten: DubShortenModel? = null, export: DubExportModel? = null,
-    /** F5 U-5 (D-223): Quick Dub — the Quick card on Video, its banner above every step, and the step following the run. */
+    /** Quick Dub — the Quick card on Video, its banner above every step, and the step following the run. */
     quick: io.github.alalkipgen.autoflow.ui.quick.QuickRunModel? = null) {
     val open by session.state.collectAsState()
     val st by script.state.collectAsState()
@@ -83,7 +83,7 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
     val shown = step ?: DubStep.first(gates).takeIf { current == null || doc != null } ?: DubStep.VIDEO
     // Landing on Dub script or Voice stays put (Approve does not move the owner away); Video → Translate still follows the lines.
     LaunchedEffect(open?.dir, doc != null) { if (step == null && doc != null && shown >= DubStep.SCRIPT) step = shown }
-    // F5 U-5: a Quick Dub shows the step it is on (Video → Translate → Dub script → Voice → Export); at the Dub script it
+    // A Quick Dub shows the step it is on (Video → Translate → Dub script → Voice → Export); at the Dub script it
     // listens for Approve (sending nothing until then).
     val quickStage = open?.project?.subtitles?.quick?.stage
     LaunchedEffect(open?.dir, quickStage) {
@@ -91,30 +91,30 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
         if (quickStage == io.github.alalkipgen.autoflow.core.model.QuickStage.REVIEW) quick?.attach()
     }
     var leaving by remember { mutableStateOf(false) }
-    // Group 5 🆕-8: whether the embedded Subtitles screen shows its editor (Undo / Redo then sit in this bar).
+    // Whether the embedded Subtitles screen shows its editor (Undo / Redo then sit in this bar).
     var subtitlesEditor by remember(open?.dir) { mutableStateOf(false) }
-    // 🆕-5: Voice's Edit line opens Dub script at that line with its field focused (then cleared).
+    // Voice's Edit line opens Dub script at that line with its field focused (then cleared).
     var focusLine by remember(open?.dir) { mutableStateOf<String?>(null) }
-    // F-6 (D-95): one preview clock for Dub script, Voice and Export; a step change pauses it where it is.
+    // One preview clock for Dub script, Voice and Export; a step change pauses it where it is.
     val playhead = remember(open?.dir) { Playhead() }
     LaunchedEffect(shown) { playhead.playing = false; playhead.seek(playhead.positionMs) }
-    // Group 4 H: two panes from an 840 dp window (D3); Dub script's two fields side by side from 1200 dp.
+    // Two panes from an 840 dp window; Dub script's two fields side by side from 1200 dp.
     val window = dubWindowWidthDp()
     val wide = window >= DUB_WIDE_DP
-    // 🆕-6: the desktop keys (↑ / ↓ / Enter) and the line chosen in Dub script and Voice.
+    // The desktop keys (↑ / ↓ / Enter) and the line chosen in Dub script and Voice.
     val keys = remember(open?.dir) { DubLineKeys() }
     val preview: @Composable (Boolean) -> Unit = { captions ->
-        // D-107: the boxes are edited on the Style step's preview (a touch picks one, drag / pinch moves and resizes it).
+        // The boxes are edited on the Style step's preview (a touch picks one, drag / pinch moves and resizes it).
         if (export != null && doc != null) DubPreview(export, open, doc, playhead, player, captions, edit = shown == DubStep.STYLE)
     }
-    // Group 4 A 3: the ambient background (Group 1) behind every step, not the flat Background fill.
+    // The ambient background behind every step, not the flat Background fill.
     Column(modifier.fillMaxSize().ambientBackground()) {
         // "Dubbing · <project>"; the step bar is the step chooser (panel 6): each labelled step a tab, no chip row under it.
         ProjectTopBar(listOfNotNull(tr(UiText.V3_DUBBING), open?.project?.name?.takeIf { it.isNotBlank() }).joinToString(" · "),
             shown.ordinal + 1, tr(shown.text), { if (dirty) leaving = true else onBack() },
             steps = DubStep.entries.map { tr(it.text) }, onStep = { step = DubStep.entries[it] },
             stepTags = DubStep.entries.map { "dub-step-${it.name}" }, glass = true, trailing = {
-                // Group 5 🆕-8: step 2 (the Subtitles editor) has Undo / Redo in this bar.
+                // Step 2 (the Subtitles editor) has Undo / Redo in this bar.
                 val embedded = when (shown) { // the steps that show SubtitlesScreen (not their locks)
                     DubStep.VIDEO -> gates.video != DubBlock.TOO_LONG
                     DubStep.TRANSLATE -> gates.video == null && gates.script != DubBlock.NO_LINES
@@ -168,7 +168,7 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
                 }
             }
         }
-        // 🆕-6 (desktop only): Space / ↑ / ↓ / Enter on Dub script, Voice, Style and Export; Video and Translate keep the Subtitles editor's keys.
+        // Keyboard (desktop only): Space / ↑ / ↓ / Enter on Dub script, Voice, Style and Export; Video and Translate keep the Subtitles editor's keys.
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
             if (wide && shown >= DubStep.SCRIPT) ProjectShortcutHost(onKey = keys::handle) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { body() }
@@ -182,7 +182,7 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
     )
 }
 
-/** The Dubbing step a Quick Dub at [stage] shows (F5 U-5). */
+/** The Dubbing step a Quick Dub at [stage] shows. */
 internal fun quickStep(stage: io.github.alalkipgen.autoflow.core.model.QuickStage): DubStep = when (stage) {
     io.github.alalkipgen.autoflow.core.model.QuickStage.CONFIRM, io.github.alalkipgen.autoflow.core.model.QuickStage.TRANSCRIBE -> DubStep.VIDEO
     io.github.alalkipgen.autoflow.core.model.QuickStage.TRANSLATE -> DubStep.TRANSLATE
@@ -206,7 +206,7 @@ private fun block(b: DubBlock, g: DubGates, model: DubScriptModel): String = whe
     DubBlock.NOT_APPROVED -> tr(UiText.DUB_LOCK_NOT_APPROVED)
 }
 
-/** A step's icon (plan §3.3): the Lock buttons and the Export checklist's Go-to buttons. */
+/** A step's icon: the Lock buttons and the Export checklist's Go-to buttons. */
 internal val DubStep.icon: ImageVector get() = when (this) {
     DubStep.VIDEO -> AfIcons.Regular.FilmStrip
     DubStep.TRANSLATE -> AfIcons.Regular.Translate
@@ -217,7 +217,7 @@ internal val DubStep.icon: ImageVector get() = when (this) {
 }
 
 /**
- * A locked step (Group 4 B): a glass empty state centred in the step area (at most 420 dp wide) — a 56 dp Amber soft
+ * A locked step: a glass empty state centred in the step area (at most 420 dp wide) — a 56 dp Amber soft
  * tile (`lock-simple`; `clock` for a video over the limit, [tooLong]), why (one string, centred), then the primary
  * button to the step that unlocks it with that step's icon and a trailing arrow. It scrolls when taller than the area.
  */
@@ -247,14 +247,14 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
     wide: Boolean = false, columns: Boolean = false, voice: DubVoiceModel? = null, keys: DubLineKeys = remember(open?.dir) { DubLineKeys() },
     edit: (String) -> Unit = {}, next: () -> Unit = {}, preview: @Composable () -> Unit = {}) {
     val all = remember(open?.project?.subtitles?.video, doc) { model.rows(open, doc) }
-    // P11-6b: lint on the subtitle text and the spoken line (after the Lexicon); "Only lines with warnings" filters the list.
+    // Lint on the subtitle text and the spoken line (after the Lexicon); "Only lines with warnings" filters the list.
     val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
     val lexicon = lintChecks?.lexicon?.collectAsState()?.value
     val said = remember(doc, lexicon) { lexicon?.let { lex -> doc.cues.associate { it.id to io.github.alalkipgen.autoflow.core.dubbing.DubRules.sayText(it, lex) } }.orEmpty() }
-    // P12-3a: "To check n" shows only the lines whose speaker needs the user.
+    // "To check n" shows only the lines whose speaker needs the user.
     var onlySpeaker by remember(open?.dir) { mutableStateOf(false) }
     val speakersOn = LocalDubSpeakers.current != null
-    // P12-4 (L11): who says each line to whom, and the speaker's gender once the user confirmed it.
+    // Pronoun rules (L11): who says each line to whom, and the speaker's gender once the user confirmed it.
     val cast = remember(doc, open?.project?.dubbing?.speakers, open?.project?.characters, speakersOn, lintChecks) {
         if (!speakersOn || lintChecks == null) emptyMap() else lintCast(doc, open?.project, lintChecks.pronouns)
     }
@@ -273,18 +273,18 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
     }
     val rows = all.filter { (!onlyLint || it.id in lint) && (!onlySpeaker || !speakersOn || it.id in check) }
     val list = rememberLazyListState()
-    // 🆕-5: scroll the line asked for into view (item 0 is the preview on a phone); its row then focuses the field.
+    // Scroll the line asked for into view (item 0 is the preview on a phone); its row then focuses the field.
     LaunchedEffect(focus) { rows.indexOfFirst { it.id == focus }.takeIf { it >= 0 }?.let { list.scrollToItem(if (wide) it else it + 1) } }
-    // Desktop (Group 4 H): the selected line's facts on the right (the line asked for, a tapped head, else the first line).
+    // Desktop: the selected line's facts on the right (the line asked for, a tapped head, else the first line).
     var selected by keys::selected
     LaunchedEffect(focus) { focus?.let { selected = it } }
-    // 🆕-2: the line under the preview's playhead (the chip's line) gets the playing outline; its head seeks there.
+    // The line under the preview's playhead (the chip's line) gets the playing outline; its head seeks there.
     val ticks = remember(open?.dir, open?.project, doc) { export?.previewTicks(open, doc) }
     val position = playhead?.positionMs
     val playingN = position?.let { pos -> ticks?.let { DubPreviewClock.line(it, pos) } ?: all.lastOrNull { pos >= it.startMs && pos < it.endMs }?.n }
     Column(if (wide) Modifier.fillMaxSize() else Modifier.widthIn(max = 900.dp).fillMaxSize()) {
-        // Group 4 E: the notice as a callout — green check-circle when it went well; amber warning when it failed or asks
-        // for more (Shorten's lines need a new approval and new takes). Same text, same tag. D-105: "Dub script approved."
+        // The notice as a callout — green check-circle when it went well; amber warning when it failed or asks
+        // for more (Shorten's lines need a new approval and new takes). Same text, same tag. "Dub script approved."
         // is said once, by the sticky bar's caption, not again up here.
         notice?.takeUnless { approved && it.key == UiText.DUB_APPROVED }?.let {
             val good = ok && it.key != UiText.DUB_SHORTEN_USED
@@ -294,7 +294,7 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
         }
         if (lintChecks != null) WrapRow(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
             io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "dub-lint-only")
-            // P11-6c: ✨ Fix flagged lines works on the spoken line (what a fix here changes), so it is checked on its own.
+            // ✨ Fix flagged lines works on the spoken line (what a fix here changes), so it is checked on its own.
             lintChecks.fixes?.let { fixes ->
                 val asks = remember(all, said, lintChecks, cast) {
                     val spoken = lintChecks.check(all.map { lintLine(it, it.spoken).copy(slotSec = null) })
@@ -308,21 +308,21 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
         if (speakersOn) Box(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
             SpeakerTools(open, doc, onlySpeaker) { onlySpeaker = !onlySpeaker }
         }
-        // P12-4b: ✨ Check lines — one AI pass over the spoken lines (meaning, pronouns, Latin, length); Apply per line.
+        // ✨ Check lines — one AI pass over the spoken lines (meaning, pronouns, Latin, length); Apply per line.
         LocalDubAudit.current?.let { audit ->
             if (open != null) WrapRow(Modifier.padding(start = screenPadding, end = screenPadding, top = 12.dp)) {
                 DubAuditButton(audit, open, doc, all, speakersOn) { row -> all.firstOrNull { it.id == row.id }?.spoken == row.old && model.setSpoken(row.id, row.new) }
             }
         }
         val chosen = if (!wide) null else rows.firstOrNull { it.id == selected } ?: rows.firstOrNull()
-        // 🆕-6: ↑ / ↓ move through these lines (the list has no preview item on desktop); Enter focuses the chosen line's field.
+        // ↑ / ↓ move through these lines (the list has no preview item on desktop); Enter focuses the chosen line's field.
         if (wide) {
             BindLineKeys(keys, rows.map { it.id to it.startMs }, chosen?.id, playhead?.let { p -> { ms: Long -> p.seek(ms) } }, edit)
             FollowLineKeys(keys, list, rows.indexOfFirst { it.id == chosen?.id })
         }
         val lines = @Composable { modifier: Modifier -> LazyColumn(modifier.testTag("dub-rows"), state = list, contentPadding = PaddingValues(screenPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!wide) item(key = "preview") { preview() } // F-6: scrolls with the lines (desktop: pinned on the right)
+            if (!wide) item(key = "preview") { preview() } // Scrolls with the lines (desktop: pinned on the right)
             items(rows, key = { it.id }) { r ->
                 ScriptRow(r, { model.setSpoken(r.id, it) }, { model.useSubtitle(r.id) }, playing = r.n == playingN,
                     seek = playhead?.let { p -> { selected = r.id; p.seek(r.startMs) } } ?: if (wide) ({ selected = r.id }) else null,
@@ -343,7 +343,7 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
             }
         }, Modifier.weight(1f))
         else lines(Modifier.fillMaxWidth().weight(1f))
-        // D-105: once approved, the button is the way on (Next: Voice) instead of a disabled Approve.
+        // Once approved, the button is the way on (Next: Voice) instead of a disabled Approve.
         StickyActionBar(if (approved) StudioAction(My.breakSyllables(tr(UiText.NEXT_STEP, "step" to tr(UiText.DUB_STEP_VOICE))), next,
                 tag = "dub-next-VOICE", trailingIcon = AfIcons.Regular.ArrowRight)
             else StudioAction(My.breakSyllables(tr(UiText.DUB_APPROVE)), { model.approve() }, tag = "dub-approve", icon = AfIcons.Regular.Check),
@@ -354,7 +354,7 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
 }
 
 /**
- * One line as a glass cue card (Group 4 E, samples 01 / 02): "#n" bold + "start → end" mono (the head; 🆕-2 a tap seeks the
+ * One line as a glass cue card: "#n" bold + "start → end" mono (the head; a tap seeks the
  * preview there, without playing), the room as a `timer` fact row, then the small muted labels over the subtitle (a read-only
  * inner box) and the spoken line (a glass field, no placeholder: the label names it). [playing] = the Cyan outline.
  */
@@ -389,7 +389,7 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
                 lint()
             }
         }
-        speaker() // P12-3a: who says it
+        speaker() // Who says it
         val subtitle = @Composable {
             AfText(My.breakSyllables(tr(UiText.DUB_SUBTITLE)), muted = true, size = 12.sp)
             val box = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
@@ -403,7 +403,7 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
             AfTextField(text, { text = it }, tr(UiText.DUB_SPOKEN), Modifier.fillMaxWidth().focusRequester(field).testTag("dub-spoken-${r.id}"), lines = 2, mono = false,
                 glass = true, showPlaceholder = false)
         }
-        // Desktop ≥ 1200 dp (Group 4 H): the subtitle and the spoken line side by side.
+        // Desktop ≥ 1200 dp: the subtitle and the spoken line side by side.
         if (columns) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { subtitle() }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { spoken() }
@@ -423,7 +423,7 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
     }
 }
 
-/** P12-4 (L11): line id → its speaker, listener and the speaker's gender when confirmed ([DubCast], §6.8). */
+/** Pronoun rules (L11): line id → its speaker, listener and the speaker's gender when confirmed ([DubCast]). */
 internal data class LintCast(val speaker: String, val listener: String?, val gender: io.github.alalkipgen.autoflow.core.model.CastGender)
 
 internal fun lintCast(doc: io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc, project: io.github.alalkipgen.autoflow.core.model.Project?,

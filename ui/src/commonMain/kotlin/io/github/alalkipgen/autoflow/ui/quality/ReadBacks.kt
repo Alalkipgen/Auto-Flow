@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * ✨ Read back (P11-3b, next-level §6.5): never automatic — the UI shows [estimate] in an approval card and only a
+ * ✨ Read back: never automatic — the UI shows [estimate] in an approval card and only a
  * confirmed [start] sends audio. What was heard is kept by artifact hash in the project's `.cache/read-back/`, so a take
  * is paid for once; [result] compares it with the take's text each time it is shown. The app shell provides it as
  * [LocalReadBacks].
@@ -66,7 +66,7 @@ class ReadBacks(
     fun pending(projectDir: String, clips: List<Clip>): List<Clip> =
         clips.distinctBy { it.hash }.filter { Key(projectDir, it.hash) !in _heard.value && it.intended.isNotBlank() }
 
-    /** The cost range of reading back [clips] that are [pending] (§6.10; durations from the WAV header, else ~128 kb/s). */
+    /** The cost range of reading back [clips] that are [pending] (durations from the WAV header, else ~128 kb/s). */
     suspend fun estimate(projectDir: String, clips: List<Clip>): CostEstimate = withContext(Dispatchers.Default) {
         val sizes = pending(projectDir, clips).mapNotNull { c ->
             runCatching { if (!fs.exists(c.file)) null else fs.read(c.file).let { b -> durationMs(b) to b.size.toLong() } }.getOrNull()

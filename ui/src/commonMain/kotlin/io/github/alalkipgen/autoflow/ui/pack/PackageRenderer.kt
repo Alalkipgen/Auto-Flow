@@ -37,7 +37,7 @@ sealed interface PackageRenderResult {
 }
 
 /**
- * F-7 (D-96) render without the window (`AutoFlow --render`): opens a project folder (an unpacked render package) as
+ * Render without the window (`AutoFlow --render`): opens a project folder (an unpacked render package) as
  * the app does, adds the package's pronunciation fixes to the Library, applies the export choices of its
  * `render.json` and runs the same export the screen runs — Movie Recap / Music Video [ExportModel.render], Dubbing
  * [DubExportModel.start], Subtitles [SubtitleBurnModel.start] — waiting for it to finish. Without `render.json`

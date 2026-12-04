@@ -48,14 +48,14 @@ data class SubtitlesUiState(
     /** Subtitle tracks inside the video; null = not read, or [tracksRead] and unreadable here. */
     val tracks: List<SubtitleTrack>? = null,
     val tracksRead: Boolean = false,
-    /** Second line under [notice]: the Burmese looks like Zawgyi (Q-44, warn only, nothing converted). */
+    /** Second line under [notice]: the Burmese looks like Zawgyi (warn only, nothing converted). */
     val warning: UiNotice? = null,
     /** The `st` version `project.subtitles.current` points at, once read. */
     val doc: SubtitleDoc? = null,
 )
 
 /**
- * Subtitles tool (specs/quick-tools.md §3 and §5, D-77). S-1b: create on pick — the system picker opens at once and
+ * Subtitles tool. Create on pick — the system picker opens at once and
  * Cancel creates nothing; a file that is surely not a video creates nothing; otherwise the project gets an automatic
  * name, the video is copied into `source/` and its facts are saved in `project.subtitles.video`. If the video can
  * only be checked after the copy and fails, the project stays with the error (the app never deletes files itself).
@@ -73,7 +73,7 @@ class SubtitlesModel(
     private val clock: Clock = Clock.System,
     private val offsetMs: (Long) -> Int = ::localOffsetMs,
     private val uiLanguage: () -> UiLanguage = { UiLanguage.ENGLISH },
-    /** `dubbing.maxSourceMs` (Q-41): a longer video is refused for Dubbing with `DUB_LIMIT`. */
+    /** `dubbing.maxSourceMs`: a longer video is refused for Dubbing with `DUB_LIMIT`. */
     private val dubMaxMs: Long = ToolsConfig().dubbing.maxSourceMs,
 ) {
     private val versions = SubtitleVersions(session, fs, clock)
@@ -82,10 +82,10 @@ class SubtitlesModel(
     private var job: Job? = null
 
     /**
-     * Home tile: pick a video and make a Subtitles project from it — or a Dubbing project when [dubbing] (D-1b, same
-     * source and editor, D-88); [onOpened] runs once the project is open. A video known to be over the Dubbing limit
+     * Home tile: pick a video and make a Subtitles project from it — or a Dubbing project when [dubbing] (same
+     * source and editor); [onOpened] runs once the project is open. A video known to be over the Dubbing limit
      * creates nothing; one found over it only after the copy keeps its project, says `DUB_LIMIT` and stays locked.
-     * [quick] (F5 U-5): Home's Quick Subtitles / Quick Dub — the project starts on its one Quick card.
+     * [quick]: Home's Quick Subtitles / Quick Dub — the project starts on its one Quick card.
      */
     fun start(dubbing: Boolean = false, quick: io.github.alalkipgen.autoflow.core.model.QuickTool? = null, onOpened: () -> Unit): Job? {
         val p = picker ?: run { _state.value = SubtitlesUiState(notice = UiNotice(UiText.CHOOSE_FILES_UNAVAILABLE)); return null }
@@ -129,7 +129,7 @@ class SubtitlesModel(
                 hasAudio = info.hasAudio,
             )
             val saved = session.update(folder, session.open?.project?.id ?: return@launch fail(null)) {
-                // F5 U-5 (D-223): Quick Subtitles / Quick Dub start on their one Quick card once the video is in.
+                // Quick Subtitles / Quick Dub start on their one Quick card once the video is in.
                 it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).let { t -> t.copy(video = video,
                     quick = quick?.let { q -> io.github.alalkipgen.autoflow.core.model.QuickRun(q) } ?: t.quick) })
             }
@@ -145,7 +145,7 @@ class SubtitlesModel(
     private fun isVideo(info: MediaInfo) = info.hasVideo && info.durationMs > 0
     private fun limit() = UiNotice(UiText.DUB_LIMIT, "minutes" to dubMaxMs / 60_000)
 
-    // --- Source (S-2b, specs/quick-tools.md §5): a text track or an .srt file becomes the first `st` version. ----------
+    // --- Source: a text track or an .srt file becomes the first `st` version. ----------
 
     /** The screen opened: reads the current `st`, and the video's subtitle tracks once. */
     fun refresh(): Job? {
@@ -227,7 +227,7 @@ class SubtitlesModel(
     companion object {
         private val BURMESE = setOf("my", "mya", "bur")
 
-        /** Spec §5 default: a Burmese text track, else the first text track, else none (Import). */
+        /** Default: a Burmese text track, else the first text track, else none (Import). */
         fun defaultTrack(tracks: List<SubtitleTrack>): Int? = tracks.filter { it.isText }
             .let { text -> (text.firstOrNull { it.language?.lowercase() in BURMESE } ?: text.firstOrNull())?.index }
 
@@ -239,7 +239,7 @@ class SubtitlesModel(
             SrtEncoding.WINDOWS_1252 -> "Windows-1252"
         }
 
-        /** The app's ffmpeg as [extract] (same command as Recap's track extraction, D-1). */
+        /** The app's ffmpeg as [extract] (same command as Recap's track extraction). */
         fun extractWith(media: MediaTools): suspend (String, Int, String) -> UiNotice? = { video, index, out ->
             withContext(Dispatchers.Default) {
                 val runner = media.runner ?: return@withContext UiNotice(UiText.MOVIE_FFMPEG_UNAVAILABLE)

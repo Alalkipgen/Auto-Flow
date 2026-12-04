@@ -22,10 +22,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Desktop (in-process) [AiJobRunner] (5A-5, studio-v2.md §5): the shared [AiJobExecutor] loop in [scope], one job
+ * Desktop (in-process) [AiJobRunner]: the shared [AiJobExecutor] loop in [scope], one job
  * at a time in enqueue order (the provider limit is shared, [RpmPacers]).
  *
- * Audit F11:
+ *
  * - [processor] null → every job FAILS ("nothing can run this job"); nothing is ever reported DONE unprocessed.
  *   The app passes the project-bound TTS processor (`RecapJobProcessor`).
  * - Restart recovery: on start, jobs left QUEUED or RUNNING (the app was closed while they ran) run again from their

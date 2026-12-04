@@ -49,7 +49,7 @@ class ProjectShortcuts internal constructor() {
 val LocalProjectShortcuts = staticCompositionLocalOf<ProjectShortcuts?> { null }
 
 /**
- * F-6: the phone Edit / Preview page of a project screen. A narrow [io.github.alalkipgen.autoflow.ui.recap.ProjectPanes]
+ * The phone Edit / Preview page of a project screen. A narrow [io.github.alalkipgen.autoflow.ui.recap.ProjectPanes]
  * offers the page while it is shown; [ProjectTopBar] then draws one toggle in its existing row, so the page adds no
  * height above the editor (large Burmese text must still fit before any scroll).
  */
