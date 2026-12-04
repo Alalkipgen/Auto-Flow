@@ -82,6 +82,8 @@ tasks.named<ProcessResources>("processResources") {
     // Built-in Burmese fonts (D-49), as /config/fonts/*.ttf.
     from(decodeBuiltInFonts) { into("config/fonts") }
     from(writeBuildIdentity) { into("config") }
+    // F7 (D-228): every library, model, font and service with its licence, as /licenses/THIRD-PARTY.md.
+    from(rootProject.layout.projectDirectory.file("docs/THIRD-PARTY.md")) { into("licenses") }
 }
 
 compose.desktop {
