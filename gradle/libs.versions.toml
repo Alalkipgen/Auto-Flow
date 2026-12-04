@@ -10,6 +10,8 @@ koin = "4.2.2"
 androidx-activity = "1.13.0"
 androidx-navigationevent = "1.1.0"
 jna = "5.17.0"
+# D-206: on-device speech (Phase 15 F3). From the GitHub release (settings.gradle.kts), SHA-256 in gradle/verification-metadata.xml.
+sherpa-onnx = "2.0.1"
 vlcj = "4.8.3"
 media3 = "1.11.1"
 androidx-work = "2.12.0"
@@ -40,6 +42,9 @@ compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "
 navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "androidx-navigationevent" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
+sherpa-onnx-jvm = { module = "com.k2fsa.sherpa.onnx:sherpa-onnx-jvm", version.ref = "sherpa-onnx" }
+sherpa-onnx-native-linux-x64 = { module = "com.k2fsa.sherpa.onnx:sherpa-onnx-native-lib-linux-x64", version.ref = "sherpa-onnx" }
+sherpa-onnx-native-win-x64 = { module = "com.k2fsa.sherpa.onnx:sherpa-onnx-native-lib-win-x64", version.ref = "sherpa-onnx" }
 vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
