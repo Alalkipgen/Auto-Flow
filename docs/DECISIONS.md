@@ -1123,3 +1123,12 @@ disposable emulators only). The Windows EXE and the `.deb` were never debug buil
 `packageDeb`); Compose's ProGuard `packageRelease*` tasks stay unused for the same reason as R8. Rejected: R8 /
 resource shrinking now (an untested change in the release step); shipping both a debug and a release APK (one APK, the
 one the phone checks).
+
+D-231 Home's Quick tools card loses its explanation (2026-12-04, Phase 15 F7c; the owner's clean-up rule D-128): the
+card under the Quick Recap hero showed `QUICK_TOOLS_HINT` ("Pick a video and check one card. It runs by itself up to
+the export and stops once for your approval.") above Quick Subtitles and Quick Dub. By D-128 (show state, do not
+explain rules; delete first, ⓘ second) it is deleted from Home, with no ⓘ: the same explanation is on the Quick card
+itself, where the run is started (`QUICK_CONFIRM_LEAD`, kept). The string had no other use and is deleted with it (no
+orphan strings). Same on Android, Windows and Linux. Test: `HomeQuickToolsTest` (12: 360 / 412 / 1440 dp × font 1.0 /
+2.0 × EN / MY — the card holds only its two buttons, both open their tool, every text fits, strict). Only this Home
+paragraph: the text clean-up of the Phase 11–15 / F5 screens is v1.0.1's.

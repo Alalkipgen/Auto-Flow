@@ -2261,8 +2261,6 @@ enum class UiText(val en: String, val my: String?) {
     // F5 U-5 (D-223): Quick Subtitles / Quick Dub — one confirm card, one approval, the rest by itself up to the export.
     QUICK_SUBTITLES("Quick Subtitles", "အမြန် စာတန်းထိုး"),
     QUICK_DUB("Quick Dub", "အမြန် အသံ အစားထိုး"),
-    QUICK_TOOLS_HINT("Pick a video and check one card. It runs by itself up to the export and stops once for your approval.",
-        "ဗီဒီယိုရွေးပြီး ကတ်တစ်ခု စစ်ရုံပဲ။ export အထိ အလိုလို လုပ်ပေးပြီး သင့်အတည်ပြုချက်အတွက် တစ်ကြိမ်ပဲ ရပ်မယ်။"),
     QUICK_CONFIRM_LEAD("Check this card once. After Start it runs by itself and stops once for your approval. Nothing is sent before Start.",
         "ဒီကတ်ကို တစ်ခါ စစ်ပါ။ စမယ် နှိပ်ပြီးရင် အလိုလို လုပ်သွားပြီး သင့်အတည်ပြုချက်အတွက် တစ်ကြိမ်ပဲ ရပ်မယ်။ စမယ် မနှိပ်ခင် ဘာမှ မပို့ပါ။"),
     QUICK_STEP_TRANSCRIBE("Speech → text", "စကားသံ → စာသား"),
