@@ -15,7 +15,7 @@ only a real phone and a real PC can show — install, speed, memory, touch, file
 | Source commit (full SHA) / CI run | from `BUILD.txt` beside the APK |
 | Android APK / SHA-256 | `autoflow-debug-<sha7>.apk` + its `.sha256`; app ID `io.github.alalkipgen.autoflow`, version 1.0.0, signed with the stable key (certificate SHA-256 `d7c3e543c25fa829b31b81cd459febdd10ff1cc67d9b16b32601a1962036f2f0`) |
 | Windows EXE / SHA-256 | `AutoFlow-1.0.0-<sha7>-unsigned-setup.exe` + `.sha256` (from the `windows-installer` job, which installs, launches and uninstalls it first) |
-| Linux `.deb` / SHA-256 | `autoflow_1.0.0-1_amd64.deb` + `.sha256` (from the `linux-deb` job, which installs, launches and removes it first) |
+| Linux `.deb` / SHA-256 | `autoflow_1.0.0_amd64.deb` + `.sha256` (from the `linux-deb` job, which installs, launches and removes it first) |
 | Phone / Android version / RAM / font scale | owner |
 | PC / OS / CPU / RAM / VLC version | owner |
 | Gemini key / Chatbox key used | owner (which key; never the key itself) |
@@ -30,7 +30,7 @@ gets an issue and blocks the go until fixed or the owner accepts it in writing.
 |---|---|---|---|---|---|
 | I-1 | Android | Install the APK over the installed build | Updates in place; existing projects, Library and settings are there; About shows 1.0.0 | | — |
 | I-2 | Windows | Run the EXE (no admin) | Per-user install in `%LOCALAPPDATA%\AutoFlow`, Start menu + desktop shortcut; About shows 1.0.0; uninstall keeps `%USERPROFILE%\.autoflow` | — | |
-| I-3 | Linux | `sudo apt install ./autoflow_1.0.0-1_amd64.deb` | Installs to `/opt/autoflow`, a menu entry "Auto Flow"; starts; `sudo apt remove autoflow` keeps `~/.autoflow` | — | |
+| I-3 | Linux | `sudo apt install ./autoflow_1.0.0_amd64.deb` | Installs to `/opt/autoflow`, a menu entry "AutoFlow"; starts; `sudo apt remove autoflow` keeps `~/.autoflow` | — | |
 | I-4 | PC | Play a preview with VLC 3.0.x installed, then without it | With VLC: plays. Without: still frames / Exact frame work and the screen says VLC is needed for playback | — | |
 | I-5 | All | Settings → Diagnostics → **Check everything** | One report; every row OK or a clear reason (ffmpeg, VLC on a PC, keys, models) | | |
 

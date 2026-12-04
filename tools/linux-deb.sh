@@ -24,10 +24,20 @@ grep -q "^ Version: $version" "$out/deb-info.txt" || { echo "::error title=Linux
 grep -q '\./opt/autoflow/bin/AutoFlow$' "$out/deb-contents.txt" || { echo "::error title=Linux .deb::no /opt/autoflow/bin/AutoFlow"; exit 1; }
 
 # Install -> launch the installed app -> remove (user data in ~/.autoflow is never part of the package).
-bash "$(dirname "$0")/ci-apt-install.sh" "./${built[0]}"
+# jpackage's postinst adds the menu entry with xdg-desktop-menu, which stops with "No writable system menu directory
+# found" when /usr/share/desktop-directories is missing. A desktop Debian / Ubuntu has it (its menu packages); the runner
+# is a server image, so it gets the empty directory a desktop has (release notes: the same line for a desktop-less
+# system). Every apt line goes to the evidence, and to the log when the install fails.
+[ -d /usr/share/desktop-directories ] || { echo "::notice title=Linux .deb::runner has no /usr/share/desktop-directories (server image) - created as on a desktop"; sudo mkdir -p /usr/share/desktop-directories; }
+sudo timeout 240 apt-get -o Acquire::Retries=3 update -qq || true
+if ! sudo timeout 600 apt-get -o Acquire::Retries=3 install -y --no-install-recommends "./${built[0]}" > "$out/apt-install.log" 2>&1; then
+    cat "$out/apt-install.log"; echo "::error title=Linux .deb::apt could not install the package (apt-install.log)"; exit 1
+fi
+menus=(); for d in /usr/share/applications /usr/local/share/applications; do [ -d "$d" ] && menus+=("$d"); done
+grep -rl "AutoFlow" "${menus[@]}" > "$out/menu-entry.txt" || { echo "::error title=Linux .deb::no menu entry in ${menus[*]}"; exit 1; }
 test -x /opt/autoflow/bin/AutoFlow
 SMOKE_OUT="$out" bash "$(dirname "$0")/desktop-smoke.sh" /opt/autoflow/bin/AutoFlow
-sudo apt-get remove -y -qq autoflow > /dev/null
+sudo apt-get remove -y autoflow > "$out/apt-remove.log" 2>&1 || { cat "$out/apt-remove.log"; echo "::error title=Linux .deb::apt could not remove the package"; exit 1; }
 [ ! -e /opt/autoflow/bin/AutoFlow ] || { echo "::error title=Linux .deb::apt remove left /opt/autoflow/bin/AutoFlow"; exit 1; }
 
 sha7="${GITHUB_SHA:-$(git rev-parse HEAD)}"; sha7="${sha7:0:7}"
