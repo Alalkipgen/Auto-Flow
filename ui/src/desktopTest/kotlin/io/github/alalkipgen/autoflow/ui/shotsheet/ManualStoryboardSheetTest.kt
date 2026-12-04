@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
-/** P10-4 (D-115): "✎ Write it myself" from the Shot sheet's empty state — empty shots, lyrics attached (estimated), no AI. */
+/** "✎ Write it myself" from the Shot sheet's empty state — empty shots, lyrics attached (estimated), no AI. */
 @OptIn(ExperimentalTestApi::class)
 class ManualStoryboardSheetTest {
     private val fs = InMemoryFileSystem()
@@ -76,7 +76,7 @@ class ManualStoryboardSheetTest {
     }
 
     /**
-     * P10-4 done-when: with fake providers and no API key, Input → Shot sheet → clip prompt — write it myself, write the
+     * "✎ Write it myself" done-when: with fake providers and no API key, Input → Shot sheet → clip prompt — write it myself, write the
      * scene, the missing English prompt is flagged in the Prompt step, "✨ English prompt", approve, compile.
      */
     @Test

@@ -58,7 +58,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-11b (§6.8, D-157): the Characters card edits the story memory in project.json, which the script prompt carries. */
+/** The Characters card edits the story memory in project.json, which the script prompt carries. */
 @OptIn(ExperimentalTestApi::class)
 class StoryMemoryCardTest {
     private class Fixture {

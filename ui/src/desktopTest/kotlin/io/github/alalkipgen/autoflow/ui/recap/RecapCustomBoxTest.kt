@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.MainScope
 
 /**
- * 5B-2 custom box on the Recap picture card: the "Custom box" chip adds a box, the ◀ ▶ / Wider / Narrower buttons and
+ * Custom box on the Recap picture card: the "Custom box" chip adds a box, the ◀ ▶ / Wider / Narrower buttons and
  * a drag on the preview place it anywhere, and in the lower half it carries the captions. Every change is saved in
  * the project (`recap.visual`).
  */
@@ -70,7 +70,7 @@ class RecapCustomBoxTest {
         assertEquals(MaskPreset.CUSTOM.rect, visual().masks.single().rect)
         onNodeWithText(UiText.CAPTIONS_ON_BOX.en).assertDoesNotExist()
 
-        // P9-11b: the nudges are labelled icon buttons (no ▲ ▼ ◀ ▶ text).
+        // The nudges are labelled icon buttons (no ▲ ▼ ◀ ▶ text).
         listOf(UiText.MOVE_UP, UiText.MOVE_DOWN, UiText.MOVE_RIGHT).forEach { onNodeWithContentDescription(it.en).assertHasClickAction() }
         onNodeWithContentDescription(UiText.MOVE_LEFT.en).performClick()
         waitForIdle()

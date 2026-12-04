@@ -46,7 +46,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlin.test.*
 
 /**
- * P13-7 (next-level §9, D-179): one automated end-to-end run of Quick Recap with Watch the video, on fakes (desktop; the
+ * One automated end-to-end run of Quick Recap with Watch the video, on fakes (desktop; the
  * Android run is `WatchQuickAndroidTest`). The wizard's project starts in Watch Mode with the gates on; Watch the video
  * asks first and sends nothing before Start; the job (desktop runner) watches every window and leaves the beats
  * unapproved; no script before Approve beats; then the script is written from the beats, each block keeping them.

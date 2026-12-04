@@ -35,7 +35,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
-/** S-3b editor model: draft, undo/redo, restore after a restart, Save → a new `st`, Discard; files are never deleted. */
+/** Subtitles editor model: draft, undo/redo, restore after a restart, Save → a new `st`, Discard; files are never deleted. */
 class SubtitleEditorModelTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

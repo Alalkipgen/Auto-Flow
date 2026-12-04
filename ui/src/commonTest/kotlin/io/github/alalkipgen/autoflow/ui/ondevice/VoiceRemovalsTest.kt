@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** F5 U-6a (D-217): voice removal is offered only with its three models here and enough free memory. */
+/** Voice removal is offered only with its three models here and enough free memory. */
 class VoiceRemovalsTest {
     private val sha = "b".repeat(64)
     private val spleeter = OnDeviceModel(

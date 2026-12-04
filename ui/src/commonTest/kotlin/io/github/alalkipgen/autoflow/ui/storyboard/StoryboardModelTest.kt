@@ -119,7 +119,7 @@ class StoryboardModelTest {
         jobs.state.first { it.running == null }
         assertEquals(StoryboardResult.Failed(BeatFinder.NO_FFMPEG, UiNotice(UiText.V3_BEAT_NO_FFMPEG)), jobs.state.value.last,
             "no ffmpeg in this test and nothing cached")
-        // Group 3 §8-2: the reason in the UI language.
+        // The reason in the UI language.
         assertEquals(UiText.V3_BEAT_NO_FFMPEG.text(UiLanguage.BURMESE), jobs.state.value.last?.message(UiLanguage.BURMESE))
         assertEquals(BeatFinder.NO_FFMPEG, jobs.state.value.last?.message(UiLanguage.ENGLISH), "English reads as before")
         assertNull(m.snapped.value)

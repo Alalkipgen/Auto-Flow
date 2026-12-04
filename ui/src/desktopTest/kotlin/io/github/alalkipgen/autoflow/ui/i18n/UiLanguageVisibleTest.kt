@@ -26,7 +26,7 @@ class UiLanguageVisibleTest {
         }
         onNodeWithText("Language").assertIsDisplayed()
         onNodeWithContentDescription("Home").assertIsDisplayed()
-        // P9-17a: the main page's Language row opens the choices; the page title follows the language.
+        // The main page's Language row opens the choices; the page title follows the language.
         onNodeWithTag("settings-row-language").performScrollTo().assertIsDisplayed().performClick()
         waitForIdle()
         onNodeWithTag("language-my").performScrollTo().assertIsDisplayed().performClick()

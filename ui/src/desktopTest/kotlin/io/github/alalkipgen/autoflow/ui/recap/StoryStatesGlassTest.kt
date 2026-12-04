@@ -38,7 +38,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 
 /**
- * The Story step's states sheet (Group 2 D 22 · 1–8), each under its [label] in a `story-state-n` box: the Script run as the
+ * The Story step's states sheet, each under its [label] in a `story-state-n` box: the Script run as the
  * pinned glass job card (writing · Gemini limit wait), the Writing options card with its confirms (first story · again ·
  * write it myself), the edited credit line, and the two blockers. [open] makes the clicks and the typing of 3–6. Shared by
  * [StoryStatesGlassTest] and the screenshots; [timing] / [clear] set and remove the two runs' fixed live times.
@@ -112,9 +112,9 @@ internal object StoryStates {
 }
 
 /**
- * Group 2 D 21–22 (PR 11): the Story step's Writing options and states in the glass look — glass filter chips, glass credit
+ * D 21–22 (PR 11): the Story step's Writing options and states in the glass look — glass filter chips, glass credit
  * field + small Save credit, the confirms as amber callouts with Write / Start and Back, the blockers as Muted info rows,
- * the Script run as the glass job card, Blocks empty as the duotone box — and §2.1: while Blocks is empty the gate line
+ * the Script run as the glass job card, Blocks empty as the duotone box — and while Blocks is empty the gate line
  * does not repeat "Write the story first"; every other blocker still shows. Every text fits a 360 dp phone, looking writes
  * nothing.
  */
@@ -179,7 +179,7 @@ class StoryStatesGlassTest {
     }
 
     /**
-     * §2.1: no story (12 picked scenes) = Blocks' duotone box says "Write the story first." and no gate line repeats it ("Write the script
+     * No story (12 picked scenes) = Blocks' duotone box says "Write the story first." and no gate line repeats it ("Write the script
      * first"); Approve stays disabled. With blocks, a blank block's gate line still shows as a Muted info row.
      */
     @Test fun gateLineSkipsOnlyTheRepeatedWriteFirst() {

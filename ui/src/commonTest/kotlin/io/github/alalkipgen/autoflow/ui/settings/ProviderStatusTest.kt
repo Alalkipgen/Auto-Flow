@@ -33,7 +33,7 @@ class ProviderStatusTest {
         assertEquals("Chatbox AI ● No key", status.warning.first())
     }
 
-    /** D-127: Home shows an AI line only when AI cannot run as set up — never "Flow ● Manual". */
+    /** Home shows an AI line only when AI cannot run as set up — never "Flow ● Manual". */
     @Test
     fun homeWarningOnlyWhenAiIsNotReady() = runTest {
         val settings = SettingsStore(fs, "/d/settings.json")

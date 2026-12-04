@@ -24,7 +24,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * P9-17a (Settings sample README §2, MAIN-PAGE.md §5): the main page's four groups, row → page → back (at the same
+ * Settings navigation: the main page's four groups, row → page → back (at the same
  * scroll position, also by system Back), the Chatbox AI row landing on its card, the key chip's four states, the
  * Language radio list and the Models page's closed "More options".
  */
@@ -68,12 +68,12 @@ class SettingsNavigationTest {
         assertEquals(tops.sorted(), tops, rows.toString())
         assertTrue(tops[1] > labels[1] && tops[4] < labels[2] && tops[5] > labels[2] && tops[8] > labels[3])
         onNodeWithTag("settings-row-language").assert(hasText("English"))
-        onNodeWithTag("settings-row-labs").assertDoesNotExist() // F5 U-3 (D-220): Preview features deleted with the last flag
+        onNodeWithTag("settings-row-labs").assertDoesNotExist() // Preview features deleted with the last flag
         onNodeWithTag("settings-row-backup").assertDoesNotExist()
         onNodeWithTag("subscreen-back").assertDoesNotExist()
     }
 
-    /** M-5 (D-194): Diagnostics → Check everything fills one report, each row with its status chip. */
+    /** Diagnostics → Check everything fills one report, each row with its status chip. */
     @Test
     fun checkEverythingShowsOneReport() = runDesktopComposeUiTest(width = 360, height = 900) {
         val check = CheckEverything(settings, MemorySecureStorage(), loadModelConfig(fs, null) { TEST_MODELS_JSON }, fs, { listOf("/a") },
@@ -90,7 +90,7 @@ class SettingsNavigationTest {
         onNodeWithTag("check-everything").assertIsEnabled()
     }
 
-    /** M-7 (D-194): Diagnostics → Diagnostic report copies a key-less report. */
+    /** Diagnostics → Diagnostic report copies a key-less report. */
     @Test
     fun theDiagnosticReportCopiesWithoutAKey() = runDesktopComposeUiTest(width = 360, height = 900) {
         val secrets = MemorySecureStorage().apply { put(SecretNames.GEMINI_API_KEY, "AIzaSecretKeyForTheTest42") }

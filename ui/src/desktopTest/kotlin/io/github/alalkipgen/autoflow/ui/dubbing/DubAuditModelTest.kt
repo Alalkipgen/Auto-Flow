@@ -22,7 +22,7 @@ import kotlinx.serialization.json.*
 import kotlin.test.*
 
 /**
- * P12-4b ✨ Check lines: chunks are saved as they come, so a stopped run sends only the rest and a line that did not
+ * ✨ Check lines: chunks are saved as they come, so a stopped run sends only the rest and a line that did not
  * change is never asked again; a changed line (or one that got a speaker) is asked again; results are suggestions.
  */
 class DubAuditModelTest {

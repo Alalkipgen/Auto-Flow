@@ -23,7 +23,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 
-/** P11-13 (D-160): the timing strip in the Subtitles line editor and MV lyrics timing, only while the flag is on. */
+/** The timing strip in the Subtitles line editor and MV lyrics timing, only while the flag is on. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class TimingStripTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }

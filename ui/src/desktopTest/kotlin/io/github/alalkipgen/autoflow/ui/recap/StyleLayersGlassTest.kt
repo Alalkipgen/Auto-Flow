@@ -16,7 +16,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.*
 
 /**
- * Group 2 C 14 / 17 · 4–7 (PR 8): the Style layer form in the glass look — the strings lost their arrows (LAYER_EARLIER /
+ * C 14 / 17 · 4–7 (PR 8): the Style layer form in the glass look — the strings lost their arrows (LAYER_EARLIER /
  * LAYER_LATER, the icons carry them), Save / Remove layer carry their icons, the exact numbers and the hints sit in More
  * options, a new Image layer cannot move later, invalid numbers keep Save disabled with the amber problem, the Background
  * colour mode shows its colour field, every text fits on a 360 dp phone and Discard writes nothing.

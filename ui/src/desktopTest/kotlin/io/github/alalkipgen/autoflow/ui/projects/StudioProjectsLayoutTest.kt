@@ -85,7 +85,7 @@ class StudioProjectsLayoutTest(val width: Int, val font: Float, val language: Ui
             // Filter chips All + the one mode; the row: thumbnail, mode chip, ⋮; no status chip without a job.
             onNode(hasText(UiText.PROJECTS_FILTER_ALL.text(language)) and hasAnyAncestor(hasTestTag("projects-filters"))).assertIsDisplayed()
             onNode(hasText(UiText.MOVIE_RECAP.text(language)) and hasAnyAncestor(hasTestTag("projects-filters"))).assertIsDisplayed()
-            // 1440: the D2 card grid (click selects, the detail pane opens); else the phone rows (tap opens).
+            // 1440: the desktop card grid (click selects, the detail pane opens); else the phone rows (tap opens).
             val wide = width >= 1440
             val rowTag = if (wide) "project-card-${f.project.name}" else "project-row-${f.project.name}"
             onNode(hasTestTag("media-thumb") and hasAnyAncestor(hasTestTag(rowTag))).assertIsDisplayed()

@@ -44,7 +44,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 
 /**
- * N-9b with a real ffmpeg. C-1: a 1280×720 picture with two "lines" of outlined white strokes (1–3 s, 4–6 s) — the scan
+ * Read burned-in subtitles with a real ffmpeg. Dedupe: a 1280×720 picture with two "lines" of outlined white strokes (1–3 s, 4–6 s) — the scan
  * sees where they start and end, one sheet (768 px wide, the strips stacked) holds just those five strips, and the cues
  * follow.
  */

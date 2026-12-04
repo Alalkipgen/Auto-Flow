@@ -35,7 +35,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P11-3b: ✨ Read back in the take dialog and "Read back all" on the Voice step; every run asks with its cost first. */
+/** ✨ Read back in the take dialog and "Read back all" on the Voice step; every run asks with its cost first. */
 @OptIn(ExperimentalTestApi::class)
 class ReadBackViewTest {
     private val clean = AudioMetrics(2.0, leadSec = .1, tailSec = .2, longestPauseSec = .3, silenceSec = .6, lufs = -16.0, truePeakDb = -2.0)
@@ -146,7 +146,7 @@ class ReadBackViewTest {
         } finally { scope.cancel() }
     }
 
-    /** Layout matrix (next-level R2): the dialog with a diff, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
+    /** Layout matrix: the dialog with a diff, 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY. */
     @Test fun theDiffFitsEveryWidthFontAndLanguage() {
         for (width in listOf(360, 412, 840, 1024)) for (font in listOf(1f, 1.3f, 2f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 1600) {

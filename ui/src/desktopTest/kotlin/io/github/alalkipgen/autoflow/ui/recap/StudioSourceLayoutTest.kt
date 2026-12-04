@@ -100,7 +100,7 @@ class StudioSourceLayoutTest(val width: Int, val font: Float, val language: UiLa
                 click("source-density-10"); onNodeWithTag("source-density-10").assertIsSelected()
                 assertEquals(before, bytes(), "choosing density must not scan or save")
                 capture("split")
-                // C-8: the free Subtitles card above Transcribe, which shows its ≈ range (1 request for the 2 picked scenes).
+                // The free Subtitles card above Transcribe, which shows its ≈ range (1 request for the 2 picked scenes).
                 onNodeWithTag("source-cost-subtitles").performScrollTo().assertIsDisplayed()
                 val estimate = assertNotNull(model.state.value.transcribe.estimate)
                 assertEquals(1, estimate.requests)

@@ -24,7 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P9-6 (DESIGN.md §9.8): every width 360 → 1920 at font 1.0 / 2.0 — the right nav, content beside it, nothing cut. */
+/** Adaptive layout (DESIGN.md): every width 360 → 1920 at font 1.0 / 2.0 — the right nav, content beside it, nothing cut. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class AdaptiveShellTest(val width: Int, val font: Float) {
@@ -61,7 +61,7 @@ class AdaptiveShellTest(val width: Int, val font: Float) {
     }
 }
 
-/** P9-6 panes, scrollbar and right-click (DESIGN.md §9.8). */
+/** Adaptive panes, scrollbar and right-click (DESIGN.md). */
 @OptIn(ExperimentalTestApi::class)
 class AdaptivePanesTest {
     @Test fun listDetailAndEditorPanesFollowTheWidthClass() {

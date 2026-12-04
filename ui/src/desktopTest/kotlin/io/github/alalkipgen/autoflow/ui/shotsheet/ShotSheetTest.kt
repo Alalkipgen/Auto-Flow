@@ -78,7 +78,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * 5B-12 Music Video shot sheet: one sheet per shot does the work of the Storyboard / Shots / References / Flow
+ * Music Video shot sheet: one sheet per shot does the work of the Storyboard / Shots / References / Flow
  * Handoff tabs through their own models — every step of one shot ends up in the project file, the other shots stay
  * untouched, a project switch shows the other project's shots, and the layout holds at font scale 1.0 / 1.3 / 2.0.
  */
@@ -127,7 +127,7 @@ class ShotSheetTest {
             windowWidthDp = width, onGoToInput = {})
     }
 
-    /** 🆕-15: the step cards `sheet-step-n` and the navigator dots `shot-sheet-dot-n` show exactly the [done] steps. */
+    /** The step cards `sheet-step-n` and the navigator dots `shot-sheet-dot-n` show exactly the [done] steps. */
     private fun androidx.compose.ui.test.ComposeUiTest.assertSteps(vararg done: Int) {
         waitForIdle()
         for (n in 1..5) {
@@ -150,7 +150,7 @@ class ShotSheetTest {
         waitForIdle()
         onNodeWithTag("shot-sheet-title").assertTextEquals("Shot 2 · 0:08–0:16")
         onNodeWithTag("shot-sheet-position").assertTextEquals("2 / 4")
-        assertSteps() // 🆕-15: nothing done yet
+        assertSteps() // Nothing done yet
         // One Copy prompt (sticky, existing handoff gate): disabled until the prompt passes the gate.
         onNodeWithTag("shot-sheet-copy-prompt").assertIsDisplayed().assertIsNotEnabled()
         onAllNodesWithText(io.github.alalkipgen.autoflow.ui.i18n.My.COPY_PROMPT).assertCountEquals(1)
@@ -253,7 +253,7 @@ class ShotSheetTest {
         onNodeWithTag("sheet-flow-credits-logged").assertExists()
         assertEquals(listOf(20), project.flowCredits.manualLog.filter { it.shot == 2 }.map { it.credits }, "Skip logs nothing")
 
-        // 5 · Videos (Group 3 PR 8): two versions, newest first; the newest is previewed (no Preview, Use = primary).
+        // 5 · Videos: two versions, newest first; the newest is previewed (no Preview, Use = primary).
         val my = io.github.alalkipgen.autoflow.ui.i18n.My
         onNodeWithTag("sheet-videos-empty").assertDoesNotExist()
         onNodeWithTag("sheet-videos-title").performScrollTo()
@@ -284,7 +284,7 @@ class ShotSheetTest {
         // The accepted video is a Draft: the amber lightning callout.
         onNodeWithTag("sheet-draft-hint").performScrollTo()
         textIn("sheet-draft-hint", my.breakSyllables(UiText.DRAFT_ACCEPTED_HINT.text(UiLanguage.BURMESE))).assertExists()
-        // Group 3 E: ≥ 840 dp = list · sheet · media pane (the sheet in the middle); the pane shows this shot's chosen ref and
+        // ≥ 840 dp = list · sheet · media pane (the sheet in the middle); the pane shows this shot's chosen ref and
         // accepted video at its width (a tap = the Flow tiles' open / play), the keyboard hint under it.
         val sheetPane = onNodeWithTag("project-editor").fetchSemanticsNode().boundsInRoot
         val mediaPane = onNodeWithTag("project-preview").fetchSemanticsNode().boundsInRoot
@@ -297,7 +297,7 @@ class ShotSheetTest {
             .assertContentDescriptionEquals(UiText.REFERENCE_SHOT_DESCRIPTION.text(UiLanguage.BURMESE, "number" to 2))
         onNodeWithTag("sheet-media-video-frame").assertHasClickAction()
             .assertContentDescriptionEquals(UiText.VIDEO_SHOT_DESCRIPTION.text(UiLanguage.BURMESE, "number" to 2))
-        // UI clean-up 5 (D-132): the keys behind one ⌨ button; its dialog lists them.
+        // UI clean-up 5: the keys behind one ⌨ button; its dialog lists them.
         onNodeWithTag("shortcuts-hint").assertContentDescriptionEquals(UiText.V3_SHORTCUTS_TITLE.text(UiLanguage.BURMESE)).performMouseInput { click() }
         waitForIdle()
         onNodeWithText(my.breakSyllables(UiText.V3_MV_SHORTCUTS_HINT.text(UiLanguage.BURMESE))).assertIsDisplayed()
@@ -382,8 +382,8 @@ class ShotSheetTest {
     }
 
     /**
-     * Group 3 D inner 1–2 (PR 6): the Storyboard and Prompt cards on the sheet — Approve / Undo approval, Compile, Approve
-     * prompt / Undo approval; New take and Recompile ask first in glass dialogs (🆕-5) whose Back / Cancel change nothing.
+     * D inner 1–2 (PR 6): the Storyboard and Prompt cards on the sheet — Approve / Undo approval, Compile, Approve
+     * prompt / Undo approval; New take and Recompile ask first in glass dialogs whose Back / Cancel change nothing.
      */
     @Test
     fun storyboardAndPromptCardsAskFirstInGlassDialogs() = runDesktopComposeUiTest(width = 1100, height = 1400) {
@@ -479,7 +479,7 @@ class ShotSheetTest {
         }
     }
 
-    /** Group 3 §8-2 (sample 06): Snap cuts to beat says what it moved, under the switch, in the UI language. */
+    /** Snap cuts to beat says what it moved, under the switch, in the UI language. */
     @Test
     fun snapToBeatSummaryIsAGreenCalloutInTheUiLanguage() = runDesktopComposeUiTest(width = 412, height = 1600) {
         open()
@@ -639,7 +639,7 @@ class ShotSheetTest {
         }
         val scene = storyboard.current().cards.first { it.number == 2 }.spec!!.sceneMy
         onNode(androidx.compose.ui.test.hasText(io.github.alalkipgen.autoflow.ui.i18n.My.breakSyllables(scene)) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("sheet-step-1"))).performScrollTo().assertIsDisplayed()
-        // The step cards' titles (no "N · " — the badge shows N; 🆕-15), each inside its own card `sheet-step-n`.
+        // The step cards' titles (no "N · " — the badge shows N), each inside its own card `sheet-step-n`.
         for ((k, title) in listOf(UiText.SHEET_STORYBOARD, UiText.SHEET_PROMPT, UiText.SHEET_REFS, UiText.SHEET_FLOW, UiText.SHEET_VIDEOS)
             .map { io.github.alalkipgen.autoflow.ui.i18n.My.breakSyllables(it.text(language)) }.withIndex()) {
             val node = onNode(androidx.compose.ui.test.hasText(title) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("sheet-step-${k + 1}")))

@@ -40,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * 5B-1 with a real ffmpeg and the production sound cutter (MediaTools → SceneAudio): "Transcribe picked scenes" of a
+ * Scene transcription with a real ffmpeg and the production sound cutter (MediaTools → SceneAudio): "Transcribe picked scenes" of a
  * real 40 s movie sends one request whose sound is only the two picked scenes (their summed length ±150 ms, AAC in an
  * MP4 container, 16 kHz mono), and the answer is saved in movie time. Gemini is a fake; `AUTOFLOW_EXPECT_FFMPEG=1`
  * (CI) turns a missing ffmpeg into a failure.

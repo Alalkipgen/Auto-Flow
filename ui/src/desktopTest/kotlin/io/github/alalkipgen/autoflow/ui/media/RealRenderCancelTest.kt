@@ -34,7 +34,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * Audit F16 with a real ffmpeg and real files: cancelling a running desktop render removes its own
+ * Render cancel with a real ffmpeg and real files: cancelling a running desktop render removes its own
  * `<name>.part.mp4`, keeps the earlier finished `<name>.mp4` (a real, playable video) byte for byte, and leaves no
  * ffmpeg running. `AUTOFLOW_EXPECT_FFMPEG=1` (CI) turns a missing ffmpeg into a failure, otherwise it is skipped.
  */

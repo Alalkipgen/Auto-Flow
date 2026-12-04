@@ -22,7 +22,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 
-/** M-7 (D-194 §5): one plain report of this install — and never a key, wherever one shows up. */
+/** One plain report of this install — and never a key, wherever one shows up. */
 class DiagnosticReportTest {
     private val fs = InMemoryFileSystem()
     private val settings = SettingsStore(fs, "/app/settings.json")

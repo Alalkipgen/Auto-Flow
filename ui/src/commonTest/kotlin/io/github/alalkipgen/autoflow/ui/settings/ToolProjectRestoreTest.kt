@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
-/** Backup restore with Phase 7 projects (D-77, D-78). */
+/** Backup restore with tool projects. */
 class ToolProjectRestoreTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

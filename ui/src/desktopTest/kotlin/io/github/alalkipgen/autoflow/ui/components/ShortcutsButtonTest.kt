@@ -20,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * UI clean-up 5 (D-132): a desktop pane's keys sit behind one ⌨ button ("Keyboard shortcuts") instead of a caption
+ * UI clean-up 5: a desktop pane's keys sit behind one ⌨ button ("Keyboard shortcuts") instead of a caption
  * line; its dialog lists one shortcut per line and closes again — Burmese at font 1.3 and English at 1.0, 360 dp.
  */
 @OptIn(ExperimentalTestApi::class)

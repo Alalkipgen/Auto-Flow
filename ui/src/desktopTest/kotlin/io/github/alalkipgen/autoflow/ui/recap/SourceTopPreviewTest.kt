@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import kotlin.test.*
 
-/** Group 2 PR 3 (A §1 "Source"): the Source card's scene clock — the picked scenes in order, end to end, from the movie. */
+/** The Source card's scene clock — the picked scenes in order, end to end, from the movie. */
 class PickedScenesTest {
     private val movie = RecapMovie("source/movie.mp4", 1, 10_000, 320, 180, hasAudio = true)
     private val scenes = listOf(RecapScene(0, 1_500, picked = true), RecapScene(2_000, 4_000), RecapScene(5_000, 6_000, picked = true))
@@ -61,7 +61,7 @@ class PickedScenesTest {
 }
 
 /**
- * Group 2 PR 3 (A §1 "Source", 1-source): on a phone the Source step's top card plays the picked scenes in order from the
+ * On a phone the Source step's top card plays the picked scenes in order from the
  * movie with its own sound — scope "Picked scenes · movie sound", "m:ss / m:ss", chip "#n · movie time", no Exact frame; the
  * scene clock goes on from one pick to the next and never plays the unpicked part; the mini bar names the scene; no movie →
  * no card. Desktop keeps its output timeline pane. Watching never changes a project file.

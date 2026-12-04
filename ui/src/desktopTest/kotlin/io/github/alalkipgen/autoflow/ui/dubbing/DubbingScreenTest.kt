@@ -59,7 +59,7 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
-/** D-1b: flag → Home Dubbing tile → picker → Dubbing project on Video; Dub script rows, edit, approve, locks. */
+/** Flag → Home Dubbing tile → picker → Dubbing project on Video; Dub script rows, edit, approve, locks. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class DubbingScreenTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -67,7 +67,7 @@ class DubbingScreenTest {
     private val chosen = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected")
     private val tab = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)
 
-    /** P9-13a: the step bar is the chooser — six (D-105) ≥ 48 dp tabs named by their step, only the shown one selected. */
+    /** The step bar is the chooser — six ≥ 48 dp tabs named by their step, only the shown one selected. */
     private fun ComposeUiTest.assertStepTabs(language: UiLanguage, shown: DubStep) = DubStep.entries.forEach { s ->
         onNodeWithTag("dub-step-${s.name}").assertHeightIsAtLeast(AfSize.Touch).assert(tab)
             .assert(hasContentDescription(s.text.text(language))).assert(if (s == shown) chosen else !chosen)
@@ -138,14 +138,14 @@ class DubbingScreenTest {
                 onNodeWithTag("dub-step-SCRIPT").assert(chosen) // every line translated → lands on Dub script
                 assertStepTabs(language, DubStep.SCRIPT)
                 onNodeWithContentDescription("${UiText.V3_DUBBING.text(language)} · Dub").assertIsDisplayed() // the mode before the project
-                // P9-13a: a cue card — "#1" and its times in the head, no title row; Approve and Save carry the check.
+                // A cue card — "#1" and its times in the head, no title row; Approve and Save carry the check.
                 onNode(hasText("#1") and hasAnyAncestor(hasTestTag("dub-row-head-c1"))).assertIsDisplayed()
                 onNode(hasText(io.github.alalkipgen.autoflow.core.subtitles.TimeText.let { "${it.show(1_000)} → ${it.show(3_000)}" }) and hasAnyAncestor(hasTestTag("dub-row-head-c1"))).assertExists()
                 onNode(hasTestTag("button-icon") and hasAnyAncestor(hasTestTag("dub-approve")), useUnmergedTree = true).assertExists()
                 onNodeWithTag("dub-slot-c1").assertTextEquals(My.breakSyllables(UiText.DUB_SLOT.text(language, "s" to 2.9)))
                 onNodeWithTag("dub-approve").assertIsEnabled().performMouseInput { click() }
                 waitUntil(timeoutMillis = 5_000) { current.state.value!!.project.dubbing!!.scriptApproved != null }
-                // D-105: approved → the bar's button is Next: Voice (no disabled Approve), and "approved" is said once.
+                // Approved → the bar's button is Next: Voice (no disabled Approve), and "approved" is said once.
                 onNodeWithTag("dub-approve").assertDoesNotExist()
                 onNodeWithTag("dub-notice").assertDoesNotExist()
                 onAllNodesWithText(My.breakSyllables(UiText.DUB_APPROVED.text(language)), useUnmergedTree = true).assertCountEquals(1)
@@ -153,7 +153,7 @@ class DubbingScreenTest {
                     and hasAnyAncestor(hasTestTag("dub-next-VOICE")), useUnmergedTree = true).assertExists()
                 onNodeWithTag("dub-next-VOICE").assertIsEnabled().performMouseInput { click() }
                 onNodeWithTag("dub-step-VOICE").assert(chosen)
-                onNodeWithTag("dub-planned-VOICE").assertIsDisplayed().assertIsNotEnabled() // honest: D-2 not built
+                onNodeWithTag("dub-planned-VOICE").assertIsDisplayed().assertIsNotEnabled() // honest: the Voice step is not built
                 onNodeWithTag("dub-step-SCRIPT").performMouseInput { click() }
                 onNodeWithTag("dub-rows").performScrollToKey("c2")
                 onNode(hasContentDescription(UiText.DUB_SPOKEN.text(language)) and hasAnyAncestor(hasTestTag("dub-spoken-c2")))
@@ -207,7 +207,7 @@ class DubbingScreenTest {
                     onNodeWithTag("dub-step-VOICE").assert(chosen) // approved → lands on Voice
                     onNodeWithTag("dub-voice-rows").performScrollToKey("c1")
                     onNodeWithTag("dub-fit-c1").assertTextEquals(My.breakSyllables(UiText.V3_NO_VOICE.text(language)))
-                    // Desktop (Group 4 H): the voice card and Speak are on the right pane, not in the lines list.
+                    // Desktop: the voice card and Speak are on the right pane, not in the lines list.
                     if (width < 840) onNodeWithTag("dub-voice-rows").performScrollToKey("settings")
                     onNodeWithTag("dub-voice-Kore").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { current.state.value!!.project.dubbing!!.lock?.voice == "Kore" }
@@ -294,7 +294,7 @@ class DubbingScreenTest {
         }
     }
 
-    /** D-110: Style's Sound card — the original louder between lines, background music added, its volume, ducked; Export lists both. */
+    /** Style's Sound card — the original louder between lines, background music added, its volume, ducked; Export lists both. */
     @Test fun styleSoundCardDucksTheOriginalAndAddsMusicAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 760) {
@@ -335,7 +335,7 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-next-STYLE").fetchSemanticsNodes().isNotEmpty() }
                     onNodeWithTag("dub-next-STYLE").performMouseInput { click() }
                     onNodeWithTag("dub-step-STYLE").assert(chosen)
-                    // D-110: Sound — the original louder between lines, background music added, its volume, ducked; Export lists both.
+                    // Sound — the original louder between lines, background music added, its volume, ducked; Export lists both.
                     val dubOf = { current.state.value!!.project.dubbing!! }
                     onNodeWithTag("dub-sound-original").performScrollTo()
                         .assertTextEquals(My.breakSyllables(UiText.V3_DUB_LOWER.text(language, "percent" to 15)))
@@ -352,7 +352,7 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { dubOf().music!!.volume > 0.2 }
                     onNodeWithTag("dub-music-duck").performScrollTo().assertIsOn()
                     assertEquals(emptyList(), textFitProblems(width, font))
-                    // UI clean-up 4 (D-131): how the original sound and the music play is behind the card's ⓘ, not under it.
+                    // UI clean-up 4: how the original sound and the music play is behind the card's ⓘ, not under it.
                     onNodeWithText(My.breakSyllables(UiText.DUB_MUSIC_HINT.text(language))).assertDoesNotExist()
                     onNodeWithTag("dub-sound-info").performScrollTo().performMouseInput { click() }
                     onNodeWithText(My.breakSyllables(UiText.DUB_MUSIC_HINT.text(language))).performScrollTo().assertIsDisplayed()
@@ -380,7 +380,7 @@ class DubbingScreenTest {
         }
     }
 
-    /** D-112: a Library Brand Kit's caption style and watermark set in one tap on Style, then this look saved as a Brand Kit. */
+    /** A Library Brand Kit's caption style and watermark set in one tap on Style, then this look saved as a Brand Kit. */
     @Test fun styleBrandKitAppliesInOneTapAndSavesThisLookAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 760) {
@@ -459,7 +459,7 @@ class DubbingScreenTest {
 
     @Test fun exportMixesStepByStepAndShowsTheFilesAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
-            // A long screen walk: the default 1 min test timeout was hit on a busy CI runner (UncompletedCoroutinesError, D-125),
+            // A long screen walk: the default 1 min test timeout was hit on a busy CI runner (UncompletedCoroutinesError),
             // and `testTimeout` alone did not lift it (see [runLongDesktopComposeUiTest]).
             runLongDesktopComposeUiTest(width = width, height = 760, timeout = 3.minutes) {
                 val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
@@ -485,7 +485,7 @@ class DubbingScreenTest {
                     null, MainScope(), probe = { null })
                 val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
                 val queue = DubExportModelTest.Queue()
-                // D-108: Set watermark… picks a real PNG (the preview decodes and draws it).
+                // Set watermark… picks a real PNG (the preview decodes and draws it).
                 val logo = java.io.ByteArrayOutputStream().also { out ->
                     ImageIO.write(java.awt.image.BufferedImage(64, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB).apply {
                         createGraphics().apply { color = java.awt.Color(0, 220, 120); fillRect(0, 0, 64, 32); dispose() }
@@ -504,14 +504,14 @@ class DubbingScreenTest {
                         }
                     }
                     waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-next-STYLE").fetchSemanticsNodes().isNotEmpty() }
-                    // F-6 (D-95): Voice and Export show the dubbed video before any render, both spoken lines in it.
-                    // Group 4 🆕-1: the scope caption names the voices; the long hint opens behind ⓘ.
+                    // Voice and Export show the dubbed video before any render, both spoken lines in it.
+                    // The scope caption names the voices; the long hint opens behind ⓘ.
                     onNodeWithTag("dub-preview-scope").assertTextEquals(My.breakSyllables(UiText.V3_DUB_PREVIEW_SCOPE.text(language, "n" to 2)))
                     onNodeWithTag("dub-preview-hint").assertDoesNotExist()
                     onNodeWithTag("dub-preview-info").performScrollTo().performMouseInput { click() }
                     onNodeWithTag("dub-preview-hint").assertTextEquals(My.breakSyllables(UiText.DUB_PREVIEW_HINT.text(language, "n" to 2)))
                     onNodeWithTag("dub-preview").performScrollTo().assertIsDisplayed()
-                    // D-105: Voice → Style (the Burmese subtitles in the video) → Export.
+                    // Voice → Style (the Burmese subtitles in the video) → Export.
                     onNodeWithTag("dub-next-STYLE").performMouseInput { click() }
                     onNodeWithTag("dub-step-STYLE").assert(chosen)
                     onNodeWithTag("dub-preview").assertIsDisplayed()
@@ -527,7 +527,7 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { export.fit().lines == 2 }
                     onNodeWithTag("dub-burn-lines-2").assert(chosen)
                     assertEquals(emptyList(), textFitProblems(width, font))
-                    // D-106: Movie Recap's caption style on the Dubbing project (saved; the preview draws it).
+                    // Movie Recap's caption style on the Dubbing project (saved; the preview draws it).
                     val styleOf = { current.state.value!!.project.dubbing!!.captionStyle }
                     onNodeWithTag("dub-caption-preset-status").performScrollTo()
                         .assertTextEquals(My.breakSyllables(UiText.V3_CAPTION_PRESET_STATUS.text(language, "name" to UiText.V3_CAPTION_BOXED.text(language))))
@@ -550,7 +550,7 @@ class DubbingScreenTest {
                     onNodeWithTag("dub-caption-preset-BOXED").performScrollTo().performMouseInput { click() }
                     onNodeWithTag("dub-burn-size-MEDIUM").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { styleOf() == io.github.alalkipgen.autoflow.core.model.DubbingTool.DEFAULT_CAPTIONS }
-                    // D-107: Hide things — the bottom strip blurred, one more box filled white; drawn on the preview, then removed.
+                    // Hide things — the bottom strip blurred, one more box filled white; drawn on the preview, then removed.
                     val masksOf = { current.state.value!!.project.dubbing!!.masks }
                     onNodeWithTag("dub-preview-boxes").assertDoesNotExist()
                     onNodeWithTag("dub-hide-BOTTOM").performScrollTo().performMouseInput { click() }
@@ -574,7 +574,7 @@ class DubbingScreenTest {
                     onNodeWithTag("dub-hide-BOTTOM").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { masksOf().isEmpty() }
                     onNodeWithTag("dub-preview-boxes").assertDoesNotExist()
-                    // D-108: Watermark — Set watermark…, its place; drawn on the preview; Remove.
+                    // Watermark — Set watermark…, its place; drawn on the preview; Remove.
                     val markOf = { current.state.value!!.project.dubbing!!.watermark }
                     onNodeWithTag("dub-preview-watermark").assertDoesNotExist()
                     onNodeWithTag("dub-watermark-set").performScrollTo().performMouseInput { click() }
@@ -614,7 +614,7 @@ class DubbingScreenTest {
                     waitUntil(timeoutMillis = 5_000) { !current.state.value!!.project.dubbing!!.burnSubtitles }
                     onNodeWithTag("dub-next-EXPORT").performMouseInput { click() }
                     onNodeWithTag("dub-export-burn").performScrollTo().assertTextEquals(My.breakSyllables(UiText.DUB_BURN_OFF.text(language)))
-                    // D-111: Video size — Original (1920×1080) chosen, 1080p not smaller (greyed out), 720p picked.
+                    // Video size — Original (1920×1080) chosen, 1080p not smaller (greyed out), 720p picked.
                     onNodeWithTag("dub-size-0").performScrollTo().assert(chosen)
                     onNodeWithTag("dub-size-1080").assertIsNotEnabled()
                     onNodeWithTag("dub-size-note").assertTextEquals(My.breakSyllables(UiText.DUB_SIZE_KEPT.text(language)))
@@ -650,7 +650,7 @@ class DubbingScreenTest {
 /**
  * The v2 `runDesktopComposeUiTest` with [timeout] on both of its `runTest`s. Compose 1.12.2 wraps the test in a plain
  * `kotlinx.coroutines.test.runTest` whose default 1 min timeout wins over `testTimeout`, so a long walk still failed
- * after 1 min on a busy Linux runner (#448, F0). Same composition dispatcher as v2.
+ * after 1 min on a busy Linux runner (#448). Same composition dispatcher as v2.
  */
 @OptIn(ExperimentalTestApi::class)
 private fun runLongDesktopComposeUiTest(width: Int, height: Int, timeout: Duration, block: suspend DesktopComposeUiTest.() -> Unit) {

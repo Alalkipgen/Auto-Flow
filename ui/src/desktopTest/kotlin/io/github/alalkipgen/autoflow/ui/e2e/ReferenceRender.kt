@@ -16,13 +16,13 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * S-3 (PLAN Track S, Phase 15 F6): the reference render of a flow and its AudioCheck report. Each end-to-end test hands
- * its finished file here: the app's own `AudioMeasure` (one ffmpeg pass + the PCM scan, D-141) and `AudioCheck` rules
+ * The reference render of a flow and its AudioCheck report. Each end-to-end test hands
+ * its finished file here: the app's own `AudioMeasure` (one ffmpeg pass + the PCM scan) and `AudioCheck` rules
  * for a MIX judge it — **no clipping** (CLIPPING), **no true peak above −1 dBTP** (PEAK), **the loudness target** ± 1 LU
  * when the render has one (QUIETER / LOUDER; without one the loudness is reported, not judged) — and **coverage**: every
  * span that must be heard (a voice line, a dub line, a sung shot, a placed sound) has sound above [floorDb]. The file,
  * `<flow>.json` and `<flow>.md` go to `build/reference-renders/` (`AUTOFLOW_REFERENCE_DIR` to change it), which CI
- * uploads from the Linux and Windows jobs. Nobody listens (D-136): the numbers are the evidence.
+ * uploads from the Linux and Windows jobs. Nobody listens: the numbers are the evidence.
  */
 object ReferenceRender {
     /** A stretch of the render that must be heard, [fromMs]–[toMs]. */

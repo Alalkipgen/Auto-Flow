@@ -65,7 +65,7 @@ class OnVideoFramePrimeTest {
     }
 
     @Test fun theOldPausedPictureShownAgainCannotCompleteThePausedSeek() {
-        // D-134: libVLC can report the target while still showing the picture from before the seek.
+        // LibVLC can report the target while still showing the picture from before the seek.
         val next = request.copy(seekRevision = 2)
         val seeking = LayerEditFramePrime(request).pausing().seeking(next, stale = 7)
         val old = seeking.delivered(next, 7).observe(snapshot(3500, MoviePhase.PAUSED), next, 40)

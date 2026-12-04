@@ -53,7 +53,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 
-/** S-1b in the real app graph: flag → Home tile → picker → project → Subtitles screen → Home Continue. */
+/** Create on pick in the real app graph: flag → Home tile → picker → project → Subtitles screen → Home Continue. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitlesRouteTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -99,7 +99,7 @@ class SubtitlesRouteTest {
 
     /**
      * The facts card with the source chooser (text + picture track) or with a saved `st`, at the size extremes
-     * (D-22 one layout), English and Burmese, with the bundled Burmese font.
+     * (one layout), English and Burmese, with the bundled Burmese font.
      */
     @Test fun videoFactsFitAtSmallAndWideSizesInBothLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) for (withDoc in listOf(false, true)) {
@@ -135,7 +135,7 @@ class SubtitlesRouteTest {
                     waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-doc-facts").fetchSemanticsNodes().isNotEmpty() }
                     onNodeWithTag("subtitles-doc-facts").assertTextEquals(My.breakSyllables(UiText.SUB_DOC_FACTS.text(language,
                         "n" to 2, "from" to UiText.SUB_FROM_TRACK.text(language, "index" to "2"))))
-                    onNodeWithTag("subtitles-view-ORIGINAL").assertIsSelected() // one Segmented choice (P9-12b)
+                    onNodeWithTag("subtitles-view-ORIGINAL").assertIsSelected() // one Segmented choice
                     onNodeWithTag("subtitles-cues").assertIsDisplayed().performScrollToKey("c1")
                     onNodeWithTag("subtitles-cue-c1").assertIsDisplayed()
                     onNodeWithTag("subtitles-save").assertDoesNotExist() // nothing to save before an edit
@@ -148,7 +148,7 @@ class SubtitlesRouteTest {
                     onNodeWithTag("subtitles-use-track").performScrollTo().assertIsEnabled()
                     onNodeWithTag("subtitles-transcribe-planned").performScrollTo().assertIsNotEnabled()
                 }
-                if (!withDoc) assertIconButton("subtitles-import-srt", UiText.IMPORT_SUBTITLES, language) // P9-12d
+                if (!withDoc) assertIconButton("subtitles-import-srt", UiText.IMPORT_SUBTITLES, language)
                 assertEquals(emptyList(), textFitProblems(width, font, strict = true))
                 val shots = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "subtitles").apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png",

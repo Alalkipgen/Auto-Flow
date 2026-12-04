@@ -33,7 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
-/** P10-8 (D-119): "Similar to #02" on the Shot sheet — a hint without AI; Rewrite this shot asks first, nothing changes on its own. */
+/** "Similar to #02" on the Shot sheet — a hint without AI; Rewrite this shot asks first, nothing changes on its own. */
 @OptIn(ExperimentalTestApi::class)
 class SimilarShotSheetTest {
     private val fs = InMemoryFileSystem()

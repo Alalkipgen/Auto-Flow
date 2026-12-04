@@ -65,7 +65,7 @@ class StudioStoryLayoutTest(val width: Int, val font: Float, val language: UiLan
                 onNodeWithTag("recap-next").assertIsDisplayed().assertIsEnabled()
                 repeat(5) { onNodeWithTag("progress-segment-$it").assertExists() }
                 onNodeWithTag(if (width >= 840) "project-three-panes" else "project-single-pane").assertExists()
-                // The block card's title, not the top preview's current-block chip (Group 2 A §1).
+                // The block card's title, not the top preview's current-block chip.
                 val title = onNode(hasText(UiText.V3_BLOCK.text(language, "n" to 1)) and !hasAnyAncestor(hasTestTag("recap-top-preview")),
                     useUnmergedTree = true)
                 if (width < 840) {

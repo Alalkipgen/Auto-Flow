@@ -28,7 +28,7 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.*
 
-/** P9-2 (DESIGN.md §9.3, §9.8): bottom nav, rail and sidebar fit in Burmese, keep the badge rule and real actions only. */
+/** Navigation (DESIGN.md): bottom nav, rail and sidebar fit in Burmese, keep the badge rule and real actions only. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class NavShellTest(val width: Int, val font: Float) {
@@ -58,7 +58,7 @@ class NavShellTest(val width: Int, val font: Float) {
         fun tab(dest: StudioV2Dest) = onNode(hasContentDescription(dest.textKey.text(language)) and isSelectable())
         StudioV2Dest.entries.forEach { dest ->
             val b = tab(dest).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            // Sidebar rows are 42 dp (desktop pointer, DESIGN.md §9.8); every other nav target is 48 dp.
+            // Sidebar rows are 42 dp (desktop pointer, DESIGN.md); every other nav target is 48 dp.
             val min = if (style == NavStyle.SIDEBAR) 42f else 48f
             assertTrue(b.height >= min && b.width >= 48f, "$dest is a $min dp target at $width/$font: $b")
             assertTrue(b.left >= -.5f && b.right <= width + .5f, "$dest inside the window: $b")

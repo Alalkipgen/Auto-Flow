@@ -47,7 +47,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * 5B-9 / 5B-10 with a real ffmpeg on a real movie: the Export screen's Exact-frame thumbnails are readable PNGs of
+ * Export size and Publish Kit with a real ffmpeg on a real movie: the Export screen's Exact-frame thumbnails are readable PNGs of
  * the preview size at their times, and the Publish Kit thumbnail `exports/export.thumb.jpg` is a readable JPEG of the
  * export size whose lower third (the Burmese title layer) differs from the same frame without it while the rest of
  * the picture stays the same. `AUTOFLOW_EXPECT_FFMPEG=1` (CI) turns a missing ffmpeg into a failure.
@@ -143,7 +143,7 @@ class ExportThumbnailsFfmpegTest {
             val m = ExportModel(session, settings, fs, null, null, null, CoroutineScope(Dispatchers.Default), frames = frames)
             val open = current.state.value!!
 
-            // 5B-9: three stills, each a readable PNG of the preview size, at the clip middles; the moving test
+            // Three stills, each a readable PNG of the preview size, at the clip middles; the moving test
             // pattern makes each time a different picture.
             m.makeThumbnails(max = 3)
             withTimeout(180_000) { while (m.state.value.thumbs?.working != false) delay(50) }
@@ -156,7 +156,7 @@ class ExportThumbnailsFfmpegTest {
             assertTrue(diff(pictures[0], pictures[1], 0.0, 0.0, 1.0, 1.0) > 3.0, "different times, different pictures")
             assertTrue(thumbs.frames.all { File(it.file).isFile && it.file.startsWith(dir) })
 
-            // 5B-10: the thumbnail at the second still, export size, JPEG, with the title layer in the lower third.
+            // The thumbnail at the second still, export size, JPEG, with the title layer in the lower third.
             m.setPublishKit(PublishKit(title = "ကောင်လေး"))
             m.makePublishThumbnail(thumbs.frames[1].atMs)
             withTimeout(180_000) { while (m.state.value.publishThumb?.working != false) delay(50) }

@@ -25,7 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** Movie Recap slice (a): movie import, scenes, picks, thumbnails, shell locks (docs/specs/recap.md §2–3, §7). */
+/** Movie Recap slice (a): movie import, scenes, picks, thumbnails, shell locks. */
 class RecapModelTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

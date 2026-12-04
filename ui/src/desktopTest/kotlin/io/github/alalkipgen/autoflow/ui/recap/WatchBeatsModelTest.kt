@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.*
 
 /**
- * P13-3b (next-level §9): the Beats card's model — Watch the video asks first and then queues the job; every edit is a new
+ * The Beats card's model — Watch the video asks first and then queues the job; every edit is a new
  * ledger and takes the approval back; Approve only on a valid ledger of the current movie; Don't use Watch Mode puts the
  * gates back as before; a job that ends re-reads the Recap screen.
  */
@@ -197,7 +197,7 @@ class WatchBeatsModelTest {
         assertEquals(1, changes, "only Watch the video jobs")
     }
 
-    /** P13-6 (§6.10): the dialog checks the run's high end against Settings → AI; the cap goes with the job; a stop offers Continue. */
+    /** The dialog checks the run's high end against Settings → AI; the cap goes with the job; a stop offers Continue. */
     @Test fun theDialogChecksTheBudgetAndTheCapGoesWithTheJob() {
         open()
         var budget = RunBudget()
@@ -243,7 +243,7 @@ class WatchBeatsModelTest {
 
     @AfterTest fun tearDown() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
 
-    /** F5 U-3 (D-202): 0.5 fps first with the measured cost for this film, 1 fps beside it; choosing moves the range and the budget line. */
+    /** 0.5 fps first with the measured cost for this film, 1 fps beside it; choosing moves the range and the budget line. */
     @Test fun theCostCardOffersHalfAFrameASecondFirstAndOneBesideIt() {
         open()
         var budget = RunBudget()
@@ -275,7 +275,7 @@ class WatchBeatsModelTest {
         assertEquals(1.0 to false, sent.fps to sent.slow, "the job watches at the chosen speed")
     }
 
-    /** F5 U-3 (D-220): little speech heard on the device suggests Watch once per film; it never asks or starts by itself. */
+    /** Little speech heard on the device suggests Watch once per film; it never asks or starts by itself. */
     @Test fun littleSpeechSuggestsWatchButNeverStartsIt() {
         open()
         val fake = SpeechShareFake(share = 0.1)

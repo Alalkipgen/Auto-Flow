@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
-/** S-4b: a [MediaTaskJob] on the desktop queue with a real ffmpeg — progress, Done, a Jobs row, Cancel leaves no file. */
+/** A [MediaTaskJob] on the desktop queue with a real ffmpeg — progress, Done, a Jobs row, Cancel leaves no file. */
 class RealMediaTaskTest {
     private fun works(bin: String) = runCatching {
         val p = ProcessBuilder(bin, "-hide_banner", "-version").redirectErrorStream(true).start()

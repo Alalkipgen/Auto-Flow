@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
-/** F5 U-3 (D-220): the share of speech heard on the device — six spans, no sound = 0 %, and never a model download. */
+/** The share of speech heard on the device — six spans, no sound = 0 %, and never a model download. */
 class SpeechShareCheckTest {
     @Test fun theVadHearsSixSpansSpreadOverTheFilm() = runBlocking {
         val f = SpeechShareFake(share = 0.1)

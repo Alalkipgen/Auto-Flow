@@ -63,7 +63,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 5 (Subtitles) screenshots (plan §5 / §10): the samples' demo "Dune: Part Two" (12:40, 1920 × 1080, 23.98 fps,
+ * Subtitles screenshots: the samples' demo "Dune: Part Two" (12:40, 1920 × 1080, 23.98 fps,
  * 128 lines; #13 overlap, #14 not translated, #16 too short; playhead 0:42.3 on #12; #11 selected; 4 lines edited, not
  * saved) on a 360 dp phone at density 2, font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu; desktop 1440 × 900
  * at density 1. Runs only when `AUTOFLOW_GLASS_SHOTS_DIR` is set; writes `<language>/sub-<name>-<font>.png` and checks
@@ -317,7 +317,7 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
         }
     }
 
-    /** PR 2 (G, 🆕-1, 🆕-2; samples 01 / 11 / 11b / 11c / 12): the preview card in its states, Fullscreen portrait / landscape, desktop. */
+    /** PR 2 (G): the preview card in its states, Fullscreen portrait / landscape, desktop. */
     @Test fun preview() {
         val card = "subtitles-preview-card"
         shot("01-editor-playing", prep = { dirty() }) { demoState(42_300, play = true) }
@@ -326,7 +326,7 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
         shot("11-view-original", view = TextChoice.ORIGINAL, prep = { dirty() }, only = card) { demoState(42_300) }
         shot("11-unavailable", prep = { dirty() }, failing = true, only = card) { demoState(42_300) }
         if (font == 1f) shot("12-desktop-editor-playing", desktop = true, prep = { dirty() }) { demoState(42_300, play = true) }
-        // Last: there is no Fullscreen before Group 5 (the before shots then show the screen as it was).
+        // Last: there is no Fullscreen before the glass Subtitles editor (the before shots then show the screen as it was).
         shot("11b-fullscreen-portrait", prep = { dirty() }, window = true) {
             demoState(42_300, play = true); clickIf("subtitles-preview-fullscreen")
         }
@@ -335,7 +335,7 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
         }
     }
 
-    /** PR 3 (A 4–7, A 9–10, 🆕-3, 🆕-6; samples 01 / 02): the list as opened, the sticky bars, Shift times open, the Restore card, the views. */
+    /** PR 3 (A 4–7, A 9–10): the list as opened, the sticky bars, Shift times open, the Restore card, the views. */
     @Test fun list() {
         val bar = "sticky-action-bar"
         shot("01-list", height = 1669, prep = { dirty() }) {
@@ -361,7 +361,7 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
         }
     }
 
-    /** PR 1 (A 1–2, A 8, 🆕-8; samples 01 / 02 / 13a / 13b / 12): the top bar dirty + Undo / Redo, clean, the notice callout; Dubbing steps 1–2. */
+    /** PR 1 (A 1–2, A 8): the top bar dirty + Undo / Redo, clean, the notice callout; Dubbing steps 1–2. */
     /** PR 3 (A 10): the Restore card as after a restart (below the preview card: a taller window at font 2.0). */
     @Test fun listRestore() {
         shot("02-restore", height = if (font == 1f) HEIGHT else 2200, prep = { restoreOffer() }, only = "subtitles-restore") {
@@ -496,14 +496,14 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
             if (n == busyAt) return AiResult.RateLimited(null, "429 Resource exhausted")
             if (n == failAt) throw IllegalStateException(failWith)
             val ids = Json.parseToJsonElement(prompt.substringBefore("\n\n")).jsonObject["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
-            // A batch starting at [bad] answers blank lines: unusable through the repair rounds (P11-10).
+            // A batch starting at [bad] answers blank lines: unusable through the repair rounds.
             val blank = ids.firstOrNull() == bad
             return AiResult.Ok(buildJsonObject { putJsonArray("lines") { ids.forEach { id -> addJsonObject { put("id", id); put("textMy", if (blank) " " else "မြန်မာ $id") } } } },
                 Usage("gemini-test"))
         }
     }
 
-    /** PR 6 (E, 🆕-4; samples 07b / 08): the Translate dialog with two names; the job running / paused / stopped; the notices. */
+    /** PR 6 (E): the Translate dialog with two names; the job running / paused / stopped; the notices. */
     @Test fun translateDialog() {
         val tall = if (font == 1f) HEIGHT else 1700
         shot("07b-dialog-translate", height = tall, prep = { translating() }, window = true, dialog = true) {
@@ -553,7 +553,7 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 7 (F 1–7, 🆕-5; samples 09 / 10 / 12c): the Export page, the video's job / done / cancelled / failed, Check one
+     * PR 7 (F 1–7): the Export page, the video's job / done / cancelled / failed, Check one
      * frame, the `.srt` and video notices, Original, the PlannedTile, the preview hint open; the desktop page.
      */
     @Test fun export() {
@@ -625,7 +625,7 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 8 (H 1–3, 🆕-7; samples 12 / 12b / 12c): the desktop editor (the Lines header, the bar's caption and fixed buttons), the
+     * PR 8 (H 1–3): the desktop editor (the Lines header, the bar's caption and fixed buttons), the
      * open Edit line, the Export page in two panes — 1440 × 900 at font 1.0 and 2.0.
      */
     @Test fun desktop() {

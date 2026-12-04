@@ -22,7 +22,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * P12-3a: the user's speaker edits on the Dub script — pick a line's speaker, confirm a suggestion, split a line off to a
+ * The user's speaker edits on the Dub script — pick a line's speaker, confirm a suggestion, split a line off to a
  * new speaker, rename / gender / age / confirm a speaker, confirm a speaker's lines, merge two speakers. A line change is a
  * new `st` version; a speaker-only change keeps the version; the dub script stays approved (speakers are not spoken text).
  */

@@ -23,8 +23,8 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 /**
- * F5 U-1 (D-219): on-device speech and OCR are offered only in a build with the engines, only for Chinese (G-ASR and
- * G-OCR, D-211 / D-212), and run only once their models are downloaded — on request, with progress; a failed fetch says
+ * On-device speech and OCR are offered only in a build with the engines, only for Chinese (the on-device speech and
+ * OCR gates), and run only once their models are downloaded — on request, with progress; a failed fetch says
  * why and keeps what it fetched.
  */
 class OnDeviceToolsTest {

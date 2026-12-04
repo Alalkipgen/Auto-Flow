@@ -18,7 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** DESIGN.md §9.6: the strict no-clipping rule finds a text cut by a fixed height and passes free Burmese text at font 2.0. */
+/** DESIGN.md: the strict no-clipping rule finds a text cut by a fixed height and passes free Burmese text at font 2.0. */
 @OptIn(ExperimentalTestApi::class)
 class TextFitStrictTest {
     private val lines = listOf("ပရောဂျက်အသစ်", "အလုပ်များ", "ဆက်တင်များ", "ဗီဒီယို", "စာတန်းထိုး", "ဂီတဗီဒီယို")

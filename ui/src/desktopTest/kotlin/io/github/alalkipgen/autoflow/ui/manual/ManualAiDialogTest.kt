@@ -47,7 +47,7 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
-/** N-14b (D-182): the Manual AI dialog and Settings → AI → text: Manual (always offered since C-5, D-198), in every layout. */
+/** The Manual AI dialog and Settings → AI → text: Manual (always offered), in every layout. */
 @OptIn(ExperimentalTestApi::class)
 class ManualAiDialogTest {
     private val schema = JsonSchema(Json.parseToJsonElement(
@@ -143,7 +143,7 @@ class ManualAiDialogTest {
                 }
                 waitForIdle()
                 val where = "${language.code} $width/$font"
-                // C-5 (D-198): Manual ships — without Chatbox AI, text still offers Gemini and Manual.
+                // Manual ships — without Chatbox AI, text still offers Gemini and Manual.
                 onNodeWithTag("text-service-gemini").assertExists()
                 onNodeWithTag("text-service-chatbox").assertDoesNotExist()
                 onNodeWithTag("transcribe-service-gemini").assertDoesNotExist() // Transcribe sends sound: never Manual

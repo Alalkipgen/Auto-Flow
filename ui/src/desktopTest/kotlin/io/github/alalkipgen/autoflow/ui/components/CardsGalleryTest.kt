@@ -38,7 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P9-4 gallery (DESIGN.md §9.4): cards, rows, section header, attention card, progress, empty state — EN + MY, font 1.0 / 2.0, phone + desktop. */
+/** Gallery (DESIGN.md): cards, rows, section header, attention card, progress, empty state — EN + MY, font 1.0 / 2.0, phone + desktop. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class CardsGalleryTest(val width: Int, val font: Float, val language: UiLanguage) {
@@ -95,7 +95,7 @@ class CardsGalleryTest(val width: Int, val font: Float, val language: UiLanguage
             CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
                 LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family) { Gallery() }
         }
-        // Long titles end in an ellipsis but keep the full text for screen readers and tooltips (D-100).
+        // Long titles end in an ellipsis but keep the full text for screen readers and tooltips.
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
         onNodeWithContentDescription(LONG, useUnmergedTree = true).assertExists()
         onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach {

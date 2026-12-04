@@ -62,7 +62,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 6 (Voice & Audio + Quick Recap) screenshots (plan §5 / §10): the samples' demo — Text → voice "ကြော်ငြာ အသံ"
+ * Voice & Audio and Quick Recap screenshots: the samples' demo — Text → voice "ကြော်ငြာ အသံ"
  * (289 characters, 5 Burmese parts, Nilar · Edge, tone Calm, 3 of 5 voiced), Clean up "အင်တာဗျူး အသံ"
  * (interview_2025-11-20.m4a, 12:40), Video sound "Bagan Vlog" (Bagan_Vlog.mp4, 3:12, 1920 × 1080), Quick Recap 5 min ·
  * Commentary — on a 360 dp phone at density 2, font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu; desktop
@@ -322,7 +322,7 @@ class VoiceShotsTest(val language: UiLanguage, val font: Float) {
         shot("03b-no-dialogs", prep = { chooser(); files.unsupported = true }, crop = "voice-task-video") { click("voice-task-clean") }
     }
 
-    /** PR 3 (C): the voice card (VA-2) closed / open / Gemini / no voice / no models, the ⓘ hints (VA-4), the tone chips. */
+    /** PR 3 (C): the voice card closed / open / Gemini / no voice / no models, the ⓘ hints, the tone chips. */
     @Test fun voiceTop() {
         // 05-text-voice (closed card, as opened): in [shell].
         shot("06-voice-open", prep = { text() }, crop = "voice-tone-calm") { click("voice-expand") }
@@ -332,7 +332,7 @@ class VoiceShotsTest(val language: UiLanguage, val font: Float) {
         shot("06-voice-info", prep = { text() }, crop = "voice-tone-calm") { click("voice-expand"); click("voice-info-models"); click("voice-info-edge") }
     }
 
-    /** PR 4 (D, E, 🆕 VA-3, VA-6): the parts card and rows, the take rule ⓘ, the sticky + caption, the Speak dialog, the job card, notices. */
+    /** PR 4 (D, E): the parts card and rows, the take rule ⓘ, the sticky + caption, the Speak dialog, the job card, notices. */
     @Test fun partsSpeak() {
         val running = io.github.alalkipgen.autoflow.core.recap.AiJobState.RUNNING
         val paused = io.github.alalkipgen.autoflow.core.recap.AiJobState.PAUSED
@@ -417,9 +417,9 @@ class VoiceShotsTest(val language: UiLanguage, val font: Float) {
         waitForIdle()
     }
 
-    /** PR 7 (J 🆕 Q-1 / Q-2, I 🆕 VA-5): the Quick Recap wizard (5 min · Commentary) and Text → voice on a desktop, 1280 × 800 and 1440 × 900. */
+    /** The Quick Recap wizard (5 min · Commentary) and Text → voice on a desktop, 1280 × 800 and 1440 × 900. */
     @Test fun quickRecapDesktop() {
-        // 01-home-idle / -length / -style: in [shell] (the same shots, now with the Q-1 look).
+        // 01-home-idle / -length / -style: in [shell] (the same shots, now with the Quick Recap look).
         shot("01-home-style-commentary", prep = { home = true }, only = "home-quick") {
             click("home-quick-start"); click("quick-next-style")
             clickText(io.github.alalkipgen.autoflow.ui.home.styleLabel(io.github.alalkipgen.autoflow.core.recap.RecapStyle.COMMENTARY, language))

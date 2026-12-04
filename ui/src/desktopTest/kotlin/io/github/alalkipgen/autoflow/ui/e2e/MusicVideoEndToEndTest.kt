@@ -46,7 +46,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonElement
 
 /**
- * S-2e (PLAN Track S, Phase 15 F6): an automated end-to-end run of Music Video — no AI at all ("✎ Write it myself"),
+ * An automated end-to-end run of Music Video — no AI at all ("✎ Write it myself"),
  * a real ffmpeg for everything else (desktop; the Android run is `MusicVideoAndroidGraphTest`). Home → Music Video → 16:9,
  * 4 s clips → Import song (an 8 s tone, its length read by ffprobe) → the Burmese lyrics and their tapped times →
  * ✎ Write it myself: two shots with their lines → Flow handoff: a clip imported and accepted per shot → Export (1080p) on
@@ -152,7 +152,7 @@ class MusicVideoEndToEndTest {
             assertTrue(lyric1 > 1.0 && lyric2 > 1.0 && still < lyric1.coerceAtMost(lyric2) / 2,
                 "the lines drawn while sung: $lyric1 / $lyric2, the picture above them $still")
             assertEquals(emptyList(), out.parentFile.list()!!.filter { ".part" in it })
-            // S-3: the reference render and its AudioCheck report — the song under every shot, no clipping.
+            // The reference render and its AudioCheck report — the song under every shot, no clipping.
             ReferenceRender.check("music-video", out, null, shots.map { ReferenceRender.Span("shot ${it.number}", it.startMs, it.startMs + it.durationMs) })
             println("MusicVideoEndToEndTest: ${out.name} ${out.length()} bytes, streams $streams, peak $peak mean $mean dB, lyrics $lyric1 / $lyric2")
         } finally {

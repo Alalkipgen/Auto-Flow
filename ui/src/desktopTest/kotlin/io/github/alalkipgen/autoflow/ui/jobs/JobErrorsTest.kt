@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
 import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
 import kotlin.test.*
 
-/** Group 6 §8.2: the Speak job's English errors are said in the UI language on the Speak card and the Jobs card. */
+/** The Speak job's English errors are said in the UI language on the Speak card and the Jobs card. */
 class JobErrorsTest {
     private val nilar = VoiceLock(EdgeVoices.PROVIDER, "edge-tts", "my-MM-NilarNeural", "my")
     private val kore = VoiceLock("gemini", "tts-a", "Kore", "my")

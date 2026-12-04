@@ -20,7 +20,7 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import kotlin.test.*
 
 /**
- * Group 6 🆕 Q-3: the Quick Recap wizard's style is used. A recap made by the wizard with Commentary (`recap.quick`) and no
+ * The Quick Recap wizard's style is used. A recap made by the wizard with Commentary (`recap.quick`) and no
  * story yet opens Story's Writing options on Commentary; without the wizard (or once a story exists) it is as before.
  */
 @OptIn(ExperimentalTestApi::class)

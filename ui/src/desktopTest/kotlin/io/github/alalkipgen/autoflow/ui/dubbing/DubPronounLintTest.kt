@@ -32,7 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P12-4 (L11, §6.8): with speakers and lint on, a Dub script line whose speaker leaves the register they keep
+ * Pronoun rules (L11): with speakers and lint on, a Dub script line whose speaker leaves the register they keep
  * with the same listener, or a confirmed woman saying a man's "I", gets a lint pill with the L11 text; the texts fit at
  * 360 / 1024 dp × font 1.0 / 2.0 × EN / MY. Without the speakers the same lines have no L11 finding.
  */

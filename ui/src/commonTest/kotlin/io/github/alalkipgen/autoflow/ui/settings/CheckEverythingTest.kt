@@ -23,7 +23,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** M-5 (D-194 §5): one button, one report — keys, Edge, models, storage, ffmpeg; nothing leaves the device in fake mode. */
+/** One button, one report — keys, Edge, models, storage, ffmpeg; nothing leaves the device in fake mode. */
 class CheckEverythingTest {
     private class FreeFs(val inner: InMemoryFileSystem = InMemoryFileSystem(), var free: Long? = 50_000_000_000L) : FileSystem by inner {
         override fun freeBytes(path: String): Long? = free

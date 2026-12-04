@@ -76,8 +76,8 @@ class WindowsUiCheckTest {
     }
 
     /**
-     * The same screens at a Redmi Note 13 Pro's 412 dp width (DESIGN.md §4), drawn at 2× so the PNGs read like the
-     * phone; projects live in a projects home as on Android (D-27).
+     * The same screens at a Redmi Note 13 Pro's 412 dp width (DESIGN.md), drawn at 2× so the PNGs read like the
+     * phone; projects live in a projects home as on Android.
      */
     @Test
     fun phoneScreenshots() {
@@ -103,7 +103,7 @@ class WindowsUiCheckTest {
         }
     }
 
-    /** Studio v2 (F1, D-194: the only shell): Home → Projects → Library → Jobs → Settings → a project's first screen. */
+    /** Studio v2 (the only shell): Home → Projects → Library → Jobs → Settings → a project's first screen. */
     private fun ComposeUiTest.screens(dir: File, prefix: String) {
         save(dir, "${prefix}home")
         listOf(StudioV2Dest.PROJECTS, StudioV2Dest.LIBRARY, StudioV2Dest.JOBS).forEach { dest ->

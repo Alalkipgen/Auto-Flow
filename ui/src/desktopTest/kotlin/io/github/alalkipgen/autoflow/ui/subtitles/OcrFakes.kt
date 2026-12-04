@@ -2,7 +2,7 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 
-/** C-1 test doubles: a scan that draws each strip's subtitle as strokes, a cutter that writes which frames it took. */
+/** Changed-strips dedupe test doubles: a scan that draws each strip's subtitle as strokes, a cutter that writes which frames it took. */
 internal object OcrFakes {
     /** A strip: a picture that moves with [frame] and, for [text], one glyph per letter — 2 px white strokes with a dark outline. */
     fun strip(text: String, frame: Int, w: Int, h: Int): ByteArray {

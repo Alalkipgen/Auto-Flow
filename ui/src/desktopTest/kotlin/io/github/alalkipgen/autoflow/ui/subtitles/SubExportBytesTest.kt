@@ -55,7 +55,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 /**
- * Group 5 rule check (PR 7): the Subtitles export through the screen (Export → the chips → Save .srt, Check one frame,
+ * Byte check: the Subtitles export through the screen (Export → the chips → Save .srt, Check one frame,
  * Make video) with a real ffmpeg, so what it writes can be compared byte for byte between two builds (the Export page
  * look must not change what is made). Runs only when `AUTOFLOW_SUB_BYTES_DIR` is set: makes a 12 s test video in
  * `<dir>/work-<case>` (the same paths every run), exports and writes `<dir>/<case>.sha256` (`sha256  path  size` of every

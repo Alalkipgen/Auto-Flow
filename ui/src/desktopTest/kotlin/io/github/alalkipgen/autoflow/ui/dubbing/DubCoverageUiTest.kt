@@ -35,7 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P12-5: the Export step's pre-flight has the Dub coverage card under the checklist (no flag since F5 U-6g) — a spoken
+ * The Export step's pre-flight has the Dub coverage card under the checklist (no flag) — a spoken
  * line without a voice (Go to Script), no overlap, and the ducked original heard back up in a line (Go to Style) with the
  * line numbers and how many voices AudioCheck placed; the texts fit at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
  */

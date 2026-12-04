@@ -50,7 +50,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * S10 (D-65, PLAN spikes): the Recap preview (Compose, [RecapPreviewPicture]) against the export (the real
+ * Preview parity: the Recap preview (Compose, [RecapPreviewPicture]) against the export (the real
  * [RenderCompiler] graph run by a real ffmpeg / libass) for five caption / blur-box cases over 16:9, 9:16, 1:1 and a
  * 4:3 movie. Both sides draw with the bundled Pyidaungsu font; boxes are found as the pixels that change when the boxes
  * (or the caption) are added, never from the numbers the code was given. Every edge must agree within ±2 % of the

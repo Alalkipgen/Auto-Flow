@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * F6 (PLAN Track S, S-2b…S-2e): what every desktop end-to-end test shares — the real ffmpeg / ffprobe (or a skip,
+ * What every desktop end-to-end test shares — the real ffmpeg / ffprobe (or a skip,
  * which `AUTOFLOW_EXPECT_FFMPEG=1` on CI turns into a failure), the desktop tool runner, and checks of the file that
  * was made, read back with ffprobe. No network, no key: the AI is faked in each test.
  */

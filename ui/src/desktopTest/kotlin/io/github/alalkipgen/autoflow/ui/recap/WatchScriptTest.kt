@@ -42,7 +42,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * P13-4 (next-level §9, D-176): ✨ Write script in Watch Mode — the story outline over the approved beats, the beats to
+ * ✨ Write script in Watch Mode — the story outline over the approved beats, the beats to
  * tell grouped into units, the script in parts with resume (the parts resume after a kill), each block keeping its beats.
  */
 class WatchScriptTest {
@@ -107,7 +107,7 @@ class WatchScriptTest {
         assertTrue("scene 2: 0:01:40-0:01:50 (10 s, at most 40 syllables) — seen: မြင်ကွင်း 4 — must tell: အဆုံး\n" in prompt)
 
         val story = assertNotNull(m.state.value.story)
-        // P13-5: one range per block for its 6 s of speech, from its first beat.
+        // One range per block for its 6 s of speech, from its first beat.
         assertEquals(listOf(listOf(RecapClip(0, 6_000)), listOf(RecapClip(100_000, 106_000))), story.blocks.map { it.clips })
         assertEquals(listOf(listOf("B001", "B002"), listOf("B004")), story.blocks.map { it.beatIds })
         assertEquals(listOf("t1", "t2"), story.blocks.map { it.textMy.take(2) })

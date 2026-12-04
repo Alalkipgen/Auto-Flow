@@ -51,7 +51,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
-/** F-7 (D-96): Render package — the zip, its `render.json` and font, Open package, and the packaged font. */
+/** Render package — the zip, its `render.json` and font, Open package, and the packaged font. */
 @OptIn(ExperimentalTestApi::class)
 class RenderPackageModelTest {
     private val tmp: File = Files.createTempDirectory("af-render-package").toFile()

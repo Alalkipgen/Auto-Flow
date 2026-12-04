@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P11-11 (§6.8, D-157): every ✨ Write script part gets the project's story memory; a suggested name is never a locked one. */
+/** Every ✨ Write script part gets the project's story memory; a suggested name is never a locked one. */
 class RecapStoryMemoryTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

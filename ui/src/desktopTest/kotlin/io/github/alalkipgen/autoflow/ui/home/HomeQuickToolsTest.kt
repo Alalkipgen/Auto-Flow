@@ -18,7 +18,7 @@ import org.junit.runners.Parameterized
 import kotlin.test.*
 
 /**
- * D-231 (the owner's clean-up rule D-128: show state, do not explain rules): Home's Quick tools card holds only its two
+ * The owner's clean-up rule (show state, do not explain rules): Home's Quick tools card holds only its two
  * buttons — the explanation is on the Quick card itself (QUICK_CONFIRM_LEAD). Phone column and computer row, English and
  * Burmese, font 1.0 / 2.0: both buttons open their tool and every text fits (strict).
  */

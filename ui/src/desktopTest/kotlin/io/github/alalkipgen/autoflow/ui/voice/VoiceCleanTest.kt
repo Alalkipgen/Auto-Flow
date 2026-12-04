@@ -46,7 +46,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.math.abs
 import kotlin.test.*
 
-/** V-2b: pick → project with the file in source/ → Before / After → Save wav as a media task (real ffmpeg), one analysis. */
+/** Pick → project with the file in source/ → Before / After → Save wav as a media task (real ffmpeg), one analysis. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class VoiceCleanTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }

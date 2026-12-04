@@ -92,7 +92,7 @@ class InputScreenTest {
         assertEquals(4, onDisk().shots.size)
     }
 
-    /** P10-4 (D-115): "✎ Write it myself" needs no lyrics and no AI; with a storyboard it asks first (new version). */
+    /** "✎ Write it myself" needs no lyrics and no AI; with a storyboard it asks first (new version). */
     @Test
     fun writeItMyselfMakesEmptyShotsAndAsksBeforeANewVersion() = runComposeUiTest {
         open()
@@ -134,7 +134,7 @@ class InputScreenTest {
         onNodeWithText(UiText.GENERATE_STORYBOARD.en).assertExists()
     }
 
-    /** Group 3 🆕-11: the trash button asks first; Cancel keeps the character, Remove removes it. */
+    /** The trash button asks first; Cancel keeps the character, Remove removes it. */
     @Test
     fun removingACharacterAsksFirst() = runComposeUiTest {
         open()
@@ -173,7 +173,7 @@ class InputScreenTest {
         onNodeWithTag("confirm-suggest-timings-send").assertIsEnabled()
     }
 
-    /** P10-7 (D-118): the optional MV idea and Avoid are saved with the draft. */
+    /** The optional MV idea and Avoid are saved with the draft. */
     @Test
     fun mvIdeaAndAvoidAreSaved() = runComposeUiTest {
         open()

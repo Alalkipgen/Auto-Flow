@@ -24,7 +24,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.*
 
 /**
- * The delete confirm on the glass dialog (Library follow-up README §3): step 1 = the item (leading, name, caption — no
+ * The delete confirm on the glass dialog: step 1 = the item (leading, name, caption — no
  * header without a name), one Danger "Delete…" menu row and Cancel; step 2 = Failed trash tile + title, the explanation,
  * Cancel + Delete. Confirm calls the removal once; Cancel, a tap outside (both steps) call nothing. Font 1.0 / 2.0 ×
  * English / Burmese at 360 dp, nothing clipped.

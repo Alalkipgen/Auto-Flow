@@ -46,7 +46,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.put
 import kotlin.test.*
 
-/** D-3b (specs/dubbing.md §2 Export, §6): pre-flight, the mix steps one after another, Lower / Mute, burn, .srt and .wav. */
+/** Dub Export: pre-flight, the mix steps one after another, Lower / Mute, burn, .srt and .wav. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DubExportModelTest {
     private val FMT = "aformat=sample_rates=48000:channel_layouts=stereo"
@@ -108,7 +108,7 @@ class DubExportModelTest {
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
     }
 
-    /** P12-5: the duck is padded (−0.15 s / +0.25 s) and Preflight has the coverage (no flag since F5 U-6g). */
+    /** The duck is padded (−0.15 s / +0.25 s) and Preflight has the coverage (no flag). */
     @Test fun theDuckIsPaddedAndPreflightHasCoverage() {
         val f = Fixture()
         f.model.setOriginalDuck(true)
@@ -128,7 +128,7 @@ class DubExportModelTest {
         assertTrue(measured.clean, measured.toString())
     }
 
-    /** P12-6 (D-170): each speaker's voice is mixed and the quieter one is brought up to the project voice. */
+    /** Each speaker's voice is mixed and the quieter one is brought up to the project voice. */
     @Test fun twoVoicesAreMixedAtAnEvenLevel() {
         val puck = VoiceLock("gemini", "tts-a", "Puck", "my")
         fun wav(amp: Double) = io.github.alalkipgen.autoflow.media.audio.PcmWav.encode(24_000,
@@ -155,7 +155,7 @@ class DubExportModelTest {
         assertFalse("volume" in one.graph(0))
     }
 
-    /** Group 4 §8.1: without the media tools the export says so in the owner's language (was an English-only text). */
+    /** Without the media tools the export says so in the owner's language (was an English-only text). */
     @Test fun noMediaToolsSaysSoInTheOwnersLanguage() {
         val f = Fixture(tasks = false)
         assertNull(f.model.start(f.doc))
@@ -163,7 +163,7 @@ class DubExportModelTest {
         assertEquals("ဒီနေရာမှာ ဗီဒီယို ထုတ်လို့ မရပါ။", f.model.state.value.notice?.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
     }
 
-    /** Group 4 §8.2: the Jobs / notification title of each step is in the owner's language (was always English). */
+    /** The Jobs / notification title of each step is in the owner's language (was always English). */
     @Test fun theJobsTitleIsInTheOwnersLanguage() {
         val f = Fixture(language = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE)
         f.model.start(f.doc)
@@ -173,7 +173,7 @@ class DubExportModelTest {
         assertEquals("Dub film · ${UiText.DUB_EXPORT_MIXING.en}", en.queue.jobs.single().title)
     }
 
-    /** Group 4 §G 1: the checklist's "All {n} lines have a voice" counts the lines that are spoken. */
+    /** The checklist's "All {n} lines have a voice" counts the lines that are spoken. */
     @Test fun spokenLinesCountsTheLinesWithWords() {
         val f = Fixture()
         assertEquals(2, f.model.spokenLines(f.doc))
@@ -215,7 +215,7 @@ class DubExportModelTest {
         assertEquals(listOf("open ${f.dir}/${export.output}"), f.share.calls)
     }
 
-    /** F5 U-6c (D-217): Remove runs voice removal first and plays its music & effects at full; where it cannot, Lower 15 % and why. */
+    /** Remove runs voice removal first and plays its music & effects at full; where it cannot, Lower 15 % and why. */
     @Test fun removeTheOriginalVoicesRunsVoiceRemovalFirstOrLowersAndSaysWhy() = kotlinx.coroutines.runBlocking {
         val sha = "b".repeat(64)
         val catalog = io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog(models = listOf(
@@ -335,7 +335,7 @@ class DubExportModelTest {
         assertEquals(UiText.DUB_BURN_NO_FONT, f.model.state.value.notice?.key)
     }
 
-    /** D-107: the boxes are saved in the project, the subtitles sit on the bottom box, and the export draws boxes then subtitles. */
+    /** The boxes are saved in the project, the subtitles sit on the bottom box, and the export draws boxes then subtitles. */
     @Test fun boxesAreSavedPreviewedAndDrawnUnderTheSubtitles() {
         val f = Fixture(withFont = true)
         f.model.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.BOTTOM)
@@ -369,7 +369,7 @@ class DubExportModelTest {
     }
 
     /**
-     * D-108: Set watermark… copies the image into the project under a name made from its bytes (a new image = a new
+     * Set watermark… copies the image into the project under a name made from its bytes (a new image = a new
      * video); a Brand Kit's watermark or logo image can be used instead (only the image, and the kit's width). The export
      * reads it as input 2 and draws it over the boxes, under the subtitles; a missing image stops it with a notice.
      */
@@ -430,14 +430,14 @@ class DubExportModelTest {
     }
 
     /**
-     * D-110: the original can come back up between lines, and background music (a file or the Library's) is copied into the
+     * The original can come back up between lines, and background music (a file or the Library's) is copied into the
      * project, looped under the dub and lowered while the voice speaks — the preview follows the same spans as the export.
      */
     @Test fun soundDucksTheOriginalAndAddsMusicFromAFileOrTheLibrary() {
         val f = Fixture()
         val hex = io.github.alalkipgen.autoflow.core.hash.Sha256::hex
         val open = { f.session.open }
-        // the takes are 1 500 ms from each line: c1 1 000 → 2 500, c2 4 000 → 5 500, padded −150 / +250 ms (U-6g):
+        // the takes are 1 500 ms from each line: c1 1 000 → 2 500, c2 4 000 → 5 500, padded −150 / +250 ms:
         // 850 → 2 750 and 3 850 → 5 750 (1 100 ms apart: two spans)
         assertEquals(emptyList(), f.model.previewSpans(open(), f.doc), "nothing ducks yet")
         assertEquals(0.15f, f.model.previewOriginalAt(open(), emptyList(), 3_200))
@@ -503,7 +503,7 @@ class DubExportModelTest {
         assertEquals(UiText.CHOOSE_FILES_UNAVAILABLE, f.model.state.value.soundNotice?.key)
     }
 
-    /** D-111: 720p scales the finished picture (a new mp4); 1080p of a 1080p video keeps it as it is (the picture copied). */
+    /** 720p scales the finished picture (a new mp4); 1080p of a 1080p video keeps it as it is (the picture copied). */
     @Test fun aSmallerVideoSizeScalesThePictureAndNeverEnlargesIt() {
         val f = Fixture()
         assertEquals(0, f.model.videoSize())
@@ -526,7 +526,7 @@ class DubExportModelTest {
     }
 
     /**
-     * D-112: a Brand Kit sets its caption style and its watermark (else its logo) image, at its width, in one tap; this
+     * A Brand Kit sets its caption style and its watermark (else its logo) image, at its width, in one tap; this
      * look (caption style + watermark) is saved as a Brand Kit Movie Recap can use too.
      */
     @Test fun brandKitAppliesCaptionsAndWatermarkInOneTapAndSavesThisLook() {
@@ -583,7 +583,7 @@ class DubExportModelTest {
     }
 
     /**
-     * D-106: the caption style is saved in the project, the preview shows the overlays the burn writes, and each look /
+     * The caption style is saved in the project, the preview shows the overlays the burn writes, and each look /
      * size is its own video; the default keeps the boxed white Medium and its old name.
      */
     @Test fun captionStyleIsSavedPreviewedAndBurned() {
@@ -617,7 +617,7 @@ class DubExportModelTest {
         f.model.setCustomSize(9f); assertEquals(3f, f.model.style().customSizeFactor, "at most 3 × Medium")
     }
 
-    /** D-106: Save caption style… keeps the Dubbing style in the Library; the preset applies back to a Dubbing project. */
+    /** Save caption style… keeps the Dubbing style in the Library; the preset applies back to a Dubbing project. */
     @Test fun captionStyleIsSharedThroughTheLibrary() {
         val f = Fixture()
         f.model.setCaptionStyle { it.copy(colour = "#7FE7FF", box = false, strokeWidth = 3, customSizeFactor = 1.4f) }
@@ -630,7 +630,7 @@ class DubExportModelTest {
         f.library.refresh(); f.library.applyPreset(preset.id)
         assertTrue(f.library.state.value.messageOk, "${f.library.state.value.notice}")
         assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionStyle(colour = "#7FE7FF", strokeWidth = 3, customSizeFactor = 1.4f), f.model.style())
-        // A preset saved before D-106 (size / colour / box only) keeps the rest of the project's style.
+        // A preset saved before caption styles (size / colour / box only) keeps the rest of the project's style.
         f.libraryStore.save(f.libraryStore.load().copy(presets = listOf(io.github.alalkipgen.autoflow.core.library.Preset("old", "Old", io.github.alalkipgen.autoflow.core.library.PresetKind.CAPTION,
             kotlinx.serialization.json.buildJsonObject { put("size", "S"); put("colour", "#FF4444"); put("box", true) }))))
         f.library.refresh(); f.library.applyPreset("old")

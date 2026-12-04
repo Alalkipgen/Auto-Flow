@@ -20,7 +20,7 @@ import java.nio.file.Files
 import kotlin.test.*
 
 /**
- * UI clean-up 3 (D-130): Movie Recap's rules sit behind ⓘ buttons (Split card, clips) instead of captions
+ * UI clean-up 3: Movie Recap's rules sit behind ⓘ buttons (Split card, clips) instead of captions
  * on the screen; each ⓘ opens its rule and closes again, at 360 dp in Burmese (font 1.3) and English, and nothing is written.
  */
 @OptIn(ExperimentalTestApi::class)

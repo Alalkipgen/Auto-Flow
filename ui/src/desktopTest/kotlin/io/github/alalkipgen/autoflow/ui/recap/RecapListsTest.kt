@@ -32,9 +32,9 @@ import javax.imageio.ImageIO
 import kotlin.test.*
 
 /**
- * P9-11a: Source scene picks and Story / Voice block rows — the 128 × 72 scene frame beside the number and real time
+ * Source scene picks and Story / Voice block rows — the 128 × 72 scene frame beside the number and real time
  * (above them for large fonts / narrow widths), a drawn check mark that follows the row's checkbox state, the play icon
- * button, strict text fit (DESIGN.md §9.6) and no project file written.
+ * button, strict text fit (DESIGN.md) and no project file written.
  */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)

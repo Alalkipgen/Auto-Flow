@@ -17,7 +17,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** UI clean-up 2 (D-128): a Brand Kit's files keep one `bk_<id>_` prefix, however often a kit is applied and saved again. */
+/** UI clean-up 2: a Brand Kit's files keep one `bk_<id>_` prefix, however often a kit is applied and saved again. */
 class KitFileNameTest {
     private val a = "bk_7f3c2a1e-4b5d-4e6f-8a9b-0c1d2e3f4a5b"
     private val b = "bk_1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5"

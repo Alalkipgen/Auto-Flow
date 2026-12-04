@@ -52,7 +52,7 @@ class SettingsScreenTest {
         { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
     )
 
-    /** Main page row `settings-row-<row>` → its page (P9-17a). */
+    /** Main page row `settings-row-<row>` → its page. */
     private fun ComposeUiTest.open(row: String) {
         onNodeWithTag("settings-row-$row").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         onNodeWithTag("settings-page-title").assertIsDisplayed()
@@ -103,7 +103,7 @@ class SettingsScreenTest {
         setContent { SettingsScreen(model) }
         onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
         open("gemini")
-        // The old "…: not saved" line is now the Not saved chip's description (README §2.2).
+        // The old "…: not saved" line is now the Not saved chip's description.
         onNodeWithContentDescription("Gemini API key: not saved").assertExists()
         onNodeWithText("Test").assertIsNotEnabled()
         onNodeWithContentDescription("Paste a Gemini API key").performScrollTo().assertIsDisplayed().performTextInput("test-key-not-real")
@@ -126,7 +126,7 @@ class SettingsScreenTest {
         onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
     }
 
-    /** F-4 (D-93): Chatbox AI's license key under the Gemini key; its chips choose who answers text and Transcribe. */
+    /** Chatbox AI's license key under the Gemini key; its chips choose who answers text and Transcribe. */
     @Test
     fun chatboxKeyAndServiceChips() = runComposeUiTest {
         val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash"]}}"""
@@ -162,7 +162,7 @@ class SettingsScreenTest {
         assertEquals("gemini", settings.state.value.textService)
     }
 
-    /** D-109: Chatbox AI's models come from its list (searchable); the text and Transcribe models and Effort are saved. */
+    /** Chatbox AI's models come from its list (searchable); the text and Transcribe models and Effort are saved. */
     @Test
     fun chatboxModelIsPickedFromItsListAndEffortIsSaved() = runComposeUiTest {
         val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-3.8-flash"], "transcribe": ["gemini-3.8-flash"]}}"""
@@ -174,7 +174,7 @@ class SettingsScreenTest {
             chatboxModelsCall = { listed++; AiResult.Ok(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5")) })
         setContent { SettingsScreen(m) }
         open("chatbox")
-        // UI clean-up 5 (D-132): where the list comes from and what the plan allows is behind the card's ⓘ.
+        // UI clean-up 5: where the list comes from and what the plan allows is behind the card's ⓘ.
         val planRule = io.github.alalkipgen.autoflow.ui.i18n.My.breakSyllables(UiText.CHATBOX_MODEL_HINT.en)
         onAllNodesWithText(planRule).assertCountEquals(0)
         onNodeWithTag("chatbox-models-info").performScrollTo().performMouseInput { click() }
@@ -246,7 +246,7 @@ class SettingsScreenTest {
         assertEquals(listOf(SettingsModel.VLC_DOWNLOAD_URL), opened)
     }
 
-    /** P13-6 (next-level §6.10): Settings → AI — the budget per run (Off by default), the confirm line, and its limit. */
+    /** Settings → AI — the budget per run (Off by default), the confirm line, and its limit. */
     @Test
     fun budgetPerRunChipsSaveTheCapAndTheConfirmLine() = runComposeUiTest {
         setContent { SettingsScreen(model) }

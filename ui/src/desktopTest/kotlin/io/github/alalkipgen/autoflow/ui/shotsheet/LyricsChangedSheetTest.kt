@@ -32,7 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
-/** P10-5 (D-116): the "Lyrics changed" banner on the Shot sheet — three choices, nothing runs on its own. */
+/** The "Lyrics changed" banner on the Shot sheet — three choices, nothing runs on its own. */
 @OptIn(ExperimentalTestApi::class)
 class LyricsChangedSheetTest {
     private val fs = InMemoryFileSystem()

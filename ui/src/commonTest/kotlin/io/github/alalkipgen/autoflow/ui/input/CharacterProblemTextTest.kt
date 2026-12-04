@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 3 §8-5: the Character Bible's problem lines in the UI language — V3_CHAR_DUP_TOKEN / V3_CHAR_NO_ENGLISH with
+ * The Character Bible's problem lines in the UI language — V3_CHAR_DUP_TOKEN / V3_CHAR_NO_ENGLISH with
  * {token} = "{{HERO}}"; English reads exactly as the core's lines, and a line without a key stays as it is.
  */
 class CharacterProblemTextTest {

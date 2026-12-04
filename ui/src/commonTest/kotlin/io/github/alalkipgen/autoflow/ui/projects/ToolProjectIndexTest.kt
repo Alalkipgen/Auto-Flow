@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
-/** Phase 7 projects in the index and Dashboard (D-77, D-78). */
+/** Tool projects in the index and Dashboard. */
 class ToolProjectIndexTest {
     private val fs = InMemoryFileSystem()
     private val path = "/home/u/.autoflow/projects.json"
@@ -86,7 +86,7 @@ class ToolProjectIndexTest {
         val model = DashboardModel(fs, store, ProjectIndex(fs, path, StepClock()), SettingsStore(fs, "/home/u/.autoflow/settings.json"), FakePicker(), current)
         store.create("/p/Voice.autoflow", "Voice", Mode.VOICE_AUDIO).getOrNull()!!
         val bytes = fs.read("/p/Voice.autoflow/project.json")
-        assertTrue(model.open("/p/Voice.autoflow")) // V-1c: Voice & Audio screen
+        assertTrue(model.open("/p/Voice.autoflow")) // Voice & Audio screen
         assertEquals(Mode.VOICE_AUDIO, current.state.value?.project?.mode)
         val row = model.state.value.rows.single().entry
         assertEquals(Mode.VOICE_AUDIO to "Voice", row.mode to row.name)

@@ -37,7 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * P9-G1a (#286): a project card draws its thumbnail's frame as the card art (DESIGN.md §9.10) also when the frame is
+ * P9-G1a (#286): a project card draws its thumbnail's frame as the card art (DESIGN.md) also when the frame is
  * already in memory — coming back to Projects showed the frames in the thumbnails but left most cards untinted. Its
  * captions are then MutedOnArt; a card without a frame keeps Muted.
  */

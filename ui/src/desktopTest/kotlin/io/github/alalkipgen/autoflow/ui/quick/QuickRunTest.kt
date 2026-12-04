@@ -93,7 +93,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlin.test.*
 
 /**
- * F5 U-5 (D-223): Quick Subtitles and Quick Dub — the one Quick card in place of the Source card (nothing sent before
+ * Quick Subtitles and Quick Dub — the one Quick card in place of the Source card (nothing sent before
  * Start; Step by step ends it), then the project's own Transcribe and Translate jobs by themselves up to the approval;
  * Quick Subtitles ends on Looks good — Export; Quick Dub waits (sending nothing) for the Dub script's Approve, then speaks
  * every line and makes the dubbed video by itself.
@@ -174,7 +174,7 @@ class QuickRunTest {
         waitTag("quick-card")
         onNodeWithTag("quick-card-title").assertTextEquals("Quick Subtitles")
         onNodeWithTag("subtitles-transcribe").assertDoesNotExist()
-        onNodeWithTag("quick-cost-transcribe").assertExists() // Gemini's ≈ range before anything is sent (C-8)
+        onNodeWithTag("quick-cost-transcribe").assertExists() // Gemini's ≈ range before anything is sent
         onNodeWithTag("quick-run-start").assertIsEnabled()
         onNodeWithTag("quick-blocked").assertDoesNotExist()
         assertTrue(f.heard.isEmpty() && f.runner.jobs.value.isEmpty(), "nothing is sent or queued before Start")

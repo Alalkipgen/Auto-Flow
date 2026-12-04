@@ -38,7 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P9-7 `MediaThumb` (bundle §4.9): every size, placeholder and real frame, badge and play, phone + desktop × font 1.0 / 2.0. */
+/** `MediaThumb`: every size, placeholder and real frame, badge and play, phone + desktop × font 1.0 / 2.0. */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
 class MediaThumbGalleryTest(val width: Int, val font: Float) {
@@ -97,7 +97,7 @@ class MediaThumbGalleryTest(val width: Int, val font: Float) {
     }
 }
 
-/** P9-7: the on-screen thumbnail asks the cache off the main thread; a failure keeps the placeholder. */
+/** The on-screen thumbnail asks the cache off the main thread; a failure keeps the placeholder. */
 @OptIn(ExperimentalTestApi::class)
 class MediaThumbSourceTest {
     @Test fun aVisibleThumbShowsTheRealFrameAndAFailureKeepsThePlaceholder() {

@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /**
- * Home D1 (DESIGN.md §9.8) at 1440 × 900 and 1024 × 680, font 1.0 / 2.0: the hero beside the Jobs column (≤ 3 cards),
+ * Desktop Home (DESIGN.md) at 1440 × 900 and 1024 × 680, font 1.0 / 2.0: the hero beside the Jobs column (≤ 3 cards),
  * up to 4 Continue cards in one row (fewer at font 2.0), the Create + Quick-tools tiles as one row, nothing clipped.
  * `AUTOFLOW_PR_SHOTS_DIR` set → `home-d1-<w>-<font>-<lang>.png` (top) and `…-end.png` (scrolled to the tiles).
  */

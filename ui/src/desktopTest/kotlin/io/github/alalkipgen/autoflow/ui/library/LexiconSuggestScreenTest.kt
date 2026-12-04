@@ -41,7 +41,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-/** Library → Lexicon: ✨ Suggest pronunciations and the Suggested rows with Confirm / Edit / Reject (P11-7). */
+/** Library → Lexicon: ✨ Suggest pronunciations and the Suggested rows with Confirm / Edit / Reject. */
 @OptIn(ExperimentalTestApi::class)
 class LexiconSuggestScreenTest {
     /** Answers every asked word with "အန်နာ"; counts the requests. */
@@ -126,7 +126,7 @@ class LexiconSuggestScreenTest {
         s.scope.cancel()
     }
 
-    /** Layout matrix (next-level R2): 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY — rows, then the approval dialog. */
+    /** Layout matrix: 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 × EN / MY — rows, then the approval dialog. */
     @Test fun suggestedRowsAndTheDialogFitEveryWidthFontAndLanguage() {
         for (width in listOf(360, 412, 840, 1024)) for (font in listOf(1f, 1.3f, 2f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 1600) {

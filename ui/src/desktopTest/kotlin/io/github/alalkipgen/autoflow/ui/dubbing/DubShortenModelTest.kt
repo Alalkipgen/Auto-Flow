@@ -41,7 +41,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.*
 
-/** D-2c (specs/dubbing.md §5): Shorten only TOO_LONG lines, show old / new, Use per line → one new version, approval cleared. */
+/** Shorten only TOO_LONG lines, show old / new, Use per line → one new version, approval cleared. */
 class DubShortenModelTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

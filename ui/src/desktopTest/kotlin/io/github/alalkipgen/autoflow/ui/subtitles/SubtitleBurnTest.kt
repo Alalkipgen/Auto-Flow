@@ -63,7 +63,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlin.test.*
 
-/** S-4c: Video with subtitles — pre-flight, the burn task on the queue, progress / Cancel, then Play · Share · Save. */
+/** Video with subtitles — pre-flight, the burn task on the queue, progress / Cancel, then Play · Share · Save. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleBurnTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -197,8 +197,8 @@ class SubtitleBurnTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-export-open").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("subtitles-export-open").performMouseInput { click() }
         onNodeWithTag("subtitles-export-video-planned").assertDoesNotExist()
-        // F-6 (D-95): the burn card previews the video before Make video; without a decoder it says so and the card goes on.
-        // Group 5 F 4: the hint is behind the card's `info` button (Group 4 rule), shown only while it is open.
+        // The burn card previews the video before Make video; without a decoder it says so and the card goes on.
+        // The hint is behind the card's `info` button, shown only while it is open.
         onNodeWithTag("burn-preview-hint").assertDoesNotExist()
         onNodeWithTag("burn-preview-info").performMouseInput { click() }
         onNodeWithTag("burn-preview-hint").assertExists()
@@ -245,7 +245,7 @@ class SubtitleBurnTest {
         assertEquals(listOf("folder $dir/exports"), f.share.calls)
     }
 
-    /** H 3 (P9-G5-8): on the desktop the Export page is two panes — the video card left; language, .srt, Look, the job, the package right. */
+    /** H 3: on the desktop the Export page is two panes — the video card left; language, .srt, Look, the job, the package right. */
     @Test fun desktopExportIsTwoPanes() {
         for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 1440, height = 900) {
             val f = Fixture(shares = false, withFont = true)
@@ -350,7 +350,7 @@ class SubtitleBurnTest {
                 show(f, font, language)
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-export-open").fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithTag("subtitles-export-open").performMouseInput { click() }
-                // P9-12d: ‹ › are chevron icon buttons with their names; Check one frame = picture, Make video = film.
+                // ‹ › are chevron icon buttons with their names; Check one frame = picture, Make video = film.
                 assertCardIcon("subtitles-export-video", My.breakSyllables(UiText.SUB_EXPORT_VIDEO.text(language)), 30f, "card-tile")
                 assertIconOnly("subtitles-check-prev", UiText.SUB_PREV_LINE, language)
                 assertIconOnly("subtitles-check-next", UiText.SUB_NEXT_LINE, language)

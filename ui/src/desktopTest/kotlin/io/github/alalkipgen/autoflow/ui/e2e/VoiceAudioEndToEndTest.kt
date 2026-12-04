@@ -48,7 +48,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * S-2d (PLAN Track S, Phase 15 F6): automated end-to-end runs of Voice & Audio — a fake voice ([FakeTtsProvider], real
+ * Automated end-to-end runs of Voice & Audio — a fake voice ([FakeTtsProvider], real
  * WAV takes) and a real ffmpeg for everything else (desktop; the Android run is `VoiceAudioAndroidGraphTest`).
  * Home → Voice & Audio → Text → Speak every part (one job) → Save wav (the takes joined once) and Save m4a (a media task on
  * the desktop render queue) → read back with ffprobe. Then Video sound: a film → Save the sound only (m4a) → Add the voice on
@@ -147,7 +147,7 @@ class VoiceAudioEndToEndTest {
         RealMedia.assertSeconds(RealMedia.seconds(wav), m4a, 0.1)
         assertEquals(joined, session.open!!.project.voice!!.joined, "made once")
         assertEquals(emptyList(), m4a.parentFile.list()!!.filter { ".part" in it })
-        // S-3: the reference renders and their AudioCheck reports — every part heard in the wav and in the m4a.
+        // The reference renders and their AudioCheck reports — every part heard in the wav and in the m4a.
         val spans = partSpans()
         ReferenceRender.check("voice-wav", wav, null, spans)
         ReferenceRender.check("voice-m4a", m4a, null, spans)
@@ -193,7 +193,7 @@ class VoiceAudioEndToEndTest {
         val withVoice = RealMedia.volume(out, 4_300, 5_100).second
         assertTrue(withVoice > alone + 4, "the voice at 4 s: $withVoice dB, the film alone $alone dB")
         assertEquals(emptyList(), out.parentFile.list()!!.filter { ".part" in it })
-        // S-3: the reference render and its AudioCheck report — the film alone, then the voice where it was put.
+        // The reference render and its AudioCheck report — the film alone, then the voice where it was put.
         val voiceMs = (RealMedia.seconds(wav) * 1000).toLong()
         ReferenceRender.check("video-sound-add", out, null, listOf(ReferenceRender.Span("film alone", 1_000, 3_000),
             ReferenceRender.Span("the voice on top", 4_000, 4_000 + voiceMs)))

@@ -34,7 +34,7 @@ import javax.imageio.ImageIO
 import kotlin.test.*
 
 /**
- * P9-9a Projects list (DESIGN.md §9.7, panel 2): count, "+" → create card, filter chips with counts, thumbnail rows
+ * Projects list (DESIGN.md, panel 2): count, "+" → create card, filter chips with counts, thumbnail rows
  * with the mode chip, a status chip only from a real job of that project, ⋮ = the existing options; strict no-clipping
  * at phone / medium widths and font 1.0 / 1.3 / 2.0. Project files stay unchanged.
  */

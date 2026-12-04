@@ -45,7 +45,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
 
-/** V-1c in the real app graph: flag → Home tile → chooser → text → Continue makes the project → text saved → Home Continue. */
+/** Voice & Audio in the real app graph: flag → Home tile → chooser → text → Continue makes the project → text saved → Home Continue. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class VoiceAudioRouteTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -69,12 +69,12 @@ class VoiceAudioRouteTest {
                 setContent { KoinIsolatedContext(app) { App() } }
                 tap("home-voice-tool")
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-task-text").fetchSemanticsNodes().isNotEmpty() }
-                onNodeWithTag("voice-task-clean").assertIsEnabled() // V-2b: opens the picker
-                onNodeWithTag("voice-task-video").assertIsEnabled() // V-3b: opens the picker
+                onNodeWithTag("voice-task-clean").assertIsEnabled() // Opens the picker
+                onNodeWithTag("voice-task-video").assertIsEnabled() // Opens the picker
                 assertTrue(app.koin.get<ProjectIndex>().entries.value.isEmpty(), "nothing is created by the chooser")
                 tap("voice-task-text")
                 onNodeWithTag("voice-continue").assertIsNotEnabled()
-                onNodeWithTag("voice-back").performMouseInput { click() } // VA-1: in the fixed top bar, not in the scroll
+                onNodeWithTag("voice-back").performMouseInput { click() } // In the fixed top bar, not in the scroll
                 onNodeWithTag("voice-task-text").assertExists()
                 tap("voice-task-text")
                 type("voice-text", "မင်္ဂလာပါ။ Hello there.")

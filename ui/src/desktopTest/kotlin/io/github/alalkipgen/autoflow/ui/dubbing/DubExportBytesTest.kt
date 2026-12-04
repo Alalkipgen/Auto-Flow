@@ -45,7 +45,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * Group 4 rule check (PR 6): the Dubbing export with a real ffmpeg, so its files can be compared byte for byte between two
+ * Byte check: the Dubbing export with a real ffmpeg, so its files can be compared byte for byte between two
  * builds (the look changes must not change what is made). Runs only when `AUTOFLOW_DUB_BYTES_DIR` is set: makes a 12 s
  * test video and three spoken takes in `<dir>/work-<case>` (the same paths every run), exports (a) Lower 15 % + the
  * `.wav`, (b) Burmese subtitles burned + Mute, and writes `<dir>/<case>.sha256` (`sha256  path` of every file made).

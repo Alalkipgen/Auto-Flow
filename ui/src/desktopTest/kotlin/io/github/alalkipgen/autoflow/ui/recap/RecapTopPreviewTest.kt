@@ -29,7 +29,7 @@ import org.junit.runners.Parameterized
 import kotlin.test.*
 
 /**
- * Group 2 PR 1 (A §1, §5 · D 25a–d, §2.2–2.3): on a phone every Recap step starts with the one top preview card and has no
+ * On a phone every Recap step starts with the one top preview card and has no
  * ▶ preview page; ⋮ Diagnostics (steps 2–5) opens the readouts in a glass dialog and closes it; Fullscreen opens and exits;
  * collapsing keeps playing. Desktop (≥ 840 dp) keeps its panes, the Diagnostics card and no top card. No project file changes.
  * The decoder is a stand-in with the MoviePlayback contract (the desktop decoder needs VLC and a display).
@@ -89,7 +89,7 @@ class RecapTopPreviewTest(val width: Int, val font: Float, val language: UiLangu
                     if (s == RecapStep.SOURCE) onNodeWithTag("timeline-exact").assertDoesNotExist()
                     else onNodeWithTag("timeline-exact").assertExists()
                     onNodeWithTag("timeline-fullscreen").assertExists()
-                    // Off the phone card (A §1): Close player, the long sound hint and the Diagnostics card.
+                    // Off the phone card: Close player, the long sound hint and the Diagnostics card.
                     listOf("timeline-close", "timeline-sound-hint").forEach { onNodeWithTag(it).assertDoesNotExist() }
                     onNode(hasTestTag("timeline-diagnostics")).assertDoesNotExist()
                     assertEquals(emptyList(), textFitProblems(width, font, strict = true), "$s")

@@ -53,7 +53,7 @@ class OnVideoLayerParityTest {
     private fun compare(name: String, ratio: Ratio, looks: List<Look>, type: LayerType, background: BackgroundMode) = ExportHarness().use { h ->
         val evidence = onVideoEvidence("parity-$name"); val initial = h.session.open!!.project.recap!!
         // Uniform testsrc2 colour regions hide blur edges. Use the SAME edge-rich, temporally marked
-        // source as the existing S10 oracle, in this test's disposable source/ (never artifacts/).
+        // source as the existing preview parity oracle, in this test's disposable source/ (never artifacts/).
         val movie = File(h.fixture.dir, initial.movie!!.file)
         val patches = listOf("red", "lime", "blue", "yellow", "magenta").mapIndexed { i, c ->
             "drawbox=0:0:80:60:color=$c:t=fill:enable='gte(t,${i * 2})*lt(t,${i * 2 + 2})'"

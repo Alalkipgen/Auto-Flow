@@ -26,7 +26,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** Movie Recap slice (c): recorded and Gemini TTS takes, ⚠ Stale after an edit (docs/specs/recap.md §5, D-34). */
+/** Movie Recap slice (c): recorded and Gemini TTS takes, ⚠ Stale after an edit. */
 class RecapVoiceTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)
@@ -61,7 +61,7 @@ class RecapVoiceTest {
 
     private fun recap() = current.state.value!!.project.recap!!
 
-    /** The story by block id: the take list is a history (audit F06), so takes map to scenes by block, not position. */
+    /** The story by block id: the take list is a history, so takes map to scenes by block, not position. */
     private fun story() = (session.readJson(recap().story!!, io.github.alalkipgen.autoflow.core.recap.RecapStory.serializer()) as CoreResult.Ok).value
 
     private fun open(m: RecapModel) {
@@ -100,7 +100,7 @@ class RecapVoiceTest {
 
         m.setVoiceSource(VoiceSource.TTS)
         m.setTtsVoice("Kore")
-        // First call shows the ETA card; second call (confirmed=true) starts the loop (5A-5, D-51).
+        // First call shows the ETA card; second call (confirmed=true) starts the loop.
         assertNull(m.speakAll())
         assertNotNull(m.state.value.speakAllEta)
         m.speakAll(confirmed = true)!!.join()

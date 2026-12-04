@@ -65,7 +65,7 @@ class SettingsModelTest {
         assertEquals("Gemini API ● No key", status.currentWarning())
     }
 
-    /** F-4 (D-93): the Chatbox AI license key sits next to the Gemini key and picks who answers text / Transcribe. */
+    /** The Chatbox AI license key sits next to the Gemini key and picks who answers text / Transcribe. */
     @Test
     fun chatboxKeyIsSavedMaskedTestedAndItsRemovalSendsCallsBackToGemini() = runTest {
         val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash"]}}"""
@@ -102,7 +102,7 @@ class SettingsModelTest {
         assertEquals("Gemini API ● No key", status.currentWarning())
     }
 
-    /** D-109: Chatbox AI's model list is read on demand; the picked text / Transcribe model and Effort are saved in settings. */
+    /** Chatbox AI's model list is read on demand; the picked text / Transcribe model and Effort are saved in settings. */
     @Test
     fun chatboxModelsAreListedAndTheChoiceIsSaved() = runTest {
         val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-3.8-flash", "gpt-6-luna"], "transcribe": ["gemini-3.8-flash"]}}"""
@@ -189,7 +189,7 @@ class SettingsModelTest {
         assertEquals("Add a Gemini API key in Settings", m.state.value.message)
     }
 
-    /** P13-6 (next-level §6.10): the budget per run is off by default; a cap and the confirm line are saved; 0 = none / the default. */
+    /** The budget per run is off by default; a cap and the confirm line are saved; 0 = none / the default. */
     @Test
     fun budgetPerRunIsOffByDefaultAndSaved() {
         val m = model()

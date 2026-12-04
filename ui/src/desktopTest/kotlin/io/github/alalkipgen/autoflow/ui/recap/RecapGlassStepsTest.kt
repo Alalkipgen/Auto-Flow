@@ -15,7 +15,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
 
-/** Group 2 A §2 glass details: subtitles row without emoji, Next without the arrow character, Voice filter chips and lock line. */
+/** Glass details: subtitles row without emoji, Next without the arrow character, Voice filter chips and lock line. */
 @OptIn(ExperimentalTestApi::class)
 class RecapGlassStepsTest {
     private fun model(name: String, scope: CoroutineScope): Pair<RecapModel, File> {

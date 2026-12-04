@@ -45,7 +45,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 
-/** Movie Recap slice (d): fit-check settings and the recap render from the Export screen (docs/specs/recap.md §6). */
+/** Movie Recap slice (d): fit-check settings and the recap render from the Export screen. */
 class RecapExportTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)
@@ -110,7 +110,7 @@ class RecapExportTest {
 
         assertTrue(m.approveScript())
         m.speak(0)!!.join()
-        // v2 rows (audit F07): by block id, the take that plays.
+        // v2 rows: by block id, the take that plays.
         val rows = RecapFit.rows(recap(), m.state.value.story!!)
         assertEquals(FitStatus.NO_VOICE, rows[1].status)
         assertEquals(io.github.alalkipgen.autoflow.ui.i18n.My.NO_VOICE, rows[1].label(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
@@ -136,7 +136,7 @@ class RecapExportTest {
     }
 
     /**
-     * F5 U-6d (D-217): Remove the movie's voices runs the `voice-removal` task first, then the recap reads its music &
+     * Remove the movie's voices runs the `voice-removal` task first, then the recap reads its music &
      * effects as the movie's sound; where removal cannot run, the movie keeps its own sound and the run says why.
      */
     @Test

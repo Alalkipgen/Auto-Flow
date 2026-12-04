@@ -10,7 +10,7 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.test.*
 
-/** P9-7 (DESIGN.md §9.5, D-99): row thumbnails are app cache only, made off the caller's thread, one at a time. */
+/** Thumbnails (DESIGN.md): row thumbnails are app cache only, made off the caller's thread, one at a time. */
 class MediaThumbnailsTest {
     private val fs = InMemoryFileSystem()
     private val dir = "/projects/a"

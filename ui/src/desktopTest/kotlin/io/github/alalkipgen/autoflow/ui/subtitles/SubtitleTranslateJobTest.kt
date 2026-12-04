@@ -58,7 +58,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.addJsonObject
 
 /**
- * S-6a with the spec's fake translator (`textMy = "MY:" + text`): batches of `translate.batchLines`, context from the
+ * Subtitles translation with the fake translator (`textMy = "MY:" + text`): batches of `translate.batchLines`, context from the
  * lines before, one new version at the end; an unusable batch fails alone and the rest is kept; busy pauses and
  * Resume sends only the batches left; hand-edited lines and lines changed meanwhile are never overwritten.
  */
@@ -76,7 +76,7 @@ class SubtitleTranslateJobTest {
     private val config = ToolsConfig(translate = ToolsConfig.Translate(batchLines = 2, contextLines = 1))
 
     /**
-     * Every request's input JSON; [bad] request numbers answer every line blank (unusable, P11-10), [blankIds] are
+     * Every request's input JSON; [bad] request numbers answer every line blank (unusable), [blankIds] are
      * always answered blank, [busy] requests get 503, [blocked] ones a safety block.
      */
     private val sent = mutableListOf<kotlinx.serialization.json.JsonObject>()
@@ -141,7 +141,7 @@ class SubtitleTranslateJobTest {
         scope.cancel()
     }
 
-    // P11-11 (D-157): a Dubbing project's characters reach every chunk as story memory; a Subtitles project sends none.
+    // A Dubbing project's characters reach every chunk as story memory; a Subtitles project sends none.
     @Test fun aDubbingJobCarriesTheStoryMemoryItStartedWith() = runTest {
         val (scope, r) = runner()
         val cast = listOf(io.github.alalkipgen.autoflow.core.model.Character("MIRA", "မီရာ"),
@@ -167,7 +167,7 @@ class SubtitleTranslateJobTest {
         scope.cancel()
     }
 
-    // P12-4 (§6.8): a Dubbing job carries who says each line to whom, taken when it started (no flag since F5 U-6g).
+    // A Dubbing job carries who says each line to whom, taken when it started (no flag).
     @Test fun aDubbingJobCarriesItsSpeakers() = runTest {
         val speakers = listOf(io.github.alalkipgen.autoflow.core.model.DubSpeaker("S1", "ကိုကို", io.github.alalkipgen.autoflow.core.model.CastGender.MALE, confirmed = true),
             io.github.alalkipgen.autoflow.core.model.DubSpeaker("S2", gender = io.github.alalkipgen.autoflow.core.model.CastGender.FEMALE))
@@ -225,7 +225,7 @@ class SubtitleTranslateJobTest {
     }
 
     @Test fun anUnusableBatchFailsAloneAndRetryIsOnlyItsLines() = runTest {
-        bad += setOf(1, 2, 3) // batch 1 stays unusable through its two repair rounds (P11-10)
+        bad += setOf(1, 2, 3) // batch 1 stays unusable through its two repair rounds
         val (scope, r) = runner()
         val id = job.enqueue(r, dir, job.plan(dir, false)!!, SubtitleTranslator.STYLE_SPOKEN, emptyList(), false)
         advanceUntilIdle()
@@ -263,7 +263,7 @@ class SubtitleTranslateJobTest {
         scope.cancel()
     }
 
-    /** C-5 (D-198): Manual AI on the confirm card — each batch waits for a pasted answer (paused, not failed); Resume goes on. */
+    /** Manual AI on the confirm card — each batch waits for a pasted answer (paused, not failed); Resume goes on. */
     @Test fun aManualJobPausesForThePastedAnswerAndResumeGoesOn() = runTest {
         var pasted = false
         val manual = object : TextProvider {

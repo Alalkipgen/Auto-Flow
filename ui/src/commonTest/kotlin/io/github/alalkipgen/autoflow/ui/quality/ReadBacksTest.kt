@@ -19,7 +19,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-3b: nothing is sent before a confirmed start; what was heard is kept by hash and compared when shown. */
+/** Nothing is sent before a confirmed start; what was heard is kept by hash and compared when shown. */
 class ReadBacksTest {
     private val fs = InMemoryFileSystem().apply {
         createDirectories("/P/artifacts")

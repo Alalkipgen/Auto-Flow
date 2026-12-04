@@ -18,7 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
 
-/** UI clean-up 1 (D-127): Home shows no greeting, no provider line while AI is ready, and no empty progress bar. */
+/** UI clean-up 1: Home shows no greeting, no provider line while AI is ready, and no empty progress bar. */
 @OptIn(ExperimentalTestApi::class)
 class HomeCleanTest {
     private fun entry(accepted: Int, total: Int) =
@@ -40,7 +40,7 @@ class HomeCleanTest {
         onAllNodes(hasText("What will you make", substring = true)).assertCountEquals(0)
     }
 
-    /** M-2 (D-194): a newer release is one Home line; it opens the release page, Later hides it. */
+    /** A newer release is one Home line; it opens the release page, Later hides it. */
     @Test fun aNewerReleaseOpensItsPageOrWaits() = runDesktopComposeUiTest(width = 360, height = 760) {
         var update by mutableStateOf<io.github.alalkipgen.autoflow.ui.settings.UpdateNotice?>(null)
         var opened = 0

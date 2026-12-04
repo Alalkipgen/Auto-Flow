@@ -40,7 +40,7 @@ class StudioVoiceLayoutTest(val width: Int, val font: Float, val language: UiLan
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val model = RecapModel(ProjectSession(fs, ProjectStore(fs), ProjectIndex(fs,
             File(fixture.dir.parentFile, "index-$width-$font-${language.code}-$bundled.json").path), current), fs, null, null, scope,
-            // P11-4b: "Speed up voice" is offered only above the Voice Bench default (1.0×); the wide cases allow one.
+            // "Speed up voice" is offered only above the Voice Bench default (1.0×); the wide cases allow one.
             smartFit = if (width == 1440) io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(maxVoiceSpeed = 1.25f)
                 else io.github.alalkipgen.autoflow.core.recap.SmartFitConfig())
         var back = 0; var next = 0; var classic = 0

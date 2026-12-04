@@ -37,7 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 4 (Dubbing) screenshots (plan §5 / §10): the samples' demo "Kung Fu Panda 4" (40 lines, Burmese subtitles done)
+ * Dubbing screenshots: the samples' demo "Kung Fu Panda 4" (40 lines, Burmese subtitles done)
  * on a 360 dp phone at density 2, font 1.0 and 2.0, English and Burmese, the bundled Pyidaungsu; desktop 1440 × 900 at
  * density 1. The Dubbing screen sits in the Studio v2 shell as in `AppShell` (an open project editor). Runs only when
  * `AUTOFLOW_GLASS_SHOTS_DIR` is set; writes `<language>/dub-<name>-<font>.png` and checks that no text is cut.
@@ -90,7 +90,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         val queue = DubExportModelTest.Queue()
         var share: io.github.alalkipgen.autoflow.platform.FileShare? = null
         var tasksOn = true
-        /** D-112: the Library with the Brand Kits [kits] adds. */
+        /** The Library with the Brand Kits [kits] adds. */
         val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(f.fs, "/app/library")
         val library by lazy { io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, f.session, scope, f.fs) }
         val export by lazy { DubExportModel(f.session, f.fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(queue.takeIf { tasksOn }, scope), scope,
@@ -121,7 +121,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
                 }
             }, "png", out)
         }.toByteArray()
-        /** D-108: an "AutoFlow" badge (a cyan PNG) as the watermark at [anchor], Medium. */
+        /** An "AutoFlow" badge (a cyan PNG) as the watermark at [anchor], Medium. */
         fun watermark(anchor: io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor = io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor.BOTTOM_RIGHT) {
             val open = f.session.open!!
             val png = badge()
@@ -129,7 +129,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
             f.fs.writeDurably(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library/watermark-demo.png"), png)
             update { it.copy(dubbing = it.dubbing!!.copy(watermark = io.github.alalkipgen.autoflow.core.model.DubWatermark("library/watermark-demo.png", anchor))) }
         }
-        /** D-110: the original louder between lines and "Rainy night.m4a" as the background music, Medium, lowered under the voice. */
+        /** The original louder between lines and "Rainy night.m4a" as the background music, Medium, lowered under the voice. */
         fun sound() {
             val open = f.session.open!!
             f.fs.createDirectories(io.github.alalkipgen.autoflow.core.io.joinPath(open.dir, "library"))
@@ -137,7 +137,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
             update { it.copy(dubbing = it.dubbing!!.copy(original = it.dubbing!!.original.copy(duck = true),
                 music = io.github.alalkipgen.autoflow.core.model.DubMusic("library/music-demo.m4a", "Rainy night.m4a"))) }
         }
-        /** D-112: two Library Brand Kits — "Studio" (a caption style and the AutoFlow badge) and "Logo only". */
+        /** Two Library Brand Kits — "Studio" (a caption style and the AutoFlow badge) and "Logo only". */
         fun kits() {
             f.fs.createDirectories("/app/library/files"); f.fs.writeDurably("/app/library/files/bk_w.png", badge())
             val look = io.github.alalkipgen.autoflow.core.model.DubbingTool.DEFAULT_CAPTIONS.copy(size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.L,
@@ -311,7 +311,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 2 (D + 🆕-1, samples 11 / 11b / 11c): the preview card on Dub script — playing on line #23 at 2:21.4; paused
+     * The preview card on Dub script — playing on line #23 at 2:21.4; paused
      * between two lines (no chip, no caption); the hint open; Export with Burmese subtitles off; the video cannot play
      * here; Fullscreen portrait and landscape; the whole Dub script step with the card on top (01).
      */
@@ -339,7 +339,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     /**
-     * PR 3 (E + 🆕-2, samples 01 / 02): the Dub script — the notice after Save (green) and after Shorten (amber); #19
+     * The Dub script — the notice after Save (green) and after Shorten (amber); #19
      * edited, not saved (field focused + Save); #21 its own spoken line (Use the subtitle); #23 under the playhead (the
      * cyan outline); the sticky bar not approved / approved; the list scrolled to #19 (01); desktop.
      */
@@ -366,7 +366,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
 
     private fun ComposeUiTest.toVoice(key: String) { onNodeWithTag("dub-voice-rows").performScrollToKey(key); waitForIdle() }
 
-    /** PR 4 (F 1–5, 🆕-3, 🆕-4; samples 03 / 04 / 05 / 06a): the voice card closed and open, the Speak job, notices, the dialog. */
+    /** PR 4 (F 1–5): the voice card closed and open, the Speak job, notices, the dialog. */
     @Test fun voice() {
         val nilar: Demo.() -> Unit = { withVoice = true; approve(); voices(lock = NILAR, tone = "calm") }
         shot("03-voice", prep = nilar) { toVoice("settings") }
@@ -394,7 +394,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
     private fun ComposeUiTest.toVoiceIf(key: String) { runCatching { onNodeWithTag("dub-voice-rows").performScrollToKey(key) }; waitForIdle() }
 
     /**
-     * PR 5 (F 6–9, 🆕-2, 🆕-5): the Voice lines — the list with its filters (All / To fix / No voice / Done), each row state
+     * PR 5 (F 6–9): the Voice lines — the list with its filters (All / To fix / No voice / Done), each row state
      * (fits, uses the pause, faster, too long with Edit line + Shorten, no voice, script changed, under the playhead), To fix
      * chosen, a filter with no lines, Shorten offered and its results, the sticky Speak with its caption and all voiced; desktop.
      */
@@ -450,7 +450,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         shot("07-export", prep = ready) { toExport(); toExport("dub-export-checks") }
         shot("07-export-checks", prep = ready, only = "dub-export-checks|dub-export-options") { toExport(); toExport("dub-export-checks") }
         shot("07-export-options", prep = ready, only = "dub-export-options", tall = 3) { toExport(); toExport("dub-export-options") }
-        // D-111: Video size 720p chosen (the note says the size it makes).
+        // Video size 720p chosen (the note says the size it makes).
         shot("07-export-options-720p", prep = { ready(this); export.setVideoSize(720) }, only = "dub-export-options", tall = 3) { toExport(); toExport("dub-size-note") }
         shot("08-not-ready", prep = { approve(); voices(lock = NILAR, tone = "calm") }) { toExport(); toExport("dub-export-checks") }
         shot("08-not-ready-checks", prep = { approve(); voices(lock = NILAR, tone = "calm") }, only = "dub-export-checks|dub-export-blocks", tall = 3) {
@@ -501,7 +501,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
             toExport(); click("dub-export-go"); toExport("dub-export-notice")
         }
         if (font == 1f) shot("12c-desktop-export", desktop = true, prep = ready) { toExport() }
-        // D-105: the Style step — the Burmese subtitles moved here from Export (on with size / lines / length, off), its sticky bar.
+        // The Style step — the Burmese subtitles moved here from Export (on with size / lines / length, off), its sticky bar.
         val toStyle: ComposeUiTest.() -> Unit = { click("dub-step-STYLE") }
         shot("07b-style", prep = ready) { toStyle() }
         shot("07b-style-captions", prep = ready, only = "dub-style-captions", tall = 3) { toStyle(); toExport("dub-style-captions") }
@@ -509,21 +509,21 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
             toStyle(); toExport("dub-style-captions")
         }
         shot("07b-style-sticky", prep = ready, only = "sticky-action-bar") { toStyle() }
-        // D-107: Hide things on the video — the bottom strip blurred, the top-right logo and a white box; the preview shows them.
+        // Hide things on the video — the bottom strip blurred, the top-right logo and a white box; the preview shows them.
         shot("07c-style-hide", prep = { ready(this); boxes(this) }, only = "dub-style-hide", tall = 4) { toStyle(); toExport("dub-style-hide") }
         shot("07c-style-hide-preview", prep = { ready(this); boxes(this) }) { toStyle() }
-        // D-108: Watermark — the card with an image set (width, place), and the preview with the boxes and the watermark.
+        // Watermark — the card with an image set (width, place), and the preview with the boxes and the watermark.
         shot("07d-style-watermark", prep = { ready(this); watermark() }, only = "dub-style-watermark", tall = 3) { toStyle(); toExport("dub-style-watermark") }
         shot("07d-style-watermark-preview", prep = { ready(this); boxes(this); watermark() }) { toStyle() }
-        // D-110: Sound — the original louder between lines, the background music with its volume and ducking.
+        // Sound — the original louder between lines, the background music with its volume and ducking.
         shot("07e-style-sound", prep = { ready(this); sound() }, only = "dub-style-sound", tall = 3) { toStyle(); toExport("dub-style-sound") }
         shot("07e-style-sound-empty", prep = ready, only = "dub-style-sound", tall = 3) { toStyle(); toExport("dub-style-sound") }
-        // D-112: the Brand Kit card — two kits, "Studio" applied (its notice); none yet with Save this look as a Brand Kit… open.
+        // The Brand Kit card — two kits, "Studio" applied (its notice); none yet with Save this look as a Brand Kit… open.
         shot("07f-style-kit", prep = { ready(this); kits(); export.applyKit("bk1") }, only = "dub-style-kit", tall = 3) { toStyle(); toExport("dub-style-kit") }
         shot("07f-style-kit-save", prep = ready, only = "dub-style-kit", tall = 3) { toStyle(); toExport("dub-style-kit"); click("dub-kit-save") }
     }
 
-    /** D-107: three boxes — the bottom strip (blurred), the top-right logo corner and a custom box filled white (picked). */
+    /** Three boxes — the bottom strip (blurred), the top-right logo corner and a custom box filled white (picked). */
     private val boxes: Demo.() -> Unit = {
         export.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.BOTTOM)
         export.toggleBox(io.github.alalkipgen.autoflow.core.model.DubMaskKind.LOGO_TR)
@@ -534,7 +534,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
     /**
      * PR 7 (H, samples 12 / 12b / 12c): the desktop two panes at 1440 × 900 — Voice (lines with the source line, the selected
      * line open, its waveform card, the voice card), Dub script (cards with the two fields side by side, the selected line's
-     * facts), Export (checklist and options; the preview and the done card on the right), Style (D-105: options left, preview right).
+     * facts), Export (checklist and options; the preview and the done card on the right), Style (options left, preview right).
      */
     @Test fun desktop() {
         if (font != 1f) return
@@ -555,14 +555,14 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
             click("dub-step-STYLE"); toExport("dub-style-sound")
         }
         shot("12i-desktop-style-kit", desktop = true, prep = { go(this); export.setBurn(true); kits(); export.applyKit("bk1") }) { click("dub-step-STYLE") }
-        // D-111: Export with 720p chosen (the size chips and the note under them).
+        // Export with 720p chosen (the size chips and the note under them).
         shot("12h-desktop-export-720p", desktop = true, prep = { go(this); export.setBurn(true); export.setVideoSize(720) }) {
             click("dub-step-EXPORT"); toExport("dub-size-note")
         }
     }
 
     /**
-     * PR 8 (🆕-6 + the font 2.0 / 1440 sweep): every desktop Dubbing step at 1440 × 900 at font 1.0 and 2.0 (strict text fit),
+     * Keyboard and the font 2.0 / 1440 sweep: every desktop Dubbing step at 1440 × 900 at font 1.0 and 2.0 (strict text fit),
      * and the bottom bar with the shortcut hint row (`dub-shortcuts`) on Voice and Dub script.
      */
     @Test fun sweep() {

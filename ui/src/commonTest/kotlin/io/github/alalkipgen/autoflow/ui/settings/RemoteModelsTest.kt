@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 
-/** M-1 (D-194 §5): the repo's models.json — once a day, last good kept, the user's file and fakes untouched. */
+/** The repo's models.json — once a day, last good kept, the user's file and fakes untouched. */
 class RemoteModelsTest {
     private val fs = InMemoryFileSystem()
     private val settings = SettingsStore(fs, "/a/settings.json")

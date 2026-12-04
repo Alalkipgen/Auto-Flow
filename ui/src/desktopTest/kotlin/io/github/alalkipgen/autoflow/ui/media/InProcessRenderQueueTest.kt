@@ -103,7 +103,7 @@ class InProcessRenderQueueTest {
         assertEquals(listOf("/p/exports/one.part.mp4", "/p/exports/three.part.mp4"), ffmpegCalls)
     }
 
-    /** Audit F16: a cancelled or failed job deletes only its own `.part.mp4`; a Done job and older exports keep theirs. */
+    /** A cancelled or failed job deletes only its own `.part.mp4`; a Done job and older exports keep theirs. */
     @Test
     fun cancelledOrFailedRenderDeletesOnlyItsOwnPartFile() = runTest {
         val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope, deleteFile = { deleted += it })

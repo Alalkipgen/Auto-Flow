@@ -22,7 +22,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Q-10 / D-29: a changed character description marks the prompts that use it ⚠ Stale; Recompile clears it. */
+/** A changed character description marks the prompts that use it ⚠ Stale; Recompile clears it. */
 class PromptStaleTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)

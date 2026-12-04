@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 /**
- * Audit F05 / F07 through the app's own models: caption timing never rewrites the movie clips, and the export job
+ * Captions and movie clips through the app's own models: caption timing never rewrites the movie clips, and the export job
  * (the one Export renders, [RecapFrames.job]) keeps every clip and layer and plays the chosen take.
  */
 class RecapV2EditExportTest {

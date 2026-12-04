@@ -58,10 +58,10 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 /**
- * S-5a with a fake Gemini and a fake sound cutter: the chunk plan (pause cut, hard cut + overlap), a MEDIA_TRANSCRIBE
+ * Whole-video transcription with a fake Gemini and a fake sound cutter: the chunk plan (pause cut, hard cut + overlap), a MEDIA_TRANSCRIBE
  * job of the Subtitles project folder, one request per chunk with only that chunk's sound, lines in source time, and
  * at the end a `tx` + a new `st` after the current version. Busy pauses and Resume sends only the chunks left; a new
- * source video is refused; nothing is sent without Gemini. F5 U-1: on-device (Chinese) hears the same chunks on the
+ * source video is refused; nothing is sent without Gemini. On-device (Chinese) hears the same chunks on the
  * device — nothing sent, the lines in source time, a `tx` with source `on-device`; no models = the job says so.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -201,7 +201,7 @@ class VideoTranscriberTest {
         assertTrue(sent.isEmpty())
         scope2.cancel()
     }
-    /** F5 U-1: on-device speech with its two models downloaded; [heard] = (chunk start, samples, language) of each call. */
+    /** On-device speech with its two models downloaded; [heard] = (chunk start, samples, language) of each call. */
     private val heard = mutableListOf<Triple<Long, Int, String?>>()
     private val pcmRead = mutableListOf<String>()
     private val sha = "d".repeat(64)

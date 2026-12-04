@@ -75,7 +75,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 
 /**
- * Phase 9 before / after screenshots for every PR (DESIGN.md §9.6): a 360 dp phone in Burmese at font 1.0 and 2.0
+ * Before / after screenshots for every PR (DESIGN.md): a 360 dp phone in Burmese at font 1.0 and 2.0
  * (drawn at 2× so the PNG reads like the phone), a 760 dp medium window (rail + centred phone layout) and a 1440 × 900
  * desktop window. Runs only when
  * `AUTOFLOW_PR_SHOTS_DIR` is set; writes `<screen>-<case>.png`. Fixture data only — nothing is saved.
@@ -153,7 +153,7 @@ class PrShotsTest(val width: Int, val font: Float) {
         val model = DashboardModel(fs, ProjectStore(fs), index,
             SettingsStore(fs, File(fixture.dir.parentFile, "settings-shots.json").path), FakePicker(), CurrentProject())
         val rows = jobs()
-        // Desktop D2: click the recap card, so the detail pane shows (single click waits out the double-click time).
+        // Desktop Projects: click the recap card, so the detail pane shows (single click waits out the double-click time).
         val select: (ComposeUiTest.() -> Unit)? = if (width < 1440) null else ({
             onNodeWithTag("project-card-click-${fixture.project.name}").performMouseInput { click() }
             mainClock.advanceTimeBy(1_000)
@@ -220,7 +220,7 @@ class PrShotsTest(val width: Int, val font: Float) {
     @Test fun recapBlocks() = recapList("recap-blocks", RecapStep.STORY, "block-select-0", "block-thumbnail-${fixture.story.blocks.first().id}")
     @Test fun recapVoice() = recapList("recap-voice", RecapStep.VOICE, "block-select-0", "block-thumbnail-${fixture.story.blocks.first().id}")
 
-    /** P9-11b: a Recap editor [step] after [ready] (open a section, scroll its buttons into view); no media tools. */
+    /** A Recap editor [step] after [ready] (open a section, scroll its buttons into view); no media tools. */
     private fun recapStep(screen: String, step: RecapStep, f: QaRecapFixture.Built = fixture, ready: ComposeUiTest.() -> Unit) {
         val fs = JvmFs(); val current = CurrentProject().apply { set(OpenProject(f.dir.path, f.project)) }
         val model = RecapModel(ProjectSession(fs, ProjectStore(fs), index(), current), fs, null, null, scope)
@@ -257,40 +257,40 @@ class PrShotsTest(val width: Int, val font: Float) {
         onAllNodes(button(UiText.SPEAK_BLOCK)).fetchSemanticsNodes().firstOrNull()?.let { onNode(button(UiText.SPEAK_BLOCK)).performScrollTo() }
     }
 
-    /** P9-12a: the Subtitles editor — one line overlapping, one not translated, Burmese view, one unsaved edit, line 3 selected. */
+    /** The Subtitles editor — one line overlapping, one not translated, Burmese view, one unsaved edit, line 3 selected. */
     @Test fun subtitlesEditor() = subtitles("subtitles-editor", TextChoice.BURMESE) {
         onNodeWithTag("subtitles-cues").performScrollToKey("c3")
         onNodeWithTag("subtitles-cue-c3").performMouseInput { click() }
     }
 
-    /** P9-12b: the editor's controls and the Both view, from the top of the list. */
+    /** The editor's controls and the Both view, from the top of the list. */
     @Test fun subtitlesControls() = subtitles("subtitles-controls", TextChoice.BOTH) {
         onNodeWithTag("subtitles-cues").performScrollToNode(hasTestTag("subtitles-view-BOTH"))
     }
 
-    /** P9-12d: line 3's edit panel — its title and Split · Add a line after · Play line · Done with their icons. */
+    /** Line 3's edit panel — its title and Split · Add a line after · Play line · Done with their icons. */
     @Test fun subtitlesEditLine() = subtitles("subtitles-edit-line", TextChoice.BURMESE) {
         onNodeWithTag("subtitles-cues").performScrollToKey("c3")
         onNodeWithTag("subtitles-cue-edit-c3").performMouseInput { click() }
         onNodeWithTag("subtitles-done").performScrollTo()
     }
 
-    /** P9-12d: Choose another source — the video and source cards, Import subtitles with its icon. */
+    /** Choose another source — the video and source cards, Import subtitles with its icon. */
     @Test fun subtitlesSource() = subtitles("subtitles-source", TextChoice.BURMESE, edited = false) {
         onNodeWithTag("subtitles-change-source").performScrollTo().performMouseInput { click() }
     }
 
-    /** P9-12d: Translate's confirm card with one name row (its remove icon), Add a name and Start. */
+    /** Translate's confirm card with one name row (its remove icon), Add a name and Start. */
     @Test fun subtitlesTranslate() = subtitles("subtitles-translate", TextChoice.BURMESE, edited = false) {
         onNodeWithTag("subtitles-translate").performMouseInput { click() }
         onNodeWithTag("subtitles-translate-name-add").performScrollTo().performMouseInput { click() }
         onNodeWithTag("subtitles-translate-start").performScrollTo()
     }
 
-    /** P9-12d: Export — the .srt card, then the video card's ‹ › line chevrons, Check one frame and Make video. */
+    /** Export — the .srt card, then the video card's ‹ › line chevrons, Check one frame and Make video. */
     @Test fun subtitlesExport() = subtitles("subtitles-export", TextChoice.BURMESE, edited = false) {
         onNodeWithTag("subtitles-export-open").performMouseInput { click() }
-        onNodeWithTag("subtitles-check-frame").performScrollTo() // Group 5 F 5: Make video is the page's sticky
+        onNodeWithTag("subtitles-check-frame").performScrollTo() // Make video is the page's sticky
     }
 
     private fun subtitles(screen: String, view: TextChoice, edited: Boolean = true, ready: ComposeUiTest.() -> Unit) {
@@ -308,7 +308,7 @@ class PrShotsTest(val width: Int, val font: Float) {
         }
     }
 
-    /** P9-13a: Dubbing's Dub script — the labelled step bar is the step chooser; each line a cue card, Approve with its check. */
+    /** Dubbing's Dub script — the labelled step bar is the step chooser; each line a cue card, Approve with its check. */
     @Test fun dubbingScript() {
         val f = SubtitlesFixture(listOf(Line(1_000, 3_200, "We have to leave tonight.", "ဒီည ထွက်သွားရမယ်။"),
             Line(3_600, 6_000, "Before the rain starts.", "မိုးမရွာခင်ပေါ့။"),

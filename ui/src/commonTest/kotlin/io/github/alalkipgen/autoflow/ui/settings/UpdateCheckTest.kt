@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** M-2 (D-194 §5): a newer GitHub release shows on Home — once a day, Later per version, never in fake mode. */
+/** A newer GitHub release shows on Home — once a day, Later per version, never in fake mode. */
 class UpdateCheckTest {
     private val fs = InMemoryFileSystem()
     private val settings = SettingsStore(fs, "/a/settings.json")

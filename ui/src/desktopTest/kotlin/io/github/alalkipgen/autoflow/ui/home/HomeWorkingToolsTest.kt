@@ -10,7 +10,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.*
 
 /**
- * F5 U-7 (D-224): Home shows working tools only. A tool that cannot run here (its callback is null) has no tile at all —
+ * Home shows working tools only. A tool that cannot run here (its callback is null) has no tile at all —
  * no muted Planned placeholder — on the phone column and the computer row alike; every tile shown is enabled and opens
  * its tool; the phone's Quick tools heading goes away with its last tile.
  */

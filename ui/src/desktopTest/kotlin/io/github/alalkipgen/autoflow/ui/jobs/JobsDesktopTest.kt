@@ -41,7 +41,7 @@ private class DesktopJobsRunner(initial: List<AiJob>) : AiJobRunner {
 }
 
 /**
- * P9-10b desktop Jobs (DESIGN.md §9.7 / §9.8 list–detail): the list (420–480 dp) on the left, the selected job on the
+ * Desktop Jobs (DESIGN.md list–detail): the list (420–480 dp) on the left, the selected job on the
  * right — the first job until another card is clicked. The job's buttons live only in the detail pane (same tags), a
  * click on a card selects it (finished cards keep right-click → delete from history), the failure reason shows in the
  * detail, strict no-clipping at 1440 × 900 and 1024 × 680 × font 1.0 / 2.0. Project files stay unchanged.

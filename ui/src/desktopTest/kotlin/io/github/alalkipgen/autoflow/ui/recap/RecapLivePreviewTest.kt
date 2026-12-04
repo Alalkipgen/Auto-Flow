@@ -39,7 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.MainScope
 
-/** 5A-8 live preview: drag / pinch / mouse wheel on the blur-box preview edit the saved rect (D-42, D-50). */
+/** Live preview: drag / pinch / mouse wheel on the blur-box preview edit the saved rect. */
 @OptIn(ExperimentalTestApi::class)
 class RecapLivePreviewTest {
     private val fs = InMemoryFileSystem()

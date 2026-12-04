@@ -43,7 +43,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * F5 U-2 (D-222): character voice cards on Dubbing → Speakers — a speaker's own style and speed, Save as voice card (the
+ * Character voice cards on Dubbing → Speakers — a speaker's own style and speed, Save as voice card (the
  * Library gets the name, voice, style and speed; the row says "Card: name"), another speaker uses that card in one tap
  * (its gender stays the user's), and an edit unlinks it. Every text fits at 360 dp × 2.0 and 1024 dp × 1.0, EN / MY.
  */
@@ -108,7 +108,7 @@ class DubVoiceCardsTest {
                     assertEquals("v2", sp("S2").card, where)
                     assertEquals(My.breakSyllables(UiText.VOICE_CARD_LINKED.text(language, "name" to "Grandma")), text("dub-speaker-voice-S2-card"), where)
 
-                    // S1 uses the card: its voice, style and speed; the gender stays Male.
+                    // Speaker S1 uses the card: its voice, style and speed; the gender stays Male.
                     tap("dub-speaker-voice-S1-expand")
                     onNodeWithTag("dub-speaker-voice-S1-card-v1").assertExists()
                     tap("dub-speaker-voice-S1-card-v2")

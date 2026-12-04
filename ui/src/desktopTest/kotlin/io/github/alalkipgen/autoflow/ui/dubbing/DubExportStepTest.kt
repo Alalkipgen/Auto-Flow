@@ -34,9 +34,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Group 4 G (PR 6): the Export step's checklist — the three real checks as rows (green when they pass, amber with the
+ * G (PR 6): the Export step's checklist — the three real checks as rows (green when they pass, amber with the
  * reason and Go to the step that fixes it), the k / 3 pill and the title (Ready to export / Before the export:) — the
- * sticky Make the dubbed video with its reason while a check fails, the original sound with its volume, and §8.3: a
+ * sticky Make the dubbed video with its reason while a check fails, the original sound with its volume, and a
  * cancelled export says Cancelled.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -141,7 +141,7 @@ class DubExportStepTest {
         } finally { scope.cancel() }
     }
 
-    /** §8.3: Cancel stops the export and the callout says "Cancelled." (the job's state), not the button's "Cancel.". */
+    /** Cancel stops the export and the callout says "Cancelled." (the job's state), not the button's "Cancel.". */
     @Test fun aCancelledExportSaysCancelled() {
         for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 360, height = 1600) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

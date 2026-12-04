@@ -60,7 +60,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
 
 /**
- * 5B-1 end to end with a fake Gemini and a fake sound cutter: "Transcribe picked scenes" (RecapModel) → confirm card
+ * Scene transcription end to end with a fake Gemini and a fake sound cutter: "Transcribe picked scenes" (RecapModel) → confirm card
  * (scenes, requests, today's usage; nothing sent) → a TRANSCRIBE job of this project in the app's runner → the
  * project-bound processor → lines in movie time in that project's `tx`. A failed request keeps the rest, Retry sends
  * only the scenes left; Cancel keeps what is saved; another open project gets nothing; a new movie is refused; a
@@ -330,7 +330,7 @@ class TranscribeScenesJobTest {
     }
 }
 
-/** The Script card's Transcribe section (5B-1): Start → confirm card → Start → the transcript summary. */
+/** The Script card's Transcribe section: Start → confirm card → Start → the transcript summary. */
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 class TranscribeScenesCardTest {
     private val fs = InMemoryFileSystem()

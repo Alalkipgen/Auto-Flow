@@ -39,7 +39,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.*
 
 /**
- * The Source step's states sheet (Group 2 D 19 · 1–12), each under its [label]: the cards drawn from [base] with the state of
+ * The Source step's states sheet, each under its [label]: the cards drawn from [base] with the state of
  * that moment (busy strip, message, empty Movie card, Split / Scan result, Subtitles, Transcribe confirm / running / paused /
  * failed, a movie without sound). Shared by [SourceStatesGlassTest] and the screenshots.
  */
@@ -101,11 +101,11 @@ internal object SourceStates {
 }
 
 /**
- * Group 2 D 18–20 (PR 10): the Source step's states in the glass look — the busy strip without "⏳ " and with the job's bar,
+ * D 18–20 (PR 10): the Source step's states in the glass look — the busy strip without "⏳ " and with the job's bar,
  * the message callout, the Movie card's empty box, the Subtitles track chips and info rows, the Transcribe confirm / paused /
  * failed callouts and buttons, the Transcribe job as the glass job card (tile, small Cancel), "Previous · Transcript …", the
  * no-sound rows, and Replace movie as a glass dialog; every tag kept, every text fits a 360 dp phone, looking writes nothing.
- * D1: the Source card's scene chip shows the scene's start time.
+ * The Source card's scene chip shows the scene's start time.
  */
 @OptIn(ExperimentalTestApi::class)
 class SourceStatesGlassTest {
@@ -193,7 +193,7 @@ class SourceStatesGlassTest {
                 onNodeWithTag("source-replace").performScrollTo().performMouseInput { click() }; waitForIdle()
                 onNodeWithTag("glass-dialog-tile", useUnmergedTree = true).assertExists()
                 onNodeWithTag("source-replace-warning").assertIsDisplayed()
-                // The Group 1 dialog buttons: one row (Cancel first) at font 1.0, stacked (Replace movie on top) at font 2.0.
+                // The dialog buttons: one row (Cancel first) at font 1.0, stacked (Replace movie on top) at font 2.0.
                 val confirm = onNodeWithTag("source-replace-confirm").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                 val cancel = onNodeWithTag("source-replace-cancel").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                 if (font < 2f) {
@@ -211,7 +211,7 @@ class SourceStatesGlassTest {
         }
     }
 
-    /** D1: paused 8.5 s into pick #2 (movie 0:20), the chip names the scene and its start (0:12), as its row does. */
+    /** Paused 8.5 s into pick #2 (movie 0:20), the chip names the scene and its start (0:12), as its row does. */
     @Test fun sourceChipShowsTheSceneStart() = runDesktopComposeUiTest(width = 360, height = 760) {
         ExportHarness().use { h ->
             val project = (h.store.open(h.fixture.dir.path) as CoreResult.Ok).value

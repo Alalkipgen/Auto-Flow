@@ -112,7 +112,7 @@ class StudioJobsLayoutTest(val width: Int, val font: Float, val language: UiLang
                         else AfText("Home", Modifier.testTag("jobs-returned-home"))
                     }
                 } }
-                // Desktop list–detail (P9-10b): a job's buttons are in the detail pane once its card is selected.
+                // Desktop list–detail: a job's buttons are in the detail pane once its card is selected.
                 val wide = width == 1440
                 fun pick(id: String) { if (wide) onNodeWithTag("job-card-$id").performScrollTo().performMouseInput { click() } }
                 fun click(tag: String) {

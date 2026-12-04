@@ -27,7 +27,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlin.test.*
 
 /**
- * F5 U-6d (D-217): Style → Audio → Remove the movie's voices — offered where on-device voice removal is (not without it),
+ * Style → Audio → Remove the movie's voices — offered where on-device voice removal is (not without it),
  * off by default; on, the recap saves `audio.removeVoices`, the hint says when the voices are removed and the
  * voice-removal models card is under it. Every text fits on a 360 dp phone.
  */

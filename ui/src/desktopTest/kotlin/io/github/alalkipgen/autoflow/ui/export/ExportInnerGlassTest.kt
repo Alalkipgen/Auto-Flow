@@ -43,7 +43,7 @@ import javax.imageio.ImageIO
 import kotlin.test.*
 
 /**
- * The Export step's inner cards in their states (Group 2 D 23 · 1–8 and 24 · 1–5), each under its label in an
+ * The Export step's inner cards in their states, each under its label in an
  * `export-state-n` box: the Publish Kit open (saved kit · chapters · thumbnail made, then the title changed) and new, the
  * thumbnail making / not made (the card's thumbnail part, as in the sample), the Render package open / packing 45 % /
  * saved on a phone (Share) and on a computer (Open folder); the Render card queued · failed + log · cancelled · last renders
@@ -117,7 +117,7 @@ internal object ExportInnerStates {
 }
 
 /**
- * Group 2 D 23–24 (PR 12): the Export step's inner cards in the glass look — Publish Kit glass fields with small Copy buttons
+ * D 23–24 (PR 12): the Export step's inner cards in the glass look — Publish Kit glass fields with small Copy buttons
  * (`copy`), the chapters one line each in the dark box (cut with … but readable as its description), Save / Discard / Share
  * file and the thumbnail buttons with icons, stale / failed as amber rows without "⚠"; the Render package's info row, glass
  * job card at the same fraction, the saved callout and Share (phone) / Open folder (computer); the Render card's failed
@@ -196,7 +196,7 @@ class ExportInnerGlassTest {
                 onNode(hasTestTag("publish-thumb-share") and inState(4)).assertIsNotEnabled()
 
                 // 23 · 5–8: Render package.
-                // UI clean-up 5 (D-132): what a package is lives behind the card's ⓘ, not on it.
+                // UI clean-up 5: what a package is lives behind the card's ⓘ, not on it.
                 onAllNodes(hasText(My.breakSyllables(text(UiText.PACKAGE_HINT))) and inState(5)).assertCountEquals(0)
                 onNode(hasTestTag("render-package-info") and inState(5)).assertExists()
                 icons("render-package-make", 5).assertCountEquals(1)

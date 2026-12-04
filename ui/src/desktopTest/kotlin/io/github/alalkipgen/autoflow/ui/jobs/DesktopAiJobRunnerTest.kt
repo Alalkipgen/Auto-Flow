@@ -23,7 +23,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
- * Audit F11 on the desktop runner: no processor is never Done; a job a closed app left RUNNING / QUEUED resumes
+ * The job queue on the desktop runner: no processor is never Done; a job a closed app left RUNNING / QUEUED resumes
  * (on start and on enqueue) from its remaining items without redoing done ones; restart / resume / cancel again and
  * again; one job at a time.
  */

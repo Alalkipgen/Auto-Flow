@@ -61,7 +61,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlin.test.*
 
 /**
- * N-9b (UI): Read burned-in subtitles on the source card (no flag since F5 U-1) — the confirm card (nothing sent),
+ * Read burned-in subtitles on the source card — the confirm card (nothing sent),
  * the job with progress, Pause / Resume / Cancel, Done = a new `ocr` version; flag off = no button.
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -138,7 +138,7 @@ class SubtitleOcrTest {
         val f = Fixture()
         runBlocking { repeat(2) { f.usage.record("gemini-test") } }
         show(f)
-        // C-8: its ≈ range under the button, before anything is planned — 12.3 s × 107, × 0.8 … 1.3; 37 % of 3 sheets
+        // Its ≈ range under the button, before anything is planned — 12.3 s × 107, × 0.8 … 1.3; 37 % of 3 sheets
         waitTag("subtitles-cost-ocr")
         onNodeWithTag("subtitles-cost-ocr").assertTextEquals("About 1,053–1,711 tokens · 2 requests")
         assertTrue(onNodeWithTag("subtitles-ocr").fetchSemanticsNode().boundsInRoot.top < onNodeWithTag("subtitles-cost-ocr").fetchSemanticsNode().boundsInRoot.top)
@@ -262,7 +262,7 @@ class SubtitleOcrTest {
             }
         }
     }
-    /** F5 U-1 (D-219): no Gemini key — Chinese subtitles are read on this device once its model is downloaded; nothing is sent. */
+    /** No Gemini key — Chinese subtitles are read on this device once its model is downloaded; nothing is sent. */
     @Test fun chineseSubtitlesAreReadFreeOnThisDeviceOnceTheModelIsDownloaded() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture(gemini = false, onDevice = true)
         show(f)
@@ -285,7 +285,7 @@ class SubtitleOcrTest {
         f.runScope.cancel()
     }
 
-    /** F5 U-1: with Gemini and the model not here, Gemini is chosen and the device is offered first; Gemini sends as before. */
+    /** With Gemini and the model not here, Gemini is chosen and the device is offered first; Gemini sends as before. */
     @Test fun withGeminiTheDeviceIsOfferedFirstAndGeminiStillReads() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture(onDevice = true)
         show(f)

@@ -23,7 +23,7 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.*
 
-/** Extended S10: captures the PRODUCTION native output surface, not shared geometry or a test-side renderer.
+/** Extended preview parity test: captures the PRODUCTION native output surface, not shared geometry or a test-side renderer.
  * Real ffmpeg/libass native-v2 exports; 3 clips / 2 stable blocks with non-identity source timestamps.
  * Pixel geometry tolerance ±2% of output edge; RGB MAE <= 0.08 (not bit-identical text/blur/YUV).
  * Static parity is NOT live synchronization evidence: TimelinePlaybackRuntimeTest owns that gate. */
