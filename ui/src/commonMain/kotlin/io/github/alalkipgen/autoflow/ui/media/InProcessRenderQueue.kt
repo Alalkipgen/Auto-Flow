@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.media.render.FfmpegProgress
 import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
+import io.github.alalkipgen.autoflow.media.render.InProcessTask
 import io.github.alalkipgen.autoflow.media.render.RenderJob
 import io.github.alalkipgen.autoflow.media.render.RenderJobRunner
 import io.github.alalkipgen.autoflow.media.render.RenderQueue
@@ -37,6 +38,8 @@ class InProcessRenderQueue(
     private val tools: MediaTools,
     private val scope: CoroutineScope,
     private val deleteFile: (String) -> Unit = { deleteScratchFile(it) },
+    /** Media tasks done in this process (F5 U-6a, D-217: voice removal), made with this render's ffmpeg. */
+    private val inProcess: (FfmpegRunner) -> Map<String, InProcessTask> = { emptyMap() },
 ) : RenderQueue {
     private val states = mutableMapOf<String, MutableStateFlow<RenderState>>()
     private val jobs = mutableMapOf<String, Job>()
@@ -85,7 +88,8 @@ class InProcessRenderQueue(
         val runner = tools.runner ?: return RenderState.Failed(NO_RUNNER)
         val ffmpeg = tools.ffmpeg() ?: return RenderState.Failed(NO_FFMPEG)
         val ffprobe = tools.ffprobe() ?: return RenderState.Failed(NO_FFMPEG)
-        return RenderJobRunner(fs, FfmpegRunner(runner, ffmpeg), MediaProbe(runner, ffprobe)).run(job, onProgress)
+        val ff = FfmpegRunner(runner, ffmpeg)
+        return RenderJobRunner(fs, ff, MediaProbe(runner, ffprobe), inProcess(ff)).run(job, onProgress)
     }
 
     companion object {

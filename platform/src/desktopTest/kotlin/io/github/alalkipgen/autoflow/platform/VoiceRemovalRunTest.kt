@@ -1,0 +1,125 @@
+package io.github.alalkipgen.autoflow.platform
+
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSeparation
+import io.github.alalkipgen.autoflow.core.ondevice.Stems
+import io.github.alalkipgen.autoflow.core.ondevice.VoiceRemoval
+import io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob
+import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
+import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
+import io.github.alalkipgen.autoflow.media.render.RenderState
+import io.github.alalkipgen.autoflow.media.tool.ToolExec
+import io.github.alalkipgen.autoflow.media.tool.ToolRunner
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
+import kotlin.math.sqrt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+/**
+ * F5 U-6a (D-217): `VoiceRemovalRun` — the G-SEP pipeline as a queue task. With stand-in engines (music = half the
+ * input from both, so min-spec keeps it) and the real ffmpeg (skipped without one): both m4a files, the music lowered
+ * 3 dB only where the VAD heard speech, the voice the other half, the scratch folder gone; and the refusals before any
+ * work. The real engines run in `SherpaSeparationTest` and `VoiceRemovalRealTest`.
+ */
+class VoiceRemovalRunTest {
+    private val ffmpeg = System.getenv("AUTOFLOW_FFMPEG") ?: "ffmpeg"
+    private val hasFfmpeg = runCatching { ProcessBuilder(ffmpeg, "-version").start().waitFor() == 0 }.getOrDefault(false)
+    private val dir = Files.createTempDirectory("voice-removal").toFile()
+    private val models = File(dir, "models").apply { mkdirs() }.let { m ->
+        val f = listOf("vocals.int8.onnx", "accompaniment.int8.onnx", "UVR_MDXNET_9482.onnx", "silero_vad.onnx").map { File(m, it).apply { writeBytes(ByteArray(1)) }.path }
+        VoiceRemovalJob.Models(f[0], f[1], f[2], f[3])
+    }
+
+    private object Tools : ToolRunner {
+        override suspend fun run(command: List<String>, workDir: String, timeoutMs: Long, keepOutput: Boolean, onLine: (String) -> Unit): ToolExec =
+            when (val r = ProcessRunner.run(command, File(workDir), timeoutMs, keepOutput, onLine)) {
+                is ProcessRunner.Exec.Done -> ToolExec.Done(r.exitCode, r.output, r.tail, r.wallMs, r.timedOut)
+                is ProcessRunner.Exec.CannotStart -> ToolExec.CannotStart(r.message)
+            }
+    }
+
+    private class Half : OnDeviceSeparation, AutoCloseable {
+        var closed = false
+        override suspend fun separate(left: FloatArray, right: FloatArray) =
+            Stems(FloatArray(left.size) { left[it] / 2 }, FloatArray(left.size) { right[it] / 2 }, FloatArray(left.size) { left[it] / 2 }, FloatArray(left.size) { right[it] / 2 })
+        override fun close() { closed = true }
+    }
+
+    private fun run(memory: Long? = null, free: Long? = null, heard: List<Pair<Int, Int>> = listOf(16_000 to 32_000), engines: MutableList<Half> = mutableListOf()) =
+        VoiceRemovalRun(FfmpegRunner(Tools, ffmpeg), memory = { memory }, freeBytes = { free },
+            spleeter = { Half().also(engines::add) }, uvr = { Half().also(engines::add) }, stretches = { _, samples -> check(samples.size in 95_000..97_000); heard })
+
+    private fun task(): MediaTaskJob {
+        File(dir, "source").mkdirs()
+        val wav = File(dir, "source/tone.wav")
+        // Without ffmpeg (the Windows job) a stand-in file: the refusals come before anything reads it.
+        if (!wav.isFile && !hasFfmpeg) wav.writeBytes(ByteArray(1_000))
+        if (!wav.isFile) check(ProcessBuilder(ffmpeg, "-hide_banner", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=6:sample_rate=44100",
+            "-af", "volume=0.5", "-ac", "2", wav.path).redirectErrorStream(true).start().waitFor() == 0)
+        return VoiceRemovalJob.task("source/tone.wav", wav.length(), 6_000, models, "test", VoiceRemoval.OFFERED_DB)
+    }
+
+    /** RMS of [file]'s left channel from [fromS] to [toS] seconds (ffmpeg decodes it). */
+    private fun rms(file: File, fromS: Double, toS: Double): Double {
+        val p = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", file.path, "-ss", "$fromS", "-t", "${toS - fromS}", "-ac", "1", "-f", "f32le", "-")
+            .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        val b = ByteBuffer.wrap(p.inputStream.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        p.waitFor()
+        var s = 0.0; var n = 0
+        while (b.hasRemaining()) { val v = b.get(); s += v * v; n++ }
+        return sqrt(s / n)
+    }
+
+    @Test
+    fun bothStemsAreWrittenAndTheMusicIsLoweredOnlyUnderSpeech() = runBlocking {
+        if (!hasFfmpeg) {
+            if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") kotlin.test.fail("AUTOFLOW_EXPECT_FFMPEG=1 but no ffmpeg on PATH / AUTOFLOW_FFMPEG")
+            println("VoiceRemovalRunTest skipped (no ffmpeg)"); return@runBlocking
+        }
+        val t = task()
+        val part = t.partPath(dir.path)
+        val engines = mutableListOf<Half>()
+        val seen = mutableListOf<Double>()
+        val state = run(engines = engines).run(t, dir.path, part) { seen += it }
+        assertIs<RenderState.Done>(state, "$state")
+        val music = File(part)
+        val voice = File(MediaTaskJob.absolute(dir.path, VoiceRemovalJob.parse(t.args)!!.voice))
+        assertTrue(music.length() > 1000 && voice.isFile && voice.length() > 1000)
+        assertFalse(File("$part.work").exists(), "the scratch folder is deleted")
+        assertEquals(2, engines.size); assertTrue(engines.all { it.closed }, "each engine is closed after its pass")
+        assertEquals(1.0, seen.last()); assertEquals(seen.sorted(), seen)
+        val under = rms(music, 1.2, 1.8) // inside the VAD's 1 … 2 s (±50 ms, smoothed over 100 ms)
+        val clear = rms(music, 3.2, 3.8)
+        assertEquals(-VoiceRemoval.OFFERED_DB, 20 * kotlin.math.log10(under / clear), 0.2)
+        assertEquals(rms(voice, 3.2, 3.8), clear, clear * 0.03) // half each, away from the lowered stretch
+    }
+
+    @Test
+    fun itRefusesBeforeAnyWorkWithoutModelsMemoryOrStorage() = runBlocking {
+        val t = task()
+        val part = t.partPath(dir.path)
+        File(models.vad).delete()
+        assertTrue(assertIs<RenderState.Failed>(run().run(t, dir.path, part) {}).reason.contains("not downloaded"))
+        File(models.vad).writeBytes(ByteArray(1))
+        val low = assertIs<RenderState.Failed>(run(memory = VoiceRemoval.MEMORY_BYTES - 1).run(t, dir.path, part) {})
+        assertTrue(low.reason.startsWith("not enough free memory"), low.reason)
+        if (hasFfmpeg) {
+            val full = assertIs<RenderState.Failed>(run(free = 1_000_000).run(t, dir.path, part) {})
+            assertTrue(full.reason.startsWith("not enough free storage"), full.reason)
+            assertFalse(File("$part.work").exists())
+        }
+        assertFalse(File(part).exists())
+    }
+
+    @Test
+    fun deviceMemoryReadsMemAvailable() {
+        assertEquals(2_048L * 1024, DeviceMemory.parseMeminfo("MemTotal:  8000 kB\nMemFree:  10 kB\nMemAvailable:    2048 kB\n"))
+        assertEquals(null, DeviceMemory.parseMeminfo("MemTotal: 1 kB"))
+    }
+}

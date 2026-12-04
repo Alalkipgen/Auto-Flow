@@ -92,3 +92,11 @@ data class BatteryReading(val percent: Int?, val charging: Boolean) {
 fun interface BatteryReader {
     fun read(): BatteryReading
 }
+
+/**
+ * Memory the device can give a task now, in bytes; null = unknown (F5 U-6a, D-217: voice removal checks it before it
+ * offers to run). Android binds `ActivityManager.MemoryInfo.availMem`, desktop `:platform` `DeviceMemory`.
+ */
+fun interface MemoryReader {
+    fun availableBytes(): Long?
+}

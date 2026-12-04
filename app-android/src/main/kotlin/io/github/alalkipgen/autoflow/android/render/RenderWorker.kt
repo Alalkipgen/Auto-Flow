@@ -79,7 +79,11 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val ffprobe = tools.findFfprobe()
         if (ffmpeg == null || ffprobe == null) return RenderState.Failed("the bundled ffmpeg/ffprobe is not in this app (nativeLibraryDir)")
         val runner = ProcessToolRunner()
-        return RenderJobRunner(JvmFs(), FfmpegRunner(runner, ffmpeg), MediaProbe(runner, ffprobe)).run(job, onProgress)
+        val ff = FfmpegRunner(runner, ffmpeg)
+        // F5 U-6a (D-217): on-device voice removal runs here too, checked against ActivityManager's free memory.
+        val own = mapOf(io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND to
+            io.github.alalkipgen.autoflow.platform.VoiceRemovalRun(ff, memory = { availableMemory(applicationContext) }))
+        return RenderJobRunner(JvmFs(), ff, MediaProbe(runner, ffprobe), own).run(job, onProgress)
     }
 
     /**
@@ -185,3 +189,9 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
     }
 }
+
+/** `ActivityManager.MemoryInfo.availMem` (F5 U-6a, D-217): what the system can give an app now; null when unknown. */
+internal fun availableMemory(context: Context): Long? = runCatching {
+    val am = context.getSystemService(ActivityManager::class.java) ?: return null
+    ActivityManager.MemoryInfo().also(am::getMemoryInfo).availMem.takeIf { it > 0 }
+}.getOrNull()

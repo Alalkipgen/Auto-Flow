@@ -167,3 +167,14 @@ is slower and 2 cores took ≈ 4.5 min in the sandbox) and memory (≈ 3 GB peak
 free memory must be refused before the run, not crash). The lowering also applies under singing, so a song's split gets
 it too (Q-73).
 
+## In the app (F5 U-6a, D-217)
+
+`VoiceRemoval` runs as a render-queue task (`voice-removal`, `:platform` `VoiceRemovalRun`): ffmpeg decodes the sound to
+44.1 kHz stereo float in a scratch folder, Spleeter's pass and UVR's pass run one engine at a time over it (min-spec),
+Silero VAD reads the voice stem at 16 kHz, the music is lowered `OFFERED_DB` = 3 dB where it hears speech, and both stems
+are written as AAC 192k m4a to `exports/voice-removal/` (music and effects, voices); the scratch is deleted in every
+case. Before any work it refuses a missing model file, free memory under 3 GB, or free storage under 3 × the decoded
+sound + 200 MB. `VoiceRemovalRealTest` (the `on-device` CI job, real models, an upstream speech clip over two tones,
+20 s): 26.8 s in the 4 GB sandbox, voice file −10.5 dB in the speech and −93.1 dB over the tones alone, music file
+−37.9 dB where nobody speaks (the source −37.9 dB), process memory 86 MB before → 2 451 MB peak — the 3 GB bar is that
+≈ 2.4 GB increase with ≈ 25 % over. Phone speed and memory stay PHONE_PENDING; a measured phone peak may lower the bar.
