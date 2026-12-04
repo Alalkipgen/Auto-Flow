@@ -79,7 +79,7 @@ class SherpaSpeechTest {
         }
     }
 
-    private companion object {
+    internal companion object {
         /**
          * Words each upstream test clip says (`sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/test_wavs`). zh checks
          * the part after the first word: SenseVoice hears its homophone pair 开放 / 开饭 (kāifàng / kāifàn) either way

@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a"
+        description: "gemini = one request · voice-bench = Voice Bench (P11-4) · lyric-timing = S7 · prompt-eval = models (C-3; prompts settled by C-6) · speaker-bench = P12-0 · watch-bench = Watch Mode (P13-0) · elder-voice = N-18a · ocr-subtitles = N-9a · cost-bench = F2 · asr-bench = G-ASR (F3c)"
         type: choice
-        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench]
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench]
         default: gemini
       part:
         description: "voice-bench only: all · voices (the §6.6 bench) · numbers (the P11-5 numbers gate)"
@@ -73,6 +73,7 @@ jobs:
             elder-voice) t='*ElderVoiceLiveTest*' ;;
             ocr-subtitles) t='*OcrSubtitlesLiveTest*' ;;
             cost-bench) t='*CostBenchLiveTest*' ;;
+            asr-bench) t='*AsrBenchLiveTest*' ;;
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -84,7 +85,7 @@ jobs:
         timeout-minutes: 10
         run: bash tools/ci-ffmpeg.sh
       - name: The film for the watch, OCR and cost benches (Tears of Steel, CC BY 3.0)
-        if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench'
+        if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench' || steps.suite.outputs.suite == 'asr-bench'
         timeout-minutes: 15
         # download.blender.org may answer scripts with a challenge page (403); its official mirrors carry the same
         # files. The size check keeps the film the one the P13-0 baseline watched.
@@ -98,6 +99,18 @@ jobs:
           done
           [ -f "$f" ] || { echo "::error::no source gave the film"; exit 1; }
           echo "AUTOFLOW_WATCH_FILM=$d/tears_of_steel_720p.mov" >> "$GITHUB_ENV"; echo "AUTOFLOW_WATCH_SRT=$d/TOS-en.srt" >> "$GITHUB_ENV"
+      - name: The on-device pair and the FLEURS clips (G-ASR, docs/perf/on-device-asr.md)
+        if: steps.suite.outputs.suite == 'asr-bench'
+        timeout-minutes: 20
+        run: |
+          bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm"
+          python3 tools/asr-bench-clips.py "$RUNNER_TEMP/asr-clips" 25
+          echo "AUTOFLOW_ON_DEVICE_MODELS=$RUNNER_TEMP/odm" >> "$GITHUB_ENV"; echo "AUTOFLOW_ASR_CLIPS=$RUNNER_TEMP/asr-clips" >> "$GITHUB_ENV"
+      - name: On-device side of the bench (no AI calls)
+        if: steps.suite.outputs.suite == 'asr-bench'
+        run: |
+          chmod +x gradlew && ./gradlew :platform:desktopTest --tests '*OnDeviceAsrBenchTest*'
+          ! grep -rq "OnDeviceAsrBench skipped" platform/build/test-results/desktopTest/
       - name: Live test (${{ steps.suite.outputs.suite }})
         run: chmod +x gradlew && ./gradlew :ai:desktopTest -PliveAi=true --tests '${{ steps.suite.outputs.tests }}'
       - name: Fail if the live test was skipped
@@ -117,7 +130,11 @@ jobs:
             ai/build/elder-voice/
             ai/build/ocr-subtitles/
             ai/build/cost-bench/
+            ai/build/asr-bench/
+            platform/build/asr-bench/
             !ai/build/**/*.pcm
+            !platform/build/**/*.pcm
+            !ai/build/asr-bench/*.m4a
             !ai/build/cost-bench/*.m4a
             !ai/build/watch-bench/*.mp4
             !ai/build/ocr-subtitles/*.mp4

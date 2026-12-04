@@ -12,8 +12,10 @@ import io.github.alalkipgen.autoflow.core.ondevice.HeardLine
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
+import io.github.alalkipgen.autoflow.core.ondevice.SpeechCuts
 import io.github.alalkipgen.autoflow.core.ondevice.VadTuning
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,7 +24,8 @@ import java.io.File
 
 /**
  * [OnDeviceSpeech] on sherpa-onnx's Java API (Phase 15 F3b, D-206) — one class for Android, Windows and Linux: the
- * Silero VAD cuts the sound into stretches of speech, SenseVoice reads each one. The recognizer is loaded on first use
+ * Silero VAD finds the stretches of speech in a level-matched copy of the sound, SenseVoice reads each one from the
+ * original sound with a little padding ([SpeechCuts], tuned in F3c). The recognizer is loaded on first use
  * (≈ 240 MB) and kept for the next call while the language stays the same; [close] frees it. Calls run one at a time.
  *
  * sherpa-onnx stops the process on a config it cannot load, so the files are checked here first: [from] gives null
@@ -38,54 +41,69 @@ class SherpaSpeech(
     private val lock = Mutex()
     private var recognizer: OfflineRecognizer? = null
     private var recognizerLang: String? = null
+    private var vad: Vad? = null
 
     override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> = lock.withLock {
         require(rate == OnDeviceSpeech.RATE) { "On-device speech needs ${OnDeviceSpeech.RATE} Hz sound, not $rate" }
         withContext(Dispatchers.Default) {
             check(listOf(model, tokens, vadModel).all { File(it).isFile }) { "The on-device model files are missing" }
             val rec = recognizer(senseVoiceLanguage(lang))
-            val vad = Vad(vadConfig())
+            val stretches = stretches(samples)
             val out = ArrayList<HeardLine>()
-            try {
-                fun drain() {
-                    while (!vad.empty()) {
-                        val seg = vad.front()
-                        val stream = rec.createStream()
-                        try {
-                            stream.acceptWaveform(seg.samples, rate)
-                            rec.decode(stream)
-                            val r = rec.getResult(stream)
-                            val text = r.text.trim()
-                            if (text.isNotEmpty()) {
-                                val start = seg.start.toLong() * 1000 / rate
-                                out += HeardLine(start, start + seg.samples.size.toLong() * 1000 / rate, text, heardLanguage(r.lang))
-                            }
-                        } finally {
-                            stream.release()
-                        }
-                        vad.pop()
-                    }
+            for (cut in SpeechCuts.cuts(stretches, samples.size, rate, tuning)) {
+                ensureActive()
+                val sound = FloatArray(cut.readEnd - cut.readStart) { samples[cut.readStart + it] / 32768f }
+                val stream = rec.createStream()
+                try {
+                    stream.acceptWaveform(sound, rate)
+                    rec.decode(stream)
+                    val r = rec.getResult(stream)
+                    val text = r.text.trim()
+                    if (text.isNotEmpty()) out += HeardLine(ms(cut.lineStart, rate), ms(cut.vadEnd, rate), text, heardLanguage(r.lang))
+                } finally {
+                    stream.release()
                 }
-                val window = FloatArray(WINDOW)
-                var i = 0
-                while (i < samples.size) {
-                    ensureActive()
-                    val n = minOf(WINDOW, samples.size - i)
-                    for (k in 0 until n) window[k] = samples[i + k] / 32768f
-                    vad.acceptWaveform(if (n == WINDOW) window else window.copyOf(n))
-                    drain()
-                    i += n
-                }
-                vad.flush()
-                drain()
-            } finally {
-                vad.release()
             }
             out
         }
     }
 
+    /** The VAD's stretches (start, end) over a level-matched copy of [samples] ([SpeechCuts.vadGain]); one VAD, reset per call. */
+    private suspend fun stretches(samples: ShortArray): List<Pair<Int, Int>> = coroutineScope {
+        val gain = SpeechCuts.vadGain(samples, tuning)
+        val vad = this@SherpaSpeech.vad ?: Vad(vadConfig()).also { this@SherpaSpeech.vad = it }
+        vad.reset()
+        val found = ArrayList<Pair<Int, Int>>()
+        fun drain() {
+            while (!vad.empty()) {
+                val seg = vad.front()
+                val start = seg.start.toInt()
+                found += start to start + seg.samples.size
+                vad.pop()
+            }
+        }
+        val window = FloatArray(WINDOW)
+        var i = 0
+        while (i < samples.size) {
+            ensureActive()
+            val n = minOf(WINDOW, samples.size - i)
+            for (k in 0 until n) window[k] = (samples[i + k] * gain / 32768f).coerceIn(-1f, 1f)
+            vad.acceptWaveform(if (n == WINDOW) window else window.copyOf(n))
+            drain()
+            i += n
+        }
+        vad.flush()
+        drain()
+        found
+    }
+
     override fun close() {
+        closeRecognizer()
+        vad?.release()
+        vad = null
+    }
+
+    private fun closeRecognizer() {
         recognizer?.release()
         recognizer = null
         recognizerLang = null
@@ -93,7 +111,7 @@ class SherpaSpeech(
 
     private fun recognizer(lang: String): OfflineRecognizer {
         recognizer?.takeIf { recognizerLang == lang }?.let { return it }
-        close()
+        closeRecognizer()
         val config = OfflineRecognizerConfig.builder()
             .setOfflineModelConfig(
                 OfflineModelConfig.builder()
@@ -113,6 +131,8 @@ class SherpaSpeech(
         .setSampleRate(OnDeviceSpeech.RATE).setNumThreads(1).setDebug(false).build()
 
     companion object {
+        private fun ms(sample: Int, rate: Int): Long = sample.toLong() * 1000 / rate
+
         /** Silero VAD reads 512 samples (32 ms at 16 kHz) at a time. */
         const val WINDOW = 512
 
