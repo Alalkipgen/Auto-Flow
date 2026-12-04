@@ -101,4 +101,24 @@ class DubVoiceModelTest {
         assertNull(m.state.value.confirm)
         scope.cancel()
     }
+
+    /** F5 U-6f (D-193, D-194): the Elder chip is for the Edge voices; another voice clears it. */
+    @Test fun elderIsKeptOnlyWithAnEdgeVoice() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        val speak = DubSpeakJob(session, fs, FakeTtsProvider(), config)
+        val runner = DesktopAiJobRunner(AiJobStore(fs, "/files/ai-jobs"), scope, RecapJobProcessor({ null }, { null }, { null }, { null }, { speak }),
+            pacer = { RpmPacer(1_000) })
+        val m = DubVoiceModel(session, speak, runner, scope, config, models = listOf("tts-a"))
+        m.setLock(m.defaultLock()!!)
+        m.setTone("elder")
+        assertNull(tool().tone, "not offered with a Gemini voice")
+        m.setLock(VoiceLock("edge", "", "my-MM-ThihaNeural", "my"))
+        m.setTone("elder")
+        assertEquals("elder", tool().tone)
+        m.setLock(VoiceLock("edge", "", "my-MM-NilarNeural", "my"))
+        assertEquals("elder", tool().tone, "another Edge voice keeps it")
+        m.setLock(m.defaultLock()!!)
+        assertNull(tool().tone, "a Gemini voice clears it")
+        scope.cancel()
+    }
 }

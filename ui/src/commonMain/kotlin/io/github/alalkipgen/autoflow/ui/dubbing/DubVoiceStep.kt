@@ -50,7 +50,7 @@ import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
 import io.github.alalkipgen.autoflow.ui.subtitles.Playhead
 
 private val TONES = listOf("calm" to UiText.VA_TONE_CALM, "lively" to UiText.VA_TONE_LIVELY, "news" to UiText.VA_TONE_NEWS,
-    "story" to UiText.VA_TONE_STORY)
+    "story" to UiText.VA_TONE_STORY, io.github.alalkipgen.autoflow.core.voice.VoiceTakes.ELDER to UiText.VA_TONE_ELDER)
 
 internal fun sec(ms: Long) = ((ms + 99) / 100) / 10.0
 
@@ -395,10 +395,13 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
             edge?.let { io.github.alalkipgen.autoflow.ui.voice.EdgeVoiceChips(it, lock, idle, "dub", glass = true) { l -> model.setLock(l) } }
             Label(tr(UiText.VA_TONE))
             WrapRow {
-                TONES.forEach { (id, label) ->
+                // F5 U-6f: Elder only with an Edge voice (lines a speaker says with a Gemini voice stay plain).
+                TONES.filter { io.github.alalkipgen.autoflow.core.voice.VoiceTakes.offered(it.first, d?.lock) }.forEach { (id, label) ->
                     GlassFilterChip(My.breakSyllables(tr(label)), d?.tone == id, { model.setTone(id) }, Modifier.testTag("dub-tone-$id"), enabled = idle)
                 }
             }
+            if (d?.tone == io.github.alalkipgen.autoflow.core.voice.VoiceTakes.ELDER)
+                AfText(My.breakSyllables(tr(UiText.VA_TONE_ELDER_HINT)), Modifier.testTag("dub-tone-elder-hint"), muted = true, size = 12.sp)
             Label(tr(UiText.DUB_ORIGINAL))
             // F5 U-6c (D-217): Remove voices first where the device offers on-device voice removal (a project already on it keeps it).
             val modes = listOfNotNull(DubOriginal.REMOVE.takeIf { model.removeOffered || mode == DubOriginal.REMOVE }, DubOriginal.LOWER, DubOriginal.MUTE)

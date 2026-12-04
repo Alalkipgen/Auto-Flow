@@ -21,6 +21,8 @@ import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.core.voice.VoiceTakes
+import io.github.alalkipgen.autoflow.media.audio.PcmWav
+import io.github.alalkipgen.autoflow.media.audio.VoiceStyle
 import io.github.alalkipgen.autoflow.ui.jobs.DesktopAiJobRunner
 import io.github.alalkipgen.autoflow.ui.jobs.RecapJobProcessor
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
@@ -93,6 +95,52 @@ class VoiceSpeakJobTest {
         }
         assertTrue(job.plan(dir)!!.parts.isEmpty(), "every part has its take")
         assertEquals(listOf("p1"), job.plan(dir, only = setOf("p1"))!!.parts.map { it.id }, "↻ sends exactly that part")
+        scope.cancel()
+    }
+
+    /** F5 U-6f (D-193, D-194): Elder on an Edge voice = the plain take restyled by ffmpeg (`elder-strong`), stored as the take. */
+    @Test fun elderRestylesTheEdgeTakeWithFfmpegBeforeItIsStored() = runTest {
+        val edge = VoiceLock("edge", "", "my-MM-ThihaNeural", "my")
+        val p = (store.open(dir) as CoreResult.Ok).value
+        store.save(dir, p.copy(voice = VoiceTakes.plan(p.voice!!.copy(lock = edge, tone = VoiceTakes.ELDER), 10, lexicon)))
+        val runs = mutableListOf<List<String>>()
+        val elder = ElderStyle(fs) { args, _, _ ->
+            runs += args
+            assertTrue(fs.exists(args[args.indexOf("-i") + 1]), "the plain take is written first")
+            fs.writeDurably(args.last(), PcmWav.encode(48_000, FloatArray(4_800 + runs.size) { 0.25f }))
+            0 to ""
+        }
+        val styled = VoiceSpeakJob(session, fs, tts, config, { lexicon }, elder = elder)
+        val request = styled.plan(dir)!!
+        assertEquals(listOf("p4", "p5", "p6"), request.parts.map { it.id }, "Elder is in the take key: every part is new (fresh ids)")
+        assertNull(request.style, "Elder has no TTS style text")
+        val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        val r = DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { null }, { styled }), pacer = { RpmPacer(1_000) })
+        val id = styled.enqueue(r, dir, request)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(3, runs.size)
+        assertTrue(runs.all { it.contains(VoiceStyle.filter(VoiceStyle.STRONG)) }, "the elder-strong chain")
+        assertEquals(listOf("my-MM-ThihaNeural"), calls.map { it.voice }.distinct())
+        assertTrue(calls.all { it.style == null })
+        val artifacts = ArtifactStore(fs, dir)
+        val takes = voice().parts.map { assertNotNull(it.take) }
+        assertEquals(listOf(4_801, 4_802, 4_803), takes.map { PcmWav.parse((artifacts.readBytes(it) as CoreResult.Ok).value)!!.samples.size },
+            "each stored take is the styled audio, not the plain one")
+        assertTrue((artifacts.get(takes[0]) as CoreResult.Ok).value.note.orEmpty().endsWith(" elder"))
+
+        // No ffmpeg in this build: an Elder part fails, saying so, and nothing is stored for it.
+        val v = voice()
+        store.save(dir, (store.open(dir) as CoreResult.Ok).value.copy(voice = VoiceTakes.plan(v.copy(text = v.text + "\nFour."), 10, lexicon)))
+        val bare = VoiceSpeakJob(session, fs, tts, config, { lexicon })
+        val redo = bare.plan(dir)!!
+        assertEquals(1, redo.parts.size, "only the new part")
+        val r2 = DesktopAiJobRunner(jobs, scope, RecapJobProcessor({ null }, { null }, { null }, { bare }), pacer = { RpmPacer(1_000) })
+        val id2 = bare.enqueue(r2, dir, redo)
+        advanceUntilIdle()
+        assertEquals(AiJobState.FAILED, jobs.load(id2)!!.state)
+        assertEquals(ElderStyle.NO_FFMPEG, jobs.load(id2)!!.error)
+        assertNull(voice().parts.last().take)
         scope.cancel()
     }
 

@@ -75,7 +75,7 @@ class ElderVoiceLiveTest {
                 if (r !is AiResult.Ok) { notes += "$name sentence ${i + 1}: no take ($r)."; continue }
                 val plain = File(takesDir, "$name-${i + 1}-${ElderVoice.PLAIN}.wav").apply { writeBytes(r.value) }
                 takes += Take(name, i + 1, ElderVoice.PLAIN, plain)
-                for (p in VoiceStyle.PRESETS) {
+                for (p in ElderVoice.PRESETS) {
                     val f = File(takesDir, "$name-${i + 1}-${p.id}.wav")
                     if (BenchIo.ff(*VoiceStyle.args(plain.path, p, f.path).drop(3).toTypedArray())) takes += Take(name, i + 1, p.id, f)
                     else notes += "$name sentence ${i + 1} ${p.id}: ffmpeg failed."
@@ -111,7 +111,7 @@ class ElderVoiceLiveTest {
         val results = ElderVoice.results(bench)
         File(out, "elder-voice.csv").writeText(ElderVoice.csv(bench))
         File(out, "elder-voice.md").writeText(ElderVoice.markdown(bench, results, ElderVoice.decide(results), LocalDate.now().toString(), notes))
-        val styles = listOf(ElderVoice.PLAIN) + VoiceStyle.PRESETS.map { it.id }
+        val styles = listOf(ElderVoice.PLAIN) + ElderVoice.PRESETS.map { it.id }
         takes.groupBy { it.voice }.forEach { (v, ts) ->
             BenchIo.waveforms(sentences.indices.map { i -> styles.map { s -> ts.firstOrNull { it.sentence == i + 1 && it.style == s }?.file } }, File(out, "$v.png"))
         }

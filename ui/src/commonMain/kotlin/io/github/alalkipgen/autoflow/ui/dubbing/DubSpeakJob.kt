@@ -82,6 +82,8 @@ class DubSpeakJob(
     private val edgeRpm: Int = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
     /** P12-6: flag `labs.speakerDub` — speakers' own voices are used only while it is on. */
     private val speakerDub: () -> Boolean = { false },
+    /** F5 U-6f: the Elder tone after TTS (lines with an Edge voice); null = no ffmpeg (an Elder line then fails, saying so). */
+    private val elder: io.github.alalkipgen.autoflow.ui.voice.ElderStyle? = null,
 ) {
     private val versions = SubtitleVersions(session, fs, clock)
     val available: Boolean get() = tts != null
@@ -141,7 +143,7 @@ class DubSpeakJob(
         // The line changed or went away since Start: nothing is sent for it.
         if (saved == null && keyOf(project, doc, item) != line.key) return
         val spoken = saved
-            ?: speak(dir, request, line).also {
+            ?: speak(dir, folder, request, line).also {
                 timedAiStage(AiTimingStage.SAVE) {
                     fs.writeDurably("$path.tmp", CoreJson.encodeToString(DubSpokenLine.serializer(), it).encodeToByteArray())
                     fs.atomicMove("$path.tmp", path)
@@ -161,16 +163,20 @@ class DubSpeakJob(
         return DubRules.lockFor(d, cue)?.let { DubRules.takeKey(cue, lexicon(), it, d.tone) }
     }
 
-    private suspend fun speak(dir: String, request: DubSpeakRequest, line: DubSpeakLine): DubSpokenLine {
+    private suspend fun speak(dir: String, folder: String, request: DubSpeakRequest, line: DubSpeakLine): DubSpokenLine {
         val t = tts ?: error(VoiceSpeakJob.NO_TTS)
         val lock = request.lockOf(line)
         val model = lock.model.takeIf { it.isNotBlank() }
         return when (val r = t.speak(line.spoken, VoiceRef(lock.voice), lock.lang, request.style, model)) {
             is AiResult.Ok -> {
-                val wav = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(r.value) } ?: error("The speech audio cannot be read")
+                // F5 U-6f: Elder = the Edge take restyled with ffmpeg before it is measured and stored.
+                val elderly = io.github.alalkipgen.autoflow.core.voice.VoiceTakes.elder(lock, request.tone)
+                val bytes = if (!elderly) r.value
+                    else (elder ?: error(io.github.alalkipgen.autoflow.ui.voice.ElderStyle.NO_FFMPEG)).apply(folder, line.id, r.value)
+                val wav = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes) } ?: error("The speech audio cannot be read")
                 val (lead, ms) = wav.voicedMs() ?: error("The speech audio is silent")
-                when (val put = ArtifactStore(fs, dir, clock).put(r.value, ArtifactKind.AUDIO, "wav", provider = lock.provider,
-                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "dub ${line.id} voice ${lock.voice}")) {
+                when (val put = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.AUDIO, "wav", provider = lock.provider,
+                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "dub ${line.id} voice ${lock.voice}${if (elderly) " elder" else ""}")) {
                     is CoreResult.Ok -> DubSpokenLine(put.value.id.value, line.key, ms, lead)
                     is CoreResult.Err -> error(put.error.message)
                 }

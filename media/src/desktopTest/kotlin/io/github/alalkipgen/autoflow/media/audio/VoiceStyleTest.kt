@@ -23,17 +23,17 @@ import kotlin.test.*
 class VoiceStyleTest {
     @Test fun goldenChains() {
         assertEquals("aresample=48000,asetrate=45120,aresample=48000,atempo=0.9787,highpass=f=90,volume=-1dB,equalizer=f=200:t=q:w=1:g=2," +
-            "lowpass=f=7000,alimiter=limit=0.7943:level=0:latency=1", VoiceStyle.filter(VoiceStyle.LIGHT))
+            "lowpass=f=7000,alimiter=limit=0.7943:level=0:latency=1", VoiceStyle.filter(VoiceStyle.Preset("elder-light", pitch = 0.94, tempo = 0.92, lowpassHz = 7_000, warmthDb = 2.0)))
         assertEquals("aresample=48000,asetrate=42720,aresample=48000,atempo=0.9551,highpass=f=90,volume=-1.5dB,equalizer=f=200:t=q:w=1:g=3," +
             "lowpass=f=5000,adelay=10:all=1,vibrato=f=5:d=0.06,atrim=start_sample=480,asetpts=PTS-STARTPTS,alimiter=limit=0.7943:level=0:latency=1",
             VoiceStyle.filter(VoiceStyle.STRONG))
         // No warmth = no trim; the limiter is always last.
         assertEquals("aresample=48000,asetrate=45120,aresample=48000,atempo=0.9787,highpass=f=90,lowpass=f=6000,alimiter=limit=0.7943:level=0:latency=1",
             VoiceStyle.filter(VoiceStyle.Preset("x", pitch = 0.94, tempo = 0.92, lowpassHz = 6_000, warmthDb = 0.0)))
-        assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-i", "takes/a.wav", "-vn", "-af", VoiceStyle.filter(VoiceStyle.LIGHT), "-ac", "1",
-            "-c:a", "pcm_s16le", "-f", "wav", "takes/a-elder.wav"), VoiceStyle.args("takes/a.wav", VoiceStyle.LIGHT, "takes/a-elder.wav"))
+        assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-i", "takes/a.wav", "-vn", "-af", VoiceStyle.filter(VoiceStyle.STRONG), "-ac", "1",
+            "-c:a", "pcm_s16le", "-f", "wav", "takes/a-elder.wav"), VoiceStyle.args("takes/a.wav", VoiceStyle.STRONG, "takes/a-elder.wav"))
         assertFailsWith<IllegalArgumentException> { VoiceStyle.Preset("x", pitch = 1.2, tempo = 0.9, lowpassHz = 6_000, warmthDb = 0.0) }
-        assertEquals(listOf("elder-light", "elder-strong"), VoiceStyle.PRESETS.map { it.id })
+        assertEquals(listOf("elder-strong"), VoiceStyle.PRESETS.map { it.id }, "D-193: elder-light removed")
     }
 
     @Test fun realFfmpegLowersThePitchAndSlowsTheSpeech() {

@@ -185,3 +185,12 @@ What the two runs point to (observations, not new rules):
   Thiha's milder preset read back worse (0.057) than the stronger one (0.018). With one read-back request per voice and
   style, the CER criterion sits close to the read-back's own spread.
 - So a third run with the same presets and rule would mostly draw these edges again; no further run is proposed.
+
+## Shipped (F5 U-6f, D-193 / D-194, 2026-12-03)
+
+D-194 replaced the "every voice passes" rule with "a partial pass ships only what passed": `elder-strong` passed Run 2
+on Thiha and Nilar, so the **Elder** tone chip is offered with the Edge voices only (Text → voice and Dubbing → Voice;
+not with a Gemini voice, which also clears it). Each Edge take is spoken plain, then restyled on the device with
+`VoiceStyle.STRONG` (ffmpeg's own filters — the same on Android, Windows and Linux) before it is stored and, in
+Dubbing, measured for the fit. `elder-light` is gone from the app (`VoiceStyle.PRESETS = [elder-strong]`); the bench
+keeps its own copy (`ElderVoice.LIGHT`) so Runs 1–2 stay reproducible.

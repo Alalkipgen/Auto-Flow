@@ -55,6 +55,8 @@ class VoiceSpeakJob(
     private val clock: Clock = Clock.System,
     /** `tts.edge.rpm` (F-3): an Edge lock's pace. */
     private val edgeRpm: Int = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
+    /** F5 U-6f: the Elder tone after TTS (Edge voices); null = no ffmpeg in this build (an Elder part then fails, saying so). */
+    private val elder: ElderStyle? = null,
 ) {
     val available: Boolean get() = tts != null
 
@@ -102,7 +104,7 @@ class VoiceSpeakJob(
         // The part changed or went away since Start: nothing is sent for it.
         if (saved == null && project.voice?.parts?.none { it.id == item && it.hash == part.hash } != false) return
         val spoken = saved
-            ?: speak(dir, request, part).also {
+            ?: speak(dir, folder, request, part).also {
                 timedAiStage(AiTimingStage.SAVE) {
                     fs.writeDurably("$path.tmp", CoreJson.encodeToString(VoiceSpokenPart.serializer(), it).encodeToByteArray())
                     fs.atomicMove("$path.tmp", path)
@@ -111,15 +113,18 @@ class VoiceSpeakJob(
         session.update(dir, project.id) { p -> p.copy(voice = p.voice?.let { attach(it, item, spoken) }) }
     }
 
-    private suspend fun speak(dir: String, request: VoiceSpeakRequest, part: VoiceSpeakPart): VoiceSpokenPart {
+    private suspend fun speak(dir: String, folder: String, request: VoiceSpeakRequest, part: VoiceSpeakPart): VoiceSpokenPart {
         val t = tts ?: error(NO_TTS)
         val lock = request.lock
         val model = lock.model.takeIf { it.isNotBlank() }
         return when (val r = t.speak(part.spoken, VoiceRef(lock.voice), lock.lang, request.style, model)) {
             is AiResult.Ok -> {
-                val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(r.value)?.durationMs } ?: error("The speech audio cannot be read")
-                when (val put = ArtifactStore(fs, dir, clock).put(r.value, ArtifactKind.AUDIO, "wav", provider = lock.provider,
-                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "voice ${lock.voice}")) {
+                // F5 U-6f: Elder = the Edge take restyled with ffmpeg before it is stored.
+                val elderly = VoiceTakes.elder(lock, request.tone)
+                val bytes = if (!elderly) r.value else (elder ?: error(ElderStyle.NO_FFMPEG)).apply(folder, part.id, r.value)
+                val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes)?.durationMs } ?: error("The speech audio cannot be read")
+                when (val put = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.AUDIO, "wav", provider = lock.provider,
+                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "voice ${lock.voice}${if (elderly) " elder" else ""}")) {
                     is CoreResult.Ok -> VoiceSpokenPart(put.value.id.value, part.hash, ms)
                     is CoreResult.Err -> error(put.error.message)
                 }

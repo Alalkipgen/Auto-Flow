@@ -73,11 +73,11 @@ class DubSpeakJobTest {
     private val versions = SubtitleVersions(session, fs, kotlin.time.Clock.System)
 
     private fun setUp(approved: Boolean = true, doc: SubtitleDoc = this.doc,
-        speakers: List<io.github.alalkipgen.autoflow.core.model.DubSpeaker> = emptyList()) {
+        speakers: List<io.github.alalkipgen.autoflow.core.model.DubSpeaker> = emptyList(), voice: VoiceLock = lock, tone: String = "news") {
         val p = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
         val st = (ArtifactStore(fs, dir).put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(),
             ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
-        val tool = DubbingTool(lock = lock, tone = "news", speakers = speakers)
+        val tool = DubbingTool(lock = voice, tone = tone, speakers = speakers)
         store.save(dir, p.copy(subtitles = SubtitlesTool(video = SourceVideo("source/movie.mp4", 9, 8_000, 1920, 1080, 25.0), current = st),
             dubbing = if (approved) DubRules.approve(tool, 8_000, config.dubbing.maxSourceMs, doc, 1)!! else tool))
     }
@@ -127,6 +127,35 @@ class DubSpeakJobTest {
         assertEquals(on.rpm(lock), on.rpm(off))
         flag = false
         assertEquals(listOf("c1"), on.plan(dir)!!.lines.map { it.id }, "flag off: S1's line goes back to the project voice")
+        scope.cancel()
+    }
+
+    /** F5 U-6f (D-193, D-194): Elder on an Edge voice — each line is restyled by ffmpeg, then measured and stored. */
+    @Test fun elderRestylesEachEdgeLineBeforeItIsMeasuredAndStored() = runTest {
+        val edge = VoiceLock("edge", "", "my-MM-NilarNeural", "my")
+        setUp(voice = edge, tone = io.github.alalkipgen.autoflow.core.voice.VoiceTakes.ELDER)
+        val runs = mutableListOf<List<String>>()
+        val elder = io.github.alalkipgen.autoflow.ui.voice.ElderStyle(fs) { args, _, _ ->
+            runs += args
+            // 0.2 s of silence, then 1.0 s (+ 10 ms per run) of voice: the fit is measured on this audio.
+            val voiced = 48_000 + 480 * runs.size
+            fs.writeDurably(args.last(), io.github.alalkipgen.autoflow.media.audio.PcmWav.encode(48_000,
+                FloatArray(9_600 + voiced) { if (it < 9_600) 0f else 0.25f }))
+            0 to ""
+        }
+        val styled = DubSpeakJob(session, fs, tts, config, { lexicon }, elder = elder)
+        val request = styled.plan(dir)!!
+        assertNull(request.style, "Elder has no TTS style text")
+        val (scope, r) = runner(styled)
+        val id = styled.enqueue(r, dir, request)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(3, runs.size)
+        assertTrue(runs.all { it.contains(io.github.alalkipgen.autoflow.media.audio.VoiceStyle.filter(io.github.alalkipgen.autoflow.media.audio.VoiceStyle.STRONG)) })
+        assertEquals(listOf("my-MM-NilarNeural"), voices.distinct())
+        val takes = takes()
+        assertEquals(listOf(1_010L, 1_020L, 1_030L), listOf("c1", "c2", "c3").map { takes.getValue(it).ms }, "the styled voice's length")
+        assertEquals(listOf(200L, 200L, 200L), listOf("c1", "c2", "c3").map { takes.getValue(it).leadMs })
         scope.cancel()
     }
 

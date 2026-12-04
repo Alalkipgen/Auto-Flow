@@ -103,10 +103,10 @@ class VoiceAudioModel(
     fun parts(text: String): Int = VoiceParts.split(text, maxChars).size
 
     /** A saved voice, model or voice chip: the new lock is saved now; parts spoken with another voice lose their take. */
-    fun setLock(lock: VoiceLock) = change { it.copy(lock = lock) }
+    fun setLock(lock: VoiceLock) = change { it.copy(lock = lock, tone = it.tone?.takeIf { t -> VoiceTakes.offered(t, lock) }) }
 
     /** Tone chip; the chosen one again clears it. */
-    fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && t != it.tone }) }
+    fun setTone(tone: String?) = change { it.copy(tone = tone?.takeIf { t -> t in VoiceTakes.TONES && VoiceTakes.offered(t, it.lock) && t != it.tone }) }
 
     /** A Speak job changed the project (a take arrived): the rows follow, unless a text save is still pending. */
     fun sync() {

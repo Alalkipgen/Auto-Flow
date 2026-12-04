@@ -8,8 +8,22 @@ import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 
 /** Text → voice take keys (specs/quick-tools.md §6); pure. */
 object VoiceTakes {
-    /** The tones the chips offer; their TTS `style` text is `tts.tones.<id>` in config/tools.json. */
-    val TONES = listOf("calm", "lively", "news", "story")
+    /**
+     * F5 U-6f (D-193, D-194): Elder — the take made older-sounding after TTS (`elder-strong`, ffmpeg's own filters), offered
+     * with the Edge voices only (Thiha and Nilar passed the elder bench; Gemini did not). No TTS `style` text.
+     */
+    const val ELDER = "elder"
+
+    /** The tones the chips offer; their TTS `style` text is `tts.tones.<id>` in config/tools.json ([ELDER] has none). */
+    val TONES = listOf("calm", "lively", "news", "story", ELDER)
+
+    /** Whether the [tone] chip is offered with [lock]: every tone with any voice, [ELDER] only with an Edge voice. */
+    fun offered(tone: String, lock: VoiceLock?): Boolean = tone != ELDER || lock?.provider == EDGE
+
+    /** Whether a take spoken with [lock] under [tone] gets the Elder style. */
+    fun elder(lock: VoiceLock?, tone: String?): Boolean = tone == ELDER && lock?.provider == EDGE
+
+    private const val EDGE = "edge"
 
     /** What TTS speaks for one part: the part after the Lexicon, trimmed. */
     fun spoken(part: String, lexicon: Lexicon): String = lexicon.apply(part).trim()
