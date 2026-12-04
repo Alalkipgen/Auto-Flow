@@ -12,10 +12,10 @@ import io.ktor.client.HttpClient
 import kotlinx.serialization.json.JsonElement
 
 /**
- * Watch Mode's requests (P13-0, D-173): the window of the uploaded video first (`fileData` + `videoMetadata`), then the
+ * Watch Mode's requests: the window of the uploaded video first (`fileData` + `videoMetadata`), then the
  * prompt, at [mediaResolution] (config `watch.mediaResolution`, LOW), over the stage's [candidates] with [chain]'s
  * retries. Only a wire that [JsonWire.readsFiles] can send it (a Gemini file is tied to the key that uploaded it).
- * [thinking] (config `watch.thinking`, always sent since C-7): what each model is asked to think, built into that model's
+ * [thinking] (config `watch.thinking`, always sent): what each model is asked to think, built into that model's
  * request and recorded in the answer's [io.github.alalkipgen.autoflow.ai.Usage.thinking]; null = nothing is asked and one
  * body goes to every model.
  */

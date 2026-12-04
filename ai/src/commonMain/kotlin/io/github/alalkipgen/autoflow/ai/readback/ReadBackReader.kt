@@ -14,9 +14,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * Read-back (P11-3, next-level §6.5): what a speech-recognition model hears in each generated clip. Clips go in
+ * Read-back: what a speech-recognition model hears in each generated clip. Clips go in
  * batches of at most [clipsPerRequest] (and [maxBytes] together), numbered 1…k inside each request; the answer is
- * checked by the shared rules (§6.7) and repair rounds ask again only the clips still missing or unusable. Clips that
+ * checked by the shared rules and repair rounds ask again only the clips still missing or unusable. Clips that
  * stay unusable come back in [Outcome.unresolved] with the reason; nothing is invented.
  */
 class ReadBackReader(

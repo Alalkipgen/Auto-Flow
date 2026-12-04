@@ -63,28 +63,28 @@ interface AiHost {
 
     fun openUrl(url: String)
 
-    /** Edge voices (D-86): an mp3 as 16-bit PCM WAV (ffmpeg); null when it cannot be decoded here. */
+    /** Edge voices: an mp3 as 16-bit PCM WAV (ffmpeg); null when it cannot be decoded here. */
     suspend fun mp3ToWav(mp3: ByteArray): ByteArray? = null
 
     /**
-     * F-4 (D-93): the service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI],
-     * [AiService.CHATBOX] or [AiService.MANUAL] (N-14b, D-182; always offered since C-5, D-198).
+     * The service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI],
+     * [AiService.CHATBOX] or [AiService.MANUAL] (always offered).
      */
     fun textService(): String = AiService.GEMINI
 
-    /** F-4: the service for Transcribe (audio in the request). */
+    /** The service for Transcribe (audio in the request). */
     fun transcribeService(): String = AiService.GEMINI
 
     /** The Chatbox AI license key from SecureStorage; null or blank when not set. Never logged or persisted by :ai. */
     suspend fun chatboxKey(): String? = null
 
-    /** D-109: the Chatbox AI model picked in Settings for text calls, tried before `chatbox.text`; null = none picked. */
+    /** The Chatbox AI model picked in Settings for text calls, tried before `chatbox.text`; null = none picked. */
     fun chatboxTextModel(): String? = null
 
-    /** D-109: the Chatbox AI model picked for Transcribe (it must take audio), tried before `chatbox.transcribe`. */
+    /** The Chatbox AI model picked for Transcribe (it must take audio), tried before `chatbox.transcribe`. */
     fun chatboxTranscribeModel(): String? = null
 
-    /** D-109: Chatbox AI `reasoning_effort` (`low` / `medium` / `high`); null = none sent (the model's own). */
+    /** Chatbox AI `reasoning_effort` (`low` / `medium` / `high`); null = none sent (the model's own). */
     fun chatboxEffort(): String? = null
 }
 
@@ -92,15 +92,15 @@ interface AiHost {
 object AiService {
     const val GEMINI = "gemini"
     const val CHATBOX = "chatbox"
-    /** N-14b (D-182): text by copy and paste with any chatbot ([ManualTextProvider]); never for Transcribe. */
+    /** Text by copy and paste with any chatbot ([ManualTextProvider]); never for Transcribe. */
     const val MANUAL = "manual"
 }
 
 /**
  * The providers behind each [Engine]; [router] picks the engine per call, so switching a setting takes effect without
- * restarting. Real = [GeminiTextProvider] + [ManualImageProvider] (D-14) + [GeminiTranscribeProvider] (audio input on the
- * text models, D-31) + [GeminiTtsProvider] (D-34), or [EdgeTtsProvider] when the voice lock names the Edge model (D-86).
- * Text and Transcribe go to Chatbox AI instead when Settings chooses it (F-4, D-93): the same prompts as OpenAI-compatible
+ * restarting. Real = [GeminiTextProvider] + [ManualImageProvider] + [GeminiTranscribeProvider] (audio input on the
+ * text models) + [GeminiTtsProvider], or [EdgeTtsProvider] when the voice lock names the Edge model.
+ * Text and Transcribe go to Chatbox AI instead when Settings chooses it: the same prompts as OpenAI-compatible
  * chat completions. The HTTP client is created on first real call.
  */
 class ProviderRegistry(
@@ -111,12 +111,12 @@ class ProviderRegistry(
     private val edgeSocket: Lazy<EdgeSocket> = lazy { KtorEdgeSocket() },
     fakeDelayMs: Long = 400,
 ) {
-    /** Who answers each task (D-194 §F1). */
+    /** Who answers each task. */
     val router = CapabilityRouter(host, config.tts.edge.model)
 
     val usingFakes: Boolean get() = host.useFakeProviders()
 
-    /** M-3 (D-194): text models that answered "not found" this session go last in every text chain. */
+    /** Text models that answered "not found" this session go last in every text chain. */
     val retired = RetiredModels()
 
     private val fakeText = FakeTextProvider(fakeDelayMs)
@@ -131,7 +131,7 @@ class ProviderRegistry(
         GeminiTranscribeProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired))
     }
     private val geminiTts by lazy {
-        // Pass all TtsCandidate entries; GeminiTtsProvider filters by language on each speak() call (D-35).
+        // Pass all TtsCandidate entries; GeminiTtsProvider filters by language on each speak call.
         GeminiTtsProvider(
             http.value, { host.apiKey() }, config.tts.candidates,
             TtsCapabilities(replication = config.tts.replicationAvailability),
@@ -150,7 +150,7 @@ class ProviderRegistry(
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }
     private val manualImage = ManualImageProvider(host::copyToClipboard, host::openUrl, config.image.manualUrl)
 
-    /** N-14b (D-182): the requests waiting for a pasted answer and the answers pasted so far (one per app session). */
+    /** The requests waiting for a pasted answer and the answers pasted so far (one per app session). */
     val manualDesk = ManualDesk()
     private val manualText = ManualTextProvider(manualDesk)
 
@@ -160,8 +160,8 @@ class ProviderRegistry(
     }
 
     /**
-     * Fakes, else the service chosen in Settings (F-4); Chatbox AI calls are not counted in Gemini's daily usage, and
-     * Manual (N-14b) sends nothing at all. A run started with Manual on its confirm card ([manual], C-5) asks the desk.
+     * Fakes, else the service chosen in Settings; Chatbox AI calls are not counted in Gemini's daily usage, and
+     * Manual sends nothing at all. A run started with Manual on its confirm card ([manual]) asks the desk.
      */
     private fun textNow(manual: Boolean): TextProvider = when (router.engine(AiTask.TEXT)) {
         Engine.FAKE -> fakeText
@@ -218,8 +218,8 @@ class ProviderRegistry(
     private val geminiFiles by lazy { GeminiFiles(http.value, { host.apiKey() }) }
 
     /**
-     * Watch Mode (P13-3a): always Gemini with the Gemini key — an uploaded file is tied to the key that uploaded it and
-     * only Gemini's wire reads one (D-172), so Settings' text / transcription service does not apply. Fakes offline.
+     * Watch Mode: always Gemini with the Gemini key — an uploaded file is tied to the key that uploaded it and
+     * only Gemini's wire reads one, so Settings' text / transcription service does not apply. Fakes offline.
      */
     val watch: WatchProvider = object : WatchProvider {
         private fun now(): WatchProvider = if (router.engine(AiTask.WATCH) == Engine.FAKE) fakeWatch else geminiWatch
@@ -235,8 +235,8 @@ class ProviderRegistry(
     }
 
     /**
-     * Read burned-in subtitles (N-9b, D-190): Gemini with the Gemini key, the models and thinking levels of the bench that
-     * passed (D-189: `text.candidates`, `watch.thinking`, the service's own picture resolution) — a picture request,
+     * Read burned-in subtitles: Gemini with the Gemini key, the models and thinking levels of the bench that
+     * passed (`text.candidates`, `watch.thinking`, the service's own picture resolution) — a picture request,
      * so Settings' text service (Chatbox AI, Manual) does not apply. Fakes offline.
      */
     val ocr: io.github.alalkipgen.autoflow.ai.ocr.OcrProvider = object : io.github.alalkipgen.autoflow.ai.ocr.OcrProvider {
@@ -265,7 +265,7 @@ class ProviderRegistry(
                 ttsReplication = Availability.UNAVAILABLE,
             )
         } else {
-            ModelCapability.from(config, imageApiProbe).copy(imageMode = ImageMode.MANUAL) // GeminiImageProvider deferred (D-14)
+            ModelCapability.from(config, imageApiProbe).copy(imageMode = ImageMode.MANUAL) // GeminiImageProvider deferred
         }
 
     /**
@@ -280,7 +280,7 @@ class ProviderRegistry(
     }
 
     /**
-     * Settings → Chatbox AI "Test" (F-4): one tiny request with the saved license key and the picked text model (D-109),
+     * Settings → Chatbox AI "Test": one tiny request with the saved license key and the picked text model,
      * else the first `chatbox.text` model.
      */
     suspend fun testChatboxKey(): AiResult<Unit> = when (val r = chatboxText.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA)) {
@@ -290,18 +290,18 @@ class ProviderRegistry(
         is AiResult.Deferred -> r
     }
 
-    /** Settings → Chatbox AI → Choose model (D-109): the chat models Chatbox AI offers now, whatever the Fake/Real setting. */
+    /** Settings → Chatbox AI → Choose model: the chat models Chatbox AI offers now, whatever the Fake/Real setting. */
     suspend fun chatboxModels(): AiResult<List<String>> = chatboxWire.models(host.chatboxKey())
 
     /**
-     * Settings → "Test Gemini TTS (S5)": speaks [TTS_TEST_TEXT] with the real Gemini TTS chain, whatever the
+     * Settings → "Test Gemini TTS": speaks [TTS_TEST_TEXT] with the real Gemini TTS chain, whatever the
      * Fake/Real setting. Ok = WAV bytes; `usage.model` names the model that answered.
      */
     suspend fun testGeminiTts(voice: String = TTS_TEST_VOICE): AiResult<ByteArray> =
         geminiTts.speak(TTS_TEST_TEXT, VoiceRef(voice), "my", TTS_TEST_STYLE)
 
     /**
-     * M-5 "Check everything": one short Burmese sentence with the first Burmese Edge voice — the Edge endpoint and its
+     * "Check everything": one short Burmese sentence with the first Burmese Edge voice — the Edge endpoint and its
      * Sec-MS-GEC token, whatever the Fake/Real setting. Free (no key). Ok = WAV bytes.
      */
     suspend fun testEdgeVoice(): AiResult<ByteArray> {
@@ -317,10 +317,10 @@ class ProviderRegistry(
     }
 
     companion object {
-        /** S5 sentence: "Hello, this is a test of the Auto Flow movie recap voice." */
+        /** "Test Gemini TTS" sentence: "Hello, this is a test of the Auto Flow movie recap voice." */
         const val TTS_TEST_TEXT = "မင်္ဂလာပါ။ ဒါက Auto Flow ရဲ့ ရုပ်ရှင်အကျဉ်းချုပ် အသံ စမ်းသပ်မှု ဖြစ်ပါတယ်။"
         const val TTS_TEST_VOICE = "Charon"
-        /** M-5: "Hello." */
+        /** "Hello." */
         const val EDGE_TEST_TEXT = "မင်္ဂလာပါ။"
         const val TTS_TEST_STYLE = "calm, clear movie recap narrator"
     }

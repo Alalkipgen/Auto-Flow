@@ -5,7 +5,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** P13-4 golden test: `docs/prompts/story-outline.md` holds the story outline rules word for word (versioned prompts, R8). */
+/** Story outline golden test: `docs/prompts/story-outline.md` holds the story outline rules word for word (versioned prompts). */
 class StoryOutlinePromptFileTest {
     @Test fun theDocIsTheCodesText() {
         val block = File("../docs/prompts/story-outline.md").readText().substringAfter("```text\n").substringBefore("\n```")

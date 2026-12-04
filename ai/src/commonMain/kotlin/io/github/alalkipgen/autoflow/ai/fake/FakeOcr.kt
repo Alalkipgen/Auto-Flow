@@ -10,7 +10,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Offline [OcrProvider] (N-9b): every asked strip of a sheet reads [text] (one subtitle line on every frame, so a whole
+ * Offline [OcrProvider]: every asked strip of a sheet reads [text] (one subtitle line on every frame, so a whole
  * Read burned-in subtitles run makes cues without a key); "" = no subtitle anywhere. Deterministic; [calls] counts sheets.
  */
 class FakeOcrProvider(private val text: String = "Fake subtitle") : OcrProvider {

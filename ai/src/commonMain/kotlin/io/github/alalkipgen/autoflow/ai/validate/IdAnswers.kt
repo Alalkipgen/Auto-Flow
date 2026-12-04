@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonElement
 /** One item of a model answer as decoded: its ID and its text; either may be missing. */
 data class IdItem(val id: String?, val text: String?)
 
-/** Why one item or one asked ID of an answer cannot be used (next-level §6.7). */
+/** Why one item or one asked ID of an answer cannot be used. */
 data class IdProblem(val kind: Kind, val id: String? = null, val detail: String = "") {
     enum class Kind { SHAPE, FAILED, NO_ID, UNKNOWN, DUPLICATE, BLANK, TOO_LONG, CHECK, MISSING }
 
@@ -27,9 +27,9 @@ data class IdProblem(val kind: Kind, val id: String? = null, val detail: String 
 }
 
 /**
- * The shared answer rules (§6.7): every asked ID exactly once, no unknown or duplicate IDs, no blank text, a length
+ * The shared answer rules: every asked ID exactly once, no unknown or duplicate IDs, no blank text, a length
  * limit per ID ([maxLength], null = none) and extra line checks ([checks]: a problem in plain English, or null).
- * Burmese lint (P11-6a) joins through [checks].
+ * Burmese lint joins through [checks].
  */
 class IdRules(
     val maxLength: (id: String) -> Int? = { null },
@@ -73,7 +73,7 @@ class IdChecker(private val expected: List<String>, private val rules: IdRules =
 data class IdCheck(val valid: Map<String, String>, val problems: List<IdProblem>)
 
 /**
- * Ask → validate → repair (§6.7): the first request asks every ID; each repair round asks again only the IDs still
+ * Ask → validate → repair: the first request asks every ID; each repair round asks again only the IDs still
  * invalid, with their problems, at most [rounds] times. A text is never dropped and never invented: whatever is still
  * invalid comes back in [Outcome.unresolved] with its reason, for the caller to show. A failed first request is
  * returned as it is; a failed repair round keeps what is finished and leaves the rest unresolved.
@@ -132,7 +132,7 @@ class IdRepair(private val rounds: Int = MAX_ROUNDS) {
     }
 
     companion object {
-        /** At most two repair rounds after the first request (§6.7). */
+        /** At most two repair rounds after the first request. */
         const val MAX_ROUNDS = 2
 
         /** The repair note added to a prompt: which IDs to answer again, and why. */

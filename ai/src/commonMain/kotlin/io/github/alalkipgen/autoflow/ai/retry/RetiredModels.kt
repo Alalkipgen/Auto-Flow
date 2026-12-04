@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * M-3 (D-194 §5): text models that answered "model not found / not allowed" ([MODEL_UNAVAILABLE]) in this app session.
+ * Text models that answered "model not found / not allowed" ([MODEL_UNAVAILABLE]) in this app session.
  * [ModelChain] tries them after the other `models.json` candidates, so a retired model costs one request per session,
  * not one per call; a model that answers again is taken back. Timeouts and busy answers never count.
  */

@@ -16,7 +16,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** P11-10 (next-level §6.7): the shared ID rules and the bounded repair of invalid IDs only. */
+/** The shared ID rules and the bounded repair of invalid IDs only. */
 class IdRepairTest {
     private fun items(json: JsonElement): List<IdItem> = (json as JsonObject)["items"]!!.let { it as JsonArray }.map {
         val o = it as JsonObject

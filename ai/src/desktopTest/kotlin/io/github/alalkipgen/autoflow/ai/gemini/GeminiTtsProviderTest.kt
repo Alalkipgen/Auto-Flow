@@ -27,7 +27,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** D-34: Gemini TTS request shapes per model family, WAV passthrough, raw PCM wrapped (one model per call: VoiceLockTest). */
+/** Gemini TTS request shapes per model family, WAV passthrough, raw PCM wrapped (one model per call: VoiceLockTest). */
 class GeminiTtsProviderTest {
     private val requests = mutableListOf<HttpRequestData>()
     private val wav = Wav.pcm16Mono(ShortArray(2400) { (it % 100).toShort() }, 24_000)

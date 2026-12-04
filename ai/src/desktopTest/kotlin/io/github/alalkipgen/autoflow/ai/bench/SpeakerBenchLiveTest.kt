@@ -26,10 +26,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * Speaker bench (P12-0, next-level §8). Each script `docs/perf/speaker-bench/clip-*.txt` is spoken line by line with its
+ * Speaker bench. Each script `docs/perf/speaker-bench/clip-*.txt` is spoken line by line with its
  * Edge voices (free, no key) and joined on a timeline with gaps and a little noise, so who speaks each line is known
  * without listening; then the speaker pass ([SpeakerPass], prompt v1) runs part by part — each line's own sound, the
- * speakers so far and one voice sample each — as the Dubbing job will (P12-2). Real requests: skipped unless `-PliveAi=true`; `AUTOFLOW_BENCH_PART=clips` only makes
+ * speakers so far and one voice sample each — as the Dubbing job will. Real requests: skipped unless `-PliveAi=true`; `AUTOFLOW_BENCH_PART=clips` only makes
  * the clips (no key). Gemini tokens are counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
  */
 class SpeakerBenchLiveTest {

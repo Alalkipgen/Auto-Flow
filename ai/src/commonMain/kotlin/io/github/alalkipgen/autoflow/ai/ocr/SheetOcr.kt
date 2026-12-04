@@ -14,7 +14,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Reads the subtitle strips of one sheet picture (N-9, D-189; `media/ocr/OcrSheets`). Ok = the raw answer
+ * Reads the subtitle strips of one sheet picture (`media/ocr/OcrSheets`). Ok = the raw answer
  * `{"strips":[{"n":1,"text":"…"}]}` for the strips in [ask], checked by [SheetOcr]; [note] = what a repair asks again.
  */
 interface OcrProvider {
@@ -22,7 +22,7 @@ interface OcrProvider {
 }
 
 /**
- * One sheet → the text of each strip (top = 1). The answer passes the shared rules (§6.7, [IdRepair]): every asked
+ * One sheet → the text of each strip (top = 1). The answer passes the shared rules ([IdRepair]): every asked
  * strip exactly once; repair rounds send the same picture and ask only the strips still missing. An empty `text` is a
  * strip without a subtitle (kept as ""); a strip that stays unusable comes back in [Outcome.unresolved] — nothing is
  * invented.

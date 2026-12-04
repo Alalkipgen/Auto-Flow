@@ -26,11 +26,11 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** One batch to translate (specs/quick-tools.md §8): [lines] in order, the lines before them as [context]. */
+/** One batch to translate: [lines] in order, the lines before them as [context]. */
 data class TranslateBrief(
     /** The original language when known (`en`, `ko`, …), null = not known. */
     val lang: String?,
-    /** `spoken` (everyday, default, Q-39) or `formal`. */
+    /** `spoken` (everyday, default) or `formal`. */
     val style: String,
     /** Names to keep the same: original → Burmese. */
     val names: List<Pair<String, String>> = emptyList(),
@@ -38,13 +38,13 @@ data class TranslateBrief(
     val context: List<Pair<String, String?>> = emptyList(),
     /** id → original text. */
     val lines: List<Pair<String, String>>,
-    /** P11-8a: Dubbing (spoken over the picture, `DUB_SYSTEM` and a syllable budget a line) rather than on-screen subtitles. */
+    /** Dubbing (spoken over the picture, `DUB_SYSTEM` and a syllable budget a line) rather than on-screen subtitles. */
     val speech: Boolean = false,
-    /** P11-8a: id → the line's time in ms; Dubbing asks at most `lint.maxSyllablesPerSecond` × that many syllables. */
+    /** Id → the line's time in ms; Dubbing asks at most `lint.maxSyllablesPerSecond` × that many syllables. */
     val slotsMs: Map<String, Long> = emptyMap(),
-    /** P11-11: the project's story memory (Dubbing; D-157); empty = no `storyMemory`, the prompt of before. */
+    /** The project's story memory (Dubbing); empty = no `storyMemory`, the prompt of before. */
     val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
-    /** P12-4: who says each line to whom (Dubbing); null or none of [lines] = the prompt of before. */
+    /** Who says each line to whom (Dubbing); null or none of [lines] = the prompt of before. */
     val cast: TranslateCast? = null,
 ) {
     /** The cast's part for these lines: null when none of them has a speaker. */
@@ -52,18 +52,18 @@ data class TranslateBrief(
 }
 
 /**
- * Subtitle lines to natural Burmese on any [TextProvider] (D-81): line-aligned JSON `{lines:[{id, textMy}]}`, matched
- * by id (P11-10, §6.7): each asked id once, no unknown or duplicate ids, non-empty text of a sane length. Lines that
+ * Subtitle lines to natural Burmese on any [TextProvider]: line-aligned JSON `{lines:[{id, textMy}]}`, matched
+ * by id: each asked id once, no unknown or duplicate ids, non-empty text of a sane length. Lines that
  * are not usable are asked again on their own, with the reasons, at most twice ([IdRepair]); the answer holds every
  * usable line in the asked order and never a made-up one — lines still missing stay untranslated for the caller to
- * show. A line with letters of another script (lint L2, P11-6a) is not usable. When no line is usable the batch fails alone (`Failed("invalid_output")`); busy / failed first requests are
+ * show. A line with letters of another script (lint L2) is not usable. When no line is usable the batch fails alone (`Failed("invalid_output")`); busy / failed first requests are
  * returned as they are.
  */
 class SubtitleTranslator(private val text: TextProvider) {
-    /** [v2]: the prompt set (P11-8a's rule pack, the only one since C-6, D-201) with lint's syllable rate. */
+    /** [v2]: the prompt set (the v2 rule pack, the only one) with lint's syllable rate. */
     suspend fun translate(brief: TranslateBrief, v2: PromptsV2 = PromptsV2()): AiResult<List<Pair<String, String>>> {
         val originals = brief.lines.toMap()
-        // P11-6a: lint L2 joins the shared rules (§6.7) — a line with letters of another script is asked again.
+        // Lint L2 joins the shared rules — a line with letters of another script is asked again.
         val rules = IdRules(maxLength = { id -> originals[id]?.let { maxLength(it) } }, checks = listOf { _, t -> LINT.otherScriptProblem(t) })
         val r = IdRepair().run(brief.lines.map { it.first }, rules, { timedAiStage(AiTimingStage.PARSE) { items(it) } }) { ids, problems ->
             val p = if (problems.isEmpty()) prompt(brief, v2)
@@ -87,13 +87,13 @@ class SubtitleTranslator(private val text: TextProvider) {
         const val STYLE_SPOKEN = "spoken"
         const val STYLE_FORMAL = "formal"
 
-        /** P11-11 (D-157): appended to the system text only while the request has a story memory. */
+        /** Appended to the system text only while the request has a story memory. */
         const val MEMORY_RULE = " storyMemory is read-only context about the characters: storyMemory.confirmed are locked facts " +
             "(use those Burmese names exactly; keep gender, age and relations in how they speak and are spoken to); " +
             "storyMemory.suggested are unconfirmed hints that may be wrong — never state them as fact."
 
         /**
-         * P12-4 (§6.8): appended to the system text when the job has a cast — in every batch of it, C-4 (D-197): the
+         * Appended to the system text when the job has a cast — in every batch of it, in cache order: the
          * system text stays the same from batch to batch, so Gemini's implicit cache can read it.
          */
         const val CAST_RULE = " speakers says who talks: a line's speaker and listener are ids in speakers (confirmed false = " +
@@ -124,7 +124,7 @@ class SubtitleTranslator(private val text: TextProvider) {
             }
         }.toString()
 
-        /** P12-4: the speakers of [ids] (and their listeners), the pronoun table and the pairs among them (the auditor sends the same). */
+        /** The speakers of [ids] (and their listeners), the pronoun table and the pairs among them (the auditor sends the same). */
         internal fun kotlinx.serialization.json.JsonObjectBuilder.castPart(cast: TranslateCast, ids: List<String>) {
             val here = ids.mapNotNull { cast.lines[it] }
             val named = here.flatMap { listOfNotNull(it.speaker, it.listener) }.toSet()
@@ -172,7 +172,7 @@ class SubtitleTranslator(private val text: TextProvider) {
             putJsonArray("required") { add("lines") }
         })
 
-        /** A translation longer than this is a runaway answer, not a subtitle (§6.7 length bounds). */
+        /** A translation longer than this is a runaway answer, not a subtitle (the AI answer check's length bound). */
         fun maxLength(original: String): Int = 8 * original.length + 80
 
         /** The answer's items, in answer order; throws when it is not `{lines:[…]}`. */

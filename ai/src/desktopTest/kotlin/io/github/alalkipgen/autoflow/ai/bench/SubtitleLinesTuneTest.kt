@@ -10,9 +10,9 @@ import java.io.File
 import kotlin.test.Test
 
 /**
- * F4d's tuning (never Tears of Steel): scores `:platform` `OnDeviceOcrDevTest`'s lines (`platform/build/ocr-dev/<lang>/
+ * The OCR fix round's tuning (never Tears of Steel): scores `:platform` `OnDeviceOcrDevTest`'s lines (`platform/build/ocr-dev/<lang>/
  * lines.csv`, Sintel with its own lines and made-up film text) with no filter and with [SubtitleLines] at each tuning of
- * a small grid, as G-OCR scores (2 fps, [OcrCues], [OcrBench]). No request. Skipped unless the lines are there. Output
+ * a small grid, as the on-device OCR gate scores (2 fps, [OcrCues], [OcrBench]). No request. Skipped unless the lines are there. Output
  * `ai/build/ocr-dev/tune.md`: the grid sorted by the worse language's precision among tunings that keep ≥ 98 % of the
  * unfiltered recall's subtitles — the operating point leaves room for the next film.
  */

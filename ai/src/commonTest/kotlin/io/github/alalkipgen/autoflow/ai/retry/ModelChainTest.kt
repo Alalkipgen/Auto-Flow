@@ -33,7 +33,7 @@ class ModelChainTest {
 
     private suspend fun run(s: Script, chain: ModelChain = ModelChain()) = chain.run(models, s.attempt)
 
-    /** C-4 (D-197): every answered request adds what it reported, the cached part too, to the run's log. */
+    /** Every answered request adds what it reported, the cached part too, to the run's log. */
     @Test
     fun answeredRequestsAddTheirTokensToTheRunsLog() = runTest {
         val s = Script("m1" to listOf(e503, Attempt.Success("a", promptTokens = 3_000, outputTokens = 40, thoughtTokens = 10, cachedTokens = 2_048)))
@@ -133,7 +133,7 @@ class ModelChainTest {
         run(Script("m1" to listOf(e503, Attempt.Unavailable("http_404", "gone"))), ModelChain(usage = usage))
         assertEquals(mapOf("m1" to 2, "m2" to 1), usage.today())
     }
-    /** M-3 (D-194): a retired text model costs one request per session; the next candidate answers at once. */
+    /** A retired text model costs one request per session; the next candidate answers at once. */
     @Test
     fun aRetiredModelGoesLastUntilItAnswersAgain() = runTest {
         val retired = RetiredModels()

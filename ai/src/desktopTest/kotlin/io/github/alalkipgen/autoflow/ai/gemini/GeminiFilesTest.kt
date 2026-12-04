@@ -39,7 +39,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** P13-2 (D-172): the Gemini File API wire, against recorded answers. */
+/** The Gemini File API wire, against recorded answers. */
 class GeminiFilesTest {
     private val requests = mutableListOf<HttpRequestData>()
     private val upload = "https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=abc&upload_protocol=resumable"

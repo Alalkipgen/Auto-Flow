@@ -20,7 +20,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
 /**
- * 5A-1 voice lock (D-35, studio-v2 §3): `speak()` uses exactly one model. A 503 / 429 / 404 on the locked model
+ * Voice lock: `speak` uses exactly one model. A 503 / 429 / 404 on the locked model
  * never falls through to another candidate; 429 / 5xx are "busy" (the job pauses), 404 is not (the job fails).
  */
 class VoiceLockTest {
@@ -97,7 +97,7 @@ class VoiceLockTest {
         assertEquals(setOf(locked), models.toSet())
     }
 
-    /** No lock yet: the default lock = the first model that speaks the language, and only that one (spec §3). */
+    /** No lock yet: the default lock = the first model that speaks the language, and only that one. */
     @Test fun noLock_usesOnlyTheFirstModelForTheLanguage() = runTest {
         val all = listOf(
             TtsCandidate("a-tts", langs = listOf("en", "my")),

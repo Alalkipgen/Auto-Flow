@@ -19,8 +19,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * docs/specs/recap.md §4: one Burmese text per picked scene; a wrong count is retried once, then invalid_output.
- * D-133: answers are matched by scene number; long recaps go in parts that carry context, halve when cut off, resume.
+ * One Burmese text per picked scene; a wrong count is retried once, then invalid_output.
+ * Answers are matched by scene number; long recaps go in parts that carry context, halve when cut off, resume.
  */
 class RecapScriptGeneratorTest {
     private class Scripted(vararg replies: String) : TextProvider {
@@ -112,7 +112,7 @@ class RecapScriptGeneratorTest {
         assertTrue("scene 3 was not asked for" in r.msg, r.msg)
     }
 
-    /** P11-10: the shared ID rules leave Recap byte-identical — the same retry prompt, word for word, for every problem. */
+    /** The shared ID rules leave Recap byte-identical — the same retry prompt, word for word, for every problem. */
     @Test
     fun theSharedRulesKeepEveryRetryPromptWordForWord() = runTest {
         val good = """{"segments":[{"scene":1,"textMy":"က"},{"scene":2,"textMy":"ခ"}]}"""
@@ -260,7 +260,7 @@ class RecapScriptGeneratorTest {
         assertTrue(r.value.all { it.isNotBlank() })
     }
 
-    // D-135: parts sized from the measured pace.
+    // Parts sized from the measured pace.
 
     @Test
     fun aMeasuredFastPaceMeansFewerLargerParts() = runTest {

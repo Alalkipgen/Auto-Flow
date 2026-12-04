@@ -128,7 +128,7 @@ class GeminiTranscribeProviderTest {
         assertEquals(null, GeminiTranscribeProvider.aligned(JsonPrimitive(1), lines))
     }
 
-    // --- 5B-1 / D-44: scene mode ---------------------------------------------------------------------------------
+    // --- Scene transcription ---------------------------------------------------------------------------------
 
     private val spans = listOf(SceneSpan(0, 42_480), SceneSpan(42_480, 80_100))
 
@@ -179,7 +179,7 @@ class GeminiTranscribeProviderTest {
 
     @Test
     fun aFewLinesWhollyOutsideTheirSceneAreDroppedAndAnOverhangingLineIsClipped() = runTest {
-        // D-226: 1 of 5 lines past its scene (the cost bench's 10-minute chunk) is dropped; the answer is kept.
+        // 1 of 5 lines past its scene (the cost bench's 10-minute chunk) is dropped; the answer is kept.
         val few = answer(
             """{"scenes":[{"scene":1,"lines":[{"start":1,"end":2,"text":"a"},{"start":40,"end":44.5,"text":"b"},""" +
                 """{"start":3,"end":4,"text":"c"}]},{"scene":2,"lines":[{"start":50,"end":51,"text":"d"},{"start":95,"end":96,"text":"late"}]}]}""",
@@ -202,7 +202,7 @@ class GeminiTranscribeProviderTest {
 
     @Test
     fun clockTimesWithoutTheColonAreReadAsMinutesAndSeconds() = runTest {
-        // D-226: the cost bench's 10-minute chunk (run 47222736301, gemini-3.5-flash-lite) wrote 1:57.7 as 157.7 and
+        // The cost bench's 10-minute chunk (run 47222736301, gemini-3.5-flash-lite) wrote 1:57.7 as 157.7 and
         // 9:26.1 as 926.1 — past the chunk's 600 s, so the whole answer is read as clock times.
         val answer = Json.parseToJsonElement(checkNotNull(javaClass.getResource("/gemini/transcribe-clock-times-run-47222736301.json")).readText())
         val lines = assertNotNull(GeminiTranscribeProvider.sceneLines(answer, listOf(SceneSpan(0, 600_000)))).single()
@@ -222,7 +222,7 @@ class GeminiTranscribeProviderTest {
 
     @Test
     fun clockTimesGoToTheSceneTheyFallInNotTheSceneTheirNumberMatches() = runTest {
-        // D-226: 1:10 written 110.0 and put in scene 3 (100–130 s, as the number reads); 1:55 written 155.0.
+        // 1:10 written 110.0 and put in scene 3 (100–130 s, as the number reads); 1:55 written 155.0.
         val three = listOf(SceneSpan(0, 50_000), SceneSpan(50_000, 100_000), SceneSpan(100_000, 130_000))
         val answer = Json.parseToJsonElement(
             """{"scenes":[{"scene":1,"lines":[{"start":5,"end":8,"text":"a"}]},{"scene":2,"lines":[]},""" +
@@ -233,7 +233,7 @@ class GeminiTranscribeProviderTest {
             GeminiTranscribeProvider.sceneLines(answer, three),
         )
 
-        // The real answer (run 47222736301, 67 scenes in 289 s): asked twice and refused before D-226; now every line has
+        // The real answer (run 47222736301, 67 scenes in 289 s): asked twice and refused before the clock-time fix; now every line has
         // a scene and "And action!" (2:25.4) is in scene 25, where the film has it (movie 4:53), not in 36 as labelled.
         val run = Json.parseToJsonElement(checkNotNull(javaClass.getResource("/gemini/transcribe-scenes-clock-times-run-47222736301.json")).readText()).jsonObject
         val spans = run.getValue("spans").jsonArray.map { val (a, b) = it.jsonArray.map { v -> v.jsonPrimitive.long }; SceneSpan(a, b) }

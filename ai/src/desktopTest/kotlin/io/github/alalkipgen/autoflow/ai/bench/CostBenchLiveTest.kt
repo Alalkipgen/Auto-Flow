@@ -48,13 +48,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 
 /**
- * F2 cost bench (`docs/perf/cost-bench.md`): the first 10 minutes of *Tears of Steel* (CC BY 3.0, English) through
+ * Cost bench (`docs/perf/cost-bench.md`): the first 10 minutes of *Tears of Steel* (CC BY 3.0, English) through
  * Subtitles, Dubbing and Recap with the app's providers, prompts, chunks and batches ([CostBench.Flow]); every answer
  * is counted by [CostMeter]. Real requests: skipped unless `-PliveAi=true` and GEMINI_API_KEY; the film is
  * AUTOFLOW_WATCH_FILM (the live workflow downloads it), AUTOFLOW_COST_SECONDS the part (600). Text requests go on
  * through Chatbox AI (CHATBOX_API_KEY) once every Gemini model is at its usage limit (owner, 2026-12-02). No request
  * that could pass AUTOFLOW_BENCH_MAX_TOKENS (250 000, spec cap 300 000) is sent. Output: `ai/build/cost-bench/`, with
- * each transcribe / read-back answer as it came in `raw/` (G-COST: why an answer was not usable).
+ * each transcribe / read-back answer as it came in `raw/` (why an answer was not usable).
  */
 class CostBenchLiveTest {
     @Test
@@ -83,7 +83,7 @@ class CostBenchLiveTest {
         var fallback: UsageLimitFallback? = null
         try {
             runBlocking(Dispatchers.IO) {
-                // The app's text provider (its chain and C-3 thinking), Chatbox only past every Gemini model's limit.
+                // The app's text provider (its chain and per-task thinking), Chatbox only past every Gemini model's limit.
                 val gemini = GeminiTextProvider(http, { key }, config.text.candidates, ModelChain(), thinking = config.text.thinkingByModel)
                 fallback = UsageLimitFallback(gemini, UsageLimitFallback.chatbox(http, config, System.getenv("CHATBOX_API_KEY"), config.text.candidates.first(), "minimal"))
                 val text = MeteredText(fallback!!, meter)

@@ -38,7 +38,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** F-4 (D-93): Chatbox AI answers text and Transcribe calls as OpenAI-compatible chat completions with the license key. */
+/** Chatbox AI answers text and Transcribe calls as OpenAI-compatible chat completions with the license key. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatboxProviderTest {
     private val schema = JsonSchema(Json.parseToJsonElement("""{"type":"object","properties":{"themeMy":{"type":"string"}}}""").jsonObject)
@@ -117,7 +117,7 @@ class ChatboxProviderTest {
         assertEquals("Chatbox AI: Invalid license", assertIs<Attempt.Fatal>(c(401, "Invalid license")).msg)
         assertEquals("blocked", assertIs<Attempt.Fatal>(wire.classifyNow(200, """{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}""", null, "m")).code)
         assertIs<Attempt.Transient>(wire.classifyNow(200, answer("not json at all"), null, "m"))
-        // D-133: cut off at the output limit = Fatal output_truncated (the caller splits the request), not a retry.
+        // Cut off at the output limit = Fatal output_truncated (the caller splits the request), not a retry.
         fun cut(content: String) = """{"choices":[{"message":{"content":${JsonPrimitive(content)}},"finish_reason":"length"}]}"""
         assertEquals(AiCodes.OUTPUT_TRUNCATED, assertIs<Attempt.Fatal>(wire.classifyNow(200, cut("""{"segments":[{"scene":1,"""), null, "m")).code)
         assertEquals(AiCodes.OUTPUT_TRUNCATED, assertIs<Attempt.Fatal>(wire.classifyNow(200, cut(""), null, "m")).code)
@@ -128,7 +128,7 @@ class ChatboxProviderTest {
 
     @Test fun aBusyFirstModelFallsToTheNext() = runTest {
         val r = text(429 to """{"error":{"message":"Too many requests"}}""", 200 to answer("""{"themeMy":"y"}""")).json("p", schema)
-        // A 429 without Retry-After goes to the next candidate (D-15).
+        // A 429 without Retry-After goes to the next candidate.
         assertEquals("gpt-5-mini", assertIs<AiResult.Ok<*>>(r).usage!!.model)
     }
 
@@ -195,14 +195,14 @@ class ChatboxProviderTest {
         assertEquals("gemini-2.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertTrue("chatboxai" in sent.last().first)
         assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey())
-        // D-109: the model picked in Settings answers first, also for Test.
+        // The model picked in Settings answers first, also for Test.
         host.textModel = "gpt-6-luna"
         assertEquals("gpt-6-luna", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertEquals("gpt-6-luna", assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey()).usage!!.model)
         registry.close()
     }
 
-    /** D-109: Chatbox AI's own error answers (`error.detail`) are shown, and a refused model goes to the next one. */
+    /** Chatbox AI's own error answers (`error.detail`) are shown, and a refused model goes to the next one. */
     @Test fun chatboxErrorDetailsAreShownAndARefusedModelFallsToTheNext() = runTest {
         val wire = ChatCompletionsWire(http(), "https://x/v1")
         fun c(status: Int, error: String) = wire.classifyNow(status, """{"error":$error}""", null, "m")
@@ -219,7 +219,7 @@ class ChatboxProviderTest {
         assertEquals("gpt-5-mini", assertIs<AiResult.Ok<*>>(r).usage!!.model)
     }
 
-    /** D-109: Effort goes as `reasoning_effort`; a model that refuses it gets the request once more without it. */
+    /** Effort goes as `reasoning_effort`; a model that refuses it gets the request once more without it. */
     @Test fun effortGoesAsReasoningEffortAndARefusedEffortIsSentOnceMoreWithoutIt() = runTest {
         val client = http(
             400 to """{"error":{"message":"Unsupported parameter: 'reasoning_effort' is not supported with this model."}}""",
@@ -243,7 +243,7 @@ class ChatboxProviderTest {
         assertFalse("reasoning_effort" in Json.parseToJsonElement(sent.first().second).jsonObject, "only low / medium / high are sent")
     }
 
-    /** D-109: the model picked in Settings goes first, then models.json's chain, each once. */
+    /** The model picked in Settings goes first, then models.json's chain, each once. */
     @Test fun thePickedModelGoesFirstThenTheConfigChain() = runTest {
         val client = http(404 to """{"error":{"message":"Not found"}}""")
         var picked: String? = "gpt-6-luna"
@@ -258,7 +258,7 @@ class ChatboxProviderTest {
         assertEquals(listOf("gpt-5-mini", "gemini-2.5-flash"), models())
     }
 
-    /** D-109: Choose model lists the chat models Chatbox AI offers now (`GET /models`), without image or embedding models. */
+    /** Choose model lists the chat models Chatbox AI offers now (`GET /models`), without image or embedding models. */
     @Test fun modelsListsTheChatModelsChatboxOffersNow() = runTest {
         val got = mutableListOf<Pair<String, String?>>()
         var status = 200

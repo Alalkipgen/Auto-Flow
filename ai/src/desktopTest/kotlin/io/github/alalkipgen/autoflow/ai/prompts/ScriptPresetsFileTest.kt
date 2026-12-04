@@ -4,7 +4,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** P11-8c golden test: `docs/prompts/recap-presets.md` holds every preset module word for word (versioned prompts, R8). */
+/** Script presets golden test: `docs/prompts/recap-presets.md` holds every preset module word for word (versioned prompts). */
 class ScriptPresetsFileTest {
     @Test fun theDocIsTheCodesText() {
         val doc = File("../docs/prompts/recap-presets.md").readText()

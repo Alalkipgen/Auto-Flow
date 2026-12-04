@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P12-0 bench scoring without a key: the scripts parse, ids are matched to names the best way, the gate is pooled. */
+/** Speaker bench scoring without a key: the scripts parse, ids are matched to names the best way, the gate is pooled. */
 class SpeakerBenchTest {
     private val clip = SpeakerBench.parse(
         "t", "# c\n@lang en\n@voice A v-a MALE ADULT\n@voice B v-b FEMALE CHILD\nA: one\nB: two\nA: three\nA: four\n",

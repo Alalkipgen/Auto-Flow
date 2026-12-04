@@ -73,9 +73,9 @@ class FakeTranscribeProvider(
     private val lines: List<String> = emptyList(),
     private val segmentMs: Long = 4_000,
     private val fallbackDurationMs: Long = 30_000,
-    /** P11-3: what read-back hears in a clip; null = a fixture line. */
+    /** What read-back hears in a clip; null = a fixture line. */
     private val readBack: (ReadClip) -> String? = { null },
-    /** P12-0: the speaker-pass answer for a request; null = [fakeSpeakers]. */
+    /** The speaker-pass answer for a request; null = [fakeSpeakers]. */
     private val speakers: (SpeakerRequest) -> JsonElement? = { null },
 ) : TranscribeProvider {
     var calls: Int = 0
@@ -107,7 +107,7 @@ class FakeTranscribeProvider(
         return AiResult.Ok(Transcript(lang, segments), Usage(model = MODEL, latencyMs = delayMs))
     }
 
-    /** Offline scene mode (5B-1): one fixture line per [segmentMs] inside each scene, in the scene's own time. */
+    /** Offline scene mode: one fixture line per [segmentMs] inside each scene, in the scene's own time. */
     override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> {
         calls++
         if (delayMs > 0) delay(delayMs)
@@ -122,7 +122,7 @@ class FakeTranscribeProvider(
         return AiResult.Ok(perScene, Usage(model = MODEL, latencyMs = delayMs))
     }
 
-    /** Offline read-back (P11-3): every clip once, its text from [readBack] or a fixture line. */
+    /** Offline read-back: every clip once, its text from [readBack] or a fixture line. */
     override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> {
         calls++
         if (delayMs > 0) delay(delayMs)
@@ -136,7 +136,7 @@ class FakeTranscribeProvider(
         return AiResult.Ok(answer, Usage(model = MODEL, latencyMs = delayMs))
     }
 
-    /** Offline speaker pass (P12-0): [speakers]'s answer, else [fakeSpeakers]. */
+    /** Offline speaker pass: [speakers]'s answer, else [fakeSpeakers]. */
     override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> {
         calls++
         if (delayMs > 0) delay(delayMs)

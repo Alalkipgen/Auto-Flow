@@ -28,13 +28,13 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * Watch bench (P13-0, next-level §9): a freely licensed film with dialogue (the workflow downloads Blender's *Tears of
- * Steel*, CC BY 3.0, and its English subtitles) → the Watch Mode proxy (D-171) → one resumable upload (D-172) → the beat
- * ledger window by window (D-173), as the ledger job runs it (P13-3a). Two arms (P13-0b, D-180; since C-7 with the app's
+ * Watch bench: a freely licensed film with dialogue (the workflow downloads Blender's *Tears of
+ * Steel*, CC BY 3.0, and its English subtitles) → the Watch Mode proxy → one resumable upload → the beat
+ * ledger window by window, as the ledger job runs it. Two arms (watch levers; now with the app's
  * own repairs — code fixes, at most one repair with the video — and `watch.thinking` always asked): Arm A at `watch.fps`
  * (1), Arm B at `watch.slowFps` (0.5, the app's slow proxy) — the same film, proxy settings apart from fps, model chain and
- * prompt v1; windows in turn A1, B1, A2, B2 …, each arm with its own upload, ledger and context; G-WATCH per arm. AUTOFLOW_BENCH_PART = a or b runs one arm only. Measures
- * the tokens against the estimate and the §9 gate, and compares each ledger with the subtitles alone. Real requests:
+ * prompt v1; windows in turn A1, B1, A2, B2 …, each arm with its own upload, ledger and context; the watch gate per arm. AUTOFLOW_BENCH_PART = a or b runs one arm only. Measures
+ * the tokens against the estimate and the watch token gate, and compares each ledger with the subtitles alone. Real requests:
  * skipped unless `-PliveAi=true` and GEMINI_API_KEY; the film is AUTOFLOW_WATCH_FILM (AUTOFLOW_WATCH_SRT its subtitles,
  * AUTOFLOW_WATCH_SECONDS only the first part). No request is sent that could pass AUTOFLOW_BENCH_MAX_TOKENS (default
  * 250 000, spec cap 300 000) by the high estimate. Output: `ai/build/watch-bench/` (report, ledgers, upload states); the

@@ -12,7 +12,7 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** D-15 resilience knobs. Defaults are the decision values; tests may shrink them. */
+/** Model fallback knobs. Defaults are the decision values; tests may shrink them. */
 data class RetryPolicy(
     val maxTries: Int = 3,
     val baseDelayMs: Long = 1_000,
@@ -42,14 +42,14 @@ sealed interface Attempt<out T> {
 }
 
 /**
- * Runs one stage call over the ordered `candidates` list from `config/models.json` (D-15): backoff on transient
+ * Runs one stage call over the ordered `candidates` list from `config/models.json`: backoff on transient
  * errors, short 429 waits, next candidate on long 429 / unavailable / timeout. Each request is counted in
  * [usage]. Cancellation propagates unchanged, so a cancelled call never yields a partial result.
  */
 class ModelChain(
     private val policy: RetryPolicy = RetryPolicy(),
     private val usage: UsageCounter? = null,
-    /** M-3: shared by the chains of one registry; null = every call starts at the first candidate. */
+    /** Shared by the chains of one registry; null = every call starts at the first candidate. */
     private val retired: RetiredModels? = null,
 ) {
     suspend fun <T> run(candidates: List<String>, attempt: suspend (model: String) -> Attempt<T>): AiResult<T> {
@@ -69,7 +69,7 @@ class ModelChain(
                 if (outcome is Attempt.Success) retired?.answered(model)
                 when (outcome) {
                     is Attempt.Success -> {
-                        // C-4 (D-197): the job's log counts what every answered request reported, the cached part too.
+                        // The job's log counts what every answered request reported, the cached part too.
                         coroutineContext[AiRunTiming]?.addTokens(AiTokens.of(outcome.promptTokens, outcome.cachedTokens, outcome.outputTokens, outcome.thoughtTokens))
                         return AiResult.Ok(
                             outcome.value,
@@ -109,8 +109,8 @@ class ModelChain(
 }
 
 /**
- * Voice lock (spec §3): true when the model was only busy (429, 5xx, timeout, an empty / unreadable answer after
- * the D-15 retries) — the job pauses ("<model> is busy · Resume"). False for 400 / 404 / key / blocked: the job
+ * Voice lock: true when the model was only busy (429, 5xx, timeout, an empty / unreadable answer after
+ * the model fallback retries) — the job pauses ("<model> is busy · Resume"). False for 400 / 404 / key / blocked: the job
  * fails ("Model unavailable · Change voice…"). Never a reason to switch models.
  */
 fun AiResult<*>.isBusy(): Boolean = when (this) {

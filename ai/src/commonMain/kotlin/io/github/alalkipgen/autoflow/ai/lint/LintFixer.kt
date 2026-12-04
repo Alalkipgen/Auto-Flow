@@ -28,11 +28,11 @@ import kotlinx.serialization.json.putJsonObject
 data class LintFixLine(val id: String, val text: String, val problems: List<String>)
 
 /**
- * ✨ Fix flagged lines (next-level §6.3, §6.7; P11-6c) on any [TextProvider]: one request with the flagged lines only,
+ * ✨ Fix flagged lines on any [TextProvider]: one request with the flagged lines only,
  * `{lines:[{id, text, fix:[…]}]}` → `{lines:[{id, textMy}]}`, checked by the shared [IdRepair] — each asked ID once, no
  * unknown, duplicate or blank answer, a sane length, no letters of another script (L2). Invalid IDs are asked again
  * on their own (at most 2 rounds); what is still invalid comes back in `unresolved`, never dropped or invented. The
- * texts are suggestions: the caller shows them and the user applies them line by line (R5).
+ * texts are suggestions: the caller shows them and the user applies them line by line.
  */
 class LintFixer(private val text: TextProvider) {
     suspend fun fix(lines: List<LintFixLine>): AiResult<IdRepair.Outcome> {
@@ -75,7 +75,7 @@ class LintFixer(private val text: TextProvider) {
             putJsonArray("required") { add("lines") }
         })
 
-        /** A fixed line longer than this is a runaway answer (§6.7 length bounds). */
+        /** A fixed line longer than this is a runaway answer (the AI answer check's length bound). */
         fun maxLength(original: String): Int = 2 * original.length + 40
 
         /** The answer's items, in answer order; throws when it is not `{lines:[…]}`. */
@@ -89,14 +89,14 @@ class LintFixer(private val text: TextProvider) {
 
         /**
          * What the AI is asked to fix for [f], or null when this request does not fix it: deterministic and warn-only
-         * findings, Latin (a pronunciation, P11-7) and too long (the existing Shorten flow) are not sent.
+         * findings, Latin (a pronunciation) and too long (the existing Shorten flow) are not sent.
          */
         fun problem(f: LintFinding): String? = if (f.fix != LintFix.AI) null else when (f.rule) {
             LintRule.OTHER_SCRIPT -> "letters of another script (\"${f.params["p"].orEmpty()}\"): write it in Burmese"
             LintRule.SAME_ENDING -> "the same sentence ending as the lines around it (${f.params["n"].orEmpty()} in a row): end it another way"
             LintRule.META_TALK -> "talks about the video itself (\"${f.params["p"].orEmpty()}\"): tell what happens instead"
             LintRule.QUOTE -> "direct-quote marks in reported speech: retell it without quote marks"
-            // P12-4 L11: keep the speaker's gender and the pair's one register (§6.8).
+            // L11: keep the speaker's gender and the pair's one register.
             LintRule.PRONOUN -> if (f.messageKey == "lint_pronoun_gender")
                 "\"${f.params["p"].orEmpty()}\" is the other gender's word for \"I\"; the speaker is ${if (f.params["g"] == "MALE") "a man" else "a woman"}: use ${f.params["w"].orEmpty()}"
             else "\"${f.params["p"].orEmpty()}\" switches register: the other lines from this speaker to the same listener use \"${f.params["w"].orEmpty()}\"; " +

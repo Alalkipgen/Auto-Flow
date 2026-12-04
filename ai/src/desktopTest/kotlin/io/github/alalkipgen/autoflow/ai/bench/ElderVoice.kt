@@ -14,17 +14,17 @@ data class StyleResult(val voice: String, val style: String, val cer: Double?, v
 }
 
 /**
- * The N-18a rule (docs/perf/elder-voice.md, fixed before the run; pure, so normal CI tests it with made-up takes). A
+ * The elder voice rule (docs/perf/elder-voice.md, fixed before the run; pure, so normal CI tests it with made-up takes). A
  * preset passes on a voice when every sentence read back plain is read back in the style too, its mean CER is at most
  * the plain mean + [CER_MARGIN] (the Voice Bench margin), no take gets an AudioCheck finding its plain take did not
  * have, and the measured change is the one asked for: the median pitch ratio within ±[PITCH_TOLERANCE] of the preset's
- * pitch and the median length ratio within ±[LENGTH_TOLERANCE] (relative) of 1 ÷ its tempo. N-18b offers the strongest
- * preset that passes on every voice measured, with at least [MIN_VOICES] voices; none = no N-18b.
+ * pitch and the median length ratio within ±[LENGTH_TOLERANCE] (relative) of 1 ÷ its tempo. The Elder tone offers the strongest
+ * preset that passes on every voice measured, with at least [MIN_VOICES] voices; none = no Elder tone.
  */
 object ElderVoice {
     const val PLAIN = "plain"
 
-    /** N-18a's lighter preset, kept here for the bench's record only (D-193: it failed on CER; F5 U-6f removed it from the app). */
+    /** The bench's lighter preset, kept here for the bench's record only (it failed on CER; v1.0 removed it from the app). */
     val LIGHT = VoiceStyle.Preset("elder-light", pitch = 0.94, tempo = 0.92, lowpassHz = 7_000, warmthDb = 2.0)
 
     /** The presets the bench compares, lightest first. */
@@ -65,7 +65,7 @@ object ElderVoice {
         return StyleResult(voice, p.id, cer, plainCer, pitch, length, newFindings, why)
     }
 
-    /** The preset N-18b offers: the strongest (last in [presets]) that passes on every voice; null = none, or too few voices. */
+    /** The preset the Elder tone offers: the strongest (last in [presets]) that passes on every voice; null = none, or too few voices. */
     fun decide(results: List<StyleResult>, presets: List<VoiceStyle.Preset> = PRESETS): String? {
         val voices = results.map { it.voice }.distinct()
         if (voices.size < MIN_VOICES) return null

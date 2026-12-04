@@ -4,9 +4,9 @@ import io.github.alalkipgen.autoflow.core.subtitles.OcrRead
 import kotlin.math.abs
 
 /**
- * G-OCR (Phase 15 F4c; criteria fixed before the run in `docs/perf/ocr-on-device.md`): on-device passes a language when
+ * The on-device OCR gate (criteria fixed before the run in `docs/perf/ocr-on-device.md`): on-device passes a language when
  * its recall is at least [minRecall] (Gemini's − 3 points), ≥ 90 % of the found subtitles start and ≥ 90 % end within
- * ±250 ms, precision ≥ 90 % and the found subtitles' mean text CER ≤ 0.05 (N-9a's floors). Scored by [OcrBench].
+ * ±250 ms, precision ≥ 90 % and the found subtitles' mean text CER ≤ 0.05 (the Gemini bench's floors). Scored by [OcrBench].
  */
 object OcrGate {
     const val MARGIN = 0.03
@@ -14,11 +14,11 @@ object OcrGate {
     const val MIN_EDGE_SHARE = 0.90
     const val MIN_PRECISION = 0.90
     const val MAX_CER = 0.05
-    /** N-9a's recall floor: zh's bar when its Gemini pass could not be run or left > 10 % of its sheets unanswered. */
+    /** The Gemini bench's recall floor: zh's bar when its Gemini pass could not be run or left > 10 % of its sheets unanswered. */
     const val FALLBACK_RECALL = 0.95
-    /** en's Gemini baseline: the C-1 live run 46947522097 (76 of 76 found, `docs/perf/ocr-dedupe.md`). */
+    /** en's Gemini baseline: the dedupe live run 46947522097 (76 of 76 found, `docs/perf/ocr-dedupe.md`). */
     const val GEMINI_EN_RECALL = 1.0
-    /** zh's Gemini pass on the same burn in the G-OCR run 47072783133 (76 of 77 found): F4d's re-run reuses it, no request. */
+    /** zh's Gemini pass on the same burn in the on-device OCR gate run 47072783133 (76 of 77 found): the fix round's re-run reuses it, no request. */
     const val GEMINI_ZH_RECALL = 76.0 / 77
 
     /** The recall on-device needs: Gemini's − [MARGIN], or [FALLBACK_RECALL] when Gemini's pass does not count. */

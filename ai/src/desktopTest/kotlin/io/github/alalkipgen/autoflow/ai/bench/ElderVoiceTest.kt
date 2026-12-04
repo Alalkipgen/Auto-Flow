@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.ai.bench
 import io.github.alalkipgen.autoflow.media.audio.VoiceStyle
 import kotlin.test.*
 
-/** N-18a (D-188): the elder-voice decision rule on made-up takes — pass, each way to fail, the strongest preset, the report. */
+/** The elder-voice decision rule on made-up takes — pass, each way to fail, the strongest preset, the report. */
 class ElderVoiceTest {
     private val light = ElderVoice.LIGHT
     private val strong = VoiceStyle.STRONG

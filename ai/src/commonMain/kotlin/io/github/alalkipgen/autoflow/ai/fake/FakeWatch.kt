@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Offline [WatchProvider] (P13-0): for a window it answers one 8-second beat every 10 seconds from 1 s after the window's
+ * Offline [WatchProvider]: for a window it answers one 8-second beat every 10 seconds from 1 s after the window's
  * start, in film time, types in turn VISUAL, DIALOGUE, MIXED, with Burmese visuals — deterministic, so a whole Watch
  * Mode run can be tested without a key. [answers] overrides the answer per call (raw JSON text, in the order sent), for
  * repair tests.

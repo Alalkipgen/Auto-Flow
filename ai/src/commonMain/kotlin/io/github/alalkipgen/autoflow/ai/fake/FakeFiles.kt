@@ -7,7 +7,7 @@ import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.files.UploadStatus
 
 /**
- * Offline [FileStore] (P13-2): keeps what it is sent in memory. A file is PROCESSING for [processingChecks] `get`s,
+ * Offline [FileStore]: keeps what it is sent in memory. A file is PROCESSING for [processingChecks] `get`s,
  * then ACTIVE (or FAILED with [failProcessing]); it expires [lifetimeMs] after its upload by [now]. [failSends] makes
  * that many chunk sends fail (a lost connection) after [failAfterChunks] good ones, to test a resumed upload.
  */

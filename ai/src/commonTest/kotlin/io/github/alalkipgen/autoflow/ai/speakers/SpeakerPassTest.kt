@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 
-/** P12-0 (next-level §8, §6.7): lines go as their own clips, speakers and samples carry over, repairs ask only the bad lines. */
+/** Lines go as their own clips, speakers and samples carry over, repairs ask only the bad lines. */
 class SpeakerPassTest {
     private fun line(id: String, start: Long, end: Long) = SpeakerPass.Line(id, start, end)
 

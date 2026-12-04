@@ -9,7 +9,7 @@ import kotlinx.serialization.json.put
 /** One (item, task, run): the unit every comparison is made on. */
 data class EvalCell(val item: String, val task: EvalTask, val run: Int)
 
-/** C-3 (G-MODEL, spec §7): one task, the cheaper model against the default one, both with the prompt set. */
+/** One task, the cheaper model against the default one, both with the prompt set. */
 data class ModelGate(val task: EvalTask, val main: String, val lite: String, val cells: Int, val left: Int, val scoreMain: Double, val scoreLite: Double) {
     val decided: Boolean get() = cells >= MIN_CELLS
     val liteWins: Boolean get() = decided && scoreLite >= scoreMain - MARGIN

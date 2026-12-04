@@ -5,7 +5,7 @@ import io.github.alalkipgen.autoflow.ai.ImageProvider
 import io.github.alalkipgen.autoflow.core.model.Ratio
 
 /**
- * Default [ImageProvider] (D-14): copies the ImageDialect prompt, optionally opens AI Studio, and returns
+ * Default [ImageProvider]: copies the ImageDialect prompt, optionally opens AI Studio, and returns
  * [AiResult.Deferred]. The image comes back later through Import image / Inbox as an `im` artifact.
  * Platform actions are injected so :ai stays free of platform code.
  */

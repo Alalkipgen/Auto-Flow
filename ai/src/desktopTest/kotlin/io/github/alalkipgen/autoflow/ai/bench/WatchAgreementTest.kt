@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** P13-0b T4b: the agreement maths of the two-arm bench and the blind file, offline. */
+/** The agreement maths of the two-arm bench and the blind file, offline. */
 class WatchAgreementTest {
     private fun beat(start: Long, end: Long, importance: Int = 3, type: BeatType = BeatType.VISUAL, visual: String = "မြင်ကွင်း") =
         Beat("", start * 1000, end * 1000, type, visual, importance = importance)

@@ -5,7 +5,7 @@ import java.util.Locale
 /** One bench take: [voice] speaking sentence [sentence] (1-based) sped up to [speed]; [cer] null = not read back. */
 data class BenchTake(val voice: String, val sentence: Int, val speed: Double, val seconds: Double, val cer: Double?, val findings: List<String>)
 
-/** What P11-4b writes into config (next-level §6.6); [maxSpeedByVoice] shows where each voice stopped. */
+/** What the Voice Bench writes into config; [maxSpeedByVoice] shows where each voice stopped. */
 data class BenchDecision(
     val defaultVoice: String,
     val cerAt1: Map<String, Double>,
@@ -14,7 +14,7 @@ data class BenchDecision(
     val maxVideoSlow: Double = VoiceBenchReport.MAX_VIDEO_SLOW,
 )
 
-/** The §6.6 decision rule and the report (`voice-bench.md` table + CSV). Pure, so normal CI tests it with made-up takes. */
+/** The Voice Bench decision rule and the report (`voice-bench.md` table + CSV). Pure, so normal CI tests it with made-up takes. */
 object VoiceBenchReport {
     val SPEEDS = listOf(1.00, 1.05, 1.10, 1.15, 1.20, 1.25)
     const val CER_MARGIN = 0.02

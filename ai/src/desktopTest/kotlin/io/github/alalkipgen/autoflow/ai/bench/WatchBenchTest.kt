@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** P13-0 / P13-0b: the watch bench's scoring and report, offline. */
+/** The watch bench's scoring and report, offline. */
 class WatchBenchTest {
     private val ledger = listOf(
         Beat("B001", 10_000, 18_000, BeatType.DIALOGUE, "နှစ်ယောက် စကားပြော", "You're late, Thom."),
@@ -44,7 +44,7 @@ class WatchBenchTest {
 
     @Test
     fun noAudioEntryKeepsTheMeasuredSplitAsReported() {
-        // P13-0b: with no AUDIO entry the old split took a computed sound out of the text prompt, so "text prompt" showed 0.
+        // With no AUDIO entry the old split took a computed sound out of the text prompt, so "text prompt" showed 0.
         val first = Usage("gemini-x", promptTokens = 5_140, outputTokens = 600, promptByModality = mapOf("TEXT" to 470, "VIDEO" to 4_670))
         val s = WatchBench.split(listOf(Call(0, first)), 55.0, 1.0, 66, 32)
         assertEquals(WatchBench.Split(4_670, 0, 470, 600, 0, measured = true, soundNotItemized = true), s)
@@ -122,7 +122,7 @@ class WatchBenchTest {
 
     @Test
     fun gWatchJudgesOneArmByTheCoverageBarsAndTheTokenGate() {
-        // C-7 criteria (docs/perf/watch-bench.md § C-7): P13-0b's Arm B numbers — cost and VISUAL fail, the rest pass.
+        // Watch gate criteria (docs/perf/watch-bench.md): the watch levers' arm B numbers — cost and VISUAL fail, the rest pass.
         val w = WatchBench.WindowRun(0, 0, 600_000, 57, 1, 12, 58_000, 5_500, 0, "gemini-x", 9_000, false)
         val b = WatchBench.Arm("B", 0.5, 0, 0, 0, 0, 1, listOf(w), CostEstimate(0, 1, 1, 0, 0), WatchBench.SubtitleScore(76, 57, 0.88, 24, 57), emptyList())
         assertEquals(listOf(

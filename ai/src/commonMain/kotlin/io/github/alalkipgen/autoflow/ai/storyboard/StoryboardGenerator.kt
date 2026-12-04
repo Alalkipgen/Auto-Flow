@@ -26,7 +26,7 @@ data class StoryboardBrief(
     val settings: ProjectSettings,
     val globalStyle: GlobalStyle = GlobalStyle(),
     val characters: List<Character> = emptyList(),
-    /** The language of the `My` fields (P10-1, D-113) or Both (P10-2, D-114); the lyrics stay as written whatever it is. */
+    /** The language of the `My` fields or Both; the lyrics stay as written whatever it is. */
     val sceneLang: SceneLang = SceneLang.BURMESE,
 ) {
     /** The language of `sceneMy` and the analysis' `My` fields: one language = itself, Both = the lyrics' language. */
@@ -34,7 +34,7 @@ data class StoryboardBrief(
 }
 
 /**
- * Stage A (analysis) and Stage B (one [ShotSpec] per shot) on any [TextProvider] (specs/prompt-compiler.md §1).
+ * Stage A (analysis) and Stage B (one [ShotSpec] per shot) on any [TextProvider].
  * Output that does not decode, or has the wrong number of shots, is retried once with the error appended; a second
  * failure is `Failed("invalid_output")`, so a partial storyboard is never returned. Other results pass through.
  */
@@ -58,9 +58,9 @@ class StoryboardGenerator(private val text: TextProvider) {
         analysis: SongAnalysis,
         shots: List<Shot>,
         notes: Map<Int, String> = emptyMap(),
-        /** P10-6: each shot's lyric line numbers (1-based, as numbered in the prompt) from synced timings, or null. */
+        /** Each shot's lyric line numbers (1-based, as numbered in the prompt) from synced timings, or null. */
         sung: Map<Int, List<Int>>? = null,
-        /** P10-7 (D-118): the rest of the storyboard (shot number → scene) when rewriting only some shots. */
+        /** The rest of the storyboard (shot number → scene) when rewriting only some shots. */
         others: Map<Int, String> = emptyMap(),
     ): AiResult<List<ShotSpec>> {
         val analysisJson = lenient.encodeToString(SongAnalysis.serializer(), analysis)
@@ -85,7 +85,7 @@ class StoryboardGenerator(private val text: TextProvider) {
     }
 
     /**
-     * The model's `lines` (lyric line numbers) → `lyricsMy` = those original lines (P10-1, D-113). A `lyricsMy` the
+     * The model's `lines` (lyric line numbers) → `lyricsMy` = those original lines. A `lyricsMy` the
      * model wrote itself is never used: without `lines` the lyric stays empty.
      */
     private fun withLyrics(item: JsonElement, lyrics: String): JsonElement {
@@ -95,7 +95,7 @@ class StoryboardGenerator(private val text: TextProvider) {
     }
 
     /**
-     * "✨ Re-sync" / "✨ Add … scenes" (P10-2, D-114): [scenes] (shot number → scene) written in [to], in the same
+     * "✨ Re-sync" / "✨ Add … scenes": [scenes] (shot number → scene) written in [to], in the same
      * order. Only on the user's press, and only scene texts — the English model fields are untouched.
      */
     suspend fun scenes(brief: StoryboardBrief, scenes: List<Pair<Int, String>>, to: SceneLang): AiResult<Map<Int, String>> =

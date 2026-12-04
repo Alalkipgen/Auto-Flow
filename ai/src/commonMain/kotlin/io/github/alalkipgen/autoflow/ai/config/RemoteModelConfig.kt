@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * M-1 (D-194 §5): the repo's `config/models.json`, so model names, prices and the Edge endpoint can be fixed without a
+ * The repo's `config/models.json`, so model names, prices and the Edge endpoint can be fixed without a
  * new APK / EXE. A downloaded file is used only when [problem] finds nothing wrong with it; it never carries a key.
  */
 object RemoteModelConfig {
@@ -28,7 +28,7 @@ object RemoteModelConfig {
     val HOSTS = setOf(
         "generativelanguage.googleapis.com", "aistudio.google.com", "ai.google.dev", "labs.google",
         "ai.chatboxai.app", "chatboxai.app", "speech.platform.bing.com",
-        // On-device models (F3a, D-205): their source pages, and the files from this repository's releases only.
+        // On-device models: their source pages, and the files from this repository's releases only.
         "github.com",
     )
 

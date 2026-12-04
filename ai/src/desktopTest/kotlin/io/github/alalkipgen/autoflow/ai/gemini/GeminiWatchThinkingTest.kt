@@ -29,7 +29,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-/** P13-0b T1 (D-180): the thinking switch — off sends the watch request as before, on asks each model for its own setting. */
+/** The thinking switch — off sends the watch request as before, on asks each model for its own setting. */
 class GeminiWatchThinkingTest {
     private val sent = mutableListOf<Pair<String, String>>()
     private val ref = WirePart.FileRef("video/mp4", "https://x/files/v1", 100_000, 155_000, 1.0)
@@ -69,7 +69,7 @@ class GeminiWatchThinkingTest {
 
     @Test
     fun withNoThinkingTheWatchRequestIsThePlainBody() = runTest {
-        // C-7: `watch.thinking` is always sent; a model without a setting (or a provider built without it) gets the plain body.
+        // `watch.thinking` is always sent; a model without a setting (or a provider built without it) gets the plain body.
         assertEquals(WatchThinking.Default, WatchModels().thinkingByModel("m1"))
         val r = assertIs<AiResult.Ok<*>>(provider(listOf("m1"), null, listOf("{}")).watch(ref, "Beats?", schema, null))
         assertEquals(before, sent.single().second)
@@ -107,7 +107,7 @@ class GeminiWatchThinkingTest {
     fun aWindowRecordsEachRequestWithItsThinkingAndTokens() = runTest {
         fun beat(n: Int, start: Double, end: Double) =
             """{"n":$n,"start":$start,"end":$end,"type":"VISUAL","visualMy":"လူတစ်ယောက် လမ်းလျှောက်သည်","dialogue":"","castIds":[],"importance":3}"""
-        // C-7: an empty visual needs the picture again (a beat past the part's end is now cut to it in code).
+        // An empty visual needs the picture again (a beat past the part's end is now cut to it in code).
         val answers = listOf("""{"beats":[${beat(1, 101.0, 108.0)},${beat(2, 148.0, 154.0).replace("လူတစ်ယောက် လမ်းလျှောက်သည်", "")}]}""", """{"beats":[${beat(2, 148.0, 154.0)}]}""")
         val video = RemoteFile("files/v1", "https://x/files/v1", "video/mp4", 9_000_000, FileState.ACTIVE)
         val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(

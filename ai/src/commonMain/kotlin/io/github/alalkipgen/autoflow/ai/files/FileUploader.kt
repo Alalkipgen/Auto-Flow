@@ -23,7 +23,7 @@ data class UploadState(
 )
 
 /**
- * Puts a local file (Watch Mode's proxy) on the AI service and keeps it usable (P13-2, D-172): a resumable upload in
+ * Puts a local file (Watch Mode's proxy) on the AI service and keeps it usable: a resumable upload in
  * [WatchModels.chunkBytes] chunks read one at a time ([FileSystem.readRange]), the state saved after each, so an
  * upload cut off by a lost connection or a killed app goes on from the last chunk the service has; then waits until
  * the file is ACTIVE. A file near its expiry ([WatchModels.expiryMarginMinutes] before Gemini's 48 h) or gone from the

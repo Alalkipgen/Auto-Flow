@@ -23,9 +23,9 @@ data class SpeakerScore(
     val mapping: Map<String, String>,
 )
 
-/** P12-0 speaker bench (next-level §8): scripts, the clip timeline, scoring and the report. Pure; desktop test code. */
+/** Speaker bench: scripts, the clip timeline, scoring and the report. Pure; desktop test code. */
 object SpeakerBench {
-    /** The gate (§8 P12-0): speaker ≥ 85 %, gender ≥ 90 %, over all bench lines together. */
+    /** The gate: speaker ≥ 85 %, gender ≥ 90 %, over all bench lines together. */
     const val SPEAKER_GATE = 0.85
     const val GENDER_GATE = 0.90
 

@@ -12,7 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
-/** [EdgeSocket] over the Ktor client WebSockets plugin (part of ktor-client-core, D-86); one connection per turn. */
+/** [EdgeSocket] over the Ktor client WebSockets plugin (part of ktor-client-core); one connection per turn. */
 class KtorEdgeSocket(
     private val client: Lazy<HttpClient> = lazy { edgeHttpClient() },
     private val timeoutMs: Long = 60_000,
@@ -51,7 +51,7 @@ class KtorEdgeSocket(
 
     companion object {
         /**
-         * A handshake error names the HTTP status ("expected status code 101 but was 403"). 429 = Edge is busy (F-3):
+         * A handshake error names the HTTP status ("expected status code 101 but was 403"). 429 = Edge is busy:
          * [AiResult.RateLimited], so the voice job pauses and Resume goes on instead of failing.
          */
         fun failure(message: String): AiResult<Nothing> {

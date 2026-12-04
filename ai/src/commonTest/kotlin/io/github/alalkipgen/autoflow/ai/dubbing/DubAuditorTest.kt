@@ -15,7 +15,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** P12-4b (next-level §8): the dub auditor — one ID-locked request, four issue kinds only, the shared repair, code-measured Latin / length. */
+/** The dub auditor — one ID-locked request, four issue kinds only, the shared repair, code-measured Latin / length. */
 class DubAuditorTest {
     /** Answers each asked id with [answer] (issues, textMy; null = leave it out); records every prompt. */
     private class Answers(val answer: (round: Int, id: String) -> Pair<List<String>, String>?) : TextProvider {

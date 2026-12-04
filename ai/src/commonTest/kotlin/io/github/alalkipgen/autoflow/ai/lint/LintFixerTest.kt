@@ -10,7 +10,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** P11-6c: ✨ Fix flagged lines — one ID-locked request for the flagged lines, the shared repair, suggestions only. */
+/** ✨ Fix flagged lines — one ID-locked request for the flagged lines, the shared repair, suggestions only. */
 class LintFixerTest {
     /** Answers each asked id with [answer] (null = leave it out); records every prompt. */
     private class Answers(val answer: (round: Int, id: String) -> String?) : TextProvider {

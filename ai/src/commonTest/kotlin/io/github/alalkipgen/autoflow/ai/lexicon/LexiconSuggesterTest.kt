@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
-/** P11-7: ✨ Suggest pronunciations — one request with the words only, Myanmar-script answers, the shared repair. */
+/** ✨ Suggest pronunciations — one request with the words only, Myanmar-script answers, the shared repair. */
 class LexiconSuggesterTest {
     /** Answers each asked id with [answer] (null = leave it out); records every prompt. */
     private class Answers(val answer: (round: Int, id: String) -> String?) : TextProvider {

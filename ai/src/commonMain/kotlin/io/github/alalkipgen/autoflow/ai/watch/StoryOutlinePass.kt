@@ -17,9 +17,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Watch Mode's story outline (next-level §9 P13-4, D-176): one text request over the approved ledger's beats → title,
+ * Watch Mode's story outline: one text request over the approved ledger's beats → title,
  * the story in Burmese, the anchors (beats that must be told, with a note) and the skip list. Ids are checked against
- * the ledger: an answer with unknown ids, no story or the wrong shape is asked again once with the problem (§6.7); ids
+ * the ledger: an answer with unknown ids, no story or the wrong shape is asked again once with the problem; ids
  * still unknown after that are left out (never guessed); no story twice = `Failed("invalid_output")`. A beat both
  * anchored and skipped stays an anchor.
  */
@@ -85,7 +85,7 @@ class StoryOutlinePass(private val text: TextProvider) {
 }
 
 /**
- * Story outline prompt v1 (P13-4, D-176): [INSTRUCTIONS] (word for word in `docs/prompts/story-outline.md`) + the film's
+ * Story outline prompt v1: [INSTRUCTIONS] (word for word in `docs/prompts/story-outline.md`) + the film's
  * title, the recap length, the owner's summary and every approved beat (id, time, importance, type, seen, said).
  */
 object StoryOutlinePrompt {

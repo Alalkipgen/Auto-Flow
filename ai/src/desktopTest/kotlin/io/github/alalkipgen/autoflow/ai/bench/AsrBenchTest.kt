@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Phase 15 F3c: the G-ASR verdict, offline. */
+/** The on-device speech gate verdict, offline. */
 class AsrBenchTest {
     private fun row(lang: String, od: Int, gm: Int, model: String = "gemini-3.5-flash", timing: Pair<Int, Int> = 24 to 25) =
         AsrRow(lang, 25, AsrScore.Count(od, 100), AsrScore.Count(od, 100), AsrScore.Count(gm, 100), AsrScore.Count(gm, 100), model,

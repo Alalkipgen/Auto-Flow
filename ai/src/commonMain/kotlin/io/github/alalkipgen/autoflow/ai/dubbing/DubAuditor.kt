@@ -27,7 +27,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** What the auditor may flag (next-level §8 P12-4): nothing else — not style, word choice or tone. */
+/** What the auditor may flag: nothing else — not style, word choice or tone. */
 enum class AuditIssue { MEANING, PRONOUN, LATIN, LENGTH }
 
 /** One dub line to check: its [original] dialogue, the Burmese the voice says ([textMy]) and its syllable limit. */
@@ -40,10 +40,10 @@ data class AuditVerdict(val issues: List<AuditIssue>, val fixMy: String? = null)
 data class AuditAnswer(val verdicts: Map<String, AuditVerdict>, val unresolved: Map<String, String>, val usage: Usage?)
 
 /**
- * The dub auditor (P12-4b, next-level §8): one ID-locked request per chunk with each line's original, its Burmese, its
- * syllable limit and — with speakers (P12-4a) — who says it to whom and the pronoun table. It only flags meaning
+ * The dub auditor: one ID-locked request per chunk with each line's original, its Burmese, its
+ * syllable limit and — with speakers — who says it to whom and the pronoun table. It only flags meaning
  * drift, pronoun mismatch, Latin letters and length, and suggests a fixed line for a flagged one; the caller shows the
- * suggestions and the user applies them line by line (R5). Checked by the shared [IdRepair] (§6.7): each asked id
+ * suggestions and the user applies them line by line. Checked by the shared [IdRepair]: each asked id
  * once, a known issue kind, a flagged line with a different fixed line in Burmese script (no Latin left when it says
  * latin, within the limit when it says length), a sane length; invalid lines are asked again on their own (≤ 2 rounds). Code checks what it can measure: a Latin flag stays only while the
  * line has Latin letters, a length flag only while the line has more syllables than its limit.
@@ -114,7 +114,7 @@ class DubAuditor(private val text: TextProvider) {
             putJsonArray("required") { add("lines") }
         })
 
-        /** A fixed line longer than this is a runaway answer (§6.7 length bounds). */
+        /** A fixed line longer than this is a runaway answer (the AI answer check's length bound). */
         fun maxLength(line: String): Int = 2 * line.length + 40
 
         /**

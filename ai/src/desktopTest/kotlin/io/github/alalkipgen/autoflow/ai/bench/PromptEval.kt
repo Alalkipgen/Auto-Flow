@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
-/** `docs/perf/prompt-eval/eval-set.json` (P11-8b): five short transcripts written for the eval, no media. */
+/** `docs/perf/prompt-eval/eval-set.json`: five short transcripts written for the eval, no media. */
 @Serializable
 data class EvalSet(val schemaVersion: Int = 1, val items: List<EvalItem>) {
     companion object {
@@ -51,8 +51,8 @@ enum class EvalTask { RECAP, DUB, SUBTITLES }
 data class EvalUnit(val id: String, val source: String, val slotSec: Double)
 
 /**
- * C-3 (G-MODEL): one model, asked with the prompt set; "" = whatever the provider answers with (a fake). C-6 kept one
- * prompt set (G-PROMPT, D-201), so an arm no longer has a prompt version.
+ * One model, asked with the prompt set; "" = whatever the provider answers with (a fake). The prompt eval kept one
+ * prompt set, so an arm no longer has a prompt version.
  */
 data class EvalArm(val model: String) {
     val label: String get() = model.ifEmpty { "fake" }
@@ -74,7 +74,7 @@ data class EvalOutput(val item: String, val task: EvalTask, val units: List<Eval
  * The eval: for every run, item and task, each arm writes the Recap script, the Dubbing or the Subtitles translation
  * with the app's own generator and translator (in that order, so a token cap or a busy spell cuts every arm at the same
  * place); a busy answer is asked again after [busyWaitMs] (then twice that) before it counts as [EvalOutput.busy]. The
- * gate is a machine check only (lint, IDs, names, numbers); P11-8b's meaning-drift audit is gone, so the arms × three
+ * gate is a machine check only (lint, IDs, names, numbers); the first prompt eval's meaning-drift audit is gone, so the arms × three
  * runs fit one live run's token cap. Any [TextProvider]: Gemini (and its Chatbox fallback) in [PromptEvalLiveTest], a
  * fake in [PromptEvalTest].
  */
@@ -141,12 +141,12 @@ class PromptEval(private val text: (EvalArm) -> TextProvider, private val v2: Pr
 /** The token count of a run, against [cap]; shared by the [CappedText] of every arm; desktop test code only. */
 class TokenBudget(val cap: Long, internal val pacer: RpmPacer?, internal val outputGuess: Long = 6_000) {
     var spent = 0L; internal set
-    /** C-4 (D-197): the part of the prompts Gemini read from its implicit cache. */
+    /** The part of the prompts Gemini read from its implicit cache. */
     var cached = 0L; internal set
     var requests = 0; internal set
     var refused = 0; internal set
     val models = linkedSetOf<String>()
-    /** C-3: the tokens of each answering model (prompt + output + thinking). */
+    /** The tokens of each answering model (prompt + output + thinking). */
     val byModel = linkedMapOf<String, Long>()
 }
 
@@ -176,9 +176,9 @@ class CappedText(private val inner: TextProvider, val budget: TokenBudget) : Tex
     }
 }
 
-/** The P11-8b checks (pure): lint, ID / name / number preservation, length against the slot, drift, the gate. */
+/** The prompt eval checks (pure): lint, ID / name / number preservation, length against the slot, drift, the gate. */
 class PromptEvalScore(private val lint: BurmeseLint, private val rate: Double) {
-    /** Lint findings by rule; Subtitles count only the on-screen rules, as the app shows them (P11-6b). */
+    /** Lint findings by rule; Subtitles count only the on-screen rules, as the app shows them. */
     fun lint(o: EvalOutput): Map<LintRule, Int> = findings(o).groupingBy { it.rule }.eachCount()
 
     private fun findings(o: EvalOutput): List<LintFinding> {
@@ -186,7 +186,7 @@ class PromptEvalScore(private val lint: BurmeseLint, private val rate: Double) {
         return lint.check(lines, LintOptions(reportedSpeech = o.task == EvalTask.RECAP)).filter { o.task != EvalTask.SUBTITLES || it.rule in ON_SCREEN }
     }
 
-    /** The share of units written with no lint finding, 0–100 (C-6's G-PROMPT score; kept in the report). */
+    /** The share of units written with no lint finding, 0–100 (the prompt gate's score; kept in the report). */
     fun lintScore(o: EvalOutput): Double {
         if (o.units.isEmpty()) return 0.0
         val linted = findings(o).map { it.lineId }.toSet()
@@ -194,7 +194,7 @@ class PromptEvalScore(private val lint: BurmeseLint, private val rate: Double) {
     }
 
     /**
-     * C-3 (G-MODEL): the share of clean units, 0–100 — written, no lint finding and (a translation) its own line's names
+     * The share of clean units, 0–100 — written, no lint finding and (a translation) its own line's names
      * and numbers kept — with one unit less for each name or number a Recap script lost.
      */
     fun score(item: EvalItem, o: EvalOutput): Double {

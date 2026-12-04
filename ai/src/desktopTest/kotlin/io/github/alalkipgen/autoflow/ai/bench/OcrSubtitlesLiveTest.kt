@@ -30,12 +30,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
 /**
- * N-9a bench (D-189, `docs/perf/ocr-subtitles.md`): *Tears of Steel* (CC BY 3.0) with its English `.srt` burned in by
+ * Burned-in subtitles bench (`docs/perf/ocr-subtitles.md`): *Tears of Steel* (CC BY 3.0) with its English `.srt` burned in by
  * our own [SubtitleBurn] (the app's default Clean look, Medium size, every cue whole), so the `.srt` is the ground
  * truth → [OcrSheets] (2 fps, bottom 32 %, 10 strips a sheet) → [SheetOcr] one request per sheet → [OcrCues]. 1 fps is
  * the same readings, every other one, so it costs nothing more. Scored by [OcrBench] against the criteria fixed before
  * the run. Real requests: skipped unless `-PliveAi=true` and GEMINI_API_KEY; the film is AUTOFLOW_WATCH_FILM and its
- * subtitles AUTOFLOW_WATCH_SRT (the live workflow downloads both; AUTOFLOW_OCR_SRT, if set, is read instead — G-OCR's zh), AUTOFLOW_OCR_SECONDS the part read (570 s: every
+ * subtitles AUTOFLOW_WATCH_SRT (the live workflow downloads both; AUTOFLOW_OCR_SRT, if set, is read instead — the on-device OCR gate's zh), AUTOFLOW_OCR_SECONDS the part read (570 s: every
  * subtitle). No request is sent that could pass AUTOFLOW_BENCH_MAX_TOKENS (250 000, spec cap 300 000). Output:
  * `ai/build/ocr-subtitles/` (report, both `.srt`, every reading, a few sheets).
  */
@@ -62,7 +62,7 @@ class OcrSubtitlesLiveTest {
         val candidates = System.getenv("AUTOFLOW_BENCH_MODELS")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.ifEmpty { null } ?: config.text.candidates
         val notes = mutableListOf<String>()
 
-        // The burn: the app's own .ass and command, a TrueType font of this machine. G-OCR (F4c): AUTOFLOW_OCR_BURNED = a
+        // The burn: the app's own .ass and command, a TrueType font of this machine. On-device OCR gate: AUTOFLOW_OCR_BURNED = a
         // film already burned the same way (`:platform` `OnDeviceOcrBenchTest`'s zh burn), so both engines read one file.
         val given = System.getenv("AUTOFLOW_OCR_BURNED")?.let(::File)?.absoluteFile?.also { check(it.isFile) { "No burned film at $it" } }
         val burned = given ?: File(out, "burned.mp4")
@@ -78,7 +78,7 @@ class OcrSubtitlesLiveTest {
         }
         val sheets = OcrSheets()
         val sheetDir = File(out, "sheets").apply { mkdirs() }
-        // C-1 (D-194): the app's scan and dedupe — only the first strip of each run is sent (AUTOFLOW_OCR_DEDUPE=off: every strip).
+        // The app's scan and dedupe — only the first strip of each run is sent (AUTOFLOW_OCR_DEDUPE=off: every strip).
         val strips = ((durationMs * sheets.fps + 999) / 1000).toInt()
         val dedupe = System.getenv("AUTOFLOW_OCR_DEDUPE") != "off"
         val (reps, faint) = if (!dedupe) (0 until strips).toList() to emptySet() else {
@@ -196,7 +196,7 @@ class OcrSubtitlesLiveTest {
             append("## Notes\n\n"); notes.forEach { append("- ").append(it).append('\n') }
         }
         File(out, "ocr-subtitles.md").writeText(md)
-        // G-OCR (F4c): what `OcrGateLiveTest` needs to know about this pass.
+        // What `OcrGateLiveTest` needs to know about this pass.
         File(out, "run.json").writeText("{\"sheets\":$sent,\"noAnswer\":${notes.count { "no answer" in it }},\"stopped\":$stopped,\"requests\":$requests,\"tokens\":${prompt + output + thought}}")
         println(md)
         assertTrue(reads.any { it.text.isNotEmpty() }, "nothing read: " + notes.joinToString(" "))

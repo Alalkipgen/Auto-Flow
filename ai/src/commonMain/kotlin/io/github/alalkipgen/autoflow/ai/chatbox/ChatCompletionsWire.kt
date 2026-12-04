@@ -43,11 +43,11 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * OpenAI-compatible `POST {baseUrl}/chat/completions` (F-4, D-93), used for Chatbox AI (`https://ai.chatboxai.app/v1`,
+ * OpenAI-compatible `POST {baseUrl}/chat/completions`, used for Chatbox AI (`https://ai.chatboxai.app/v1`,
  * the license key as a Bearer token). The JSON Schema goes into the prompt and `response_format` asks for a JSON
  * object; a service that refuses `response_format` gets the same request once more without it. Audio goes in as
  * `input_audio` (base64 + format from the mime type). No temperature is sent: some models (GPT-5) take only their own.
- * D-109: [effort] (Settings: low / medium / high, read per call) goes in as `reasoning_effort`; a model that refuses it
+ * [effort] (Settings: low / medium / high, read per call) goes in as `reasoning_effort`; a model that refuses it
  * gets the same request once more without it. [models] lists what the service offers now (`GET {baseUrl}/models`).
  */
 class ChatCompletionsWire(
@@ -85,7 +85,7 @@ class ChatCompletionsWire(
     }
 
     /**
-     * D-109: the chat models the service offers now (`GET {baseUrl}/models`, the key sent when there is one), without
+     * The chat models the service offers now (`GET {baseUrl}/models`, the key sent when there is one), without
      * embedding, image and speech models; in the service's order.
      */
     suspend fun models(key: String?): AiResult<List<String>> {
@@ -209,7 +209,7 @@ class ChatCompletionsWire(
             is JsonArray -> content.mapNotNull { (it as? JsonObject)?.takeIf { p -> p.str("type") in setOf(null, "text", "output_text") }?.str("text") }.joinToString("")
             else -> ""
         }
-        // D-133: cut off at the output limit (reasoning counts too). Retrying the same request only repeats the cost.
+        // Cut off at the output limit (reasoning counts too). Retrying the same request only repeats the cost.
         val truncated = finish == "length"
         if (text.isBlank()) {
             return if (finish == "content_filter") Attempt.Fatal(AiCodes.BLOCKED, "Answer blocked: content_filter")
@@ -228,7 +228,7 @@ class ChatCompletionsWire(
     companion object {
         const val CHATBOX = "Chatbox AI"
 
-        /** D-109: the `reasoning_effort` values Settings offers; anything else (or none) sends no effort. */
+        /** The `reasoning_effort` values Settings offers; anything else (or none) sends no effort. */
         val EFFORTS = listOf("low", "medium", "high")
 
         /** The chat models in [ids]: no embedding, image, speech or moderation models; blank and repeated ids dropped. */
@@ -237,7 +237,7 @@ class ChatCompletionsWire(
 
         private val NOT_CHAT = Regex("embedding|image|seedream|nano-banana|dall-e|tts|whisper|transcribe|moderation|rerank", RegexOption.IGNORE_CASE)
 
-        /** Follows the prompt of a text request, then the JSON Schema; also used by the Manual AI path (N-14). */
+        /** Follows the prompt of a text request, then the JSON Schema; also used by the Manual AI path. */
         internal const val SCHEMA_NOTE = "\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n"
 
         /** Always the last key of [request], so a refused `response_format` can be cut off the built body. */
@@ -268,7 +268,7 @@ class ChatCompletionsWire(
             putJsonObject("response_format") { put("type", "json_object") }
         }
 
-        /** P11-3: [parts] in order as `text` / `input_audio` content; the JSON Schema note follows the last text. */
+        /** [parts] in order as `text` / `input_audio` content; the JSON Schema note follows the last text. */
         internal fun request(parts: List<WirePart>, schema: JsonSchema, system: String?): JsonObject = buildJsonObject {
             val last = parts.indexOfLast { it is WirePart.Text }
             putJsonArray("messages") {

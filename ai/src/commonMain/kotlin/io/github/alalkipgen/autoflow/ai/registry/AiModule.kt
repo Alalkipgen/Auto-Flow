@@ -11,7 +11,7 @@ import org.koin.core.module.dsl.withOptions
 import org.koin.dsl.module
 
 /**
- * Koin bindings for :ai (D-11). The host modules must provide [AiHost] and the parsed
+ * Koin bindings for :ai. The host modules must provide [AiHost] and the parsed
  * [io.github.alalkipgen.autoflow.ai.config.ModelConfig]; a [UsageCounter] is optional.
  */
 val aiModule = module {
@@ -22,12 +22,12 @@ val aiModule = module {
     single<ImageProvider> { get<ProviderRegistry>().image }
     single<TtsProvider> { get<ProviderRegistry>().tts }
     single<TranscribeProvider> { get<ProviderRegistry>().transcribe }
-    // N-14b (D-182, C-5): the copy-and-paste desk the Manual AI dialog shows.
+    // The copy-and-paste desk the Manual AI dialog shows.
     single { get<ProviderRegistry>().manualDesk }
-    // P13-3a: Watch Mode (opt-in, F5 U-3) — Gemini File API and the beat ledger's watch requests.
+    // Watch Mode (opt-in) — Gemini File API and the beat ledger's watch requests.
     single<io.github.alalkipgen.autoflow.ai.watch.WatchProvider> { get<ProviderRegistry>().watch }
     single<io.github.alalkipgen.autoflow.ai.files.FileStore> { get<ProviderRegistry>().files }
-    // N-9b: Read burned-in subtitles (F5 U-1: no flag; Gemini for every language but Chinese on the device) — one sheet picture per request.
+    // Read burned-in subtitles (no flag; Gemini for every language but Chinese on the device) — one sheet picture per request.
     single<io.github.alalkipgen.autoflow.ai.ocr.OcrProvider> { get<ProviderRegistry>().ocr }
     single { StoryboardGenerator(get()) }
     single {
@@ -35,12 +35,12 @@ val aiModule = module {
             get<io.github.alalkipgen.autoflow.ai.config.ModelConfig>().text.recapScript,
             getOrNull<io.github.alalkipgen.autoflow.ai.recap.ScriptPace>() ?: io.github.alalkipgen.autoflow.ai.recap.ScriptPace())
     }
-    // P13-4: Watch Mode's story outline over the approved beats (one text request).
+    // Watch Mode's story outline over the approved beats (one text request).
     single { io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass(get()) }
     single { io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator(get()) }
     single { io.github.alalkipgen.autoflow.ai.dubbing.DubShortener(get()) }
     single { io.github.alalkipgen.autoflow.ai.lint.LintFixer(get()) }
-    // P12-4b: ✨ Check lines — the dub auditor (meaning, pronouns, Latin, length; suggestions only).
+    // ✨ Check lines — the dub auditor (meaning, pronouns, Latin, length; suggestions only).
     single { io.github.alalkipgen.autoflow.ai.dubbing.DubAuditor(get()) }
     single { io.github.alalkipgen.autoflow.ai.lexicon.LexiconSuggester(get()) }
 }

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.*
 
-/** D-2c Shorten contract (specs/dubbing.md §5): input with maxChars, line-aligned answer, one retry with the reason. */
+/** Shorten contract (docs/specs/dubbing.md): input with maxChars, line-aligned answer, one retry with the reason. */
 class DubShortenerTest {
     private val lines = listOf(ShortenLine("c1", "ဒီည ကျွန်တော်တို့ ထွက်သွားကြရမယ်။", 14), ShortenLine("c3", "မိုးမရွာခင် သွားကြစို့။", 12))
 

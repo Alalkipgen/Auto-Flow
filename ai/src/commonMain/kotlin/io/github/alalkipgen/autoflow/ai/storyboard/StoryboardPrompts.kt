@@ -13,22 +13,22 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** Prompts and structured-output schemas for the two storyboard stages (specs/prompt-compiler.md §1, spike S1). */
+/** Prompts and structured-output schemas for the two storyboard stages. */
 object StoryboardPrompts {
-    /** S1 notes: ask for colloquial Burmese, and keep character tokens out of prose. Burmese scenes (the default). */
+    /** Spike notes: ask for colloquial Burmese, and keep character tokens out of prose. Burmese scenes (the default). */
     const val SYSTEM = "You are a music-video director writing storyboards for AI video tools (Google Flow / Veo). " +
         "Fields ending in My are read by a Burmese user: write natural, colloquial Myanmar Unicode Burmese, the " +
         "everyday spoken register, not literary style. Fields ending in En are sent to image and video models: " +
         "concise, concrete, visual English. Never put Burmese in En fields. Lyrics are never copied or translated: " +
         "answer with lyric line numbers. Return only JSON that matches the schema."
 
-    /** English scenes (P10-1, D-113): `My` fields are the user's text in English. */
+    /** English scenes: `My` fields are the user's text in English. */
     const val SYSTEM_ENGLISH = "You are a music-video director writing storyboards for AI video tools (Google Flow / Veo). " +
         "Fields ending in My are read by the user: write natural, simple, everyday English. Fields ending in En are sent " +
         "to image and video models: concise, concrete, visual English. Lyrics are never copied or translated: answer " +
         "with lyric line numbers. Return only JSON that matches the schema."
 
-    /** Both (P10-2, D-114): `sceneMy` in [main], `sceneAltMy` the same scene in the other language. */
+    /** Both: `sceneMy` in [main], `sceneAltMy` the same scene in the other language. */
     fun systemBoth(main: SceneLang): String = "You are a music-video director writing storyboards for AI video tools (Google Flow / Veo). " +
         "Fields ending in My are read by the user. sceneMy is written in ${name(main)} and sceneAltMy is the same scene " +
         "in ${name(other(main))}; every other My field is in ${name(main)}. Burmese means natural, colloquial Myanmar Unicode " +
@@ -81,7 +81,7 @@ object StoryboardPrompts {
 
     /**
      * The lyrics go as numbered lines ([LyricsLanguage.numbered]) and come back as line numbers (`lines`): the app puts
-     * the original lines into `lyricsMy`, in any language (P10-1, D-113).
+     * the original lines into `lyricsMy`, in any language.
      */
     fun analysisPrompt(brief: StoryboardBrief): String = with(brief.settings) {
         // Lyrics are appended after trimIndent: their lines have no indent and would stop it from trimming.
@@ -103,12 +103,12 @@ object StoryboardPrompts {
     }
 
     /**
-     * [notes]: the user's own `sceneMy` per shot number, to keep when regenerating. [others] (P10-7, D-118): the rest
+     * [notes]: the user's own `sceneMy` per shot number, to keep when regenerating. [others]: the rest
      * of the storyboard (shot number → its scene) when only some shots are rewritten; the asked shots' neighbours are marked.
      */
     fun storyboardPrompt(brief: StoryboardBrief, analysisJson: String, shots: List<Shot>, notes: Map<Int, String>,
         sung: Map<Int, List<Int>>? = null, others: Map<Int, String> = emptyMap(), outline: Boolean = false): String {
-        // P10-6 (D-117): with synced lyrics the app knows each shot's lines and says so.
+        // With synced lyrics the app knows each shot's lines and says so.
         val list = shots.joinToString("\n") { s ->
             "shot ${s.number}: ${timecode(s.startMs)}-${timecode(s.startMs + s.durationMs)}" + (s.section?.let { " $it" } ?: "") +
                 (sung?.let { m -> m[s.number].orEmpty().let { if (it.isEmpty()) " instrumental" else " lines ${it.joinToString(", ")}" } } ?: "")
@@ -135,7 +135,7 @@ object StoryboardPrompts {
             appendLine("- subjectEn, actionEn, settingEn, cameraEn, moodEn, lightingEn: short English phrases for a video model.")
             appendLine("- motifEn: one motif from the analysis or \"\". transitionEn: cut, dissolve, match cut, whip pan…")
             appendLine("- $characters")
-            // P10-7 (D-118): story rules.
+            // Story rules.
             appendLine("- Every shot moves the story on: never the same action in the same place twice.")
             appendLine("- A returning chorus keeps its motif but changes the action, the situation or the meaning.")
             appendLine("- The characters and the global style stay the same in every shot.")
@@ -160,7 +160,7 @@ object StoryboardPrompts {
         }
     }
 
-    /** "✨ Re-sync" / "✨ Add … scenes" (P10-2, D-114): one scene per shot, written in [to]; on the user's press only. */
+    /** "✨ Re-sync" / "✨ Add … scenes": one scene per shot, written in [to]; on the user's press only. */
     fun scenesSchema(count: Int): JsonSchema = JsonSchema(obj("scenes" to arr(obj("shot" to int(), "sceneMy" to str()), min = count, max = count)))
 
     fun scenesPrompt(scenes: List<Pair<Int, String>>, to: SceneLang): String = buildString {
@@ -172,7 +172,7 @@ object StoryboardPrompts {
     private fun styleLines(brief: StoryboardBrief): String = with(brief.settings) {
         "Song style: ${songStyle.ifBlank { "not given" }}. Video style: ${videoStyle.ifBlank { "not given" }}. " +
             "Mood/colour: ${mood.ifBlank { "not given" }}. Storyboard mode: $storyboardMode (${describe(storyboardMode)})." +
-            // P10-7 (D-118): the user's optional idea and what to avoid.
+            // The user's optional idea and what to avoid.
             mvIdea.takeIf { it.isNotBlank() }?.let { " MV idea from the director: ${it.trim()}." }.orEmpty() +
             avoid.takeIf { it.isNotBlank() }?.let { " Avoid: ${it.trim()}." }.orEmpty()
     }

@@ -37,7 +37,7 @@ kotlin {
         }
         named("desktopTest").dependencies {
             implementation(libs.ktor.client.mock)
-            // Voice Bench (P11-4, D-145): AudioMeasure and Smart Fit's atempo for the live benches; test code only.
+            // Voice Bench: AudioMeasure and Smart Fit's atempo for the live benches; test code only.
             implementation(project(":media"))
         }
     }

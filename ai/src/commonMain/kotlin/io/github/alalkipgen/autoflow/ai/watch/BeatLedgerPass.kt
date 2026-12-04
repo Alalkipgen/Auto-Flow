@@ -18,8 +18,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 /**
- * The beat ledger pass (next-level §6.9, D-173): one window of the uploaded proxy at a time → its beats. C-7 (Phase 15
- * F2i): what code can fix without changing what a beat says is fixed with no request ([BeatRules.fix]: swapped times,
+ * The beat ledger pass: one window of the uploaded proxy at a time → its beats. What
+ * code can fix without changing what a beat says is fixed with no request ([BeatRules.fix]: swapped times,
  * a beat reaching past the window cut to it or, with less than a second inside, left to the part that shows that time,
  * a too short beat widened, a too long one cut into parts, an importance outside 1–5; and in the answer, a bare list of
  * beats or times written as text — [Outcome.fixed]). Only the problems that need the picture or sound again — an empty
@@ -27,7 +27,7 @@ import kotlinx.serialization.json.doubleOrNull
  * window's video, at most [rounds] times (one by default); what is still invalid is left out and reported, never
  * guessed. An answer that gave every time from the window's start instead of the film's is moved once. Before each
  * repair request [allow] is asked with the requests this window sent so far and the tokens they used (null when the
- * provider reported none) — P13-6, the §6.10 budget: false = no more requests; the beats still invalid are left out,
+ * provider reported none) — the run's budget: false = no more requests; the beats still invalid are left out,
  * saying so.
  */
 class BeatLedgerPass(private val provider: WatchProvider, private val rounds: Int = ROUNDS) {
@@ -158,7 +158,7 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
     }
 
     companion object {
-        /** C-7: at most one repair with the video per window (P13-0b Arm B: two windows sent two each, and one still left its beat out). */
+        /** At most one repair with the video per window (watch levers bench, arm B: two windows sent two each, and one still left its beat out). */
         const val ROUNDS = 1
         private const val MAX_VISUAL = 300
         private const val MAX_DIALOGUE = 1_000

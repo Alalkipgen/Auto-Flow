@@ -5,7 +5,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
- * C-5 (D-198): "Manual AI — copy the request, paste the answer" chosen on one confirm card. A text run started inside
+ * "Manual AI — copy the request, paste the answer" chosen on one confirm card. A text run started inside
  * `withContext(ManualRun.of(true))` asks the [ManualDesk] instead of the text service picked in Settings (fakes still
  * win); every other run is unchanged. Sound and picture calls (Transcribe, voices, read-back, Watch) never look at it.
  */

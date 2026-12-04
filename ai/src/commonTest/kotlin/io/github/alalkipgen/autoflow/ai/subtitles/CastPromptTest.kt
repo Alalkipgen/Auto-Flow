@@ -28,7 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P12-4 (§6.8): a Dubbing chunk says who speaks each line to whom, their gender, age and relations, and the pronoun table. */
+/** A Dubbing chunk says who speaks each line to whom, their gender, age and relations, and the pronoun table. */
 class CastPromptTest {
     private class Scripted(val ids: List<String>) : TextProvider {
         val prompts = mutableListOf<String>(); val systems = mutableListOf<String?>()
@@ -78,7 +78,7 @@ class CastPromptTest {
             val p = Json.parseToJsonElement(plain.prompts.single()) as JsonObject
             assertFalse("speakers" in p || "pronouns" in p || "pairs" in p)
             assertFalse(SubtitleTranslator.CAST_RULE in plain.systems.single()!!)
-            // C-4 (D-197): the job has a cast, so every batch has the same system text (Gemini's implicit cache).
+            // The job has a cast, so every batch has the same system text (Gemini's implicit cache).
             assertEquals(plain.systems.single() + SubtitleTranslator.CAST_RULE, none.systems.single())
         }
     }

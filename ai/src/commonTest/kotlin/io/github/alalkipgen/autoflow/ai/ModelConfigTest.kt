@@ -39,7 +39,7 @@ class ModelConfigTest {
         assertEquals(RecapScriptChunking(600, 5, 40), c.text.recapScript)
         assertEquals(RecapScriptChunking(600, 60, 6), c.text.recapScript.safe())
         assertEquals(RecapScriptChunking(3_600, 1_800, 0), RecapScriptChunking(99_999, 99_999, -1).safe())
-        // D-135: the per-request target stays well inside the 120 s attempt timeout.
+        // The per-request target stays well inside the 120 s attempt timeout.
         assertEquals(50, parse("{}").text.recapScript.targetSeconds)
         assertEquals(100, RecapScriptChunking(targetSeconds = 999).safe().targetSeconds)
         assertEquals(20, RecapScriptChunking(targetSeconds = 1).safe().targetSeconds)

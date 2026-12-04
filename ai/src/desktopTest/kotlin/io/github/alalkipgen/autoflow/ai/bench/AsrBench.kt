@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.ai.bench
 import io.github.alalkipgen.autoflow.core.ondevice.AsrScore
 
 /**
- * One language of the G-ASR run: both engines' raw and number-free counts, who answered for Gemini, and the cue
+ * One language of the on-device speech gate run: both engines' raw and number-free counts, who answered for Gemini, and the cue
  * timing (clips with a line starting within ±300 ms of the speech start, of the clips whose start was found).
  */
 data class AsrRow(
@@ -24,7 +24,7 @@ data class AsrRow(
     val passes: Boolean get() = accuracyPasses && timingPasses
 }
 
-/** The G-ASR report (`docs/perf/on-device-asr.md`): per language, then speed, the 60-min passes and the film (information). */
+/** The on-device speech gate report (`docs/perf/on-device-asr.md`): per language, then speed, the 60-min passes and the film (information). */
 object AsrBenchReport {
     const val TIMING_BAR = 0.90
 

@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** P11-8c (D-155): Category × Tone × Telling modules in the Recap script prompt. */
+/** Category × Tone × Telling modules in the Recap script prompt. */
 class ScriptPresetPromptsTest {
     private val brief = RecapBrief("Film", "A long day.", RecapStyle.PLAIN, List(4) { SceneBrief(it * 10_000L, (it + 1) * 10_000L) })
     private val preset = ScriptPreset(ScriptCategory.MYSTERY, ScriptTone.DRAMATIC_HOOK, ScriptTelling.TO_THE_POINT)
