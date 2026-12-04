@@ -1,6 +1,8 @@
 package io.github.alalkipgen.autoflow.core.model
 
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -41,6 +43,10 @@ data class VoiceTool(
     /** Clean up sound / Video sound / Voice & music: the picked audio or video, copied into `source/` (width 0 = audio only). */
     val source: SourceVideo? = null,
     val clean: CleanChoice = CleanChoice(),
+    /** F5 U-2 (D-222): Text → voice's speed (`VoiceTakes.SPEEDS`), null = normal; part of the take key. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val speed: Double? = null,
 ) {
     companion object {
         const val TASK_TEXT = "text"

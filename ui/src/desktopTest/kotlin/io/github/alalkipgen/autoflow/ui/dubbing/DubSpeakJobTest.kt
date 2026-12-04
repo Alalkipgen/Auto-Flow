@@ -58,12 +58,14 @@ class DubSpeakJobTest {
     ))
 
     private val calls = mutableListOf<Pair<String, String?>>()
+    private val styles = mutableListOf<String?>()
     private val voices = mutableListOf<String>()
     private val busy = mutableSetOf<Int>()
     private val fake = FakeTtsProvider(msPerChar = 100)
     private val tts = object : TtsProvider by fake {
         override suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String?, lockedModel: String?): AiResult<ByteArray> {
             calls += text to lockedModel
+            styles += style
             voices += voice.id
             if (calls.size in busy) return AiResult.Failed("http_503", "overloaded")
             return fake.speak(text, voice, lang, style, lockedModel)
@@ -148,6 +150,45 @@ class DubSpeakJobTest {
         val takes = takes()
         assertEquals(listOf(1_010L, 1_020L, 1_030L), listOf("c1", "c2", "c3").map { takes.getValue(it).ms }, "the styled voice's length")
         assertEquals(listOf(200L, 200L, 200L), listOf("c1", "c2", "c3").map { takes.getValue(it).leadMs })
+        scope.cancel()
+    }
+
+    /**
+     * F5 U-2 (D-222): a speaker's own style and speed (a voice card's) — its lines get that style's TTS text and are made
+     * slower with ffmpeg after TTS, then measured; the other lines keep the project's style at the normal speed, and their
+     * request lines write nothing new.
+     */
+    @Test fun aSpeakersOwnStyleAndSpeedSayOnlyTheirLines() = runTest {
+        val cast = doc.copy(cues = doc.cues.mapIndexed { i, c -> c.copy(speaker = listOf("S1", "S2", null)[i]) })
+        setUp(doc = cast, speakers = listOf(io.github.alalkipgen.autoflow.core.model.DubSpeaker("S1", tone = "calm", speed = 0.9),
+            io.github.alalkipgen.autoflow.core.model.DubSpeaker("S2")))
+        val runs = mutableListOf<List<String>>()
+        val after = io.github.alalkipgen.autoflow.ui.voice.ElderStyle(fs) { args, _, _ ->
+            runs += args
+            fs.writeDurably(args.last(), io.github.alalkipgen.autoflow.media.audio.PcmWav.encode(48_000, FloatArray(48_000 * 2) { 0.25f }))
+            0 to ""
+        }
+        val on = DubSpeakJob(session, fs, tts, config, { lexicon }, elder = after)
+        val request = on.plan(dir)!!
+        assertEquals(listOf("calm", null, null), request.lines.map { it.tone })
+        assertEquals(listOf(0.9, null, null), request.lines.map { it.speed })
+        assertEquals(DubRules.takeKey(cast.cues[0], lexicon, lock, "calm", 0.9), request.lines[0].key)
+        assertEquals(DubRules.takeKey(cast.cues[1], lexicon, lock, "news"), request.lines[1].key, "the project's style, the key of before")
+        val plain = CoreJson.encodeToString(DubSpeakLine.serializer(), request.lines[1])
+        assertFalse("tone" in plain || "style" in plain || "speed" in plain, plain)
+        val (scope, r) = runner(on)
+        val id = on.enqueue(r, dir, request)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(listOf(config.tts.style("calm"), config.tts.style("news"), config.tts.style("news")), styles)
+        assertEquals(1, runs.size, "only S1's line is re-timed")
+        assertTrue(runs.single().contains("atempo=0.9"), runs.single().toString())
+        assertEquals(2_000L, takes().getValue("c1").ms, "the take is measured after the speed change")
+        val tool = project().dubbing!!
+        assertTrue(cast.cues.all { DubRules.currentTake(tool, it, lexicon) != null })
+        // S1 back to normal speed: only its line is planned again.
+        store.save(dir, project().let { p -> p.copy(dubbing = p.dubbing!!.copy(speakers = p.dubbing!!.speakers.map { s -> if (s.id == "S1") s.copy(speed = null) else s })) })
+        assertEquals(listOf("c1"), on.plan(dir)!!.lines.map { it.id })
         scope.cancel()
     }
 

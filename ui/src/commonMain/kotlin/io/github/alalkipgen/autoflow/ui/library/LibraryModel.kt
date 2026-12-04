@@ -52,6 +52,8 @@ class LibraryModel(
     private val session: ProjectSession,
     private val scope: CoroutineScope,
     private val fs: FileSystem? = null,
+    /** F5 U-2: the Edge voices' names for the voice card rows ("Nilar · Edge"); null = the voice ids. */
+    val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
 ) {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -230,14 +232,32 @@ class LibraryModel(
 
     // ── Voices ──────────────────────────────────────────────────────────────────────────────────
 
+    /**
+     * Uses voice card [id] in the open project (F5 U-2, D-222): Voice & Audio = its voice, style and speed; Dubbing = the
+     * project voice and style (speed is a speaker's: Dubbing → Speakers); Movie Recap = the narrator's voice.
+     */
     fun applyVoice(id: String) {
         val voice = _state.value.library.voices.find { it.id == id } ?: return say(UiText.V3_LIBRARY_NOT_FOUND)
         val open = session.open ?: return say(UiText.NO_PROJECT_IS_OPEN)
-        val recap = open.project.recap ?: return say(UiText.V3_LIBRARY_NEEDS_RECAP)
-        when (val result = session.save(open.project.copy(recap = recap.copy(voiceLock = voice.lock)))) {
+        val p = open.project
+        val next = when {
+            p.voice != null -> p.copy(voice = io.github.alalkipgen.autoflow.core.library.VoiceCards.apply(voice, p.voice!!))
+            p.dubbing != null -> p.copy(dubbing = p.dubbing!!.copy(lock = voice.lock,
+                tone = voice.tone?.takeIf { io.github.alalkipgen.autoflow.core.voice.VoiceTakes.offered(it, voice.lock) }))
+            p.recap != null -> p.copy(recap = p.recap!!.copy(voiceLock = voice.lock))
+            else -> return say(UiText.LIBRARY_VOICE_NEEDS_PROJECT)
+        }
+        when (val result = session.save(next)) {
             is CoreResult.Ok -> say(UiNotice(UiText.V3_LIBRARY_APPLIED, "name" to voice.name), ok = true)
             is CoreResult.Err -> say(UiNotice(UiText.SAVE_FAILED, "detail" to result.error.message))
         }
+    }
+
+    /** Deletes voice card [id] (F5 U-2); projects that use its voice keep it. */
+    fun deleteVoice(id: String) {
+        val lib = store.load()
+        if (lib.voices.none { it.id == id }) return say(UiText.V3_LIBRARY_NOT_FOUND)
+        saveLibrary(io.github.alalkipgen.autoflow.core.library.VoiceCards.remove(lib, id), UiNotice(UiText.V3_LIBRARY_DELETED))
     }
 
     // ── Music ────────────────────────────────────────────────────────────────────────────────────

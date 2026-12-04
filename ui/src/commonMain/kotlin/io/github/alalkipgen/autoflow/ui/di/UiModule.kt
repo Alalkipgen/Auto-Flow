@@ -180,7 +180,7 @@ val uiModule = module {
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
         get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns,
         io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")).maxSyllablesPerSecond) }
-    single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakersModel(get(), getOrNull(), getOrNull(), MainScope(), fs = get(), script = get()) }
+    single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakersModel(get(), getOrNull(), getOrNull(), MainScope(), fs = get(), script = get(), library = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubExportModel(get(), get(), get(), MainScope(), frames = getOrNull(), config = get(),
         share = getOrNull(), lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, library = getOrNull(), picker = getOrNull(),
@@ -275,7 +275,8 @@ val uiModule = module {
         busy = { getOrNull<ExportModel>()?.state?.value?.busy == true }) }
     // Library (5A-7)
     single { io.github.alalkipgen.autoflow.core.library.LibraryStore(get(), get<AppDirs>().library) }
-    single { io.github.alalkipgen.autoflow.ui.library.LibraryModel(get(), get(), MainScope(), fs = get()) }
+    single { io.github.alalkipgen.autoflow.ui.library.LibraryModel(get(), get(), MainScope(), fs = get(),
+        edgeVoices = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.offeredWith(getOrNull())) }
     // Phase 15 F3 (M-4, D-205): on-device model files in <app folder>/models; the app modules bind ModelFiles.
     single { io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore(get(), get<AppDirs>().models, get()) }
     // F5 U-6a (D-217): on-device voice removal — its three models on demand, a free-memory check, the queue task.

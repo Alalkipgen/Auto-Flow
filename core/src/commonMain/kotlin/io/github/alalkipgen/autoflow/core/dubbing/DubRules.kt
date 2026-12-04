@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.core.dubbing
 
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.model.DubApproval
+import io.github.alalkipgen.autoflow.core.model.DubSpeaker
 import io.github.alalkipgen.autoflow.core.model.DubTake
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.recap.Lexicon
@@ -79,8 +80,24 @@ object DubRules {
     /** The exact text the voice is asked to say for [cue]: its [spoken] line after the Lexicon. */
     fun sayText(cue: SubtitleCue, lexicon: Lexicon): String = VoiceTakes.spoken(spoken(cue), lexicon)
 
-    /** Take key of [cue] (spec §5): hash of [sayText], the voice lock and the tone — a take is current only while it matches. */
-    fun takeKey(cue: SubtitleCue, lexicon: Lexicon, lock: VoiceLock?, tone: String?): String = VoiceTakes.key(sayText(cue, lexicon), lock, tone)
+    /**
+     * Take key of [cue] (spec §5): hash of [sayText], the voice lock, the tone and the speed (F5 U-2) — a take is current
+     * only while it matches. The normal speed keeps the key of before.
+     */
+    fun takeKey(cue: SubtitleCue, lexicon: Lexicon, lock: VoiceLock?, tone: String?, speed: Double? = null): String =
+        VoiceTakes.key(sayText(cue, lexicon), lock, tone, speed)
+
+    /** [cue]'s speaker, when [tool] has one with that id. */
+    private fun speakerOf(tool: DubbingTool?, cue: SubtitleCue): DubSpeaker? = cue.speaker?.let { s -> tool?.speakers?.firstOrNull { it.id == s } }
+
+    /**
+     * The style [cue] is said in (F5 U-2, D-222): its speaker's own style when set, else the project's [DubbingTool.tone]
+     * (as before; Elder still styles only an Edge voice's take, `VoiceTakes.elder`).
+     */
+    fun toneFor(tool: DubbingTool?, cue: SubtitleCue): String? = speakerOf(tool, cue)?.tone ?: tool?.tone
+
+    /** The speed [cue] is said at (F5 U-2): its speaker's speed; null = normal. */
+    fun speedFor(tool: DubbingTool?, cue: SubtitleCue): Double? = VoiceTakes.speedOrNull(speakerOf(tool, cue)?.speed)
 
     /**
      * The voice that says [cue] (P12-6, D-170): its speaker's own voice (`DubSpeaker.voice`) when it has one, else the
@@ -100,7 +117,9 @@ object DubRules {
      */
     fun currentTake(tool: DubbingTool?, cue: SubtitleCue, lexicon: Lexicon): DubTake? {
         val lock = lockFor(tool, cue)
-        return tool?.takes?.get(cue.id)?.takeIf { tool.lock != null && lock != null && it.key == takeKey(cue, lexicon, lock, tool.tone) }
+        return tool?.takes?.get(cue.id)?.takeIf {
+            tool.lock != null && lock != null && it.key == takeKey(cue, lexicon, lock, toneFor(tool, cue), speedFor(tool, cue))
+        }
     }
 
     /** Ids of the lines with no current take, in order: what Speak sends (lines that did not change are never re-spoken). */

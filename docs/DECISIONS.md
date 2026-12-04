@@ -965,3 +965,24 @@ says to export the dub first. A Burmese caption needs a Burmese font (Settings �
 already give); cropping the picture to fill 9:16 (cuts off faces and burned subtitles in a landscape film; a crop
 position would need a per-clip choice); a Short from the source film in Dubbing (it would speak the original language);
 stream copy as in Save clip (cannot add the fill or captions).
+
+D-222 Character voice cards (2026-12-03, Phase 15 F5 U-2, v1-final-plan §3.4 #4): a Library **voice card** is one
+character — a name, a voice (`VoiceLock`), a style (`VoiceTakes.TONES`, Elder only with an Edge voice) and a speed — kept in
+`SavedVoice` (`tone`, `speed`; neither written while it keeps its default, so a library written before loads as it was).
+**Speed** is three chips, Slower 0.9 · Normal 1 · Faster 1.1 (`VoiceTakes.SPEEDS`), made on the device after TTS with
+ffmpeg's `atempo` (the pitch kept; `VoiceSpeed`, `ElderStyle.speed`), after the Elder style, so every voice — Gemini and
+Edge — changes speed the same way on Android, Windows and Linux, and in Dubbing the take is measured as it is heard. The
+speed is in the take key only when it is not Normal (`VoiceTakes.key`), so no take made before U-2 goes stale. **Where
+cards are made and used:** Dubbing → Voice → Speakers, per speaker (open a speaker's row): the voice, the speaker's own
+style (none = the project's) and speed, the Library's cards as chips (a tap = that card's voice, style and speed; the
+gender stays the user's, D-162) and **Save as voice card** (the character name, the speaker's name first; the same name in
+any case replaces that card, so a character keeps one card). The row says "Card: name" while the speaker still sounds like
+it (`DubSpeaker.card` + `VoiceCards.linked`); an edit unlinks it. Speak sends each speaker's style text and speed with
+their lines (`DubSpeakLine.tone` / `style` / `speed`, written only when not the request's). Voice & Audio → Text → voice:
+the Speed chips under the tone, Save as voice card, and the saved chips apply the whole card. Library → Voices lists each
+card as "Nilar · Edge · Calm · Slower" with Apply — Voice & Audio: the voice, style and speed; Dubbing: the project voice
+and style (a speed is a speaker's); Movie Recap: the narrator's voice (Recap has no style or speed); other projects are
+told which ones take it — and a long press / right click deletes it (projects keep their voice). Rejected: a TTS speaking
+rate (Gemini has none; Edge's would make the two voices differ); cards that follow later edits into every project (a
+project keeps the voice it was spoken with, D-35); a card per project (the plan's point is reuse across projects); voice
+cloning (no, Q-65).

@@ -98,6 +98,42 @@ class LibraryApplyIsolationTest {
         assertEquals(47, f.saved(f.a).recap!!.visual.watermarkPercent)
     }
 
+    /**
+     * F5 U-2 (D-222): a voice card goes into any project — Voice & Audio gets its voice, style and speed, Dubbing the
+     * project voice and style (speed is a speaker's), Movie Recap the narrator's voice; another kind of project is told
+     * which ones take it; deleting the card leaves every project's voice.
+     */
+    @Test fun aVoiceCardAppliesToVoiceAudioDubbingAndRecapAndDeletingItKeepsTheirVoices() = LibraryTestFixture().use { f ->
+        val nilar = VoiceLock("edge", "edge-tts", "my-MM-NilarNeural", "my")
+        f.libraryStore.save(f.library.copy(voices = f.library.voices + SavedVoice("v2", "Grandma", nilar, "elder", 0.9))); f.model.refresh()
+        fun open(name: String, mode: io.github.alalkipgen.autoflow.core.model.Mode,
+            edit: (io.github.alalkipgen.autoflow.core.model.Project) -> io.github.alalkipgen.autoflow.core.model.Project): OpenProject {
+            val dir = File(f.root, "$name.autoflow").path
+            val p = (f.store.create(dir, name, mode) as CoreResult.Ok).value
+            return OpenProject(dir, (f.store.save(dir, edit(p)) as CoreResult.Ok).value).also { f.current.set(it) }
+        }
+        val va = open("VA", io.github.alalkipgen.autoflow.core.model.Mode.VOICE_AUDIO) {
+            it.copy(voice = io.github.alalkipgen.autoflow.core.model.VoiceTool(task = "text", text = "Hi"))
+        }
+        f.model.applyVoice("v2"); assertTrue(f.model.state.value.messageOk)
+        val v = f.saved(va).voice!!
+        assertEquals(listOf(nilar, "elder", 0.9, "Hi"), listOf(v.lock, v.tone, v.speed, v.text))
+        val dub = open("Dub", io.github.alalkipgen.autoflow.core.model.Mode.DUBBING) {
+            it.copy(dubbing = io.github.alalkipgen.autoflow.core.model.DubbingTool(tone = "news"))
+        }
+        f.model.applyVoice("v2"); assertTrue(f.model.state.value.messageOk)
+        assertEquals(nilar to "elder", f.saved(dub).dubbing!!.let { it.lock to it.tone })
+        f.current.set(OpenProject(f.a.dir, f.saved(f.a)))
+        f.model.applyVoice("v2"); assertEquals(nilar, f.saved(f.a).recap!!.voiceLock)
+        open("MV", io.github.alalkipgen.autoflow.core.model.Mode.MUSIC_VIDEO) { it }
+        f.model.applyVoice("v2"); assertFalse(f.model.state.value.messageOk)
+        assertEquals(UiText.LIBRARY_VOICE_NEEDS_PROJECT, f.model.state.value.notice!!.key)
+        f.model.deleteVoice("v2")
+        assertEquals(listOf("voice"), f.libraryStore.load().voices.map { it.id })
+        assertEquals(nilar, f.saved(va).voice!!.lock, "projects keep the voice")
+        assertEquals(nilar, f.saved(dub).dubbing!!.lock)
+    }
+
     @Test fun realCopyApplySaveReopenAndDeletingLibraryOriginalsCannotChangeEitherProject() = LibraryTestFixture().use { f ->
         val bBefore = LibraryTestFixture.bytes(File(f.b.dir)); val immutable = LibraryTestFixture.bytes(File(f.a.dir, "artifacts"))
         assertNotEquals(f.a.project.id, f.b.project.id)

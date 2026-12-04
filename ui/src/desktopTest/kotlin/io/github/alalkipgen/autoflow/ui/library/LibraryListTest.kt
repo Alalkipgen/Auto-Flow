@@ -75,8 +75,8 @@ class LibraryListTest(val width: Int, val font: Float, val language: UiLanguage)
             inRow("library-kit-kit", hasText(My.breakSyllables(t(UiText.LIBRARY_CAPTION_SAVED) + " · " + t(UiText.LIBRARY_WATERMARK)))).assertExists()
             onNode(hasText("qa-watermark.png", substring = true)).assertDoesNotExist()
             onNodeWithText(t(UiText.LIBRARY_COLOURS, "joinToString" to "#FFFF00")).assertDoesNotExist()
-            // Voice: provider · model · voice · lang. Music: the duration as m:ss. Presets: kind labels, Apply or Planned.
-            inRow("library-voice-voice", hasText("qa · offline-fixture · fixture · my")).assertExists()
+            // Voice (F5 U-2): the voice as people say it · style · speed. Music: the duration as m:ss. Presets: kind labels, Apply or Planned.
+            inRow("library-voice-voice", hasText("fixture · qa")).assertExists()
             inRow("library-music-music", hasText("0:01")).assertExists()
             inRow("library-preset-caption", hasText(My.breakSyllables(t(UiText.V3_STYLE_CAPTIONS)))).assertExists()
             inRow("library-preset-style", hasText(My.breakSyllables(t(UiText.STYLE)))).assertExists()

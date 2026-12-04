@@ -8,6 +8,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers
+import io.github.alalkipgen.autoflow.core.library.VoiceCards
+import io.github.alalkipgen.autoflow.core.voice.VoiceTakes
 import io.github.alalkipgen.autoflow.core.model.CastAge
 import io.github.alalkipgen.autoflow.core.model.CastGender
 import io.github.alalkipgen.autoflow.core.model.DubSpeaker
@@ -54,6 +56,8 @@ class DubSpeakersModel(
     private val clock: kotlin.time.Clock = kotlin.time.Clock.System,
     /** Shown a line edit's new version at once ([DubScriptModel.adopt]). */
     private val script: DubScriptModel? = null,
+    /** F5 U-2 (D-222): the Library's voice cards; null = no cards offered. */
+    private val library: io.github.alalkipgen.autoflow.core.library.LibraryStore? = null,
 ) {
     private val _state = MutableStateFlow(DubSpeakersUi())
     val state: StateFlow<DubSpeakersUi> = _state.asStateFlow()
@@ -129,8 +133,56 @@ class DubSpeakersModel(
     fun setAge(id: String, age: CastAge): Boolean = speaker(id) { it.copy(ageGroup = age) }
     fun confirmSpeaker(id: String): Boolean = speaker(id) { it.copy(confirmed = true) }
 
-    /** Speaker [id] speaks with [lock] (null = the project voice): saved now; Speak uses it from P12-6 (multi-voice). */
-    fun setVoice(id: String, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Boolean = speaker(id) { it.copy(voice = lock) }
+    /**
+     * Speaker [id] speaks with [lock] (null = the project voice): saved now; Speak uses it from P12-6 (multi-voice). A
+     * style the new voice does not offer (Elder off Edge) is cleared.
+     */
+    fun setVoice(id: String, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): Boolean = speaker(id) {
+        it.copy(voice = lock, tone = it.tone?.takeIf { t -> VoiceTakes.offered(t, lock ?: projectLock()) })
+    }
+
+    /** F5 U-2: speaker [id]'s own style (a tap on the chosen one clears it: the project's style again). */
+    fun setTone(id: String, tone: String?): Boolean = speaker(id) { sp ->
+        sp.copy(tone = tone?.takeIf { it in VoiceTakes.TONES && it != sp.tone && VoiceTakes.offered(it, sp.voice ?: projectLock()) })
+    }
+
+    /** F5 U-2: speaker [id]'s speed (`VoiceTakes.SPEEDS`; normal = null). */
+    fun setSpeed(id: String, speed: Double?): Boolean = speaker(id) { it.copy(speed = VoiceTakes.speedOrNull(speed)) }
+
+    /** F5 U-2: the Library's voice cards, in their order. */
+    fun cards(): List<io.github.alalkipgen.autoflow.core.library.SavedVoice> = library?.load()?.voices.orEmpty()
+
+    /** F5 U-2: the card speaker [id] came from while it still matches ([VoiceCards.linked]). */
+    fun linked(s: DubSpeaker): io.github.alalkipgen.autoflow.core.library.SavedVoice? =
+        library?.load()?.let { VoiceCards.linked(it, s) }
+
+    /** F5 U-2: speaker [id] speaks as card [cardId] — its voice, style and speed; the gender stays the user's. */
+    fun useCard(id: String, cardId: String): Boolean {
+        val card = cards().firstOrNull { it.id == cardId } ?: return false
+        val ok = speaker(id) { VoiceCards.apply(card, it) }
+        if (ok) session.open?.dir?.let { say(it, UiNotice(UiText.VOICE_CARD_USED, "name" to card.name), ok = true) }
+        return ok
+    }
+
+    /** F5 U-2: speaker [id]'s voice, style and speed saved in the Library as the card [name] (same name = that card replaced). */
+    fun saveCard(id: String, name: String): Boolean {
+        val store = library ?: return false
+        val open = session.open ?: return false
+        val s = speakers(open).firstOrNull { it.id == id } ?: return false
+        val lib = store.load()
+        val card = VoiceCards.fromSpeaker(lib, name, s, open.project.dubbing)
+            ?: return false.also { say(open.dir, UiNotice(UiText.VOICE_CARD_NO_VOICE)) }
+        runCatching { store.save(VoiceCards.put(lib, card)) }.onFailure {
+            say(open.dir, UiNotice(UiText.VOICE_CARD_SAVE_FAILED, "detail" to (it.message ?: "")))
+            return false
+        }
+        // The speaker is now that card (its voice made explicit), so the card line shows.
+        speaker(id) { VoiceCards.apply(card, it) }
+        say(open.dir, UiNotice(UiText.VOICE_CARD_SAVED, "name" to card.name), ok = true)
+        return true
+    }
+
+    private fun projectLock() = session.open?.project?.dubbing?.lock
 
     /**
      * Every speaker without a voice whose gender is known gets [SpeakerVoices.byGender], in one write; how many got one

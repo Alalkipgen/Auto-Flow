@@ -67,7 +67,9 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
         AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES)), muted = true, size = 12.sp)
         if (speakers.any { it.gender == CastGender.UNKNOWN }) AfText(My.breakSyllables(tr(UiText.SPEAKER_GENDER_HINT)),
             Modifier.testTag("dub-speaker-gender-hint"), muted = true, size = 12.sp)
-        speakers.forEach { s -> SpeakerVoiceRow(model, s, project, edge, models, idle) }
+        // F5 U-2: the Library's voice cards, read again when the speakers change (a card saved from a row changes it).
+        val cards = remember(open.project.dubbing?.speakers) { model.cards() }
+        speakers.forEach { s -> SpeakerVoiceRow(model, s, project, edge, models, idle, cards) }
         val missing = speakers.count { it.voice == null && SpeakerVoices.byGender(it.gender, project, edge, models) != null }
         if (missing > 0) GlassButton(My.breakSyllables(tr(UiText.SPEAKER_VOICES_BY_GENDER, "n" to missing)),
             { model.voicesByGender(project, edge, models) }, Modifier.testTag("dub-speaker-voices-gender"), enabled = idle,
@@ -76,18 +78,30 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
     }
 }
 
+/**
+ * One speaker's row: name, the voice (with its own style and speed, F5 U-2), the card it came from, the gender chips;
+ * open: the voice chips, then (F5 U-2, D-222) this speaker's style and speed chips, the Library's voice cards and
+ * Save as voice card.
+ */
 @Composable
-private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: VoiceLock?, edge: EdgeTtsConfig?, models: List<String>, idle: Boolean) {
+private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: VoiceLock?, edge: EdgeTtsConfig?, models: List<String>, idle: Boolean,
+    cards: List<io.github.alalkipgen.autoflow.core.library.SavedVoice>) {
     var expanded by remember(s.id) { mutableStateOf(false) }
     val tag = "dub-speaker-voice-${s.id}"
-    val current = s.voice?.let { voiceLabel(it, edge) }
+    val voiceText = s.voice?.let { voiceLabel(it, edge) }
         ?: project?.let { tr(UiText.SPEAKER_VOICE_PROJECT_IS, "voice" to voiceLabel(it, edge)) } ?: tr(UiText.SPEAKER_VOICE_PROJECT)
+    val current = listOfNotNull(voiceText, io.github.alalkipgen.autoflow.ui.voice.toneLabel(s.tone),
+        io.github.alalkipgen.autoflow.ui.voice.speedLabel(s.speed)).joinToString(" · ")
+    val linked = s.card?.let { id -> cards.firstOrNull { it.id == id } }
+        ?.takeIf { it.lock == s.voice && it.tone == s.tone && it.speed == (s.speed ?: 1.0) }
     val state = tr(if (expanded && idle) UiText.V3_EXPANDED else UiText.V3_COLLAPSED)
     Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 AfText(My.breakSyllables(DubSpeakers.label(s)), bold = true, size = 14.sp)
                 AfText(My.breakSyllables(current), Modifier.testTag("$tag-current"), muted = true, size = 12.sp)
+                linked?.let { AfText(My.breakSyllables(tr(UiText.VOICE_CARD_LINKED, "name" to it.name)), Modifier.testTag("$tag-card"),
+                    color = io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors.Cyan, size = 12.sp) }
             }
             GlassIconButton(if (expanded && idle) AfIcons.Regular.CaretUp else AfIcons.Regular.CaretDown,
                 tr(UiText.SPEAKER_VOICE_OF, "name" to DubSpeakers.label(s)), { expanded = !expanded },
@@ -111,6 +125,17 @@ private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: Voi
                 }
             }
             edge?.let { EdgeVoiceChips(it, s.voice, true, tag, glass = true) { l -> model.setVoice(s.id, l) } }
+            // F5 U-2 (D-222): this speaker's own style (none chosen = the project's) and speed.
+            AfText(My.breakSyllables(tr(UiText.VA_TONE)), muted = true, size = 12.sp)
+            WrapRow(Modifier.testTag("$tag-tones")) {
+                io.github.alalkipgen.autoflow.ui.voice.TONES.filter { io.github.alalkipgen.autoflow.core.voice.VoiceTakes.offered(it.first, s.voice ?: project) }
+                    .forEach { (id, label) ->
+                        GlassFilterChip(My.breakSyllables(tr(label)), s.tone == id, { model.setTone(s.id, id) }, Modifier.testTag("$tag-tone-$id"))
+                    }
+            }
+            io.github.alalkipgen.autoflow.ui.voice.SpeedChips(s.speed, true, tag) { model.setSpeed(s.id, it) }
+            io.github.alalkipgen.autoflow.ui.voice.VoiceCardChips(cards, linked?.id, true, tag) { model.useCard(s.id, it.id) }
+            io.github.alalkipgen.autoflow.ui.voice.VoiceCardSave(true, tag, DubSpeakers.label(s)) { model.saveCard(s.id, it) }
         }
     }
 }

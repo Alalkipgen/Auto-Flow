@@ -240,6 +240,11 @@ private fun TextTop(model: VoiceAudioModel, s: VoiceAudioUi, job: io.github.alal
         }
     }
     if (s.tone == VoiceTakes.ELDER) AfText(My.breakSyllables(tr(UiText.VA_TONE_ELDER_HINT)), Modifier.testTag("voice-tone-elder-hint"), muted = true, size = 12.sp)
+    // F5 U-2 (D-222): the speed, and this voice + style + speed saved as a character voice card.
+    SpeedChips(s.speed, idle, "voice") { model.setSpeed(it) }
+    if (s.lock != null) VoiceCardSave(idle, "voice", "") { model.saveCard(it) }
+    s.cardNotice?.let { n -> GlassCallout(AfIcons.Fill.CheckCircle, My.breakSyllables(n.text(LocalUiLanguage.current)), AutoFlowColors.Green,
+        textModifier = Modifier.testTag("voice-card-notice")) }
     io.github.alalkipgen.autoflow.ui.quality.NumbersAsWordsRow("va-numbers")
 }
 
@@ -351,7 +356,13 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
             if (s.savedVoices.isNotEmpty()) {
                 SmallLabel(tr(UiText.VA_SAVED_VOICES))
-                WrapRow { s.savedVoices.forEach { v -> GlassFilterChip(v.name, lock == v.lock, { model.setLock(v.lock) }, Modifier.testTag("voice-saved-${v.id}"), enabled = idle) } }
+                // F5 U-2 (D-222): a saved voice is a character voice card — its voice, style and speed in one tap.
+                WrapRow {
+                    s.savedVoices.forEach { v ->
+                        GlassFilterChip(My.breakSyllables(v.name), lock == v.lock && s.tone == v.tone && (s.speed ?: 1.0) == v.speed, { model.useCard(v) },
+                            Modifier.testTag("voice-saved-${v.id}"), enabled = idle)
+                    }
+                }
             }
             // VA-4: the long models text behind ⓘ.
             InfoLabel(tr(UiText.V3_TTS_MODELS_SHORT), tr(UiText.BURMESE_TTS_MODELS), "voice-info-models")

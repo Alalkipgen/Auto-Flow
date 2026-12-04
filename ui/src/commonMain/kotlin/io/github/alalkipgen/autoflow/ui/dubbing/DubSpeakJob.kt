@@ -38,6 +38,8 @@ import kotlin.time.Clock
 /**
  * One line Speak sends: its cue id, take key and the exact text after the Lexicon. [lock] (P12-6, D-170): the voice of
  * the line's speaker when it is not the request's own voice (never written otherwise, so one-voice jobs are as before).
+ * F5 U-2 (D-222): [tone] / [style] the speaker's own style when it is not the request's ("" = no style), [speed] the
+ * speaker's speed (null = normal) — none written otherwise.
  */
 @Serializable
 data class DubSpeakLine(
@@ -47,6 +49,15 @@ data class DubSpeakLine(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lock: VoiceLock? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val tone: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val style: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val speed: Double? = null,
 )
 
 /** What a DUB_TTS job speaks, fixed at Start (`.cache/jobs/<job>/request.json`). */
@@ -54,6 +65,12 @@ data class DubSpeakLine(
 data class DubSpeakRequest(val lock: VoiceLock, val tone: String? = null, val style: String? = null, val lines: List<DubSpeakLine>) {
     /** The voice that says [line]: its own, else the request's. */
     fun lockOf(line: DubSpeakLine): VoiceLock = line.lock ?: lock
+
+    /** The style [line] is said in: its own (F5 U-2), else the request's. */
+    fun toneOf(line: DubSpeakLine): String? = if (line.tone == null) tone else line.tone.ifEmpty { null }
+
+    /** The TTS style text for [line]: its own with its own tone, else the request's. */
+    fun styleOf(line: DubSpeakLine): String? = if (line.tone == null) style else line.style
 
     /** Every voice this request speaks with, the request's own first. */
     val voices: List<VoiceLock> get() = (listOf(lock) + lines.mapNotNull { it.lock }).distinct()
@@ -112,7 +129,11 @@ class DubSpeakJob(
         val ids = only?.let { o -> doc.cues.map { it.id }.filter { it in o } } ?: DubRules.toSpeak(d, doc, lex)
         val lines = doc.cues.filter { it.id in ids }.map { c ->
             val voice = DubRules.lockFor(d, c) ?: lock
-            DubSpeakLine(c.id, DubRules.takeKey(c, lex, voice, d.tone), DubRules.sayText(c, lex), voice.takeIf { it != lock })
+            val tone = DubRules.toneFor(d, c)
+            val speed = DubRules.speedFor(d, c)
+            val own = tone != d.tone
+            DubSpeakLine(c.id, DubRules.takeKey(c, lex, voice, tone, speed), DubRules.sayText(c, lex), voice.takeIf { it != lock },
+                tone = if (own) tone.orEmpty() else null, style = if (own) config.tts.style(tone) else null, speed = speed)
         }.filter { it.spoken.isNotEmpty() }
         return DubSpeakRequest(lock, d.tone, config.tts.style(d.tone), lines)
     }
@@ -158,23 +179,26 @@ class DubSpeakJob(
         val d = view(p) ?: return null
         val cue = doc.cues.firstOrNull { it.id == id } ?: return null
         if (d.lock == null) return null
-        return DubRules.lockFor(d, cue)?.let { DubRules.takeKey(cue, lexicon(), it, d.tone) }
+        return DubRules.lockFor(d, cue)?.let { DubRules.takeKey(cue, lexicon(), it, DubRules.toneFor(d, cue), DubRules.speedFor(d, cue)) }
     }
 
     private suspend fun speak(dir: String, folder: String, request: DubSpeakRequest, line: DubSpeakLine): DubSpokenLine {
         val t = tts ?: error(VoiceSpeakJob.NO_TTS)
         val lock = request.lockOf(line)
         val model = lock.model.takeIf { it.isNotBlank() }
-        return when (val r = t.speak(line.spoken, VoiceRef(lock.voice), lock.lang, request.style, model)) {
+        return when (val r = t.speak(line.spoken, VoiceRef(lock.voice), lock.lang, request.styleOf(line), model)) {
             is AiResult.Ok -> {
                 // F5 U-6f: Elder = the Edge take restyled with ffmpeg before it is measured and stored.
-                val elderly = io.github.alalkipgen.autoflow.core.voice.VoiceTakes.elder(lock, request.tone)
-                val bytes = if (!elderly) r.value
+                val elderly = io.github.alalkipgen.autoflow.core.voice.VoiceTakes.elder(lock, request.toneOf(line))
+                val styled = if (!elderly) r.value
                     else (elder ?: error(io.github.alalkipgen.autoflow.ui.voice.ElderStyle.NO_FFMPEG)).apply(folder, line.id, r.value)
+                // F5 U-2: the speaker's speed, after the style, so the take is measured as it is heard.
+                val bytes = if (line.speed == null) styled
+                    else (elder ?: error(io.github.alalkipgen.autoflow.ui.voice.ElderStyle.NO_FFMPEG_SPEED)).speed(folder, line.id, styled, line.speed)
                 val wav = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes) } ?: error("The speech audio cannot be read")
                 val (lead, ms) = wav.voicedMs() ?: error("The speech audio is silent")
                 when (val put = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.AUDIO, "wav", provider = lock.provider,
-                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "dub ${line.id} voice ${lock.voice}${if (elderly) " elder" else ""}")) {
+                    model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "dub ${line.id} voice ${lock.voice}${if (elderly) " elder" else ""}${line.speed?.let { " speed $it" }.orEmpty()}")) {
                     is CoreResult.Ok -> DubSpokenLine(put.value.id.value, line.key, ms, lead)
                     is CoreResult.Err -> error(put.error.message)
                 }

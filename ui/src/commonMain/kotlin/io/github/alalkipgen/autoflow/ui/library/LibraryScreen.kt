@@ -259,15 +259,25 @@ private fun LibraryInfo() {
     }
 }
 
+/**
+ * The voice cards (F5 U-2, D-222): each row = the character's name, "Nilar · Edge · Calm · Slower" (the style and speed
+ * only when set) and Apply; a long press / right click deletes it (projects that use it keep their voice).
+ */
 @Composable
 private fun VoicesSection(items: List<SavedVoice>, model: LibraryModel, label: String?) {
+    val edge = remember(model) { model.edgeVoices() }
     Section(LibrarySection.VOICES, label) {
         if (items.isEmpty()) EmptyRow(LibrarySection.VOICES, UiText.LIBRARY_VOICES_EMPTY)
         else GlassList(items, GlassColors.LibraryVoices, { it.id }) { voice ->
-            GlassListRow(voice.name, Modifier.testTag("library-voice-${voice.id}"),
-                "${voice.lock.provider} · ${voice.lock.model} · ${voice.lock.voice} · ${voice.lock.lang}",
-                leading = { SoftTile(AfIcons.Fill.UserSound, GlassColors.LibraryVoices, size = GlassShapes.ListTile) }) {
-                RowAction(tr(UiText.APPLY), { model.applyVoice(voice.id) }, "library-apply-voice-${voice.id}")
+            val tag = "library-voice-${voice.id}"
+            val apply = { model.applyVoice(voice.id) }
+            CardRemoval(tag, UiText.CARD_DELETE, tr(UiText.LIBRARY_DELETE_KIT, "name" to voice.name), UiText.LIBRARY_DELETE_VOICE_KEEPS,
+                { { model.deleteVoice(voice.id) } }, apply, name = voice.name, caption = tr(UiText.V3_LIBRARY_VOICES),
+                leading = { SoftTile(AfIcons.Fill.UserSound, GlassColors.LibraryVoices, size = GlassShapes.DialogTile) }) { context ->
+                GlassListRow(voice.name, Modifier.testTag(tag).then(context), io.github.alalkipgen.autoflow.ui.voice.cardSummary(voice, edge),
+                    leading = { SoftTile(AfIcons.Fill.UserSound, GlassColors.LibraryVoices, size = GlassShapes.ListTile) }) {
+                    RowAction(tr(UiText.APPLY), apply, "library-apply-voice-${voice.id}")
+                }
             }
         }
     }
