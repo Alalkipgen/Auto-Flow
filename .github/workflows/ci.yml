@@ -52,13 +52,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - uses: actions/upload-artifact@v7
-        # S-3: a reference render per flow with its AudioCheck report (no clipping, loudness target, coverage).
+        # A reference render per flow with its AudioCheck report (no clipping, loudness target, coverage).
         if: always()
         with: { name: reference-renders-linux, path: ui/build/reference-renders, if-no-files-found: warn, retention-days: 30 }
 
   on-device:
-    # D-206 (Phase 15 F3b): the on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
-    # windows job); F4b (D-209): PP-OCRv5 on the same runtime; F3d and F5 U-6a (D-213, D-217): separation and voice
+    # The on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
+    # windows job); PP-OCRv5 on the same runtime; separation and voice
     # removal. The models come from the models-1 mirror, checked against config/models.json, and are cached.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -86,7 +86,7 @@ jobs:
           grep -h "VoiceRemovalRealTest:" platform/build/test-results/desktopTest/*VoiceRemovalRealTest*.xml
 
   desktop-smoke:
-    # D-61: build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,
+    # Build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,
     # a missing "Auto Flow" window, an early exit or a startup exception (e.g. "Main dispatcher is missing").
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -111,7 +111,7 @@ jobs:
         with: { name: "${{ env.LINUX_APP }}", path: "${{ runner.temp }}/linux-app", if-no-files-found: error, retention-days: 30 }
 
   windows:
-    # D-19: real DPAPI round trip (AUTOFLOW_EXPECT_DPAPI makes the test fail if it is not on Windows), and JvmFs on NTFS.
+    # Real DPAPI round trip (AUTOFLOW_EXPECT_DPAPI makes the test fail if it is not on Windows), and JvmFs on NTFS.
     # UI tests on Windows too: a system font must cover Myanmar, and screenshots are uploaded for review.
     runs-on: windows-latest
     # 45 min (owner, 2026-11-27): the :ui tests alone take 20–28 min on windows-latest; 30 min cancelled green runs.
@@ -172,7 +172,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v7
-        # S-3: the same reference renders and AudioCheck reports, made by the Windows ffmpeg.
+        # The same reference renders and AudioCheck reports, made by the Windows ffmpeg.
         if: always()
         with: { name: reference-renders-windows, path: ui/build/reference-renders, if-no-files-found: warn, retention-days: 30 }
       - name: Windows executed / failed / skipped counts
@@ -196,7 +196,7 @@ jobs:
           PY
 
   windows-installer:
-    # Q-01 / D-65 / D-66: the real Windows EXE installer (jpackage + WiX on Windows; it cannot be cross-built), then
+    # The real Windows EXE installer (jpackage + WiX on Windows; it cannot be cross-built), then
     # install -> launch the INSTALLED app -> close -> uninstall on this disposable runner (tools/windows-installer-smoke.ps1).
     # Unsigned and labelled so; an Actions artifact only, never a release. The SHA-256 is also printed as an annotation
     # because artifact downloads need a GitHub login.
@@ -275,7 +275,7 @@ jobs:
         with: { name: "${{ env.EXE_ARTIFACT }}", path: "${{ env.DIST_DIR }}", if-no-files-found: error, retention-days: 30 }
 
   linux-deb:
-    # F7 (D-227): the Linux package (.deb, jpackage) — built, installed with apt, the INSTALLED app launched under Xvfb
+    # The Linux package (.deb, jpackage) — built, installed with apt, the INSTALLED app launched under Xvfb
     # (tools/desktop-smoke.sh) and removed again on this disposable runner (tools/linux-deb.sh). Only a package that
     # passed is offered for download. Like the EXE it carries GPL-3.0 VLCJ (licenses/ inside the app).
     runs-on: ubuntu-latest
@@ -297,7 +297,7 @@ jobs:
         with: { name: "${{ env.DEB_ARTIFACT }}", path: "${{ runner.temp }}/deb", if-no-files-found: error, retention-days: 30 }
 
   android:
-    # D-24, D-230: every push builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
+    # Every push builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
     # a change to .github/release-tag.txt on main, also publishes it as a GitHub Release so the owner can install it.
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -411,7 +411,7 @@ jobs:
           readelf --dyn-syms -W "$RUNNER_TEMP/libonnxruntime.so" > "$RUNNER_TEMP/ort-syms.txt"
           grep -qE ' OrtGetApiBase(@|$)' "$RUNNER_TEMP/ort-syms.txt" || { echo "::error title=D-207::libonnxruntime.so does not export OrtGetApiBase"; exit 1; }
           echo "::notice title=D-207::one libonnxruntime.so (exports OrtGetApiBase) and libjnidispatch.so in the APK"
-          # D-213: sherpa-onnx's C API (vocal separation) is there and links to that same runtime by name.
+          # Sherpa-onnx's C API (vocal separation) is there and links to that same runtime by name.
           unzip -p "$APK" lib/arm64-v8a/libsherpa-onnx-c-api.so > "$RUNNER_TEMP/libsherpa-onnx-c-api.so" || { echo "::error title=D-213::libsherpa-onnx-c-api.so is missing"; exit 1; }
           readelf -d "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -q 'NEEDED.*\[libonnxruntime\.so\]' || { echo "::error title=D-213::libsherpa-onnx-c-api.so does not link libonnxruntime.so"; exit 1; }
           readelf --dyn-syms -W "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -qE ' SherpaOnnxCreateOfflineSourceSeparation(@|$)' || { echo "::error title=D-213::no source separation in the C API"; exit 1; }
@@ -496,7 +496,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    # F7 (D-227): v1.* only after the owner's go — a pushed v1.* tag, or .github/release-tag.txt changed to v1.* on main.
+    # V1.* only after the owner's go — a pushed v1.* tag, or .github/release-tag.txt changed to v1.* on main.
     # One GitHub Release with the three packages that passed their jobs (APK, EXE installed/launched/uninstalled, .deb
     # installed/launched/removed), their .sha256 files and the notes in .github/release-notes.md. v0.* stays in android.
     needs: [android, windows-installer, linux-deb]

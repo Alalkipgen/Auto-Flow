@@ -7,7 +7,7 @@ import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContract
 
 /**
- * `ACTION_GET_CONTENT` for one or more type filters (D-125): `GetContent` takes one type only, so Clean up sound
+ * `ACTION_GET_CONTENT` for one or more type filters: `GetContent` takes one type only, so Clean up sound
  * (audio or video) showed videos only. One filter = that type; more = the any-type filter plus `EXTRA_MIME_TYPES`. [multiple] lets the
  * user pick several files; the result is every picked URI (none when cancelled).
  */

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds ffmpeg + ffprobe for Android arm64-v8a from pinned sources (D-23):
+# Builds ffmpeg + ffprobe for Android arm64-v8a from pinned sources:
 #   FFmpeg with libx264, libass (freetype + fribidi + harfbuzz, no fontconfig), native aac, zlib (png).
 # Executables are PIE against bionic; third-party libraries are linked statically (libc++ too), so the only
 # dynamic dependencies are Android system libraries. Output ($OUT):

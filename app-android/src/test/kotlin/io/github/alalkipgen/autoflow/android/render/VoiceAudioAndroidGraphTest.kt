@@ -59,7 +59,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * S-2d (PLAN Track S, Phase 15 F6): the Android run of Voice & Audio, on fakes — the same flow as the desktop
+ * The Android run of Voice & Audio, on fakes — the same flow as the desktop
  * `VoiceAudioEndToEndTest`. Text → Speak every part on the one "ai" chain ([WorkManagerAiJobRunner]) run by the
  * worker's [AiJobExecutor] → Save wav (joined in the app) → Save m4a: a job file on the WorkManager queue run by
  * [RenderJobRunner] (what [RenderWorker] runs) with a recording ffmpeg: one command from the joined voice to the `.m4a`

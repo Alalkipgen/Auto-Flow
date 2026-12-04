@@ -9,7 +9,7 @@ import java.io.IOException
 import java.util.UUID
 
 /**
- * The render jobs of this app (PLAN 1F, D-26), shared by [WorkManagerRenderQueue], [RenderWorker] and the
+ * The render jobs of this app, shared by [WorkManagerRenderQueue], [RenderWorker] and the
  * notification's Cancel ([RenderCancelReceiver]). In [dir]:
  * - `<id>.json` — the [RenderJob] (WorkManager input data is capped at 10 KB). It stays until WorkManager no longer
  *   runs or retries that work ([prune]), so a render restarted after the process died still finds it.

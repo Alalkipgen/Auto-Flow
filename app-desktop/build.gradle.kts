@@ -20,19 +20,19 @@ kotlin {
 
 dependencies {
     implementation(project(":ui"))
-    // The app module binds the platform implementations for :ui and :ai (ARCHITECTURE §2: app-* → ui → …).
+    // The app module binds the platform implementations for :ui and :ai (docs/ARCHITECTURE.md Modules: app-* → ui → …).
     implementation(project(":core"))
     implementation(project(":ai"))
     implementation(project(":media"))
     implementation(project(":platform"))
     implementation(compose.desktop.currentOs)
-    // Dispatchers.Main on desktop (D-61): :ui models use MainScope(); without this the packaged app dies at start
+    // Dispatchers.Main on desktop: :ui models use MainScope; without this the packaged app dies at start
     // with "Module with the Main dispatcher is missing". Same version as kotlinx-coroutines-core.
     implementation(libs.kotlinx.coroutines.swing)
     testImplementation(libs.kotlin.test)
 }
 
-// Built-in Burmese fonts (D-49): fonts/*.ttf.b64 are base64 text; decoded here into build/generated/fonts/fonts/*.ttf.
+// Built-in Burmese fonts: fonts/*.ttf.b64 are base64 text; decoded here into build/generated/fonts/fonts/*.ttf.
 val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
     val src = rootProject.layout.projectDirectory.dir("fonts")
     val out = layout.buildDirectory.dir("generated/fonts/fonts")
@@ -62,27 +62,27 @@ val writeBuildIdentity = tasks.register("writeBuildIdentity") {
     }
 }
 
-// Ship config/models.json (D-10) on the classpath as /config/models.json; Settings can point at an override file.
+// Ship config/models.json on the classpath as /config/models.json; Settings can point at an override file.
 tasks.named<ProcessResources>("processResources") {
     from(rootProject.layout.projectDirectory.file("config/models.json")) { into("config") }
-    // config/tools.json (D-84): Phase 7 tool tunables, as /config/tools.json.
+    // config/tools.json: tool project tunables, as /config/tools.json.
     from(rootProject.layout.projectDirectory.file("config/tools.json")) { into("config") }
-    // config/speech.json (P11-5): numbers-as-words units and currency, as /config/speech.json.
+    // config/speech.json: numbers-as-words units and currency, as /config/speech.json.
     from(rootProject.layout.projectDirectory.file("config/speech.json")) { into("config") }
-    // config/audio-check.json (P11-2): AudioCheck thresholds, as /config/audio-check.json.
+    // config/audio-check.json: AudioCheck thresholds, as /config/audio-check.json.
     from(rootProject.layout.projectDirectory.file("config/audio-check.json")) { into("config") }
-    // config/lint.json (P11-6): Burmese lint word lists and limits, as /config/lint.json.
+    // config/lint.json: Burmese lint word lists and limits, as /config/lint.json.
     from(rootProject.layout.projectDirectory.file("config/lint.json")) { into("config") }
-    // config/pronouns.json (P12-4): the Burmese pronoun table and lint L11's words, as /config/pronouns.json.
+    // config/pronouns.json: the Burmese pronoun table and lint L11's words, as /config/pronouns.json.
     from(rootProject.layout.projectDirectory.file("config/pronouns.json")) { into("config") }
-    // config/lexicon-starter.json (P11-7): the starter pronunciations ✨ Suggest pronunciations offers first.
+    // config/lexicon-starter.json: the starter pronunciations ✨ Suggest pronunciations offers first.
     from(rootProject.layout.projectDirectory.file("config/lexicon-starter.json")) { into("config") }
-    // config/denoise/ (N-11b, D-186): RNNoise's model and its BSD-3 licence, as /config/denoise/*.
+    // config/denoise/: RNNoise's model and its BSD-3 licence, as /config/denoise/*.
     from(rootProject.layout.projectDirectory.dir("config/denoise")) { into("config/denoise") }
-    // Built-in Burmese fonts (D-49), as /config/fonts/*.ttf.
+    // Built-in Burmese fonts, as /config/fonts/*.ttf.
     from(decodeBuiltInFonts) { into("config/fonts") }
     from(writeBuildIdentity) { into("config") }
-    // F7 (D-228): every library, model, font and service with its licence, as /licenses/THIRD-PARTY.md.
+    // Every library, model, font and service with its licence, as /licenses/THIRD-PARTY.md.
     from(rootProject.layout.projectDirectory.file("docs/THIRD-PARTY.md")) { into("licenses") }
 }
 
@@ -90,9 +90,9 @@ compose.desktop {
     application {
         mainClass = "io.github.alalkipgen.autoflow.desktop.MainKt"
         nativeDistributions {
-            // Q-01 / D-65 / D-66: a real Windows EXE installer built by jpackage + WiX on Windows (CI job
+            // A real Windows EXE installer built by jpackage + WiX on Windows (CI job
             // `windows-installer`). jpackage cannot cross-build it, so `packageExe` only works on a Windows host.
-            // F7 (D-227): the Linux package is a .deb (`packageDeb` on a Linux host with dpkg-deb + fakeroot; CI job
+            // The Linux package is a .deb (`packageDeb` on a Linux host with dpkg-deb + fakeroot; CI job
             // `linux-deb` installs, launches and removes it).
             targetFormats(TargetFormat.Exe, TargetFormat.Deb)
             packageName = "AutoFlow"
@@ -102,7 +102,7 @@ compose.desktop {
             vendor = "Auto Flow"
             windows {
                 menuGroup = "Auto Flow"
-                // D-66: per-user install (no admin/UAC prompt) into %LOCALAPPDATA%\AutoFlow, Start menu + desktop
+                // Per-user install (no admin/UAC prompt) into %LOCALAPPDATA%\AutoFlow, Start menu + desktop
                 // shortcut. User data stays in ~/.autoflow and is never removed by uninstall.
                 perUserInstall = true
                 menu = true
@@ -111,7 +111,7 @@ compose.desktop {
                 upgradeUuid = "5f0c6a3e-2b8d-4c1e-9a77-3d6b1f0e8c42"
             }
             linux {
-                // D-227: `autoflow` in /opt/autoflow with a menu entry; user data stays in ~/.autoflow (never packaged,
+                // `autoflow` in /opt/autoflow with a menu entry; user data stays in ~/.autoflow (never packaged,
                 // never removed by `apt remove`). Playback needs the user's own VLC 3.0.x, as on Windows.
                 packageName = "autoflow"
                 debMaintainer = "Auto Flow <noreply@github.com>"

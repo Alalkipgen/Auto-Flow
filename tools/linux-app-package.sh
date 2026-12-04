@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# F-7 (D-96): the packaged Linux app image answers `--help` (exit 0) and a missing package (exit 2) without a display,
+# The packaged Linux app image answers `--help` (exit 0) and a missing package (exit 2) without a display,
 # then goes into AutoFlow-linux-x64-<sha7>.tar.gz for servers (`./AutoFlow/bin/AutoFlow --render pkg.zip --out out/`).
 set -euo pipefail
 out="${SMOKE_OUT:?Set SMOKE_OUT to the desktop smoke evidence directory}"

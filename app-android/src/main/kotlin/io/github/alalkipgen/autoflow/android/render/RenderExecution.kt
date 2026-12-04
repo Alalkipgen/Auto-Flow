@@ -11,7 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 
 /**
- * One render as [RenderWorker] runs it (D-26), without Android types so it is tested with fakes:
+ * One render as [RenderWorker] runs it, without Android types so it is tested with fakes:
  * - a job the owner cancelled before it started never renders (nor starts the foreground service);
  * - Cancel stops only this render ([RenderJobs.cancel]) and [run] returns only after the render — and so the ffmpeg
  *   process — has ended, so the next render in the chain never overlaps it;

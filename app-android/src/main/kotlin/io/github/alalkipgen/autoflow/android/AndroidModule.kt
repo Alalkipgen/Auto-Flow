@@ -37,7 +37,7 @@ import java.io.File
 import org.koin.dsl.module
 
 /**
- * App files under `filesDir/autoflow` (settings, usage, D-135 `script-pace.json` …); D-27: projects under the external
+ * App files under `filesDir/autoflow` (settings, usage, Write script's `script-pace.json` …); projects under the external
  * files dir (no permission; the Backup card covers uninstalls), else under `filesDir`.
  */
 internal fun androidAppDirs(filesDir: File, externalFilesDir: File?) =
@@ -48,9 +48,9 @@ fun androidModule(app: Application) = module {
     single { androidAppDirs(app.filesDir, app.getExternalFilesDir(null)) }
     single<FileSystem> { JvmFs() }
     single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
-    // F5 U-1: on-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
+    // On-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
     single<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines> { io.github.alalkipgen.autoflow.platform.JvmOnDeviceEngines() }
-    // D-25: secrets.bin sealed with an AES-256-GCM key in the Android Keystore.
+    // Secrets.bin sealed with an AES-256-GCM key in the Android Keystore.
     single<SecureStorage> { androidSecureStorage(get(), get()) }
     single<Clipboard> { AndroidClipboard(app) }
     single<UrlOpener> { AndroidUrlOpener(app) }
@@ -60,12 +60,12 @@ fun androidModule(app: Application) = module {
     single { io.github.alalkipgen.autoflow.platform.AndroidVoiceRecorder(app) }
     single<io.github.alalkipgen.autoflow.platform.VoiceRecorder> { get<io.github.alalkipgen.autoflow.platform.AndroidVoiceRecorder>() }
     single<ToolLocator> { AndroidToolLocator(app.applicationInfo.nativeLibraryDir) }
-    // Settings → Tools version check of the bundled ffmpeg (PLAN 1D).
+    // Settings → Tools version check of the bundled ffmpeg.
     single<ToolRunner> { ProcessToolRunner() }
-    // PLAN 1F / D-26: renders run one at a time in a WorkManager foreground worker.
+    // Renders run one at a time in a WorkManager foreground worker.
     single<RenderQueue> { WorkManagerRenderQueue(app) }
     single<io.github.alalkipgen.autoflow.platform.ProjectFolderDeletion> { io.github.alalkipgen.autoflow.platform.JvmProjectFolderDeletion() }
-    // 5A-5 / D-51: AI jobs (TTS, transcribe, Publish Kit) run on a second unique WorkManager chain "ai".
+    // AI jobs (TTS, transcribe, Publish Kit) run on a second unique WorkManager chain "ai".
     single<AiJobRunner> {
         WorkManagerAiJobRunner.of(app).also { runner ->
             // Register the processor so AiWorker can call it after a process recreation.
@@ -73,16 +73,16 @@ fun androidModule(app: Application) = module {
         }
     }
     single<ProjectBackup> { AndroidProjectBackup(app) }
-    // Export screen (Q-09 c): open / share the mp4, battery warning before a render.
+    // Export screen: open / share the mp4, battery warning before a render.
     single<FileShare> { AndroidFileShare(app) }
-    // F-7 (D-96): render packages (Export ▸ Render package; Projects ▸ Open package).
+    // Render packages (Export ▸ Render package; Projects ▸ Open package).
     single<io.github.alalkipgen.autoflow.platform.RenderPackages> { io.github.alalkipgen.autoflow.platform.JvmRenderPackages() }
     single<BatteryReader> { BatteryReader { Battery.read(app).let { BatteryReading(it.percent, it.charging) } } }
-    // F5 U-6a (D-217): free memory before voice removal is offered.
+    // Free memory before voice removal is offered.
     single<io.github.alalkipgen.autoflow.media.render.MemoryReader> {
         io.github.alalkipgen.autoflow.media.render.MemoryReader { io.github.alalkipgen.autoflow.android.render.availableMemory(app) }
     }
-    // M-1 / M-2 (D-194): plain GETs of public files (the repo's models.json); no key is ever sent.
+    // Plain GETs of public files (the repo's models.json); no key is ever sent.
     single<io.github.alalkipgen.autoflow.ai.config.WebGet> { io.github.alalkipgen.autoflow.ai.config.KtorWebGet() }
     single<BundledConfig> {
         object : BundledConfig {
@@ -96,7 +96,7 @@ fun androidModule(app: Application) = module {
             override fun configBytes(name: String): ByteArray? = runCatching {
                 app.assets.open(name).use { it.readBytes() }
             }.getOrNull()
-            // Built-in Burmese fonts (D-49): decoded from fonts/*.ttf.b64 into assets fonts/ at build time.
+            // Built-in Burmese fonts: decoded from fonts/*.ttf.b64 into assets fonts/ at build time.
             override fun bundledFont(name: String): ByteArray? = runCatching {
                 app.assets.open("fonts/$name").use { it.readBytes() }
             }.getOrNull()
@@ -108,6 +108,6 @@ fun androidModule(app: Application) = module {
             SelfTestActivity.open(app)
         }
     }
-    // D-52: exit hook so the UI can call finishAffinity() from the dialog.
+    // Exit hook so the UI can call finishAffinity from the dialog.
     single<AppExit> { AppExit { /* set by MainActivity */ } }
 }

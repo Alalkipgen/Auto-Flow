@@ -72,7 +72,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * S-2b (PLAN Track S, Phase 15 F6): the Android run of Subtitles, on fakes — the same flow as the desktop
+ * The Android run of Subtitles, on fakes — the same flow as the desktop
  * `SubtitlesEndToEndTest` up to the render. A Subtitles project with its film (set directly: the bundled ffprobe is
  * not on the JVM) → Source: an `.srt` file (the strict import) → Translate to Burmese on the one "ai" chain
  * ([WorkManagerAiJobRunner]) run by the worker's [AiJobExecutor] → Video with subtitles to the WorkManager queue → the

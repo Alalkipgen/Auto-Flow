@@ -63,7 +63,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
- * S-2c (PLAN Track S, Phase 15 F6): the Android run of Dubbing, on fakes — the same flow as the desktop
+ * The Android run of Dubbing, on fakes — the same flow as the desktop
  * `DubbingEndToEndTest` from the translated lines on. A Dubbing project with its film and Burmese lines → Dub script →
  * Approve → Voice: Speak every line on the one "ai" chain ([WorkManagerAiJobRunner]) run by the worker's
  * [AiJobExecutor] → Export: each step a job file on the WorkManager queue, run one after another by [RenderJobRunner]
@@ -116,7 +116,7 @@ class DubbingAndroidGraphTest {
         val session = ProjectSession(fs, store, index, current)
         val config = ToolsConfig()
 
-        // Home → Dubbing: the project with its film and the translated lines (Transcribe / Translate as in S-2b).
+        // Home → Dubbing: the project with its film and the translated lines (Transcribe / Translate as in the Subtitles run).
         assertTrue(dashboard.createDubbing(File(root, "projects").path, "Rain film"))
         val dir = session.open!!.dir
         File(dir, "source").mkdirs()

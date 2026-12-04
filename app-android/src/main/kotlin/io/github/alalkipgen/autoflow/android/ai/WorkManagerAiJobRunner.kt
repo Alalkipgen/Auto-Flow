@@ -22,11 +22,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Android [AiJobRunner] backed by the one unique WorkManager "ai" chain (5A-5, D-51).
+ * Android [AiJobRunner] backed by the one unique WorkManager "ai" chain.
  *
  * Like [WorkManagerRenderQueue] for renders:
  * - Every outcome is a succeeded work so the chain continues.
- * - Jobs are appended to one chain (audit F11: no longer one unique work per job), so they run one at a time and
+ * - Jobs are appended to one chain (no longer one unique work per job), so they run one at a time and
  *   the shared per-model pacer holds across jobs.
  * - Cancel marks the job CANCELLED in the store; the running Worker checks the flag before the next item and the
  *   shared executor never overwrites it.

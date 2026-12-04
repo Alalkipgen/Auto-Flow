@@ -6,7 +6,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import io.github.alalkipgen.autoflow.media.render.BatteryGuard
 
-/** Battery level for the PLAN 1F render guard ([BatteryGuard]: warn below 20 % when not charging). */
+/** Battery level for the render guard ([BatteryGuard]: warn below 20 % when not charging). */
 data class Battery(val percent: Int?, val charging: Boolean) {
     val lowWarning: Boolean get() = BatteryGuard.shouldWarn(percent, charging)
 

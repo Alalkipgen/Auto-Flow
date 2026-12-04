@@ -54,7 +54,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * P13-7 (next-level §9, D-179): the Android run of Quick Recap with Watch the video, on fakes — the same flow as the
+ * The Android run of Quick Recap with Watch the video, on fakes — the same flow as the
  * desktop `WatchQuickEndToEndTest`, with the job on the one "ai" chain ([WorkManagerAiJobRunner]) and run by the
  * worker's [AiJobExecutor]. WorkManager itself (and a process kill) needs a device and is not exercised here.
  */

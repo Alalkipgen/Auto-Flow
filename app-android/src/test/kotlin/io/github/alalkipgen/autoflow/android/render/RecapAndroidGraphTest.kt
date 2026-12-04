@@ -51,7 +51,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
- * S-2a (PLAN Track S): the Android run of Movie Recap, on fakes — the same flow as the desktop `RecapEndToEndTest` up
+ * The Android run of Movie Recap, on fakes — the same flow as the desktop `RecapEndToEndTest` up
  * to the render graph. Home → Quick Recap → the film (set directly: the bundled ffprobe is not on the JVM) → ✨ Write
  * script (fake Gemini) → Approve → Speak all (fake TTS) → Export to the WorkManager queue → the job file the
  * [RenderWorker] reads → [RenderJobRunner] (what the worker runs) with a recording ffmpeg/ffprobe: the command reads

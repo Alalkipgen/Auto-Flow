@@ -51,7 +51,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonElement
 
 /**
- * S-2e (PLAN Track S, Phase 15 F6): the Android run of Music Video, on fakes — the same flow as the desktop
+ * The Android run of Music Video, on fakes — the same flow as the desktop
  * `MusicVideoEndToEndTest`. The song, the lyrics and their tapped times → ✎ Write it myself (two shots) → a clip imported
  * and accepted per shot → Export: the job file on the WorkManager queue carries both accepted clips, the song and the
  * lyrics → [RenderJobRunner] (what [RenderWorker] runs) with a recording ffmpeg/ffprobe: one command over both clips and

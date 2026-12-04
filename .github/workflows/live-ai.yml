@@ -1,9 +1,9 @@
 # Opt-in live AI tests and benches, no PC needed. Needs the repository secret GEMINI_API_KEY
 # (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
 # or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini); for the
-# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the P11-5 numbers gate). `key = second`
+# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the numbers-as-words gate). `key = second`
 # uses the optional secret GEMINI_API_KEY_2 instead (a second free key has its own daily limits).
-# Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens (next-level §6.6).
+# Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens.
 name: Live AI test
 
 on:
@@ -91,7 +91,7 @@ jobs:
         if: steps.suite.outputs.suite == 'watch-bench' || steps.suite.outputs.suite == 'ocr-subtitles' || steps.suite.outputs.suite == 'cost-bench' || steps.suite.outputs.suite == 'asr-bench' || steps.suite.outputs.suite == 'ocr-bench' || steps.suite.outputs.suite == 'ocr-fix' || steps.suite.outputs.suite == 'sep-bench'
         timeout-minutes: 15
         # download.blender.org may answer scripts with a challenge page (403); its official mirrors carry the same
-        # files. The size check keeps the film the one the P13-0 baseline watched.
+        # files. The size check keeps the film the one the watch bench's baseline watched.
         run: |
           d="$RUNNER_TEMP/watch"; mkdir -p "$d"; f="$d/tears_of_steel_720p.mov"
           for m in https://download.blender.org https://mirrors.dotsrc.org/blender https://ftp.halifax.rwth-aachen.de/blender https://mirror.clarkson.edu/blender; do

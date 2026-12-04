@@ -64,7 +64,7 @@ class DesktopModuleTest {
         assertNull(info.onVersionLongPress, "Android-only Self-test must not become an inert desktop action")
     }
 
-    /** D-135 on Windows and Linux: the graph's ✨ Write script uses the pace kept in `~/.autoflow/script-pace.json`. */
+    /** Write script's pace on Windows and Linux: the graph's ✨ Write script uses the pace kept in `~/.autoflow/script-pace.json`. */
     @Test
     fun recapScriptUsesThePaceKeptInTheAppFolder(): Unit = runBlocking {
         app.koin.get<ScriptPace>().record("gemini-3.5-flash", 300, 71_000) // 200 ms per second of scenes

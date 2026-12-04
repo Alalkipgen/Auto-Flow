@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.coroutines.runBlocking
 
-/** F-7 (D-96): `AutoFlow --render` — arguments, exit codes, and a real Subtitles burn from a package (ffmpeg on PATH). */
+/** `AutoFlow --render` — arguments, exit codes, and a real Subtitles burn from a package (ffmpeg on PATH). */
 class HeadlessRenderTest {
     private val tmp: File = Files.createTempDirectory("af-headless").toFile()
 

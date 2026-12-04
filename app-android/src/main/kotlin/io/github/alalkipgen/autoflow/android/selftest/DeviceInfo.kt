@@ -13,7 +13,7 @@ import io.github.alalkipgen.autoflow.media.selftest.SelfTestReport.Section
 import io.github.alalkipgen.autoflow.media.selftest.SelfTestReport.Companion.mb
 import java.io.File
 
-/** Report sections about the phone, the build and the bundled binary (PLAN S6: "device info"). */
+/** Report sections about the phone, the build and the bundled binary ("device info"). */
 object DeviceInfo {
     fun device(context: Context): Section {
         val am = context.getSystemService(ActivityManager::class.java)
@@ -46,7 +46,7 @@ object DeviceInfo {
         )
     }
 
-    /** What the APK extracted to nativeLibraryDir (D-23) and whether Android lets us execute it. */
+    /** What the APK extracted to nativeLibraryDir and whether Android lets us execute it. */
     fun binary(context: Context, buildInfo: String?): Section {
         val dir = File(context.applicationInfo.nativeLibraryDir)
         val rows = buildList {

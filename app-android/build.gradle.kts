@@ -5,12 +5,12 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-// D-24: CI passes the run number and commit; a stable signing key comes from Actions secrets (never committed).
+// CI passes the run number and commit; a stable signing key comes from Actions secrets (never committed).
 val ciVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 1
 val gitSha = providers.gradleProperty("gitSha").orNull ?: "local"
 val keystoreFile = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull?.takeIf { file(it).isFile }
 
-// Built-in Burmese fonts (D-49): fonts/*.ttf.b64 are base64 text; decoded here into build/generated/fonts/fonts/*.ttf.
+// Built-in Burmese fonts: fonts/*.ttf.b64 are base64 text; decoded here into build/generated/fonts/fonts/*.ttf.
 val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
     val src = rootProject.layout.projectDirectory.dir("fonts")
     val out = layout.buildDirectory.dir("generated/fonts/fonts")
@@ -26,22 +26,22 @@ val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
     }
 }
 
-// F7 (D-228): the third-party notice list (docs/THIRD-PARTY.md) as assets licenses/THIRD-PARTY.md, beside the others.
+// The third-party notice list (docs/THIRD-PARTY.md) as assets licenses/THIRD-PARTY.md, beside the others.
 val thirdPartyNotice = tasks.register<Copy>("thirdPartyNotice") {
     from(rootProject.layout.projectDirectory.file("docs/THIRD-PARTY.md"))
     into(layout.buildDirectory.dir("generated/notices/licenses"))
 }
 
-// D-206: the on-device engine's arm64-v8a libraries (JNI + ONNX Runtime) from the sherpa-onnx AAR. Its Java classes
+// The on-device engine's arm64-v8a libraries (JNI + ONNX Runtime) from the sherpa-onnx AAR. Its Java classes
 // come once, from the JVM jar in :platform (the same API), so only the two .so files are taken; the C API and the other
 // ABIs stay out of the APK.
-// D-207: JNA's arm64-v8a libjnidispatch.so from its AAR the same way (the classes come from the JNA jar in :platform;
+// JNA's arm64-v8a libjnidispatch.so from its AAR the same way (the classes come from the JNA jar in :platform;
 // the jar's desktop libraries are left out of the APK below), for ONNX Runtime's C API on that one libonnxruntime.so.
 val sherpaAar: Configuration by configurations.creating { isTransitive = false }
 val jnaAar: Configuration by configurations.creating { isTransitive = false }
 val sherpaJniLibs = tasks.register<Sync>("sherpaJniLibs") {
     from({ zipTree(sherpaAar.singleFile) }) {
-        // D-213: + sherpa-onnx's C API (vocal separation), linked to the same libonnxruntime.so.
+        // + sherpa-onnx's C API (vocal separation), linked to the same libonnxruntime.so.
         include("jni/arm64-v8a/libsherpa-onnx-jni.so", "jni/arm64-v8a/libonnxruntime.so", "jni/arm64-v8a/libsherpa-onnx-c-api.so")
         eachFile { path = path.removePrefix("jni/") }
         includeEmptyDirs = false
@@ -67,28 +67,28 @@ android {
         testInstrumentationRunner = "io.github.alalkipgen.autoflow.android.RestoreRegressionInstrumentation"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "SIGNING", "\"${if (keystoreFile != null) "stable" else "runner-debug"}\"")
-        // D-23: the bundled ffmpeg exists for arm64-v8a only.
+        // The bundled ffmpeg exists for arm64-v8a only.
         ndk { abiFilters += "arm64-v8a" }
     }
 
-    // D-23: extract native libs to nativeLibraryDir, the only place Android 10+ lets the app exec libffmpeg.so.
+    // Extract native libs to nativeLibraryDir, the only place Android 10+ lets the app exec libffmpeg.so.
     packaging {
         jniLibs { useLegacyPackaging = true }
-        // D-207: the JNA jar's libraries for other systems (≈ 5 MB); Android loads libjnidispatch.so from jniLibs.
+        // The JNA jar's libraries for other systems (≈ 5 MB); Android loads libjnidispatch.so from jniLibs.
         resources { excludes += listOf("com/sun/jna/*/libjnidispatch.*", "com/sun/jna/*/jnidispatch.dll") }
     }
 
-    // CI-generated assets: ffmpeg BUILDINFO + licenses (D-23), self-test fixtures (S6). Absent in local builds.
+    // CI-generated assets: ffmpeg BUILDINFO + licenses, self-test fixtures. Absent in local builds.
     // A plain File: AGP rejects Provider instances in the SourceSet API.
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/bundled").get().asFile)
     // The bundled models.json (same file the desktop app ships as a resource).
     sourceSets.getByName("main").assets.srcDir(rootProject.file("config"))
-    // Built-in fonts (D-49) as assets fonts/*.ttf, decoded before the build (see decodeBuiltInFonts).
+    // Built-in fonts as assets fonts/*.ttf, decoded before the build (see decodeBuiltInFonts).
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/fonts").get().asFile)
     // The third-party notice list (see thirdPartyNotice).
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/notices").get().asFile)
 
-    // D-206: see sherpaJniLibs.
+    // See sherpaJniLibs.
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/sherpa-jni").get().asFile)
 
     sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/restore-regression").get().asFile)
@@ -108,7 +108,7 @@ android {
         debug {
             signingConfigs.findByName("stable")?.let { signingConfig = it }
         }
-        // D-230: the APK CI ships is the release build — not debuggable, signed with the same stable key, so it installs
+        // The APK CI ships is the release build — not debuggable, signed with the same stable key, so it installs
         // over the debug builds before it. No R8 shrinking (the app was never tested shrunk; Koin, JNA and sherpa-onnx
         // reach classes by name). Without the key (a fork, a local build) it is signed with the debug key and Self-test
         // says "signing runner-debug".
@@ -120,7 +120,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // JVM unit tests of the render queue/worker logic with fakes (D-26); Android stubs return defaults.
+    // JVM unit tests of the render queue/worker logic with fakes; Android stubs return defaults.
     testOptions { unitTests.isReturnDefaultValues = true }
 
     compileOptions {
@@ -137,11 +137,11 @@ dependencies {
     implementation(project(":ui"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.koin.android)
-    // D-23: Self-test fallback when exec of the bundled ffmpeg is blocked on a device.
+    // Self-test fallback when exec of the bundled ffmpeg is blocked on a device.
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
     implementation(libs.media3.common)
-    // D-26: renders run one at a time in a WorkManager foreground worker.
+    // Renders run one at a time in a WorkManager foreground worker.
     implementation(libs.androidx.work.runtime)
     sherpaAar("com.k2fsa.sherpa.onnx:sherpa-onnx:${libs.versions.sherpa.onnx.get()}@aar")
     jnaAar("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")

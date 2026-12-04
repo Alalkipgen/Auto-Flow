@@ -43,12 +43,12 @@ class MainActivity : ComponentActivity() {
     private val voiceRecorder: io.github.alalkipgen.autoflow.platform.AndroidVoiceRecorder by inject()
 
 
-    // Microphone permission for Movie Recap narration (D-34)
+    // Microphone permission for Movie Recap narration
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         voiceRecorder.onPermissionResult(granted)
     }
 
-    // Single-file picker (image / video / audio import; several type filters at once, D-125)
+    // Single-file picker (image / video / audio import; several type filters at once)
     private val singlePick = registerForActivityResult(PickContent(multiple = false)) { uris ->
         filePicker.onResult(uris)
     }
@@ -62,12 +62,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Wire the picker launcher into AndroidFilePicker
-        // Wire the exit hook so the UI dialog can finish the activity (D-52).
+        // Wire the exit hook so the UI dialog can finish the activity.
         getKoin().declare<io.github.alalkipgen.autoflow.platform.AppExit>(
             io.github.alalkipgen.autoflow.platform.AppExit { finishAffinity() }
         )
         filePicker.launchPickIntent = { _, extensions, multiple ->
-            // audio/* for a song, video/* for a movie, both for Clean up sound, */* for zip / srt / fonts (D-125).
+            // audio/* for a song, video/* for a movie, both for Clean up sound, */* for zip / srt / fonts.
             val mime = io.github.alalkipgen.autoflow.core.io.MediaTypes.pickerFilters(extensions)
             if (multiple) multiPick.launch(mime) else singlePick.launch(mime)
         }

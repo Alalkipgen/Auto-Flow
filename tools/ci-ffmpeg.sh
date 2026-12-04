@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI only (D-28): puts an x86-64 ffmpeg with libx264 + libmp3lame on PATH for tools/selftest-fixtures.sh.
+# CI only: puts an x86-64 ffmpeg with libx264 + libmp3lame on PATH for tools/selftest-fixtures.sh.
 # First a pinned static build (SHA-256 checked, ~42 MB), else apt (bounded, tools/ci-apt-install.sh).
 set -u
 URL=https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz

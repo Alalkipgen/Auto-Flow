@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Self-test "Render job (WorkManager)" (PLAN 1F): the real render path end to end on the phone — a [RenderGraph]
+ * Self-test "Render job (WorkManager)": the real render path end to end on the phone — a [RenderGraph]
  * with crossfades, a cut, a placeholder card, the song over the clips' sound and Burmese overlays, compiled by
  * `:media` and run by [RenderWorker] through [WorkManagerRenderQueue], queued from the visible screen. The result
  * becomes the last section of the report. The queued render is remembered in a file, so when the app process is

@@ -16,7 +16,7 @@ class AutoFlowApp : Application() {
         // A wiring error must not crash every launch: record it, so MainActivity shows it (and the Self-test still opens).
         try {
             startKoin { modules(androidModule(this@AutoFlowApp), uiModule, aiModule) }
-            // 5A-5 / D-51: wire the processor into AiWorker so it survives process recreation. Audit F11: it speaks the
+            // Wire the processor into AiWorker so it survives process recreation. The job queue: it speaks the
             // job's own project and block ids (not the open project / scene indexes); other kinds fail, never Done.
             val koin = getKoin()
             AiWorkerRegistry.processor = RecapJobProcessor({ koin.getOrNull<RecapModel>() }, { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber>() },

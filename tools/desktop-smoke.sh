@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI (D-61): launch the packaged desktop app headlessly and fail if it does not come up cleanly.
+# CI: launch the packaged desktop app headlessly and fail if it does not come up cleanly.
 # Fails when: the app exits early, an "Error" dialog window appears, the "Auto Flow" window never appears,
 # or the log contains an exception / the missing-Main-dispatcher message.
 # Needs Xvfb + xdotool (installed on demand). Usage: tools/desktop-smoke.sh [path/to/bin/AutoFlow]
