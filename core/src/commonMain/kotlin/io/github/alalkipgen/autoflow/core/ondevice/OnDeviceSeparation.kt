@@ -55,18 +55,23 @@ object SeparationWindows {
     ) {
         val windows = of(total, keep, margin)
         windows.forEachIndexed { i, w ->
-            val n = (w.to - w.from).toInt()
-            val left = FloatArray(n)
-            val right = FloatArray(n)
-            val lo = maxOf(w.from, 0L)
-            val hi = minOf(w.to, total)
-            val (l, r) = read(lo, (hi - lo).toInt())
-            l.copyInto(left, (lo - w.from).toInt())
-            r.copyInto(right, (lo - w.from).toInt())
-            val stems = engine.separate(left, right)
-            check(stems.size == n) { "the engine gave ${stems.size} frames for $n" }
-            write(stems.slice((w.keepFrom - w.from).toInt(), (w.keepTo - w.from).toInt()))
+            write(window(engine, w, total, read))
             progress((i + 1).toDouble() / windows.size)
         }
+    }
+
+    /** One window [w] of a [total]-frame film through [engine]: its kept middle's stems. */
+    suspend fun window(engine: OnDeviceSeparation, w: Window, total: Long, read: (from: Long, count: Int) -> Pair<FloatArray, FloatArray>): Stems {
+        val n = (w.to - w.from).toInt()
+        val left = FloatArray(n)
+        val right = FloatArray(n)
+        val lo = maxOf(w.from, 0L)
+        val hi = minOf(w.to, total)
+        val (l, r) = read(lo, (hi - lo).toInt())
+        l.copyInto(left, (lo - w.from).toInt())
+        r.copyInto(right, (lo - w.from).toInt())
+        val stems = engine.separate(left, right)
+        check(stems.size == n) { "the engine gave ${stems.size} frames for $n" }
+        return stems.slice((w.keepFrom - w.from).toInt(), (w.keepTo - w.from).toInt())
     }
 }

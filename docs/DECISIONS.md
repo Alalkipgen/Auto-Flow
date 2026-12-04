@@ -830,3 +830,18 @@ Per Q-70 (a) (D-211), F3d calls sherpa-onnx 2.0.1's source separation through it
 ### D-214 — G-SEP fails on words left; one fix round remains (Phase 15 F3d, 2026-12-03)
 
 G-SEP run [47100377576](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47100377576) completed without AI requests, using the previously fixed criteria in [`perf/separation.md`](perf/separation.md). The music stem retained **32 / 304 words (10.5 %, above the 5 % bar)**, so the gate fails. Loudness −0.7 LU, clipping 132 vs 247 original samples and a 45-minute run without crash pass; runner 10-minute time was 27.363 s, while phone speed remains PHONE_PENDING. The workflow's success means the bench ran, not that the gate passed. **Do not offer separation** in F5 yet. R-1 allows one fix round, chosen and tuned on other material, then rerun against the same criteria; after another failure delete the engine, the separation C API library and its model entry. Phone QA remains required even if the other criteria later pass. Dubbing retains its 15 % original-audio fallback.
+
+### D-215 — G-SEP's fix round: both dev candidates, one run, then ship or delete (Phase 15 F3d-3, 2026-12-03)
+
+Owner answer to Q-73: **try (a) and (b); if neither passes, delete.** The one fix round (R-1) is one `sep-bench` run on
+Tears of Steel's first 600 s with the candidate frozen from dev (`docs/perf/separation.md` § Fix round (dev)), at two
+depths: `VoiceRemoval` — Spleeter 2-stem int8 (30 s windows, 2 s margins) and UVR-MDX-Net 9482 (8 s windows, 1 s
+margins; MIT, credit to Ultimate Vocal Remover; mirrored unchanged on `models-1` as `uvr-mdxnet-9482.onnx` with
+`UVR-LICENSE.txt`, pinned in `config/models.json` → `onDevice`), combined per STFT bin (Hann 4096, hop 1024, the quieter
+kept), then `Duck` lowers the music by **3 dB** and, separately, **6 dB** where Silero VAD (the app's settings,
+level-matched) hears speech in the voice stem (original − music), each stretch ±50 ms, smoothed over 100 ms. The same
+five criteria and bars as D-213; the 45-min run takes the whole pipeline. **Rule, fixed before the run:** the first
+depth in the order 3 dB, 6 dB that passes criteria 1, 2, 3 and 5 is the one offered (criterion 4 stays PHONE_PENDING);
+if neither passes, separation is deleted — `SherpaSeparation`, `VoiceRemoval`, `OnDeviceSeparation` /
+`SeparationWindows`, the C API library and its CI / APK checks, both model entries, `SeparationBenchTest` and suite
+`sep-bench` — and Dubbing keeps "the original at 15 %". No further round, no bar changed.
