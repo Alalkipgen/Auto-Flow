@@ -147,3 +147,22 @@ What the numbers show (observations, not new rules):
 - The blind fallback fired in both (en at strip 737, zh at 634: text where the scan saw none — the screen labels), so
   639 / 705 of 1 140 strips were read. Runner (4 cores, 2 threads): ≈ 48 s per 10 min of video, scan included; peak
   RSS 396 / 518 MB. Phone PHONE_PENDING. No request (G-COST: 0).
+
+## Fix round (F4d, 2026-12-03)
+
+One fix round, as fixed before the F4c run: keep only the lines that look like the film's subtitles, tuned on other
+material, then the on-device half re-run on the same burns and judged by the same criteria and bars.
+
+**The engine gives lines, not rows.** `OnDeviceOcr.lines()` returns each line with its box, its text height (the
+detector's kernel, `core`) and its confidence; boxes on one row further apart than 1.5 × the taller core are separate
+lines (a screen label beside a subtitle is no longer joined to it). `read()` is unchanged for every other caller.
+
+**The filter (`SubtitleLines`, shared Kotlin).** The film says what its subtitle lines look like: the letter-weighted
+median centre and text height of all its lines with ≥ 2 letters. When at least half its letters stand within 0.04 of the
+width of that centre, the film's subtitles are centred, and **a line off that centre is never a subtitle**. Any other
+line is dropped only on **two** of: text height outside 0.6–1.35 × the film's; fewer than 2 letters (CJK characters are
+letters); confidence < 0.7; seen in fewer than 2 strips in a row (one alone never drops a line — a short reply such as
+`谢谢` is big and short, a new line is seen once). A film whose subtitles are not centred is not judged by place.
+
+The thresholds are set on other material (next PR: the dev set, its tuning and the re-run); nothing is tuned on Tears of
+Steel.

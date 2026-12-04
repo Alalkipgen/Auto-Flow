@@ -19,17 +19,34 @@ class RgbImage(val width: Int, val height: Int, val rgb: ByteArray) {
  * `PaddleOcr`, PP-OCRv5 mobile on sherpa-onnx's ONNX Runtime, D-207) is the same on Android, Windows and Linux.
  */
 interface OnDeviceOcr {
-    /** The lines [image] shows, top to bottom, joined by `\n`; "" when it shows none. */
-    suspend fun read(image: RgbImage): String
+    /** The lines [image] shows, top to bottom (a row's lines left to right), each with its box. */
+    suspend fun lines(image: RgbImage): List<OcrLine>
+
+    /** The lines [image] shows as text ([PpOcr.text]); "" when it shows none. */
+    suspend fun read(image: RgbImage): String = PpOcr.text(lines(image))
 
     /** Frees the loaded models; the next [read] loads them again. */
     fun close()
 }
 
-/** A line of text the detector found, in picture pixels (right / bottom exclusive). */
-data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int, val score: Float) {
+/**
+ * A line of text the detector found, in picture pixels (right / bottom exclusive); [core] = the height of the detector's
+ * own text region before the box is grown (the text's height, whatever the box's shape).
+ */
+data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int, val score: Float, val core: Int = bottom - top) {
     val width: Int get() = right - left
     val height: Int get() = bottom - top
+}
+
+/** A box the recogniser read: its [text] and mean [confidence]. */
+data class BoxRead(val box: TextBox, val text: String, val confidence: Float)
+
+/**
+ * One line read in a picture: [text], its box in picture pixels (right / bottom exclusive), the detector's text height
+ * [core], the recogniser's mean [confidence] (weighted by characters) and the [row] it shares with lines beside it.
+ */
+data class OcrLine(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int, val core: Int, val confidence: Float, val row: Int = 0) {
+    val centre: Double get() = (left + right) / 2.0
 }
 
 /**
@@ -38,7 +55,8 @@ data class TextBox(val left: Int, val top: Int, val right: Int, val bottom: Int,
  * into 4-connected regions, kept when their mean is ≥ [BOX_THRESHOLD], and grown by [UNCLIP] (DB's area × ratio /
  * perimeter) into upright boxes — subtitles are level, so no rotated boxes. The recogniser gets each box at [REC_HEIGHT]
  * px high, its width kept in proportion, values (v / 255 − 0.5) / 0.5; its CTC output is read greedily (blank 0, repeats
- * merged) and a line kept when its mean confidence is ≥ [MIN_CONFIDENCE]. Boxes whose middles share a row are one line.
+ * merged) and a box kept when its mean confidence is ≥ [MIN_CONFIDENCE]. Boxes whose middles share a row are one row;
+ * on a row, boxes closer than [GAP] × their text height are one line (a sign beside a subtitle stays a line of its own).
  */
 object PpOcr {
     const val MAP_THRESHOLD = 0.3f
@@ -48,6 +66,8 @@ object PpOcr {
     const val MIN_CONFIDENCE = 0.5f
     /** Text lower than this (picture px) is not a subtitle line. */
     const val MIN_LINE_PX = 8
+    /** Boxes on one row further apart than this × the taller one's text height are separate lines. */
+    const val GAP = 1.5
     /** The detector's longer side at most (a 1280-wide subtitle band is read at full size). */
     const val MAX_SIDE = 1280
     private val MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
@@ -92,6 +112,7 @@ object PpOcr {
             val box = TextBox(
                 ((x0 - d) * sx).roundToInt().coerceIn(0, imageW), ((y0 - d) * sy).roundToInt().coerceIn(0, imageH),
                 ((x1 + 1 + d) * sx).roundToInt().coerceIn(0, imageW), ((y1 + 1 + d) * sy).roundToInt().coerceIn(0, imageH), score,
+                (bh * sy).roundToInt(),
             )
             if (box.height >= MIN_LINE_PX && box.width > 0) found += box
         }
@@ -124,16 +145,38 @@ object PpOcr {
     fun keys(file: String): List<String> =
         listOf("") + file.split('\n').map { it.removeSuffix("\r") }.let { if (it.lastOrNull() == "") it.dropLast(1) else it } + " "
 
-    /** Read boxes → lines: a box whose middle lies within the current line's rows joins it (left to right, a space between). */
-    fun lines(reads: List<Pair<TextBox, String>>): String {
-        val lines = ArrayList<MutableList<Pair<TextBox, String>>>()
-        for (r in reads.sortedBy { it.first.top }) {
-            val mid = (r.first.top + r.first.bottom) / 2
-            val line = lines.lastOrNull()?.takeIf { l -> l.any { mid in it.first.top until it.first.bottom } }
-            if (line != null) line += r else lines += mutableListOf(r)
+    /** Read boxes → lines: rows (a box whose middle lies within the current row's joins it), each cut where boxes are more than [GAP] text heights apart. */
+    fun lines(reads: List<BoxRead>): List<OcrLine> {
+        val rows = ArrayList<MutableList<BoxRead>>()
+        for (r in reads.sortedBy { it.box.top }) {
+            val mid = (r.box.top + r.box.bottom) / 2
+            val row = rows.lastOrNull()?.takeIf { l -> l.any { mid in it.box.top until it.box.bottom } }
+            if (row != null) row += r else rows += mutableListOf(r)
         }
-        return lines.joinToString("\n") { l -> l.sortedBy { it.first.left }.joinToString(" ") { it.second.trim() } }
+        val out = ArrayList<OcrLine>()
+        rows.forEachIndexed { n, row ->
+            val sorted = row.sortedBy { it.box.left }
+            var line = mutableListOf(sorted.first())
+            fun flush() {
+                val text = line.joinToString(" ") { it.text.trim() }
+                val chars = line.sumOf { maxOf(1, it.text.trim().length) }
+                out += OcrLine(
+                    text, line.minOf { it.box.left }, line.minOf { it.box.top }, line.maxOf { it.box.right }, line.maxOf { it.box.bottom },
+                    line.maxOf { it.box.core }, line.sumOf { it.confidence.toDouble() * maxOf(1, it.text.trim().length) }.toFloat() / chars, n,
+                )
+            }
+            for (r in sorted.drop(1)) {
+                val prev = line.last()
+                if (r.box.left - prev.box.right > GAP * maxOf(prev.box.core, r.box.core)) { flush(); line = mutableListOf(r) } else line += r
+            }
+            flush()
+        }
+        return out
     }
+
+    /** Lines → text: a row's lines left to right with a space between, rows top to bottom joined by `\n`. */
+    fun text(lines: List<OcrLine>): String =
+        lines.groupBy { it.row }.toSortedMap().values.joinToString("\n") { l -> l.sortedBy { it.left }.joinToString(" ") { it.text } }
 
     /** Bilinear resize of the [cw] × [ch] region at ([cx], [cy]) to [w] × [h] into [out] (CHW), each value through [norm]. */
     private inline fun resize(image: RgbImage, cx: Int, cy: Int, cw: Int, ch: Int, w: Int, h: Int, out: FloatArray, norm: (Int, Float) -> Float) {

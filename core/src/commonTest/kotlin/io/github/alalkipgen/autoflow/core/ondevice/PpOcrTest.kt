@@ -34,7 +34,7 @@ class PpOcrTest {
         val boxes = PpOcr.boxes(map, w, 32, 128, 64)
         assertEquals(2, boxes.size, "$boxes")
         // 20 × 8 map px, d = 20·8·1.5 / (2·28) ≈ 4.29, then × 2 to the picture.
-        assertEquals(TextBox(11, 7, 69, 41, 0.9f), boxes[0].copy(score = 0.9f))
+        assertEquals(TextBox(11, 7, 69, 41, 0.9f, 16), boxes[0].copy(score = 0.9f), "core = the region's 8 map rows, × 2")
         assertTrue(abs(boxes[0].score - 0.9f) < 1e-5)
         assertEquals(64, boxes[1].bottom, "clamped to the picture")
         assertEquals(emptyList(), PpOcr.boxes(FloatArray(w * 32), w, 32, 128, 64))
@@ -65,14 +65,19 @@ class PpOcrTest {
     }
 
     @Test
-    fun boxesOnOneRowAreOneLine() {
-        val text = PpOcr.lines(listOf(
-            TextBox(300, 12, 500, 52, 1f) to "world ",
-            TextBox(40, 80, 400, 120, 1f) to "second line",
-            TextBox(20, 10, 280, 50, 1f) to "hello",
+    fun boxesOnOneRowAreOneLineUnlessFarApart() {
+        val lines = PpOcr.lines(listOf(
+            BoxRead(TextBox(300, 12, 500, 52, 1f, 16), "world ", 0.9f),
+            BoxRead(TextBox(40, 80, 400, 120, 1f, 16), "second line", 0.8f),
+            BoxRead(TextBox(20, 10, 280, 50, 1f, 16), "hello", 0.7f),
+            BoxRead(TextBox(1100, 85, 1180, 115, 1f, 12), "DT08", 0.95f), // a sign on the second row, far to the right
         ))
-        assertEquals("hello world\nsecond line", text)
-        assertEquals("", PpOcr.lines(emptyList()))
+        assertEquals(listOf("hello world", "second line", "DT08"), lines.map { it.text })
+        assertEquals(listOf(0, 1, 1), lines.map { it.row })
+        assertEquals(OcrLine("hello world", 20, 10, 500, 52, 16, 0f, 0), lines[0].copy(confidence = 0f))
+        assertTrue(abs(lines[0].confidence - 0.8f) < 1e-5, "weighted by characters")
+        assertEquals("hello world\nsecond line DT08", PpOcr.text(lines))
+        assertEquals("", PpOcr.text(PpOcr.lines(emptyList())))
     }
 
     @Test
