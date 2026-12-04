@@ -30,9 +30,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * P12-4b: with `labs.speakerDub` on (AppShell provides [LocalDubAudit]) the Dub script has ✨ Check lines; it asks first
+ * P12-4b: with [LocalDubAudit] (AppShell provides it; no flag since F5 U-6g) the Dub script has ✨ Check lines; it asks first
  * (lines sent, token range, what it flags), then lists each flagged line with what is wrong, before → after and Apply;
- * Apply changes the spoken line. The texts fit at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY. Flag off: no button.
+ * Apply changes the spoken line. The texts fit at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY. Without the model: no button.
  */
 @OptIn(ExperimentalTestApi::class)
 class DubAuditUiTest {
@@ -107,7 +107,7 @@ class DubAuditUiTest {
         io.github.alalkipgen.autoflow.ui.subtitles.SubtitleVersions(f.session, f.fs, kotlin.time.Clock.System).read(o.dir, o.project.subtitles!!.current!!)!!
     }
 
-    @Test fun flagOffNoButton() = runDesktopComposeUiTest(width = 1024, height = 1400) {
+    @Test fun withoutTheModelNoButton() = runDesktopComposeUiTest(width = 1024, height = 1400) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val f = SubtitlesFixture(lines, 60_000, "Dub", scope, dub = true)

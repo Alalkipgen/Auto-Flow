@@ -53,9 +53,7 @@ class SubtitleTranslateJob(
     private val clock: Clock = Clock.System,
     /** The prompt set with lint's syllable rate (the only one since C-6, D-201). */
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = { PromptsV2() },
-    /** P12-4: flag `labs.speakerDub` — on = a Dubbing project's speakers and the pronoun table reach every chunk. */
-    private val speakerDub: () -> Boolean = { false },
-    /** P12-4: `config/pronouns.json` (the table and the listener gap). */
+    /** P12-4: `config/pronouns.json` (the table and the listener gap); a Dubbing project's speakers and this table reach every chunk. */
     private val pronouns: io.github.alalkipgen.autoflow.core.text.BurmesePronouns = io.github.alalkipgen.autoflow.core.text.BurmesePronouns(),
 ) {
     /** What Translate would send from version [base]: [lines] in [batches] (one request each). */
@@ -86,7 +84,7 @@ class SubtitleTranslateJob(
         // P11-11: a Dubbing project's characters reach every chunk as read-only story memory (D-157).
         val memory = project.dubbing?.let { StoryMemory.facts(project.characters, withNames = true) }?.takeUnless { it.isEmpty }
         // P12-4: who says each line to whom, with the pronoun table, taken now and kept with the job (§6.8).
-        val cast = project.dubbing?.takeIf { speakerDub() }?.speakers?.takeIf { it.isNotEmpty() }?.let { speakers ->
+        val cast = project.dubbing?.speakers?.takeIf { it.isNotEmpty() }?.let { speakers ->
             read(dir, plan.base)?.let { io.github.alalkipgen.autoflow.core.dubbing.DubCast.of(it, speakers, project.characters, pronouns) }
         }
         val request = TranslateRequest(plan.base.value, style, names, replaceEdited, config.translate.contextLines, plan.batches, prompts, memory, cast, manual)

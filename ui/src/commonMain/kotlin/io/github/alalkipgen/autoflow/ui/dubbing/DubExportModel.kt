@@ -119,8 +119,6 @@ class DubExportModel(
     private val library: LibraryModel? = null,
     /** Set watermark… chooses the image (D-108). */
     private val picker: FilePicker? = null,
-    /** P12-5 (`labs.speakerDub`): the duck spans are padded and Preflight shows the dub's coverage. */
-    private val speakerDub: () -> Boolean = { false },
     /** F5 U-6c (D-217): on-device voice removal for Remove the original voices (null = not in this build). */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
 ) : CaptionStyleEditor, BrandEditor {
@@ -129,11 +127,8 @@ class DubExportModel(
     val runs: StateFlow<List<MediaTaskRun>> get() = tasks.runs
     val sharesFiles: Boolean get() = share?.sharesFiles ?: false
 
-    /**
-     * The project's dub settings as the mix reads them (P12-6, D-170): each speaker's own voice counts only while
-     * `labs.speakerDub` is on; off = one voice for every line, as before. Edits always go to the project itself.
-     */
-    private fun mixTool(open: OpenProject?): DubbingTool? = open?.project?.dubbing.let { if (speakerDub()) it else DubRules.oneVoice(it) }
+    /** The project's dub settings as the mix reads them (P12-6, D-170): each speaker's own voice, else the project voice. */
+    private fun mixTool(open: OpenProject?): DubbingTool? = open?.project?.dubbing
 
     fun check(open: OpenProject?, doc: SubtitleDoc): DubExportCheck? = open?.project?.subtitles?.video?.let {
         DubExport.check(mixTool(open), doc, it.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
@@ -325,16 +320,15 @@ class DubExportModel(
     private fun spans(tool: DubbingTool, doc: SubtitleDoc, videoMs: Long): List<DubSpan> {
         val ducks = tool.original.ducked || tool.music?.duck == true
         if (!ducks) return emptyList()
-        return DubDuck.spans(tool, doc, videoMs, config.dubbing, lexicon(), padded = speakerDub())
+        return DubDuck.spans(tool, doc, videoMs, config.dubbing, lexicon())
     }
 
     /**
-     * P12-5: the coverage part of Preflight while `labs.speakerDub` is on (else null) — lines of the original without a
+     * P12-5: the coverage part of Preflight (null without a video) — lines of the original without a
      * dub line, voices running into each other, and where the ducked original comes back up — placed by each take's
      * AudioCheck when it is measured (`.cache/audio-check/`, nothing is asked here). Warn only.
      */
     fun coverage(open: OpenProject?, doc: SubtitleDoc): io.github.alalkipgen.autoflow.core.dubbing.DubCoverageReport? {
-        if (!speakerDub()) return null
         val video = open?.project?.subtitles?.video ?: return null
         val cache = io.github.alalkipgen.autoflow.core.audio.AudioCheckCache(fs, open.dir)
         return io.github.alalkipgen.autoflow.core.dubbing.DubCoverage.check(mixTool(open), doc, video.durationMs, config.dubbing, lexicon()) {

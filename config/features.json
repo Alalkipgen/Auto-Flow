@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
   "labs": {
-    "speakerDub": false,
     "watchMode": false,
     "highlights": false,
     "ocrSubtitles": false

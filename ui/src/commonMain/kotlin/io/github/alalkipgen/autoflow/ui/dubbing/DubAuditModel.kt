@@ -53,7 +53,7 @@ data class DubAuditCache(val schemaVersion: Int = 1, val lines: Map<String, DubA
 
 /**
  * ✨ Check lines (P12-4b, next-level §8): the dub auditor ([DubAuditor]) over the Dub script's spoken lines, in chunks
- * of [chunk] lines, each with its original, its syllable limit and — with speakers (labs.speakerDub, P12-4a) — who says
+ * of [chunk] lines, each with its original, its syllable limit and — with speakers (P12-4a) — who says
  * it to whom. It only flags meaning drift, pronoun mismatch, Latin letters and length. Every answered chunk is saved at
  * once to `<project>/.cache/dub-audit.json` by line key, so a run that stopped (closed app, busy AI) sends only the rest,
  * and a line that did not change is never asked again. Answers are suggestions: nothing changes until the user applies

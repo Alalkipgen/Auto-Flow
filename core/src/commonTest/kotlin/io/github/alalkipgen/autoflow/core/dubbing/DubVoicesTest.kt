@@ -44,16 +44,6 @@ class DubVoicesTest {
         assertNull(DubRules.currentTake(spoken.copy(lock = null), doc.cues[0], Lexicon.EMPTY), "no project voice = nothing current, as before")
     }
 
-    @Test fun oneVoiceLeavesTheSpeakersVoicesOutAndChangesNothingElse() {
-        val one = DubRules.oneVoice(tool)!!
-        assertEquals(listOf(kore, kore, kore, kore), doc.cues.map { DubRules.lockFor(one, it) })
-        assertEquals(listOf("S1", "S2"), one.speakers.map { it.id })
-        assertEquals(tool.copy(speakers = listOf(DubSpeaker("S1"), DubSpeaker("S2"))), one)
-        val plain = DubbingTool(lock = kore, speakers = listOf(DubSpeaker("S1")))
-        assertSame(plain, DubRules.oneVoice(plain), "nothing to leave out: the same object")
-        assertNull(DubRules.oneVoice(null))
-    }
-
     @Test fun voicesAreEvenedToTheProjectVoiceWithinLimitsAndOneVoiceIsUntouched() {
         val lines = listOf(DubLevel("a1", kore, -20.0, 0.5), DubLevel("a2", kore, -22.0, 0.5), DubLevel("a3", kore, -21.0, 0.5),
             DubLevel("b1", puck, -27.0, 0.2), DubLevel("b2", puck, -25.0, 0.25),

@@ -14,9 +14,8 @@ data class FeatureFlags(
     val schemaVersion: Int = SCHEMA_VERSION,
     val labs: Labs = Labs(),
 ) {
-    /** Every flag by its override key: `labs.speakerDub`, `labs.watchMode`, … (`prompts.v2` deleted by C-6, D-201; `labs.denoise` by F5 U-6e). */
+    /** Every flag by its override key: `labs.watchMode`, … (`prompts.v2` deleted by C-6, D-201; `labs.denoise` by F5 U-6e; `labs.speakerDub` by U-6g). */
     fun asMap(): Map<String, Boolean> = linkedMapOf(
-        LABS_SPEAKER_DUB to labs.speakerDub,
         LABS_WATCH_MODE to labs.watchMode,
         LABS_HIGHLIGHTS to labs.highlights,
         LABS_OCR_SUBTITLES to labs.ocrSubtitles,
@@ -28,7 +27,6 @@ data class FeatureFlags(
         fun v(key: String, current: Boolean) = overrides[key] ?: current
         return copy(
             labs = Labs(
-                speakerDub = v(LABS_SPEAKER_DUB, labs.speakerDub),
                 watchMode = v(LABS_WATCH_MODE, labs.watchMode),
                 highlights = v(LABS_HIGHLIGHTS, labs.highlights),
                 ocrSubtitles = v(LABS_OCR_SUBTITLES, labs.ocrSubtitles),
@@ -38,7 +36,6 @@ data class FeatureFlags(
 
     companion object {
         const val SCHEMA_VERSION = 1
-        const val LABS_SPEAKER_DUB = "labs.speakerDub"
         const val LABS_WATCH_MODE = "labs.watchMode"
         const val LABS_HIGHLIGHTS = "labs.highlights"
         const val LABS_OCR_SUBTITLES = "labs.ocrSubtitles"
@@ -63,11 +60,6 @@ data class FeatureFlags(
 @Serializable
 @SerialName("Labs")
 data class Labs(
-    /**
-     * Phase 12 (next-level §8): speaker-aware Dubbing — who says each line, a voice per speaker. Off until the P12-0
-     * bench passes and P12-5 is clean (D-162: not passed yet).
-     */
-    val speakerDub: Boolean = false,
     /**
      * Phase 13 (next-level §9): Watch Mode Recap — the AI watches a low-resolution copy of the movie and writes a beat
      * ledger the user approves. Off until the P13-0 bench and P13-7 pass.

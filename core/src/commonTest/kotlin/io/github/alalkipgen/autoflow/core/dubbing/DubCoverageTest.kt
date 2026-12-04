@@ -72,8 +72,7 @@ class DubCoverageTest {
         assertEquals(listOf(DubCoverageFinding(DubCoverageKind.LEAK, "c4", 4, 750)), r.leaks)
         assertTrue(r.notDubbed.isEmpty()); assertFalse(r.clean)
         // c5 (20 000 → 21 000) with 900 ms: down to 21 150 — covered. Without the padding c4 would be heard 1 000 ms.
-        assertEquals(listOf(DubSpan(850, 5_150), DubSpan(11_850, 13_250), DubSpan(19_850, 21_150)), DubDuck.spans(t, doc, 30_000, c, lex, padded = true))
-        assertEquals(listOf(DubSpan(1_000, 4_900), DubSpan(12_000, 13_000), DubSpan(20_000, 20_900)), DubDuck.spans(t, doc, 30_000, c, lex))
+        assertEquals(listOf(DubSpan(850, 5_150), DubSpan(11_850, 13_250), DubSpan(19_850, 21_150)), DubDuck.spans(t, doc, 30_000, c, lex))
         // c4 without its take: NOT_DUBBED only, not a gap as well.
         val noC4 = DubCoverage.check(t.copy(takes = t.takes - "c4"), doc, 30_000, c, lex)
         assertEquals(listOf("c4"), noC4.notDubbed.map { it.id }); assertEquals(emptyList(), noC4.leaks)

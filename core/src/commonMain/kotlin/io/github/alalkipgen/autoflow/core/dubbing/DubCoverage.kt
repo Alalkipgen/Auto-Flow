@@ -74,7 +74,7 @@ object DubCoverage {
         }.sortedBy { it.n }
         val original = tool?.original ?: DubOriginal()
         val leaks = if (!original.ducked) null else {
-            val down = DubDuck.spans(tool, doc, videoMs, c, lexicon, padded = true)
+            val down = DubDuck.spans(tool, doc, videoMs, c, lexicon)
             doc.cues.mapIndexedNotNull { i, cue ->
                 // A line without a voice is NOT_DUBBED already: it is not counted again here.
                 if (!isSpeech(cue.text) || cue.endMs <= cue.startMs || cue.id !in voiced) return@mapIndexedNotNull null

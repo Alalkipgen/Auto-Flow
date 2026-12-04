@@ -107,7 +107,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val shortenOn = shorten != null && script != null && dir != null
-    // P12-2: the Speakers card while labs.speakerDub is on (phone: after Shorten; desktop: on the right after Speak).
+    // P12-2: the Speakers card (F5 U-6g: no flag; phone: after Shorten; desktop: on the right after Speak).
     val speakersOn = LocalDubSpeakers.current != null && dir != null
     // Desktop (Group 4 H): the selected line opens in place and its waveform shows on the right; at first the first too-long line.
     var selected by keys::selected

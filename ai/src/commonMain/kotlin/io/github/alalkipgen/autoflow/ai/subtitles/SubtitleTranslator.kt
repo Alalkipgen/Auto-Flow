@@ -44,7 +44,7 @@ data class TranslateBrief(
     val slotsMs: Map<String, Long> = emptyMap(),
     /** P11-11: the project's story memory (Dubbing; D-157); empty = no `storyMemory`, the prompt of before. */
     val memory: io.github.alalkipgen.autoflow.core.prompt.StoryFacts = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(),
-    /** P12-4: who says each line to whom (Dubbing, flag `labs.speakerDub`); null or none of [lines] = the prompt of before. */
+    /** P12-4: who says each line to whom (Dubbing); null or none of [lines] = the prompt of before. */
     val cast: TranslateCast? = null,
 ) {
     /** The cast's part for these lines: null when none of them has a speaker. */

@@ -43,7 +43,7 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
     val runs by model.runs.collectAsState()
     val s = all.takeIf { it.dir == open?.dir } ?: DubExportUi()
     val check = remember(open?.project, doc) { model.check(open, doc) }
-    // P12-5 (labs.speakerDub): coverage, from the timelines and each take's AudioCheck (asked here).
+    // P12-5: coverage, from the timelines and each take's AudioCheck (asked here).
     val audio = io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks.current
     val measured = audio?.measured?.collectAsState()?.value
     val coverage = remember(open?.project, doc, measured) { model.coverage(open, doc) }
@@ -219,7 +219,7 @@ private fun lineList(f: List<io.github.alalkipgen.autoflow.core.dubbing.DubCover
 private fun seconds(ms: Long): String = (kotlin.math.round(ms / 100.0) / 10.0).toString()
 
 /**
- * P12-5 coverage card (labs.speakerDub), under the checklist: green when the dub covers the original, amber with what
+ * P12-5 coverage card, under the checklist: green when the dub covers the original, amber with what
  * was found — the original's spoken lines without a dub line (Go to Script), voices running into the next (Go to Voice),
  * and, while the original is ducked, where it comes back up (Go to Style) — with the line numbers. Warn only: Make the
  * dubbed video stays as the checklist says. The caption says how many voices AudioCheck placed.

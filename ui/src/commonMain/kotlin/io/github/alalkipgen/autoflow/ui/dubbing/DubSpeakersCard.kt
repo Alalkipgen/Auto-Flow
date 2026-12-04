@@ -40,7 +40,7 @@ data class DubSpeakersUi(val dir: String? = null, val confirm: DubSpeakerRequest
 data class DubSpeakersSummary(val speakers: Int, val toCheck: Int, val asked: Int)
 
 /**
- * Find speakers (P12-2, flag `labs.speakerDub`): the confirm card with the cost range (nothing is sent without Start), then
+ * Find speakers (P12-2; F5 U-6g: no flag): the confirm card with the cost range (nothing is sent without Start), then
  * a resumable DUB_SPEAKERS job on the app's runner ([DubSpeakerJob]). Its answers are suggestions only: the user confirms
  * each speaker (P12-3).
  */
@@ -196,13 +196,13 @@ class DubSpeakersModel(
     }
 }
 
-/** The Speakers card's model while `labs.speakerDub` is on (AppShell); null hides the card. */
+/** The Speakers card's model (AppShell provides it; F5 U-6g: no flag); null hides the card. */
 val LocalDubSpeakers = staticCompositionLocalOf<DubSpeakersModel?> { null }
 
 /**
  * The Voice step's Speakers card (P12-2): "{n} speakers · {m} lines to check" and ✨ Find speakers, which first shows the
  * confirm dialog with the cost range and what is sent; while the job runs its progress, Resume and Cancel. Hidden while
- * [LocalDubSpeakers] is null (flag off).
+ * [LocalDubSpeakers] is null.
  */
 @Composable
 internal fun DubSpeakersCard(open: OpenProject?, doc: SubtitleDoc, idle: Boolean, voice: DubVoiceModel? = null) {

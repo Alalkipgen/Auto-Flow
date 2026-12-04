@@ -32,7 +32,7 @@ import kotlin.test.assertEquals
  * P12-3a: speaker pills on the Dub script — suggested / unsure / confirmed; a tap opens "Who says line #n?" with the frame
  * where the line starts, every speaker, New speaker and No speaker; "To check n" shows only the lines that need the user;
  * Speakers (n) opens the speakers dialog (rename, gender, confirm, merge). Every text fits at 360 / 412 / 840 / 1024 dp ×
- * font 1.0 / 1.3 / 2.0 × EN / MY; with the flag off (no model) the script shows no pill and no speaker row.
+ * font 1.0 / 1.3 / 2.0 × EN / MY; without the model the script shows no pill and no speaker row.
  */
 @OptIn(ExperimentalTestApi::class)
 class DubSpeakerUiTest {
@@ -134,7 +134,7 @@ class DubSpeakerUiTest {
             }
     }
 
-    @Test fun withTheFlagOffTheScriptHasNoSpeakers() {
+    @Test fun withoutTheModelTheScriptHasNoSpeakers() {
         for (width in listOf(360, 1024)) runDesktopComposeUiTest(width = width, height = 1400) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             try {

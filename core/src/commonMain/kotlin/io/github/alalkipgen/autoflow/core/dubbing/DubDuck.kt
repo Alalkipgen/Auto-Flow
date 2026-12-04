@@ -34,12 +34,12 @@ object DubDuck {
     }
 
     /**
-     * The spans the original and the music go down in (D-110): [voiceSpans], [padded] (P12-5, labs.speakerDub) by
-     * `dubbing.duckPadStartMs` before each voice and `duckPadEndMs` after it, then [merge]d.
+     * The spans the original and the music go down in (D-110): [voiceSpans], padded (P12-5, D-169; every project since
+     * F5 U-6g) by `dubbing.duckPadStartMs` before each voice and `duckPadEndMs` after it, then [merge]d.
      */
-    fun spans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, c: ToolsConfig.Dubbing, lexicon: Lexicon, padded: Boolean = false): List<DubSpan> {
+    fun spans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, c: ToolsConfig.Dubbing, lexicon: Lexicon): List<DubSpan> {
         val voice = voiceSpans(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon)
-        return merge(if (padded) pad(voice, c.duckPadStartMs, c.duckPadEndMs) else voice, c.duckHoldMs, c.duckRampMs)
+        return merge(pad(voice, c.duckPadStartMs, c.duckPadEndMs), c.duckHoldMs, c.duckRampMs)
     }
 
     /** Each span [startMs] earlier (never before 0) and [endMs] later. */

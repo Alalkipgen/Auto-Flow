@@ -51,10 +51,10 @@ internal object SpeakerVoices {
 }
 
 /**
- * The Speakers card's "Voice per speaker" (P12-3b): each speaker's voice (Project voice until one is picked) with a caret
- * that opens Project voice, the Gemini voices and Edge Thiha / Nilar (when offered); "Voices by gender (n)" gives every
- * speaker without a voice the default above. Saved only: Speak still uses the project voice for each line until P12-6 —
- * the caption says so.
+ * The Speakers card's "Voice per speaker" (P12-3b): each speaker's gender — Male / Female chips, the user's choice only
+ * (F5 U-6g, R-1: Find speakers never sets it, D-162) — and voice (Project voice until one is picked) with a caret that
+ * opens Project voice, the Gemini voices and Edge Thiha / Nilar (when offered); "Voices by gender (n)" gives every speaker
+ * without a voice whose gender is chosen the default above. Speak says each speaker's lines in their voice (P12-6).
  */
 @Composable
 internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, voice: DubVoiceModel?, idle: Boolean) {
@@ -65,6 +65,8 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
     val models = voice?.models.orEmpty()
     Column(Modifier.fillMaxWidth().testTag("dub-speaker-voices"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES)), muted = true, size = 12.sp)
+        if (speakers.any { it.gender == CastGender.UNKNOWN }) AfText(My.breakSyllables(tr(UiText.SPEAKER_GENDER_HINT)),
+            Modifier.testTag("dub-speaker-gender-hint"), muted = true, size = 12.sp)
         speakers.forEach { s -> SpeakerVoiceRow(model, s, project, edge, models, idle) }
         val missing = speakers.count { it.voice == null && SpeakerVoices.byGender(it.gender, project, edge, models) != null }
         if (missing > 0) GlassButton(My.breakSyllables(tr(UiText.SPEAKER_VOICES_BY_GENDER, "n" to missing)),
@@ -78,19 +80,25 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
 private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: VoiceLock?, edge: EdgeTtsConfig?, models: List<String>, idle: Boolean) {
     var expanded by remember(s.id) { mutableStateOf(false) }
     val tag = "dub-speaker-voice-${s.id}"
-    val gender = when (s.gender) { CastGender.MALE -> tr(UiText.CAST_MALE); CastGender.FEMALE -> tr(UiText.CAST_FEMALE); else -> null }
     val current = s.voice?.let { voiceLabel(it, edge) }
         ?: project?.let { tr(UiText.SPEAKER_VOICE_PROJECT_IS, "voice" to voiceLabel(it, edge)) } ?: tr(UiText.SPEAKER_VOICE_PROJECT)
     val state = tr(if (expanded && idle) UiText.V3_EXPANDED else UiText.V3_COLLAPSED)
     Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AfText(My.breakSyllables(listOfNotNull(DubSpeakers.label(s), gender).joinToString(" · ")), bold = true, size = 14.sp)
+                AfText(My.breakSyllables(DubSpeakers.label(s)), bold = true, size = 14.sp)
                 AfText(My.breakSyllables(current), Modifier.testTag("$tag-current"), muted = true, size = 12.sp)
             }
             GlassIconButton(if (expanded && idle) AfIcons.Regular.CaretUp else AfIcons.Regular.CaretDown,
                 tr(UiText.SPEAKER_VOICE_OF, "name" to DubSpeakers.label(s)), { expanded = !expanded },
                 Modifier.testTag("$tag-expand").semantics { stateDescription = state }, enabled = idle)
+        }
+        // F5 U-6g: the gender is the user's; a tap on the chosen one clears it.
+        WrapRow(Modifier.testTag("$tag-gender")) {
+            listOf(CastGender.MALE to UiText.CAST_MALE, CastGender.FEMALE to UiText.CAST_FEMALE).forEach { (g, label) ->
+                GlassFilterChip(My.breakSyllables(tr(label)), s.gender == g, { model.setGender(s.id, if (s.gender == g) CastGender.UNKNOWN else g) },
+                    Modifier.testTag("$tag-gender-${g.name.lowercase()}"), enabled = idle)
+            }
         }
         if (expanded && idle) {
             val gemini = EdgeVoices.geminiModel(project, models)

@@ -16,7 +16,7 @@ import io.github.alalkipgen.autoflow.ui.quality.grouped
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
-/** ✨ Check lines while `labs.speakerDub` is on (AppShell); null hides the button. */
+/** ✨ Check lines (AppShell provides it; F5 U-6g: no flag); null hides the button. */
 val LocalDubAudit = staticCompositionLocalOf<DubAuditModel?> { null }
 
 private fun issueText(i: AuditIssue) = when (i) {

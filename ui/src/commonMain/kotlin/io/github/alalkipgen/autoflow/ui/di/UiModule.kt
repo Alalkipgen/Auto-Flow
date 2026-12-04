@@ -45,14 +45,6 @@ private fun org.koin.core.scope.Scope.promptsV2(): io.github.alalkipgen.autoflow
     io.github.alalkipgen.autoflow.ai.prompts.PromptsV2(
         io.github.alalkipgen.autoflow.core.config.LintConfig.parse(getOrNull<BundledConfig>()?.configJson("lint.json")).maxSyllablesPerSecond)
 
-/** The feature flags now: the shipped `config/features.json` with the owner's Preview features overrides. */
-private fun org.koin.core.scope.Scope.flags(): io.github.alalkipgen.autoflow.core.flags.FeatureFlags =
-    io.github.alalkipgen.autoflow.core.flags.FeatureFlags.load(getOrNull<BundledConfig>()?.featuresJson(),
-        getOrNull<SettingsStore>()?.state?.value?.featureOverrides.orEmpty())
-
-/** P12-4: flag `labs.speakerDub` (Self-test → Preview features): the speakers and pronoun table in Dubbing translation. */
-private fun org.koin.core.scope.Scope.speakerDubOn(): Boolean = flags().labs.speakerDub
-
 val uiModule = module {
     single { SettingsStore(get(), get<AppDirs>().settings) }
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
@@ -147,7 +139,7 @@ val uiModule = module {
     // N-9b: Read burned-in subtitles (labs.ocrSubtitles) — ffmpeg cuts the sheets, the OCR provider reads them.
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr(get(), get(), getOrNull(), getOrNull<io.github.alalkipgen.autoflow.ai.ocr.OcrProvider>()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob(get(), get(), getOrNull(), config = get(), promptsV2 = { promptsV2() },
-        speakerDub = { speakerDubOn() }, pronouns = get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns) }
+        pronouns = get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns) }
     // F5 U-6f (D-193, D-194): the Elder tone (Edge voices), made with ffmpeg after TTS in Voice & Audio and Dubbing.
     single { io.github.alalkipgen.autoflow.ui.voice.ElderStyle(get(), io.github.alalkipgen.autoflow.ui.voice.VoiceCleanModel.ffmpegWith(get())) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob(get(), get(), getOrNull(), config = get(),
@@ -157,9 +149,9 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakJob(get(), get(), getOrNull(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         edgeRpm = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm,
-        speakerDub = { speakerDubOn() }, elder = getOrNull()) }
+        elder = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubShortenModel(getOrNull(), MainScope()) }
-    // P12-2: ✨ Find speakers (flag labs.speakerDub; every run asks first) with the transcription provider, ffmpeg and the cost rates.
+    // P12-2: ✨ Find speakers (every run asks first) with the transcription provider, ffmpeg and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
         getOrNull<MediaTools>(), getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
     // P13-3a: Watch Mode's beat ledger (labs.watchMode): the Gemini File API and watch requests, ffmpeg for the proxy, cost rates.
@@ -176,7 +168,7 @@ val uiModule = module {
         clipboard = { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>()?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok },
         // N-12c: Shorts ideas → Save clip, on the media task queue.
         tasks = getOrNull()) }
-    // P12-4b: ✨ Check lines (labs.speakerDub; every run asks first; answers saved per line in the project's .cache).
+    // P12-4b: ✨ Check lines (every run asks first; answers saved per line in the project's .cache).
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubAuditModel(get(), getOrNull(), MainScope(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
         get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns,
@@ -185,12 +177,12 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubExportModel(get(), get(), get(), MainScope(), frames = getOrNull(), config = get(),
         share = getOrNull(), lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, library = getOrNull(), picker = getOrNull(),
-        speakerDub = { speakerDubOn() }, removals = getOrNull()) }
+        removals = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel(get(), getOrNull(), getOrNull(), MainScope(), config = get(),
         lexicon = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         models = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.chainFor("my").orEmpty(),
         edgeVoices = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.offeredWith(getOrNull()),
-        speakerDub = { speakerDubOn() }, removals = getOrNull()) }
+        removals = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakModel(get(), getOrNull(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceExportModel(get(), get(), get(), get(), getOrNull(), MainScope()) }
     single {
