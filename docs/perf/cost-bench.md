@@ -42,3 +42,99 @@ Nothing is switched by this run; it is the measured reference:
    as "now"; "on-device language subtitles = transcription AI tokens 0" and "on-device OCR = requests 0" are checked
    step by step against the same table.
 3. A step that costs far more than §4 expects (more than twice) gets a line in Open Questions before F3.
+
+## Result (2026-12-03, D-204, G-COST in D-226)
+
+Two runs reached the end on `key = primary`; every answer came from `gemini-3.5-flash-lite` (Flash and Flash Latest
+were at their free-tier limit or busy, so the bench's fallback order reached Lite). Earlier dispatches stopped at
+Transcribe: Lite writes a transcript's times as clock times without the colon
+(`157.7` = 1:57.7 = 117.7 s) and labels scenes by matching those numbers against the prompt's seconds. The app now
+reads an answer both ways and keeps the reading that drops fewer lines (`GeminiTranscribeProvider`, fixtures from run
+[47222736301](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47222736301)); after that, Subtitles and Dubbing
+passed in run [47225233356](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47225233356) and all three flows in
+run [47229329481](https://github.com/Alalkipgen/Auto-Flow/actions/runs/47229329481).
+
+| Flow, 10 min | Run 47225233356 | Run 47229329481 | §4 estimate (today) |
+|---|---|---|---|
+| Subtitles | 5 requests · 22 960 tokens · $0.0184 | 4 · 21 782 · $0.0172 | — |
+| Dubbing | 14 · 34 565 · $0.0298 · 81 Edge lines | 9 · 28 385 · $0.0219 · 57 Edge lines | ≈ 60 · 75–85k |
+| Recap | — (scene transcript refused, before the fix) | 2 · 17 097 · $0.0174 · 67 Edge blocks | — |
+
+The two runs differ by how many lines Lite heard (81 vs 57 Dubbing lines); Transcribe is 52–63 % of Dubbing either
+way. **"Now" for G-COST is the larger Dubbing run, 34 565 tokens / 14 requests** (the fuller transcript; the smaller
+run gives the same verdict, D-226). No step costs more than twice §4's guess, so no Open Questions line (rule 3).
+
+### Run 47229329481 — report unedited (headings one level down)
+
+#### Cost bench — 2026-12-03
+
+F2 (Phase 15). tears_of_steel_720p.mov (Tears of Steel, Blender Foundation, CC BY 3.0), the first 600 s, through each flow with the app's providers, prompts, chunks and batches. Tokens = prompt + output + thinking (49355 in all, cap 250000); cached = the part of the prompt read from Gemini's cache.
+
+#### Steps
+
+| Step | AI requests | Failed | Tokens | Prompt (audio) | Output | Thinking | Cached | Edge requests (free) | Time | USD (paid tier) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Transcribe (whole video) | 1 | 0 | 17909 | 15155 (0) | 2754 | 0 | 0 | 0 | 4 min 9 s | 0.0114 |
+| Translate — Subtitles rules | 3 | 0 | 3873 | 1758 (0) | 2115 | 0 | 0 | 0 | 1 min 29 s | 0.0058 |
+| Translate — Dubbing rules | 2 | 0 | 3718 | 2253 (0) | 1465 | 0 | 0 | 0 | 21 s | 0.0043 |
+| Edge voice, every Dubbing line | 0 | 0 | 0 | 0 (0) | 0 | 0 | 0 | 57 | 2 min 14 s | 0.0000 |
+| Read back all | 6 | 0 | 6758 | 4902 (3415) | 1856 | 0 | 0 | 0 | 2 min 22 s | 0.0061 |
+| Find scenes (ffmpeg) | 0 | 0 | 0 | 0 (0) | 0 | 0 | 0 | 0 | 19 s | 0.0000 |
+| Transcribe picked scenes | 1 | 0 | 11818 | 8591 (0) | 3227 | 0 | 0 | 0 | 16 s | 0.0106 |
+| Write script | 1 | 0 | 5279 | 2920 (0) | 2359 | 0 | 0 | 0 | 2 min 12 s | 0.0068 |
+| Edge voice, the script | 0 | 0 | 0 | 0 (0) | 0 | 0 | 0 | 67 | 3 min 9 s | 0.0000 |
+
+#### Flows (per 10 min of source)
+
+| Flow | AI requests | Failed | Tokens | Prompt (audio) | Output | Thinking | Cached | Edge requests (free) | Time | USD (paid tier) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Subtitles** | 4 | 0 | 21782 | 16913 (0) | 4869 | 0 | 0 | 0 | 5 min 38 s | 0.0172 |
+| **Dubbing** | 9 | 0 | 28385 | 22310 (3415) | 6075 | 0 | 0 | 57 | 9 min 7 s | 0.0219 |
+| **Recap** | 2 | 0 | 17097 | 11511 (0) | 5586 | 0 | 0 | 67 | 5 min 55 s | 0.0174 |
+
+Steps a flow runs: Subtitles = Transcribe (whole video) + Translate — Subtitles rules; Dubbing = Transcribe (whole video) + Translate — Dubbing rules + Edge voice, every Dubbing line + Read back all; Recap = Find scenes (ffmpeg) + Transcribe picked scenes + Write script + Edge voice, the script.
+Voice & Audio (Edge voices) and Music Video spend no AI request here: Edge is free, Music Video's lyric timing is the lyric-timing bench.
+
+Models that answered: {gemini-3.5-flash-lite=14}.
+
+#### Notes
+
+- Recap: 133 scenes found (threshold 10), 67 picked (289 s).
+
+### Run 47225233356 — report unedited (headings one level down)
+
+#### Cost bench — 2026-12-03
+
+F2 (Phase 15). tears_of_steel_720p.mov (Tears of Steel, Blender Foundation, CC BY 3.0), the first 600 s, through each flow with the app's providers, prompts, chunks and batches. Tokens = prompt + output + thinking (44526 in all, cap 250000); cached = the part of the prompt read from Gemini's cache.
+
+#### Steps
+
+| Step | AI requests | Failed | Tokens | Prompt (audio) | Output | Thinking | Cached | Edge requests (free) | Time | USD (paid tier) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Transcribe (whole video) | 1 | 0 | 18602 | 15155 (0) | 3447 | 0 | 0 | 0 | 2 min 14 s | 0.0132 |
+| Translate — Subtitles rules | 4 | 0 | 4358 | 2579 (0) | 1779 | 0 | 0 | 0 | 18 s | 0.0052 |
+| Translate — Dubbing rules | 4 | 0 | 6599 | 3811 (0) | 2788 | 0 | 0 | 0 | 2 min 47 s | 0.0081 |
+| Edge voice, every Dubbing line | 0 | 0 | 0 | 0 (0) | 0 | 0 | 0 | 81 | 4 min 1 s | 0.0000 |
+| Read back all | 9 | 0 | 9364 | 6749 (4595) | 2615 | 0 | 0 | 0 | 1 min 24 s | 0.0086 |
+| Find scenes (ffmpeg) | 0 | 0 | 0 | 0 (0) | 0 | 0 | 0 | 0 | 20 s | 0.0000 |
+| Transcribe picked scenes | 0 | 1 | 0 | 0 (0) | 0 | 0 | 0 | 0 | 24 s | 0.0000 |
+| Write script | 1 | 0 | 5603 | 2634 (0) | 2969 | 0 | 0 | 0 | 10 s | 0.0082 |
+| Edge voice, the script | 0 | 0 | 0 | 0 (0) | 0 | 0 | 0 | 67 | 3 min 12 s | 0.0000 |
+
+#### Flows (per 10 min of source)
+
+| Flow | AI requests | Failed | Tokens | Prompt (audio) | Output | Thinking | Cached | Edge requests (free) | Time | USD (paid tier) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Subtitles** | 5 | 0 | 22960 | 17734 (0) | 5226 | 0 | 0 | 0 | 2 min 32 s | 0.0184 |
+| **Dubbing** | 14 | 0 | 34565 | 25715 (4595) | 8850 | 0 | 0 | 81 | 10 min 25 s | 0.0298 |
+| **Recap** | 1 | 1 | 5603 | 2634 (0) | 2969 | 0 | 0 | 67 | 4 min 5 s | 0.0082 |
+
+Steps a flow runs: Subtitles = Transcribe (whole video) + Translate — Subtitles rules; Dubbing = Transcribe (whole video) + Translate — Dubbing rules + Edge voice, every Dubbing line + Read back all; Recap = Find scenes (ffmpeg) + Transcribe picked scenes + Write script + Edge voice, the script.
+Voice & Audio (Edge voices) and Music Video spend no AI request here: Edge is free, Music Video's lyric timing is the lyric-timing bench.
+
+Models that answered: {gemini-3.5-flash-lite=19}.
+
+#### Notes
+
+- Recap: 133 scenes found (threshold 10), 67 picked (289 s).
+- Transcribe scenes 0: no answer (Failed(code=invalid_scenes, msg=gemini-3.5-flash-lite did not give every scene's lines inside its time (asked twice))).
