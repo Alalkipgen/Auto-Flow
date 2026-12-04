@@ -1,94 +1,107 @@
-# AGENTS.md — rules for AI coding agents working on Auto Flow
+# AGENTS.md — rules for anyone changing Auto Flow
 
-You are working on a personal-use desktop+mobile app. The sole user is the repo owner.
-Optimize for: correctness, small diffs, testability without API keys, and never losing user data.
+Auto Flow is a personal-use app for Android, Windows and Linux; the only user is the repository
+owner. Optimise for correctness, small diffs, tests without API keys, and never losing user data.
 
-## 0. Read order (every session)
+## Read first
+
 1. this file
-2. docs/PLAN.md — find the current phase and open task
-3. docs/ARCHITECTURE.md
-4. the spec(s) in docs/specs/ that the task references
-5. docs/DECISIONS.md — do not re-litigate settled decisions
+2. [docs/PLAN.md](docs/PLAN.md) — where things stand and what is open
+3. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+4. [docs/DESIGN.md](docs/DESIGN.md) for any UI work
+5. the spec in [docs/specs/](docs/specs/) for the tool you touch
+6. [docs/DECISIONS.md](docs/DECISIONS.md) — do not re-open settled decisions
+7. [docs/GLOSSARY.md](docs/GLOSSARY.md) — the names to use
 
-## 1. Hard rules
-- **Never delete or mutate individual artifact files** under `artifacts/`. Artifacts are immutable and content-hash named. Only `project.json` pointers change during editing. The sole deletion exception is the user's explicit, guarded whole-project **Delete permanently** action (D-76); never run it against real user data during development or QA.
-- **Never automate Google Flow** (no browser automation, no cookie reuse, no reverse-engineered endpoints). Flow is a manual handoff. See docs/specs/flow-handoff.md.
-- **Never hardcode** model names, quotas, credit costs, or prices in logic. They live in `config/models.json` and are treated as data that will change.
-- **API keys** are read from platform secure storage only (Windows DPAPI via `:platform` SecureStorage, D-19 / Android Keystore). Never in code, logs, test fixtures, or `project.json`.
-- **All AI calls go through `:ai` interfaces.** UI and `:core` must compile and run with `Fake*Provider` implementations. CI runs with fakes only.
-- **Human-facing vs model-facing:** human-facing text lives in fields with the `My` suffix (camelCase, e.g. `sceneMy`, `lyricsMy`) — Burmese by default, but in the language the user works in (lyrics are kept exactly as written in any language; a Music Video's scenes may be English, D-113). Anything sent to an image/video model lives in fields with the `En` suffix (e.g. `subjectEn`, `descriptionEn`), always English. Never mix, never auto-translate silently. JSON keys in `project.json` and all artifacts use the same camelCase names.
-- **Approval gates are enforced in `:core` (WorkflowRules), not in UI.** UI only reflects state.
-- Writes to `project.json` are atomic (write temp → fsync → rename).
-- No new third-party dependency without a line in docs/DECISIONS.md explaining why.
+## Hard rules
 
-## 2. Workflow
-- Branch per task: `work/phase-<n>-<slug>`. Never commit directly to `main`.
-- One task = one PR. Keep PRs under ~400 changed lines where possible; split otherwise.
-- Before coding: restate the task, list files you will touch, list the spec sections you rely on. If the spec is ambiguous, **stop and write the question into docs/PLAN.md under "Open Questions"** instead of guessing.
-- After coding: update docs/PLAN.md task status, add/adjust tests, run `./gradlew check`.
-- Commit messages: `phase1(core): add ArtifactStore with content-hash naming`.
+- **Never delete or change an artifact file** under `artifacts/`. Artifacts are immutable and named by
+  content hash; only `project.json` pointers change. The one exception is the user's own guarded
+  whole-project **Delete permanently**; never run it on real user data while developing or testing.
+- **Never automate Google Flow** — no browser automation, cookie reuse or private endpoints. Flow is a
+  manual handoff ([specs/music-video.md](docs/specs/music-video.md#references-and-flow-handoff)).
+- **Never hardcode** model names, quotas, credit costs or prices in logic; they live in
+  `config/models.json` and change.
+- **API keys** live only in platform secure storage (Windows DPAPI through `:platform`, Android
+  Keystore) — never in code, logs, test fixtures or `project.json`.
+- **All AI calls go through `:ai` interfaces.** UI and `:core` run with `Fake*Provider`s; CI uses
+  fakes only.
+- **Human-facing vs model-facing text:** human text is in `…My` fields (Burmese by default, or the
+  language the user works in; lyrics stay exactly as written). Text sent to image or video models is
+  in `…En` fields, always English. Never mix them, never translate silently.
+- **Approval gates live in `:core` (`WorkflowRules`)**, not in the UI; the UI only shows state.
+- Writes to `project.json` are atomic (temp file → fsync → rename).
+- No new third-party dependency without a line in DECISIONS.md saying why.
+- A built feature ships with no flag; an unfinished one is not merged.
 
-## 3. Code conventions
-- Kotlin, KMP. Shared code in `commonMain`; platform code via `expect/actual` only in `:media` and `:platform`.
-- Compose Multiplatform for UI. No Android-only UI libs in shared modules.
-- Serialization: kotlinx.serialization. All persisted models have `@SerialName` and a `schemaVersion`.
-- Errors: sealed `Result`-style types at module boundaries; no exceptions across module boundaries.
-- Coroutines + Flow for async. No RxJava.
-- DI: Koin. No Hilt (Android-only).
-- Tests: `commonTest` with kotlin-test. Golden tests for the prompt compiler live in `core/src/commonTest/resources/golden/`.
+## Names, comments and docs
 
-## 4. Definition of Done (per task)
-- [ ] Spec section referenced in PR description
-- [ ] Unit tests for `:core` / `:ai` logic; UI has at least a smoke test with fakes
-- [ ] `./gradlew check` passes on desktop target; the CI `android` job builds the debug APK (D-24)
-- [ ] docs/PLAN.md updated
-- [ ] No TODOs without an issue reference
+- **No work labels.** Comments, docs, commit messages and PR titles name the feature ("Smart Fit",
+  "Read back", "Watch the video") — never a phase, task, decision or question number. A comment says
+  what the code does and why, in plain English.
+- **A new feature gets its name first.** Add it to the Feature names table in GLOSSARY.md, then use
+  that name in UI text, code comments and docs.
+- Docs are in English and short. Burmese appears only as data (UI strings, prompts, test inputs,
+  sample output).
+- `python3 tools/check-labels.py` must pass.
 
-## 5. When you are unsure
-Prefer the simpler design. Prefer the one that keeps user data recoverable. Write the question down. Do not invent features not listed in docs/PLAN.md.
+## Workflow
 
-## 6. Phase 5 patterns (Studio v2)
+- Branch per task: `work/<slug>`. Never commit to `main` directly.
+- One task = one PR; keep PRs under ~400 changed lines where possible.
+- Before coding: restate the task, list the files and spec sections. If the spec is unclear, write the
+  question under "Open owner decisions" in PLAN.md instead of guessing.
+- After coding: update PLAN.md and the spec, add or adjust tests, run `./gradlew check`.
+- Commit messages are one plain sentence about the change, e.g. `Keep caption chunk edits when a
+  block is trimmed`. Commits that change only comments or docs may end in `[skip ci]`
+  (`tools/check-comment-only.py` proves a commit is comments only).
 
-### JDK
-Java 25 at `/usr/lib/jvm/java-25-amazon-corretto.x86_64`. Always set:
-```
-export JAVA_HOME=/usr/lib/jvm/java-25-amazon-corretto.x86_64
-```
+## Code conventions
 
-### Feature flags
-None (Phase 15 F5 U-3, D-220): `FeatureFlags`, `config/features.json` and Preview features are deleted. A built feature ships with no flag (D-194); an unfinished one is not merged.
+- Kotlin Multiplatform. Shared code in `commonMain`; platform code through `expect` / `actual` only in
+  `:media` and `:platform`.
+- Compose Multiplatform for all UI, one composable tree for every width; no Android-only UI
+  libraries in shared modules. Screens use only `ui/theme` tokens and `ui/components`.
+- kotlinx.serialization; every persisted model has `@SerialName` and a `schemaVersion`. New optional
+  fields use `@EncodeDefault(NEVER)` so older files stay byte-identical.
+- Errors: sealed result types at module boundaries; no exceptions across modules.
+- Coroutines and Flow; no RxJava. DI with Koin.
+- Every UI string is a `UiText` entry with English and Burmese text and the same placeholders.
+- Tests in `commonTest` / `desktopTest` with kotlin-test; prompt goldens in
+  `core/src/commonTest/resources/golden/`.
 
-### StudioV2 routing (`AppShell.kt`)
-```kotlin
-var dest by remember { mutableStateOf(StudioV2Dest.HOME) }
-var projectScreen by remember { mutableStateOf<String?>(null) }
-// PROJECTS routes: null=Dashboard "Recap"/"Input"/"Storyboard"/"Export"=project screen
-```
+## Definition of done
 
-### AI job pipeline
-- `AiJob` / `AiJobKind` / `AiJobState` in `:core/recap/`
-- `AiJobStore` persists to `AppDirs.aiJobs` (filesDir/ai-jobs/)
-- `AiJobRunner` interface in `:core`; desktop impl = `DesktopAiJobRunner` in `ui/desktopMain/`
-- `RpmPacer` token-bucket RPM limiter used by the runner
-- Android runner uses WorkManager (real-device lifecycle checks remain PHONE_PENDING; S10 is Compose/ffmpeg parity)
+- [ ] The spec section the change relies on is named in the PR description
+- [ ] Unit tests for `:core` / `:ai` logic; UI has at least a test with fakes
+- [ ] `./gradlew check` passes; the CI `android` job builds the APK
+- [ ] PLAN.md and the spec are updated
+- [ ] `python3 tools/check-labels.py` passes
+- [ ] No TODO without an issue link
 
-### Library
-- `Library` / `BrandKit` / `SavedVoice` / `MusicItem` / `FontItem` / `Preset` in `:core/library/`
-- `LibraryStore` loads/saves `AppDirs.library/library.json`
-- `LibraryModel` applies brand kit / voice / music / font / preset to the open project
-- Wired by `UiModule` (desktop: `DesktopModule`)
+## When unsure
 
-### Smart Fit
-- `FitChoice` enum + `SmartFitConfig` in `:core/recap/SmartFit.kt`
-- `Recap.fit: Map<Int, FitChoice>` — keyed by scene index
-- `RecapFitCard` renders fit choices for RUNS_ON rows
-- Actual audio processing (silenceremove + atempo) is device spike S8; speed limits come from the Voice Bench (D-136, docs/specs/next-level.md §6.6)
+Prefer the simpler design and the one that keeps user data recoverable. Write the question down. Do
+not invent features that PLAN.md does not list.
 
-### Quick Recap
-- `QuickRecap` + `QuickRecapStage` in `:core/recap/QuickRecap.kt`
-- `recap.quick` stores wizard progress in `project.json`
-- `DashboardModel.createQuickRecap(targetMs, style)` creates the project using `lastParent`
-- `HomeScreen` wizard (Length → Style → Confirm) calls this via `AppShell` wiring
+## Code map
 
-### Skiko / UI tests
-Skiko rendering tests fail on headless Linux (`Unsupported`). This is pre-existing; CI (Windows) runs them. Never mark these as broken.
+- **Shell and navigation:** `ui/shell/AppShell.kt` (routes) and `ui/shell/StudioV2Nav.kt`
+  (`StudioV2Dest`: Home, Projects, Library, Jobs; bottom nav, rail, sidebar).
+- **AI jobs:** `AiJob`, `AiJobKind`, `AiJobState`, `AiJobExecutor` in `:core`; `AiJobStore` saves to
+  the app's `ai-jobs/`; `RpmPacer` paces requests; desktop runs jobs in-process, Android in one
+  WorkManager chain.
+- **Library:** `Library`, `BrandKit`, `SavedVoice`, `MusicItem`, `FontItem`, `Preset` in `:core`
+  `library/`; `LibraryStore` keeps `library/library.json`; `LibraryModel` applies items to the open
+  project (a copy, never a link).
+- **Smart Fit:** `FitChoice` and the `smartFit` limits of `config/tools.json` in `:core`
+  `recap/SmartFit.kt`; `RecapFitCard` shows the choices.
+- **Quick Recap:** `QuickRecap` in `:core` `recap/`; `recap.quick` keeps the wizard's stage;
+  Quick Subtitles and Quick Dub use `QuickRun`.
+
+## Environment
+
+- JDK 21 or newer (CI: Temurin 21). In the agent sandbox:
+  `export JAVA_HOME=/usr/lib/jvm/java-25-amazon-corretto.x86_64`.
+- Compose UI tests need `libGL` and a display on Linux: `xvfb-run -a ./gradlew check`. Render tests
+  need ffmpeg on `PATH`. See [docs/TESTING.md](docs/TESTING.md).

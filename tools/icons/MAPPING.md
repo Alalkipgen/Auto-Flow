@@ -67,7 +67,7 @@ Weights: **Regular** = default · **Fill** = active nav item, play/pause, status
 | `speakerlow` | `speaker-low` | Low volume |
 | `speakerx` | `speaker-slash` | Muted; movie without sound (Source) |
 | `archive` | `archive` | Backup, archive |
-| `user` | `user` | Voice gender / speaker (no account UI, D-06) |
+| `user` | `user` | Voice gender / speaker (there is no account UI) |
 | `usersound` | `user-sound` | Saved voice (Library) |
 | `textaa` | `text-aa` | Font (Library) |
 | `palette` | `palette` | Style preset (Library) |

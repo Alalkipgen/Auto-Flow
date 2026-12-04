@@ -248,7 +248,7 @@ quality criteria against A, so "B passes cost and quality" does not apply). Ther
 
 ## C-7 criteria — G-WATCH (set before the run, Phase 15 F2i)
 
-Committed before the C-7 live run and not edited afterwards. Spec: [`docs/specs/v1-final-plan.md`](../specs/v1-final-plan.md)
+Committed before the C-7 live run and not edited afterwards. Spec: the v1 plan ([PLAN.md](../PLAN.md))
 C-7 and §7 G-WATCH ("the D-173 coverage criteria pass at the chosen fps; ≤ 60 000 tokens per 10 min; the cost card
 shows real numbers").
 

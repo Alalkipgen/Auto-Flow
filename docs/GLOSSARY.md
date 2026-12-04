@@ -243,7 +243,7 @@ Before v1.0.0 the plans gave every decision, question, step and feedback item a 
 each label meant and which name above replaced it, for reading old commits, pull requests and issues.
 "History only" means the item was a plan step or a choice later replaced, with nothing to name now.
 A `§` reference (`§3.2`, `§F1`) in an old commit points to a section of a plan document that has
-since been merged into the docs listed in [README.md](../README.md).
+since been merged into the docs listed in [README.md](../README.md) and under Old documents below.
 
 ### Decisions (old docs/DECISIONS.md and the root DECISIONS.md, D-04 … D-231)
 
@@ -627,6 +627,24 @@ since been merged into the docs listed in [README.md](../README.md).
 | Old label | What it was | Name now |
 |---|---|---|
 | `F1`, `F2`, `F3`, `F4`, `F5`, `F6`, `F7` | Same letters as Phase 15's steps; in UI v3 comments they meant Export asset, Watermark sizing, Gemini runner, Remove → Removed projects, Library deletion, Jobs history and the last feedback item | Removed projects, Brand Kit, Jobs (by context) |
+
+## Old documents
+
+Where the content of the removed or merged documents lives now (the old files stay in git history).
+
+| Old document | Now |
+|---|---|
+| `docs/PLAN.md` (the phase plan), `docs/specs/v1-final-plan.md` | [PLAN.md](PLAN.md), [DECISIONS.md](DECISIONS.md) |
+| `DECISIONS.md` (root) | [DECISIONS.md](DECISIONS.md) |
+| `docs/PHONE-QA.md` | [V1-QA.md](V1-QA.md), "Earlier checks" |
+| `docs/UI-LANGUAGE.md`, `docs/specs/ui-v3.md`, the old `docs/DESIGN.md` | [DESIGN.md](DESIGN.md) |
+| `docs/specs/project-format.md`, `ai-providers.md`, `render-graph.md`, `docs/render-package.md` | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| `docs/specs/recap.md`, `studio-v2.md` | [specs/movie-recap.md](specs/movie-recap.md) |
+| `docs/specs/flow-handoff.md`, `prompt-compiler.md`, `workflow-and-approval.md` | [specs/music-video.md](specs/music-video.md) |
+| `docs/specs/quick-tools.md` | [specs/subtitles.md](specs/subtitles.md), [specs/voice-audio.md](specs/voice-audio.md) |
+| `docs/specs/next-level.md` | [specs/burmese-quality.md](specs/burmese-quality.md); Watch the video in [specs/movie-recap.md](specs/movie-recap.md); Speakers in [specs/dubbing.md](specs/dubbing.md) |
+| `spikes/` | [TESTING.md](TESTING.md), "Early spike results" |
+| Bootstrap and handoff prompts (`docs/prompts/00`–`05` and the continuation notes), UI feedback notes, old mockups and screenshots | removed; the icon sources moved to `tools/icons/` |
 
 ## Tokens that look like labels but are not
 

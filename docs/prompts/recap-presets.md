@@ -1,13 +1,12 @@
-# Recap script presets (P11-8c)
+# Recap script presets
 
-Version: `presets-1` · decision D-155 · spec next-level.md §7 P11-8c · code `ai/prompts/ScriptPresetPrompts.kt`
+Version: `presets-1` · code `ai/prompts/ScriptPresetPrompts.kt`
 
 The ✨ Write script options offer three optional parts — **Content** (6), **Tone** (3) and **Telling** (3). Each part the
 user picks adds its one line below to every Recap script prompt (the one request, or every part of a long recap), right
-after the Style and Register lines, with the v1 and the v2 prompts alike. "AI decides" (nothing picked) adds no line, so the
-prompt is exactly the one of before. The modules never change the length: each scene keeps its syllable budget and the
-target length stays the picker's (D-129). Written in our own words (R12); the golden test `ScriptPresetsFileTest` keeps
-this file and the code word for word the same.
+after the Style and Register lines. "AI decides" (nothing picked) adds no line, so the prompt is exactly the plain one.
+The modules never change the length: each scene keeps its syllable budget and the target length stays the picker's.
+Written in our own words; the golden test `ScriptPresetsFileTest` keeps this file and the code word for word the same.
 
 ```text
 Content: a movie or series — follow the main characters and the plot from scene to scene.

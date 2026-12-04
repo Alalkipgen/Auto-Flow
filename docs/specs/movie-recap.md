@@ -1,0 +1,169 @@
+# Movie Recap
+
+A recap retells a movie in a short video: the user picks scenes, a Burmese narration is written for
+them (by Gemini or by hand), voiced by a voice service or recorded, and the scenes are cut to the
+narration with captions, layers and music. Screens: [DESIGN.md](../DESIGN.md#screens). Why it works
+this way: [DECISIONS.md](../DECISIONS.md#movie-recap).
+
+## Rights
+
+New Movie Recap asks for the tick "I own this footage or have permission to use it" and keeps it as
+`recap.rightsConfirmed`; without it no project is made. Source and Export repeat the one-line notice.
+The movie itself is never uploaded unless the user turns on Watch the video.
+
+## Data
+
+`project.recap` (only in Movie Recap projects):
+
+```json
+"recap": {
+  "rightsConfirmed": true,
+  "movie": { "file": "source/movie.mp4", "sizeBytes": 734003200, "durationMs": 6912000,
+             "width": 1920, "height": 1080, "hasAudio": true },
+  "targetMs": 300000,
+  "scenes": [ { "startMs": 0, "endMs": 4200, "picked": false } ], "sceneThreshold": 10,
+  "sources": { "subtitles": "source/subtitles.srt", "subtitleTrack": 2, "summary": "source/summary.txt",
+               "transcript": "tx_…" },
+  "story": "rs_…", "storyApproved": false,
+  "voiceLock": { "provider": "gemini", "model": "…", "voice": "Charon", "lang": "my" },
+  "takes": [ { "block": "b_1a2b3c4d", "audio": "au_…", "source": "TTS", "durationMs": 3900,
+               "spokenHash": "…", "provider": "gemini", "model": "…", "voice": "Charon" } ],
+  "chosenTakes": { "b_1a2b3c4d": "au_…" },
+  "fit": { "b_1a2b3c4d": "EXTEND" },
+  "layers": [],
+  "audio": { "movieVolume": 0.2, "bgm": "au_…", "bgmVolume": 0.18, "duck": true, "polish": true,
+             "trimSilence": false, "loudnessLufs": -14, "removeVoices": false },
+  "captions": { "burn": true, "style": "default", "rect": [0.05, 0.78, 0.9, 0.17], "chunkEdits": {} },
+  "looks": ["ZOOM"], "quality": "AUTO", "quick": null
+}
+```
+
+- The movie is streamed into `source/movie.<ext>` (mp4, mkv, mov, webm, m4v); it is not an artifact
+  (too large to hash). A new movie moves the old one to `.cache/replaced/` and clears scenes, story
+  and takes. The import needs about twice the movie's size free.
+- **Story** (`rs` artifact; every change writes a new one and clears `storyApproved`):
+  `{ "schemaVersion": 2, "source": "gemini" | "manual" | "quick", "style", "register",
+  "blocks": [ { "id", "clips": [ { "inMs", "outMs" } ], "textMy", "speakMy" } ] }`. A block plays its
+  clips in order (each ≥ 0.5 s, inside the movie); `speakMy` is the optional speak-as text — captions
+  always show `textMy`. A story is outdated only when a clip lies outside the current movie.
+- **Takes** are history: a new take is appended and `chosenTakes` points at it. A take is **Stale**
+  when `spokenHash` ≠ SHA-256 (12 hex) of the speech text (speak-as or text, after Pronunciation and
+  numbers), **Different voice** when its provider, model or voice differs from `voiceLock`.
+- Older projects (one script segment per scene) are migrated once on open, after a backup
+  `project.v1.bak.json`; nothing is written when the old data cannot be read.
+
+## Source
+
+- **Find scenes:** `ffmpeg -i movie -an -sn -vf scale=320:-2,scdet=threshold=<t> -f null -`, reading
+  `lavfi.scd.time` (threshold 10; More scenes 6, Fewer scenes 16). Scenes under 1 s are merged into
+  the previous one; scenes over 20 s are split into equal parts. Re-finding keeps picks whose start
+  survives.
+- **Target length:** 1 · 3 · 5 · 10 min or Custom (whole minutes up to 999). The picked total turns
+  amber when more than 20 % off.
+- **Subtitles:** text tracks inside the movie are listed with `ffprobe` and extracted offline (subrip,
+  ass, ssa, mov_text, webvtt, text); picture tracks say so and offer Transcribe. An `.srt` can be
+  imported.
+- **Scene transcription:** only the picked scenes without subtitle lines are sent — their audio, cut
+  and joined into ≤ 10 min mono 16 kHz AAC chunks — as one resumable job. Lines are saved in a `tx`
+  artifact with the ranges already sent, so a scene is never sent twice. The movie's own language is
+  kept (never translated).
+
+## Story
+
+- **✨ Write script** sends the summary and, per picked scene, its time, length and subtitle lines
+  (≤ 600 characters), and asks for Burmese narration that takes about the scene's length to read (≈ 4
+  syllables a second). Styles Plain and Commentary; optional script presets (content, tone, hook)
+  saved per recap. The answer must name every requested scene once (any order), no unknown or blank
+  ones; otherwise it is asked again once with the problem, then fails.
+- **Long recaps** go in parts, each told the story so far (the last two texts, names and the
+  opening / continuing / last instruction). Part size comes from the measured pace in
+  `~/.autoflow/script-pace.json`, so one request takes about 50 s (120–900 s of scenes; 5-minute parts
+  before the first measurement). A part cut off or timed out is halved. Finished parts are kept in
+  `.cache/script-draft.json`; the next Write script continues from them, and the Story changes only
+  when every scene has its text.
+- **✎ Write it myself** makes empty blocks to fill in. Blocks can be split, merged, reordered and
+  trimmed, and clips added.
+- **Story memory:** cast facts on the project's characters; confirmed facts go into prompts as locked
+  context, suggested ones as hints.
+- **Approve story** needs a current story with no blank text.
+
+## Watch the video
+
+Opt-in for movies without usable subtitles. Flow: proxy → upload → beat ledger (the user approves) →
+outline → script → clip matcher → Smart Fit. Nothing after the ledger runs before approval.
+
+- **Proxy:** ≤ 360p, 0.5 fps by default (1 fps offered), low bitrate, mono 16 kHz
+  (`config/tools.json` `watch`), cached by source hash.
+- **Upload:** Gemini File API, resumable; waits until the file is active; re-uploads after the 48 h
+  expiry; deleted after the run.
+- **Cost card first:** proxy and upload size, a token range (× 0.8 … × 1.3 of the estimate),
+  requests and time; an optional budget per run in Settings → AI stops before a request would pass it.
+- **Beat ledger:** windows of ~55 s with 5 s overlap; a beat has an id, absolute start and end
+  (1–20 s), type (dialogue, visual, mixed), a Burmese description, the dialogue as heard, cast and
+  importance 1–5. Invalid beats are asked again, overlapping duplicates are dropped. The ledger is an
+  artifact behind an approval gate; every edit makes a new one that needs approval again.
+- **Outline and script:** one outline request over the approved beats, then Write script's parts;
+  sentences carry their beat ids.
+- **Clip matcher** (code, not the model): each sentence gets one film range inside its beats, within
+  ±15 % of its speech length, snapped to the nearest cut within ±0.5 s, never reusing film unless it
+  is marked a repeat.
+- **Shorts ideas and Save clip:** ideas come from beat times and importance with no request; Save
+  clip copies the stretch as it is.
+
+## Voice
+
+- Sources: **Recorded** (Android AAC/M4A, desktop 16-bit mono WAV), **TTS** (Gemini or Edge voices)
+  or an **imported** file. Recording needs an approved story.
+- **Voice lock:** the first TTS take sets the model, voice and language; `speak()` uses exactly the
+  lock. A busy model (429 / 5xx after retries) pauses the job ("<model> is busy · Resume"); an
+  unknown model fails it. The app never changes model or voice by itself. Change voice… lists the
+  takes that would become Different voice and offers to re-speak them or keep them.
+- **Speak all** is one resumable job; a block with a current take counts as done.
+- Polish trims long pauses from an existing take (`POLISHED` take).
+
+## Smart Fit
+
+When take + 0.4 s is longer than its block, the block offers in order: **Trim silences** (pauses over
+350 ms cut to 200 ms), **Speed the voice** (up to `smartFit.maxVoiceSpeed`, now 1.0 = off), **Slow
+the picture** (down to 0.8×), **Extend** (the movie runs on, or the next range is added) and
+**Shorten text** (a Gemini rewrite shown as a diff, applied only on approval). Freeze holds the last
+frame. Limits live in `config/tools.json` `smartFit`.
+
+## Style
+
+- **Layers** `{ id, type, rect, fromMs, toMs, params }`, rect in 0–1 of the output frame, list order =
+  drawing order, captions always last: BLUR (`gblur`, optional feather), IMAGE (logo, watermark; a
+  missing image fails the render), TEXT (libass at its list position), BORDER, BACKGROUND (blurred
+  copy, image or colour behind the fitted movie when the ratios differ). Layers are edited on the
+  paused output frame; Exact frame renders one real frame.
+- **Captions:** each voiced block's text over its take, in chunks of at most two lines that break at a
+  sentence end, then a clause mark, then a space, then a syllable boundary — never inside a syllable.
+  Dragged chunk times are kept in `captions.chunkEdits`. The same cues are burned in and written to
+  `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm).
+- **Sound:** movie volume Off / Low 0.2 / Full 1.0, background music (Quiet / Medium / Loud) ducked
+  under the voice, voice polish and two-pass loudness to −14 LUFS. **Remove the movie's voices**
+  (off by default, where on-device voice removal runs) keeps only the film's music and effects under
+  the narration: Export first runs one voice-removal task on the whole movie (reused afterwards);
+  where it cannot run, the movie keeps its sound and Export says why.
+- **Brand Kits** from the Library apply caption style, logo, watermark, colours, font and layers.
+
+## Export
+
+- **Pre-flight** (from data, no render): blocks with no voice, stale takes, different or unknown
+  voice, a take > 2 s over its block with no fix, captions over an image layer, free space < 2 × the
+  estimate, the estimated time, the rights notice, and the Burmese quality warnings (lint, numbers,
+  AudioCheck, read back — see [burmese-quality.md](burmese-quality.md)). Each row has Fix →.
+- **Quality:** Auto = the movie's height up to 1080; 720, 1080, or 1440 when picked. Preview 540p or
+  Export, Save to Gallery, Share, Render package.
+- A render needs an approved, current story and at least one current take. Cancel removes only the
+  render's own `.part.mp4`.
+- **Publish Kit:** Burmese title, description, hashtags and chapters (times from blocks), a thumbnail
+  from an Exact frame + a text layer, all saved in `exports/<name>.publish.txt` with Copy per item.
+
+## Quick Recap
+
+A normal Movie Recap project with `recap.quick = { stage, targetMs, style }` (stages Scenes, Pick,
+Script, Review, Voice, Render, Done). It needs subtitles or a transcript (otherwise it offers Extract
+or Transcribe first). A pick request chooses scenes within ±20 % of the target (else "pick scenes
+yourself"); then Write script, a **stop at Story** for Approve / Edit, Speak all with the voice lock
+and a 1080p render. Each stage is a Jobs row.

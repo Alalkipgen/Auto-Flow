@@ -1,16 +1,16 @@
 # Beat ledger — prompt v1
 
-- **Version:** v1 (P13-0, next-level §6.9, D-173). Benched by P13-0 (`docs/perf/watch-bench.md`); the ledger job
-  (P13-3a) sends the same request.
-- **Request:** the window of the uploaded proxy (D-171 / D-172) as `fileData` with `videoMetadata` (`startOffset`,
-  `endOffset`, `fps` = the proxy's 1 fps) at `generationConfig.mediaResolution` = `MEDIA_RESOLUTION_LOW`
-  (`config/models.json` `watch`); windows of 55 s, the next starting 5 s before the last ends. Then this text: the
-  rules below, the window's times (seconds and m:ss), the **cast** (id + how to recognise them; a name only when the
-  user confirmed it, R7), the last three **earlier beats** near the window's start (so the overlap is not listed twice)
-  and, in a repair round, the note of §6.7.
+- **Version:** v1, for Watch the video in Movie Recap. The watch bench (`docs/perf/watch-bench.md`) and the ledger job
+  send the same request.
+- **Request:** the window of the uploaded proxy as `fileData` with `videoMetadata` (`startOffset`, `endOffset`, `fps` =
+  the proxy's frame rate) at `generationConfig.mediaResolution` = `MEDIA_RESOLUTION_LOW` (`config/models.json`
+  `watch`); windows of 55 s, the next starting 5 s before the last ends. Then this text: the rules below, the window's
+  times (seconds and m:ss), the **cast** (id + how to recognise them; a name only when the user confirmed it), the last
+  three **earlier beats** near the window's start (so the overlap is not listed twice) and, in a repair round, the
+  repair note.
 - **Answer:** `{"beats":[{"n","start","end","type","visualMy","dialogue","castIds","importance"}]}` with a JSON schema;
   `start` / `end` in seconds of the whole film. Checked in code (`ai/watch/BeatLedgerPass`, `core/watch/BeatRules`):
-  inside the window (1 s of slack at 1 fps), 1–20 s, importance 1–5, `visualMy` not empty, a DIALOGUE beat has its
+  inside the window (with a frame of slack), 1–20 s, importance 1–5, `visualMy` not empty, a DIALOGUE beat has its
   words, cast ids only from the list. Repair asks only the invalid beats (≤ 2 rounds); the rest is left out and
   reported. An answer whose times all count from the window's start is moved once. The same moment twice (same type,
   > 50 % overlap) is kept once; the ledger is numbered B001… in time order.
@@ -33,11 +33,11 @@ Rules:
 
 ## Why
 
-- Film time, not window time: the ledger, the script's `beatIds` and the clip matcher (P13-5) all work on one timeline.
+- Film time, not window time: the ledger, the script's `beatIds` and the clip matcher all work on one timeline.
   The code still moves an answer that counted from the window's start, because `videoMetadata` clips the video.
-- Burmese for what is seen (the user reads and edits the ledger, R3) but the words said stay verbatim in their own
+- Burmese for what is seen (the user reads and edits the ledger) but the words said stay verbatim in their own
   language: the script writer translates with the context, and a translated quote cannot be checked against the sound.
-- Short beats (≤ 20 s) give the matcher (§6.9) ranges it can fit to a sentence; the importance lets the story summary
-  (P13-4) and the Shorts finder (N-12) pick.
+- Short beats (≤ 20 s) give the clip matcher ranges it can fit to a sentence; the importance lets the story outline
+  and Shorts ideas pick.
 - Earlier beats instead of the whole ledger: the overlap is 5 s, so three beats are enough to stop a repeat, and the
   prompt stays small.

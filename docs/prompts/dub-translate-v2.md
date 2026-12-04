@@ -1,10 +1,10 @@
 # Dubbing translation — prompt v2
 
-- **Version:** v2 (P11-8a, next-level §7), rules revised by P11-8d (D-161) after the first eval: one line for every id, the
-  syllable count, every number as digits, Burmese punctuation, one word for "I", varied endings. v1 = `SubtitleTranslator.system(style)`, unchanged.
-- **Used when:** flag `prompts.v2` is on when the Translate job of a **Dubbing** project starts (the job request keeps
-  `prompts = "dub-v2"`, so a resumed job uses the same rules). Off by default (D-153).
-- **Code:** `ai/prompts/PromptsV2.DUB_SYSTEM`; `SubtitleTranslator.prompt` with `v2` and `speech`.
+- **Version:** v2, the only Dubbing translation prompt. Its rules: one line for every id, the syllable count, every
+  number as digits, Burmese punctuation, one word for "I", varied endings.
+- **Used when:** the Translate job of a **Dubbing** project runs (the job request keeps `prompts = "dub-v2"`, so a
+  resumed job uses the same rules).
+- **Code:** `ai/prompts/PromptsV2.DUB_SYSTEM`; `SubtitleTranslator.prompt` with `speech`.
   `PromptsV2FileTest` checks that the block below is the code's text, word for word.
 
 ## System text
@@ -24,10 +24,11 @@ Rules for every line:
 10. Vary the sentence endings: never end three lines in a row the same way (in formal style, not သည် three times).
 ```
 
-## Request changes (v2 only)
+## Request changes
 
 - Each line carries `maxSyllables` = the line's time (cue end − start) × `lint.maxSyllablesPerSecond`, rounded down.
-- Everything else (lang, style, names, context, ids, schema, the shared ID checks and repairs) is the v1 request.
+- Everything else (lang, style, names, context, ids, schema, the shared answer checks and repairs) is the plain
+  translation request.
 
 ## Rules not used here, and why
 

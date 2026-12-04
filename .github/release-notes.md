@@ -4,7 +4,7 @@ Projects, the Library and settings stay in `~/.autoflow` (Windows `%USERPROFILE%
 ## Auto Flow v1.0.0
 
 The first full release: every tool that was built is in its step, with no Labs flags — what did not pass its test was
-removed (Phase 15, "ship or delete").
+removed ("ship or delete").
 
 ### Packages
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# S6 self-test fixtures, generated in CI (binary files are not committed) into <out>/selftest/:
+# Self-test fixtures, generated in CI (binary files are not committed) into <out>/selftest/:
 #   clip1.mp4, clip2.mp4 — 8 s, 1080×1920 (9:16), 24 fps, H.264 + AAC, like a Flow download
 #   song.mp3             — 20 s
-#   lyrics.ass           — the S4 Burmese lines (spikes/s4-burmese-rendering), timed over 16 s
+#   lyrics.ass           — Burmese test lines with stacked marks, timed over 16 s
 #   fonts/NotoSansMyanmar-Regular.ttf — OFL, pinned by commit and SHA-256
 # Needs ffmpeg with libx264 + libmp3lame on the build machine (not the phone).
 set -euo pipefail

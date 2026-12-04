@@ -2,7 +2,7 @@
 
 For the owner, 10–15 minutes, reading only. Each pair is the same excerpt written two ways; which one is v1 and which is v2 changes at random and is only in `prompt-v2-reading-key.md` — do not open it before you finish.
 
-တစ်တွဲချင်းစီမှာ စာနှစ်မျိုး ရှိပါတယ်။ ပိုကောင်းတဲ့ဘက် (A / B) ဒါမှမဟုတ် "တူတူပဲ" ကို ရွေးပါ။ အဓိပ္ပာယ် မှားနေတဲ့ဘက် ရှိရင်လည်း အမှတ်အသား လုပ်ပါ။
+Each pair has two versions of the text. Pick the better one (A / B) or "the same". If one side gets the meaning wrong, mark it too.
 
 ## Pair 1 — Sky Blade (Recap narration, scene 2)
 

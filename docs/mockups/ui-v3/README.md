@@ -7,7 +7,7 @@ Project names, timecodes, counts and file sizes are examples. Labels are English
 
 | File | Screen | Notes |
 |---|---|---|
-| 01_Home.png | Home | Quick Recap, Continue editing, Create project (Recap / Music Video / Dubbing PLANNED), Quick tools (Voice & Audio, Subtitles), Running job. Tabs: Home / Projects / Library / Jobs. |
+| 01_Home.png | Home | Quick Recap, Continue editing, Create project (Recap / Music Video / Dubbing), Quick tools (Voice & Audio, Subtitles), Running job. Tabs: Home / Projects / Library / Jobs. |
 | 02_Recap_Step1_Source.png | Recap · Source (1/5) | Split choice Fewer / Normal / More (existing scene density). New work: scene thumbnails. |
 | 03_Recap_Step3_Voice_List.png | Recap · Voice (3/5), all blocks | Per-block status, listen, Fix timing / Re-voice / Generate voice. "Voice 1 remaining" shows the request count. |
 | 04_Recap_Step3_Voice_Block.png | Recap · Voice (3/5), one block | Source vs output time, script edit, voice lock, Smart Fit warning, selected take + history. New work: take waveform. |
@@ -24,16 +24,10 @@ Project names, timecodes, counts and file sizes are examples. Labels are English
 |---|---|---|
 | 11_Desktop_Recap_Editor.png | Desktop Recap editor | Block list / preview / inspector. The multi-track timeline shown is a separate feature, not part of the first desktop pass. |
 
-## Not covered yet
+## Not covered
 
-Story step, Projects, Library, Music Video shot list and assemble, Quick tools screens, empty/error states. Dubbing is planned as a separate scope.
-
-## Patterns from reference apps
-
-- Studio99: on-video layer handles, layer toggles + sliders, Ratio / Fit / Quality chips, caption style controls, resume remaining work.
-- Second app: up-front split choice, per-part listen / retry, progress -> result -> share.
-- Not borrowed: tool-tile grids, VIP / ads / account walls, "Method 1/2/3" names, exposed worker counts, extreme speed-up sync, copyright-safety claims.
+Story step, Projects, Library, Music Video shot list and assemble, Quick tools screens, Dubbing, empty and error states.
 
 ## Repository copies
 
-The `.webp` files retain the supplied concept numbers and are compressed to a maximum long side of 1280 px. Original PNGs are intentionally not committed. These are references, not build evidence; see `../../specs/ui-v3.md` for the actual contract.
+The `.webp` files retain the supplied concept numbers and are compressed to a maximum long side of 1280 px. Original PNGs are intentionally not committed. These are references, not build evidence; [DESIGN.md](../../DESIGN.md) is the actual contract. `tools/ui-v3-contact-sheets.sh` puts them beside real-build screenshots in CI.

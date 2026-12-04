@@ -1,0 +1,116 @@
+# Testing
+
+Everything in CI runs with fake AI providers and no keys. Real AI runs only in the opt-in live
+workflow. Phone checks are a manual list ([V1-QA.md](V1-QA.md)).
+
+## Local commands
+
+```sh
+export JAVA_HOME=<JDK 21 or newer>          # CI uses Temurin 21
+./gradlew check                             # every module, fakes only
+AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check \
+  --rerun-tasks --no-build-cache --continue --max-workers=2 \
+  -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process   # what CI runs
+./gradlew :core:desktopTest --tests '*WorkflowRulesTest*'                          # one test class
+UPDATE_GOLDEN=1 ./gradlew :core:desktopTest                                        # rewrite prompt goldens, then review the diff
+python3 tools/check-labels.py                                                      # no work labels in comments and docs
+python3 tools/check-comment-only.py <base>                                         # a "comments only" commit changes only comments
+```
+
+- Compose UI tests need `libGL` and a display: run them under `xvfb-run -a` on Linux.
+- Render tests use a real ffmpeg when one is on `PATH` (or `AUTOFLOW_FFMPEG`); with
+  `AUTOFLOW_EXPECT_FFMPEG=1` a missing ffmpeg fails instead of skipping. Real VLC tests need
+  `AUTOFLOW_EXPECT_VLC=1` and VLC 3.0.x.
+- On-device engine tests use the real models from `AUTOFLOW_ON_DEVICE_MODELS`
+  (`tools/ci-on-device-models.sh <dir>` fetches them with pinned SHA-256).
+- Screenshots: `AUTOFLOW_SCREENSHOTS_DIR=<dir>` writes the UI screenshot grid.
+- A skipped prerequisite is never a pass: `tools/ci-test-summary.py` prints executed, failed and
+  skipped counts for every job.
+
+## What is tested where
+
+| Layer | How |
+|---|---|
+| `:core` rules | pure unit tests: gates, stale, fit, story, subtitles, lint, numbers, migration, jobs |
+| Prompts | golden tests: the compiler (`core/src/commonTest/resources/golden/`) and the app's prompt files (`docs/prompts/*.md`, the first `text` block of each file is what the app sends) |
+| `:ai` | contract tests against fakes and recorded answers (`ai/src/desktopTest/resources/gemini/`) |
+| `:media` | ffmpeg argument goldens; real-ffmpeg renders where timing, pixels or loudness is the claim |
+| `:ui` | Compose tests with fakes: flows, layout at 360 / 412 / 840 / 1440 dp × font 1.0 / 1.3 / 2.0 × English / Burmese, the no-clipping check ([DESIGN.md](DESIGN.md#checks-for-every-ui-change)) |
+| End to end | one automated run per tool (Movie Recap, Subtitles, Dubbing, Voice & Audio, Music Video) with fakes and a real ffmpeg on Linux and Windows |
+| `:app-android` | unit tests for the render queue and worker; lint; a restore instrumentation build |
+
+**Preview–export parity.** The live preview and the export place layers and captions with the same
+functions; tests compare a preview frame with the exported frame at every ratio: geometry within
+±2 % and RGB mean absolute error ≤ 0.08.
+
+**Reference renders.** CI renders one reference video per tool with its AudioCheck report (no
+clipping, loudness target, coverage) as the artifact `reference-renders-linux`; see
+[perf/reference-renders.md](perf/reference-renders.md).
+
+## CI (`.github/workflows/ci.yml`)
+
+| Job | What it proves |
+|---|---|
+| `check` | `./gradlew check` on Linux with a real ffmpeg, Xvfb and a Myanmar system font; UI v3 contact sheets; reference renders |
+| `on-device` | speech, OCR, separation and voice removal with the real on-device models |
+| `desktop-smoke` | the packaged desktop app starts headless; the command-line render's exit codes; the Linux app download |
+| `windows` | `:platform`, `:media` and `:ui` tests on Windows (Myanmar font fallback, screenshots) |
+| `windows-installer` | the EXE installs, launches and uninstalls; SHA-256 and manifest; matching sources |
+| `linux-deb` | the `.deb` installs, launches and is removed |
+| `android` | unit tests; ffmpeg for Android (cached or built from pinned sources); the release APK — not debuggable, its version, the stable key, one ONNX Runtime; lint; the restore build |
+| `desktop-playback` | real libVLC decoder frames, pause, seek, resume and disposal |
+| `release` | publishes the APK, EXE and `.deb` — only on the owner's go ([RELEASE.md](RELEASE.md)) |
+
+Commits that change only comments or docs may carry `[skip ci]`; the last commit of a PR runs the full
+CI.
+
+## Live AI runs
+
+`.github/workflows/live-ai.yml`. Opt-in, never part of normal CI. Needs the secret `GEMINI_API_KEY` (optional `GEMINI_API_KEY_2` and
+`CHATBOX_API_KEY`). Start it from the Actions tab (pick a suite and a key), or push a change to
+`.github/live-ai-run.txt` with lines `suite = <name>`, `key = primary | second` (and for the voice bench
+`part = all | voices | numbers`). Locally: `./gradlew :ai:desktopTest -PliveAi=true --tests
+'*<Name>LiveTest*'`. Each bench stays under 250,000 tokens (`AUTOFLOW_BENCH_MAX_TOKENS`) and uploads
+its report as an artifact.
+
+| Suite | Measures | Report |
+|---|---|---|
+| `gemini` | one real request per service | [perf/gemini-live-2026-11-19.md](perf/gemini-live-2026-11-19.md) |
+| `voice-bench` | voices × speeds: AudioCheck and read back; the numbers check | [perf/voice-bench.md](perf/voice-bench.md) |
+| `lyric-timing` | suggested lyric times against a synced song | — |
+| `prompt-eval` | models and prompt versions on a fixed set | [perf/model-prompt-eval.md](perf/model-prompt-eval.md), [perf/prompt-v2-eval.md](perf/prompt-v2-eval.md) |
+| `speaker-bench` | who speaks each line, and gender | [perf/speaker-bench.md](perf/speaker-bench.md) |
+| `watch-bench` | Watch the video: tokens, beat coverage | [perf/watch-bench.md](perf/watch-bench.md) |
+| `elder-voice` | the elder voice chain | [perf/elder-voice.md](perf/elder-voice.md) |
+| `ocr-subtitles` | Read burned-in subtitles with Gemini | [perf/ocr-subtitles.md](perf/ocr-subtitles.md) |
+| `cost-bench` | tokens per 10-minute source for every tool | [perf/cost-bench.md](perf/cost-bench.md) |
+| `asr-bench` | on-device speech to text against Gemini | [perf/on-device-asr.md](perf/on-device-asr.md) |
+| `ocr-bench`, `ocr-fix` | on-device subtitle reading | [perf/ocr-on-device.md](perf/ocr-on-device.md) |
+| `sep-bench` | on-device voice separation | [perf/separation.md](perf/separation.md) |
+
+Other measured reports: [read back](perf/read-back.md), [burned-in subtitle dedupe](perf/ocr-dedupe.md),
+[speech denoise](perf/denoise.md), [Shorts finder](perf/highlights.md), [Manual AI](perf/manual-ai.md),
+[Dubbing limits](perf/dubbing-d0.md), [the blind prompt reading](perf/prompt-v2-reading.md).
+
+## Phone checks
+
+[V1-QA.md](V1-QA.md) is the release checklist for the owner's phone and PC; it ships beside every
+package. Automation is not phone proof: Android process death, real notifications and the owner's
+device are checked by hand. `tools/selftest-fixtures.sh` makes the media for Settings → Self-test.
+
+## Early spike results
+
+Measured before the features were built; the code follows them.
+
+- **Gemini on the free tier:** `gemini-3.5-flash` answers structured JSON on a free key; it can return
+  503 when busy, and the API sends no rate-limit headers, so the app paces requests itself and retries
+  with backoff. Image generation is a manual path.
+- **Desktop playback (VLCJ):** `CallbackVideoSurface` passed 7/7 checks on Linux and Windows; first
+  frame in ~400–800 ms; RV32 buffers need row padding; a paused player redisplays its frame;
+  `timeChanged` does not fire on a paused seek (the app asks for the frame itself). A trimmed VLC is
+  about 95 MB.
+- **Burmese captions:** libass is the main path, a Skia PNG overlay the fallback; ffmpeg `drawtext`
+  breaks Burmese stacking (it shapes as Latin). Font size calibration: Noto Sans Myanmar × 2.184,
+  Pyidaungsu × 1.724.
+- **Phone render (Redmi Note 13 Pro, Android 16):** ffmpeg 9.0.2 — concat 2.4 s, ASS captions 2.4 s,
+  a 1080p mix 14.3 s with an 810 MB peak; preview 6.7× and export 1.1× real time.

@@ -1,6 +1,6 @@
 # G-ASR — on-device speech to text (Phase 15 F3c)
 
-Spec ([v1-final-plan](../specs/v1-final-plan.md) §7): "on the reference clips (zh / en / ko / ja) CER/WER ≤ Gemini
+Spec (the v1 plan ([PLAN.md](../PLAN.md)) §7): "on the reference clips (zh / en / ko / ja) CER/WER ≤ Gemini
 + 3 pts; cue timing ±300 ms ≥ 90 %; 10 min of audio ≤ 5 min on the phone; a 60-min source with no crash / OOM". This
 page fixes how each part is measured **before** the run (R-5); the run's report is added below it unedited. One fix
 round is allowed after a fail (R-1); a language that still fails stays on Gemini, and a partial pass ships only the

@@ -255,7 +255,6 @@ jobs:
             "run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID",
             "install: per-user (no admin), %LOCALAPPDATA%\AutoFlow; uninstall from Settings > Apps; user data in %USERPROFILE%\.autoflow is kept.",
             "", "toolchain:") + (Get-Content (Join-Path $env:SMOKE_DIR 'toolchain.txt')) | Out-File -Encoding utf8 (Join-Path $env:DIST_DIR 'MANIFEST.txt')
-          Copy-Item docs/PHONE-QA.md (Join-Path $env:DIST_DIR 'PHONE-QA.md')
           Copy-Item docs/V1-QA.md (Join-Path $env:DIST_DIR 'V1-QA.md')
           "EXE=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "EXE_VERSION=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
@@ -427,7 +426,6 @@ jobs:
         run: |
           ./gradlew :ui:qaRecapFixture -PqaFixtureDir="$GITHUB_WORKSPACE/apk-dist/qa-fixture" --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
           printf '%s\n' "Source: $GITHUB_SHA" "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Status: combined 5A-8 QA candidate; verify this exact source run; physical-phone/emulator and owner-PC acceptance pending" > apk-dist/BUILD.txt
-          cp docs/PHONE-QA.md apk-dist/PHONE-QA.md
           cp docs/V1-QA.md apk-dist/V1-QA.md
           python tools/ci-test-summary.py
       - name: Restore bytecode must link against the real minSdk API (not runtime proof)

@@ -100,7 +100,7 @@ fun main(args: Array<String>) = runBlocking {
         Compare those timed layers/Looks in the native output player with same-time Exact Frame / export.
         IMAGE keeps aspect from rect width; TEXT stays at its list position, captions last. Gaussian/text/YUV are approximate.
         Edit, cancel, save/reopen, reorder and remove layers; source image bytes must remain unchanged on removal.
-        Repeat large-font Exact Frame reachability and project-switch/background/foreground checks in PHONE-QA.md.
+        Repeat large-font Exact Frame reachability and project-switch/background/foreground checks in V1-QA.md.
         Content/timing are deterministic; project IDs/revision timestamps and encoded bytes may vary by build/toolchain.
         SHA256SUMS records the actual distributed files, not an assertion of byte-identical builds.
     """.trimIndent() + "\n")

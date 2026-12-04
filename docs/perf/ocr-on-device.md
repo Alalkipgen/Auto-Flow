@@ -1,6 +1,6 @@
 # Burned-in subtitles on the device (F4)
 
-Phase 15 F4 (spec [`v1-final-plan.md`](../specs/v1-final-plan.md) §3 item 2, D-194 condition (c)): RapidOCR / PP-OCR
+Phase 15 F4 (spec the v1 plan ([PLAN.md](../PLAN.md)) §3 item 2, D-194 condition (c)): RapidOCR / PP-OCR
 ONNX models (Apache-2.0) only if they run on the ONNX Runtime that sherpa-onnx already ships, on Android, Windows and
 Linux — no second runtime. Gemini OCR with C-1 ([`ocr-dedupe.md`](ocr-dedupe.md)) stays either way.
 

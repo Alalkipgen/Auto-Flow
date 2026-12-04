@@ -1,4 +1,4 @@
-# Built-in Burmese fonts (D-49)
+# Built-in Burmese fonts
 
 Pyidaungsu 2.5.3 (Regular, Bold) and Noto Sans Myanmar (Regular, Bold; SIL Open Font License 1.1, see
 `NotoSansMyanmar-OFL.txt`). They are stored as base64 text (`*.ttf.b64`) so they can be committed like any other

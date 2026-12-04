@@ -1,6 +1,6 @@
 # Smart read-back (C-2) and its gate (G-RB)
 
-Phase 15 F2 (spec [`v1-final-plan.md`](../specs/v1-final-plan.md) C-2 and §7 G-RB, D-194). Decision: D-196. **Result: G-RB failed (53 %); the pick is deleted (R-1) — Read back all reads every take, as before.**
+Phase 15 F2 (spec the v1 plan ([PLAN.md](../PLAN.md)) C-2 and §7 G-RB, D-194). Decision: D-196. **Result: G-RB failed (53 %); the pick is deleted (R-1) — Read back all reads every take, as before.**
 
 ## What C-2 tried (deleted)
 

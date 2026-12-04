@@ -1,26 +1,26 @@
-# Dub auditor — ✨ Check lines (P12-4b)
+# Dub auditor — ✨ Check lines
 
-- **Version:** v1 (P12-4b, next-level §8, D-168).
-- **Used when:** flag `labs.speakerDub` is on and the user taps **✨ Check lines** on the Dub script and confirms what is
-  sent. One request per chunk of 30 spoken lines; a chunk whose answer is saved is never sent again while its lines stay
-  the same (`<project>/.cache/dub-audit.json`, by line key = id, original, Burmese, limit, speaker, listener, genders).
-- **Code:** `ai/dubbing/DubAuditor` (`SYSTEM`, `prompt`, `schema`); the run, the cache and the results by
+- **Version:** v1.
+- **Used when:** the user taps **✨ Check lines** on Dubbing's Dub script and confirms what is sent. One
+  request per chunk of 30 spoken lines; a chunk whose answer is saved is not sent again while its lines stay the
+  same (`<project>/.cache/dub-audit.json`, keyed by id, original, Burmese, limit, speaker, listener and genders).
+- **Code:** `ai/dubbing/DubAuditor` (`SYSTEM`, `prompt`, `schema`); the run, cache and results in
   `ui/dubbing/DubAuditModel`. `DubAuditPromptFileTest` checks that the block below is the code's text, word for word.
 
 ## Request
 
 - `lang`: the original's language.
 - `lines`: each spoken line's `id`, `text` (the original dialogue), `textMy` (what the voice says) and `maxSyllables`
-  (its slot seconds × lint's 4 syllables a second, L6) — plus `speaker` and `listener` when some line of the chunk has a
-  speaker (P12-4a); then `speakers`, `pronouns` and `pairs` come as in the Dubbing translation (`docs/prompts/dub-cast.md`).
+  (its slot seconds × 4 syllables a second, lint's Too long rule) — plus `speaker` and `listener` when a line of the
+  chunk has a speaker; then `speakers`, `pronouns` and `pairs` as in the Dubbing translation (`dub-cast.md`).
 
 ## Answer (JSON schema)
 
 `{"lines": [{"id", "issues": ["meaning" | "pronoun" | "latin" | "length"], "textMy"}]}`, exactly one item per asked id.
 
-Checked by the shared ID repair (§6.7) — each asked id once; known issue kinds only; a flagged line's `textMy` differs from
-the line, is Burmese script, has no Latin left when it says latin and is within `maxSyllables` when it says length — and
-invalid ids are asked again on their own (≤ 2 rounds); what stays invalid is reported "not checked", never invented.
+Checked by the shared answer checks: each asked id once; known issue kinds only; a flagged line's `textMy` differs from
+the line, is Burmese script, has no Latin left when it says latin and is within `maxSyllables` when it says length.
+Invalid ids are asked again on their own (≤ 2 rounds); what stays invalid is reported "not checked", never invented.
 Code then keeps a latin flag only while the line has Latin letters, a length flag only while it is over its limit.
 Nothing changes until the user applies a suggested line; a line that changed since is not applied.
 

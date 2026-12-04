@@ -1,80 +1,193 @@
 # Architecture
 
-## 1. Principles
-1. **Project is a folder.** Source of truth is `project.json` + immutable `artifacts/`. No hidden DB state. The project index (`~/.autoflow/projects.json`, D-20) is only a rebuildable list.
-2. **Shot is the source of truth; prompt is compiled.** `ShotSpec` (structured, Burmese + English fields) → `PromptIR` → model dialect string.
-3. **Approval is domain logic.** `WorkflowRules` in `:core` decides what may happen. UI never bypasses it.
-4. **Stale is computed, not stored.** Every generated artifact records the artifact ids/hashes it was derived from. "Stale" = pointer mismatch at read time. No cascade updates.
-5. **Video is manual.** Flow has no API. The app prepares, tracks, and ingests; the human generates.
-6. **Every platform renders.** Android, Windows and Linux share the `:media` compiler and ffmpeg (D-22, D-23); Android renders through `WorkManagerRenderQueue` / `RenderWorker`. This supersedes “Windows renders. Android reviews.” (2026-11-30, P11-0).
-7. **Everything runs with fakes.** No network needed for dev/test.
+How Auto Flow is built: principles, modules, project data, the AI layer, rendering, jobs and
+on-device engines. Feature names follow [GLOSSARY.md](GLOSSARY.md); the reasons are in
+[DECISIONS.md](DECISIONS.md).
 
-## 2. Modules
-```
-:core        model · project I/O · ArtifactStore · WorkflowRules · PromptCompiler · ShotSplitter
-:ai          provider interfaces · Gemini impls · Fake impls · ModelCapability config
-:media       RenderGraph → ffmpeg compiler, ffmpeg runner (progress), probe, frame grab — all common code (D-23) over the `ToolRunner` port, which the apps bind to `:platform` ProcessRunner (desktop: located binary; android: bundled binary) · player · folder watcher
-:platform    JvmFs (core FileSystem on java.nio, D-18) · secure storage (DPAPI, D-19) · file pickers · open-URL · clipboard · app dirs
-:ui          Compose Multiplatform screens + ViewModels (shared)
-:app-desktop Compose Desktop entry, jpackage EXE installer (per-user, unsigned; Q-01 / D-66)
-:app-android Android entry, bundled ffmpeg (D-23), share-sheet receiver, WorkManager render worker and `AiWorker`, Self-test (1F, D-22)
-spikes/      throwaway experiments (not in main build)
-```
-Dependency direction: `app-* → ui → (core, ai, media, platform)`; `ai → core`; `media → core`; `platform → core` (D-18). `:core` depends on nothing but kotlinx.
+## Principles
 
-## 3. Runtime flow (MV mode)
+1. **A project is a folder.** The truth is `project.json` and the immutable `artifacts/`. No hidden
+   database; the project index `~/.autoflow/projects.json` is a rebuildable list.
+2. **Specs are the truth, prompts are compiled.** A Music Video shot is a structured `ShotSpec`
+   (`…My` fields for people, `…En` fields for models) compiled into a `PromptIR` and then a model
+   prompt. A recap is a story of blocks.
+3. **Approval is domain logic.** `WorkflowRules` and the other rules in `:core` decide what may
+   happen; the UI only shows it.
+4. **Stale is computed, not stored.** Every generated artifact records what it was made from; stale
+   means a recorded input no longer matches. No cascading updates.
+5. **Every platform renders.** Android, Windows and Linux share the render compiler and run ffmpeg.
+6. **Everything runs with fakes.** Development and CI need no network and no key.
+7. **Video is manual.** Google Flow has no API; the app prepares, tracks and takes back.
+
+## Modules
+
 ```
-Input ──► ShotSplitter ──► Shot[] (empty specs, timecodes)
-      ──► TextProvider.analyze(lyrics) ──► SongAnalysis (sections, arc, motifs)      [artifact]
-      ──► TextProvider.storyboard(analysis, shots, style) ──► ShotSpec[] (my + en)   [artifact per storyboard version]
-User approves storyboard (per shot or all)
-      ──► PromptCompiler(spec, globalStyle, characters) ──► PromptIR                 [artifact]
-User approves prompt
-      ──► ImageProvider(promptIR.toImagePrompt()) ×2 ──► Ref A, Ref B               [artifacts]
-User picks ref
-      ──► Handoff: copy prompt / export package / open Flow        (status: SENT_TO_FLOW)
-Human generates in Flow, downloads mp4 → inbox/
-      ──► FolderWatcher → attach dialog → Artifact(video, inputs{promptIR, ref})     [artifact]
-User accepts (draft/final)
-      ──► RenderGraph(clips, audio, overlays) ──► ffmpeg ──► exports/
+:core         model · project I/O · ArtifactStore · WorkflowRules · PromptCompiler · ShotSplitter ·
+              recap, subtitles, dubbing, voice, watch, quality, text, library and lyrics rules
+:ai           provider interfaces · Gemini, Chatbox AI, Edge and Manual providers · fakes ·
+              CapabilityRouter · prompts · validate / repair · read back · speakers · watch passes
+:media        RenderGraph → ffmpeg compiler · ffmpeg runner with progress · probe · frame grab ·
+              audio measuring · OCR sheets · watch proxy · playback (VLCJ on desktop, ExoPlayer on Android)
+:platform     JvmFs (the :core FileSystem on java.nio) · secure storage · app folders · backup ·
+              render packages · file share · on-device engines (jvmShared: sherpa-onnx, ONNX Runtime C API)
+:ui           Compose Multiplatform screens and models, shared by every platform
+:app-desktop  Windows and Linux entry, `--render` headless render, EXE and .deb packaging
+:app-android  Android entry, bundled ffmpeg, share-sheet receiver, WorkManager workers, Self-test
 ```
 
-## 4. Key types (sketch)
+Dependencies: `app-* → ui → (core, ai, media, platform)`; `ai → core`; `media → core`;
+`platform → core`. `:core` depends on nothing but kotlinx. Shared code is in `commonMain`;
+platform code uses `expect` / `actual` only in `:media` and `:platform`.
+
+## Project format
+
+```
+<Name>.autoflow/
+├─ project.json     manifest
+├─ source/          the user's inputs: song, lyrics, movie, video
+├─ artifacts/       immutable, write-once, content-hash named
+├─ inbox/           drop zone for Flow downloads and shared files
+├─ exports/         rendered videos, audio, .srt, render packages
+├─ packages/        shot packages and batch sheets for Flow
+└─ .cache/          proxies, thumbnails, beats, script drafts, audio checks, read back (safe to delete)
+```
+
+- **Artifacts.** `<kind>_<first 12 hex of sha256>.<ext>` with a sidecar `<kind>_<hash12>.meta.json`
+  (inputs, provider, model, time). The list is rebuilt by scanning the sidecars; identical bytes give
+  the same ID. Kinds: `an` analysis · `sb` storyboard · `sp` shot spec · `pr` compiled prompt · `im`
+  image · `vd` video · `au` audio · `tx` lyric timings · `rg` render graph · `rs` recap script ·
+  `st` subtitle document · `bl` beat ledger.
+- **`project.json`.** `schemaVersion`, `id`, `name`, `mode` (`MUSIC_VIDEO`, `MOVIE_RECAP`,
+  `SUBTITLES`, `VOICE_AUDIO`, `DUBBING`), `settings`, `globalStyle`, `characters`, then the mode's
+  data: `shots` and storyboards (Music Video), `recap`, `subtitles`, `voice`, `dubbing`. New optional
+  fields are not written while unset.
+- **Writes.** Serialize → `project.json.tmp` → fsync → rename, keeping `project.json.bak`. A save
+  based on an older revision is refused (`CoreResult`), never merged.
+- **Migration.** A `schemaVersion` bump needs a migration in `:core` with a test that loads an old
+  fixture. A recap v1 project is migrated to story blocks with its v1 copy kept.
+- **Deletion.** A live project never deletes an artifact. Only Delete permanently, after Remove and
+  an explicit confirmation, deletes a project folder.
+
+## Workflow, approval and stale
+
+Music Video steps: Input → Storyboard → Prompts → References → Flow video → Assembly. The gates are
+pure functions in `WorkflowRules`: a prompt needs an approved spec, a reference needs an approved,
+fresh prompt, a handoff needs a chosen reference, a render needs at least one accepted video (missing
+shots render as placeholder cards).
+
+```
+staleSpec   = spec.inputs.storyboard != currentStoryboard
+stalePrompt = prompt.inputs.spec != shot.spec || inputs.globalStyle != globalStyle.hash
+              || inputs.characters != hash of the characters the shot uses
+staleRef    = ref.inputs.promptIr != shot.promptIr
+staleVideo  = video.inputs.promptIr != shot.promptIr || inputs.ref != shot.chosenRef
+```
+
+A comparison applies only when the input was recorded; user-provided files are never stale. Stale
+never blocks viewing or export; it blocks later generation and shows an amber badge. Movie Recap,
+Subtitles and Dubbing follow the same pattern: a take records its speech text and voice lock, a
+translation records the text it came from, a script records the beat ledger it was written from.
+
+## AI layer
+
 ```kotlin
-@Serializable data class Project(
-  val schemaVersion: Int = 1, val id: String, val name: String, val mode: Mode,
-  val settings: ProjectSettings, val globalStyle: GlobalStyle, val characters: List<Character>,
-  val shots: List<Shot>, val currentStoryboard: ArtifactId?, val timeline: RenderGraph?
-)
-@Serializable data class Shot(
-  val number: Int, val startMs: Long, val durationMs: Long, val section: Section?,
-  val lyricsMy: String,
-  val spec: ArtifactId?,          // ShotSpec artifact (from storyboard version)
-  val promptIr: ArtifactId?,
-  val refImages: List<ArtifactId>, val chosenRef: ArtifactId?,
-  val videos: List<ArtifactId>, val acceptedVideo: ArtifactId?,
-  val approvals: Approvals, val handoff: HandoffState
-)
-@Serializable data class Artifact(
-  val id: ArtifactId /* "<kind>_<sha256-12>" */, val kind: Kind, val file: String,
-  val shot: Int?, val inputs: Map<String, String> /* name → artifactId|hash */,
-  val provider: String?, val model: String?, val createdAt: Instant, val note: String?
-)
+interface TextProvider       { suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> }
+interface ImageProvider      { suspend fun image(prompt: String, ratio: Ratio, refImages: List<ByteArray>): AiResult<ByteArray> }
+interface TtsProvider        { suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String?): AiResult<ByteArray> }
+interface TranscribeProvider { suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> }
+sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) · Failed(code, msg) · Deferred(instruction)
 ```
 
-## 5. Stale detection
-`isStale(shot.promptIr)` = `artifact(promptIr).inputs["spec"] != shot.spec` or `inputs["globalStyle"] != hash(project.globalStyle)`. Same pattern for refs (depend on promptIr) and videos (depend on promptIr + chosenRef). Pure function; unit-tested.
+- **Capability router.** `CapabilityRouter` maps each kind of work (text, transcribe, OCR, watch,
+  TTS, image) to an engine — fake, Gemini, Chatbox AI, Edge, Manual or on-device — from Settings on
+  every call. `ProviderRegistry` asks it.
+- **Gemini.** REST through Ktor with the key from secure storage and structured JSON output. Each task
+  tries the `candidates` of `config/models.json` in order: backoff on 500 / 503, on 429 only with a
+  short retry delay, 120 s per attempt, Cancel on every running call. A cut-off answer is never
+  retried; the caller splits the work. Usage is counted per model per day in `~/.autoflow/usage.json`.
+- **Chatbox AI.** The same providers over an OpenAI-compatible wire (`ChatCompletionsWire`) for text
+  and transcription; model and effort from Settings, then the config chain.
+- **Edge voices.** `EdgeTtsProvider` over Microsoft's read-aloud WebSocket with a rotating token, no
+  key, 20 requests a minute.
+- **Manual AI.** `ManualTextProvider` / `ManualRun`: the exact request is shown to copy, the pasted
+  answer goes through the same checks. `ManualImageProvider` does the same for reference images.
+- **Validate and repair.** Every ID-keyed answer is checked (each asked ID once, nothing unknown) and
+  repaired once; a part that still fails fails alone.
+- **Model config.** `config/models.json` holds model names, candidates, limits, costs, voices, the
+  on-device models and Watch settings. The app reads the repository's copy at most once a day and
+  uses it only when it passes its checks; a model that answers "not available" goes last for the
+  session.
+- **Prompts.** System texts live in `:ai` and word for word in `docs/prompts/` (one file per prompt,
+  checked by tests).
 
-## 6. Concurrency & jobs
-Short calls go through `:ai` with backoff and a persisted `UsageCounter` (`~/.autoflow/usage.json`). Persistent resumable batch jobs use `AiJob` / `AiJobKind` (TTS_ALL, TRANSCRIBE, QUICK_RECAP, PUBLISH_KIT, SCRIPT, MEDIA_TRANSCRIBE, SUB_TRANSLATE, TEXT_TTS, DUB_TTS), `AiJobStore` in `AppDirs.aiJobs` and `AiJobRunner`: `DesktopAiJobRunner` on desktop, or Android `AiWorker` on WorkManager. `RpmPacer` paces calls. On resume, a job continues its remaining items; finished items are retained. No long-poll video jobs. (2026-11-30, P11-0.)
+## Rendering
 
-## 7. Persistence & sync
-- `project.json` atomic writes; artifacts write-once.
-- Android ↔ Windows: user runs Syncthing (or copies folder). App is sync-agnostic. Artifacts never conflict; `project.json` conflict → keep both, show chooser (1F).
+```kotlin
+data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overlays: List<Overlay>, val output: Output,
+                       val voice: VoiceTrack? = null, val looks: List<Look> = emptyList())
+```
 
-## 8. Security
-- API key: `:platform` SecureStorage (Windows DPAPI → `~/.autoflow/secrets.bin`, D-19). Never serialized.
-- Voice samples/consent recordings (phase 4): stored in project folder only; user is warned before upload.
+- One `ffmpeg -filter_complex` command per render (`RenderCompiler`, `LayerCompiler`): clips scaled
+  and padded to the output, `xfade` crossfades, Looks before scaling, layers in order, `amix` /
+  `adelay` for voice, music and the original sound. Generated pictures and silence are source filters
+  inside the graph.
+- **Burmese text** goes through libass (`.ass` with the app's fonts, sizes matched to the Compose
+  preview); a Skia PNG overlay when the ffmpeg build lacks libass; never `drawtext`.
+- **Presets.** Preview: short side 540 px, `ultrafast`. Export: 1080 px, `libx264 -crf 18 -preset
+  slow`, AAC 192k. Each render writes `exports/<name>.mp4` and its render graph.
+- **Preview = export.** The live preview and the Output frame painter use the export's own placement
+  functions; Exact Frame renders one frame through the real export path.
+- **Android** runs the bundled `libffmpeg.so` / `libffprobe.so` from the native library folder;
+  desktop finds ffmpeg on the system or in Settings.
 
-## 9. Non-goals
-Backend, accounts, billing, cloud render, Flow automation, multi-user, plugin system.
+## Jobs
+
+- **Render queue.** Renders and media tasks (voice removal, Save clip, m4a) run one at a time with
+  progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`).
+- **AI jobs.** Long AI work is an `AiJob` (Speak all, Transcribe, Write script, Watch, Find speakers,
+  Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
+  `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining
+  items; finished items are kept and never sent again.
+- **Run budget.** A confirm card shows requests and ≈ tokens before every paid run; the budget is
+  checked in `:core` before each request.
+
+## On-device engines
+
+- **sherpa-onnx 2.0.1** (Apache-2.0) on Android arm64, Windows and Linux: speech (SenseVoice + Silero
+  VAD) through its Java API; voice separation and the OCR runtime through its C API with JNA.
+- **OCR:** PP-OCRv5 mobile on sherpa-onnx's own ONNX Runtime, then `SubtitleLines` keeps the film's
+  subtitle lines.
+- **Voice removal:** two separation models, the quieter music per frequency bin, 3 dB lower music
+  under speech.
+- **Models** are pinned in `config/models.json` with size and SHA-256, mirrored on the `models-1`
+  prerelease and downloaded on first use after a card with size and licences.
+- `OnDeviceOffer` holds the languages each engine is offered for (Chinese for speech and OCR).
+
+## Render package
+
+A render package is one project with only what its render needs — `project.json`, `source/`, the
+pointed-at artifacts, `render.json` (the export choices the project does not save) and the font —
+as a zip that is also a one-project backup. Make it on any Export screen; open it with Projects →
+Open package, or render it without a window:
+
+```
+AutoFlow --render <package.zip | project folder> [--out <folder>] [--quality preview|export] [--home <folder>]
+```
+
+Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
+arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux
+build with its own Java runtime is the `autoflow-linux-x64-<sha>` artifact of the `desktop-smoke`
+CI job.
+
+## Storage, sync and security
+
+- App data in `~/.autoflow` (Windows `%USERPROFILE%\.autoflow`); Android projects in the app's
+  external files folder, backups in `Download/AutoFlow/`.
+- Sync is the user's (Syncthing or a folder copy). Artifacts never conflict; a `project.json`
+  conflict keeps both and asks.
+- Keys: Windows DPAPI (`~/.autoflow/secrets.bin`), Android Keystore. Never serialized, logged or
+  sent anywhere but their service.
+
+## Not built on purpose
+
+Backend, accounts, billing, cloud render, automation of Google pages, multiple users, plugins.
