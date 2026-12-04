@@ -395,7 +395,7 @@ private fun StudioV2App(
                     Column(Modifier.fillMaxSize()) {
                         if (screen == VOICE_SCREEN) {
                             io.github.alalkipgen.autoflow.ui.voice.VoiceAudioScreen(koinInject(), koinInject(), onBack = { openProjectScreen(null) },
-                                speak = koinInject(), export = koinInject(), clean = koinInject(), video = koinInject())
+                                speak = koinInject(), export = koinInject(), clean = koinInject(), video = koinInject(), split = koinInject())
                         } else if (open?.project?.mode == io.github.alalkipgen.autoflow.core.model.Mode.DUBBING && screen == DUBBING_SCREEN) {
                             io.github.alalkipgen.autoflow.ui.dubbing.DubbingScreen(koinInject(), koinInject(), koinInject(), koinInject(), onBack = { openProjectScreen(null) }, vlcDir = subtitlesVlcDir(), transcribe = koinInject(), translate = koinInject(), voice = koinInject(), shorten = koinInject(), export = koinInject())
                         } else if (open?.project?.mode == io.github.alalkipgen.autoflow.core.model.Mode.SUBTITLES && screen == SUBTITLES_SCREEN) {

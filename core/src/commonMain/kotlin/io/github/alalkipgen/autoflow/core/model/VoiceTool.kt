@@ -30,7 +30,7 @@ data class CleanChoice(
 @SerialName("VoiceTool")
 data class VoiceTool(
     val schemaVersion: Int = 1,
-    /** [TASK_TEXT], [TASK_CLEAN] or [TASK_VIDEO_SOUND]; null until the first real step. */
+    /** [TASK_TEXT], [TASK_CLEAN], [TASK_VIDEO_SOUND] or [TASK_SPLIT]; null until the first real step. */
     val task: String? = null,
     val text: String = "",
     val lock: VoiceLock? = null,
@@ -38,7 +38,7 @@ data class VoiceTool(
     val parts: List<VoicePart> = emptyList(),
     /** The joined voice of every current take (`au`), null until joined. */
     val joined: ArtifactId? = null,
-    /** Clean up sound / Video sound: the picked audio or video, copied into `source/` (width 0 = audio only). */
+    /** Clean up sound / Video sound / Voice & music: the picked audio or video, copied into `source/` (width 0 = audio only). */
     val source: SourceVideo? = null,
     val clean: CleanChoice = CleanChoice(),
 ) {
@@ -46,5 +46,7 @@ data class VoiceTool(
         const val TASK_TEXT = "text"
         const val TASK_CLEAN = "clean"
         const val TASK_VIDEO_SOUND = "videoSound"
+        /** F5 U-6b (D-217): the voices and the music of a file apart, on the device (`voice-removal`). */
+        const val TASK_SPLIT = "split"
     }
 }

@@ -200,6 +200,13 @@ val uiModule = module {
             probe = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.probeWith(get()),
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) })
     }
+    // F5 U-6b (D-217): Voice & Audio → Separate voices and music, on the device.
+    single {
+        io.github.alalkipgen.autoflow.ui.voice.VoiceSplitModel(get(), get(), get(), getOrNull(), get(), get(),
+            getOrNull<io.github.alalkipgen.autoflow.platform.FileShare>(), MainScope(),
+            probe = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.probeWith(get()),
+            uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) })
+    }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel(get(), getOrNull(), getOrNull(), getOrNull(), get(), MainScope(),
         rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleOcrModel(get(), getOrNull(), getOrNull(), getOrNull(), MainScope(),
