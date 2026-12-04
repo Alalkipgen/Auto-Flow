@@ -35,7 +35,8 @@ val sherpaAar: Configuration by configurations.creating { isTransitive = false }
 val jnaAar: Configuration by configurations.creating { isTransitive = false }
 val sherpaJniLibs = tasks.register<Sync>("sherpaJniLibs") {
     from({ zipTree(sherpaAar.singleFile) }) {
-        include("jni/arm64-v8a/libsherpa-onnx-jni.so", "jni/arm64-v8a/libonnxruntime.so")
+        // D-213: + sherpa-onnx's C API (vocal separation), linked to the same libonnxruntime.so.
+        include("jni/arm64-v8a/libsherpa-onnx-jni.so", "jni/arm64-v8a/libonnxruntime.so", "jni/arm64-v8a/libsherpa-onnx-c-api.so")
         eachFile { path = path.removePrefix("jni/") }
         includeEmptyDirs = false
     }

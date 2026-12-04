@@ -60,6 +60,24 @@ kotlin {
     }
 }
 
+// D-213: sherpa-onnx's C API (vocal separation, F3d — its Java API has none): only libsherpa-onnx-c-api from the
+// release's library archive for the OS this is built on (pinned in gradle/verification-metadata.xml); it links to the
+// ONNX Runtime the Java API's native jar loads (the same file). Android takes its copy from the AAR in :app-android.
+val sherpaCApi: Configuration by configurations.creating { isTransitive = false }
+dependencies {
+    val os = if (System.getProperty("os.name").startsWith("Windows")) "win-x64-shared-MT-Release-lib" else "linux-x64-shared-lib"
+    sherpaCApi("com.k2fsa.sherpa.onnx:sherpa-onnx:${libs.versions.sherpa.onnx.get()}:$os@tar.bz2")
+}
+val sherpaCApiLib = tasks.register<Sync>("sherpaCApiLib") {
+    from({ tarTree(resources.bzip2(sherpaCApi.singleFile)) }) {
+        include("*/lib/libsherpa-onnx-c-api.so", "*/lib/sherpa-onnx-c-api.dll")
+        eachFile { path = "sherpa-onnx-c-api/$name" }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir("generated/sherpa-c-api"))
+}
+kotlin.sourceSets.named("desktopMain") { resources.srcDir(sherpaCApiLib) }
+
 tasks.withType<Test>().configureEach {
     // Clipboard, browser and file dialogs must report Unsupported in tests, never open real windows.
     systemProperty("java.awt.headless", "true")
