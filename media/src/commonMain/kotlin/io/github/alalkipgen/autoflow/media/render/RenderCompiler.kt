@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.core.recap.Layer
 import io.github.alalkipgen.autoflow.core.recap.LayerType
 import io.github.alalkipgen.autoflow.core.recap.Look
 import io.github.alalkipgen.autoflow.core.recap.RecapMask
+import java.util.Locale
 
 /**
  * RenderGraph → one `ffmpeg -filter_complex` command, the only filtergraph code for desktop
@@ -156,7 +157,8 @@ object RenderCompiler {
             }
             val warm = if (Look.WARM in looks) "eq=saturation=1.15:contrast=1.05," else ""
             // SmartFit SLOW_VIDEO: setpts slows the picture (factor < 1 → PTS multiplied by 1/factor).
-            val slowPts = if (clip.slowFactor in 0.01f..0.999f) "setpts=${String.format("%.4f", 1f / clip.slowFactor)}*PTS," else ""
+            // Locale.ROOT: ffmpeg needs `2.0000`, never the system language's `2,0000` or `၂.၀၀၀၀`.
+            val slowPts = if (clip.slowFactor in 0.01f..0.999f) "setpts=${String.format(Locale.ROOT, "%.4f", 1f / clip.slowFactor)}*PTS," else ""
             val tail = "setsar=1,format=yuv420p,$warm$slowPts" +
                 // fps last: setpts clears the constant frame rate that xfade requires.
                 "tpad=stop_mode=clone:stop_duration=$d,trim=duration=$d,setpts=PTS-STARTPTS,fps=${out.fps}"
