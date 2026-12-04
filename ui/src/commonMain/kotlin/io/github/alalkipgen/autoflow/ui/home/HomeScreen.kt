@@ -339,12 +339,12 @@ private fun HomeTile(mode: Mode, title: String, caption: String, onClick: () -> 
 
 /**
  * F5 U-5 (D-223): Quick Subtitles and Quick Dub under the Quick Recap hero — each only where it can run end to end here
- * (U-7), a tap picks the video and the project opens on its one Quick card.
+ * (U-7), a tap picks the video and the project opens on its one Quick card. No explanation on Home (D-128, D-231): the
+ * Quick card says it (QUICK_CONFIRM_LEAD).
  */
 @Composable
 private fun QuickToolsCard(onSubtitles: (() -> Unit)?, onDub: (() -> Unit)?, wide: Boolean) {
     GlassCard(Modifier.fillMaxWidth().testTag("home-quick-tools"), gap = 10.dp) {
-        AfText(My.breakSyllables(tr(UiText.QUICK_TOOLS_HINT)), muted = true, size = 13.sp)
         val subs = @Composable { m: Modifier ->
             onSubtitles?.let { GlassButton(My.breakSyllables(tr(UiText.QUICK_SUBTITLES)), it, m.testTag("home-quick-subtitles"), icon = AfIcons.Regular.Subtitles,
                 small = !wide, trailingIcon = AfIcons.Regular.ArrowRight) }

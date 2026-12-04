@@ -298,8 +298,8 @@ jobs:
         with: { name: "${{ env.DEB_ARTIFACT }}", path: "${{ runner.temp }}/deb", if-no-files-found: error, retention-days: 30 }
 
   android:
-    # D-24: every push builds a debug APK (Actions artifact); a v0.* tag, or a change to .github/release-tag.txt on main,
-    # also publishes it as a GitHub Release so the owner can install it from the phone.
+    # D-24, D-230: every push builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
+    # a change to .github/release-tag.txt on main, also publishes it as a GitHub Release so the owner can install it.
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions: { contents: write }
@@ -366,22 +366,40 @@ jobs:
           bash tools/ci-ffmpeg.sh
           export PATH="$RUNNER_TEMP/ffmpeg-static:$PATH"
           bash tools/selftest-fixtures.sh app-android/build/generated/bundled
-      - name: Assemble debug APK
+      - name: Assemble the release APK (D-230)
         env:
           ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
           ANDROID_KEY_ALIAS: "${{ secrets.ANDROID_KEY_ALIAS }}"
           ANDROID_KEY_PASSWORD: "${{ secrets.ANDROID_KEY_PASSWORD }}"
         run: |
           chmod +x gradlew
-          ./gradlew :app-android:assembleDebug -PversionCode=${{ github.run_number }} -PgitSha=${GITHUB_SHA::7} 2>&1 | tee "$RUNNER_TEMP/apk.log"
+          ./gradlew :app-android:assembleRelease -PversionCode=${{ github.run_number }} -PgitSha=${GITHUB_SHA::7} 2>&1 | tee "$RUNNER_TEMP/apk.log"
           test "${PIPESTATUS[0]}" -eq 0
-          APK="autoflow-debug-${GITHUB_SHA::7}.apk"
-          cp app-android/build/outputs/apk/debug/app-android-debug.apk "$APK"
+          VERSION="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app-android/build.gradle.kts)"
+          [ -n "$VERSION" ] || { echo "::error title=D-230::no versionName in app-android/build.gradle.kts"; exit 1; }
+          APK="autoflow-$VERSION-${GITHUB_SHA::7}.apk"
+          cp app-android/build/outputs/apk/release/app-android-release.apk "$APK"
           echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "APK_VERSION=$VERSION" >> "$GITHUB_ENV"
           ls -l "$APK"
           # The artifact zip digest is not the APK's hash: publish the APK's own SHA-256 (artifact downloads need a login).
           mkdir -p apk-dist && cp "$APK" apk-dist/ && (cd apk-dist && sha256sum "$APK" > "$APK.sha256")
-          echo "::notice title=Debug APK SHA-256::$(cat "apk-dist/$APK.sha256") (source $GITHUB_SHA)"
+          echo "::notice title=APK SHA-256::$(cat "apk-dist/$APK.sha256") (source $GITHUB_SHA)"
+      - name: "The APK is the release build: not debuggable, its version, the stable key (D-230)"
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)"
+          "${BT}aapt2" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then echo "::error title=D-230::the APK is debuggable"; exit 1; fi
+          grep -q "package: name='io.github.alalkipgen.autoflow' versionCode='${{ github.run_number }}' versionName='$APK_VERSION'" "$RUNNER_TEMP/badging.txt" \
+            || { head -n 1 "$RUNNER_TEMP/badging.txt"; echo "::error title=D-230::unexpected app ID / version"; exit 1; }
+          "${BT}apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/apk-certs.txt"
+          if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then
+            grep -qi 'certificate SHA-256 digest: d7c3e543c25fa829b31b81cd459febdd10ff1cc67d9b16b32601a1962036f2f0' "$RUNNER_TEMP/apk-certs.txt" \
+              || { echo "::error title=D-230::the APK is not signed with the stable key"; exit 1; }
+            echo "::notice title=D-230::release build $APK_VERSION, not debuggable, signed with the stable key"
+          else
+            echo "::warning title=D-230::release build $APK_VERSION, not debuggable, signed with this runner's debug key (no ANDROID_KEYSTORE_B64)"
+          fi
       - name: "One ONNX Runtime in the APK (F4a, D-207; a static check: the arm64 code cannot run on this runner)"
         run: |
           L="$RUNNER_TEMP/apk-files.txt"; unzip -l "$APK" > "$L"

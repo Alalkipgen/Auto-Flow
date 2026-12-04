@@ -108,6 +108,14 @@ android {
         debug {
             signingConfigs.findByName("stable")?.let { signingConfig = it }
         }
+        // D-230: the APK CI ships is the release build — not debuggable, signed with the same stable key, so it installs
+        // over the debug builds before it. No R8 shrinking (the app was never tested shrunk; Koin, JNA and sherpa-onnx
+        // reach classes by name). Without the key (a fork, a local build) it is signed with the debug key and Self-test
+        // says "signing runner-debug".
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("stable") ?: signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures { buildConfig = true }

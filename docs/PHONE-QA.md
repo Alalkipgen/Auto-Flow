@@ -11,7 +11,7 @@ fake providers, simulated executor reconstruction and emulator runs do **not** c
 | Field | Value |
 | --- | --- |
 | Source branch / exact remote SHA | `work/phase-6-ui-v3-final-audit`; use the exact final `Source:` and run in this artifact’s `BUILD.txt` (the report records the full remote SHA; do not substitute an earlier checkpoint) |
-| APK filename / SHA-256 / download | Use the neighboring `autoflow-debug-<sha7>.apk` and its binary `.sha256`; final download/run links are in the acceptance PR handoff |
+| APK filename / SHA-256 / download | Use the neighboring `autoflow-<version>-<sha7>.apk` (the release build since D-230; `autoflow-debug-<sha7>.apk` before it) and its binary `.sha256`; final download/run links are in the acceptance PR handoff |
 | Flags | Record `studioV2`, `quickRecap`, and every non-default override; Labs must remain off |
 | Device / Android / font scale | Owner records here |
 | Signing / update outcome | Stable baseline595 certificate SHA-256 must equal `d7c3e543c25fa829b31b81cd459febdd10ff1cc67d9b16b32601a1962036f2f0`; app ID `io.github.alalkipgen.autoflow`, versionCode>595. Runner-debug/new-key is BLOCKED-SIGNING, never a substitute; never uninstall/clear data |
