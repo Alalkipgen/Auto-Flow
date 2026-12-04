@@ -152,6 +152,8 @@ class MusicVideoEndToEndTest {
             assertTrue(lyric1 > 1.0 && lyric2 > 1.0 && still < lyric1.coerceAtMost(lyric2) / 2,
                 "the lines drawn while sung: $lyric1 / $lyric2, the picture above them $still")
             assertEquals(emptyList(), out.parentFile.list()!!.filter { ".part" in it })
+            // S-3: the reference render and its AudioCheck report — the song under every shot, no clipping.
+            ReferenceRender.check("music-video", out, null, shots.map { ReferenceRender.Span("shot ${it.number}", it.startMs, it.startMs + it.durationMs) })
             println("MusicVideoEndToEndTest: ${out.name} ${out.length()} bytes, streams $streams, peak $peak mean $mean dB, lyrics $lyric1 / $lyric2")
         } finally {
             scope.cancel()

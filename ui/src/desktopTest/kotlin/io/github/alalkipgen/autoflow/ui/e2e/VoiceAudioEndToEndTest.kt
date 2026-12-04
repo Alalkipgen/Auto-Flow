@@ -86,6 +86,15 @@ class VoiceAudioEndToEndTest {
             return File(assertNotNull(export.ready(), label)).also { assertEquals("exports", it.parentFile.name, it.path) }
         }
 
+        /** Where each part plays in the joined voice: the takes one after another with the gap between them. */
+        fun partSpans(): List<ReferenceRender.Span> {
+            var at = 0L
+            return session.open!!.project.voice!!.parts.mapIndexed { i, p ->
+                val ms = (RealMedia.seconds(File(assertNotNull(voice.takePath(p.take!!)))) * 1000).toLong()
+                ReferenceRender.Span("part ${i + 1}", at, at + ms).also { at += ms + config.tts.partGapMs }
+            }
+        }
+
         /** Home → Voice & Audio → Text → Speak every part → Save wav: the joined voice in `exports/`. */
         suspend fun voiceWav(): File {
             voice.begin()
@@ -138,6 +147,10 @@ class VoiceAudioEndToEndTest {
         RealMedia.assertSeconds(RealMedia.seconds(wav), m4a, 0.1)
         assertEquals(joined, session.open!!.project.voice!!.joined, "made once")
         assertEquals(emptyList(), m4a.parentFile.list()!!.filter { ".part" in it })
+        // S-3: the reference renders and their AudioCheck reports — every part heard in the wav and in the m4a.
+        val spans = partSpans()
+        ReferenceRender.check("voice-wav", wav, null, spans)
+        ReferenceRender.check("voice-m4a", m4a, null, spans)
         println("VoiceAudioEndToEndTest: ${wav.name} ${RealMedia.seconds(wav)} s, ${m4a.name} ${m4a.length()} bytes, peak $peak mean $mean dB")
     }
 
@@ -180,6 +193,10 @@ class VoiceAudioEndToEndTest {
         val withVoice = RealMedia.volume(out, 4_300, 5_100).second
         assertTrue(withVoice > alone + 4, "the voice at 4 s: $withVoice dB, the film alone $alone dB")
         assertEquals(emptyList(), out.parentFile.list()!!.filter { ".part" in it })
+        // S-3: the reference render and its AudioCheck report — the film alone, then the voice where it was put.
+        val voiceMs = (RealMedia.seconds(wav) * 1000).toLong()
+        ReferenceRender.check("video-sound-add", out, null, listOf(ReferenceRender.Span("film alone", 1_000, 3_000),
+            ReferenceRender.Span("the voice on top", 4_000, 4_000 + voiceMs)))
         println("VideoSoundEndToEndTest: ${sound.name}, ${out.name} streams $streams, film alone $alone dB, with the voice $withVoice dB")
     }
 }

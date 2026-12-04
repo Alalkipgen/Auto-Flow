@@ -141,7 +141,7 @@ class DubbingEndToEndTest {
         }
 
         /** The dubbed video, read back with ffprobe: size, codecs, length, and the voice over the lowered film under each line. */
-        fun checkDubbed(path: String?, doc: SubtitleDoc, label: String) {
+        fun checkDubbed(path: String?, doc: SubtitleDoc, label: String, flow: String) {
             val out = File(assertNotNull(path, "no dubbed video: ${export.state.value.notice} ${export.current()?.state}"))
             assertTrue(out.isFile && out.parentFile.name == "exports" && "-dub-" in out.name, out.path)
             val streams = RealMedia.streams(out)
@@ -153,6 +153,8 @@ class DubbingEndToEndTest {
                 assertTrue(line > gap + 6, "$label line ${c.id}: voice $line dB, film alone $gap dB")
             }
             assertEquals(emptyList(), out.parentFile.list()!!.filter { ".part" in it })
+            // S-3: the reference render and its AudioCheck report — every dub line heard, no clipping.
+            ReferenceRender.check(flow, out, null, doc.cues.map { ReferenceRender.Span("dub line ${it.id}", it.startMs, it.endMs) })
             println("$label: ${out.name} ${out.length()} bytes, streams $streams, film alone ${gap} dB")
         }
     }
@@ -204,7 +206,7 @@ class DubbingEndToEndTest {
         // Export: the dubbed video on the desktop render queue.
         assertNotNull(export.start(approved), export.state.value.notice.toString())
         withTimeout(300_000) { while (export.done() == null && export.current()?.state?.finished != true || export.state.value.busy) delay(100) }
-        checkDubbed(export.done(), approved, "DubbingEndToEndTest")
+        checkDubbed(export.done(), approved, "DubbingEndToEndTest", "dubbing")
     }
 
     @Test fun quickDubFromItsCardWithTheOneApprovalToTheDubbedVideo() = app("QuickDubEndToEndTest") {
@@ -230,6 +232,6 @@ class DubbingEndToEndTest {
         withTimeout(300_000) { while (quick.state.value.finished != QuickTool.DUB) delay(100) }
         assertNull(session.open?.project?.subtitles?.quick, "the run ends with the export draft")
         assertEquals(3, tts.calls)
-        checkDubbed(export.done(), doc(), "QuickDubEndToEndTest")
+        checkDubbed(export.done(), doc(), "QuickDubEndToEndTest", "quick-dub")
     }
 }
