@@ -79,12 +79,12 @@ fun HomeScreen(
     /** A project's thumbnail source by folder; null = placeholders only. */
     thumbSource: (suspend (dir: String) -> MediaThumbnails.Source?)? = null,
     /**
-     * P13-7 (D-179): Quick Recap with "Watch the video" picked — offered on the Style step only while this is set and
-     * [io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode] (flag `labs.watchMode`) is on.
+     * P13-7 (D-179): Quick Recap with "Watch the video" picked — offered on the Style step while this is set (no flag
+     * since F5 U-3, D-220; off until the user picks it).
      */
     onQuickRecapWatchStart: ((targetMs: Long, style: RecapStyle) -> Unit)? = null,
 ) {
-    val watchStart = onQuickRecapWatchStart?.takeIf { io.github.alalkipgen.autoflow.ui.recap.LocalWatchMode.current }
+    val watchStart = onQuickRecapWatchStart
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // D1 (DESIGN.md §9.8): from AfDesktop.HomeWide the hero shares its row with the Jobs column, Continue shows up
         // to 4 cards and the tiles form one row; below it the phone column (centred ≤ 720 dp).
@@ -352,7 +352,7 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
     var step by remember { mutableStateOf(WizardStep.IDLE) }
     var targetMs by remember { mutableStateOf(300_000L) }
     var style by remember { mutableStateOf(RecapStyle.PLAIN) }
-    // P13-7: "Watch the video" (Appendix A `watch_mode`); off unless picked, and only offered with labs.watchMode on.
+    // P13-7: "Watch the video" (Appendix A `watch_mode`); off unless picked (F5 U-3: offered with no flag).
     var watch by remember(watchStart != null) { mutableStateOf(false) }
 
     backHandler(step != WizardStep.IDLE) { step = WizardStep.entries[(step.ordinal - 1).coerceAtLeast(0)] }

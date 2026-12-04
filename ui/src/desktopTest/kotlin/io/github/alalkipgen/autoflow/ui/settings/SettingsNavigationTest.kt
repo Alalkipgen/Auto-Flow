@@ -38,7 +38,6 @@ class SettingsNavigationTest {
         settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
         loadModelConfig(fs, null) { json }, FakeTools(ffmpeg = "C:/ffmpeg/bin/ffmpeg.exe"), FakePicker(), { PlatformResult.Ok(Unit) },
         { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
-        bundledFeatures = """{"schemaVersion":1,"labs":{"watchMode":true}}""",
         testChatboxCall = { AiResult.Ok(Unit, Usage(model = "gemini-2.5-flash", latencyMs = 1)) },
         checkEverything = check,
     )
@@ -64,14 +63,12 @@ class SettingsNavigationTest {
             .map { onNodeWithText(it.en).fetchSemanticsNode().positionInRoot.y }
         assertEquals(labels.sorted(), labels)
         val rows = listOf("language", "gemini", "chatbox", "models").map { "settings-row-$it" } + "settings-lexicon" +
-            listOf("defaults", "fonts", "tools", "labs", "diagnostics").map { "settings-row-$it" } + "settings-about"
+            listOf("defaults", "fonts", "tools", "diagnostics").map { "settings-row-$it" } + "settings-about"
         val tops = rows.map { top(it) }
         assertEquals(tops.sorted(), tops, rows.toString())
         assertTrue(tops[1] > labels[1] && tops[4] < labels[2] && tops[5] > labels[2] && tops[8] > labels[3])
         onNodeWithTag("settings-row-language").assert(hasText("English"))
-        val flags = m.state.value.features.asMap()
-        assertTrue(flags.getValue("labs.watchMode"))
-        onNodeWithTag("settings-row-labs").assert(hasText("${flags.values.count { it }} of ${flags.size} on"))
+        onNodeWithTag("settings-row-labs").assertDoesNotExist() // F5 U-3 (D-220): Preview features deleted with the last flag
         onNodeWithTag("settings-row-backup").assertDoesNotExist()
         onNodeWithTag("subscreen-back").assertDoesNotExist()
     }

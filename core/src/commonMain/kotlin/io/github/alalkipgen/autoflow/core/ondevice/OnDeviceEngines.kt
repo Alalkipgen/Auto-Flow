@@ -11,6 +11,9 @@ interface OnDeviceEngines {
 
     /** PP-OCRv5 mobile ([OnDeviceModel.OCR]); kept loaded between calls. */
     fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr?
+
+    /** Silero VAD alone ([OnDeviceModel.VAD], F5 U-3: how much of a film is speech); null until it is ready. */
+    fun vad(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceVad? = null
 }
 
 /**

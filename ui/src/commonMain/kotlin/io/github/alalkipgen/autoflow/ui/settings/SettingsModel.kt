@@ -3,7 +3,6 @@ package io.github.alalkipgen.autoflow.ui.settings
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
-import io.github.alalkipgen.autoflow.core.flags.FeatureFlags
 import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.media.FfmpegCapabilities
@@ -58,8 +57,6 @@ data class SettingsUiState(
     val notice: UiNotice? = null,
     /** WAV of the last "Test Gemini TTS (S5)", for ▶. */
     val ttsSample: String? = null,
-    /** Feature flags with user overrides applied. */
-    val features: FeatureFlags = FeatureFlags(),
     /** F-4 (D-93): the Chatbox AI license key's state and `••••abcd`; never the whole key. */
     val chatboxKeyState: KeyState = KeyState.MISSING,
     val maskedChatboxKey: String? = null,
@@ -82,8 +79,6 @@ class SettingsModel(
     private val ffmpegRunner: ToolRunner? = null,
     /** S5 (D-34): one real Gemini TTS request; Ok = WAV bytes. Null = no button. */
     private val testTtsCall: (suspend () -> AiResult<ByteArray>)? = null,
-    /** Text of the bundled `config/features.json`; null if the platform does not ship it. */
-    private val bundledFeatures: String? = null,
     /** Keeps the S5 sample for ▶; returns its path or null. */
     private val saveTtsSample: (ByteArray) -> String? = { null },
     private val builtInFonts: BuiltInFonts? = null,
@@ -236,14 +231,7 @@ class SettingsModel(
         _state.value = _state.value.copy(usageToday = usage.today())
     }
 
-    /** Enables or disables a preview-feature flag override.  When [on] matches the bundled default, the override is removed. */
-    fun setFeature(key: String, on: Boolean) = change {
-        val bundledDefault = FeatureFlags.parse(bundledFeatures).asMap()[key] ?: false
-        val newOverrides = if (on == bundledDefault) it.featureOverrides - key else it.featureOverrides + (key to on)
-        it.copy(featureOverrides = newOverrides)
-    }
-
-    /** Reopening Settings after Self-test must show overrides saved by the other settings model. */
+    /** Reopening Settings after Self-test must show what the other settings model saved. */
     fun refresh() { _state.value = snapshot(message = settings.problem ?: models.problem).copy(geminiTest = _state.value.geminiTest) }
 
     fun setUseFakes(fake: Boolean) = change { it.copy(useFakeProviders = fake) }
@@ -358,7 +346,6 @@ class SettingsModel(
             models = models,
             message = message,
             notice = notice,
-            features = FeatureFlags.load(bundledFeatures, s.featureOverrides),
         )
     }
 

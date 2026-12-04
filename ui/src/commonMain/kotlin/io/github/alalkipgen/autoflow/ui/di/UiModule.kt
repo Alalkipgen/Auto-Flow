@@ -156,12 +156,12 @@ val uiModule = module {
     // P12-2: ✨ Find speakers (every run asks first) with the transcription provider, ffmpeg and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
         getOrNull<MediaTools>(), getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
-    // P13-3a: Watch Mode's beat ledger (labs.watchMode): the Gemini File API and watch requests, ffmpeg for the proxy, cost rates.
+    // P13-3a: Watch Mode's beat ledger (opt-in, F5 U-3): the Gemini File API and watch requests, ffmpeg for the proxy, cost rates.
     single { io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.watch.WatchProvider>(),
         getOrNull<io.github.alalkipgen.autoflow.ai.files.FileStore>(), getOrNull<MediaTools>(), get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().watch,
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.watch ?: io.github.alalkipgen.autoflow.ai.config.WatchModels(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
-    // P13-3b: the Story step's Beats card (labs.watchMode); a change re-reads the Recap screen.
+    // P13-3b: the Story step's Beats card (opt-in, F5 U-3); a change re-reads the Recap screen.
     single { val koin = getKoin(); io.github.alalkipgen.autoflow.ui.recap.WatchBeatsModel(get(), getOrNull(), getOrNull(), MainScope(),
         changed = { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.RecapModel>()?.refresh() },
         // P13-6: the budget per run of Settings → AI, read when the dialog opens.
@@ -169,7 +169,12 @@ val uiModule = module {
         // N-12b: Shorts ideas → Copy times.
         clipboard = { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>()?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok },
         // N-12c: Shorts ideas → Save clip, on the media task queue.
-        tasks = getOrNull()) }
+        tasks = getOrNull(),
+        // F5 U-3 (D-220): little speech heard on the device suggests Watch — only with a VAD model already downloaded.
+        speech = io.github.alalkipgen.autoflow.ui.recap.SpeechShareCheck(
+            getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
+            { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
+            getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), getOrNull<MediaTools>(), get())) }
     // P12-4b: ✨ Check lines (every run asks first; answers saved per line in the project's .cache).
     single { io.github.alalkipgen.autoflow.ui.dubbing.DubAuditModel(get(), getOrNull(), MainScope(),
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
@@ -316,7 +321,6 @@ val uiModule = module {
                     runCatching { joinPath(d.root, "tts-test.wav").also { fs.createDirectories(d.root); fs.writeDurably(it, bytes) } }.getOrNull()
                 }
             },
-            bundledFeatures = get<BundledConfig>().featuresJson(),
             builtInFonts = getOrNull(),
             checkEverything = getOrNull(),
             diagnosticReport = getOrNull(),

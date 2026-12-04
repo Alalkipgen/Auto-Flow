@@ -90,7 +90,7 @@ class DashboardModel(
      * Creates a Movie Recap project pre-wired for the Quick Recap wizard (5B-11, D-47).
      * Uses [lastParent] so the user is not prompted for a folder.
      * Returns false with a message if no parent is known.
-     * [watch] (P13-7, flag `labs.watchMode`, D-179): the recap starts in Watch Mode with no beats yet (`recap.watch`
+     * [watch] (P13-7, D-179; opt-in with no flag since F5 U-3): the recap starts in Watch Mode with no beats yet (`recap.watch`
      * without a ledger), so the same gates hold — ✨ Watch the video asks first, and no script, voice or render runs
      * until the user approves the beats ([io.github.alalkipgen.autoflow.core.workflow.WorkflowRules.canUseLedger]).
      */

@@ -326,53 +326,12 @@ class SettingsModelFeatureTest {
     private val tools = FakeTools()
     private val picker = FakePicker()
 
-    private val bundledFeaturesJson = """{"schemaVersion":1,"labs":{"watchMode":false,"highlights":false}}"""
-
-    private fun model(bundled: String? = bundledFeaturesJson) = SettingsModel(
+    private fun model() = SettingsModel(
         settings, secrets, status, usage, loadModelConfig(fs, null) { TEST_MODELS_JSON },
         tools, picker, { io.github.alalkipgen.autoflow.platform.PlatformResult.Ok(Unit) },
         { io.github.alalkipgen.autoflow.ai.AiResult.Ok(Unit, io.github.alalkipgen.autoflow.ai.Usage("x")) },
-        bundledFeatures = bundled,
     )
 
-    @Test
-    fun featuresDefaultOffWithNoBundledFile() {
-        val m = model(bundled = null)
-        val flags = m.state.value.features
-        assertEquals(false, flags.labs.highlights)
-        assertEquals(false, flags.labs.watchMode)
-    }
-
-    @Test
-    fun bundledFeaturesAreLoaded() {
-        val json = """{"schemaVersion":1,"labs":{"highlights":true,"watchMode":false}}"""
-        val m = model(bundled = json)
-        assertEquals(true, m.state.value.features.labs.highlights)
-        assertEquals(false, m.state.value.features.labs.watchMode)
-    }
-
-    @Test
-    fun setFeatureAddsOverrideAndTogglesClearIt() {
-        val m = model()
-        // bundled labs.highlights=false; turning it on stores an override
-        m.setFeature("labs.highlights", true)
-        assertEquals(true, m.state.value.features.labs.highlights)
-        assertEquals(mapOf("labs.highlights" to true), m.state.value.settings.featureOverrides)
-
-        // turning it back to the bundled default removes the override
-        m.setFeature("labs.highlights", false)
-        assertEquals(false, m.state.value.features.labs.highlights)
-        assertEquals(emptyMap(), m.state.value.settings.featureOverrides)
-    }
-
-    @Test
-    fun overridesArePersisted() {
-        val m = model()
-        m.setFeature("labs.watchMode", true)
-        val m2 = model()
-        // The settings store persisted the override; the new model should read it
-        assertEquals(true, m2.state.value.features.labs.watchMode)
-    }
     @Test fun languageChangeRetainsActionNoticeAndIndependentModelsShareThePreference() {
         val first = model()
         val second = model()

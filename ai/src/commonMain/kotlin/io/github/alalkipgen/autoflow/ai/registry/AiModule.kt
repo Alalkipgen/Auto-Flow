@@ -24,7 +24,7 @@ val aiModule = module {
     single<TranscribeProvider> { get<ProviderRegistry>().transcribe }
     // N-14b (D-182, C-5): the copy-and-paste desk the Manual AI dialog shows.
     single { get<ProviderRegistry>().manualDesk }
-    // P13-3a: Watch Mode (labs.watchMode) — Gemini File API and the beat ledger's watch requests.
+    // P13-3a: Watch Mode (opt-in, F5 U-3) — Gemini File API and the beat ledger's watch requests.
     single<io.github.alalkipgen.autoflow.ai.watch.WatchProvider> { get<ProviderRegistry>().watch }
     single<io.github.alalkipgen.autoflow.ai.files.FileStore> { get<ProviderRegistry>().files }
     // N-9b: Read burned-in subtitles (F5 U-1: no flag; Gemini for every language but Chinese on the device) — one sheet picture per request.

@@ -77,7 +77,8 @@ import kotlin.test.assertTrue
  * P13-3b: the Story step's Beats card — Watch the video asks first in a glass dialog (parts, upload, cost range, the
  * copy deleted after the run), the running job with its progress and Resume, the beats with their problem in amber, the
  * edit dialog, and Approve only on a valid ledger; every text fits at 360 / 412 / 840 / 1024 dp × font 1.0 / 1.3 / 2.0 ×
- * EN / MY; with the flag off (no model provided) the Story step shows no card.
+ * EN / MY; with no model provided the Story step shows no card. F5 U-3 (D-220): no flag — Watch is a visible opt-in with
+ * 0.5 fps first on its cost card and 1 fps beside it, suggested when the device hears little speech.
  */
 @OptIn(ExperimentalTestApi::class)
 class WatchBeatsCardTest {
@@ -88,7 +89,7 @@ class WatchBeatsCardTest {
         override suspend fun refresh() = Unit
     }
 
-    private class Harness(scope: CoroutineScope) {
+    private class Harness(scope: CoroutineScope, share: Double? = null) {
         val fs = InMemoryFileSystem()
         val store = ProjectStore(fs)
         val current = CurrentProject()
@@ -98,7 +99,8 @@ class WatchBeatsCardTest {
         val runner = Runner()
         var budget = RunBudget()
         val model = WatchBeatsModel(session, WatchLedgerJob(session, fs, FakeWatchProvider(), FakeFiles(now = { System.currentTimeMillis() }),
-            proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), runner, scope, budget = { budget })
+            proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), runner, scope, budget = { budget },
+            speech = share?.let { SpeechShareFake(share = it).check })
 
         init {
             val p = (store.create(dir, "Recap", Mode.MOVIE_RECAP) as CoreResult.Ok).value
@@ -138,12 +140,11 @@ class WatchBeatsCardTest {
             runDesktopComposeUiTest(width = width, height = 2400) {
                 val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
                 try {
-                    val h = Harness(scope)
+                    val h = Harness(scope, share = 0.1)
                     setContent {
                         val open by h.session.state.collectAsState()
                         CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
-                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
-                            LocalWatchMode provides true) {
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model) {
                             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) {
                                 WatchBeatsCard(open, idle = true)
                             }
@@ -153,7 +154,9 @@ class WatchBeatsCardTest {
                     val where = "${language.code} $width/$font"
                     val mine = listOf(UiText.WATCH_BEATS, UiText.WATCH_INTRO, UiText.JOB_WATCH_LEDGER, UiText.WATCH_INFO, UiText.START, UiText.CANCEL,
                         UiText.WATCH_APPROVE, UiText.WATCH_AGAIN, UiText.WATCH_LEAVE, UiText.WATCH_ISSUE_LONG, UiText.WATCH_SEEN, UiText.WATCH_SAID,
-                        UiText.SAVE, UiText.DISCARD, UiText.UPLOAD_NOTE, UiText.START_ANYWAY, UiText.WATCH_CONTINUE).map { it.text(language) } +
+                        UiText.SAVE, UiText.DISCARD, UiText.UPLOAD_NOTE, UiText.START_ANYWAY, UiText.WATCH_CONTINUE, UiText.WATCH_FPS_HINT).map { it.text(language) } +
+                        UiText.WATCH_SUGGEST.text(language, "p" to 10) + UiText.WATCH_FPS_DEFAULT.text(language, "fps" to "0.5") +
+                        UiText.WATCH_FPS.text(language, "fps" to "1") +
                         UiText.WATCH_SUMMARY.text(language, "n" to 3, "m" to 1) + UiText.WATCH_GAPS.text(language, "n" to 1) +
                         UiText.WATCH_TIME.text(language, "m" to 1) + UiText.WATCH_BUDGET_OVER.text(language, "hi" to "59,000", "limit" to "10,000") +
                         UiText.WATCH_BUDGET_STOPPED.text(language, "k" to 3, "n" to 3, "limit" to "50,000", "used" to "40,000", "next" to "21,000")
@@ -165,10 +168,26 @@ class WatchBeatsCardTest {
                     // No ledger yet: the intro and Watch the video, which asks first.
                     assertEquals(My.breakSyllables(UiText.WATCH_INTRO.text(language)), text("watch-intro"), where)
                     onNodeWithTag("watch-start").assertIsEnabled()
+                    // F5 U-3 (D-220): the device heard little speech (10 %), so a line suggests Watch; nothing was asked or sent.
+                    assertEquals(My.breakSyllables(UiText.WATCH_SUGGEST.text(language, "p" to 10)), text("watch-suggest"), where)
+                    onNodeWithTag("watch-dialog").assertDoesNotExist()
+                    assertTrue(h.runner.jobs.value.isEmpty())
                     fits()
                     onNodeWithTag("watch-start").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-dialog").assertExists()
                     assertTrue(text("watch-cost").isNotBlank() && "…" !in text("watch-cost"), where)
+                    // F5 U-3 (D-202): 0.5 fps first and picked, with its measured range and ≈ $; 1 fps beside it.
+                    onNodeWithTag("watch-fps-slow").assertIsSelected()
+                    onNodeWithTag("watch-fps-fast").assertIsNotSelected()
+                    val slowText = text("watch-fps-slow").replace("\u200B", "")
+                    assertTrue(slowText.startsWith(UiText.WATCH_FPS_DEFAULT.text(language, "fps" to "0.5")) && "$0.01" in slowText, "$where $slowText")
+                    assertTrue("0.5" in text("watch-parts"), where)
+                    val slowCost = text("watch-cost")
+                    onNodeWithTag("watch-fps-fast").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNodeWithTag("watch-fps-fast").assertIsSelected()
+                    assertTrue(slowCost != text("watch-cost") && "0.5" !in text("watch-parts"), where)
+                    fits()
+                    onNodeWithTag("watch-fps-slow").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-upload").assertExists()
                     onNodeWithTag("watch-info").assertExists()
                     // P13-6: the time and Google's upload notice (Appendix A); under the confirm line no budget line.
@@ -238,8 +257,7 @@ class WatchBeatsCardTest {
             val h = Harness(scope)
             setContent {
                 val open by h.session.state.collectAsState()
-                CompositionLocalProvider(LocalCompact provides true, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
-                    LocalWatchMode provides true) {
+                CompositionLocalProvider(LocalCompact provides true, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { WatchBeatsCard(open, idle = true) }
                 }
             }
@@ -259,10 +277,11 @@ class WatchBeatsCardTest {
         } finally { scope.cancel() }
     }
 
-    @Test fun withTheFlagOffOnlyAProjectAlreadyInWatchModeShowsTheCard() = runDesktopComposeUiTest(width = 412, height = 1600) {
+    /** F5 U-3 (D-220): no flag — every Recap shows the card with Watch the video, and nothing runs until Start; enough speech, no suggestion. */
+    @Test fun watchIsAVisibleOptInThatRunsNothingByItself() = runDesktopComposeUiTest(width = 412, height = 1600) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
-            val h = Harness(scope)
+            val h = Harness(scope, share = 0.6)
             setContent {
                 val open by h.session.state.collectAsState()
                 CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model) {
@@ -270,13 +289,14 @@ class WatchBeatsCardTest {
                 }
             }
             waitForIdle()
-            onNodeWithTag("watch-beats-card").assertDoesNotExist()
-            // A project watched while the flag was on keeps its card, so its beats can be approved or left.
-            h.ledger(beats.take(2)); waitForIdle()
             onNodeWithTag("watch-beats-card").assertExists()
+            onNodeWithTag("watch-start").assertIsEnabled()
+            onNodeWithTag("watch-suggest").assertDoesNotExist()
+            onNodeWithTag("watch-dialog").assertDoesNotExist()
+            h.ledger(beats.take(2)); waitForIdle()
             onNodeWithTag("watch-approve").assertIsEnabled()
             onNodeWithTag("watch-leave").assertIsEnabled()
-            onNodeWithTag("watch-again").assertDoesNotExist()
+            onNodeWithTag("watch-again").assertIsEnabled()
             assertFalse(h.runner.jobs.value.isNotEmpty())
         } finally { scope.cancel() }
     }
@@ -300,7 +320,7 @@ class WatchBeatsCardTest {
             val model = WatchBeatsModel(session, WatchLedgerJob(session, fs, FakeWatchProvider(), FakeFiles(now = { System.currentTimeMillis() }),
                 proxy = WatchProxyMaker { _, _, _, _, _ -> WatchProxy.Result.Made("/tmp/none.mp4", 1, cached = true) }), Runner(), scope, changed = { recap.refresh() })
             setContent {
-                CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides model, LocalWatchMode provides true) {
+                CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides model) {
                     StudioV2Shell(StudioV2Dest.PROJECTS, {}, 0, 1024f) { StudioRecapScreen(recap, RecapStep.STORY, 1024f, {}, RecapNavigation({}, {}, {})) }
                 }
             }
@@ -315,7 +335,7 @@ class WatchBeatsCardTest {
 
     /**
      * P13-7: a Quick Recap started with Watch the video (Watch Mode, no beats yet) says the gate in amber and offers Watch
-     * the video and Don't use Watch Mode; with the flag off later only Don't use Watch Mode; every text fits.
+     * the video and Don't use Watch Mode; left, the card stays as the opt-in; every text fits.
      */
     @Test fun aQuickRecapInWatchModeWithNoBeatsSaysTheGateAndCanLeave() {
         for (width in listOf(360, 1024)) for (font in listOf(1f, 2f)) for (language in UiLanguage.entries)
@@ -324,12 +344,10 @@ class WatchBeatsCardTest {
                 try {
                     val h = Harness(scope)
                     check(h.session.update(h.dir, h.session.open!!.project.id) { it.copy(recap = it.recap!!.copy(watch = RecapWatch())) } is CoreResult.Ok)
-                    var flag by mutableStateOf(true)
                     setContent {
                         val open by h.session.state.collectAsState()
                         CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
-                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
-                            LocalWatchMode provides flag) {
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model) {
                             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { WatchBeatsCard(open, idle = true) }
                         }
                     }
@@ -341,13 +359,13 @@ class WatchBeatsCardTest {
                     onNodeWithTag("watch-leave").assertIsEnabled()
                     onNodeWithTag("watch-approve").assertDoesNotExist()
                     assertEquals(emptyList(), textFitProblems(width, font, minNodes = 3), where)
-                    flag = false
-                    waitForIdle()
-                    onNodeWithTag("watch-start").assertDoesNotExist()
                     onNodeWithTag("watch-leave").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-leave-confirm").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     assertEquals(null, h.session.open!!.project.recap!!.watch, where)
-                    onNodeWithTag("watch-beats-card").assertDoesNotExist()
+                    // Left: the card stays as the opt-in, with no gate and nothing to leave.
+                    onNodeWithTag("watch-start").assertIsEnabled()
+                    onNodeWithTag("watch-blocker").assertDoesNotExist()
+                    onNodeWithTag("watch-leave").assertDoesNotExist()
                 } finally { scope.cancel() }
             }
     }

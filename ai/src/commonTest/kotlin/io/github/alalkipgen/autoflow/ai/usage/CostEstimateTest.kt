@@ -20,4 +20,14 @@ class CostEstimateTest {
         assertEquals(CostEstimate(0, 0, 0, 0, 0), CostEstimate.ocr(0, 3))
         assertEquals(CostEstimate(0, 0, 0, 0, 0), CostEstimate.ocr(10_000, 0))
     }
+
+    @Test fun watchIsTheMeasuredRunScaledToTheVideo() {
+        // F5 U-3 (D-202): 20 min at 0.5 fps = 2 × 48 247 = 96 494 tokens, × 0.8 … 1.3; 4 windows; ≈ $0.0544
+        assertEquals(CostEstimate(77_195, 125_442, 4, 9, 80), CostEstimate.watchMeasured(1_200_000, 4, CostRates().watchSlowTokensPer10Min, 9))
+        // 5 min at 1 fps = 33 452 tokens
+        assertEquals(CostEstimate(26_762, 43_488, 1, 0, 20), CostEstimate.watchMeasured(300_000, 1, CostRates().watchTokensPer10Min, 0))
+        assertEquals(CostEstimate(0, 0, 0, 3, 0), CostEstimate.watchMeasured(0, 1, 48_247, 3))
+        assertEquals(0.0544, CostEstimate.usd(1_200_000, CostRates().watchSlowUsdPer10Min), 1e-9)
+        assertEquals(0.01595, CostEstimate.usd(300_000, CostRates().watchUsdPer10Min), 1e-9)
+    }
 }

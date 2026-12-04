@@ -50,7 +50,7 @@ class SettingsLayoutTest(val width: Int, val font: Float, val language: UiLangua
         val secrets = MemorySecureStorage(); val provider = ProviderStatusModel(settings, secrets)
         val model = SettingsModel(settings, secrets, provider, UsageCounter(fs, "/app/usage.json"),
             loadModelConfig(fs, null) { TEST_MODELS_JSON }, FakeTools(ffmpeg = "ffmpeg", bundled = width < 600),
-            FakePicker(), { PlatformResult.Ok(Unit) }, { error("No provider call while browsing") }, bundledFeatures = """{"schemaVersion":1}""")
+            FakePicker(), { PlatformResult.Ok(Unit) }, { error("No provider call while browsing") })
         var selfTests = 0; var back = 0; var libraryShown by mutableStateOf(false)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val projectFs = JvmFs(); val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }
@@ -79,7 +79,7 @@ class SettingsLayoutTest(val width: Int, val font: Float, val language: UiLangua
             // P9-17a: the main page, then every row's page (no clipping, no cut words), back to the main page each time.
             onNodeWithTag("settings-heading").assertIsDisplayed()
             assertEquals(emptyList(), textFitProblems(width, font, strict = true), "main")
-            val rows = listOf("language", "gemini", "models", "defaults", "fonts", "tools", "labs") +
+            val rows = listOf("language", "gemini", "models", "defaults", "fonts", "tools") +
                 if (backup != null) listOf("backup") else emptyList()
             rows.forEach { row ->
                 onNodeWithTag("settings-row-$row").performScrollTo().assertIsDisplayed().performMouseInput { click() }

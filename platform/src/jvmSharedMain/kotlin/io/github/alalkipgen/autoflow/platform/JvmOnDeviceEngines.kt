@@ -5,6 +5,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVad
 
 /**
  * The on-device engines on sherpa-onnx (F5 U-1) — one class for Android, Windows and Linux: [SherpaSpeech] and
@@ -31,5 +32,16 @@ class JvmOnDeviceEngines : OnDeviceEngines {
         ocr?.takeIf { it.first == key }?.let { return it.second }
         ocr?.second?.close()
         return PaddleOcr.from(store, catalog)?.also { ocr = key to it }
+    }
+
+    /** F5 U-3: the VAD alone — a [SherpaSpeech] with no ASR files, made per call and freed by [OnDeviceVad.close]. */
+    override fun vad(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceVad? {
+        val model = catalog.forTask(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.VAD)?.takeIf { store.ready(listOf(it)) } ?: return null
+        val file = model.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
+        val speech = SherpaSpeech("", "", store.path(model, file))
+        return object : OnDeviceVad {
+            override suspend fun stretches(samples: ShortArray): List<Pair<Int, Int>> = speech.stretchesOf(samples)
+            override fun close() = speech.close()
+        }
     }
 }

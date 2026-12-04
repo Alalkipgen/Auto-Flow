@@ -587,50 +587,6 @@ internal fun BackupPage(model: BackupModel) {
     }
 }
 
-// §2.8 Preview features
-
-/**
- * Preview-features toggles (5A-3) in a titled section card: one switch per flag in [FeatureFlags.asMap]. Shared with
- * Android Self-test so both routes use the same stored overrides.
- */
-@Composable
-fun PreviewFeaturesCard(model: SettingsModel, initiallyExpanded: Boolean = true) {
-    val state by model.state.collectAsState()
-    if (state.features.asMap().isEmpty()) return
-    SectionCard(tr(UiText.PREVIEW_FEATURES), Modifier.testTag("settings-labs"), initiallyExpanded = initiallyExpanded) {
-        FlagsContent(state, model)
-    }
-}
-
-/** `PREVIEW_FEATURES_HINT`, then one card: the "n of m on" chip and a switch row per flag (raw key), dividers inset 12. */
-@Composable
-internal fun FlagsContent(state: SettingsUiState, model: SettingsModel) {
-    val flags = state.features.asMap()
-    Hint(tr(UiText.PREVIEW_FEATURES_HINT))
-    GlassCard(padding = PaddingValues(vertical = 4.dp), gap = 0.dp) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
-            ToneChip(flagsOn(flags), Tone.Primary, Modifier.testTag("flags-on"))
-        }
-        flags.entries.forEachIndexed { i, (key, value) ->
-            if (i > 0) GlassInsetDivider(12.dp)
-            GlassSwitchRow(breakableKey(key), value, { model.setFeature(key, it) })
-        }
-    }
-}
-
-/**
- * A raw flag key with line-break chances (zero-width spaces) after each dot and before each capitalised word, so
- * `labs.watchMode` wraps as "labs. watch Mode" at font 2.0 instead of cutting a word. A key like `fooV2`
- * (a capital before a digit) stays one word.
- */
-internal fun breakableKey(key: String): String = buildString {
-    key.forEachIndexed { i, c ->
-        if (i > 0 && c.isUpperCase() && key[i - 1].isLowerCase() && key.getOrNull(i + 1)?.isLowerCase() == true) append('\u200B')
-        append(c)
-        if (c == '.') append('\u200B')
-    }
-}
-
 // §2.9 Diagnostics
 
 /** Visible entry to real build/tool readouts and the same on-device Self-test as version long-press. */

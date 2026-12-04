@@ -70,8 +70,8 @@ import kotlin.test.assertTrue
 
 /**
  * N-12b (D-184): the Story step's Shorts ideas card — under approved beats the clips best first (time, length, top
- * importance, what happens) and Copy times, which puts one line per clip on the clipboard; no clip says so; hidden with
- * `labs.highlights` off and until the beats are approved; Save clip (N-12c) queues the copy and shows how it ends;
+ * importance, what happens) and Copy times, which puts one line per clip on the clipboard; no clip says so; hidden
+ * until the beats are approved (no flag since F5 U-3, D-220); Save clip (N-12c) queues the copy and shows how it ends;
  * every text fits at 360 / 1024 dp × font 1.0 / 2.0 × EN / MY.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -140,8 +140,7 @@ class ShortsIdeasCardTest {
                     setContent {
                         val open by h.session.state.collectAsState()
                         CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
-                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
-                            LocalWatchMode provides true, LocalHighlights provides true) {
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model) {
                             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { ShortsIdeasCard(open) }
                         }
                     }
@@ -171,32 +170,27 @@ class ShortsIdeasCardTest {
             }
     }
 
-    @Test fun hiddenWithTheFlagOffOrUnapprovedAndNoClipSaysSo() {
+    @Test fun hiddenUntilApprovedAndNoClipSaysSo() {
         for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 360, height = 1600) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             try {
                 val h = Harness(scope, ok = false)
-                var flag by mutableStateOf(false)
                 setContent {
                     val open by h.session.state.collectAsState()
                     CompositionLocalProvider(LocalCompact provides true, LocalUiLanguage provides language,
-                        LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model, LocalWatchMode provides true,
-                        LocalHighlights provides flag) {
+                        LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model) {
                         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { ShortsIdeasCard(open) }
                     }
                 }
-                // No beats, then beats not approved yet: no card, with the flag on or off.
+                // No beats, then beats not approved yet: no card.
                 waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
-                flag = true; waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
                 h.ledger(beats, approve = false); waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
-                // Approved: the card; the flag off hides it again.
+                // Approved: the card.
                 check(h.model.approve()); waitForIdle(); onNodeWithTag("shorts-card").assertExists()
                 // The clipboard failed: said in amber.
                 onNodeWithTag("shorts-copy").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                 assertEquals(My.breakSyllables(UiText.CLIPBOARD_UNAVAILABLE.text(language)), text("shorts-copied"))
-                flag = false; waitForIdle(); onNodeWithTag("shorts-card").assertDoesNotExist()
                 // Approved beats with nothing of importance 4 or 5: no clip, said so, no Copy times.
-                flag = true
                 h.ledger(beats.map { it.copy(importance = minOf(it.importance, 3)) }); waitForIdle()
                 assertEquals(My.breakSyllables(UiText.SHORTS_NONE.text(language)), text("shorts-none"))
                 onNodeWithTag("shorts-copy").assertDoesNotExist()
@@ -221,8 +215,7 @@ class ShortsIdeasCardTest {
                     setContent {
                         val open by h.session.state.collectAsState()
                         CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
-                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model,
-                            LocalWatchMode provides true, LocalHighlights provides true) {
+                            LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, LocalWatchBeats provides h.model) {
                             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) { ShortsIdeasCard(open) }
                         }
                     }
