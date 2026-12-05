@@ -20,6 +20,7 @@
 - **Config only**: the Render package card makes a package without the big videos (it says it is not a backup); Open package asks for them and checks each by size and length, and `AutoFlow --render` takes them with `--source`.
 - **Chatbox AI**: Settings → AI & keys says, behind the Chatbox AI card's ⓘ, that Chatbox AI answers only text and Transcribe, and that burned-in subtitles read by AI, Watch and Gemini voices always use the Gemini key; the Transcribe note moved there too. A warning line shows only while Chatbox AI is chosen and no Gemini key is saved.
 - **Quick tool tiles**: on Home, Quick Subtitles and Quick Dub are the Subtitles (blue) and Dubbing (amber) tiles with one shared Lightning badge in the corner, instead of two plain buttons.
+- **Text clean-up**: the newest screens say less: the Source card has no later-update tile when the film has sound, and the read-the-picture result says that signs and titles can come in; how voice speed and speaker voices work, how Shorts ideas and Shorts (9:16) pick their clips, what the Watch test run found for the two speeds, what Watch Mode changes in a quick recap, and which on-device models are downloaded with their licences now sit behind an ⓘ; the Watch confirm drops its repeat of the upload notice. Empty states, errors, costs and warnings stay.
 
 ## v1.0.1
 

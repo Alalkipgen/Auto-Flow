@@ -197,7 +197,11 @@ class VoiceSplitTest {
             setContent { VoiceAudioScreen(model, w.session, onBack = {}, split = split) }
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-split-file").fetchSemanticsNodes().isNotEmpty() }
             onNode(hasText("song.m4a", substring = true)).assertExists()
-            onNode(hasText("UVR-MDX-Net 9482 · MIT (credit: Ultimate Vocal Remover)", substring = true)).assertExists()
+            // The models and their licences (UVR credited) sit behind the card's ⓘ.
+            onNode(hasText("UVR-MDX-Net 9482 · MIT (credit: Ultimate Vocal Remover)", substring = true)).assertDoesNotExist()
+            onNodeWithTag("voice-split-removal-models-info").performMouseInput { click() }
+            onNode(hasText("UVR-MDX-Net 9482 · MIT (credit: Ultimate Vocal Remover)", substring = true) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+            onNodeWithTag("info-close").performMouseInput { click() }
             onNodeWithTag("voice-split-run").assertIsNotEnabled()
             onNodeWithTag("voice-split-removal-download").performMouseInput { click() }
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-split-removal-ready").fetchSemanticsNodes().isNotEmpty() }
