@@ -55,6 +55,11 @@ import java.io.File
 class SelfTestActivity : ComponentActivity() {
     private val settingsStore: io.github.alalkipgen.autoflow.ui.settings.SettingsStore by inject()
     private val settingsModel: SettingsModel by inject()
+    /** Self-test must open from the crash screen even when the app's wiring failed: then it runs in English. */
+    private val wired by lazy { io.github.alalkipgen.autoflow.android.AutoFlowApp.isWired(this) }
+    private val settings: kotlinx.coroutines.flow.StateFlow<io.github.alalkipgen.autoflow.ui.settings.AppSettings> by lazy {
+        if (wired) settingsStore.state else kotlinx.coroutines.flow.MutableStateFlow(io.github.alalkipgen.autoflow.ui.settings.AppSettings())
+    }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,7 +70,7 @@ class SelfTestActivity : ComponentActivity() {
         runCatching { saved.takeIf { it.isFile }?.readText() }.getOrNull()?.let(SelfTestState::showSaved)
         // A render-job check queued before the app process was restarted: follow it again.
         SelfTestJob.resume(this)
-        setContent { io.github.alalkipgen.autoflow.ui.i18n.AppLanguage(settingsStore.state) { Screen() } }
+        setContent { io.github.alalkipgen.autoflow.ui.i18n.AppLanguage(settings) { Screen() } }
     }
 
     private fun run(media3Only: Boolean) {
@@ -77,9 +82,9 @@ class SelfTestActivity : ComponentActivity() {
     private fun runJob() {
         if (Battery.read(this).lowWarning) {
             android.app.AlertDialog.Builder(this)
-                .setMessage(UiText.BATTERY_LOW_RENDER.text(UiLanguage.fromCode(settingsStore.state.value.uiLanguage)))
-                .setNegativeButton(UiText.CANCEL.text(UiLanguage.fromCode(settingsStore.state.value.uiLanguage)), null)
-                .setPositiveButton(UiText.RENDER.text(UiLanguage.fromCode(settingsStore.state.value.uiLanguage))) { _, _ -> startJob() }
+                .setMessage(UiText.BATTERY_LOW_RENDER.text(UiLanguage.fromCode(settings.value.uiLanguage)))
+                .setNegativeButton(UiText.CANCEL.text(UiLanguage.fromCode(settings.value.uiLanguage)), null)
+                .setPositiveButton(UiText.RENDER.text(UiLanguage.fromCode(settings.value.uiLanguage))) { _, _ -> startJob() }
                 .show()
         } else startJob()
     }
@@ -121,7 +126,7 @@ class SelfTestActivity : ComponentActivity() {
                     enabled = !idle,
                 )
             }
-            LanguageCard(settingsModel)
+            if (wired) LanguageCard(settingsModel)
             if (ui.progress.isNotEmpty()) AfText(ui.progress, color = AutoFlowColors.Cyan)
             if (ui.steps.isNotEmpty()) {
                 AfCard(tr(UiText.STEPS)) {

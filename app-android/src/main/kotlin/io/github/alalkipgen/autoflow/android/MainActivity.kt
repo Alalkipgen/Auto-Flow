@@ -33,6 +33,8 @@ import io.github.alalkipgen.autoflow.android.selftest.SelfTestActivity
 import io.github.alalkipgen.autoflow.ui.components.AfButton
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.inbox.SharedInbox
 import io.github.alalkipgen.autoflow.ui.shell.App
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
@@ -41,7 +43,8 @@ class MainActivity : ComponentActivity() {
     private val filePicker: AndroidFilePicker by inject()
     private val sharedInbox: SharedInbox by inject()
     private val voiceRecorder: io.github.alalkipgen.autoflow.platform.AndroidVoiceRecorder by inject()
-
+    /** False when the app's wiring failed at start-up: nothing above may be injected, only the crash screen shows. */
+    private var wired = false
 
     // Microphone permission for Movie Recap narration
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -61,28 +64,30 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Wire the picker launcher into AndroidFilePicker
-        // Wire the exit hook so the UI dialog can finish the activity.
-        getKoin().declare<io.github.alalkipgen.autoflow.platform.AppExit>(
-            io.github.alalkipgen.autoflow.platform.AppExit { finishAffinity() }
-        )
-        filePicker.launchPickIntent = { _, extensions, multiple ->
-            // audio/* for a song, video/* for a movie, both for Clean up sound, */* for zip / srt / fonts.
-            val mime = io.github.alalkipgen.autoflow.core.io.MediaTypes.pickerFilters(extensions)
-            if (multiple) multiPick.launch(mime) else singlePick.launch(mime)
+        // The crash report needs no wiring, so it is read before anything is injected.
+        wired = AutoFlowApp.isWired(this)
+        val start = StartScreen.of(CrashLog.pending(this), wired)
+        if (wired) {
+            // Wire the exit hook so the UI dialog can finish the activity.
+            getKoin().declare<io.github.alalkipgen.autoflow.platform.AppExit>(
+                io.github.alalkipgen.autoflow.platform.AppExit { finishAffinity() }
+            )
+            // Wire the picker launcher into AndroidFilePicker
+            filePicker.launchPickIntent = { _, extensions, multiple ->
+                // audio/* for a song, video/* for a movie, both for Clean up sound, */* for zip / srt / fonts.
+                val mime = io.github.alalkipgen.autoflow.core.io.MediaTypes.pickerFilters(extensions)
+                if (multiple) multiPick.launch(mime) else singlePick.launch(mime)
+            }
+            voiceRecorder.requestPermission = { micPermission.launch(android.Manifest.permission.RECORD_AUDIO) }
+            // A share from another app (share sheet → Inbox); a restored activity already took its intent.
+            if (savedInstanceState == null) takeShare(intent)
         }
-        voiceRecorder.requestPermission = { micPermission.launch(android.Manifest.permission.RECORD_AUDIO) }
-        // A share from another app (share sheet → Inbox); a restored activity already took its intent.
-        if (savedInstanceState == null) takeShare(intent)
-        val crash = CrashLog.pending(this)
         setContent {
-            var report by remember { mutableStateOf(crash) }
+            var screen by remember { mutableStateOf(start) }
             Box(Modifier.fillMaxSize().background(AutoFlowColors.Background).safeDrawingPadding()) {
-                val r = report
-                if (r == null) {
-                    App(backHandler = { enabled, onBack -> BackHandler(enabled, onBack) })
-                } else {
-                    CrashScreen(r) { CrashLog.clear(this@MainActivity); report = null }
+                when (val s = screen) {
+                    StartScreen.App -> App(backHandler = { enabled, onBack -> BackHandler(enabled, onBack) })
+                    is StartScreen.Crash -> CrashScreen(s) { CrashLog.clear(this@MainActivity); screen = StartScreen.App }
                 }
             }
         }
@@ -90,27 +95,34 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takeShare(intent)
+        if (wired) takeShare(intent)
     }
 
     private fun takeShare(intent: Intent?) {
         if (SharedReceiver.handle(this, intent, sharedInbox)) setIntent(Intent(this, MainActivity::class.java))
     }
 
-    /** Shown once after a crash: the owner copies or shares the text back (there is no adb on the phone). */
+    /**
+     * Shown once after a crash: the owner copies or shares the text back (there is no adb on the phone). When the
+     * wiring failed at start-up it stays (the app cannot open) and says so.
+     */
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    private fun CrashScreen(text: String, onDismiss: () -> Unit) {
+    private fun CrashScreen(crash: StartScreen.Crash, onDismiss: () -> Unit) {
+        val text = crash.report.orEmpty()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AfText("Auto Flow stopped last time", size = 18.sp, bold = true)
-            AfText("Copy or share this report and send it back, then continue.", muted = true)
+            if (crash.canDismiss) AfText("Copy or share this report and send it back, then continue.", muted = true)
+            else AfText(tr(UiText.APP_NOT_STARTED), muted = true)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AfButton("Copy report", { Share.copy(this@MainActivity, "Auto Flow crash", text) }, kind = ButtonKind.Primary)
-                AfButton("Share report", { Share.send(this@MainActivity, "Auto Flow crash report", text) })
+                if (crash.report != null) {
+                    AfButton("Copy report", { Share.copy(this@MainActivity, "Auto Flow crash", text) }, kind = ButtonKind.Primary)
+                    AfButton("Share report", { Share.send(this@MainActivity, "Auto Flow crash report", text) })
+                }
                 AfButton("Open Self-test", { SelfTestActivity.open(this@MainActivity) })
-                AfButton("Dismiss", onDismiss)
+                if (crash.canDismiss) AfButton("Dismiss", onDismiss)
             }
-            AfText(text, mono = true, size = 11.sp)
+            if (crash.report != null) AfText(text, mono = true, size = 11.sp)
         }
     }
 }

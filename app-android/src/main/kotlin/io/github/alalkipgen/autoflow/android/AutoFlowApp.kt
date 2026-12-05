@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.android
 
 import android.app.Application
+import android.content.Context
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
 import io.github.alalkipgen.autoflow.android.ai.AiWorkerRegistry
 import io.github.alalkipgen.autoflow.ui.di.uiModule
@@ -10,6 +11,10 @@ import org.koin.android.ext.android.getKoin
 import org.koin.core.context.startKoin
 
 class AutoFlowApp : Application() {
+    /** True once the app's wiring (Koin and the AI job processor) has started; screens that need it check first. */
+    var wired = false
+        private set
+
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
@@ -26,8 +31,13 @@ class AutoFlowApp : Application() {
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob>() },
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob>() },
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr>() })
+            wired = true
         } catch (e: Exception) {
             CrashLog.record(this, Thread.currentThread(), e)
         }
+    }
+
+    companion object {
+        fun isWired(context: Context) = (context.applicationContext as? AutoFlowApp)?.wired == true
     }
 }

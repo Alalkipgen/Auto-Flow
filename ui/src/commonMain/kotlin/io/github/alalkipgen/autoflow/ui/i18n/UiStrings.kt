@@ -320,6 +320,7 @@ enum class UiText(val en: String, val my: String?) {
     SELFTEST_FRAMES("Frames (check the Burmese text and the placeholder card; tap to enlarge)", "Frame များ (မြန်မာစာနှင့် placeholder card စစ်ပါ၊ ချဲ့ရန် နှိပ်ပါ)"),
     COPY_REPORT("Copy report", "Report ကူးမယ်"),
     SHARE_REPORT("Share report", "Report မျှဝေမယ်"),
+    APP_NOT_STARTED("Auto Flow could not start its parts. Copy or share this report, or open Self-test.", "Auto Flow ၏ အစိတ်အပိုင်းများကို စတင်၍ မရပါ။ ဤ report ကို ကူးပါ သို့မဟုတ် မျှဝေပါ၊ သို့မဟုတ် Self-test ကို ဖွင့်ပါ။"),
     NO_IMAGE("(no image)", "(ပုံ မရှိပါ)"),
     FRAME("frame", "Frame"),
     BATTERY_LOW_RENDER("Battery is below 20% and not charging. Rendering may use a lot of power. Continue?", "ဘက်ထရီ 20% အောက်ဖြစ်ပြီး အားမသွင်းထားပါ။ Render လုပ်လျှင် အားကုန်နိုင်သည်။ ဆက်လုပ်မလား။"),
