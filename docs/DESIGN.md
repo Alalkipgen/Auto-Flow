@@ -160,7 +160,10 @@ Home → "Exit Auto Flow?" (renders keep going in the background).
   · Continue editing (the latest unfinished project with thumbnail, step and real progress) ·
   Create: Movie Recap, Music Video, Dubbing · Quick tools: Quick Subtitles and Quick Dub · running
   jobs. A small warning shows only when AI is not ready (tap → Settings). Tools that cannot run on
-  this device have no tile.
+  this device have no tile. Quick Subtitles and Quick Dub are the Subtitles (blue) and Dubbing
+  (amber) tiles, titles only, with one shared Lightning badge (a white disc with `lightning` on the
+  tile's top-right corner); Music Video's Draft (Fast) is always a labelled pill or segment, never a
+  badge, so the two do not read alike.
 - **Projects:** count, New (+), filter chips All + one per mode, rows with thumbnail, title, mode
   chip, a status chip only for a real job state, ⋮ actions; Removed projects; Open package.
   Desktop: a grid of cards (≥ 240 dp) beside a detail pane.

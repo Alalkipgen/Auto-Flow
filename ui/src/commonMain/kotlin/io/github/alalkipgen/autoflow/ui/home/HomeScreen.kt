@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import io.github.alalkipgen.autoflow.ui.icons.AfIcon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,7 +124,7 @@ fun HomeScreen(
                 }
             // Phone and desktop: the hero spans the column, edge to edge with Continue and Create.
             } else QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide, watchStart = watchStart)
-            if (onQuickSubtitles != null || onQuickDub != null) QuickToolsCard(onQuickSubtitles, onQuickDub, wide)
+            if (onQuickSubtitles != null || onQuickDub != null) QuickToolsCard(onQuickSubtitles, onQuickDub)
             val latest = recent.maxByOrNull { it.lastOpenedAt }
             if (latest == null) AfText(My.breakSyllables(tr(UiText.HOME_EMPTY)), muted = true)
             else HomeSection(tr(UiText.V3_CONTINUE), Modifier.testTag("home-continue"), { SeeAll(onOpenProjects, "home-all-projects") }) {
@@ -318,47 +321,65 @@ private fun TileGrid(max: Int, tiles: List<Tile>) {
 
 /**
  * Create / tool tile: a glass card tinted with the mode colour, the 40 dp filled tile (white Fill icon), title and a
- * one-line idea of what it makes, centred in the row's height. Every tile opens a working tool: a tool
- * that is off has no tile at all instead of the old muted Planned tile.
+ * one-line idea of what it makes ([caption], none on a Quick tool), centred in the row's height. Every tile opens a
+ * working tool: a tool that is off has no tile at all instead of the old muted Planned tile. [quick] puts the
+ * Lightning badge ([QuickBadge]) in the filled tile's corner.
  */
 @Composable
-private fun HomeTile(mode: Mode, title: String, caption: String, onClick: () -> Unit, modifier: Modifier, stacked: Boolean) {
+private fun HomeTile(mode: Mode, title: String, caption: String?, onClick: () -> Unit, modifier: Modifier, stacked: Boolean,
+    quick: Boolean = false) {
     val texts: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(1.dp)) {
             AfText(My.breakSyllables(title), type = AfType.TileTitle)
-            AfText(My.breakSyllables(caption), color = AutoFlowColors.Muted, type = AfType.Caption)
+            caption?.let { AfText(My.breakSyllables(it), color = AutoFlowColors.Muted, type = AfType.Caption) }
+        }
+    }
+    val tile = @Composable {
+        Box {
+            FilledTile(mode.fillIcon(), mode.glassColour, size = TileIcon)
+            if (quick) QuickBadge(Modifier.align(Alignment.TopEnd).offset(QuickBadgeSize / 3, -QuickBadgeSize / 3))
         }
     }
     GlassCard(modifier, onClick = onClick, tint = mode.glassColour, tintAlpha = GlassColors.TintHomeTile, gap = 10.dp, centred = true) {
-        if (stacked) { FilledTile(mode.fillIcon(), mode.glassColour, size = TileIcon); texts(Modifier) }
+        if (stacked) { tile(); texts(Modifier) }
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AfSpace.M)) {
-            FilledTile(mode.fillIcon(), mode.glassColour, size = TileIcon); texts(Modifier.weight(1f))
+            tile(); texts(Modifier.weight(1f))
         }
     }
 }
 
 /**
- * Quick Subtitles and Quick Dub under the Quick Recap hero — each only where it can run end to end here
- *, a tap picks the video and the project opens on its one Quick card. No explanation on Home: the
- * Quick card says it (QUICK_CONFIRM_LEAD).
+ * The one Lightning badge both Quick tools share: a 16 dp white disc with the dark Fill `lightning`, ringed in the
+ * page colour, on the mode tile's top-right corner. It never reads as Music Video's Draft (Fast), which is always a
+ * labelled pill or segment and never a badge on a tile. Decorative: the tile's title says Quick.
  */
 @Composable
-private fun QuickToolsCard(onSubtitles: (() -> Unit)?, onDub: (() -> Unit)?, wide: Boolean) {
-    GlassCard(Modifier.fillMaxWidth().testTag("home-quick-tools"), gap = 10.dp) {
-        val subs = @Composable { m: Modifier ->
-            onSubtitles?.let { GlassButton(My.breakSyllables(tr(UiText.QUICK_SUBTITLES)), it, m.testTag("home-quick-subtitles"), icon = AfIcons.Regular.Subtitles,
-                small = !wide, trailingIcon = AfIcons.Regular.ArrowRight) }
-        }
-        val dub = @Composable { m: Modifier ->
-            onDub?.let { GlassButton(My.breakSyllables(tr(UiText.QUICK_DUB)), it, m.testTag("home-quick-dub"), icon = AfIcons.Regular.Dub,
-                small = !wide, trailingIcon = AfIcons.Regular.ArrowRight) }
-        }
-        if (wide) WrapRow { subs(Modifier); dub(Modifier) } else { subs(Modifier.fillMaxWidth()); dub(Modifier.fillMaxWidth()) }
+private fun QuickBadge(modifier: Modifier = Modifier) {
+    Box(modifier.size(QuickBadgeSize).clip(CircleShape).background(Color.White).border(1.5.dp, GlassColors.Base, CircleShape)
+        .testTag("quick-badge"), contentAlignment = Alignment.Center) {
+        AfIcon(AfIcons.Fill.Lightning, tint = GlassColors.Base, size = 10.dp)
     }
+}
+
+/**
+ * Quick Subtitles and Quick Dub under the Quick Recap hero — each only where it can run end to end here; a tap picks
+ * the video and the project opens on its one Quick card. The Subtitles (blue) and Dubbing (amber) tiles with the
+ * Lightning badge, titles only: no explanation on Home, the Quick card says it (QUICK_CONFIRM_LEAD).
+ */
+@Composable
+private fun QuickToolsCard(onSubtitles: (() -> Unit)?, onDub: (() -> Unit)?) {
+    val subs: Tile? = onSubtitles?.let { go -> { m, stacked -> HomeTile(Mode.SUBTITLES, tr(UiText.QUICK_SUBTITLES), null, go,
+        m.testTag("home-quick-subtitles"), stacked, quick = true) } }
+    val dub: Tile? = onDub?.let { go -> { m, stacked -> HomeTile(Mode.DUBBING, tr(UiText.QUICK_DUB), null, go,
+        m.testTag("home-quick-dub"), stacked, quick = true) } }
+    Box(Modifier.fillMaxWidth().testTag("home-quick-tools")) { TileGrid(2, listOfNotNull(subs, dub)) }
 }
 
 /** The filled tile on a Home tile (Exact UI v4). */
 private val TileIcon = 40.dp
+
+/** The Quick tools' Lightning badge. */
+private val QuickBadgeSize = 16.dp
 
 @Composable
 private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepByStep: () -> Unit,
