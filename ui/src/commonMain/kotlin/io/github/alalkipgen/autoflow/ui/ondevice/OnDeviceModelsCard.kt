@@ -14,6 +14,8 @@ import io.github.alalkipgen.autoflow.ui.components.GlassCallout
 import io.github.alalkipgen.autoflow.ui.components.GlassCard
 import io.github.alalkipgen.autoflow.ui.components.GlassCardHeader
 import io.github.alalkipgen.autoflow.ui.components.GlassFact
+import io.github.alalkipgen.autoflow.ui.components.GlassInfoButton
+import io.github.alalkipgen.autoflow.ui.components.InfoParagraph
 import io.github.alalkipgen.autoflow.ui.components.GlassProgress
 import io.github.alalkipgen.autoflow.ui.components.SoftTile
 import io.github.alalkipgen.autoflow.ui.i18n.My
@@ -33,17 +35,17 @@ fun OnDeviceModelsCard(set: OnDeviceModelSet, title: String, modifier: Modifier 
     val status by set.status.collectAsState()
     if (status == ModelSetStatus.Unavailable) return
     GlassCard(modifier.fillMaxWidth().testTag(tag), gap = 10.dp) {
-        GlassCardHeader(My.breakSyllables(title), { SoftTile(AfIcons.Fill.Cpu, AutoFlowColors.Purple, size = 30.dp) })
+        // What is downloaded (each model with its licence) sits behind the header's ⓘ, in every state; the card shows the state.
+        GlassCardHeader(My.breakSyllables(title), { SoftTile(AfIcons.Fill.Cpu, AutoFlowColors.Purple, size = 30.dp) },
+            end = { GlassInfoButton(title, Modifier.testTag("$tag-models-info")) { Models(set, tag) } })
         when (val s = status) {
             ModelSetStatus.Ready -> GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_READY)), Modifier.testTag("$tag-ready"),
                 colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green)
             is ModelSetStatus.NeedsDownload -> {
-                Models(set, tag)
                 GlassButton(My.breakSyllables(tr(if (s.bytes < s.total) UiText.OD_DOWNLOAD_REST else UiText.OD_DOWNLOAD, "size" to sizeText(s.bytes))),
                     { set.download() }, Modifier.fillMaxWidth().testTag("$tag-download"), kind = ButtonKind.Primary, icon = AfIcons.Regular.DownloadSimple)
             }
             is ModelSetStatus.Downloading -> {
-                Models(set, tag)
                 GlassProgress(if (s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else null, Modifier.testTag("$tag-progress"))
                 GlassFact(AfIcons.Regular.DownloadSimple, My.breakSyllables(tr(UiText.OD_DOWNLOADING, "done" to sizeText(s.done), "total" to sizeText(s.total))),
                     caption = true)
@@ -64,6 +66,5 @@ fun OnDeviceModelsCard(set: OnDeviceModelSet, title: String, modifier: Modifier 
 private fun Models(set: OnDeviceModelSet, tag: String) {
     val models = set.models
     val names = models.joinToString(", ") { m -> listOf(m.name.ifBlank { m.id }, m.license).filter { it.isNotBlank() }.joinToString(" · ") }
-    GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.OD_VR_MODELS, "size" to sizeText(models.sumOf { it.bytes }), "names" to names)),
-        Modifier.testTag("$tag-models"), caption = true)
+    InfoParagraph(tr(UiText.OD_VR_MODELS, "size" to sizeText(models.sumOf { it.bytes }), "names" to names), modifier = Modifier.testTag("$tag-models"))
 }

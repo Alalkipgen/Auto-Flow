@@ -275,8 +275,12 @@ class SubtitleTranscribeTest {
         onNodeWithTag("subtitles-transcribe-engine-on-device").assert(selected)
         onNodeWithTag("subtitles-transcribe-facts").assertTextEquals("25 min of sound · heard on this device · free, nothing is sent")
         onNodeWithTag("subtitles-transcribe-no-gemini").assertDoesNotExist()
+        // What is downloaded, with each licence, behind the models card's ⓘ.
+        onNodeWithText("SenseVoice Small · FunASR Model License 1.1", substring = true).assertDoesNotExist()
+        tap("subtitles-transcribe-models-models-info")
+        onNode(hasText("SenseVoice Small · FunASR Model License 1.1", substring = true) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
         onNodeWithTag("subtitles-transcribe-models-models").assertExists()
-        onNodeWithText("SenseVoice Small · FunASR Model License 1.1", substring = true).assertExists()
+        tap("info-close")
         onNodeWithTag("subtitles-transcribe-start").assertIsNotEnabled()
         tap("subtitles-transcribe-models-download")
         waitTag("subtitles-transcribe-models-ready")

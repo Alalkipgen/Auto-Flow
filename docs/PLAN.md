@@ -28,10 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **Text clean-up of the newest screens.** Source card, voice cards, Shorts, Watch and the on-device
-  cards. First a list per screen of what goes or moves behind ⓘ, for the owner to confirm; then one
-  PR per screen group. Keep empty and error states, cost confirms and warnings that change a
-  decision. Layout tests in English and Burmese.
 - **Cost before every AI run.** Most is built: ≈ tokens and requests on the source cards, Watch,
   Find speakers, Read back and Lint fixes, and today's requests per model in Settings. Find the AI
   confirm cards without an estimate (Write script, Translate, Speak all with Gemini voices,

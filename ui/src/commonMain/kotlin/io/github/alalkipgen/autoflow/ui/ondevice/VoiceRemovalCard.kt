@@ -15,6 +15,8 @@ import io.github.alalkipgen.autoflow.ui.components.GlassCallout
 import io.github.alalkipgen.autoflow.ui.components.GlassCard
 import io.github.alalkipgen.autoflow.ui.components.GlassCardHeader
 import io.github.alalkipgen.autoflow.ui.components.GlassFact
+import io.github.alalkipgen.autoflow.ui.components.GlassInfoButton
+import io.github.alalkipgen.autoflow.ui.components.InfoParagraph
 import io.github.alalkipgen.autoflow.ui.components.GlassProgress
 import io.github.alalkipgen.autoflow.ui.components.SoftTile
 import io.github.alalkipgen.autoflow.ui.i18n.My
@@ -35,17 +37,17 @@ fun VoiceRemovalCard(removals: VoiceRemovals, modifier: Modifier = Modifier, tag
     val status by removals.status.collectAsState()
     if (status == VoiceRemovalStatus.Unavailable) return
     GlassCard(modifier.fillMaxWidth().testTag(tag), gap = 10.dp) {
-        GlassCardHeader(My.breakSyllables(tr(UiText.OD_VR_TITLE)), { SoftTile(AfIcons.Fill.Cpu, AutoFlowColors.Purple, size = 30.dp) })
+        // What is downloaded (each model with its licence) sits behind the header's ⓘ, in every state; the card shows the state.
+        GlassCardHeader(My.breakSyllables(tr(UiText.OD_VR_TITLE)), { SoftTile(AfIcons.Fill.Cpu, AutoFlowColors.Purple, size = 30.dp) },
+            end = { GlassInfoButton(tr(UiText.OD_VR_TITLE), Modifier.testTag("$tag-models-info")) { Models(removals, tag) } })
         when (val s = status) {
             VoiceRemovalStatus.Ready -> GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_READY)), Modifier.testTag("$tag-ready"),
                 colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green)
             is VoiceRemovalStatus.NeedsDownload -> {
-                Models(removals, tag)
                 GlassButton(My.breakSyllables(tr(if (s.bytes < s.total) UiText.OD_DOWNLOAD_REST else UiText.OD_DOWNLOAD, "size" to sizeText(s.bytes))),
                     { removals.download() }, Modifier.fillMaxWidth().testTag("$tag-download"), kind = ButtonKind.Primary, icon = AfIcons.Regular.DownloadSimple)
             }
             is VoiceRemovalStatus.Downloading -> {
-                Models(removals, tag)
                 GlassProgress(if (s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else null, Modifier.testTag("$tag-progress"))
                 GlassFact(AfIcons.Regular.DownloadSimple, My.breakSyllables(tr(UiText.OD_DOWNLOADING, "done" to sizeText(s.done), "total" to sizeText(s.total))),
                     caption = true)
@@ -71,8 +73,7 @@ fun VoiceRemovalCard(removals: VoiceRemovals, modifier: Modifier = Modifier, tag
 private fun Models(removals: VoiceRemovals, tag: String) {
     val models = removals.models
     val names = models.joinToString(", ") { m -> listOf(m.name.ifBlank { m.id }, m.license).filter { it.isNotBlank() }.joinToString(" · ") }
-    GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.OD_VR_MODELS, "size" to sizeText(models.sumOf { it.bytes }), "names" to names)),
-        Modifier.testTag("$tag-models"), caption = true)
+    InfoParagraph(tr(UiText.OD_VR_MODELS, "size" to sizeText(models.sumOf { it.bytes }), "names" to names), modifier = Modifier.testTag("$tag-models"))
 }
 
 /** 82 777 325 → "83 MB", 2 451 000 000 → "2.5 GB" (decimal units, as the stores and phones show them). */
