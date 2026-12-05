@@ -37,6 +37,8 @@ class InProcessRenderQueueTest {
     private var gate: CompletableDeferred<Unit>? = null
     private var ffmpegExit = 0
     private val deleted = mutableListOf<String>()
+    /** ffmpeg runs that were stopped (their coroutine cancelled = the process killed, ToolRunner contract). */
+    private var ffmpegStopped = 0
 
     private class Locator(val ffmpeg: String?) : ToolLocator {
         override fun findFfmpeg(): String? = ffmpeg
@@ -54,7 +56,12 @@ class InProcessRenderQueueTest {
             fs.writeDurably(cmd.last(), "half".encodeToByteArray())
             onLine("out_time_us=4000000")
             onLine("progress=continue")
-            gate?.await()
+            try {
+                gate?.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                ffmpegStopped++
+                throw e
+            }
             fs.writeDurably(cmd.last(), "mp4".encodeToByteArray())
             ToolExec.Done(ffmpegExit, "", listOf("boom"), 900, false)
         }
@@ -214,6 +221,25 @@ class InProcessRenderQueueTest {
         runCurrent()
         assertIs<RenderState.Done>(q.observe(same).first())
         assertEquals(listOf("/r/exports/same.part.mp4"), ffmpegCalls)
+    }
+
+    /** Closing the app: every render stops, its ffmpeg is killed and its part file removed before the app goes. */
+    @Test
+    fun shutdownStopsEveryRenderAndRemovesItsPartFile() = runTest {
+        val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope, deleteFile = { deleted += it })
+        gate = CompletableDeferred()
+        val running = q.enqueue(job("one"))
+        val queued = q.enqueue(job("two"))
+        val done = q.enqueue(job("three"))
+        runCurrent()
+        q.cancel(done) // already over: stays as it is
+        q.shutdown()
+        assertEquals(RenderState.Cancelled, q.observe(running).first())
+        assertEquals(RenderState.Cancelled, q.observe(queued).first())
+        assertEquals(1, ffmpegStopped, "the running ffmpeg was stopped")
+        assertEquals(listOf("/p/exports/one.part.mp4"), deleted, "its unfinished file is removed")
+        assertEquals(listOf("/p/exports/one.part.mp4"), ffmpegCalls, "the queued renders never start")
+        assertFalse(q.hasPendingProject("/p", fs::canonicalPath))
     }
 
     @Test
