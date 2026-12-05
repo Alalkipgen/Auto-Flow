@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -93,6 +94,18 @@ class InProcessRenderQueue(
         if (entry.state.value.finished) return
         entry.state.value = RenderState.Cancelled
         entry.launched?.cancel()
+    }
+
+    /**
+     * Closing the app: cancels every queued and running render and returns once their ffmpeg has stopped and their
+     * part files are removed (the window can close while a render runs; the process must not leave ffmpeg behind).
+     */
+    suspend fun shutdown() {
+        val all = entries.value.values
+        all.forEach { if (!it.state.value.finished) it.state.value = RenderState.Cancelled }
+        val launched = all.mapNotNull { it.launched }
+        launched.forEach { it.cancel() }
+        launched.joinAll()
     }
 
     /**

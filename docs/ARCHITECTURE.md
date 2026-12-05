@@ -145,7 +145,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 ## Jobs
 
 - **Render queue.** Renders and media tasks (voice removal, Save clip, m4a) run one at a time with
-  progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`).
+  progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`). Closing the
+  computer app stops its render (the unfinished file is removed) and its AI jobs, which go on at the
+  next start.
 - **AI jobs.** Long AI work is an `AiJob` (Speak all, Transcribe, Write script, Watch, Find speakers,
   Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
   `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining
