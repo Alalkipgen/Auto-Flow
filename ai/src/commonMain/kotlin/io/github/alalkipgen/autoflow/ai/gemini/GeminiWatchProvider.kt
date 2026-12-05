@@ -39,9 +39,9 @@ class GeminiWatchProvider(
     private suspend fun send(key: String, parts: List<WirePart>, schema: JsonSchema, system: String?, resolution: String?): AiResult<JsonElement> {
         val pick = thinking ?: run {
             val body = wire.partsBody(parts, schema, system, temperature, resolution)
-            return chain.run(candidates) { model -> wire.post(model, key, body) }
+            return chain.run(candidates, key) { model, k -> wire.post(model, k, body) }
         }
-        val r = chain.run(candidates) { model -> wire.post(model, key, wire.partsBody(parts, schema, system, temperature, resolution, pick(model))) }
+        val r = chain.run(candidates, key) { model, k -> wire.post(model, k, wire.partsBody(parts, schema, system, temperature, resolution, pick(model))) }
         return if (r is AiResult.Ok) r.copy(usage = r.usage?.let { it.copy(thinking = pick(it.model).label) }) else r
     }
 }

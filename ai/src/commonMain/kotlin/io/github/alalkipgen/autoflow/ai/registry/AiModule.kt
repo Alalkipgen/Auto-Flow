@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardGenerator
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
+import io.github.alalkipgen.autoflow.core.recap.RpmPacers
 import org.koin.core.module.dsl.onClose
 import org.koin.core.module.dsl.withOptions
 import org.koin.dsl.module
@@ -15,9 +16,15 @@ import org.koin.dsl.module
  * [io.github.alalkipgen.autoflow.ai.config.ModelConfig]; a [UsageCounter] is optional.
  */
 val aiModule = module {
-    single { ProviderRegistry(host = get(), config = get(), usage = getOrNull<UsageCounter>()) } withOptions {
+    single {
+        ProviderRegistry(host = get(), config = get(), usage = getOrNull<UsageCounter>()).also { r ->
+            // Gemini keys: each key has its own request pacer.
+            RpmPacers.keySlot = { r.geminiKeys.current() }
+        }
+    } withOptions {
         onClose { it?.close() }
     }
+    single { get<ProviderRegistry>().geminiKeys }
     single<TextProvider> { get<ProviderRegistry>().text }
     single<ImageProvider> { get<ProviderRegistry>().image }
     single<TtsProvider> { get<ProviderRegistry>().tts }

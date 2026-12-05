@@ -8,8 +8,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * App-side requests-per-day counter per model (the API returns no rate-limit headers), persisted at [path]
- * (`~/.autoflow/usage.json`). Advisory only: I/O or parse errors never fail an AI call; a broken file starts over.
+ * App-side requests-per-day counter per model, and per Gemini key and model (the API returns no rate-limit headers),
+ * persisted at [path] (`~/.autoflow/usage.json`). Advisory only: I/O or parse errors never fail an AI call; a broken file starts over.
  * The day rolls over at midnight Pacific, when Gemini daily quotas reset (fixed UTC−8, DST ignored).
  */
 class UsageCounter(
@@ -20,12 +20,16 @@ class UsageCounter(
     private val mutex = Mutex()
     private var cache: UsageFile? = null
 
-    /** Counts one request to [model]; returns today's count for it. */
-    suspend fun record(model: String): Int = mutex.withLock {
+    /** Counts one request to [model] (with Gemini key [slot], when known); returns today's count for the model. */
+    suspend fun record(model: String, slot: Int? = null): Int = mutex.withLock {
         val day = quotaDay(nowMs())
         val current = load().takeIf { it.day == day } ?: UsageFile(day)
         val count = (current.requests[model] ?: 0) + 1
-        val next = current.copy(requests = current.requests + (model to count))
+        val keys = if (slot == null) current.keys else {
+            val perKey = current.keys["$slot"].orEmpty()
+            current.keys + ("$slot" to perKey + (model to (perKey[model] ?: 0) + 1))
+        }
+        val next = current.copy(requests = current.requests + (model to count), keys = keys)
         cache = next
         save(next)
         count
@@ -34,6 +38,12 @@ class UsageCounter(
     /** Today's requests per model. */
     suspend fun today(): Map<String, Int> = mutex.withLock {
         load().takeIf { it.day == quotaDay(nowMs()) }?.requests.orEmpty()
+    }
+
+    /** Today's requests per Gemini key slot (every model together); a request counted without its key is in none. */
+    suspend fun todayByKey(): Map<Int, Int> = mutex.withLock {
+        load().takeIf { it.day == quotaDay(nowMs()) }?.keys.orEmpty()
+            .mapNotNull { (slot, perModel) -> slot.toIntOrNull()?.let { it to perModel.values.sum() } }.toMap()
     }
 
     private fun load(): UsageFile = cache ?: try {
@@ -78,4 +88,9 @@ class UsageCounter(
 }
 
 @Serializable
-internal data class UsageFile(val day: String, val requests: Map<String, Int> = emptyMap())
+internal data class UsageFile(
+    val day: String,
+    val requests: Map<String, Int> = emptyMap(),
+    /** Per Gemini key slot ("1"–"5"), then per model; never the key. */
+    val keys: Map<String, Map<String, Int>> = emptyMap(),
+)

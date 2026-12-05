@@ -5,6 +5,9 @@ import io.github.alalkipgen.autoflow.ai.config.WatchModels
 import io.github.alalkipgen.autoflow.ai.files.FileStore
 import io.github.alalkipgen.autoflow.ai.files.FileUploader
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
+import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
+import io.github.alalkipgen.autoflow.ai.retry.KeySlot
+import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.ai.usage.CostRates
@@ -108,6 +111,8 @@ class WatchLedgerJob(
     private val rates: CostRates = CostRates(),
     private val proxy: WatchProxyMaker? = null,
     private val clock: Clock = Clock.System,
+    /** Gemini keys: the upload and the watch requests of one job go with one key. Null = the one key. */
+    private val keys: GeminiKeys? = null,
 ) {
     val available: Boolean get() = provider != null && files != null
 
@@ -219,10 +224,14 @@ class WatchLedgerJob(
             if (budget.stop != null) writeBudget(folder, budget.copy(stop = null))
             val movie = movie(dir, request)
             val copy = timedAiStage(AiTimingStage.MEDIA_PREP) { proxy(movie, request, dir) }
-            val video = timedAiStage(AiTimingStage.UPLOAD) { upload(store, copy, request, folder) }
             val earlier = BeatRules.merge(emptyList(), before.flatMap { it.beats })
             val allow = { n: Int, tokens: Long? -> BudgetCheck.next(used + (tokens ?: (n * high)), high, budget.limitTokens) == null }
-            when (val r = BeatLedgerPass(p).run(video, window, request.fps, earlier = earlier, allow = allow)) {
+            val slot = keySlot(store, folder)
+            val result = pinned(slot) {
+                val video = timedAiStage(AiTimingStage.UPLOAD) { upload(store, copy, request, folder, slot) }
+                BeatLedgerPass(p).run(video, window, request.fps, earlier = earlier, allow = allow)
+            }
+            when (val r = result) {
                 is AiResult.Ok -> timedAiStage(AiTimingStage.SAVE) {
                     val o = r.value
                     val u = o.usage
@@ -232,7 +241,7 @@ class WatchLedgerJob(
                     fs.writeDurably("$path.tmp", CoreJson.encodeToString(WatchWindowPart.serializer(), saved).encodeToByteArray())
                     fs.atomicMove("$path.tmp", path)
                 }
-                else -> failed(r)
+                else -> failed(r, slot, copy)
             }
         }
         finish(dir, jobId, request, files)
@@ -274,6 +283,34 @@ class WatchLedgerJob(
             CoreJson.encodeToString(WatchLedgerResult.serializer(), WatchLedgerResult(written!!.value, ledger.beats.size, ledger.gaps.size, released)).encodeToByteArray())
     }
 
+    /**
+     * The key this job's upload and watch requests go with: the one that uploaded the video while it can still ask,
+     * else the first one that can (in the keys' order). Null without Gemini keys.
+     */
+    private suspend fun keySlot(store: FileStore, folder: String): Int? {
+        val ring = keys ?: return null
+        val saved = ring.saved().ifEmpty { return null }
+        val free = { k: KeySlot -> !ring.refused(k) && !ring.spent(k) }
+        val uploaded = saved.firstOrNull { it.slot == FileUploader(store, fs, models).keySlot(joinPath(folder, UPLOAD)) }
+        return (uploaded?.takeIf(free) ?: ring.order(saved).firstOrNull(free) ?: uploaded ?: ring.order(saved).first()).slot
+    }
+
+    private suspend fun <T> pinned(slot: Int?, block: suspend () -> T): T = if (slot == null) block() else withContext(PinnedKey(slot)) { block() }
+
+    /**
+     * The key [slot] has no daily request left for any model while another key still has: the job pauses and says
+     * Resume uploads the video ([copy]) again with that key, and how big it is.
+     */
+    private suspend fun failed(r: AiResult<*>, slot: Int?, copy: String): Nothing {
+        val ring = keys
+        if (ring != null && slot != null && r is AiResult.RateLimited && r.message.startsWith(GeminiKeys.ALL_AT_LIMIT)) {
+            ring.order(ring.saved()).firstOrNull { it.slot != slot && !ring.refused(it) && !ring.spent(it) }?.let { next ->
+                throw AiItemPaused(keySwitch(slot, next.slot, (fs.size(copy) + 999_999) / 1_000_000))
+            }
+        }
+        failed(r)
+    }
+
     private fun failed(r: AiResult<*>): Nothing = when (r) {
         is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
         is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.") else error("Gemini: ${r.msg}")
@@ -294,8 +331,9 @@ class WatchLedgerJob(
         }
     }
 
-    private suspend fun upload(store: FileStore, path: String, request: WatchLedgerRequest, folder: String): RemoteFile =
-        when (val r = FileUploader(store, fs, models).ensure(path, "${request.movieKey}-${request.fps}", WatchProxy.MIME, joinPath(folder, UPLOAD))) {
+    private suspend fun upload(store: FileStore, path: String, request: WatchLedgerRequest, folder: String, slot: Int?): RemoteFile =
+        when (val r = FileUploader(store, fs, models).ensure(path, "${request.movieKey}-${request.fps}", WatchProxy.MIME, joinPath(folder, UPLOAD),
+            keySlot = slot)) {
             is AiResult.Ok -> r.value
             else -> failed(r)
         }
@@ -344,6 +382,17 @@ class WatchLedgerJob(
         const val NO_FFMPEG = VideoTranscriber.NO_FFMPEG
         const val NO_MOVIE = "The project has no movie."
         const val MOVIE_CHANGED = "The movie changed since Watch the video started; start it again."
+
+        /** The pause when the job's key has no daily request left and key [to] has: Resume uploads [mb] MB again with it. */
+        fun keySwitch(from: Int, to: Int, mb: Long): String =
+            "Gemini key $from is at its daily limit. Resume uploads the video again with key $to ($mb MB) and goes on there."
+
+        /** Reads [keySwitch]'s pause back: from, to and MB; null for any other text. */
+        fun keySwitchOf(text: String): Triple<Int, Int, Long>? = KEY_SWITCH.matchEntire(text)?.groupValues?.let {
+            Triple(it[1].toInt(), it[2].toInt(), it[3].toLong())
+        }
+
+        private val KEY_SWITCH = Regex("""^Gemini key (\d+) is at its daily limit\. Resume uploads the video again with key (\d+) \((\d+) MB\) and goes on there\.$""")
 
         /** The item of [window]: `w1`, `w2`… */
         fun item(window: BeatWindow): String = "w${window.index + 1}"

@@ -160,7 +160,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.watch.WatchProvider>(),
         getOrNull<io.github.alalkipgen.autoflow.ai.files.FileStore>(), getOrNull<MediaTools>(), get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().watch,
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.watch ?: io.github.alalkipgen.autoflow.ai.config.WatchModels(),
-        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+        keys = getOrNull<io.github.alalkipgen.autoflow.ai.retry.GeminiKeys>()) }
     // The Story step's Beats card (opt-in); a change re-reads the Recap screen.
     single { val koin = getKoin(); io.github.alalkipgen.autoflow.ui.recap.WatchBeatsModel(get(), getOrNull(), getOrNull(), MainScope(),
         changed = { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.RecapModel>()?.refresh() },
@@ -323,7 +324,7 @@ val uiModule = module {
         val dirs = getOrNull<AppDirs>()
         val fs = get<FileSystem>()
         SettingsModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = registry::testGeminiKey, ffmpegRunner = getOrNull(),
+            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = { registry.testGeminiKey() }, ffmpegRunner = getOrNull(),
             testTtsCall = { registry.testGeminiTts() },
             testChatboxCall = registry::testChatboxKey,
             chatboxModelsCall = registry::chatboxModels,
@@ -335,6 +336,7 @@ val uiModule = module {
             builtInFonts = getOrNull(),
             checkEverything = getOrNull(),
             diagnosticReport = getOrNull(),
+            geminiKeys = registry.geminiKeys,
         )
     }
 }

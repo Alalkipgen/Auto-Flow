@@ -25,55 +25,9 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 ## Also in v1.0.2
 
 Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG, Unreleased) and
-everything here are done. Start here after the fixes. One PR each, in this order; a new feature
-gets its GLOSSARY name first.
-
-- **Multiple Gemini keys.** Settings holds up to 5 Gemini keys, used in order, each in secure
-  storage and never logged. Keys may come from different Google accounts (DECISIONS.md). Each key
-  stays inside its own limits:
-  - per-minute or daily comes from the quota the 429 answer names (`QuotaFailure`, its `quotaId`
-    with PerMinute or PerDay); `GeminiWire.classify` reads only `limit: 0` and the retry delay today.
-    A 429 that names no quota is per-minute;
-  - a per-minute limit waits on the same key (the retry delay; `RpmPacers` per key, today per job
-    kind); a daily limit, or the same key answering 429 again after a full minute's wait, moves to
-    the next key;
-  - a job stays on one key until that key reaches its daily limit;
-  - Watch's uploaded video stays with its key: `upload.json` keeps the key's slot, never the key;
-    another key uploads the video again, with the cost shown (today `FileUploader.ensure` returns
-    the other key's 403);
-  - every key tries the first model before any key falls back to the next one; a missing model
-    (404) moves to the next model at once, and `limit: 0` skips that model on that key;
-  - requests are counted per key and model; Settings shows each key's count today;
-  - a key that fails authentication is marked bad in Settings and skipped;
-  - every key at its daily limit: the job pauses with "All keys at their daily limit", the reset
-    time (midnight Pacific) and Resume;
-  - the section's ⓘ: use accounts kept for this, not your main one; keys from one Google project
-    share its limits.
-  Nothing hides which app or account sends a request.
-
-- **New app icon.** The owner's logo (2026-12-05): three see-through rounded play shapes, violet,
-  cyan and pink, overlapping, with a white play in the middle, on dark navy. It replaces today's
-  placeholder (a violet triangle and a cyan bar in `ic_launcher_foreground.xml`) wherever the app
-  shows its own icon. Use the owner's files as they are; do not redraw or recolour the mark.
-  - Source: `AutoFlow-Logo.zip` from the owner (`AutoFlow-Logo.svg` with the background,
-    `AutoFlow-Mark.svg` transparent, PNG 16 to 1024 px, `AutoFlow.ico`, `SHA256SUMS.txt`). Check the
-    zip's SHA-256 against the one the owner gives, then `sha256sum -c SHA256SUMS.txt`; stop on a
-    mismatch. Commit the two SVGs and `SHA256SUMS.txt` to `docs/brand/` as the master copy.
-  - Android: adaptive icon. Background: the logo's navy (`#0B1020` or its radial gradient).
-    Foreground: the mark, all of it inside the 66 dp safe circle of 108 dp. Monochrome (themed
-    icons, Android 13+): a one-colour mark (the three shapes as one with the play cut out), not the
-    colour foreground as today. VectorDrawable has no gradient transform, so the SVG's elliptical
-    gradients need PNG foregrounds (mipmap-mdpi to -xxxhdpi, 108 to 432 px) or a vector checked
-    against the SVG render.
-  - Windows: `nativeDistributions.windows.iconFile` is `AutoFlow.ico` (EXE, installer, Start menu,
-    desktop shortcut).
-  - Linux: `linux.iconFile` is the 512 px PNG (the .deb's menu entry).
-  - Window: `Window(icon = …)` in `Main.kt`, so the title bar and taskbar show it.
-  - Check: 16, 32 and 48 px still read as a play button; the Android launcher with circle, squircle
-    and rounded-square masks and as a themed icon; `windows-installer` and `linux-deb` still pass.
-    DESIGN.md gets a short App icon note pointing to `docs/brand/`.
-  Nothing else in the app changes: the logo layer and Brand Kit hold the user's own logos.
-  Independent of the items above, so it can go at any time.
+everything here are done. Everything planned here is done, the new app icon included (DESIGN.md ›
+App icon, `docs/brand/`); what is left are the on-device rows in [V1-QA.md](V1-QA.md), then the
+release ([RELEASE.md](RELEASE.md)).
 
 ## Open owner decisions
 

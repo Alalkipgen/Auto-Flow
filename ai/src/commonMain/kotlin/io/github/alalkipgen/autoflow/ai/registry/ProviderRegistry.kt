@@ -35,19 +35,26 @@ import io.github.alalkipgen.autoflow.ai.manual.ManualDesk
 import io.github.alalkipgen.autoflow.ai.manual.ManualImageProvider
 import io.github.alalkipgen.autoflow.ai.manual.ManualRun
 import io.github.alalkipgen.autoflow.ai.manual.ManualTextProvider
+import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
+import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
 import io.github.alalkipgen.autoflow.ai.retry.RetiredModels
 import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 
 /** What :ai needs from the host app; bound in the app modules from :platform (settings, secure storage, clipboard). */
 interface AiHost {
     /** From SecureStorage; null or blank when not set. Never logged or persisted by :ai. */
     suspend fun apiKey(): String?
+
+    /** Every Gemini key slot in order (slot 1 = [apiKey]); null or blank = nothing saved there. Never logged by :ai. */
+    suspend fun apiKeys(): List<String?> = listOf(apiKey())
 
     fun copyToClipboard(text: String)
 
@@ -106,19 +113,29 @@ class ProviderRegistry(
     /** Text models that answered "not found" this session go last in every text chain. */
     val retired = RetiredModels()
 
+    /** The Gemini keys every Gemini chain and the File API use, each inside its own limits (never Chatbox AI). */
+    val geminiKeys = GeminiKeys({ host.apiKeys() })
+
+    /** The key a Gemini call goes with: the pinned one (Watch's upload), else the one the work is on now. */
+    private suspend fun geminiKey(): String? {
+        val saved = geminiKeys.saved()
+        val pinned = currentCoroutineContext()[PinnedKey]?.slot ?: return geminiKeys.order(saved).firstOrNull()?.key ?: host.apiKey()
+        return saved.firstOrNull { it.slot == pinned }?.key
+    }
+
     private val gemini by lazy {
-        GeminiTextProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired),
+        GeminiTextProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys),
             thinking = config.text.thinkingByModel)
     }
     private val geminiTranscribe by lazy {
-        GeminiTranscribeProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired))
+        GeminiTranscribeProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys))
     }
     private val geminiTts by lazy {
         // Pass all TtsCandidate entries; GeminiTtsProvider filters by language on each speak call.
         GeminiTtsProvider(
-            http.value, { host.apiKey() }, config.tts.candidates,
+            http.value, ::geminiKey, config.tts.candidates,
             TtsCapabilities(replication = config.tts.replicationAvailability),
-            ModelChain(usage = usage),
+            ModelChain(usage = usage, keys = geminiKeys),
         )
     }
     private val chatboxWire by lazy { ChatCompletionsWire(http.value, config.chatbox.baseUrl, effort = { host.chatboxEffort() }) }
@@ -190,10 +207,11 @@ class ProviderRegistry(
     }
 
     private val geminiWatch by lazy {
-        GeminiWatchProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired), config.watch.mediaResolution,
+        GeminiWatchProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys),
+            config.watch.mediaResolution,
             thinking = config.watch.thinkingByModel)
     }
-    private val geminiFiles by lazy { GeminiFiles(http.value, { host.apiKey() }) }
+    private val geminiFiles by lazy { GeminiFiles(http.value, ::geminiKey) }
 
     /**
      * Watch Mode: always Gemini with the Gemini key — an uploaded file is tied to the key that uploaded it and
@@ -205,7 +223,7 @@ class ProviderRegistry(
     }
 
     private val geminiOcr by lazy {
-        GeminiOcrProvider(http.value, { host.apiKey() }, config.text.candidates, ModelChain(usage = usage, retired = retired),
+        GeminiOcrProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys),
             thinking = config.watch.thinkingByModel)
     }
 
@@ -233,14 +251,20 @@ class ProviderRegistry(
         ModelCapability.from(config, imageApiProbe).copy(imageMode = ImageMode.MANUAL)
 
     /**
-     * Settings → "Test": one tiny Gemini request with the saved key, whatever text service Settings picks. It counts
-     * toward today's usage like any other call. `RateLimited` still means the key itself was accepted.
+     * Settings → "Test": one tiny Gemini request with the key in [slot] (only that key, whatever its marks said), whatever
+     * text service Settings picks. It counts toward today's usage like any other call. `RateLimited` still means the key
+     * itself was accepted.
      */
-    suspend fun testGeminiKey(): AiResult<Unit> = when (val r = gemini.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA)) {
+    suspend fun testGeminiKey(slot: Int = 1): AiResult<Unit> = when (val r = keyTest(slot)) {
         is AiResult.Ok -> AiResult.Ok(Unit, r.usage)
         is AiResult.RateLimited -> r
         is AiResult.Failed -> r
         is AiResult.Deferred -> r
+    }
+
+    private suspend fun keyTest(slot: Int): AiResult<JsonElement> {
+        geminiKeys.forget(slot)
+        return withContext(PinnedKey(slot)) { gemini.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA) }
     }
 
     /**

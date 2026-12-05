@@ -57,4 +57,21 @@ class GeminiWireTest {
         assertEquals("permission_denied", assertIs<Attempt.Fatal>(GeminiWire.classify(403, "{}")).code)
         assertEquals("http_418", assertIs<Attempt.Fatal>(GeminiWire.classify(418, "{}")).code)
     }
+
+    /** Gemini keys: the quota a 429 names says per-minute or daily; one that names none is per-minute. */
+    @Test
+    fun a429SaysFromItsQuotaWhetherTheLimitIsDaily() {
+        fun quota(id: String) = """{"error":{"code":429,"message":"You exceeded your current quota","details":[
+            {"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaMetric":"generativelanguage.googleapis.com/generate_content_free_tier_requests","quotaId":"$id","quotaValue":"250"}]},
+            {"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"37s"}]}}"""
+        val day = assertIs<Attempt.Limited>(GeminiWire.classify(429, quota("GenerateRequestsPerDayPerProjectPerModel-FreeTier")))
+        assertEquals(true, day.daily)
+        val minute = assertIs<Attempt.Limited>(GeminiWire.classify(429, quota("GenerateRequestsPerMinutePerProjectPerModel-FreeTier")))
+        assertEquals(false, minute.daily)
+        assertEquals(37_000L, minute.retryAfterMs)
+        assertEquals(false, assertIs<Attempt.Limited>(GeminiWire.classify(429, """{"error":{"code":429,"message":"Busy"}}""")).daily)
+        // `limit: 0` stays what it was: no free quota for this model on this key.
+        assertEquals("no_free_quota", assertIs<Attempt.Unavailable>(GeminiWire.classify(429,
+            """{"error":{"code":429,"message":"Quota exceeded for metric: x, limit: 0, model: m"}}""")).code)
+    }
 }

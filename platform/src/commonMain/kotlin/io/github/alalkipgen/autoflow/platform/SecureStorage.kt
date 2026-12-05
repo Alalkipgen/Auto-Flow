@@ -21,6 +21,12 @@ interface SecureStorage {
 object SecretNames {
     const val GEMINI_API_KEY = "gemini.apiKey"
 
+    /** Settings holds up to this many Gemini keys (Gemini keys, in order). */
+    const val GEMINI_KEY_SLOTS = 5
+
+    /** Gemini key [slot] (1–[GEMINI_KEY_SLOTS]): slot 1 is [GEMINI_API_KEY], the others `gemini.apiKey.<slot>`. */
+    fun geminiKey(slot: Int): String = if (slot <= 1) GEMINI_API_KEY else "$GEMINI_API_KEY.$slot"
+
     /** The Chatbox AI license key, used as its API key. */
     const val CHATBOX_LICENSE_KEY = "chatbox.licenseKey"
 }

@@ -129,7 +129,10 @@ class AiJobExecutor(
 object RpmPacers {
     private val pacers = mutableMapOf<String, RpmPacer>()
 
-    fun forJob(job: AiJob): RpmPacer = shared("${job.kind}", job.rpm)
+    /** The Gemini key slot new requests go to (Gemini keys: each key has its own pacer); null = one pacer per job kind. */
+    var keySlot: () -> Int? = { null }
+
+    fun forJob(job: AiJob): RpmPacer = shared("${job.kind}" + (keySlot()?.let { "#$it" } ?: ""), job.rpm)
 
     fun shared(key: String, rpm: Int): RpmPacer = pacers.getOrPut("$key@$rpm") { RpmPacer(rpm) }
 }

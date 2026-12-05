@@ -49,8 +49,8 @@ class GeminiTtsProvider(
             "no_tts_model_for_lang",
             "No TTS model in config/models.json supports language \"$lang\"",
         )
-        return chain.run(listOf(model)) { model ->
-            speakOnce(model, key, text, voice, style)
+        return chain.run(listOf(model), key) { model, k ->
+            speakOnce(model, k, text, voice, style)
         }.let { r ->
             // A voice model that is gone is never swapped for another (the voice would change): the user picks.
             if (r is AiResult.Failed && r.code == RetiredModels.MODEL_UNAVAILABLE) AiResult.Failed(r.code, "$model is no longer available. $PICK_VOICE") else r

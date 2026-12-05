@@ -107,6 +107,15 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   tries the `candidates` of `config/models.json` in order: backoff on 500 / 503, on 429 only with a
   short retry delay, 120 s per attempt, Cancel on every running call. A cut-off answer is never
   retried; the caller splits the work. Usage is counted per model per day in `~/.autoflow/usage.json`.
+- **Gemini keys.** Up to five keys (`gemini.apiKey`, `gemini.apiKey.2` … `.5` in secure storage).
+  `GeminiKeys` keeps, in memory for the session, which key is at its daily limit, refused (a failed
+  authentication, until that key is saved again) or without free quota for a model. `ModelChain`
+  tries every key on the first model before the next model: a 429 whose `QuotaFailure` names a
+  PerDay quota, or one that comes again after a full minute's wait, moves to the next key; a 404
+  moves to the next model at once. A job's work stays on one key (`PinnedKey`); `RpmPacers` pace per
+  key, usage is counted per key and model, and Watch's `upload.json` keeps the key's slot (never the
+  key), so another key uploads the video again. Every key at its daily limit pauses the job until
+  midnight Pacific.
 - **Chatbox AI.** The same providers over an OpenAI-compatible wire (`ChatCompletionsWire`) for text
   and transcription; model and effort from Settings, then the config chain. Burned-in subtitles,
   Watch and Gemini voices always use the Gemini key; Settings says so behind the Chatbox AI card's ⓘ

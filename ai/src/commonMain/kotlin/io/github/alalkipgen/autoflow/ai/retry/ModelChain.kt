@@ -31,8 +31,11 @@ sealed interface Attempt<out T> {
     /** 500/503 or an unusable answer: retry the same model with backoff. */
     data class Transient(val code: String, val msg: String) : Attempt<Nothing>
 
-    /** 429: waited for in-call only when [retryAfterMs] ≤ [RetryPolicy.maxRetryAfterMs], else next model. */
-    data class Limited(val retryAfterMs: Long?, val msg: String) : Attempt<Nothing>
+    /**
+     * 429: waited for in-call only when [retryAfterMs] ≤ [RetryPolicy.maxRetryAfterMs], else next model. [daily] = the
+     * answer named a daily quota: with [GeminiKeys] the next key asks, nothing is waited for.
+     */
+    data class Limited(val retryAfterMs: Long?, val msg: String, val daily: Boolean = false) : Attempt<Nothing>
 
     /** Model missing, retired or not allowed for this key: go to the next candidate at once. */
     data class Unavailable(val code: String, val msg: String) : Attempt<Nothing>
@@ -51,7 +54,114 @@ class ModelChain(
     private val usage: UsageCounter? = null,
     /** Shared by the chains of one registry; null = every call starts at the first candidate. */
     private val retired: RetiredModels? = null,
+    /** The Gemini keys of one registry; null = every request goes with the one key the provider passes. */
+    private val keys: GeminiKeys? = null,
 ) {
+    /**
+     * [run] with the API key: without [keys] every request goes with [key]. With them, every saved key (in
+     * [GeminiKeys.order], or only the [PinnedKey]) asks a model before any key asks the next one, each key inside its
+     * own limits: a per-minute 429 is waited for on the same key, up to a full minute, then the work moves to the next
+     * key; a daily one, `limit: 0` or a refused key goes to the next key at once; a missing model (404), a timeout or a
+     * server error that stays goes to the next model. Every key at its daily limit: [AiResult.RateLimited] until
+     * midnight Pacific ([GeminiKeys.ALL_AT_LIMIT]). [key] is used when no key is saved in the list (tests, a key set
+     * another way).
+     */
+    suspend fun <T> run(candidates: List<String>, key: String, attempt: suspend (model: String, key: String) -> Attempt<T>): AiResult<T> {
+        val ring = keys ?: return run(candidates) { attempt(it, key) }
+        if (candidates.isEmpty()) return AiResult.Failed("no_model", "No candidate models configured")
+        val saved = ring.saved().ifEmpty { listOf(KeySlot(1, key)) }
+        val pinned = coroutineContext[PinnedKey]?.slot
+        val slots = if (pinned != null) saved.filter { it.slot == pinned } else ring.order(saved)
+        if (slots.isEmpty()) return AiResult.Failed("no_api_key", "Gemini key $pinned is no longer saved in Settings")
+        var attempts = 0
+        var limited: Attempt.Limited? = null
+        var daily = false
+        var last: Attempt<Nothing>? = null
+        models@ for (model in retired?.order(candidates) ?: candidates) {
+            keys@ for (k in slots) {
+                when {
+                    ring.refused(k) -> { if (last == null) last = Attempt.Fatal(INVALID_KEY, "Gemini did not accept key ${k.slot}. Check it in Settings."); continue@keys }
+                    ring.noFreeQuota(k, model) -> continue@keys
+                    ring.atDailyLimit(k, model) -> { daily = true; continue@keys }
+                }
+                var tries = 0
+                var waited = 0L
+                while (true) {
+                    tries++
+                    attempts++
+                    usage?.record(model, k.slot)
+                    val mark = TimeSource.Monotonic.markNow()
+                    val outcome = withTimeoutOrNull(policy.attemptTimeoutMs) { attempt(model, k.key) }
+                        ?: Attempt.Unavailable("timeout", "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
+                    when (outcome) {
+                        is Attempt.Success -> {
+                            retired?.answered(model)
+                            return answered(outcome, model, attempts, mark)
+                        }
+                        is Attempt.Fatal -> {
+                            if (outcome.code != INVALID_KEY) return AiResult.Failed(outcome.code, outcome.msg)
+                            ring.refuse(k)
+                            last = outcome
+                            continue@keys
+                        }
+                        is Attempt.Unavailable -> {
+                            last = outcome
+                            if (outcome.code == NO_FREE_QUOTA) {
+                                ring.noFree(k, model)
+                                continue@keys
+                            }
+                            if (outcome.code == RetiredModels.MODEL_UNAVAILABLE) retired?.retire(model)
+                            continue@models
+                        }
+                        is Attempt.Transient -> {
+                            last = outcome
+                            if (tries >= policy.maxTries) continue@models
+                            timedAiStage(AiTimingStage.RETRY_WAIT) { delay(policy.backoffMs(tries)) }
+                        }
+                        is Attempt.Limited -> {
+                            if (outcome.daily) {
+                                ring.dailyLimit(k, model, saved)
+                                daily = true
+                                continue@keys
+                            }
+                            val wait = outcome.retryAfterMs ?: policy.backoffMs(tries)
+                            if (waited >= policy.maxRetryAfterMs || wait > policy.maxRetryAfterMs || tries >= MINUTE_TRIES) {
+                                limited = listOfNotNull(limited, outcome).minBy { it.retryAfterMs ?: Long.MAX_VALUE }
+                                if (pinned == null) ring.moveOn(k, saved)
+                                continue@keys
+                            }
+                            timedAiStage(AiTimingStage.RETRY_WAIT, status = 429, retryDelayMs = wait) { delay(wait) }
+                            waited += wait
+                        }
+                    }
+                }
+            }
+        }
+        limited?.let { return AiResult.RateLimited(it.retryAfterMs, it.msg) }
+        if (daily) {
+            val models = retired?.order(candidates) ?: candidates
+            slots.filter { k -> models.all { ring.atDailyLimit(k, it) || ring.noFreeQuota(k, it) } }.forEach(ring::spend)
+            val reset = ring.msToReset()
+            return AiResult.RateLimited(reset, "${GeminiKeys.ALL_AT_LIMIT}; they reset at midnight Pacific, in ${GeminiKeys.left(reset)}")
+        }
+        return when (val l = last) {
+            is Attempt.Transient -> AiResult.Failed(l.code, l.msg)
+            is Attempt.Unavailable -> AiResult.Failed(l.code, l.msg)
+            is Attempt.Fatal -> AiResult.Failed(l.code, l.msg)
+            else -> AiResult.Failed("failed", "All candidate models failed")
+        }
+    }
+
+    private suspend fun <T> answered(outcome: Attempt.Success<T>, model: String, attempts: Int, mark: TimeSource.Monotonic.ValueTimeMark): AiResult<T> {
+        // The job's log counts what every answered request reported, the cached part too.
+        coroutineContext[AiRunTiming]?.addTokens(AiTokens.of(outcome.promptTokens, outcome.cachedTokens, outcome.outputTokens, outcome.thoughtTokens))
+        return AiResult.Ok(
+            outcome.value,
+            Usage(model, attempts, mark.elapsedNow().inWholeMilliseconds, outcome.promptTokens, outcome.outputTokens, outcome.thoughtTokens,
+                promptByModality = outcome.promptByModality, cachedTokens = outcome.cachedTokens),
+        )
+    }
+
     suspend fun <T> run(candidates: List<String>, attempt: suspend (model: String) -> Attempt<T>): AiResult<T> {
         if (candidates.isEmpty()) return AiResult.Failed("no_model", "No candidate models configured")
         var attempts = 0
@@ -68,15 +178,7 @@ class ModelChain(
                     ?: Attempt.Unavailable("timeout", "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
                 if (outcome is Attempt.Success) retired?.answered(model)
                 when (outcome) {
-                    is Attempt.Success -> {
-                        // The job's log counts what every answered request reported, the cached part too.
-                        coroutineContext[AiRunTiming]?.addTokens(AiTokens.of(outcome.promptTokens, outcome.cachedTokens, outcome.outputTokens, outcome.thoughtTokens))
-                        return AiResult.Ok(
-                            outcome.value,
-                            Usage(model, attempts, mark.elapsedNow().inWholeMilliseconds, outcome.promptTokens, outcome.outputTokens, outcome.thoughtTokens,
-                                promptByModality = outcome.promptByModality, cachedTokens = outcome.cachedTokens),
-                        )
-                    }
+                    is Attempt.Success -> return answered(outcome, model, attempts, mark)
                     is Attempt.Fatal -> return AiResult.Failed(outcome.code, outcome.msg)
                     is Attempt.Unavailable -> {
                         if (outcome.code == RetiredModels.MODEL_UNAVAILABLE) retired?.retire(model)
@@ -120,3 +222,9 @@ fun AiResult<*>.isBusy(): Boolean = when (this) {
 }
 
 private val BUSY_CODES = setOf("timeout", "empty_response", "invalid_response", "invalid_audio")
+
+private const val INVALID_KEY = "invalid_api_key"
+private const val NO_FREE_QUOTA = "no_free_quota"
+
+/** A per-minute 429 is asked again at most this often on one key (short retry delays add up to the minute first). */
+private const val MINUTE_TRIES = 10
