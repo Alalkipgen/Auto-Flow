@@ -8,6 +8,9 @@
 - **Large files on Android**: picking a big movie froze the app while it was copied (and could show "isn't responding"); the copy now runs in the background.
 - **AI jobs in the background on Android**: when Android refused to start the next queued AI job in the background, it stayed "Queued" forever; it now pauses with the reason and Resume continues it.
 - **Delete permanently waits for renders on the computer**: a project could be deleted while its render was still writing on Windows and Linux; it is now refused as busy, as on Android.
+- **Closing the computer app stops its work**: closing Auto Flow during a render left ffmpeg running in the background; closing now stops the render (and removes its unfinished file) and stops AI jobs, which go on the next time the app opens.
+- **Lighter preview on Android**: the paused Movie Recap preview kept copying the same picture 25 times a second; it now copies only new pictures, so the phone stays cooler.
+- **Tiny widths**: a segmented choice or the subtitle cue strip squeezed to almost nothing (while a panel opens) could close the app; they now just draw nothing.
 
 ## v1.0.1
 
