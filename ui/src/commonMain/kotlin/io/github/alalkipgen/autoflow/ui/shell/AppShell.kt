@@ -296,6 +296,15 @@ private fun StudioV2App(
     }
     fun openProjectScreen(screen: String?) { nav = V2Nav(StudioV2Dest.PROJECTS, screen,
         recapStep = if (screen == "Export" && isRecap) io.github.alalkipgen.autoflow.ui.recap.RecapStep.STYLE else io.github.alalkipgen.autoflow.ui.recap.RecapStep.SOURCE) }
+    // A tap on a Quick run's "waiting" notification: open that project on its first screen, where Continue goes on.
+    val openRequests = remember(shellKoin) { shellKoin.getOrNull<io.github.alalkipgen.autoflow.ui.quick.ProjectOpenRequests>() }
+    val requested = openRequests?.pending?.collectAsState()?.value
+    LaunchedEffect(requested) {
+        val dir = openRequests?.take() ?: return@LaunchedEffect
+        val dashboard = shellKoin.getOrNull<io.github.alalkipgen.autoflow.ui.projects.DashboardModel>() ?: return@LaunchedEffect
+        if (currentProject.state.value?.dir == dir || dashboard.open(dir))
+            currentProject.state.value?.project?.mode?.let(::v2EntryScreen)?.let { openProjectScreen(it) }
+    }
 
     val content: @Composable () -> Unit = {
         if (nav.settings) {

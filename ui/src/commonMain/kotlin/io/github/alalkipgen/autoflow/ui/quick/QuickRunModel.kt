@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.ui.dubbing.DubExportModel
 import io.github.alalkipgen.autoflow.ui.dubbing.DubScriptModel
 import io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
@@ -43,7 +44,8 @@ data class QuickRunUi(val dir: String? = null, val running: Boolean = false, val
  * then the run ends and Export opens; Quick Dub = the Dub script's own Approve) → Quick Dub only: Speak
  * ([DubVoiceModel.startQuick]) → the dubbed video ([DubExportModel.start]). The stage is saved in
  * `project.subtitles.quick`, so a run stopped by a paused or failed job, or by closing the app, goes on with Continue; Step by
- * step ends the run and leaves the project as it is.
+ * step ends the run and leaves the project as it is. With the app in the background ([presence], Android 12+ starts no
+ * foreground work then) the run waits before its next step with a notification naming it; a step already running goes on.
  */
 class QuickRunModel(
     private val session: ProjectSession,
@@ -53,6 +55,8 @@ class QuickRunModel(
     val voice: DubVoiceModel?,
     private val export: DubExportModel?,
     private val scope: CoroutineScope,
+    private val presence: QuickPresence? = null,
+    private val language: () -> UiLanguage = { UiLanguage.ENGLISH },
 ) {
     private val _state = MutableStateFlow(QuickRunUi())
     val state: StateFlow<QuickRunUi> = _state.asStateFlow()
@@ -121,8 +125,11 @@ class QuickRunModel(
         return drive()
     }
 
-    /** Continue after a stop (a paused or failed job, the app closed): goes on from the saved stage. */
-    fun proceed(): Job? = drive()
+    /** Continue after a stop (a paused or failed job, the app closed, the app in the background): goes on from the saved stage. */
+    fun proceed(): Job? {
+        session.open?.dir?.let { presence?.clearPaused(it) }
+        return drive()
+    }
 
     /**
      * Quick Subtitles' one approval: the lines look right — the run ends and the caller opens Export (the SRT and the
@@ -163,6 +170,7 @@ class QuickRunModel(
                 QuickStage.CONFIRM -> return QuickRunUi(dir)
                 QuickStage.TRANSCRIBE -> {
                     val t = transcribe ?: return stopped(dir, UiNotice(UiText.TRANSCRIPTION_UNAVAILABLE))
+                    waitInBackground(open, run, t.jobOf(dir, t.jobs.value))?.let { return it }
                     val ok = step(t.jobOf(dir, t.jobs.value), t.jobs, { t.resume(it) }, { t.startQuick(run.lang, run.engine) }) {
                         t.state.value.let { it.dir == dir && it.ok }
                     }
@@ -170,6 +178,7 @@ class QuickRunModel(
                 }
                 QuickStage.TRANSLATE -> {
                     val t = translate ?: return stopped(dir, UiNotice(UiText.QUICK_NEEDS_TEXT_AI))
+                    waitInBackground(open, run, t.jobOf(dir, t.jobs.value))?.let { return it }
                     val ok = step(t.jobOf(dir, t.jobs.value), t.jobs, { t.resume(it) }, { t.startQuick() }) {
                         t.state.value.let { it.dir == dir && it.ok }
                     }
@@ -189,6 +198,7 @@ class QuickRunModel(
                 }
                 QuickStage.SPEAK -> {
                     val v = voice ?: return stopped(dir, UiNotice(UiText.TTS_UNAVAILABLE))
+                    waitInBackground(open, run, v.jobOf(dir, v.jobs.value))?.let { return it }
                     val ok = step(v.jobOf(dir, v.jobs.value), v.jobs, { v.resume(it) }, { v.startQuick() }) {
                         v.state.value.let { it.dir == dir && it.ok }
                     }
@@ -197,6 +207,7 @@ class QuickRunModel(
                 QuickStage.EXPORT -> {
                     val e = export ?: return stopped(dir, UiNotice(UiText.V3_DUB_CANNOT_MAKE))
                     val doc = currentDoc(dir) ?: return stopped(dir, UiNotice(UiText.DUB_LOCK_NOT_APPROVED))
+                    if (e.done() == null && !e.state.value.busy) waitInBackground(open, run, null)?.let { return it }
                     if (e.done() == null) e.start(doc)?.join()
                     if (e.done() != null) null else e.state.value.takeIf { it.dir == dir }?.notice ?: UiNotice(UiText.QUICK_STOPPED)
                 }
@@ -222,6 +233,22 @@ class QuickRunModel(
         else -> { resume(job)?.join(); ok() }
     }
 
+    /**
+     * Before [run]'s stage starts its work: with the app in the background (Android 12+ would refuse the work's
+     * foreground start) the run waits here — the notification names the step, a tap opens the project, Continue goes on.
+     * Null = go on: the app is on screen, or the stage's [job] is already queued, running (it keeps going) or done.
+     */
+    private fun waitInBackground(open: OpenProject, run: QuickRun, job: AiJob?): QuickRunUi? {
+        val p = presence ?: return null
+        if (job != null && job.state in setOf(AiJobState.QUEUED, AiJobState.RUNNING, AiJobState.DONE)) return null
+        if (!p.inBackground()) return null
+        val lang = language()
+        val step = UiNotice(stepName(run.stage))
+        p.notifyPaused(open.dir, UiText.QUICK_PAUSED_TITLE.text(lang, "tool" to quickTitle(run.tool).text(lang), "project" to open.project.name),
+            UiText.QUICK_PAUSED_NOTIFICATION.text(lang, "step" to step.text(lang)))
+        return stopped(open.dir, UiNotice(UiText.QUICK_PAUSED_BACKGROUND, "step" to step))
+    }
+
     private fun approved(open: OpenProject, doc: SubtitleDoc?): Boolean = DubRules.isApproved(open.project.dubbing, doc)
 
     /** The Dub script's current lines of [dir] (as the Script step reads them). */
@@ -233,6 +260,14 @@ class QuickRunModel(
     }
 
     private fun stopped(dir: String, notice: UiNotice) = QuickRunUi(dir, notice = notice)
+
+    /** The step a background wait names (the confirm card's step names). */
+    private fun stepName(stage: QuickStage): UiText = when (stage) {
+        QuickStage.TRANSCRIBE -> UiText.QUICK_STEP_TRANSCRIBE
+        QuickStage.TRANSLATE -> UiText.QUICK_STEP_TRANSLATE
+        QuickStage.SPEAK -> UiText.QUICK_STEP_VOICE
+        else -> UiText.QUICK_PAUSED_VIDEO
+    }
 
     private fun edit(f: (QuickRun) -> QuickRun) {
         val run = runOf(session.open)?.takeIf { it.stage == QuickStage.CONFIRM } ?: return

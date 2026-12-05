@@ -2303,6 +2303,11 @@ enum class UiText(val en: String, val my: String?) {
     QUICK_RUNS_ALONE("Runs by itself. You can leave this screen; Jobs shows it.", "အလိုလို လုပ်နေတယ်။ ဒီစာမျက်နှာက ထွက်လို့ရတယ်၊ Jobs မှာ ပြတယ်။"),
     QUICK_STOPPED("Quick stopped here. Fix what the card says, then Continue.", "အမြန်လုပ်ငန်း ဒီမှာ ရပ်သွားတယ်။ ကတ်မှာ ပြောတာကို ပြင်ပြီး ဆက်လုပ်မယ် နှိပ်ပါ။"),
     QUICK_CONTINUE("Continue", "ဆက်လုပ်မယ်"),
+    QUICK_PAUSED_BACKGROUND("Waiting before “{step}”: Android does not start it while the app is in the background.",
+        "App ကို နောက်ကွယ်မှာ ထားတုန်း Android က “{step}” ကို မစပေးလို့ စောင့်နေတယ်။"),
+    QUICK_PAUSED_TITLE("{tool} is waiting · {project}", "{tool} စောင့်နေတယ် · {project}"),
+    QUICK_PAUSED_NOTIFICATION("Next: {step}. Open the project and tap Continue.", "နောက်တစ်ဆင့်: {step}။ Project ကို ဖွင့်ပြီး ဆက်လုပ်မယ် နှိပ်ပါ။"),
+    QUICK_PAUSED_VIDEO("Make the dubbed video", "အသံထပ် ဗီဒီယို လုပ်မယ်"),
     QUICK_LOOKS_GOOD("Looks good — Export", "အဆင်ပြေတယ် — Export"),
     QUICK_DONE_DUB("Quick Dub is done: the dubbed video is ready below.", "အမြန် အသံ အစားထိုး ပြီးပြီ: အသံထပ် ဗီဒီယို အောက်မှာ အသင့်ပါ။"),
     // Speech denoise: Reduce noise with RNNoise in Clean up sound.

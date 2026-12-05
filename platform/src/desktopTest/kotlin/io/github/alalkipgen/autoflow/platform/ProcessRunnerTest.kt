@@ -92,4 +92,20 @@ class ProcessRunnerTest {
             ProcessRunner.commandLine(listOf("/x/libffmpeg.so", "-i", "/in/a.mp4", "-filter_complex", "[0:v]null[v]", "it's")),
         )
     }
+
+    @Test
+    fun aSleepOfTheComputerDoesNotCountTowardATimeout() {
+        val s = 1_000_000_000L
+        val start = Long.MAX_VALUE - 5 * s // nanoTime may wrap while it runs
+        val d = ProcessRunner.ToolDeadline(start, 10 * s)
+        assertEquals(false, d.expired(start + 9 * s))
+        // Asleep for an hour: the gap is left out, the tool has its last second still.
+        assertEquals(false, d.expired(start + 9 * s + 3_600 * s))
+        assertEquals(false, d.expired(start + 9 * s + 3_600 * s + s / 5 * 4))
+        assertEquals(true, d.expired(start + 9 * s + 3_600 * s + s + s / 5))
+        // Without a sleep the deadline is as before.
+        val plain = ProcessRunner.ToolDeadline(0, 10 * s)
+        assertEquals(false, plain.expired(10 * s))
+        assertEquals(true, plain.expired(10 * s + 1))
+    }
 }

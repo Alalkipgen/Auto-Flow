@@ -64,6 +64,8 @@ fun androidModule(app: Application) = module {
     single<ToolRunner> { ProcessToolRunner() }
     // Renders run one at a time in a WorkManager foreground worker.
     single<RenderQueue> { WorkManagerRenderQueue(app) }
+    // Quick runs wait before a step while the app is in the background (Android 12+); created at start to count activities.
+    single<io.github.alalkipgen.autoflow.ui.quick.QuickPresence>(createdAtStart = true) { AndroidQuickPresence(app) }
     single<io.github.alalkipgen.autoflow.platform.ProjectFolderDeletion> { io.github.alalkipgen.autoflow.platform.JvmProjectFolderDeletion() }
     // AI jobs (TTS, transcribe, Publish Kit) run on a second unique WorkManager chain "ai".
     single<AiJobRunner> {

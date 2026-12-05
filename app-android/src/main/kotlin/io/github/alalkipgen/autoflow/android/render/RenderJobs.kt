@@ -16,6 +16,10 @@ import java.util.UUID
  * - `<id>.cancel` — the owner cancelled it. Cancelling never cancels the WorkManager work, because WorkManager would
  *   also cancel every render queued behind it in the chain: a marked job that has not started is skipped, and the
  *   one rendering in this process is stopped.
+ * - `<id>.started` — its render began and has not ended normally. Found while the job does not run in this process,
+ *   the render was cut off ([interrupted]): the process died, or WorkManager stopped the worker and will run it
+ *   again. That rerun must not render a second time.
+ * - `<id>.stopped` — why WorkManager stopped it ([stopped]), the text its job ends with.
  */
 class RenderJobs(private val dir: File) {
     private val running = HashMap<String, () -> Unit>()
@@ -50,6 +54,8 @@ class RenderJobs(private val dir: File) {
     fun remove(id: String) {
         file(id, JOB)?.delete()
         file(id, CANCEL)?.delete()
+        file(id, STARTED)?.delete()
+        file(id, STOPPED)?.delete()
         cancelled -= id
     }
 
@@ -67,12 +73,29 @@ class RenderJobs(private val dir: File) {
     fun begin(id: String, stop: () -> Unit): Boolean {
         if (isCancelled(id)) return false
         running[id] = stop
+        runCatching { dir.mkdirs(); file(id, STARTED)?.createNewFile() }
         return true
     }
 
+    /** The render ended; [finished] = false when WorkManager stopped it, so its rerun ends with [interrupted]. */
     @Synchronized
-    fun end(id: String) {
+    fun end(id: String, finished: Boolean = true) {
         running -= id
+        if (finished) file(id, STARTED)?.delete()
+    }
+
+    /** WorkManager stopped the render of [id]; [reason] is what its job ends with. */
+    @Synchronized
+    fun stopped(id: String, reason: String) {
+        val f = file(id, STOPPED) ?: return
+        runCatching { dir.mkdirs(); f.writeText(reason) }
+    }
+
+    /** Why the render of [id] was cut off, when it began, never ended normally and does not run in this process; else null. */
+    @Synchronized
+    fun interrupted(id: String): String? {
+        if (id in running || file(id, STARTED)?.isFile != true) return null
+        return runCatching { file(id, STOPPED)?.readText()?.takeIf { it.isNotBlank() } }.getOrNull() ?: RenderStops.CLOSED
     }
 
     /** Marks [id] cancelled and stops it when it is rendering in this process; true = it was running. */
@@ -112,6 +135,8 @@ class RenderJobs(private val dir: File) {
         const val GRACE_MS = 60 * 60 * 1000L
         private const val JOB = ".json"
         private const val CANCEL = ".cancel"
+        private const val STARTED = ".started"
+        private const val STOPPED = ".stopped"
 
         @Volatile private var shared: RenderJobs? = null
 

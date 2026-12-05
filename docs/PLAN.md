@@ -28,25 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **Background render check.** Renders already run as Android foreground work (`RenderWorker`) and
-  AI jobs in `AiWorker`. Check that they keep going on a phone (Android 12 or later, and one Samsung)
-  and on the computer; fix what fails, with a test where one is possible:
-  - app in the background and the screen off through a long render: progress, Cancel, the file;
-  - notifications turned off (Android 13+): the render still runs;
-  - Android 15 allows dataSync and mediaProcessing work 6 hours in 24 in the background: when it
-    runs out, the job stops with that reason. Today `RenderWorker` rethrows the stop, so WorkManager
-    runs the render again; read the stop reason instead;
-  - the foreground check (`getRunningServices` 1.5 s after the start) on the Samsung: if it misses a
-    running service, check again a few times; keep the check;
-  - Quick Subtitles and Quick Dub: Android 12+ refuses to start their next step while the app is in
-    the background, so a run stops between steps (an AI step pauses with the reason, a render step
-    fails). Both pause the same way, with a notification naming the next step; tapping it opens the
-    project, where Continue goes on. A step that has started keeps running;
-  - the app swiped away or killed mid-render: no second run, no left-over part file, the job says
-    it stopped;
-  - battery saver and the phone maker's app sleep;
-  - computer: minimised, screen locked, sleep and wake.
-  No resume after the app is killed (it needs pipeline checkpoints; a later decision).
 - **Multiple Gemini keys.** Settings holds up to 5 Gemini keys, used in order, each in secure
   storage and never logged. Keys may come from different Google accounts (DECISIONS.md). Each key
   stays inside its own limits:
