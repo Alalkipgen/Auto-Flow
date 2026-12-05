@@ -27,8 +27,6 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 Bugs found in a code review after v1.0.0 and checked against the code. One PR each, in this order;
 a fix's line goes when its PR merges. Each needs a test.
 
-- **Tool pipes and long timeouts** (all): a tool's pipes are not closed when it ends, and a very long
-  timeout ends a run at once.
 - **Cancel during measuring** (all): a cancel during the loudness measurement or the Edge voice decode
   is read as a failure.
 - **Model download after a refused resume** (all): when the server refuses to resume a download, the

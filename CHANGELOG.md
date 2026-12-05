@@ -13,6 +13,7 @@
 - **Tiny widths**: a segmented choice or the subtitle cue strip squeezed to almost nothing (while a panel opens) could close the app; they now just draw nothing.
 - **Synced lyrics past the song end**: Music Video storyboard could stop with an error when a synced line started after the song's end; such a line no longer moves a section.
 - **Voice recording on the computer**: a recording that could not be written (disk full, no permission) was shown as saved; it now says so.
+- **Tools end cleanly**: a tool that read its input waited until its timeout, a tool's pipes stayed open after it ended, and a very long timeout ended a run at once; all three are fixed.
 
 ## v1.0.1
 
