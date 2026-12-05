@@ -473,12 +473,12 @@ fun GlassEmptyRow(icon: ImageVector, colour: Color, text: String, modifier: Modi
 }
 
 /**
- * Inner collapsible box (radius 12, White .04 + .09 border): a 48 dp header ([title] + caret down / up 18) that
- * toggles [content] below it, inside the same box.
+ * Inner collapsible box (radius 12, White .04 + .09 border): a 48 dp header ([title], an optional [info] such as an ⓘ,
+ * caret down / up 18) that toggles [content] below it, inside the same box.
  */
 @Composable
 fun GlassCollapsible(title: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit) {
+    info: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val shape = GlassShapes.InnerRow
     val interaction = remember { MutableInteractionSource() }
     Column(modifier.fillMaxWidth().clip(shape).background(GlassColors.InnerRowFill).border(1.dp, GlassColors.InnerRowBorder, shape)) {
@@ -488,6 +488,7 @@ fun GlassCollapsible(title: String, expanded: Boolean, onToggle: () -> Unit, mod
             .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AfText(My.breakSyllables(title), Modifier.weight(1f), type = AfType.RowTitle)
+            info?.invoke()
             AfIcon(AfIcons.Regular.CaretDown, if (expanded) Modifier.rotate(180f) else Modifier, tint = AutoFlowColors.Muted, size = 18.dp)
         }
         if (expanded) Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),

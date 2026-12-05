@@ -39,6 +39,7 @@ import io.github.alalkipgen.autoflow.media.render.RenderState
 import io.github.alalkipgen.autoflow.media.render.ShortRender
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.media.MediaTasks
@@ -210,7 +211,12 @@ class ShortsExportCardTest {
                         }
                     }
                     onNodeWithTag("shorts-export").assertExists()
-                    onNodeWithTag("shorts-export-intro").assertExists()
+                    // How the stretches are picked sits behind the header's ⓘ.
+                    onNode(hasText(My.breakSyllables(UiText.SHORTS_EXPORT_INTRO.text(language)))).assertDoesNotExist()
+                    onNodeWithTag("shorts-export-info").performMouseInput { click() }; waitForIdle()
+                    onNode(hasText(My.breakSyllables(UiText.SHORTS_EXPORT_INTRO.text(language))) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+                    assertEquals(emptyList(), textFitProblems(width, scale, strict = true), "info $width/$scale/${language.code}")
+                    onNodeWithTag("info-close").performMouseInput { click() }; waitForIdle()
                     onNodeWithTag("shorts-export-captions").assertExists()
                     val first = text("shorts-export-line-0")
                     assertTrue(first.startsWith("1. ") && "%" in first, first)
@@ -246,6 +252,7 @@ class ShortsExportCardTest {
             }
             onNodeWithTag("shorts-export-needs-dub").assertExists()
             onNodeWithTag("shorts-export-make-0").assertDoesNotExist()
+            onNodeWithTag("shorts-export-info").assertDoesNotExist()
             which = voice
             waitForIdle()
             onNodeWithTag("shorts-export").assertDoesNotExist()
