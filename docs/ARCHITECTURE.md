@@ -108,7 +108,9 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   short retry delay, 120 s per attempt, Cancel on every running call. A cut-off answer is never
   retried; the caller splits the work. Usage is counted per model per day in `~/.autoflow/usage.json`.
 - **Chatbox AI.** The same providers over an OpenAI-compatible wire (`ChatCompletionsWire`) for text
-  and transcription; model and effort from Settings, then the config chain.
+  and transcription; model and effort from Settings, then the config chain. Burned-in subtitles,
+  Watch and Gemini voices always use the Gemini key; Settings says so behind the Chatbox AI card's ⓘ
+  and warns while Chatbox AI is chosen without a Gemini key.
 - **Edge voices.** `EdgeTtsProvider` over Microsoft's read-aloud WebSocket with a rotating token, no
   key, 20 requests a minute.
 - **Manual AI.** `ManualTextProvider` / `ManualRun`: the exact request is shown to copy, the pasted

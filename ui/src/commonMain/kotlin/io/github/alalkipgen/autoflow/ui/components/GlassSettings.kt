@@ -161,14 +161,16 @@ fun GlassRowValue(text: String) = AfText(My.breakSyllables(text), color = AutoFl
 
 /**
  * Card header (min 34, gap 10): [tile], [title] (14 sp bold, wraps) and an optional [trailing] chip or pill, which
- * moves under the title when the title beside it would be narrower than [AfSize.TileCardMin] × the font scale.
+ * moves under the title when the title beside it would be narrower than [AfSize.TileCardMin] × the font scale, and an
+ * optional [end] (an ⓘ) that stays at the far end.
  */
 @Composable
-fun GlassCardHeader(title: String, tile: @Composable () -> Unit, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+fun GlassCardHeader(title: String, tile: @Composable () -> Unit, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null,
+    end: (@Composable () -> Unit)? = null) {
     BesideOrUnder(
         lead = tile,
         text = { AfText(My.breakSyllables(title), type = GlassSectionType, weight = FontWeight.Bold) },
-        trailing = trailing, end = null,
+        trailing = trailing, end = end,
         modifier = modifier.fillMaxWidth().heightIn(min = GlassShapes.CardHeaderMin), gap = 10.dp,
     )
 }

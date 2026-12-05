@@ -18,6 +18,7 @@
 - **On-device model download**: a half-downloaded model the server would not resume kept failing with HTTP 416; the next try now starts it again.
 - **Recap caption fit**: Movie Recap's captions get the Lines (1 / 2) and Length (Short / Long) chips of Subtitles, Dubbing and Music Video; 2 lines and Long keep today's captions, and a caption preset keeps the choice.
 - **Config only**: the Render package card makes a package without the big videos (it says it is not a backup); Open package asks for them and checks each by size and length, and `AutoFlow --render` takes them with `--source`.
+- **Chatbox AI**: Settings → AI & keys says, behind the Chatbox AI card's ⓘ, that Chatbox AI answers only text and Transcribe, and that burned-in subtitles read by AI, Watch and Gemini voices always use the Gemini key; the Transcribe note moved there too. A warning line shows only while Chatbox AI is chosen and no Gemini key is saved.
 
 ## v1.0.1
 
