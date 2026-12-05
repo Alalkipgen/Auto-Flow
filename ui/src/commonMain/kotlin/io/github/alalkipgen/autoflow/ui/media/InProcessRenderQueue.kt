@@ -1,6 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.media
 
+import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.io.FileSystem
+import io.github.alalkipgen.autoflow.core.io.ProjectWrites
+import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.media.render.FfmpegProgress
 import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
@@ -16,6 +19,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,7 +31,11 @@ import kotlinx.coroutines.withContext
  * ffprobe from [tools] (Settings path, else `PATH`). The app window stays open while it renders, so no background
  * service is needed. Cancel: a queued job is skipped, a running one stops ffmpeg (cancelling the coroutine kills
  * the process, ToolRunner contract); the jobs behind keep their place. Call [enqueue], [observe] and [cancel] from
- * one thread (the UI).
+ * one thread (the UI); [hasPendingProject] may be called from any thread.
+ *
+ * Like the Android worker, a running job holds its project's [ProjectWrites] writer and checks first that the
+ * project is still there (and is the same project), so Delete permanently cannot remove a folder that ffmpeg is
+ * still writing; a queued or still-stopping job counts as busy in [hasPendingProject].
  *
  * A job that does not end Done (cancelled, failed, crashed) deletes its own half-written
  * `<name>.part.mp4` ([RenderJobRunner.partPath]) with [deleteFile], after ffmpeg has stopped and even while the
@@ -41,16 +49,18 @@ class InProcessRenderQueue(
     /** Media tasks done in this process (voice removal), made with this render's ffmpeg. */
     private val inProcess: (FfmpegRunner) -> Map<String, InProcessTask> = { emptyMap() },
 ) : RenderQueue {
-    private val states = mutableMapOf<String, MutableStateFlow<RenderState>>()
-    private val jobs = mutableMapOf<String, Job>()
+    /** Every job of this run. Swapped as a whole, so [hasPendingProject] can read it from any thread. */
+    private val entries = MutableStateFlow<Map<String, Entry>>(emptyMap())
     private val serial = Mutex()
     private var count = 0
+
+    private data class Entry(val state: MutableStateFlow<RenderState>, val job: RenderJob, val launched: Job? = null)
 
     override fun enqueue(job: RenderJob): String {
         val id = "render${++count}"
         val state = MutableStateFlow<RenderState>(RenderState.Queued)
-        states[id] = state
-        jobs[id] = scope.launch {
+        entries.update { it + (id to Entry(state, job)) }
+        val launched = scope.launch {
             serial.withLock {
                 if (state.value != RenderState.Queued) return@withLock // cancelled while waiting
                 state.value = RenderState.Running(0.0, null)
@@ -72,19 +82,43 @@ class InProcessRenderQueue(
                 if (state.value != RenderState.Cancelled) state.value = result
             }
         }
+        entries.update { all -> all[id]?.let { all + (id to it.copy(launched = launched)) } ?: all }
         return id
     }
 
-    override fun observe(id: String): Flow<RenderState> = states[id] ?: flowOf(RenderState.Failed("unknown render $id"))
+    override fun observe(id: String): Flow<RenderState> = entries.value[id]?.state ?: flowOf(RenderState.Failed("unknown render $id"))
 
     override fun cancel(id: String) {
-        val state = states[id] ?: return
-        if (state.value.finished) return
-        state.value = RenderState.Cancelled
-        jobs[id]?.cancel()
+        val entry = entries.value[id] ?: return
+        if (entry.state.value.finished) return
+        entry.state.value = RenderState.Cancelled
+        entry.launched?.cancel()
     }
 
+    /**
+     * True while a job for the project at [key] is queued, running, or still stopping its ffmpeg after a Cancel.
+     * A folder whose path cannot be resolved counts as busy, as on Android.
+     */
+    override suspend fun hasPendingProject(key: String, canonical: (String) -> String): Boolean {
+        val pending = entries.value.values.filter { !it.state.value.finished || it.launched?.isCompleted == false }
+        return pending.any { runCatching { canonical(it.job.workDir) == key }.getOrDefault(true) }
+    }
+
+    /** Holds the project's writer for the whole render; a project that is gone or was replaced is not rendered. */
     private suspend fun render(job: RenderJob, onProgress: (FfmpegProgress.Progress) -> Unit): RenderState {
+        val release = ProjectWrites.awaitWriter(fs.canonicalPath(job.workDir))
+        try {
+            if (job.projectIdentity != null || !fs.exists(job.workDir)) {
+                val current = ProjectStore(fs).open(job.workDir).getOrNull()
+                if (current == null || job.projectIdentity?.let { current.id != it } == true) return RenderState.Cancelled
+            }
+            return renderInProject(job, onProgress)
+        } finally {
+            release()
+        }
+    }
+
+    private suspend fun renderInProject(job: RenderJob, onProgress: (FfmpegProgress.Progress) -> Unit): RenderState {
         val runner = tools.runner ?: return RenderState.Failed(NO_RUNNER)
         val ffmpeg = tools.ffmpeg() ?: return RenderState.Failed(NO_FFMPEG)
         val ffprobe = tools.ffprobe() ?: return RenderState.Failed(NO_FFMPEG)
