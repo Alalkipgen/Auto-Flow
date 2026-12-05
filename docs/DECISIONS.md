@@ -114,6 +114,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   2026-12-01)
 - **Reference images by hand.** Copy the image prompt, make the picture in AI Studio or Flow, import
   it. (2026-11-10)
+- **Gemini keys from several accounts.** Up to five Gemini keys, which may come from different
+  Google accounts. The owner accepts the risk: Gemini limits count per project, and Google's API
+  Terms forbid getting around documented limits, so Google may treat this as that and suspend those
+  projects or accounts. The app keeps each key inside its own limits and never hides who sends a
+  request. (2026-12-05)
 
 ## Movie Recap
 
@@ -298,3 +303,6 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Crash log.** On Windows and Linux an error nothing caught is written to
   `~/.autoflow/logs/crash-<time>.txt` (the newest 10 kept) before Compose's error box. Why: a crash
   on Windows left no stack trace to read. (2026-12-04)
+- **v1.0.2 scope.** The fixes and the items under "Also in v1.0.2" in PLAN.md, released together
+  as v1.0.2 when all are done. Voice cloning, on-device Burmese TTS and link import stay out.
+  (2026-12-05)

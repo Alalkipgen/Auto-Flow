@@ -13,6 +13,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.media.render.CaptionChunks
+import io.github.alalkipgen.autoflow.ui.subtitles.BurnFitChips
 import io.github.alalkipgen.autoflow.media.render.Output
 import io.github.alalkipgen.autoflow.media.render.RecapRender
 import io.github.alalkipgen.autoflow.media.render.RenderPresets
@@ -375,6 +376,10 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
                 }
             }
         }
+        // Recap caption fit: lines on screen and line length, the Subtitles chips (saved beside the style).
+        group {
+            BurnFitChips(RecapRender.captionFit(recap), { if (currentProject()) model.setCaptionFit(it) }, "recap-caption-fit", enabled = idle, glass = glass)
+        }
         // Stroke
         group {
             AfH3(tr(UiText.OUTLINE_WIDTH))
@@ -457,7 +462,7 @@ private fun MaskPreview(recap: RecapV2, model: RecapModel, glass: Boolean = fals
     val masks = recap.visual.masks
     val output = RenderPresets.preview(model.outputRatio(recap))
     val story by model.state.collectAsState()
-    val caption = previewCaption(recap, story.story, output)
+    val caption = previewCaption(recap, story.story, output, model.subtitles)
     var selected by remember { mutableStateOf<MaskPreset?>(null) }
     // The box under the fingers while a gesture runs; saved (and cleared) when they lift.
     var draft by remember { mutableStateOf<Pair<MaskPreset, List<Float>>?>(null) }
@@ -523,11 +528,16 @@ private fun MaskPreview(recap: RecapV2, model: RecapModel, glass: Boolean = fals
     else AfText(touch, muted = true, size = 12.sp)
 }
 
-/** The first caption the export would burn (first story block's first chunk), or null with captions off / no text. */
-internal fun previewCaption(recap: RecapV2, story: RecapStory?, output: Output): String? {
+/**
+ * The first caption the export would burn (first story block's first chunk at the Recap caption fit), or null with
+ * captions off / no text.
+ */
+internal fun previewCaption(recap: RecapV2, story: RecapStory?, output: Output,
+    subtitles: io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles()): String? {
     if (!recap.burnCaptions) return null
     val text = story?.blocks?.firstOrNull { it.textMy.isNotBlank() }?.textMy?.trim() ?: return null
-    return CaptionChunks.chunks(text, RecapRender.lineChars(output, recap.captionStyle)).firstOrNull()
+    val fit = RecapRender.captionFit(recap)
+    return CaptionChunks.chunks(text, RecapRender.lineChars(output, recap.captionStyle, fit.length, subtitles), fit.lines).firstOrNull()
 }
 
 /**

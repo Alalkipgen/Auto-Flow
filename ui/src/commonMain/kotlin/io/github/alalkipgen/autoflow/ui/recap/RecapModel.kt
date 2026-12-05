@@ -227,6 +227,8 @@ class RecapModel(
     thumbnailCacheDir: String? = null,
     /** Smart Fit limits from `config/tools.json`; every fit row, the preview and the render use them. */
     val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
+    /** `config/tools.json` subtitles: the Short / Long ratio of the Recap caption fit, as the render uses it. */
+    val subtitles: io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles(),
     /** The prompt set with lint's syllable rate (read at each ✨ Write script; the only one). */
     private val promptsV2: () -> io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 = { io.github.alalkipgen.autoflow.ai.prompts.PromptsV2() },
     /** Watch Mode's story outline over the approved beats; null = the owner's summary, no anchors. */
@@ -267,7 +269,7 @@ class RecapModel(
     val layerEditor = RecapLayerEditor(session, fs, picker, scope, uiLanguage = uiLanguage, changed = ::refresh)
     val blockEditor = RecapBlockEditor(session, fs, changed = ::refresh)
     val voiceInspector = RecapVoiceInspector(session, fs, { pronunciation }) { speak(it) }
-    val previewSource = RecapPreviewSource(session, fs, media, smartFit)
+    val previewSource = RecapPreviewSource(session, fs, media, smartFit, subtitles)
     internal val sceneThumbnails = RecapThumbnails(fs, media, thumbnailCacheDir)
     internal val takeWaveforms = RecapTakeWaveforms(fs, media, thumbnailCacheDir?.let { joinPath(it, "take-waveforms-v1") })
     internal fun thumbnailSource(state: RecapUiState): RecapThumbnails.Source? = session.open?.takeIf {
@@ -1606,6 +1608,24 @@ class RecapModel(
     fun toggleLook(look: Look) {
         if (_state.value.busy) return
         update { r -> r.copy(looks = Look.entries.filter { if (it == look) it !in r.looks else it in r.looks }) }
+    }
+
+    /** The Recap caption fit saved in the project: lines on screen and line length (2 and Long until chosen). */
+    fun captionFit(): io.github.alalkipgen.autoflow.media.render.BurnFit =
+        io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(recap() ?: io.github.alalkipgen.autoflow.core.recap.RecapV2())
+
+    /**
+     * Saves the Recap caption fit beside the caption style, so a look preset keeps it. Other lines drop dragged
+     * per-chunk caption times back to the caption's window (first … last edge); a window stays as it is.
+     */
+    fun setCaptionFit(fit: io.github.alalkipgen.autoflow.media.render.BurnFit) {
+        if (_state.value.busy) return
+        val lines = fit.lines.coerceIn(1, 2)
+        update { r ->
+            val edits = if (lines == r.captionLines) r.captions.chunkEdits
+                else r.captions.chunkEdits.mapValues { (_, e) -> if (e.size > 2) listOf(e.first(), e.last()) else e }
+            r.copy(captionLines = lines, captionLength = fit.length.name, captions = r.captions.copy(chunkEdits = edits))
+        }
     }
 
     fun setBurnCaptions(on: Boolean) {
