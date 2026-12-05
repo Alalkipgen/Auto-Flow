@@ -432,8 +432,11 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
                     GlassFilterChip(styleLabel(RecapStyle.COMMENTARY, LocalUiLanguage.current), style == RecapStyle.COMMENTARY,
                         { style = RecapStyle.COMMENTARY })
                 }
+                // What Watch Mode changes in a quick run (it asks first, the script waits for the approved beats) sits behind its ⓘ.
                 if (watchStart != null) GlassSwitchRow(My.breakSyllables(tr(UiText.WATCH_MODE)), watch, { watch = it }, Modifier.testTag("quick-watch"),
-                    icon = AfIcons.Regular.Eye)
+                    icon = AfIcons.Regular.Eye, info = {
+                        GlassInfoButton(tr(UiText.WATCH_MODE), Modifier.testTag("quick-watch-info")) { InfoParagraph(tr(UiText.WATCH_QUICK_HINT)) }
+                    })
                 WizardButtons(tr(UiText.BACK), AfIcons.Regular.Back, { step = WizardStep.LENGTH }) {
                     GlassButton(My.breakSyllables(tr(UiText.START)), { step = WizardStep.CONFIRM }, it.testTag("quick-confirm"), kind = ButtonKind.Primary,
                         trailingIcon = AfIcons.Regular.ArrowRight)
@@ -448,9 +451,6 @@ private fun QuickRecapWizardCard(onStart: (Long, RecapStyle) -> Unit, onStepBySt
                 GlassFact(AfIcons.Regular.Film, My.breakSyllables(tr(UiText.HOME_CONFIRM_HINT)),
                     colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
                 GlassFact(AfIcons.Regular.Jobs, My.breakSyllables(tr(UiText.HOME_BACKGROUND)), colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
-                // The same gates as Step by step — it asks first, and the script waits for the approved beats.
-                if (watch && watchStart != null) GlassFact(AfIcons.Regular.Eye, My.breakSyllables(tr(UiText.WATCH_QUICK_HINT)), Modifier.testTag("quick-watch-hint"),
-                    colour = AutoFlowColors.Text, iconColour = AutoFlowColors.PrimaryText)
                 WizardButtons(tr(UiText.BACK), AfIcons.Regular.Back, { step = WizardStep.STYLE }) {
                     GlassButton(My.breakSyllables(tr(UiText.START)), {
                         if (watch && watchStart != null) watchStart(targetMs, style) else onStart(targetMs, style)

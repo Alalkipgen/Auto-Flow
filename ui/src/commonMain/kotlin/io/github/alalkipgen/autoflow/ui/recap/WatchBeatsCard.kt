@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ui.recap
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -171,8 +172,8 @@ private fun WatchJobCard(model: WatchBeatsModel, job: AiJob) {
 /**
  * The confirm card of ✨ Watch the video: the film in parts, the speed — 0.5 frames a second first (the
  * default) or 1, each with its measured token range and paid-tier ≈ $ for this film —, the upload's
- * size, the token range and requests, the time, Google's upload notice and what waits for the approval;
- * above the confirm line or past the budget of Settings → AI an amber line says so and Start becomes Start anyway.
+ * size, the token range and requests, the time and Google's upload notice (what the test run found for the speeds
+ * behind the ⓘ); above the confirm line or past the budget of Settings → AI an amber line says so and Start becomes Start anyway.
  */
 @Composable
 private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchBeatsUi) {
@@ -190,8 +191,13 @@ private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchB
             BudgetVerdict.OVER -> GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.WATCH_BUDGET_OVER, "hi" to grouped(e.highTokens),
                 "limit" to grouped(s.budget.limitTokens ?: 0))), AutoFlowColors.Amber, textModifier = Modifier.testTag("watch-budget"))
         }
-        GlassFact(AfIcons.Regular.FilmStrip, tr(UiText.WATCH_ASK, "d" to RecapModel.clock(c.durationMs), "n" to c.windows.size, "fps" to fps(c.fps)),
-            textModifier = Modifier.testTag("watch-parts"))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            GlassFact(AfIcons.Regular.FilmStrip, tr(UiText.WATCH_ASK, "d" to RecapModel.clock(c.durationMs), "n" to c.windows.size, "fps" to fps(c.fps)),
+                Modifier.weight(1f), textModifier = Modifier.testTag("watch-parts"))
+            // What the test run found for the two speeds sits behind the ⓘ; the choices show their tokens and cost.
+            if (s.options.size > 1) GlassInfoButton(tr(UiText.JOB_WATCH_LEDGER), Modifier.testTag("watch-fps-info"),
+                size = io.github.alalkipgen.autoflow.ui.voice.LabelInfoSize) { InfoParagraph(tr(UiText.WATCH_FPS_HINT)) }
+        }
         if (s.options.size > 1) {
             GlassCard(padding = PaddingValues(vertical = 4.dp), gap = 0.dp) {
                 s.options.forEachIndexed { i, o ->
@@ -200,8 +206,6 @@ private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchB
                         Modifier.testTag(if (o.slow) "watch-fps-slow" else "watch-fps-fast"))
                 }
             }
-            GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.WATCH_FPS_HINT)), caption = true, colour = AutoFlowColors.Muted,
-                textModifier = Modifier.testTag("watch-fps-hint"))
         }
         e?.let { GlassFact(AfIcons.Regular.Upload, tr(UiText.WATCH_UPLOAD, "size" to BackupModel.fileSize(it.uploadBytes)),
             textModifier = Modifier.testTag("watch-upload")) }
@@ -211,7 +215,6 @@ private fun WatchDialog(model: WatchBeatsModel, c: WatchLedgerRequest, s: WatchB
             io.github.alalkipgen.autoflow.core.recap.AiJobKind.WATCH_LEDGER, "watch-last")
         e?.let { GlassFact(AfIcons.Regular.Clock, tr(UiText.WATCH_TIME, "m" to model.minutes(it)), textModifier = Modifier.testTag("watch-time")) }
         GlassFact(AfIcons.Regular.Shield, My.breakSyllables(tr(UiText.UPLOAD_NOTE)), textModifier = Modifier.testTag("watch-upload-note"))
-        GlassFact(AfIcons.Regular.Info, tr(UiText.WATCH_INFO), caption = true, colour = AutoFlowColors.Muted, textModifier = Modifier.testTag("watch-info"))
     }
 }
 

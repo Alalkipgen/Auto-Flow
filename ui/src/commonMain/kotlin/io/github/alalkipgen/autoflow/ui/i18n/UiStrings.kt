@@ -2140,8 +2140,6 @@ enum class UiText(val en: String, val my: String?) {
     WATCH_AGAIN("Watch again", "ပြန်ကြည့်ခိုင်းမယ်"),
     WATCH_ASK("The whole film ({d}) in {n} parts · {fps} frames a second", "ရုပ်ရှင်တစ်ကားလုံး ({d}) ကို အပိုင်း {n} ပိုင်း · တစ်စက္ကန့် ပုံ {fps} ပုံ"),
     WATCH_UPLOAD("Uploads a small copy: about {size}", "မိတ္တူအသေး တင်မယ်: {size} ခန့်"),
-    WATCH_INFO("The small copy (360p, one sound channel) goes to Gemini and is deleted after the run. Nothing after the beats runs until you approve them.",
-        "မိတ္တူအသေး (360p၊ အသံလိုင်း တစ်ခု) ကို Gemini ဆီ ပို့ပြီး ပြီးတာနဲ့ ဖျက်မယ်။ ဇာတ်ကွက်တွေကို သင် အတည်မပြုမချင်း နောက်အဆင့်တွေ မလုပ်ပါ။"),
     // The speeds on the cost card, and the suggestion when the device hears little speech.
     WATCH_FPS("{fps} frames a second", "တစ်စက္ကန့် ပုံ {fps} ပုံ"),
     WATCH_FPS_DEFAULT("{fps} frames a second (default)", "တစ်စက္ကန့် ပုံ {fps} ပုံ (မူလ)"),
