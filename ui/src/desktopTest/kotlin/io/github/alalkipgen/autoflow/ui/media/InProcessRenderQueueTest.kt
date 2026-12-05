@@ -1,7 +1,10 @@
 package io.github.alalkipgen.autoflow.ui.media
 
+import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.io.ProjectWrites
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
+import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.media.render.Clip
 import io.github.alalkipgen.autoflow.media.render.RenderGraph
@@ -10,11 +13,16 @@ import io.github.alalkipgen.autoflow.media.render.RenderPresets
 import io.github.alalkipgen.autoflow.media.render.RenderState
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
+import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.ToolLocator
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
@@ -52,10 +60,11 @@ class InProcessRenderQueueTest {
         }
     }
 
-    private fun job(name: String) = RenderJob(
+    private fun job(name: String, workDir: String = "/p", projectIdentity: String? = null) = RenderJob(
         title = name,
         graph = RenderGraph(clips = listOf(Clip(a, trimOutMs = 8_000)), output = RenderPresets.preview(Ratio.R9_16)),
-        workDir = "/p",
+        workDir = workDir,
+        projectIdentity = projectIdentity,
         files = mapOf(a.value to "artifacts/vd_aaaaaaaaaaaa.mp4"),
         songPath = null,
         fontsDir = "fonts",
@@ -133,6 +142,78 @@ class InProcessRenderQueueTest {
         assertIs<RenderState.Done>(q.observe(ok).first())
         assertEquals(2, deleted.size, "a finished job deletes nothing")
         assertEquals("mp4", fs.read("/p/exports/three.mp4").decodeToString())
+    }
+
+    /** Delete permanently asks [InProcessRenderQueue.hasPendingProject] first and then takes the folder's deletion lock. */
+    @Test
+    fun aQueuedOrRunningRenderKeepsItsProjectFromBeingDeleted() = runTest {
+        val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope)
+        fs.createDirectories("/q/artifacts")
+        gate = CompletableDeferred()
+        val running = q.enqueue(job("one"))
+        val queued = q.enqueue(job("two", workDir = "/q"))
+        runCurrent()
+        assertTrue(q.hasPendingProject("/p", fs::canonicalPath), "the running render's project is busy")
+        assertNull(ProjectWrites.deletion("/p"), "the running render holds the project, so it cannot be deleted")
+        assertTrue(q.hasPendingProject("/q", fs::canonicalPath), "a queued render's project is busy too")
+        assertFalse(q.hasPendingProject("/other", fs::canonicalPath))
+
+        q.cancel(queued)
+        runCurrent()
+        assertFalse(q.hasPendingProject("/q", fs::canonicalPath), "a cancelled queued render frees its project")
+
+        gate!!.complete(Unit)
+        runCurrent()
+        assertIs<RenderState.Done>(q.observe(running).first())
+        assertFalse(q.hasPendingProject("/p", fs::canonicalPath), "a finished render frees its project")
+        val delete = assertNotNull(ProjectWrites.deletion("/p"), "after the render the folder can be deleted")
+        delete()
+    }
+
+    @Test
+    fun aStoppedRenderFreesItsProject() = runTest {
+        val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope)
+        gate = CompletableDeferred()
+        val id = q.enqueue(job("one"))
+        runCurrent()
+        assertNull(ProjectWrites.deletion("/p"))
+        q.cancel(id)
+        runCurrent()
+        assertEquals(RenderState.Cancelled, q.observe(id).first())
+        assertFalse(q.hasPendingProject("/p", fs::canonicalPath))
+        val delete = assertNotNull(ProjectWrites.deletion("/p"), "ffmpeg has stopped, so the folder can be deleted")
+        delete()
+    }
+
+    @Test
+    fun anUnresolvableProjectFolderCountsAsBusy() = runTest {
+        val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope)
+        gate = CompletableDeferred()
+        q.enqueue(job("one"))
+        runCurrent()
+        assertTrue(q.hasPendingProject("/other") { error("cannot resolve $it") })
+        gate!!.complete(Unit)
+        runCurrent()
+    }
+
+    /** As on Android: a render for a project that was deleted or replaced at the same path does not run. */
+    @Test
+    fun aDeletedOrReplacedProjectIsNotRendered() = runTest {
+        val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope)
+        val project = (ProjectStore(fs).create("/r", "Recap", Mode.MOVIE_RECAP) as CoreResult.Ok).value
+        fs.createDirectories("/r/artifacts")
+
+        val replaced = q.enqueue(job("old", workDir = "/r", projectIdentity = "an-earlier-project"))
+        val gone = q.enqueue(job("gone", workDir = "/gone"))
+        runCurrent()
+        assertEquals(RenderState.Cancelled, q.observe(replaced).first())
+        assertEquals(RenderState.Cancelled, q.observe(gone).first())
+        assertEquals(emptyList(), ffmpegCalls, "ffmpeg never started for them")
+
+        val same = q.enqueue(job("same", workDir = "/r", projectIdentity = project.id))
+        runCurrent()
+        assertIs<RenderState.Done>(q.observe(same).first())
+        assertEquals(listOf("/r/exports/same.part.mp4"), ffmpegCalls)
     }
 
     @Test

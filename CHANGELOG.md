@@ -7,6 +7,7 @@
 - **Crash report on Android**: when the app could not start its parts, it closed again at every launch without showing why; it now shows the saved report and Self-test.
 - **Large files on Android**: picking a big movie froze the app while it was copied (and could show "isn't responding"); the copy now runs in the background.
 - **AI jobs in the background on Android**: when Android refused to start the next queued AI job in the background, it stayed "Queued" forever; it now pauses with the reason and Resume continues it.
+- **Delete permanently waits for renders on the computer**: a project could be deleted while its render was still writing on Windows and Linux; it is now refused as busy, as on Android.
 
 ## v1.0.1
 

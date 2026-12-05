@@ -67,7 +67,8 @@ platform code uses `expect` / `actual` only in `:media` and `:platform`.
 - **Migration.** A `schemaVersion` bump needs a migration in `:core` with a test that loads an old
   fixture. A recap v1 project is migrated to story blocks with its v1 copy kept.
 - **Deletion.** A live project never deletes an artifact. Only Delete permanently, after Remove and
-  an explicit confirmation, deletes a project folder.
+  an explicit confirmation, deletes a project folder. It is refused as busy while a render of the
+  project is queued or running, on every platform.
 
 ## Workflow, approval and stale
 
