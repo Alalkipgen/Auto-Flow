@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.jobs
 
+import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
@@ -14,12 +15,13 @@ import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
  * Voice & Audio's Speak card and the Jobs card). The engines keep their English texts (and the jobs file its old ones, so
  * old jobs still read); the known ones get the UI's words: the pause request says nothing (the card already says Paused),
  * "Gemini is busy (…)" drops the raw API detail, a TTS model's "… is busy (…). Resume to go on." names the TTS
- * ([EdgeVoices.ttsName] of [lock] when known), no Gemini / no TTS / no sound / no ffmpeg / video changed get their own
- * strings, and anything else stays as it is (the detail).
+ * ([EdgeVoices.ttsName] of [lock] when known), no Gemini / no TTS / no sound / no ffmpeg / video changed and a job Android
+ * would not start in the background get their own strings, and anything else stays as it is (the detail).
  */
 internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGLISH, lock: VoiceLock? = null): String? = when {
     error == null || error == VideoTranscriber.PAUSED || error == VideoOcr.PAUSED -> null
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
+    error == AiJobExecutor.BACKGROUND_REFUSED -> UiText.AI_JOB_BACKGROUND_REFUSED.text(language)
     error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
     error == VoiceSpeakJob.NO_TTS -> UiText.V3_VA_NO_TTS.text(language)
     error == VideoTranscriber.NO_ON_DEVICE || error == VideoOcr.NO_ON_DEVICE -> UiText.OD_MODELS_MISSING.text(language)

@@ -1,5 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.jobs
 
+import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
+import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
@@ -25,6 +29,16 @@ class JobErrorsTest {
 
     @Test fun noTtsKeyHasItsOwnString() = UiLanguage.entries.forEach { l ->
         assertEquals(UiText.V3_VA_NO_TTS.text(l), jobErrorText(VoiceSpeakJob.NO_TTS, l))
+    }
+
+    /** Android would not start the job in the background: the Jobs card says so in the UI language, with Resume. */
+    @Test fun aJobRefusedInTheBackgroundSaysToResume() = UiLanguage.entries.forEach { l ->
+        assertEquals(UiText.AI_JOB_BACKGROUND_REFUSED.text(l), jobErrorText(AiJobExecutor.BACKGROUND_REFUSED, l))
+        val paused = AiJob("j", AiJobKind.DUB_TTS, "/p/D.autoflow", items = listOf("l1", "l2"), state = AiJobState.PAUSED,
+            error = AiJobExecutor.BACKGROUND_REFUSED)
+        val row = jobRows(null, null, null, listOf(paused), l).single()
+        assertEquals(UiText.AI_JOB_BACKGROUND_REFUSED.text(l), row.reason)
+        assertEquals(2, row.resumeCount, "Resume runs the two lines left")
     }
 
     @Test fun anyOtherErrorStaysAsTheDetail() {

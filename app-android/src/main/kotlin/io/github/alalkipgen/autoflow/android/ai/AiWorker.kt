@@ -21,6 +21,7 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.RpmPacers
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import java.io.File
+import kotlinx.coroutines.CancellationException
 
 /**
  * WorkManager worker for one AI job.
@@ -29,7 +30,8 @@ import java.io.File
  * pacer ([RpmPacers]) holds for all of them. Shows a foreground notification (dataSync type) so it keeps running
  * with the screen off. The loop is the shared [AiJobExecutor] (the same as desktop): checkpoints after
  * every item, items already done in the job's project are checked off without a request, a CANCELLED state is never
- * overwritten, busy → PAUSED, other errors → FAILED. A job file that cannot be read is left as it is and reported
+ * overwritten, busy → PAUSED, other errors → FAILED. When Android refuses the foreground start (a job that comes up in the
+ * background on Android 12+), the job is PAUSED with [AiJobExecutor.BACKGROUND_REFUSED] and the chain goes on. A job file that cannot be read is left as it is and reported
  * (never treated as a finished job); a missing one means there is nothing to do.
  *
  * [AiItemProcessor] is resolved from [AiWorkerRegistry] so it survives process recreation.
@@ -53,7 +55,18 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
         }
         if (job.state == AiJobState.CANCELLED || job.state == AiJobState.DONE) return Result.success()
 
-        setForeground(buildForeground(labelFor(job), "Starting…"))
+        try {
+            setForeground(buildForeground(labelFor(job), "Starting…"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Android 12+ refuses a foreground start from the background (the chain's next job may start with the app
+            // closed): pause with the reason so Resume runs it, and let the chain go on.
+            android.util.Log.w("AiWorker", "foreground refused: ${e::class.simpleName}: ${e.message}")
+            pauseRefused(store, jobId)
+            AiWorkerRegistry.onJobsChanged?.invoke()
+            return Result.success()
+        }
         // No processor (not registered in this process) → the executor FAILS the job with a reason; never DONE.
         AiJobExecutor(store, AiWorkerRegistry.processor, onChange = {
             AiWorkerRegistry.onJobsChanged?.invoke()
@@ -116,6 +129,12 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
     }
 
     companion object {
+        /** A job the system would not start in the background: PAUSED with [AiJobExecutor.BACKGROUND_REFUSED], unless it ended meanwhile. */
+        internal fun pauseRefused(store: AiJobStore, jobId: String): AiJob? = store.update(jobId) {
+            if (it.state == AiJobState.CANCELLED || it.state == AiJobState.DONE) it
+            else it.copy(state = AiJobState.PAUSED, error = AiJobExecutor.BACKGROUND_REFUSED)
+        }
+
         const val KEY_JOB_ID = "job_id"
         const val CHAIN_NAME = "ai"
         const val CHANNEL_ID = "af_ai"
