@@ -35,12 +35,15 @@ internal fun ShortsExportCard() {
     val source = remember(open, ended) { model.source(open) } ?: return
     val picks = remember(source) { if (source.needsDub) emptyList() else model.picks(source) }
     val language = LocalUiLanguage.current
-    TileCard(My.breakSyllables(tr(UiText.SHORTS_EXPORT)), CardTile(AfIcons.Fill.FilmStrip, GlassColors.ExportBlue), Modifier.testTag("shorts-export")) {
+    // How the stretches are picked and what Make Short makes sits behind the header's ⓘ while there are picks.
+    val info: (@Composable () -> Unit)? = if (source.needsDub || picks.isEmpty()) null else ({
+        GlassInfoButton(tr(UiText.SHORTS_EXPORT), Modifier.testTag("shorts-export-info")) { InfoParagraph(tr(UiText.SHORTS_EXPORT_INTRO)) }
+    })
+    TileCard(My.breakSyllables(tr(UiText.SHORTS_EXPORT)), CardTile(AfIcons.Fill.FilmStrip, GlassColors.ExportBlue), Modifier.testTag("shorts-export"), action = info) {
         when {
             source.needsDub -> AfText(My.breakSyllables(tr(UiText.SHORTS_EXPORT_NEEDS_DUB)), Modifier.testTag("shorts-export-needs-dub"), size = 14.sp)
             picks.isEmpty() -> AfText(My.breakSyllables(tr(UiText.SHORTS_EXPORT_NONE)), Modifier.testTag("shorts-export-none"), size = 14.sp)
             else -> {
-                AfText(My.breakSyllables(tr(UiText.SHORTS_EXPORT_INTRO)), Modifier.testTag("shorts-export-intro"), muted = true, size = 13.sp)
                 if (!source.captionsBurned && source.cues.isNotEmpty()) GlassSwitchRow(My.breakSyllables(tr(UiText.SHORTS_EXPORT_CAPTIONS)), ui.captions,
                     { model.setCaptions(it) }, Modifier.testTag("shorts-export-captions"), icon = AfIcons.Regular.Subtitles)
                 picks.forEachIndexed { i, pick ->

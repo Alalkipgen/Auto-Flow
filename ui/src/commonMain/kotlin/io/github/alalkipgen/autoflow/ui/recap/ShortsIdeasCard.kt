@@ -36,14 +36,18 @@ internal fun ShortsIdeasCard(open: OpenProject?) {
     var copied by remember(open.dir, clips) { mutableStateOf<Boolean?>(null) }
     val language = LocalUiLanguage.current
     val runs by model.clipRuns.collectAsState()
-    GlassCollapsible(tr(UiText.SHORTS_IDEAS), expanded, { expanded = !expanded }, Modifier.testTag("shorts-card")) {
+    // How the clips are found (and how Save clip copies them) sits behind the header's ⓘ; the card shows the clips.
+    val info: (@Composable () -> Unit)? = if (clips.isEmpty()) null else ({
+        GlassInfoButton(tr(UiText.SHORTS_IDEAS), Modifier.testTag("shorts-info")) {
+            InfoParagraph(tr(UiText.SHORTS_INTRO))
+            if (model.canSaveClips) InfoParagraph(tr(UiText.SHORTS_SAVE_NOTE))
+        }
+    })
+    GlassCollapsible(tr(UiText.SHORTS_IDEAS), expanded, { expanded = !expanded }, Modifier.testTag("shorts-card"), info = info) {
         if (clips.isEmpty()) {
             AfText(My.breakSyllables(tr(UiText.SHORTS_NONE)), Modifier.testTag("shorts-none"), size = 14.sp)
             return@GlassCollapsible
         }
-        AfText(My.breakSyllables(tr(UiText.SHORTS_INTRO)), Modifier.testTag("shorts-intro"), muted = true, size = 13.sp)
-        if (model.canSaveClips) GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SHORTS_SAVE_NOTE)), caption = true,
-            colour = AutoFlowColors.Muted, textModifier = Modifier.testTag("shorts-save-note"))
         clips.forEachIndexed { i, clip ->
             val peak = peakBeat(clip, byId)
             Column(Modifier.fillMaxWidth().testTag("shorts-clip-$i"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
