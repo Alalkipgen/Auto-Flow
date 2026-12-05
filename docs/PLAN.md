@@ -28,14 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **Recap caption fit.** Movie Recap gets the Lines (1 / 2) and Length (Short / Long) chips that
-  Subtitles, Dubbing and Music Video use (`BurnFitChips`, glass). Default: 2 lines and Long, which is
-  today's line length, so existing projects render the same; Short is shorter by Subtitles' ratio
-  (30 / 42). Saved per project beside the caption style, not in it, as Music Video keeps
-  `lyricLines` and `lyricLength`, so choosing a look preset (`matchingCaptionPreset`) keeps them
-  (`@EncodeDefault(NEVER)`). Preview, burn and `.srt` use the same fit (`RecapRender` and
-  `RecapPictureControls` read it). Changing the lines drops dragged chunk times back to the
-  caption's window. Update the Movie Recap spec ("at most two lines").
 - **Render package: Config only.** A package without the big videos: project, render plan, used
   artifacts and font.
   - Movie Recap, Subtitles and Dubbing leave out the source video.
