@@ -54,6 +54,31 @@ class ProcessRunnerTest {
         assertTrue((System.nanoTime() - started) / 1_000_000 < 30_000, "cancel did not stop the process")
     }
 
+    /** Nothing writes to a tool's input, so a tool that reads it sees its end at once instead of waiting for the timeout. */
+    @Test
+    fun aToolReadingItsInputGetsItsEndAtOnce() = runBlocking {
+        val cmd = program("ReadIn", "System.out.println(\"read \" + System.in.read());")
+        val lines = mutableListOf<String>()
+        val r = assertIs<Exec.Done>(ProcessRunner.run(cmd, dir, timeoutMs = 60_000) { lines += it })
+        assertEquals(false, r.timedOut, "took ${r.wallMs} ms")
+        assertEquals(0, r.exitCode)
+        assertEquals(listOf("read -1"), lines)
+    }
+
+    /** A timeout too long to count in nanoseconds used to wrap around and end the run at its first check. */
+    @Test
+    fun aVeryLongTimeoutDoesNotEndTheRunAtOnce() = runBlocking {
+        val cmd = program("Short", "Thread.sleep(800); System.out.println(\"done\");")
+        val lines = mutableListOf<String>()
+        val r = assertIs<Exec.Done>(ProcessRunner.run(cmd, dir, timeoutMs = Long.MAX_VALUE) { lines += it })
+        assertEquals(false, r.timedOut)
+        assertEquals(0, r.exitCode)
+        assertEquals(listOf("done"), lines)
+        assertEquals(Long.MAX_VALUE / 2, ProcessRunner.budgetNanos(Long.MAX_VALUE))
+        assertEquals(3_000_000_000L, ProcessRunner.budgetNanos(3_000))
+        assertTrue(ProcessRunner.budgetNanos(Long.MAX_VALUE / 1_000_000) > 0)
+    }
+
     @Test
     fun aMissingBinaryCannotStart() = runBlocking {
         val r = ProcessRunner.run(listOf(File(dir, "no-such-binary").path), dir, 5_000)

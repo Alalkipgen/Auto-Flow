@@ -16,6 +16,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -113,6 +114,17 @@ class DesktopAiJobRunner internal constructor(
         store.update(id) { if (it.state == AiJobState.DONE) it else it.copy(state = AiJobState.CANCELLED) }
         mutex.withLock { running.remove(id) }?.cancel()
         refresh()
+    }
+
+    /**
+     * Closing the app: stops the running job's coroutine (and the tool or request it waits on) and returns once it has
+     * stopped. The job keeps its RUNNING or QUEUED state in [store], so the next start goes on from its remaining
+     * items, as after a crash ([recover]).
+     */
+    suspend fun shutdown() {
+        val all = mutex.withLock { running.values.toList() }
+        all.forEach { it.cancel() }
+        all.joinAll()
     }
 
     /** Call with [mutex] held: registers the coroutine before it can run, so a job never runs twice at once. */

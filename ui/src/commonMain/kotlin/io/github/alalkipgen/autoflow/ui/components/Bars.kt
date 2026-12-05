@@ -338,27 +338,30 @@ private val SegmentPad = 3.dp
  * takes its natural width (widest segment × count) unless the modifier makes it fill. */
 private object SegmentedPolicy : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        if (measurables.isEmpty()) return layout(constraints.minWidth, constraints.minHeight) {}
         val pad = SegmentPad.roundToPx()
         val widest = measurables.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
         val width = (widest * measurables.size + pad * 2).coerceIn(constraints.minWidth, constraints.maxWidth) // natural unless told to fill
-        val share = (width - pad * 2) / measurables.size
+        // A width below the padding (a panel opening, a squeezed row) gives the segments 0, never a negative width.
+        val inner = (width - pad * 2).coerceAtLeast(0)
+        val share = inner / measurables.size
         return if (measurables.all { it.minIntrinsicWidth(Constraints.Infinity) <= share }) {
             val h = measurables.maxOf { it.maxIntrinsicHeight(share) }
             val placed = measurables.map { it.measure(Constraints.fixed(share, h)) }
             layout(width, h) { placed.forEachIndexed { i, p -> p.place(pad + share * i, 0) } }
         } else {
-            val placed = measurables.map { it.measure(Constraints.fixedWidth(width - pad * 2)) }
+            val placed = measurables.map { it.measure(Constraints.fixedWidth(inner)) }
             layout(width, placed.sumOf { it.height }) { var y = 0; placed.forEach { it.place(pad, y); y += it.height } }
         }
     }
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) =
-        measurables.maxOf { it.maxIntrinsicWidth(height) } * measurables.size + SegmentPad.roundToPx() * 2
+        (measurables.maxOfOrNull { it.maxIntrinsicWidth(height) } ?: 0) * measurables.size + SegmentPad.roundToPx() * 2
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) =
-        measurables.maxOf { it.minIntrinsicWidth(height) } + SegmentPad.roundToPx() * 2
+        (measurables.maxOfOrNull { it.minIntrinsicWidth(height) } ?: 0) + SegmentPad.roundToPx() * 2
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) =
-        measurables.maxOf { it.maxIntrinsicHeight(width / measurables.size) }
+        measurables.maxOfOrNull { it.maxIntrinsicHeight(width / measurables.size) } ?: 0
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) =
-        measurables.maxOf { it.minIntrinsicHeight(width / measurables.size) }
+        measurables.maxOfOrNull { it.minIntrinsicHeight(width / measurables.size) } ?: 0
 }
 
 /** Title + optional subtitle with a switch at the end (and an optional icon tile first); the whole row toggles. */

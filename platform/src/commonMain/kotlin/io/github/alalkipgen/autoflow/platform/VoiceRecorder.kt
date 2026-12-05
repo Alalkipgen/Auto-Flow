@@ -14,4 +14,14 @@ interface VoiceRecorder {
 
     /** Stops and deletes the file being written; nothing when not recording. */
     fun cancel()
+
+    /** [stop] failure reasons the app shows in the owner's language. */
+    companion object {
+        /** The file could not be written (disk full, no permission); the reason follows after ": ". */
+        const val NOT_SAVED = "The recording could not be saved"
+        /** The file was still being written when the wait ended. */
+        const val NOT_FINISHED = "The recording was still being saved"
+        /** No sound reached the file. */
+        const val EMPTY = "The recording is empty"
+    }
 }

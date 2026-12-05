@@ -1126,7 +1126,7 @@ class RecapModel(
             recordingInto = null
             val ms = when (val r = rec.stop()) {
                 is PlatformResult.Ok -> r.value
-                is PlatformResult.Failed -> return@launch say(r.reason)
+                is PlatformResult.Failed -> return@launch sayNotice(recordingProblem(r.reason))
                 is PlatformResult.Unsupported -> return@launch say(r.reason)
             }
             val bytes = withContext(Dispatchers.Default) { session.readFile(path) }?.takeIf { it.isNotEmpty() }
@@ -1135,6 +1135,15 @@ class RecapModel(
             saveTake(target, bytes, rec.extension, TakeSource.RECORDED, duration, Provenance.UNKNOWN)
                 ?.let { say(it) } ?: sayNotice(UiNotice(UiText.VOICE_SAVED, "n" to index + 1, "duration" to seconds(duration))).also { ok() }
         }
+    }
+
+    /** A [VoiceRecorder.stop] failure in the owner's language; other reasons are shown as they are. */
+    private fun recordingProblem(reason: String): UiNotice = when {
+        reason == VoiceRecorder.EMPTY -> UiNotice(UiText.RECORDING_EMPTY)
+        reason == VoiceRecorder.NOT_FINISHED -> UiNotice(UiText.RECORDING_NOT_FINISHED)
+        reason.startsWith(VoiceRecorder.NOT_SAVED) ->
+            UiNotice(UiText.RECORDING_NOT_SAVED, "reason" to reason.removePrefix(VoiceRecorder.NOT_SAVED).removePrefix(": "))
+        else -> diagnostic(reason)
     }
 
     fun cancelRecording() {
