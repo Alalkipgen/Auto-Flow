@@ -42,30 +42,17 @@ class AndroidFilePicker(private val context: Context) : FilePicker {
             launchPickIntent(title, extensions, multiple)
         }
         if (uris.isEmpty()) return PlatformResult.Ok(emptyList())
-        // Copy each URI to a cache temp file so the rest of the app can read it as a plain path
-        val results = mutableListOf<String>()
-        val rejected = mutableListOf<String>()
-        val cache = File(context.cacheDir, "filepicker").also { it.mkdirs() }
-        for (uri in uris) {
-            val ext = extensionFor(uri, context.contentResolver, extensions)
-            if (ext == null) {
-                rejected += shownName(uri, context.contentResolver)
-                continue
-            }
-            val tmp = File(cache, "${System.nanoTime()}.$ext")
-            try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    tmp.outputStream().use { input.copyTo(it) }
-                }
-                if (tmp.isFile) results += tmp.path
-            } catch (e: Exception) {
-                tmp.delete()
-            }
-        }
+        // Copy each URI to a cache temp file so the rest of the app can read it as a plain path; the provider
+        // queries and the copy run off the main thread (a movie can be gigabytes).
+        val cr = context.contentResolver
+        val copied = PickedCopies.copyAll(
+            uris.map { uri -> PickedCopies.Item({ extensionFor(uri, cr, extensions) }, { shownName(uri, cr) }, { cr.openInputStream(uri) }) },
+            File(context.cacheDir, "filepicker"),
+        )
         return when {
-            results.isNotEmpty() -> PlatformResult.Ok(results)
-            rejected.isNotEmpty() -> PlatformResult.Failed(
-                "Choose a ${extensions.sorted().joinToString(" / ") { ".$it" }} file (not ${rejected.first()})"
+            copied.paths.isNotEmpty() -> PlatformResult.Ok(copied.paths)
+            copied.rejected.isNotEmpty() -> PlatformResult.Failed(
+                "Choose a ${extensions.sorted().joinToString(" / ") { ".$it" }} file (not ${copied.rejected.first()})"
             )
             else -> PlatformResult.Failed("Could not read the selected file")
         }
