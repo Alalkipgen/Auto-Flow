@@ -22,10 +22,13 @@ class JvmModelFilesTest {
     private val sha = MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
     private val ranges = mutableListOf<String?>()
     private var honourRange = true
+    /** The server's file changed: it refuses every `Range` with 416, as a CDN does. */
+    private var refuseRange = false
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/m") { ex ->
             val range = ex.requestHeaders.getFirst("Range")
             synchronized(ranges) { ranges += range }
+            if (range != null && refuseRange) { ex.sendResponseHeaders(416, -1); ex.close(); return@createContext }
             val from = range?.takeIf { honourRange }?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
             ex.sendResponseHeaders(if (from > 0) 206 else 200, (body.size - from).toLong())
             ex.responseBody.use { it.write(body, from, body.size - from) }
@@ -67,6 +70,22 @@ class JvmModelFilesTest {
         val to = File(dir, "model.onnx")
         File(to.path + ".part").writeBytes(body.copyOf(100_000))
         assertEquals(ModelFetch.Done, fetch("/m", to))
+        assertTrue(body.contentEquals(to.readBytes()))
+    }
+
+    /** A part the server will not resume used to fail every later try with HTTP 416; now the next try starts from zero. */
+    @Test
+    fun aRefusedResumeDropsThePartSoTheNextTryWorks() {
+        refuseRange = true
+        val to = File(dir, "model.onnx")
+        val part = File(to.path + ".part")
+        part.writeBytes(body.copyOf(100_000))
+        assertEquals(ModelFetch.Failed("HTTP 416"), fetch("/m", to))
+        assertFalse(part.exists(), "the part the server refused is gone")
+        assertFalse(to.exists())
+
+        assertEquals(ModelFetch.Done, fetch("/m", to))
+        assertEquals(listOf<String?>("bytes=100000-", null), ranges, "the second try asks for the whole file")
         assertTrue(body.contentEquals(to.readBytes()))
     }
 

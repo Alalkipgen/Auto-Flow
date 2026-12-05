@@ -15,6 +15,7 @@
 - **Voice recording on the computer**: a recording that could not be written (disk full, no permission) was shown as saved; it now says so.
 - **Tools end cleanly**: a tool that read its input waited until its timeout, a tool's pipes stayed open after it ended, and a very long timeout ended a run at once; all three are fixed.
 - **Cancel during measuring**: a cancel during the loudness measurement or the Edge voice decode was read as a failure; it now stops the work as a cancel.
+- **On-device model download**: a half-downloaded model the server would not resume kept failing with HTTP 416; the next try now starts it again.
 
 ## v1.0.1
 

@@ -22,16 +22,6 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 - The repository was cleaned after the release: old plans, handoff notes, spikes and screenshots
   removed, docs rewritten per topic, work labels in comments replaced by feature names.
 
-## Fixes for the next release
-
-Bugs found in a code review after v1.0.0 and checked against the code. One PR each, in this order;
-a fix's line goes when its PR merges. Each needs a test.
-
-- **Model download after a refused resume** (all): when the server refuses to resume a download, the
-  left-over part file makes every retry fail; start again from zero.
-
-The crash screen and background AI job fixes also need a check on a phone.
-
 ## Open owner decisions
 
 Each has a default in force until the owner decides.

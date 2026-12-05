@@ -165,7 +165,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 - **Voice removal:** two separation models, the quieter music per frequency bin, 3 dB lower music
   under speech.
 - **Models** are pinned in `config/models.json` with size and SHA-256, mirrored on the `models-1`
-  prerelease and downloaded on first use after a card with size and licences.
+  prerelease and downloaded on first use after a card with size and licences. A stopped download
+  goes on from its part file; a part the server will not resume (HTTP 416) is dropped, so the next
+  try starts again.
 - `OnDeviceOffer` holds the languages each engine is offered for (Chinese for speech and OCR).
 
 ## Render package
