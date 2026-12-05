@@ -14,6 +14,9 @@ import io.github.alalkipgen.autoflow.core.recap.toV1
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.platform.VoiceRecorder
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
@@ -38,8 +41,11 @@ class RecapVoiceTest {
     private inner class Recorder : VoiceRecorder {
         override val extension = "wav"
         var path: String? = null
+        /** What [stop] reports instead of writing the file. */
+        var failure: String? = null
         override suspend fun start(path: String): PlatformResult<Unit> { this.path = path; return PlatformResult.Ok(Unit) }
         override suspend fun stop(): PlatformResult<Long> {
+            failure?.let { return PlatformResult.Failed(it) }
             val samples = 12_000
             val wav = java.io.ByteArrayOutputStream().apply {
                 fun i(v: Int) { write(v and 255); write(v shr 8 and 255); write(v shr 16 and 255); write(v shr 24 and 255) }
@@ -80,6 +86,29 @@ class RecapVoiceTest {
         open(m)
         assertNull(m.speakAll())
         assertEquals("Approve the script first", m.state.value.message)
+    }
+
+    /** A recording the computer could not write (disk full) says so in the owner's language and adds no take. */
+    @Test
+    fun aRecordingThatCouldNotBeSavedSaysSo() = runTest {
+        val m = model(this)
+        open(m)
+        assertTrue(m.approveScript())
+        val cases = listOf(
+            "${VoiceRecorder.NOT_SAVED}: No space left on device" to UiNotice(UiText.RECORDING_NOT_SAVED, "reason" to "No space left on device"),
+            VoiceRecorder.NOT_FINISHED to UiNotice(UiText.RECORDING_NOT_FINISHED),
+            VoiceRecorder.EMPTY to UiNotice(UiText.RECORDING_EMPTY),
+        )
+        for ((reason, notice) in cases) {
+            recorder.failure = reason
+            m.startRecording(0)!!.join()
+            m.stopRecording()!!.join()
+            assertEquals(notice, m.state.value.notice)
+            assertEquals(false, m.state.value.messageOk)
+            assertNull(m.state.value.recording)
+        }
+        assertEquals("အသံသွင်းဖိုင်ကို သိမ်း၍ မရပါ: No space left on device", cases[0].second.text(UiLanguage.BURMESE))
+        assertTrue(recap().takes.isEmpty(), "nothing was saved as a take")
     }
 
     @Test
