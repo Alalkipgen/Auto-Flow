@@ -178,8 +178,18 @@ as a zip that is also a one-project backup. Make it on any Export screen; open i
 Open package, or render it without a window:
 
 ```
-AutoFlow --render <package.zip | project folder> [--out <folder>] [--quality preview|export] [--home <folder>]
+AutoFlow --render <package.zip | project folder> [--out <folder>] [--quality preview|export] [--home <folder>] [--source <file | folder>]
 ```
+
+**Config only** (the card's second button) leaves out the big videos: Movie Recap, Subtitles and
+Dubbing the source video, Music Video the shots' videos (a project without any is packed as it is).
+`render.json` `leftOut` lists the videos the render needs back with their size and length (Music
+Video: the accepted ones); an artifact's `.meta.json` stays. It is not a backup, and the card says
+so. Open package reads `render.json` from the zip first and asks for the videos; each is checked by
+size and length (±1 s) and copied into the project as an import does, and nothing is unpacked until
+all are found. A different file says which size and length it expected. `--source` gives them to
+`AutoFlow --render` (Music Video: the folder with the shots' videos); without it, or with another
+video, it stops with the same message and exit code 2.
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
 arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux

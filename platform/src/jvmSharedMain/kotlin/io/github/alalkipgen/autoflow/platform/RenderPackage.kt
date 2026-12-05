@@ -5,6 +5,7 @@ import java.io.FileInputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Instant
+import java.util.zip.ZipFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -22,9 +23,10 @@ object RenderPackage {
 
     /**
      * The plan for one project folder [dir] as `<folder>/…`. An [extras] file replaces a project file at its path, and
-     * extras in `fonts/` replace the project's whole `fonts/` folder (a package made from an unpacked package).
+     * extras in `fonts/` replace the project's whole `fonts/` folder (a package made from an unpacked package). [leave] =
+     * files left out (a Config only package's videos); an artifact's `.meta.json` stays.
      */
-    fun plan(dir: File, folder: String, extras: List<PackageFile> = emptyList()): ProjectZip.Plan {
+    fun plan(dir: File, folder: String, extras: List<PackageFile> = emptyList(), leave: Set<String> = emptySet()): ProjectZip.Plan {
         val name = folder.trim('/').ifBlank { dir.name }
         val extraPaths = extras.map { it.path }.toSet()
         val newFonts = extras.any { it.path.startsWith("$FONTS/") }
@@ -32,7 +34,7 @@ object RenderPackage {
             .onEnter { it == dir || (!Files.isSymbolicLink(it.toPath()) && !skippedDir(it.relativeTo(dir).invariantSeparatorsPath)) }
             .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) && !ProjectZip.skipped(it.name) }
             .map { it.relativeTo(dir).invariantSeparatorsPath to it }
-            .filter { (rel, _) -> rel !in SKIPPED_FILES && rel !in extraPaths && !(newFonts && rel.startsWith("$FONTS/")) }
+            .filter { (rel, _) -> rel !in SKIPPED_FILES && rel !in extraPaths && rel !in leave && !(newFonts && rel.startsWith("$FONTS/")) }
             .toList()
         val (artifacts, others) = files.partition { (rel, _) -> rel.startsWith("$ARTIFACTS/") && rel.count { it == '/' } == 1 }
         val byId = artifacts.groupBy { (rel, _) -> rel.substringAfter('/').substringBefore('.') }
@@ -77,10 +79,10 @@ object RenderPackage {
 /** [RenderPackages] on the JVM (desktop and Android): the zip is written next to [PackedProject.zip] as `.part` first. */
 class JvmRenderPackages(private val now: () -> Instant = Instant::now) : RenderPackages {
     override suspend fun pack(projectDir: String, folder: String, extras: List<PackageFile>, zip: String,
-        onProgress: (BackupProgress) -> Unit): PlatformResult<PackedProject> = withContext(Dispatchers.IO) {
+        onProgress: (BackupProgress) -> Unit, leave: Set<String>): PlatformResult<PackedProject> = withContext(Dispatchers.IO) {
         val dir = File(projectDir)
         if (!File(dir, "project.json").isFile) return@withContext PlatformResult.Failed("This folder has no project.json")
-        val plan = RenderPackage.plan(dir, folder, extras)
+        val plan = RenderPackage.plan(dir, folder, extras, leave)
         val target = File(zip)
         val part = File(target.parentFile, "${target.name}.part")
         val free = target.parentFile?.let { it.mkdirs(); it.usableSpace } ?: 0L
@@ -110,7 +112,21 @@ class JvmRenderPackages(private val now: () -> Instant = Instant::now) : RenderP
         }
     }
 
+    override suspend fun read(zipPath: String, name: String): PlatformResult<ByteArray?> = withContext(Dispatchers.IO) {
+        try {
+            ZipFile(zipPath).use { z ->
+                val entry = z.entries().asSequence().firstOrNull { e -> !e.isDirectory && e.name.split('/').let { it.size == 2 && it[1] == name } }
+                PlatformResult.Ok(entry?.takeIf { it.size in 0..MAX_READ }?.let { e -> z.getInputStream(e).use { it.readBytes() } })
+            }
+        } catch (e: Exception) {
+            PlatformResult.Failed("This package cannot be opened: ${e.message ?: e::class.simpleName}")
+        }
+    }
+
     private fun mb(bytes: Long) = "${(bytes + 999_999) / 1_000_000} MB"
 
-    private companion object { const val SPARE_BYTES = 50L * 1_000_000 }
+    private companion object {
+        const val SPARE_BYTES = 50L * 1_000_000
+        const val MAX_READ = 16L shl 20
+    }
 }

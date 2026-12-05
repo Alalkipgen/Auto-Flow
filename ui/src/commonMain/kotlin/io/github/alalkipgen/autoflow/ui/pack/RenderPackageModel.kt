@@ -58,6 +58,8 @@ data class RenderPlan(
     /** `fonts/<file>` inside the project, or null (no Burmese font). */
     val font: String? = null,
     val lexicon: List<LexiconEntry> = emptyList(),
+    /** Config only: the videos left out, which opening the package asks for again ([ConfigOnly]). */
+    val leftOut: List<LeftOutVideo> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "autoflow-render"
@@ -78,8 +80,11 @@ data class RenderPlan(
 
         fun read(fs: FileSystem, projectDir: String): RenderPlan? = runCatching {
             val path = joinPath(projectDir, FILE)
-            if (!fs.exists(path)) null
-            else CoreJson.decodeFromString(serializer(), fs.read(path).decodeToString()).takeIf { it.format == FORMAT }
+            if (!fs.exists(path)) null else decode(fs.read(path))
+        }.getOrNull()
+
+        fun decode(bytes: ByteArray): RenderPlan? = runCatching {
+            CoreJson.decodeFromString(serializer(), bytes.decodeToString()).takeIf { it.format == FORMAT }
         }.getOrNull()
     }
 }
@@ -91,7 +96,7 @@ data class RenderPackageUi(val dir: String? = null, val busy: Boolean = false, v
 /**
  * Makes the open project's render package: [RenderPlan] + the font as extras, the zip written to the
  * project's `exports/` (never inside a package), then on a phone a copy in `Download/AutoFlow/` (survives uninstall,
- * shows in Files, can be shared); the desktop shows the exports folder.
+ * shows in Files, can be shared); the desktop shows the exports folder. A [ConfigOnly] package leaves out the videos.
  */
 class RenderPackageModel(
     private val session: ProjectSession,
@@ -102,6 +107,8 @@ class RenderPackageModel(
     private val share: FileShare?,
     private val scope: CoroutineScope,
     private val app: String = "",
+    /** A video's length (ffprobe), for a Config only package's Music Video shots; null when it cannot be read. */
+    private val length: suspend (String) -> Long? = { null },
 ) {
     private val _state = MutableStateFlow(RenderPackageUi())
     val state: StateFlow<RenderPackageUi> = _state.asStateFlow()
@@ -111,24 +118,26 @@ class RenderPackageModel(
     val projects: StateFlow<OpenProject?> get() = session.state
     val sharesFiles: Boolean get() = share?.sharesFiles == true
 
-    /** Writes the package of the open project with [plan]'s choices; one at a time. */
-    fun pack(plan: RenderPlan) {
+    /** Writes the package of the open project with [plan]'s choices, without its videos when [configOnly]; one at a time. */
+    fun pack(plan: RenderPlan, configOnly: Boolean = false) {
         val p = packages ?: return
         val open = session.open ?: return
         if (job?.isActive == true) return
         val font = frames?.font(open.dir)
         val fontPath = font?.let { "${RecapFrames.PACKAGED_FONTS_DIR}/${it.fileName}" }
-        val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed)
-        val extras = listOfNotNull(
-            PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), full).encodeToByteArray()),
-            font?.let { PackageFile(fontPath!!, it.bytes) },
-        )
         val folder = open.dir.trimEnd('/').substringAfterLast('/').let { if (it.endsWith(SUFFIX)) it else "$it$SUFFIX" }
-        val name = "${safeName(open.project.name)}-render-package.zip"
+        val name = "${safeName(open.project.name)}-${if (configOnly) "config-only" else "render-package"}.zip"
         val zip = joinPath(joinPath(open.dir, EXPORTS_DIR), name)
         _state.value = RenderPackageUi(open.dir, busy = true)
         job = scope.launch {
-            val r = p.pack(open.dir, folder, extras, zip) { pr -> _state.update { if (it.dir == open.dir) it.copy(progress = pr.fraction) else it } }
+            val left = if (configOnly) ConfigOnly.plan(open.project, open.dir, fs, length) else ConfigOnly.Plan(emptySet(), emptyList())
+            val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted)
+            val extras = listOfNotNull(
+                PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), full).encodeToByteArray()),
+                font?.let { PackageFile(fontPath!!, it.bytes) },
+            )
+            val r = p.pack(open.dir, folder, extras, zip, { pr -> _state.update { if (it.dir == open.dir) it.copy(progress = pr.fraction) else it } },
+                leave = left.leave)
             _state.value = when (r) {
                 is PlatformResult.Ok -> {
                     // A phone keeps a copy where uninstalling does not delete it; the desktop file stays in exports.

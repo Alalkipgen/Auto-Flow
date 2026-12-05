@@ -25,6 +25,14 @@ class MediaTools(private val settings: SettingsStore, private val tools: ToolLoc
         return (r as? MediaProbe.Result.Ok)?.info?.takeIf { it.hasAudio && it.durationMs > 0 }?.durationMs
     }
 
+    /** Length of the video in [file] (ffprobe), or null when it cannot be read or has no picture. */
+    suspend fun videoDurationMs(file: String): Long? {
+        val run = runner ?: return null
+        val probe = ffprobe() ?: return null
+        val r = MediaProbe(run, probe).probe(file, parentOf(file))
+        return (r as? MediaProbe.Result.Ok)?.info?.takeIf { it.hasVideo && it.durationMs > 0 }?.durationMs
+    }
+
     companion object {
         /** `…/ffmpeg.exe` → `…/ffprobe.exe`, `…/libffmpeg.so` → `…/libffprobe.so`; `/` or `\` separators. */
         fun probeNextTo(ffmpeg: String): String {
