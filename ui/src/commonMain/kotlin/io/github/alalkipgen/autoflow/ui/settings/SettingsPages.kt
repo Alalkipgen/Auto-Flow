@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.settings
 
+import io.github.alalkipgen.autoflow.platform.SecretNames
 import io.github.alalkipgen.autoflow.ui.quality.grouped
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -127,6 +128,7 @@ private fun LanguageChoices(model: SettingsModel) {
 internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope, chatboxModifier: Modifier) {
     Column(Modifier.fillMaxWidth().testTag("settings-ai"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         GeminiKeyCard(state, model, scope)
+        if (state.keyState != KeyState.UNSUPPORTED) MoreKeysCard(state, model)
         if (model.chatboxOffered) {
             ChatboxKeyCard(state, model, scope, chatboxModifier)
             ChatboxModelCard(state, model, scope)
@@ -195,6 +197,7 @@ private fun GeminiKeyCard(state: SettingsUiState, model: SettingsModel, scope: C
         diagnostic = { state.geminiTest?.takeIf { it.label == UiText.JOB_TEST_GEMINI_KEY }?.let { GeminiDiagnosticCard(it, model) } },
         hint = tr(UiText.KEY_TEST_HINT),
     ) {
+        if (hasKey && state.keyRefused) Hint(tr(UiText.KEY_NOT_ACCEPTED_HINT), Modifier.testTag("gemini-key-refused"), colour = AutoFlowColors.Failed)
         if (model.canTestTts) {
             var playing by remember { mutableStateOf(false) }
             GlassHairline()
@@ -205,6 +208,52 @@ private fun GeminiKeyCard(state: SettingsUiState, model: SettingsModel, scope: C
             state.geminiTest?.takeIf { it.label == UiText.TEST_TTS }?.let { GeminiDiagnosticCard(it, model) }
             Hint(tr(UiText.TTS_TEST_HINT))
         }
+    }
+}
+
+/**
+ * More Gemini keys (Gemini keys): keys 2–5, used in order after the key above. Each saved key shows `••••abcd`, today's
+ * requests with it and "Not accepted" when Gemini refused it (skipped until saved again); key 1's count is the first row.
+ * One field saves into the first empty slot. The ⓘ says which accounts to use and that keys of one Google project share
+ * its limits.
+ */
+@Composable
+private fun MoreKeysCard(state: SettingsUiState, model: SettingsModel) {
+    var input by remember { mutableStateOf("") }
+    GlassCard(Modifier.testTag("settings-more-keys"), tint = AutoFlowColors.Purple, tintAlpha = GlassColors.TintSettingsCard, gap = 10.dp) {
+        GlassCardHeader(tr(UiText.MORE_GEMINI_KEYS), { GlassRowTile(AfIcons.Regular.Key, AutoFlowColors.Purple) }, end = {
+            GlassInfoButton(tr(UiText.MORE_GEMINI_KEYS), Modifier.testTag("more-keys-info")) {
+                InfoParagraph(tr(UiText.MORE_KEYS_ACCOUNTS))
+                InfoParagraph(tr(UiText.MORE_KEYS_PROJECT))
+                InfoParagraph(tr(UiText.MORE_KEYS_LIMITS))
+            }
+        })
+        Hint(tr(UiText.MORE_KEYS_HINT))
+        // Key 1's masked key is on the card above; here only its count and mark.
+        if (state.keyState == KeyState.SET) SavedKeyRow(1, null, state.usageByKey[1] ?: 0, state.keyRefused, null)
+        state.moreKeys.forEach { k -> SavedKeyRow(k.slot, k.masked, state.usageByKey[k.slot] ?: 0, k.refused) { model.removeMoreKey(k.slot) } }
+        if (state.moreKeys.size < SecretNames.GEMINI_KEY_SLOTS - 1) {
+            GlassTextField(input, { input = it }, tr(UiText.MORE_KEYS_PASTE), Modifier.fillMaxWidth().testTag("more-keys-field"), secret = true)
+            GlassButton(tr(UiText.ADD_KEY), { model.saveMoreKey(input); input = "" }, Modifier.testTag("more-keys-save"), kind = ButtonKind.Primary,
+                enabled = input.isNotBlank())
+        } else Hint(tr(UiText.MORE_KEYS_FULL), Modifier.testTag("more-keys-full"))
+    }
+}
+
+/**
+ * One saved key: "Key 2", `••••abcd` ([masked] null = key 1, shown above), today's requests, "Not accepted" when refused,
+ * and Remove ([remove] null = key 1, removed above).
+ */
+@Composable
+private fun SavedKeyRow(slot: Int, masked: String?, today: Int, refused: Boolean, remove: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().testTag("more-keys-row-$slot"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WrapRow(Modifier.weight(1f)) {
+            AfText(tr(UiText.KEY_SLOT, "slot" to slot), type = AfType.RowTitle)
+            masked?.let { GlassPill(it, description = tr(UiText.KEY_SLOT, "slot" to slot)) }
+            AfText(tr(UiText.KEY_TODAY, "count" to today), Modifier.testTag("more-keys-today-$slot"), muted = true)
+            if (refused) ToneChip(tr(UiText.KEY_NOT_ACCEPTED), Tone.Error, Modifier.testTag("more-keys-refused-$slot"), AfIcons.Fill.Warn)
+        }
+        remove?.let { GlassButton(tr(UiText.REMOVE), it, Modifier.testTag("more-keys-remove-$slot"), kind = ButtonKind.Danger, small = true) }
     }
 }
 

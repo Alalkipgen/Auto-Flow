@@ -31,9 +31,9 @@ class GeminiOcrProvider(
         val parts = listOf(WirePart.Media(mime, sheet), WirePart.Text(SheetOcr.prompt(rows, ask, note)))
         val pick = thinking ?: run {
             val body = wire.partsBody(parts, SheetOcr.SCHEMA, null, TEMPERATURE, mediaResolution)
-            return chain.run(candidates) { model -> wire.post(model, key, body) }
+            return chain.run(candidates, key) { model, k -> wire.post(model, k, body) }
         }
-        val r = chain.run(candidates) { model -> wire.post(model, key, wire.partsBody(parts, SheetOcr.SCHEMA, null, TEMPERATURE, mediaResolution, pick(model))) }
+        val r = chain.run(candidates, key) { model, k -> wire.post(model, k, wire.partsBody(parts, SheetOcr.SCHEMA, null, TEMPERATURE, mediaResolution, pick(model))) }
         return if (r is AiResult.Ok) r.copy(usage = r.usage?.let { it.copy(thinking = pick(it.model).label) }) else r
     }
 

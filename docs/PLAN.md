@@ -28,29 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **Multiple Gemini keys.** Settings holds up to 5 Gemini keys, used in order, each in secure
-  storage and never logged. Keys may come from different Google accounts (DECISIONS.md). Each key
-  stays inside its own limits:
-  - per-minute or daily comes from the quota the 429 answer names (`QuotaFailure`, its `quotaId`
-    with PerMinute or PerDay); `GeminiWire.classify` reads only `limit: 0` and the retry delay today.
-    A 429 that names no quota is per-minute;
-  - a per-minute limit waits on the same key (the retry delay; `RpmPacers` per key, today per job
-    kind); a daily limit, or the same key answering 429 again after a full minute's wait, moves to
-    the next key;
-  - a job stays on one key until that key reaches its daily limit;
-  - Watch's uploaded video stays with its key: `upload.json` keeps the key's slot, never the key;
-    another key uploads the video again, with the cost shown (today `FileUploader.ensure` returns
-    the other key's 403);
-  - every key tries the first model before any key falls back to the next one; a missing model
-    (404) moves to the next model at once, and `limit: 0` skips that model on that key;
-  - requests are counted per key and model; Settings shows each key's count today;
-  - a key that fails authentication is marked bad in Settings and skipped;
-  - every key at its daily limit: the job pauses with "All keys at their daily limit", the reset
-    time (midnight Pacific) and Resume;
-  - the section's ⓘ: use accounts kept for this, not your main one; keys from one Google project
-    share its limits.
-  Nothing hides which app or account sends a request.
-
 - **New app icon.** The owner's logo (2026-12-05): three see-through rounded play shapes, violet,
   cyan and pink, overlapping, with a white play in the middle, on dark navy. It replaces today's
   placeholder (a violet triangle and a cyan bar in `ic_launcher_foreground.xml`) wherever the app

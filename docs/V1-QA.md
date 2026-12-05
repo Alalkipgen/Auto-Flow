@@ -118,6 +118,7 @@ do not block a release.
 | 8.21 | Background render | A long render (Android 12+ and a Samsung): screen off and the app in the background throughout; again with notifications turned off and with battery saver on; then swipe the app away mid-render | Progress and Cancel work and the file is saved; with notifications off it still renders; when battery saver or the phone stops it, the job says why and does not start again; after the swipe the job says the app was closed and no part file stays |
 | 8.22 | Quick run in the background | Start Quick Dub, then switch apps until Speak ends | The run waits before the dubbed video; the notification names it and opens the project, where Continue goes on |
 | 8.23 | Computer render | A long render with the window minimised, the screen locked, then sleep and wake | The render goes on after wake and is saved; it does not end as timed out |
+| 8.24 | Multiple Gemini keys | Save two keys from different accounts in Settings → AI & keys; run Watch the video and a long Translate until the first key answers 429; then save a wrong key as key 3 | Each key's Today count goes up; at key 1's daily limit the work goes on with key 2 (Watch pauses first and says it uploads the video again with key 2, with its size); the wrong key is marked Not accepted and skipped; no key shows in the log or the diagnostic report |
 
 ## 9. Sign-off
 

@@ -64,6 +64,48 @@ class SettingsModelTest {
         assertEquals("Gemini API ● No key", status.currentWarning())
     }
 
+    /** More Gemini keys: saved into slots 2–5 in order, masked, counted per key, marked when refused, at most five. */
+    @Test
+    fun moreGeminiKeysAreSavedInOrderMaskedCountedAndRefusedKeysAreMarked() = runTest {
+        val keys = io.github.alalkipgen.autoflow.ai.retry.GeminiKeys({ (1..5).map { secrets.values[SecretNames.geminiKey(it)] } })
+        val m = SettingsModel(settings, secrets, status, usage, loadModelConfig(fs, null) { TEST_MODELS_JSON }, tools, picker,
+            { PlatformResult.Ok(Unit) }, { testResult }, geminiKeys = keys)
+        m.saveKey("first-key-0001")
+        m.saveMoreKey(" second-key-0002 ")
+        m.saveMoreKey("third-key-0003")
+        assertEquals("second-key-0002", secrets.values["gemini.apiKey.2"])
+        assertEquals("third-key-0003", secrets.values["gemini.apiKey.3"])
+        assertEquals(listOf(SavedGeminiKey(2, "••••0002"), SavedGeminiKey(3, "••••0003")), m.state.value.moreKeys)
+        m.saveMoreKey("second-key-0002")
+        assertEquals("This key is already saved.", m.state.value.message)
+
+        usage.record("m", 1)
+        usage.record("m", 3)
+        usage.record("m", 3)
+        m.refreshUsage()
+        assertEquals(mapOf(1 to 1, 3 to 2), m.state.value.usageByKey)
+
+        keys.refuse(io.github.alalkipgen.autoflow.ai.retry.KeySlot(3, "third-key-0003"))
+        m.refresh()
+        assertEquals(listOf(false, true), m.state.value.moreKeys.map { it.refused })
+        assertEquals(setOf(3), keys.refusedSlots())
+        m.removeMoreKey(3)
+        m.saveMoreKey("third-key-0003")
+        assertEquals(emptySet(), keys.refusedSlots(), "saved again: tried again")
+        m.removeMoreKey(2)
+        m.saveMoreKey("fourth-key-0004")
+        assertEquals("fourth-key-0004", secrets.values["gemini.apiKey.2"], "the first empty slot")
+        m.saveMoreKey("fifth-key-0005")
+        m.saveMoreKey("sixth-key-0006")
+        assertEquals(4, m.state.value.moreKeys.size)
+        m.saveMoreKey("seventh-key-0007")
+        assertEquals("Five keys saved. Remove one to add another.", m.state.value.message)
+
+        // Only another key saved: Home does not say there is no key.
+        m.removeKey()
+        assertNull(status.currentWarning())
+    }
+
     /** The Chatbox AI license key sits next to the Gemini key and picks who answers text / Transcribe. */
     @Test
     fun chatboxKeyIsSavedMaskedTestedAndItsRemovalSendsCallsBackToGemini() = runTest {

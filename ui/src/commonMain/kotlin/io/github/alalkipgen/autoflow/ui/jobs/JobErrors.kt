@@ -1,9 +1,11 @@
 package io.github.alalkipgen.autoflow.ui.jobs
 
+import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
 import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
@@ -16,10 +18,15 @@ import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
  * old jobs still read); the known ones get the UI's words: the pause request says nothing (the card already says Paused),
  * "Gemini is busy (…)" drops the raw API detail, a TTS model's "… is busy (…). Resume to go on." names the TTS
  * ([EdgeVoices.ttsName] of [lock] when known), no Gemini / no TTS / no sound / no ffmpeg / video changed and a job Android
- * would not start in the background get their own strings, and anything else stays as it is (the detail).
+ * would not start in the background get their own strings, every key at its daily limit says when they reset (from now) and
+ * a Watch job that moves to another key says which and how big the upload is; anything else stays as it is (the detail).
  */
 internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGLISH, lock: VoiceLock? = null): String? = when {
     error == null || error == VideoTranscriber.PAUSED || error == VideoOcr.PAUSED -> null
+    GeminiKeys.ALL_AT_LIMIT in error -> UiText.GEMINI_KEYS_ALL_AT_LIMIT.text(language, "left" to GeminiKeys.left(GeminiKeys.msToReset(nowMs())))
+    WatchLedgerJob.keySwitchOf(error) != null -> WatchLedgerJob.keySwitchOf(error)!!.let { (from, to, mb) ->
+        UiText.WATCH_KEY_SWITCH.text(language, "from" to from, "to" to to, "mb" to mb)
+    }
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
     error == AiJobExecutor.BACKGROUND_REFUSED -> UiText.AI_JOB_BACKGROUND_REFUSED.text(language)
     error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
@@ -44,3 +51,5 @@ private val TTS_BUSY = Regex("""^(.+?) is busy \(.*\)\. Resume to go on\.$""", R
 
 /** Without the job's voice: the name the job wrote (a model id or "Edge TTS" / "Gemini TTS") said as the TTS it is. */
 private fun ttsNameOf(name: String): String = if (name.startsWith("Edge", ignoreCase = true)) "Edge TTS" else "Gemini TTS"
+
+private fun nowMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
