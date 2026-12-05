@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -84,13 +85,17 @@ class EdgeMp3Decoder(private val fs: FileSystem, private val dir: String?, priva
         val runner = tools.runner ?: return null
         val ffmpeg = tools.ffmpeg() ?: return null
         return lock.withLock {
-            runCatching {
+            try {
                 fs.createDirectories(d)
                 val input = joinPath(d, "edge.mp3")
                 val output = joinPath(d, "edge.wav")
                 fs.writeDurably(input, mp3)
                 if (SongAudio.decodeMonoWav(runner, ffmpeg, input, output, d, RATE) == null) fs.read(output) else null
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e // a cancel stops the caller; it is not a failed decode
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 

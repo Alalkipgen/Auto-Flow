@@ -145,7 +145,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 ## Jobs
 
 - **Render queue.** Renders and media tasks (voice removal, Save clip, m4a) run one at a time with
-  progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`).
+  progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`). Closing the
+  computer app stops its render (the unfinished file is removed) and its AI jobs, which go on at the
+  next start.
 - **AI jobs.** Long AI work is an `AiJob` (Speak all, Transcribe, Write script, Watch, Find speakers,
   Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
   `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining
@@ -163,7 +165,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 - **Voice removal:** two separation models, the quieter music per frequency bin, 3 dB lower music
   under speech.
 - **Models** are pinned in `config/models.json` with size and SHA-256, mirrored on the `models-1`
-  prerelease and downloaded on first use after a card with size and licences.
+  prerelease and downloaded on first use after a card with size and licences. A stopped download
+  goes on from its part file; a part the server will not resume (HTTP 416) is dropped, so the next
+  try starts again.
 - `OnDeviceOffer` holds the languages each engine is offered for (Chinese for speech and OCR).
 
 ## Render package

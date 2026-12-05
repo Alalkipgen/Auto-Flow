@@ -113,7 +113,8 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
 ## Voice
 
 - Sources: **Recorded** (Android AAC/M4A, desktop 16-bit mono WAV), **TTS** (Gemini or Edge voices)
-  or an **imported** file. Recording needs an approved story.
+  or an **imported** file. Recording needs an approved story. A recording that is empty or could not
+  be saved (disk full, no permission) says so and adds no take.
 - **Voice lock:** the first TTS take sets the model, voice and language; `speak()` uses exactly the
   lock. A busy model (429 / 5xx after retries) pauses the job ("<model> is busy · Resume"); an
   unknown model fails it. The app never changes model or voice by itself. Change voice… lists the
