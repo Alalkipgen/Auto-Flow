@@ -14,6 +14,7 @@
 - **Synced lyrics past the song end**: Music Video storyboard could stop with an error when a synced line started after the song's end; such a line no longer moves a section.
 - **Voice recording on the computer**: a recording that could not be written (disk full, no permission) was shown as saved; it now says so.
 - **Tools end cleanly**: a tool that read its input waited until its timeout, a tool's pipes stayed open after it ended, and a very long timeout ended a run at once; all three are fixed.
+- **Cancel during measuring**: a cancel during the loudness measurement or the Edge voice decode was read as a failure; it now stops the work as a cancel.
 
 ## v1.0.1
 
