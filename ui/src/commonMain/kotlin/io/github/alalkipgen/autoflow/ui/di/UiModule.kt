@@ -88,7 +88,7 @@ val uiModule = module {
             newDubOriginal = {
                 if (getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals>()?.models.isNullOrEmpty()) io.github.alalkipgen.autoflow.core.model.DubOriginal()
                 else io.github.alalkipgen.autoflow.core.model.DubOriginal(io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, 1.0)
-            })
+            }, videoLength = { getOrNull<MediaTools>()?.videoDurationMs(it) })
     }
     single { BackupModel(getOrNull(), get(), get(), MainScope(), filePicker = getOrNull(), appDirs = getOrNull(),
         language = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
@@ -260,7 +260,8 @@ val uiModule = module {
     // Render packages; the app modules bind RenderPackages (JvmRenderPackages on desktop and Android).
     single { io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel(get(), get(), getOrNull(), getOrNull(),
         lexicon = { get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon.value }, share = getOrNull(), scope = MainScope(),
-        app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty()) }
+        app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(),
+        length = { getOrNull<MediaTools>()?.videoDurationMs(it) }) }
     single { io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel(get(), getOrNull(), MainScope(), config = get()) }
     single { ExportModel(get(), get(), get(), queue = getOrNull(), share = getOrNull(), battery = getOrNull(), scope = MainScope(), clipboard = getOrNull(), builtInFonts = getOrNull(), frames = getOrNull(), config = get(),
         library = getOrNull(), picker = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },

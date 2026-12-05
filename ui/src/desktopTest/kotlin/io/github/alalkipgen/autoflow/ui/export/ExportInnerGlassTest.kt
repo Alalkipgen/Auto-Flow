@@ -71,7 +71,7 @@ internal object ExportInnerStates {
     /** 23 · 1–8 ([thumb] = a made thumbnail of [kit]); [onPack] / [onShare] / [onOpenFolder] = the Render package buttons. */
     @Composable
     fun PublishSheet(model: ExportModel, kit: PublishKit, chapters: List<PublishChapter>, thumb: PublishThumb, dir: String,
-        onPack: () -> Unit = {}, onShare: (String) -> Unit = {}, onOpenFolder: () -> Unit = {}, label: @Composable (String) -> Unit) {
+        onPack: (Boolean) -> Unit = {}, onShare: (String) -> Unit = {}, onOpenFolder: () -> Unit = {}, label: @Composable (String) -> Unit) {
         label("1 · Publish Kit · open (saved kit · chapters from the story · thumbnail made, then the title changed)")
         state(1) { PublishKitCard(kit, chapters, thumb.copy(stale = true), model, studio = true, initiallyExpanded = true) }
         label("2 · Publish Kit · new (no title yet · story not approved)")
@@ -151,7 +151,7 @@ class ExportInnerGlassTest {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp).testTag("states"),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val label: @Composable (String) -> Unit = { AfText(it, color = AutoFlowColors.PrimaryText, type = AfType.Caption) }
-                        ExportInnerStates.PublishSheet(h.model, kit, recap.chapters, thumb, dir, { packed += "pack" }, { packed += "share:$it" },
+                        ExportInnerStates.PublishSheet(h.model, kit, recap.chapters, thumb, dir, { packed += if (it) "config" else "pack" }, { packed += "share:$it" },
                             { packed += "folder" }, label)
                         Column(Modifier.testTag("render-states"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             ExportInnerStates.RenderSheet(h.model, dir, label)
@@ -201,6 +201,9 @@ class ExportInnerGlassTest {
                 onNode(hasTestTag("render-package-info") and inState(5)).assertExists()
                 icons("render-package-make", 5).assertCountEquals(1)
                 onNode(hasTestTag("render-package-make") and inState(5)).performSemanticsAction(SemanticsActions.OnClick)
+                // Config only: its own button, and the card says such a package is not a backup.
+                onNode(hasTestTag("render-package-config") and inState(5)).performSemanticsAction(SemanticsActions.OnClick)
+                assertEquals(text(UiText.PACKAGE_CONFIG_NOTE), shown("render-package-config-note", 5))
                 onAllNodes(hasTestTag("render-package-make") and inState(6)).assertCountEquals(0)
                 onAllNodes(hasTestTag("card-tile") and hasAnyAncestor(hasTestTag("render-package-busy") and inState(6)), useUnmergedTree = true).assertCountEquals(1)
                 onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(.45f, 0f..1f)) and inState(6)).assertExists()
@@ -210,7 +213,7 @@ class ExportInnerGlassTest {
                 icons("render-package-folder", 8).assertCountEquals(1); onAllNodes(hasTestTag("render-package-share") and inState(8)).assertCountEquals(0)
                 onNode(hasTestTag("render-package-share") and inState(7)).performSemanticsAction(SemanticsActions.OnClick)
                 onNode(hasTestTag("render-package-folder") and inState(8)).performSemanticsAction(SemanticsActions.OnClick)
-                assertEquals(listOf("pack", "share:${text(UiText.PACKAGE_TITLE)}", "folder"), packed)
+                assertEquals(listOf("pack", "config", "share:${text(UiText.PACKAGE_TITLE)}", "folder"), packed)
 
                 // 24 · 1–5: the Render card.
                 val what = text(UiText.EXPORT)

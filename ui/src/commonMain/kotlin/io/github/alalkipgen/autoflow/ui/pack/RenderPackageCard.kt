@@ -22,6 +22,12 @@ import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+import io.github.alalkipgen.autoflow.ui.components.ButtonKind
+import io.github.alalkipgen.autoflow.ui.components.GlassDialog
+import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
+import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
+import io.github.alalkipgen.autoflow.ui.projects.PackageVideos
+import androidx.compose.ui.unit.sp
 
 /**
  * "Render package" on every export screen — only the files the render needs, in one zip, to open in
@@ -35,17 +41,18 @@ fun RenderPackageCard(plan: () -> RenderPlan, modifier: Modifier = Modifier, til
     val all by model.state.collectAsState()
     val open by model.projects.collectAsState()
     val s = all.takeIf { it.dir == open?.dir } ?: RenderPackageUi()
-    RenderPackageContent(s, model.sharesFiles, { model.pack(plan()) }, { model.share(it) }, { model.openFolder() }, modifier, tile)
+    RenderPackageContent(s, model.sharesFiles, { model.pack(plan(), configOnly = it) }, { model.share(it) }, { model.openFolder() }, modifier, tile)
 }
 
 /**
- * The Render package card in state [s]: on a phone ([sharesFiles]) Share, on a computer Open folder. [tile] = the glass
+ * The Render package card in state [s]: Make and Config only ([onPack] `true`, without the videos — the card says it is not
+ * a backup); on a phone ([sharesFiles]) Share, on a computer Open folder. [tile] = the glass
  * card of the Movie Recap Export step (23 · 5–8): the hint as a Muted info row, a small Make button
  * (`package`), the packing job as the glass job card, the result as a green / amber callout (a long path wraps at its
  * separators), small Share (`share-network`) / Open folder (`folder-simple`).
  */
 @Composable
-internal fun RenderPackageContent(s: RenderPackageUi, sharesFiles: Boolean, onPack: () -> Unit, onShare: (String) -> Unit,
+internal fun RenderPackageContent(s: RenderPackageUi, sharesFiles: Boolean, onPack: (Boolean) -> Unit, onShare: (String) -> Unit,
     onOpenFolder: () -> Unit, modifier: Modifier = Modifier, tile: CardTile? = null, initiallyExpanded: Boolean = false) {
     // UI clean-up 5: what a package is and where it opens lives behind the section's ⓘ.
     SectionCard(tr(UiText.PACKAGE_TITLE), modifier.testTag("render-package"), initiallyExpanded = initiallyExpanded, tile = tile,
@@ -54,7 +61,11 @@ internal fun RenderPackageContent(s: RenderPackageUi, sharesFiles: Boolean, onPa
         if (tile != null) {
             if (s.busy) JobCard(title, StudioStatus.RUNNING, tr(UiText.PACKAGE_MAKING, "percent" to (s.progress * 100).toInt()),
                 Modifier.testTag("render-package-busy"), progress = s.progress, tile = tile)
-            else GlassButton(My.breakSyllables(tr(UiText.PACKAGE_MAKE)), onPack, Modifier.testTag("render-package-make"), icon = AfIcons.Regular.Box, small = true)
+            else WrapRow {
+                GlassButton(My.breakSyllables(tr(UiText.PACKAGE_MAKE)), { onPack(false) }, Modifier.testTag("render-package-make"), icon = AfIcons.Regular.Box, small = true)
+                GlassButton(My.breakSyllables(tr(UiText.PACKAGE_CONFIG_ONLY)), { onPack(true) }, Modifier.testTag("render-package-config"), small = true)
+            }
+            AfText(My.breakSyllables(tr(UiText.PACKAGE_CONFIG_NOTE)), Modifier.testTag("render-package-config-note"), muted = true, size = 12.sp)
             s.notice?.let {
                 val text = My.breakSyllables(it.text(LocalUiLanguage.current)).replace("/", "/\u200B").replace("\\", "\\\u200B")
                 if (s.ok) GlassCallout(AfIcons.Fill.CheckCircle, text, AutoFlowColors.Green, textModifier = Modifier.testTag("render-package-notice"))
@@ -71,12 +82,35 @@ internal fun RenderPackageContent(s: RenderPackageUi, sharesFiles: Boolean, onPa
         if (s.busy) JobCard(title, StudioStatus.RUNNING,
             My.breakSyllables(tr(UiText.PACKAGE_MAKING, "percent" to (s.progress * 100).toInt())), Modifier.testTag("render-package-busy"),
             progress = s.progress)
-        else AfButton(My.breakSyllables(tr(UiText.PACKAGE_MAKE)), onPack, Modifier.testTag("render-package-make"))
+        else WrapRow {
+            AfButton(My.breakSyllables(tr(UiText.PACKAGE_MAKE)), { onPack(false) }, Modifier.testTag("render-package-make"))
+            AfButton(My.breakSyllables(tr(UiText.PACKAGE_CONFIG_ONLY)), { onPack(true) }, Modifier.testTag("render-package-config"))
+        }
+        AfText(My.breakSyllables(tr(UiText.PACKAGE_CONFIG_NOTE)), Modifier.testTag("render-package-config-note"), muted = true, size = 12.sp)
         s.notice?.let { AfText(My.breakSyllables(it.text(LocalUiLanguage.current)), Modifier.testTag("render-package-notice"),
             color = if (s.ok) AutoFlowColors.Green else AutoFlowColors.Amber) }
         if (s.zip != null && !s.busy) WrapRow {
             if (sharesFiles) AfButton(My.breakSyllables(tr(UiText.SHARE)), { onShare(title) }, Modifier.testTag("render-package-share"))
             else AfButton(My.breakSyllables(tr(UiText.OPEN_FOLDER)), onOpenFolder, Modifier.testTag("render-package-folder"))
         }
+    }
+}
+
+/**
+ * Open package of a Config only package: the videos it left out (size and length each), why the last choice was
+ * refused, and Choose videos / Cancel. Nothing is unpacked until every video is found.
+ */
+@Composable
+fun PackageVideosDialog(v: PackageVideos, onChoose: () -> Unit, onCancel: () -> Unit) {
+    val language = LocalUiLanguage.current
+    GlassDialog(onCancel, AfIcons.Fill.FilmStrip, AutoFlowColors.Info, My.breakSyllables(tr(UiText.PACKAGE_VIDEOS_TITLE)),
+        Modifier.testTag("package-videos")) {
+        AfText(My.breakSyllables(tr(UiText.PACKAGE_VIDEOS_TEXT)), muted = true)
+        v.wanted.forEach { AfText(My.breakSyllables(ConfigOnly.row(it).text(language)), Modifier.testTag("package-video-row")) }
+        v.problem?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(language)), AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("package-videos-problem")) }
+        GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), onCancel, enabled = !v.busy, tag = "package-videos-cancel"),
+            GlassDialogAction(tr(UiText.PACKAGE_CHOOSE_VIDEOS), onChoose, ButtonKind.Primary, AfIcons.Regular.FilmStrip, enabled = !v.busy,
+                tag = "package-videos-choose"))
     }
 }

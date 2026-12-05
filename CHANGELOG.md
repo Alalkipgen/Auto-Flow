@@ -17,6 +17,7 @@
 - **Cancel during measuring**: a cancel during the loudness measurement or the Edge voice decode was read as a failure; it now stops the work as a cancel.
 - **On-device model download**: a half-downloaded model the server would not resume kept failing with HTTP 416; the next try now starts it again.
 - **Recap caption fit**: Movie Recap's captions get the Lines (1 / 2) and Length (Short / Long) chips of Subtitles, Dubbing and Music Video; 2 lines and Long keep today's captions, and a caption preset keeps the choice.
+- **Config only**: the Render package card makes a package without the big videos (it says it is not a backup); Open package asks for them and checks each by size and length, and `AutoFlow --render` takes them with `--source`.
 
 ## v1.0.1
 

@@ -28,16 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **Render package: Config only.** A package without the big videos: project, render plan, used
-  artifacts and font.
-  - Movie Recap, Subtitles and Dubbing leave out the source video.
-  - Music Video leaves out the shots' videos; a project without any (song, lyrics and storyboard
-    only) is packed as it is.
-  - Open package asks for the missing videos, checks each by size and length and copies them into
-    the project as an import does; a different file says which size and length it expected.
-    `AutoFlow --render` takes them with `--source <file>` (Music Video: `--source <folder>`) and
-    stops with the same message.
-  - The card says a Config only package is not a backup.
 - **What Chatbox AI does not cover.** Settings → AI & keys: Chatbox AI answers text and Transcribe
   only; burned-in subtitles read by AI, Watch and Gemini voices always use the Gemini key (Edge
   voices and on-device engines need no key). Behind the section's ⓘ; a one-line warning only when

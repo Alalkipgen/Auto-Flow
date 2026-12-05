@@ -114,6 +114,7 @@ do not block a release.
 | 8.17 | Voice & Audio | Text → voice with a long text, lock the phone during Speak; Clean up sound; Video sound | The job goes on in the background; only changed parts are spoken again; files save and play |
 | 8.18 | Dubbing | Video → Translate → Dub script → Voice → Style → Export with a render in the background | The notification shows progress; the dubbed video plays in the device's player |
 | 8.19 | Render package | Make a render package on the phone and open it on a PC | The project opens and renders the same video |
+| 8.20 | Config only | Make a Config only package on the phone; open it on a PC and choose the video (first a different one) | A different video is refused with the size and length it expected; with the right one the project opens and renders the same video |
 
 ## 9. Sign-off
 

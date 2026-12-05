@@ -106,6 +106,26 @@ class RenderPackageTest {
     }
 
     @Test
+    fun configOnlyLeavesOutTheVideosAndRenderJsonIsReadWithoutUnpacking() = runTest {
+        val dir = project()
+        val zip = File(tmp, "out/Film-config-only.zip")
+        val plan = """{"format":"autoflow-render","leftOut":[{"path":"source/movie.mp4","sizeBytes":2000,"durationMs":0}]}"""
+        val packed = JvmRenderPackages().pack(dir.path, "Film.autoflow", listOf(PackageFile("render.json", plan.encodeToByteArray())), zip.path,
+            leave = setOf("source/movie.mp4", "artifacts/au_aaaaaaaaaaaa.wav"))
+        assertIs<PlatformResult.Ok<PackedProject>>(packed)
+        assertEquals(7, packed.value.files)
+        ZipFile(zip).use { z ->
+            val names = z.entries().toList().map { it.name }
+            assertFalse("Film.autoflow/source/movie.mp4" in names, names.toString())
+            assertFalse("Film.autoflow/artifacts/au_aaaaaaaaaaaa.wav" in names)
+            assertTrue("Film.autoflow/artifacts/au_aaaaaaaaaaaa.meta.json" in names, "the left-out artifact's record stays")
+        }
+        assertContentEquals(plan.encodeToByteArray(), assertIs<PlatformResult.Ok<ByteArray?>>(JvmRenderPackages().read(zip.path, "render.json")).value)
+        assertEquals(null, assertIs<PlatformResult.Ok<ByteArray?>>(JvmRenderPackages().read(zip.path, "missing.json")).value)
+        assertIs<PlatformResult.Failed>(JvmRenderPackages().read(File(dir, "source/song.mp3").path, "render.json"))
+    }
+
+    @Test
     fun aFolderWithoutAProjectIsNotPacked() = runTest {
         File(tmp, "empty").mkdirs()
         assertIs<PlatformResult.Failed>(JvmRenderPackages().pack(File(tmp, "empty").path, "x", emptyList(), File(tmp, "x.zip").path))

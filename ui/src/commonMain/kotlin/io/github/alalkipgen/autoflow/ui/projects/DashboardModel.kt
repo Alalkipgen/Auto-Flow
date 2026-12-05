@@ -24,6 +24,10 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.media.render.RenderQueue
 import io.github.alalkipgen.autoflow.platform.FilePicker
 import io.github.alalkipgen.autoflow.platform.PlatformResult
+import io.github.alalkipgen.autoflow.platform.RenderPackages
+import io.github.alalkipgen.autoflow.ui.pack.ConfigOnly
+import io.github.alalkipgen.autoflow.ui.pack.LeftOutVideo
+import io.github.alalkipgen.autoflow.ui.pack.RenderPlan
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +54,10 @@ data class RemovedProject(val dir: String, val id: String, val name: String)
 data class DashboardUiState(val rows: List<DashboardRow>, val removed: List<RemovedProject>,
     val message: String? = null, val notice: UiNotice? = null, val newer: List<NewerProjectEntry> = emptyList())
 
+/** A Config only package waiting for its [wanted] videos before it is unpacked into [dest]; [problem] = why a choice was refused. */
+data class PackageVideos(val zip: String, val dest: String, val wanted: List<LeftOutVideo>,
+    val problem: UiNotice? = null, val busy: Boolean = false)
+
 /**
  * Dashboard logic (DESIGN.md): project list, New Music Video, Open folder. With a [projectsHome] (Android)
  * new projects always go there, nobody picks a folder, and project folders found there join the list on [refresh]
@@ -72,9 +80,14 @@ class DashboardModel(
     private val library: io.github.alalkipgen.autoflow.core.library.LibraryStore? = null,
     /** A new Dubbing project's original sound — Remove the original voices where the device offers it. */
     private val newDubOriginal: () -> io.github.alalkipgen.autoflow.core.model.DubOriginal = { io.github.alalkipgen.autoflow.core.model.DubOriginal() },
+    /** A video's length (ffprobe): Open package checks a Config only package's videos by size and length. */
+    private val videoLength: suspend (String) -> Long? = { null },
 ) {
     private val _state = MutableStateFlow(snapshot(index.problem))
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
+    private val _packageVideos = MutableStateFlow<PackageVideos?>(null)
+    /** Open package of a Config only package that waits for its videos; null otherwise. */
+    val packageVideos: StateFlow<PackageVideos?> = _packageVideos.asStateFlow()
 
     /** Where new projects go by default: the projects home, else the last folder used. */
     val lastParent: String? get() = projectsHome ?: settings.state.value.projectsDir
@@ -173,8 +186,9 @@ class DashboardModel(
     /**
      * "Open package": a render package (or any backup zip) is unpacked into the projects home — on the
      * desktop the last projects folder, else a folder the user picks — never over an existing folder; its pronunciation
-     * fixes missing from the Library are added ([io.github.alalkipgen.autoflow.ui.pack.RenderPlan.mergeLexicon]); then
-     * the first project opens and any others are listed.
+     * fixes missing from the Library are added ([RenderPlan.mergeLexicon]); then
+     * the first project opens and any others are listed. A Config only package first asks for its videos ([packageVideos],
+     * then [choosePackageVideos]); nothing is unpacked before they are found.
      */
     suspend fun openPackage(): Boolean {
         val p = packages ?: return false
@@ -185,6 +199,41 @@ class DashboardModel(
             is PlatformResult.Unsupported -> return fail(r.reason)
         }
         val dest = lastParent ?: pickParent() ?: return false
+        val wanted = (p.read(zip, RenderPlan.FILE) as? PlatformResult.Ok)?.value
+            ?.let { RenderPlan.decode(it) }?.leftOut.orEmpty()
+        if (wanted.isNotEmpty()) {
+            _packageVideos.value = PackageVideos(zip, dest, wanted)
+            return false
+        }
+        return unpackAndOpen(p, zip, dest, emptyList())
+    }
+
+    /** Picks the files for [packageVideos], checks each by size and length, then unpacks the package with them. */
+    suspend fun choosePackageVideos(): Boolean {
+        val ask = _packageVideos.value?.takeIf { !it.busy } ?: return false
+        val p = packages ?: return false
+        val language = UiLanguage.fromCode(settings.state.value.uiLanguage)
+        val files = when (val r = picker.pickFiles(UiText.PACKAGE_VIDEOS_PICKER.text(language), ProjectSession.MOVIE_EXTENSIONS, multiple = ask.wanted.size > 1)) {
+            is PlatformResult.Ok -> r.value.ifEmpty { return false }
+            is PlatformResult.Failed -> { _packageVideos.value = ask.copy(problem = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)); return false }
+            is PlatformResult.Unsupported -> { _packageVideos.value = ask.copy(problem = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)); return false }
+        }
+        _packageVideos.value = ask.copy(busy = true, problem = null)
+        val match = ConfigOnly.match(ask.wanted, files, fs, videoLength)
+        if (match !is ConfigOnly.Match.Ok) {
+            _packageVideos.value = ask.copy(problem = ConfigOnly.notice(match))
+            return false
+        }
+        _packageVideos.value = null
+        return unpackAndOpen(p, ask.zip, ask.dest, match.files)
+    }
+
+    fun cancelPackageVideos() {
+        if (_packageVideos.value?.busy != true) _packageVideos.value = null
+    }
+
+    private suspend fun unpackAndOpen(p: RenderPackages, zip: String, dest: String,
+        videos: List<Pair<LeftOutVideo, String>>): Boolean {
         val restored = when (val r = p.unpack(zip, dest)) {
             is PlatformResult.Ok -> r.value
             is PlatformResult.Failed -> return fail(r.reason)
@@ -192,6 +241,7 @@ class DashboardModel(
         }
         val dirs = restored.map { joinPath(dest, it.folder) }
         val first = dirs.firstOrNull() ?: return fail(UiText.PACKAGE_NO_PROJECT)
+        ConfigOnly.copyIn(fs, first, videos)?.let { return fail(it) }
         for (dir in dirs.drop(1)) (store.open(dir) as? CoreResult.Ok)?.value?.let { index.record(dir, it, opened = false) }
         io.github.alalkipgen.autoflow.ui.pack.RenderPlan.read(fs, first)?.let { plan ->
             library?.let { io.github.alalkipgen.autoflow.ui.pack.RenderPlan.mergeLexicon(it, plan.lexicon) }

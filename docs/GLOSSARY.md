@@ -205,6 +205,7 @@ feature gets its name here first.
 | Media task | One direct ffmpeg command on the render queue (burn, clip, clean up, separate) | `MediaTaskJob` |
 | Android AI jobs | AI batches as WorkManager work that survives process death | `AiWorker` |
 | Render package | One project with only what its render needs, to render it on another device | `RenderPackage` |
+| Config only | A render package without the big videos; opening it asks for them and checks each by size and length | `ConfigOnly` |
 | Artifact store | Every artifact by content hash with a sidecar `.meta.json` | `ArtifactStore` |
 | Project storage and backup | Where projects live on each platform, and backup / restore as a zip | `ProjectBackup`, `AppDirs` |
 | Locked saves | A save based on an older version is refused, not merged | `CoreResult` |
