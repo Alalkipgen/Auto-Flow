@@ -58,7 +58,8 @@ internal fun OcrPanel(model: SubtitleOcrModel, dir: String) {
 
 /**
  * The confirm as a glass dialog (like Transcribe's): Cyan `eye` tile + SUB_OCR, the facts 14 sp bold, today 12 sp muted,
- * the hint that the film's own text can come in too, the again warning, Back + Start. Dismissing it = Back (nothing is sent).
+ * the again warning, Back + Start. Dismissing it = Back (nothing is sent). That the film's own text can come in too is said
+ * with the result (SUB_OCR_DONE), where the lines can be checked.
  */
 @Composable
 private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
@@ -89,8 +90,6 @@ private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
         val ready = if (c.onDevice) status == io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus.Ready else model.aiAvailable
         if (!c.onDevice && !model.aiAvailable) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.V3_SUB_NO_GEMINI)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-ocr-no-gemini"))
-        GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_OCR_HINT)), colour = AutoFlowColors.Muted,
-            textModifier = Modifier.testTag("subtitles-ocr-hint"))
         if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-ocr-again"))
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-ocr-back"),
