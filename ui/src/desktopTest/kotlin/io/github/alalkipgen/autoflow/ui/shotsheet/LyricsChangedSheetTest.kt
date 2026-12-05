@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.shotsheet
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -70,6 +71,10 @@ class LyricsChangedSheetTest {
         waitForIdle()
         onNodeWithTag("confirm-lyrics-rewrite").assertExists()
         onNodeWithTag("lyrics-rewrite-shot-$holder").assertExists()
+        // Picking the kept shot makes a request, and its ≈ cost shows before anything is sent.
+        onNodeWithTag("lyrics-rewrite-shot-$holder").performClick()
+        waitForIdle()
+        onNodeWithTag("lyrics-rewrite-cost").assertTextContains("· 1 requests", substring = true)
         onNodeWithTag("confirm-lyrics-rewrite-back").performClick()
         waitForIdle()
         onNodeWithTag("lyrics-new-version").performScrollTo().performClick()

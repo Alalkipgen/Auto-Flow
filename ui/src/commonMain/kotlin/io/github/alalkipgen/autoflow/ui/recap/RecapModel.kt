@@ -153,7 +153,8 @@ data class TranscribeUi(
 data class TranscribeConfirm(val scenes: Int, val requests: Int, val audioMs: Long, val usedToday: Int? = null)
 
 /** ETA shown before Speak All starts. */
-data class SpeakAllEta(val count: Int, val etaSeconds: Long?)
+/** Speak all's confirm: [count] blocks; [spoken] = the text each Gemini request says, for the ≈ tokens (empty with a free voice). */
+data class SpeakAllEta(val count: Int, val etaSeconds: Long?, val spoken: List<String> = emptyList())
 
 /** The take that plays for story block [index] — chosen, else newest, when not stale; null = none. */
 fun RecapUiState.currentTake(index: Int): BlockTake? {
@@ -768,24 +769,7 @@ class RecapModel(
         // In Watch Mode the approved ledger is the source, not the picked scenes.
         if (recap.watch != null) return writeWatchScript(origin, recap, summary, gen, manual)
         val picked = RecapRulesV2.pickedScenes(recap)
-        val characters = project()?.characters.orEmpty()
-        // Confirmed names stay the locked names list; other facts and suggested entries are story memory.
-        val names = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.lockedNames(characters)
-        val brief = RecapBrief(
-            title = project()?.name.orEmpty(),
-            summary = summary,
-            style = _style,
-            register = _register,
-            scenes = picked.map { s ->
-                val dialogue = Srt.textIn(cues, s.startMs, s.endMs, RecapPrompts.DIALOGUE_CHARS)
-                SceneBrief(s.startMs, s.endMs, dialogue.ifEmpty { transcript?.textIn(s.startMs, s.endMs, RecapPrompts.DIALOGUE_CHARS).orEmpty() })
-            },
-            names = names,
-            hookStyle = recap.hookStyle,
-            creditLine = recap.creditLine,
-            preset = recap.preset ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
-            memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
-        )
+        val brief = scriptBrief(recap, project()?.name.orEmpty(), summary, sceneBriefs(recap, cues, transcript))
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)
         var terminal = AiJobState.CANCELLED
@@ -852,6 +836,64 @@ class RecapModel(
      * generator writes one text per unit in parts, and the finished parts survive a kill (`RecapScriptDrafts`, keyed by
      * the brief). Each block plays its beats' ranges and keeps their ids (`beatIds`) for the clip matcher.
      */
+    /** The picked scenes with their lines: the `.srt`'s, else the transcribed ones (≤ 600 characters per scene). */
+    private fun sceneBriefs(recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, cues: List<io.github.alalkipgen.autoflow.core.recap.SrtCue>,
+        transcript: io.github.alalkipgen.autoflow.core.recap.Transcript?): List<SceneBrief> =
+        RecapRulesV2.pickedScenes(recap).map { s ->
+            val dialogue = Srt.textIn(cues, s.startMs, s.endMs, RecapPrompts.DIALOGUE_CHARS)
+            SceneBrief(s.startMs, s.endMs, dialogue.ifEmpty { transcript?.textIn(s.startMs, s.endMs, RecapPrompts.DIALOGUE_CHARS).orEmpty() })
+        }
+
+    /** What Write script sends besides the scenes: the style, the hook, the credit line, the preset and the story memory. */
+    private fun scriptBrief(recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, title: String, summary: String, scenes: List<SceneBrief>): RecapBrief {
+        val characters = project()?.characters.orEmpty()
+        return RecapBrief(
+            title = title,
+            summary = summary,
+            style = _style,
+            register = _register,
+            scenes = scenes,
+            // Confirmed names stay the locked names list; other facts and suggested entries are story memory.
+            names = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.lockedNames(characters),
+            hookStyle = recap.hookStyle,
+            creditLine = recap.creditLine,
+            preset = recap.preset ?: io.github.alalkipgen.autoflow.core.recap.ScriptPreset(),
+            memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
+        )
+    }
+
+    /**
+     * ≈ what ✨ Write script costs before it runs: the prompts the generator would send for the picked scenes — in
+     * Watch Mode for the approved beats, plus one request to plan the story when no plan is kept — and about the target
+     * length of narration back (`speechCharsPerSecond`). Null when Gemini cannot write it here.
+     */
+    fun scriptCost(rates: io.github.alalkipgen.autoflow.ai.usage.CostRates): io.github.alalkipgen.autoflow.ai.usage.CostEstimate? {
+        val gen = generator ?: return null
+        val open = session.open ?: return null
+        val recap = open.project.recap ?: return null
+        val summary = _state.value.summary
+        val title = project()?.name.orEmpty()
+        val back = (recap.targetMs / 1000.0 * rates.speechCharsPerSecond).toLong()
+        val watch = recap.watch
+        if (watch == null) {
+            val cues = recap.sources.subtitles?.let { Srt.parse(session.readSource(SUBTITLES_FILE)) }.orEmpty()
+            val transcript = scenesTx.transcriptOf(open.dir, recap)?.takeIf { it.lines.isNotEmpty() }
+            val scenes = sceneBriefs(recap, cues, transcript).takeIf { it.isNotEmpty() } ?: return null
+            return gen.estimate(scriptBrief(recap, title, summary, scenes), back, promptsV2(), rates)
+        }
+        val ledgerId = watch.ledger ?: return null
+        val ledger = (session.readJson(ledgerId, io.github.alalkipgen.autoflow.core.watch.BeatLedger.serializer()) as? CoreResult.Ok)?.value ?: return null
+        val kept = WatchOutlines.read(fs, open.dir, WatchOutlines.key(ledgerId.value, recap.targetMs, title, summary))
+        val outline = kept ?: io.github.alalkipgen.autoflow.core.watch.StoryOutline(title, summary)
+        val units = io.github.alalkipgen.autoflow.core.watch.WatchStory.units(ledger.beats, outline.skip.toSet(),
+            outline.anchors.map { it.beat }.toSet(), recap.targetMs).takeIf { it.isNotEmpty() } ?: return null
+        val script = gen.estimate(scriptBrief(recap, outline.title.ifBlank { title }, outline.summaryMy.ifBlank { summary },
+            WatchScript.scenes(units, outline)), back, promptsV2(), rates)
+        if (kept != null || outliner == null) return script
+        val beats = ledger.beats.sumOf { (it.visualMy.length + it.dialogue.length).toLong() }
+        return io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(beats, back, 1, rates) + script
+    }
+
     private fun writeWatchScript(origin: OpenProject, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, summary: String, gen: RecapScriptGenerator,
         manual: Boolean): Job? {
         val ledgerId = recap.watch?.ledger ?: return null
@@ -1305,7 +1347,9 @@ class RecapModel(
         if (todo.isEmpty()) { sayNotice(UiNotice(UiText.VOICE_ALL_READY)); return null }
         // Confirm only the real request count; a configured pacing ceiling is not a runtime ETA.
         if (!confirmed) {
-            _state.value = _state.value.copy(speakAllEta = SpeakAllEta(todo.size, null))
+            val free = recap.voiceLock?.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER
+            _state.value = _state.value.copy(speakAllEta = SpeakAllEta(todo.size, null,
+                if (free) emptyList() else todo.map { SpokenText.of(story.blocks[it], lexicon) }))
             return null
         }
         _state.value = _state.value.copy(speakAllEta = null)

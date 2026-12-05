@@ -197,6 +197,13 @@ class StoryboardModel(
             InputModel.GENERATE_LABEL, UiNotice(UiText.GENERATING_STORYBOARD)) { report -> generateAll(report) }
     }
 
+    /**
+     * ≈ tokens and requests of shot [number]'s new take, of rewriting the [rewrite] shots for new lyrics, or (neither)
+     * of a new version (from the saved outline when [fromOutline]).
+     */
+    fun cost(number: Int? = null, fromOutline: Boolean = false, rewrite: Set<Int> = emptySet(),
+        rates: io.github.alalkipgen.autoflow.ai.usage.CostRates) = service.estimate(number, fromOutline, rewrite, rates)
+
     /** Save the edited outline (no AI). */
     fun editOutline(lines: List<String>) = quick { service.editOutline(lines) }
 

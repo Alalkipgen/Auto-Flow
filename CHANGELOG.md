@@ -21,6 +21,7 @@
 - **Chatbox AI**: Settings → AI & keys says, behind the Chatbox AI card's ⓘ, that Chatbox AI answers only text and Transcribe, and that burned-in subtitles read by AI, Watch and Gemini voices always use the Gemini key; the Transcribe note moved there too. A warning line shows only while Chatbox AI is chosen and no Gemini key is saved.
 - **Quick tool tiles**: on Home, Quick Subtitles and Quick Dub are the Subtitles (blue) and Dubbing (amber) tiles with one shared Lightning badge in the corner, instead of two plain buttons.
 - **Text clean-up**: the newest screens say less: the Source card has no later-update tile when the film has sound, and the read-the-picture result says that signs and titles can come in; how voice speed and speaker voices work, how Shorts ideas and Shorts (9:16) pick their clips, what the Watch test run found for the two speeds, what Watch Mode changes in a quick recap, and which on-device models are downloaded with their licences now sit behind an ⓘ; the Watch confirm drops its repeat of the upload notice. Empty states, errors, costs and warnings stay.
+- **Cost before every AI run**: Write script, Translate, Speak (Voice & Audio, Dubbing, Speak all and one block with a Gemini voice), Shorten, Generate storyboard, Regenerate all, a new take, Rewrite affected shots and Suggest timings now show ≈ tokens and requests on their confirm, from the prompts they would send and the rates in `config/models.json`; Edge voices and Manual AI show none.
 
 ## v1.0.1
 

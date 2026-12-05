@@ -83,8 +83,8 @@ private fun IconLine(icon: ImageVector, text: String, colour: Color) {
 
 /**
  * The Speak confirm as a glass dialog (Dubbing's look): the microphone tile, "Speak 2 parts?" (one
- * voiced part again = "Speak this part again"), the facts — Edge says Edge requests (free), Gemini Gemini requests, both with
- * the voice as the card names it, never the raw model id — the voice, tone and parts rows, then Back · Start.
+ * voiced part again = "Speak this part again"), the facts — Edge says Edge requests (free), Gemini Gemini requests and ≈ tokens,
+ * both with the voice as the card names it, never the raw model id — the voice, tone and parts rows, then Back · Start.
  */
 @Composable
 private fun SpeakDialog(model: VoiceSpeakModel, c: VoiceSpeakRequest, s: VoiceAudioUi?, edge: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig?) {
@@ -98,6 +98,10 @@ private fun SpeakDialog(model: VoiceSpeakModel, c: VoiceSpeakRequest, s: VoiceAu
     val tone = TONES.firstOrNull { it.first == (c.tone ?: s?.tone) }?.second?.let { tr(it) }
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Microphone, GlassColors.RecapPink, My.breakSyllables(title), Modifier.testTag("voice-speak-confirm")) {
         AfText(My.breakSyllables(facts), Modifier.testTag("voice-speak-facts"), size = 15.sp, bold = true)
+        // Gemini voices: ≈ tokens for the text and the speech back (Edge is free and says so above).
+        if (c.lock.provider != EdgeVoices.PROVIDER) io.github.alalkipgen.autoflow.ui.jobs.RunCost(
+            io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(c.parts.map { it.spoken }, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current),
+            "voice-speak-cost")
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = .04f)).border(1.dp, Color.White.copy(alpha = .08f), shape)
             .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

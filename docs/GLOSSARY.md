@@ -159,7 +159,7 @@ feature gets its name here first.
 | Prompt set | The one prompt set (v2) for Recap script, Dubbing and Subtitles translation, in our own words | `PromptsV2` |
 | Prompt cache order | Prompts keep what a run shares first; every run logs the tokens read from cache | `AiResult.cachedTokens` |
 | Model per task | Flash for every text task; Gemini text asks the configured thinking level | `ModelConfig` |
-| Cost estimate | What a run will cost, shown on its confirm card and under each source option | `CostEstimate`, `SourceCost` |
+| Cost estimate | What a run will cost, shown on its confirm card and under each source option | `CostEstimate`, `SourceCost`, `RunCost` |
 | On-device engine | sherpa-onnx with one Java API on Android, Windows and Linux | `OnDeviceEngines` |
 | On-device models | Pinned in `models.json`, mirrored on a release, downloaded on request, checked by SHA-256 | `core/ondevice/OnDeviceModels.kt` |
 | On-device transcription | SenseVoice + VAD on the device, offered only for languages whose gate passed | `OnDeviceSpeech`, `OnDeviceVad` |

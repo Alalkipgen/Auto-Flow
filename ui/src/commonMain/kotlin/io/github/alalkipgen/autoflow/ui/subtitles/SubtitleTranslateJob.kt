@@ -57,7 +57,8 @@ class SubtitleTranslateJob(
     private val pronouns: io.github.alalkipgen.autoflow.core.text.BurmesePronouns = io.github.alalkipgen.autoflow.core.text.BurmesePronouns(),
 ) {
     /** What Translate would send from version [base]: [lines] in [batches] (one request each). */
-    data class Plan(val base: ArtifactId, val lines: Int, val batches: List<List<String>>) {
+    /** [chars] = the characters of the lines sent, for the confirm's ≈ tokens. */
+    data class Plan(val base: ArtifactId, val lines: Int, val batches: List<List<String>>, val chars: Long = 0) {
         val requests: Int get() = batches.size
     }
 
@@ -72,7 +73,7 @@ class SubtitleTranslateJob(
         val base = session.projectAt(dir)?.subtitles?.current ?: return null
         val doc = read(dir, base) ?: return null
         val todo = SubtitleTranslate.todo(doc, replaceEdited)
-        return Plan(base, todo.size, SubtitleTranslate.batches(todo, config.translate.batchLines))
+        return Plan(base, todo.size, SubtitleTranslate.batches(todo, config.translate.batchLines), todo.sumOf { it.text.length.toLong() })
     }
 
     suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, style: String, names: List<TranslateName>, replaceEdited: Boolean,

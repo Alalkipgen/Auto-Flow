@@ -108,7 +108,9 @@ internal fun Header(state: StoryboardUiState, model: StoryboardModel, busy: Bool
     }
     if (confirming && !busy) {
         val downstream = state.cards.count { it.hasDownstream }
+        val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
         Confirm(
+            cost = remember(state) { model.cost(rates = rates) },
             title = tr(UiText.STORYBOARD_NEW_VERSION),
             text = tr(UiText.STORYBOARD_REGENERATE_HINT, "version" to (state.versions.firstOrNull { it.current }?.label ?: tr(UiText.CURRENT_VERSION))) +
                 if (downstream > 0) tr(UiText.STORYBOARD_DOWNSTREAM, "n" to downstream) else ".",
@@ -170,7 +172,9 @@ internal fun ShotCard(card: StoryCard, model: StoryboardModel, busy: Boolean, sh
         }
         if (mode == CardMode.REGENERATE && !busy) {
             var keep by remember { mutableStateOf(card.tag.endsWith("edited")) }
+            val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
             Confirm(
+                cost = remember(card) { model.cost(card.number, rates = rates) },
                 title = tr(UiText.STORYBOARD_NEW_TAKE, "number" to (number)),
                 text = tr(UiText.STORYBOARD_TAKE_HINT) +
                     if (card.hasDownstream) tr(UiText.STORYBOARD_TAKE_STALE) else ".",
@@ -228,11 +232,13 @@ private fun Confirm(
     action: String,
     onConfirm: () -> Unit,
     onBack: () -> Unit,
+    cost: io.github.alalkipgen.autoflow.ai.usage.CostEstimate? = null,
     extra: @Composable () -> Unit = {},
 ) {
     AfCard(title) {
         AfText(text, muted = true)
         extra()
+        cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "storyboard-confirm-cost") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AfButton(action, onConfirm, kind = ButtonKind.Primary)
             AfButton(tr(UiText.BACK_PLAIN), onBack)

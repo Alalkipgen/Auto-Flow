@@ -152,6 +152,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val lexiconSuggestions = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions>() }
     val manualDesk = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.manual.ManualDesk>() }
     val clipboard = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>() }
+    val costRates = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates() }
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
     val settings by settingsStore.state.collectAsState()
@@ -176,6 +177,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory,
             io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips,
             io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions,
+            // The cost rates of config/models.json for the confirm cards' ≈ tokens.
+            io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates provides costRates,
             // Text confirm cards offer Manual AI for one run wherever the Manual AI dialog is mounted.
             io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manualDesk?.let {
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer(always = settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL)

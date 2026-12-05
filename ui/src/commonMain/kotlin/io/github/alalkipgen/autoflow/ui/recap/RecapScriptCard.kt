@@ -142,6 +142,9 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
         }
         val script = state.script
         var confirming by remember(state.projectDir) { mutableStateOf<String?>(null) }
+        // ≈ tokens of ✨ Write script, read again when what it would send changes.
+        val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
+        val cost = remember(state.projectDir, recap, state.summary, state.transcribe.lines, rates) { model.scriptCost(rates) }
         val running = state.job == RecapModel.WRITING
         if (running) {
             if (!pinnedRun) AfButton(tr(UiText.CANCEL), { model.cancelScript() }, kind = ButtonKind.Danger)
@@ -154,8 +157,11 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                 else tr(UiText.SCRIPT_MANUAL_CONFIRM)
             if (glass) GlassCallout(AfIcons.Fill.Warn, text, AutoFlowColors.Amber) else AfText(text, color = AutoFlowColors.Amber)
             if (manual) AfText(My.breakSyllables(tr(UiText.MANUAL_RUN_HINT)), Modifier.testTag("script-manual-hint"), muted = true, size = 12.sp)
-            else if (gemini) io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.runnerJobs.collectAsState().value,
-                io.github.alalkipgen.autoflow.core.recap.AiJobKind.SCRIPT, "script-last")
+            else if (gemini) {
+                cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "script-cost") }
+                io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.runnerJobs.collectAsState().value,
+                    io.github.alalkipgen.autoflow.core.recap.AiJobKind.SCRIPT, "script-last")
+            }
             WrapRow {
                 SourceButton(glass, if (manual) tr(UiText.MANUAL_RUN_BUTTON) else if (gemini) tr(UiText.WRITE) else tr(UiText.START), {
                     confirming = null
@@ -179,6 +185,8 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                 SourceButton(glass, tr(UiText.WRITE_MYSELF), { if (script == null) model.writeManually() else confirming = WRITE_MYSELF }, enabled = !state.busy,
                     icon = AfIcons.Regular.Edit)
             }
+            // The first script starts without a confirm here, so its ≈ tokens stand under the button.
+            if (script == null && !studioOptions && gate.allowed) cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "script-cost") }
         }
         if (script == null || studioOptions) return@content
         // v2 rules on the story: outdated only when a clip lies outside the movie.

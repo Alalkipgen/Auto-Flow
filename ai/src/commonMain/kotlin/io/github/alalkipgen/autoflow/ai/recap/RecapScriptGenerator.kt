@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ai.recap
 
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
 
@@ -213,6 +215,19 @@ class RecapScriptGenerator(
         }
         if (start >= 0) runs += start..part.last
         return runs
+    }
+
+    /**
+     * ≈ what [write] costs for [brief] before it runs: the prompts it would send — one, or one per part at the
+     * configured part length (no pace measured yet, no earlier parts as context) — and about [backChars] of
+     * narration back. Repairs and re-split parts are not included.
+     */
+    fun estimate(brief: RecapBrief, backChars: Long, v2: PromptsV2 = PromptsV2(), rates: CostRates = CostRates()): CostEstimate {
+        if (brief.scenes.isEmpty()) return CostEstimate(0, 0, 0, 0, 0)
+        val prompts = if (ScriptPace.single(chunking, RecapPrompts.seconds(brief.scenes), null)) listOf(RecapPrompts.prompt(brief, v2))
+            else RecapPrompts.parts(brief.scenes, ScriptPace.partSeconds(chunking, null))
+                .map { RecapPrompts.partPrompt(brief, it, emptyList(), chunking.contextBlocks, v2) }
+        return CostEstimate.textRun(prompts.sumOf { it.length.toLong() }, backChars, prompts.size, rates)
     }
 
     /** The finished texts just before scene [first], oldest first. */

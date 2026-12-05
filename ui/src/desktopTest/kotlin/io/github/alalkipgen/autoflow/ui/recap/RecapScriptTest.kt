@@ -67,6 +67,10 @@ class RecapScriptTest {
         assertEquals("source/subtitles.srt", recap().subtitles)
         assertEquals("Subtitles ready: 2 lines.", m.state.value.message)
         m.setStyle(RecapStyle.COMMENTARY)
+        // ≈ before the run: the two picked scenes fit one request.
+        val cost = assertNotNull(m.scriptCost(io.github.alalkipgen.autoflow.ai.usage.CostRates()))
+        assertEquals(1, cost.requests)
+        assertTrue(cost.lowTokens in 1..cost.highTokens)
 
         m.writeScript()!!.join()
         val script = assertNotNull(m.state.value.script)

@@ -125,6 +125,7 @@ class StudioVoiceWorkflowTest {
             } }
             onNodeWithTag("voice-remaining").assertIsDisplayed().assertIsEnabled().performMouseInput { click() }
             onNodeWithTag("voice-confirm").assertIsDisplayed()
+            onNodeWithTag("voice-confirm-cost").assertExists() // no Edge lock: ≈ tokens for the Gemini speech
             assertEquals(0, tts.calls)
             onNodeWithTag("voice-confirm-cancel").assertIsDisplayed().performMouseInput { click() }
             assertContentEquals(before, File(fixture.dir, "project.json").readBytes())

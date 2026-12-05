@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.shotsheet
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -76,6 +77,8 @@ class OutlineSheetTest {
         onNodeWithTag("sheet-outline-write").performScrollTo().performClick()
         waitForIdle()
         onNodeWithTag("confirm-regenerate-all").assertExists()
+        // From the saved outline: the storyboard request only, no new analysis.
+        onNodeWithTag("regenerate-all-cost").assertTextContains("· 1 requests", substring = true)
         assertEquals(JobState(), jobs.state.value, "asking starts nothing")
         onNodeWithTag("confirm-regenerate-all-ok").performClick()
         waitUntil(timeoutMillis = 10_000) { jobs.state.value.running == null && project.storyboards.size == 2 }

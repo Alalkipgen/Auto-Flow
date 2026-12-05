@@ -20,7 +20,9 @@ import kotlinx.coroutines.launch
 /** What Translate will send (nothing is sent before Start): [lines] in [requests], the style, the names, "replace my edits". */
 data class SubtitleTranslateConfirm(val lines: Int, val requests: Int, val style: String, val names: List<TranslateName>, val replaceEdited: Boolean,
     /** Manual AI for this run — copy each request, paste the answer; nothing is sent. */
-    val manual: Boolean = false)
+    val manual: Boolean = false,
+    /** The characters of the lines sent, for the ≈ tokens. */
+    val chars: Long = 0)
 
 data class SubtitleTranslateUi(val dir: String? = null, val confirm: SubtitleTranslateConfirm? = null, val notice: UiNotice? = null,
     val ok: Boolean = false, val retry: Boolean = false, val refused: Boolean = false)
@@ -60,7 +62,7 @@ class SubtitleTranslateModel(
         if (p.lines == 0 && (t.plan(open.dir, replaceEdited = true)?.lines ?: 0) == 0) return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING), ok = true)
         plan = p
         _state.value = SubtitleTranslateUi(open.dir, confirm = SubtitleTranslateConfirm(p.lines, p.requests, config.translate.style,
-            names[open.dir] ?: emptyList(), replaceEdited = false))
+            names[open.dir] ?: emptyList(), replaceEdited = false, chars = p.chars))
         return null
     }
 
@@ -74,7 +76,7 @@ class SubtitleTranslateModel(
         val dir = _state.value.dir ?: return
         val p = translate?.plan(dir, on) ?: return
         plan = p
-        edit { it.copy(lines = p.lines, requests = p.requests, replaceEdited = on) }
+        edit { it.copy(lines = p.lines, requests = p.requests, replaceEdited = on, chars = p.chars) }
     }
 
     fun addName() = edit { it.copy(names = it.names + TranslateName("", "")) }

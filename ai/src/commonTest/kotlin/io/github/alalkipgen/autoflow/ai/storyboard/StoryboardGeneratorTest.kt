@@ -45,6 +45,24 @@ class StoryboardGeneratorTest {
         "settingEn":"street","cameraEn":"wide","moodEn":"sad","lightingEn":"blue","characters":[],"motifEn":"","transitionEn":"cut"}"""
 
     @Test
+    fun theEstimateIsThePromptsItWouldSendAndTheShotsBack() = runTest {
+        val rates = io.github.alalkipgen.autoflow.ai.usage.CostRates()
+        // A new version: the analysis request, then the storyboard request.
+        val full = StoryboardGenerator.estimate(brief, null, shots, rates = rates)
+        assertEquals(2, full.requests)
+        // From a saved analysis (Write shots from the outline, a new take): the storyboard request only.
+        val text = ScriptedText(AiResult.Ok("""{"shots":[${spec(3)}]}"""))
+        StoryboardGenerator(text).storyboard(brief, SongAnalysis(), listOf(shots[2]))
+        val one = StoryboardGenerator.estimate(brief, SongAnalysis(), listOf(shots[2]), rates = rates)
+        assertEquals(1, one.requests)
+        // What it sends is the prompt the request really sends, plus its system text; about shotSpecChars come back.
+        val sent = text.prompts.single().length + StoryboardPrompts.system(brief).length
+        assertEquals(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(sent.toLong(), rates.shotSpecChars.toLong(), 1, rates), one)
+        assertTrue(full.highTokens > one.highTokens)
+        assertEquals(0, StoryboardGenerator.estimate(brief, null, emptyList(), rates = rates).requests)
+    }
+
+    @Test
     fun fakeProviderGivesAFullStoryboardOffline() = runTest {
         val gen = StoryboardGenerator(FakeTextProvider())
         val analysis = assertIs<AiResult.Ok<SongAnalysis>>(gen.analyze(brief)).value
