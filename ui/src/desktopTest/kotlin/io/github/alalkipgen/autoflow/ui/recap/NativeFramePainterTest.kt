@@ -63,6 +63,26 @@ class NativeFramePainterTest {
         assertTrue(difference > 30, "native TEXT stays at its list position")
     }
 
+    /** Background image before a picture is chosen: no crash, the same black bars as Bars (and as the render). */
+    @Test fun backgroundImageWithoutAPictureShowsBlackBars() = runDesktopComposeUiTest(width = 320, height = 320) {
+        val raw = solid(320, 180, 0xFFFF0000.toInt())
+        val bars = RecapV2(movie = RecapMovie("movie.mp4", 0, 1000, 320, 180))
+        val noPicture = bars.copy(visual = bars.visual.copy(background = FrameBackground.IMAGE, backgroundImageFile = null))
+        var recap by mutableStateOf(bars)
+        setContent { CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+            NativeOutputPicture(raw, recap, RenderPresets.preview(Ratio.R1_1), 0, emptyList(), emptyMap(), Modifier.size(320.dp))
+        } }
+        val expected = onRoot().captureToImage().toPixelMap()
+        runOnIdle { recap = noPicture }
+        onNodeWithContentDescription("Native output-frame proxy").assertExists()
+        val shown = onRoot().captureToImage().toPixelMap()
+        assertEquals(Color.Black, shown[3, 3], "the bar above the movie is black")
+        assertTrue(shown[160, 160].red > .9f, "the movie is fitted in the middle")
+        for (y in 0 until shown.height step 4) for (x in 0 until shown.width step 4) {
+            assertEquals(expected[x, y], shown[x, y], "same picture as Bars at $x,$y")
+        }
+    }
+
     @Test fun inactiveMissingImageStillRefusesNativeOutput() = runDesktopComposeUiTest {
         setContent { NativeOutputPicture(solid(4, 4, -1), RecapV2(layers = listOf(Layer("bad", LayerType.IMAGE, fromMs = 1000, params = LayerParams(image = "gone")))), RenderPresets.preview(Ratio.R1_1), 0, emptyList(), emptyMap()) }
         onNodeWithText("Image unavailable: gone", substring = true).assertExists()

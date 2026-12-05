@@ -27,8 +27,6 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 Bugs found in a code review after v1.0.0 and checked against the code. One PR each, in this order;
 a fix's line goes when its PR merges. Each needs a test.
 
-- **Background image with no picture** (all): tapping Background image before a picture is picked
-  crashes the preview; show black bars, as the render does.
 - **Crash screen before the app's wiring** (Android): when start-up wiring fails, the app crashes
   again before the crash screen can show the report.
 - **Picked files copied off the main thread** (Android): picking a large movie freezes the app.

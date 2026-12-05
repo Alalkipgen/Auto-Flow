@@ -71,9 +71,11 @@ internal class NativeFramePainter(private val measurer: TextMeasurer, private va
             drawImage(image, dstOffset = IntOffset(((size.width - dw) / 2).roundToInt(), ((size.height - dh) / 2).roundToInt()), dstSize = IntSize(dw, dh), filterQuality = FilterQuality.Medium)
         }
         val bg = recap.layers.lastOrNull { it.type == LayerType.BACKGROUND && active(it, timeMs) }
+        val visualImage = recap.visual.backgroundImageFile.takeIf { recap.visual.background == FrameBackground.IMAGE }
         val mode = bg?.params?.mode ?: when (recap.visual.background) {
             FrameBackground.BLUR -> BackgroundMode.BLUR
-            FrameBackground.IMAGE -> BackgroundMode.IMAGE
+            // Like the render: Background image before a picture is chosen is plain black bars.
+            FrameBackground.IMAGE -> if (visualImage != null) BackgroundMode.IMAGE else BackgroundMode.COLOUR
             else -> BackgroundMode.COLOUR
         }
         draw {
@@ -81,8 +83,12 @@ internal class NativeFramePainter(private val measurer: TextMeasurer, private va
             if (!fill) when (mode) {
                 BackgroundMode.COLOUR -> Unit
                 BackgroundMode.IMAGE -> {
-                    cover(images.getValue(if (bg != null) bg.params.image!! else recap.visual.backgroundImageFile!!))
-                    if (bg == null) drawImage(previewBlur(result, 0, 0, w, h, 4 * factor))
+                    // problemNotice has already stopped a layer without a picture or a picture that is not loaded.
+                    val file = if (bg != null) bg.params.image else visualImage
+                    file?.let(images::get)?.let { image ->
+                        cover(image)
+                        if (bg == null) drawImage(previewBlur(result, 0, 0, w, h, 4 * factor))
+                    }
                 }
                 BackgroundMode.BLUR -> {
                     // Export blurs a quarter-resolution cover (sigma=12 there), then scales it back up.
