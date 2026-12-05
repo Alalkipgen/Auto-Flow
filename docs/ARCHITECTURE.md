@@ -156,7 +156,11 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   items; finished items are kept and never sent again. When Android will not start a queued job in the
   background, `AiWorker` pauses it with the reason; Resume runs it.
 - **Run budget.** A confirm card shows requests and ≈ tokens before every paid run; the budget is
-  checked in `:core` before each request.
+  checked in `:core` before each request. Text runs (Write script, Translate, Storyboard) count the
+  prompts they would send (`RecapScriptGenerator.estimate`, `StoryboardGenerator.estimate`) and Gemini
+  voices the speech of each line (`CostEstimate.speech`); the rates are the `cost` block of
+  `config/models.json` (`LocalCostRates` in the UI). Edge voices and Manual AI show none: nothing is sent
+  to Gemini.
 
 ## On-device engines
 

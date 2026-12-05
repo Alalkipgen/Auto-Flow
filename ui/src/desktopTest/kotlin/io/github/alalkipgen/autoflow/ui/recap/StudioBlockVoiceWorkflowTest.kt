@@ -35,6 +35,7 @@ class StudioBlockVoiceWorkflowTest {
             onNodeWithTag("voice-open-1").performScrollTo().assertIsDisplayed().performMouseInput { click() }
             onNodeWithTag("voice-block-request").assertIsDisplayed().performMouseInput { click() }
             onNodeWithTag("voice-block-confirm-text").assertTextEquals("SECOND")
+            onNodeWithTag("voice-block-cost").assertTextContains("· 1 requests", substring = true)
             assertEquals(0, tts.calls)
             onNodeWithTag("voice-block-cancel").assertIsDisplayed().performMouseInput { click() }
             assertContentEquals(before, File(f.dir, "project.json").readBytes())

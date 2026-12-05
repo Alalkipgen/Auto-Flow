@@ -10,6 +10,8 @@ import io.github.alalkipgen.autoflow.core.lyrics.LyricTimings
 import io.github.alalkipgen.autoflow.core.workflow.SyncedSplitter
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardBrief
 import io.github.alalkipgen.autoflow.ai.storyboard.StoryboardGenerator
 import io.github.alalkipgen.autoflow.core.CoreResult
@@ -73,6 +75,26 @@ class StoryboardService(private val session: ProjectSession, private val generat
         coroutineContext.ensureActive()
         if (!isCurrent(origin)) return projectChanged
         return generateFrom(origin, lyrics, analysis, report)
+    }
+
+    /**
+     * ≈ the cost before the press: shot [number]'s new take, the lyrics' [rewrite] of those shots, or (neither) a new
+     * version — with a new analysis, or from the saved one when [fromOutline]; null without a project or shots to write.
+     */
+    fun estimate(number: Int? = null, fromOutline: Boolean = false, rewrite: Set<Int> = emptySet(), rates: CostRates = CostRates()): CostEstimate? {
+        val project = session.open?.project ?: return null
+        val lyrics = session.readLyrics()
+        val saved = (analysis(project) as? CoreResult.Ok)?.value
+        if (number != null) {
+            val shot = project.shots.firstOrNull { it.number == number } ?: return null
+            val others = project.shots.filter { it.number != number }.mapNotNull { s -> spec(s)?.let(::summary)?.let { s.number to it } }.toMap()
+            return StoryboardGenerator.estimate(brief(project, lyrics), saved ?: SongAnalysis(), listOf(shot), others, rates)
+        }
+        if (rewrite.isNotEmpty()) return StoryboardGenerator.estimate(brief(project, lyrics), saved ?: SongAnalysis(),
+            project.shots.filter { it.number in rewrite }, rates = rates).takeIf { it.requests > 0 }
+        val analysis = saved?.takeIf { fromOutline && project.analysis != null }
+        val shots = (split(project, synced(lyrics), analysis?.sections) as? CoreResult.Ok)?.value ?: return null
+        return StoryboardGenerator.estimate(brief(project, lyrics), analysis, shots, rates = rates).takeIf { it.requests > 0 }
     }
 
     /** The analysis' story outline, one line per section (empty without an analysis or an outline). */

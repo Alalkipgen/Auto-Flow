@@ -3,13 +3,15 @@ package io.github.alalkipgen.autoflow.ai.usage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The ≈ ranges the source cards show for Transcribe and Read burned-in subtitles. */
+/** The ≈ ranges the confirm cards show before a run: Transcribe, Read burned-in subtitles, Watch, text runs and Gemini voices. */
 class CostEstimateTest {
     @Test fun transcribeIsTheSoundTheTranscriptAndAPromptPerRequest() {
         // 1 500 s × (32 + 12) + 3 × 300 = 66 900, × 0.8 … 1.3
         assertEquals(CostEstimate(53_520, 86_970, 3, 7, 60), CostEstimate.transcribe(1_500_000, 3, uploadBytes = 7))
         assertEquals(CostEstimate(0, 0, 0, 0, 0), CostEstimate.transcribe(0, 3))
         assertEquals(CostEstimate(0, 0, 0, 0, 0), CostEstimate.transcribe(60_000, 0))
+        // Suggest timings sends the lyrics too: 60 s × 44 + 300 + 500 characters = 3 440, × 0.8 … 1.3.
+        assertEquals(CostEstimate(2_752, 4_472, 1, 0, 20), CostEstimate.transcribe(60_000, 1, textChars = 500))
     }
 
     @Test fun ocrIsTheMeasuredRateAndTheShareOfSheetsSent() {
@@ -29,5 +31,20 @@ class CostEstimateTest {
         assertEquals(CostEstimate(0, 0, 0, 3, 0), CostEstimate.watchMeasured(0, 1, 48_247, 3))
         assertEquals(0.0544, CostEstimate.usd(1_200_000, CostRates().watchSlowUsdPer10Min), 1e-9)
         assertEquals(0.01595, CostEstimate.usd(300_000, CostRates().watchUsdPer10Min), 1e-9)
+    }
+
+    @Test fun aTextRunIsWhatIsSentWhatComesBackAndAPromptPerRequest() {
+        // (4 000 + 3 000) × 1.0 + 2 × 300 = 7 600, × 0.8 … 1.3
+        assertEquals(CostEstimate(6_080, 9_880, 2, 0, 40), CostEstimate.textRun(4_000, 3_000, 2))
+        assertEquals(CostEstimate(0, 0, 0, 0, 0), CostEstimate.textRun(4_000, 3_000, 0))
+        // One request, as many characters back as sent: 2 × 500 + 300 = 1 300.
+        assertEquals(CostEstimate.textRun(500, 500, 1), CostEstimate.text(500))
+        assertEquals(CostEstimate(0, 0, 0, 0, 0), CostEstimate.text(0))
+    }
+
+    @Test fun geminiVoicesAreTheTextItsSpeechAndAPromptPerLine() {
+        // 300 characters → 30 s at 10 a second × 32 = 960; 300 + 960 + 2 × 300 = 1 860, × 0.8 … 1.3; the blank line is not sent.
+        assertEquals(CostEstimate(1_488, 2_418, 2, 0, 40), CostEstimate.speech(listOf("a".repeat(100), " ", "b".repeat(200))))
+        assertEquals(CostEstimate(0, 0, 0, 0, 0), CostEstimate.speech(listOf("", "  ")))
     }
 }

@@ -211,6 +211,8 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
         // The glass dialog (microphone tile), the hint as an info row, Cancel | Start (play).
         GlassDialog(model::cancelSpeakAll, AfIcons.Fill.Microphone, GlassColors.RecapPink, tr(UiText.V3_VOICE_REMAINING, "n" to confirmation.count)) {
             AfText(tr(UiText.V3_VOICE_REQUESTS, "n" to confirmation.count))
+            if (confirmation.spoken.isNotEmpty()) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(
+                confirmation.spoken, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current), "voice-confirm-cost")
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), model::cancelSpeakAll, tag = "voice-confirm-cancel"),
                 GlassDialogAction(tr(UiText.START_PLAY), { model.speakAll(confirmed = true) }, ButtonKind.Primary, AfIcons.Fill.Play,
                     idle && gate.allowed, "voice-confirm"))

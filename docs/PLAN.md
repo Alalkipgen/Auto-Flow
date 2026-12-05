@@ -28,11 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **Cost before every AI run.** Most is built: ≈ tokens and requests on the source cards, Watch,
-  Find speakers, Read back and Lint fixes, and today's requests per model in Settings. Find the AI
-  confirm cards without an estimate (Write script, Translate, Speak all with Gemini voices,
-  Storyboard …) and add one from `CostEstimate` and `config/models.json`; no bench numbers in code.
-  Dollars only as "on the paid tier". No live quota: the API sends no rate-limit headers.
 - **Background render check.** Renders already run as Android foreground work (`RenderWorker`) and
   AI jobs in `AiWorker`. Check that they keep going on a phone (Android 12 or later, and one Samsung)
   and on the computer; fix what fails, with a test where one is possible:

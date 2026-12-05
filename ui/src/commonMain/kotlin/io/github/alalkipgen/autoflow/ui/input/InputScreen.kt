@@ -392,6 +392,8 @@ internal fun GenerateCard(state: InputUiState, job: JobState, jobs: StoryboardJo
             My.breakSyllables(if (state.hasStoryboard) tr(UiText.NEW_STORYBOARD_VERSION) else tr(UiText.GENERATE_STORYBOARD_QUESTION)),
             Modifier.testTag("confirm-generate")) {
             AfText(My.breakSyllables(confirmText(state, language)))
+            val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
+            remember(state) { generateCost(state, rates) }?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "generate-cost") }
             GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), back, tag = "confirm-generate-back"),
                 GlassDialogAction(My.breakSyllables(tr(UiText.GENERATE)), { confirming = false; onStart() }, ButtonKind.Primary,
                     AfIcons.Regular.Spark, tag = "confirm-generate-ok"))
@@ -405,6 +407,15 @@ internal fun confirmText(state: InputUiState, language: UiLanguage = UiLanguage.
     val shots = (ShotSplitter.split(s.durationMs, s.clipMs) as? CoreResult.Ok)?.value?.size ?: 0
     val base = UiText.STORYBOARD_COST.text(language, "shots" to shots, "seconds" to s.clipMs / 1000)
     return if (state.hasStoryboard) "$base ${UiText.STORYBOARD_REGEN_WARNING.text(language)}" else base
+}
+
+/** ≈ tokens and requests of the analysis and storyboard requests for the typed lyrics and settings (shots from ShotSplitter). */
+internal fun generateCost(state: InputUiState, rates: io.github.alalkipgen.autoflow.ai.usage.CostRates): io.github.alalkipgen.autoflow.ai.usage.CostEstimate? {
+    val s = state.settings
+    val shots = (ShotSplitter.split(s.durationMs, s.clipMs) as? CoreResult.Ok)?.value?.takeIf { it.isNotEmpty() } ?: return null
+    val brief = io.github.alalkipgen.autoflow.ai.storyboard.StoryboardBrief(state.lyrics, s, characters = state.characters,
+        sceneLang = io.github.alalkipgen.autoflow.core.lyrics.LyricsLanguage.sceneLang(s.sceneLang, state.hasStoryboard, state.lyrics))
+    return io.github.alalkipgen.autoflow.ai.storyboard.StoryboardGenerator.estimate(brief, null, shots, rates = rates)
 }
 
 /** Labels only: chip values remain the original English generation-prompt values. */

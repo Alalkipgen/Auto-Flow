@@ -161,6 +161,7 @@ class DubVoiceCardTest {
                 // Edge says Edge and names "Nilar · Edge", not the raw id and model.
                 assertEquals(My.breakSyllables(UiText.V3_DUB_EDGE_CONFIRM.text(language, "n" to 3, "voice" to "Nilar · Edge", "minutes" to h.voice.minutes(3, nilar))),
                     text("dub-speak-facts"))
+                onNodeWithTag("dub-speak-cost").assertDoesNotExist() // Edge is free
                 assertEquals(emptyList(), textFitProblems(360, font))
                 onNodeWithTag("dub-speak-back").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                 onNodeWithTag("dub-speak-confirm").assertDoesNotExist()
@@ -169,6 +170,7 @@ class DubVoiceCardTest {
                 onNodeWithTag("dub-speak").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                 assertEquals(My.breakSyllables(UiText.VA_SPEAK_CONFIRM.text(language, "n" to 3, "voice" to "Kore · Gemini", "minutes" to h.voice.minutes(3, kore))),
                     text("dub-speak-facts"))
+                onNodeWithTag("dub-speak-cost").assertExists() // a Gemini voice: ≈ tokens and requests
                 onNodeWithTag("dub-speak-start").assertIsEnabled()
             } finally { scope.cancel() }
         }

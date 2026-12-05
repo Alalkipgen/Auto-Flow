@@ -56,6 +56,8 @@ internal fun VoiceCard(model: RecapModel, state: RecapUiState, recap: RecapV2, b
                 // ETA confirmation card: show before the loop starts
                 val etaStr = eta.etaSeconds?.let { tr(UiText.SPEAK_ALL_ETA, "it60" to (it / 60)) } ?: ""
                 AfText(tr(UiText.SPEAK_ALL_CONFIRM, "count" to (eta.count), "etaStr" to (etaStr)), bold = true)
+                if (eta.spoken.isNotEmpty()) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(
+                    eta.spoken, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current), "voice-confirm-cost")
                 WrapRow {
                     AfButton(tr(UiText.START_PLAY), { model.speakAll(confirmed = true) }, kind = ButtonKind.Primary, icon = AfIcons.Fill.Play)
                     AfButton(tr(UiText.CANCEL), { model.cancelSpeakAll() })

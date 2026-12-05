@@ -22,6 +22,10 @@ data class CostRates(
     val secondsPerRequest: Int = 20,
     /** Tokens per character of Burmese text sent or returned (a written hypothesis like the others). */
     val textTokensPerChar: Double = 1.0,
+    /** Characters of Burmese said per second by a voice, to time the speech a TTS request returns (a written hypothesis). */
+    val speechCharsPerSecond: Double = 10.0,
+    /** Characters written back per storyboard shot (its scene, camera, mood and prompt fields; a written hypothesis). */
+    val shotSpecChars: Int = 600,
     /** Read burned-in subtitles: tokens per second of video and the share of its sheets sent after the changed-strips dedupe (measured). */
     val ocrTokensPerSecond: Int = 107,
     val ocrSheetsSent: Double = 0.37,
@@ -39,6 +43,10 @@ data class CostRates(
 
 /** A run's cost as a range: tokens [lowTokens]–[highTokens], [requests] requests, [uploadBytes] sent, about [seconds]. */
 data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests: Int, val uploadBytes: Long, val seconds: Long) {
+    /** Two runs one after the other (Watch Mode's story plan, then the script). */
+    operator fun plus(other: CostEstimate): CostEstimate = CostEstimate(lowTokens + other.lowTokens, highTokens + other.highTokens,
+        requests + other.requests, uploadBytes + other.uploadBytes, seconds + other.seconds)
+
     companion object {
         /**
          * Read-back of clips given as (duration ms, bytes): the audio tokens, the expected transcript and each request's
@@ -110,11 +118,13 @@ data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests:
 
         /**
          * Transcribe (the source card): [audioMs] of sound in [requests] requests — the audio tokens, the expected
-         * transcript and each request's prompt, like [readBack]; repairs not included.
+         * transcript and each request's prompt, like [readBack]; [textChars] of text sent with it (Suggest timings'
+         * lyrics); repairs not included.
          */
-        fun transcribe(audioMs: Long, requests: Int, uploadBytes: Long = 0, rates: CostRates = CostRates()): CostEstimate {
+        fun transcribe(audioMs: Long, requests: Int, uploadBytes: Long = 0, rates: CostRates = CostRates(), textChars: Long = 0): CostEstimate {
             if (audioMs <= 0 || requests <= 0) return CostEstimate(0, 0, 0, 0, 0)
-            val tokens = audioMs / 1000.0 * (rates.audioTokensPerSecond + rates.outputTokensPerSecond) + requests * rates.promptTokensPerRequest
+            val tokens = audioMs / 1000.0 * (rates.audioTokensPerSecond + rates.outputTokensPerSecond) + requests * rates.promptTokensPerRequest +
+                textChars.coerceAtLeast(0) * rates.textTokensPerChar
             return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), requests, uploadBytes.coerceAtLeast(0),
                 requests.toLong() * rates.secondsPerRequest)
         }
@@ -139,10 +149,32 @@ data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests:
          * A text request (✨ Fix flagged lines): [chars] characters sent and about as many back, plus the
          * prompt, in one request; repairs not included.
          */
-        fun text(chars: Int, rates: CostRates = CostRates()): CostEstimate {
-            if (chars <= 0) return CostEstimate(0, 0, 0, 0, 0)
-            val tokens = 2 * chars * rates.textTokensPerChar + rates.promptTokensPerRequest
-            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), 1, 0, rates.secondsPerRequest.toLong())
+        fun text(chars: Int, rates: CostRates = CostRates()): CostEstimate =
+            if (chars <= 0) CostEstimate(0, 0, 0, 0, 0) else textRun(chars.toLong(), chars.toLong(), 1, rates)
+
+        /**
+         * Text sent and text back (Write script, Translate, Storyboard): [sentChars] characters sent and about
+         * [backChars] written back over [requests] requests, each with its prompt; repairs not included.
+         */
+        fun textRun(sentChars: Long, backChars: Long, requests: Int, rates: CostRates = CostRates()): CostEstimate {
+            if (requests <= 0) return CostEstimate(0, 0, 0, 0, 0)
+            val tokens = (sentChars.coerceAtLeast(0) + backChars.coerceAtLeast(0)) * rates.textTokensPerChar + requests * rates.promptTokensPerRequest
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), requests, 0,
+                requests.toLong() * rates.secondsPerRequest)
+        }
+
+        /**
+         * Gemini voices: one request per text in [texts] — its characters and prompt sent, its speech back as audio
+         * (`audioTokensPerSecond` over the seconds the text takes at `speechCharsPerSecond`); blank texts are skipped.
+         */
+        fun speech(texts: List<String>, rates: CostRates = CostRates()): CostEstimate {
+            val said = texts.filter { it.isNotBlank() }
+            if (said.isEmpty()) return CostEstimate(0, 0, 0, 0, 0)
+            val chars = said.sumOf { it.length }.toDouble()
+            val seconds = chars / rates.speechCharsPerSecond.coerceAtLeast(0.1)
+            val tokens = chars * rates.textTokensPerChar + seconds * rates.audioTokensPerSecond + said.size * rates.promptTokensPerRequest
+            return CostEstimate((tokens * rates.low).roundToLong(), (tokens * rates.high).roundToLong(), said.size, 0,
+                said.size.toLong() * rates.secondsPerRequest)
         }
     }
 }

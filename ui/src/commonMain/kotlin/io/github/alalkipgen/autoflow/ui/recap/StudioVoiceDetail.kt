@@ -194,5 +194,8 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
             AfText(request.spoken, Modifier.testTag("voice-block-confirm-text"))
         }
         GlassFact(AfIcons.Regular.Info, tr(UiText.V3_ONE_VOICE_REQUEST), colour = AutoFlowColors.Muted, caption = true)
+        if (state.recap?.voiceLock?.provider != io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER) io.github.alalkipgen.autoflow.ui.jobs.RunCost(
+            io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(listOf(request.spoken), io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current),
+            "voice-block-cost")
     }
 }

@@ -153,6 +153,7 @@ class SubtitleTranslateTest {
         press("subtitles-translate")
         waitTag("subtitles-translate-confirm")
         onNodeWithTag("subtitles-translate-facts").assertTextEquals("Translate 3 lines: 2 Gemini requests.")
+        onNodeWithTag("subtitles-translate-cost").assertTextContains("· 2 requests", substring = true)
         onNodeWithTag("subtitles-translate-style-spoken").assert(selected)
         onNodeWithTag("subtitles-translate-replace").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "off"))
         tap("subtitles-translate-replace")
@@ -300,7 +301,8 @@ class SubtitleTranslateTest {
         assertTrue(f.translate.offers(null) && f.translate.offers("en") && !f.translate.offers("my") && !f.translate.offers("mya"))
         val g = Fixture()
         g.translate.ask()
-        assertEquals(SubtitleTranslateConfirm(3, 2, "spoken", emptyList(), false), g.translate.state.value.confirm)
+        assertEquals(SubtitleTranslateConfirm(3, 2, "spoken", emptyList(), false), g.translate.state.value.confirm?.copy(chars = 0))
+        assertTrue((g.translate.state.value.confirm?.chars ?: 0) > 0, "the lines' characters for the ≈ tokens")
         assertTrue(g.sent.isEmpty())
         f.runScope.cancel(); g.runScope.cancel()
     }

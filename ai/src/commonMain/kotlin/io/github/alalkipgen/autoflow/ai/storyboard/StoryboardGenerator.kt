@@ -4,6 +4,8 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.core.model.Character
 import io.github.alalkipgen.autoflow.core.model.GlobalStyle
 import io.github.alalkipgen.autoflow.core.model.ProjectSettings
@@ -132,6 +134,24 @@ class StoryboardGenerator(private val text: TextProvider) {
 
     companion object {
         const val INVALID_OUTPUT = "invalid_output"
+
+        /**
+         * ≈ what a storyboard costs before it runs. With [analysis] null the analysis request comes first (its prompt,
+         * about the lyrics' length back, which the storyboard request then also sends); then the storyboard request
+         * for [shots] (its prompt with [others], about `shotSpecChars` back per shot). Repairs are not included.
+         */
+        fun estimate(brief: StoryboardBrief, analysis: SongAnalysis?, shots: List<Shot>, others: Map<Int, String> = emptyMap(),
+            rates: CostRates = CostRates()): CostEstimate {
+            if (shots.isEmpty()) return CostEstimate(0, 0, 0, 0, 0)
+            val system = StoryboardPrompts.system(brief).length.toLong()
+            val lyrics = brief.lyricsMy.length.toLong()
+            val first = if (analysis != null) CostEstimate(0, 0, 0, 0, 0)
+                else CostEstimate.textRun(StoryboardPrompts.analysisPrompt(brief).length + system, lyrics, 1, rates)
+            val json = lenient.encodeToString(SongAnalysis.serializer(), analysis ?: SongAnalysis())
+            val prompt = StoryboardPrompts.storyboardPrompt(brief, json, shots, emptyMap(), null, others - shots.map { it.number }.toSet(),
+                outline = analysis?.outlineMy?.any { it.isNotBlank() } == true).length + system + (if (analysis == null) lyrics else 0)
+            return first + CostEstimate.textRun(prompt, shots.size.toLong() * rates.shotSpecChars, 1, rates)
+        }
         private val lenient = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = false }
     }
 }

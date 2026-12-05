@@ -13,6 +13,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -85,6 +86,8 @@ class InputScreenTest {
 
         onNodeWithText(UiText.GENERATE_STORYBOARD.en).performScrollTo().assertIsEnabled().performClick()
         onNodeWithText("about 4 shots of 8s", substring = true).assertExists()
+        // The analysis and the storyboard request, as a ≈ range before anything is sent.
+        onNodeWithTag("generate-cost").assertTextContains("· 2 requests", substring = true)
         onNodeWithText("Generate").performScrollTo().performClick()
         waitForIdle()
         assertEquals(1, generated)
@@ -166,6 +169,7 @@ class InputScreenTest {
         onNodeWithText(UiText.SUGGEST_TIMINGS.en).performScrollTo().performClick()
         onNodeWithTag("confirm-suggest-timings").assertExists()
         onNodeWithText(UiText.SUGGEST_TIMINGS_CONFIRM.en).assertExists()
+        if (onDisk().settings.durationMs > 0) onNodeWithTag("suggest-timings-cost").assertTextContains("· 1 requests", substring = true)
         onNodeWithTag("confirm-suggest-timings-back").performClick()
         onNodeWithTag("confirm-suggest-timings").assertDoesNotExist()
         assertEquals(null, jobs.state.value.gemini, "Back sends nothing")
