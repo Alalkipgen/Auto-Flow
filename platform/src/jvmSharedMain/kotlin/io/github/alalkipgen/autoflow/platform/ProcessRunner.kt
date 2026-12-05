@@ -60,9 +60,9 @@ object ProcessRunner {
                 }
                 // Killing the process on cancel/timeout also ends the blocking read above, so this scope can finish.
                 try {
-                    val deadline = System.nanoTime() + budgetNanos(timeoutMs)
+                    val deadline = ToolDeadline(System.nanoTime(), budgetNanos(timeoutMs))
                     while (process.isAlive) {
-                        if (System.nanoTime() - deadline > 0) { // nanoTime may wrap: compare the difference
+                        if (deadline.expired(System.nanoTime())) {
                             timedOut = true
                             break
                         }
@@ -83,6 +83,24 @@ object ProcessRunner {
             // The pipes are file descriptors: many tool runs on Android must not keep them open.
             runCatching { process.inputStream.close() }
             runCatching { process.errorStream.close() }
+        }
+    }
+
+    /**
+     * A tool's timeout that leaves out the time the computer slept: the loop checks every [POLL_MS], so a much longer
+     * gap between two checks means the machine was asleep (Windows' clock goes on through sleep), and the deadline
+     * moves on by that gap; a render then goes on after wake instead of ending as timed out. Times are
+     * [System.nanoTime], which may wrap, so only differences are compared.
+     */
+    internal class ToolDeadline(start: Long, budget: Long) {
+        private var deadline = start + budget
+        private var last = start
+
+        fun expired(now: Long): Boolean {
+            val gap = now - last
+            if (gap > SLEEP_GAP_NANOS) deadline += gap
+            last = now
+            return now - deadline > 0
         }
     }
 
@@ -119,6 +137,8 @@ object ProcessRunner {
     private const val POLL_MS = 200L
     private const val KILL_WAIT_MS = 5_000L
     private const val NANOS_PER_MS = 1_000_000L
+    /** A gap this long between two timeout checks (each [POLL_MS]) is a sleep of the machine, not tool time. */
+    internal const val SLEEP_GAP_NANOS = 30_000L * NANOS_PER_MS
     /** Exit code when the process outlived the kill and the wait after it. */
     private const val KILLED_BUT_ALIVE = -1
 }

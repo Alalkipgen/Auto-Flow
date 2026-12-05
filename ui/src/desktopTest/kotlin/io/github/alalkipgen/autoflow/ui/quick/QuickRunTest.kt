@@ -108,7 +108,16 @@ class QuickRunTest {
     }
 
     /** A Subtitles project at its Quick card, with Gemini speech ("line n") and a translator that answers "MY:" + text. */
-    private inner class SubsFixture(textAi: Boolean = true) {
+    /** The app on screen or not; records the waiting notifications. */
+    private class FakePresence(var background: Boolean = false) : QuickPresence {
+        val notified = mutableListOf<Triple<String, String, String>>()
+        val cleared = mutableListOf<String>()
+        override fun inBackground() = background
+        override fun notifyPaused(dir: String, title: String, text: String) { notified += Triple(dir, title, text) }
+        override fun clearPaused(dir: String) { cleared += dir }
+    }
+
+    private inner class SubsFixture(textAi: Boolean = true, presence: QuickPresence? = null) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -148,7 +157,7 @@ class QuickRunTest {
         val editor = SubtitleEditorModel(session, fs, MainScope())
         val transcribe = SubtitleTranscribeModel(session, transcriber, runner, UsageCounter(fs, "/app/usage.json"), config, runScope)
         val translate = SubtitleTranslateModel(session, translateJob, runner, config, runScope)
-        val quick = QuickRunModel(session, transcribe, translate, null, null, null, runScope)
+        val quick = QuickRunModel(session, transcribe, translate, null, null, null, runScope, presence)
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
         fun doc() = CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(tool().current!!) as CoreResult.Ok).value.decodeToString())
     }
@@ -215,6 +224,28 @@ class QuickRunTest {
         waitFor(what = "the run ends") { f.tool().quick == null }
         assertEquals(QuickTool.SUBTITLES, f.quick.state.value.finished)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("quick-banner").fetchSemanticsNodes().isEmpty() }
+        f.runScope.cancel()
+    }
+
+    @Test fun inTheBackgroundTheRunWaitsBeforeItsNextStepNamesItAndContinueGoesOn() {
+        val presence = FakePresence(background = true)
+        val f = SubsFixture(presence = presence)
+        f.quick.start()!!.let { runBlocking { it.join() } }
+        assertEquals(QuickStage.TRANSCRIBE, f.tool().quick?.stage, "the run keeps its stage")
+        assertTrue(f.heard.isEmpty() && f.runner.jobs.value.isEmpty(), "no step is started in the background")
+        val ui = f.quick.state.value
+        assertFalse(ui.running)
+        assertEquals(UiText.QUICK_PAUSED_BACKGROUND, ui.notice?.key)
+        assertEquals("Waiting before “Speech → text”: Android does not start it while the app is in the background.",
+            ui.notice!!.text(UiLanguage.ENGLISH))
+        assertEquals(listOf(Triple(f.dir, "Quick Subtitles is waiting · Film", "Next: Speech → text. Open the project and tap Continue.")), presence.notified)
+
+        presence.background = false
+        f.quick.proceed()
+        assertEquals(listOf(f.dir), presence.cleared, "Continue takes the waiting notification away")
+        waitFor(what = "the run reaches the approval") { f.tool().quick?.stage == QuickStage.REVIEW }
+        assertEquals(1, f.heard.size)
+        assertEquals(1, presence.notified.size)
         f.runScope.cancel()
     }
 

@@ -222,7 +222,12 @@ val uiModule = module {
         onDevice = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateModel(get(), get(), getOrNull(), get(), MainScope()) }
     // Quick Subtitles / Quick Dub drive the same step models.
-    single { io.github.alalkipgen.autoflow.ui.quick.QuickRunModel(get(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), MainScope()) }
+    single { io.github.alalkipgen.autoflow.ui.quick.ProjectOpenRequests() }
+    single {
+        val settings = get<SettingsStore>()
+        io.github.alalkipgen.autoflow.ui.quick.QuickRunModel(get(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), MainScope(),
+            getOrNull(), { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(settings.state.value.uiLanguage) })
+    }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel(get(), get(), get(), MainScope(), library = getOrNull(),
         speech = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         models = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.chainFor("my").orEmpty(),

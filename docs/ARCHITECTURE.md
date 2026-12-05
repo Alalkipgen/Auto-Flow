@@ -149,7 +149,16 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 - **Render queue.** Renders and media tasks (voice removal, Save clip, m4a) run one at a time with
   progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`). Closing the
   computer app stops its render (the unfinished file is removed) and its AI jobs, which go on at the
-  next start.
+  next start. `RenderJobs` marks a render that began (`.started`); when WorkManager stops the worker
+  (Android 15's 6 hours in 24, battery saver, the user) its stop reason is kept (`.stopped`,
+  `RenderStops`) and the rerun WorkManager starts ends at once with it, and a render cut off by the
+  app being killed ends the same way: never a second render, no part file left. A tool's timeout
+  leaves out the time the computer slept. The foreground check looks a few times
+  (`ForegroundCheck`), as some phones list the service late.
+- **Quick runs in the background.** Android 12+ starts no foreground work while the app is in the
+  background, so a Quick run waits before its next step (`QuickPresence`): the card says why, a
+  notification names the step and opens the project (`ProjectOpenRequests`), and Continue goes on;
+  a step that has started keeps running. The computer never waits.
 - **AI jobs.** Long AI work is an `AiJob` (Speak all, Transcribe, Write script, Watch, Find speakers,
   Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
   `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining

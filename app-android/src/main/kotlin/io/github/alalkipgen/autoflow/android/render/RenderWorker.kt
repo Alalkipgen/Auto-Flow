@@ -24,7 +24,6 @@ import io.github.alalkipgen.autoflow.platform.AndroidToolLocator
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.delay
 
 /**
  * Runs one [RenderJob] as a WorkManager foreground worker: a progress notification with Cancel,
@@ -41,7 +40,7 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         var foreground: String? = null
         val outcome = try {
-            RenderExecution(RenderJobs.of(applicationContext), ::render).run(
+            RenderExecution(RenderJobs.of(applicationContext), ::render, stopReason = ::stopReasonText).run(
                 id.toString(),
                 foreground = { job ->
                     title = job.title
@@ -52,7 +51,10 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 onProgress = ::onProgress,
             )
         } catch (e: CancellationException) {
-            throw e // stopped by WorkManager: it retries this work, the job file stays
+            // Stopped by WorkManager: the reason is recorded, its rerun ends with it (RenderExecution).
+            nm?.cancel(ID_PROGRESS)
+            if (title.isNotEmpty()) notifyStopped(title, stopReasonText())
+            throw e
         } catch (e: Throwable) {
             RenderExecution.Outcome(RenderState.Failed("the render crashed: ${e::class.simpleName}: ${e.message}"), null)
         }
@@ -100,9 +102,9 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
         return try {
             setForeground(info)
-            delay(FOREGROUND_CHECK_MS) // the service handles the start on the main thread
-            val running = inForeground()
-            "$type requested, running in the foreground: ${if (running) "yes" else "NO"}" to running
+            // The service handles the start on the main thread, and some phones list it late: check a few times.
+            val check = ForegroundCheck.run(::inForeground)
+            "$type requested, running in the foreground: ${check.note}" to check.running
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -146,6 +148,21 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             .build()
     }
 
+    /** WorkManager's stop reason in words; it is only known on Android 12+. */
+    private fun stopReasonText(): String = RenderStops.reason(if (Build.VERSION.SDK_INT >= 31) stopReason else null)
+
+    private fun notifyStopped(title: String, reason: String) {
+        val n = Notification.Builder(applicationContext, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentTitle("Render stopped: $title")
+            .setContentText(reason)
+            .setStyle(Notification.BigTextStyle().bigText(reason))
+            .setContentIntent(openIntent())
+            .setAutoCancel(true)
+            .build()
+        nm?.notify(ID_DONE, n)
+    }
+
     private fun notifyFinished(title: String, state: RenderState) {
         val text = when (state) {
             is RenderState.Done -> "Saved ${File(state.output).name}"
@@ -179,7 +196,6 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val MAX_SERVICES = 50
         private const val PROGRESS_EVERY_MS = 500L
         private const val NOTIFY_EVERY_MS = 1_000L
-        private const val FOREGROUND_CHECK_MS = 1_500L
 
         fun ensureChannel(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
