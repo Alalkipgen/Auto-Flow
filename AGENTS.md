@@ -53,8 +53,9 @@ owner. Optimise for correctness, small diffs, tests without API keys, and never 
   question under "Open owner decisions" in PLAN.md instead of guessing.
 - After coding: update PLAN.md and the spec, add or adjust tests, run `./gradlew check`.
 - Commit messages are one plain sentence about the change, e.g. `Keep caption chunk edits when a
-  block is trimmed`. Commits that change only comments or docs may end in `[skip ci]`
-  (`tools/check-comment-only.py` proves a commit is comments only).
+  block is trimmed`. A push of docs only (`tools/ci-docs-only.py` names them) runs only the label
+  check, with no `[skip ci]`; a file a build or test reads is never on that list. Commits that change only
+  code comments may end in `[skip ci]` (`tools/check-comment-only.py` proves a commit is comments only).
 
 ## Code conventions
 

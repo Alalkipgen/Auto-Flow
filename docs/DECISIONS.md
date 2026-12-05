@@ -298,8 +298,10 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Release notes and licences.** `.github/release-notes.md` is the release body;
   `docs/THIRD-PARTY.md` ships inside both apps. Desktop packages are GPL-3.0 because of VLCJ.
   (2026-12-04)
-- **CI.** Every push runs the checks, builds the APK and the desktop packages; live AI tests run only
-  by hand with a token cap. (2026-11-11, 2026-11-30)
+- **CI.** Every push runs the label check; a push that changes more than docs also runs the checks and
+  builds the APK and the desktop packages (`tools/ci-docs-only.py`; a tag always does). Live AI tests
+  run only by hand with a token cap. Why docs only skip: a one-line docs change ran every job on Linux,
+  Windows and Android, and `[skip ci]` also skipped the label check. (2026-11-11, 2026-11-30, 2026-12-05)
 - **Crash log.** On Windows and Linux an error nothing caught is written to
   `~/.autoflow/logs/crash-<time>.txt` (the newest 10 kept) before Compose's error box. Why: a crash
   on Windows left no stack trace to read. (2026-12-04)
