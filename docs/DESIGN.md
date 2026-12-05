@@ -109,6 +109,21 @@ map live in [`tools/icons/`](../tools/icons/MAPPING.md); `phosphor_to_kotlin.py`
 - **Accessibility:** icon-only buttons have an English and Burmese content description and a tooltip
   on desktop; an icon next to its label has none.
 
+## App icon
+
+The owner's logo: three see-through rounded play shapes (violet, cyan, pink) with a white play, on
+dark navy. The master copy is [`docs/brand/`](brand/) (`AutoFlow-Logo.svg` with its background,
+`AutoFlow-Mark.svg` transparent, `SHA256SUMS.txt`). Use it as it is: only scaled and padded, never
+redrawn, recoloured or cropped.
+
+- **Android:** adaptive icon from PNG layers (`mipmap-*/ic_launcher_*.png`): the logo's background,
+  the mark at the logo's own size in the 72 dp visible area (inside the 66 dp safe circle), and the
+  three shapes as one colour with the play cut out for themed icons.
+- **Computer:** `app-desktop/icons/` holds `AutoFlow.ico` (Windows EXE, installer, Start menu) and
+  the 512 px PNG (Linux menu); the window's title bar and taskbar use the 192 px PNG.
+
+The logo layer and Brand Kit hold the user's own logos, not this one.
+
 ## Components
 
 All in `ui/components/`; screens use these instead of their own variants.
