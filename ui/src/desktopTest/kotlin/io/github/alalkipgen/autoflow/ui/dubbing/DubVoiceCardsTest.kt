@@ -91,7 +91,12 @@ class DubVoiceCardsTest {
                     tap("dub-speaker-voice-S2-edge-Nilar")
                     tap("dub-speaker-voice-S2-tone-calm")
                     tap("dub-speaker-voice-S2-speed-0.9")
-                    onNodeWithTag("dub-speaker-voice-S2-speed-hint").assertExists()
+                    // How the speed is made is behind Speed's ⓘ.
+                    onNodeWithTag("dub-speaker-voice-S2-speed-hint").assertDoesNotExist()
+                    tap("dub-speaker-voice-S2-speed-info")
+                    onNode(hasText(My.breakSyllables(UiText.VOICE_SPEED_HINT.text(language))) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+                    fits()
+                    tap("info-close")
                     selected("dub-speaker-voice-S2-speed-0.9")
                     assertEquals("calm" to 0.9, sp("S2").tone to sp("S2").speed, where)
                     // A Gemini voice offers no Elder; Nilar (Edge) does.

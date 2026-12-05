@@ -147,7 +147,8 @@ class VoicePartsTest {
         tap("voice-speed-0.9")
         assertEquals(0.9, saved().speed)
         assertTrue(saved().parts.all { it.take == null }, "the speed is in the take key")
-        onNodeWithTag("voice-speed-hint").assertExists()
+        onNodeWithTag("voice-speed-hint").assertDoesNotExist() // behind Speed's ⓘ
+        onNodeWithTag("voice-speed-info").assertExists()
         tap("voice-tone-calm")
         tap("voice-save-card")
         onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("voice-card-name"))).performTextReplacement("Hero")

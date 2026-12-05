@@ -64,9 +64,14 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
     val edge = voice?.edgeVoices?.invoke()
     val models = voice?.models.orEmpty()
     Column(Modifier.fillMaxWidth().testTag("dub-speaker-voices"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES)), muted = true, size = 12.sp)
-        if (speakers.any { it.gender == CastGender.UNKNOWN }) AfText(My.breakSyllables(tr(UiText.SPEAKER_GENDER_HINT)),
-            Modifier.testTag("dub-speaker-gender-hint"), muted = true, size = 12.sp)
+        // How the voices and the genders work sits behind the label's ⓘ; the rows show the state.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES)), Modifier.weight(1f, fill = false), muted = true, size = 12.sp)
+            GlassInfoButton(tr(UiText.SPEAKER_VOICES), Modifier.testTag("dub-speaker-voices-info"), size = io.github.alalkipgen.autoflow.ui.voice.LabelInfoSize) {
+                InfoParagraph(tr(UiText.SPEAKER_VOICES_NOTE))
+                InfoParagraph(tr(UiText.SPEAKER_GENDER_HINT))
+            }
+        }
         // The Library's voice cards, read again when the speakers change (a card saved from a row changes it).
         val cards = remember(open.project.dubbing?.speakers) { model.cards() }
         speakers.forEach { s -> SpeakerVoiceRow(model, s, project, edge, models, idle, cards) }
@@ -74,7 +79,6 @@ internal fun SpeakerVoicesSection(model: DubSpeakersModel, open: OpenProject, vo
         if (missing > 0) GlassButton(My.breakSyllables(tr(UiText.SPEAKER_VOICES_BY_GENDER, "n" to missing)),
             { model.voicesByGender(project, edge, models) }, Modifier.testTag("dub-speaker-voices-gender"), enabled = idle,
             icon = AfIcons.Regular.UsersThree, small = true)
-        AfText(My.breakSyllables(tr(UiText.SPEAKER_VOICES_NOTE)), Modifier.testTag("dub-speaker-voices-note"), muted = true, size = 12.sp)
     }
 }
 
