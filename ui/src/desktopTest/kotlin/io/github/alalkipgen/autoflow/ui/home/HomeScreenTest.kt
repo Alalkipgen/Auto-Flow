@@ -135,8 +135,13 @@ class HomeFlowTest {
         waitForIdle()
         onNodeWithTag("quick-watch").performScrollTo().assertIsDisplayed().assertIsOff().performMouseInput { click() }
         onNodeWithTag("quick-watch").assertIsOn()
+        // What Watch Mode changes in a quick run: behind the switch's ⓘ (tapping it leaves the switch as it is).
+        onNodeWithTag("quick-watch-info").performScrollTo().performMouseInput { click() }
+        onNode(hasText(UiText.WATCH_QUICK_HINT.text(UiLanguage.ENGLISH)) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+        onNodeWithTag("info-close").performMouseInput { click() }
+        onNodeWithTag("quick-watch").assertIsOn()
         onNodeWithTag("quick-confirm").performScrollTo().assertIsDisplayed().performMouseInput { click() }
-        onNodeWithTag("quick-watch-hint").performScrollTo().assertIsDisplayed()
+        onNode(hasText(UiText.WATCH_QUICK_HINT.text(UiLanguage.ENGLISH))).assertDoesNotExist()
         assertNull(current.state.value)
         onNodeWithTag("quick-create").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(0, plain)

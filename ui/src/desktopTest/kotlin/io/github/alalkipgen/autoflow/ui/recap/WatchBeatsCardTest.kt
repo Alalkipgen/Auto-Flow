@@ -152,7 +152,7 @@ class WatchBeatsCardTest {
                     }
                     waitForIdle()
                     val where = "${language.code} $width/$font"
-                    val mine = listOf(UiText.WATCH_BEATS, UiText.WATCH_INTRO, UiText.JOB_WATCH_LEDGER, UiText.WATCH_INFO, UiText.START, UiText.CANCEL,
+                    val mine = listOf(UiText.WATCH_BEATS, UiText.WATCH_INTRO, UiText.JOB_WATCH_LEDGER, UiText.START, UiText.CANCEL,
                         UiText.WATCH_APPROVE, UiText.WATCH_AGAIN, UiText.WATCH_LEAVE, UiText.WATCH_ISSUE_LONG, UiText.WATCH_SEEN, UiText.WATCH_SAID,
                         UiText.SAVE, UiText.DISCARD, UiText.UPLOAD_NOTE, UiText.START_ANYWAY, UiText.WATCH_CONTINUE, UiText.WATCH_FPS_HINT).map { it.text(language) } +
                         UiText.WATCH_SUGGEST.text(language, "p" to 10) + UiText.WATCH_FPS_DEFAULT.text(language, "fps" to "0.5") +
@@ -182,6 +182,13 @@ class WatchBeatsCardTest {
                     val slowText = text("watch-fps-slow").replace("\u200B", "")
                     assertTrue(slowText.startsWith(UiText.WATCH_FPS_DEFAULT.text(language, "fps" to "0.5")) && "$0.01" in slowText, "$where $slowText")
                     assertTrue("0.5" in text("watch-parts"), where)
+                    // What the test run found for the speeds: behind the ⓘ, not under the choices.
+                    onNode(hasText(My.breakSyllables(UiText.WATCH_FPS_HINT.text(language)))).assertDoesNotExist()
+                    onNodeWithTag("watch-fps-info").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNode(hasText(My.breakSyllables(UiText.WATCH_FPS_HINT.text(language))) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+                    fits(2)
+                    onNodeWithTag("info-close").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNodeWithTag("watch-dialog").assertExists()
                     val slowCost = text("watch-cost")
                     onNodeWithTag("watch-fps-fast").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-fps-fast").assertIsSelected()
@@ -189,7 +196,6 @@ class WatchBeatsCardTest {
                     fits()
                     onNodeWithTag("watch-fps-slow").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("watch-upload").assertExists()
-                    onNodeWithTag("watch-info").assertExists()
                     // The time and Google's upload notice; under the confirm line no budget line.
                     assertEquals(UiText.WATCH_TIME.text(language, "m" to 1), text("watch-time"), where)
                     assertEquals(My.breakSyllables(UiText.UPLOAD_NOTE.text(language)), text("watch-upload-note"), where)

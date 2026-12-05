@@ -426,11 +426,12 @@ fun GlassChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, modifi
 
 /**
  * A switch row (min 52, padding 6 × 12): [label] (body; [mono] for raw keys) and the 46 × 28 glass switch; the whole row toggles.
- * [icon] = a 20 dp Muted line icon before the label (Dubbing Export options); [enabled] = false dims it and stops the toggle.
+ * [icon] = a 20 dp Muted line icon before the label (Dubbing Export options); [enabled] = false dims it and stops the toggle;
+ * [info] = an ⓘ between the label and the switch, for what the choice does.
  */
 @Composable
 fun GlassSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, mono: Boolean = false,
-    icon: ImageVector? = null, enabled: Boolean = true) {
+    icon: ImageVector? = null, enabled: Boolean = true, info: (@Composable () -> Unit)? = null) {
     val interaction = remember { MutableInteractionSource() }
     Row(modifier.fillMaxWidth().heightIn(min = GlassShapes.OptionRowMin)
         .toggleable(checked, interaction, null, enabled = enabled, role = Role.Switch, onValueChange = onChange).interactionOverlay(interaction, RectangleShape)
@@ -439,6 +440,7 @@ fun GlassSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit,
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         icon?.let { AfIcon(it, tint = AutoFlowColors.Muted, size = 20.dp) }
         AfText(label, Modifier.weight(1f), type = if (mono) null else AfType.Body, mono = mono)
+        info?.invoke()
         GlassSwitch(checked)
     }
 }
