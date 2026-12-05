@@ -28,9 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **Quick tool tiles.** Quick Subtitles and Quick Dub use the Subtitles (blue) and Dubbing (amber)
-  tiles with one shared Lightning badge in the corner. No new artwork. Check with DESIGN.md that the
-  badge does not read as Music Video's Draft (Fast).
 - **Text clean-up of the newest screens.** Source card, voice cards, Shorts, Watch and the on-device
   cards. First a list per screen of what goes or moves behind ⓘ, for the owner to confirm; then one
   PR per screen group. Keep empty and error states, cost confirms and warnings that change a
