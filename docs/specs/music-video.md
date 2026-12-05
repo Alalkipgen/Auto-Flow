@@ -37,9 +37,10 @@ scene language **Burmese / English / Both**, and characters (`{{HERO}}` tokens w
 description).
 
 **Lyric timing.** Line times are tapped (the song plays; the current line big, the next one muted) or
-suggested by Gemini. When the timing matches the current lyrics, shots are cut on the synced lines;
-otherwise the timing is labelled estimated. **Snap cuts to beat** moves cuts to the nearest detected
-beat (±250 ms, shots ≥ 2 s) from the app's own beat tracker.
+suggested by Gemini. When the timing matches the current lyrics, shots are cut on the synced lines
+(a line that starts after the song's end does not move a section); otherwise the timing is labelled
+estimated. **Snap cuts to beat** moves cuts to the nearest detected beat (±250 ms, shots ≥ 2 s) from
+the app's own beat tracker.
 
 ## Storyboard
 
