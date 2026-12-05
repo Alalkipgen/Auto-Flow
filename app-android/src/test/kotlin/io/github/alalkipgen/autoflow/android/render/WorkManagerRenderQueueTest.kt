@@ -125,6 +125,32 @@ class WorkManagerRenderQueueTest {
     }
 
     @Test
+    fun aRenderCutOffByTheSystemShowsWhyAtOnceAndItsRerunsResultStaysTheSame() = runTest {
+        val q = queue()
+        val id = q.enqueue(testJob(root))
+        work.store(id)
+        jobs.begin(id) {}
+        work.state(id).value = RenderState.Running(0.4, null)
+        jobs.stopped(id, "The render stopped: battery saver")
+        jobs.end(id, finished = false)
+        // WorkManager put the stopped work back in the queue; the owner already sees how it ended.
+        work.state(id).value = RenderState.Queued
+        assertEquals(RenderState.Failed("The render stopped: battery saver"), q.observe(id).first())
+        work.state(id).value = RenderState.Failed("The render stopped: battery saver")
+        assertEquals(RenderState.Failed("The render stopped: battery saver"), q.observe(id).first())
+    }
+
+    @Test
+    fun aRenderTheAppWasKilledDuringSaysItStopped() = runTest {
+        val id = queue().enqueue(testJob(root))
+        work.store(id)
+        jobs.begin(id) {}
+        val afterRestart = WorkManagerRenderQueue(RenderJobs(dir), work, "screen", CoroutineScope(StandardTestDispatcher(testScheduler)))
+        work.state(id).value = RenderState.Queued
+        assertEquals(RenderState.Failed(RenderStops.CLOSED), afterRestart.observe(id).first())
+    }
+
+    @Test
     fun aFinishedRenderWinsOverALateCancel() = runTest {
         val q = queue()
         val id = q.enqueue(testJob(root))

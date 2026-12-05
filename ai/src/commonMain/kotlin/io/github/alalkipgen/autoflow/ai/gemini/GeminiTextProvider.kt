@@ -37,10 +37,10 @@ class GeminiTextProvider(
         val models = (listOfNotNull(picked()?.trim()?.takeIf { it.isNotEmpty() }) + candidates).distinct()
         val pick = thinking ?: run {
             val body = wire.body(prompt, schema, system, temperature)
-            return chain.run(models) { model -> attempt(model, key, body) }
+            return chain.run(models, key) { model, k -> attempt(model, k, body) }
         }
         val parts = listOf(WirePart.Text(prompt))
-        val r = chain.run(models) { model -> attempt(model, key, wire.partsBody(parts, schema, system, temperature, null, pick(model))) }
+        val r = chain.run(models, key) { model, k -> attempt(model, k, wire.partsBody(parts, schema, system, temperature, null, pick(model))) }
         return if (r is AiResult.Ok) r.copy(usage = r.usage?.let { it.copy(thinking = pick(it.model).label) }) else r
     }
 

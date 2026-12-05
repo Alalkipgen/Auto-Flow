@@ -2,6 +2,9 @@ package io.github.alalkipgen.autoflow.desktop
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DefaultWindowExceptionHandlerFactory
@@ -17,6 +20,8 @@ import io.github.alalkipgen.autoflow.platform.desktop
 import io.github.alalkipgen.autoflow.ui.di.uiModule
 import io.github.alalkipgen.autoflow.ui.shell.App
 import java.awt.Frame
+import org.jetbrains.skia.Image
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import kotlin.system.exitProcess
@@ -41,6 +46,7 @@ fun main(args: Array<String>) {
             Window(
                 onCloseRequest = ::exitApplication,
                 title = "Auto Flow",
+                icon = appIcon(),
                 state = rememberWindowState(size = DpSize(1280.dp, 800.dp)),
             ) {
                 mainWindow = window
@@ -48,8 +54,20 @@ fun main(args: Array<String>) {
             }
         }
     }
+    stopBackgroundWork(GlobalContext.get()) // no ffmpeg or AI job outlives the window
     stopKoin() // closes the AI HTTP client
 }
+
+/**
+ * The title bar and taskbar icon: the owner's logo (docs/brand/) at 192 px, the size Compose draws a window icon at,
+ * so it is used pixel for pixel.
+ */
+internal fun appIcon(): Painter = BitmapPainter(
+    Image.makeFromEncoded(checkNotNull(object {}.javaClass.getResourceAsStream(APP_ICON)) { APP_ICON }.use { it.readBytes() })
+        .toComposeImageBitmap(),
+)
+
+internal const val APP_ICON = "/icons/AutoFlow-Logo-192.png"
 
 /** A layout or drawing error in the window: the crash log first, then Compose's own error box and close. */
 @OptIn(ExperimentalComposeUiApi::class)

@@ -2,12 +2,14 @@ package io.github.alalkipgen.autoflow.ui.voice
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -40,19 +42,20 @@ internal fun cardSummary(card: SavedVoice, edge: EdgeTtsConfig?): String {
 
 /**
  * The Speed chips — Slower / Normal / Faster (0.9 / 1 / 1.1, ffmpeg `atempo` after TTS, the pitch kept) under a
- * 12 sp label; [speed] null = Normal. Tags `<tag>-speed-<0.9|1.0|1.1>`.
+ * 12 sp label with its ⓘ (how the speed is made, `<tag>-speed-info`); [speed] null = Normal. Tags `<tag>-speed-<0.9|1.0|1.1>`.
  */
 @Composable
 internal fun SpeedChips(speed: Double?, enabled: Boolean, tag: String, onSpeed: (Double) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AfText(My.breakSyllables(tr(UiText.VOICE_SPEED)), muted = true, size = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            AfText(My.breakSyllables(tr(UiText.VOICE_SPEED)), Modifier.weight(1f, fill = false), muted = true, size = 12.sp)
+            GlassInfoButton(tr(UiText.VOICE_SPEED), Modifier.testTag("$tag-speed-info"), size = LabelInfoSize) { InfoParagraph(tr(UiText.VOICE_SPEED_HINT)) }
+        }
         WrapRow(Modifier.testTag("$tag-speed")) {
             SPEEDS.forEach { (v, label) ->
                 GlassFilterChip(My.breakSyllables(tr(label)), (speed ?: 1.0) == v, { onSpeed(v) }, Modifier.testTag("$tag-speed-$v"), enabled = enabled)
             }
         }
-        if (VoiceTakes.speedOrNull(speed) != null) AfText(My.breakSyllables(tr(UiText.VOICE_SPEED_HINT)), Modifier.testTag("$tag-speed-hint"),
-            muted = true, size = 12.sp)
     }
 }
 
@@ -96,3 +99,6 @@ internal fun VoiceCardSave(enabled: Boolean, tag: String, defaultName: String, o
         }
     }
 }
+
+/** The ⓘ beside a 12 sp label (Speed, Voice per speaker): smaller than [InfoButtonSize], so the label row stays low. */
+internal val LabelInfoSize = 28.dp

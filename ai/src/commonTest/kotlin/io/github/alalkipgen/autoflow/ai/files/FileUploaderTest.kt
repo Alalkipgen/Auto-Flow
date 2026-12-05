@@ -49,6 +49,35 @@ class FileUploaderTest {
         assertEquals(listOf("get"), files.calls, "a live file is only checked, not uploaded again")
     }
 
+    /** Gemini keys: the upload belongs to the key that made it; another key deletes it with its own key and uploads again. */
+    @Test
+    fun anUploadStaysWithItsKeyAndAnotherKeyUploadsAgain() = runTest {
+        val files = FakeFiles(now = { clock })
+        val pins = mutableListOf<Int?>()
+        val store = object : FileStore by files {
+            override suspend fun delete(name: String): AiResult<Unit> {
+                pins += kotlin.coroutines.coroutineContext[io.github.alalkipgen.autoflow.ai.retry.PinnedKey]?.slot
+                return files.delete(name)
+            }
+        }
+        val up = FileUploader(store, fs, settings) { clock }
+        val first = assertIs<AiResult.Ok<RemoteFile>>(up.ensure("/p/.cache/watch/proxy.mp4", "9-60000", "video/mp4", state, keySlot = 1)).value
+        assertEquals(1, saved().keySlot)
+        assertEquals(1, up.keySlot(state))
+        files.calls.clear()
+        val second = assertIs<AiResult.Ok<RemoteFile>>(up.ensure("/p/.cache/watch/proxy.mp4", "9-60000", "video/mp4", state, keySlot = 2)).value
+        assertEquals("delete", files.calls.first())
+        assertEquals("start", files.calls[1], "key 2 cannot read key 1's file, so it uploads its own")
+        assertEquals(FileState.ACTIVE, second.state)
+        assertEquals(listOf<Int?>(1), pins, "key 1's copy is deleted with key 1")
+        assertEquals(2, saved().keySlot)
+        assertIs<AiResult.Ok<Unit>>(up.release(state))
+        assertEquals(listOf<Int?>(1, 2), pins, "the run's end deletes with the key that uploaded")
+        // A state written before several keys is key 1's.
+        fs.writeDurably(state, Json.encodeToString(UploadState.serializer(), saved().copy(keySlot = null, file = first)).encodeToByteArray())
+        assertEquals(1, up.keySlot(state))
+    }
+
     @Test
     fun anInterruptedUploadResumesFromWhatTheServiceHas() = runTest {
         val files = FakeFiles(now = { clock }, failSends = 4, failAfterChunks = 2)

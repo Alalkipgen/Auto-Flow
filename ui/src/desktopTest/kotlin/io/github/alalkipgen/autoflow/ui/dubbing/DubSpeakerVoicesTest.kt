@@ -124,14 +124,20 @@ class DubSpeakerVoicesTest {
                             .filter { p -> mine.any { it.take(10) in p.replace("\u200B", "") } }, where)
                     }
                     assertEquals(My.breakSyllables(UiText.SPEAKER_VOICE_PROJECT.text(language)), text("dub-speaker-voice-S1-current"), where)
-                    onNodeWithTag("dub-speaker-voices-note").assertExists()
-                    onNodeWithTag("dub-speaker-gender-hint").assertDoesNotExist()
+                    // How voices and genders work is behind the label's ⓘ, not on the card.
+                    listOf("dub-speaker-voices-note", "dub-speaker-gender-hint").forEach { onNodeWithTag(it).assertDoesNotExist() }
+                    tap("dub-speaker-voices-info")
+                    listOf(UiText.SPEAKER_VOICES_NOTE, UiText.SPEAKER_GENDER_HINT).forEach { t ->
+                        onNode(hasText(My.breakSyllables(t.text(language))) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+                    }
+                    fits()
+                    tap("info-close")
                     onNodeWithTag("dub-speaker-voice-S1-gender-male").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
                     onNodeWithTag("dub-speaker-voice-S2-gender-female").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
                     // The user's gender: a tap on the chosen one clears it (the hint shows, Voices by gender skips speaker S2), a tap sets it.
                     tap("dub-speaker-voice-S2-gender-female")
                     assertEquals(CastGender.UNKNOWN, h.gender("S2"), where)
-                    onNodeWithTag("dub-speaker-gender-hint").assertExists()
+                    onNodeWithTag("dub-speaker-gender-hint").assertDoesNotExist()
                     assertEquals(My.breakSyllables(UiText.SPEAKER_VOICES_BY_GENDER.text(language, "n" to 1)), text("dub-speaker-voices-gender"), where)
                     fits()
                     tap("dub-speaker-voice-S2-gender-female")

@@ -107,8 +107,19 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   tries the `candidates` of `config/models.json` in order: backoff on 500 / 503, on 429 only with a
   short retry delay, 120 s per attempt, Cancel on every running call. A cut-off answer is never
   retried; the caller splits the work. Usage is counted per model per day in `~/.autoflow/usage.json`.
+- **Gemini keys.** Up to five keys (`gemini.apiKey`, `gemini.apiKey.2` … `.5` in secure storage).
+  `GeminiKeys` keeps, in memory for the session, which key is at its daily limit, refused (a failed
+  authentication, until that key is saved again) or without free quota for a model. `ModelChain`
+  tries every key on the first model before the next model: a 429 whose `QuotaFailure` names a
+  PerDay quota, or one that comes again after a full minute's wait, moves to the next key; a 404
+  moves to the next model at once. A job's work stays on one key (`PinnedKey`); `RpmPacers` pace per
+  key, usage is counted per key and model, and Watch's `upload.json` keeps the key's slot (never the
+  key), so another key uploads the video again. Every key at its daily limit pauses the job until
+  midnight Pacific.
 - **Chatbox AI.** The same providers over an OpenAI-compatible wire (`ChatCompletionsWire`) for text
-  and transcription; model and effort from Settings, then the config chain.
+  and transcription; model and effort from Settings, then the config chain. Burned-in subtitles,
+  Watch and Gemini voices always use the Gemini key; Settings says so behind the Chatbox AI card's ⓘ
+  and warns while Chatbox AI is chosen without a Gemini key.
 - **Edge voices.** `EdgeTtsProvider` over Microsoft's read-aloud WebSocket with a rotating token, no
   key, 20 requests a minute.
 - **Manual AI.** `ManualTextProvider` / `ManualRun`: the exact request is shown to copy, the pasted
@@ -145,14 +156,29 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 ## Jobs
 
 - **Render queue.** Renders and media tasks (voice removal, Save clip, m4a) run one at a time with
-  progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`).
+  progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`). Closing the
+  computer app stops its render (the unfinished file is removed) and its AI jobs, which go on at the
+  next start. `RenderJobs` marks a render that began (`.started`); when WorkManager stops the worker
+  (Android 15's 6 hours in 24, battery saver, the user) its stop reason is kept (`.stopped`,
+  `RenderStops`) and the rerun WorkManager starts ends at once with it, and a render cut off by the
+  app being killed ends the same way: never a second render, no part file left. A tool's timeout
+  leaves out the time the computer slept. The foreground check looks a few times
+  (`ForegroundCheck`), as some phones list the service late.
+- **Quick runs in the background.** Android 12+ starts no foreground work while the app is in the
+  background, so a Quick run waits before its next step (`QuickPresence`): the card says why, a
+  notification names the step and opens the project (`ProjectOpenRequests`), and Continue goes on;
+  a step that has started keeps running. The computer never waits.
 - **AI jobs.** Long AI work is an `AiJob` (Speak all, Transcribe, Write script, Watch, Find speakers,
   Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
   `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining
   items; finished items are kept and never sent again. When Android will not start a queued job in the
   background, `AiWorker` pauses it with the reason; Resume runs it.
 - **Run budget.** A confirm card shows requests and ≈ tokens before every paid run; the budget is
-  checked in `:core` before each request.
+  checked in `:core` before each request. Text runs (Write script, Translate, Storyboard) count the
+  prompts they would send (`RecapScriptGenerator.estimate`, `StoryboardGenerator.estimate`) and Gemini
+  voices the speech of each line (`CostEstimate.speech`); the rates are the `cost` block of
+  `config/models.json` (`LocalCostRates` in the UI). Edge voices and Manual AI show none: nothing is sent
+  to Gemini.
 
 ## On-device engines
 
@@ -163,7 +189,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 - **Voice removal:** two separation models, the quieter music per frequency bin, 3 dB lower music
   under speech.
 - **Models** are pinned in `config/models.json` with size and SHA-256, mirrored on the `models-1`
-  prerelease and downloaded on first use after a card with size and licences.
+  prerelease and downloaded on first use after a card with size and licences. A stopped download
+  goes on from its part file; a part the server will not resume (HTTP 416) is dropped, so the next
+  try starts again.
 - `OnDeviceOffer` holds the languages each engine is offered for (Chinese for speech and OCR).
 
 ## Render package
@@ -174,8 +202,18 @@ as a zip that is also a one-project backup. Make it on any Export screen; open i
 Open package, or render it without a window:
 
 ```
-AutoFlow --render <package.zip | project folder> [--out <folder>] [--quality preview|export] [--home <folder>]
+AutoFlow --render <package.zip | project folder> [--out <folder>] [--quality preview|export] [--home <folder>] [--source <file | folder>]
 ```
+
+**Config only** (the card's second button) leaves out the big videos: Movie Recap, Subtitles and
+Dubbing the source video, Music Video the shots' videos (a project without any is packed as it is).
+`render.json` `leftOut` lists the videos the render needs back with their size and length (Music
+Video: the accepted ones); an artifact's `.meta.json` stays. It is not a backup, and the card says
+so. Open package reads `render.json` from the zip first and asks for the videos; each is checked by
+size and length (±1 s) and copied into the project as an import does, and nothing is unpacked until
+all are found. A different file says which size and length it expected. `--source` gives them to
+`AutoFlow --render` (Music Video: the folder with the shots' videos); without it, or with another
+video, it stops with the same message and exit code 2.
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
 arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux

@@ -54,6 +54,31 @@ class ProcessRunnerTest {
         assertTrue((System.nanoTime() - started) / 1_000_000 < 30_000, "cancel did not stop the process")
     }
 
+    /** Nothing writes to a tool's input, so a tool that reads it sees its end at once instead of waiting for the timeout. */
+    @Test
+    fun aToolReadingItsInputGetsItsEndAtOnce() = runBlocking {
+        val cmd = program("ReadIn", "System.out.println(\"read \" + System.in.read());")
+        val lines = mutableListOf<String>()
+        val r = assertIs<Exec.Done>(ProcessRunner.run(cmd, dir, timeoutMs = 60_000) { lines += it })
+        assertEquals(false, r.timedOut, "took ${r.wallMs} ms")
+        assertEquals(0, r.exitCode)
+        assertEquals(listOf("read -1"), lines)
+    }
+
+    /** A timeout too long to count in nanoseconds used to wrap around and end the run at its first check. */
+    @Test
+    fun aVeryLongTimeoutDoesNotEndTheRunAtOnce() = runBlocking {
+        val cmd = program("Short", "Thread.sleep(800); System.out.println(\"done\");")
+        val lines = mutableListOf<String>()
+        val r = assertIs<Exec.Done>(ProcessRunner.run(cmd, dir, timeoutMs = Long.MAX_VALUE) { lines += it })
+        assertEquals(false, r.timedOut)
+        assertEquals(0, r.exitCode)
+        assertEquals(listOf("done"), lines)
+        assertEquals(Long.MAX_VALUE / 2, ProcessRunner.budgetNanos(Long.MAX_VALUE))
+        assertEquals(3_000_000_000L, ProcessRunner.budgetNanos(3_000))
+        assertTrue(ProcessRunner.budgetNanos(Long.MAX_VALUE / 1_000_000) > 0)
+    }
+
     @Test
     fun aMissingBinaryCannotStart() = runBlocking {
         val r = ProcessRunner.run(listOf(File(dir, "no-such-binary").path), dir, 5_000)
@@ -66,5 +91,21 @@ class ProcessRunnerTest {
             "/x/libffmpeg.so -i /in/a.mp4 -filter_complex '[0:v]null[v]' 'it'\\''s'",
             ProcessRunner.commandLine(listOf("/x/libffmpeg.so", "-i", "/in/a.mp4", "-filter_complex", "[0:v]null[v]", "it's")),
         )
+    }
+
+    @Test
+    fun aSleepOfTheComputerDoesNotCountTowardATimeout() {
+        val s = 1_000_000_000L
+        val start = Long.MAX_VALUE - 5 * s // nanoTime may wrap while it runs
+        val d = ProcessRunner.ToolDeadline(start, 10 * s)
+        assertEquals(false, d.expired(start + 9 * s))
+        // Asleep for an hour: the gap is left out, the tool has its last second still.
+        assertEquals(false, d.expired(start + 9 * s + 3_600 * s))
+        assertEquals(false, d.expired(start + 9 * s + 3_600 * s + s / 5 * 4))
+        assertEquals(true, d.expired(start + 9 * s + 3_600 * s + s + s / 5))
+        // Without a sleep the deadline is as before.
+        val plain = ProcessRunner.ToolDeadline(0, 10 * s)
+        assertEquals(false, plain.expired(10 * s))
+        assertEquals(true, plain.expired(10 * s + 1))
     }
 }

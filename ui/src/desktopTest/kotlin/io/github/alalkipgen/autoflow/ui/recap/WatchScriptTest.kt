@@ -95,7 +95,10 @@ class WatchScriptTest {
         gemini.tail = "ကာ".repeat(23) // 24 syllables = 6 s at 4 per second
         val m = model(gemini, this)
         assertTrue(RecapRulesV2.canGenerateScript(recap, "", "").allowed)
+        // ≈ before the run: the story plan, then the script.
+        assertEquals(2, m.scriptCost(io.github.alalkipgen.autoflow.ai.usage.CostRates())?.requests)
         m.writeScript()!!.join()
+        assertEquals(1, m.scriptCost(io.github.alalkipgen.autoflow.ai.usage.CostRates())?.requests, "a kept plan is not asked again")
 
         assertEquals(1, gemini.outlines.size)
         assertTrue("B003 0:40–0:50 (3) VISUAL: မြင်ကွင်း 3" in gemini.outlines.single(), "the outline sees every beat")

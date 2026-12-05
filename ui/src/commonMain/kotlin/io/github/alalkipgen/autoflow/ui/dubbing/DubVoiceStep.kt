@@ -496,6 +496,10 @@ private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProj
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Dub, GlassColors.RecapPink, My.breakSyllables(tr(UiText.V3_DUB_SPEAK_TITLE, "n" to c.lines.size)),
         Modifier.testTag("dub-speak-confirm")) {
         AfText(My.breakSyllables(facts), Modifier.testTag("dub-speak-facts"), bold = true)
+        // ≈ tokens for the lines a Gemini voice says (each speaker's own voice counts; Edge lines are free).
+        val gemini = c.lines.filter { c.lockOf(it).provider != io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER }
+        if (gemini.isNotEmpty()) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(gemini.map { it.spoken },
+            io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current), "dub-speak-cost")
         // The voice and its tone, as the summary row says them.
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = .04f))
             .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp)).padding(12.dp),
@@ -522,7 +526,8 @@ private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String,
     toScript: () -> Unit) {
     val all by model.state.collectAsState()
     val s = all.takeIf { it.dir == dir } ?: DubShortenUi()
-    val long = remember(rows, doc) { model.lines(rows, doc).size }
+    val lines = remember(rows, doc) { model.lines(rows, doc) }
+    val long = lines.size
     if (long == 0 && s.rows.isEmpty() && s.notice == null && !s.busy) return
     if (s.busy) {
         ToolAiRequestCard(My.breakSyllables(tr(UiText.DUB_SHORTEN)), Modifier.testTag("dub-shorten-card")) {
@@ -562,6 +567,9 @@ private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String,
                     textModifier = Modifier.testTag("dub-shorten-notice")) }
                 if (long > 0) {
                     AfText(My.breakSyllables(tr(UiText.DUB_SHORTEN_N, "n" to long)), size = 14.sp)
+                    // One request: the long lines sent and about as much back.
+                    if (model.available) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.text(
+                        lines.sumOf { it.spokenMy.length }, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current), "dub-shorten-cost")
                     GlassButton(My.breakSyllables(tr(UiText.DUB_SHORTEN)), { model.ask(dir, rows, doc) }, Modifier.testTag("dub-shorten"),
                         enabled = idle && model.available, icon = AfIcons.Regular.Spark)
                 }

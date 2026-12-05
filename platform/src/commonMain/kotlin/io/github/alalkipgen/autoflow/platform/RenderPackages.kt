@@ -13,9 +13,15 @@ data class PackedProject(val zip: String, val zipBytes: Long, val files: Int, va
  * safely; another phone, a Windows PC or a Linux server opens it and renders there.
  */
 interface RenderPackages {
-    /** Writes [projectDir] as `<folder>/…` plus [extras] to [zip] (replaced only when complete). */
+    /**
+     * Writes [projectDir] as `<folder>/…` plus [extras] to [zip] (replaced only when complete). [leave] = project files
+     * a Config only package leaves out (paths in the project folder, `source/movie.mp4`).
+     */
     suspend fun pack(projectDir: String, folder: String, extras: List<PackageFile>, zip: String,
-        onProgress: (BackupProgress) -> Unit = {}): PlatformResult<PackedProject>
+        onProgress: (BackupProgress) -> Unit = {}, leave: Set<String> = emptySet()): PlatformResult<PackedProject>
+
+    /** The file [name] (`render.json`) of the package's project, read without unpacking; `Ok(null)` when it has none. */
+    suspend fun read(zipPath: String, name: String): PlatformResult<ByteArray?> = PlatformResult.Unsupported("Reading a package is not available here")
 
     /** Puts the package's project into [destDir]; an existing folder is never replaced (`Name (restored).autoflow`). */
     suspend fun unpack(zipPath: String, destDir: String): PlatformResult<List<RestoredProject>>

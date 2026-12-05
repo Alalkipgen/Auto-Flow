@@ -113,7 +113,8 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
 ## Voice
 
 - Sources: **Recorded** (Android AAC/M4A, desktop 16-bit mono WAV), **TTS** (Gemini or Edge voices)
-  or an **imported** file. Recording needs an approved story.
+  or an **imported** file. Recording needs an approved story. A recording that is empty or could not
+  be saved (disk full, no permission) says so and adds no take.
 - **Voice lock:** the first TTS take sets the model, voice and language; `speak()` uses exactly the
   lock. A busy model (429 / 5xx after retries) pauses the job ("<model> is busy · Resume"); an
   unknown model fails it. The app never changes model or voice by itself. Change voice… lists the
@@ -137,9 +138,14 @@ frame. Limits live in `config/tools.json` `smartFit`.
   copy, image or colour behind the fitted movie when the ratios differ; Background image before a
   picture is chosen shows black bars, in the preview as in the render). Layers are edited on the
   paused output frame; Exact frame renders one real frame.
-- **Captions:** each voiced block's text over its take, in chunks of at most two lines that break at a
-  sentence end, then a clause mark, then a space, then a syllable boundary — never inside a syllable.
-  Dragged chunk times are kept in `captions.chunkEdits`. The same cues are burned in and written to
+- **Captions:** each voiced block's text over its take, in chunks of at most the **Recap caption fit**'s
+  lines that break at a sentence end, then a clause mark, then a space, then a syllable boundary —
+  never inside a syllable. Recap caption fit is the Subtitles chips: Lines (1 / 2) and Length (Short /
+  Long), default 2 and Long (the length from the frame and caption size); Short is shorter by
+  `subtitles.shortCharsPerLine` / `subtitles.maxCharsPerLine`. It is saved beside the caption style
+  (`recap.captionLines`, `recap.captionLength`), so a caption preset keeps it; preview, burn and `.srt`
+  use it. Dragged chunk times are kept in `captions.chunkEdits`; other lines drop per-chunk times back
+  to the caption's window. The same cues are burned in and written to
   `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm).
 - **Sound:** movie volume Off / Low 0.2 / Full 1.0, background music (Quiet / Medium / Loud) ducked
   under the voice, voice polish and two-pass loudness to −14 LUFS. **Remove the movie's voices**

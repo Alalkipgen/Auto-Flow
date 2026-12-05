@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.ui.settings
 
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
+import io.github.alalkipgen.autoflow.ai.retry.KeySlot
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.recap.RunBudget
 import io.github.alalkipgen.autoflow.core.model.Ratio
@@ -31,6 +33,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class GeminiDiagnosticRun(val id: String, val label: UiText)
 
+/** A saved Gemini key in slot 2–5 (More Gemini keys): `••••abcd`, never the whole key; [refused] = Gemini did not accept it. */
+data class SavedGeminiKey(val slot: Int, val masked: String, val refused: Boolean = false)
+
 /** The chat models Chatbox AI offers now (Settings → Choose model), while [loading], or why they could not be read. */
 data class ChatboxModelList(val ids: List<String> = emptyList(), val loading: Boolean = false, val problem: String? = null)
 
@@ -42,6 +47,12 @@ data class SettingsUiState(
     val maskedKey: String?,
     val geminiTest: GeminiDiagnosticRun? = null,
     val usageToday: Map<String, Int> = emptyMap(),
+    /** Today's requests per Gemini key slot (1 = the Gemini key card). */
+    val usageByKey: Map<Int, Int> = emptyMap(),
+    /** Gemini did not accept key 1: it is skipped until it is saved again. */
+    val keyRefused: Boolean = false,
+    /** Gemini keys 2–5 that are saved, in order. */
+    val moreKeys: List<SavedGeminiKey> = emptyList(),
     /** The VLC folder playback will use: the configured one if valid, else the detected one. */
     val vlcDir: String?,
     /** ffmpeg ships inside the app (Android): no path or VLC rows; [ffmpegFound] says if the install has it. */
@@ -90,6 +101,8 @@ class SettingsModel(
     val checkEverything: CheckEverything? = null,
     /** Diagnostics → Diagnostic report; null = no card. */
     val diagnosticReport: DiagnosticReport? = null,
+    /** What the AI calls learned about each Gemini key (refused, daily limits); null = no marks (tests, previews). */
+    private val geminiKeys: GeminiKeys? = null,
 ) {
     val appSettings: StateFlow<AppSettings> get() = settings.state
 
@@ -112,10 +125,36 @@ class SettingsModel(
 
     fun saveKey(input: String) {
         if (input.isBlank()) report(UiNotice(UiText.KEY_ENTER_FIRST))
-        else result(secrets.put(SecretNames.GEMINI_API_KEY, input.trim()), UiNotice(UiText.KEY_SAVED))
+        else if (savedElsewhere(input.trim(), 1)) report(UiNotice(UiText.KEY_ALREADY_SAVED))
+        else { geminiKeys?.forget(1); result(secrets.put(SecretNames.GEMINI_API_KEY, input.trim()), UiNotice(UiText.KEY_SAVED)) }
     }
 
-    fun removeKey() = result(secrets.remove(SecretNames.GEMINI_API_KEY), UiNotice(UiText.KEY_REMOVED))
+    fun removeKey() {
+        geminiKeys?.forget(1)
+        result(secrets.remove(SecretNames.GEMINI_API_KEY), UiNotice(UiText.KEY_REMOVED))
+    }
+
+    /** More Gemini keys: [input] goes to the first empty slot 2–5; five saved = remove one first. */
+    fun saveMoreKey(input: String) {
+        val key = input.trim()
+        val slot = (2..SecretNames.GEMINI_KEY_SLOTS).firstOrNull { secrets.get(SecretNames.geminiKey(it)).getOrNull().isNullOrBlank() }
+        when {
+            key.isEmpty() -> report(UiNotice(UiText.KEY_ENTER_FIRST))
+            savedElsewhere(key, 0) -> report(UiNotice(UiText.KEY_ALREADY_SAVED))
+            slot == null -> report(UiNotice(UiText.MORE_KEYS_FULL))
+            else -> { geminiKeys?.forget(slot); result(secrets.put(SecretNames.geminiKey(slot), key), UiNotice(UiText.KEY_SAVED)) }
+        }
+    }
+
+    fun removeMoreKey(slot: Int) {
+        if (slot !in 2..SecretNames.GEMINI_KEY_SLOTS) return
+        geminiKeys?.forget(slot)
+        result(secrets.remove(SecretNames.geminiKey(slot)), UiNotice(UiText.KEY_REMOVED))
+    }
+
+    /** The same key already in another slot than [slot] (two slots of one key would share its limits and count it twice). */
+    private fun savedElsewhere(key: String, slot: Int): Boolean =
+        (1..SecretNames.GEMINI_KEY_SLOTS).any { it != slot && secrets.get(SecretNames.geminiKey(it)).getOrNull()?.trim() == key }
 
     /** Chatbox AI is offered when the app can test it and `config/models.json` sets it up. */
     val chatboxOffered: Boolean get() = testChatboxCall != null && models.config.chatbox.available
@@ -228,7 +267,7 @@ class SettingsModel(
     }
 
     suspend fun refreshUsage() {
-        _state.value = _state.value.copy(usageToday = usage.today())
+        _state.value = _state.value.copy(usageToday = usage.today(), usageByKey = usage.todayByKey())
     }
 
     /** Reopening Settings after Self-test must show what the other settings model saved. */
@@ -322,11 +361,15 @@ class SettingsModel(
         _state.value = snapshot(message, notice).copy(
             geminiTest = _state.value.geminiTest,
             usageToday = _state.value.usageToday,
+            usageByKey = _state.value.usageByKey,
             ffmpegCheck = _state.value.ffmpegCheck,
             ffmpegNotice = _state.value.ffmpegNotice,
             ffmpegCheckWarn = _state.value.ffmpegCheckWarn,
         )
     }
+
+    private fun refused(slot: Int, key: String?): Boolean =
+        key?.trim()?.takeIf { it.isNotEmpty() }?.let { geminiKeys?.refused(KeySlot(slot, it)) } ?: false
 
     private fun snapshot(message: String?, notice: UiNotice? = null): SettingsUiState {
         val s = settings.state.value
@@ -338,6 +381,11 @@ class SettingsModel(
             settings = s,
             keyState = key.toKeyState(),
             maskedKey = key.getOrNull()?.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) },
+            keyRefused = refused(1, key.getOrNull()),
+            moreKeys = (2..SecretNames.GEMINI_KEY_SLOTS).mapNotNull { slot ->
+                secrets.get(SecretNames.geminiKey(slot)).getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?.let { SavedGeminiKey(slot, "••••" + it.takeLast(4), refused(slot, it)) }
+            },
             vlcDir = s.vlcPath?.takeIf(tools::isVlcDir) ?: tools.findVlc(),
             toolsBundled = tools.bundled,
             ffmpegFound = !tools.bundled || tools.findFfmpeg() != null,

@@ -107,4 +107,16 @@ class EdgeVoicesTest {
         assertNull(decoder.wav(byteArrayOf(1)), "ffmpeg failed")
         assertNull(EdgeMp3Decoder(fs, "/app/edge-tts") { null }.wav(byteArrayOf(1)), "no ffmpeg")
     }
+
+    /** A cancel while ffmpeg decodes stops the caller; it is not reported as a decode that failed (null). */
+    @Test fun aCancelDuringTheDecodeIsNotAFailedDecode() = runTest {
+        val fs = InMemoryFileSystem()
+        val runner = ToolRunner { _, _, _, _, _ -> throw kotlinx.coroutines.CancellationException("stopped") }
+        val locator = object : ToolLocator { override fun findFfmpeg() = "ffmpeg"; override fun findVlc(): String? = null; override fun isVlcDir(dir: String) = false }
+        val media = MediaTools(SettingsStore(fs, "/app/s.json"), locator, runner)
+        val decoder = EdgeMp3Decoder(fs, "/app/edge-tts") { media }
+        kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> { decoder.wav(byteArrayOf(1, 2)) }
+        val broken = MediaTools(SettingsStore(fs, "/app/s.json"), locator, ToolRunner { _, _, _, _, _ -> error("pipe broke") })
+        assertNull(EdgeMp3Decoder(fs, "/app/edge-tts") { broken }.wav(byteArrayOf(1, 2)), "other errors are still a failed decode")
+    }
 }

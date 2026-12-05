@@ -22,6 +22,23 @@ class UsageCounterTest {
     }
 
     @Test
+    fun countsPerKeyNextToPerModelAndOldFilesStillRead() = runTest {
+        val fs = InMemoryFileSystem()
+        val c = UsageCounter(fs, path, nowMs = { 0 })
+        c.record("a", 1)
+        c.record("a", 2)
+        c.record("b", 2)
+        c.record("c")
+        assertEquals(mapOf("a" to 2, "b" to 1, "c" to 1), c.today())
+        assertEquals(mapOf(1 to 1, 2 to 2), UsageCounter(fs, path, nowMs = { 0 }).todayByKey())
+        assertTrue("AIza" !in fs.read(path).decodeToString())
+        fs.writeDurably(path, """{"day":"1969-12-31","requests":{"a":3}}""".encodeToByteArray())
+        val old = UsageCounter(fs, path, nowMs = { 0 })
+        assertEquals(mapOf("a" to 3), old.today())
+        assertEquals(emptyMap(), old.todayByKey())
+    }
+
+    @Test
     fun dayRollsOverAtMidnightPacific() = runTest {
         var now = 7 * hour + 59 * 60_000 // 1970-01-01T07:59Z = 23:59 on 1969-12-31 Pacific (UTC−8)
         val c = UsageCounter(InMemoryFileSystem(), path, nowMs = { now })

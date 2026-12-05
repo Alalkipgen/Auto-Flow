@@ -50,8 +50,8 @@ class GeminiTranscribeProvider(
         }
         val (prompt, schema) = if (lines.isEmpty()) transcribePrompt(lang) to SEGMENTS_SCHEMA else alignPrompt(lang, lines) to LINES_SCHEMA
         val body = wire.body(prompt, schema, system = null, temperature = null, media = mime to audio)
-        return chain.run<Transcript>(models()) { model ->
-            when (val a: Attempt<JsonElement> = wire.post(model, key, body)) {
+        return chain.run<Transcript>(models(), key) { model, k ->
+            when (val a: Attempt<JsonElement> = wire.post(model, k, body)) {
                 is Attempt.Success -> {
                     val segments = if (lines.isEmpty()) segments(a.value) else aligned(a.value, lines)
                     if (segments == null) {
@@ -84,8 +84,8 @@ class GeminiTranscribeProvider(
         }
         val body = wire.body(scenesPrompt(scenes, lang), SCENES_SCHEMA, system = null, temperature = null, media = mime to audio)
         var invalid = 0
-        return chain.run<List<List<TranscriptSegment>>>(models()) { model ->
-            when (val a: Attempt<JsonElement> = wire.post(model, key, body)) {
+        return chain.run<List<List<TranscriptSegment>>>(models(), key) { model, k ->
+            when (val a: Attempt<JsonElement> = wire.post(model, k, body)) {
                 is Attempt.Success -> {
                     val lines = sceneLines(a.value, scenes)
                     when {
@@ -117,7 +117,7 @@ class GeminiTranscribeProvider(
         val parts = clips.flatMap { listOf(WirePart.Text(clipStart(it.n)), WirePart.Media(it.mime, it.audio), WirePart.Text(clipEnd(it.n))) } +
             WirePart.Text(readBackPrompt(clips.map { it.n }, lang, note))
         val body = wire.partsBody(parts, CLIPS_SCHEMA, system = null, temperature = null)
-        return chain.run(models()) { model -> wire.post(model, key, body) }
+        return chain.run(models(), key) { model, k -> wire.post(model, k, body) }
     }
 
     /** Speaker pass (the speaker bench and Find speakers): [SpeakerPrompt.parts] (samples, then each line's sound between markers, then the text). */
@@ -130,7 +130,7 @@ class GeminiTranscribeProvider(
             return AiResult.Failed("audio_too_big", "The lines are too big to send together (${bytes / 1_000_000} MB, at most ${MAX_AUDIO_BYTES / 1_000_000} MB)")
         }
         val body = wire.partsBody(SpeakerPrompt.parts(request), SpeakerPrompt.SCHEMA, system = null, temperature = null)
-        return chain.run(models()) { model -> wire.post(model, key, body) }
+        return chain.run(models(), key) { model, k -> wire.post(model, k, body) }
     }
 
     private fun models(): List<String> = (listOfNotNull(picked()?.trim()?.takeIf { it.isNotEmpty() }) + candidates).distinct()

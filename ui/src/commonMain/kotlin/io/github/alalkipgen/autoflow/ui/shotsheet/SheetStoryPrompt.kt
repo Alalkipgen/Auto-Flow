@@ -134,9 +134,13 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
                 ButtonKind.Primary, enabled = !busy, icon = AfIcons.Regular.Check, small = true)
         }
     }
-    if (asking && !busy) NewTakeDialog(card, onBack = { asking = false }) { keep ->
-        asking = false
-        model.regenerate(card.number, keepScene = keep)
+    if (asking && !busy) {
+        val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
+        val cost = remember(card) { model.cost(card.number, rates = rates) }
+        NewTakeDialog(card, cost, onBack = { asking = false }) { keep ->
+            asking = false
+            model.regenerate(card.number, keepScene = keep)
+        }
     }
 }
 
@@ -232,10 +236,11 @@ private fun SheetField(icon: ImageVector?, label: String, value: String, onChang
 /**
  * The New take question in a glass dialog — arrow-clockwise Purple, "New take for shot 3?", the hint
  * (+ the stale note when the shot has a prompt, reference or video), the Keep my Burmese scene switch in a quote box,
- * Back / Regenerate primary.
+ * ≈ its [cost], Back / Regenerate primary.
  */
 @Composable
-private fun NewTakeDialog(card: StoryCard, onBack: () -> Unit, onConfirm: (keepScene: Boolean) -> Unit) {
+private fun NewTakeDialog(card: StoryCard, cost: io.github.alalkipgen.autoflow.ai.usage.CostEstimate?, onBack: () -> Unit,
+    onConfirm: (keepScene: Boolean) -> Unit) {
     var keep by remember(card.number) { mutableStateOf(card.tag.endsWith("edited")) }
     GlassDialog(onBack, AfIcons.Fill.Redo, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.STORYBOARD_NEW_TAKE, "number" to card.number)),
         Modifier.testTag("confirm-new-take")) {
@@ -243,6 +248,7 @@ private fun NewTakeDialog(card: StoryCard, onBack: () -> Unit, onConfirm: (keepS
         QuoteBox(Modifier.padding(0.dp)) {
             GlassSwitchRow(My.breakSyllables(tr(UiText.KEEP_BURMESE_SCENE)), keep, { keep = it }, Modifier.testTag("new-take-keep-scene"))
         }
+        cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "new-take-cost") }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), onBack, tag = "confirm-new-take-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.REGENERATE)), { onConfirm(keep) }, ButtonKind.Primary, AfIcons.Regular.Redo,
                 tag = "confirm-new-take-ok"))

@@ -88,7 +88,7 @@ val uiModule = module {
             newDubOriginal = {
                 if (getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals>()?.models.isNullOrEmpty()) io.github.alalkipgen.autoflow.core.model.DubOriginal()
                 else io.github.alalkipgen.autoflow.core.model.DubOriginal(io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, 1.0)
-            })
+            }, videoLength = { getOrNull<MediaTools>()?.videoDurationMs(it) })
     }
     single { BackupModel(getOrNull(), get(), get(), MainScope(), filePicker = getOrNull(), appDirs = getOrNull(),
         language = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
@@ -160,7 +160,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob(get(), get(), getOrNull<io.github.alalkipgen.autoflow.ai.watch.WatchProvider>(),
         getOrNull<io.github.alalkipgen.autoflow.ai.files.FileStore>(), getOrNull<MediaTools>(), get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().watch,
         getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.watch ?: io.github.alalkipgen.autoflow.ai.config.WatchModels(),
-        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+        getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+        keys = getOrNull<io.github.alalkipgen.autoflow.ai.retry.GeminiKeys>()) }
     // The Story step's Beats card (opt-in); a change re-reads the Recap screen.
     single { val koin = getKoin(); io.github.alalkipgen.autoflow.ui.recap.WatchBeatsModel(get(), getOrNull(), getOrNull(), MainScope(),
         changed = { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.RecapModel>()?.refresh() },
@@ -222,7 +223,12 @@ val uiModule = module {
         onDevice = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateModel(get(), get(), getOrNull(), get(), MainScope()) }
     // Quick Subtitles / Quick Dub drive the same step models.
-    single { io.github.alalkipgen.autoflow.ui.quick.QuickRunModel(get(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), MainScope()) }
+    single { io.github.alalkipgen.autoflow.ui.quick.ProjectOpenRequests() }
+    single {
+        val settings = get<SettingsStore>()
+        io.github.alalkipgen.autoflow.ui.quick.QuickRunModel(get(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), MainScope(),
+            getOrNull(), { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(settings.state.value.uiLanguage) })
+    }
     single { io.github.alalkipgen.autoflow.ui.voice.VoiceAudioModel(get(), get(), get(), MainScope(), library = getOrNull(),
         speech = { get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().current() },
         models = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.tts?.chainFor("my").orEmpty(),
@@ -254,13 +260,14 @@ val uiModule = module {
     }
     // Movie Recap: a single, so copying / finding scenes keeps going off-screen.
     // Exact frames: one recap job + still renderer shared by the Recap Style preview and Export.
-    single { io.github.alalkipgen.autoflow.ui.export.RecapFrames(get(), get(), get(), media = getOrNull(), builtInFonts = getOrNull(), lexicon = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, previewCacheDir = joinPath(get<AppDirs>().root, "cache/export-preview"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit) }
-    single { io.github.alalkipgen.autoflow.ui.recap.RecapModel(get(), get(), get(), picker = getOrNull(), scope = MainScope(), generator = getOrNull(), tts = getOrNull(), recorder = getOrNull(), library = getOrNull(), frames = getOrNull(), jobs = getOrNull(), lexicons = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, modelConfig = get(), transcriber = getOrNull(), usage = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, thumbnailCacheDir = joinPath(get<AppDirs>().root, "cache/scene-thumbnails-v1"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, promptsV2 = { promptsV2() }, outliner = getOrNull(), removals = getOrNull()) }
+    single { io.github.alalkipgen.autoflow.ui.export.RecapFrames(get(), get(), get(), media = getOrNull(), builtInFonts = getOrNull(), lexicon = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, previewCacheDir = joinPath(get<AppDirs>().root, "cache/export-preview"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, subtitles = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().subtitles) }
+    single { io.github.alalkipgen.autoflow.ui.recap.RecapModel(get(), get(), get(), picker = getOrNull(), scope = MainScope(), generator = getOrNull(), tts = getOrNull(), recorder = getOrNull(), library = getOrNull(), frames = getOrNull(), jobs = getOrNull(), lexicons = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, modelConfig = get(), transcriber = getOrNull(), usage = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, thumbnailCacheDir = joinPath(get<AppDirs>().root, "cache/scene-thumbnails-v1"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, subtitles = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().subtitles, promptsV2 = { promptsV2() }, outliner = getOrNull(), removals = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.memory.StoryMemoryModel(get()) }
     // Render packages; the app modules bind RenderPackages (JvmRenderPackages on desktop and Android).
     single { io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel(get(), get(), getOrNull(), getOrNull(),
         lexicon = { get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon.value }, share = getOrNull(), scope = MainScope(),
-        app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty()) }
+        app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(),
+        length = { getOrNull<MediaTools>()?.videoDurationMs(it) }) }
     single { io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel(get(), getOrNull(), MainScope(), config = get()) }
     single { ExportModel(get(), get(), get(), queue = getOrNull(), share = getOrNull(), battery = getOrNull(), scope = MainScope(), clipboard = getOrNull(), builtInFonts = getOrNull(), frames = getOrNull(), config = get(),
         library = getOrNull(), picker = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
@@ -317,7 +324,7 @@ val uiModule = module {
         val dirs = getOrNull<AppDirs>()
         val fs = get<FileSystem>()
         SettingsModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = registry::testGeminiKey, ffmpegRunner = getOrNull(),
+            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = { registry.testGeminiKey() }, ffmpegRunner = getOrNull(),
             testTtsCall = { registry.testGeminiTts() },
             testChatboxCall = registry::testChatboxKey,
             chatboxModelsCall = registry::chatboxModels,
@@ -329,6 +336,7 @@ val uiModule = module {
             builtInFonts = getOrNull(),
             checkEverything = getOrNull(),
             diagnosticReport = getOrNull(),
+            geminiKeys = registry.geminiKeys,
         )
     }
 }

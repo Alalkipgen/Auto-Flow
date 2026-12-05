@@ -265,7 +265,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
         val f = Fixture(); val rows = f.rows()
         val packages = object : RenderPackages {
             override suspend fun pack(projectDir: String, folder: String, extras: List<io.github.alalkipgen.autoflow.platform.PackageFile>,
-                zip: String, onProgress: (io.github.alalkipgen.autoflow.platform.BackupProgress) -> Unit) = PlatformResult.Unsupported("shots")
+                zip: String, onProgress: (io.github.alalkipgen.autoflow.platform.BackupProgress) -> Unit, leave: Set<String>) = PlatformResult.Unsupported("shots")
             override suspend fun unpack(zipPath: String, destDir: String) = PlatformResult.Unsupported("shots")
         }
         val model = DashboardModel(fs, f.store, f.index, f.settings, FakePicker(), CurrentProject(), projectsHome = f.home.path,

@@ -296,5 +296,6 @@ private fun SourceCard(state: SubtitlesUiState, model: SubtitlesModel, dir: Stri
         onCancel?.let { GlassButton(My.breakSyllables(tr(UiText.CANCEL)), it, Modifier.fillMaxWidth().testTag("subtitles-source-cancel"),
             icon = AfIcons.Regular.Close) }
     }
-    if (transcribe == null) PlannedTile(tr(UiText.SUB_TRANSCRIBE), tr(if (hasSound) UiText.SUB_TRANSCRIBE_NEXT else UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE), Modifier.testTag("subtitles-transcribe-planned"))
+    // Without Transcribe here only a video without sound says why; no "later update" placeholder.
+    if (transcribe == null && !hasSound) PlannedTile(tr(UiText.SUB_TRANSCRIBE), tr(UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE), Modifier.testTag("subtitles-transcribe-planned"))
 }

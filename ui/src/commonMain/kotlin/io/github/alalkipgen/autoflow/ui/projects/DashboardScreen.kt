@@ -68,6 +68,11 @@ fun DashboardScreen(model: DashboardModel, onOpened: () -> Unit, modifier: Modif
 ) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
+    val packageVideos by model.packageVideos.collectAsState()
+    // A Config only package asks for the videos it left out before it is unpacked.
+    packageVideos?.let { v ->
+        io.github.alalkipgen.autoflow.ui.pack.PackageVideosDialog(v, { scope.launch { if (model.choosePackageVideos()) onOpened() } }, model::cancelPackageVideos)
+    }
     var localCreating by remember { mutableStateOf<Mode?>(null) }
     val creating = if (onCreateModeChange == null) localCreating else createMode
     val setCreating: (Mode?) -> Unit = onCreateModeChange ?: { localCreating = it }

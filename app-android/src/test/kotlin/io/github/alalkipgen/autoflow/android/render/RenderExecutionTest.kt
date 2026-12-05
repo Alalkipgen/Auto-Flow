@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.android.render
 
+import androidx.work.WorkInfo
 import io.github.alalkipgen.autoflow.media.render.FfmpegProgress
 import io.github.alalkipgen.autoflow.media.render.RenderJob
 import io.github.alalkipgen.autoflow.media.render.RenderState
@@ -31,7 +32,7 @@ class RenderExecutionTest {
     }
 
     private fun execution(render: suspend (RenderJob, (FfmpegProgress.Progress) -> Unit) -> RenderState) =
-        RenderExecution(jobs, render) { deleted += it }
+        RenderExecution(jobs, render, deleteFile = { deleted += it })
 
     @Test
     fun aDoneRenderKeepsItsOutputAndReportsProgress() = runTest {
@@ -101,11 +102,13 @@ class RenderExecutionTest {
     }
 
     @Test
-    fun aWorkerStoppedByWorkManagerRethrowsAndKeepsTheJobForTheRetry() = runTest {
+    fun aWorkerStoppedByWorkManagerRethrowsAndItsRerunEndsWithTheReasonWithoutRenderingAgain() = runTest {
         val (id, job) = queued()
         val started = CompletableDeferred<Unit>()
+        val reason = RenderStops.reason(WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT)
         val run = async {
-            execution { _, _ -> started.complete(Unit); awaitCancellation() }.run(id, foreground = { true })
+            RenderExecution(jobs, { _, _ -> started.complete(Unit); awaitCancellation() }, { deleted += it }, { reason })
+                .run(id, foreground = { true })
         }
         started.await()
         run.cancel()
@@ -114,6 +117,30 @@ class RenderExecutionTest {
         assertTrue(jobs.exists(id))
         assertEquals(job, jobs.read(id))
         assertFalse(jobs.isRunning(id))
+        assertEquals(reason, jobs.interrupted(id))
+        assertEquals(listOf(RenderExecution.partPath(job)), deleted)
+
+        // WorkManager runs the stopped work again.
+        var rendered = false
+        var foreground = false
+        val rerun = execution { _, _ -> rendered = true; RenderState.Done("", 0, 0, null) }.run(id, foreground = { foreground = true; true })
+        assertEquals(RenderState.Failed(reason), rerun.state)
+        assertFalse(rendered, "a stopped render must not run a second time")
+        assertFalse(foreground)
+        assertEquals(null, jobs.interrupted(id))
+    }
+
+    @Test
+    fun theRerunAfterTheAppWasKilledMidRenderDeletesThePartFileAndSaysItStopped() = runTest {
+        val (id, job) = queued()
+        jobs.begin(id) {}
+        // The process dies here: nothing ends the job. A new process has its own RenderJobs over the same files.
+        val afterRestart = RenderJobs(File(root, "render-jobs"))
+        var rendered = false
+        val out = RenderExecution(afterRestart, { _, _ -> rendered = true; RenderState.Done("", 0, 0, null) }, { deleted += it })
+            .run(id, foreground = { true })
+        assertEquals(RenderState.Failed(RenderStops.CLOSED), out.state)
+        assertFalse(rendered)
         assertEquals(listOf(RenderExecution.partPath(job)), deleted)
     }
 

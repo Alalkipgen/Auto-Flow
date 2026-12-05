@@ -18,9 +18,10 @@ import org.junit.runners.Parameterized
 import kotlin.test.*
 
 /**
- * The owner's clean-up rule (show state, do not explain rules): Home's Quick tools card holds only its two
- * buttons — the explanation is on the Quick card itself (QUICK_CONFIRM_LEAD). Phone column and computer row, English and
- * Burmese, font 1.0 / 2.0: both buttons open their tool and every text fits (strict).
+ * The owner's clean-up rule (show state, do not explain rules): Home's Quick tools hold only their two titles — the
+ * explanation is on the Quick card itself (QUICK_CONFIRM_LEAD). They are the Subtitles and Dubbing tiles, each with the
+ * one Lightning badge, which no Create tile wears. Phone column and computer row, English and Burmese, font 1.0 / 2.0:
+ * both tiles open their tool and every text fits (strict).
  */
 @RunWith(Parameterized::class)
 @OptIn(ExperimentalTestApi::class)
@@ -30,7 +31,7 @@ class HomeQuickToolsTest(val width: Int, val font: Float, val language: UiLangua
         fun cases() = listOf(360, 412, 1440).flatMap { w -> listOf(1f, 2f).flatMap { f -> UiLanguage.entries.map { l -> arrayOf<Any>(w, f, l) } } }
     }
 
-    @Test fun theQuickToolsCardHoldsOnlyItsTwoButtons() = runDesktopComposeUiTest(width = width, height = if (width == 1440) 900 else 1600) {
+    @Test fun theQuickToolsAreTheModeTilesWithTheLightningBadge() = runDesktopComposeUiTest(width = width, height = if (width == 1440) 900 else 1600) {
         var subtitles = 0; var dub = 0
         setContent {
             CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
@@ -51,6 +52,10 @@ class HomeQuickToolsTest(val width: Int, val font: Float, val language: UiLangua
         onNodeWithTag("home-quick-subtitles").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         onNodeWithTag("home-quick-dub").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(1, subtitles); assertEquals(1, dub)
+        listOf("home-quick-subtitles", "home-quick-dub").forEach { tile ->
+            onAllNodes(hasTestTag("quick-badge") and hasAnyAncestor(hasTestTag(tile)), useUnmergedTree = true).assertCountEquals(1)
+        }
+        onAllNodesWithTag("quick-badge", useUnmergedTree = true).assertCountEquals(2)
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
     }
 }

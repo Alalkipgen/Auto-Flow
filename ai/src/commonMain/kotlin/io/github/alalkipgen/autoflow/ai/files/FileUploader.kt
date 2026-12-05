@@ -3,14 +3,16 @@ package io.github.alalkipgen.autoflow.ai.files
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.config.WatchModels
 import io.github.alalkipgen.autoflow.core.io.FileSystem
+import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
  * What [FileUploader] keeps in its state file between runs, saved after every chunk: the open upload ([sessionUrl],
- * [sentBytes]) or the uploaded [file]. It belongs to one source ([sourceKey], [sizeBytes], [mime]); another source
- * ignores it.
+ * [sentBytes]) or the uploaded [file]. It belongs to one source ([sourceKey], [sizeBytes], [mime]) and to the Gemini key
+ * in [keySlot] (its place in Settings, never the key; null = key 1, as before several keys): another source or key ignores it.
  */
 @Serializable
 data class UploadState(
@@ -20,6 +22,7 @@ data class UploadState(
     val sessionUrl: String? = null,
     val sentBytes: Long = 0,
     val file: RemoteFile? = null,
+    val keySlot: Int? = null,
 )
 
 /**
@@ -40,12 +43,22 @@ class FileUploader(
     /**
      * The ACTIVE remote copy of [path] ([mime], identity [sourceKey]): the one [statePath] names when it is still
      * there and not near its expiry, else uploaded now (resumed when [statePath] holds an open upload of the same
-     * source). [onProgress] gets 0…1 as chunks are sent.
+     * source). [onProgress] gets 0…1 as chunks are sent. [keySlot] = the Gemini key the calls go with (the caller pins it,
+     * [io.github.alalkipgen.autoflow.ai.retry.PinnedKey]): a file another key uploaded is not reachable with it, so it is
+     * uploaded again.
      */
-    suspend fun ensure(path: String, sourceKey: String, mime: String, statePath: String, onProgress: (Double) -> Unit = {}): AiResult<RemoteFile> {
+    suspend fun ensure(path: String, sourceKey: String, mime: String, statePath: String, keySlot: Int? = null,
+        onProgress: (Double) -> Unit = {}): AiResult<RemoteFile> {
         val size = fs.size(path)
-        val blank = UploadState(sourceKey, size, mime)
-        var state = load(statePath)?.takeIf { it.sourceKey == sourceKey && it.sizeBytes == size && it.mime == mime } ?: blank
+        val blank = UploadState(sourceKey, size, mime, keySlot = keySlot)
+        val saved = load(statePath)
+        // The copy another key uploaded is of no use to this one: deleted with its own key, when it still can.
+        saved?.file?.takeIf { (saved.keySlot ?: 1) != (keySlot ?: 1) }?.let { old ->
+            withContext(PinnedKey(saved.keySlot ?: 1)) { store.delete(old.name) }
+        }
+        var state = saved?.takeIf {
+            it.sourceKey == sourceKey && it.sizeBytes == size && it.mime == mime && (it.keySlot ?: 1) == (keySlot ?: 1)
+        } ?: blank
         val old = state.file
         if (old != null) {
             if (usable(old)) {
@@ -63,11 +76,17 @@ class FileUploader(
         }
     }
 
-    /** Deletes the remote copy [statePath] names (after the run) and forgets it; nothing named = nothing to do. */
+    /** The key slot that uploaded what [statePath] names; null = none saved (key 1 for an older state). */
+    fun keySlot(statePath: String): Int? = load(statePath)?.let { it.keySlot ?: 1 }
+
+    /**
+     * Deletes the remote copy [statePath] names (after the run), with the key that uploaded it, and forgets it; nothing
+     * named = nothing to do.
+     */
     suspend fun release(statePath: String): AiResult<Unit> {
         val state = load(statePath) ?: return AiResult.Ok(Unit)
         val file = state.file ?: return AiResult.Ok(Unit)
-        val r = store.delete(file.name)
+        val r = withContext(PinnedKey(state.keySlot ?: 1)) { store.delete(file.name) }
         if (r is AiResult.Ok) save(statePath, state.copy(sessionUrl = null, sentBytes = 0, file = null))
         return r
     }

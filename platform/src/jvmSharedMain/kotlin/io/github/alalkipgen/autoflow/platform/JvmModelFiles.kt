@@ -19,7 +19,8 @@ import java.security.MessageDigest
  * [ModelFiles] on java.net and java.nio, the same on Android, Windows and Linux: a plain GET (redirects
  * followed — GitHub release files live on a CDN), the bytes appended to `<file>.part` (a `Range` request goes on from a
  * part kept by an earlier try), the SHA-256 of the whole file checked, then an atomic rename. A wrong size or hash
- * deletes the part: the next try starts clean. Only https; no key, no cookie, no header beyond a User-Agent.
+ * deletes the part, and so does a server that refuses the `Range` (HTTP 416): the next try starts clean. Only https;
+ * no key, no cookie, no header beyond a User-Agent.
  */
 class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open) : ModelFiles {
     override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch =
@@ -34,21 +35,25 @@ class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open)
                 var have = if (part.isFile) part.length() else 0L
                 if (have < bytes) {
                     val c = connect(url)
-                    if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-                    val code = c.responseCode
-                    if (code == 200 && have > 0) { // the server ignored the range: start again
-                        part.delete(); digest.reset(); have = 0L
-                    } else if (code != 200 && code != 206) {
-                        c.disconnect()
-                        return@withContext ModelFetch.Failed("HTTP $code")
-                    }
-                    c.inputStream.use { input ->
-                        FileOutputStream(part, have > 0).use { out ->
-                            copy(input, out, digest) { n -> have += n; ensureActive(); progress(have) }
-                            out.fd.sync()
+                    try {
+                        if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
+                        val code = c.responseCode
+                        if (code == 200 && have > 0) { // the server ignored the range: start again
+                            part.delete(); digest.reset(); have = 0L
+                        } else if (code != 200 && code != 206) {
+                            // The server refuses to go on from the part (its file changed): the next try starts from zero.
+                            if (code == HTTP_RANGE_NOT_SATISFIABLE) part.delete()
+                            return@withContext ModelFetch.Failed("HTTP $code")
                         }
+                        c.inputStream.use { input ->
+                            FileOutputStream(part, have > 0).use { out ->
+                                copy(input, out, digest) { n -> have += n; ensureActive(); progress(have) }
+                                out.fd.sync()
+                            }
+                        }
+                    } finally {
+                        c.disconnect()
                     }
-                    c.disconnect()
                 }
                 val got = digest.digest().joinToString("") { "%02x".format(it) }
                 if (part.length() != bytes || !got.equals(sha256, ignoreCase = true)) {
@@ -82,6 +87,7 @@ class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open)
 
     companion object {
         private const val BUFFER = 256 * 1024
+        private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
         private fun open(url: String): HttpURLConnection {
             require(url.startsWith("https://")) { "Only https model links" }

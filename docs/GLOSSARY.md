@@ -42,6 +42,7 @@ feature gets its name here first.
 | Layers | Blur boxes, logo, watermark, title text, border and background over the picture, in order | `Layer`, `LayerCompiler` |
 | Looks | Mirror, Zoom and Fill of the movie picture, and the 16:9 → 9:16 background (blur, image, colour) | `Look`, `BackgroundMode` |
 | Caption style | Caption font, size, colours, stroke, box and place, shared by Recap, Dubbing and Music Video | `CaptionStyle` |
+| Recap caption fit | Movie Recap's caption lines (1 / 2) and line length (Short / Long), the Subtitle fit chips | `RecapRender.captionFit`, `BurnFitChips` |
 | Live preview | Plays the picture with layers, captions, voice and music before any render | `RecapTimeline`, `VideoPreview` |
 | Preview before render | Every tool can be watched before its render, placed exactly as the export | `PreviewGeometry`, `DubExport` |
 | Exact Frame | One frame rendered by the real export path, to check placement | `ExactFrame` |
@@ -152,13 +153,14 @@ feature gets its name here first.
 | Capability router | The one place that picks who answers each kind of AI work | `CapabilityRouter` |
 | Model config | Model names, candidates, limits and costs in `config/models.json`, never in code | `ModelConfig` |
 | Model fallback | A text model that fails or is retired falls to the next candidate; voices never change silently | `GeminiTextProvider` |
+| Gemini keys | Up to five Gemini API keys used in order, each kept inside its own limits | `GeminiKeys` |
 | Remote model config | Reads the repository's `config/models.json` once a day, checked by schema and host list | `RemoteModelConfig` |
 | Chatbox AI | A Chatbox AI key as a second service for text and transcription; model and effort in Settings | `ChatCompletionsWire` |
 | Manual AI | Copy the request, paste the answer: any text step without an API call | `ManualRun`, `ManualTextProvider` |
 | Prompt set | The one prompt set (v2) for Recap script, Dubbing and Subtitles translation, in our own words | `PromptsV2` |
 | Prompt cache order | Prompts keep what a run shares first; every run logs the tokens read from cache | `AiResult.cachedTokens` |
 | Model per task | Flash for every text task; Gemini text asks the configured thinking level | `ModelConfig` |
-| Cost estimate | What a run will cost, shown on its confirm card and under each source option | `CostEstimate`, `SourceCost` |
+| Cost estimate | What a run will cost, shown on its confirm card and under each source option | `CostEstimate`, `SourceCost`, `RunCost` |
 | On-device engine | sherpa-onnx with one Java API on Android, Windows and Linux | `OnDeviceEngines` |
 | On-device models | Pinned in `models.json`, mirrored on a release, downloaded on request, checked by SHA-256 | `core/ondevice/OnDeviceModels.kt` |
 | On-device transcription | SenseVoice + VAD on the device, offered only for languages whose gate passed | `OnDeviceSpeech`, `OnDeviceVad` |
@@ -204,6 +206,7 @@ feature gets its name here first.
 | Media task | One direct ffmpeg command on the render queue (burn, clip, clean up, separate) | `MediaTaskJob` |
 | Android AI jobs | AI batches as WorkManager work that survives process death | `AiWorker` |
 | Render package | One project with only what its render needs, to render it on another device | `RenderPackage` |
+| Config only | A render package without the big videos; opening it asks for them and checks each by size and length | `ConfigOnly` |
 | Artifact store | Every artifact by content hash with a sidecar `.meta.json` | `ArtifactStore` |
 | Project storage and backup | Where projects live on each platform, and backup / restore as a zip | `ProjectBackup`, `AppDirs` |
 | Locked saves | A save based on an older version is refused, not merged | `CoreResult` |

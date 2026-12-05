@@ -41,42 +41,72 @@ object ProcessRunner {
         } catch (e: SecurityException) {
             return@withContext Exec.CannotStart("SecurityException: ${e.message}")
         }
+        // Nothing is ever written to a tool's input: a tool that reads it gets its end at once (ffmpeg runs with -nostdin).
+        runCatching { process.outputStream.close() }
         val all = StringBuilder()
         val tail = ArrayDeque<String>()
         var timedOut = false
-        coroutineScope {
-            launch {
-                readLines(process.inputStream) { line ->
-                    if (keepOutput) all.append(line).append('\n')
-                    val progress = line.startsWith("frame=") || line.startsWith("size=")
-                    if (progress && tail.lastOrNull()?.let { it.startsWith("frame=") || it.startsWith("size=") } == true) tail.removeLast()
-                    tail.addLast(line)
-                    while (tail.size > TAIL_LINES) tail.removeFirst()
-                    onLine(line)
-                }
-            }
-            // Killing the process on cancel/timeout also ends the blocking read above, so this scope can finish.
-            try {
-                val deadline = System.nanoTime() + timeoutMs * 1_000_000
-                while (process.isAlive) {
-                    if (System.nanoTime() > deadline) {
-                        timedOut = true
-                        break
+        try {
+            coroutineScope {
+                launch {
+                    readLines(process.inputStream) { line ->
+                        if (keepOutput) all.append(line).append('\n')
+                        val progress = line.startsWith("frame=") || line.startsWith("size=")
+                        if (progress && tail.lastOrNull()?.let { it.startsWith("frame=") || it.startsWith("size=") } == true) tail.removeLast()
+                        tail.addLast(line)
+                        while (tail.size > TAIL_LINES) tail.removeFirst()
+                        onLine(line)
                     }
-                    delay(POLL_MS)
                 }
-            } finally {
-                // Cancel / timeout: kill it and wait until it is really gone, so the caller's clean-up of
-                // the files it was writing runs after its last write and no ffmpeg is left behind.
-                if (process.isAlive) {
-                    process.destroyForcibly()
-                    process.waitFor(KILL_WAIT_MS, TimeUnit.MILLISECONDS)
+                // Killing the process on cancel/timeout also ends the blocking read above, so this scope can finish.
+                try {
+                    val deadline = ToolDeadline(System.nanoTime(), budgetNanos(timeoutMs))
+                    while (process.isAlive) {
+                        if (deadline.expired(System.nanoTime())) {
+                            timedOut = true
+                            break
+                        }
+                        delay(POLL_MS)
+                    }
+                } finally {
+                    // Cancel / timeout: kill it and wait until it is really gone, so the caller's clean-up of
+                    // the files it was writing runs after its last write and no ffmpeg is left behind.
+                    if (process.isAlive) {
+                        process.destroyForcibly()
+                        process.waitFor(KILL_WAIT_MS, TimeUnit.MILLISECONDS)
+                    }
                 }
             }
+            val code = if (process.waitFor(KILL_WAIT_MS, TimeUnit.MILLISECONDS)) process.exitValue() else KILLED_BUT_ALIVE
+            Exec.Done(code, all.toString(), tail.toList(), (System.nanoTime() - started) / 1_000_000, timedOut)
+        } finally {
+            // The pipes are file descriptors: many tool runs on Android must not keep them open.
+            runCatching { process.inputStream.close() }
+            runCatching { process.errorStream.close() }
         }
-        val code = process.waitFor()
-        Exec.Done(code, all.toString(), tail.toList(), (System.nanoTime() - started) / 1_000_000, timedOut)
     }
+
+    /**
+     * A tool's timeout that leaves out the time the computer slept: the loop checks every [POLL_MS], so a much longer
+     * gap between two checks means the machine was asleep (Windows' clock goes on through sleep), and the deadline
+     * moves on by that gap; a render then goes on after wake instead of ending as timed out. Times are
+     * [System.nanoTime], which may wrap, so only differences are compared.
+     */
+    internal class ToolDeadline(start: Long, budget: Long) {
+        private var deadline = start + budget
+        private var last = start
+
+        fun expired(now: Long): Boolean {
+            val gap = now - last
+            if (gap > SLEEP_GAP_NANOS) deadline += gap
+            last = now
+            return now - deadline > 0
+        }
+    }
+
+    /** [timeoutMs] in nanoseconds; a timeout too long to count in nanoseconds means about 146 years, not an overflow. */
+    internal fun budgetNanos(timeoutMs: Long): Long =
+        if (timeoutMs >= Long.MAX_VALUE / NANOS_PER_MS / 2) Long.MAX_VALUE / 2 else timeoutMs.coerceAtLeast(0) * NANOS_PER_MS
 
     /** ffmpeg ends progress lines with `\r`, so both `\r` and `\n` end a line. */
     private fun readLines(input: InputStream, onLine: (String) -> Unit) {
@@ -106,4 +136,9 @@ object ProcessRunner {
     private const val TAIL_LINES = 30
     private const val POLL_MS = 200L
     private const val KILL_WAIT_MS = 5_000L
+    private const val NANOS_PER_MS = 1_000_000L
+    /** A gap this long between two timeout checks (each [POLL_MS]) is a sleep of the machine, not tool time. */
+    internal const val SLEEP_GAP_NANOS = 30_000L * NANOS_PER_MS
+    /** Exit code when the process outlived the kill and the wait after it. */
+    private const val KILLED_BUT_ALIVE = -1
 }

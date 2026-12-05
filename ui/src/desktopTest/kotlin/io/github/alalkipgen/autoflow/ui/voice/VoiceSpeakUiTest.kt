@@ -72,6 +72,8 @@ class VoiceSpeakUiTest {
             // The dialog names the voice as the voice card does ("Puck · Gemini"), never the raw model id.
             assertEquals(My.breakSyllables(UiText.VA_SPEAK_CONFIRM.en.replace("{n}", "2").replace("{voice}", "Puck · Gemini").replace("{minutes}", "1")),
                 text("voice-speak-facts"))
+            // A Gemini voice: ≈ tokens for the two parts' speech before anything is sent.
+            onNodeWithTag("voice-speak-cost").assertTextContains("· 2 requests", substring = true)
             onNodeWithText(My.breakSyllables(UiText.VA_SPEAK_TITLE.en.replace("{n}", "2")), useUnmergedTree = true).assertExists()
             onNodeWithTag("voice-speak-back").assertExists()
             onNodeWithTag("voice-speak-start").performScrollTo().performMouseInput { click() }

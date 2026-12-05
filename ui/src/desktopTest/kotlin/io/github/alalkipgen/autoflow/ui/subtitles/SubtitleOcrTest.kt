@@ -147,7 +147,7 @@ class SubtitleOcrTest {
         waitTag("subtitles-ocr-confirm")
         onNodeWithTag("subtitles-ocr-facts").assertTextEquals("1 min of video · at most 3 Gemini requests (fewer when a subtitle stays) · only the bottom of the picture is sent")
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Today: 2 requests.").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("subtitles-ocr-hint").assertExists()
+        onNodeWithTag("subtitles-ocr-hint").assertDoesNotExist() // said with the result instead
         onNodeWithTag("subtitles-ocr-again").assertDoesNotExist()
         onNodeWithTag("subtitles-ocr").assertIsNotEnabled()
         assertTrue(f.sent.isEmpty() && f.jobs.loadAll().isEmpty(), "nothing is sent or queued before Start")
@@ -162,6 +162,7 @@ class SubtitleOcrTest {
         onNodeWithTag("subtitles-doc-facts").assertTextContains("read from the picture", substring = true)
         waitTag("subtitles-ocr-notice")
         onNodeWithTag("subtitles-ocr-notice").assertTextContains("Done: 2 lines read from the picture", substring = true)
+        onNodeWithTag("subtitles-ocr-notice").assertTextContains("Signs and titles in the film can come in as lines too: check them.", substring = true)
         assertEquals(listOf(0L), f.sent, "one sheet holds every change")
         assertEquals(AiJobState.DONE, f.jobs.loadAll().single().state)
         val doc = f.doc(f.tool().current!!)
@@ -258,6 +259,9 @@ class SubtitleOcrTest {
                 waitTag("subtitles-ocr-pause")
                 assertEquals(emptyList(), textFitProblems(width, font, strict = true), "$width × $font × $language running")
                 f.gate!!.second.complete(Unit)
+                // The result says the film's own text can come in too (no longer on the confirm).
+                waitTag("subtitles-ocr-notice", 20_000)
+                assertEquals(emptyList(), textFitProblems(width, font, strict = true), "$width × $font × $language done")
                 f.runScope.cancel()
             }
         }

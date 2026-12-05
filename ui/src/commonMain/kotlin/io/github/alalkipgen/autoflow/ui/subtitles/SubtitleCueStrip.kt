@@ -89,7 +89,7 @@ internal fun CueStrip(cues: List<SubtitleCue>, durationMs: Long, positionMs: Lon
                 drawRoundRect(marks[i].color, Offset(x, inset), Size(w, size.height - inset * 2), radius)
             }
             val line = AutoFlowShapes.Border.toPx() * 2
-            val at = (fraction * size.width).coerceIn(0f, size.width - line)
+            val at = (fraction * size.width).coerceIn(0f, (size.width - line).coerceAtLeast(0f)) // a track narrower than the line
             drawRect(AutoFlowColors.Text, Offset(at, 0f), Size(line, size.height))
         }
         // The knob sits on the track's top edge, above the blocks (outside the track's Canvas, so its pixels stay the lines').

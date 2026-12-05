@@ -52,6 +52,8 @@ class RecapFrames(
     private val previewCacheDir: String? = null,
     /** Smart Fit limits from `config/tools.json`: the same fit as the screens. */
     private val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
+    /** `config/tools.json` subtitles: the Short / Long ratio of the Recap caption fit. */
+    private val subtitles: io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles(),
 ) {
     private val lock = Mutex()
     private val posterLock = Mutex()
@@ -161,6 +163,7 @@ class RecapFrames(
             lexicon = lexicon?.value ?: Lexicon.EMPTY,
             fit = smartFit,
             movieSound = movieSound,
+            subtitles = subtitles,
         )
     }
 

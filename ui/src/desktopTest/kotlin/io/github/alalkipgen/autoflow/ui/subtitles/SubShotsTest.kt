@@ -434,7 +434,6 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
         shot("05-no-sound", height = 1700, prep = {
             source(); update { p -> p.copy(subtitles = p.subtitles?.copy(video = p.subtitles!!.video!!.copy(hasAudio = false))) }
         }, only = src) { waitTag("subtitles-transcribe-no-sound") }
-        shot("05-planned", height = 1700, prep = { source(); transcribe = null }, only = "subtitles-transcribe-planned") { waitTag("subtitles-use-track") }
         shot("05-no-video", height = 1700, prep = { source(); update { p -> p.copy(subtitles = p.subtitles?.copy(video = null)) } },
             only = "subtitles-no-video", pad = 84)
     }

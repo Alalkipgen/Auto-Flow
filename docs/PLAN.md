@@ -22,28 +22,12 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 - The repository was cleaned after the release: old plans, handoff notes, spikes and screenshots
   removed, docs rewritten per topic, work labels in comments replaced by feature names.
 
-## Fixes for the next release
+## Also in v1.0.2
 
-Bugs found in a code review after v1.0.0 and checked against the code. One PR each, in this order;
-a fix's line goes when its PR merges. Each needs a test.
-
-- **Closing the app stops its renders** (computer): ffmpeg and AI jobs keep running after the window
-  closes. Do this after the delete guard; both change `InProcessRenderQueue`.
-- **Android preview copies only new frames** (Android): the preview copies a picture 25 times a
-  second, even while paused.
-- **Narrow controls** (all): segmented buttons and the subtitle cue strip crash at a tiny width.
-- **Synced lyrics past the song's end** (all): a lyric line that starts after the song ends crashes
-  the storyboard split.
-- **Voice recordings that were not saved** (computer): a recording that could not be written still
-  reports OK.
-- **Tool pipes and long timeouts** (all): a tool's pipes are not closed when it ends, and a very long
-  timeout ends a run at once.
-- **Cancel during measuring** (all): a cancel during the loudness measurement or the Edge voice decode
-  is read as a failure.
-- **Model download after a refused resume** (all): when the server refuses to resume a download, the
-  left-over part file makes every retry fail; start again from zero.
-
-The crash screen and background AI job fixes also need a check on a phone.
+Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG, Unreleased) and
+everything here are done. Everything planned here is done, the new app icon included (DESIGN.md ›
+App icon, `docs/brand/`); what is left are the on-device rows in [V1-QA.md](V1-QA.md), then the
+release ([RELEASE.md](RELEASE.md)).
 
 ## Open owner decisions
 
@@ -83,8 +67,8 @@ Not planned for a release yet. Each would need its gate run again.
 - **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
 - **A smaller Read back all.** The pick of takes worth a request caught 53 % of bad takes (gate
   95 %) and was deleted.
-- **Text clean-up of the newest screens.** Show state, not rules, on the screens added for v1.0.0
-  (Source card, voice cards, Shorts, Watch and the on-device cards).
+- **Quick runs as one background job.** Quick Subtitles and Quick Dub start a job per step, so on
+  Android 12+ a run in the background stops between steps; one job for the whole run would go on.
 - **R8 shrinking.** The app was never tested shrunk (Koin, JNA and sherpa-onnx find classes by
   name).
 - **Phone figures.** Speed and memory of the on-device steps on a phone (QA rows 3.3–3.5).

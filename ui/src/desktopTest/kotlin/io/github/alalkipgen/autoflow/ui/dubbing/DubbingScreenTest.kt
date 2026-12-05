@@ -278,6 +278,7 @@ class DubbingScreenTest {
                 onNodeWithTag("dub-voice-rows").performScrollToKey("c1")
                 onNodeWithTag("dub-fit-c1").assertTextEquals(My.breakSyllables(UiText.V3_TOO_LONG.text(language, "seconds" to 1.6)))
                 onNodeWithTag("dub-voice-rows").performScrollToKey("shorten")
+                onNodeWithTag("dub-shorten-cost").assertExists() // ≈ tokens and requests before it sends
                 onNodeWithTag("dub-shorten").performScrollTo().assertIsEnabled().performMouseInput { click() }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-shorten-row-c1").fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithTag("dub-shorten-new-c1").assertTextEquals(My.breakSyllables("ဒီည ထွက်ရမယ်။"))

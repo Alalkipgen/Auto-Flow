@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private val filePicker: AndroidFilePicker by inject()
     private val sharedInbox: SharedInbox by inject()
     private val voiceRecorder: io.github.alalkipgen.autoflow.platform.AndroidVoiceRecorder by inject()
+    private val openRequests: io.github.alalkipgen.autoflow.ui.quick.ProjectOpenRequests by inject()
     /** False when the app's wiring failed at start-up: nothing above may be injected, only the crash screen shows. */
     private var wired = false
 
@@ -79,8 +80,8 @@ class MainActivity : ComponentActivity() {
                 if (multiple) multiPick.launch(mime) else singlePick.launch(mime)
             }
             voiceRecorder.requestPermission = { micPermission.launch(android.Manifest.permission.RECORD_AUDIO) }
-            // A share from another app (share sheet → Inbox); a restored activity already took its intent.
-            if (savedInstanceState == null) takeShare(intent)
+            // A share from another app (share sheet → Inbox) or a Quick run's notification; a restored activity already took its intent.
+            if (savedInstanceState == null) takeIntent(intent)
         }
         setContent {
             var screen by remember { mutableStateOf(start) }
@@ -95,11 +96,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (wired) takeShare(intent)
+        if (wired) takeIntent(intent)
     }
 
-    private fun takeShare(intent: Intent?) {
-        if (SharedReceiver.handle(this, intent, sharedInbox)) setIntent(Intent(this, MainActivity::class.java))
+    private fun takeIntent(intent: Intent?) {
+        if (SharedReceiver.handle(this, intent, sharedInbox) || AndroidQuickPresence.takeOpen(intent, openRequests))
+            setIntent(Intent(this, MainActivity::class.java))
     }
 
     /**

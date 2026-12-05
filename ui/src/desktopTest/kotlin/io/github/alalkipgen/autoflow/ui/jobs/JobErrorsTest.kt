@@ -27,6 +27,19 @@ class JobErrorsTest {
         assertFalse("{name}" in gemini)
     }
 
+    /** Gemini keys: every key at its daily limit says when they reset; a Watch job moving to another key says which and how big. */
+    @Test fun keyLimitsAreSaidInTheUiLanguage() = UiLanguage.entries.forEach { l ->
+        val ms = io.github.alalkipgen.autoflow.ai.retry.GeminiKeys.msToReset(kotlin.time.Clock.System.now().toEpochMilliseconds())
+        // The time left is counted from now, not from when the job paused (a minute may turn meanwhile).
+        val expected = listOf(ms, ms - 60_000).map { UiText.GEMINI_KEYS_ALL_AT_LIMIT.text(l, "left" to io.github.alalkipgen.autoflow.ai.retry.GeminiKeys.left(it)) }
+        val daily = jobErrorText("Gemini is busy (All keys at their daily limit; they reset at midnight Pacific, in 3 h 0 min). Resume to go on.", l)
+        assertTrue(daily in expected, "$daily")
+        val tts = jobErrorText("tts-a is busy (All keys at their daily limit; they reset at midnight Pacific, in 1 h 0 min). Resume to go on.", l, kore)
+        assertTrue(tts in expected, "$tts")
+        val switch = io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob.keySwitch(1, 2, 38)
+        assertEquals(UiText.WATCH_KEY_SWITCH.text(l, "from" to 1, "to" to 2, "mb" to 38L), jobErrorText(switch, l))
+    }
+
     @Test fun noTtsKeyHasItsOwnString() = UiLanguage.entries.forEach { l ->
         assertEquals(UiText.V3_VA_NO_TTS.text(l), jobErrorText(VoiceSpeakJob.NO_TTS, l))
     }

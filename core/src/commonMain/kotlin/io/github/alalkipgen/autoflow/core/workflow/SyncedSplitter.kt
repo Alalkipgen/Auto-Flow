@@ -18,21 +18,25 @@ object SyncedSplitter {
     const val CHORUS_SHARE = 0.6
     const val MIN_SHOT_MS = 2_000L
 
-    /** [sections] with their times taken from the synced [lines] (a section with no lines keeps its own, kept in order). */
+    /**
+     * [sections] with their times taken from the synced [lines] (a section with no lines keeps its own, kept in order).
+     * [lines] may be the saved ones as they are: unsorted, or starting after [durationMs].
+     */
     fun sections(sections: List<AnalysisSection>, lines: List<LyricLine>, durationMs: Long): List<AnalysisSection> {
         var cursor = 0
         val starts = sections.map { s ->
             val own = LyricSync.lines(s.lyricsMy)
             val first = own.firstOrNull()?.let { text -> (cursor until lines.size).firstOrNull { lines[it].text.trim() == text } }
             if (first != null) cursor = first + own.size
-            first?.let { lines[it].startMs }
+            first?.let { lines[it].startMs }?.takeIf { it < durationMs } // a line after the song's end does not move a section
         }
         val fixed = starts.toMutableList()
         sections.indices.forEach { i ->
             if (fixed[i] == null) {
                 val prev = (i - 1 downTo 0).firstNotNullOfOrNull { fixed[it] } ?: 0L
                 val next = (i + 1 until sections.size).firstNotNullOfOrNull { starts[it] } ?: durationMs
-                fixed[i] = if (i == 0) 0L else sections[i].startMs.coerceIn(prev, next)
+                // Lines out of order can put the next start before the previous one: never an empty range.
+                fixed[i] = if (i == 0) 0L else sections[i].startMs.coerceIn(prev, maxOf(prev, next))
             }
         }
         if (fixed.isNotEmpty()) fixed[0] = 0L

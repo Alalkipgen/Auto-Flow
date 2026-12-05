@@ -3,8 +3,11 @@ package io.github.alalkipgen.autoflow.media.render
 import io.github.alalkipgen.autoflow.media.render.FfmpegRunner.Outcome
 import io.github.alalkipgen.autoflow.media.tool.FakeToolRunner
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
+import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CancellationException
 import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 
@@ -13,6 +16,15 @@ class FfmpegRunnerTest {
         "frame=120", "fps=48.0", "bitrate= 701.6kbits/s", "out_time_us=$us", "out_time_ms=$us", "out_time=00:00:05.000000",
         "speed=$speed", "progress=${if (end) "end" else "continue"}",
     )
+
+    /** A cancel during the loudness measurement stops the render; only real errors fall back to single-pass. */
+    @Test
+    fun aCancelDuringTheMeasurementIsNotSwallowed() = runTest {
+        val cancelled = ToolRunner { _, _, _, _, onLine -> onLine("partial"); throw CancellationException("stopped") }
+        assertFailsWith<CancellationException> { FfmpegRunner(cancelled, "ffmpeg").measure(listOf("-i", "a.wav"), "/work", 8_000) }
+        val broken = ToolRunner { _, _, _, _, onLine -> onLine("partial"); throw IllegalStateException("pipe broke") }
+        assertEquals("partial\n", FfmpegRunner(broken, "ffmpeg").measure(listOf("-i", "a.wav"), "/work", 8_000))
+    }
 
     @Test
     fun progressBlocksBecomeFractions() {

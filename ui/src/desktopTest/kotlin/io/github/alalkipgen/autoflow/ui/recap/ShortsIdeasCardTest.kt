@@ -147,7 +147,13 @@ class ShortsIdeasCardTest {
                     waitForIdle()
                     val where = "${language.code} $width/$font"
                     onNodeWithTag("shorts-card").assertExists()
-                    assertEquals(My.breakSyllables(UiText.SHORTS_INTRO.text(language)), text("shorts-intro"), where)
+                    // How the clips are found sits behind the header's ⓘ, not on the card (no Save clip here: no note about it).
+                    onNodeWithTag("shorts-info").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNode(hasText(My.breakSyllables(UiText.SHORTS_INTRO.text(language))) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+                    onNode(hasText(My.breakSyllables(UiText.SHORTS_SAVE_NOTE.text(language)))).assertDoesNotExist()
+                    assertEquals(emptyList(), textFitProblems(width, font, minNodes = 2), "info $where")
+                    onNodeWithTag("info-close").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNode(hasText(My.breakSyllables(UiText.SHORTS_INTRO.text(language)))).assertDoesNotExist()
                     clips.forEachIndexed { i, c ->
                         assertEquals(My.breakSyllables("${i + 1}. " + UiText.SHORTS_LINE.text(language, "from" to RecapModel.clock(c.startMs),
                             "to" to RecapModel.clock(c.endMs), "s" to (c.durationMs + 500) / 1000, "peak" to c.peak)), text("shorts-clip-head-$i"), where)
@@ -157,7 +163,6 @@ class ShortsIdeasCardTest {
                     onNodeWithTag("shorts-clip-${clips.size}").assertDoesNotExist()
                     // No media tasks here: no Save clip.
                     onNodeWithTag("shorts-save-0").assertDoesNotExist()
-                    onNodeWithTag("shorts-save-note").assertDoesNotExist()
                     onNodeWithTag("shorts-copied").assertDoesNotExist()
                     onNodeWithTag("shorts-copy").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     val copied = h.copied!!.lines()
@@ -193,6 +198,7 @@ class ShortsIdeasCardTest {
                 // Approved beats with nothing of importance 4 or 5: no clip, said so, no Copy times.
                 h.ledger(beats.map { it.copy(importance = minOf(it.importance, 3)) }); waitForIdle()
                 assertEquals(My.breakSyllables(UiText.SHORTS_NONE.text(language)), text("shorts-none"))
+                onNodeWithTag("shorts-info").assertDoesNotExist()
                 onNodeWithTag("shorts-copy").assertDoesNotExist()
                 assertEquals(emptyList(), textFitProblems(360, 1f, minNodes = 2), language.code)
             } finally { scope.cancel() }
@@ -221,7 +227,10 @@ class ShortsIdeasCardTest {
                     }
                     waitForIdle()
                     val where = "${language.code} $width/$font"
-                    assertEquals(My.breakSyllables(UiText.SHORTS_SAVE_NOTE.text(language)), text("shorts-save-note"), where)
+                    // With Save clip, the ⓘ also says how it copies the clip.
+                    onNodeWithTag("shorts-info").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+                    onNode(hasText(My.breakSyllables(UiText.SHORTS_SAVE_NOTE.text(language))) and hasAnyAncestor(hasTestTag("info-dialog"))).assertExists()
+                    onNodeWithTag("info-close").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     onNodeWithTag("shorts-save-state-0").assertDoesNotExist()
                     onNodeWithTag("shorts-save-0").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
                     assertEquals(1, queue.jobs.size, where)

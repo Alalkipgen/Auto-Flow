@@ -4,6 +4,9 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.fake.FakeFiles
 import io.github.alalkipgen.autoflow.ai.fake.FakeWatchProvider
+import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
+import io.github.alalkipgen.autoflow.ai.retry.KeySlot
+import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.ai.watch.WatchProvider
 import io.github.alalkipgen.autoflow.core.CoreResult
@@ -35,6 +38,7 @@ import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -184,6 +188,45 @@ class WatchLedgerJobTest {
         assertNotNull(recap().watch?.ledger)
         assertNotNull(again.result(dir, id))
         scope2.cancel()
+    }
+
+    /**
+     * The upload and every window of one job go with one key; key 1 at its daily limit while key 2 still asks: the job
+     * pauses saying Resume uploads the video again with key 2 (and its size), and Resume does so and goes on there.
+     */
+    @Test fun aKeyAtItsDailyLimitPausesAndResumeUploadsAgainWithTheNextKey() = runTest {
+        setUp()
+        val keys = GeminiKeys({ listOf("key-one", "key-two") })
+        val slots = mutableListOf<Int?>()
+        val p = object : WatchProvider {
+            override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+                val slot = currentCoroutineContext()[PinnedKey]?.slot
+                slots += slot
+                if (slot == 1) {
+                    keys.spend(KeySlot(1, "key-one"))
+                    return AiResult.RateLimited(60_000, "${GeminiKeys.ALL_AT_LIMIT}; they reset at midnight Pacific, in 1 min")
+                }
+                asked += video
+                return fake.watch(video, prompt, schema, system)
+            }
+        }
+        val j = WatchLedgerJob(session, fs, p, files, proxy = proxy, keys = keys)
+        val (scope, r) = runner(j)
+        val id = j.enqueue(r, dir, j.plan(dir)!!)
+        advanceUntilIdle()
+        val paused = jobs.load(id)!!
+        assertEquals(AiJobState.PAUSED, paused.state, paused.error)
+        assertEquals(Triple(1, 2, 1L), WatchLedgerJob.keySwitchOf(paused.error.orEmpty()), paused.error)
+        assertEquals(1, files.calls.count { it == "start" })
+
+        r.enqueue(jobs.load(id)!!)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(listOf<Int?>(1, 2, 2, 2), slots, "every window after the switch goes with key 2")
+        assertEquals(2, files.calls.count { it == "start" }, "key 2 uploaded the video again")
+        assertEquals(1, asked.map { it.uri }.distinct().size)
+        assertNotNull(recap().watch?.ledger)
+        scope.cancel()
     }
 
     /** Before each window the usage so far plus its high end is checked; the one that would pass is not sent. */

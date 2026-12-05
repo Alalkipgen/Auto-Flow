@@ -79,12 +79,37 @@ class RenderJobsTest {
     }
 
     @Test
+    fun aRenderCutOffMidWayIsInterruptedOnlyWhenItNoLongerRuns() {
+        val id = newId()
+        jobs.write(id, testJob(dir))
+        assertEquals(null, jobs.interrupted(id))
+        jobs.begin(id) {}
+        assertEquals(null, jobs.interrupted(id), "a render running here is not cut off")
+        // The process died: a new process finds the job begun and never ended.
+        assertEquals(RenderStops.CLOSED, RenderJobs(dir).interrupted(id))
+
+        jobs.stopped(id, "stopped: 6 hours")
+        jobs.end(id, finished = false)
+        assertEquals("stopped: 6 hours", jobs.interrupted(id))
+
+        val done = newId()
+        jobs.begin(done) {}
+        jobs.end(done)
+        assertEquals(null, RenderJobs(dir).interrupted(done), "a render that ended normally was not cut off")
+    }
+
+    @Test
     fun removeDeletesTheJobAndItsMarker() {
         val id = newId()
         jobs.write(id, testJob(dir))
+        jobs.begin(id) {}
+        jobs.stopped(id, "stopped")
+        jobs.end(id, finished = false)
         jobs.cancel(id)
         jobs.remove(id)
         assertFalse(jobs.exists(id))
         assertFalse(jobs.isCancelled(id))
+        assertEquals(null, jobs.interrupted(id))
+        assertTrue(dir.list()!!.none { it.startsWith(id) })
     }
 }

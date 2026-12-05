@@ -35,6 +35,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -124,6 +125,34 @@ class SettingsScreenTest {
         onNodeWithContentDescription("Gemini API key: not saved").assertExists()
         back()
         onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
+    }
+
+    /** Multiple Gemini keys: under key 1 (masked on its card above), more keys are added masked with today's count and removed. */
+    @Test
+    fun moreGeminiKeysAreAddedMaskedCountedAndRemoved() = runComposeUiTest {
+        secrets.values[SecretNames.GEMINI_API_KEY] = "first-key-0001"
+        val m = SettingsModel(settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
+            loadModelConfig(fs, null) { TEST_MODELS_JSON }, tools, FakePicker(), { PlatformResult.Ok(Unit) },
+            { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) })
+        setContent { SettingsScreen(m) }
+        open("gemini")
+        onNodeWithTag("more-keys-row-1").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("more-keys-today-1").assertTextEquals("Today: 0")
+        onNodeWithTag("more-keys-remove-1").assertDoesNotExist()
+        onNodeWithText("••••0001").assertExists()
+        onNodeWithTag("more-keys-save").performScrollTo().assertIsNotEnabled()
+        onNodeWithContentDescription(UiText.MORE_KEYS_PASTE.en).performScrollTo().performTextInput("second-key-0002")
+        onNodeWithTag("more-keys-save").assertIsEnabled().performMouseInput { click() }
+        waitForIdle()
+        assertEquals("second-key-0002", secrets.values[SecretNames.geminiKey(2)])
+        onNodeWithTag("more-keys-row-2").performScrollTo().assertIsDisplayed()
+        onNodeWithText("••••0002").assertIsDisplayed()
+        onNodeWithText("second-key-0002", substring = true).assertDoesNotExist()
+        onNodeWithTag("more-keys-remove-2").performMouseInput { click() }
+        waitForIdle()
+        assertNull(secrets.values[SecretNames.geminiKey(2)])
+        onNodeWithTag("more-keys-row-2").assertDoesNotExist()
+        assertEquals("first-key-0001", secrets.values[SecretNames.GEMINI_API_KEY], "key 1 stays")
     }
 
     /** Chatbox AI's license key under the Gemini key; its chips choose who answers text and Transcribe. */

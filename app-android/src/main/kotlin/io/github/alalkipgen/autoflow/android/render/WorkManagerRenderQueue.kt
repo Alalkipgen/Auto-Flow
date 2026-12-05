@@ -101,11 +101,15 @@ class WorkManagerRenderQueue(
         changes.update { it + 1 }
     }
 
-    /** What the owner sees: a finished work is final; a cancelled job that is not rendering here is already over. */
+    /**
+     * What the owner sees: a finished work is final; a cancelled job that is not rendering here is already over, and
+     * so is a render that was cut off (WorkManager stopped it, or the app was closed) — its rerun only ends it.
+     */
     private fun merge(id: String, state: RenderState?): RenderState {
         failed[id]?.let { return RenderState.Failed(it) }
         if (state?.finished == true) return state
         if (jobs.isCancelled(id) && !jobs.isRunning(id)) return RenderState.Cancelled
+        jobs.interrupted(id)?.let { return RenderState.Failed(it) }
         if (state == null) return if (id in pending) RenderState.Queued else RenderState.Failed(RenderData.UNKNOWN)
         pending -= id
         return state

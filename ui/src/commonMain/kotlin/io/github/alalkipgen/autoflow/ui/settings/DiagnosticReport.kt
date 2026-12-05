@@ -59,6 +59,7 @@ class DiagnosticReport(
             add("UI language: ${s.uiLanguage}")
             add("AI services: text: ${s.textService} · transcribe: ${s.transcribeService}")
             add("Gemini key: ${secrets.get(SecretNames.GEMINI_API_KEY).toKeyState().name.lowercase()}")
+            add("More Gemini keys: ${(2..SecretNames.GEMINI_KEY_SLOTS).count { secrets.get(SecretNames.geminiKey(it)).toKeyState() == KeyState.SET }} saved")
             add("Chatbox AI key: ${secrets.get(SecretNames.CHATBOX_LICENSE_KEY).toKeyState().name.lowercase()}")
             add("Model config: ${models.source}")
             models.problem?.let { add("Model config problem: $it") }
@@ -121,7 +122,7 @@ class DiagnosticReport(
     /** Every saved key value, then anything shaped like a Google key or a `key=` / `token=` value, masked. */
     internal fun mask(text: String): String {
         var out = text
-        listOf(SecretNames.GEMINI_API_KEY, SecretNames.CHATBOX_LICENSE_KEY).mapNotNull { secrets.get(it).getOrNull()?.trim()?.takeIf { k -> k.length >= 4 } }
+        ((1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey) + SecretNames.CHATBOX_LICENSE_KEY).mapNotNull { secrets.get(it).getOrNull()?.trim()?.takeIf { k -> k.length >= 4 } }
             .forEach { out = out.replace(it, MASK) }
         out = GOOGLE_KEY.replace(out, MASK)
         return QUERY_SECRET.replace(out) { "${it.groupValues[1]}=$MASK" }

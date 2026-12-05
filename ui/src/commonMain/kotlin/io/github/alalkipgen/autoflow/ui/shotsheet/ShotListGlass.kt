@@ -260,7 +260,9 @@ internal fun StoryboardBox(state: StoryboardUiState, model: StoryboardModel, bus
         val downstream = state.cards.count { it.hasDownstream }
         val text = tr(UiText.STORYBOARD_REGENERATE_HINT, "version" to (state.versions.firstOrNull { it.current }?.label ?: tr(UiText.CURRENT_VERSION))) +
             if (downstream > 0) tr(UiText.STORYBOARD_DOWNSTREAM, "n" to downstream) else "."
-        RegenerateAllDialog(text, onBack = { confirming = false }, onConfirm = {
+        val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
+        val cost = remember(state, fromOutline) { model.cost(fromOutline = fromOutline, rates = rates) }
+        RegenerateAllDialog(text, cost, onBack = { confirming = false }, onConfirm = {
             confirming = false
             if (fromOutline) model.writeFromOutline() else model.regenerateAll()
         })
@@ -327,6 +329,8 @@ private fun LyricsChangedCard(stale: io.github.alalkipgen.autoflow.ui.storyboard
                 GlassSwitchRow(My.breakSyllables(tr(UiText.LYRICS_REWRITE_SHOT, "n" to n)), n in picked,
                     { picked = if (it) picked + n else picked - n }, Modifier.testTag("lyrics-rewrite-shot-$n"))
             }
+            val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
+            remember(stale, rewrite) { model.cost(rewrite = rewrite, rates = rates) }?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "lyrics-rewrite-cost") }
             GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), back, tag = "confirm-lyrics-rewrite-back"),
                 GlassDialogAction(My.breakSyllables(tr(UiText.LYRICS_REWRITE)), { asking = false; model.applyLyrics(rewrite) },
                     ButtonKind.Primary, AfIcons.Regular.MagicWand, tag = "confirm-lyrics-rewrite-ok"))
@@ -361,12 +365,13 @@ private fun AddScenesCard(state: StoryboardUiState, model: StoryboardModel, busy
     }
 }
 
-/** The Regenerate all question in a glass dialog — arrow-clockwise Purple, the hint, Back / Regenerate all. */
+/** The Regenerate all question in a glass dialog — arrow-clockwise Purple, the hint, ≈ its [cost], Back / Regenerate all. */
 @Composable
-internal fun RegenerateAllDialog(text: String, onBack: () -> Unit, onConfirm: () -> Unit) {
+internal fun RegenerateAllDialog(text: String, cost: io.github.alalkipgen.autoflow.ai.usage.CostEstimate?, onBack: () -> Unit, onConfirm: () -> Unit) {
     GlassDialog(onBack, AfIcons.Fill.Redo, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.STORYBOARD_NEW_VERSION)),
         Modifier.testTag("confirm-regenerate-all")) {
         AfText(My.breakSyllables(text))
+        cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "regenerate-all-cost") }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), onBack, tag = "confirm-regenerate-all-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.REGENERATE_ALL)), onConfirm, ButtonKind.Primary, AfIcons.Regular.Redo,
                 tag = "confirm-regenerate-all-ok"))

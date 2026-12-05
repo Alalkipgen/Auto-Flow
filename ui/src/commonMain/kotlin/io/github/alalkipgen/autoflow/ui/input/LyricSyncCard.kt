@@ -113,7 +113,9 @@ internal fun LyricSyncCard(model: InputModel, songFile: String, locked: Boolean,
         message?.let { AfText(My.breakSyllables(it), color = if (problem == null && state.messageOk) AutoFlowColors.Green else AutoFlowColors.Amber, size = 12.sp) }
     }
     if (confirming && !locked) {
-        SuggestTimingsDialog(onBack = { confirming = false }, onSend = { confirming = false; scope.launch { model.suggestTimings() } })
+        SuggestTimingsDialog(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.transcribe(model.state.value.settings.durationMs, 1,
+            rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current, textChars = model.state.value.lyrics.length.toLong()).takeIf { it.requests > 0 },
+            onBack = { confirming = false }, onSend = { confirming = false; scope.launch { model.suggestTimings() } })
     }
 }
 
@@ -194,11 +196,12 @@ internal fun NoPlayer(onClose: () -> Unit) {
     WrapRow { GlassButton(tr(UiText.CLOSE), onClose, icon = AfIcons.Regular.Close, small = true) }
 }
 
-/** "Suggest timings" asks first: what it sends, Back / Send. */
+/** "Suggest timings" asks first: what it sends, ≈ its [cost] (the song's length and the lyrics), Back / Send. */
 @Composable
-internal fun SuggestTimingsDialog(onBack: () -> Unit, onSend: () -> Unit) {
+internal fun SuggestTimingsDialog(cost: io.github.alalkipgen.autoflow.ai.usage.CostEstimate?, onBack: () -> Unit, onSend: () -> Unit) {
     GlassDialog(onBack, AfIcons.Fill.Spark, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.SUGGEST_TIMINGS)), Modifier.testTag("confirm-suggest-timings")) {
         AfText(My.breakSyllables(tr(UiText.SUGGEST_TIMINGS_CONFIRM)))
+        cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "suggest-timings-cost") }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), onBack, tag = "confirm-suggest-timings-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.SEND)), onSend, ButtonKind.Primary, AfIcons.Regular.PaperPlaneRight,
                 tag = "confirm-suggest-timings-send"))

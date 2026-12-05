@@ -189,7 +189,7 @@ internal object GeminiWire {
         return when (status) {
             429 -> when {
                 NO_FREE_QUOTA.containsMatchIn(message) -> Attempt.Unavailable("no_free_quota", message)
-                else -> Attempt.Limited(retryDelayMs(error), message)
+                else -> Attempt.Limited(retryDelayMs(error), message, daily = isDaily(error))
             }
             500, 502, 503, 504 -> Attempt.Transient("http_$status", message)
             404 -> Attempt.Unavailable("model_unavailable", message)
@@ -265,6 +265,17 @@ internal object GeminiWire {
             ?.removeSuffix("s")
             ?.toDoubleOrNull()
             ?.let { (it * 1000).roundToLong() }
+
+    /**
+     * The quota a 429 names (`QuotaFailure.violations[].quotaId`, e.g. `GenerateRequestsPerDayPerProjectPerModel-FreeTier`):
+     * true for a daily one. A 429 that names no quota is read as per-minute.
+     */
+    internal fun isDaily(error: JsonObject?): Boolean =
+        (error?.get("details") as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .filter { it.str("@type")?.endsWith("google.rpc.QuotaFailure") == true }
+            .flatMap { (it["violations"] as? JsonArray).orEmpty() }
+            .any { (it as? JsonObject)?.str("quotaId")?.contains("PerDay") == true }
 
     private fun isKeyError(error: JsonObject?, message: String): Boolean {
         val reasons = (error?.get("details") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("reason") }

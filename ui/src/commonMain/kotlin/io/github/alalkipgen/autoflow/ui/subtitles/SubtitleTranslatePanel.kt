@@ -72,6 +72,9 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
         AfText(My.breakSyllables(tr(if (manual) UiText.SUB_TRANSLATE_CONFIRM_MANUAL else UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests)),
             Modifier.testTag("subtitles-translate-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_ONLY_NEW)), muted = true)
+        // ≈ tokens: the lines sent and about as much Burmese back; Manual AI sends nothing.
+        if (!manual && c.lines > 0) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(c.chars, c.chars,
+            c.requests, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current), "subtitles-translate-cost")
         io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
             io.github.alalkipgen.autoflow.core.recap.AiJobKind.SUB_TRANSLATE, "subtitles-translate-last")
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

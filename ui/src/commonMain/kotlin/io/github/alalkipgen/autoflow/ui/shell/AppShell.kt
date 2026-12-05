@@ -152,6 +152,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val lexiconSuggestions = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions>() }
     val manualDesk = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.manual.ManualDesk>() }
     val clipboard = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>() }
+    val costRates = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates() }
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
     val settings by settingsStore.state.collectAsState()
@@ -176,6 +177,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory,
             io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips,
             io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions,
+            // The cost rates of config/models.json for the confirm cards' ≈ tokens.
+            io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates provides costRates,
             // Text confirm cards offer Manual AI for one run wherever the Manual AI dialog is mounted.
             io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manualDesk?.let {
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer(always = settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL)
@@ -293,6 +296,15 @@ private fun StudioV2App(
     }
     fun openProjectScreen(screen: String?) { nav = V2Nav(StudioV2Dest.PROJECTS, screen,
         recapStep = if (screen == "Export" && isRecap) io.github.alalkipgen.autoflow.ui.recap.RecapStep.STYLE else io.github.alalkipgen.autoflow.ui.recap.RecapStep.SOURCE) }
+    // A tap on a Quick run's "waiting" notification: open that project on its first screen, where Continue goes on.
+    val openRequests = remember(shellKoin) { shellKoin.getOrNull<io.github.alalkipgen.autoflow.ui.quick.ProjectOpenRequests>() }
+    val requested = openRequests?.pending?.collectAsState()?.value
+    LaunchedEffect(requested) {
+        val dir = openRequests?.take() ?: return@LaunchedEffect
+        val dashboard = shellKoin.getOrNull<io.github.alalkipgen.autoflow.ui.projects.DashboardModel>() ?: return@LaunchedEffect
+        if (currentProject.state.value?.dir == dir || dashboard.open(dir))
+            currentProject.state.value?.project?.mode?.let(::v2EntryScreen)?.let { openProjectScreen(it) }
+    }
 
     val content: @Composable () -> Unit = {
         if (nav.settings) {

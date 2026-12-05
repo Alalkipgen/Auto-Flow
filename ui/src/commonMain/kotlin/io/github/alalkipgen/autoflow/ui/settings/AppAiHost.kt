@@ -23,6 +23,9 @@ class AppAiHost(
 ) : AiHost {
     override suspend fun apiKey(): String? = secrets.get(SecretNames.GEMINI_API_KEY).getOrNull()?.takeIf { it.isNotBlank() }
 
+    override suspend fun apiKeys(): List<String?> =
+        (1..SecretNames.GEMINI_KEY_SLOTS).map { secrets.get(SecretNames.geminiKey(it)).getOrNull()?.takeIf { k -> k.isNotBlank() } }
+
     override fun copyToClipboard(text: String) {
         clipboard.copyText(text)
     }
@@ -48,7 +51,13 @@ class AppAiHost(
 
 enum class KeyState { SET, MISSING, UNREADABLE, UNSUPPORTED }
 
-fun SecureStorage.geminiKeyState(): KeyState = get(SecretNames.GEMINI_API_KEY).toKeyState()
+/** Key 1's state, or SET when only another Gemini key (2–5) is saved: the calls use that one. */
+fun SecureStorage.geminiKeyState(): KeyState {
+    val first = get(SecretNames.GEMINI_API_KEY).toKeyState()
+    if (first == KeyState.SET || first == KeyState.UNSUPPORTED) return first
+    val other = (2..SecretNames.GEMINI_KEY_SLOTS).any { get(SecretNames.geminiKey(it)).toKeyState() == KeyState.SET }
+    return if (other) KeyState.SET else first
+}
 
 fun SecureStorage.chatboxKeyState(): KeyState = get(SecretNames.CHATBOX_LICENSE_KEY).toKeyState()
 

@@ -114,6 +114,11 @@ do not block a release.
 | 8.17 | Voice & Audio | Text → voice with a long text, lock the phone during Speak; Clean up sound; Video sound | The job goes on in the background; only changed parts are spoken again; files save and play |
 | 8.18 | Dubbing | Video → Translate → Dub script → Voice → Style → Export with a render in the background | The notification shows progress; the dubbed video plays in the device's player |
 | 8.19 | Render package | Make a render package on the phone and open it on a PC | The project opens and renders the same video |
+| 8.20 | Config only | Make a Config only package on the phone; open it on a PC and choose the video (first a different one) | A different video is refused with the size and length it expected; with the right one the project opens and renders the same video |
+| 8.21 | Background render | A long render (Android 12+ and a Samsung): screen off and the app in the background throughout; again with notifications turned off and with battery saver on; then swipe the app away mid-render | Progress and Cancel work and the file is saved; with notifications off it still renders; when battery saver or the phone stops it, the job says why and does not start again; after the swipe the job says the app was closed and no part file stays |
+| 8.22 | Quick run in the background | Start Quick Dub, then switch apps until Speak ends | The run waits before the dubbed video; the notification names it and opens the project, where Continue goes on |
+| 8.23 | Computer render | A long render with the window minimised, the screen locked, then sleep and wake | The render goes on after wake and is saved; it does not end as timed out |
+| 8.24 | Multiple Gemini keys | Save two keys from different accounts in Settings → AI & keys; run Watch the video and a long Translate until the first key answers 429; then save a wrong key as key 3 | Each key's Today count goes up; at key 1's daily limit the work goes on with key 2 (Watch pauses first and says it uploads the video again with key 2, with its size); the wrong key is marked Not accepted and skipped; no key shows in the log or the diagnostic report |
 
 ## 9. Sign-off
 
