@@ -25,32 +25,9 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 ## Also in v1.0.2
 
 Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG, Unreleased) and
-everything here are done. Start here after the fixes. One PR each, in this order; a new feature
-gets its GLOSSARY name first.
-
-- **New app icon.** The owner's logo (2026-12-05): three see-through rounded play shapes, violet,
-  cyan and pink, overlapping, with a white play in the middle, on dark navy. It replaces today's
-  placeholder (a violet triangle and a cyan bar in `ic_launcher_foreground.xml`) wherever the app
-  shows its own icon. Use the owner's files as they are; do not redraw or recolour the mark.
-  - Source: `AutoFlow-Logo.zip` from the owner (`AutoFlow-Logo.svg` with the background,
-    `AutoFlow-Mark.svg` transparent, PNG 16 to 1024 px, `AutoFlow.ico`, `SHA256SUMS.txt`). Check the
-    zip's SHA-256 against the one the owner gives, then `sha256sum -c SHA256SUMS.txt`; stop on a
-    mismatch. Commit the two SVGs and `SHA256SUMS.txt` to `docs/brand/` as the master copy.
-  - Android: adaptive icon. Background: the logo's navy (`#0B1020` or its radial gradient).
-    Foreground: the mark, all of it inside the 66 dp safe circle of 108 dp. Monochrome (themed
-    icons, Android 13+): a one-colour mark (the three shapes as one with the play cut out), not the
-    colour foreground as today. VectorDrawable has no gradient transform, so the SVG's elliptical
-    gradients need PNG foregrounds (mipmap-mdpi to -xxxhdpi, 108 to 432 px) or a vector checked
-    against the SVG render.
-  - Windows: `nativeDistributions.windows.iconFile` is `AutoFlow.ico` (EXE, installer, Start menu,
-    desktop shortcut).
-  - Linux: `linux.iconFile` is the 512 px PNG (the .deb's menu entry).
-  - Window: `Window(icon = …)` in `Main.kt`, so the title bar and taskbar show it.
-  - Check: 16, 32 and 48 px still read as a play button; the Android launcher with circle, squircle
-    and rounded-square masks and as a themed icon; `windows-installer` and `linux-deb` still pass.
-    DESIGN.md gets a short App icon note pointing to `docs/brand/`.
-  Nothing else in the app changes: the logo layer and Brand Kit hold the user's own logos.
-  Independent of the items above, so it can go at any time.
+everything here are done. Everything planned here is done, the new app icon included (DESIGN.md ›
+App icon, `docs/brand/`); what is left are the on-device rows in [V1-QA.md](V1-QA.md), then the
+release ([RELEASE.md](RELEASE.md)).
 
 ## Open owner decisions
 
