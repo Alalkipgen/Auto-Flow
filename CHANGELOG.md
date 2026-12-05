@@ -16,6 +16,7 @@
 - **Tools end cleanly**: a tool that read its input waited until its timeout, a tool's pipes stayed open after it ended, and a very long timeout ended a run at once; all three are fixed.
 - **Cancel during measuring**: a cancel during the loudness measurement or the Edge voice decode was read as a failure; it now stops the work as a cancel.
 - **On-device model download**: a half-downloaded model the server would not resume kept failing with HTTP 416; the next try now starts it again.
+- **Recap caption fit**: Movie Recap's captions get the Lines (1 / 2) and Length (Short / Long) chips of Subtitles, Dubbing and Music Video; 2 lines and Long keep today's captions, and a caption preset keeps the choice.
 
 ## v1.0.1
 

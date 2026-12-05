@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Resolves only the captured open project's native-v2 references. No v1 adapter, writes or asynchronous attachment. */
 class RecapPreviewSource(private val session: ProjectSession, private val fs: FileSystem, private val media: MediaTools?,
-    private val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig()) {
+    private val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
+    private val subtitles: io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles()) {
     val projects get() = session.state
     data class Cursor(val projectKey: String, val outputMs: Long)
     private val mutableCursor = kotlinx.coroutines.flow.MutableStateFlow<Cursor?>(null)
@@ -45,7 +46,7 @@ class RecapPreviewSource(private val session: ProjectSession, private val fs: Fi
         val timeline = RecapRender.timeline(recap, story, { take ->
             val item = (artifacts.get(take.audio) as? CoreResult.Ok)?.value
             item?.let { joinPath(joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR), it.file) }?.takeIf(fs::exists)
-        }, output, state.lexicon, smartFit)
+        }, output, state.lexicon, smartFit, subtitles)
         if (timeline.clips.isEmpty()) return null
         val music = recap.audio.bgm?.let { id -> (artifacts.get(id) as? CoreResult.Ok)?.value }
             ?.let { joinPath(joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR), it.file) }?.takeIf(fs::exists)
