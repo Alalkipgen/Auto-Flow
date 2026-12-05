@@ -148,7 +148,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 - **AI jobs.** Long AI work is an `AiJob` (Speak all, Transcribe, Write script, Watch, Find speakers,
   Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
   `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining
-  items; finished items are kept and never sent again.
+  items; finished items are kept and never sent again. When Android will not start a queued job in the
+  background, `AiWorker` pauses it with the reason; Resume runs it.
 - **Run budget.** A confirm card shows requests and ≈ tokens before every paid run; the budget is
   checked in `:core` before each request.
 

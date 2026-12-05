@@ -27,8 +27,6 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 Bugs found in a code review after v1.0.0 and checked against the code. One PR each, in this order;
 a fix's line goes when its PR merges. Each needs a test.
 
-- **AI jobs refused in the background** (Android 12+): when the system refuses to run the next AI
-  job in the background, it fails silently and stays Queued; pause it with the reason and Resume.
 - **No delete while a render runs** (computer): a project can be deleted while it renders; Android
   already blocks this.
 - **Closing the app stops its renders** (computer): ffmpeg and AI jobs keep running after the window
