@@ -49,7 +49,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -105,15 +105,18 @@ class SubtitleOcrTest {
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
         }
         val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        /** The models' scope: not [Dispatchers.Main], and cancelled with [runScope], so a model coroutine still waiting when the
+         *  test ends never touches Main after [resetDispatcher] (it would fail whichever test runs next). */
+        val uiScope = CoroutineScope(SupervisorJob(runScope.coroutineContext[Job]) + Dispatchers.Unconfined)
         val od = OnDeviceFakes(fs, ::truth)
-        val device = if (onDevice) od.ocr(MainScope()) else null
+        val device = if (onDevice) od.ocr(uiScope) else null
         val videoOcr = VideoOcr(session, fs, null, reader.takeIf { gemini }, cutter = OcrFakes.cutter(fs), scanner = OcrFakes.scanner(fs, ::truth),
             onDevice = device, stripCutter = od.stripCutter)
         val jobs = AiJobStore(fs, "/app/ai-jobs")
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { null }, ocr = { videoOcr }), pacer = { RpmPacer(6_000) })
-        val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, MainScope(), probe = { null })
-        val editor = SubtitleEditorModel(session, fs, MainScope())
-        val ocr = SubtitleOcrModel(session, videoOcr, runner, usage, MainScope(), onDevice = device)
+        val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, uiScope, probe = { null })
+        val editor = SubtitleEditorModel(session, fs, uiScope)
+        val ocr = SubtitleOcrModel(session, videoOcr, runner, usage, uiScope, onDevice = device)
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
         fun doc(id: ArtifactId): SubtitleDoc =
             CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(id) as CoreResult.Ok).value.decodeToString())
