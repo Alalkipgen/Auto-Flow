@@ -24,6 +24,7 @@
 - **Cost before every AI run**: Write script, Translate, Speak (Voice & Audio, Dubbing, Speak all and one block with a Gemini voice), Shorten, Generate storyboard, Regenerate all, a new take, Rewrite affected shots and Suggest timings now show ≈ tokens and requests on their confirm, from the prompts they would send and the rates in `config/models.json`; Edge voices and Manual AI show none.
 - **Renders in the background**: when Android stopped a render (6 hours a day in the background, battery saver, the phone's app sleep) it started the whole render again; it now ends and says why, and a render cut off by closing the app says so and leaves no unfinished file. The foreground check looks again on phones that report late, a computer that slept no longer ends a render as timed out, and Quick Subtitles and Quick Dub wait before their next step while the app is in the background, with a notification that opens the project.
 - **Multiple Gemini keys**: Settings → AI & keys holds up to five Gemini keys, used in order. A key at its daily limit hands the work to the next one, a per-minute limit waits on the same key, a key Google refuses is marked and skipped, and each key's requests today are shown. Watch uploads the video again for another key, and when every key is at its daily limit the job pauses until midnight Pacific with Resume.
+- **New app icon**: Auto Flow now shows the owner's logo as its icon: the Android launcher (also as a themed icon), the Windows installer, Start menu and taskbar, the Linux menu and the window's title bar.
 
 ## v1.0.1
 
