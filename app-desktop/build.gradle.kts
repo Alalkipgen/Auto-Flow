@@ -101,6 +101,8 @@ compose.desktop {
             description = "Auto Flow"
             vendor = "Auto Flow"
             windows {
+                // The owner's logo (docs/brand/) for the EXE, installer, Start menu and desktop shortcut.
+                iconFile.set(project.file("icons/AutoFlow.ico"))
                 menuGroup = "Auto Flow"
                 // Per-user install (no admin/UAC prompt) into %LOCALAPPDATA%\AutoFlow, Start menu + desktop
                 // shortcut. User data stays in ~/.autoflow and is never removed by uninstall.
@@ -114,6 +116,7 @@ compose.desktop {
                 // `autoflow` in /opt/autoflow with a menu entry; user data stays in ~/.autoflow (never packaged,
                 // never removed by `apt remove`). Playback needs the user's own VLC 3.0.x, as on Windows.
                 packageName = "autoflow"
+                iconFile.set(project.file("icons/AutoFlow-Logo-512.png")) // the menu entry's icon
                 debMaintainer = "Auto Flow <noreply@github.com>"
                 menuGroup = "AudioVideo"
                 appCategory = "AudioVideo"
