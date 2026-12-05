@@ -28,11 +28,6 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Start here after the fixes. One PR each, in this order; a new feature
 gets its GLOSSARY name first.
 
-- **What Chatbox AI does not cover.** Settings → AI & keys: Chatbox AI answers text and Transcribe
-  only; burned-in subtitles read by AI, Watch and Gemini voices always use the Gemini key (Edge
-  voices and on-device engines need no key). Behind the section's ⓘ; a one-line warning only when
-  Chatbox AI is chosen and no Gemini key is saved. The Chatbox Transcribe note moves behind ⓘ too.
-  No routing change.
 - **Quick tool tiles.** Quick Subtitles and Quick Dub use the Subtitles (blue) and Dubbing (amber)
   tiles with one shared Lightning badge in the corner. No new artwork. Check with DESIGN.md that the
   badge does not read as Music Video's Draft (Fast).
