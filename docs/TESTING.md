@@ -24,6 +24,9 @@ python3 tools/check-comment-only.py <base>                                      
 - On-device engine tests use the real models from `AUTOFLOW_ON_DEVICE_MODELS`
   (`tools/ci-on-device-models.sh <dir>` fetches them with pinned SHA-256).
 - Screenshots: `AUTOFLOW_SCREENSHOTS_DIR=<dir>` writes the UI screenshot grid.
+- README pictures (`docs/readme/`): `xvfb-run -a bash tools/readme-shots.sh` remakes them from
+  `ReadmeShotsTest` (Burmese UI, fixture data only). Each is a WebP inside an SVG, so the files are plain
+  text; the script needs ImageMagick 7 with WebP. Remake them only when a shown screen visibly changes.
 - A skipped prerequisite is never a pass: `tools/ci-test-summary.py` prints executed, failed and
   skipped counts for every job.
 

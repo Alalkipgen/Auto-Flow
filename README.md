@@ -1,7 +1,46 @@
-# Auto Flow
+<p align="center">
+  <img src="docs/brand/AutoFlow-Logo.svg" width="112" height="112" alt="Auto Flow logo">
+</p>
 
-A personal Burmese video studio for Android, Windows and Linux. **v1.0.1** —
-[download from Releases](https://github.com/Alalkipgen/Auto-Flow/releases).
+<h1 align="center">Auto Flow</h1>
+
+<p align="center">
+  A personal Burmese video studio for Android, Windows and Linux.<br>
+  Android၊ Windows နဲ့ Linux အတွက် ကိုယ်ပိုင် မြန်မာ ဗီဒီယို စတူဒီယို
+</p>
+
+<p align="center">
+  <a href="https://github.com/Alalkipgen/Auto-Flow/releases/latest"><img src="https://img.shields.io/github/v/release/Alalkipgen/Auto-Flow?label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows%20%C2%B7%20Linux-informational" alt="Platforms: Android, Windows, Linux">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Alalkipgen/Auto-Flow/releases/latest"><img src="https://img.shields.io/badge/Download-latest_release-7c3aed?style=for-the-badge" alt="Download the latest release"></a><br>
+  <sub>Windows: not code-signed (SmartScreen → More info → Run anyway). A computer also needs VLC and ffmpeg — see <a href="#install">Install</a>.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/readme/subtitles.svg" width="900" alt="The Subtitles editor on a computer, in Burmese: a line shown on the video and the list of lines">
+</p>
+
+## မြန်မာလို
+
+Auto Flow က Movie Recap၊ စာတန်းထိုး၊ အသံ အစားထိုး (Dubbing)၊ Music Video နဲ့ အသံ ပြင်ဆင်ခြင်းကို
+တစ်နေရာတည်းမှာ စုထားတဲ့ မြန်မာ ဗီဒီယို စတူဒီယိုပါ။ ဖုန်း (Android) နဲ့ ကွန်ပျူတာ (Windows၊ Linux)
+နှစ်မျိုးလုံးမှာ သုံးလို့ရပြီး project တွေကို ကိုယ့်စက်ထဲမှာပဲ သိမ်းပါတယ်။ AI အတွက် ကိုယ်ပိုင် Gemini API key
+(အခမဲ့) ကို သုံးပြီး key ကို ကိုယ့်စက်ထဲမှာပဲ သိမ်းပါတယ်။ Auto Flow အတွက် အကောင့်ဖွင့်စရာ မလိုပါဘူး။
+
+**စတင်သုံးရန် ၃ ဆင့်**
+
+1. [Releases](https://github.com/Alalkipgen/Auto-Flow/releases/latest) ကနေ ဖုန်းဆိုရင် `.apk`၊ Windows ဆိုရင်
+   `-setup.exe`၊ Debian / Ubuntu ဆိုရင် `.deb` ဖိုင်ကို ဒေါင်းပါ။
+2. Install လုပ်ပါ။ Android က အခြားနေရာက app ထည့်ခွင့် (Install unknown apps) တောင်းရင် ခွင့်ပြုပါ။ Windows မှာ
+   SmartScreen ပေါ်လာရင် **More info → Run anyway** ကို နှိပ်ပါ။ ကွန်ပျူတာမှာ VLC နဲ့ ffmpeg ကို သီးသန့် ထည့်ထားရပါမယ်။
+3. [Google AI Studio](https://aistudio.google.com/apikey) မှာ အခမဲ့ Gemini API key ယူပြီး app ရဲ့
+   **ဆက်တင် → AI နှင့် Key များ** မှာ ထည့်ပါ။ Linux မှာတော့ key သိမ်းလို့ မရပါဘူး — Manual AI နဲ့ Edge အသံတွေကိုပဲ
+   သုံးလို့ရပါတယ်။
+
+## What it makes
 
 | Tool | What it makes |
 |---|---|
@@ -11,14 +50,9 @@ A personal Burmese video studio for Android, Windows and Linux. **v1.0.1** —
 | **Dubbing** | Burmese voices over a video of up to 10 minutes: translate, approve the lines, a voice per speaker, captions, boxes, watermark and music. |
 | **Voice & Audio** | text to Burmese speech, clean up a recording, change a video's sound, separate voices from music. |
 
-How it works:
-- AI runs on **your own Gemini API key** (free tier), stored only on your device; Chatbox AI and
-  Microsoft Edge's free voices are optional. Every paid or quota-using step shows its cost and asks
-  first. Some steps run on the device with no request (Chinese speech and subtitles, voice removal).
-- Auto Flow does not make video with AI. Music Video shots are made in Google Flow by hand — no
-  automation.
-- Rendering is ffmpeg: built into the Android app, installed separately on a PC.
-- No accounts, no server. A project is a folder; nothing is uploaded except what an AI step sends.
+<p align="center">
+  <img src="docs/readme/phone.svg" width="720" alt="On a phone, in Burmese: Home with every tool, the Subtitles editor and Dubbing's lines to approve">
+</p>
 
 ## Install
 
@@ -26,10 +60,22 @@ How it works:
 |---|---|---|
 | Android 8.0+ (arm64) | `autoflow-<version>-<sha>.apk` | — |
 | Windows 10 / 11 (x64) | `AutoFlow-<version>-<sha>-unsigned-setup.exe` (not code-signed: SmartScreen → More info → Run anyway) | VLC 3.0.x (64-bit) for playback, ffmpeg for rendering |
-| Debian / Ubuntu (x64) | `autoflow_<version>_amd64.deb` (`sudo apt install ./autoflow_…deb`) | VLC 3.0.x, ffmpeg |
+| Debian / Ubuntu (x64) | `autoflow_<version>_amd64.deb` (`sudo apt install ./autoflow_…deb`) | VLC 3.0.x, ffmpeg. Linux cannot save a Gemini key: Manual AI and Edge voices only |
 
 Settings → Diagnostics → **Check everything** says what is missing. Updates install over the old
 version and keep your projects, Library and settings (`~/.autoflow`). Each file has a `.sha256`.
+
+## How it works
+
+- AI runs on **your own Gemini API key** (free tier; Settings → AI & keys holds up to five, used in
+  order), stored only on your device — Android Keystore or Windows DPAPI; Linux cannot save a key.
+  Chatbox AI and Microsoft Edge's free voices are optional. Every paid or quota-using step shows its
+  cost and asks first. Some steps run on the device with no request
+  (Chinese speech and subtitles, voice removal).
+- Auto Flow does not make video with AI. Music Video shots are made in Google Flow by hand — no
+  automation.
+- Rendering is ffmpeg: built into the Android app, installed separately on a PC.
+- No accounts, no server. A project is a folder; nothing is uploaded except what an AI step sends.
 
 ## Build from source
 
@@ -61,7 +107,10 @@ See [TESTING.md](docs/TESTING.md) for the full CI command and live AI runs.
 
 MIT.
 
-The app icons are Phosphor Icons 2.1 (MIT, © 2023 Phosphor Icons), copied into the source as Compose
+The Auto Flow logo (`docs/brand/` and the app icons made from it) is not under the MIT licence: it is
+the owner's, and other projects may not use it without permission.
+
+The UI icons are Phosphor Icons 2.1 (MIT, © 2023 Phosphor Icons), copied into the source as Compose
 vectors (`ui/.../icons/AfIcons.kt`); the licence text ships in both apps as
 `licenses/PHOSPHOR-ICONS.txt`. Speech (RNNoise) in Clean up sound uses RNNoise's original model
 (BSD-3-Clause, © Mozilla, Jean-Marc Valin, Xiph.Org Foundation, Mark Borgerding), shipped unchanged as
