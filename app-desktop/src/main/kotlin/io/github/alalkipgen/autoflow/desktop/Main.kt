@@ -17,6 +17,7 @@ import io.github.alalkipgen.autoflow.platform.desktop
 import io.github.alalkipgen.autoflow.ui.di.uiModule
 import io.github.alalkipgen.autoflow.ui.shell.App
 import java.awt.Frame
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import kotlin.system.exitProcess
@@ -48,6 +49,7 @@ fun main(args: Array<String>) {
             }
         }
     }
+    stopBackgroundWork(GlobalContext.get()) // no ffmpeg or AI job outlives the window
     stopKoin() // closes the AI HTTP client
 }
 

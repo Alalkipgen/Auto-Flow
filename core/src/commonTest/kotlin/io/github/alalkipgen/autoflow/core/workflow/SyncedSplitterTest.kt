@@ -63,6 +63,29 @@ class SyncedSplitterTest {
         assertEquals(listOf(0L to 9_000L, 9_000L to 20_000L), timed.map { it.startMs to it.endMs })
     }
 
+    /** Saved synced times are not limited to the song (a suggested start can fall after its end). */
+    @Test
+    fun aLineStartingAfterTheSongEndDoesNotMoveASection() {
+        val lines = listOf(line("a", 10_000, 14_000), line("b", 65_000, 66_000))
+        val sections = listOf(AnalysisSection(Section.VERSE, 0, 30_000, "a"), AnalysisSection(Section.CHORUS, 30_000, 50_000, "b"),
+            AnalysisSection(Section.OUTRO, 50_000, 60_000))
+        val timed = SyncedSplitter.sections(sections, lines, 60_000)
+        assertEquals(listOf(0L to 30_000L, 30_000L to 50_000L, 50_000L to 60_000L), timed.map { it.startMs to it.endMs })
+        assertCovers(60_000, 8_000, split(60_000, 8_000, lines, sections))
+    }
+
+    @Test
+    fun linesOutOfOrderDoNotStopTheSplit() {
+        val lines = listOf(line("a", 40_000, 44_000), line("c", 20_000, 24_000))
+        val sections = listOf(AnalysisSection(Section.VERSE, 0, 10_000), AnalysisSection(Section.CHORUS, 10_000, 30_000, "a"),
+            AnalysisSection(Section.BRIDGE, 30_000, 35_000), AnalysisSection(Section.OUTRO, 35_000, 60_000, "c"))
+        val timed = SyncedSplitter.sections(sections, lines, 60_000)
+        assertTrue(timed.isNotEmpty())
+        assertTrue(timed.all { it.endMs > it.startMs }, timed.toString())
+        assertEquals(timed.sortedBy { it.startMs }, timed, "kept in order")
+        assertCovers(60_000, 8_000, split(60_000, 8_000, lines, sections))
+    }
+
     @Test
     fun withoutLinesItIsTheEstimatedSplit() {
         assertEquals(ShotSplitter.split(30_000, 8_000), SyncedSplitter.split(30_000, 8_000, emptyList()))

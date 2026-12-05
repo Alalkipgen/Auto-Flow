@@ -93,6 +93,31 @@ class DesktopAiJobRunnerTest {
         scope.cancel()
     }
 
+    /** Closing the window stops the running job and waits for it; the next start goes on from the item it stopped in. */
+    @Test fun shutdownStopsTheRunningJobAndTheNextStartGoesOn() = runTest {
+        gate = "b" to CompletableDeferred()
+        val (r1, s1) = app()
+        r1.enqueue(job("long", "a", "b", "c"))
+        r1.enqueue(job("next", "x"))
+        runCurrent()
+        assertEquals(listOf("long:a", "long:b"), calls)
+        r1.shutdown()
+        assertEquals(listOf("long:a", "long:b"), calls, "nothing ran after the shutdown")
+        assertEquals(AiJobState.RUNNING, store.load("long")!!.state, "kept for the next start, not failed or cancelled")
+        assertEquals(AiJobState.QUEUED, store.load("next")!!.state)
+        s1.cancel()
+
+        gate = null
+        val (_, s2) = app()
+        advanceUntilIdle()
+        val after = calls.drop(2)
+        assertEquals(listOf("long:b", "long:c"), after.filter { it.startsWith("long") }, "b again (it never finished), a not redone")
+        assertEquals(listOf("next:x"), after.filter { it.startsWith("next") })
+        assertEquals(AiJobState.DONE, store.load("long")!!.state)
+        assertEquals(AiJobState.DONE, store.load("next")!!.state)
+        s2.cancel()
+    }
+
     /** Close the app mid-item, restart, close again, restart, cancel, restart: nothing redone, nothing skipped. */
     @Test fun repeatedRestartResumeAndCancel() = runTest {
         // Run 1: item a done, closed while b runs.

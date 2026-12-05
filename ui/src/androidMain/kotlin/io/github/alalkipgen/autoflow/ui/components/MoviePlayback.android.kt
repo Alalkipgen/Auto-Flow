@@ -11,8 +11,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.alalkipgen.autoflow.media.playback.*
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 actual val moviePlaybackSupported: Boolean = true
 actual val moviePreviewAtOnce: Boolean = true
@@ -34,18 +32,28 @@ actual fun MoviePlayback(path: String, request: MovieRequest, modifier: Modifier
     DisposableEffect(player) { onDispose { player?.close() } }
     LaunchedEffect(player) {
         if (player == null) callback(MovieSnapshot(phase = MoviePhase.FAILED, problem = "Android playback needs an Activity. Still / Exact frame remain available."))
-        else while (true) {
-            callback(player.snapshot())
-            // TextureView is the SAME ExoPlayer surface. Copy a bounded source-aspect frame on the UI thread;
-            // immutable bitmap processing happens in the common painter. No new player/native ownership here.
-            val view = texture
-            if (frameCallback != null && view?.isAvailable == true) {
-                val fw = frameSize?.width?.coerceAtLeast(1) ?: view.width.coerceAtLeast(1)
-                val fh = frameSize?.height?.coerceAtLeast(1) ?: view.height.coerceAtLeast(1)
-                val factor = minOf(1f, 640f / maxOf(fw, fh))
-                view.getBitmap((fw * factor).toInt().coerceAtLeast(1), (fh * factor).toInt().coerceAtLeast(1))?.let { frameCallback?.invoke(it.asImageBitmap()) }
+        else {
+            val copies = PreviewFrameCopy()
+            while (true) {
+                val snapshot = player.snapshot()
+                callback(snapshot)
+                // TextureView is the SAME ExoPlayer surface. Copy a bounded source-aspect frame on the UI thread, only
+                // when a new frame arrived; immutable bitmap processing happens in the common painter.
+                val view = texture
+                if (view != null) {
+                    val fw = frameSize?.width?.coerceAtLeast(1) ?: view.width.coerceAtLeast(1)
+                    val fh = frameSize?.height?.coerceAtLeast(1) ?: view.height.coerceAtLeast(1)
+                    val factor = minOf(1f, 640f / maxOf(fw, fh))
+                    val w = (fw * factor).toInt().coerceAtLeast(1)
+                    val h = (fh * factor).toInt().coerceAtLeast(1)
+                    val stamp = runCatching { view.surfaceTexture?.timestamp }.getOrNull()
+                    val playing = snapshot.phase == MoviePhase.PLAYING
+                    if (copies.shouldCopy(frameCallback != null, view.isAvailable, stamp, w, h, playing, snapshot.positionMs)) {
+                        view.getBitmap(w, h)?.let { frameCallback?.invoke(it.asImageBitmap()) }
+                    }
+                }
+                delay(40)
             }
-            withContext(Dispatchers.Default) { delay(40) }
         }
     }
     LaunchedEffect(player, request.seekRevision) { player?.seek(request.sourceMs) }

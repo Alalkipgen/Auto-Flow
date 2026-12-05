@@ -1165,6 +1165,8 @@ enum class UiText(val en: String, val my: String?) {
     CAPTION_TIMING_SAVED("Caption timing saved", "စာတန်းအချိန် သိမ်းပြီး"),
     RECORDING_UNAVAILABLE("Recording is not available here; use Import file", "ဒီနေရာတွင် အသံသွင်း၍ မရပါ; ဖိုင်ထည့်မည် ကို သုံးပါ"),
     RECORDING_EMPTY("The recording is empty", "အသံသွင်းဖိုင် ဗလာ ဖြစ်နေသည်"),
+    RECORDING_NOT_SAVED("The recording could not be saved: {reason}", "အသံသွင်းဖိုင်ကို သိမ်း၍ မရပါ: {reason}"),
+    RECORDING_NOT_FINISHED("The recording took too long to save; record it again", "အသံသွင်းဖိုင် သိမ်းရန် ကြာလွန်းသည်; ထပ်သွင်းပါ"),
     VOICE_SAVED("Saved #{n}: {duration}.", "အသံ #{n} သိမ်းပြီး: {duration}။"),
     AUDIO_UNREADABLE("This file has no sound that can be read (ffprobe).", "ဒီဖိုင်တွင် ဖတ်နိုင်သော အသံ မပါပါ (ffprobe)။"),
     TTS_UNAVAILABLE("Text to speech is not available here", "ဒီနေရာတွင် စာသားမှအသံ မရနိုင်ပါ"),
