@@ -3,12 +3,37 @@ name: CI
 on: push
 
 jobs:
-  check:
+  labels:
+    # Every push, docs only too.
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
       - name: No work labels in code comments or docs (docs/GLOSSARY.md has the feature names)
         run: python3 tools/check-labels.py
+
+  preflight:
+    # Whether the push changes more than docs (tools/ci-docs-only.py). A push of docs only skips every job below
+    # (labels still runs) and is green in seconds; a tag, a force push or a new branch with no common commit with
+    # main runs them all. `[skip ci]` is no longer needed for docs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, filter: "blob:none" }
+      - name: More than docs?
+        id: changes
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: python3 tools/ci-docs-only.py
+
+  check:
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -62,6 +87,8 @@ jobs:
     # The on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
     # windows job); PP-OCRv5 on the same runtime; separation and voice
     # removal. The models come from the models-1 mirror, checked against config/models.json, and are cached.
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -90,6 +117,8 @@ jobs:
   desktop-smoke:
     # Build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,
     # a missing "Auto Flow" window, an early exit or a startup exception (e.g. "Main dispatcher is missing").
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -115,6 +144,8 @@ jobs:
   windows:
     # Real DPAPI round trip (AUTOFLOW_EXPECT_DPAPI makes the test fail if it is not on Windows), and JvmFs on NTFS.
     # UI tests on Windows too: a system font must cover Myanmar, and screenshots are uploaded for review.
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
     runs-on: windows-latest
     # 45 min (owner, 2026-11-27): the :ui tests alone take 20–28 min on windows-latest; 30 min cancelled green runs.
     timeout-minutes: 45
@@ -202,6 +233,8 @@ jobs:
     # install -> launch the INSTALLED app -> close -> uninstall on this disposable runner (tools/windows-installer-smoke.ps1).
     # Unsigned and labelled so; an Actions artifact only, never a release. The SHA-256 is also printed as an annotation
     # because artifact downloads need a GitHub login.
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
     runs-on: windows-latest
     timeout-minutes: 50
     env:
@@ -280,6 +313,8 @@ jobs:
     # The Linux package (.deb, jpackage) — built, installed with apt, the INSTALLED app launched under Xvfb
     # (tools/desktop-smoke.sh) and removed again on this disposable runner (tools/linux-deb.sh). Only a package that
     # passed is offered for download. Like the EXE it carries GPL-3.0 VLCJ (licenses/ inside the app).
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -299,8 +334,10 @@ jobs:
         with: { name: "${{ env.DEB_ARTIFACT }}", path: "${{ runner.temp }}/deb", if-no-files-found: error, retention-days: 30 }
 
   android:
-    # Every push builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
+    # Every push with more than docs builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
     # a change to .github/release-tag.txt on main, also publishes it as a GitHub Release so the owner can install it.
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions: { contents: write }
@@ -467,6 +504,8 @@ jobs:
 
   desktop-playback:
     # Real libVLC only on this disposable runner. Native libraries are NOT copied into app/installer/APK.
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

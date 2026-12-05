@@ -51,6 +51,8 @@ clipping, loudness target, coverage) as the artifact `reference-renders-linux`; 
 
 | Job | What it proves |
 |---|---|
+| `labels` | no work labels in code comments or docs; every push |
+| `preflight` | whether the push changes more than docs (`tools/ci-docs-only.py`); docs only skips every job below |
 | `check` | `./gradlew check` on Linux with a real ffmpeg, Xvfb and a Myanmar system font; UI v3 contact sheets; reference renders |
 | `on-device` | speech, OCR, separation and voice removal with the real on-device models |
 | `desktop-smoke` | the packaged desktop app starts headless; the command-line render's exit codes; the Linux app download |
@@ -61,8 +63,11 @@ clipping, loudness target, coverage) as the artifact `reference-renders-linux`; 
 | `desktop-playback` | real libVLC decoder frames, pause, seek, resume and disposal |
 | `release` | publishes the APK, EXE and `.deb` — only on the owner's go ([RELEASE.md](RELEASE.md)) |
 
-Commits that change only comments or docs may carry `[skip ci]`; the last commit of a PR runs the full
-CI.
+A push of docs only runs `labels` and `preflight` and nothing else: `README.md`, `CHANGELOG.md`, `AGENTS.md`,
+Markdown directly in `docs/` but for `THIRD-PARTY.md` and `V1-QA.md` (both go into the packages), and
+`docs/mockups/`. Prompts and bench files under `docs/` are read by tests, so they run the whole CI, as do
+a tag, a force push and a new branch with no common commit with main. Commits that change only code
+comments may carry `[skip ci]`; the last commit of a PR runs the full CI.
 
 ## Live AI runs
 
