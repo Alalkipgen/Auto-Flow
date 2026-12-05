@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.media.render
 import io.github.alalkipgen.autoflow.media.FfmpegBenchmark
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
+import kotlinx.coroutines.CancellationException
 
 /**
  * Runs one compiled render ([RenderCompiler.Compiled.Ok.args]) with progress: adds
@@ -51,13 +52,18 @@ class FfmpegRunner(private val tools: ToolRunner, private val ffmpeg: String) {
     /**
      * Runs ffmpeg for a loudnorm pass-1 measurement (audio only, no output file): collects every stderr line
      * and returns them as a string so [io.github.alalkipgen.autoflow.media.audio.AudioFilters.parseMeasurement]
-     * can extract the JSON block. Silently returns an empty string on error (the caller falls back to single-pass).
+     * can extract the JSON block. Silently returns an empty string on error (the caller falls back to single-pass);
+     * a cancel is not an error and stops the caller too.
      */
     suspend fun measure(args: List<String>, workDir: String, durationMs: Long): String {
         val buf = StringBuilder()
         val command = listOf(ffmpeg, "-nostats") + args
-        runCatching {
+        try {
             tools.run(command, workDir, timeoutFor(durationMs), keepOutput = false) { buf.appendLine(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // the caller falls back to single-pass
         }
         return buf.toString()
     }
