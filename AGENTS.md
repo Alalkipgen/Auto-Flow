@@ -42,7 +42,7 @@ owner. Optimise for correctness, small diffs, tests without API keys, and never 
 - **A new feature gets its name first.** Add it to the Feature names table in GLOSSARY.md, then use
   that name in UI text, code comments and docs.
 - Docs are in English and short. Burmese appears only as data (UI strings, prompts, test inputs,
-  sample output).
+  sample output) and in the README's short Burmese welcome.
 - `python3 tools/check-labels.py` must pass.
 
 ## Workflow
