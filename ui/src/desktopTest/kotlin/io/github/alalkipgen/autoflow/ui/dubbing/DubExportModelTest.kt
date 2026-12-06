@@ -54,9 +54,16 @@ class DubExportModelTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
 
+    /**
+     * The export can enqueue from `Dispatchers.Default` while a screen test waits for `jobs.size`, so a job's state is
+     * stored before the job is listed, and both are safe to read from the test's thread.
+     */
     internal class Queue : RenderQueue {
-        val jobs = mutableListOf<RenderJob>(); val states = mutableMapOf<String, MutableStateFlow<RenderState>>()
-        override fun enqueue(job: RenderJob): String { jobs += job; return "job${jobs.size}".also { states[it] = MutableStateFlow(RenderState.Queued) } }
+        val jobs: MutableList<RenderJob> = java.util.Collections.synchronizedList(mutableListOf())
+        val states: MutableMap<String, MutableStateFlow<RenderState>> = java.util.concurrent.ConcurrentHashMap()
+        override fun enqueue(job: RenderJob): String = synchronized(this) {
+            "job${jobs.size + 1}".also { states[it] = MutableStateFlow(RenderState.Queued); jobs += job }
+        }
         override fun observe(id: String): Flow<RenderState> = states.getValue(id)
         override fun cancel(id: String) { states.getValue(id).value = RenderState.Cancelled }
         fun task(i: Int): MediaTaskJob = jobs[i].mediaTask!!
