@@ -1,6 +1,6 @@
-# Third-party software, models, fonts and services — Auto Flow v1.0.1
+# Third-party software, models, fonts and services — Auto Flow v1.0.2
 
-Auto Flow's own source is MIT ([README](../README.md#licence)). What the v1.0.1 packages contain, or download on first
+Auto Flow's own source is MIT ([README](../README.md#licence)). What the v1.0.2 packages contain, or download on first
 use, keeps its own licence; the texts ship in the apps under `licenses/` (desktop resources, Android assets) and beside
 each file listed here. Versions are the pinned ones (`gradle/libs.versions.toml`, `config/models.json`,
 `tools/ffmpeg-android/`). This page is the release's notice list.
