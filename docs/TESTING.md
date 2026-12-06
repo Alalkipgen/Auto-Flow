@@ -9,8 +9,7 @@ workflow. Phone checks are a manual list ([V1-QA.md](V1-QA.md)).
 export JAVA_HOME=<JDK 21 or newer>          # CI uses Temurin 21
 ./gradlew check                             # every module, fakes only
 AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check -x :app-android:lint -x :app-android:test \
-  --rerun-tasks --no-build-cache --continue --profile --max-workers=2 -PuiTestForks=2 \
-  -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process   # what CI runs
+  --rerun-tasks --no-build-cache --continue --profile --max-workers=4 -PuiTestForks=3   # what CI runs
 ./gradlew :core:desktopTest --tests '*WorkflowRulesTest*'                          # one test class
 UPDATE_GOLDEN=1 ./gradlew :core:desktopTest                                        # rewrite prompt goldens, then review the diff
 python3 tools/check-labels.py                                                      # no work labels in comments and docs
@@ -73,8 +72,9 @@ Tests in CI always run: `check` uses `--rerun-tasks --no-build-cache`, and the `
 unit tests use `--rerun`, so no test result or screenshot comes from the Gradle cache. A newer push to a branch
 cancels that branch's older run; runs on main and on tags always finish.
 
-CI runs the `:ui` test classes in two JVMs at once (`-PuiTestForks=2`, in `check` and on Windows); a
-local run keeps one unless you pass the property. Set it back to 1 to rule out a clash between parallel tests.
+CI runs the `:ui` test classes in several JVMs at once: three in `check` (`-PuiTestForks=3`, with
+`--max-workers=4`) and two on Windows (`-PuiTestForks=2`). A local run keeps one unless you pass the property.
+Set it back to 1 to rule out a clash between parallel tests.
 
 ## Live AI runs
 
