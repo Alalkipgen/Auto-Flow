@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import io.github.alalkipgen.autoflow.ui.subtitles.CaptionDragHandle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -228,7 +229,7 @@ private fun androidx.compose.foundation.layout.BoxScope.RecapCaptionDrag(model: 
         val o = io.github.alalkipgen.autoflow.media.render.RecapRender.captionOverlay(recap, output, cue, "")
         val block = io.github.alalkipgen.autoflow.media.render.CaptionLayout.block(o, output.width, output.height)
         var drag by androidx.compose.runtime.remember(o.nudgeX, o.nudgeY) { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        io.github.alalkipgen.autoflow.ui.subtitles.CaptionDragHandle(o, block, constraints.maxHeight.toFloat() / output.height.coerceAtLeast(1), "recap-caption",
+        CaptionDragHandle(o, block, constraints.maxHeight.toFloat() / output.height.coerceAtLeast(1), "recap-caption",
             drag, { drag = it }) { dx, dy ->
             model.setCaptionPlace((recap.captionStyle.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT).nudged(dx, dy))
         }
