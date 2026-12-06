@@ -63,9 +63,10 @@ jobs:
         env: { AUTOFLOW_EXPECT_FFMPEG: "1" }
         # chmod: files pushed via the GitHub API/web UI lose the executable bit.
         # Android lint and unit tests run once, in the android job. --profile records every task's time.
+        # -PuiTestForks=2: the :ui test classes run in two JVMs (:ui:desktopTest was 84 of the 88 min).
         run: |
           chmod +x gradlew
-          AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check -x :app-android:lint -x :app-android:test --rerun-tasks --no-build-cache --continue --profile --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
+          AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check -x :app-android:lint -x :app-android:test --rerun-tasks --no-build-cache --continue --profile --max-workers=2 -PuiTestForks=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
       - name: UI v3 real-build concept contact sheets
         if: always()
         run: bash tools/ui-v3-contact-sheets.sh
@@ -200,7 +201,7 @@ jobs:
         run: ./gradlew :media:desktopTest --tests "*DenoiseTest*" --tests "*VoiceStyleTest*" --tests "*OcrSheetsTest*" --rerun
       - name: ":ui tests on Windows (Myanmar font fallback, screenshots)"
         env: { AUTOFLOW_EXPECT_MYANMAR_FONT: "1", AUTOFLOW_EXPECT_FFMPEG: "1", AUTOFLOW_SCREENSHOTS_DIR: "${{ github.workspace }}/ui/build/screenshots" }
-        run: ./gradlew :ui:desktopTest --rerun
+        run: ./gradlew :ui:desktopTest --rerun -PuiTestForks=2
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: windows-screenshots, path: ui/build/screenshots, if-no-files-found: warn }
