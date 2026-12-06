@@ -1,12 +1,26 @@
 package io.github.alalkipgen.autoflow.media.render
 
 import io.github.alalkipgen.autoflow.core.lyrics.LyricLine
+import io.github.alalkipgen.autoflow.core.model.ArtifactId
+import io.github.alalkipgen.autoflow.core.model.DubWatermark
+import io.github.alalkipgen.autoflow.core.model.LyricPosition
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.model.Project
 import io.github.alalkipgen.autoflow.core.model.ProjectSettings
 import io.github.alalkipgen.autoflow.core.model.Ratio
+import io.github.alalkipgen.autoflow.core.recap.BlockTake
+import io.github.alalkipgen.autoflow.core.recap.CaptionPlace
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
+import io.github.alalkipgen.autoflow.core.recap.RecapBlock
+import io.github.alalkipgen.autoflow.core.recap.RecapCaptions
+import io.github.alalkipgen.autoflow.core.recap.RecapClip
+import io.github.alalkipgen.autoflow.core.recap.RecapMovie
+import io.github.alalkipgen.autoflow.core.recap.RecapStory
+import io.github.alalkipgen.autoflow.core.recap.RecapV2
+import io.github.alalkipgen.autoflow.core.recap.RecapVisual
+import io.github.alalkipgen.autoflow.core.recap.SpokenText
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.recap.TakeSource
 import java.awt.image.BufferedImage
 import java.io.File
 import java.util.Base64
@@ -21,7 +35,8 @@ import kotlin.time.Instant
 /**
  * Caption fit with the real libass and the built-in fonts: every caption — Burmese, English and both mixed, Small to a
  * 3× custom size, outline or box, Long and Short, in 9:16, 16:9 and 1:1 — is drawn inside the safe area's sides and
- * the frame, clear of a bottom-right logo; the karaoke's sung line and next line never overlap.
+ * the frame, clear of a bottom-right logo, through every tool's path (Dubbing / Subtitles / Shorts, Movie Recap,
+ * Music Video lyrics) and at every place (Bottom, Middle, Top, nudged); the karaoke's sung line and next line never overlap.
  */
 class CaptionFitFfmpegTest {
     private val texts = listOf(
@@ -91,6 +106,78 @@ class CaptionFitFfmpegTest {
                 val overlapsLogo = box[2] >= lx && box[3] >= ly
                 assertTrue(!overlapsLogo, "over the logo (${box.toList()} vs ${lx}, ${ly}): $what")
             }
+        } finally { dir.deleteRecursively() }
+    }
+
+    /**
+     * [o] drawn alone (shifted to 0–2 s, no fade) on [out]: inside the frame always; inside the safe area's sides and
+     * clear of [logo] (x, y, w, h shares) unless it was nudged by hand.
+     */
+    private fun assertPlaced(ffmpeg: String, dir: File, folder: File, info: FontInfo, o: Overlay, out: Output, logo: List<Float>, what: String, name: String) {
+        val w = out.width; val h = out.height
+        val ass = AssWriter.write(listOf(o.copy(startMs = 0, endMs = 2_000, anim = Anim.NONE, color = "#FFFFFF")), out) { info.assScale }
+        val box = ink(draw(ffmpeg, dir, folder, ass, w, h, 1_000, name)) ?: fail("nothing drawn: $what")
+        assertTrue(box[0] >= 0 && box[1] >= 0 && box[2] < w && box[3] < h, "outside the frame (${box.toList()}): $what")
+        if (o.nudgeX != 0f || o.nudgeY != 0f) return
+        val side = SafeArea.of(w, h).side * w
+        assertTrue(box[0] >= side - 2 && box[2] <= w - side + 2, "outside the safe sides (${box.toList()}, side $side): $what")
+        assertTrue(!(box[2] >= logo[0] * w && box[3] >= logo[1] * h), "over the logo (${box.toList()} vs $logo): $what")
+    }
+
+    /** Where Recap's and the Music Video's captions are tried, in turn: their own place, the three positions, and nudged far. */
+    private val places = listOf(null, CaptionPlace(LyricPosition.TOP), CaptionPlace(LyricPosition.MIDDLE), CaptionPlace(LyricPosition.BOTTOM),
+        CaptionPlace(LyricPosition.TOP, dx = -0.5f, dy = -0.5f), CaptionPlace(null, dx = 0.5f, dy = 0.5f))
+
+    /** Movie Recap: the export's own chunks and caption overlays ([RecapRender.graph]) with a Brand Kit logo bottom right. */
+    @Test
+    fun recapCaptionsAreInsideTheSafeAreaAndClearOfTheLogo() {
+        val (ffmpeg, _) = RealFfmpeg.orSkip("CaptionFitFfmpegTest") ?: return
+        val dir = RealFfmpeg.tempDir("recap-caption-fit")
+        try {
+            var n = 0
+            for ((folder, info) in fonts(dir).ifEmpty { fail("the built-in fonts are missing") }) for (ratio in listOf(Ratio.R9_16, Ratio.R16_9, Ratio.R1_1))
+                for (text in texts) for (style in styles) for (length in BurnLength.entries) {
+                    val place = places[n % places.size]
+                    val block = RecapBlock("b_a", listOf(RecapClip(0, 20_000)), text)
+                    val story = RecapStory(source = RecapStory.SOURCE_MANUAL, blocks = listOf(block))
+                    val recap = RecapV2(
+                        rightsConfirmed = true, movie = RecapMovie("source/movie.mp4", 9, 20_000, 1920, 1080),
+                        story = ArtifactId("rs_aaaaaaaaaaaa"), storyApproved = true,
+                        takes = listOf(BlockTake(block.id, ArtifactId("va_aaaaaaaaaaaa"), TakeSource.TTS, durationMs = 18_000, spokenHash = SpokenText.hash(block))),
+                        captions = RecapCaptions(burn = true), visual = RecapVisual(watermarkFile = "artifacts/logo.png"),
+                        captionStyle = style, captionLength = length.name, captionPlace = place,
+                    )
+                    val g = RecapRender.graph(recap, story, ratio, Quality.PREVIEW, { "artifacts/${it.audio.value}.wav" }, info.family)
+                    val o = g.overlays.maxByOrNull { CaptionWidth.widestLineEm(it.text) } ?: fail("no captions: $ratio $style")
+                    assertPlaced(ffmpeg, dir, folder, info, o, g.output, recap.visual.watermarkRect(),
+                        "Recap ${info.family} $ratio $style $length $place: ${o.text}", "r${n++}")
+                }
+        } finally { dir.deleteRecursively() }
+    }
+
+    /** Music Video lyrics: the export's own parts ([ProjectRender.graph]) at every lyric position, with a logo bottom right. */
+    @Test
+    fun musicVideoLyricsAreInsideTheSafeAreaAndClearOfTheLogo() {
+        val (ffmpeg, _) = RealFfmpeg.orSkip("CaptionFitFfmpegTest") ?: return
+        val dir = RealFfmpeg.tempDir("lyric-fit")
+        try {
+            var n = 0
+            for ((folder, info) in fonts(dir).ifEmpty { fail("the built-in fonts are missing") }) for (ratio in listOf(Ratio.R9_16, Ratio.R16_9, Ratio.R1_1))
+                for (text in texts) for (style in styles) for (length in BurnLength.entries) {
+                    val place = places[n % places.size]
+                    val project = Project(
+                        id = "p", name = "mv", mode = Mode.MUSIC_VIDEO,
+                        createdAt = Instant.parse("2026-11-11T08:00:00Z"), updatedAt = Instant.parse("2026-11-11T08:00:00Z"),
+                        settings = ProjectSettings(ratio = ratio, durationMs = 20_000, lyricStyle = style,
+                            lyricPosition = place?.position ?: LyricPosition.BOTTOM, lyricPlace = place?.takeIf { it.dx != 0f || it.dy != 0f },
+                            mvWatermark = DubWatermark("artifacts/logo.png")),
+                        shots = listOf(io.github.alalkipgen.autoflow.core.model.Shot(1, 0, 20_000)),
+                    )
+                    val g = ProjectRender.graph(project, Quality.PREVIEW, null, { null }, info.family, listOf(LyricLine(text, 0, 20_000)), BurnFit(2, length))
+                    val o = g.overlays.maxByOrNull { CaptionWidth.widestLineEm(it.text) } ?: fail("no lyrics: $ratio $style")
+                    assertPlaced(ffmpeg, dir, folder, info, o, g.output, g.layers.single().rect,
+                        "Music Video ${info.family} $ratio $style $length $place: ${o.text}", "m${n++}")
+                }
         } finally { dir.deleteRecursively() }
     }
 
