@@ -63,10 +63,11 @@ jobs:
         env: { AUTOFLOW_EXPECT_FFMPEG: "1" }
         # chmod: files pushed via the GitHub API/web UI lose the executable bit.
         # Android lint and unit tests run once, in the android job. --profile records every task's time.
-        # -PuiTestForks=2: the :ui test classes run in two JVMs (:ui:desktopTest was 84 of the 88 min).
+        # -PuiTestForks=3: the :ui test classes run in three JVMs (:ui:desktopTest was 84 of the 88 min in one, 45 in two).
+        # --max-workers=4 uses all 4 vCPUs; the daemon heap comes from gradle.properties and Kotlin compiles in its daemon.
         run: |
           chmod +x gradlew
-          AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check -x :app-android:lint -x :app-android:test --rerun-tasks --no-build-cache --continue --profile --max-workers=2 -PuiTestForks=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
+          AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check -x :app-android:lint -x :app-android:test --rerun-tasks --no-build-cache --continue --profile --max-workers=4 -PuiTestForks=3
       - name: UI v3 real-build concept contact sheets
         if: always()
         run: bash tools/ui-v3-contact-sheets.sh
@@ -535,7 +536,7 @@ jobs:
         env: { AUTOFLOW_EXPECT_VLC: "1", AUTOFLOW_EXPECT_FFMPEG: "1" }
         run: |
           chmod +x gradlew
-          xvfb-run -a ./gradlew :media:desktopTest --tests '*DesktopMoviePlayerTest*' :ui:desktopTest --tests '*TimelinePlaybackRuntimeTest*' --rerun-tasks --no-build-cache --max-workers=2
+          xvfb-run -a ./gradlew :media:desktopTest --tests '*DesktopMoviePlayerTest*' :ui:desktopTest --tests '*TimelinePlaybackRuntimeTest*' --rerun-tasks --no-build-cache --max-workers=4
       - name: Real playback executed / failed / skipped counts
         if: always()
         run: python tools/ci-test-summary.py
