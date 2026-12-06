@@ -175,8 +175,11 @@ object RecapRender {
     fun captionOverlay(recap: RecapV2, output: Output, cue: SrtCue, font: String): Overlay = Overlay(
         cue.text, cue.startMs, cue.endMs, font, captionSizePx(output, recap.captionStyle),
         color = recap.captionStyle.effectiveColour, centerY = captionY(recap, output), centerX = captionX(recap, output),
-        box = recap.captionStyle.box, strokeWidth = recap.captionStyle.strokeWidth, strokeColour = recap.captionStyle.strokeColour,
+        box = recap.captionStyle.box, strokeWidth = captionStrokePx(output, recap.captionStyle), strokeColour = recap.captionStyle.strokeColour,
     )
+
+    /** The caption style's outline on [output]: its pixels at 1080 scaled to the output's short side, as Dubbing's. */
+    fun captionStrokePx(output: Output, style: CaptionStyle): Int = SubtitleBurn.strokePx(style, output.width, output.height)
 
     /**
      * Where the export draws the captions, in the Recap preview's terms: [x] / [y] in 0–1 of the movie
@@ -192,7 +195,7 @@ object RecapRender {
         val fill = Look.FILL in recap.looks
         val oy = captionY(recap, output)
         val ox = captionX(recap, output) ?: 0.5f
-        val y = oy ?: (1f - AssWriter.MARGIN_PERCENT / 100f)
+        val y = oy ?: AssWriter.bottomShare(output.width, output.height)
         val mx = RecapVisuals.movieX(ox, movie.width, movie.height, output.width, output.height, zoom, fill)
             .let { if (Look.MIRROR in recap.looks) 1f - it else it }
         val my = RecapVisuals.movieY(y, movie.width, movie.height, output.width, output.height, zoom, fill)
@@ -271,8 +274,8 @@ object RecapRender {
         captions(layout(recap, story, takeFile, lexicon, fit), recap, story, output, subtitles)
 
     private fun captions(layout: List<Placed>, recap: RecapV2, story: RecapStory, output: Output, subtitles: ToolsConfig.Subtitles): List<SrtCue> {
-        val captionFit = captionFit(recap)
-        val chars = lineChars(output, recap.captionStyle, captionFit.length, subtitles)
+        val captionFit = captionFit(recap, output)
+        val chars = lineEm(recap, output, subtitles)
         return layout.flatMap { p ->
             val voiced = p.voiced ?: return@flatMap emptyList()
             val block = story.blocks[p.row.segment]
@@ -285,23 +288,41 @@ object RecapRender {
         }
     }
 
-    /** Characters per caption line: fewer for large captions, more for small ones (same chunks burned and in `.srt`). */
-    fun lineChars(output: Output, style: CaptionStyle): Int =
-        maxOf(8, kotlin.math.round(ProjectRender.lineChars(output) / style.size.factor).toInt())
-
     /**
-     * [lineChars] at the Recap caption fit's [length]: Long is the length above (as before the fit existed); Short
-     * is shorter by the Subtitles ratio, `subtitles.shortCharsPerLine` / `subtitles.maxCharsPerLine`.
+     * How wide a caption line may be, in em ([CaptionWidth][io.github.alalkipgen.autoflow.core.text.CaptionWidth]):
+     * the Recap caption fit's length of the safe width ([SubtitleBurn.lineEm]: Long = all of it, Short =
+     * subtitles.shortLineShare), less the box padding or outline, clear of the watermark. The frame's own shares, so
+     * the 540p preview and a 720p or 1080p export break the same lines.
      */
-    fun lineChars(output: Output, style: CaptionStyle, length: BurnLength, subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles()): Int {
-        val long = lineChars(output, style)
-        if (length == BurnLength.LONG) return long
-        return maxOf(8, kotlin.math.round(long * subtitles.shortCharsPerLine.toDouble() / subtitles.maxCharsPerLine.coerceAtLeast(1)).toInt())
+    fun lineEm(recap: RecapV2, output: Output, subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles()): Double {
+        val style = recap.captionStyle
+        val short = minOf(output.width, output.height)
+        val px = short / 18.0 * style.effectiveSizeFactor
+        val fit = captionFit(recap, output)
+        val edgeEm = AssWriter.edgeEm(style.box, if (style.box) 0.0 else style.strokeWidth * short / 1080.0, px)
+        val logo = recap.visual.watermarkFile?.let { recap.visual.watermarkRect() }
+        return SubtitleBurn.lineEm(output.width, output.height, px, edgeEm, fit.length.share(subtitles.shortLineShare), fit.lines,
+            captionX(recap, output), captionY(recap, output), logo)
     }
 
-    /** The Recap caption fit saved beside the caption style: lines on screen (1 or 2) and line length; default 2 and Long. */
-    fun captionFit(recap: RecapV2): BurnFit =
-        BurnFit(recap.captionLines.coerceIn(1, 2), if (recap.captionLength == BurnLength.SHORT.name) BurnLength.SHORT else BurnLength.LONG)
+    /**
+     * The Recap caption fit saved beside the caption style: lines on screen (1 or 2) and line length; unset =
+     * [BurnFit.auto] for the frame (16:9 one Short line, 9:16 and 1:1 two Long lines). A line count saved without a
+     * length is Long, as it was then.
+     */
+    fun captionFit(recap: RecapV2, output: Output): BurnFit {
+        val auto = BurnFit.auto(output.width, output.height)
+        val lines = recap.captionLines.takeIf { it in 1..2 } ?: auto.lines
+        val length = when (recap.captionLength) {
+            BurnLength.SHORT.name -> BurnLength.SHORT
+            BurnLength.LONG.name -> BurnLength.LONG
+            else -> if (recap.captionLines in 1..2) BurnLength.LONG else auto.length
+        }
+        return BurnFit(lines, length)
+    }
+
+    /** [captionFit] for the project's own frame (its ratio at export size). */
+    fun captionFit(recap: RecapV2, ratio: Ratio): BurnFit = captionFit(recap, RenderPresets.export(ratio))
 
     /** Preview = 540p; Export = the project's quality (Auto = the movie's short side, at most 1080). */
     fun outputFor(recap: RecapV2, ratio: Ratio, quality: Quality): Output =

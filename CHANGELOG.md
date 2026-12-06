@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Caption width**: every tool's captions (Movie Recap and Quick Recap, Dubbing and Quick Dub, Subtitles and Quick Subtitles, Music Video lyrics and cards, Shorts, the Recap chunk editor) break their lines by measured width, not by letter count: Long fills the safe width, Short about two thirds (`subtitles.shortLineShare`), after the box padding or outline and clear of a logo beside the captions. The 540p preview and a 720p or 1080p export break the same lines, on the phone, the computer and `--render`. A large or custom size (up to 3×) now shortens the lines instead of running off the frame, and 9:16 Short and Long differ again. **Looks different:** more Burmese fits a line than before.
+- **Caption defaults by the frame**: with nothing chosen, 9:16 and 1:1 show two Long lines, 16:9 one Short line (Movie Recap, Dubbing, Subtitles, Music Video, Shorts). A 16:9 recap that never chose its lines now shows one line, not two. When a recap's number of chunks changes, its dragged chunk times go back to automatic.
+- **9:16 captions above the apps' buttons**: the bottom caption of a 9:16 video sits above the safe area's bottom 20 %, where the lyrics already were, not at 8 % under TikTok and Reels buttons. **Looks different.**
+- **9:16 subtitle size**: Dubbing, Subtitles and Shorts size their text by the video's short side, so 9:16 Medium is 60 px at 1080 (as Movie Recap), not 106 px. 16:9 and 1:1 are unchanged. **Looks different.**
+- **Line breaks**: a line no longer breaks inside a syllable with a dot below or anusvara before its asat (ကြည့်, သည့်, ပြည့်, ကန့်, မြင့်), after a number (`3 ခု`, `၁၂ နာရီ`), or between digits; the last two lines of a sentence are balanced; a chunk is shown at least 0.7 s when its cue has room. Subtitles' Both shows each line's original and Burmese together (twice the lines).
+- **Caption place**: a whole caption stays inside the frame (a caption on a blur box at the side or the bottom edge was cut); a caption with only a centre x no longer jumps to the middle; the karaoke's sung and next lines no longer overlap (libass puts Burmese lines 1.72–2.18 em apart, not 1.3), nor do the title cards.
+- **Preview = render**: box padding and the automatic outline are the same in the preview and the export for every font, the preview draws one box per line as libass does, Movie Recap's and Music Video's custom outline follows the output size as Dubbing's does, and the Dubbing, Subtitles and Music Video previews follow a caption's centre x.
+- **Letters the font has not**: a Chinese, Japanese or Korean letter, or ♪, in a burned caption came out as a box on Android (its ffmpeg has no font fallback); the burn now copies a font that has it (Settings fonts, built in, then the phone's own) and names it, at its own size; when none has it, the burn stops and says which letters. English in Noto Sans Myanmar (which has no Latin letters) is no longer drawn almost twice as large.
+- **Burn choices are kept**: Dubbing's and Quick Dub's lines and length, and Subtitles' look, size, lines and length, are saved in the project; Shorts use the project's lines and length and sit on the band below a landscape picture inside the safe area.
+- **Line too long** in the subtitle editor measures the line (`subtitles.maxLineEm`), so a Burmese line is no longer flagged early; Movie Recap's text layers are sized by the same measure.
+
 ## v1.0.2
 
 - **Smart Fit speed and slow motion on any system language**: on a phone or computer set to Burmese (or a language that writes 1,5), a render that sped up a voice or slowed a clip failed; ffmpeg now always gets 1.5.

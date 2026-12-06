@@ -153,19 +153,8 @@ object LayerCompiler {
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    /**
-     * A rough width of [line] in ems (no font metrics here): marks that sit on a letter take no room, a space 0.3,
-     * Burmese 0.6, wide CJK / emoji 1.0, other letters 0.62 — so a TEXT layer is sized to stay inside its rect.
-     */
-    internal fun emWidth(line: String): Float = line.sumOf { c ->
-        when {
-            c.category == CharCategory.NON_SPACING_MARK || c.category == CharCategory.ENCLOSING_MARK || c.category == CharCategory.FORMAT -> 0.0
-            c.isWhitespace() -> 0.3
-            c.code in 0x1000..0x109F || c.code in 0xAA60..0xAA7F || c.code in 0xA9E0..0xA9FF -> 0.6
-            c.code >= 0x2E80 || c.isSurrogate() -> 1.0
-            else -> 0.62
-        }
-    }.toFloat()
+    /** The width of [line] in em as a caption measures it ([io.github.alalkipgen.autoflow.core.text.CaptionWidth]), so a TEXT layer stays inside its rect. */
+    internal fun emWidth(line: String): Float = io.github.alalkipgen.autoflow.core.text.CaptionWidth.em(line).toFloat()
 
     /** Enable expression for `enable='between(t,from,to)'`. */
     private fun enableExpr(fromMs: Long, toMs: Long): String =

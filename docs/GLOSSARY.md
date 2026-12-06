@@ -43,6 +43,8 @@ feature gets its name here first.
 | Looks | Mirror, Zoom and Fill of the movie picture, and the 16:9 → 9:16 background (blur, image, colour) | `Look`, `BackgroundMode` |
 | Caption style | Caption font, size, colours, stroke, box and place, shared by Recap, Dubbing and Music Video | `CaptionStyle` |
 | Recap caption fit | Movie Recap's caption lines (1 / 2) and line length (Short / Long), the Subtitle fit chips | `RecapRender.captionFit`, `BurnFitChips` |
+| Caption width | Lines measured in em, not counted: Long = the safe width, Short = a share of it, after padding, clear of the logo | `CaptionWidth`, `SubtitleBurn.lineEm` |
+| Font fallback | A burned letter the caption font has not is drawn from a font that has it, named in the `.ass` | `FontFallback`, `RecapFrames.installFont` |
 | Live preview | Plays the picture with layers, captions, voice and music before any render | `RecapTimeline`, `VideoPreview` |
 | Preview before render | Every tool can be watched before its render, placed exactly as the export | `PreviewGeometry`, `DubExport` |
 | Exact Frame | One frame rendered by the real export path, to check placement | `ExactFrame` |

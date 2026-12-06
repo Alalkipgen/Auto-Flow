@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.alalkipgen.autoflow.media.render.ExactFrame
 import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
+import io.github.alalkipgen.autoflow.media.render.FontFallback
 import io.github.alalkipgen.autoflow.media.render.FontInfo
 import io.github.alalkipgen.autoflow.media.render.Quality
 import io.github.alalkipgen.autoflow.media.render.RecapRender
@@ -117,17 +118,60 @@ class RecapFrames(
         else fs.list(fonts).filter { it.substringAfterLast('.').lowercase() in setOf("ttf", "otf") }.sorted().map { joinPath(fonts, it) }
     }.getOrDefault(emptyList())
 
-    /** Copies [font] into the project's `.cache/fonts` (libass reads fonts only from there); null = done. */
-    fun installFont(open: OpenProject, font: LyricFont?): String? {
+    /**
+     * Copies [font] into the project's `.cache/fonts` (libass reads fonts only from there), and for the letters of
+     * [text] it has not (Chinese, ♪ …) the first other font that has them — the Settings fonts, the built-in ones, then
+     * the device's own — so the burn can name it ([fallback]); Android's ffmpeg has no font fallback, and such a letter
+     * came out as a box. null = done; else why not (on Android also when no font has some letter).
+     */
+    fun installFont(open: OpenProject, font: LyricFont?, text: String = ""): String? {
         font ?: return null
-        val copied = runCatching {
-            fs.createDirectories(joinPath(open.dir, FONTS_DIR))
-            val target = joinPath(joinPath(open.dir, FONTS_DIR), font.fileName)
-            fs.writeDurably("$target.tmp", font.bytes)
-            fs.atomicMove("$target.tmp", target)
+        copyFont(open, font.fileName, font.bytes)?.let { return it }
+        val main = FontFallback.Face.of(font.bytes) ?: return null
+        var needed = FontFallback.codePoints(text).filter { FontFallback.needsGlyph(it) && !main.has(it) }.distinct()
+        if (needed.isEmpty()) return null
+        for (path in fallbackCandidates()) {
+            if (needed.isEmpty()) break
+            val bytes = runCatching { fs.read(path) }.getOrNull() ?: continue
+            val face = FontFallback.Face.of(bytes)?.takeIf { it.family != main.family } ?: continue
+            val covers = needed.filter(face::has)
+            if (covers.isEmpty()) continue
+            val ext = path.substringAfterLast('.', "ttf").lowercase()
+            copyFont(open, "fallback-${face.family.filter { it.isLetterOrDigit() }.ifEmpty { "font" }}.$ext", bytes)?.let { return it }
+            needed = needed - covers.toSet()
         }
-        return copied.exceptionOrNull()?.let { "Cannot copy the font into the project: ${it.message}" }
+        if (needed.isEmpty() || !noSystemFallback()) return null
+        return "No font has " + needed.take(MISSING_SHOWN).joinToString(" ") { FontFallback.cpString(it) } +
+            ": add a font with these letters in Settings → Fonts."
     }
+
+    /** The fonts in the project's `.cache/fonts`, for the letters a caption's own font has not; null = none. */
+    fun fallback(open: OpenProject): FontFallback? = runCatching {
+        val dir = joinPath(open.dir, FONTS_DIR)
+        fs.list(dir).filter { n -> n.substringAfterLast('.').lowercase() in FONT_TYPES }.sorted()
+            .mapNotNull { name -> runCatching { FontFallback.Face.of(fs.read(joinPath(dir, name))) }.getOrNull() }
+            .takeIf { it.isNotEmpty() }?.let(::FontFallback)
+    }.getOrNull()
+
+    private fun copyFont(open: OpenProject, fileName: String, bytes: ByteArray): String? = runCatching {
+        fs.createDirectories(joinPath(open.dir, FONTS_DIR))
+        val target = joinPath(joinPath(open.dir, FONTS_DIR), fileName)
+        if (fs.exists(target) && fs.read(target).contentEquals(bytes)) return null
+        fs.writeDurably("$target.tmp", bytes)
+        fs.atomicMove("$target.tmp", target)
+    }.exceptionOrNull()?.let { "Cannot copy the font into the project: ${it.message}" }
+
+    /** Fonts to take a missing letter from, in order: Settings, built in, then the device's font folders (Linux: fontconfig's). */
+    private fun fallbackCandidates(): Sequence<String> = sequence {
+        yieldAll(BuiltInFonts.withBuiltIns(settings.state.value.fontPaths, builtInFonts))
+        for (dir in SYSTEM_FONT_DIRS) {
+            val names = runCatching { if (fs.exists(dir)) fs.list(dir) else emptyList() }.getOrDefault(emptyList())
+            yieldAll(names.filter { n -> n.substringAfterLast('.').lowercase() in FONT_TYPES }.sorted().map { joinPath(dir, it) })
+        }
+    }
+
+    /** Android: its ffmpeg finds no font by itself (desktop libass asks the system's fontconfig for a missing letter). */
+    private fun noSystemFallback(): Boolean = runCatching { fs.exists("/system/fonts") && !fs.exists("/etc/fonts") }.getOrDefault(false)
 
     /** The story of [open] — read from [open]'s own folder, not whichever project is open by the time this runs. */
     private fun story(open: OpenProject): RecapStory? {
@@ -210,11 +254,12 @@ class RecapFrames(
         val font = font()
         val job = job(open, quality, font?.family, "exports/frame", "Exact frame")?.let(extra)
             ?: return Result.Failed("Import the movie and write the script first.")
+        val text = job.graph.overlays.joinToString("\n") { it.text }
         return lock.withLock {
             val release = ProjectWrites.awaitWriter(fs.canonicalPath(open.dir))
             try {
                 if (session.projectAt(open.dir)?.id != open.project.id) return@withLock Result.Failed("Project unavailable")
-                installFont(open, font)?.let { return@withLock Result.Failed(it) }
+                installFont(open, font, text)?.let { return@withLock Result.Failed(it) }
                 val ffprobe = tools.ffprobe() ?: ffmpeg
                 when (val r = RenderJobRunner(fs, FfmpegRunner(runner, ffmpeg), MediaProbe(runner, ffprobe)).frame(job, atMs, image)) {
                     is RenderState.Done -> runCatching { fs.read(r.output) }.getOrNull()?.let { Result.Ok(Frame(atMs, r.output, it)) }
@@ -238,6 +283,11 @@ class RecapFrames(
 
     companion object {
         const val FONTS_DIR = ".cache/fonts"
+
+        /** The device's own font folders (Android, Linux, Windows, macOS). */
+        private val SYSTEM_FONT_DIRS = listOf("/system/fonts", "/product/fonts", "C:/Windows/Fonts", "/System/Library/Fonts", "/Library/Fonts")
+        private val FONT_TYPES = setOf("ttf", "otf", "ttc")
+        private const val MISSING_SHOWN = 8
         /** A render package's font folder (`RenderPackage.FONTS` in :platform). */
         const val PACKAGED_FONTS_DIR = "fonts"
         const val FRAMES_DIR = ".cache/frames"

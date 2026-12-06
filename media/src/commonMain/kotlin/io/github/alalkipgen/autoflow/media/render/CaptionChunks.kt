@@ -1,60 +1,81 @@
 package io.github.alalkipgen.autoflow.media.render
 
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.text.CaptionWidth
 
 /**
- * Long narration → short timed captions (phone test v0.1.14, fix 1): a recap segment's whole text on screen at once
- * covered the picture. Each cue is cut into chunks of at most [MAX_LINES] lines of `maxChars`, shown one after the
- * other; each chunk's time is its share of the text, so the words on screen follow the voice roughly.
+ * Long narration → short timed captions: a recap segment's whole text on screen at once covered the picture. Each cue
+ * is cut into chunks of at most [MAX_LINES] lines, each line at most maxEm wide ([CaptionWidth]: measured, not
+ * counted, so Burmese, English and Chinese lines all fill the same width), shown one after the other; each chunk's
+ * time is its share of the text, never less than [MIN_CHUNK_MS] while the cue is long enough, so the words on screen
+ * follow the voice roughly and no chunk only flashes.
  *
- * Break points, best first: sentence end (`။ . ! ?`, or a line break in the script), clause mark (`၊ , ; :`), a
+ * Break points, best first: sentence end ("။ . ! ?", or a line break in the script), clause mark ("၊ , ; :"), a
  * space, then a Burmese syllable boundary — Burmese often has no spaces, and a break is never put inside a syllable
- * (before an asat or a stacked consonant, or after a virama). Latin words are cut only when one is longer than a line.
+ * (before an asat, even after a dot below or anusvara, before a stacked consonant, or after a virama) nor after a
+ * number ("3 ခု" stays together). Latin words are cut only when one is longer than a line. The last two lines
+ * of a sentence are balanced, so a two-line caption is not one long line over one short one.
  */
 object CaptionChunks {
     const val MAX_LINES = 2
 
-    /** [cues] with every long text split into timed chunks (texts use `\n` between their lines). */
-    fun split(cues: List<SrtCue>, maxChars: Int, maxLines: Int = MAX_LINES): List<SrtCue> = cues.flatMap { cue ->
-        val chunks = chunks(cue.text, maxChars, maxLines)
+    /** A chunk shown for less than this only flashes; the subtitle editor's shortest line (subtitles.minCueMs). */
+    const val MIN_CHUNK_MS = 700L
+
+    /** [cues] with every long text split into timed chunks (texts use a line break between their lines). */
+    fun split(cues: List<SrtCue>, maxEm: Double, maxLines: Int = MAX_LINES): List<SrtCue> = cues.flatMap { cue ->
+        val chunks = chunks(cue.text, maxEm, maxLines)
         if (chunks.size <= 1) return@flatMap listOf(cue.copy(text = chunks.firstOrNull() ?: cue.text.trim()))
-        val weights = chunks.map { c -> c.count { !it.isWhitespace() }.coerceAtLeast(1).toLong() }
+        val edges = edges(cue.startMs, cue.endMs, chunks.map { c -> c.count { !it.isWhitespace() }.coerceAtLeast(1).toLong() })
+        chunks.mapIndexed { i, text -> SrtCue(edges[i], edges[i + 1], text) }
+    }
+
+    /**
+     * Chunk edges from [start] to [end] by the chunks' [weights]: each its share; when a share would be under
+     * [MIN_CHUNK_MS] and the cue has room, every chunk gets that much first and the rest by share.
+     */
+    internal fun edges(start: Long, end: Long, weights: List<Long>): List<Long> {
+        val span = end - start
         val total = weights.sum()
-        val span = cue.endMs - cue.startMs
+        val n = weights.size
+        val short = weights.any { span * it / total < MIN_CHUNK_MS }
+        val floor = if (short && span >= MIN_CHUNK_MS * n) MIN_CHUNK_MS else 0L
+        val rest = span - floor * n
+        val out = mutableListOf(start)
         var done = 0L
-        chunks.mapIndexed { i, text ->
-            val start = cue.startMs + span * done / total
-            done += weights[i]
-            val end = if (i == chunks.lastIndex) cue.endMs else cue.startMs + span * done / total
-            SrtCue(start, end, text)
+        weights.forEachIndexed { i, w ->
+            done += w
+            out += if (i == n - 1) end else start + floor * (i + 1) + rest * done / total
         }
+        return out
     }
 
     /**
      * One block's caption chunks in take time (0 = the take starts): [text] cut into [chunks]; timed by
-     * [edges] — `recap.captions.chunkEdits` of the block, ms into the take — when they are valid:
-     * strictly increasing inside `[0, takeMs]`, either one edge per chunk start plus the last end (`chunks + 1`
-     * values: each chunk exactly there) or just `[start, end]` of the caption (the chunks share that window by
-     * their text, as automatic timing does). Otherwise — none, or edges left from another text or a shorter take —
-     * automatic: the chunks share the whole take. The same cues are burned in and written to `.srt`.
+     * [edges] — recap.captions.chunkEdits of the block, ms into the take — when they are valid:
+     * strictly increasing inside [0, takeMs], either one edge per chunk start plus the last end (chunks + 1
+     * values: each chunk exactly there) or just [start, end] of the caption (the chunks share that window by
+     * their text, as automatic timing does). Otherwise — none, or edges left from another text, a shorter take or
+     * another number of chunks — automatic: the chunks share the whole take. The same cues are burned in and written
+     * to .srt.
      */
-    fun timed(text: String, takeMs: Long, edges: List<Long>?, maxChars: Int, maxLines: Int = MAX_LINES): List<SrtCue> {
-        val pieces = chunks(text, maxChars, maxLines).ifEmpty { listOf(text.trim()) }
+    fun timed(text: String, takeMs: Long, edges: List<Long>?, maxEm: Double, maxLines: Int = MAX_LINES): List<SrtCue> {
+        val pieces = chunks(text, maxEm, maxLines).ifEmpty { listOf(text.trim()) }
         val valid = edges?.takeIf { e ->
             e.size >= 2 && e.first() >= 0 && e.last() <= takeMs && e.zipWithNext().all { (a, b) -> b > a }
         }
         if (valid != null && valid.size == pieces.size + 1) return pieces.mapIndexed { i, t -> SrtCue(valid[i], valid[i + 1], t) }
         val (start, end) = if (valid != null) valid.first() to valid.last() else 0L to takeMs
-        return split(listOf(SrtCue(start, end, text)), maxChars, maxLines)
+        return split(listOf(SrtCue(start, end, text)), maxEm, maxLines)
     }
 
     /** [text] → chunks of at most [maxLines] lines; sentences start a new chunk unless they fit with the one before. */
-    fun chunks(text: String, maxChars: Int, maxLines: Int = MAX_LINES): List<String> {
-        val width = maxChars.coerceAtLeast(4)
+    fun chunks(text: String, maxEm: Double, maxLines: Int = MAX_LINES): List<String> {
+        val width = maxEm.coerceAtLeast(MIN_EM)
         val out = mutableListOf<List<String>>()
         var cur = mutableListOf<String>()
         for (sentence in sentences(text)) {
-            val lines = lines(sentence, width)
+            val lines = balanced(lines(sentence, width), width)
             if (cur.isNotEmpty() && cur.size + lines.size <= maxLines) { cur += lines; continue }
             if (cur.isNotEmpty()) out += cur
             cur = mutableListOf()
@@ -66,7 +87,7 @@ object CaptionChunks {
         return out.map { it.joinToString("\n") }
     }
 
-    /** Sentences: split after `။ . ! ?` (with any closing quotes) and at line breaks; trimmed, never empty. */
+    /** Sentences: split after "။ . ! ?" (with any closing quotes) and at line breaks; trimmed, never empty. */
     internal fun sentences(text: String): List<String> {
         val out = mutableListOf<String>()
         val sb = StringBuilder()
@@ -88,23 +109,25 @@ object CaptionChunks {
         return out
     }
 
-    /** One sentence → lines of at most [maxChars], cut at the best break point in the second half of each line. */
-    internal fun lines(sentence: String, maxChars: Int): List<String> {
+    /** One sentence → lines at most [maxEm] wide, cut at the best break point in the second half of each line. */
+    internal fun lines(sentence: String, maxEm: Double): List<String> {
         val s = sentence.replace(Regex("\\s+"), " ").trim()
         val out = mutableListOf<String>()
         var start = 0
         while (start < s.length) {
             while (start < s.length && s[start] == ' ') start++
             if (start >= s.length) break
-            if (s.length - start <= maxChars) { out += s.substring(start).trim(); break }
-            val limit = start + maxChars
+            if (CaptionWidth.em(s, start, s.length) <= maxEm) { out += s.substring(start).trim(); break }
+            val limit = limit(s, start, maxEm)
             var best = -1
             var bestRank = -1
+            var em = 0.0
             for (cut in start + 1..limit) {
+                em += CaptionWidth.em(s, cut - 1, cut)
                 val rank = breakRank(s, cut)
                 if (rank < 0) continue
                 // A break in the first half of the line only counts when there is nothing in the second half.
-                val r = if (cut - start >= maxChars / 2) rank + 10 else rank
+                val r = if (em >= maxEm / 2) rank + 10 else rank
                 if (r >= bestRank) { best = cut; bestRank = r }
             }
             val cut = if (best > start) best else hardCut(s, start, limit)
@@ -112,6 +135,41 @@ object CaptionChunks {
             start = cut
         }
         return out.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * The last two [lines] of a sentence moved to the break that makes them closest in width (both still at most
+     * [maxEm]), so the lower one is not a stub; a better break point wins over a little balance.
+     */
+    internal fun balanced(lines: List<String>, maxEm: Double): List<String> {
+        if (lines.size < 2) return lines
+        val s = lines[lines.size - 2] + " " + lines.last()
+        val total = CaptionWidth.em(s)
+        var best: Pair<Int, Double>? = null
+        for (cut in 1 until s.length) {
+            val rank = breakRank(s, cut)
+            if (rank < 0) continue
+            val top = CaptionWidth.em(s.substring(0, cut).trim())
+            val bottom = CaptionWidth.em(s.substring(cut).trim())
+            if (top > maxEm || bottom > maxEm) continue
+            val score = kotlin.math.abs(top - bottom) / total - BALANCE_RANK * rank
+            if (best == null || score < best.second) best = cut to score
+        }
+        val cut = best?.first ?: return lines
+        return lines.dropLast(2) + listOf(s.substring(0, cut).trim(), s.substring(cut).trim()).filter { it.isNotEmpty() }
+    }
+
+    /** The furthest end of a line from [start] that is at most [maxEm] wide (at least one character). */
+    private fun limit(s: String, start: Int, maxEm: Double): Int {
+        var em = 0.0
+        var i = start
+        while (i < s.length) {
+            val next = em + CaptionWidth.em(s, i, i + 1)
+            if (next > maxEm && i > start) break
+            em = next
+            i++
+        }
+        return i.coerceAtMost(s.length - 1).coerceAtLeast(start + 1)
     }
 
     /** How good it is to start a new line at [i] (text before it goes on the line above): -1 not allowed, 3 best. */
@@ -123,15 +181,18 @@ object CaptionChunks {
             next == ' ' -> -1 // break after the space, so the next line does not start with one
             prev == ' ' -> {
                 val before = s.getOrNull(i - 2) ?: ' '
-                when (before) {
-                    in SENTENCE_END, in CLOSERS -> 3
-                    in CLAUSE -> 2
+                when {
+                    // A number stays with the word after it: "3 ခု", "၁၂ နာရီ".
+                    isDigit(before) -> -1
+                    before in SENTENCE_END || before in CLOSERS -> 3
+                    before in CLAUSE -> 2
                     else -> 1
                 }
             }
             prev in SENTENCE_END -> 3
             prev in CLAUSE -> 2
             next in SENTENCE_END || next in CLAUSE || next in CLOSERS -> -1
+            isDigit(prev) -> -1
             isSyllableStart(s, i) -> 0
             else -> -1
         }
@@ -139,7 +200,8 @@ object CaptionChunks {
 
     /**
      * True when a Burmese syllable starts at [i]: a consonant, independent vowel or digit that is not stacked under
-     * the one before (no virama U+1039 before it) and not killed (no asat U+103A or virama after it).
+     * the one before (no virama U+1039 before it) and not killed — no asat U+103A or virama after it, also when a dot
+     * below U+1037 or anusvara U+1036 comes first (ည့် in ကြည့်, န့် in ကန့်).
      */
     internal fun isSyllableStart(s: String, i: Int): Boolean {
         val c = s[i]
@@ -147,7 +209,9 @@ object CaptionChunks {
         val prev = s.getOrNull(i - 1) ?: return false
         if (prev == VIRAMA) return false
         if (!isMyanmar(prev)) return false
-        val next = s.getOrNull(i + 1)
+        var j = i + 1
+        while (j < s.length && (s[j] == DOT_BELOW || s[j] == ANUSVARA)) j++
+        val next = s.getOrNull(j)
         return next != ASAT && next != VIRAMA
     }
 
@@ -158,14 +222,23 @@ object CaptionChunks {
         return cut
     }
 
+    private fun isDigit(c: Char) = c in '0'..'9' || c in '\u1040'..'\u1049'
     private fun isMyanmar(c: Char) = c in '\u1000'..'\u109F'
     private fun isMyanmarBase(c: Char) = c in '\u1000'..'\u102A' || c == '\u103F' || c in '\u1040'..'\u1049' || c in '\u104C'..'\u104F'
     private fun isCombining(c: Char) = c in '\u102B'..'\u103E' || c in '\u1056'..'\u1059' || c in '\u105E'..'\u1060' ||
         c in '\u1062'..'\u1064' || c in '\u1067'..'\u106D' || c in '\u1071'..'\u1074' || c in '\u1082'..'\u108D' ||
         c == '\u108F' || c in '\u109A'..'\u109D' || c in '\u0300'..'\u036F' || c == '\u200C' || c == '\u200D'
 
+    /** The narrowest line width a caption is ever cut to: a few syllables. */
+    private const val MIN_EM = 2.0
+
+    /** How much one step of break rank is worth against balance (a share of the two lines' width). */
+    private const val BALANCE_RANK = 0.08
+
     private const val VIRAMA = '\u1039'
     private const val ASAT = '\u103A'
+    private const val DOT_BELOW = '\u1037'
+    private const val ANUSVARA = '\u1036'
     private const val SENTENCE_END = "။.!?！？"
     private const val CLAUSE = "၊,;:，；"
     private const val CLOSERS = "\"'”’)]»"

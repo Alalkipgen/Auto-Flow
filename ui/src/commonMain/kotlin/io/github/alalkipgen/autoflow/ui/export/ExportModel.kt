@@ -23,7 +23,6 @@ import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.ProjectRender
 import io.github.alalkipgen.autoflow.media.render.RenderPresets
-import io.github.alalkipgen.autoflow.ui.subtitles.maxChars
 import io.github.alalkipgen.autoflow.media.render.Quality
 import io.github.alalkipgen.autoflow.media.render.RenderJob
 import io.github.alalkipgen.autoflow.media.render.RenderGraph
@@ -461,7 +460,8 @@ class ExportModel(
         if (!_state.value.canRender) return
         val font = frames.font()
         val fontsDir = RecapFrames.FONTS_DIR
-        frames.installFont(open, font)?.let { return say(it) }
+        // The font, and fonts for any letter of the captions it has not.
+        fun install(job: RenderJob): String? = frames.installFont(open, font, job.graph.overlays.joinToString("\n") { it.text })
         val name = if (quality == Quality.PREVIEW) PREVIEW_NAME else EXPORT_NAME
         if (isRecap(open.project)) {
             // The movie's music & effects (a `voice-removal` task first, reused when made before);
@@ -470,6 +470,7 @@ class ExportModel(
             val job = frames.job(open, quality, font?.family, joinPath(EXPORTS_DIR, name), "${open.project.name} · ${label(quality)}",
                 movieSound = removal?.output)
                 ?: return say("The recap script cannot be read.", UiNotice(UiText.EXPORT_SCRIPT_UNREADABLE))
+            install(job)?.let { return say(it) }
             if (removal == null) return start(q, job, open, quality, name, fallback)
             return removeThenStart(q, removal, job, open, quality, name)
         }
@@ -479,8 +480,9 @@ class ExportModel(
             outputName = joinPath(EXPORTS_DIR, name),
             title = "${open.project.name} · ${label(quality)}",
             timings = timings(),
-            fit = lyricFit(), maxChars = lyricFit().maxChars(config.subtitles), markAspect = markAspect(open),
+            fit = lyricFit(), shortShare = config.subtitles.shortLineShare, markAspect = markAspect(open),
         )
+        install(job)?.let { return say(it) }
         val timeline = CoreJson.encodeToJsonElement(RenderGraph.serializer(), job.graph)
         (session.save(open.project.copy(timeline = timeline)) as? CoreResult.Err)?.let { return say(it.error.message) }
         start(q, job, open, quality, name)
@@ -592,7 +594,7 @@ class ExportModel(
         val files = mutableMapOf<ArtifactId, String>()
         val graph = ProjectRender.graph(open.project, Quality.PREVIEW, session.songPath(),
             { id -> videoFile(open, id)?.let { joinPath(open.dir, it) }?.also { files[id] = it } }, frames.font()?.family, timings(),
-            lyricFit(), lyricFit().maxChars(config.subtitles), markAspect(open))
+            lyricFit(), config.subtitles.shortLineShare, markAspect(open))
         return MusicPreview(graph, files, session.songPath()?.takeIf { fs.exists(it) })
     }
 
@@ -601,11 +603,11 @@ class ExportModel(
      * ratio: landscape 1, else 2) and line length. Preview and Export use the same fit.
      */
     fun lyricFit(): BurnFit {
-        val s = session.open?.project?.settings ?: return BurnFit(2, BurnLength.SHORT)
-        val length = if (s.lyricLength == BurnLength.LONG.name) BurnLength.LONG else BurnLength.SHORT
-        if (s.lyricLines in 1..2) return BurnFit(s.lyricLines, length)
+        val s = session.open?.project?.settings ?: return BurnFit(2, BurnLength.LONG)
         val out = RenderPresets.export(s.ratio)
-        return BurnFit.auto(out.width, out.height).copy(length = length)
+        // A line count saved before the length could be left unset kept the Short length it had then.
+        val length = s.lyricLength.ifEmpty { if (s.lyricLines in 1..2) BurnLength.SHORT.name else "" }
+        return BurnFit.saved(s.lyricLines, length, out.width, out.height)
     }
 
     /** Saves [fit] as the project's Music Video lyric fit. */

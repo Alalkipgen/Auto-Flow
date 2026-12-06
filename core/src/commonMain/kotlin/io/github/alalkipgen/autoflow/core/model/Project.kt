@@ -78,10 +78,13 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricLines: Int = 0,
-    /** Music Video lyric line length: "SHORT" (`subtitles.shortCharsPerLine`) or "LONG" (`subtitles.maxCharsPerLine`). */
+    /**
+     * Music Video lyric line length: "SHORT" (`subtitles.shortLineShare` of the safe width) or "LONG" (all of it);
+     * "" = by the frame (landscape Short, else Long), or Short beside a saved line count. Never written while "".
+     */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val lyricLength: String = "SHORT",
+    val lyricLength: String = "",
     /**
      * The language of the human-facing storyboard text (`sceneMy`, the analysis' `themeMy` …), or Both
      *. Null = not chosen: Burmese once the project has a storyboard (old projects unchanged), else by the

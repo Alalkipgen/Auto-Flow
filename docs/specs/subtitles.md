@@ -69,8 +69,8 @@ an unknown mode is kept as it is and shows "Needs a newer app".
   Times accept `h:mm:ss.mmm` or `mm:ss.mmm`; invalid input keeps the old value and says why.
 - **Shift times:** all lines or from line n; a shift before 0:00 is refused with the largest allowed
   amount.
-- **Checks** never block Save: overlaps next, shorter than 700 ms, line too long (Burmese width as in
-  captions), more than 2 lines, empty, not translated, original changed. Overlaps and empty lines
+- **Checks** never block Save: overlaps next, shorter than 700 ms, line too long (wider than
+  `subtitles.maxLineEm` em, measured as captions are), more than 2 lines, empty, not translated, original changed. Overlaps and empty lines
   offer Fix automatically as a draft edit.
 - **Draft:** edits go to `.cache/st-draft.json` (debounced 1 s). A newer draft on reopen offers
   Restore / Discard; leaving with edits asks Save / Discard / Keep editing.
@@ -88,8 +88,13 @@ it runs.
 
 - **Text:** Burmese by default, Original offered.
 - **`.srt`:** instant; Share / Save to Downloads (desktop: the file in `exports/` + Open folder).
-- **Video with subtitles:** look Clean / Boxed / Outline, size, lines on screen 1 / 2 and line length
-  Short / Long — by default from the frame (landscape 1 short line, portrait and square 2). A cue
+- **Video with subtitles:** look Clean / Boxed / Outline, size (a share of the video's short side), lines
+  on screen 1 / 2 and line length Short / Long (measured: Long = the safe width, Short =
+  `subtitles.shortLineShare` of it) — by default from the frame (landscape 1 Short line, portrait and
+  square 2 Long), saved in the project (`subtitles.burnLook`, `burnSize`, `burnLines`, `burnLength`).
+  Both shows each line's original and Burmese together (twice the lines). Letters the caption font has
+  not are drawn from a font that has them (Settings, built in, then the device's own); on Android, where
+  ffmpeg has no font fallback, the burn stops when none has them. A cue
   needing more lines is shown in timed parts inside its own time. The burn keeps the exact size and
   frame rate and copies the sound:
   `-vf "ass=<st>.ass:fontsdir=<fonts>" -c:v libx264 -preset veryfast -crf 20 -c:a copy`. Check one

@@ -35,7 +35,7 @@ class ProjectRenderTest {
 
     /** A 9:16 lyric of [lines] lines sits above the apps' bottom 20 %. */
     private fun tallBottom(lines: Int) = SafeArea.lyricCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM,
-        RenderPresets.export(Ratio.R9_16), lines, 72, false)
+        RenderPresets.export(Ratio.R9_16), lines, 72, false, SafeArea.lineEm(font))
 
     @Test
     fun shotsBecomeClipsInOrderWithPlaceholdersSongAndLyrics() {
@@ -120,22 +120,24 @@ class ProjectRenderTest {
     }
 
     @Test
-    fun lyricSizeAndLineLengthFollowTheOutput() {
+    fun lyricSizeFollowsTheOutput() {
         assertEquals(72, ProjectRender.lyricSizePx(RenderPresets.export(Ratio.R16_9)))
-        assertEquals(22, ProjectRender.lineChars(RenderPresets.export(Ratio.R9_16)))
-        assertEquals(28, ProjectRender.lineChars(RenderPresets.export(Ratio.R1_1)))
-        assertEquals(40, ProjectRender.lineChars(RenderPresets.export(Ratio.R16_9)))
+        assertEquals(36, ProjectRender.lyricSizePx(RenderPresets.preview(Ratio.R9_16)))
     }
 
     private fun lyricProject(ratio: Ratio, lyrics: String) = project(ratio).copy(shots = listOf(Shot(1, 0, 8_000, lyricsMy = lyrics, acceptedVideo = v1)))
 
-    /** Every part: at most [lines] lines, each within the frame's fitting length, inside [from, to), one after another. */
-    private fun assertFits(overlays: List<Overlay>, lines: Int, chars: Int, from: Long, to: Long) {
+    /** Every part: at most [lines] lines, each within [share] of the safe width, inside [from, to), one after another. */
+    private fun assertFits(overlays: List<Overlay>, lines: Int, output: Output, share: Double, from: Long, to: Long) {
         assertTrue(overlays.isNotEmpty())
         overlays.forEach { o ->
             val shown = o.text.split('\n')
             assertTrue(shown.size <= lines, "more than $lines lines: ${o.text}")
-            shown.forEach { assertTrue(it.length <= chars, "line longer than $chars: $it") }
+            val room = SafeArea.width(output) * share
+            shown.forEach { l ->
+                val px = io.github.alalkipgen.autoflow.core.text.CaptionWidth.em(l) * o.sizePx + 2 * AssWriter.edgePx(o)
+                assertTrue(px <= room, "line wider than $room px ($px): $l")
+            }
             assertTrue(o.startMs >= from && o.endMs <= to && o.endMs > o.startMs, "outside its time: $o")
             assertEquals(72, o.sizePx)
             assertEquals(Anim.FADE, o.anim)
@@ -149,25 +151,25 @@ class ProjectRenderTest {
     fun fourLineShotLyricsNeverShowMoreLinesThanChosen() {
         val lyrics = "the rain keeps falling on the empty street tonight\nand I keep walking where you used to wait for me\n" +
             "every window holds a light that is not mine\nso I sing it to the night"
-        val chars = 22 // 1080 px wide at 72 px text: 1080 × 0.9 / (72 × 0.6)
         listOf(1, 2).forEach { lines ->
             val g = ProjectRender.graph(lyricProject(Ratio.R9_16, lyrics), Quality.EXPORT, null, { onDisk[it] }, font, fit = BurnFit(lines, BurnLength.SHORT))
-            assertFits(g.overlays, lines, chars, 0, 8_000)
+            assertFits(g.overlays, lines, g.output, 0.65, 0, 8_000)
             assertEquals(lyrics.split(Regex("\\s+")), g.overlays.flatMap { it.text.split(Regex("\\s+")) }, "every word shown once, in order")
         }
         val auto = ProjectRender.graph(lyricProject(Ratio.R16_9, lyrics), Quality.EXPORT, null, { onDisk[it] }, font)
         assertTrue(auto.overlays.all { !it.text.contains('\n') }, "landscape default: one line")
         val long = ProjectRender.graph(lyricProject(Ratio.R16_9, lyrics), Quality.EXPORT, null, { onDisk[it] }, font,
-            fit = BurnFit(1, BurnLength.LONG), maxChars = 42)
-        assertTrue(long.overlays.size <= auto.overlays.size, "Long lines → no more parts")
-        assertTrue(long.overlays.any { it.text.length > 30 }, "Long = longer lines than Short")
+            fit = BurnFit(1, BurnLength.LONG))
+        assertFits(long.overlays, 1, long.output, 1.0, 0, 8_000)
+        assertTrue(long.overlays.size < auto.overlays.size, "Long lines → fewer parts")
+        assertTrue(long.overlays.maxOf { it.text.length } > auto.overlays.maxOf { it.text.length }, "Long = longer lines than Short")
     }
 
     @Test
     fun burmeseWithoutSpacesBreaksOnlyBetweenSyllables() {
         val burmese = "မိုးတွေရွာနေတယ်ညမှာတစ်ယောက်တည်းလမ်းလျှောက်နေတယ်မင်းကိုသတိရနေတယ်အမြဲတမ်း"
         val g = ProjectRender.graph(lyricProject(Ratio.R9_16, burmese), Quality.EXPORT, null, { onDisk[it] }, font, fit = BurnFit(1, BurnLength.SHORT))
-        assertFits(g.overlays, 1, 22, 0, 8_000)
+        assertFits(g.overlays, 1, g.output, 0.65, 0, 8_000)
         assertTrue(g.overlays.size > 1, "a long line is shown in parts")
         assertEquals(burmese, g.overlays.joinToString("") { it.text.replace(" ", "") }, "nothing lost or repeated")
         var at = 0
@@ -182,7 +184,7 @@ class ProjectRenderTest {
         val line = "the rain keeps falling on the empty street tonight and I keep walking"
         val g = ProjectRender.graph(project(), Quality.EXPORT, null, { onDisk[it] }, font, listOf(LyricLine(line, 2_000, 7_000)),
             fit = BurnFit(1, BurnLength.SHORT))
-        assertFits(g.overlays, 1, 22, 2_000, 7_000)
+        assertFits(g.overlays, 1, g.output, 0.65, 2_000, 7_000)
     }
 
     /** The project's lyric style reaches every overlay; lyrics stay inside the safe area. */
@@ -199,12 +201,12 @@ class ProjectRenderTest {
             assertEquals("#FFE14D", o.color)
             assertTrue(o.box)
             assertEquals(kotlin.math.round(base * 1.2).toInt(), o.sizePx)
-            val bottom = o.centerY!! + o.text.lines().size * o.sizePx * SafeArea.LINE_HEIGHT / 2f / g.output.height
+            val bottom = o.centerY!! + SafeArea.blockHeight(g.output, o.text.lines().size, o.sizePx, o.box, SafeArea.lineEm(font)) / 2f
             assertTrue(bottom <= 1f - SafeArea.TALL.bottom + 0.02f, "a 9:16 lyric stays above the apps' bottom 20 %")
         }
         val top = ProjectRender.graph(styled.copy(settings = styled.settings.copy(lyricPosition = io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP)),
             Quality.EXPORT, null, { onDisk[it] }, font)
-        top.overlays.forEach { o -> assertTrue(o.centerY!! - o.sizePx * SafeArea.LINE_HEIGHT / 2f / top.output.height >= SafeArea.TALL.top - 0.01f) }
+        top.overlays.forEach { o -> assertTrue(o.centerY!! - SafeArea.blockHeight(top.output, o.text.lines().size, o.sizePx, o.box, SafeArea.lineEm(font)) / 2f >= SafeArea.TALL.top - 0.001f) }
         // Wide frames without a style render exactly as before: white, automatic outline, the renderer's bottom margin.
         val wide = ProjectRender.graph(project(Ratio.R16_9), Quality.EXPORT, null, { onDisk[it] }, font)
         wide.overlays.forEach { o -> assertEquals(null, o.centerY); assertEquals("#FFFFFF", o.color); assertEquals(false, o.box) }
@@ -284,7 +286,12 @@ class ProjectRenderTest {
         assertEquals(listOf("one", "two"), atStart.map { it.text })
         assertEquals(listOf("#FFFFFF", "#8CFFFFFF"), atStart.map { it.color })
         assertTrue(atStart[0].centerY!! < atStart[1].centerY!!, "the next line is below")
-        assertTrue(atStart[1].centerY!! + atStart[1].sizePx * SafeArea.LINE_HEIGHT / 2f / g.output.height <= 1f - SafeArea.OTHER.bottom + 0.01f)
+        val lineEm = SafeArea.lineEm(font)
+        val (sung, next) = atStart
+        assertTrue(next.centerY!! + SafeArea.blockHeight(g.output, 1, next.sizePx, next.box, lineEm) / 2f <= 1f - SafeArea.OTHER.bottom + 0.001f)
+        // libass draws Noto Sans Myanmar's lines 2.18 em apart: the two blocks, with their outlines, never overlap.
+        assertTrue(sung.centerY!! + SafeArea.blockHeight(g.output, 1, sung.sizePx, sung.box, lineEm) / 2f <=
+            next.centerY!! - SafeArea.blockHeight(g.output, 1, next.sizePx, next.box, lineEm) / 2f + 0.0001f, "the sung line and the next one overlap")
         assertEquals(listOf("two"), g.overlays.filter { it.startMs == 2_000L }.map { it.text }, "\"three\" is 8 s later: not shown early")
         val off = ProjectRender.graph(p.copy(settings = p.settings.copy(karaoke = false)), Quality.EXPORT, null, { onDisk[it] }, font, timings)
         assertEquals(3, off.overlays.size)

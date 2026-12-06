@@ -1654,9 +1654,10 @@ class RecapModel(
         update { r -> r.copy(looks = Look.entries.filter { if (it == look) it !in r.looks else it in r.looks }) }
     }
 
-    /** The Recap caption fit saved in the project: lines on screen and line length (2 and Long until chosen). */
-    fun captionFit(): io.github.alalkipgen.autoflow.media.render.BurnFit =
-        io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(recap() ?: io.github.alalkipgen.autoflow.core.recap.RecapV2())
+    /** The Recap caption fit saved in the project: lines on screen and line length (by the video's frame until chosen). */
+    fun captionFit(): io.github.alalkipgen.autoflow.media.render.BurnFit = (recap() ?: io.github.alalkipgen.autoflow.core.recap.RecapV2()).let {
+        io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(it, outputRatio(it))
+    }
 
     /**
      * Saves the Recap caption fit beside the caption style, so a look preset keeps it. Other lines drop dragged
@@ -1666,7 +1667,8 @@ class RecapModel(
         if (_state.value.busy) return
         val lines = fit.lines.coerceIn(1, 2)
         update { r ->
-            val edits = if (lines == r.captionLines) r.captions.chunkEdits
+            val before = io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(r, outputRatio(r)).lines
+            val edits = if (lines == before) r.captions.chunkEdits
                 else r.captions.chunkEdits.mapValues { (_, e) -> if (e.size > 2) listOf(e.first(), e.last()) else e }
             r.copy(captionLines = lines, captionLength = fit.length.name, captions = r.captions.copy(chunkEdits = edits))
         }

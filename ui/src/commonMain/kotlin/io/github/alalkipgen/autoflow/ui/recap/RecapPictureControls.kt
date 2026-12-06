@@ -16,6 +16,7 @@ import io.github.alalkipgen.autoflow.media.render.CaptionChunks
 import io.github.alalkipgen.autoflow.ui.subtitles.BurnFitChips
 import io.github.alalkipgen.autoflow.media.render.Output
 import io.github.alalkipgen.autoflow.media.render.RecapRender
+import io.github.alalkipgen.autoflow.media.render.AssWriter
 import io.github.alalkipgen.autoflow.media.render.RenderPresets
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -378,7 +379,7 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
         }
         // Recap caption fit: lines on screen and line length, the Subtitles chips (saved beside the style).
         group {
-            BurnFitChips(RecapRender.captionFit(recap), { if (currentProject()) model.setCaptionFit(it) }, "recap-caption-fit", enabled = idle, glass = glass)
+            BurnFitChips(RecapRender.captionFit(recap, model.outputRatio(recap)), { if (currentProject()) model.setCaptionFit(it) }, "recap-caption-fit", enabled = idle, glass = glass)
         }
         // Stroke
         group {
@@ -536,8 +537,8 @@ internal fun previewCaption(recap: RecapV2, story: RecapStory?, output: Output,
     subtitles: io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles()): String? {
     if (!recap.burnCaptions) return null
     val text = story?.blocks?.firstOrNull { it.textMy.isNotBlank() }?.textMy?.trim() ?: return null
-    val fit = RecapRender.captionFit(recap)
-    return CaptionChunks.chunks(text, RecapRender.lineChars(output, recap.captionStyle, fit.length, subtitles), fit.lines).firstOrNull()
+    val fit = RecapRender.captionFit(recap, output)
+    return CaptionChunks.chunks(text, RecapRender.lineEm(recap, output, subtitles), fit.lines).firstOrNull()
 }
 
 /**
@@ -575,7 +576,7 @@ internal fun RecapPreviewPicture(
             }
             if (caption != null && spot != null) {
                 val emPx = spot.emOfPicture * size.height
-                // libass draws in output pixels: outline = strokeWidth or max(2, size / 24); box padding max(4, size / 6).
+                // libass draws in output pixels: the same box padding / outline as the export (AssWriter.edgePx).
                 val outPx = RecapRender.captionSizePx(output, style).coerceAtLeast(1)
                 val perOutPx = emPx / outPx
                 val text = TextStyle(fontFamily = family, fontSize = (emPx / fontScale / density).sp, textAlign = TextAlign.Center)
@@ -584,11 +585,17 @@ internal fun RecapPreviewPicture(
                 val h = layout.size.height.toFloat()
                 val topLeft = Offset(spot.x * size.width - w / 2, if (spot.bottom) spot.y * size.height - h else spot.y * size.height - h / 2)
                 val colour = hexColour(style.effectiveColour)
+                val edgePx = AssWriter.edgePx(outPx, style.box, RecapRender.captionStrokePx(output, style)) * perOutPx
                 if (style.box) {
-                    val pad = maxOf(4, outPx / 6) * perOutPx
-                    drawRect(Color.Black.copy(alpha = 0.6f), Offset(topLeft.x - pad, topLeft.y - pad), Size(w + 2 * pad, h + 2 * pad))
+                    // libass draws one box per line, each as wide as its own line.
+                    for (i in 0 until layout.lineCount) {
+                        val left = topLeft.x + layout.getLineLeft(i) - edgePx
+                        val top = topLeft.y + layout.getLineTop(i) - edgePx
+                        drawRect(Color.Black.copy(alpha = 0.6f), Offset(left, top),
+                            Size(layout.getLineRight(i) - layout.getLineLeft(i) + 2 * edgePx, layout.getLineBottom(i) - layout.getLineTop(i) + 2 * edgePx))
+                    }
                 } else {
-                    val outline = (if (style.strokeWidth > 0) style.strokeWidth else maxOf(2, outPx / 24)) * perOutPx
+                    val outline = edgePx
                     val edge = if (style.strokeWidth > 0) hexColour(style.strokeColour) else Color.Black
                     drawText(layout, edge, topLeft, drawStyle = Stroke(width = 2 * outline, join = StrokeJoin.Round))
                 }

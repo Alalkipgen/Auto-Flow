@@ -61,6 +61,9 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 4.2 | Source card | A video with burned-in Chinese subtitles | **Read burned-in subtitles** on the device is offered first; English stays Gemini | | |
 | 4.3 | Translate → Export | Burn the Burmese subtitles | 1–2 lines on screen; the export plays in the phone's or PC's own player | | |
 | 4.4 | Export → Shorts | Make a Short | Up to five picks of 30 / 45 / 60 s; the Short exports and plays | | |
+| 4.5 | Export → Video with subtitles | 9:16 video, Long, then Short; Large | Lines fill the width inside the safe sides (Long) or about two thirds (Short); the text sits above the bottom 20 %; the preview's lines and boxes match the video | | |
+| 4.6 | Export → Video with subtitles | Original or Both with Chinese and ♪ lines | Phone: no boxes (☐) in the video, or the burn stops naming the letters; Both shows original and Burmese together | | |
+| 4.7 | Export | Pick Boxed / Large / 2 lines, close and reopen the project | The choices are still there | | |
 
 ## 5. Dubbing
 
@@ -71,6 +74,7 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 5.3 | Voice | Edge voice + **Elder** tone | The chip shows only with an Edge voice; choosing a Gemini voice clears it | | |
 | 5.4 | Library → Voice cards | Save a speaker's voice as a card, apply it in another project | Name, voice, tone and speed come back; the same name replaces the card | | |
 | 5.5 | Export | Dub with removed voices, then Shorts | Music and effects kept, no original voices; the Short exports | | |
+| 5.6 | Style → Captions | 9:16 dub, custom size 3.0, watermark bottom right | Every line inside the frame and clear of the logo; lines and length kept after reopening | | |
 
 ## 6. Movie Recap
 
@@ -79,6 +83,9 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 6.1 | Style → Audio | **Remove the movie's voices** on, movie sound Low | Export runs voice removal first; the recap has the movie's music without its voices | | |
 | 6.2 | Watch | Turn Watch on | Off by default; a cost card for this video at 1 fps and 0.5 fps before confirm; never runs by itself | | |
 | 6.3 | Shorts ideas / Export → Shorts | Make a Short | Same card as Subtitles and Dubbing | | |
+| 6.4 | Style → Captions | 9:16 and 16:9 recaps, Small → XL → custom 3.0, box on | 9:16 two Long lines, 16:9 one Short line by default; lines shorten as the size grows and never leave the frame; Exact frame = the preview | | |
+| 6.5 | Style → Captions | Burmese with ကြည့် / ကန့် / မြင့် and "3 ခု" | No line starts with ည့် / န့် / င့်, none ends with a number; two lines are about the same width | | |
+| 6.6 | Music Video → Preview | Karaoke with synced lines, 9:16 and 16:9 | The sung and next lines never overlap; the title card fits | | |
 
 ## 7. Voice & Audio
 

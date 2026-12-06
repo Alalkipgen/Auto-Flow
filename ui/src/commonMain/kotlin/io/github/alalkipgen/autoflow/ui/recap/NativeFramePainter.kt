@@ -145,16 +145,18 @@ internal class NativeFramePainter(private val measurer: TextMeasurer, private va
     private fun DrawScope.text(event: Overlay, output: Output) {
         val style = TextStyle(fontFamily = family, fontSize = event.sizePx.sp, textAlign = TextAlign.Center)
         val layout = measurer.measure(event.text, style, softWrap = false, density = Density(1f))
-        val explicit = event.centerX != null || event.centerY != null
-        val x = event.centerX?.coerceIn(0f, 1f)?.times(output.width) ?: (output.width / 2f)
-        val y = event.centerY?.coerceIn(.05f, .95f)?.times(output.height) ?: when { explicit || event.position == Pos.CENTER -> output.height / 2f; event.position == Pos.TOP -> output.height * .08f; else -> output.height * .92f }
-        val at = Offset(x - layout.size.width / 2f, y - when { explicit || event.position == Pos.CENTER -> layout.size.height / 2f; event.position == Pos.TOP -> 0f; else -> layout.size.height.toFloat() })
+        // The export's place (AssWriter.place): the same anchor, the same clamp of the whole block into the frame.
+        val edge = AssWriter.edgePx(event).toFloat()
+        val p = AssWriter.place(event, output.width, output.height, layout.size.width + 2 * edge, layout.size.height + 2 * edge)
+        val at = Offset(p.x - layout.size.width / 2f, p.y - when (p.an) { 5 -> layout.size.height / 2f; 8 -> 0f; else -> layout.size.height.toFloat() })
         if (event.box) {
-            val pad = maxOf(4, event.sizePx / 6).toFloat()
-            drawRect(Color.Black.copy(alpha = 159 / 255f), at - Offset(pad, pad), Size(layout.size.width + 2 * pad, layout.size.height + 2 * pad))
+            // libass draws one box per line, each as wide as its own line.
+            for (i in 0 until layout.lineCount) {
+                drawRect(Color.Black.copy(alpha = 159 / 255f), at + Offset(layout.getLineLeft(i) - edge, layout.getLineTop(i) - edge),
+                    Size(layout.getLineRight(i) - layout.getLineLeft(i) + 2 * edge, layout.getLineBottom(i) - layout.getLineTop(i) + 2 * edge))
+            }
         } else {
-            val stroke = if (event.strokeWidth > 0) event.strokeWidth else maxOf(2, event.sizePx / 24)
-            drawText(layout, colour(event.strokeColour), at, drawStyle = Stroke(width = stroke * 2f, join = StrokeJoin.Round))
+            drawText(layout, colour(event.strokeColour), at, drawStyle = Stroke(width = edge * 2f, join = StrokeJoin.Round))
         }
         drawText(layout, colour(event.color), at)
     }

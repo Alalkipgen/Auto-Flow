@@ -96,6 +96,7 @@ class RenderJobRunner(
         }
         val fontsDir = abs(job.fontsDir)
         val scales = fontScales(fontsDir)
+        val fallback = fontFallback(fontsDir)
         val env = RenderCompiler.Env(
             resolve = { media[it] },
             songPath = job.songPath?.let(abs),
@@ -103,6 +104,7 @@ class RenderJobRunner(
             fontsDir = fontsDir,
             outputPath = outputPath,
             assScale = { scales[it] },
+            fallback = fallback,
             placeholderFont = job.placeholderFont,
             resolveSource = { sources[it] },
             voicePath = { f -> abs(f).takeIf { fs.exists(it) } },
@@ -214,6 +216,13 @@ class RenderJobRunner(
         }
     }
 
+    /** Every font in [dir] (.ttf / .otf / .ttc) with its characters; null when there is none. */
+    private fun fontFallback(dir: String): FontFallback? = runCatching {
+        fs.list(dir).filter { n -> FONT_TYPES.any { n.lowercase().endsWith(it) } }.sorted()
+            .mapNotNull { name -> runCatching { FontFallback.Face.of(fs.read(joinPath(dir, name))) }.getOrNull() }
+            .takeIf { it.isNotEmpty() }?.let(::FontFallback)
+    }.getOrNull()
+
     /** Family → libass size factor for every `.ttf` / `.otf` in [dir] (unreadable fonts are skipped). */
     private fun fontScales(dir: String): Map<String, Double> = runCatching {
         fs.list(dir).filter { it.lowercase().endsWith(".ttf") || it.lowercase().endsWith(".otf") }
@@ -222,6 +231,8 @@ class RenderJobRunner(
     }.getOrDefault(emptyMap())
 
     companion object {
+        private val FONT_TYPES = listOf(".ttf", ".otf", ".ttc")
+
         /**
          * Where [run] writes [job]'s video before the rename: `<workDir>/<outputName>.part.mp4` (a media task: its
          * [MediaTaskJob.partPath]). Owned by that job

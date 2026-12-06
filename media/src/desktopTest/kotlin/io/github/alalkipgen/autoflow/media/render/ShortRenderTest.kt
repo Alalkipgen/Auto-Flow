@@ -55,7 +55,7 @@ class ShortRenderTest {
             val ass = ShortRender.assPath("source/movie.mp4", 4_000, 10_000)
             File(dir, ".cache/shorts").mkdirs()
             File(dir, ass).writeText(SubtitleBurn.ass(cues, ShortRender.WIDTH, ShortRender.HEIGHT, info.family, DubbingTool.DEFAULT_CAPTIONS.copy(box = false),
-                30, info.assScale, maxLines = 2, centerY = ShortRender.CAPTION_Y))
+                0.65, info.assScale, maxLines = 2, centerY = ShortRender.captionY(640, 360)))
             val task = ShortRender.task("source/movie.mp4", 4_000, 10_000, ass, ".cache/fonts", "ultrafast", 23)
             RealFfmpeg.ok(listOf(ffmpeg) + task.args.map { if (it == MediaTaskJob.PART) "out.mp4" else it }, dir)
             val out = File(dir, "out.mp4")

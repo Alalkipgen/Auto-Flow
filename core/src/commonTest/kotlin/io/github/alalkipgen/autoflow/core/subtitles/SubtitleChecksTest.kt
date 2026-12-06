@@ -29,7 +29,11 @@ class SubtitleChecksTest {
             "c5" to setOf(CueIssue.TOO_MANY_LINES),
             "c6" to setOf(CueIssue.EMPTY),
         ), SubtitleChecks.check(d, cfg))
-        assertEquals(42, SubtitleChecks.width("x".repeat(21) + "   " + "y".repeat(20)))
+        assertEquals(SubtitleChecks.width("ab cd"), SubtitleChecks.width("ab   cd"), "runs of spaces count once")
+        // Measured, not counted: a Burmese line of more than 42 letters is not too long.
+        val my = "ကျွန်တော်တို့ဟာ အင်္ဂလိပ်စာကို လေ့လာနေကြပြီး"
+        assertTrue(my.length > 42 && SubtitleChecks.width(my) <= cfg.maxLineEm, "${my.length} letters, ${SubtitleChecks.width(my)} em")
+        assertEquals(emptyMap(), SubtitleChecks.check(doc(cue("m1", 0, 2_000, my)), cfg))
     }
 
     @Test

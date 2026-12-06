@@ -39,7 +39,7 @@ import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.DubMark
 import io.github.alalkipgen.autoflow.media.render.DubPicture
 import io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus
-import io.github.alalkipgen.autoflow.ui.subtitles.maxChars
+import io.github.alalkipgen.autoflow.ui.subtitles.share
 import io.github.alalkipgen.autoflow.ui.subtitles.nameSuffix
 import io.github.alalkipgen.autoflow.media.render.FontInfo
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
@@ -374,15 +374,38 @@ class DubExportModel(
         return DubSize.of(video.width, video.height, videoSize(open))
     }
 
-    /** Burned subtitles' lines on screen and line length (this export only). */
-    fun setFit(fit: BurnFit) = edit { it.copy(fit = fit) }
-
-    /** The lines / line length the burn uses now: the owner's choice, else by the open video's frame. */
-    fun fit(open: OpenProject? = session.open): BurnFit = _state.value.takeIf { it.dir == open?.dir }?.fit ?: autoFit(open)
-
-    private fun autoFit(open: OpenProject?): BurnFit = open?.project?.subtitles?.video.let { v ->
-        BurnFit.auto(v?.width?.takeIf { it > 0 } ?: 1920, v?.height?.takeIf { it > 0 } ?: 1080)
+    /** Burned subtitles' lines on screen and line length, saved in the project (`dubbing.burnLines` / `burnLength`). */
+    fun setFit(fit: BurnFit) {
+        edit { it.copy(fit = fit) }
+        setTool { it.copy(burnLines = fit.lines.coerceIn(1, 2), burnLength = fit.length.name) }
     }
+
+    /** The lines / line length the burn uses now: the owner's choice, else the saved one, else by the open video's frame. */
+    fun fit(open: OpenProject? = session.open): BurnFit = _state.value.takeIf { it.dir == open?.dir }?.fit ?: savedFit(open)
+
+    private fun savedFit(open: OpenProject?): BurnFit = open?.project?.subtitles?.video.let { v ->
+        BurnFit.saved(open?.project?.dubbing?.burnLines ?: 0, open?.project?.dubbing?.burnLength.orEmpty(),
+            v?.width?.takeIf { it > 0 } ?: 1920, v?.height?.takeIf { it > 0 } ?: 1080)
+    }
+
+    /** The watermark's rect (x, y, w, h in 0–1 of the video), which the burned lines keep clear of; null = none. */
+    private fun logoRect(open: OpenProject): List<Float>? {
+        val mark = open.project.dubbing?.watermark ?: return null
+        val video = open.project.subtitles?.video ?: return null
+        val w = video.width.takeIf { it > 0 } ?: 1920
+        val h = video.height.takeIf { it > 0 } ?: 1080
+        val aspect = markAspects.getOrPut(mark.file) {
+            runCatching { io.github.alalkipgen.autoflow.ui.components.decodeImage(fs.read(joinPath(open.dir, mark.file))) }.getOrNull()
+                ?.takeIf { it.width > 0 }?.let { it.height.toFloat() / it.width } ?: 1f
+        }
+        val mw = DubMarks.widthPx(mark.widthPercent, w).toFloat() / w
+        val mh = mw * w * aspect / h
+        val (x, y) = DubMarks.origin(mark.anchor, mw, mh)
+        return listOf(x, y, mw, mh)
+    }
+
+    /** Watermark images' height / width by file (a file name is its content, so it never changes). */
+    private val markAspects = mutableMapOf<String, Float>()
 
     /**
      * The dub's voice before Export — every line that has a current take, where the mix puts it
@@ -425,8 +448,8 @@ class DubExportModel(
         val video = open?.project?.subtitles?.video ?: return emptyList()
         val fit = fit(open)
         return SubtitleBurn.overlays(SubtitleOps.toSrt(doc, TextChoice.BURMESE), video.width.takeIf { it > 0 } ?: 1920,
-            video.height.takeIf { it > 0 } ?: 1080, "", style(open), fit.maxChars(config.subtitles), maxLines = fit.lines,
-            centerY = DubMasks.captionY(open.project.dubbing))
+            video.height.takeIf { it > 0 } ?: 1080, "", style(open), fit.share(config.subtitles), maxLines = fit.lines,
+            centerY = DubMasks.captionY(open.project.dubbing), logo = logoRect(open))
     }
 
     /**
@@ -572,7 +595,8 @@ class DubExportModel(
     private fun burnAss(open: OpenProject, doc: SubtitleDoc, base: String): String? {
         val video = open.project.subtitles?.video ?: return null
         val font = frames?.font() ?: return say(open.dir, UiNotice(UiText.DUB_BURN_NO_FONT)).let { null }
-        frames.installFont(open, font)?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)).let { null } }
+        val cues = SubtitleOps.toSrt(doc, TextChoice.BURMESE)
+        frames.installFont(open, font, cues.joinToString("\n") { it.text })?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)).let { null } }
         val style = style(open)
         val fit = fit(open)
         val centerY = DubMasks.captionY(open.project.dubbing)
@@ -580,9 +604,10 @@ class DubExportModel(
             "${centerY?.let { "-y${(it * 1000).roundToInt()}" }.orEmpty()}.ass"
         return try {
             fs.createDirectories(joinPath(open.dir, ".cache/burn"))
-            fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(SubtitleOps.toSrt(doc, TextChoice.BURMESE), video.width.takeIf { it > 0 } ?: 1920,
-                video.height.takeIf { it > 0 } ?: 1080, font.family, style, fit.maxChars(config.subtitles),
-                FontInfo.parse(font.bytes)?.assScale, maxLines = fit.lines, centerY = centerY).encodeToByteArray())
+            fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
+                video.height.takeIf { it > 0 } ?: 1080, font.family, style, fit.share(config.subtitles),
+                FontInfo.parse(font.bytes)?.assScale, maxLines = fit.lines, centerY = centerY, logo = logoRect(open),
+                fallback = frames.fallback(open)).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null

@@ -185,6 +185,14 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val speakers: List<DubSpeaker> = emptyList(),
+    /** Burned subtitles' lines on screen (1 / 2); 0 = by the video's frame. Never written while 0. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLines: Int = 0,
+    /** Burned subtitles' line length ("SHORT" / "LONG"); "" = by the video's frame. Never written while "". */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLength: String = "",
 ) {
     companion object {
         /** The burned subtitles before caption styles: white, Medium, on the see-through dark box. */

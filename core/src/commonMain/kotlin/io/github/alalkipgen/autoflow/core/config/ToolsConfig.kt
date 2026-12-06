@@ -41,12 +41,13 @@ data class ToolsConfig(
     data class Translate(val batchLines: Int = 40, val contextLines: Int = 5, val style: String = "spoken")
 
     /**
-     * Subtitle checks and nudges; line length is measured like `CaptionChunks` (characters after joining spaces).
-     * [shortCharsPerLine] = a burned caption's "Short" line (`BurnLength.SHORT`); "Long" = [maxCharsPerLine].
+     * Subtitle checks and nudges. A line is too long when it is wider than [maxLineEm] em, measured like a burned
+     * caption ([io.github.alalkipgen.autoflow.core.text.CaptionWidth]; about 42 English or 50 Burmese letters).
+     * [shortLineShare] = a burned caption's "Short" line as a share of the safe width; "Long" = all of it.
      */
     @Serializable
-    data class Subtitles(val minCueMs: Long = 700, val maxCharsPerLine: Int = 42, val maxLines: Int = 2, val nudgeMs: Long = 100,
-        val shortCharsPerLine: Int = 30)
+    data class Subtitles(val minCueMs: Long = 700, val maxLineEm: Double = 24.0, val maxLines: Int = 2, val nudgeMs: Long = 100,
+        val shortLineShare: Double = 0.65)
 
     @Serializable
     data class Tts(val maxCharsPerPart: Int = 500, val partGapMs: Long = 300, val m4aBitrate: String = "160k", val tones: JsonObject = TONES) {

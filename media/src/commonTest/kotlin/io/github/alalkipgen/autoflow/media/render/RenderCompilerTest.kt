@@ -61,7 +61,7 @@ class RenderCompilerTest {
             ),
             r.args,
         )
-        check("Dialogue: 0,0:00:01.00,0:00:04.00,s1,,0,0,0,,{\\an2\\pos(540,1767)}မိုးရွာနေတဲ့ ည" in r.ass!!) { r.ass }
+        check("Dialogue: 0,0:00:01.00,0:00:04.00,s1,,0,0,0,,{\\an2\\pos(540,1536)}မိုးရွာနေတဲ့ ည" in r.ass!!) { r.ass }
     }
 
     @Test
@@ -108,7 +108,8 @@ class RenderCompilerTest {
         )
         check("lavfi" !in r.args) { r.args.toString() }
         // The pending card's label starts where the crossfade into it starts.
-        check("Dialogue: 0,0:00:07.50,0:00:11.50,s1,,0,0,0,,{\\an5\\pos(270,480)}#02 — pending" in r.ass!!) { r.ass }
+        // Noto Sans Myanmar has no Latin letters: the label's run gets the fallback font's own size.
+        check(Regex("""Dialogue: 0,0:00:07\.50,0:00:11\.50,s1,,0,0,0,,\{\\an5\\pos\(270,480\)\}\{\\fs\d+\}#02 — pending""").containsMatchIn(r.ass!!)) { r.ass }
         assEqualsPreset(r.args, "ultrafast", "23", "128k")
     }
 

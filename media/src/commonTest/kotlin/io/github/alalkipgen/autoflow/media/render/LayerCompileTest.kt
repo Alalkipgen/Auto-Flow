@@ -118,9 +118,9 @@ class LayerCompileTest {
             params = LayerParams(textMy = "ခေါင်းစဉ်", style = "Pyidaungsu"))
         val ass = compile(Ratio.R9_16, layer).layerAssFiles.values.single()
         // 1080 × 1920: centre line 0.15 × 1920 = 288; one line in 0.2 × 1920 = 384 px → 384 / 1.5 = 256 px tall, but
-        // 7 spacing Burmese letters × 0.6 em must fit 0.9 × 1080 = 972 px → 231 px.
+        // the word measured as a caption (4.37 em, CaptionWidth) must fit 0.9 × 1080 = 972 px → 222 px.
         assertContains(ass, "{\\an5\\pos(540,288)}ခေါင်းစဉ်")
-        assertContains(ass, "Style: s1,Pyidaungsu,231,")
+        assertContains(ass, "Style: s1,Pyidaungsu,222,")
     }
 
     @Test fun textLayer_offCentreRect_usesItsXAndTheCaptionFont() {

@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.core.subtitles
 
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
+import io.github.alalkipgen.autoflow.core.text.CaptionWidth
 
 /** What a line may need checking for. Checks never block Save. */
 enum class CueIssue { OVERLAP, TOO_SHORT, LINE_TOO_LONG, TOO_MANY_LINES, EMPTY, NOT_TRANSLATED, ORIGINAL_CHANGED }
@@ -25,7 +26,7 @@ object SubtitleChecks {
             val shown = shownTexts(c, choice)
             if (shown.first().isBlank()) issues += CueIssue.EMPTY
             val lines = shown.map { t -> t.split('\n').map { it.trim() }.filter { it.isNotEmpty() } }
-            if (lines.any { l -> l.any { width(it) > config.maxCharsPerLine } }) issues += CueIssue.LINE_TOO_LONG
+            if (lines.any { l -> l.any { width(it) > config.maxLineEm } }) issues += CueIssue.LINE_TOO_LONG
             if (lines.any { it.size > config.maxLines }) issues += CueIssue.TOO_MANY_LINES
             if (translating && c.textMy.isNullOrBlank() && c.text.isNotBlank()) issues += CueIssue.NOT_TRANSLATED
             if (!c.textMy.isNullOrBlank() && c.myFrom != null && c.myFrom != myHash(c.text)) issues += CueIssue.ORIGINAL_CHANGED
@@ -53,8 +54,8 @@ object SubtitleChecks {
         return if (fixed == doc.cues) doc else doc.copy(cues = fixed)
     }
 
-    /** Line length as `CaptionChunks` measures it: characters after joining runs of spaces. */
-    fun width(line: String): Int = line.replace(Regex("\\s+"), " ").trim().length
+    /** A line's width in em as a burned caption measures it ([CaptionWidth]), after joining runs of spaces. */
+    fun width(line: String): Double = CaptionWidth.em(line.replace(Regex("\\s+"), " ").trim())
 
     /** The texts on screen for [choice], the main one first (Both = the original, then the Burmese when there is one). */
     private fun shownTexts(c: SubtitleCue, choice: TextChoice): List<String> = when (choice) {

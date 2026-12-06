@@ -184,19 +184,19 @@ data class RecapV2(
     /** Caption appearance (colour, size, stroke). Stored here for direct access; `captions.burn` controls whether captions are burned. */
     val captionStyle: CaptionStyle = CaptionStyle(),
     /**
-     * Recap caption fit: lines on screen, 1 or 2. Beside [captionStyle], not in it, so a look preset keeps it.
-     * Never written while 2, so older projects keep their bytes and render the same.
+     * Recap caption fit: lines on screen, 1 or 2; 0 = by the frame (16:9 one line, 9:16 and 1:1 two). Beside
+     * [captionStyle], not in it, so a look preset keeps it. Never written while 0, so older projects keep their bytes.
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val captionLines: Int = 2,
+    val captionLines: Int = 0,
     /**
-     * Recap caption line length: "LONG" (the length from the frame and caption size) or "SHORT" (shorter by
-     * `subtitles.shortCharsPerLine` / `subtitles.maxCharsPerLine`). Never written while "LONG".
+     * Recap caption line length: "LONG" (the whole safe width) or "SHORT" (subtitles.shortLineShare of it); "" = by
+     * the frame (16:9 Short, 9:16 and 1:1 Long), or Long beside a saved line count. Never written while "".
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val captionLength: String = "LONG",
+    val captionLength: String = "",
     /** Publish Kit text. */
     val publishKit: PublishKit? = null,
     /** Hook style for the first narration block. */

@@ -87,10 +87,10 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
         // The render package — the collapsible card at the bottom of the page (same plan as before).
         val pack: @Composable () -> Unit = {
             if (burner != null) {
-                val b by burner.state.collectAsState()
+                burner.state.collectAsState()
                 RenderPackageCard({
                     val fit = burner.fit()
-                    RenderPlan(mode = Mode.SUBTITLES, look = b.look.name, size = b.size.name, lines = fit.lines, length = fit.length.name,
+                    RenderPlan(mode = Mode.SUBTITLES, look = burner.look().name, size = burner.size().name, lines = fit.lines, length = fit.length.name,
                         text = choice.name, docVersion = version?.value, doc = doc)
                 }, tile = CardTile(AfIcons.Fill.Box, GlassColors.ExportTeal))
             }
@@ -195,16 +195,18 @@ private fun BurnVideoCard(burner: SubtitleBurnModel, doc: SubtitleDoc, version: 
 /** Look · Size · Lines on screen · Line length, the fit hint and what the video keeps. */
 @Composable
 private fun BurnChoices(burner: SubtitleBurnModel) {
-    val s by burner.state.collectAsState()
+    // Read so a choice redraws the chips; the shown values are the project's saved ones.
+    burner.state.collectAsState()
+    val current = burner.look()
     AfText(My.breakSyllables(tr(UiText.V3_STYLE_LOOK)), muted = true, size = 12.sp)
     WrapRow {
         listOf(BurnLook.CLEAN to UiText.V3_CAPTION_CLEAN, BurnLook.BOXED to UiText.V3_CAPTION_BOXED, BurnLook.OUTLINE to UiText.V3_CAPTION_OUTLINE)
             .forEach { (look, label) ->
-                GlassFilterChip(My.breakSyllables(tr(label)), s.look == look, { burner.setLook(look) }, Modifier.testTag("subtitles-burn-${look.name}"),
-                    leading = checkMark(s.look == look))
+                GlassFilterChip(My.breakSyllables(tr(label)), current == look, { burner.setLook(look) }, Modifier.testTag("subtitles-burn-${look.name}"),
+                    leading = checkMark(current == look))
             }
     }
-    BurnSizeChips(s.size, burner::setSize, "subtitles-burn", glass = true)
+    BurnSizeChips(burner.size(), burner::setSize, "subtitles-burn", glass = true)
     BurnFitChips(burner.fit(), burner::setFit, "subtitles-burn", glass = true)
     GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_BURN_KEEPS)), colour = AutoFlowColors.Muted, caption = true)
 }

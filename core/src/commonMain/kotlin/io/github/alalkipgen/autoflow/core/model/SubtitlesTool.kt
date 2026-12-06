@@ -33,4 +33,20 @@ data class SubtitlesTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val quick: QuickRun? = null,
+    /** Video with subtitles: the look ("CLEAN" / "BOXED" / "OUTLINE") last chosen; "" = Clean. Never written while "". */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLook: String = "",
+    /** Video with subtitles: the size ("SMALL" / "MEDIUM" / "LARGE") last chosen; "" = Medium. Never written while "". */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnSize: String = "",
+    /** Video with subtitles: lines on screen (1 / 2); 0 = by the video's frame. Never written while 0. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLines: Int = 0,
+    /** Video with subtitles: line length ("SHORT" / "LONG"); "" = by the video's frame. Never written while "". */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLength: String = "",
 )

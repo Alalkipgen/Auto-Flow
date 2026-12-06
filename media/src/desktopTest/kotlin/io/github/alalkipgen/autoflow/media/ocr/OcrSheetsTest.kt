@@ -63,7 +63,7 @@ class OcrSheetsTest {
         RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "color=c=black:s=1280x534:r=24:d=4",
             "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "src.mp4"), dir)
         File(dir, "a.ass").writeText(SubtitleBurn.ass(listOf(SrtCue(800, 1_700, "You're a jerk, Thom.")), 1280, 534, info.family,
-            BurnLook.CLEAN, BurnSize.MEDIUM, 42, info.assScale))
+            BurnLook.CLEAN, BurnSize.MEDIUM, 1.0, info.assScale))
         RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-i", "src.mp4", "-vf", "ass=a.ass:fontsdir=fonts",
             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", "burned.mp4"), dir)
         File(dir, "s").mkdirs()

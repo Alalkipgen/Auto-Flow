@@ -27,7 +27,7 @@ class RecapCaptionFitTest {
     private fun ExportHarness.saved(): RecapV2 = (store.open(fixture.dir.path) as CoreResult.Ok).value.recap!!
 
     @Test fun theFitIsSavedBesideTheStyleAndAPresetKeepsIt() = ExportHarness().use { h ->
-        assertEquals(BurnFit(2, BurnLength.LONG), h.recap.captionFit())
+        assertEquals(BurnFit(1, BurnLength.SHORT), h.recap.captionFit(), "a 16:9 recap: one Short line until chosen")
         h.recap.setCaptionFit(BurnFit(1, BurnLength.SHORT))
         assertEquals(1, h.saved().captionLines); assertEquals("SHORT", h.saved().captionLength)
         h.recap.setCaptionStyle { CaptionLookPreset.BOXED.style }
@@ -39,9 +39,10 @@ class RecapCaptionFitTest {
     @Test fun otherLinesDropDraggedChunkTimesBackToTheCaptionWindow() = ExportHarness().use { h ->
         val edges = mapOf("b_chunks" to listOf(0L, 600L, 1_400L, 2_000L), "b_window" to listOf(100L, 900L))
         assertTrue(h.recap.update { it.copy(captions = it.captions.copy(chunkEdits = edges)) })
-        h.recap.setCaptionFit(BurnFit(2, BurnLength.SHORT))
+        // The 16:9 fixture shows one line until chosen: one line again, Long, is only another length.
+        h.recap.setCaptionFit(BurnFit(1, BurnLength.LONG))
         assertEquals(edges, h.saved().captions.chunkEdits, "the length alone keeps the dragged times")
-        h.recap.setCaptionFit(BurnFit(1, BurnLength.SHORT))
+        h.recap.setCaptionFit(BurnFit(2, BurnLength.LONG))
         assertEquals(mapOf("b_chunks" to listOf(0L, 2_000L), "b_window" to listOf(100L, 900L)), h.saved().captions.chunkEdits)
     }
 

@@ -208,10 +208,11 @@ class RecapRenderTest {
         assertEquals(36, o.sizePx) // 540 / 18 = 30 × 1.2
         assertEquals("#FFE14D", o.color)
         assertTrue(o.box)
-        assertEquals(18, RecapRender.lineChars(g.output, style)) // 22 / 1.2
-        assertEquals(26, RecapRender.lineChars(g.output, CaptionStyle(size = CaptionSize.S)))
+        val small = recap.copy(captionStyle = CaptionStyle(size = CaptionSize.S))
+        assertTrue(RecapRender.lineEm(recap.copy(captionStyle = style).toV2(script).first, g.output) <
+            RecapRender.lineEm(small.toV2(script).first, g.output), "a larger caption has fewer em per line")
         val ass = assertIs<Compiled.Ok>(RenderCompiler.compile(g, env)).ass.orEmpty()
-        assertTrue("Style: s1,Noto Sans Myanmar,36,&H004DE1FF,&H004DE1FF,&H60000000,&H60000000,0,0,0,0,100,100,0,0,3,6,0,2,0,0,0,1" in ass, ass)
+        assertTrue("Style: s1,Noto Sans Myanmar,36,&H004DE1FF,&H004DE1FF,&H60000000,&H60000000,0,0,0,0,100,100,0,0,3,10,0,2,0,0,0,1" in ass, ass)
         // Default: white outline as before.
         val plain = RecapRender.graph(recap, script, Ratio.R9_16, Quality.PREVIEW, files, "Noto Sans Myanmar")
         assertEquals(30, plain.overlays.first().sizePx)

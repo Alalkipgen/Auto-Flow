@@ -214,7 +214,7 @@ class DubMixerTest {
             val font = RealFfmpeg.anyFont() ?: error("no TrueType font for the burned text")
             val info = FontInfo.parse(font.readBytes())!!
             File(dir, "fonts").mkdirs(); font.copyTo(File(dir, "fonts/${font.name}"))
-            File(dir, "a.ass").writeText(SubtitleBurn.ass(listOf(SrtCue(500, 1_500, "One")), 320, 180, info.family, BurnLook.BOXED, BurnSize.LARGE, 42, info.assScale))
+            File(dir, "a.ass").writeText(SubtitleBurn.ass(listOf(SrtCue(500, 1_500, "One")), 320, 180, info.family, BurnLook.BOXED, BurnSize.LARGE, 1.0, info.assScale))
             val burned = run(MediaTaskJob(DubMixer.EXPORT, DubMixer.exportArgs("source/v.mp4", plan.voice.output, 6_000, 0.15, true, "mp4", "192k",
                 ass = "a.ass", fontsDir = "fonts", x264Preset = "ultrafast"), "exports/burned.mp4", 6_000))
             val streams = RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-show_entries", "stream=codec_name,codec_type,width,height", "-of", "csv=p=0", burned.path)).second

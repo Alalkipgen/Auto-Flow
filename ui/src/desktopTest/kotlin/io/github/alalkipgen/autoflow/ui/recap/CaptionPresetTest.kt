@@ -37,7 +37,8 @@ class CaptionPresetTest {
         assertNull(matchingCaptionPreset(after))
         val output = RenderPresets.preview(Ratio.R16_9)
         assertEquals(42, RecapRender.captionSizePx(output, after))
-        assertEquals(RecapRender.lineChars(output, CaptionStyle(size = CaptionSize.L)), RecapRender.lineChars(output, after))
+        // A larger caption has shorter lines (the lines once ignored the custom factor and ran off the frame).
+        assertTrue(RecapRender.lineEm(RecapV2(captionStyle = after), output) < RecapRender.lineEm(RecapV2(captionStyle = CaptionStyle(size = CaptionSize.L)), output))
     }
     @Test fun assRetainsRealAutoOutlineBoxAndUnsupportedBoldContract() {
         val output = RenderPresets.preview(Ratio.R16_9)

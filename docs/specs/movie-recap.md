@@ -140,12 +140,17 @@ frame. Limits live in `config/tools.json` `smartFit`.
   paused output frame; Exact frame renders one real frame.
 - **Captions:** each voiced block's text over its take, in chunks of at most the **Recap caption fit**'s
   lines that break at a sentence end, then a clause mark, then a space, then a syllable boundary —
-  never inside a syllable. Recap caption fit is the Subtitles chips: Lines (1 / 2) and Length (Short /
-  Long), default 2 and Long (the length from the frame and caption size); Short is shorter by
-  `subtitles.shortCharsPerLine` / `subtitles.maxCharsPerLine`. It is saved beside the caption style
+  never inside a syllable or after a number; the last two lines of a sentence are balanced. Lines are
+  measured (**Caption width**): Long = the whole safe width, Short = `subtitles.shortLineShare` of it, less
+  the box padding or outline and clear of the watermark beside the captions, in shares of the frame so the
+  540p preview and every export break the same lines. Recap caption fit is the Subtitles chips: Lines
+  (1 / 2) and Length (Short / Long); unset = by the frame (16:9 one Short line, 9:16 and 1:1 two Long
+  lines; a saved line count without a length is Long). It is saved beside the caption style
   (`recap.captionLines`, `recap.captionLength`), so a caption preset keeps it; preview, burn and `.srt`
   use it. Dragged chunk times are kept in `captions.chunkEdits`; other lines drop per-chunk times back
-  to the caption's window. The same cues are burned in and written to
+  to the caption's window, and edges for another number of chunks are ignored (automatic timing). The
+  bottom place is above the safe area's bottom inset (9:16: 20 %); a caption on a box is kept wholly
+  inside the frame. The same cues are burned in and written to
   `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm).
 - **Sound:** movie volume Off / Low 0.2 / Full 1.0, background music (Quiet / Medium / Loud) ducked
   under the voice, voice polish and two-pass loudness to −14 LUFS. **Remove the movie's voices**

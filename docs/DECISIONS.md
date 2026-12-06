@@ -289,6 +289,22 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Offered only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
   every language. (2026-12-03)
 
+## Captions
+
+- **Measured line width.** Caption lines are cut by width in em from one table (`CaptionWidth`: the
+  widest of the built-in fonts per Burmese and ASCII letter, 1 em for Chinese, Japanese and Korean), not
+  by letter count and not by the font on the device, so the preview, the export, every output size and
+  every device break the same lines. Long = the safe width, Short = `subtitles.shortLineShare` (0.65).
+  Why: counted letters used about 60 % of the width for Burmese, made 9:16 Short and Long the same, and
+  let large sizes run off the frame. (2026-12-07)
+- **One safe area for captions.** The bottom caption sits above `SafeArea`'s bottom inset (9:16: 20 %), as
+  lyrics did; text sizes are shares of the video's short side. (2026-12-07)
+- **Padding and outline in em.** Box padding 0.2873 em and the automatic outline 0.0718 em (Pyidaungsu's
+  old values) for every font, so the preview draws what libass draws. (2026-12-07)
+- **Named fallback fonts.** A letter the caption font has not is drawn from a font in the project's fonts
+  folder named in the `.ass` (Android's ffmpeg has no fontconfig); Android stops a burn when no font has
+  it. (2026-12-07)
+
 ## Release and CI
 
 - **Release build.** The APK is the release build (not debuggable, no R8 shrinking), signed with the stable

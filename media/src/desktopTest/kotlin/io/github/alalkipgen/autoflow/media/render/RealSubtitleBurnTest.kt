@@ -37,7 +37,7 @@ class RealSubtitleBurnTest {
             "-f", "lavfi", "-i", "sine=f=440:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
             "-shortest", "source/in.mp4"), dir)
         File(dir, ".cache/burn").mkdirs()
-        File(dir, ".cache/burn/a.ass").writeText(SubtitleBurn.ass(listOf(cue), 640, 266, info.family, BurnLook.BOXED, BurnSize.LARGE, 42, info.assScale))
+        File(dir, ".cache/burn/a.ass").writeText(SubtitleBurn.ass(listOf(cue), 640, 266, info.family, BurnLook.BOXED, BurnSize.LARGE, 1.0, info.assScale))
 
         val args = SubtitleBurn.args("source/in.mp4", ".cache/burn/a.ass", ".cache/fonts", "aac", "ultrafast", 20)
         RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner") + args.map { if (it == MediaTaskJob.PART) "out.mp4" else it }, dir)

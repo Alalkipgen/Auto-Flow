@@ -45,6 +45,8 @@ object RenderCompiler {
         val resolveLayerImage: (String) -> String? = { null },
         /** Background image absolute path for [FrameBackground.IMAGE]; null = not found. */
         val backgroundImageFile: String? = null,
+        /** The fonts in [fontsDir], for the letters a caption's font has not ([AssWriter.write]); null = none named. */
+        val fallback: FontFallback? = null,
     )
 
     sealed interface Compiled {
@@ -218,7 +220,7 @@ object RenderCompiler {
             textFilter = { k, event ->
                 // Index-based names cannot escape the work folder, even if a persisted layer id is untrusted.
                 val path = "${env.assPath}.layer-$k.ass"
-                layerAssFiles[path] = AssWriter.write(listOf(event), out, env.assScale)
+                layerAssFiles[path] = AssWriter.write(listOf(event), out, env.fallback, env.assScale)
                 "ass=filename=${filterPath(path)}:fontsdir=${filterPath(env.fontsDir)}"
             },
         )
@@ -228,7 +230,7 @@ object RenderCompiler {
         // After layers, apply ASS overlays. The video label entering ASS is [vlayer] when layers exist, else [vseq].
         val preAssLabel = if (layerResult.chains.isNotEmpty()) "vlayer" else "vseq"
         val drawn = graph.overlays + labels
-        val ass = if (drawn.isEmpty()) null else AssWriter.write(drawn, out, env.assScale)
+        val ass = if (drawn.isEmpty()) null else AssWriter.write(drawn, out, env.fallback, env.assScale)
         chains += if (ass == null) "[$preAssLabel]null[vout]" else "[$preAssLabel]ass=filename=${filterPath(env.assPath)}:fontsdir=${filterPath(env.fontsDir)}[vout]"
 
         val song = audio?.let { a ->

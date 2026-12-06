@@ -15,9 +15,8 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The longest burned line for [fit]: Short = `subtitles.shortCharsPerLine`, Long = `subtitles.maxCharsPerLine`. */
-fun BurnFit.maxChars(config: ToolsConfig.Subtitles): Int =
-    if (length == BurnLength.SHORT) config.shortCharsPerLine else config.maxCharsPerLine
+/** A burned line's share of the safe width for [fit]: Short = `subtitles.shortLineShare`, Long = all of it. */
+fun BurnFit.share(config: ToolsConfig.Subtitles): Double = length.share(config.shortLineShare)
 
 /** The output name part of a burn choice, so another choice makes another file (never overwritten). */
 fun BurnFit.nameSuffix(): String = "${lines}l-${length.name.lowercase()}"

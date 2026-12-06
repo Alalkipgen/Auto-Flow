@@ -31,9 +31,9 @@ class AssWriterTest {
 
             [Events]
             Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-            Dialogue: 0,0:00:00.00,0:00:02.00,s2,,0,0,0,,{\an8\pos(540,153)}Title
+            Dialogue: 0,0:00:00.00,0:00:02.00,s2,,0,0,0,,{\an8\pos(540,153)}{\fs74}Title
             Dialogue: 0,0:00:02.00,0:00:02.40,s1,,0,0,0,,{\an5\pos(540,960)\fad(200,200)}မိုး
-            Dialogue: 0,0:00:05.00,0:00:08.00,s1,,0,0,0,,{\an2\pos(540,1767)\fad(300,300)}ကမ္ဘာ ကြွက်\Nညှိ ဉာဏ်
+            Dialogue: 0,0:00:05.00,0:00:08.00,s1,,0,0,0,,{\an2\pos(540,1536)\fad(300,300)}ကမ္ဘာ ကြွက်\Nညှိ ဉာဏ်
 
         """.trimIndent()
         assertEquals(expected, ass)
@@ -80,5 +80,54 @@ class AssWriterTest {
         kotlin.test.assertTrue(styles[0].startsWith("Style: s1,Noto Sans Myanmar,64,&H00FFFFFF,&H00FFFFFF,&H000000FF,"), styles[0])
         val used = ass.lines().filter { it.startsWith("Dialogue: ") }.map { it.split(",")[3] }
         assertEquals(listOf("s1", "s2"), used, ass)
+    }
+
+    /** Noto Sans Myanmar has no Latin letters: each such run is sized for the fallback font, Burmese at the font's own size. */
+    @Test
+    fun latinInABurmeseOnlyFontIsSizedForTheFallback() {
+        assertEquals("ကြည့် {\\fs70}Netflix {\\fs131}မှာ {\\fs70}3 {\\fs131}ခု", AssWriter.fallbackSized("ကြည့် Netflix မှာ 3 ခု", 60, 131))
+        val ass = AssWriter.write(listOf(Overlay("Hi ည", 0, 1_000, "Pyidaungsu", 60)), RenderPresets.export(Ratio.R16_9)) { 1.724 }
+        kotlin.test.assertTrue("}Hi ည" in ass, "a font with Latin letters is left alone: $ass")
+    }
+
+    /** A centre x alone (a caption on a box at the side) keeps the usual bottom height; it never jumps to the middle. */
+    @Test
+    fun aCentreXAloneKeepsTheBottomPlace() {
+        val out = RenderPresets.export(Ratio.R16_9)
+        val o = Overlay("ည", 0, 1_000, noto, 60, centerX = 0.3f)
+        val p = AssWriter.place(o, out.width, out.height, 100f, 140f)
+        assertEquals(2, p.an)
+        assertEquals(out.height * AssWriter.bottomShare(out.width, out.height), p.y)
+        assertEquals(0.3f * out.width, p.x)
+    }
+
+    /** The whole block stays in the frame: a wide caption on a box at the side, two lines on a box at the bottom. */
+    @Test
+    fun theWholeBlockStaysInsideTheFrame() {
+        val out = RenderPresets.export(Ratio.R16_9)
+        val text = "ကြည့်ရှုသူများအတွက် ဇာတ်လမ်းအကျဉ်းချုပ်\nနောက်တစ်ကြောင်း ပါပါတယ်"
+        val o = Overlay(text, 0, 1_000, noto, 60, centerX = 0.95f, centerY = 0.97f, box = true)
+        val w = AssWriter.blockWidthPx(o)
+        val h = AssWriter.blockHeightPx(o, 2.184f)
+        val p = AssWriter.place(o, out.width, out.height, w, h)
+        kotlin.test.assertTrue(p.x + w / 2 <= out.width && p.x - w / 2 >= 0, "x ${p.x} ± ${w / 2}")
+        kotlin.test.assertTrue(p.y + h / 2 <= out.height && p.y - h / 2 >= 0, "y ${p.y} ± ${h / 2}")
+        val ass = AssWriter.write(listOf(o), out) { 2.184 }
+        kotlin.test.assertTrue("\\an5\\pos(${p.x.toInt()},${p.y.toInt()})" in ass, ass)
+    }
+
+    /** Box padding and the automatic outline are em of the text, the same for every font (and the preview). */
+    @Test
+    fun paddingAndOutlineAreEmOfTheText() {
+        val out = RenderPresets.export(Ratio.R16_9)
+        for (scale in listOf(1.724, 2.184)) {
+            val boxed = AssWriter.write(listOf(Overlay("ည", 0, 1_000, "F", 60, box = true)), out) { scale }
+            kotlin.test.assertTrue(",3,17,0,2," in boxed, boxed)
+            val clean = AssWriter.write(listOf(Overlay("ည", 0, 1_000, "F", 60)), out) { scale }
+            kotlin.test.assertTrue(",1,4,0,2," in clean, clean)
+        }
+        assertEquals(17, AssWriter.edgePx(60, true, 0))
+        assertEquals(4, AssWriter.edgePx(60, false, 0))
+        assertEquals(6, AssWriter.edgePx(60, false, 6))
     }
 }

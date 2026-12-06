@@ -14,8 +14,20 @@ object ShortRender {
     const val WIDTH = 1080
     const val HEIGHT = 1920
 
-    /** Where captions sit (0–1 of the frame): on the blurred band below a landscape picture. */
-    const val CAPTION_Y = 0.76f
+    /**
+     * Where captions sit (0–1 of the frame) for a [sourceWidth] × [sourceHeight] picture: centred on the blurred band
+     * below a landscape picture, inside the safe area; null = the usual bottom place (a tall picture leaves no band).
+     */
+    fun captionY(sourceWidth: Int, sourceHeight: Int): Float? {
+        if (sourceWidth <= 0 || sourceHeight <= 0) return null
+        val pictureH = minOf(HEIGHT.toFloat(), WIDTH.toFloat() * sourceHeight / sourceWidth) / HEIGHT
+        val below = 0.5f + pictureH / 2f
+        val floor = 1f - SafeArea.TALL.bottom
+        return if (floor - below < MIN_BAND) null else (below + floor) / 2f
+    }
+
+    /** The least band (share of the height) the captions sit on. */
+    private const val MIN_BAND = 0.08f
 
     /** `[0:v]` → `[v]`: the blurred fill, the whole picture centred on it, then the captions when [ass] is given. */
     fun filter(ass: String?, fontsDir: String): String {

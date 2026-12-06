@@ -71,7 +71,7 @@ class OnDeviceOcrBenchTest {
                 .map { it.copy(endMs = minOf(it.endMs, durationMs), text = plain(it.text)) }.filter { it.text.isNotBlank() }
             File(dir, "fonts").mkdirs(); font.copyTo(File(dir, "fonts/${font.name}"), overwrite = true)
             val ass = File(dir, "burn.ass").apply {
-                writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, 42, info.assScale).trimEnd() + "\n" +
+                writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, 1.0, info.assScale).trimEnd() + "\n" +
                     extraAss.joinToString("") { "$it\n" })
             }
             val burned = File(dir, "burned.mp4")
