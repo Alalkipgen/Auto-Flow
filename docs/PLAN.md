@@ -26,8 +26,9 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 
 Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG, Unreleased) and
 everything here are done. Everything planned here is done, the new app icon included (DESIGN.md ›
-App icon, `docs/brand/`); what is left are the on-device rows in [V1-QA.md](V1-QA.md), then the
-release ([RELEASE.md](RELEASE.md)).
+App icon, `docs/brand/`). The versions are raised to 1.0.2 and the release notes written; what is
+left are the on-device rows in [V1-QA.md](V1-QA.md), then `.github/release-tag.txt` → `v1.0.2`
+([RELEASE.md](RELEASE.md)).
 
 ## Open owner decisions
 

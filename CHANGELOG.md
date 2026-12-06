@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.2
 
 - **Smart Fit speed and slow motion on any system language**: on a phone or computer set to Burmese (or a language that writes 1,5), a render that sped up a voice or slowed a clip failed; ffmpeg now always gets 1.5.
 - **Background image without a picture**: choosing Background image before picking a picture closed the app; the preview now shows black bars, as the render does, until a picture is chosen.
