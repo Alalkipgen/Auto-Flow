@@ -380,10 +380,10 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
             BurnFitChips(RecapRender.captionFit(recap, RenderPresets.preview(model.outputRatio(recap))), { if (currentProject()) model.setCaptionFit(it) },
                 "recap-caption-fit", enabled = idle, glass = glass)
         }
-        // Caption Place: Bottom (on the caption box when there is one) / Middle / Top and the nudges.
+        // Caption Place: Bottom (on the caption box when there is one) / Middle / Top, nudges and drag on the preview.
         group {
             io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceControls(recap.captionStyle.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT,
-                { if (currentProject()) manualChange { model.setCaptionPlace(it) } }, idle, "recap", drag = false)
+                { if (currentProject()) manualChange { model.setCaptionPlace(it) } }, idle, "recap")
         }
         // Stroke
         group {

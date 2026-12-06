@@ -79,29 +79,43 @@ private fun BoxScope.BurnedOverlay(o: Overlay, videoWidth: Int, videoHeight: Int
                 BasicText(o.text, style = style, softWrap = false)
             }
         }
-        if (onNudge != null) {
-            val target = with(density) { 48.dp.toPx() }
-            val hx = (x + block.width * scale / 2 - target / 2).coerceIn(0f, (constraints.maxWidth - target).coerceAtLeast(0f))
-            val hy = (y + block.height * scale / 2 - target / 2).coerceIn(0f, (constraints.maxHeight - target).coerceAtLeast(0f))
-            val w = constraints.maxWidth.toFloat()
-            val h = constraints.maxHeight.toFloat()
-            val nudge by rememberUpdatedState(onNudge)
-            val label = tr(UiText.CAPTION_PLACE_DRAG)
-            Canvas(Modifier.offset { IntOffset(hx.roundToInt(), hy.roundToInt()) }.size(48.dp).testTag("$tag-move")
-                .semantics { contentDescription = label; stateDescription = "${(o.nudgeX * 100).roundToInt()},${(o.nudgeY * 100).roundToInt()}" }
-                .pointerInput(o.nudgeX, o.nudgeY, w, h) {
-                    detectDragGestures(onDragEnd = {
-                        val dx = (drag.x / w * 100).roundToInt()
-                        val dy = (drag.y / h * 100).roundToInt()
-                        if (dx != 0 || dy != 0) nudge(dx, dy)
-                        drag = Offset.Zero
-                    }, onDragCancel = { drag = Offset.Zero }) { change, amount -> change.consume(); drag += amount }
-                }) {
-                val c = center
-                drawCircle(AutoFlowColors.Card, 13.dp.toPx(), c)
-                drawLine(Color.White, c - Offset(8.dp.toPx(), 0f), c + Offset(8.dp.toPx(), 0f), 2.dp.toPx())
-                drawLine(Color.White, c - Offset(0f, 8.dp.toPx()), c + Offset(0f, 8.dp.toPx()), 2.dp.toPx())
-            }
+        if (onNudge != null) CaptionDragHandle(o, block, scale, tag, drag, { drag = it }, onNudge)
+    }
+}
+
+/**
+ * Drag edit mode's 48 dp handle on [block] (output pixels × [scale] = this box) moved by [drag]; on release the move is
+ * given to [onNudge] in whole percent of the frame and [onDrag] goes back to zero. Movie Recap's preview uses it over
+ * its painted frame, the burn previews over [BurnedCaption].
+ */
+@Composable
+internal fun BoxScope.CaptionDragHandle(o: Overlay, block: CaptionLayout.Block, scale: Float, tag: String, drag: Offset,
+    onDrag: (Offset) -> Unit, onNudge: (Int, Int) -> Unit) {
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val density = LocalDensity.current
+        val target = with(density) { 48.dp.toPx() }
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
+        val hx = (block.left * scale + drag.x + block.width * scale / 2 - target / 2).coerceIn(0f, (w - target).coerceAtLeast(0f))
+        val hy = (block.top * scale + drag.y + block.height * scale / 2 - target / 2).coerceIn(0f, (h - target).coerceAtLeast(0f))
+        val nudge by rememberUpdatedState(onNudge)
+        val moved by rememberUpdatedState(drag)
+        val move by rememberUpdatedState(onDrag)
+        val label = tr(UiText.CAPTION_PLACE_DRAG)
+        Canvas(Modifier.offset { IntOffset(hx.roundToInt(), hy.roundToInt()) }.size(48.dp).testTag("$tag-move")
+            .semantics { contentDescription = label; stateDescription = "${(o.nudgeX * 100).roundToInt()},${(o.nudgeY * 100).roundToInt()}" }
+            .pointerInput(o.nudgeX, o.nudgeY, w, h) {
+                detectDragGestures(onDragEnd = {
+                    val dx = (moved.x / w * 100).roundToInt()
+                    val dy = (moved.y / h * 100).roundToInt()
+                    move(Offset.Zero)
+                    if (dx != 0 || dy != 0) nudge(dx, dy)
+                }, onDragCancel = { move(Offset.Zero) }) { change, amount -> change.consume(); move(moved + amount) }
+            }) {
+            val c = center
+            drawCircle(AutoFlowColors.Card, 13.dp.toPx(), c)
+            drawLine(Color.White, c - Offset(8.dp.toPx(), 0f), c + Offset(8.dp.toPx(), 0f), 2.dp.toPx())
+            drawLine(Color.White, c - Offset(0f, 8.dp.toPx()), c + Offset(0f, 8.dp.toPx()), 2.dp.toPx())
         }
     }
 }
