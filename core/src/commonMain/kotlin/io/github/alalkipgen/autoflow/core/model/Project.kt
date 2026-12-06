@@ -113,6 +113,20 @@ data class ProjectSettings(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lyricPosition: LyricPosition = LyricPosition.BOTTOM,
     /**
+     * The lyrics nudged by hand from [lyricPosition] ([io.github.alalkipgen.autoflow.core.recap.CaptionPlace.dx] /
+     * `dy`; its position is not used — [lyricPosition] is). Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lyricPlace: io.github.alalkipgen.autoflow.core.recap.CaptionPlace? = null,
+    /**
+     * Shorts' captions moved by hand (Bottom / Middle / Top, nudged); null = the source tool's own place (Movie Recap's,
+     * Subtitles' or Dubbing's). Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val shortsPlace: io.github.alalkipgen.autoflow.core.recap.CaptionPlace? = null,
+    /**
      * The Music Video watermark / logo — the Dubbing watermark (an image copied into the project's
      * `library/`, its corner and width), drawn inside the safe area. Never written while null.
      */

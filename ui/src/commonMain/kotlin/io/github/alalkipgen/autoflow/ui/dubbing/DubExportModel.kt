@@ -121,7 +121,7 @@ class DubExportModel(
     private val picker: FilePicker? = null,
     /** On-device voice removal for Remove the original voices (null = not in this build). */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
-) : CaptionStyleEditor, BrandEditor {
+) : CaptionStyleEditor, BrandEditor, io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceEditor {
     private val _state = MutableStateFlow(DubExportUi())
     val state: StateFlow<DubExportUi> = _state.asStateFlow()
     val runs: StateFlow<List<MediaTaskRun>> get() = tasks.runs
@@ -177,6 +177,13 @@ class DubExportModel(
 
     private fun styleSaid(dir: String, notice: UiNotice, ok: Boolean) =
         _state.update { (if (it.dir == dir) it else DubExportUi(dir)).copy(styleNotice = notice, styleOk = ok) }
+
+    /** The burned subtitles moved by hand (`dubbing.captionPlace`); the default = the usual place, or on the blur box. */
+    override fun currentPlace(): io.github.alalkipgen.autoflow.core.recap.CaptionPlace =
+        session.open?.project?.dubbing?.captionPlace ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace()
+
+    override fun setCaptionPlace(place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace) =
+        setTool { it.copy(captionPlace = place.takeUnless { p -> p.isDefault }) }
 
     /** A change to the open project's Dubbing choices (saved); none while an export runs. */
     private fun setTool(f: (DubbingTool) -> DubbingTool) {
@@ -237,8 +244,11 @@ class DubExportModel(
     fun watermark(): DubWatermark? = watermark(session.open)
     override fun writeMark(f: (DubWatermark?) -> DubWatermark?) = setTool { it.copy(watermark = f(it.watermark)) }
     override fun brandStyle(open: OpenProject): CaptionStyle = style(open)
-    override fun writeKitStyle(style: CaptionStyle?, mark: DubWatermark?) =
-        setTool { t -> t.copy(captionStyle = style ?: t.captionStyle, watermark = mark ?: t.watermark) }
+    override fun brandPlace(open: OpenProject): io.github.alalkipgen.autoflow.core.recap.CaptionPlace =
+        open.project.dubbing?.captionPlace ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace()
+    override fun writeKitStyle(style: CaptionStyle?, mark: DubWatermark?, place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace?) =
+        setTool { t -> t.copy(captionStyle = style ?: t.captionStyle, watermark = mark ?: t.watermark,
+            captionPlace = if (place == null) t.captionPlace else place.takeUnless { it.isDefault }) }
     override fun captionsOff(): Boolean = session.open?.project?.dubbing?.burnSubtitles != true
 
     override fun markSaid(dir: String, notice: UiNotice?, ok: Boolean) {
@@ -449,7 +459,7 @@ class DubExportModel(
         val fit = fit(open)
         return SubtitleBurn.overlays(SubtitleOps.toSrt(doc, TextChoice.BURMESE), video.width.takeIf { it > 0 } ?: 1920,
             video.height.takeIf { it > 0 } ?: 1080, "", style(open), fit.share(config.subtitles), maxLines = fit.lines,
-            centerY = DubMasks.captionY(open.project.dubbing), logo = logoRect(open))
+            centerY = DubMasks.captionY(open.project.dubbing), logo = logoRect(open), place = open.project.dubbing?.captionPlace)
     }
 
     /**
@@ -601,13 +611,13 @@ class DubExportModel(
         val fit = fit(open)
         val centerY = DubMasks.captionY(open.project.dubbing)
         val ass = ".cache/burn/$base-dub-${CaptionStyles.sizeName(style)}-${fit.nameSuffix()}${CaptionStyles.lookSuffix(style)}" +
-            "${centerY?.let { "-y${(it * 1000).roundToInt()}" }.orEmpty()}.ass"
+            "${centerY?.let { "-y${(it * 1000).roundToInt()}" }.orEmpty()}${open.project.dubbing?.captionPlace?.key().orEmpty()}.ass"
         return try {
             fs.createDirectories(joinPath(open.dir, ".cache/burn"))
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
                 video.height.takeIf { it > 0 } ?: 1080, font.family, style, fit.share(config.subtitles),
                 FontInfo.parse(font.bytes)?.assScale, maxLines = fit.lines, centerY = centerY, logo = logoRect(open),
-                fallback = frames.fallback(open)).encodeToByteArray())
+                fallback = frames.fallback(open), place = open.project.dubbing?.captionPlace).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null

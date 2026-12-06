@@ -56,6 +56,8 @@ data class ShortsSource(
     val style: CaptionStyle = DubbingTool.DEFAULT_CAPTIONS,
     /** The captions' lines and line length in the 9:16 Short: the tool's own choice, else by the 9:16 frame (two Long lines). */
     val fit: BurnFit = BurnFit.auto(ShortRender.WIDTH, ShortRender.HEIGHT),
+    /** The source tool's captions moved by hand; the project's own Shorts place (settings.shortsPlace) wins. */
+    val place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace? = null,
     /** The captions are already in the picture (a dub exported with Burmese subtitles): none are added. */
     val captionsBurned: Boolean = false,
     val screen: String,
@@ -109,7 +111,7 @@ class ShortsModel(
 
     /** The output of [pick] with the current captions choice (absolute). */
     fun output(open: OpenProject, source: ShortsSource, pick: ShortPicks.Pick): String =
-        MediaTaskJob.absolute(open.dir, ShortRender.output(source.file, pick.startMs, pick.endMs, captioned(source, pick)))
+        MediaTaskJob.absolute(open.dir, ShortRender.output(source.file, pick.startMs, pick.endMs, captioned(source, pick), placeKey(open, source)))
 
     fun run(open: OpenProject, source: ShortsSource, pick: ShortPicks.Pick, runs: List<MediaTaskRun>): MediaTaskRun? {
         val out = output(open, source, pick)
@@ -129,7 +131,8 @@ class ShortsModel(
         val source = source(open)?.takeIf { !it.needsDub } ?: return null
         run(open, source, pick, t.runs.value)?.takeIf { !it.state.finished }?.let { return it }
         val ass = if (captioned(source, pick)) writeAss(open, source, pick) ?: return null else null
-        val task = ShortRender.task(source.file, pick.startMs, pick.endMs, ass, RecapFrames.FONTS_DIR, config.burn.x264Preset, config.burn.crf)
+        val task = ShortRender.task(source.file, pick.startMs, pick.endMs, ass, RecapFrames.FONTS_DIR, config.burn.x264Preset, config.burn.crf,
+            placeKey(open, source))
         say(open.dir, null)
         return t.start(task, open.dir, "${open.project.name} · Short ${clock(pick.startMs)}–${clock(pick.endMs)}", source.screen)
     }
@@ -145,10 +148,37 @@ class ShortsModel(
             fs.createDirectories(joinPath(open.dir, ass.substringBeforeLast('/')))
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, ShortRender.WIDTH, ShortRender.HEIGHT, font?.family ?: "Sans", source.style,
                 source.fit.share(config.subtitles), font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = source.fit.lines,
-                centerY = ShortRender.captionY(source.width, source.height), fallback = frames?.fallback(open)).encodeToByteArray())
+                centerY = ShortRender.captionY(source.width, source.height), fallback = frames?.fallback(open),
+                place = place(open, source)).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
+        }
+    }
+
+    /** Where a Short's captions sit: the project's Shorts place, else the source tool's (null = on the band / at the bottom). */
+    fun place(open: OpenProject, source: ShortsSource): io.github.alalkipgen.autoflow.core.recap.CaptionPlace? =
+        open.project.settings.shortsPlace ?: source.place
+
+    /** The place in the Short's file name ("" = the band / the bottom), so captions moved by hand give another file. */
+    private fun placeKey(open: OpenProject, source: ShortsSource): String = place(open, source)?.key().orEmpty()
+
+    /**
+     * The Shorts card's Position controls: the place shown is the one a Short uses ([place]); choosing the source
+     * tool's own place again clears the project's Shorts place (`settings.shortsPlace`), anything else saves it.
+     */
+    val placeEditor: io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceEditor = object : io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceEditor {
+        override fun currentPlace(): io.github.alalkipgen.autoflow.core.recap.CaptionPlace {
+            val open = session.open ?: return io.github.alalkipgen.autoflow.core.recap.CaptionPlace()
+            return open.project.settings.shortsPlace ?: source(open)?.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace()
+        }
+
+        override fun setCaptionPlace(place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace) {
+            val open = session.open ?: return
+            val own = source(open)?.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace()
+            val next = place.takeUnless { it == own }
+            if (open.project.settings.shortsPlace == next) return
+            session.update(open.dir, open.project.id) { p -> p.copy(settings = p.settings.copy(shortsPlace = next)) }
         }
     }
 
@@ -165,7 +195,8 @@ class ShortsModel(
         val ideas = recap.watch?.takeIf { it.approved && WorkflowRules.canUseLedger(recap).allowed }?.ledger
             ?.let { (session.readJson(it, BeatLedger.serializer()) as? CoreResult.Ok)?.value }?.let { Highlights.find(it.beats) }.orEmpty()
         return ShortsSource(movie.file, movie.durationMs, movie.width, movie.height, cues, recap.scenes.map { it.startMs }, ideas,
-            recap.captionStyle, RecapRender.captionFit(recap, io.github.alalkipgen.autoflow.core.model.Ratio.R9_16), screen = RECAP_SCREEN)
+            recap.captionStyle, RecapRender.captionFit(recap, io.github.alalkipgen.autoflow.core.model.Ratio.R9_16), screen = RECAP_SCREEN,
+            place = recap.captionPlace)
     }
 
     private fun subtitles(open: OpenProject): ShortsSource? {
@@ -173,8 +204,11 @@ class ShortsModel(
         val doc = doc(open)
         val cues = doc?.let { SubtitleOps.toSrt(it, SubtitleExport.defaultChoice(it)) }.orEmpty()
         val tool = open.project.subtitles
+        // The Subtitles burn's own caption style (Clean when none was chosen), as Dubbing's Shorts use the dub's.
         return ShortsSource(video.file, video.durationMs, video.width, video.height, cues,
-            fit = BurnFit.saved(tool?.burnLines ?: 0, tool?.burnLength.orEmpty(), ShortRender.WIDTH, ShortRender.HEIGHT), screen = SUBTITLES_SCREEN)
+            style = io.github.alalkipgen.autoflow.ui.subtitles.subtitlesBurnStyle(tool) ?: CaptionStyle(),
+            fit = BurnFit.saved(tool?.burnLines ?: 0, tool?.burnLength.orEmpty(), ShortRender.WIDTH, ShortRender.HEIGHT), screen = SUBTITLES_SCREEN,
+            place = tool?.burnPlace)
     }
 
     /** Dubbing: cut from the newest finished dub of the current script (so the Short speaks Burmese), with its Burmese lines. */
@@ -186,7 +220,7 @@ class ShortsModel(
         val dub = dubFile(open)
         return ShortsSource(dub ?: video.file, video.durationMs, video.width, video.height, cues, style = tool.captionStyle,
             fit = BurnFit.saved(tool.burnLines, tool.burnLength, ShortRender.WIDTH, ShortRender.HEIGHT),
-            captionsBurned = tool.burnSubtitles, screen = DUBBING_SCREEN, needsDub = dub == null)
+            captionsBurned = tool.burnSubtitles, screen = DUBBING_SCREEN, needsDub = dub == null, place = tool.captionPlace)
     }
 
     /** `exports/<base>-dub-<key>.<mp4|mkv>` of the current script version (relative); the last by name when there are several. */

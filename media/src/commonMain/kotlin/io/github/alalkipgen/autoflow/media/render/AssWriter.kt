@@ -69,15 +69,16 @@ object AssWriter {
      */
     fun place(o: Overlay, w: Int, h: Int, blockW: Float, blockH: Float): Placement {
         val halfW = minOf(blockW, w.toFloat()) / 2f
-        val x = ((o.centerX?.coerceIn(0f, 1f) ?: 0.5f) * w).coerceIn(halfW, w - halfW)
+        val bh = minOf(blockH, h.toFloat())
+        // A nudge ([Overlay.nudgeX] / [Overlay.nudgeY]) moves the anchor; the whole block still stays inside the frame.
+        val x = (((o.centerX?.coerceIn(0f, 1f) ?: 0.5f) + o.nudgeX) * w).coerceIn(halfW, w - halfW)
         val centreY = o.centerY ?: if (o.position == Pos.CENTER) 0.5f else null
         if (centreY != null) {
-            val halfH = minOf(blockH, h.toFloat()) / 2f
-            return Placement(5, x, (centreY.coerceIn(0f, 1f) * h).coerceIn(halfH, h - halfH))
+            return Placement(5, x, ((centreY.coerceIn(0f, 1f) + o.nudgeY) * h).coerceIn(bh / 2f, h - bh / 2f))
         }
         return when (o.position) {
-            Pos.TOP -> Placement(8, x, h * maxOf(MARGIN_PERCENT / 100f, SafeArea.of(w, h).top))
-            else -> Placement(2, x, (h * bottomShare(w, h)).coerceIn(minOf(blockH, h.toFloat()), h.toFloat()))
+            Pos.TOP -> Placement(8, x, ((maxOf(MARGIN_PERCENT / 100f, SafeArea.of(w, h).top) + o.nudgeY) * h).coerceIn(0f, h - bh))
+            else -> Placement(2, x, ((bottomShare(w, h) + o.nudgeY) * h).coerceIn(bh, h.toFloat()))
         }
     }
 

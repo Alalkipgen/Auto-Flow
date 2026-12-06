@@ -84,21 +84,29 @@ object ProjectRender {
             strokeColour = style.strokeColour)
         val position = project.settings.lyricPosition
         val bandY = SafeArea.blockCenterY(position, output, lines, size, style.box, lineEm)
-        val maxEm = SubtitleBurn.lineEm(output.width, output.height, exact, edgeEm, shownFit.length.share(shortShare), lines, null, bandY, markRect)
+        // Nudged by hand from the position (settings.lyricPlace): the lyrics only, not the title / end cards.
+        val nudge = project.settings.lyricPlace
+        val maxEm = SubtitleBurn.lineEm(output.width, output.height, exact, edgeEm, shownFit.length.share(shortShare), lines, null, bandY, markRect,
+            nudgeX = nudge?.dx ?: 0f, nudgeY = nudge?.dy ?: 0f)
         val parts = if (font == null) emptyList() else SubtitleBurn.parts(cues, maxEm, lines)
         // Line karaoke (synced timings only) — the next part, dimmed, waits under the part being sung.
         val karaoke = project.settings.karaoke && !timings.isNullOrEmpty()
+        val nx = nudge?.dx ?: 0f
+        val ny = nudge?.dy ?: 0f
         val lyricOverlays = parts.flatMapIndexed { i, c ->
             val next = parts.getOrNull(i + 1)?.takeIf { karaoke && it.startMs - c.endMs <= KARAOKE_GAP_MS }
             val n = c.text.lines().size
-            if (next == null) return@flatMapIndexed listOf(overlay(c, size, SafeArea.lyricCenterY(position, output, n, size, style.box, lineEm)))
+            if (next == null) return@flatMapIndexed listOf(overlay(c, size, SafeArea.lyricCenterY(position, output, n, size, style.box, lineEm))
+                .copy(nudgeX = nx, nudgeY = ny))
             val m = next.text.lines().size
-            // Two blocks, each with its own padding or outline, one under the other.
+            // Two blocks, each with its own padding or outline, one under the other; nudged together, both inside the frame.
             val own = SafeArea.blockHeight(output, n, size, style.box, lineEm)
             val both = own + SafeArea.blockHeight(output, m, size, style.box, lineEm)
             val top = SafeArea.centerY(position, output, both) - both / 2f
-            listOf(overlay(c, size, top + own / 2f),
-                overlay(c.copy(text = next.text), size, top + own + (both - own) / 2f, KARAOKE_DIM + style.effectiveColour.removePrefix("#")))
+            val dy = ny.coerceIn(-top, maxOf(-top, 1f - top - both))
+            listOf(overlay(c, size, top + own / 2f + dy).copy(nudgeX = nx),
+                overlay(c.copy(text = next.text), size, top + own + (both - own) / 2f + dy, KARAOKE_DIM + style.effectiveColour.removePrefix("#"))
+                    .copy(nudgeX = nx))
         }
         // The title card over the first seconds, the end card over the last, 1.4× the lyrics, centred
         // (at the top when the lyrics are in the middle).

@@ -199,7 +199,8 @@ class ExportModel(
     private val quality: PreflightQuality? = null,
     /** On-device voice removal for the recap's music bed (null = not in this build). */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
-) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor {
+) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor,
+    io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceEditor {
     /** The recap job and its Exact frames, the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
 
@@ -635,6 +636,23 @@ class ExportModel(
     /** Bottom / Middle / Top — always inside the safe area. */
     fun setLyricPosition(position: io.github.alalkipgen.autoflow.core.model.LyricPosition) = saveSettings { it.copy(lyricPosition = position) }
 
+    /**
+     * The lyrics' place for the Position controls: [lyricPosition] (Bottom = the default, shown as no position) and
+     * the hand nudge saved as `settings.lyricPlace`.
+     */
+    override fun currentPlace(): io.github.alalkipgen.autoflow.core.recap.CaptionPlace {
+        val s = session.open?.project?.settings ?: return io.github.alalkipgen.autoflow.core.recap.CaptionPlace()
+        return io.github.alalkipgen.autoflow.core.recap.CaptionPlace(s.lyricPosition.takeUnless { it == io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM },
+            s.lyricPlace?.dx ?: 0f, s.lyricPlace?.dy ?: 0f)
+    }
+
+    /** Saves Bottom / Middle / Top as [lyricPosition] and the nudge as `settings.lyricPlace` (none when not nudged). */
+    override fun setCaptionPlace(place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace) = saveSettings { lyricAt(it, place) }
+
+    private fun lyricAt(s: io.github.alalkipgen.autoflow.core.model.ProjectSettings, place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace) =
+        s.copy(lyricPosition = place.position ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM,
+            lyricPlace = io.github.alalkipgen.autoflow.core.recap.CaptionPlace(dx = place.dx, dy = place.dy).takeUnless { p -> p.isDefault })
+
     /** The song's fade in / out, volume and the section dissolve, saved in the project. */
     fun songSound(): io.github.alalkipgen.autoflow.core.model.ProjectSettings =
         session.open?.project?.settings ?: io.github.alalkipgen.autoflow.core.model.ProjectSettings()
@@ -670,8 +688,12 @@ class ExportModel(
     override fun writeMark(f: (io.github.alalkipgen.autoflow.core.model.DubWatermark?) -> io.github.alalkipgen.autoflow.core.model.DubWatermark?) =
         saveSettings { it.copy(mvWatermark = f(it.mvWatermark)) }
     override fun brandStyle(open: OpenProject) = open.project.settings.lyricStyle ?: io.github.alalkipgen.autoflow.core.recap.CaptionStyle()
-    override fun writeKitStyle(style: io.github.alalkipgen.autoflow.core.recap.CaptionStyle?, mark: io.github.alalkipgen.autoflow.core.model.DubWatermark?) =
-        saveSettings { it.copy(lyricStyle = style ?: it.lyricStyle, mvWatermark = mark ?: it.mvWatermark) }
+    override fun brandPlace(open: OpenProject): io.github.alalkipgen.autoflow.core.recap.CaptionPlace = currentPlace()
+    override fun writeKitStyle(style: io.github.alalkipgen.autoflow.core.recap.CaptionStyle?, mark: io.github.alalkipgen.autoflow.core.model.DubWatermark?,
+        place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace?) =
+        saveSettings { s ->
+            s.copy(lyricStyle = style ?: s.lyricStyle, mvWatermark = mark ?: s.mvWatermark).let { n -> if (place == null) n else lyricAt(n, place) }
+        }
     override fun markSaid(dir: String, notice: UiNotice?, ok: Boolean) =
         _brand.update { (if (it.dir == dir) it else MvBrandUi(dir)).copy(markNotice = notice, markOk = ok) }
     override fun kitSaid(dir: String, notice: UiNotice?, ok: Boolean) =

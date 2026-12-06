@@ -42,6 +42,7 @@ import io.github.alalkipgen.autoflow.ui.recap.PlayCircle
 import io.github.alalkipgen.autoflow.ui.recap.PreviewTrack
 import io.github.alalkipgen.autoflow.ui.subtitles.BurnFitChips
 import io.github.alalkipgen.autoflow.ui.subtitles.BurnedCaption
+import io.github.alalkipgen.autoflow.ui.subtitles.CaptionDragLayer
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitlePlayer
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
@@ -142,6 +143,7 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
                 if (mark != null && markImage != null) MvWatermark(mark.rect, markImage)
                 if (showSafe) SafeAreaGuide(io.github.alalkipgen.autoflow.media.render.SafeArea.of(graph.output))
                 BurnedCaption(graph.overlays, positionMs, graph.output.height, "mv-preview-lyric", all = true)
+                CaptionDragLayer("mv-preview")
                 if (!playing && video) Box(Modifier.testTag("mv-preview-big-play")) { BigPlay(bar.toggle) }
             }
         }
@@ -198,24 +200,17 @@ private fun BoxScope.MvWatermark(rect: List<Float>, image: androidx.compose.ui.g
 
 /**
  * The lyric style in a collapsed box — the Recap / Dubbing caption look and size (the same options and
- * saved style), Bottom / Middle / Top, and the safe-area guide. Every change is saved and drawn on the preview at once.
+ * saved style), Bottom / Middle / Top with the arrows and a drag on the preview, and the safe-area guide. Every change is saved and drawn on the preview at once.
  */
 @Composable
 private fun MvLyricStyle(model: ExportModel, look: Int, projectKey: String?, showSafe: Boolean, onSafe: (Boolean) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val style = remember(look, projectKey) { model.currentStyle() }
-    val position = remember(look, projectKey) { model.lyricPosition() }
     GlassCollapsible(tr(UiText.MV_LYRIC_STYLE), open, { open = !open }, Modifier.testTag("mv-lyric-style")) {
         io.github.alalkipgen.autoflow.ui.dubbing.DubCaptionLook(model, style, true, projectKey, tag = "mv")
         io.github.alalkipgen.autoflow.ui.dubbing.DubCaptionSize(model, style, true, projectKey, tag = "mv")
-        io.github.alalkipgen.autoflow.ui.dubbing.DubOptionLabel(tr(UiText.POSITION))
-        WrapRow {
-            listOf(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM to UiText.MV_LYRIC_BOTTOM,
-                io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE to UiText.MV_LYRIC_MIDDLE,
-                io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP to UiText.MV_LYRIC_TOP).forEach { (p, label) ->
-                io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip(tr(label), position == p, { model.setLyricPosition(p) }, "mv-lyric-pos-${p.name}", true)
-            }
-        }
+        // Bottom / Middle / Top, the arrows and a drag on the preview (Bottom is the lyrics' own place: no Auto here).
+        io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceControls(model, "mv-lyric", projectKey, auto = false)
         // UI clean-up 4: the rule lives behind ⓘ at the end of its switch row.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SAFE_AREA)), showSafe, onSafe, Modifier.weight(1f).testTag("mv-safe-area-toggle"))

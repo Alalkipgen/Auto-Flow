@@ -157,7 +157,29 @@ data class Overlay(
     val strokeColour: String = "#000000",
     /** When set, the text is centred at this x (0–1 of the frame) instead of the middle (a TEXT layer's rect). */
     val centerX: Float? = null,
-)
+    /** Moved by hand from its place: across (+ = right) and down (+ = down), shares of the frame; the block stays inside it. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val nudgeX: Float = 0f,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val nudgeY: Float = 0f,
+) {
+    /**
+     * At [place] (a tool's captions moved by hand): Bottom / Middle / Top instead of the overlay's own place (its centre
+     * on a caption box or band too), then nudged. Null or the default keeps the overlay as it is.
+     */
+    fun placed(place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace?): Overlay {
+        if (place == null || place.isDefault) return this
+        val moved = when (place.position) {
+            null -> this
+            io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM -> copy(position = Pos.BOTTOM, centerX = null, centerY = null)
+            io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE -> copy(position = Pos.CENTER, centerX = null, centerY = null)
+            io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP -> copy(position = Pos.TOP, centerX = null, centerY = null)
+        }
+        return moved.copy(nudgeX = place.dx, nudgeY = place.dy)
+    }
+}
 
 @Serializable
 @SerialName("Pos")

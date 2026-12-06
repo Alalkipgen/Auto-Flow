@@ -25,7 +25,7 @@ class CaptionPresetTest {
     @Test fun explicitManualOverridesAreNotMislabelledAsAStoredPreset() {
         for (style in listOf(CaptionStyle(size = CaptionSize.S), CaptionStyle(colour = "#FFE14D"),
             CaptionStyle(customColour = "#FFFFFF"), CaptionStyle(customSizeFactor = 1f),
-            CaptionStyle(strokeWidth = 6), CaptionStyle(strokeColour = "#FF4444")))
+            CaptionStyle(strokeWidth = 8), CaptionStyle(strokeColour = "#FF4444")))
             assertNull(matchingCaptionPreset(style), style.toString())
     }
     @Test fun extraLargeUsesExistingLChunkSizeAndCustomFactorWithoutChangingOtherFields() {

@@ -109,7 +109,7 @@ internal fun SubtitlePreview(path: String, video: SourceVideo, cues: List<Subtit
                 volume = volume.coerceIn(0f, 1f)), Modifier.fillMaxSize()) { if (!playhead.report(it)) failed = true }
             if (chip) TimeLabel(bar, Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp))
                 .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 7.dp, vertical = 2.dp), size = 11.sp, colour = Color.White)
-            if (burned != null) BurnedCaption(burned, playhead.positionMs, video.height, "$tag-burned-line")
+            if (burned != null) { BurnedCaption(burned, playhead.positionMs, video.height, "$tag-burned-line"); CaptionDragLayer(tag) }
             else cues.firstOrNull { playhead.positionMs >= it.startMs && playhead.positionMs < it.endMs }?.let { c ->
                 val text = when (view) {
                     TextChoice.ORIGINAL -> c.text

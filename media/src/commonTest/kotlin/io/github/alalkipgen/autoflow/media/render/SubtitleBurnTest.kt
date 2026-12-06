@@ -194,4 +194,52 @@ class SubtitleBurnTest {
         assertTrue(onBand.lines().filter { it.startsWith("Dialogue:") }.all { "\\an5\\pos(960,955)" in it }, onBand)
         assertTrue("&H004DE1FF" in onBand, "the colour in the style line")
     }
+
+    /** Subtitles Both: the original and its Burmese are fitted on their own lines and stay on screen together. */
+    @Test
+    fun bothShowsTheOriginalAndTheBurmeseTogether() {
+        val p = SubtitleBurn.PAIR
+        val long = "We have to leave tonight before the storm reaches the valley and closes every road out of here"
+        val cues = listOf(SrtCue(0, 6_000, "$long${p}မနက်ဖြန် ထွက်မယ်"), SrtCue(7_000, 8_000, "Hi${p}ဟိုင်း"), SrtCue(9_000, 10_000, "Only"))
+        val parts = SubtitleBurn.parts(cues, 20.0, 2)
+        val first = parts.filter { it.endMs <= 6_000 }
+        assertTrue(first.size > 1, first.toString())
+        // Each part: one line of the original over the Burmese line, which stays while the original goes on.
+        assertTrue(first.all { it.text.lines().size == 2 && it.text.lines()[1] == "မနက်ဖြန် ထွက်မယ်" }, first.toString())
+        assertEquals(long, first.joinToString(" ") { it.text.lines()[0] })
+        assertEquals(0L to 6_000L, first.first().startMs to first.last().endMs)
+        assertTrue(first.zipWithNext().all { (a, b) -> a.endMs == b.startMs })
+        assertEquals("Hi\nဟိုင်း", parts.single { it.startMs == 7_000L }.text)
+        assertEquals("Only", parts.single { it.startMs == 9_000L }.text)
+        assertTrue(parts.none { p in it.text })
+        // Two lines each (Both at 2 lines on screen = 4): the Burmese gets its own two lines too.
+        val two = SubtitleBurn.parts(listOf(SrtCue(0, 4_000, "$long${p}ဟုတ်")), 20.0, 4)
+        assertTrue(two.all { it.text.lines().last() == "ဟုတ်" && it.text.lines().size <= 3 }, two.toString())
+    }
+
+    /**
+     * Captions moved by hand: Bottom / Middle / Top over a band's centre (a blur box), then nudged; the lines are fitted
+     * where they land (narrower when moved sideways), so the block still fits the frame.
+     */
+    @Test
+    fun aPlaceMovesTheCaptionsOffTheirBandAndNudgesThem() {
+        val cues = listOf(SrtCue(0, 2_000, "ဒီနေ့ ရုပ်ရှင်အသစ် တစ်ကားကို အတူတူ ကြည့်ကြရအောင်"))
+        val style = CaptionStyle()
+        val band = SubtitleBurn.overlays(cues, 1920, 1080, "", style, .9, maxLines = 1, centerY = .7f)
+        assertTrue(band.isNotEmpty() && band.all { it.centerY == .7f && it.nudgeX == 0f }, band.toString())
+        val top = SubtitleBurn.overlays(cues, 1920, 1080, "", style, .9, maxLines = 1, centerY = .7f,
+            place = io.github.alalkipgen.autoflow.core.recap.CaptionPlace(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, dy = .02f))
+        assertTrue(top.all { it.centerY == null && it.position == Pos.TOP && it.nudgeY == .02f }, top.toString())
+        val middle = SubtitleBurn.overlays(cues, 1920, 1080, "", style, .9, maxLines = 1,
+            place = io.github.alalkipgen.autoflow.core.recap.CaptionPlace(io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE))
+        assertTrue(middle.all { it.position == Pos.CENTER && it.centerY == null }, middle.toString())
+        val nudged = SubtitleBurn.overlays(cues, 1920, 1080, "", style, .9, maxLines = 1, centerY = .7f,
+            place = io.github.alalkipgen.autoflow.core.recap.CaptionPlace(dx = .2f))
+        assertTrue(nudged.all { it.centerY == .7f && it.nudgeX == .2f }, nudged.toString())
+        // Moved 20 % sideways, the lines are shorter (more parts), each still inside the frame there.
+        assertTrue(nudged.size > band.size, "${nudged.size} vs ${band.size}")
+        val px = SubtitleBurn.px(1920, 1080, SubtitleBurn.share(style)).toDouble()
+        assertTrue(SubtitleBurn.lineEm(1920, 1080, px, .1, .9, 1, null, .7f, null, nudgeX = .2f) <
+            SubtitleBurn.lineEm(1920, 1080, px, .1, .9, 1, null, .7f, null))
+    }
 }

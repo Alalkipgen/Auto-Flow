@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.media.render
 
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.core.recap.CaptionSize
+import io.github.alalkipgen.autoflow.core.recap.CaptionPlace
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import io.github.alalkipgen.autoflow.core.text.CaptionWidth
@@ -84,15 +85,17 @@ object SubtitleBurn {
      * The default Dubbing style (white, Medium, boxed) gives the same overlays as [BurnLook.BOXED] at [BurnSize.MEDIUM].
      */
     fun overlays(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, share: Double,
-        maxLines: Int = 0, centerY: Float? = null, centerX: Float? = null, logo: List<Float>? = null): List<Overlay> {
+        maxLines: Int = 0, centerY: Float? = null, centerX: Float? = null, logo: List<Float>? = null, place: CaptionPlace? = null): List<Overlay> {
         val px = px(width, height, share(style))
         val stroke = strokePx(style, width, height)
         val exact = exactPx(width, height, share(style))
         val edgeEm = AssWriter.edgeEm(style.box, if (style.box) 0.0 else style.strokeWidth * minOf(width, height) / 1080.0, exact)
-        val maxEm = lineEm(width, height, exact, edgeEm, share, maxLines, centerX, centerY, logo)
+        // [place] (moved by hand): Bottom / Middle / Top over the band's centre, then nudged; the lines fit where they land.
+        val at = Overlay("", 0, 0, font, px, centerY = centerY, centerX = centerX).placed(place)
+        val maxEm = lineEm(width, height, exact, edgeEm, share, maxLines, at.centerX, at.centerY, logo, at.position, at.nudgeX, at.nudgeY)
         return parts(cues, maxEm, maxLines).map { c ->
-            Overlay(c.text, c.startMs, c.endMs, font, px, color = style.effectiveColour, centerY = centerY, centerX = centerX,
-                box = style.box, strokeWidth = stroke, strokeColour = style.strokeColour)
+            at.copy(text = c.text, startMs = c.startMs, endMs = c.endMs, color = style.effectiveColour, box = style.box, strokeWidth = stroke,
+                strokeColour = style.strokeColour)
         }
     }
 
@@ -123,26 +126,56 @@ object SubtitleBurn {
      * 540p preview and a 720p or 1080p export get the same width and break the same lines.
      */
     fun lineEm(width: Int, height: Int, px: Double, edgeEm: Double, share: Double, maxLines: Int, centerX: Float?, centerY: Float?,
-        logo: List<Float>?): Double {
+        logo: List<Float>?, position: Pos = Pos.BOTTOM, nudgeX: Float = 0f, nudgeY: Float = 0f): Double {
         val lines = maxLines.coerceAtLeast(1)
         val blockH = (px * (lines * SafeArea.LINE_EM_MAX + 2 * edgeEm) / height.coerceAtLeast(1)).toFloat()
-        val cy = centerY ?: (AssWriter.bottomShare(width, height) - blockH / 2f)
-        val room = SafeArea.clearWidthPx(width, height, centerX ?: 0.5f, cy - blockH / 2f, cy + blockH / 2f, logo)
+        val top = maxOf(AssWriter.MARGIN_PERCENT / 100f, SafeArea.of(width, height).top)
+        val cy = (centerY ?: when (position) {
+            Pos.CENTER -> 0.5f
+            Pos.TOP -> top + blockH / 2f
+            Pos.BOTTOM -> AssWriter.bottomShare(width, height) - blockH / 2f
+        }) + nudgeY
+        val clear = SafeArea.clearWidthPx(width, height, (centerX ?: 0.5f) + nudgeX, cy - blockH / 2f, cy + blockH / 2f, logo)
+        // Moved sideways: narrower by twice the move, so the lines still fit the safe width there.
+        val room = (clear - 2 * kotlin.math.abs(nudgeX) * width).coerceAtLeast(clear / 2f)
         return room * share / px.coerceAtLeast(1.0) - 2 * edgeEm
     }
 
     /**
      * The shown cues (split into parts of [maxLines], each inside its cue's time) with every line at most [maxEm]
-     * wide; never broken inside a Burmese syllable. Music Video lyrics use it too.
+     * wide; never broken inside a Burmese syllable. Music Video lyrics use it too. A cue of two texts joined by [PAIR]
+     * (Subtitles Both: the original, then the Burmese) gives each text half the lines, fitted on its own, and shows them
+     * together: when one needs more parts, the other stays on screen with the part it is on ([paired]).
      */
-    fun parts(cues: List<SrtCue>, maxEm: Double, maxLines: Int): List<SrtCue> {
-        val shown = cues.filter { it.text.isNotBlank() && it.endMs > it.startMs }
-        val parts = if (maxLines > 0) CaptionChunks.split(shown, maxEm, maxLines).filter { it.text.isNotBlank() && it.endMs > it.startMs } else shown
+    fun parts(cues: List<SrtCue>, maxEm: Double, maxLines: Int): List<SrtCue> =
+        cues.filter { it.text.isNotBlank() && it.endMs > it.startMs }.flatMap { c ->
+            if (PAIR in c.text) paired(c, maxEm, maxLines) else fitted(c, maxEm, maxLines).map { (s, e, t) -> SrtCue(s, e, t) }
+        }
+
+    /** Two texts of one line shown together (Subtitles Both), on their own lines; see [parts]. */
+    private fun paired(cue: SrtCue, maxEm: Double, maxLines: Int): List<SrtCue> {
+        val each = if (maxLines > 0) (maxLines / 2).coerceAtLeast(1) else 0
+        val texts = cue.text.split(PAIR).filter { it.isNotBlank() }.map { t -> fitted(cue.copy(text = t), maxEm, each).map { it.third } }
+        val k = texts.maxOfOrNull { it.size } ?: return emptyList()
+        if (k <= 1) return listOf(cue.copy(text = texts.mapNotNull { it.firstOrNull() }.joinToString("\n")))
+        val longest = texts.first { it.size == k }
+        val edges = CaptionChunks.edges(cue.startMs, cue.endMs, longest.map { t -> t.count { !it.isWhitespace() }.coerceAtLeast(1).toLong() })
+        return (0 until k).map { j -> SrtCue(edges[j], edges[j + 1], texts.mapNotNull { it.getOrNull(j * it.size / k) }.joinToString("\n")) }
+    }
+
+    /** One text in parts of at most [maxLines] lines (0 = all at once), each line at most [maxEm] wide: (start, end, text). */
+    private fun fitted(cue: SrtCue, maxEm: Double, maxLines: Int): List<Triple<Long, Long, String>> {
+        val parts = if (maxLines > 0) CaptionChunks.split(listOf(cue), maxEm, maxLines).filter { it.text.isNotBlank() && it.endMs > it.startMs }
+            else listOf(cue)
         return parts.map { c ->
-            c.copy(text = c.text.trim().split('\n').flatMap { l -> if (CaptionWidth.em(l.trim()) > maxEm) CaptionChunks.lines(l, maxEm) else listOf(l.trim()) }
-                .joinToString("\n"))
+            Triple(c.startMs, c.endMs, c.text.trim().split('\n').flatMap { l ->
+                if (CaptionWidth.em(l.trim()) > maxEm) CaptionChunks.lines(l, maxEm) else listOf(l.trim())
+            }.joinToString("\n"))
         }
     }
+
+    /** Joins a line's original and its Burmese for Subtitles Both: [parts] fits each on its own and shows them together. */
+    const val PAIR = '\u2029'
 
     /** The .ass text; [assScale] = the font's [FontInfo.assScale] (null = 1.0); [maxLines] as in [overlays]. */
     fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, look: BurnLook, size: BurnSize, share: Double, assScale: Double?,
@@ -152,8 +185,9 @@ object SubtitleBurn {
 
     /** The .ass of a caption style, as the styled [overlays]. */
     fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, share: Double, assScale: Double?,
-        maxLines: Int = 0, centerY: Float? = null, centerX: Float? = null, logo: List<Float>? = null, fallback: FontFallback? = null): String =
-        AssWriter.write(overlays(cues, width, height, font, style, share, maxLines, centerY, centerX, logo),
+        maxLines: Int = 0, centerY: Float? = null, centerX: Float? = null, logo: List<Float>? = null, fallback: FontFallback? = null,
+        place: CaptionPlace? = null): String =
+        AssWriter.write(overlays(cues, width, height, font, style, share, maxLines, centerY, centerX, logo, place),
             Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), fallback) { assScale }
 
     internal fun filter(ass: String, fontsDir: String) = "ass=filename=${RenderCompiler.filterPath(ass)}:fontsdir=${RenderCompiler.filterPath(fontsDir)}"

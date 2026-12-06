@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 /**
  * The watermark and Brand Kit cards' actions, shared by Dubbing (`dubbing.watermark`, its caption style)
  * and the Music Video (`settings.mvWatermark`, the lyric style). A model gives where the mark and the
- * style are saved ([watermark], [writeMark], [brandStyle], [writeKitStyle]) and where notices go; the rest is here.
+ * style are saved ([watermark], [writeMark], [brandStyle], [brandPlace], [writeKitStyle]) and where notices go; the rest is here.
  */
 interface BrandEditor {
     val brandSession: ProjectSession
@@ -42,8 +42,10 @@ interface BrandEditor {
     fun writeMark(f: (DubWatermark?) -> DubWatermark?)
     /** The caption / lyric style a Brand Kit saves. */
     fun brandStyle(open: OpenProject): CaptionStyle
-    /** Apply a kit: its style ([style] null = keep) and its image ([mark] null = keep). */
-    fun writeKitStyle(style: CaptionStyle?, mark: DubWatermark?)
+    /** Where those captions sit, saved in a Brand Kit with the style. */
+    fun brandPlace(open: OpenProject): io.github.alalkipgen.autoflow.core.recap.CaptionPlace
+    /** Apply a kit: its style ([style] null = keep), its image ([mark] null = keep) and its caption place ([place] null = keep). */
+    fun writeKitStyle(style: CaptionStyle?, mark: DubWatermark?, place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace?)
     fun brandBusy(): Boolean = false
     fun markSaid(dir: String, notice: UiNotice?, ok: Boolean)
     fun kitSaid(dir: String, notice: UiNotice?, ok: Boolean)
@@ -118,8 +120,8 @@ interface BrandEditor {
     } }
 
     /**
-     * Apply a Brand Kit in one tap: its caption style and its watermark image (else its logo), copied into the
-     * project, at the kit's width; the watermark's place is kept. Font, colours, layers, intro / outro are Movie Recap's.
+     * Apply a Brand Kit in one tap: its caption style (and where the captions sit, when the kit has it) and its
+     * watermark image (else its logo), copied into the project, at the kit's width; the watermark's place is kept. Font, colours, layers, intro / outro are Movie Recap's.
      */
     fun applyKit(id: String) {
         val open = brandSession.open ?: return
@@ -136,7 +138,7 @@ interface BrandEditor {
         val width = kit.watermarkWidthPercent.takeIf { kit.watermark != null }
         val old = watermark(open)
         writeKitStyle(style, if (!wrote) null else DubWatermark(rel!!, old?.anchor ?: WatermarkAnchor.BOTTOM_RIGHT,
-            DubMarks.width(width ?: old?.widthPercent ?: WatermarkSize.MEDIUM)))
+            DubMarks.width(width ?: old?.widthPercent ?: WatermarkSize.MEDIUM)), kit.captionPlace.takeIf { style != null })
         // What it set, said in the language on screen when shown (nested notices).
         val parts = listOfNotNull(UiNotice(UiText.DUB_KIT_HAS_CAPTIONS).takeIf { style != null },
             UiNotice(if (kit.watermark != null) UiText.DUB_KIT_HAS_WATERMARK else UiText.DUB_KIT_HAS_LOGO).takeIf { wrote })
@@ -151,7 +153,7 @@ interface BrandEditor {
         val open = brandSession.open ?: return
         val lib = brandLibrary ?: return kitSaid(open.dir, UiNotice(UiText.LIBRARY_UNAVAILABLE), false)
         val mark = watermark(open)
-        lib.saveBrandKitFrom(name, brandStyle(open), mark?.let { joinPath(open.dir, it.file) }, mark?.widthPercent)
+        lib.saveBrandKitFrom(name, brandStyle(open), mark?.let { joinPath(open.dir, it.file) }, mark?.widthPercent, brandPlace(open))
         val answer = lib.state.value
         kitSaid(open.dir, answer.notice ?: UiNotice(UiText.LIBRARY_UNAVAILABLE), answer.messageOk)
     }

@@ -11,13 +11,15 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.subtitles.BurnFitChips
+import io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceControls
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 
 /**
  * The Style step: how the dubbed video looks, between Voice and Export as in Movie Recap. The Captions card holds
  * the Burmese subtitles in the picture: the switch, then their caption style — look, colour, outline, box — and
- * size, lines and line length, and Save caption style… (the `.srt` is always saved too). Hide things on the video:
+ * size, lines and line length, their position (Auto / Bottom / Middle / Top, nudged by the arrows or dragged on the
+ * preview), and Save caption style… (the `.srt` is always saved too). Hide things on the video:
  * blur / colour boxes, edited in the card or on the preview. Watermark: an image or a Brand Kit's watermark / logo
  * image, its width and place. Sound: the original louder between lines, and background music. Brand Kit
  * (first): a Library kit's caption style and watermark in one tap, or this look saved as a kit (docs/specs/dubbing.md).
@@ -46,6 +48,7 @@ internal fun StyleStep(model: DubExportModel, open: OpenProject?, go: (DubStep) 
                         DubCaptionSize(model, style, idle, open.dir)
                         BurnFitChips(model.fit(open), model::setFit, "dub-burn", enabled = idle, glass = true)
                     }
+                    InsetOptions(Modifier.testTag("dub-caption-place-card")) { CaptionPlaceControls(model, "dub-caption", open.dir, enabled = idle) }
                     DubSaveCaptionStyle(model, style, idle, open.dir, s.styleNotice, s.styleOk)
                 }
                 GlassFact(AfIcons.Regular.FileText, My.breakSyllables(tr(UiText.CAPTIONS_SRT_ALWAYS)), colour = AutoFlowColors.Muted, caption = true)

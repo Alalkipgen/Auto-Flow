@@ -46,15 +46,18 @@ object ShortRender {
             "-c:v", "libx264", "-preset", x264Preset, "-crf", crf.toString(), "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-f", "mp4", MediaTaskJob.PART)
 
-    /** `shorts/<film>-<start s>-<end s>-9x16[-cc].mp4`: the same clip of the same film always gets the same name. */
-    fun output(source: String, startMs: Long, endMs: Long, captions: Boolean): String =
-        "$DIR/${name(source)}-${startMs / 1000}-${(endMs + 999) / 1000}-9x16${if (captions) "-cc" else ""}.mp4"
+    /**
+     * `shorts/<film>-<start s>-<end s>-9x16[-cc[<place>]].mp4`: the same clip of the same film always gets the same name;
+     * captions moved by hand add their place ([io.github.alalkipgen.autoflow.core.recap.CaptionPlace.key]), so another place is another file.
+     */
+    fun output(source: String, startMs: Long, endMs: Long, captions: Boolean, place: String = ""): String =
+        "$DIR/${name(source)}-${startMs / 1000}-${(endMs + 999) / 1000}-9x16${if (captions) "-cc$place" else ""}.mp4"
 
     /** The clip's `.ass` beside the other burn files (not an artifact). */
     fun assPath(source: String, startMs: Long, endMs: Long): String = ".cache/shorts/${name(source)}-${startMs / 1000}-${(endMs + 999) / 1000}.ass"
 
-    fun task(source: String, startMs: Long, endMs: Long, ass: String?, fontsDir: String, x264Preset: String, crf: Int): MediaTaskJob =
-        MediaTaskJob(KIND, args(source, startMs, endMs, ass, fontsDir, x264Preset, crf), output(source, startMs, endMs, ass != null), endMs - startMs)
+    fun task(source: String, startMs: Long, endMs: Long, ass: String?, fontsDir: String, x264Preset: String, crf: Int, place: String = ""): MediaTaskJob =
+        MediaTaskJob(KIND, args(source, startMs, endMs, ass, fontsDir, x264Preset, crf), output(source, startMs, endMs, ass != null, place), endMs - startMs)
 
     private fun name(source: String): String = source.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
         .map { if (it.isLetterOrDigit() || it.code in 0x1000..0x109F) it else '-' }.joinToString("").trim('-').ifEmpty { "movie" }.take(60)

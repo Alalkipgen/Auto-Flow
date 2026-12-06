@@ -11,6 +11,7 @@ class AssWriterTest {
     fun writesOneStylePerFontSizeColourAndPositionedDialogues() {
         val overlays = listOf(
             Overlay("ကမ္ဘာ ကြွက်\nညှိ ဉာဏ်", 5_000, 8_000, noto, 64, position = Pos.BOTTOM, anim = Anim.FADE),
+            // Top on 9:16 sits under the safe area's 12 % (the app bar of a Short), not at 8 %.
             Overlay("Title", 0, 2_000, noto, 64, color = "#80FFCC00", position = Pos.TOP),
             Overlay("မိုး", 2_000, 2_400, noto, 64, position = Pos.CENTER, anim = Anim.FADE),
         )
@@ -31,7 +32,7 @@ class AssWriterTest {
 
             [Events]
             Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-            Dialogue: 0,0:00:00.00,0:00:02.00,s2,,0,0,0,,{\an8\pos(540,153)}{\fs74}Title
+            Dialogue: 0,0:00:00.00,0:00:02.00,s2,,0,0,0,,{\an8\pos(540,230)}{\fs74}Title
             Dialogue: 0,0:00:02.00,0:00:02.40,s1,,0,0,0,,{\an5\pos(540,960)\fad(200,200)}မိုး
             Dialogue: 0,0:00:05.00,0:00:08.00,s1,,0,0,0,,{\an2\pos(540,1536)\fad(300,300)}ကမ္ဘာ ကြွက်\Nညှိ ဉာဏ်
 
@@ -129,5 +130,30 @@ class AssWriterTest {
         assertEquals(17, AssWriter.edgePx(60, true, 0))
         assertEquals(4, AssWriter.edgePx(60, false, 0))
         assertEquals(6, AssWriter.edgePx(60, false, 6))
+    }
+
+    /** A hand nudge moves the anchor by its share of the frame; however far it goes, the whole block stays inside the frame. */
+    @Test
+    fun aNudgeMovesTheCaptionAndKeepsItInsideTheFrame() {
+        val out = RenderPresets.export(Ratio.R16_9)
+        val base = Overlay("ည", 0, 1_000, noto, 60)
+        val at = AssWriter.place(base, out.width, out.height, 100f, 140f)
+        val moved = AssWriter.place(base.copy(nudgeX = .1f, nudgeY = -.05f), out.width, out.height, 100f, 140f)
+        assertEquals(2, moved.an)
+        assertEquals(at.x + .1f * out.width, moved.x, .5f)
+        assertEquals(at.y - .05f * out.height, moved.y, .5f)
+        // Pushed past the edges: the block's side and bottom stop on the frame's.
+        val far = AssWriter.place(base.copy(nudgeX = .5f, nudgeY = .5f), out.width, out.height, 100f, 140f)
+        assertEquals(out.width - 50f, far.x)
+        assertEquals(out.height.toFloat(), far.y)
+        val top = AssWriter.place(base.copy(position = Pos.TOP, nudgeX = -.5f, nudgeY = -.5f), out.width, out.height, 100f, 140f)
+        assertEquals(8, top.an)
+        assertEquals(50f, top.x)
+        assertEquals(0f, top.y)
+        val middle = AssWriter.place(base.copy(centerY = .5f, nudgeY = -.5f), out.width, out.height, 100f, 140f)
+        assertEquals(5, middle.an)
+        assertEquals(70f, middle.y)
+        val ass = AssWriter.write(listOf(base.copy(nudgeX = .1f)), out) { 1.724 }
+        kotlin.test.assertTrue("\\pos(${(.6f * out.width).toInt()}," in ass, ass)
     }
 }

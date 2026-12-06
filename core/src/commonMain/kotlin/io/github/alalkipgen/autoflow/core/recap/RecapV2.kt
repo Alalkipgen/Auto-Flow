@@ -197,6 +197,13 @@ data class RecapV2(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val captionLength: String = "",
+    /**
+     * Captions moved by hand (Bottom / Middle / Top, nudged); null = the usual place (the bottom of the safe area, or on
+     * the caption box). Beside [captionStyle], so a look preset keeps it. Never written while null.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val captionPlace: CaptionPlace? = null,
     /** Publish Kit text. */
     val publishKit: PublishKit? = null,
     /** Hook style for the first narration block. */

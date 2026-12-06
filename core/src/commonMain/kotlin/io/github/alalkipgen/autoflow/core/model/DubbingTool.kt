@@ -193,6 +193,10 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val burnLength: String = "",
+    /** Burned subtitles moved by hand (Bottom / Middle / Top, nudged); null = the usual place (or on the blur box). Never written while null. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val captionPlace: io.github.alalkipgen.autoflow.core.recap.CaptionPlace? = null,
 ) {
     companion object {
         /** The burned subtitles before caption styles: white, Medium, on the see-through dark box. */

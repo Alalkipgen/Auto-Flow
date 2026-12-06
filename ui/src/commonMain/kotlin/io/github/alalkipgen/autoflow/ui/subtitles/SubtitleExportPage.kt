@@ -23,7 +23,8 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
 import io.github.alalkipgen.autoflow.core.subtitles.TextChoice
 import io.github.alalkipgen.autoflow.core.subtitles.TimeText
-import io.github.alalkipgen.autoflow.media.render.BurnLook
+import io.github.alalkipgen.autoflow.ui.dubbing.DubCaptionLook
+import io.github.alalkipgen.autoflow.ui.dubbing.DubCaptionSize
 import io.github.alalkipgen.autoflow.media.render.RenderState
 import kotlinx.coroutines.launch
 import io.github.alalkipgen.autoflow.ui.components.*
@@ -90,7 +91,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
                 burner.state.collectAsState()
                 RenderPackageCard({
                     val fit = burner.fit()
-                    RenderPlan(mode = Mode.SUBTITLES, look = burner.look().name, size = burner.size().name, lines = fit.lines, length = fit.length.name,
+                    RenderPlan(mode = Mode.SUBTITLES, look = burner.look()?.name, size = burner.size()?.name, lines = fit.lines, length = fit.length.name,
                         text = choice.name, docVersion = version?.value, doc = doc)
                 }, tile = CardTile(AfIcons.Fill.Box, GlassColors.ExportTeal))
             }
@@ -177,7 +178,7 @@ private fun BurnVideoCard(burner: SubtitleBurnModel, doc: SubtitleDoc, version: 
         if (preview != null) {
             if (hintOpen) AfText(My.breakSyllables(tr(UiText.BURN_PREVIEW_HINT)), Modifier.testTag("burn-preview-hint"), muted = true, size = 12.sp)
             val playhead = remember(doc) { Playhead().apply { seek(doc.cues.getOrNull(startLine ?: 0)?.startMs ?: 0) } }
-            val burned = remember(doc, choice, s.look, s.size, s.fit) { burner.previewOverlays(doc, choice) }
+            val burned = remember(doc, choice, s.style, s.fit, s.place, burner.projectKey()) { burner.previewOverlays(doc, choice) }
             SubtitlePreview(preview.path, preview.video, doc.cues, choice, playhead, preview.player, heightShare = if (desktop) 0.45f else 0.3f,
                 tag = "burn", burned = burned, card = false)
             GlassHairline()
@@ -192,22 +193,21 @@ private fun BurnVideoCard(burner: SubtitleBurnModel, doc: SubtitleDoc, version: 
     }
 }
 
-/** Look · Size · Lines on screen · Line length, the fit hint and what the video keeps. */
+/**
+ * Dubbing's caption card on the Subtitles project's own style (Clean / Boxed / Outline, colour, outline, box), the size
+ * (Small / Medium / Large / XL / a factor), Lines on screen · Line length, Position (the arrows, a drag on the preview),
+ * the fit hint and what the video keeps.
+ */
 @Composable
 private fun BurnChoices(burner: SubtitleBurnModel) {
     // Read so a choice redraws the chips; the shown values are the project's saved ones.
     burner.state.collectAsState()
-    val current = burner.look()
-    AfText(My.breakSyllables(tr(UiText.V3_STYLE_LOOK)), muted = true, size = 12.sp)
-    WrapRow {
-        listOf(BurnLook.CLEAN to UiText.V3_CAPTION_CLEAN, BurnLook.BOXED to UiText.V3_CAPTION_BOXED, BurnLook.OUTLINE to UiText.V3_CAPTION_OUTLINE)
-            .forEach { (look, label) ->
-                GlassFilterChip(My.breakSyllables(tr(label)), current == look, { burner.setLook(look) }, Modifier.testTag("subtitles-burn-${look.name}"),
-                    leading = checkMark(current == look))
-            }
-    }
-    BurnSizeChips(burner.size(), burner::setSize, "subtitles-burn", glass = true)
+    val style = burner.currentStyle()
+    val key = burner.projectKey()
+    DubCaptionLook(burner, style, idle = true, projectKey = key, tag = "subtitles")
+    DubCaptionSize(burner, style, idle = true, projectKey = key, tag = "subtitles")
     BurnFitChips(burner.fit(), burner::setFit, "subtitles-burn", glass = true)
+    CaptionPlaceControls(burner, "subtitles-caption", key)
     GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_BURN_KEEPS)), colour = AutoFlowColors.Muted, caption = true)
 }
 

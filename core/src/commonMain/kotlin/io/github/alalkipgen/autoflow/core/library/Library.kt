@@ -49,6 +49,13 @@ data class BrandKit(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val watermarkWidthPercent: Int? = null,
+    /**
+     * Where the kit puts the captions (Bottom / Middle / Top and the nudge; `{}` = the tool's own place). A kit saved
+     * before positions has none and keeps the project's place. Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val captionPlace: io.github.alalkipgen.autoflow.core.recap.CaptionPlace? = null,
 )
 
 /**

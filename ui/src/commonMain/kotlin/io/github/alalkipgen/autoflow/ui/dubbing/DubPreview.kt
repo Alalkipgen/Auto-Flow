@@ -43,6 +43,7 @@ import io.github.alalkipgen.autoflow.ui.recap.BigPlay
 import io.github.alalkipgen.autoflow.ui.recap.PlayCircle
 import io.github.alalkipgen.autoflow.ui.recap.PreviewTrack
 import io.github.alalkipgen.autoflow.ui.subtitles.BurnedCaption
+import io.github.alalkipgen.autoflow.ui.subtitles.CaptionDragLayer
 import io.github.alalkipgen.autoflow.ui.subtitles.Playhead
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitlePlayer
 import io.github.alalkipgen.autoflow.ui.theme.AfType
@@ -115,6 +116,7 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
             if (masks.isNotEmpty()) DubBoxes(masks, picked, draft, edit, Modifier.matchParentSize())
             if (mark != null && markImage != null) DubWatermarkImage(mark, markImage, Modifier.matchParentSize())
             BurnedCaption(burned, playhead.positionMs, video.height, "dub-burned-line")
+            CaptionDragLayer("dub-preview")
             if (!playhead.playing) Box(Modifier.align(Alignment.Center).testTag("dub-preview-big-play")) { BigPlay(bar.toggle) }
         }
     }

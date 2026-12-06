@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.media.render.Output
 import io.github.alalkipgen.autoflow.media.render.RecapRender
 import io.github.alalkipgen.autoflow.media.render.AssWriter
 import io.github.alalkipgen.autoflow.media.render.RenderPresets
+import io.github.alalkipgen.autoflow.ui.subtitles.CaptionDragLayer
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -381,6 +382,8 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
         group {
             BurnFitChips(RecapRender.captionFit(recap, model.outputRatio(recap)), { if (currentProject()) model.setCaptionFit(it) }, "recap-caption-fit", enabled = idle, glass = glass)
         }
+        // Where the captions sit: Position, the arrows, a drag on the preview (saved as recap.captionPlace).
+        group { io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceControls(model.captionPlaceEditor, "recap-caption", projectDir, enabled = idle) }
         // Stroke
         group {
             AfH3(tr(UiText.OUTLINE_WIDTH))
@@ -560,7 +563,11 @@ internal fun RecapPreviewPicture(
 ) {
     val measurer = rememberTextMeasurer()
     val family = LocalUiFontFamily.current
-    val spot = remember(recap, output) { RecapRender.captionSpot(recap, output) }
+    // A drag on the preview ("Move on the preview") moves the caption at once, before it is saved.
+    val drag = io.github.alalkipgen.autoflow.ui.subtitles.CaptionMove
+    val spot = remember(recap, output, drag.dragX, drag.dragY, drag.editor) {
+        RecapRender.captionSpot(drag.moved(recap.captionPlace).let { if (it == recap.captionPlace) recap else recap.copy(captionPlace = it) }, output)
+    }
     val style = recap.captionStyle
     Box(modifier) {
         if (background != null) background()
@@ -583,7 +590,11 @@ internal fun RecapPreviewPicture(
                 val layout = measurer.measure(caption, text, softWrap = false)
                 val w = layout.size.width.toFloat()
                 val h = layout.size.height.toFloat()
-                val topLeft = Offset(spot.x * size.width - w / 2, if (spot.bottom) spot.y * size.height - h else spot.y * size.height - h / 2)
+                val topLeft = Offset(spot.x * size.width - w / 2, when {
+                    spot.bottom -> spot.y * size.height - h
+                    spot.top -> spot.y * size.height
+                    else -> spot.y * size.height - h / 2
+                })
                 val colour = hexColour(style.effectiveColour)
                 val edgePx = AssWriter.edgePx(outPx, style.box, RecapRender.captionStrokePx(output, style)) * perOutPx
                 if (style.box) {
@@ -602,6 +613,7 @@ internal fun RecapPreviewPicture(
                 drawText(layout, colour, topLeft)
             }
         }
+        if (caption != null) CaptionDragLayer("recap-picture")
     }
 }
 

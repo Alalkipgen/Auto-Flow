@@ -1674,6 +1674,18 @@ class RecapModel(
         }
     }
 
+    /**
+     * The Recap captions moved by hand (`recap.captionPlace`: Position, the arrows, a drag on the preview); the default
+     * = the bottom of the safe area. Nothing changes while a job runs.
+     */
+    val captionPlaceEditor: io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceEditor = object : io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceEditor {
+        override fun currentPlace() = project()?.recap?.captionPlace ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace()
+        override fun setCaptionPlace(place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace) {
+            if (_state.value.busy) return
+            update { it.copy(captionPlace = place.takeUnless { p -> p.isDefault }) }
+        }
+    }
+
     fun setBurnCaptions(on: Boolean) {
         if (_state.value.busy) return
         update { it.copy(captions = it.captions.copy(burn = on)) }

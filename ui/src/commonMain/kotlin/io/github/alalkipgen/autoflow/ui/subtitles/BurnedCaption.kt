@@ -38,7 +38,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, videoHeight: Int, tag: String, all: Boolean = false) {
-    val active = overlays.filter { positionMs >= it.startMs && positionMs < it.endMs }
+    // A drag on the preview ("Move on the preview") moves them at once, before it is saved.
+    val active = overlays.filter { positionMs >= it.startMs && positionMs < it.endMs }.map { CaptionMove.moved(it) }
     // [all] draws every overlay shown at once (the karaoke's next line, a title card), as the render does.
     if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoHeight, if (i == 0) tag else "$tag-$i") }
     else active.lastOrNull()?.let { BurnedOverlay(it, videoHeight, tag) }

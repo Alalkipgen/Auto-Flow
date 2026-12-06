@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.core.model
 
+import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -41,6 +42,13 @@ data class SubtitlesTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val burnSize: String = "",
+    /**
+     * Video with subtitles: the caption style (Movie Recap's and Dubbing's — preset, colour, outline, box, size); null = [burnLook]
+     * at [burnSize] (every project before it). Once set, [burnLook] / [burnSize] are cleared. Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnStyle: CaptionStyle? = null,
     /** Video with subtitles: lines on screen (1 / 2); 0 = by the video's frame. Never written while 0. */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -49,4 +57,8 @@ data class SubtitlesTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val burnLength: String = "",
+    /** Video with subtitles: moved by hand (Bottom / Middle / Top, nudged); null = the bottom of the safe area. Never written while null. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnPlace: io.github.alalkipgen.autoflow.core.recap.CaptionPlace? = null,
 )

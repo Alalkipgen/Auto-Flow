@@ -20,7 +20,8 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassColors
  * Export → Shorts: the same card in Movie Recap, Subtitles and Dubbing. The picks ([ShortsModel.picks]:
  * AI ideas first, then the busiest stretches), each with its time, length and why (✨ Watch idea or how busy), and
  * Make Short → the run's progress (Cancel), where it was saved, or why it failed. Captions (on by default) when the clip
- * has lines and they are not already in the picture. Hidden when the project has no long video or nothing can make
+ * has lines and they are not already in the picture, with their Position (Auto = the source tool's place; the arrows
+ * nudge them; saved for the project's Shorts). Hidden when the project has no long video or nothing can make
  * videos here; a Dubbing project first needs its finished dub.
  */
 @Composable
@@ -46,6 +47,9 @@ internal fun ShortsExportCard() {
             else -> {
                 if (!source.captionsBurned && source.cues.isNotEmpty()) GlassSwitchRow(My.breakSyllables(tr(UiText.SHORTS_EXPORT_CAPTIONS)), ui.captions,
                     { model.setCaptions(it) }, Modifier.testTag("shorts-export-captions"), icon = AfIcons.Regular.Subtitles)
+                // Where the Shorts' captions sit (Auto = the source's own place, on the band under the picture).
+                if (ui.captions && !source.captionsBurned && source.cues.isNotEmpty())
+                    io.github.alalkipgen.autoflow.ui.subtitles.CaptionPlaceControls(model.placeEditor, "shorts-caption", open.dir, drag = false)
                 picks.forEachIndexed { i, pick ->
                     Column(Modifier.fillMaxWidth().testTag("shorts-export-pick-$i"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AfText(My.breakSyllables("${i + 1}. " + line(pick, language)), Modifier.testTag("shorts-export-line-$i"), size = 13.sp, bold = true)

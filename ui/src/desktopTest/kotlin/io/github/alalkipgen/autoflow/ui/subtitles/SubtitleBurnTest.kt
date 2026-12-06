@@ -24,7 +24,13 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
 import io.github.alalkipgen.autoflow.core.subtitles.TextChoice
 import io.github.alalkipgen.autoflow.media.playback.MoviePhase
 import io.github.alalkipgen.autoflow.media.playback.MovieSnapshot
+import io.github.alalkipgen.autoflow.core.recap.CaptionSize
+import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
+import io.github.alalkipgen.autoflow.media.render.BurnFit
+import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.BurnLook
+import io.github.alalkipgen.autoflow.media.render.SubtitleBurn
+import io.github.alalkipgen.autoflow.ui.recap.captionExtraLarge
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 import io.github.alalkipgen.autoflow.media.render.RenderJob
@@ -194,6 +200,47 @@ class SubtitleBurnTest {
         assertTrue(Regex("}[\u102B-\u103E]").find(ass.substringAfter("[Events]")) == null, "a run starts with a mark: $ass")
     }
 
+    /**
+     * Dubbing's caption card on Subtitles: the style (look, colour, outline, XL) and the fit are saved in the project
+     * and burned; a project saved before it keeps its Clean / Boxed / Outline and Small / Medium / Large.
+     */
+    @Test fun captionStyleAndFitAreSavedInTheProject() = runBlocking {
+        val f = Fixture(shares = true, withFont = true)
+        fun tool() = f.session.open!!.project.subtitles!!
+        f.burner.setLook(BurnLook.OUTLINE)
+        f.burner.setCustomColour("ffe14d")
+        f.burner.setCaptionStyle(::captionExtraLarge)
+        f.burner.setFit(BurnFit(2, BurnLength.LONG))
+        val saved = CaptionStyle(size = CaptionSize.L, customColour = "#FFE14D", customSizeFactor = 1.4f, strokeWidth = 6)
+        assertEquals(saved, tool().burnStyle)
+        assertEquals("" to "", tool().burnLook to tool().burnSize)
+        assertEquals(2 to "LONG", tool().burnLines to tool().burnLength)
+        assertNull(f.burner.look()); assertNull(f.burner.size())
+        // Opened again (a new model): the same style.
+        assertEquals(saved, SubtitleBurnModel(f.session, f.fs, f.tasks).currentStyle())
+        f.burner.start(f.doc, f.version, TextChoice.ORIGINAL)
+        assertTrue(Regex("-custom-[0-9a-fA-F]{8}-x1\\.4-2l-long\\.mp4$").containsMatchIn(f.task().output), f.task().output)
+        val ass = f.ass()
+        assertTrue("&H004DE1FF" in ass, "the custom colour in the style line")
+        // 1.4 × Medium (5.5 % of the 800 px short side) = 62 px, outlined 6 px at 1080 → 4 px.
+        val shown = f.burner.previewOverlays(f.doc, TextChoice.ORIGINAL).first()
+        assertEquals(62 to 4, shown.sizePx to shown.strokeWidth)
+
+        f.session.update(f.dir, f.session.open!!.project.id) { p ->
+            p.copy(subtitles = p.subtitles!!.copy(burnStyle = null, burnLook = "BOXED", burnSize = "LARGE"))
+        }
+        assertEquals(CaptionStyle(size = CaptionSize.L, box = true), f.burner.currentStyle())
+        assertEquals(BurnLook.BOXED to BurnSize.LARGE, f.burner.look() to f.burner.size())
+    }
+
+    /** Both: each line's original and its Burmese are burned together, stacked, never one after the other. */
+    @Test fun bothBurnsTheOriginalAndTheBurmeseTogether() = runBlocking {
+        val f = Fixture(shares = true, withFont = true)
+        val shown = f.burner.previewOverlays(f.doc, TextChoice.BOTH)
+        assertEquals(listOf("We have to leave tonight.\nဒီည ထွက်သွားရမယ်။", "Not yet translated"), shown.map { it.text })
+        assertTrue(shown.none { SubtitleBurn.PAIR in it.text })
+    }
+
     @Test fun phoneShowsProgressThenSharesAndSaves() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture(shares = true, withFont = false)
         show(f)
@@ -206,12 +253,12 @@ class SubtitleBurnTest {
         onNodeWithTag("burn-preview-info").performMouseInput { click() }
         onNodeWithTag("burn-preview-hint").assertExists()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("burn-preview-unavailable").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("subtitles-burn-CLEAN").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
+        onNodeWithTag("subtitles-caption-preset-CLEAN").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
         onNodeWithTag("subtitles-burn-make").performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-burn-notice").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("subtitles-burn-notice").assertTextContains("Burmese font", substring = true)
         onNodeWithTag("subtitles-export-ORIGINAL").performScrollTo().performMouseInput { click() }
-        onNodeWithTag("subtitles-burn-OUTLINE").performScrollTo().performMouseInput { click() }
+        onNodeWithTag("subtitles-caption-preset-OUTLINE").performScrollTo().performMouseInput { click() }
         onNodeWithTag("subtitles-burn-make").performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-burn-job").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(f.out(TextChoice.ORIGINAL, "outline-medium-1l-short"), f.task().output)
@@ -258,9 +305,9 @@ class SubtitleBurnTest {
             val main = hasAnyAncestor(hasTestTag("editor-main")); val side = hasAnyAncestor(hasTestTag("editor-side"))
             onNode(hasTestTag("subtitles-export-video") and main).assertExists()
             onNode(hasTestTag("subtitles-check-frame") and main, useUnmergedTree = true).assertExists()
-            for (tag in listOf("subtitles-export-BURMESE", "subtitles-export-srt", "subtitles-export-look", "subtitles-burn-BOXED", "subtitles-burn-LARGE", "subtitles-burn-lines-2"))
+            for (tag in listOf("subtitles-export-BURMESE", "subtitles-export-srt", "subtitles-export-look", "subtitles-caption-preset-BOXED", "subtitles-burn-size-LARGE", "subtitles-burn-lines-2"))
                 onNode(hasTestTag(tag) and side, useUnmergedTree = true).assertExists()
-            onNode(hasTestTag("subtitles-burn-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertDoesNotExist()
+            onNode(hasTestTag("subtitles-caption-preset-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertDoesNotExist()
             assertCardIcon("subtitles-export-look", My.breakSyllables(UiText.V3_STYLE_LOOK.text(language)), 30f, "card-tile")
             val video = onNodeWithTag("subtitles-export-video").fetchSemanticsNode().boundsInRoot
             val srt = onNodeWithTag("subtitles-export-srt").fetchSemanticsNode().boundsInRoot
@@ -279,7 +326,7 @@ class SubtitleBurnTest {
             onNodeWithTag("subtitles-export-open").performMouseInput { click() }
             onNodeWithTag("subtitles-export-look").assertDoesNotExist()
             onNodeWithTag("editor-side").assertDoesNotExist()
-            onNode(hasTestTag("subtitles-burn-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertExists()
+            onNode(hasTestTag("subtitles-caption-preset-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertExists()
         }
     }
 

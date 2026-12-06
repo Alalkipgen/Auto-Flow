@@ -171,12 +171,15 @@ object RecapRender {
         ).coerceIn(0.05f, 0.95f)
     }
 
-    /** One burned-in caption cue as the export draws it: size, colour, outline or box, on the caption box or at the bottom. */
+    /**
+     * One burned-in caption cue as the export draws it: size, colour, outline or box, on the caption box or at the
+     * bottom — or where it was moved by hand ([RecapV2.captionPlace]).
+     */
     fun captionOverlay(recap: RecapV2, output: Output, cue: SrtCue, font: String): Overlay = Overlay(
         cue.text, cue.startMs, cue.endMs, font, captionSizePx(output, recap.captionStyle),
         color = recap.captionStyle.effectiveColour, centerY = captionY(recap, output), centerX = captionX(recap, output),
         box = recap.captionStyle.box, strokeWidth = captionStrokePx(output, recap.captionStyle), strokeColour = recap.captionStyle.strokeColour,
-    )
+    ).placed(recap.captionPlace)
 
     /** The caption style's outline on [output]: its pixels at 1080 scaled to the output's short side, as Dubbing's. */
     fun captionStrokePx(output: Output, style: CaptionStyle): Int = SubtitleBurn.strokePx(style, output.width, output.height)
@@ -187,21 +190,22 @@ object RecapRender {
      * [emOfPicture] = the caption's em size over the movie-picture height. Null when the caption sits outside the
      * picture (on the bars or the background), where the preview cannot show it.
      */
-    data class CaptionSpot(val x: Float, val y: Float, val bottom: Boolean, val emOfPicture: Float)
+    data class CaptionSpot(val x: Float, val y: Float, val bottom: Boolean, val emOfPicture: Float, val top: Boolean = false)
 
     fun captionSpot(recap: RecapV2, output: Output): CaptionSpot? {
         val movie = recap.movie ?: return null
         val zoom = Look.ZOOM in recap.looks
         val fill = Look.FILL in recap.looks
-        val oy = captionY(recap, output)
-        val ox = captionX(recap, output) ?: 0.5f
-        val y = oy ?: AssWriter.bottomShare(output.width, output.height)
+        // The export's own anchor ([AssWriter.place] of the caption, moved by hand too), before the block is kept inside the frame.
+        val at = AssWriter.place(captionOverlay(recap, output, SrtCue(0, 1, ""), ""), output.width, output.height, 0f, 0f)
+        val ox = at.x / output.width.coerceAtLeast(1)
+        val y = at.y / output.height.coerceAtLeast(1)
         val mx = RecapVisuals.movieX(ox, movie.width, movie.height, output.width, output.height, zoom, fill)
             .let { if (Look.MIRROR in recap.looks) 1f - it else it }
         val my = RecapVisuals.movieY(y, movie.width, movie.height, output.width, output.height, zoom, fill)
         if (mx !in 0f..1f || my !in 0f..1f) return null
         val em = captionSizePx(output, recap.captionStyle) / RecapVisuals.pictureHeightPx(movie.width, movie.height, output.width, output.height, zoom, fill)
-        return CaptionSpot(mx, my, bottom = oy == null, emOfPicture = em)
+        return CaptionSpot(mx, my, bottom = at.an == 2, emOfPicture = em, top = at.an == 8)
     }
 
     fun captionY(recap: Recap, output: Output): Float? {
@@ -301,8 +305,9 @@ object RecapRender {
         val fit = captionFit(recap, output)
         val edgeEm = AssWriter.edgeEm(style.box, if (style.box) 0.0 else style.strokeWidth * short / 1080.0, px)
         val logo = recap.visual.watermarkFile?.let { recap.visual.watermarkRect() }
+        val at = Overlay("", 0, 0, "", 1, centerY = captionY(recap, output), centerX = captionX(recap, output)).placed(recap.captionPlace)
         return SubtitleBurn.lineEm(output.width, output.height, px, edgeEm, fit.length.share(subtitles.shortLineShare), fit.lines,
-            captionX(recap, output), captionY(recap, output), logo)
+            at.centerX, at.centerY, logo, at.position, at.nudgeX, at.nudgeY)
     }
 
     /**

@@ -279,7 +279,7 @@ class ToolPreviewTest {
         waitForIdle()
         onNodeWithTag("mv-burn-size-LARGE").performScrollTo().performMouseInput { click() }
         waitForIdle()
-        onNodeWithTag("mv-lyric-pos-TOP").performScrollTo().performMouseInput { click() }
+        onNodeWithTag("mv-lyric-place-TOP").performScrollTo().performMouseInput { click() }
         waitForIdle()
         val s = session.open!!.project.settings
         assertEquals("#FFE14D", s.lyricStyle?.effectiveColour)
@@ -287,6 +287,21 @@ class ToolPreviewTest {
         assertEquals(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, s.lyricPosition)
         val graph = assertNotNull(m.musicPreview()).graph
         assertTrue(graph.overlays.isNotEmpty() && graph.overlays.all { it.color == "#FFE14D" && (it.centerY ?: 1f) < 0.5f }, graph.overlays.toString())
+        // The arrows nudge the lyrics 1 % at a time (saved as settings.lyricPlace, drawn at once); Reset puts them back.
+        onNodeWithTag("mv-lyric-place-right").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-lyric-place-down").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionPlace(dx = .01f, dy = .01f), session.open!!.project.settings.lyricPlace)
+        assertEquals(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, session.open!!.project.settings.lyricPosition)
+        onNodeWithTag("mv-lyric-place-nudge").assertExists()
+        val nudged = assertNotNull(m.musicPreview()).graph.overlays
+        assertTrue(nudged.isNotEmpty() && nudged.all { it.nudgeX == .01f && it.nudgeY == .01f }, nudged.toString())
+        onNodeWithTag("mv-lyric-place-reset").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        assertNull(session.open!!.project.settings.lyricPlace)
+        assertEquals(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM, session.open!!.project.settings.lyricPosition)
+        onNodeWithTag("mv-lyric-place-reset").assertDoesNotExist()
         onNodeWithTag("mv-safe-area").assertDoesNotExist()
         onNodeWithTag("mv-safe-area-toggle").performScrollTo().performMouseInput { click() }
         waitForIdle()

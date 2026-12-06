@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.core.library.PresetKind
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.recap.CaptionPlace
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.LexiconEntry
@@ -157,21 +158,23 @@ class LibraryModel(
             font = null, // font is a Settings-level choice; not per-project
             captionStyle = captionJson,
             watermarkWidthPercent = recap.visual.watermarkWidthPercent,
+            captionPlace = recap.captionPlace ?: CaptionPlace(),
         )
         val lib = store.load()
         saveLibrary(lib.copy(brandKits = lib.brandKits + kit), UiNotice(UiText.V3_LIBRARY_SAVED, "name" to name))
     }
 
     /**
-     * Save a Brand Kit from another tool's look (Dubbing's Style): [captionStyle] and the image at [imagePath]
-     * (copied into the Library) as its watermark, at [widthPercent]. The same kind Movie Recap saves, so either can use it.
+     * Save a Brand Kit from another tool's look (Dubbing's Style): [captionStyle], where the captions sit ([place]) and
+     * the image at [imagePath] (copied into the Library) as its watermark, at [widthPercent]. The same kind Movie Recap
+     * saves, so either can use it.
      */
-    fun saveBrandKitFrom(name: String, captionStyle: CaptionStyle, imagePath: String?, widthPercent: Int?) {
+    fun saveBrandKitFrom(name: String, captionStyle: CaptionStyle, imagePath: String?, widthPercent: Int?, place: CaptionPlace? = null) {
         if (name.isBlank()) return say(UiText.V3_LIBRARY_NAME_REQUIRED)
         val id = savedId("bk")
         val wm = imagePath?.let { p -> runCatching { store.copyAssetFromPath(p, kitFileName(id, p)) }.getOrNull() ?: return say(UiText.CANNOT_READ_FILE) }
         val kit = BrandKit(id = id, name = name.trim(), watermark = wm, captionStyle = CoreJson.encodeToString(CaptionStyle.serializer(), captionStyle),
-            watermarkWidthPercent = widthPercent?.takeIf { wm != null })
+            watermarkWidthPercent = widthPercent?.takeIf { wm != null }, captionPlace = place)
         val lib = store.load()
         saveLibrary(lib.copy(brandKits = lib.brandKits + kit), UiNotice(UiText.V3_LIBRARY_SAVED, "name" to name.trim()))
     }
@@ -211,6 +214,9 @@ class LibraryModel(
         if (recap != null) {
             var updatedRecap = recap
             if (captionStyle != null) updatedRecap = updatedRecap.copy(captionStyle = captionStyle)
+            // The kit's caption place (a kit saved before positions keeps the project's).
+            val place = kit.captionPlace
+            if (place != null) updatedRecap = updatedRecap.copy(captionPlace = place.takeUnless { it.isDefault })
             // Wire watermark file into RecapVisual so RecapRender adds it as an IMAGE layer.
             val wmDestRel = kit.watermark?.substringAfterLast('/')?.let { name ->
                 val destPath = joinPath("library", name)
@@ -297,12 +303,13 @@ class LibraryModel(
 
     /**
      * Save the current project's [CaptionStyle] as a CAPTION preset in the Library: a Movie Recap's, or a
-     * Dubbing project's burned subtitles — the same preset either tool applies. Size, colour and box as
-     * before, plus the custom colour, custom size and outline when they are set.
+     * Dubbing or Subtitles project's burned subtitles — the same preset any of them applies. Size, colour and box as
+     * before, plus the custom colour, custom size and outline when they are set, and where the captions sit (`place`).
      */
     fun saveCaptionPreset(name: String) {
         if (name.isBlank()) return say(UiText.V3_LIBRARY_NAME_REQUIRED)
-        val style = session.open?.project?.let(::captionStyleOf) ?: return say(UiText.LIBRARY_NEEDS_CAPTIONS)
+        val project = session.open?.project
+        val style = project?.let(::captionStyleOf) ?: return say(UiText.LIBRARY_NEEDS_CAPTIONS)
         val id = savedId("cp")
         val value = buildJsonObject {
             put("size", style.size.name)
@@ -314,16 +321,32 @@ class LibraryModel(
                 put("strokeWidth", style.strokeWidth)
                 put("strokeColour", style.strokeColour)
             }
+            put("place", CoreJson.encodeToJsonElement(CaptionPlace.serializer(), project?.let(::captionPlaceOf) ?: CaptionPlace()))
         }
         val preset = Preset(id = id, name = name, kind = PresetKind.CAPTION, value = value)
         val lib = store.load()
         saveLibrary(lib.copy(presets = lib.presets + preset), UiNotice(UiText.V3_LIBRARY_SAVED, "name" to name))
     }
 
-    /** The caption style a project burns: Movie Recap's, or a Dubbing project's; null for other tools. */
+    /** The caption style a project burns: Movie Recap's, or a Dubbing or Subtitles project's; null for other tools. */
     private fun captionStyleOf(project: io.github.alalkipgen.autoflow.core.model.Project): CaptionStyle? =
-        project.recap?.captionStyle ?: if (project.mode == io.github.alalkipgen.autoflow.core.model.Mode.DUBBING)
-            project.dubbing?.captionStyle ?: io.github.alalkipgen.autoflow.core.model.DubbingTool.DEFAULT_CAPTIONS else null
+        project.recap?.captionStyle ?: when (project.mode) {
+            io.github.alalkipgen.autoflow.core.model.Mode.DUBBING ->
+                project.dubbing?.captionStyle ?: io.github.alalkipgen.autoflow.core.model.DubbingTool.DEFAULT_CAPTIONS
+            io.github.alalkipgen.autoflow.core.model.Mode.SUBTITLES ->
+                project.subtitles?.let { io.github.alalkipgen.autoflow.ui.subtitles.subtitlesBurnStyle(it) ?: CaptionStyle() }
+            else -> null
+        }
+
+    /** Where those captions sit (null = the tool's own place). */
+    private fun captionPlaceOf(project: io.github.alalkipgen.autoflow.core.model.Project): CaptionPlace? {
+        project.recap?.let { return it.captionPlace }
+        return when (project.mode) {
+            io.github.alalkipgen.autoflow.core.model.Mode.DUBBING -> project.dubbing?.captionPlace
+            io.github.alalkipgen.autoflow.core.model.Mode.SUBTITLES -> project.subtitles?.burnPlace
+            else -> null
+        }
+    }
 
     /** Only the saved Library entry goes away, not style already copied into any project. */
     fun deletePreset(id: String) {
@@ -354,8 +377,18 @@ class LibraryModel(
                         strokeWidth = text("strokeWidth")?.toIntOrNull() ?: 0,
                         strokeColour = text("strokeColour") ?: "#000000")
                 }
-                val project = open.project.recap?.let { open.project.copy(recap = it.copy(captionStyle = newStyle)) }
-                    ?: open.project.copy(dubbing = (open.project.dubbing ?: io.github.alalkipgen.autoflow.core.model.DubbingTool()).copy(captionStyle = newStyle))
+                // Where the captions sit, when the preset has it (saved before positions = the project's place stays).
+                val saved = (preset.value["place"] as? kotlinx.serialization.json.JsonObject)
+                    ?.let { runCatching { CoreJson.decodeFromJsonElement(CaptionPlace.serializer(), it) }.getOrNull() }
+                fun place(old: CaptionPlace?) = if (saved == null) old else saved.takeUnless { it.isDefault }
+                val p = open.project
+                val project = p.recap?.let { p.copy(recap = it.copy(captionStyle = newStyle, captionPlace = place(it.captionPlace))) }
+                    ?: if (p.mode == io.github.alalkipgen.autoflow.core.model.Mode.SUBTITLES) p.copy(subtitles = p.subtitles?.let {
+                        it.copy(burnStyle = newStyle, burnLook = "", burnSize = "", burnPlace = place(it.burnPlace))
+                    })
+                    else (p.dubbing ?: io.github.alalkipgen.autoflow.core.model.DubbingTool()).let {
+                        p.copy(dubbing = it.copy(captionStyle = newStyle, captionPlace = place(it.captionPlace)))
+                    }
                 when (val result = session.save(project)) {
                     is CoreResult.Ok -> say(UiNotice(UiText.V3_LIBRARY_APPLIED, "name" to preset.name), ok = true)
                     is CoreResult.Err -> say(UiNotice(UiText.SAVE_FAILED, "detail" to result.error.message))

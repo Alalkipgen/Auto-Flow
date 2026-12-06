@@ -219,4 +219,20 @@ class RecapRenderTest {
         val pass = assertIs<Compiled.Ok>(RenderCompiler.compile(plain, env)).ass.orEmpty()
         assertTrue(",0,0,1,2,0,2,0,0,0,1" in pass, pass)
     }
+
+    /** Recap captions moved by hand (recap.captionPlace): Top instead of the caption box's centre, then nudged. */
+    @Test
+    fun aMovedCaptionLeavesItsBoxPlace() {
+        val out = RenderPresets.export(Ratio.R16_9)
+        val cue = io.github.alalkipgen.autoflow.core.recap.SrtCue(0, 1_000, "ည")
+        val plain = RecapRender.captionOverlay(io.github.alalkipgen.autoflow.core.recap.RecapV2(), out, cue, "F")
+        assertEquals(Pos.BOTTOM, plain.position)
+        assertEquals(0f, plain.nudgeX)
+        val moved = RecapRender.captionOverlay(io.github.alalkipgen.autoflow.core.recap.RecapV2(captionPlace =
+            io.github.alalkipgen.autoflow.core.recap.CaptionPlace(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, dx = .01f, dy = .02f)), out, cue, "F")
+        assertEquals(Pos.TOP, moved.position)
+        assertNull(moved.centerY)
+        assertEquals(.01f, moved.nudgeX)
+        assertEquals(.02f, moved.nudgeY)
+    }
 }
