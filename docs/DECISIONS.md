@@ -298,6 +298,11 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Release notes and licences.** `.github/release-notes.md` is the release body;
   `docs/THIRD-PARTY.md` ships inside both apps. Desktop packages are GPL-3.0 because of VLCJ.
   (2026-12-04)
+- **Release safety.** Only the `release` job may write (the workflow token is read-only elsewhere); it
+  publishes `v0.*` (APK only) and `v1.*` (three packages), checks the tag's form and that every package
+  carries the tag's version. A release APK without the stable key fails instead of falling back to the debug
+  key. Why: an audit found that the `android` job could publish a `v0.*` APK with a write token and a
+  debug-signed APK, and a tag could publish packages of another version. (2026-12-06)
 - **CI.** Every push runs the label check; a push that changes more than docs also runs the checks and
   builds the APK and the desktop packages (`tools/ci-docs-only.py`; a tag always does). Live AI tests
   run only by hand with a token cap. Why docs only skip: a one-line docs change ran every job on Linux,

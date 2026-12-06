@@ -13,8 +13,10 @@ command -v Xvfb > /dev/null && command -v xdotool > /dev/null || bash "$(dirname
 
 export HOME="$(mktemp -d)"   # fresh user: no settings, no projects (first-run path)
 export DISPLAY=:97
+APP_PID=""; XVFB=""
+# set -u: the trap may run before the app has started.
+trap 'for p in ${APP_PID:-} ${XVFB:-}; do kill "$p" 2> /dev/null; done' EXIT
 Xvfb "$DISPLAY" -screen 0 1280x800x24 > /dev/null 2>&1 & XVFB=$!
-trap 'kill "$APP_PID" "$XVFB" 2> /dev/null' EXIT
 sleep 2
 
 "$APP" > "$OUT/app.log" 2>&1 & APP_PID=$!

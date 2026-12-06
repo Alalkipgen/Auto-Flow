@@ -9,7 +9,7 @@ git archive "$sha" | tar -x -C "$tmp/AutoFlow-$sha"
 fetch() {
   local group="$1" artifact="$2" version="$3" expected="$4"
   local name="$artifact-$version-sources.jar"
-  curl -fLsS --retry 3 "https://repo.maven.apache.org/maven2/${group//.//}/$artifact/$version/$name" -o "$tmp/AutoFlow-$sha/dependency-sources/$name"
+  curl -fLsS --retry 3 --connect-timeout 20 --max-time 300 "https://repo.maven.apache.org/maven2/${group//.//}/$artifact/$version/$name" -o "$tmp/AutoFlow-$sha/dependency-sources/$name"
   echo "$expected  $tmp/AutoFlow-$sha/dependency-sources/$name" | sha256sum -c -
 }
 fetch uk.co.caprica vlcj 4.8.3 c282af7e07d512048ab04f10eb7e4220a93f4f7965a4cee55a0103c613757680
