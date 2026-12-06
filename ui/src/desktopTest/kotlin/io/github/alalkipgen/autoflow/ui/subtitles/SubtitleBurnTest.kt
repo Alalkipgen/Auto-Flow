@@ -56,11 +56,15 @@ import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlin.test.*
 
 /** Video with subtitles — pre-flight, the burn task on the queue, progress / Cancel, then Play · Share · Save. */
@@ -90,9 +94,11 @@ class SubtitleBurnTest {
 
     /** ffmpeg stand-in for Check one frame: writes a 64×27 PNG to the last argument, or fails with [fail]. */
     private class Frames(val fs: InMemoryFileSystem) : ToolRunner {
-        val commands = mutableListOf<List<String>>(); var fail: String? = null
+        val commands = mutableListOf<List<String>>(); var fail: String? = null; var crash: Exception? = null; var hang = false
         override suspend fun run(command: List<String>, workDir: String, timeoutMs: Long, keepOutput: Boolean, onLine: (String) -> Unit): ToolExec {
             commands += command
+            crash?.let { throw it }
+            if (hang) kotlinx.coroutines.awaitCancellation()
             fail?.let { return ToolExec.Done(1, "", listOf(it), 1, false) }
             val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(java.awt.image.BufferedImage(64, 27, 1), "png", it) }
             fs.writeDurably("$workDir/${command.last()}", png.toByteArray())
@@ -324,6 +330,22 @@ class SubtitleBurnTest {
         g.burner.checkFrame(g.doc, g.version, TextChoice.BURMESE, 0)
         assertEquals(UiText.SUB_BURN_NO_FONT, g.burner.state.value.notice?.key)
         assertTrue(g.runner.commands.isEmpty())
+    }
+
+    @Test fun checkOneFrameEndsOnACancelOrAnError() = runBlocking {
+        val f = Fixture(shares = true, withFont = true)
+        f.runner.hang = true
+        val job = launch(Dispatchers.Default) { f.burner.checkFrame(f.doc, f.version, TextChoice.ORIGINAL, 0) }
+        withTimeout(5_000) { while (!f.burner.state.value.checking) delay(5) }
+        job.cancelAndJoin()
+        assertFalse(f.burner.state.value.checking, "a cancelled check can be started again")
+
+        f.runner.hang = false
+        f.runner.crash = IllegalStateException("pipe closed")
+        f.burner.checkFrame(f.doc, f.version, TextChoice.ORIGINAL, 0)
+        assertFalse(f.burner.state.value.checking)
+        assertNull(f.burner.state.value.frame)
+        assertEquals("pipe closed", f.burner.state.value.notice?.text(UiLanguage.ENGLISH))
     }
 
     @Test fun checkOneFrameInTheDialog() = runDesktopComposeUiTest(width = 412, height = 900) {

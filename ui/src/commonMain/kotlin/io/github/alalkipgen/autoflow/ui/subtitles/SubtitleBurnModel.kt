@@ -34,6 +34,7 @@ import io.github.alalkipgen.autoflow.ui.shell.SUBTITLES_SCREEN
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.coroutines.cancellation.CancellationException
 
 /** The video part of the export dialog: look, size, the last started burn ([output]) and why one did not start. */
 data class SubtitleBurnUi(val look: BurnLook = BurnLook.CLEAN, val size: BurnSize = BurnSize.MEDIUM, val output: String? = null,
@@ -142,14 +143,25 @@ class SubtitleBurnModel(
         val at = (cue.startMs + cue.endMs) / 2
         val image = ".cache/burn/${p.name}-$at.png"
         _state.value = _state.value.copy(checking = true, frame = null, notice = null)
-        val r = runner.run(listOf(ffmpeg, "-hide_banner") + SubtitleBurn.frameArgs(p.video.file, p.ass, RecapFrames.FONTS_DIR, at, image), p.dir,
-            FRAME_TIMEOUT_MS, false) {}
-        val bytes = if (r is ToolExec.Done && r.exitCode == 0) runCatching { fs.read(joinPath(p.dir, image)) }.getOrNull() else null
-        _state.value = _state.value.copy(checking = false, frame = bytes?.let { BurnFrame(line, at, it) })
-        if (bytes == null) say(UiNotice(UiText.RESULT_DETAIL, "detail" to when (r) {
-            is ToolExec.Done -> r.tail.lastOrNull { it.isNotBlank() } ?: "ffmpeg exit ${r.exitCode}"
-            is ToolExec.CannotStart -> r.message
-        }))
+        var bytes: ByteArray? = null
+        var failure: String? = null
+        // Checking always ends, also on a cancel or an error, so Check one frame can be tapped again.
+        try {
+            val r = runner.run(listOf(ffmpeg, "-hide_banner") + SubtitleBurn.frameArgs(p.video.file, p.ass, RecapFrames.FONTS_DIR, at, image), p.dir,
+                FRAME_TIMEOUT_MS, false) {}
+            bytes = if (r is ToolExec.Done && r.exitCode == 0) runCatching { fs.read(joinPath(p.dir, image)) }.getOrNull() else null
+            if (bytes == null) failure = when (r) {
+                is ToolExec.Done -> r.tail.lastOrNull { it.isNotBlank() } ?: "ffmpeg exit ${r.exitCode}"
+                is ToolExec.CannotStart -> r.message
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failure = e.message ?: e::class.simpleName ?: "error"
+        } finally {
+            _state.value = _state.value.copy(checking = false, frame = bytes?.let { BurnFrame(line, at, it) })
+        }
+        failure?.let { say(UiNotice(UiText.RESULT_DETAIL, "detail" to it)) }
     }
 
     private class Prepared(val dir: String, val project: String, val video: SourceVideo, val name: String, val ass: String)

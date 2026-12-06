@@ -13,8 +13,13 @@ object Share {
         Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
     }
 
+    /** No app to share with, or a report too big to hand over, says so (Copy still works) instead of closing the app. */
     fun send(context: Context, subject: String, text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text)
-        context.startActivity(Intent.createChooser(send, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            context.startActivity(Intent.createChooser(send, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: RuntimeException) { // ActivityNotFoundException, or the report over the system's size limit
+            Toast.makeText(context, "Cannot share the report; use Copy", Toast.LENGTH_LONG).show()
+        }
     }
 }

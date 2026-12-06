@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Where a set of on-device models stands on this device. */
 sealed interface ModelSetStatus {
@@ -81,17 +82,24 @@ open class OnDeviceModelSet(
         val total = set.sumOf { it.bytes }
         _status.value = ModelSetStatus.Downloading(0, total)
         return scope.launch {
-            var before = 0L
-            for (m in set) {
-                if (s.state(m) == ModelState.READY) { before += m.bytes; continue }
-                val r = withContext(Dispatchers.Default) { s.fetch(m) { done, _ -> _status.value = ModelSetStatus.Downloading(before + done, total) } }
-                if (r != ModelFetch.Done) {
-                    _status.value = ModelSetStatus.DownloadFailed(reason(r), total)
-                    return@launch
+            try {
+                var before = 0L
+                for (m in set) {
+                    if (s.state(m) == ModelState.READY) { before += m.bytes; continue }
+                    val r = withContext(Dispatchers.Default) { s.fetch(m) { done, _ -> _status.value = ModelSetStatus.Downloading(before + done, total) } }
+                    if (r != ModelFetch.Done) {
+                        _status.value = ModelSetStatus.DownloadFailed(reason(r), total)
+                        return@launch
+                    }
+                    before += m.bytes
                 }
-                before += m.bytes
+                _status.value = check()
+            } catch (e: CancellationException) {
+                _status.value = check() // a stopped download shows what is on disk, not "Downloading"
+                throw e
+            } catch (e: Exception) {
+                _status.value = ModelSetStatus.DownloadFailed(e.message ?: e::class.simpleName ?: "error", total)
             }
-            _status.value = check()
         }.also { job = it }
     }
 
