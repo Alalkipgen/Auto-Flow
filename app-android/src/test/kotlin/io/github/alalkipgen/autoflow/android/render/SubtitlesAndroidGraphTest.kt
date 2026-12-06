@@ -191,9 +191,12 @@ class SubtitlesAndroidGraphTest {
         val vf = task.args[task.args.indexOf("-vf") + 1]
         val ass = File(dir, vf.substringAfter("filename=").substringBefore(":fontsdir"))
         assertTrue(ass.isFile, vf)
-        // One line on screen at this size: the long line is shown in two parts, one after the other.
+        // One line on screen (16:9): each subtitle is one or more one-line parts, in order, nothing lost. The English
+        // letters the Burmese-only font has not carry their own size tags, so the tags are left out here.
         val events = ass.readText().substringAfter("[Events]")
-        assertTrue(listOf("}မြန်မာ We have to leave", "}tonight.", "}မြန်မာ Before the rain starts.").all { it in events }, events)
+        val shown = events.lines().filter { it.startsWith("Dialogue:") }.map { it.substringAfter(",,0,0,0,,").replace(Regex("""\{[^}]*\}"""), "") }
+        assertTrue(shown.isNotEmpty() && shown.none { "\\N" in it }, events)
+        assertEquals("မြန်မာ We have to leave tonight.မြန်မာ Before the rain starts.".replace(" ", ""), shown.joinToString("").replace(" ", ""), events)
         assertTrue(File(dir, RecapFrames.FONTS_DIR).listFiles()!!.any { it.name.endsWith(".ttf") }, "the font is in the project for the burn")
 
         // What RenderWorker runs with the job: the one ffmpeg command over the film, into the part file, then the rename.
