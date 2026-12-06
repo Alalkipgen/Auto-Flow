@@ -2,6 +2,11 @@ name: CI
 
 on: push
 
+# A newer push to the same branch cancels that branch's older run; runs on main and on tags always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   labels:
     # Every push, docs only too.
@@ -57,15 +62,19 @@ jobs:
         # AUTOFLOW_EXPECT_FFMPEG: filtergraph tests render with a real ffmpeg and must not skip in CI.
         env: { AUTOFLOW_EXPECT_FFMPEG: "1" }
         # chmod: files pushed via the GitHub API/web UI lose the executable bit.
+        # Android lint and unit tests run once, in the android job. --profile records every task's time.
         run: |
           chmod +x gradlew
-          AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check --rerun-tasks --no-build-cache --continue --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
+          AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check -x :app-android:lint -x :app-android:test --rerun-tasks --no-build-cache --continue --profile --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
       - name: UI v3 real-build concept contact sheets
         if: always()
         run: bash tools/ui-v3-contact-sheets.sh
       - name: Fresh executed / failed / skipped counts
         if: always()
         run: python tools/ci-test-summary.py
+      - name: Slowest Gradle tasks (annotations need no login)
+        if: always()
+        run: python3 tools/ci-profile-summary.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -76,6 +85,7 @@ jobs:
             ui/build/reports/playback
             ui/build/reports/ui-v3
             build/qa
+            build/reports/profile
           if-no-files-found: warn
           retention-days: 30
       - uses: actions/upload-artifact@v7
@@ -147,8 +157,10 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.code == 'true'
     runs-on: windows-latest
-    # 45 min (owner, 2026-11-27): the :ui tests alone take 20–28 min on windows-latest; 30 min cancelled green runs.
-    timeout-minutes: 45
+    # 60 min: the :ui tests alone take 20–28 min on windows-latest and the job took 35–42 of the earlier 45 min
+    # (30 min cancelled green runs). --rerun on each test task: compiled classes may come from the Gradle cache, but
+    # the tests always run, so the counts, screenshots and reference renders are from this commit.
+    timeout-minutes: 60
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
@@ -162,7 +174,7 @@ jobs:
         run: bash tools/ci-on-device-models.sh "$RUNNER_TEMP/on-device-models"
       - name: ":platform tests on Windows (fakes only, no secrets; on-device speech with the real models)"
         env: { AUTOFLOW_EXPECT_DPAPI: "1", AUTOFLOW_ON_DEVICE_MODELS: "${{ runner.temp }}/on-device-models" }
-        run: ./gradlew :platform:desktopTest
+        run: ./gradlew :platform:desktopTest --rerun
       - name: ffmpeg for real UI QA fixtures (disposable runner only; never bundled)
         shell: pwsh
         run: |
@@ -185,10 +197,10 @@ jobs:
           & "$bin/ffmpeg.exe" -version
       - name: ":media denoise, voice style and OCR sheets on Windows (arnndn with the model path escaped, the elder voice filters, fps, crop, scale, tile)"
         env: { AUTOFLOW_EXPECT_FFMPEG: "1" }
-        run: ./gradlew :media:desktopTest --tests "*DenoiseTest*" --tests "*VoiceStyleTest*" --tests "*OcrSheetsTest*"
+        run: ./gradlew :media:desktopTest --tests "*DenoiseTest*" --tests "*VoiceStyleTest*" --tests "*OcrSheetsTest*" --rerun
       - name: ":ui tests on Windows (Myanmar font fallback, screenshots)"
         env: { AUTOFLOW_EXPECT_MYANMAR_FONT: "1", AUTOFLOW_EXPECT_FFMPEG: "1", AUTOFLOW_SCREENSHOTS_DIR: "${{ github.workspace }}/ui/build/screenshots" }
-        run: ./gradlew :ui:desktopTest
+        run: ./gradlew :ui:desktopTest --rerun
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: windows-screenshots, path: ui/build/screenshots, if-no-files-found: warn }
@@ -357,7 +369,8 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_B64 is not set: the APK is signed with this runner's debug key and will not install over a previous build"
           fi
       - name: Android unit tests (render queue/worker with fakes)
-        run: chmod +x gradlew && ./gradlew :app-android:testDebugUnitTest
+        # --rerun: the tests always run here; check leaves them to this job.
+        run: chmod +x gradlew && ./gradlew :app-android:testDebugUnitTest --rerun
       - name: ffmpeg for Android — restore the cached build
         id: ffmpeg-cache
         uses: actions/cache/restore@v6

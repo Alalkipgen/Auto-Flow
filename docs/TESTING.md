@@ -8,8 +8,8 @@ workflow. Phone checks are a manual list ([V1-QA.md](V1-QA.md)).
 ```sh
 export JAVA_HOME=<JDK 21 or newer>          # CI uses Temurin 21
 ./gradlew check                             # every module, fakes only
-AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check \
-  --rerun-tasks --no-build-cache --continue --max-workers=2 \
+AUTOFLOW_EXPECT_FFMPEG=1 xvfb-run -a ./gradlew check -x :app-android:lint -x :app-android:test \
+  --rerun-tasks --no-build-cache --continue --profile --max-workers=2 \
   -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process   # what CI runs
 ./gradlew :core:desktopTest --tests '*WorkflowRulesTest*'                          # one test class
 UPDATE_GOLDEN=1 ./gradlew :core:desktopTest                                        # rewrite prompt goldens, then review the diff
@@ -53,7 +53,7 @@ clipping, loudness target, coverage) as the artifact `reference-renders-linux`; 
 |---|---|
 | `labels` | no work labels in code comments or docs; every push |
 | `preflight` | whether the push changes more than docs (`tools/ci-docs-only.py`); docs only skips every job below |
-| `check` | `./gradlew check` on Linux with a real ffmpeg, Xvfb and a Myanmar system font; UI v3 contact sheets; reference renders |
+| `check` | `./gradlew check` on Linux with a real ffmpeg, Xvfb and a Myanmar system font (Android lint and unit tests: `android`); UI v3 contact sheets; reference renders; the slowest Gradle tasks |
 | `on-device` | speech, OCR, separation and voice removal with the real on-device models |
 | `desktop-smoke` | the packaged desktop app starts headless; the command-line render's exit codes; the Linux app download |
 | `windows` | `:platform`, `:media` and `:ui` tests on Windows (Myanmar font fallback, screenshots) |
@@ -68,6 +68,10 @@ Markdown directly in `docs/` but for `THIRD-PARTY.md` and `V1-QA.md` (both go in
 `docs/mockups/`. Prompts and bench files under `docs/` are read by tests, so they run the whole CI, as do
 a tag, a force push and a new branch with no common commit with main. Commits that change only code
 comments may carry `[skip ci]`; the last commit of a PR runs the full CI.
+
+Tests in CI always run: `check` uses `--rerun-tasks --no-build-cache`, and the `windows` tests and the Android
+unit tests use `--rerun`, so no test result or screenshot comes from the Gradle cache. A newer push to a branch
+cancels that branch's older run; runs on main and on tags always finish.
 
 ## Live AI runs
 
