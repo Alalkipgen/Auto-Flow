@@ -36,8 +36,11 @@ object CaptionLayout {
     /** Padding of the dark box on each side: a sixth of the em (at least 4 px). */
     fun boxPad(sizePx: Int): Int = maxOf(4, sizePx / 6)
 
-    /** The automatic thin outline: a 24th of the em (at least 2 px). */
-    fun autoOutline(sizePx: Int): Int = maxOf(2, sizePx / 24)
+    /**
+     * The automatic thin outline: a 24th of the em (at least 1 px) — frame-relative, so the 540p preview is the 1080p
+     * export scaled (a fixed 2 px floor made it twice as thick there, as thick as a chosen 3 px outline).
+     */
+    fun autoOutline(sizePx: Int): Int = maxOf(1, sizePx / 24)
 
     /** What the box or outline adds on each side of the text. */
     fun edge(sizePx: Int, box: Boolean, strokeWidth: Int): Int = when {

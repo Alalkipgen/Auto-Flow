@@ -1675,8 +1675,10 @@ class RecapModel(
     fun setCaptionFit(fit: io.github.alalkipgen.autoflow.media.render.BurnFit) {
         if (_state.value.busy) return
         val lines = fit.lines.coerceIn(1, 2)
+        // The lines on screen now (by the frame until chosen), so choosing only another length keeps the dragged times.
+        val before = captionFit().lines
         update { r ->
-            val edits = if (lines == r.captionLines) r.captions.chunkEdits
+            val edits = if (lines == before) r.captions.chunkEdits
                 else r.captions.chunkEdits.mapValues { (_, e) -> if (e.size > 2) listOf(e.first(), e.last()) else e }
             r.copy(captionLines = lines, captionLength = fit.length.name, captions = r.captions.copy(chunkEdits = edits))
         }

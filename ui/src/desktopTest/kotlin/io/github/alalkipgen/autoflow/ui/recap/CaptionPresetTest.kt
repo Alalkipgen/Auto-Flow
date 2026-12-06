@@ -54,7 +54,8 @@ class CaptionPresetTest {
             // The box is one drawing under the block (as the preview), not libass's box per line; the outline is on the em,
             // and a custom outline (3 px at 1080) is scaled to the 540p preview.
             assertEquals("1", style["BorderStyle"])
-            assertEquals(if (preset == CaptionLookPreset.BOXED) "0" else "2", style["Outline"])
+            // Clean = em / 24 (1 px on the 30 px em of 540p), Outline = 3 px at 1080 → 2 px here.
+            assertEquals(when (preset) { CaptionLookPreset.BOXED -> "0"; CaptionLookPreset.OUTLINE -> "2"; else -> "1" }, style["Outline"])
             assertEquals(preset == CaptionLookPreset.BOXED, ass.lines().any { it.startsWith("Dialogue: 0,") && "\\p1}" in it })
         }
     }

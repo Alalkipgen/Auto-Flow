@@ -222,6 +222,6 @@ class RecapRenderTest {
         val plain = RecapRender.graph(recap, script, Ratio.R9_16, Quality.PREVIEW, files, "Noto Sans Myanmar")
         assertEquals(30, plain.overlays.first().sizePx)
         val pass = assertIs<Compiled.Ok>(RenderCompiler.compile(plain, env)).ass.orEmpty()
-        assertTrue(",0,0,1,2,0,2,0,0,0,1" in pass, pass)
+        assertTrue(",0,0,1,1,0,2,0,0,0,1" in pass, pass) // 30 px em / 24 → a 1 px outline at 540p (2 px at 1080p)
     }
 }

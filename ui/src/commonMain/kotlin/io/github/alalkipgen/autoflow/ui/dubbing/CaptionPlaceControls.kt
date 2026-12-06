@@ -25,11 +25,12 @@ internal fun CaptionStyleEditor.nudge(dx: Int, dy: Int) = setPlace((currentStyle
 
 /**
  * Caption Place: Bottom / Middle / Top ([anchors]; Music Video keeps its own lyric position chips), the nudges
- * ↑ ↓ ← → by 1 % of the frame, Reset, and the switch for drag edit mode on the preview ([tag] names the preview).
+ * ↑ ↓ ← → by 1 % of the frame, Reset, and ([drag]) the switch for drag edit mode on the preview ([tag] names the preview).
  * Every change is saved in the project and shown on the preview at once; the export draws the same block.
  */
 @Composable
-internal fun CaptionPlaceControls(place: CaptionPlace, onPlace: (CaptionPlace) -> Unit, idle: Boolean, tag: String, anchors: Boolean = true) {
+internal fun CaptionPlaceControls(place: CaptionPlace, onPlace: (CaptionPlace) -> Unit, idle: Boolean, tag: String, anchors: Boolean = true,
+    drag: Boolean = true) {
     InsetOptions(Modifier.testTag("$tag-caption-place")) {
         if (anchors) {
             DubOptionLabel(tr(UiText.POSITION))
@@ -49,7 +50,7 @@ internal fun CaptionPlaceControls(place: CaptionPlace, onPlace: (CaptionPlace) -
                 small = true, icon = AfIcons.Regular.ArrowCounterClockwise)
         }
         AfText(My.breakSyllables(tr(UiText.CAPTION_NUDGE_NOW, "x" to place.dx, "y" to place.dy)), Modifier.testTag("$tag-place-now"), type = AfType.Caption)
-        GlassSwitchRow(My.breakSyllables(tr(UiText.CAPTION_PLACE_DRAG)), CaptionPlaceEdit.tool == tag,
+        if (drag) GlassSwitchRow(My.breakSyllables(tr(UiText.CAPTION_PLACE_DRAG)), CaptionPlaceEdit.tool == tag,
             { on -> CaptionPlaceEdit.tool = if (on) tag else null }, Modifier.testTag("$tag-place-drag"), enabled = idle)
     }
 }
