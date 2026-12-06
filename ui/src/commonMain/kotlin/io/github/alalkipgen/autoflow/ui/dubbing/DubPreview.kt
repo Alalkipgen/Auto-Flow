@@ -71,7 +71,7 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
     val ex by export.state.collectAsState()
     val voice = remember(open.dir, open.project, doc) { export.previewVoice(open, doc) }
     val ticks = remember(open.dir, open.project, doc) { export.previewTicks(open, doc) }
-    val burned = remember(open.dir, open.project, doc, ex.fit, captions) {
+    val burned = remember(open.dir, open.project, doc, captions) {
         if (captions) export.previewCaptions(open, doc) else emptyList()
     }
     // The blur / colour boxes where the export puts them; on Style ([edit]) picked, dragged and pinched there.

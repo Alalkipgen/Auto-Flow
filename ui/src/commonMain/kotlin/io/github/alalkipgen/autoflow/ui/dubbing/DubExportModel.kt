@@ -533,9 +533,8 @@ class DubExportModel(
             picture, config.burn.x264Preset, config.burn.crf)
         val all = listOfNotNull(removal) + voice.tasks + listOfNotNull(keep) + MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
-        val kept = _state.value.takeIf { it.dir == open.dir }
         _state.value = DubExportUi(open.dir, wav, total = all.size, srt = srt,
-            voice = keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, busy = true, fit = kept?.fit, removeFallback = fallback)
+            voice = keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, busy = true, removeFallback = fallback)
         return scope.launch {
             for (t in all) {
                 // The Jobs / notification title in the owner's language (was always `.en`).

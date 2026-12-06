@@ -31,8 +31,12 @@ is done and says why it is locked; a finished step's sticky bar names the next o
   - **Brand Kit** — Apply sets a kit's caption style and watermark (or logo) in one tap; **Save this
     look as a Brand Kit…** keeps the caption style and watermark in the Library.
   - **Captions** — burn the Burmese subtitles (the `.srt` is always saved) in Movie Recap's caption
-    look: Clean / Boxed / Outline, colour, outline, box, size Small–XL or custom 0.5–3 ×, lines on
-    screen 1 / 2 and line length Short / Long (by default from the frame).
+    look: Clean / Boxed / Outline, colour, outline, box, size Small–XL or custom 0.5–3 × (Medium in 9:16
+    = 1/18 of the width), lines on screen 1 / 2 and line length Short / Long (by default from the
+    frame: 16:9 one Short line, 9:16 and 1:1 two Long lines; saved as `burnLines` / `burnLength`),
+    measured in pixels and kept clear of a bottom watermark (Caption Fit), and Caption Place: Bottom /
+    Middle / Top, 1 % nudges, Reset, drag on the preview (in the caption style, so presets and Brand
+    Kits carry it).
   - **Hide things on the video** — bottom or top strip (the video's own subtitles), the four logo
     corners and any number of extra boxes; each Blur or Colour (black, grey, white), moved and
     resized with buttons or on the preview; blur Light / Strong; "Put my captions on the bottom box".

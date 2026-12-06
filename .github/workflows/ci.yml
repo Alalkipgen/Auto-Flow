@@ -46,8 +46,8 @@ jobs:
       - name: Compile everything and report errors
         run: |
           chmod +x gradlew
-          ./gradlew :ui:compileTestKotlinDesktop :app-desktop:compileKotlin :app-android:compileReleaseKotlin :app-android:compileReleaseUnitTestKotlin :platform:compileTestKotlinDesktop :ai:compileTestKotlinDesktop --continue 2>&1 | tee build.log || true
-          grep -E '^e: ' build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+          ./gradlew :ui:compileTestKotlinDesktop :app-desktop:compileKotlin :app-android:compileReleaseKotlin :app-android:compileDebugUnitTestKotlin :platform:compileTestKotlinDesktop :ai:compileTestKotlinDesktop --continue 2>&1 | tee build.log || true
+          grep -E '^e: |^\* What went wrong|^> |not found in' build.log | sed 's|file:///home/runner/work/Auto-Flow/Auto-Flow/||' | head -80 | while IFS= read -r l; do echo "::error::$l"; done
           ! grep -qE '^e: |BUILD FAILED' build.log
 
   check:
