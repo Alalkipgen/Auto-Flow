@@ -21,6 +21,7 @@ import io.github.alalkipgen.autoflow.media.render.FontInfo
 import io.github.alalkipgen.autoflow.media.render.Output
 import io.github.alalkipgen.autoflow.media.render.Overlay
 import io.github.alalkipgen.autoflow.media.render.Quality
+import io.github.alalkipgen.autoflow.media.render.RenderCompiler
 import io.github.alalkipgen.autoflow.media.render.SubtitleBurn
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import io.github.alalkipgen.autoflow.ui.theme.UiFont
@@ -102,7 +103,7 @@ class BurnedCaptionPixelTest {
         val ass = File(dir, "$name.ass").apply { writeText(AssWriter.write(listOf(o), Output(Ratio.R16_9, w, h, 0, Quality.EXPORT, "")) { scale }) }
         val png = File(dir, "$name.png")
         val p = ProcessBuilder(ffmpeg!!, "-hide_banner", "-loglevel", "error", "-y", "-nostdin", "-f", "lavfi", "-i", "color=c=0x808080:s=${w}x$h:d=2",
-            "-ss", "1", "-vf", "format=rgb24,ass=filename=${ass.path}:fontsdir=${fonts.path}", "-frames:v", "1", png.path).redirectErrorStream(true).start()
+            "-ss", "1", "-vf", "format=rgb24,ass=filename=${RenderCompiler.filterPath(ass.path)}:fontsdir=${RenderCompiler.filterPath(fonts.path)}", "-frames:v", "1", png.path).redirectErrorStream(true).start()
         val log = p.inputStream.bufferedReader().readText()
         assertTrue(p.waitFor(60, TimeUnit.SECONDS) && p.exitValue() == 0, log)
         return ImageIO.read(png)
