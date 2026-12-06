@@ -302,6 +302,37 @@ class ToolPreviewTest {
         assertNull(session.open!!.project.settings.lyricPlace)
         assertEquals(io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM, session.open!!.project.settings.lyricPosition)
         onNodeWithTag("mv-lyric-place-reset").assertDoesNotExist()
+        // Move on the preview: a drag on the picture moves the lyrics and is saved when it ends; one that ends close to
+        // the place snaps back to it; turning it off takes the drag layer away.
+        onNodeWithTag("mv-preview-caption-drag").assertDoesNotExist()
+        onNodeWithTag("mv-lyric-place-drag").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-lyric-place-drag-hint").assertExists()
+        fun drag(fx: Float, fy: Float) {
+            onNodeWithTag("mv-preview-caption-drag").performScrollTo().performTouchInput {
+                // Away from the middle, where the big Play button sits over the picture.
+                val from = androidx.compose.ui.geometry.Offset(width * .2f, height * .75f)
+                down(from)
+                for (i in 1..10) moveTo(from + androidx.compose.ui.geometry.Offset(width * fx * i / 10, height * fy * i / 10))
+                up()
+            }
+            waitForIdle()
+        }
+        drag(.25f, -.15f)
+        val dragged = assertNotNull(session.open!!.project.settings.lyricPlace)
+        assertTrue(dragged.dx in .18f..0.25f && dragged.dy in -.15f..-.08f, dragged.toString())
+        val moved = assertNotNull(m.musicPreview()).graph.overlays
+        assertTrue(moved.isNotEmpty() && moved.all { it.nudgeX == dragged.dx && it.nudgeY == dragged.dy }, moved.toString())
+        onNodeWithTag("mv-lyric-place-reset").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        // The gesture's own slop makes a tiny drag on the picture unreliable, so this one is set on the move itself.
+        io.github.alalkipgen.autoflow.ui.subtitles.CaptionMove.dragY = .012f
+        io.github.alalkipgen.autoflow.ui.subtitles.CaptionMove.commit()
+        waitForIdle()
+        assertNull(session.open!!.project.settings.lyricPlace, "a drag that ends within 1.5 % of the place snaps to it")
+        onNodeWithTag("mv-lyric-place-drag").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithTag("mv-preview-caption-drag").assertDoesNotExist()
         onNodeWithTag("mv-safe-area").assertDoesNotExist()
         onNodeWithTag("mv-safe-area-toggle").performScrollTo().performMouseInput { click() }
         waitForIdle()

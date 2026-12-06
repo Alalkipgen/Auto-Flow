@@ -34,12 +34,21 @@ data class CaptionPlace(
     fun key(): String = if (isDefault) "" else
         "-at-${position?.name?.first()?.lowercaseChar() ?: 'a'}${(dx * 1000).roundToInt()}x${(dy * 1000).roundToInt()}"
 
+    /**
+     * A drag's place: each nudge within [SNAP] of zero snaps back to it — the position's own line across (the centre) and
+     * down — so a caption dragged near its place lands exactly on it.
+     */
+    fun snapped(): CaptionPlace = copy(dx = if (kotlin.math.abs(dx) < SNAP) 0f else dx, dy = if (kotlin.math.abs(dy) < SNAP) 0f else dy)
+
     /** [p] as chosen (null = the tool's own), the nudge kept. */
     fun at(p: LyricPosition?): CaptionPlace = copy(position = p)
 
     companion object {
         /** One arrow tap: 1 % of the frame. */
         const val STEP = 0.01f
+
+        /** A drag that ends this close to the place (a share of the frame) snaps to it. */
+        const val SNAP = 0.015f
 
         /** The furthest a nudge goes: half the frame (the block is kept inside it anyway). */
         const val MAX = 0.5f

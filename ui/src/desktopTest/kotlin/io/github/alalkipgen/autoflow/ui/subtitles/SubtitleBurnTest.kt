@@ -285,8 +285,16 @@ class SubtitleBurnTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-burn-cancel").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("subtitles-burn-cancel").performScrollTo().performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-burn-cancelled").fetchSemanticsNodes().isNotEmpty() }
+        // Position Middle, nudged right: saved in the project, another file, and the .ass centres the caption.
+        onNodeWithTag("subtitles-caption-place-MIDDLE").performScrollTo().performMouseInput { click() }
+        onNodeWithTag("subtitles-caption-place-right").performScrollTo().performMouseInput { click() }
+        waitForIdle()
+        val place = io.github.alalkipgen.autoflow.core.recap.CaptionPlace(io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE, dx = .01f)
+        assertEquals(place, f.session.open!!.project.subtitles!!.burnPlace)
         onNodeWithTag("subtitles-burn-make").performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { f.queue.jobs.size == 2 }
+        assertTrue(f.task(1).output.endsWith("${place.key()}.mp4"), f.task(1).output)
+        assertTrue("\\an5\\pos" in f.ass(1), f.ass(1).lines().filter { it.startsWith("Dialogue") }.take(1).toString())
         val out = "$dir/" + f.task(1).output
         f.queue.states.getValue("job2").value = RenderState.Done(out, 1, 60_000, null)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-burn-folder").fetchSemanticsNodes().isNotEmpty() }

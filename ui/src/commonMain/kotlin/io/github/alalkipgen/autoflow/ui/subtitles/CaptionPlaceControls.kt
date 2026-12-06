@@ -47,24 +47,23 @@ object CaptionMove {
 
     fun stop() { commit(); editor = null; tag = null }
 
-    /** Saves the drag (if any) as a nudge of the editor's place. */
+    /** Saves the drag (if any) as a nudge of the editor's place, snapped to the place when it ends close to it. */
     fun commit() {
         val e = editor
-        if (e != null && (dragX != 0f || dragY != 0f)) save(e, e.currentPlace().nudged(dragX, dragY))
+        if (e != null && (dragX != 0f || dragY != 0f)) save(e, e.currentPlace().nudged(dragX, dragY).snapped())
         dragX = 0f; dragY = 0f
     }
 
     /** Saves [place] for [editor] and tells the controls. */
     fun save(editor: CaptionPlaceEditor, place: CaptionPlace) { editor.setCaptionPlace(place); saves++ }
 
-    /** [o] with the drag not saved yet, as it will be once saved. */
+    /** [o] with the drag not saved yet, as it will be once saved (snapped as [commit] snaps it). */
     fun moved(o: Overlay): Overlay = if (editor == null || (dragX == 0f && dragY == 0f)) o
-        else o.copy(nudgeX = (o.nudgeX + dragX).coerceIn(-CaptionPlace.MAX, CaptionPlace.MAX),
-            nudgeY = (o.nudgeY + dragY).coerceIn(-CaptionPlace.MAX, CaptionPlace.MAX))
+        else CaptionPlace(dx = o.nudgeX, dy = o.nudgeY).nudged(dragX, dragY).snapped().let { o.copy(nudgeX = it.dx, nudgeY = it.dy) }
 
     /** [place] with the drag not saved yet (a preview that draws from the place, not from overlays). */
     fun moved(place: CaptionPlace?): CaptionPlace? = if (editor == null || (dragX == 0f && dragY == 0f)) place
-        else (place ?: CaptionPlace()).nudged(dragX, dragY)
+        else (place ?: CaptionPlace()).nudged(dragX, dragY).snapped()
 }
 
 /**
@@ -89,10 +88,10 @@ internal fun CaptionPlaceControls(editor: CaptionPlaceEditor, tag: String, proje
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val step = CaptionPlace.STEP
-        GlassIconButton(AfIcons.Regular.CaretLeft, tr(UiText.MOVE_LEFT), { set(shown.nudged(-step, 0f)) }, Modifier.testTag("$tag-place-left"), enabled = enabled)
-        GlassIconButton(AfIcons.Regular.CaretUp, tr(UiText.MOVE_UP), { set(shown.nudged(0f, -step)) }, Modifier.testTag("$tag-place-up"), enabled = enabled)
-        GlassIconButton(AfIcons.Regular.CaretDown, tr(UiText.MOVE_DOWN), { set(shown.nudged(0f, step)) }, Modifier.testTag("$tag-place-down"), enabled = enabled)
-        GlassIconButton(AfIcons.Regular.CaretRight, tr(UiText.MOVE_RIGHT), { set(shown.nudged(step, 0f)) }, Modifier.testTag("$tag-place-right"), enabled = enabled)
+        GlassIconButton(AfIcons.Regular.CaretLeft, tr(UiText.CAPTION_MOVE_LEFT), { set(shown.nudged(-step, 0f)) }, Modifier.testTag("$tag-place-left"), enabled = enabled)
+        GlassIconButton(AfIcons.Regular.CaretUp, tr(UiText.CAPTION_MOVE_UP), { set(shown.nudged(0f, -step)) }, Modifier.testTag("$tag-place-up"), enabled = enabled)
+        GlassIconButton(AfIcons.Regular.CaretDown, tr(UiText.CAPTION_MOVE_DOWN), { set(shown.nudged(0f, step)) }, Modifier.testTag("$tag-place-down"), enabled = enabled)
+        GlassIconButton(AfIcons.Regular.CaretRight, tr(UiText.CAPTION_MOVE_RIGHT), { set(shown.nudged(step, 0f)) }, Modifier.testTag("$tag-place-right"), enabled = enabled)
         if (!shown.isDefault) GlassButton(My.breakSyllables(tr(UiText.CAPTION_PLACE_RESET)), { set(CaptionPlace()) }, Modifier.testTag("$tag-place-reset"),
             enabled = enabled, small = true, icon = AfIcons.Regular.ArrowCounterClockwise)
     }

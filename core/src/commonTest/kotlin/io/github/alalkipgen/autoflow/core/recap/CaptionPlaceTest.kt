@@ -38,6 +38,14 @@ class CaptionPlaceTest {
         assertEquals(CaptionPlace(LyricPosition.MIDDLE, .01f), CaptionPlace(dx = .01f).at(LyricPosition.MIDDLE))
     }
 
+    /** A drag that ends within 1.5 % of the place snaps to it, across and down on their own; farther it stays where it ended. */
+    @Test
+    fun aDragNearThePlaceSnapsToIt() {
+        assertEquals(CaptionPlace(LyricPosition.TOP), CaptionPlace(LyricPosition.TOP).nudged(.012f, -.014f).snapped())
+        assertEquals(CaptionPlace(dx = .2f), CaptionPlace().nudged(.2f, .01f).snapped())
+        assertEquals(CaptionPlace(dx = -.016f, dy = .3f), CaptionPlace(dx = -.016f, dy = .3f).snapped())
+    }
+
     /** File names: nothing for the default; else the position's letter and the nudge in 0.1 %, so another place is another file. */
     @Test
     fun keysNameThePlace() {

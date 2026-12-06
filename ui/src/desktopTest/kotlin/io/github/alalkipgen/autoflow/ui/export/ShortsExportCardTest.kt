@@ -200,6 +200,39 @@ class ShortsExportCardTest {
         }
     }
 
+    /** Position on the Shorts card moves the Shorts' captions only: saved as settings.shortsPlace, in the file name and the .ass. */
+    @Test fun thePositionOnTheShortsCardIsSavedForTheShortsOnly() = runDesktopComposeUiTest(width = 412, height = 2400) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val h = Harness(scope, Mode.SUBTITLES)
+            setContent {
+                CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family, LocalShorts provides h.model) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp)) { ShortsExportCard() }
+                }
+            }
+            onNodeWithTag("shorts-caption-place-AUTO").assertExists()
+            onNodeWithTag("shorts-caption-place-drag").assertDoesNotExist()
+            onNodeWithTag("shorts-caption-place-TOP").performScrollTo().performMouseInput { click() }
+            waitForIdle()
+            onNodeWithTag("shorts-caption-place-up").performScrollTo().performMouseInput { click() }
+            waitForIdle()
+            val place = io.github.alalkipgen.autoflow.core.recap.CaptionPlace(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, dy = -.01f)
+            assertEquals(place, h.session.open!!.project.settings.shortsPlace)
+            assertNull(h.session.open!!.project.subtitles!!.burnPlace, "the Subtitles video keeps its own place")
+            val pick = h.model.picks(h.model.source()!!).first()
+            h.model.make(pick)
+            val job = h.queue.jobs.single().mediaTask!!
+            assertEquals(ShortRender.output("source/movie.mp4", pick.startMs, pick.endMs, captions = true, place = place.key()), job.output)
+            val ass = h.fs.read("${h.dir}/${ShortRender.assPath("source/movie.mp4", pick.startMs, pick.endMs)}").decodeToString()
+            assertTrue(Regex("""\\an8\\pos""").containsMatchIn(ass), ass.lines().filter { it.startsWith("Dialogue") }.take(2).toString())
+            onNodeWithTag("shorts-caption-place-reset").performScrollTo().performMouseInput { click() }
+            waitForIdle()
+            assertNull(h.session.open!!.project.settings.shortsPlace)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test fun theCardListsPicksMakesAShortAndFitsEveryLayout() {
         for (width in listOf(360, 1024)) for (scale in listOf(1f, 2f)) for (language in UiLanguage.entries)
             runDesktopComposeUiTest(width = width, height = 2400) {
