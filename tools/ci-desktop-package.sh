@@ -28,13 +28,14 @@ status=0
     else
         package_status=$?
     fi
-    # A runner can briefly miss a published POM. Clear negative dependency metadata once;
+    # A runner can briefly miss a published POM or Gradle plugin marker. Clear negative dependency metadata once;
     # never retry compilation, jlink or jpackage failures, or change the pinned dependencies.
-    if grep -Fq "Could not resolve all files for configuration ':app-desktop:runtimeClasspath'" "$first" &&
+    if { grep -Fq "Could not resolve all files for configuration ':app-desktop:runtimeClasspath'" "$first" &&
         grep -Fq 'https://repo.maven.apache.org/maven2/' "$first" &&
-        grep -Eq 'Could not find [^[:space:]]+:[^[:space:]]+:[^[:space:]]+|Could not (GET|HEAD) ' "$first"; then
-        printf '%s\n' '::warning title=Desktop packaging dependency resolution::Maven Central resolution failed; retrying the package once. See package-attempt-1.log.'
-        sleep 5
+        grep -Eq 'Could not find [^[:space:]]+:[^[:space:]]+:[^[:space:]]+|Could not (GET|HEAD) ' "$first"; } ||
+        grep -Fq "could not resolve plugin artifact '" "$first"; then
+        printf '%s\n' '::warning title=Desktop packaging dependency resolution::A dependency or Gradle plugin could not be resolved; retrying the package once. See package-attempt-1.log.'
+        sleep 15
         package_desktop "$out/package-attempt-2.log" --refresh-dependencies
     else
         exit "$package_status"

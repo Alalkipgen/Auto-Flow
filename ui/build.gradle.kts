@@ -57,3 +57,10 @@ tasks.register<JavaExec>("qaRecapFixture") {
     mainClass.set("io.github.alalkipgen.autoflow.ui.recap.QaRecapFixtureKt")
     args(providers.gradleProperty("qaFixtureDir").getOrElse(layout.buildDirectory.dir("qa-fixture").get().asFile.path))
 }
+
+// CI runs the test classes in parallel JVMs with -PuiTestForks (docs/TESTING.md); local runs keep one JVM.
+// Gradle never runs more forks than --max-workers. Each fork has its own heap; temp directories and per-test
+// report names keep them apart.
+tasks.named<Test>("desktopTest") {
+    maxParallelForks = providers.gradleProperty("uiTestForks").map { it.toInt() }.getOrElse(1)
+}
