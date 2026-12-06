@@ -157,6 +157,13 @@ data class Overlay(
     val strokeColour: String = "#000000",
     /** When set, the text is centred at this x (0–1 of the frame) instead of the middle (a TEXT layer's rect). */
     val centerX: Float? = null,
+    /** Caption Place nudges: the block moves this share of the frame's width / height (then stays inside the frame). */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val nudgeX: Float = 0f,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val nudgeY: Float = 0f,
 )
 
 @Serializable

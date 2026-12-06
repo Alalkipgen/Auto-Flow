@@ -1,71 +1,112 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import io.github.alalkipgen.autoflow.media.render.AssWriter
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import io.github.alalkipgen.autoflow.media.render.CaptionLayout
 import io.github.alalkipgen.autoflow.media.render.Overlay
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.i18n.tr
+import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
+import kotlin.math.roundToInt
 
 /**
- * The burned caption at [positionMs] as the render will draw it — the burn's own [Overlay] (its line
- * breaks, its parts one after another, its size as a share of the [videoHeight]), scaled to this box: its colour
- * (white unless a caption style says otherwise), the see-through box (`BOX_COLOUR` ≈ 62 % black, padding size/6) or the
- * outline (size/24 black, or the style's width and colour), bottom centre [AssWriter.MARGIN_PERCENT] above the edge —
- * or centred at the overlay's `centerY` (on a blur band). The `.ass` never wraps by itself, so neither does this.
+ * The burned caption at [positionMs] as the render will draw it — the burn's own [Overlay] (its line breaks, its parts
+ * one after another, its size in pixels of the [videoWidth] × [videoHeight] frame), scaled to this box, in the block
+ * the `.ass` uses ([CaptionLayout.block]: its Caption Place, kept inside the frame): the colour, one see-through box
+ * (≈ 62 % black, padding em / 6) or the outline (em / 24 black, or the style's width and colour), the font's real line
+ * height. The `.ass` never wraps by itself, so neither does this. [onNudge] (drag edit mode): a 48 dp handle on the
+ * block moves it; on release the move is given in whole percent of the frame.
  */
 @Composable
-internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, videoHeight: Int, tag: String, all: Boolean = false) {
+internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, videoWidth: Int, videoHeight: Int, tag: String,
+    all: Boolean = false, onNudge: ((Int, Int) -> Unit)? = null) {
     val active = overlays.filter { positionMs >= it.startMs && positionMs < it.endMs }
     // [all] draws every overlay shown at once (the karaoke's next line, a title card), as the render does.
-    if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoHeight, if (i == 0) tag else "$tag-$i") }
-    else active.lastOrNull()?.let { BurnedOverlay(it, videoHeight, tag) }
+    if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoWidth, videoHeight, if (i == 0) tag else "$tag-$i", onNudge.takeIf { i == 0 }) }
+    else active.lastOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, onNudge) }
+        // Drag edit mode with no caption on screen now: the handle still shows where the next one goes.
+        ?: onNudge?.let { nudge -> overlays.firstOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, nudge, ghost = true) } }
 }
 
 @Composable
-private fun BoxScope.BurnedOverlay(o: Overlay, videoHeight: Int, tag: String) {
-    BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.BottomCenter) {
+private fun BoxScope.BurnedOverlay(o: Overlay, videoWidth: Int, videoHeight: Int, tag: String, onNudge: ((Int, Int) -> Unit)?, ghost: Boolean = false) {
+    BoxWithConstraints(Modifier.matchParentSize()) {
         val density = LocalDensity.current
-        val scale = constraints.maxHeight.toFloat() / videoHeight.takeIf { it > 0 }.let { it ?: 1080 }
+        val fw = videoWidth.takeIf { it > 0 } ?: 1920
+        val fh = videoHeight.takeIf { it > 0 } ?: 1080
+        val scale = constraints.maxHeight.toFloat() / fh
+        val block = CaptionLayout.block(o, fw, fh)
+        var drag by remember(o.text, o.nudgeX, o.nudgeY) { mutableStateOf(Offset.Zero) }
+        val x = block.left * scale + drag.x
+        val y = block.top * scale + drag.y
+        val px = { v: Number -> with(density) { (v.toFloat() * scale).toDp() } }
         val style = TextStyle(color = overlayColour(o.color), fontSize = with(density) { (o.sizePx * scale).toSp() },
+            lineHeight = with(density) { (block.lineHeightPx * scale).toFloat().toSp() },
             fontFamily = LocalUiFontFamily.current, textAlign = TextAlign.Center)
-        val bottom = with(density) { (constraints.maxHeight * AssWriter.MARGIN_PERCENT / 100f).toDp() }
-        val centre = o.centerY?.coerceIn(0.05f, 0.95f)
-        // As wide as its widest line: centred unwrapped text is otherwise laid out at the full width and drawn past its box.
-        val place = if (centre == null) Modifier.padding(bottom = bottom)
-            else Modifier.align(Alignment.TopCenter).layout { m, c ->
-                val p = m.measure(c.copy(minHeight = 0))
-                layout(p.width, constraints.maxHeight) { p.place(0, (constraints.maxHeight * centre - p.height / 2f).toInt()) }
-            }
-        Box(place.width(IntrinsicSize.Max).testTag(tag), contentAlignment = Alignment.Center) {
-            if (o.box) {
-                val pad = with(density) { (maxOf(4, o.sizePx / 6) * scale).toDp() }
-                BasicText(o.text, Modifier.background(Color.Black.copy(alpha = 0.62f)).padding(pad), style = style, softWrap = false)
-            } else {
-                val outline = (if (o.strokeWidth > 0) o.strokeWidth else maxOf(2, o.sizePx / 24)) * scale
-                val edge = if (o.strokeWidth > 0) overlayColour(o.strokeColour) else Color.Black
-                // The outline is drawn on both sides of the glyph edge, as libass's Outline is outside it.
-                BasicText(o.text, Modifier.clearAndSetSemantics {}, softWrap = false,
-                    style = style.copy(color = edge, drawStyle = Stroke(width = outline * 2, join = StrokeJoin.Round)))
+        Box(Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.size(px(block.width), px(block.height))
+            .then(if (o.box) Modifier.background(Color.Black.copy(alpha = 0.62f)) else Modifier)
+            .then(if (ghost) Modifier.testTag("$tag-ghost") else Modifier.testTag(tag)), contentAlignment = Alignment.Center) {
+            if (!ghost) {
+                if (!o.box) {
+                    val outline = CaptionLayout.edge(o.sizePx, false, o.strokeWidth) * scale
+                    val edge = if (o.strokeWidth > 0) overlayColour(o.strokeColour) else Color.Black
+                    // The outline is drawn on both sides of the glyph edge, as libass's Outline is outside it.
+                    BasicText(o.text, Modifier.clearAndSetSemantics {}, softWrap = false,
+                        style = style.copy(color = edge, drawStyle = Stroke(width = outline * 2, join = StrokeJoin.Round)))
+                }
                 BasicText(o.text, style = style, softWrap = false)
+            }
+        }
+        if (onNudge != null) {
+            val target = with(density) { 48.dp.toPx() }
+            val hx = (x + block.width * scale / 2 - target / 2).coerceIn(0f, (constraints.maxWidth - target).coerceAtLeast(0f))
+            val hy = (y + block.height * scale / 2 - target / 2).coerceIn(0f, (constraints.maxHeight - target).coerceAtLeast(0f))
+            val w = constraints.maxWidth.toFloat()
+            val h = constraints.maxHeight.toFloat()
+            val nudge by rememberUpdatedState(onNudge)
+            val label = tr(UiText.CAPTION_PLACE_DRAG)
+            Canvas(Modifier.offset { IntOffset(hx.roundToInt(), hy.roundToInt()) }.size(48.dp).testTag("$tag-move")
+                .semantics { contentDescription = label; stateDescription = "${(o.nudgeX * 100).roundToInt()},${(o.nudgeY * 100).roundToInt()}" }
+                .pointerInput(o.nudgeX, o.nudgeY, w, h) {
+                    detectDragGestures(onDragEnd = {
+                        val dx = (drag.x / w * 100).roundToInt()
+                        val dy = (drag.y / h * 100).roundToInt()
+                        if (dx != 0 || dy != 0) nudge(dx, dy)
+                        drag = Offset.Zero
+                    }, onDragCancel = { drag = Offset.Zero }) { change, amount -> change.consume(); drag += amount }
+                }) {
+                val c = center
+                drawCircle(AutoFlowColors.Card, 13.dp.toPx(), c)
+                drawLine(Color.White, c - Offset(8.dp.toPx(), 0f), c + Offset(8.dp.toPx(), 0f), 2.dp.toPx())
+                drawLine(Color.White, c - Offset(0f, 8.dp.toPx()), c + Offset(0f, 8.dp.toPx()), 2.dp.toPx())
             }
         }
     }
 }
 
-/** An overlay's `#RRGGBB` / `#AARRGGBB` as libass reads it ([AssWriter.assColor]); anything else is white. */
+/** An overlay's `#RRGGBB` / `#AARRGGBB` as libass reads it ([io.github.alalkipgen.autoflow.media.render.AssWriter.assColor]); anything else is white. */
 internal fun overlayColour(hex: String): Color {
     val h = hex.removePrefix("#")
     val v = h.takeIf { (it.length == 6 || it.length == 8) && it.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' } }?.toLong(16) ?: return Color.White

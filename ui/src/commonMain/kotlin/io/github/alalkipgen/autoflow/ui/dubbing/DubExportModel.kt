@@ -39,7 +39,6 @@ import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.DubMark
 import io.github.alalkipgen.autoflow.media.render.DubPicture
 import io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus
-import io.github.alalkipgen.autoflow.ui.subtitles.maxChars
 import io.github.alalkipgen.autoflow.ui.subtitles.nameSuffix
 import io.github.alalkipgen.autoflow.media.render.FontInfo
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
@@ -83,8 +82,6 @@ enum class DubTickKind { VOICED, NO_VOICE, TOO_LONG }
 /** Export: the runs of the last start in order ([runs], of [total] tasks), the files it makes, and why it stopped. */
 data class DubExportUi(val dir: String? = null, val wav: Boolean = false, val runs: List<String> = emptyList(), val total: Int = 0,
     val srt: String? = null, val voice: String? = null, val busy: Boolean = false, val notice: UiNotice? = null, val ok: Boolean = false,
-    /** Burned Burmese subtitles: lines / line length (null = [BurnFit.auto] by the video's frame); the size is in the caption style. */
-    val fit: BurnFit? = null,
     /** Style: what Save caption style… answered (saved to the Library, or why not). */
     val styleNotice: UiNotice? = null, val styleOk: Boolean = false,
     /** Style: the blur / colour box picked on the preview or in its card (index in `masks`), null = none. */
@@ -374,14 +371,24 @@ class DubExportModel(
         return DubSize.of(video.width, video.height, videoSize(open))
     }
 
-    /** Burned subtitles' lines on screen and line length (this export only). */
-    fun setFit(fit: BurnFit) = edit { it.copy(fit = fit) }
+    /** Burned subtitles' lines on screen and line length (Caption Fit), saved in the project. */
+    fun setFit(fit: BurnFit) = setTool { it.copy(burnLines = fit.lines, burnLength = fit.length.name) }
 
-    /** The lines / line length the burn uses now: the owner's choice, else by the open video's frame. */
-    fun fit(open: OpenProject? = session.open): BurnFit = _state.value.takeIf { it.dir == open?.dir }?.fit ?: autoFit(open)
+    /** The lines / line length the burn uses now: the project's choice, else by the video's frame. */
+    fun fit(open: OpenProject? = session.open): BurnFit = open?.project?.subtitles?.video.let { v ->
+        BurnFit.saved(open?.project?.dubbing?.burnLines ?: 0, open?.project?.dubbing?.burnLength, v?.width?.takeIf { it > 0 } ?: 1920,
+            v?.height?.takeIf { it > 0 } ?: 1080)
+    }
 
-    private fun autoFit(open: OpenProject?): BurnFit = open?.project?.subtitles?.video.let { v ->
-        BurnFit.auto(v?.width?.takeIf { it > 0 } ?: 1920, v?.height?.takeIf { it > 0 } ?: 1080)
+    /** The watermark's place on the video (x, y, w, h in 0–1, as the export overlays it), so bottom captions keep clear of it. */
+    private fun logos(open: OpenProject): List<List<Float>> {
+        val video = open.project.subtitles?.video ?: return emptyList()
+        val mark = open.project.dubbing?.watermark ?: return emptyList()
+        val w = io.github.alalkipgen.autoflow.core.dubbing.DubMarks.width(mark.widthPercent) / 100f
+        // The image's own aspect is read only by ffmpeg; a square logo is the tallest it can reasonably be.
+        val h = if (video.height > 0) w * video.width / video.height else w
+        val (x, y) = io.github.alalkipgen.autoflow.core.dubbing.DubMarks.origin(mark.anchor, w, h)
+        return listOf(listOf(x, y, w, h))
     }
 
     /**
@@ -425,8 +432,8 @@ class DubExportModel(
         val video = open?.project?.subtitles?.video ?: return emptyList()
         val fit = fit(open)
         return SubtitleBurn.overlays(SubtitleOps.toSrt(doc, TextChoice.BURMESE), video.width.takeIf { it > 0 } ?: 1920,
-            video.height.takeIf { it > 0 } ?: 1080, "", style(open), fit.maxChars(config.subtitles), maxLines = fit.lines,
-            centerY = DubMasks.captionY(open.project.dubbing))
+            video.height.takeIf { it > 0 } ?: 1080, frames?.fontFamily(open.dir).orEmpty(), style(open), fit.length, maxLines = fit.lines,
+            centerY = DubMasks.captionY(open.project.dubbing), minCueMs = config.subtitles.minCueMs, logos = logos(open))
     }
 
     /**
@@ -573,6 +580,8 @@ class DubExportModel(
         val video = open.project.subtitles?.video ?: return null
         val font = frames?.font() ?: return say(open.dir, UiNotice(UiText.DUB_BURN_NO_FONT)).let { null }
         frames.installFont(open, font)?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)).let { null } }
+        val cues = SubtitleOps.toSrt(doc, TextChoice.BURMESE)
+        frames.cannotDraw(font, cues.map { it.text })?.let { return say(open.dir, UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to it)).let { null } }
         val style = style(open)
         val fit = fit(open)
         val centerY = DubMasks.captionY(open.project.dubbing)
@@ -580,9 +589,10 @@ class DubExportModel(
             "${centerY?.let { "-y${(it * 1000).roundToInt()}" }.orEmpty()}.ass"
         return try {
             fs.createDirectories(joinPath(open.dir, ".cache/burn"))
-            fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(SubtitleOps.toSrt(doc, TextChoice.BURMESE), video.width.takeIf { it > 0 } ?: 1920,
-                video.height.takeIf { it > 0 } ?: 1080, font.family, style, fit.maxChars(config.subtitles),
-                FontInfo.parse(font.bytes)?.assScale, maxLines = fit.lines, centerY = centerY).encodeToByteArray())
+            fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
+                video.height.takeIf { it > 0 } ?: 1080, font.family, style, fit.length,
+                FontInfo.parse(font.bytes)?.assScale, maxLines = fit.lines, centerY = centerY, minCueMs = config.subtitles.minCueMs,
+                logos = logos(open)).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null
@@ -641,8 +651,10 @@ internal object CaptionStyles {
     /** Nothing for the default look (white on the box), else `-` and 8 hex of the look, so each look is its own video. */
     fun lookSuffix(style: CaptionStyle): String {
         val look = style.copy(size = CaptionSize.M, customSizeFactor = null)
-        if (look == DubbingTool.DEFAULT_CAPTIONS) return ""
-        return "-" + Sha256.hex("${look.effectiveColour}|${look.box}|${look.strokeWidth}|${look.strokeColour}".encodeToByteArray()).take(8)
+        if (look == DubbingTool.DEFAULT_CAPTIONS || look == DubbingTool.DEFAULT_CAPTIONS.copy(place = io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT)) return ""
+        // A Caption Place counts only once one is set, so a look without one keeps its old name.
+        val place = look.place?.let { "|${it.anchor}|${it.dx}|${it.dy}" }.orEmpty()
+        return "-" + Sha256.hex("${look.effectiveColour}|${look.box}|${look.strokeWidth}|${look.strokeColour}$place".encodeToByteArray()).take(8)
     }
 }
 

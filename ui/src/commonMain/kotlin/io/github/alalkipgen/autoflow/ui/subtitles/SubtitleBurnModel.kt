@@ -12,9 +12,17 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.core.subtitles.TextChoice
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
+import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
+import io.github.alalkipgen.autoflow.core.recap.CaptionPlace
+import io.github.alalkipgen.autoflow.core.recap.CaptionSize
+import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.media.render.BurnLook
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.BurnFit
+import io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor
+import io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyles
+import io.github.alalkipgen.autoflow.ui.recap.CaptionLookPreset
+import io.github.alalkipgen.autoflow.ui.recap.matchingCaptionPreset
 import io.github.alalkipgen.autoflow.media.render.FontInfo
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 import io.github.alalkipgen.autoflow.media.render.RenderState
@@ -35,11 +43,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The video part of the export dialog: look, size, the last started burn ([output]) and why one did not start. */
-data class SubtitleBurnUi(val look: BurnLook = BurnLook.CLEAN, val size: BurnSize = BurnSize.MEDIUM, val output: String? = null,
-    val notice: UiNotice? = null, val ok: Boolean = false, val checking: Boolean = false, val frame: BurnFrame? = null,
-    /** Lines on screen and line length; null = [BurnFit.auto] by the video's frame. */
-    val fit: BurnFit? = null)
+/**
+ * The video part of the export dialog: the last started burn ([output]) and why one did not start. The look, size,
+ * Caption Place and Caption Fit are saved in the project (`subtitles.burnStyle`, `burnLines`, `burnLength`);
+ * [revision] changes with them so the preview redraws.
+ */
+data class SubtitleBurnUi(val output: String? = null, val notice: UiNotice? = null, val ok: Boolean = false, val checking: Boolean = false,
+    val frame: BurnFrame? = null, val revision: Int = 0)
 
 /** A checked frame: line index [line] at [atMs], PNG [bytes]. */
 class BurnFrame(val line: Int, val atMs: Long, val bytes: ByteArray)
@@ -60,18 +70,62 @@ class SubtitleBurnModel(
     private val config: ToolsConfig = ToolsConfig(),
     private val share: FileShare? = null,
     private val audioCodec: (suspend (file: String, dir: String) -> String?)? = null,
-) {
+) : CaptionStyleEditor {
     private val _state = MutableStateFlow(SubtitleBurnUi())
     val state: StateFlow<SubtitleBurnUi> = _state.asStateFlow()
 
-    fun setLook(look: BurnLook) { _state.value = _state.value.copy(look = look, notice = null, frame = null) }
-    fun setSize(size: BurnSize) { _state.value = _state.value.copy(size = size, notice = null, frame = null) }
-    fun setFit(fit: BurnFit) { _state.value = _state.value.copy(fit = fit, notice = null, frame = null) }
+    /** The burned captions' caption style (Movie Recap's / Dubbing's): the project's, else Clean, Medium, at the bottom. */
+    fun style(): CaptionStyle = session.open?.project?.subtitles?.burnStyle ?: CaptionStyle()
 
-    /** The lines / line length the burn uses now: the owner's choice, else by the open video's frame. */
-    fun fit(): BurnFit = _state.value.fit ?: session.open?.project?.subtitles?.video.let { v ->
-        BurnFit.auto(v?.width?.takeIf { it > 0 } ?: 1920, v?.height?.takeIf { it > 0 } ?: 1080)
+    override fun currentStyle(): CaptionStyle = style()
+
+    /** A new caption style, saved in the project; the checked frame is dropped (it showed the old look). */
+    override fun setCaptionStyle(f: (CaptionStyle) -> CaptionStyle) = setTool { it.copy(burnStyle = f(it.burnStyle ?: CaptionStyle())) }
+
+    /** Clean / Boxed / Outline (the look presets); the size and place stay. */
+    fun setLook(look: BurnLook) {
+        val preset = when (look) { BurnLook.CLEAN -> CaptionLookPreset.CLEAN; BurnLook.BOXED -> CaptionLookPreset.BOXED; BurnLook.OUTLINE -> CaptionLookPreset.OUTLINE }
+        setCaptionStyle { preset.style.copy(size = it.size, customSizeFactor = it.customSizeFactor, place = it.place) }
     }
+
+    /** The look preset the style matches (for the render package), null = a custom look. */
+    fun look(): BurnLook? = when (matchingCaptionPreset(style().copy(size = CaptionSize.M, customSizeFactor = null, place = null))) {
+        CaptionLookPreset.CLEAN -> BurnLook.CLEAN
+        CaptionLookPreset.BOXED -> BurnLook.BOXED
+        CaptionLookPreset.OUTLINE -> BurnLook.OUTLINE
+        null -> null
+    }
+
+    /** Small / Medium / Large, null = a custom size factor. */
+    fun size(): BurnSize? = style().takeIf { it.customSizeFactor == null }?.size?.let {
+        when (it) { CaptionSize.S -> BurnSize.SMALL; CaptionSize.M -> BurnSize.MEDIUM; CaptionSize.L -> BurnSize.LARGE }
+    }
+
+    /** The open project's folder (the choices' text fields start again in another project). */
+    fun projectKey(): String? = session.open?.dir
+
+    /** Choices can change: no burn of this card is running. */
+    fun idle(): Boolean = run()?.state?.finished != false
+
+    /** Lines on screen and line length (Caption Fit), saved in the project. */
+    fun setFit(fit: BurnFit) = setTool { it.copy(burnLines = fit.lines, burnLength = fit.length.name) }
+
+    /** The lines / line length the burn uses now: the project's choice, else by the video's frame. */
+    fun fit(): BurnFit = session.open?.project?.subtitles.let { t ->
+        BurnFit.saved(t?.burnLines ?: 0, t?.burnLength, t?.video?.width?.takeIf { it > 0 } ?: 1920, t?.video?.height?.takeIf { it > 0 } ?: 1080)
+    }
+
+    private fun setTool(f: (SubtitlesTool) -> SubtitlesTool) {
+        val open = session.open ?: return
+        val tool = open.project.subtitles ?: return
+        if (run()?.state?.finished == false) return
+        if (f(tool) == tool) return
+        session.update(open.dir, open.project.id) { p -> p.copy(subtitles = p.subtitles?.let(f)) }
+        _state.value = _state.value.copy(notice = null, frame = null, revision = _state.value.revision + 1)
+    }
+
+    /** Both languages: each line's original and its Burmese on top of each other (two stacked lines each, as Music Video). */
+    private fun lines(choice: TextChoice, fit: BurnFit) = fit.lines * (if (choice == TextChoice.BOTH) 2 else 1)
 
     /**
      * The subtitles of [choice] exactly as Make video will burn them now (look, size, lines, line length;
@@ -79,10 +133,10 @@ class SubtitleBurnModel(
      */
     fun previewOverlays(doc: SubtitleDoc, choice: TextChoice): List<Overlay> {
         val video = session.open?.project?.subtitles?.video
-        val s = _state.value
         val fit = fit()
         return SubtitleBurn.overlays(SubtitleOps.toSrt(doc, choice), video?.width?.takeIf { it > 0 } ?: 1920,
-            video?.height?.takeIf { it > 0 } ?: 1080, "", s.look, s.size, fit.maxChars(config.subtitles), maxLines = fit.lines)
+            video?.height?.takeIf { it > 0 } ?: 1080, frames?.fontFamily().orEmpty(), style(), fit.length, maxLines = lines(choice, fit),
+            minCueMs = config.subtitles.minCueMs)
     }
 
     val runs: StateFlow<List<MediaTaskRun>> get() = tasks.runs
@@ -165,16 +219,23 @@ class SubtitleBurnModel(
         val font = frames?.font()
         if (font == null && burmese) { say(UiNotice(UiText.SUB_BURN_NO_FONT)); return null }
         frames?.installFont(open, font)?.let { say(UiNotice(UiText.RESULT_DETAIL, "detail" to it)); return null }
-        val s = _state.value
-        val fit = s.fit ?: BurnFit.auto(video.width.takeIf { it > 0 } ?: 1920, video.height.takeIf { it > 0 } ?: 1080)
+        val cues = SubtitleOps.toSrt(doc, choice)
+        frames?.cannotDraw(font, cues.map { it.text })?.let { say(UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to it)); return null }
+        val style = style()
+        val fit = fit()
+        // The look's name (clean / boxed / outline, else a hash of the look), the size, the fit and the place, so another
+        // choice makes another file.
+        val look = matchingCaptionPreset(style.copy(size = CaptionSize.M, customSizeFactor = null, place = null))?.name?.lowercase()
+            ?: CaptionStyles.lookSuffix(style.copy(place = null)).removePrefix("-")
+        val place = style.place?.takeIf { it != CaptionPlace.DEFAULT }?.let { "-${it.anchor.name.lowercase()}${it.dx}x${it.dy}" }.orEmpty()
         val name = SubtitleExport.fileName(open.project.name, choice, version?.value.orEmpty(), "mp4").removeSuffix(".mp4") +
-            "-${s.look.name.lowercase()}-${s.size.name.lowercase()}-${fit.nameSuffix()}"
+            "-$look-${CaptionStyles.sizeName(style)}-${fit.nameSuffix()}$place"
         val ass = ".cache/burn/$name.ass"
         return try {
             fs.createDirectories(joinPath(open.dir, ".cache/burn"))
-            fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(SubtitleOps.toSrt(doc, choice), video.width.takeIf { it > 0 } ?: 1920,
-                video.height.takeIf { it > 0 } ?: 1080, font?.family ?: "Sans", s.look, s.size, fit.maxChars(config.subtitles),
-                font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = fit.lines).encodeToByteArray())
+            fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
+                video.height.takeIf { it > 0 } ?: 1080, font?.family ?: "Sans", style, fit.length,
+                font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = lines(choice, fit), minCueMs = config.subtitles.minCueMs).encodeToByteArray())
             Prepared(open.dir, open.project.name, video, name, ass)
         } catch (e: Exception) {
             say(UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null

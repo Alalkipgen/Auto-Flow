@@ -163,7 +163,7 @@ class SubExportBytesTest {
 
     /** Original, Outline / Large / 2 lines / Long. */
     @Test fun originalOutlineLarge() {
-        if (out != null) case("original-outline", listOf("subtitles-export-ORIGINAL", "subtitles-burn-OUTLINE", "subtitles-burn-LARGE",
+        if (out != null) case("original-outline", listOf("subtitles-export-ORIGINAL", "subtitles-burn-caption-preset-OUTLINE", "subtitles-burn-burn-size-LARGE",
             "subtitles-burn-lines-2", "subtitles-burn-length-LONG"))
     }
 }

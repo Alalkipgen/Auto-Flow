@@ -27,7 +27,9 @@ class RecapCaptionFitTest {
     private fun ExportHarness.saved(): RecapV2 = (store.open(fixture.dir.path) as CoreResult.Ok).value.recap!!
 
     @Test fun theFitIsSavedBesideTheStyleAndAPresetKeepsIt() = ExportHarness().use { h ->
-        assertEquals(BurnFit(2, BurnLength.LONG), h.recap.captionFit())
+        // Until chosen: by the output frame (16:9 one Short line, 9:16 and 1:1 two Long lines).
+        val frame = RenderPresets.preview(h.recap.outputRatio(h.saved()))
+        assertEquals(BurnFit.auto(frame.width, frame.height), h.recap.captionFit())
         h.recap.setCaptionFit(BurnFit(1, BurnLength.SHORT))
         assertEquals(1, h.saved().captionLines); assertEquals("SHORT", h.saved().captionLength)
         h.recap.setCaptionStyle { CaptionLookPreset.BOXED.style }

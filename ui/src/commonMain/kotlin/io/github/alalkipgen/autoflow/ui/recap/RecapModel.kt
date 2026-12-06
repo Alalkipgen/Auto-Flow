@@ -1654,13 +1654,23 @@ class RecapModel(
         update { r -> r.copy(looks = Look.entries.filter { if (it == look) it !in r.looks else it in r.looks }) }
     }
 
-    /** The Recap caption fit saved in the project: lines on screen and line length (2 and Long until chosen). */
-    fun captionFit(): io.github.alalkipgen.autoflow.media.render.BurnFit =
-        io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(recap() ?: io.github.alalkipgen.autoflow.core.recap.RecapV2())
+    /** The Recap caption fit saved in the project: lines on screen and line length (by the output frame until chosen). */
+    fun captionFit(): io.github.alalkipgen.autoflow.media.render.BurnFit {
+        val r = recap() ?: io.github.alalkipgen.autoflow.core.recap.RecapV2()
+        return io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(r,
+            io.github.alalkipgen.autoflow.media.render.RenderPresets.preview(outputRatio(r)))
+    }
+
+    /** Caption Place of the Recap captions (in the caption style, so presets and Brand Kits carry it); Bottom, not moved = none. */
+    fun setCaptionPlace(place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace) {
+        if (_state.value.busy) return
+        update { r -> r.copy(captionStyle = r.captionStyle.copy(place = place.takeIf { it != io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT })) }
+    }
 
     /**
      * Saves the Recap caption fit beside the caption style, so a look preset keeps it. Other lines drop dragged
-     * per-chunk caption times back to the caption's window (first … last edge); a window stays as it is.
+     * per-chunk caption times back to the caption's window (first … last edge); a window stays as it is. Hand-tuned
+     * chunk times also go back to automatic whenever the chunk count changes (a new fit, size or text).
      */
     fun setCaptionFit(fit: io.github.alalkipgen.autoflow.media.render.BurnFit) {
         if (_state.value.busy) return

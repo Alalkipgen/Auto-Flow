@@ -117,10 +117,10 @@ class LayerCompileTest {
         val layer = Layer("t", LayerType.TEXT, rect = listOf(0.05f, 0.05f, 0.9f, 0.2f),
             params = LayerParams(textMy = "ခေါင်းစဉ်", style = "Pyidaungsu"))
         val ass = compile(Ratio.R9_16, layer).layerAssFiles.values.single()
-        // 1080 × 1920: centre line 0.15 × 1920 = 288; one line in 0.2 × 1920 = 384 px → 384 / 1.5 = 256 px tall, but
-        // 7 spacing Burmese letters × 0.6 em must fit 0.9 × 1080 = 972 px → 231 px.
+        // 1080 × 1920: centre line 0.15 × 1920 = 288; one line in 0.2 × 1920 = 384 px at Pyidaungsu's real line
+        // height (1.72 em) and its outline (an em / 14 a side) → 205 px; its measured width (about 3.6 em) fits 0.9 × 1080 = 972 px.
         assertContains(ass, "{\\an5\\pos(540,288)}ခေါင်းစဉ်")
-        assertContains(ass, "Style: s1,Pyidaungsu,231,")
+        assertContains(ass, "Style: s1,Pyidaungsu,205,")
     }
 
     @Test fun textLayer_offCentreRect_usesItsXAndTheCaptionFont() {
@@ -133,9 +133,9 @@ class LayerCompileTest {
         assertContains(assertNotNull(compiled.ass), "cap")
         assertFalse(compiled.ass.contains("AUDIT"), "Only real captions belong in the final pass")
         val ass = compiled.layerAssFiles.values.single()
-        // 1920 × 1080: centre (0.17 × 1920, 0.095 × 1080) = (326, 102); 0.15 × 1080 / 1.5 = 108 px.
-        assertContains(ass, "{\\an5\\pos(326,102)}AUDIT")
-        assertContains(ass, "Style: s1,Padauk,108,")
+        // 1920 × 1080: centre (0.17 × 1920, 0.095 × 1080) = (326, 103); 0.15 × 1080 / (1.72 + 2 / 14) = 86 px.
+        assertContains(ass, "{\\an5\\pos(326,103)}AUDIT")
+        assertContains(ass, "Style: s1,Padauk,86,")
     }
 
     // ── BORDER ────────────────────────────────────────────────────────────────

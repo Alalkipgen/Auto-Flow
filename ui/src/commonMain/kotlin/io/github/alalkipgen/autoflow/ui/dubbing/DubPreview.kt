@@ -114,7 +114,8 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
                 volume = originalLevel), Modifier.fillMaxSize()) { if (!playhead.report(it)) failed = true }
             if (masks.isNotEmpty()) DubBoxes(masks, picked, draft, edit, Modifier.matchParentSize())
             if (mark != null && markImage != null) DubWatermarkImage(mark, markImage, Modifier.matchParentSize())
-            BurnedCaption(burned, playhead.positionMs, video.height, "dub-burned-line")
+            BurnedCaption(burned, playhead.positionMs, video.width, video.height, "dub-burned-line",
+                onNudge = if (CaptionPlaceEdit.tool == "dub") export::nudge else null)
             if (!playhead.playing) Box(Modifier.align(Alignment.Center).testTag("dub-preview-big-play")) { BigPlay(bar.toggle) }
         }
     }
