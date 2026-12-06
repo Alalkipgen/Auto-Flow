@@ -179,7 +179,9 @@ class ShortsExportCardTest {
             val text = h.fs.read("${h.dir}/$ass").decodeToString()
             val first = ShortPicks.clipCues(source.cues, pick.startMs, pick.endMs).first()
             assertTrue("PlayResX: 1080" in text && "PlayResY: 1920" in text, text.take(400))
-            assertTrue(first.text in text && first.startMs < 5_000, "clip time: $first")
+            // Letters the font has not are switched to a fallback font ({\fn…}), so compare the text without tags.
+            val shown = text.replace(Regex("\\{[^}]*}"), "")
+            assertTrue(first.text in shown && first.startMs < 5_000, "clip time: $first")
             assertTrue(h.fs.list("${h.dir}/${RecapFrames.FONTS_DIR}").isNotEmpty(), "the font is copied for the burn")
             // Asked again while it runs → the same run, nothing new queued; captions off → another file, no .ass.
             assertEquals(run.id, h.model.make(pick)?.id)

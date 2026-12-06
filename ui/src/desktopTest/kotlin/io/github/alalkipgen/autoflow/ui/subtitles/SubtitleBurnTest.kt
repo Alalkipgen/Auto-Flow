@@ -187,8 +187,11 @@ class SubtitleBurnTest {
         assertEquals(f.out(TextChoice.BURMESE, "clean-medium-1l-short"), t.output)
         assertTrue(f.fs.list("$dir/.cache/fonts").any { it.endsWith(".ttf") }, f.fs.list("$dir/.cache/fonts").toString())
         assertTrue(t.args[t.args.indexOf("-vf") + 1].endsWith(":fontsdir=.cache/fonts"))
+        // The subset font lacks some letters: those runs name a fallback ({\fn…\fs…}), never inside a syllable.
         val ass = f.ass()
-        assertTrue("ဒီည ထွက်သွားရမယ်။" in ass && "Not yet translated" in ass, ass)
+        val shown = ass.replace(Regex("\\{[^}]*}"), "")
+        assertTrue("ဒီည ထွက်သွားရမယ်။" in shown && "Not yet translated" in shown, ass)
+        assertTrue(Regex("}[\u102B-\u103E]").find(ass.substringAfter("[Events]")) == null, "a run starts with a mark: $ass")
     }
 
     @Test fun phoneShowsProgressThenSharesAndSaves() = runDesktopComposeUiTest(width = 412, height = 900) {

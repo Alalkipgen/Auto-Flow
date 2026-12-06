@@ -161,12 +161,19 @@ class RecapFrames(
         fs.atomicMove("$target.tmp", target)
     }.exceptionOrNull()?.let { "Cannot copy the font into the project: ${it.message}" }
 
-    /** Fonts to take a missing letter from, in order: Settings, built in, then the device's font folders (Linux: fontconfig's). */
+    /**
+     * Fonts to take a missing letter from, in order: Settings, built in, then — on Android only, whose ffmpeg has no
+     * font fallback — the device's own, its usual text fonts first (Roboto, Noto CJK, symbols) so a digit is not drawn
+     * in a clock or handwriting font. Desktop libass asks the system's fontconfig itself, so no system font is copied.
+     */
     private fun fallbackCandidates(): Sequence<String> = sequence {
         yieldAll(BuiltInFonts.withBuiltIns(settings.state.value.fontPaths, builtInFonts))
+        if (!noSystemFallback()) return@sequence
         for (dir in SYSTEM_FONT_DIRS) {
             val names = runCatching { if (fs.exists(dir)) fs.list(dir) else emptyList() }.getOrDefault(emptyList())
-            yieldAll(names.filter { n -> n.substringAfterLast('.').lowercase() in FONT_TYPES }.sorted().map { joinPath(dir, it) })
+            yieldAll(names.filter { n -> n.substringAfterLast('.').lowercase() in FONT_TYPES }
+                .sortedWith(compareBy<String>({ n -> PREFERRED_FALLBACKS.indexOfFirst { n.startsWith(it, ignoreCase = true) }.let { if (it < 0) Int.MAX_VALUE else it } }, { it }))
+                .map { joinPath(dir, it) })
         }
     }
 
@@ -284,8 +291,12 @@ class RecapFrames(
     companion object {
         const val FONTS_DIR = ".cache/fonts"
 
-        /** The device's own font folders (Android, Linux, Windows, macOS). */
-        private val SYSTEM_FONT_DIRS = listOf("/system/fonts", "/product/fonts", "C:/Windows/Fonts", "/System/Library/Fonts", "/Library/Fonts")
+        /** Android's font folders. */
+        private val SYSTEM_FONT_DIRS = listOf("/system/fonts", "/product/fonts")
+
+        /** Android fonts tried first for a missing letter (file name starts), before the rest by name. */
+        private val PREFERRED_FALLBACKS = listOf("Roboto-Regular", "NotoSansCJK-Regular", "NotoSerifCJK-Regular", "NotoSansSymbols-Regular",
+            "NotoSansSymbols2-Regular", "DroidSansFallback", "NotoSans-Regular", "Roboto")
         private val FONT_TYPES = setOf("ttf", "otf", "ttc")
         private const val MISSING_SHOWN = 8
         /** A render package's font folder (`RenderPackage.FONTS` in :platform). */

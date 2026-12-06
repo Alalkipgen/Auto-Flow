@@ -12,7 +12,7 @@ class CaptionPresetTest {
         assertEquals(listOf("CLEAN", "BOXED", "OUTLINE"), CaptionLookPreset.entries.map { it.name })
         assertEquals(CaptionStyle(), CaptionLookPreset.CLEAN.style)
         assertEquals(CaptionStyle(box = true), CaptionLookPreset.BOXED.style)
-        assertEquals(CaptionStyle(strokeWidth = 3), CaptionLookPreset.OUTLINE.style)
+        assertEquals(CaptionStyle(strokeWidth = 6), CaptionLookPreset.OUTLINE.style)
         for (preset in CaptionLookPreset.entries) {
             assertEquals(preset, matchingCaptionPreset(preset.style))
             val json = CoreJson.encodeToString(CaptionStyle.serializer(), preset.style)
@@ -50,7 +50,8 @@ class CaptionPresetTest {
             val style = columns.zip(values).toMap()
             assertEquals("0", style["Bold"], "font weight is not configurable; no fake Bold choice")
             assertEquals(if (preset == CaptionLookPreset.BOXED) "3" else "1", style["BorderStyle"])
-            assertEquals(if (preset == CaptionLookPreset.BOXED) "5" else if (preset == CaptionLookPreset.OUTLINE) "3" else "2", style["Outline"])
+            // 30 px text at 540p: box padding 0.287 em, Outline's 6 px at 1080 scaled to 3, the automatic outline 0.072 em (at least 2).
+            assertEquals(if (preset == CaptionLookPreset.BOXED) "9" else if (preset == CaptionLookPreset.OUTLINE) "3" else "2", style["Outline"])
         }
     }
 }

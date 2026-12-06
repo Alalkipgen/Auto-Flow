@@ -8,7 +8,8 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 internal enum class CaptionLookPreset(val label: UiText, val style: CaptionStyle) {
     CLEAN(UiText.V3_CAPTION_CLEAN, CaptionStyle()), // Renderer default auto outline, not outline-off.
     BOXED(UiText.V3_CAPTION_BOXED, CaptionStyle(box = true)),
-    OUTLINE(UiText.V3_CAPTION_OUTLINE, CaptionStyle(strokeWidth = 3)),
+    // Thick (6 px at 1080, the Subtitles Outline look's): the automatic outline is about 4 px, so Outline stays bolder.
+    OUTLINE(UiText.V3_CAPTION_OUTLINE, CaptionStyle(strokeWidth = 6)),
 }
 
 internal fun matchingCaptionPreset(style: CaptionStyle): CaptionLookPreset? =

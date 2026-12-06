@@ -119,6 +119,8 @@ class NativeOutputParityTest {
             val noTextVideo = if (overlap) render(withoutText, "no-text") else null
             val assets = NativePreviewAssets(fs).load(dir.path, recap)
             val times = listOf(150L, 750L, 1500L, 2500L, 3500L, 4500L, 5300L)
+            // A tall frame keeps its captions above the safe area's bottom 20 %; others sit 8 % above the edge.
+            val captionRoi = if (ratio == Ratio.R9_16) listOf(0f, .5f, 1f, .5f) else listOf(0f, .84f, 1f, .16f)
             var picture by mutableStateOf<ImageBitmap?>(null); var current by mutableStateOf(recap); var time by mutableLongStateOf(0)
             val vw = if (ratio == Ratio.R9_16) 270 else 480; val vh = if (ratio == Ratio.R16_9) 270 else 480
             runDesktopComposeUiTest(width = 500, height = 640) {
@@ -173,7 +175,7 @@ class NativeOutputParityTest {
                     } else {
                         assertNull(bounds(native, base, listOf(0f, 0f, 1f, 1f), 48), "all native effects inactive at $ms")
                     }
-                    if (timeline.captionsAt(ms).isNotEmpty()) geometry("CAPTION", full, native, ef, en, listOf(0f, .84f, 1f, .16f))
+                    if (timeline.captionsAt(ms).isNotEmpty()) geometry("CAPTION", full, native, ef, en, captionRoi)
                     else assertNull(bounds(full, native, listOf(0f, 0f, 1f, 1f), 48), "no stale caption at $ms")
 
                 }

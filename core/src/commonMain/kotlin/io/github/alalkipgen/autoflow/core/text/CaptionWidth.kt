@@ -6,8 +6,9 @@ package io.github.alalkipgen.autoflow.core.text
  *
  * Burmese and ASCII use per-character advances, the widest of the built-in fonts (Pyidaungsu and Noto Sans Myanmar,
  * regular and bold; ASCII also DejaVu Sans, the usual fallback): measured against libass, a line is never wider than
- * this and at most about a fifth narrower. Combining marks take no room; Chinese, Japanese and Korean characters are
- * 1 em; anything else 0.6 em.
+ * this and at most about a fifth narrower. Combining marks take no room, nor does a Burmese consonant stacked under the
+ * one before (after a virama) or a kinzi (င with asat and virama, drawn over the next letter); Chinese, Japanese and
+ * Korean characters are 1 em; anything else 0.6 em.
  */
 object CaptionWidth {
     /** The width of [text] in em. */
@@ -16,12 +17,21 @@ object CaptionWidth {
     /** The width of the characters [from] (inclusive) to [to] (exclusive) of [text] in em. */
     fun em(text: CharSequence, from: Int, to: Int): Double {
         var milli = 0
-        for (i in from until to) milli += milli(text[i])
+        for (i in from until to) milli += milli(text, i)
         return milli / 1000.0
     }
 
     /** The widest line of [text] (lines end at a line break) in em. */
     fun widestLineEm(text: String): Double = text.split('\n').maxOfOrNull { em(it.trim()) } ?: 0.0
+
+    /** The width of [text]'s character at [i], in thousandths of an em; its neighbours tell a stacked letter or a kinzi. */
+    private fun milli(text: CharSequence, i: Int): Int {
+        val c = text[i]
+        if (c !in '\u1000'..'\u109F') return milli(c)
+        if (i > 0 && text[i - 1] == VIRAMA) return 0
+        if (c == '\u1004' && i + 2 < text.length && text[i + 1] == ASAT && text[i + 2] == VIRAMA) return 0
+        return MYANMAR[c.code - 0x1000]
+    }
 
     private fun milli(c: Char): Int = when {
         c in '\u1000'..'\u109F' -> MYANMAR[c.code - 0x1000]
@@ -36,6 +46,9 @@ object CaptionWidth {
     /** Chinese, Japanese and Korean letters and their full-width punctuation. */
     private fun wide(c: Char): Boolean = c in '\u1100'..'\u115F' || c in '\u2E80'..'\uA4CF' || c in '\uAC00'..'\uD7A3' ||
         c in '\uF900'..'\uFAFF' || c in '\uFE30'..'\uFE4F' || c in '\uFF00'..'\uFF60' || c in '\uFFE0'..'\uFFE6'
+
+    private const val VIRAMA = '\u1039'
+    private const val ASAT = '\u103A'
 
     /** U+1000 to U+109F, thousandths of an em. */
     private val MYANMAR = intArrayOf(

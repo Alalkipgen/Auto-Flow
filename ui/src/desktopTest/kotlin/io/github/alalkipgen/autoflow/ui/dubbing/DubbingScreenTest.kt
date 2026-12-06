@@ -536,8 +536,8 @@ class DubbingScreenTest {
                     onNodeWithTag("dub-caption-preset-BOXED").assert(chosen)
                     onNodeWithTag("dub-caption-outline-3").assertDoesNotExist() // the box has no outline
                     onNodeWithTag("dub-caption-preset-OUTLINE").performScrollTo().performMouseInput { click() }
-                    waitUntil(timeoutMillis = 5_000) { !styleOf().box && styleOf().strokeWidth == 3 }
-                    onNodeWithTag("dub-caption-outline-3").performScrollTo().assert(chosen)
+                    waitUntil(timeoutMillis = 5_000) { !styleOf().box && styleOf().strokeWidth == 6 }
+                    onNodeWithTag("dub-caption-outline-6").performScrollTo().assert(chosen)
                     onNodeWithTag("dub-caption-colour-Yellow").performScrollTo().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { styleOf().colour == "#FFE14D" }
                     onNodeWithTag("dub-caption-preset-status")

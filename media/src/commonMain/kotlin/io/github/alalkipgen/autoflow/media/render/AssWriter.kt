@@ -76,7 +76,7 @@ object AssWriter {
             return Placement(5, x, (centreY.coerceIn(0f, 1f) * h).coerceIn(halfH, h - halfH))
         }
         return when (o.position) {
-            Pos.TOP -> Placement(8, x, (h * MARGIN_PERCENT / 100).toFloat())
+            Pos.TOP -> Placement(8, x, h * maxOf(MARGIN_PERCENT / 100f, SafeArea.of(w, h).top))
             else -> Placement(2, x, (h * bottomShare(w, h)).coerceIn(minOf(blockH, h.toFloat()), h.toFloat()))
         }
     }
@@ -167,7 +167,8 @@ object AssWriter {
         for (cp in FontFallback.codePoints(o.text.replace("\r\n", "\n"))) {
             val ch = FontFallback.cpString(cp)
             val by: Any? = when {
-                !FontFallback.needsGlyph(cp) -> current
+                // A mark stays in its letter's run: a run cut inside a syllable is shaped apart (a dotted circle).
+                !FontFallback.needsGlyph(cp) || FontFallback.isMark(cp) -> current
                 fallback.has(o.font, cp) != false -> null
                 else -> fallback.forChar(o.font, cp) ?: OTHER
             }

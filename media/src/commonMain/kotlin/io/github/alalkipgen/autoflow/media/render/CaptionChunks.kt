@@ -75,11 +75,11 @@ object CaptionChunks {
         val out = mutableListOf<List<String>>()
         var cur = mutableListOf<String>()
         for (sentence in sentences(text)) {
-            val lines = balanced(lines(sentence, width), width)
+            val lines = lines(sentence, width, maxLines)
             if (cur.isNotEmpty() && cur.size + lines.size <= maxLines) { cur += lines; continue }
             if (cur.isNotEmpty()) out += cur
             cur = mutableListOf()
-            lines.chunked(maxLines).forEach { group ->
+            lines.chunked(maxLines.coerceAtLeast(1)).forEach { group ->
                 if (group.size == maxLines) out += group else cur = group.toMutableList()
             }
         }
@@ -109,15 +109,26 @@ object CaptionChunks {
         return out
     }
 
-    /** One sentence → lines at most [maxEm] wide, cut at the best break point in the second half of each line. */
-    internal fun lines(sentence: String, maxEm: Double): List<String> {
+    /**
+     * One sentence → lines at most [maxEm] wide, cut at the best break point in the second half of each line; the lines
+     * shown together ([maxLines] a chunk: the last two of each; one a chunk: the sentence's last two) are then moved to
+     * the break that makes them closest in width, so the lower one is not a stub.
+     */
+    internal fun lines(sentence: String, maxEm: Double, maxLines: Int = MAX_LINES): List<String> {
         val s = sentence.replace(Regex("\\s+"), " ").trim()
-        val out = mutableListOf<String>()
+        val starts = balance(s, starts(s, maxEm), maxEm, maxLines)
+        return starts.mapIndexed { i, a -> s.substring(a, starts.getOrElse(i + 1) { s.length }).trim() }.filter { it.isNotEmpty() }
+    }
+
+    /** Where each line of [s] (spaces already joined) starts, every line at most [maxEm] wide. */
+    private fun starts(s: String, maxEm: Double): List<Int> {
+        val out = mutableListOf<Int>()
         var start = 0
         while (start < s.length) {
             while (start < s.length && s[start] == ' ') start++
             if (start >= s.length) break
-            if (CaptionWidth.em(s, start, s.length) <= maxEm) { out += s.substring(start).trim(); break }
+            out += start
+            if (CaptionWidth.em(s, start, s.length) <= maxEm) break
             val limit = limit(s, start, maxEm)
             var best = -1
             var bestRank = -1
@@ -130,33 +141,39 @@ object CaptionChunks {
                 val r = if (em >= maxEm / 2) rank + 10 else rank
                 if (r >= bestRank) { best = cut; bestRank = r }
             }
-            val cut = if (best > start) best else hardCut(s, start, limit)
-            out += s.substring(start, cut).trim()
-            start = cut
+            start = if (best > start) best else hardCut(s, start, limit)
         }
-        return out.filter { it.isNotEmpty() }
+        return out
     }
 
     /**
-     * The last two [lines] of a sentence moved to the break that makes them closest in width (both still at most
-     * [maxEm]), so the lower one is not a stub; a better break point wins over a little balance.
+     * [starts] with each pair of lines shown together moved to the break between them that makes them closest in width
+     * (both still at most [maxEm]); a better break point wins over a little balance. The text is cut where it was — no
+     * space is added where a Burmese line was broken between syllables.
      */
-    internal fun balanced(lines: List<String>, maxEm: Double): List<String> {
-        if (lines.size < 2) return lines
-        val s = lines[lines.size - 2] + " " + lines.last()
-        val total = CaptionWidth.em(s)
-        var best: Pair<Int, Double>? = null
-        for (cut in 1 until s.length) {
-            val rank = breakRank(s, cut)
-            if (rank < 0) continue
-            val top = CaptionWidth.em(s.substring(0, cut).trim())
-            val bottom = CaptionWidth.em(s.substring(cut).trim())
-            if (top > maxEm || bottom > maxEm) continue
-            val score = kotlin.math.abs(top - bottom) / total - BALANCE_RANK * rank
-            if (best == null || score < best.second) best = cut to score
+    private fun balance(s: String, starts: List<Int>, maxEm: Double, maxLines: Int): List<Int> {
+        if (starts.size < 2) return starts
+        val pairs = if (maxLines <= 1) listOf(starts.size - 2)
+            else (starts.indices step maxLines).mapNotNull { g -> (minOf(g + maxLines, starts.size) - 2).takeIf { it >= g } }
+        val out = starts.toMutableList()
+        for (p in pairs) {
+            val from = out[p]
+            val to = out.getOrElse(p + 2) { s.length }
+            val total = CaptionWidth.em(s, from, to).coerceAtLeast(0.001)
+            var best = -1
+            var bestScore = Double.MAX_VALUE
+            for (cut in from + 1 until to) {
+                val rank = breakRank(s, cut)
+                if (rank < 0) continue
+                val top = CaptionWidth.em(s.substring(from, cut).trim())
+                val bottom = CaptionWidth.em(s.substring(cut, to).trim())
+                if (top > maxEm || bottom > maxEm || top == 0.0 || bottom == 0.0) continue
+                val score = kotlin.math.abs(top - bottom) / total - BALANCE_RANK * rank
+                if (score < bestScore) { best = cut; bestScore = score }
+            }
+            if (best > from) out[p + 1] = best
         }
-        val cut = best?.first ?: return lines
-        return lines.dropLast(2) + listOf(s.substring(0, cut).trim(), s.substring(cut).trim()).filter { it.isNotEmpty() }
+        return out
     }
 
     /** The furthest end of a line from [start] that is at most [maxEm] wide (at least one character). */

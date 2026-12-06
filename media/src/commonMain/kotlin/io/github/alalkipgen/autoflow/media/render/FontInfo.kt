@@ -144,6 +144,12 @@ class FontFallback(private val faces: List<Face>) {
     }
 
     companion object {
+        /** A combining mark (Burmese vowel signs, medials, tones; accents) or a joiner: drawn with the letter before it. */
+        fun isMark(cp: Int): Boolean = cp == 0x200C || cp == 0x200D || cp in 0xFE00..0xFE0F ||
+            (cp < 0x10000 && cp.toChar().category.let {
+                it == CharCategory.NON_SPACING_MARK || it == CharCategory.COMBINING_SPACING_MARK || it == CharCategory.ENCLOSING_MARK
+            })
+
         /** Spaces, joiners and line breaks need no glyph. */
         fun needsGlyph(cp: Int): Boolean = !(cp <= 0x20 || cp in 0x200B..0x200F || cp == 0x2060 || cp == 0xFEFF || cp in 0xFE00..0xFE0F)
 
