@@ -32,7 +32,10 @@ is done and says why it is locked; a finished step's sticky bar names the next o
     look as a Brand Kit…** keeps the caption style and watermark in the Library.
   - **Captions** — burn the Burmese subtitles (the `.srt` is always saved) in Movie Recap's caption
     look: Clean / Boxed / Outline, colour, outline, box, size Small–XL or custom 0.5–3 ×, lines on
-    screen 1 / 2 and line length Short / Long (by default from the frame).
+    screen 1 / 2 and line length Short / Long (by default from the frame), and **Position** (Caption
+    place): Auto (the safe area's bottom, or the bottom box) / Bottom / Middle / Top, ← ↑ ↓ → nudges of 1 %
+    of the frame, Reset, and **Move on the preview** (a drag on the preview moves them; a nudge within
+    1.5 % of the place snaps back to it). The whole caption always stays inside the frame.
   - **Hide things on the video** — bottom or top strip (the video's own subtitles), the four logo
     corners and any number of extra boxes; each Blur or Colour (black, grey, white), moved and
     resized with buttons or on the preview; blur Light / Strong; "Put my captions on the bottom box".
@@ -61,7 +64,7 @@ The preview plays the original lowered; voices are removed only in the export.
 
 `project.dubbing` (`DubbingTool`): the source video and `st` pointer, `scriptApproved {hash, at}`,
 `lock`, `tone`, `takes {cueId → au}`, `original {mode, volume, duck}`, `burnSubtitles`,
-`captionStyle`, `masks [{kind, rect, fill}]`, `blurStrength`, `captionsOnBox`,
+`captionStyle`, `captionPlace {position, dx, dy}`, `masks [{kind, rect, fill}]`, `blurStrength`, `captionsOnBox`,
 `watermark {file, anchor, widthPercent}`, `music {file, name, volume, duck}`, `size` (short side; 0 =
 the video's own), speakers and the Quick run. Style fields are not written while they keep their
 default. `spokenMy` and `speaker` live on the `st` cues.

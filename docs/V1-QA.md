@@ -64,6 +64,8 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 4.5 | Export → Video with subtitles | 9:16 video, Long, then Short; Large | Lines fill the width inside the safe sides (Long) or about two thirds (Short); the text sits above the bottom 20 %; the preview's lines and boxes match the video | | |
 | 4.6 | Export → Video with subtitles | Original or Both with Chinese and ♪ lines | Phone: no boxes (☐) in the video, or the burn stops naming the letters; Both shows original and Burmese together | | |
 | 4.7 | Export | Pick Boxed / Large / 2 lines, close and reopen the project | The choices are still there | | |
+| 4.8 | Export → Video with subtitles | Caption style: yellow, XL, outline 8; Position Top, then ← ↑ twice, then Move on the preview and drag | The preview and the burned video show the same style and place; the caption never leaves the frame; Reset puts it back | | |
+| 4.9 | Export → Shorts | Position Middle on the Shorts card | The Short's captions are in the middle; the Subtitles video keeps its own place | | |
 
 ## 5. Dubbing
 
@@ -75,6 +77,7 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 5.4 | Library → Voice cards | Save a speaker's voice as a card, apply it in another project | Name, voice, tone and speed come back; the same name replaces the card | | |
 | 5.5 | Export | Dub with removed voices, then Shorts | Music and effects kept, no original voices; the Short exports | | |
 | 5.6 | Style → Captions | 9:16 dub, custom size 3.0, watermark bottom right | Every line inside the frame and clear of the logo; lines and length kept after reopening | | |
+| 5.7 | Style → Captions → Position | Middle, nudge →, then drag on the preview; save as a Brand Kit and apply it in another dub | The export burns the captions where the preview shows them; the kit brings the place too | | |
 
 ## 6. Movie Recap
 
@@ -86,6 +89,8 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 6.4 | Style → Captions | 9:16 and 16:9 recaps, Small → XL → custom 3.0, box on | 9:16 two Long lines, 16:9 one Short line by default; lines shorten as the size grows and never leave the frame; Exact frame = the preview | | |
 | 6.5 | Style → Captions | Burmese with ကြည့် / ကန့် / မြင့် and "3 ခု" | No line starts with ည့် / န့် / င့်, none ends with a number; two lines are about the same width | | |
 | 6.6 | Music Video → Preview | Karaoke with synced lines, 9:16 and 16:9 | The sung and next lines never overlap; the title card fits | | |
+| 6.7 | Style → Captions → Position | Top, then a caption preset saved and applied in another recap | The captions sit at the top in the preview, Exact frame and the export; the preset brings the place | | |
+| 6.8 | Music Video → Style & Preview | Lyrics Top, nudge ↓, drag on the preview | The lyrics move, the title card does not; the export matches the preview | | |
 
 ## 7. Voice & Audio
 

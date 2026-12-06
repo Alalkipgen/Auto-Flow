@@ -88,11 +88,14 @@ it runs.
 
 - **Text:** Burmese by default, Original offered.
 - **`.srt`:** instant; Share / Save to Downloads (desktop: the file in `exports/` + Open folder).
-- **Video with subtitles:** look Clean / Boxed / Outline, size (a share of the video's short side), lines
-  on screen 1 / 2 and line length Short / Long (measured: Long = the safe width, Short =
-  `subtitles.shortLineShare` of it) — by default from the frame (landscape 1 Short line, portrait and
-  square 2 Long), saved in the project (`subtitles.burnLook`, `burnSize`, `burnLines`, `burnLength`).
-  Both shows each line's original and Burmese together (twice the lines). Letters the caption font has
+- **Video with subtitles:** Dubbing's caption style card — Clean / Boxed / Outline, colour, outline, box,
+  size Small–XL or custom 0.5–3 × (a share of the video's short side) — lines on screen 1 / 2 and line
+  length Short / Long (measured: Long = the safe width, Short = `subtitles.shortLineShare` of it) — by
+  default from the frame (landscape 1 Short line, portrait and square 2 Long) — and Position (Auto /
+  Bottom / Middle / Top, ← ↑ ↓ → nudges, Reset, Move on the preview, as Dubbing's). Saved in the project:
+  `subtitles.burnStyle` (a project from before it reads `burnLook` / `burnSize` as that style),
+  `burnLines`, `burnLength`, `burnPlace`. Both shows each line's original with its Burmese under it in
+  one caption (twice the lines). Letters the caption font has
   not are drawn from a font that has them (Settings, built in, then the device's own); on Android, where
   ffmpeg has no font fallback, the burn stops when none has them. A cue
   needing more lines is shown in timed parts inside its own time. The burn keeps the exact size and
@@ -100,6 +103,10 @@ it runs.
   `-vf "ass=<st>.ass:fontsdir=<fonts>" -c:v libx264 -preset veryfast -crf 20 -c:a copy`. Check one
   frame renders a single frame at a line. The preview shows the burned subtitles before Burn.
 - Export blocks only on no lines, an end before its start, or no Burmese font for a Burmese burn.
+- **Shorts** (Export → Shorts, also in Dubbing and Movie Recap): the captions keep the source tool's
+  caption fit and place, on the band below a landscape picture inside the safe area; Position on the
+  Shorts card moves them for the Shorts only (`settings.shortsPlace`; Auto = the source tool's), and
+  the Short's file name carries the place.
 
 ## Quick Subtitles
 

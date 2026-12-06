@@ -301,6 +301,16 @@ A change to a decision is a new line here, in the same pull request as the code.
   lyrics did; text sizes are shares of the video's short side. (2026-12-07)
 - **Padding and outline in em.** Box padding 0.2873 em and the automatic outline 0.0718 em (Pyidaungsu's
   old values) for every font, so the preview draws what libass draws. (2026-12-07)
+- **Caption place in shares of the frame.** Bottom / Middle / Top plus a nudge across and down (1 % per
+  tap, at most half the frame), never pixels, so every output size and the preview agree; the render
+  clamps the whole block inside the frame however far it is nudged, and the lines are fitted where they
+  land. One `CaptionPlace` for every tool (Recap, Dubbing, Subtitles, Music Video lyrics, Shorts), never
+  written while it is the tool's own place. (2026-12-07)
+- **Subtitles use the caption style.** Video with subtitles shows Dubbing's caption style card instead of
+  its own Clean / Boxed / Outline and S / M / L; an older project's look and size are read as that style.
+  (2026-12-07)
+- **Both is one stacked caption.** Subtitles' Both burns each line's original with its Burmese under it in
+  one caption (twice the lines), not two captions at once. (2026-12-07)
 - **Named fallback fonts.** A letter the caption font has not is drawn from a font in the project's fonts
   folder named in the `.ass` (Android's ffmpeg has no fontconfig); Android stops a burn when no font has
   it. (2026-12-07)

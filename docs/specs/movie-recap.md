@@ -150,7 +150,9 @@ frame. Limits live in `config/tools.json` `smartFit`.
   use it. Dragged chunk times are kept in `captions.chunkEdits`; other lines drop per-chunk times back
   to the caption's window, and edges for another number of chunks are ignored (automatic timing). The
   bottom place is above the safe area's bottom inset (9:16: 20 %); a caption on a box is kept wholly
-  inside the frame. The same cues are burned in and written to
+  inside the frame. **Position** (Caption place) on the picture card: Auto (the bottom, or the caption
+  box) / Bottom / Middle / Top, ← ↑ ↓ → nudges of 1 %, Reset and Move on the preview, saved as
+  `recap.captionPlace` and in caption presets and Brand Kits; the lines are fitted where they land. The same cues are burned in and written to
   `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm).
 - **Sound:** movie volume Off / Low 0.2 / Full 1.0, background music (Quiet / Medium / Loud) ducked
   under the voice, voice polish and two-pass loudness to −14 LUFS. **Remove the movie's voices**

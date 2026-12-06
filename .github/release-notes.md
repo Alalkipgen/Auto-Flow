@@ -26,7 +26,15 @@ Diagnostics → **Check everything** says what is missing. Still frames and Exac
 - **New app icon** — the owner's logo on the Android launcher (also as a themed icon), the Windows installer, Start
   menu and taskbar, the Linux menu and the window's title bar.
 - **Recap caption fit** — Movie Recap's captions get the Lines (1 / 2) and Length (Short / Long) chips of the other
-  tools.
+  tools; by default 9:16 and 1:1 show two Long lines, 16:9 one Short line. Chunk times dragged by hand go back to
+  automatic when a caption's number of chunks changes.
+- **Captions fit the frame** — every tool measures caption lines by width, so Long fills the safe width and Short about
+  two thirds, the preview breaks the same lines as the export, large sizes stay inside the frame and clear of the logo,
+  and 9:16 captions sit above the apps' buttons. Burmese lines no longer break inside a syllable or after a number.
+- **Move the captions** — Position on every tool (Movie Recap, Dubbing, Subtitles, Music Video, Shorts): Bottom, Middle
+  or Top, nudge ← ↑ ↓ →, or drag them on the preview; saved in the project, caption presets and Brand Kits.
+- **Subtitles caption style** — Video with subtitles gets Dubbing's caption style card (colours, XL, custom size,
+  outline); Both shows the original with the Burmese under it.
 - **Config only** — the Render package card makes a package without the big videos; Open package asks for them and
   checks each by size and length.
 - **Quick tool tiles** — on Home, Quick Subtitles and Quick Dub are the Subtitles and Dubbing tiles with one Lightning

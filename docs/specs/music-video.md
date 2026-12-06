@@ -101,7 +101,9 @@ Nothing talks to Flow automatically — no page scripting, cookie reuse or priva
 
 - **Timeline:** not an editor — an ordered clip strip (reorder, trim), the song with offset and
   fades, lyric overlays from the shots, title and end cards.
-- **Style & Preview:** lyric style, place and safe area, Brand Kit, watermark, song fades and section
+- **Style & Preview:** lyric style, place (Bottom / Middle / Top, `settings.lyricPosition`; ← ↑ ↓ →
+  nudges, Reset and Move on the preview, `settings.lyricPlace`; the lyrics only, not the cards) and safe
+  area, Brand Kit, watermark, song fades and section
   dissolve, caption languages (a lyric translation is sent only after a confirm card), title / end
   card and karaoke (needs synced timings). The preview is the export's own layout.
 - **Export:** the render graph with the song, accepted clips (placeholder cards for missing ones),

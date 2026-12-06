@@ -30,15 +30,10 @@ App icon, `docs/brand/`). The versions are raised to 1.0.2 and the release notes
 left are the on-device rows in [V1-QA.md](V1-QA.md), then `.github/release-tag.txt` → `v1.0.2`
 ([RELEASE.md](RELEASE.md)).
 
-## Caption fit, still open
-
-The caption fit work (CHANGELOG, Unreleased) is in; two owner requests from the same review are not built
-yet and need their own change:
-
-- **Caption place.** Bottom / Middle / Top, ↑↓←→ nudges of 1 %, Reset, and dragging the caption on the
-  preview with snapping and a 48 dp handle, saved in the project, presets and Brand Kits, in every tool.
-- **Subtitles caption style.** The Dubbing caption style card (colours, XL, custom size, outline, presets)
-  on Subtitles' Video with subtitles, instead of Clean / Boxed / Outline and S / M / L.
+The caption review is in too (CHANGELOG, v1.0.2: Caption width through Subtitles caption style): measured
+line width, defaults by the frame, the 9:16 safe area, syllable-safe and balanced line breaks, Caption place
+(Bottom / Middle / Top, nudges, Move on the preview) in every tool, Subtitles' caption style card and Both
+stacked, saved in projects, presets and Brand Kits.
 
 ## Open owner decisions
 

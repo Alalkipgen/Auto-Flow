@@ -43,7 +43,11 @@ python3 tools/check-comment-only.py <base>                                      
 
 **Preview–export parity.** The live preview and the export place layers and captions with the same
 functions; tests compare a preview frame with the exported frame at every ratio: geometry within
-±2 % and RGB mean absolute error ≤ 0.08.
+±2 % and RGB mean absolute error ≤ 0.08. Captions have their own: `CaptionFitFfmpegTest` draws every tool's
+captions (Dubbing / Subtitles / Shorts, Movie Recap, Music Video) with the real libass at every frame,
+size, length and place and checks they stay inside the frame and the safe sides, clear of the logo;
+`BurnedCaptionPixelTest` compares the Compose caption preview's ink box with a libass frame of the same
+overlays, edge by edge.
 
 **Reference renders.** CI renders one reference video per tool with its AudioCheck report (no
 clipping, loudness target, coverage) as the artifact `reference-renders-linux`; see

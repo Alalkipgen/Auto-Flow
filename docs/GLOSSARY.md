@@ -41,9 +41,11 @@ feature gets its name here first.
 | Cut long pauses | Shortens long silences in a new take once, before Smart Fit | `SilenceTrim` |
 | Layers | Blur boxes, logo, watermark, title text, border and background over the picture, in order | `Layer`, `LayerCompiler` |
 | Looks | Mirror, Zoom and Fill of the movie picture, and the 16:9 → 9:16 background (blur, image, colour) | `Look`, `BackgroundMode` |
-| Caption style | Caption font, size, colours, stroke, box and place, shared by Recap, Dubbing and Music Video | `CaptionStyle` |
+| Caption style | Caption font, size, colours, stroke, box and place, shared by Recap, Dubbing, Subtitles and Music Video | `CaptionStyle` |
 | Recap caption fit | Movie Recap's caption lines (1 / 2) and line length (Short / Long), the Subtitle fit chips | `RecapRender.captionFit`, `BurnFitChips` |
 | Caption width | Lines measured in em, not counted: Long = the safe width, Short = a share of it, after padding, clear of the logo | `CaptionWidth`, `SubtitleBurn.lineEm` |
+| Caption place | Where a tool's captions sit: Auto (the tool's own place) / Bottom / Middle / Top, nudged or dragged on the preview (Move on the preview), always wholly inside the frame; saved in the project, caption presets and Brand Kits | `CaptionPlace`, `CaptionPlaceControls`, `CaptionMove` |
+| Nudge | One move of the captions from their place, a share of the frame: 1 % per arrow tap, at most half the frame; a drag that ends within 1.5 % snaps back | `CaptionPlace.dx` / `dy`, `Overlay.nudgeX` / `nudgeY` |
 | Font fallback | A burned letter the caption font has not is drawn from a font that has it, named in the `.ass` | `FontFallback`, `RecapFrames.installFont` |
 | Live preview | Plays the picture with layers, captions, voice and music before any render | `RecapTimeline`, `VideoPreview` |
 | Preview before render | Every tool can be watched before its render, placed exactly as the export | `PreviewGeometry`, `DubExport` |
