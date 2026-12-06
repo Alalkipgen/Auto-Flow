@@ -41,6 +41,9 @@ class OcrSheetsTest {
         assertEquals(1_500L + 6 * 500, s.atMs(1_500, 1, 2))
         assertEquals(3, s.sheets(4_600))
         assertEquals(2, s.sheets(4_000))
+        // No picked frame is a caller's mistake, not an ffmpeg command with `select=''`.
+        kotlin.test.assertFailsWith<IllegalArgumentException> { s.filter(emptyList()) }
+        kotlin.test.assertFailsWith<IllegalArgumentException> { s.stripFilter(emptyList(), 1280, 170) }
     }
 
     /** Bright pixels in a strip: burned white text on a black picture (magenta is not bright enough in green). */
