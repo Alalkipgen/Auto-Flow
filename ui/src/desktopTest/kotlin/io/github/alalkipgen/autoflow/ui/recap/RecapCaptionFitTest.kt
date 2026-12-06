@@ -40,6 +40,8 @@ class RecapCaptionFitTest {
 
     @Test fun otherLinesDropDraggedChunkTimesBackToTheCaptionWindow() = ExportHarness().use { h ->
         val edges = mapOf("b_chunks" to listOf(0L, 600L, 1_400L, 2_000L), "b_window" to listOf(100L, 900L))
+        // Two lines chosen first (the harness's frame may start at one line by itself).
+        h.recap.setCaptionFit(BurnFit(2, BurnLength.LONG))
         assertTrue(h.recap.update { it.copy(captions = it.captions.copy(chunkEdits = edges)) })
         h.recap.setCaptionFit(BurnFit(2, BurnLength.SHORT))
         assertEquals(edges, h.saved().captions.chunkEdits, "the length alone keeps the dragged times")
