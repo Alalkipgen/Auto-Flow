@@ -155,6 +155,42 @@ class GeminiKeysTest {
         assertEquals(listOf("given/m1", "plain/m1"), s.calls)
     }
 
+    /** A 403 that is not a key error: this key may not do the work, so the next key asks; a pinned key stops. */
+    @Test
+    fun aKeyDeniedThisWorkHandsItToTheNextKey() = runTest {
+        val denied = Attempt.Fatal("permission_denied", "The caller does not have permission")
+        val ring = keys("k1", "k2")
+        val chain = ModelChain(keys = ring)
+        val s = Script("k1/m1" to listOf(denied))
+        assertEquals("ok-k2-m1", assertIs<AiResult.Ok<String>>(chain.run(models, "k1", s.attempt)).value)
+        assertEquals(listOf("k1/m1", "k2/m1"), s.calls)
+        val next = Script()
+        chain.run(models, "k1", next.attempt)
+        assertEquals(listOf("k2/m1"), next.calls, "the next call starts on the next key")
+
+        val all = Script("k1/m1" to listOf(denied), "k2/m1" to listOf(denied))
+        assertEquals(AiResult.Failed("permission_denied", denied.msg), ModelChain(keys = keys("k1", "k2")).run(models, "k1", all.attempt))
+        assertEquals(listOf("k1/m1", "k2/m1"), all.calls, "a denied key is not asked again in the same call")
+
+        val pinned = Script("k1/m1" to listOf(denied))
+        val r = withContext(PinnedKey(1)) { ModelChain(keys = keys("k1", "k2")).run(models, "k1", pinned.attempt) }
+        assertEquals(AiResult.Failed("permission_denied", denied.msg), r)
+        assertEquals(listOf("k1/m1"), pinned.calls)
+    }
+
+    @Test
+    fun aTimeoutOrALostConnectionEndsTheCallOnTheSameKey() = runTest {
+        val slow = Script("k1/m1" to listOf(Attempt.Unavailable("timeout", "m1 timed out")))
+        assertEquals(AiResult.Failed("timeout", "m1 timed out"), ModelChain(keys = keys("k1", "k2")).run(models, "k1", slow.attempt))
+        assertEquals(listOf("k1/m1"), slow.calls, "no other key or model does the same work again")
+
+        val down = Attempt.Fatal(NetworkFailure.NOT_CONNECTED, "Cannot reach the Gemini API: Connection refused")
+        val offline = Script("k1/m1" to List(5) { down })
+        val r = ModelChain(RetryPolicy(baseDelayMs = 1), keys = keys("k1", "k2")).run(models, "k1", offline.attempt)
+        assertEquals(AiResult.Failed("network", down.msg), r)
+        assertEquals(listOf("k1/m1", "k1/m1", "k1/m1"), offline.calls)
+    }
+
     @Test
     fun keysNeverShowInText() {
         assertEquals("key 2", KeySlot(2, "AIzaSecret").toString())

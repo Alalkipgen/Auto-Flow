@@ -161,7 +161,7 @@ class LyricSyncModel(
                     }
                 }
                 is AiResult.RateLimited -> say(UiNotice(UiText.SYNC_RATE_LIMITED)).let { false }
-                is AiResult.Failed -> say("Gemini: ${r.msg}").let { false }
+                is AiResult.Failed -> say(io.github.alalkipgen.autoflow.ui.jobs.aiDetail(provider.service, r.msg)).let { false }
                 is AiResult.Deferred -> say(r.instruction).let { false }
             }
         } finally {

@@ -117,7 +117,7 @@ fun InputScreen(model: InputModel, jobs: StoryboardJobs, onGenerated: () -> Unit
             return@GlassScrollColumn
         }
         val locked = job.running != null
-        if (locked) GlassCallout(AfIcons.Fill.Hourglass, tr(UiText.V3_INPUT_LOCKED), AutoFlowColors.Cyan, Modifier.testTag("input-locked"))
+        if (locked) GlassCallout(AfIcons.Fill.Hourglass, tr(UiText.V3_INPUT_LOCKED, "ai" to LocalAiNames.current.transcribe), AutoFlowColors.Cyan, Modifier.testTag("input-locked"))
         TileCard(tr(UiText.INPUT_LYRICS), MvTiles.Lyrics, Modifier.dimmed(locked)) {
             LabelledField(tr(UiText.LYRICS_HINT), state.lyrics, model::setLyrics, lines = 10, enabled = !locked, labelBelow = true)
         }

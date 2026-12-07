@@ -54,7 +54,7 @@
                   { "id": "uvr-mdxnet-9482", "task": "separation", "name": "UVR-MDX-Net 9482", "license": "MIT (credit: Ultimate Vocal Remover)", "source": "https://github.com/Anjok07/ultimatevocalremovergui",
                     "files": [ { "name": "UVR_MDXNET_9482.onnx", "url": "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/uvr-mdxnet-9482.onnx", "bytes": 29704738, "sha256": "9d78f8566fa8198065214ab628be1de966a500c57786695aa4b13e2b27a7727d" } ] } ] },
   "prices": { "asOf": "2026-12-01", "source": "https://ai.google.dev/gemini-api/docs/pricing", "tier": "paid (the free tier is free of charge)",
-              "note": "Flash (3.6 / 3.8): these rates through 2026-12-31, then 1.50 input / 7.50 output from 2027-01-01. Output includes thinking.",
+              "note": "gemini-3.5-flash and gemini-flash-latest at the Flash rate through 2026-12-31; Gemini 3.7 / 3.8 Flash go to 1.50 input / 7.50 output from 2027-01-01. Output includes thinking.",
               "usdPerMillion": { "gemini-3.5-flash": { "input": 0.75, "output": 3.75 }, "gemini-flash-latest": { "input": 0.75, "output": 3.75 },
                                  "gemini-3.5-flash-lite": { "input": 0.30, "output": 2.50 } } }
 }

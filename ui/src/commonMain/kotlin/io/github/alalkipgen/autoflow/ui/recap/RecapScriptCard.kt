@@ -152,7 +152,7 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             val gemini = confirming == WRITE_SCRIPT || confirming == WRITE_MANUAL_AI
             val manual = confirming == WRITE_MANUAL_AI
             // In Watch Mode the script is written over the approved beats, not one segment per picked scene.
-            val text = if (gemini) (if (recap.watch != null) tr(UiText.WATCH_SCRIPT_CONFIRM) else tr(UiText.SCRIPT_GENERATE_CONFIRM, "size" to (recap.picked.size))) +
+            val text = if (gemini) (if (recap.watch != null) tr(UiText.WATCH_SCRIPT_CONFIRM, "ai" to LocalAiNames.current.text) else tr(UiText.SCRIPT_GENERATE_CONFIRM, "size" to (recap.picked.size), "ai" to LocalAiNames.current.text)) +
                 (if (script != null) tr(UiText.SCRIPT_REPLACE_HINT) else "")
                 else tr(UiText.SCRIPT_MANUAL_CONFIRM)
             if (glass) GlassCallout(AfIcons.Fill.Warn, text, AutoFlowColors.Amber) else AfText(text, color = AutoFlowColors.Amber)
@@ -177,7 +177,7 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                 else AfText(gate.blockers.first().text(LocalUiLanguage.current), muted = true, size = 12.sp)
             }
             WrapRow {
-                SourceButton(glass, tr(UiText.WRITE_SCRIPT), { if (script == null && !studioOptions) model.writeScript() else confirming = WRITE_SCRIPT },
+                SourceButton(glass, tr(UiText.WRITE_SCRIPT, "ai" to LocalAiNames.current.text), { if (script == null && !studioOptions) model.writeScript() else confirming = WRITE_SCRIPT },
                     kind = ButtonKind.Primary, enabled = gate.allowed && !state.busy, icon = AfIcons.Regular.Spark)
                 if (io.github.alalkipgen.autoflow.ui.manual.manualRunOffered())
                     SourceButton(glass, tr(UiText.MANUAL_RUN_BUTTON), { if (script == null && !studioOptions) model.writeScript(manual = true) else confirming = WRITE_MANUAL_AI },
@@ -296,7 +296,7 @@ internal fun TranscribeSection(model: RecapModel, state: RecapUiState, recap: Re
                 icon = if (glass) AfIcons.Regular.Close else null, small = glass)
         }
         confirm != null -> Column(verticalArrangement = Arrangement.spacedBy(if (glass) 10.dp else 6.dp)) {
-            val text = transcribeConfirmText(confirm.scenes, confirm.requests, LocalUiLanguage.current) + tr(UiText.TRANSCRIBE_AUDIO_DURATION, "audioMs" to (clock(confirm.audioMs))) +
+            val text = transcribeConfirmText(confirm.scenes, confirm.requests, LocalUiLanguage.current, LocalAiNames.current.transcribe) + tr(UiText.TRANSCRIBE_AUDIO_DURATION, "audioMs" to (clock(confirm.audioMs))) +
                 tr(UiText.TRANSCRIBE_PRIVACY) +
                 tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (confirm.usedToday?.toString() ?: "…"))
             if (glass) GlassCallout(AfIcons.Fill.Warn, text, AutoFlowColors.Amber, textModifier = Modifier.testTag("transcribe-confirm"))
@@ -376,9 +376,9 @@ private fun clock(ms: Long): String {
 /** "Transcribe picked scenes" summary once lines are saved (Burmese). */
 internal fun transcriptSummary(lines: Int, scenes: Int, language: UiLanguage = UiLanguage.ENGLISH): String = UiText.TRANSCRIPT_SUMMARY.text(language, "scenes" to (scenes), "lines" to (lines))
 
-/** First sentence of the Transcribe confirm card: picked scenes without subtitles and the Gemini requests. */
-internal fun transcribeConfirmText(scenes: Int, requests: Int, language: UiLanguage = UiLanguage.ENGLISH): String =
-    UiText.TRANSCRIBE_CONFIRM.text(language, "scenes" to (scenes), "requests" to (requests))
+/** First sentence of the Transcribe confirm card: picked scenes without subtitles and the requests to [ai]. */
+internal fun transcribeConfirmText(scenes: Int, requests: Int, language: UiLanguage = UiLanguage.ENGLISH, ai: String = AiNames().transcribe): String =
+    UiText.TRANSCRIBE_CONFIRM.text(language, "scenes" to (scenes), "requests" to (requests), "ai" to ai)
 
 /** A Source card's hint: a Muted info row (Studio) or the Muted text (Classic). */
 @Composable

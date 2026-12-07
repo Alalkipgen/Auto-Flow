@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ai.dubbing.AuditLine
 import io.github.alalkipgen.autoflow.ai.dubbing.AuditVerdict
 import io.github.alalkipgen.autoflow.ai.dubbing.DubAuditor
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.core.dubbing.DubCast
@@ -132,7 +133,7 @@ class DubAuditModel(
                         _run.value = _run.value?.copy(done = (_run.value?.done ?: 0) + part.size)
                     }
                     is AiResult.RateLimited -> { error = r.message.ifBlank { "rate limited" }; break }
-                    is AiResult.Failed -> { error = if (r.isBusy()) "Gemini is busy (${r.msg}). Check again to go on." else r.msg.ifBlank { r.code }; break }
+                    is AiResult.Failed -> { error = if (r.isBusy()) r.pauseText(a.service, "Check again to go on.") else r.msg.ifBlank { r.code }; break }
                     is AiResult.Deferred -> { error = r.instruction; break }
                 }
             }

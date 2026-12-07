@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai
 
+import io.github.alalkipgen.autoflow.ai.registry.Engine
 import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import kotlin.jvm.JvmInline
@@ -13,6 +14,9 @@ value class JsonSchema(val json: JsonObject)
 /** Structured text generation. The returned JSON is parsed but not yet validated against domain types. */
 interface TextProvider {
     suspend fun json(prompt: String, schema: JsonSchema, system: String? = null): AiResult<JsonElement>
+
+    /** Who answers the next call, as the job cards name it ("Gemini", "Chatbox AI", "Manual AI"). */
+    val service: String get() = Engine.GEMINI.label
 }
 
 /** Image generation. The default implementation is manual and returns [AiResult.Deferred]. */
@@ -37,6 +41,9 @@ interface TtsProvider {
  */
 interface TranscribeProvider {
     suspend fun transcribe(audio: ByteArray, lang: String, mime: String = "audio/wav", lines: List<String> = emptyList()): AiResult<Transcript>
+
+    /** Who answers the next call, as the job cards name it ("Gemini", "Chatbox AI"). */
+    val service: String get() = Engine.GEMINI.label
 
     /**
      * Scene transcription: [audio] is picked movie scenes joined one after another, [scenes] their times

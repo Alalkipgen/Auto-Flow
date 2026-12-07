@@ -83,6 +83,9 @@ class RecapScriptGenerator(
 ) {
     private val chunking = chunking.safe()
 
+    /** Who writes the script ("Gemini", "Chatbox AI", …), for "… is writing the script". */
+    val service: String get() = text.service
+
     /**
      * [resume]: texts by 0-based scene index kept from an earlier run of the same brief (only the rest is asked for).
      * [progress]: after each finished part, every text so far, the finished part count and the current part total.

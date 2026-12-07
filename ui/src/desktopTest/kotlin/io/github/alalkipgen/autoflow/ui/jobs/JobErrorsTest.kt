@@ -40,6 +40,35 @@ class JobErrorsTest {
         assertEquals(UiText.WATCH_KEY_SWITCH.text(l, "from" to 1, "to" to 2, "mb" to 38L), jobErrorText(switch, l))
     }
 
+    /** The network failed: the job pauses with the service's name, the card says to reconnect, in the UI language. */
+    @Test fun noConnectionSaysToReconnectThenResume() = UiLanguage.entries.forEach { l ->
+        val offline = io.github.alalkipgen.autoflow.ai.AiResult.Failed("network", "Cannot reach the Gemini API: Connection refused")
+        assertEquals("No connection to Gemini (Cannot reach the Gemini API: Connection refused). Resume to go on.", offline.pauseText("Gemini"))
+        assertEquals(UiText.AI_NO_CONNECTION_RESUME.text(l), jobErrorText(offline.pauseText("Gemini"), l))
+        assertEquals(UiText.AI_NO_CONNECTION_RESUME.text(l), jobErrorText(offline.pauseText("Edge TTS"), l, nilar))
+        val busy = io.github.alalkipgen.autoflow.ai.AiResult.Failed("http_503", "overloaded")
+        assertEquals("Gemini is busy (overloaded). Check again to go on.", busy.pauseText("Gemini", "Check again to go on."))
+        assertEquals(UiText.V3_GEMINI_BUSY_RESUME.text(l), jobErrorText(busy.pauseText("Gemini"), l))
+    }
+
+    /** Chatbox AI answering text or Transcribe is named as itself, and its own texts are not prefixed twice. */
+    @Test fun chatboxIsNamedAsItself() = UiLanguage.entries.forEach { l ->
+        val busy = io.github.alalkipgen.autoflow.ai.AiResult.Failed("http_503", "Chatbox AI: overloaded").pauseText("Chatbox AI")
+        assertEquals("Chatbox AI is busy (Chatbox AI: overloaded). Resume to go on.", busy)
+        assertEquals(UiText.V3_VOICE_BUSY_RESUME.text(l, "name" to "Chatbox AI"), jobErrorText(busy, l))
+        val limited = io.github.alalkipgen.autoflow.ai.AiResult.RateLimited(null, "").pauseText("Chatbox AI")
+        assertEquals("Chatbox AI is busy (rate limited). Resume to go on.", limited)
+        assertEquals(UiText.V3_GEMINI_BUSY_RESUME.text(l), jobErrorText("Gemini is busy (429). Resume to go on.", l), "old jobs still read")
+    }
+
+    @Test fun aDetailSaysWhoAnsweredOnce() {
+        assertEquals("Chatbox AI: The license key you entered does not exist.", aiDetail("Chatbox AI", "Chatbox AI: The license key you entered does not exist."))
+        assertEquals("Chatbox AI: gpt-6-luna gave no answer within 180 s", aiDetail("Chatbox AI", "gpt-6-luna gave no answer within 180 s"))
+        assertEquals("Gemini: API key not valid", aiDetail("Gemini", "API key not valid"))
+        assertEquals("Gemini: Answer blocked: SAFETY", aiDetail("Answer blocked: SAFETY"))
+        assertEquals("Chatbox AI: no points left", aiDetail("Chatbox AI: no points left"))
+    }
+
     @Test fun noTtsKeyHasItsOwnString() = UiLanguage.entries.forEach { l ->
         assertEquals(UiText.V3_VA_NO_TTS.text(l), jobErrorText(VoiceSpeakJob.NO_TTS, l))
     }

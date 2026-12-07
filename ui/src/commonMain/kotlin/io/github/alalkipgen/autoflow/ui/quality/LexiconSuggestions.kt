@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.quality
 
+import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -118,7 +119,7 @@ internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: Lexicon
         GlassFact(AfIcons.Fill.CheckCircle, tr(UiText.LEX_SUGGEST_DONE, "n" to r.added), iconColour = AutoFlowColors.Green, textModifier = Modifier.testTag("$tag-done"))
         if (r.unresolved > 0) GlassFact(AfIcons.Fill.Warn, tr(UiText.LEX_SUGGEST_NONE, "n" to r.unresolved, "e" to (r.error ?: "")),
             iconColour = AutoFlowColors.Amber, textModifier = Modifier.testTag("$tag-unresolved"))
-        else if (r.error != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.GEMINI_DETAIL, "detail" to r.error), iconColour = AutoFlowColors.Amber,
+        else if (r.error != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.AI_DETAIL, "detail" to aiDetail(r.error)), iconColour = AutoFlowColors.Amber,
             textModifier = Modifier.testTag("$tag-error"))
     }
     if (asking) GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-dialog"), footer = {

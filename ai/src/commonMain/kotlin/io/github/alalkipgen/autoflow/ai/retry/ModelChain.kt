@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.retry
 
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
@@ -17,7 +18,7 @@ data class RetryPolicy(
     val maxTries: Int = 3,
     val baseDelayMs: Long = 1_000,
     val maxRetryAfterMs: Long = 60_000,
-    val attemptTimeoutMs: Long = 120_000,
+    val attemptTimeoutMs: Long = 180_000,
 ) {
     /** Wait after the [failedTries]-th failed try of one model: base, 2·base, 4·base … */
     fun backoffMs(failedTries: Int): Long = baseDelayMs shl (failedTries - 1).coerceIn(0, 20)
@@ -40,14 +41,20 @@ sealed interface Attempt<out T> {
     /** Model missing, retired or not allowed for this key: go to the next candidate at once. */
     data class Unavailable(val code: String, val msg: String) : Attempt<Nothing>
 
-    /** Bad key, bad request, blocked content, no network, an answer cut off at the output limit: stop; another model will not help. */
+    /**
+     * Bad key, bad request, blocked content, no network, an answer cut off at the output limit: stop; another model will not
+     * help. [NetworkFailure.NOT_CONNECTED] (the request never left the device) is asked again on the same model first.
+     */
     data class Fatal(val code: String, val msg: String) : Attempt<Nothing>
 }
 
 /**
  * Runs one stage call over the ordered `candidates` list from `config/models.json`: backoff on transient
- * errors, short 429 waits, next candidate on long 429 / unavailable / timeout. Each request is counted in
- * [usage]. Cancellation propagates unchanged, so a cancelled call never yields a partial result.
+ * errors, short 429 waits, next candidate on long 429 / unavailable. A timeout or a lost connection ends the call
+ * (`timeout` / `network`, the job pauses): the request may already have reached the model and been billed, so another
+ * model is not asked to do the same work again. A request that never left the device is asked again on the same model
+ * and key, with backoff, before the call ends with `network`. Each request is counted in [usage]. Cancellation
+ * propagates unchanged, so a cancelled call never yields a partial result.
  */
 class ModelChain(
     private val policy: RetryPolicy = RetryPolicy(),
@@ -61,8 +68,10 @@ class ModelChain(
      * [run] with the API key: without [keys] every request goes with [key]. With them, every saved key (in
      * [GeminiKeys.order], or only the [PinnedKey]) asks a model before any key asks the next one, each key inside its
      * own limits: a per-minute 429 is waited for on the same key, up to a full minute, then the work moves to the next
-     * key; a daily one, `limit: 0` or a refused key goes to the next key at once; a missing model (404), a timeout or a
-     * server error that stays goes to the next model. Every key at its daily limit: [AiResult.RateLimited] until
+     * key; a daily one, `limit: 0`, a refused key or a 403 (the key may not do this work: skipped for the rest of the
+     * call, the next calls start on the next key; a [PinnedKey] stops) goes to the next key at once; a missing model (404)
+     * or a server error that stays goes to the next model; a timeout or a lost connection ends the call. Every key at its
+     * daily limit: [AiResult.RateLimited] until
      * midnight Pacific ([GeminiKeys.ALL_AT_LIMIT]). [key] is used when no key is saved in the list (tests, a key set
      * another way).
      */
@@ -77,9 +86,12 @@ class ModelChain(
         var limited: Attempt.Limited? = null
         var daily = false
         var last: Attempt<Nothing>? = null
+        /** Keys that answered 403 to this call: the key is valid but may not do this work, so the next key asks. */
+        val denied = mutableSetOf<Int>()
         models@ for (model in retired?.order(candidates) ?: candidates) {
             keys@ for (k in slots) {
                 when {
+                    k.slot in denied -> continue@keys
                     ring.refused(k) -> { if (last == null) last = Attempt.Fatal(INVALID_KEY, "Gemini did not accept key ${k.slot}. Check it in Settings."); continue@keys }
                     ring.noFreeQuota(k, model) -> continue@keys
                     ring.atDailyLimit(k, model) -> { daily = true; continue@keys }
@@ -92,19 +104,32 @@ class ModelChain(
                     usage?.record(model, k.slot)
                     val mark = TimeSource.Monotonic.markNow()
                     val outcome = withTimeoutOrNull(policy.attemptTimeoutMs) { attempt(model, k.key) }
-                        ?: Attempt.Unavailable("timeout", "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
+                        ?: Attempt.Unavailable(AiCodes.TIMEOUT, "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
                     when (outcome) {
+                        // A pinned key has no other to hand the work to.
+                        is Attempt.Fatal if outcome.code == PERMISSION_DENIED && pinned == null -> {
+                            denied += k.slot
+                            ring.moveOn(k, saved)
+                            last = outcome
+                            continue@keys
+                        }
                         is Attempt.Success -> {
                             retired?.answered(model)
                             return answered(outcome, model, attempts, mark)
                         }
                         is Attempt.Fatal -> {
+                            if (outcome.code == NetworkFailure.NOT_CONNECTED) {
+                                if (tries >= policy.maxTries) return AiResult.Failed(NetworkFailure.NETWORK, outcome.msg)
+                                timedAiStage(AiTimingStage.RETRY_WAIT) { delay(policy.backoffMs(tries)) }
+                                continue
+                            }
                             if (outcome.code != INVALID_KEY) return AiResult.Failed(outcome.code, outcome.msg)
                             ring.refuse(k)
                             last = outcome
                             continue@keys
                         }
                         is Attempt.Unavailable -> {
+                            if (outcome.code == AiCodes.TIMEOUT) return AiResult.Failed(outcome.code, outcome.msg)
                             last = outcome
                             if (outcome.code == NO_FREE_QUOTA) {
                                 ring.noFree(k, model)
@@ -175,12 +200,17 @@ class ModelChain(
                 usage?.record(model)
                 val mark = TimeSource.Monotonic.markNow()
                 val outcome = withTimeoutOrNull(policy.attemptTimeoutMs) { attempt(model) }
-                    ?: Attempt.Unavailable("timeout", "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
+                    ?: Attempt.Unavailable(AiCodes.TIMEOUT, "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
                 if (outcome is Attempt.Success) retired?.answered(model)
                 when (outcome) {
                     is Attempt.Success -> return answered(outcome, model, attempts, mark)
-                    is Attempt.Fatal -> return AiResult.Failed(outcome.code, outcome.msg)
+                    is Attempt.Fatal -> {
+                        if (outcome.code != NetworkFailure.NOT_CONNECTED) return AiResult.Failed(outcome.code, outcome.msg)
+                        if (tries >= policy.maxTries) return AiResult.Failed(NetworkFailure.NETWORK, outcome.msg)
+                        timedAiStage(AiTimingStage.RETRY_WAIT) { delay(policy.backoffMs(tries)) }
+                    }
                     is Attempt.Unavailable -> {
+                        if (outcome.code == AiCodes.TIMEOUT) return AiResult.Failed(outcome.code, outcome.msg)
                         if (outcome.code == RetiredModels.MODEL_UNAVAILABLE) retired?.retire(model)
                         last = outcome
                         break
@@ -212,8 +242,9 @@ class ModelChain(
 
 /**
  * Voice lock: true when the model was only busy (429, 5xx, timeout, an empty / unreadable answer after
- * the model fallback retries) — the job pauses ("<model> is busy · Resume"). False for 400 / 404 / key / blocked: the job
- * fails ("Model unavailable · Change voice…"). Never a reason to switch models.
+ * the model fallback retries) or the network failed — the job pauses ("<model> is busy · Resume", "No connection to
+ * <service> · Resume"). False for 400 / 404 / key / blocked: the job fails ("Model unavailable · Change voice…"). Never a
+ * reason to switch models.
  */
 fun AiResult<*>.isBusy(): Boolean = when (this) {
     is AiResult.RateLimited -> true
@@ -221,9 +252,10 @@ fun AiResult<*>.isBusy(): Boolean = when (this) {
     else -> false
 }
 
-private val BUSY_CODES = setOf("timeout", "empty_response", "invalid_response", "invalid_audio")
+private val BUSY_CODES = setOf(AiCodes.TIMEOUT, "empty_response", "invalid_response", "invalid_audio", NetworkFailure.NETWORK)
 
 private const val INVALID_KEY = "invalid_api_key"
+private const val PERMISSION_DENIED = "permission_denied"
 private const val NO_FREE_QUOTA = "no_free_quota"
 
 /** A per-minute 429 is asked again at most this often on one key (short retry delays add up to the minute first). */

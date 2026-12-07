@@ -230,7 +230,7 @@ class PrShotsTest(val width: Int, val font: Float) {
             }
         }
     }
-    private fun button(key: UiText) = hasText(key.text(language)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+    private fun button(key: UiText) = hasText(key.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
     /** Story writing options (Write script / Write it myself) with two picked scenes. */
     @Test fun recapStoryOptions() = recapStep("recap-story-options", RecapStep.STORY,

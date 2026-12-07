@@ -60,6 +60,9 @@ data class TranslateBrief(
  * returned as they are.
  */
 class SubtitleTranslator(private val text: TextProvider) {
+    /** Who answers ([TextProvider.service]). */
+    val service: String get() = text.service
+
     /** [v2]: the prompt set (the v2 rule pack, the only one) with lint's syllable rate. */
     suspend fun translate(brief: TranslateBrief, v2: PromptsV2 = PromptsV2()): AiResult<List<Pair<String, String>>> {
         val originals = brief.lines.toMap()

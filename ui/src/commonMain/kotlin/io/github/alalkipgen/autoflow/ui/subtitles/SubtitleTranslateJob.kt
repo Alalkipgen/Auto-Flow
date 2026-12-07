@@ -3,6 +3,8 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator
 import io.github.alalkipgen.autoflow.ai.subtitles.TranslateBrief
@@ -68,6 +70,9 @@ class SubtitleTranslateJob(
 
     val available: Boolean get() = translator != null
 
+    /** Who translates now ("Gemini", "Chatbox AI", …). */
+    val service: String get() = translator?.service ?: io.github.alalkipgen.autoflow.ai.registry.Engine.GEMINI.label
+
     /** The lines of the current version that Translate would send; null without a saved version. */
     fun plan(dir: String, replaceEdited: Boolean): Plan? {
         val base = session.projectAt(dir)?.subtitles?.current ?: return null
@@ -100,7 +105,7 @@ class SubtitleTranslateJob(
 
     fun isItemDone(dir: String, jobId: String, item: String): Boolean = fs.exists(joinPath(VideoTranscriber.jobDir(dir, jobId), "$item.json"))
 
-    /** One batch of job [jobId]: [AiItemPaused] when Gemini is busy, an exception when the request failed (Resume retries it). */
+    /** One batch of job [jobId]: [AiItemPaused] when the text service is busy, an exception when the request failed (Resume retries it). */
     suspend fun runItem(dir: String, jobId: String, item: String) {
         val folder = VideoTranscriber.jobDir(dir, jobId)
         val request = request(dir, jobId) ?: error("This Translate job's request is missing in $dir")
@@ -119,12 +124,12 @@ class SubtitleTranslateJob(
             val batch = if (lines.isEmpty()) TranslatedBatch() else when (val r = withContext(ManualRun.of(request.manual)) { t.translate(brief, v2) }) {
                 is AiResult.Ok -> TranslatedBatch(r.value.map { (id, my) -> TranslatedLine(id, my, myHash(byId.getValue(id).text)) },
                     unresolved = lines.map { it.id } - r.value.map { it.first }.toSet())
-                is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
+                is AiResult.RateLimited -> throw AiItemPaused(r.pauseText(t.service))
                 is AiResult.Failed -> when {
-                    r.isBusy() -> throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.")
+                    r.isBusy() -> throw AiItemPaused(r.pauseText(t.service))
                     r.code == SubtitleTranslator.INVALID_OUTPUT -> TranslatedBatch(failed = r.msg)
                     r.code == AiCodes.BLOCKED -> TranslatedBatch(failed = r.msg, refused = true) // The rest goes on
-                    else -> error("Gemini: ${r.msg}")
+                    else -> error(aiDetail(t.service, r.msg))
                 }
                 // Manual AI — the request waits in the Manual AI window; Resume after the answer is pasted.
                 is AiResult.Deferred -> throw AiItemPaused(r.instruction)

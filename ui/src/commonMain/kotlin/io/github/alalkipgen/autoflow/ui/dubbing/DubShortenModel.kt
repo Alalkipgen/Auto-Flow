@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.dubbing.DubShortener
 import io.github.alalkipgen.autoflow.ai.dubbing.ShortenLine
@@ -50,9 +51,9 @@ class DubShortenModel(private val shortener: DubShortener?, private val scope: C
             val r = try { s.shorten(lines) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
             _state.value = when (r) {
                 is AiResult.Ok -> DubShortenUi(dir, lines.zip(r.value) { l, (_, new) -> DubShortenRow(l.id, numbers[l.id] ?: 0, l.spokenMy, new, l.maxChars) })
-                is AiResult.RateLimited -> DubShortenUi(dir, notice = UiNotice(UiText.GEMINI_DETAIL, "detail" to r.message))
-                is AiResult.Failed -> DubShortenUi(dir, notice = UiNotice(UiText.GEMINI_DETAIL, "detail" to r.msg))
-                is AiResult.Deferred -> DubShortenUi(dir, notice = UiNotice(UiText.GEMINI_DETAIL, "detail" to r.instruction))
+                is AiResult.RateLimited -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.message)))
+                is AiResult.Failed -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
+                is AiResult.Deferred -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.instruction)))
             }
         }
     }

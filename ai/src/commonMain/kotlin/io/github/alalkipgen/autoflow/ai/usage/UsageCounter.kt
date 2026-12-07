@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
 /**
  * App-side requests-per-day counter per model, and per Gemini key and model (the API returns no rate-limit headers),
  * persisted at [path] (`~/.autoflow/usage.json`). Advisory only: I/O or parse errors never fail an AI call; a broken file starts over.
- * The day rolls over at midnight Pacific, when Gemini daily quotas reset (fixed UTC−8, DST ignored).
+ * The day rolls over at midnight Pacific ([PacificTime], daylight saving time included), when Gemini daily quotas reset.
  */
 class UsageCounter(
     private val fs: FileSystem,
@@ -65,11 +65,9 @@ class UsageCounter(
 
     companion object {
         private val JSON = Json { ignoreUnknownKeys = true; prettyPrint = true }
-        private const val DAY_MS = 86_400_000L
-        private const val PACIFIC_OFFSET_MS = -8 * 3_600_000L
 
         /** ISO date (`yyyy-MM-dd`) of the quota day containing [epochMs]. */
-        fun quotaDay(epochMs: Long): String = civilDate((epochMs + PACIFIC_OFFSET_MS).floorDiv(DAY_MS))
+        fun quotaDay(epochMs: Long): String = civilDate(PacificTime.epochDay(epochMs))
 
         /** Proleptic Gregorian date for days since 1970-01-01 (H. Hinnant's `civil_from_days`). */
         internal fun civilDate(epochDay: Long): String {

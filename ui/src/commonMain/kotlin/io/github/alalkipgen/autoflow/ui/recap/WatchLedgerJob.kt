@@ -9,6 +9,7 @@ import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
 import io.github.alalkipgen.autoflow.ai.retry.KeySlot
 import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.ai.usage.CostRates
 import io.github.alalkipgen.autoflow.ai.watch.BeatLedgerPass
@@ -313,7 +314,7 @@ class WatchLedgerJob(
 
     private fun failed(r: AiResult<*>): Nothing = when (r) {
         is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
-        is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.") else error("Gemini: ${r.msg}")
+        is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused(r.pauseText("Gemini")) else error("Gemini: ${r.msg}")
         is AiResult.Deferred -> error(r.instruction)
         is AiResult.Ok -> error("internal: not a failure")
     }

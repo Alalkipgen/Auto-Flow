@@ -88,7 +88,9 @@ A change to a decision is a new line here, in the same pull request as the code.
   2026-12-02)
 - **Model fallback.** Each task tries its candidates in order with backoff on 500 / 503 and on 429 with
   a short retry delay; a model that answers "not available" goes last for the session. Voices never
-  change silently. (2026-11-10, 2026-12-02)
+  change silently. A timeout (180 s) or a lost connection pauses the job instead: the request may
+  already be billed, so no other model is paid to do the same work; only a request that never left
+  the device is asked again by itself. (2026-11-10, 2026-12-02, 2026-12-07)
 - **Capability router.** One place picks who answers each kind of AI work (Gemini, Chatbox AI, Edge,
   Manual), read from Settings on every call. (2026-12-02, 2026-12-04)
 - **No offline AI mode.** The Fake AI switch is gone: the app always uses the real services, and a

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.quality
 
+import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -133,7 +134,7 @@ internal fun LintFixButton(fixes: LintFixes, key: String, asks: List<LintFixAsk>
         }
         if (mine.unresolved > 0) GlassFact(AfIcons.Fill.Warn, tr(UiText.LINT_FIX_NOT_FIXED, "n" to mine.unresolved, "e" to (mine.error ?: "")),
             iconColour = AutoFlowColors.Amber, textModifier = Modifier.testTag("$tag-unresolved"))
-        else if (mine.error != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.GEMINI_DETAIL, "detail" to mine.error), iconColour = AutoFlowColors.Amber,
+        else if (mine.error != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.AI_DETAIL, "detail" to aiDetail(mine.error)), iconColour = AutoFlowColors.Amber,
             textModifier = Modifier.testTag("$tag-error"))
         else if (mine.rows.isEmpty()) GlassFact(AfIcons.Regular.Info, tr(UiText.LINT_FIX_SAME), textModifier = Modifier.testTag("$tag-same"))
     }

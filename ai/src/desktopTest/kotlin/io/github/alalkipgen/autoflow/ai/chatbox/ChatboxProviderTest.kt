@@ -114,6 +114,16 @@ class ChatboxProviderTest {
         assertEquals("model_unavailable", assertIs<Attempt.Unavailable>(c(404, "Not found")).code)
         assertIs<Attempt.Transient>(c(503, "Overloaded"))
         assertEquals("bad_request", assertIs<Attempt.Fatal>(c(400, "messages is required")).code)
+        // Only a missing or refused model goes to the next one; an error that merely names "model" does not.
+        assertEquals("bad_request", assertIs<Attempt.Fatal>(c(400, "Invalid value for temperature: this model takes 0 to 2")).code)
+        assertEquals("model_unavailable", assertIs<Attempt.Unavailable>(c(400, "This model does not support audio input")).code)
+        // Too long for the context window: every model gets the same request, so it is not passed on.
+        assertEquals("too_big", assertIs<Attempt.Fatal>(c(400, "This model's maximum context length is 128000 tokens")).code)
+        assertEquals("too_big", assertIs<Attempt.Fatal>(wire.classifyNow(400, """{"error":{"code":"context_length_exceeded","message":"x"}}""", null, "m")).code)
+        // A per-minute limit is waited for even when it says quota; a used-up plan is not; a 403 about permissions is not points.
+        assertIs<Attempt.Limited>(c(429, "Rate limit reached: requests per minute quota"))
+        assertEquals("no_points", assertIs<Attempt.Fatal>(c(429, "You exceeded your current quota, please check your plan")).code)
+        assertEquals("permission_denied", assertIs<Attempt.Fatal>(c(403, "Insufficient permissions for this resource")).code)
         assertEquals("Chatbox AI: Invalid license", assertIs<Attempt.Fatal>(c(401, "Invalid license")).msg)
         assertEquals("blocked", assertIs<Attempt.Fatal>(wire.classifyNow(200, """{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}""", null, "m")).code)
         assertIs<Attempt.Transient>(wire.classifyNow(200, answer("not json at all"), null, "m"))
@@ -190,7 +200,11 @@ class ChatboxProviderTest {
         val host = Host(AiService.GEMINI)
         val registry = ProviderRegistry(host, config, http = lazy { client })
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        assertEquals("Gemini", registry.text.service)
         host.text = AiService.CHATBOX
+        // The job cards name who answers: text now Chatbox AI, Transcribe still Gemini.
+        assertEquals("Chatbox AI", registry.text.service)
+        assertEquals("Gemini", registry.transcribe.service)
         assertEquals("gemini-2.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertTrue("chatboxai" in sent.last().first)
         assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey())
@@ -198,6 +212,10 @@ class ChatboxProviderTest {
         host.textModel = "gpt-6-luna"
         assertEquals("gpt-6-luna", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertEquals("gpt-6-luna", assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey()).usage!!.model)
+        // A model Chatbox AI does not offer goes last only in the Chatbox AI chains, never in Gemini's.
+        registry.chatboxRetired.retire("gemini-3.5-flash")
+        assertEquals(emptySet(), registry.retired.ids.value)
+        assertTrue(registry.retired !== registry.chatboxRetired)
         registry.close()
     }
 
