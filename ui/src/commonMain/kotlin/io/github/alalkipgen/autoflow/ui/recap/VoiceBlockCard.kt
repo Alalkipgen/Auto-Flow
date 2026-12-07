@@ -153,19 +153,19 @@ private fun SpeakTab(
 @Composable
 internal fun TimingEditRow(startMs: Long, endMs: Long, custom: Boolean, onReset: () -> Unit, glass: Boolean = false, onSave: (Long, Long) -> Boolean) {
     var editing by remember(startMs, endMs) { mutableStateOf(false) }
-    var startText by remember(startMs) { mutableStateOf(msToField(startMs)) }
-    var endText by remember(endMs) { mutableStateOf(msToField(endMs)) }
+    var startText by remember(startMs) { mutableStateOf(CaptionTimingText.format(startMs)) }
+    var endText by remember(endMs) { mutableStateOf(CaptionTimingText.format(endMs)) }
 
     if (glass) {
         // Clock row; Edit (pencil) / Automatic (arrow-counter-clockwise); editing = mono fields with an
         // arrow-right icon between them, Cancel / Save (check) side by side.
         val save = {
-            val s = fieldToMs(startText)
-            val e = fieldToMs(endText)
+            val s = CaptionTimingText.resolve(startText, startMs)
+            val e = CaptionTimingText.resolve(endText, endMs)
             if (s != null && e != null && onSave(s, e)) editing = false
         }
         if (!editing) {
-            GlassFact(AfIcons.Regular.Clock, tr(UiText.CAPTION_WINDOW, "msToFieldstartMs" to (msToField(startMs)), "msToFieldendMs" to (msToField(endMs)),
+            GlassFact(AfIcons.Regular.Clock, tr(UiText.CAPTION_WINDOW, "msToFieldstartMs" to (CaptionTimingText.format(startMs)), "msToFieldendMs" to (CaptionTimingText.format(endMs)),
                 "ifcustomelse" to (if (custom) "" else tr(UiText.AUTOMATIC_SUFFIX))), colour = AutoFlowColors.Muted, caption = true)
             WrapRow {
                 GlassButton(tr(UiText.EDIT_CAPTION_TIMING), { editing = true }, icon = AfIcons.Regular.Edit, small = true)
@@ -186,7 +186,7 @@ internal fun TimingEditRow(startMs: Long, endMs: Long, custom: Boolean, onReset:
         return
     }
     if (!editing) {
-        AfText(tr(UiText.CAPTION_WINDOW, "msToFieldstartMs" to (msToField(startMs)), "msToFieldendMs" to (msToField(endMs)), "ifcustomelse" to (if (custom) "" else tr(UiText.AUTOMATIC_SUFFIX))), muted = true, size = 11.sp)
+        AfText(tr(UiText.CAPTION_WINDOW, "msToFieldstartMs" to (CaptionTimingText.format(startMs)), "msToFieldendMs" to (CaptionTimingText.format(endMs)), "ifcustomelse" to (if (custom) "" else tr(UiText.AUTOMATIC_SUFFIX))), muted = true, size = 11.sp)
         WrapRow {
             AfButton(tr(UiText.EDIT_CAPTION_TIMING), { editing = true }, enabled = true)
             if (custom) AfButton(tr(UiText.AUTOMATIC), onReset)
@@ -206,8 +206,8 @@ internal fun TimingEditRow(startMs: Long, endMs: Long, custom: Boolean, onReset:
         }
         WrapRow {
             AfButton(tr(UiText.SAVE), {
-                val s = fieldToMs(startText)
-                val e = fieldToMs(endText)
+                val s = CaptionTimingText.resolve(startText, startMs)
+                val e = CaptionTimingText.resolve(endText, endMs)
                 if (s != null && e != null && onSave(s, e)) editing = false
             }, kind = ButtonKind.Primary)
             AfButton(tr(UiText.CANCEL), { editing = false })
@@ -215,23 +215,43 @@ internal fun TimingEditRow(startMs: Long, endMs: Long, custom: Boolean, onReset:
     }
 }
 
-private fun msToField(ms: Long): String {
-    val totalSec = ms / 1000.0
-    val min = (totalSec / 60).toInt()
-    val sec = totalSec % 60
-    return "%d:%04.1f".format(min, sec)
-}
+/**
+ * The caption timing field text (`m:ss.t`), worked out with whole numbers so it reads the same in every phone
+ * language and never shows `0:60.0`; a field left as it was keeps its exact milliseconds.
+ */
+internal object CaptionTimingText {
+    private val minutesForm = Regex("([0-9]+):([0-9]+)(?:[.,]([0-9]{1,3}))?")
+    private val secondsForm = Regex("([0-9]+)(?:[.,]([0-9]{1,3}))?")
 
-private fun fieldToMs(text: String): Long? {
-    val t = text.trim()
-    return try {
-        if (':' in t) {
-            val (m, s) = t.split(':')
-            ((m.trim().toLong() * 60 + s.trim().toDouble()) * 1000).toLong()
-        } else {
-            (t.toDouble() * 1000).toLong()
+    /** [ms] rounded to the nearest tenth of a second; below 0 reads as 0. */
+    fun format(ms: Long): String {
+        val tenths = (ms.coerceAtLeast(0) + 50) / 100
+        val seconds = tenths % 600
+        return "${tenths / 600}:${(seconds / 10).toString().padStart(2, '0')}.${seconds % 10}"
+    }
+
+    /** `m:ss.t`, `m:ss`, `ss.t` or `ss` (a dot or a comma, Burmese digits too) in milliseconds; null when it is not a time. */
+    fun parse(text: String): Long? {
+        val t = text.trim().map { if (it in '\u1040'..'\u1049') '0' + (it - '\u1040') else it }.joinToString("")
+        minutesForm.matchEntire(t)?.let { m ->
+            val minutes = m.groupValues[1].toLongOrNull()?.takeIf { it <= MAX_MINUTES } ?: return null
+            val seconds = m.groupValues[2].toLongOrNull()?.takeIf { it <= MAX_MINUTES * 60 } ?: return null
+            return (minutes * 60 + seconds) * 1000 + fraction(m.groupValues[3])
         }
-    } catch (e: Exception) { null }
+        secondsForm.matchEntire(t)?.let { m ->
+            val seconds = m.groupValues[1].toLongOrNull()?.takeIf { it <= MAX_MINUTES * 60 } ?: return null
+            return seconds * 1000 + fraction(m.groupValues[2])
+        }
+        return null
+    }
+
+    /** What Save keeps for a field: [original] when [text] still reads as it was shown, else the time typed. */
+    fun resolve(text: String, original: Long): Long? = if (text.trim() == format(original)) original else parse(text)
+
+    private fun fraction(digits: String): Long = if (digits.isEmpty()) 0 else digits.padEnd(3, '0').toLong()
+
+    /** Far beyond any voice take; keeps the arithmetic far from overflow. */
+    private const val MAX_MINUTES = 100_000L
 }
 
 @Composable

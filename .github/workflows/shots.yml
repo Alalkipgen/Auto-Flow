@@ -1,0 +1,59 @@
+# The screenshot suites: every tool's screens in English and Burmese at each width and font size, with the text-fit
+# check (no clipped or overflowing text), the README pictures and the subtitle export bytes. They are slow and run only
+# when their output folder is set, so the push CI (ci.yml) shows them as skipped. This runs them every night and from
+# the Actions tab ("Run workflow"); the pictures are kept for 14 days. Run it by hand before merging a change to UI words.
+name: Screenshots
+
+on:
+  schedule:
+    - cron: "30 20 * * *" # 03:00 in Yangon
+  workflow_dispatch:
+
+permissions: { contents: read }
+
+concurrency: shots
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: libGL, ffmpeg, a display and the Burmese system font (as in ci.yml)
+        timeout-minutes: 20
+        run: |
+          ldconfig -p | grep -q libGL.so.1 || bash tools/ci-apt-install.sh libgl1
+          bash tools/ci-ffmpeg.sh
+          command -v xvfb-run >/dev/null && command -v xauth >/dev/null || bash tools/ci-apt-install.sh xvfb xauth
+          if ! command -v fc-list >/dev/null || [ -z "$(fc-list :lang=my)" ]; then
+            bash tools/ci-apt-install.sh fontconfig fonts-noto-core
+          fi
+          test -n "$(fc-list :lang=my)"
+      - name: Screenshot suites (fake providers only, no API keys)
+        env:
+          AUTOFLOW_EXPECT_FFMPEG: "1"
+          AUTOFLOW_GLASS_SHOTS_DIR: ${{ runner.temp }}/shots/glass
+          AUTOFLOW_PR_SHOTS_DIR: ${{ runner.temp }}/shots/pr
+          AUTOFLOW_DIALOG_SHOTS_DIR: ${{ runner.temp }}/shots/dialogs
+          AUTOFLOW_README_SHOTS_DIR: ${{ runner.temp }}/shots/readme
+          AUTOFLOW_SUB_BYTES_DIR: ${{ runner.temp }}/shots/subtitle-bytes
+        run: |
+          chmod +x gradlew
+          xvfb-run -a ./gradlew :ui:desktopTest --tests '*ShotsTest' --tests '*SubExportBytesTest' --continue --max-workers=4 -PuiTestForks=2
+      - name: Executed / failed / skipped counts
+        if: always()
+        run: python tools/ci-test-summary.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: |
+            ${{ runner.temp }}/shots
+            ui/build/test-results/desktopTest/*.xml
+          if-no-files-found: warn
+          retention-days: 14

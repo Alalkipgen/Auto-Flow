@@ -93,6 +93,7 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
                 AfText(tr(UiText.LIBRARY), Modifier.weight(1f).testTag("library-heading"), type = AfType.ScreenTitle)
                 if (!empty) LibraryInfo()
             }
+            (state.health as? LibraryHealth.Damaged)?.let { LibraryDamagedCard(it, model) }
             val sections = LibrarySection.entries
             if (!empty) {
                 val chips = listOf(FilterChipItem(tr(UiText.PROJECTS_FILTER_ALL), counts.values.sum())) +
@@ -116,6 +117,20 @@ fun LibraryScreen(model: LibraryModel, modifier: Modifier = Modifier, focusLexic
                 AfText(My.breakSyllables(state.notice?.text(LocalUiLanguage.current) ?: it),
                     Modifier.testTag("library-notice"), color = if (state.messageOk) AutoFlowColors.Green else AutoFlowColors.Amber)
             }
+        }
+    }
+}
+
+/** The Library file cannot be read: what that means and the two ways out; nothing changes until the user picks one. */
+@Composable
+private fun LibraryDamagedCard(damaged: LibraryHealth.Damaged, model: LibraryModel) {
+    Column(Modifier.fillMaxWidth().testTag("library-damaged"), verticalArrangement = Arrangement.spacedBy(GlassShapes.InSection)) {
+        val text = tr(UiText.LIBRARY_DAMAGED) + if (damaged.backupAvailable) "" else " " + tr(UiText.LIBRARY_DAMAGED_NO_BACKUP)
+        GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(text), AutoFlowColors.Amber)
+        WrapRow {
+            if (damaged.backupAvailable) GlassButton(tr(UiText.LIBRARY_RESTORE_BACKUP), model::restoreBackup,
+                Modifier.testTag("library-restore-backup"), kind = ButtonKind.Primary)
+            GlassButton(tr(UiText.LIBRARY_START_NEW), model::startNewLibrary, Modifier.testTag("library-start-new"))
         }
     }
 }

@@ -88,7 +88,7 @@ class ReadmeShotsTest {
     }
 
     private fun shot(name: String, width: Int, phone: Boolean, ready: ComposeUiTest.() -> Unit = {}, content: @Composable () -> Unit) {
-        val dir = out ?: return
+        val dir = assumeShots(out)
         val scale = if (phone) 2f else 1f
         runDesktopComposeUiTest(width = (width * scale).toInt(), height = ((if (phone) 760 else 900) * scale).toInt()) {
             setContent {

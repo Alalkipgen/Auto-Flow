@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.voice
 
+import io.github.alalkipgen.autoflow.ui.assumeShots
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -255,7 +256,7 @@ class VoiceShotsTest(val language: UiLanguage, val font: Float) {
      */
     fun shot(name: String, desktop: Boolean = false, height: Int = HEIGHT, full: Boolean = !desktop, prep: Demo.() -> Unit = {},
         only: String? = null, crop: String? = null, dialog: Boolean = false, size: Pair<Int, Int> = 1280 to 800, open: ComposeUiTest.() -> Unit = {}) {
-        if (out == null) return
+        assumeShots(out)
         val w = if (desktop) size.first else WIDTH
         val scale = if (desktop) 1f else SCALE
         var h = if (desktop) size.second else height

@@ -124,6 +124,19 @@ class GeminiTextProviderTest {
         assertEquals("gemini-flash-latest", assertIs<AiResult.Ok<*>>(gone).usage!!.model)
     }
 
+    /** Refused before the model ran (nothing is billed): a setting the model does not take hands the work to the next model. */
+    @Test
+    fun aSettingTheModelDoesNotTakeTriesTheNextModelAnyOtherBadRequestStops() = runTest {
+        val r = provider(400 to "400-thinking-unsupported.json", 200 to "ok-analysis.json").json("x", schema)
+        assertEquals("gemini-flash-latest", assertIs<AiResult.Ok<*>>(r).usage!!.model)
+        assertEquals(listOf("gemini-3.5-flash", "gemini-flash-latest"), requests.map(::modelOf))
+
+        requests.clear()
+        val bad = provider(400 to "400-bad-request.json", 200 to "ok-analysis.json").json("x", schema)
+        assertEquals("bad_request", assertIs<AiResult.Failed>(bad).code)
+        assertEquals(1, requests.size, "a wrong request is not sent to another model")
+    }
+
     @Test
     fun shortRetryDelayIsHonoured() = runTest {
         val r = provider(429 to "429-retry.json", 200 to "ok-analysis.json").json("x", schema)
