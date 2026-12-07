@@ -78,9 +78,9 @@ class ExportModelTest {
             PlatformResult.Ok("Movies/AutoFlow/$displayName").also { calls += "gallery $path $displayName" }
     }
 
-    private fun open(withVideo: Boolean = true) {
-        val p = (store.create(dir, "Rain", Mode.MUSIC_VIDEO, ProjectSettings()) as CoreResult.Ok).value
-        current.set(OpenProject(dir, p))
+    private fun open(withVideo: Boolean = true, at: String = dir, name: String = "Rain") {
+        val p = (store.create(at, name, Mode.MUSIC_VIDEO, ProjectSettings()) as CoreResult.Ok).value
+        current.set(OpenProject(at, p))
         val video = if (withVideo) (session.artifacts()!!.put(byteArrayOf(1, 2, 3), ArtifactKind.VIDEO, "mp4", 1) as CoreResult.Ok).value.id else null
         val shots = listOf(
             Shot(1, 0, 8_000, lyricsMy = "မိုးတွေရွာနေတယ်", acceptedVideo = video),
@@ -155,6 +155,59 @@ class ExportModelTest {
         m.refresh()
         assertTrue(m.state.value.lowBattery, "warns, does not block")
         assertTrue(m.state.value.canRender)
+    }
+
+    /** A project's render stays its own: back in the project, its progress and Cancel show and Render stays off. */
+    @Test
+    fun aRenderIsStillShownAfterVisitingAnotherProject() = runTest {
+        open()
+        withSongAndFont()
+        val m = model(backgroundScope)
+        m.render(Quality.EXPORT)
+        runCurrent()
+        queue.states.getValue("job1").value = RenderState.Running(0.3, null)
+        runCurrent()
+
+        open(at = "/p/Sun.autoflow", name = "Sun")
+        m.refresh()
+        assertNull(m.state.value.run, "another project shows no run of the first")
+        assertTrue(m.state.value.canRender)
+        queue.states.getValue("job1").value = RenderState.Running(0.6, null)
+        runCurrent()
+
+        current.set(OpenProject(dir, (store.open(dir) as CoreResult.Ok).value))
+        m.refresh()
+        assertEquals(RenderState.Running(0.6, null), assertNotNull(m.state.value.run).state, "followed while away")
+        assertTrue(m.state.value.busy)
+        assertFalse(m.state.value.canRender)
+        m.render(Quality.EXPORT)
+        assertEquals(1, queue.jobs.size, "no second render of the same project")
+        m.cancel()
+        assertEquals(listOf("job1"), queue.cancelled)
+        runCurrent()
+        assertEquals(RenderState.Cancelled, m.state.value.run!!.state)
+    }
+
+    /** Two projects render at once; each keeps following its own run. */
+    @Test
+    fun aRenderInAnotherProjectDoesNotStopFollowingTheFirst() = runTest {
+        open()
+        withSongAndFont()
+        val m = model(backgroundScope)
+        m.render(Quality.EXPORT)
+        runCurrent()
+        open(at = "/p/Sun.autoflow", name = "Sun")
+        m.render(Quality.PREVIEW)
+        runCurrent()
+        assertEquals(2, queue.jobs.size)
+        queue.states.getValue("job1").value = RenderState.Running(0.5, null)
+        queue.states.getValue("job2").value = RenderState.Running(0.2, null)
+        runCurrent()
+        assertEquals(RenderState.Running(0.2, null), m.state.value.run!!.state)
+        current.set(OpenProject(dir, (store.open(dir) as CoreResult.Ok).value))
+        m.refresh()
+        assertEquals(RenderState.Running(0.5, null), m.state.value.run!!.state)
+        assertEquals("job1", m.state.value.run!!.id)
     }
 
     @Test

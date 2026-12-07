@@ -206,7 +206,11 @@ class ExportModel(
     private val _state = MutableStateFlow(ExportUiState())
     val state: StateFlow<ExportUiState> = _state.asStateFlow()
     val projects: StateFlow<OpenProject?> get() = session.state
-    private var watching: Job? = null
+    /** Each project's last render started here, by project folder: back in a project, its run, progress and Cancel show again. */
+    private val runs = MutableStateFlow<Map<String, ExportRun>>(emptyMap())
+
+    /** The observer of each project's run, by project folder: a render of one project never stops following another's. */
+    private val watchers = mutableMapOf<String, Job>()
 
     init {
         refresh()
@@ -218,7 +222,7 @@ class ExportModel(
     /** Re-reads the open project, the song, the font and the battery (the screen calls it when it opens). */
     fun refresh() {
         val open = session.open
-        val run = _state.value.run?.takeIf { it.projectDir == open?.dir }
+        val run = open?.let { runs.value[it.dir] }
         if (open == null) {
             _state.value = ExportUiState(run = null)
             return
@@ -492,18 +496,34 @@ class ExportModel(
         val id = q.enqueue(job)
         val run = ExportRun(open.dir, quality, id, joinPath(joinPath(open.dir, EXPORTS_DIR), "$name.mp4"), RenderState.Queued,
             removeFallback = removeFallback)
-        _state.value = _state.value.copy(run = run, message = null, notice = null)
-        watching?.cancel()
-        watching = scope.launch {
+        begin(run)
+        watch(open.dir) {
             q.observe(id).transformWhile { emit(it); !it.finished }.collect { st ->
-                val cur = _state.value.run
-                if (cur?.id == id) {
-                    val updated = cur.copy(state = st)
-                    _state.value = _state.value.copy(run = updated,
-                        preview = if (quality == Quality.PREVIEW && st.finished) existingPreview(open.dir, updated) else _state.value.preview)
-                }
+                follow(open.dir, id, st, preview = quality == Quality.PREVIEW && st.finished)
             }
         }
+    }
+
+    /** [run] is its project's new run; the screen shows it (without the last message) while that project is shown. */
+    private fun begin(run: ExportRun) {
+        runs.update { it + (run.projectDir to run) }
+        _state.update { s -> if (s.projectDir == run.projectDir) s.copy(run = run, message = null, notice = null) else s }
+    }
+
+    /** The run [id] of project [dir] is now in [state] (nothing when a newer run of that project replaced it). */
+    private fun follow(dir: String, id: String, state: RenderState, preview: Boolean = false) {
+        val updated = runs.value[dir]?.takeIf { it.id == id }?.copy(state = state) ?: return
+        runs.update { m -> if (m[dir]?.id == id) m + (dir to updated) else m }
+        _state.update { s ->
+            if (s.projectDir != dir) s
+            else s.copy(run = updated, preview = if (preview) existingPreview(dir, updated) else s.preview)
+        }
+    }
+
+    /** Follows project [dir]'s run in [block], in place of that project's earlier observer only. */
+    private fun watch(dir: String, block: suspend CoroutineScope.() -> Unit) {
+        watchers.remove(dir)?.cancel()
+        watchers[dir] = scope.launch(block = block)
     }
 
     /**
@@ -532,21 +552,21 @@ class ExportModel(
     /**
      * The voice-removal [task] runs first on the queue (progress and Cancel on this step, a Jobs row), then the
      * recap [job] that reads its music & effects; a removal that fails or is cancelled stops there and says so.
+     * The recap render starts when the removal is done whichever project is open then.
      */
     private fun removeThenStart(q: RenderQueue, task: io.github.alalkipgen.autoflow.media.render.MediaTaskJob, job: RenderJob,
         open: OpenProject, quality: Quality, name: String) {
         val id = q.enqueue(task.toRenderJob("${open.project.name} · ${UiText.RECAP_EXPORT_REMOVING.text(uiLanguage())}", open.dir))
         val run = ExportRun(open.dir, quality, id, joinPath(joinPath(open.dir, EXPORTS_DIR), "$name.mp4"), RenderState.Queued, removing = true)
-        _state.value = _state.value.copy(run = run, message = null, notice = null)
-        watching?.cancel()
-        watching = scope.launch {
+        begin(run)
+        watch(open.dir) {
             var end: RenderState = RenderState.Queued
             q.observe(id).transformWhile { emit(it); !it.finished }.collect { st ->
                 end = st
                 // Done is not shown: the recap render takes the step over at once (its file is not the removal's).
-                if (st !is RenderState.Done && _state.value.run?.id == id) _state.update { s -> s.copy(run = s.run?.copy(state = st)) }
+                if (st !is RenderState.Done) follow(open.dir, id, st)
             }
-            if (end is RenderState.Done && _state.value.run?.id == id) start(q, job, open, quality, name)
+            if (end is RenderState.Done && runs.value[open.dir]?.id == id) start(q, job, open, quality, name)
         }
     }
 
@@ -711,13 +731,18 @@ class ExportModel(
         val file = finished() ?: return
         val fs = share ?: return say(NO_SHARE)
         if (_state.value.savingToGallery) return
+        val name = galleryName(_state.value.projectName ?: "AutoFlow", run)
         _state.value = _state.value.copy(savingToGallery = true, message = null, notice = null)
         scope.launch {
-            val r = fs.saveToGallery(file, MP4, galleryName(_state.value.projectName ?: "AutoFlow", run))
-            _state.value = when (r) {
-                is PlatformResult.Ok -> _state.value.copy(savingToGallery = false, message = UiText.EXPORT_GALLERY_SAVED.en.replace("{path}", r.value), notice = UiNotice(UiText.EXPORT_GALLERY_SAVED, "path" to r.value), messageOk = true)
-                is PlatformResult.Failed -> _state.value.copy(savingToGallery = false, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason), messageOk = false)
-                is PlatformResult.Unsupported -> _state.value.copy(savingToGallery = false, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason), messageOk = false)
+            val r = fs.saveToGallery(file, MP4, name)
+            _state.update { s ->
+                // The answer is said in the project it was asked in; another project shown meanwhile only stops waiting.
+                if (s.projectDir != run.projectDir) s.copy(savingToGallery = false)
+                else when (r) {
+                    is PlatformResult.Ok -> s.copy(savingToGallery = false, message = UiText.EXPORT_GALLERY_SAVED.en.replace("{path}", r.value), notice = UiNotice(UiText.EXPORT_GALLERY_SAVED, "path" to r.value), messageOk = true)
+                    is PlatformResult.Failed -> s.copy(savingToGallery = false, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason), messageOk = false)
+                    is PlatformResult.Unsupported -> s.copy(savingToGallery = false, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason), messageOk = false)
+                }
             }
         }
     }
