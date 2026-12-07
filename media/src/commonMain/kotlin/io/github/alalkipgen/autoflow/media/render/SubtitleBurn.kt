@@ -124,16 +124,20 @@ object SubtitleBurn {
         }
     }
 
-    /** The `.ass` text; [assScale] = the font's [FontInfo.assScale] (null = 1.0); [maxLines] as in [overlays]. */
+    /**
+     * The `.ass` text; [assScale] = the font's [FontInfo.assScale] (null = 1.0); [maxLines] as in [overlays];
+     * [fallback] = the fonts of the burn's fonts folder, for the characters the caption font has not ([AssWriter.write]).
+     */
     fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, look: BurnLook, size: BurnSize, length: BurnLength, assScale: Double?,
-        maxLines: Int = 0, minCueMs: Long = 0): String =
-        AssWriter.write(overlays(cues, width, height, font, look, size, length, maxLines, minCueMs), Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })
+        maxLines: Int = 0, minCueMs: Long = 0, fallback: FontFallback? = null): String =
+        AssWriter.write(overlays(cues, width, height, font, look, size, length, maxLines, minCueMs), Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""),
+            fallback) { assScale }
 
     /** The `.ass` of a caption style, as the styled [overlays]. */
     fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, length: BurnLength, assScale: Double?,
-        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList()): String =
+        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList(), fallback: FontFallback? = null): String =
         AssWriter.write(overlays(cues, width, height, font, style, length, maxLines, centerY, minCueMs, logos),
-            Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })
+            Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), fallback) { assScale }
 
     internal fun filter(ass: String, fontsDir: String) = "ass=filename=${RenderCompiler.filterPath(ass)}:fontsdir=${RenderCompiler.filterPath(fontsDir)}"
 

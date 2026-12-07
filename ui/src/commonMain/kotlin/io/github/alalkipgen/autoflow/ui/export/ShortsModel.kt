@@ -138,15 +138,15 @@ class ShortsModel(
         val burmese = cues.any { c -> c.text.any { it in '\u1000'..'\u109F' } }
         val font = frames?.font(open.dir)
         if (font == null && burmese) return say(open.dir, UiNotice(UiText.SUB_BURN_NO_FONT))
-        frames?.installFont(open, font)?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)) }
-        frames?.cannotDraw(font, cues.map { it.text })?.let { return say(open.dir, UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to it)) }
+        frames?.installFont(open, font, cues.joinToString("\n") { it.text })?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)) }
         val ass = ShortRender.assPath(source.file, pick.startMs, pick.endMs)
         // The source tool's Caption Fit and Caption Place, on the Short's 9:16 frame.
         val fit = BurnFit.saved(source.fitLines, source.fitLength, ShortRender.WIDTH, ShortRender.HEIGHT)
         return try {
             fs.createDirectories(joinPath(open.dir, ass.substringBeforeLast('/')))
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, ShortRender.WIDTH, ShortRender.HEIGHT, font?.family ?: "Sans", source.style,
-                fit.length, font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = fit.lines, minCueMs = config.subtitles.minCueMs).encodeToByteArray())
+                fit.length, font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = fit.lines, minCueMs = config.subtitles.minCueMs,
+                fallback = frames?.fallback(open)).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))

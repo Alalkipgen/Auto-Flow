@@ -213,4 +213,74 @@ class SubtitlesAndroidGraphTest {
         assertTrue(File(done.output).isFile && !File(task.partPath(dir)).exists())
         println("SubtitlesAndroidGraphTest: ${render.size} args, ${task.output}")
     }
+
+    /**
+     * Android's ffmpeg has no fontconfig: ♪, Chinese and Japanese — in neither Noto Sans Myanmar nor Pyidaungsu — are
+     * drawn from the phone's own fonts, copied beside the caption font and named in the `.ass`. The phone's emoji font
+     * is colour bitmaps, which libass cannot draw (naming it would drop the whole line): emoji stay in the caption font,
+     * and the burn is never stopped. The phone's `/system/fonts` is a folder of tiny fonts here (only the tables Auto
+     * Flow reads).
+     */
+    @Test fun androidBurnDrawsMusicChineseAndJapaneseFromThePhoneFontsAndNeverStops() = runBlocking {
+        val fs = JvmFs()
+        val store = ProjectStore(fs)
+        val current = CurrentProject()
+        val index = ProjectIndex(fs, File(root, "index.json").path)
+        val settings = SettingsStore(fs, File(root, "settings.json").path)
+        val font = File(root, "fonts/noto.ttf").apply {
+            parentFile.mkdirs()
+            writeBytes(Base64.getMimeDecoder().decode(SubtitlesAndroidGraphTest::class.java.getResourceAsStream("/fonts/NotoSansMyanmar-subset.ttf.b64")!!.readBytes()))
+        }
+        settings.update { it.copy(fontPaths = listOf(font.path)) }
+        val device = File(root, "system-fonts").apply { mkdirs() }
+        File(device, "NotoSansCJK-Regular.ttc").writeBytes(
+            TinyFont.collection(TinyFont.bytes("Noto Sans CJK JP", listOf(0x3000..0x30FF, 0x4E00..0x9FFF, 0xFF00..0xFFEF))))
+        File(device, "NotoSansSymbols-Regular-Subsetted2.ttf").writeBytes(TinyFont.bytes("Noto Sans Symbols 2", listOf(0x2600..0x27BF)))
+        File(device, "NotoColorEmoji.ttf").writeBytes(TinyFont.bytes("Noto Color Emoji", listOf(0x200D..0x200D, 0xFE0F..0xFE0F, 0x1F300..0x1FAFF),
+            outlines = TinyFont.Outlines.NONE))
+        val picker = Picker()
+        val dashboard = DashboardModel(fs, store, index, settings, picker, current, projectsHome = File(root, "projects").path)
+        val session = ProjectSession(fs, store, index, current)
+
+        assertTrue(dashboard.createSubtitles(File(root, "projects").path, "Song film"))
+        val dir = session.open!!.dir
+        File(dir, "source").mkdirs()
+        File(dir, "source/movie.mp4").writeBytes(ByteArray(9_000))
+        val video = SourceVideo("source/movie.mp4", 9_000, 12_000, 640, 360, 25.0, true)
+        current.set(OpenProject(dir, (store.save(dir, session.open!!.project.copy(subtitles = SubtitlesTool(video = video))) as CoreResult.Ok).value))
+        val lines = listOf("♪ ဒီည ထွက်သွားရမယ် ♪", "你好，朋友", "こんにちは 😀👍🏽")
+        val model = SubtitlesModel(session, fs, dashboard, picker, scope, probe = { null })
+        picker.files = listOf(File(root, "song.srt").apply {
+            writeText(lines.mapIndexed { i, t -> "${i + 1}\n00:00:0${1 + 3 * i},000 --> 00:00:0${3 + 3 * i},000\n$t\n" }.joinToString("\n"))
+        }.path)
+        model.importSrt()!!.join()
+        val version = assertNotNull((store.open(dir) as CoreResult.Ok).value.subtitles?.current, model.state.value.notice.toString())
+        val doc = CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(version) as CoreResult.Ok).value.decodeToString())
+        assertEquals(lines, doc.cues.map { it.text })
+
+        val renderJobs = RenderJobs(File(root, "render-jobs"))
+        val work = Work()
+        val burner = SubtitleBurnModel(session, fs, MediaTasks(WorkManagerRenderQueue(renderJobs, work, "screen", scope), scope),
+            RecapFrames(session, settings, fs, deviceFontDirs = listOf(device.path)), audioCodec = { _, _ -> "aac" })
+        burner.start(doc, version, TextChoice.ORIGINAL)
+        assertNull(burner.state.value.notice, "the burn is not stopped")
+        assertNotNull(burner.state.value.output)
+        val job = renderJobs.read(work.appended.single().toString())
+        val task = assertNotNull(job.mediaTask)
+        val vf = task.args[task.args.indexOf("-vf") + 1]
+        val ass = File(dir, vf.substringAfter("filename=").substringBefore(":fontsdir")).readText()
+        val copied = File(dir, RecapFrames.FONTS_DIR).list()!!.toList()
+        assertTrue(listOf("fallback-NotoSansCJKJP.ttc", "fallback-NotoSansSymbols2.ttf").all { it in copied }, copied.toString())
+        assertTrue(copied.none { "Emoji" in it }, copied.toString())
+        for (name in listOf("Noto Sans CJK JP", "Noto Sans Symbols 2")) assertTrue("{\\fn$name\\fs" in ass, "$name: $ass")
+        assertTrue("Emoji" !in ass && "😀👍🏽" in ass, ass)
+        val shown = ass.substringAfter("[Events]").lines().filter { it.startsWith("Dialogue:") && "\\p1}" !in it }
+            .joinToString("") { it.split(",", limit = 10)[9].replace(Regex("""\{[^}]*\}"""), "").replace("\\N", "") }
+        assertEquals(lines.joinToString("").replace(" ", ""), shown.replace(" ", ""), "every character shown once, in order")
+
+        val tools = Tools()
+        val state = RenderJobRunner(JvmFs(), FfmpegRunner(tools, "ffmpeg"), MediaProbe(tools, "ffprobe")).run(job)
+        assertIs<RenderState.Done>(state, state.toString())
+        assertTrue(vf in tools.ffmpeg.single(), tools.ffmpeg.toString())
+    }
 }

@@ -198,6 +198,49 @@ class SubtitleBurnTest {
         assertTrue("ဒီည ထွက်သွားရမယ်။" in ass && "Not yet translated" in ass, ass)
     }
 
+    /**
+     * Android (its fonts in /system/fonts, no fontconfig): ♪, Chinese, Japanese and emoji captions are drawn, never
+     * stopped — the burn copies a device font that has each into `.cache/fonts` and the `.ass` names it. On a computer
+     * they stay in the caption font, for fontconfig to draw.
+     */
+    @Test fun androidBurnDrawsMusicChineseJapaneseAndEmoji() = runBlocking {
+        val lines = listOf("♪ ဒီည ထွက်သွားရမယ် ♪", "你好，朋友", "こんにちは 😀👍🏽")
+        val doc = SubtitleDoc(source = SubtitleDoc.SOURCE_SRT, nextId = 4, cues = lines.mapIndexed { i, t ->
+            SubtitleCue("c$i", 1_000L + 3_000 * i, 3_000L + 3_000 * i, "line $i", textMy = t)
+        })
+        fun shown(ass: String) = ass.substringAfter("[Events]").lines().filter { it.startsWith("Dialogue:") && "\\p1}" !in it }
+            .joinToString("") { it.split(",", limit = 10)[9].replace(Regex("""\{[^}]*\}"""), "").replace("\\N", "") }.replace(" ", "")
+
+        val phone = Fixture(shares = true, withFont = true)
+        phone.fs.createDirectories("/system/fonts")
+        phone.fs.writeDurably("/system/fonts/NotoSansCJK-Regular.ttc",
+            TinyFont.collection(TinyFont.bytes("Noto Sans CJK JP", listOf(0x3000..0x30FF, 0x4E00..0x9FFF, 0xFF00..0xFFEF))))
+        phone.fs.writeDurably("/system/fonts/NotoSansSymbols-Regular-Subsetted2.ttf", TinyFont.bytes("Noto Sans Symbols 2", listOf(0x2600..0x27BF)))
+        // The phone's colour emoji are bitmaps libass cannot draw (it would drop the line): an outline emoji font draws them.
+        phone.fs.writeDurably("/system/fonts/NotoColorEmoji.ttf", TinyFont.bytes("Noto Color Emoji",
+            listOf(0x200D..0x200D, 0xFE0F..0xFE0F, 0x1F300..0x1FAFF), outlines = TinyFont.Outlines.NONE))
+        phone.fs.writeDurably("/system/fonts/NotoEmoji-Regular.ttf", TinyFont.bytes("Noto Emoji", listOf(0x200D..0x200D, 0xFE0F..0xFE0F, 0x1F300..0x1FAFF)))
+        phone.burner.start(doc, phone.version, TextChoice.BURMESE)
+        assertNull(phone.burner.state.value.notice, "the burn is not stopped")
+        assertEquals(1, phone.queue.jobs.size)
+        val copied = phone.fs.list("$dir/.cache/fonts")
+        assertTrue(listOf("fallback-NotoSansCJKJP.ttc", "fallback-NotoSansSymbols2.ttf", "fallback-NotoEmoji.ttf").all { it in copied }, copied.toString())
+        assertTrue("fallback-NotoColorEmoji.ttf" !in copied, copied.toString())
+        val ass = phone.ass()
+        for (font in listOf("Noto Sans CJK JP", "Noto Sans Symbols 2", "Noto Emoji")) assertTrue("{\\fn$font\\fs" in ass, "$font: $ass")
+        assertTrue("{\\fnNoto Emoji\\fs" + Regex("""\\fs(\d+)""").find(ass.substringAfter("{\\fnNoto Emoji"))!!.groupValues[1] + "}😀👍🏽" in ass, ass)
+        assertTrue("Noto Color Emoji" !in ass, ass)
+        assertEquals(lines.joinToString("").replace(" ", ""), shown(ass), "every character shown once, in order")
+
+        val computer = Fixture(shares = false, withFont = true)
+        computer.burner.start(doc, computer.version, TextChoice.BURMESE)
+        assertNull(computer.burner.state.value.notice, "the burn is not stopped")
+        assertTrue(computer.fs.list("$dir/.cache/fonts").none { it.startsWith("fallback-") })
+        val plain = computer.ass()
+        assertTrue("Noto Sans CJK" !in plain && "Emoji" !in plain, plain)
+        assertEquals(lines.joinToString("").replace(" ", ""), shown(plain))
+    }
+
     @Test fun phoneShowsProgressThenSharesAndSaves() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture(shares = true, withFont = false)
         show(f)

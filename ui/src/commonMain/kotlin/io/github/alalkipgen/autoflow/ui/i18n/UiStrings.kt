@@ -1017,8 +1017,6 @@ enum class UiText(val en: String, val my: String?) {
     CAPTION_NUDGE_NOW("Moved {x} % across, {y} % down", "ဘေးတိုက် {x} %၊ အောက် {y} % ရွှေ့ထားတယ်"),
     CAPTION_PLACE_RESET("Reset position", "နေရာ မူလအတိုင်း"),
     CAPTION_PLACE_DRAG("Drag the captions on the preview", "အစမ်းကြည့်ပေါ်မှာ စာတန်းကို ဆွဲရွှေ့မယ်"),
-    CAPTION_CANNOT_DRAW("These characters cannot be drawn in the captions: {chars}. Remove them, or add a font that has them in Settings → Fonts.",
-        "စာတန်းထဲက ဒီစာလုံးတွေကို ဆွဲလို့ မရပါ- {chars}။ ဖယ်ပါ (သို့) ဒီစာလုံးတွေပါတဲ့ ဖောင့်ကို ဆက်တင်များ → ဖောင့်များ မှာ ထည့်ပါ။"),
     MV_SAFE_AREA("Show the safe area", "လုံခြုံဧရိယာ ပြမယ်"),
     MV_SAFE_AREA_HINT("Lyrics always stay inside it, so phone apps never cover or cut them. The export looks exactly like this preview.",
         "စာသားများသည် ၎င်းအတွင်း အမြဲရှိသဖြင့် ဖုန်း app များက မဖုံး၊ မဖြတ်ပါ။ Export သည် ဤကြိုကြည့်ချက်အတိုင်း ဖြစ်မည်။"),

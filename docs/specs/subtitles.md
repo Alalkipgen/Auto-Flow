@@ -98,9 +98,12 @@ it runs.
   frame rate and copies the sound:
   `-vf "ass=<st>.ass:fontsdir=<fonts>" -c:v libx264 -preset veryfast -crf 20 -c:a copy`. Check one
   frame renders a single frame at a line. The preview shows the burned subtitles before Burn.
-- Export blocks only on no lines, an end before its start, no Burmese font for a Burmese burn, or a
-  character no caption font can draw (Chinese, emoji, ♪; Latin and digits in Noto Sans Myanmar are
-  drawn in Pyidaungsu).
+- Export blocks only on no lines, an end before its start, or no Burmese font for a Burmese burn. Latin
+  and digits in Noto Sans Myanmar are drawn in Pyidaungsu; a character neither has (♪, Chinese,
+  Japanese, emoji) is drawn from the first font that has it as outlines — Settings, built in, then the
+  phone's own on Android — copied into the project's fonts and named in the `.ass`; one no font has is
+  left to the system and never blocks the burn. libass draws no colour emoji (the phone's emoji font is
+  bitmaps), so emoji need an outline emoji font such as Noto Emoji in Settings.
 
 ## Quick Subtitles
 
