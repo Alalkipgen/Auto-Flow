@@ -6,7 +6,12 @@ import io.github.alalkipgen.autoflow.core.recap.RecapClip
 internal data class ClipRangeInput(val from: String = "", val to: String = "") {
     fun clip(): RecapClip? = parse(from)?.let { a -> parse(to)?.let { b -> RecapClip(a, b) } }
     companion object {
-        fun seconds(ms: Long): String = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+        /** `12.345`; a time below 0 keeps its sign (`-0.500`) instead of reading as `0.-500`. */
+        fun seconds(ms: Long): String {
+            val whole = kotlin.math.abs(ms / 1000)
+            val millis = kotlin.math.abs(ms % 1000)
+            return (if (ms < 0) "-" else "") + "$whole." + millis.toString().padStart(3, '0')
+        }
         fun of(clip: RecapClip) = ClipRangeInput(seconds(clip.inMs), seconds(clip.outMs))
         fun parse(text: String): Long? {
             val s = text.trim()
