@@ -1250,6 +1250,7 @@ enum class UiText(val en: String, val my: String?) {
     SCRIPT_WRITING_PARTS("{ai} is writing the script in parts… {done} of {parts} done.", "{ai} က ဇာတ်ညွှန်းကို အပိုင်းလိုက် ရေးနေသည်… {parts} ပိုင်းမှာ {done} ပိုင်း ပြီးပြီ။"),
     SCRIPT_RESUMING("{ai} is continuing the script: {done} of {total} scenes were already written.", "{ai} က ဇာတ်ညွှန်း ဆက်ရေးနေသည်: ပြကွက် {total} ခုမှာ {done} ခု ရေးပြီးသား။"),
     SCRIPT_PARTS_KEPT("{detail} — {done} of {total} scenes are kept. ✨ Write script continues from there.", "{detail} — ပြကွက် {total} ခုမှာ {done} ခုကို သိမ်းထားသည်။ ✨ ဇာတ်လမ်း ရေးမယ် ကို ပြန်နှိပ်ရင် ဆက်ရေးမည်။"),
+    SCRIPT_TIMED_OUT("{detail} — it was not asked again, so it is not paid twice; {done} of {total} scenes are kept. ✨ Write script asks the part that timed out in two halves.", "{detail} — ငွေ နှစ်ခါ မကုန်အောင် ထပ်မမေးပါ။ ပြကွက် {total} ခုမှာ {done} ခုကို သိမ်းထားသည်။ ✨ ဇာတ်လမ်း ရေးမယ် ကို ပြန်နှိပ်ရင် အချိန်ကျော်သွားတဲ့ အပိုင်းကို နှစ်ပိုင်းခွဲ မေးမည်။"),
     TRANSCRIBE_PROGRESS("Transcribing: request {n} of {total}…", "အသံမှစာသား ထုတ်နေသည်: တောင်းဆိုမှု {n}/{total}…"),
     TRANSCRIBE_JOBS_PROGRESS("Transcribing: request {n} of {total}… (Jobs)", "အသံမှစာသား ထုတ်နေသည်: တောင်းဆိုမှု {n}/{total}… (အလုပ်များ)"),
     VOICE_PROGRESS("Speaking #{scene} ({n} of {total})…", "အသံ #{scene} ထုတ်နေသည် ({n}/{total})…"),

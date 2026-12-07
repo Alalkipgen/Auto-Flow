@@ -149,7 +149,7 @@ class ModelChain(
                                 daily = true
                                 continue@keys
                             }
-                            val wait = outcome.retryAfterMs ?: policy.backoffMs(tries)
+                            val wait = (outcome.retryAfterMs ?: policy.backoffMs(tries)).coerceAtLeast(0)
                             if (waited >= policy.maxRetryAfterMs || wait > policy.maxRetryAfterMs || tries >= MINUTE_TRIES) {
                                 limited = listOfNotNull(limited, outcome).minBy { it.retryAfterMs ?: Long.MAX_VALUE }
                                 if (pinned == null) ring.moveOn(k, saved)
@@ -220,7 +220,7 @@ class ModelChain(
                         if (tries < policy.maxTries) timedAiStage(AiTimingStage.RETRY_WAIT) { delay(policy.backoffMs(tries)) }
                     }
                     is Attempt.Limited -> {
-                        val wait = outcome.retryAfterMs
+                        val wait = outcome.retryAfterMs?.coerceAtLeast(0)
                         if (wait != null && wait <= policy.maxRetryAfterMs && tries < policy.maxTries) {
                             timedAiStage(AiTimingStage.RETRY_WAIT, status = 429, retryDelayMs = wait) { delay(wait) }
                         } else {
