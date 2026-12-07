@@ -280,6 +280,7 @@ enum class UiText(val en: String, val my: String?) {
     CHECK_GEMINI_KEY("Gemini key", "Gemini key"),
     CHECK_CHATBOX_KEY("Chatbox AI key", "Chatbox AI key"),
     CHECK_NO_KEY("No key saved", "Key မသိမ်းရသေးပါ"),
+    CHECK_KEY_SLOT("Key {slot} · {detail}", "Key {slot} · {detail}"),
     CHECK_MODEL_FELL_BACK("Key works, but {first} did not answer; {model} did. Check models.json.", "Key အလုပ်လုပ်သည်၊ သို့သော် {first} မဖြေပါ; {model} ဖြေသည်။ models.json ကို စစ်ပါ။"),
     CHECK_EDGE("Edge voices", "Edge အသံများ"),
     CHECK_EDGE_OK("Edge answered", "Edge ဖြေသည်"),

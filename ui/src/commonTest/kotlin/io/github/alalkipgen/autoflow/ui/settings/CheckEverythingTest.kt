@@ -40,7 +40,7 @@ class CheckEverythingTest {
     private var edge: AiResult<ByteArray> = AiResult.Ok(ByteArray(4))
 
     private fun check(chatbox: Boolean = true) = CheckEverything(settings, secrets, models, fs, { listOf("/app", "/projects") }, tools,
-        geminiKey = { calls += "gemini"; gemini },
+        geminiKey = { slot -> calls += if (slot == 1) "gemini" else "gemini-$slot"; gemini },
         chatboxKey = if (chatbox) ({ calls += "chatbox"; AiResult.Ok(Unit) }) else null,
         edgeVoice = { calls += "edge"; edge })
 
@@ -72,6 +72,27 @@ class CheckEverythingTest {
         assertFalse(fs.exists("/projects/${CheckEverything.PROBE}"), "nothing is left in the projects folder")
         assertEquals(CheckStatus.OK, rows.status("ffmpeg"))
         assertFalse(check(chatbox = false).run().any { it.id == "chatbox" })
+    }
+
+    @Test
+    fun everySavedGeminiKeyIsAskedNotOnlyKeyOne() = runTest {
+        secrets.put(SecretNames.geminiKey(2), "AIza-second")
+        val only2 = check(chatbox = false).run()
+        assertEquals(listOf("gemini-2", "edge"), calls, "key 2 alone is still asked")
+        assertEquals(listOf("gemini-2", "edge"), only2.map { it.id }.take(2))
+        assertEquals(CheckStatus.OK, only2.status("gemini-2"))
+        assertEquals("Key 2 · Key works (text-a)", only2.detail("gemini-2"))
+
+        calls.clear()
+        secrets.put(SecretNames.GEMINI_API_KEY, "AIza-first")
+        secrets.put(SecretNames.geminiKey(4), "AIza-fourth")
+        gemini = AiResult.Failed("http_400", "API key not valid")
+        val three = check(chatbox = false).run()
+        assertEquals(listOf("gemini", "gemini-2", "gemini-4", "edge"), calls, "each saved key once, in order")
+        assertEquals(listOf("gemini", "gemini-2", "gemini-4"), three.map { it.id }.take(3))
+        assertEquals("Key 1 · API key not valid", three.detail("gemini"))
+        assertEquals(CheckStatus.FAIL, three.status("gemini-4"))
+        assertTrue(three.none { "AIza" in it.detail.text(UiLanguage.ENGLISH) }, "never a key in the report")
     }
 
     @Test

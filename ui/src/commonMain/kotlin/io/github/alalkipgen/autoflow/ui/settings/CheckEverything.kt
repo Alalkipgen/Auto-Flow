@@ -26,8 +26,8 @@ data class CheckRow(val id: String, val label: UiText, val status: CheckStatus, 
 data class CheckReport(val rows: List<CheckRow> = emptyList(), val running: Boolean = false)
 
 /**
- * "Check everything": one button, one report — the Gemini and Chatbox AI keys (one tiny request
- * each, only when a key is saved), the Edge voices (one free sentence: endpoint + Sec-MS-GEC token), the model config,
+ * "Check everything": one button, one report — every saved Gemini key (1–5, one row each) and the Chatbox AI key (one
+ * tiny request each, only when a key is saved), the Edge voices (one free sentence: endpoint + Sec-MS-GEC token), the model config,
  * free storage, the on-device models and ffmpeg. Never shows a key.
  */
 class CheckEverything(
@@ -38,7 +38,8 @@ class CheckEverything(
     /** The app folder (also written to once) and the projects folder (as New project picks it), asked at each run. */
     private val folders: () -> List<String>,
     private val tools: ToolLocator,
-    private val geminiKey: suspend () -> AiResult<Unit>,
+    /** One tiny request with the Gemini key in that slot (1–[SecretNames.GEMINI_KEY_SLOTS]). */
+    private val geminiKey: suspend (slot: Int) -> AiResult<Unit>,
     private val chatboxKey: (suspend () -> AiResult<Unit>)? = null,
     private val edgeVoice: (suspend () -> AiResult<ByteArray>)? = null,
     /** The on-device model files, when this build can run them. */
@@ -55,7 +56,7 @@ class CheckEverything(
     }
 
     internal suspend fun run(): List<CheckRow> = buildList {
-        add(key("gemini", UiText.CHECK_GEMINI_KEY, SecretNames.GEMINI_API_KEY, geminiKey, models.config.text.candidates.firstOrNull()))
+        addAll(geminiKeys())
         chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it, null)) }
         edgeVoice?.let { add(edge(it)) }
         add(modelConfig())
@@ -65,8 +66,26 @@ class CheckEverything(
             else CheckRow("ffmpeg", UiText.CHECK_FFMPEG_ROW, CheckStatus.FAIL, UiNotice(UiText.FFMPEG_NOT_FOUND)))
     }
 
+    /**
+     * One row per saved Gemini key, each asked once: key 1 alone keeps the plain "gemini" row; with another key saved
+     * every detail starts with its key number. None saved = one skipped "gemini" row.
+     */
+    private suspend fun geminiKeys(): List<CheckRow> {
+        val saved = (1..SecretNames.GEMINI_KEY_SLOTS).filter { !secrets.get(SecretNames.geminiKey(it)).getOrNull().isNullOrBlank() }
+        if (saved.isEmpty()) return listOf(CheckRow("gemini", UiText.CHECK_GEMINI_KEY, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_NO_KEY)))
+        val first = models.config.text.candidates.firstOrNull()
+        return saved.map { slot ->
+            val row = ask(if (slot == 1) "gemini" else "gemini-$slot", UiText.CHECK_GEMINI_KEY, { geminiKey(slot) }, first)
+            if (saved == listOf(1)) row else row.copy(detail = UiNotice(UiText.CHECK_KEY_SLOT, "slot" to slot, "detail" to row.detail))
+        }
+    }
+
     private suspend fun key(id: String, label: UiText, secret: String, call: suspend () -> AiResult<Unit>, first: String?): CheckRow {
         if (secrets.get(secret).getOrNull().isNullOrBlank()) return CheckRow(id, label, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_NO_KEY))
+        return ask(id, label, call, first)
+    }
+
+    private suspend fun ask(id: String, label: UiText, call: suspend () -> AiResult<Unit>, first: String?): CheckRow {
         return when (val r = call()) {
             is AiResult.Ok -> {
                 val answered = r.usage?.model

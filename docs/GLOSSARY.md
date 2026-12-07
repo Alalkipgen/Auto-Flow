@@ -182,7 +182,7 @@ feature gets its name here first.
 | Job cards | Each AI job also shows on its own project page | `JobRunCard` |
 | Settings | Keys, voices, models, language and Diagnostics | `SettingsScreen` |
 | Self-test | Settings → Self-test: runs the bundled ffmpeg (or Media3) on the phone and writes a report | `SelfTestRunner`, `SelfTestReport` |
-| Check everything | One button that checks key, Edge token, models, model files and storage | `CheckEverything` |
+| Check everything | One button that checks every saved key, Edge token, models, model files and storage | `CheckEverything` |
 | Diagnostic report | A report without keys, to find a problem quickly | `DiagnosticReport` |
 | Crash log | On the computer, an error nothing caught is saved to `logs/crash-<time>.txt` in the app folder (newest 10 kept) | `CrashLog` |
 | Update notice | Checks the latest GitHub release and shows a notice; never installs | `UpdateCheck` |
