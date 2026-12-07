@@ -60,6 +60,31 @@ class GeminiWireTest {
 
     /** Gemini keys: the quota a 429 names says per-minute or daily; one that names none is per-minute. */
     @Test
+    fun a400ForASettingTheModelDoesNotTakeIsUnavailableOthersAreFatal() {
+        fun e(message: String) = """{"error":{"code":400,"message":"$message","status":"INVALID_ARGUMENT"}}"""
+        listOf(
+            "Thinking level is not supported for this model.",
+            "thinking_budget is only supported for Gemini 2.5 series models.",
+            "Thinking is not enabled for models/gemini-2.0-flash",
+            "This model does not support thinking_level.",
+            "media_resolution is not supported for this model.",
+        ).forEach { assertEquals("model_unavailable", assertIs<Attempt.Unavailable>(GeminiWire.classify(400, e(it))).code, it) }
+        listOf(
+            "Invalid JSON payload received. Unknown name foo: Cannot find field.",
+            "Request contains an invalid argument.",
+            "The input token count exceeds the maximum number of tokens allowed.",
+        ).forEach { assertEquals("bad_request", assertIs<Attempt.Fatal>(GeminiWire.classify(400, e(it))).code, it) }
+    }
+
+    @Test
+    fun aNegativeRetryDelayIsNoWait() {
+        val error = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"-5s"}]}""",
+        ) as kotlinx.serialization.json.JsonObject
+        assertEquals(0L, GeminiWire.retryDelayMs(error))
+    }
+
+    @Test
     fun a429SaysFromItsQuotaWhetherTheLimitIsDaily() {
         fun quota(id: String) = """{"error":{"code":429,"message":"You exceeded your current quota","details":[
             {"@type":"type.googleapis.com/google.rpc.QuotaFailure","violations":[{"quotaMetric":"generativelanguage.googleapis.com/generate_content_free_tier_requests","quotaId":"$id","quotaValue":"250"}]},

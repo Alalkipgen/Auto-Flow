@@ -87,10 +87,13 @@ A change to a decision is a new line here, in the same pull request as the code.
   never in code. The app reads the repository's copy once a day when it passes its checks. (2026-11-10,
   2026-12-02)
 - **Model fallback.** Each task tries its candidates in order with backoff on 500 / 503 and on 429 with
-  a short retry delay; a model that answers "not available" goes last for the session. Voices never
-  change silently. A timeout (180 s) or a lost connection pauses the job instead: the request may
-  already be billed, so no other model is paid to do the same work; only a request that never left
-  the device is asked again by itself. (2026-11-10, 2026-12-02, 2026-12-07)
+  a short retry delay; a model that answers "not available" goes last for the session. A Gemini 400
+  that says the model does not take a setting sent to it (thinking, media resolution) counts as "not
+  available" (it is refused before the model runs, so nothing is billed); any other 400 stops the job.
+  Voices never change silently. A timeout (180 s) or a lost connection pauses the job instead: the
+  request may already be billed, so no other model is paid to do the same work; only a request that
+  never left the device is asked again by itself. Write script asks a part that timed out again only
+  when the user goes on, in halves. (2026-11-10, 2026-12-02, 2026-12-07)
 - **Capability router.** One place picks who answers each kind of AI work (Gemini, Chatbox AI, Edge,
   Manual), read from Settings on every call. (2026-12-02, 2026-12-04)
 - **No offline AI mode.** The Fake AI switch is gone: the app always uses the real services, and a
