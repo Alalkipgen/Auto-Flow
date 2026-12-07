@@ -29,12 +29,11 @@ object RealMedia {
             .firstOrNull(::works)
     }
 
-    /** True when both tools run here; false = the caller skips (and CI with `AUTOFLOW_EXPECT_FFMPEG=1` fails instead). */
+    /** True when both tools run here; otherwise the test is skipped (shown as skipped, not passed) and CI with `AUTOFLOW_EXPECT_FFMPEG=1` fails instead. */
     fun available(test: String): Boolean {
         if (ffmpeg != null && ffprobe != null) return true
         if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("AUTOFLOW_EXPECT_FFMPEG=1 but no ffmpeg / ffprobe")
-        println("SKIP $test: no ffmpeg / ffprobe binary")
-        return false
+        throw org.junit.AssumptionViolatedException("SKIP $test: no ffmpeg / ffprobe binary")
     }
 
     /** The desktop runner (app-desktop DesktopToolRunner) over [ProcessRunner]. */

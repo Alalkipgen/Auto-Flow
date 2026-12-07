@@ -36,8 +36,7 @@ class ExactFrameFfmpegTest {
     private fun ffmpegOrSkip(): String? {
         ffmpeg?.let { return it }
         if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("AUTOFLOW_EXPECT_FFMPEG=1 but no ffmpeg on PATH / AUTOFLOW_FFMPEG")
-        println("SKIP ExactFrameFfmpegTest: no ffmpeg binary")
-        return null
+        throw org.junit.AssumptionViolatedException("SKIP ExactFrameFfmpegTest: no ffmpeg binary")
     }
 
     private fun exec(cmd: List<String>, dir: File? = null): Pair<Int, String> {

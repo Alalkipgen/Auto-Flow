@@ -179,7 +179,7 @@ class ProjectsDialogsShotsTest(val language: UiLanguage, val font: Float) {
 
     /** Two passes: the first opens the dialog and measures its scroll range, the second draws it at the full height. */
     private fun shot(name: String, managed: Boolean = true, refusal: Refusal? = null, deleteError: Boolean = false, open: ComposeUiTest.() -> Unit) {
-        val dir = out ?: return
+        val dir = assumeShots(out)
         val f = Fixture(managed, refusal, deleteError)
         val content: @Composable () -> Unit = {
             CompositionLocalProvider(LocalCompact provides true, LocalDensity provides Density(SCALE, font), LocalUiLanguage provides language,
@@ -214,7 +214,7 @@ class ProjectsDialogsShotsTest(val language: UiLanguage, val font: Float) {
     private val project: ComposeUiTest.() -> Unit = { removed(); click("removed-project-0") }
 
     @Test fun dialogs() {
-        if (out == null) return
+        assumeShots(out)
         shot("1-project-actions", open = actions)
         shot("2-remove-confirm") { actions(); click("project-remove-action") }
         shot("3-removed-list", open = removed)
