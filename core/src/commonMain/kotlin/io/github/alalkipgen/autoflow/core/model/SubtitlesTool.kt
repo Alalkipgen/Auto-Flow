@@ -33,4 +33,18 @@ data class SubtitlesTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val quick: QuickRun? = null,
+    /**
+     * "Video with subtitles": the burned captions' look (Movie Recap's caption style: colour, outline or box, size,
+     * Caption Place); null = Clean, Medium, at the bottom. Never written while null.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnStyle: io.github.alalkipgen.autoflow.core.recap.CaptionStyle? = null,
+    /** The burn's Caption Fit: lines 1 / 2 and "SHORT" / "LONG"; 0 / "" = by the frame. Never written while default. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLines: Int = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLength: String = "",
 )

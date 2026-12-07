@@ -191,9 +191,14 @@ class SubtitlesAndroidGraphTest {
         val vf = task.args[task.args.indexOf("-vf") + 1]
         val ass = File(dir, vf.substringAfter("filename=").substringBefore(":fontsdir"))
         assertTrue(ass.isFile, vf)
-        // One line on screen at this size: the long line is shown in two parts, one after the other.
+        // One line on screen at this size (the measured Short width): every word shown once, in order, part after part.
         val events = ass.readText().substringAfter("[Events]")
-        assertTrue(listOf("}မြန်မာ We have to leave", "}tonight.", "}မြန်မာ Before the rain starts.").all { it in events }, events)
+        // Each Dialogue's text without its override blocks (position, and the Pyidaungsu runs for Latin in Noto Sans Myanmar).
+        val shown = events.lines().filter { it.startsWith("Dialogue:") && "\\p1}" !in it }
+            .map { it.split(",", limit = 10)[9].replace(Regex("\\{[^}]*\\}"), "").replace("\\N", " ") }
+        assertTrue(shown.size >= 2, shown.toString())
+        assertEquals("မြန်မာ We have to leave tonight. မြန်မာ Before the rain starts.".split(' '),
+            shown.flatMap { it.split(' ') }.filter { it.isNotBlank() }, shown.toString())
         assertTrue(File(dir, RecapFrames.FONTS_DIR).listFiles()!!.any { it.name.endsWith(".ttf") }, "the font is in the project for the burn")
 
         // What RenderWorker runs with the job: the one ffmpeg command over the film, into the part file, then the rename.

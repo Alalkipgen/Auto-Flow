@@ -133,15 +133,18 @@ object LayerCompiler {
         val h = output.height
         val whole = layer.rect.size != 4 || (layer.rect[2] >= 1f && layer.rect[3] >= 1f)
         val lines = p.textMy.trim().lines()
-        // In a rect: as tall as its height allows and no wider than it (estimated from the text).
-        val widest = lines.maxOf { emWidth(it) }.coerceAtLeast(1f)
+        val font = p.style.ifBlank { textFont.orEmpty() }
+        val widths = io.github.alalkipgen.autoflow.core.text.CaptionWidths.of(font)
+        // In a rect: as tall as its height allows (the font's real line height) and no wider than it (measured, as captions).
+        val widest = lines.maxOf { widths.em(it).toFloat() }.coerceAtLeast(1f)
         val fontSize = if (whole) (h / 18).coerceAtLeast(12)
-        else minOf(layer.rect[3] * h / (lines.size * 1.5f), layer.rect[2] * w / widest).toInt().coerceIn(12, h / 4)
+        // The outline (an em / 14 on each side) stays inside the rect too.
+        else minOf(layer.rect[3] * h / (lines.size * widths.lineEm + 2f / 14), layer.rect[2] * w / (widest + 2f / 14)).toInt().coerceIn(12, h / 4)
         return Overlay(
             text = p.textMy,
             startMs = layer.fromMs,
             endMs = layer.toMs ?: totalMs,
-            font = p.style.ifBlank { textFont.orEmpty() },
+            font = font,
             sizePx = fontSize,
             color = "#FFFFFF",
             position = Pos.CENTER,
@@ -152,20 +155,6 @@ object LayerCompiler {
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────
-
-    /**
-     * A rough width of [line] in ems (no font metrics here): marks that sit on a letter take no room, a space 0.3,
-     * Burmese 0.6, wide CJK / emoji 1.0, other letters 0.62 — so a TEXT layer is sized to stay inside its rect.
-     */
-    internal fun emWidth(line: String): Float = line.sumOf { c ->
-        when {
-            c.category == CharCategory.NON_SPACING_MARK || c.category == CharCategory.ENCLOSING_MARK || c.category == CharCategory.FORMAT -> 0.0
-            c.isWhitespace() -> 0.3
-            c.code in 0x1000..0x109F || c.code in 0xAA60..0xAA7F || c.code in 0xA9E0..0xA9FF -> 0.6
-            c.code >= 0x2E80 || c.isSurrogate() -> 1.0
-            else -> 0.62
-        }
-    }.toFloat()
 
     /** Enable expression for `enable='between(t,from,to)'`. */
     private fun enableExpr(fromMs: Long, toMs: Long): String =

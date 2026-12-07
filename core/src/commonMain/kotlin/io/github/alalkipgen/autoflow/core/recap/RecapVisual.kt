@@ -232,6 +232,10 @@ data class CaptionStyle(
      * Outline colour `#RRGGBB`. Used when [strokeWidth] > 0.
      */
     val strokeColour: String = "#000000",
+    /** Caption Place: Bottom / Middle / Top and the owner's nudges; null = Bottom, not moved. Never written while null. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val place: CaptionPlace? = null,
 ) {
     /** The effective colour: customColour if set, else colour. */
     val effectiveColour: String get() = customColour?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) } ?: colour
@@ -258,6 +262,26 @@ data class CaptionStyle(
             "Red"    to "#FF4444",
             "Yellow" to "#FFE14D",
         )
+    }
+}
+
+/**
+ * Caption Place: where a caption block sits — at the bottom, middle or top of the safe area — moved by [dx] / [dy]
+ * whole percent of the frame (right / down are positive). The block always stays inside the frame.
+ */
+@Serializable
+@SerialName("CaptionPlace")
+data class CaptionPlace(
+    val anchor: io.github.alalkipgen.autoflow.core.model.LyricPosition = io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM,
+    val dx: Int = 0,
+    val dy: Int = 0,
+) {
+    /** One nudge step; [anchor] keeps, [dx] / [dy] stay within ±[MAX_NUDGE]. */
+    fun nudged(x: Int, y: Int): CaptionPlace = copy(dx = (dx + x).coerceIn(-MAX_NUDGE, MAX_NUDGE), dy = (dy + y).coerceIn(-MAX_NUDGE, MAX_NUDGE))
+
+    companion object {
+        const val MAX_NUDGE = 45
+        val DEFAULT = CaptionPlace()
     }
 }
 
