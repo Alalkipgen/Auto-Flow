@@ -17,6 +17,7 @@ import io.github.alalkipgen.autoflow.platform.ProcessRunner.Exec
 import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,7 +49,7 @@ class SelfTestRunner(
 
     suspend fun run(mode: Mode): SelfTestReport = withContext(Dispatchers.IO) {
         val t0 = System.currentTimeMillis()
-        val startedAt = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z"))
+        val startedAt = ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z", Locale.ROOT))
         val notes = startNotes.toMutableList()
         val renders = mutableListOf<RenderResult>()
         var caps: FfmpegCapabilities? = null
@@ -201,7 +202,7 @@ class SelfTestRunner(
         val o = r.outcome
         SelfTestState.step(
             r.title,
-            if (o is RenderOutcome.Ok) Status.OK else Status.FAILED,
+            when (o) { is RenderOutcome.Ok -> Status.OK; is RenderOutcome.Failed -> Status.FAILED; RenderOutcome.Cancelled -> Status.SKIPPED },
             when (o) {
                 is RenderOutcome.Ok -> "${SelfTestReport.seconds(r.wallMs)}, ${r.peakRssKb?.let { "${it / 1024} MB" } ?: "RSS n/a"}"
                 is RenderOutcome.Failed -> o.reason

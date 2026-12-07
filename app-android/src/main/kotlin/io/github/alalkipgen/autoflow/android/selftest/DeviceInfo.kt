@@ -12,6 +12,7 @@ import io.github.alalkipgen.autoflow.BuildConfig
 import io.github.alalkipgen.autoflow.media.selftest.SelfTestReport.Section
 import io.github.alalkipgen.autoflow.media.selftest.SelfTestReport.Companion.mb
 import java.io.File
+import java.util.Locale
 
 /** Report sections about the phone, the build and the bundled binary ("device info"). */
 object DeviceInfo {
@@ -67,8 +68,14 @@ object DeviceInfo {
         val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
         val temp = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-        val t = if (temp != Int.MIN_VALUE) ", ${temp / 10}.${temp % 10} °C" else ""
-        return "${level * 100 / scale}%" + (if (plugged) ", charging" else ", on battery") + t
+        return batteryText(level, scale, plugged, temp.takeIf { it != Int.MIN_VALUE })
+    }
+
+    /** [level] −1 = Android did not say; [tenthsC] in tenths of a degree, below zero too (−5 → −0.5 °C). */
+    internal fun batteryText(level: Int, scale: Int, plugged: Boolean, tenthsC: Int?): String {
+        val charge = if (level < 0) "level unknown" else "${level * 100 / scale.coerceAtLeast(1)}%"
+        val t = tenthsC?.let { ", " + "%.1f °C".format(Locale.ROOT, it / 10.0) } ?: ""
+        return charge + (if (plugged) ", charging" else ", on battery") + t
     }
 
     fun thermal(context: Context): String {

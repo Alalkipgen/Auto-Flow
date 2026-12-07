@@ -16,6 +16,7 @@
 - **Delete permanently waits for renders on the computer**: a project could be deleted while its render was still writing on Windows and Linux; it is now refused as busy, as on Android.
 - **Closing the computer app stops its work**: closing Auto Flow during a render left ffmpeg running in the background; closing now stops the render (and removes its unfinished file) and stops AI jobs, which go on the next time the app opens.
 - **Lighter preview on Android**: the paused Movie Recap preview kept copying the same picture 25 times a second; it now copies only new pictures, so the phone stays cooler.
+- **Android numbers and notifications**: the render speed, the self-test sizes, frame rates and report time use plain 0–9 digits on a phone in any language; tapping the AI job notification opens the app also after its text changed; the self-test battery line says when the level is unknown and shows a cold battery as −0.5 °C, not 0.-5 °C; a self-test render that was cancelled shows as skipped, not failed.
 - **Tiny widths**: a segmented choice or the subtitle cue strip squeezed to almost nothing (while a panel opens) could close the app; they now just draw nothing.
 - **Synced lyrics past the song end**: Music Video storyboard could stop with an error when a synced line started after the song's end; such a line no longer moves a section.
 - **Voice recording on the computer**: a recording that could not be written (disk full, no permission) was shown as saved; it now says so.

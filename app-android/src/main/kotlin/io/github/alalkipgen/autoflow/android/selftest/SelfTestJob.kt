@@ -26,6 +26,7 @@ import io.github.alalkipgen.autoflow.media.render.Transition
 import io.github.alalkipgen.autoflow.media.selftest.SelfTestReport
 import io.github.alalkipgen.autoflow.platform.AndroidToolLocator
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -147,7 +148,7 @@ object SelfTestJob {
             if (!DeviceInfo.interactive(app)) screenOff = true
             val detail = when (s) {
                 RenderState.Queued -> "queued"
-                is RenderState.Running -> "${(s.fraction * 100).toInt()}%" + (s.speed?.let { " · %.2f×".format(it) } ?: "")
+                is RenderState.Running -> "${(s.fraction * 100).toInt()}%" + (s.speed?.let { " · %.2f×".format(Locale.ROOT, it) } ?: "")
                 else -> return@onEach
             }
             SelfTestState.step(step, Status.RUNNING, detail)
@@ -211,12 +212,12 @@ object SelfTestJob {
         val out = File(done.output)
         val tools = AndroidToolLocator(app.applicationInfo.nativeLibraryDir)
         val runner = ProcessToolRunner()
-        val mb = "%.1f MB".format(out.length() / 1_048_576.0)
+        val mb = "%.1f MB".format(Locale.ROOT, out.length() / 1_048_576.0)
         val probed = tools.findFfprobe()?.let { (MediaProbe(runner, it).probe(out.path, dir.path) as? MediaProbe.Result.Ok)?.info }
         lines += "- Output: ${out.relativeTo(dir)}, $mb — " + if (probed == null) {
             "ffprobe could not read it"
         } else {
-            val fps = probed.fps?.let { " %.0f fps".format(it) } ?: ""
+            val fps = probed.fps?.let { " %.0f fps".format(Locale.ROOT, it) } ?: ""
             val close = kotlin.math.abs(probed.durationMs - expectedMs) <= 100
             "${probed.videoCodec} ${probed.width}×${probed.height}$fps + ${probed.audioCodec ?: "NO AUDIO"}, " +
                 "${SelfTestReport.seconds(probed.durationMs)} (${if (close) "matches" else "expected ${SelfTestReport.seconds(expectedMs)}"})"
