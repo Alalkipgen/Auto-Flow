@@ -78,9 +78,11 @@ The movie itself is never uploaded unless the user turns on Watch the video.
 - **Long recaps** go in parts, each told the story so far (the last two texts, names and the
   opening / continuing / last instruction). Part size comes from the measured pace in
   `~/.autoflow/script-pace.json`, so one request takes about 50 s (120–900 s of scenes; 5-minute parts
-  before the first measurement). A part cut off or timed out is halved. Finished parts are kept in
-  `.cache/script-draft.json`; the next Write script continues from them, and the Story changes only
-  when every scene has its text.
+  before the first measurement). A part cut off at the output limit is halved and asked again. A part
+  that gets no answer in 180 s stops the run (the request may already be billed, so it is not asked
+  again by itself); the next Write script asks that part in halves, once more for each timeout in a
+  row. Finished parts are kept in `.cache/script-draft.json`; the next Write script continues from
+  them, and the Story changes only when every scene has its text.
 - **✎ Write it myself** makes empty blocks to fill in. Blocks can be split, merged, reordered and
   trimmed, and clips added.
 - **Story memory:** cast facts on the project's characters; confirmed facts go into prompts as locked

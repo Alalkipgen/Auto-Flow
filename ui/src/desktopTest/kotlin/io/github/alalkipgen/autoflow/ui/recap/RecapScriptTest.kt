@@ -157,6 +157,25 @@ class RecapScriptTest {
         assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7)), parts.asked.drop(4))
     }
 
+    /** A timed-out part may already be billed: the run pauses after one request, and the next run asks that part in halves. */
+    @Test
+    fun aTimedOutPartPausesAndTheNextRunAsksItInHalves() = runTest {
+        openLong()
+        val parts = Parts { call -> if (call == 2) AiResult.Failed(io.github.alalkipgen.autoflow.ai.AiCodes.TIMEOUT, "m gave no answer within 180 s") else null }
+        val m = RecapModel(session, fs, null, picker, this, RecapScriptGenerator(parts))
+        m.setSummary("A long day.")
+        m.writeScript()!!.join()
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6)), parts.asked, "the part that timed out is not asked again by itself")
+        assertEquals("Gemini: m gave no answer within 180 s — it was not asked again, so it is not paid twice; 3 of 7 scenes are kept. " +
+            "✨ Write script asks the part that timed out in two halves.", m.state.value.message)
+        assertTrue(m.state.value.story?.blocks.orEmpty().none { it.textMy.isNotBlank() })
+
+        parts.fail = { null }
+        m.writeScript()!!.join()
+        assertEquals(listOf(listOf(4), listOf(5, 6), listOf(7)), parts.asked.drop(2))
+        assertEquals((1..7).map { "t$it" }, assertNotNull(m.state.value.story).blocks.map { it.textMy })
+    }
+
     @Test
     fun aChangedRequestDoesNotReuseTheKeptParts() = runTest {
         openLong()
