@@ -170,8 +170,9 @@ internal fun ShotCard(card: StoryCard, model: StoryboardModel, busy: Boolean, sh
                 }
             }
         }
+        // Kept while another job hides the question, so the switch is as the user left it when it comes back.
+        var keep by remember(card.number, mode) { mutableStateOf(card.tag.endsWith("edited")) }
         if (mode == CardMode.REGENERATE && !busy) {
-            var keep by remember { mutableStateOf(card.tag.endsWith("edited")) }
             val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
             Confirm(
                 cost = remember(card) { model.cost(card.number, rates = rates) },

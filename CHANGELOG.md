@@ -47,6 +47,7 @@
 - **Busy states that always end**: an on-device model download that hit a storage error, a stopped Check one frame, and a backup or restore that hit an unexpected error could stay busy for good; they now end and say why.
 - **Android robustness**: two quick taps on a file pick or on Record no longer lose the first pick or open the microphone twice; a backup or saved file that Android did not finish publishing is reported instead of shown as saved; Share report with no app to receive it says so; Self-test runs the Media3 fallback when ffmpeg cannot list its filters or encoders.
 - **New app icon**: Auto Flow now shows the owner's logo as its icon: the Android launcher (also as a themed icon), the Windows installer, Start menu and taskbar, the Linux menu and the window's title bar.
+- **Storyboard edits kept while the AI writes**: an AI storyboard action saved the project as it was when the request started, or threw away its whole answer when anything had changed meanwhile; it now writes into the project as it is when the answer comes, so a shot you edited keeps your edit (and says so), other shots get the AI's work, and settings or approvals changed meanwhile stay. A whole new storyboard is still not saved over shots changed meanwhile. The "Keep my Burmese scene" switch no longer resets while another job runs, and your idea or style text can contain the words "STYLE" or "LANGUAGE" without them being replaced in the prompt.
 
 ## v1.0.1
 
