@@ -303,10 +303,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   plus padding or outline) and keeps it inside the frame; the `.ass` (`\an5\pos`) and every preview use it. The box
   is one ASS drawing under the block, not libass's box per line. Why: the preview's one box and libass's per-line boxes
   (664 / 159 px) never matched, and only the centre was clamped. (2026-12-07)
-- **No fallback fonts on Android.** The `.ass` draws characters Noto Sans Myanmar lacks in Pyidaungsu (`\fn` runs),
-  installed beside the caption font; characters no caption font has stop the burn with a message. Why: Android's ffmpeg
-  has no fontconfig and drew ☐; bundling a CJK / emoji font would add tens of MB for text the owner does not burn.
-  (2026-12-07)
+- **No bundled fallback fonts on Android; the phone's own are used.** The `.ass` draws characters Noto Sans Myanmar
+  lacks in Pyidaungsu (`\fn` runs), installed beside the caption font. A character neither has (♪, Chinese, Japanese,
+  emoji) is drawn from the first font that has it — Settings, built in, then the phone's `/system/fonts` — copied into
+  `.cache/fonts` and named in its own `\fn` run (`FontFallback`); a character no font has stays in the caption font,
+  and the burn is never stopped for it. Only outlines count: libass draws no colour bitmaps, and a named font it
+  cannot load drops the whole line, so the phone's Noto Color Emoji is never named (emoji need an outline emoji font
+  in Settings). Why: Android's ffmpeg has no fontconfig and drew ☐; stopping the burn lost songs (♪) and
+  mixed-language lines, and bundling a CJK / emoji font would add tens of MB. (2026-12-07)
 
 ## Release and CI
 

@@ -76,7 +76,7 @@ class AssWriterTest {
     fun missingGlyphsAreDrawnInPyidaungsu() {
         val o = Overlay("ကမ္ဘာ 2026 ok", 0, 1_000, noto, 60)
         assertEquals("ကမ္ဘာ {\\fnPyidaungsu\\fs103}2026{\\fnNoto Sans Myanmar\\fs131} {\\fnPyidaungsu\\fs103}ok",
-            AssWriter.withFallback(o, { if (it == noto) 2.184 else 1.7236 }))
+            AssWriter.withFallback(o) { if (it == noto) 2.184 else 1.7236 })
         assertEquals("Hello", AssWriter.withFallback(Overlay("Hello", 0, 1_000, "Pyidaungsu", 60)) { null })
     }
 

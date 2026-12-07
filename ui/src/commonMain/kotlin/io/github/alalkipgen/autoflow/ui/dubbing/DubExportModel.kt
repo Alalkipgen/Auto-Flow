@@ -578,9 +578,8 @@ class DubExportModel(
     private fun burnAss(open: OpenProject, doc: SubtitleDoc, base: String): String? {
         val video = open.project.subtitles?.video ?: return null
         val font = frames?.font() ?: return say(open.dir, UiNotice(UiText.DUB_BURN_NO_FONT)).let { null }
-        frames.installFont(open, font)?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)).let { null } }
         val cues = SubtitleOps.toSrt(doc, TextChoice.BURMESE)
-        frames.cannotDraw(font, cues.map { it.text })?.let { return say(open.dir, UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to it)).let { null } }
+        frames.installFont(open, font, cues.joinToString("\n") { it.text })?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)).let { null } }
         val style = style(open)
         val fit = fit(open)
         val centerY = DubMasks.captionY(open.project.dubbing)
@@ -591,7 +590,7 @@ class DubExportModel(
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
                 video.height.takeIf { it > 0 } ?: 1080, font.family, style, fit.length,
                 FontInfo.parse(font.bytes)?.assScale, maxLines = fit.lines, centerY = centerY, minCueMs = config.subtitles.minCueMs,
-                logos = logos(open)).encodeToByteArray())
+                logos = logos(open), fallback = frames.fallback(open)).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null

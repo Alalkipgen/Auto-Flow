@@ -13,8 +13,11 @@ import io.github.alalkipgen.autoflow.core.text.CaptionWidths
 object AssWriter {
     const val FADE_MS = 300
 
-    /** [assScale] maps a font family to its [FontInfo.assScale]; unknown families use 1.0. */
-    fun write(overlays: List<Overlay>, output: Output, assScale: (String) -> Double?): String {
+    /**
+     * [assScale] maps a font family to its [FontInfo.assScale]; unknown families use 1.0. [fallback] = the fonts of the
+     * burn's fonts folder: a character neither the caption font nor Pyidaungsu has is drawn in one of them that has it.
+     */
+    fun write(overlays: List<Overlay>, output: Output, fallback: FontFallback? = null, assScale: (String) -> Double?): String {
         val styles = overlays.map { key(it, assScale) }.distinct()
         val w = output.width
         val h = output.height
@@ -51,7 +54,7 @@ object AssWriter {
                     append("Dialogue: 0,$times,{\\an7\\pos(${block.left},${block.top})\\bord0\\shad0\\1c&H000000&\\1a&H$BOX_ALPHA&$fade\\p1}")
                     append("m 0 0 l $bw 0 $bw $bh 0 $bh\n")
                 }
-                append("Dialogue: ${if (o.box) 1 else 0},$times,{\\an5\\pos(${block.centerX},${block.centerY})$fade}${withFallback(o, assScale)}\n")
+                append("Dialogue: ${if (o.box) 1 else 0},$times,{\\an5\\pos(${block.centerX},${block.centerY})$fade}${withFallback(o, fallback, assScale)}\n")
             }
         }
     }
@@ -61,32 +64,59 @@ object AssWriter {
      * Myanmar has no Latin letters or digits) drawn in Pyidaungsu at the same em (`\fn` + `\fs`). libass on
      * Android has no fontconfig and no fallback of its own (it drew ☐), and the caption measure counts those
      * characters at Pyidaungsu's widths, so the render matches it on every platform. Pyidaungsu is installed beside
-     * the caption font.
+     * the caption font. A character neither has (Chinese, Japanese, emoji, ♪) is drawn in a font of [fonts] that has it
+     * ([FontFallback.forChar], at that font's own size), its marks, joiners and variation selectors with it; with none,
+     * it stays in the caption font for the system's fonts to draw.
      */
-    internal fun withFallback(o: Overlay, assScale: (String) -> Double?): String {
+    internal fun withFallback(o: Overlay, fonts: FontFallback? = null, assScale: (String) -> Double?): String {
         val own = CaptionWidths.of(o.font)
         val fallback = CaptionWidths.PYIDAUNGSU
-        if (own === fallback) return escape(o.text)
+        val pyidaungsu = own !== fallback
+        if (!pyidaungsu && fonts == null) return escape(o.text)
         val size = fontSize(o, assScale)
         val fbSize = maxOf(1, kotlin.math.round(o.sizePx * (assScale(CaptionWidths.FALLBACK_FAMILY) ?: fallback.lineEm.toDouble())).toInt())
         val out = StringBuilder()
         var i = 0
-        var inFallback = false
+        var current: Run = Run.Own
         while (i < o.text.length) {
             val cp = CaptionWidths.codePointAt(o.text, i)
             val n = if (cp > 0xFFFF) 2 else 1
             val c = o.text.substring(i, i + n)
-            // Spaces and line breaks stay in the caption font, as the measure counts them.
-            val want = !c.isBlank() && !own.has(cp) && fallback.has(cp)
-            if (want != inFallback) {
-                out.append(if (want) "{\\fn${CaptionWidths.FALLBACK_FAMILY}\\fs$fbSize}" else "{\\fn${o.font.replace(',', ' ')}\\fs$size}")
-                inFallback = want
+            val attached = fonts != null && (FontFallback.isMark(cp) || !FontFallback.needsGlyph(cp))
+            val next = when {
+                // Spaces and line breaks stay in the caption font, as the measure counts them.
+                c.isBlank() -> Run.Own
+                current is Run.Other && attached -> current
+                own.has(cp) -> Run.Own
+                pyidaungsu && fallback.has(cp) -> Run.Pyidaungsu
+                attached -> current
+                else -> fonts?.forChar(o.font, cp)?.let { Run.Other(it) } ?: Run.Own
+            }
+            if (next != current) {
+                out.append(
+                    when (next) {
+                        Run.Own -> "{\\fn${o.font.replace(',', ' ')}\\fs$size}"
+                        Run.Pyidaungsu -> "{\\fn${CaptionWidths.FALLBACK_FAMILY}\\fs$fbSize}"
+                        is Run.Other -> "{\\fn${assName(next.face.assName)}\\fs${maxOf(1, kotlin.math.round(o.sizePx * next.face.assScale).toInt())}}"
+                    },
+                )
+                current = next
             }
             out.append(escape(c))
             i += n
         }
         return out.toString()
     }
+
+    /** The font a run of [withFallback] is drawn in. */
+    private sealed interface Run {
+        data object Own : Run
+        data object Pyidaungsu : Run
+        data class Other(val face: FontFallback.Face) : Run
+    }
+
+    /** A family name as `\fn` takes it: no comma, brace or backslash. */
+    private fun assName(family: String): String = family.map { if (it == ',' || it == '{' || it == '}' || it == '\\') ' ' else it }.joinToString("")
 
     /** `H:MM:SS.cc`, centiseconds rounded down. */
     fun time(ms: Long): String {

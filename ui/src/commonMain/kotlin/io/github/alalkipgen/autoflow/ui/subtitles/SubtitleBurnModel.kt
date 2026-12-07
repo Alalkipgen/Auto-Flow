@@ -230,9 +230,8 @@ class SubtitleBurnModel(
         val burmese = choice == TextChoice.BURMESE && doc.cues.any { !it.textMy.isNullOrBlank() }
         val font = frames?.font()
         if (font == null && burmese) { say(UiNotice(UiText.SUB_BURN_NO_FONT)); return null }
-        frames?.installFont(open, font)?.let { say(UiNotice(UiText.RESULT_DETAIL, "detail" to it)); return null }
         val cues = SubtitleOps.toSrt(doc, choice)
-        frames?.cannotDraw(font, cues.map { it.text })?.let { say(UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to it)); return null }
+        frames?.installFont(open, font, cues.joinToString("\n") { it.text })?.let { say(UiNotice(UiText.RESULT_DETAIL, "detail" to it)); return null }
         val style = style()
         val fit = fit()
         // The look's name (clean / boxed / outline, else a hash of the look), the size, the fit and the place, so another
@@ -247,7 +246,8 @@ class SubtitleBurnModel(
             fs.createDirectories(joinPath(open.dir, ".cache/burn"))
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
                 video.height.takeIf { it > 0 } ?: 1080, font?.family ?: "Sans", style, fit.length,
-                font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = lines(choice, fit), minCueMs = config.subtitles.minCueMs).encodeToByteArray())
+                font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = lines(choice, fit), minCueMs = config.subtitles.minCueMs,
+                fallback = frames?.fallback(open)).encodeToByteArray())
             Prepared(open.dir, open.project.name, video, name, ass)
         } catch (e: Exception) {
             say(UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null

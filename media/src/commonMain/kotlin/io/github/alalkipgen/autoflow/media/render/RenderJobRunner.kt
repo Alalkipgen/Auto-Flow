@@ -96,6 +96,7 @@ class RenderJobRunner(
         }
         val fontsDir = abs(job.fontsDir)
         val scales = fontScales(fontsDir)
+        val fallback = fontFallback(fontsDir)
         val env = RenderCompiler.Env(
             resolve = { media[it] },
             songPath = job.songPath?.let(abs),
@@ -110,6 +111,7 @@ class RenderJobRunner(
             // Layer images: an artifact id (`im_…`) through the job's files, else a project path such as
             // the Brand Kit watermark; null when the file is not there, which fails the compile.
             resolveLayerImage = { image -> abs(job.files[image] ?: image).takeIf { p -> fs.exists(p) } },
+            fallback = fallback,
         )
         return when (val c = RenderCompiler.compile(graph, env)) {
             is RenderCompiler.Compiled.Invalid -> Prepared.Failed(RenderState.Failed(c.reason))
@@ -221,7 +223,16 @@ class RenderJobRunner(
             .associate { it.family to it.assScale }
     }.getOrDefault(emptyMap())
 
+    /** Every font in [dir] (`.ttf` / `.otf` / `.ttc`) with its characters, for the captions' fallback; null = none. */
+    private fun fontFallback(dir: String): FontFallback? = runCatching {
+        fs.list(dir).filter { n -> FONT_TYPES.any { n.lowercase().endsWith(it) } }.sorted()
+            .mapNotNull { name -> runCatching { FontFallback.Face.of(fs.read(joinPath(dir, name))) }.getOrNull() }
+            .takeIf { it.isNotEmpty() }?.let(::FontFallback)
+    }.getOrNull()
+
     companion object {
+        private val FONT_TYPES = listOf(".ttf", ".otf", ".ttc")
+
         /**
          * Where [run] writes [job]'s video before the rename: `<workDir>/<outputName>.part.mp4` (a media task: its
          * [MediaTaskJob.partPath]). Owned by that job

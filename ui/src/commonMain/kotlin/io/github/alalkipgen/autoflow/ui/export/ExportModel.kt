@@ -460,7 +460,8 @@ class ExportModel(
         if (!_state.value.canRender) return
         val font = frames.font()
         val fontsDir = RecapFrames.FONTS_DIR
-        frames.installFont(open, font)?.let { return say(it) }
+        // The font, Pyidaungsu and a font for each caption character neither has, into `.cache/fonts` ([RecapFrames.installFont]).
+        fun install(job: RenderJob): String? = frames.installFont(open, font, job.graph.overlays.joinToString("\n") { it.text })
         val name = if (quality == Quality.PREVIEW) PREVIEW_NAME else EXPORT_NAME
         if (isRecap(open.project)) {
             // The movie's music & effects (a `voice-removal` task first, reused when made before);
@@ -469,7 +470,7 @@ class ExportModel(
             val job = frames.job(open, quality, font?.family, joinPath(EXPORTS_DIR, name), "${open.project.name} · ${label(quality)}",
                 movieSound = removal?.output)
                 ?: return say("The recap script cannot be read.", UiNotice(UiText.EXPORT_SCRIPT_UNREADABLE))
-            cannotDraw(font, job)?.let { return it }
+            install(job)?.let { return say(it) }
             if (removal == null) return start(q, job, open, quality, name, fallback)
             return removeThenStart(q, removal, job, open, quality, name)
         }
@@ -481,17 +482,11 @@ class ExportModel(
             timings = timings(),
             fit = lyricFit(), markAspect = markAspect(open), minCueMs = config.subtitles.minCueMs,
         )
-        cannotDraw(font, job)?.let { return it }
+        install(job)?.let { return say(it) }
         val timeline = CoreJson.encodeToJsonElement(RenderGraph.serializer(), job.graph)
         (session.save(open.project.copy(timeline = timeline)) as? CoreResult.Err)?.let { return say(it.error.message) }
         start(q, job, open, quality, name)
     }
-
-    /** Stops the render when a caption has characters the fonts cannot draw ([RecapFrames.cannotDraw]); null = none. */
-    private fun cannotDraw(font: RecapFrames.LyricFont?, job: RenderJob): Unit? =
-        frames.cannotDraw(font, job.graph.overlays.map { it.text })?.let { chars ->
-            say("These characters cannot be drawn in the captions: $chars", UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to chars))
-        }
 
     private fun start(q: RenderQueue, job: RenderJob, open: OpenProject, quality: Quality, name: String, removeFallback: UiNotice? = null) {
         val id = q.enqueue(job)
