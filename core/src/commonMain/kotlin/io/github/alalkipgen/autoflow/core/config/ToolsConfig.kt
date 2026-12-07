@@ -41,12 +41,12 @@ data class ToolsConfig(
     data class Translate(val batchLines: Int = 40, val contextLines: Int = 5, val style: String = "spoken")
 
     /**
-     * Subtitle checks and nudges; line length is measured like `CaptionChunks` (characters after joining spaces).
-     * [shortCharsPerLine] = a burned caption's "Short" line (`BurnLength.SHORT`); "Long" = [maxCharsPerLine].
+     * Subtitle checks and nudges. [maxCharsPerLine] = the "Line too long" check, in average characters measured by the
+     * caption widths (`SubtitleChecks.width`). [minCueMs] = also the shortest part a long burned caption is split into.
+     * Burned line lengths (Short / Long) are Caption Fit's, measured in pixels of the frame, not set here.
      */
     @Serializable
-    data class Subtitles(val minCueMs: Long = 700, val maxCharsPerLine: Int = 42, val maxLines: Int = 2, val nudgeMs: Long = 100,
-        val shortCharsPerLine: Int = 30)
+    data class Subtitles(val minCueMs: Long = 700, val maxCharsPerLine: Int = 42, val maxLines: Int = 2, val nudgeMs: Long = 100)
 
     @Serializable
     data class Tts(val maxCharsPerPart: Int = 500, val partGapMs: Long = 300, val m4aBitrate: String = "160k", val tones: JsonObject = TONES) {

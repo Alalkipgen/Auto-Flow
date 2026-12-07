@@ -309,7 +309,8 @@ val uiModule = module {
         val settings = get<SettingsStore>()
         io.github.alalkipgen.autoflow.ui.settings.CheckEverything(settings, get(), get(), get(),
             { listOfNotNull(dirs.root, dirs.projectsHome ?: settings.state.value.projectsDir) }, get(),
-            registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice,
+            { slot -> registry.testGeminiKey(slot) }, registry::testChatboxKey, registry::testEdgeVoice,
+            geminiTts = { registry.testGeminiTts() }, chatboxTranscribe = registry::testChatboxTranscribe,
             onDevice = getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get() })
     }
     // Settings → Diagnostics → Diagnostic report (no keys).
@@ -324,7 +325,7 @@ val uiModule = module {
         val dirs = getOrNull<AppDirs>()
         val fs = get<FileSystem>()
         SettingsModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = { registry.testGeminiKey() }, ffmpegRunner = getOrNull(),
+            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = { slot -> registry.testGeminiKey(slot) }, ffmpegRunner = getOrNull(),
             testTtsCall = { registry.testGeminiTts() },
             testChatboxCall = registry::testChatboxKey,
             chatboxModelsCall = registry::chatboxModels,

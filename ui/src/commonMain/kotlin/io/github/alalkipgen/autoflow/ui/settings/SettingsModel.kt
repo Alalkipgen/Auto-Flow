@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class GeminiDiagnosticRun(val id: String, val label: UiText)
 
-/** A saved Gemini key in slot 2–5 (More Gemini keys): `••••abcd`, never the whole key; [refused] = Gemini did not accept it. */
+/** A saved Gemini key in slot 1–5: `••••abcd`, never the whole key; [refused] = Gemini did not accept it. */
 data class SavedGeminiKey(val slot: Int, val masked: String, val refused: Boolean = false)
 
 /** The chat models Chatbox AI offers now (Settings → Choose model), while [loading], or why they could not be read. */
@@ -47,7 +47,7 @@ data class SettingsUiState(
     val maskedKey: String?,
     val geminiTest: GeminiDiagnosticRun? = null,
     val usageToday: Map<String, Int> = emptyMap(),
-    /** Today's requests per Gemini key slot (1 = the Gemini key card). */
+    /** Today's requests per Gemini key slot (1–5). */
     val usageByKey: Map<Int, Int> = emptyMap(),
     /** Gemini did not accept key 1: it is skipped until it is saved again. */
     val keyRefused: Boolean = false,
@@ -73,6 +73,18 @@ data class SettingsUiState(
     val maskedChatboxKey: String? = null,
 ) {
     val testing: Boolean get() = geminiTest != null
+
+    /** Every saved Gemini key in slot order: key 1 (when saved) first, then [moreKeys]. */
+    val savedKeys: List<SavedGeminiKey>
+        get() = listOfNotNull(SavedGeminiKey(1, maskedKey.orEmpty(), keyRefused).takeIf { keyState == KeyState.SET }) + moreKeys
+
+    /** The Gemini keys as one state, by the rule of [geminiKeyState]: key 1's state, or SET when only a later key is saved. */
+    val geminiKeysState: KeyState
+        get() = when {
+            keyState == KeyState.SET || keyState == KeyState.UNSUPPORTED -> keyState
+            moreKeys.isNotEmpty() -> KeyState.SET
+            else -> keyState
+        }
 }
 
 /** Settings screen logic. Actions return quickly except the `suspend` ones, which the screen launches. */
@@ -85,7 +97,8 @@ class SettingsModel(
     private val tools: ToolLocator,
     private val picker: FilePicker,
     private val urls: UrlOpener,
-    private val testKeyCall: suspend () -> AiResult<Unit>,
+    /** One tiny Gemini request with the key in the given slot (1–5). */
+    private val testKeyCall: suspend (slot: Int) -> AiResult<Unit>,
     /** Runs ffmpeg for the version check; null = no check (tests, previews). */
     private val ffmpegRunner: ToolRunner? = null,
     /** One real Gemini TTS request; Ok = WAV bytes. Null = no button. */
@@ -134,7 +147,15 @@ class SettingsModel(
         result(secrets.remove(SecretNames.GEMINI_API_KEY), UiNotice(UiText.KEY_REMOVED))
     }
 
-    /** More Gemini keys: [input] goes to the first empty slot 2–5; five saved = remove one first. */
+    /**
+     * The Gemini card's one field: [input] goes to key 1 while it is empty or cannot be read (saving it again), else to
+     * the first empty slot 2–5.
+     */
+    fun addGeminiKey(input: String) {
+        if (secrets.get(SecretNames.GEMINI_API_KEY).getOrNull().isNullOrBlank()) saveKey(input) else saveMoreKey(input)
+    }
+
+    /** [input] goes to the first empty slot 2–5; five saved = remove one first. */
     fun saveMoreKey(input: String) {
         val key = input.trim()
         val slot = (2..SecretNames.GEMINI_KEY_SLOTS).firstOrNull { secrets.get(SecretNames.geminiKey(it)).getOrNull().isNullOrBlank() }
@@ -212,8 +233,10 @@ class SettingsModel(
         keyResult(call())
     }
 
-    suspend fun testKey() = runDiagnostic(UiText.JOB_TEST_GEMINI_KEY) {
-        keyResult(testKeyCall())
+    /** Tests the first saved Gemini key (key 1, else the next saved one); nothing is sent when no key is saved. */
+    suspend fun testKey() {
+        val slot = state.value.savedKeys.firstOrNull()?.slot ?: return
+        runDiagnostic(UiText.JOB_TEST_GEMINI_KEY) { keyResult(testKeyCall(slot)) }
     }
 
     private suspend fun keyResult(result: AiResult<Unit>) {

@@ -89,13 +89,14 @@ internal typealias PreviewSeekBar = @Composable (modifier: Modifier, fullscreen:
  * [playhead]; the picture moves there). Without a decoder: a dark glass box that says so; the seek bar still sets the time.
  * The preview before a render: [burned] = the burn's own overlays, drawn as the video will show them instead
  * of the plain line (empty = no subtitles on the video); the movie's sound at [volume] (0 = muted) and [sound] for
- * what plays beside it (the dub's voices); [tag] prefixes the test tags so two previews never share them.
+ * what plays beside it (the dub's voices); [tag] prefixes the test tags so two previews never share them; [onNudge] = drag
+ * edit mode of the burned captions' Caption Place.
  */
 @Composable
 internal fun SubtitlePreview(path: String, video: SourceVideo, cues: List<SubtitleCue>, view: TextChoice, playhead: Playhead,
     player: SubtitlePlayer, heightShare: Float = 0.34f, tag: String = "subtitles", burned: List<Overlay>? = null, volume: Float = 1f,
     sound: @Composable (positionMs: Long, playing: Boolean) -> Unit = { _, _ -> }, timeOnVideo: Boolean = true, card: Boolean = true,
-    seekBar: PreviewSeekBar? = null) {
+    seekBar: PreviewSeekBar? = null, onNudge: ((Int, Int) -> Unit)? = null) {
     val aspect = if (video.width > 0 && video.height > 0) video.width.toFloat() / video.height else 16f / 9
     val viewport = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }.takeIf { it > 0f } ?: 600f
     var failed by remember(path) { mutableStateOf(false) }
@@ -109,7 +110,7 @@ internal fun SubtitlePreview(path: String, video: SourceVideo, cues: List<Subtit
                 volume = volume.coerceIn(0f, 1f)), Modifier.fillMaxSize()) { if (!playhead.report(it)) failed = true }
             if (chip) TimeLabel(bar, Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp))
                 .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 7.dp, vertical = 2.dp), size = 11.sp, colour = Color.White)
-            if (burned != null) BurnedCaption(burned, playhead.positionMs, video.height, "$tag-burned-line")
+            if (burned != null) BurnedCaption(burned, playhead.positionMs, video.width, video.height, "$tag-burned-line", onNudge = onNudge)
             else cues.firstOrNull { playhead.positionMs >= it.startMs && playhead.positionMs < it.endMs }?.let { c ->
                 val text = when (view) {
                     TextChoice.ORIGINAL -> c.text

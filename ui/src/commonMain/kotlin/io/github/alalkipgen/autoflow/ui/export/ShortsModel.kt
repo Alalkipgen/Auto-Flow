@@ -19,6 +19,7 @@ import io.github.alalkipgen.autoflow.core.watch.BeatLedger
 import io.github.alalkipgen.autoflow.core.watch.Highlights
 import io.github.alalkipgen.autoflow.core.watch.ShortPicks
 import io.github.alalkipgen.autoflow.core.workflow.WorkflowRules
+import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.FontInfo
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 import io.github.alalkipgen.autoflow.media.render.ShortRender
@@ -51,6 +52,9 @@ data class ShortsSource(
     val cuts: List<Long> = emptyList(),
     val ideas: List<Highlights.Highlight> = emptyList(),
     val style: CaptionStyle = DubbingTool.DEFAULT_CAPTIONS,
+    /** The source tool's saved Caption Fit (lines, "SHORT" / "LONG"); 0 / "" = by the Short's 9:16 frame (two Long lines). */
+    val fitLines: Int = 0,
+    val fitLength: String = "",
     /** The captions are already in the picture (a dub exported with Burmese subtitles): none are added. */
     val captionsBurned: Boolean = false,
     val screen: String,
@@ -62,8 +66,8 @@ data class ShortsUi(val captions: Boolean = true, val notice: UiNotice? = null, 
 /**
  * Export → Shorts in Movie Recap, Subtitles and Dubbing: up to five rule picks
  * ([ShortPicks.find] — speech and scene cuts, no AI) plus, when Watch was used and its beats approved, the AI ideas
- * ([Highlights.find]) first; Make Short renders one as a 9:16 video ([ShortRender]: blurred fill, captions below the
- * picture) into the project's `shorts/` as a media task (Jobs, progress, Cancel). A Burmese caption needs a Burmese font
+ * ([Highlights.find]) first; Make Short renders one as a 9:16 video ([ShortRender]: blurred fill, captions in the source
+ * tool's caption style, Caption Fit and Caption Place) into the project's `shorts/` as a media task (Jobs, progress, Cancel). A Burmese caption needs a Burmese font
  * (Settings → Fonts or built in), copied into `.cache/fonts` as the other burns do; the clip's `.ass` goes to
  * `.cache/shorts/`. An output already on disk is the finished Short (the same clip gets the same name).
  */
@@ -135,12 +139,14 @@ class ShortsModel(
         val font = frames?.font(open.dir)
         if (font == null && burmese) return say(open.dir, UiNotice(UiText.SUB_BURN_NO_FONT))
         frames?.installFont(open, font)?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)) }
+        frames?.cannotDraw(font, cues.map { it.text })?.let { return say(open.dir, UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to it)) }
         val ass = ShortRender.assPath(source.file, pick.startMs, pick.endMs)
+        // The source tool's Caption Fit and Caption Place, on the Short's 9:16 frame.
+        val fit = BurnFit.saved(source.fitLines, source.fitLength, ShortRender.WIDTH, ShortRender.HEIGHT)
         return try {
             fs.createDirectories(joinPath(open.dir, ass.substringBeforeLast('/')))
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, ShortRender.WIDTH, ShortRender.HEIGHT, font?.family ?: "Sans", source.style,
-                config.subtitles.shortCharsPerLine, font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = 2,
-                centerY = ShortRender.CAPTION_Y).encodeToByteArray())
+                fit.length, font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = fit.lines, minCueMs = config.subtitles.minCueMs).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
@@ -160,14 +166,16 @@ class ShortsModel(
         val ideas = recap.watch?.takeIf { it.approved && WorkflowRules.canUseLedger(recap).allowed }?.ledger
             ?.let { (session.readJson(it, BeatLedger.serializer()) as? CoreResult.Ok)?.value }?.let { Highlights.find(it.beats) }.orEmpty()
         return ShortsSource(movie.file, movie.durationMs, movie.width, movie.height, cues, recap.scenes.map { it.startMs }, ideas,
-            recap.captionStyle, screen = RECAP_SCREEN)
+            recap.captionStyle, recap.captionLines, recap.captionLength, screen = RECAP_SCREEN)
     }
 
     private fun subtitles(open: OpenProject): ShortsSource? {
         val video = open.project.subtitles?.video ?: return null
         val doc = doc(open)
         val cues = doc?.let { SubtitleOps.toSrt(it, SubtitleExport.defaultChoice(it)) }.orEmpty()
-        return ShortsSource(video.file, video.durationMs, video.width, video.height, cues, screen = SUBTITLES_SCREEN)
+        val tool = open.project.subtitles
+        return ShortsSource(video.file, video.durationMs, video.width, video.height, cues, style = tool?.burnStyle ?: DubbingTool.DEFAULT_CAPTIONS,
+            fitLines = tool?.burnLines ?: 0, fitLength = tool?.burnLength.orEmpty(), screen = SUBTITLES_SCREEN)
     }
 
     /** Dubbing: cut from the newest finished dub of the current script (so the Short speaks Burmese), with its Burmese lines. */
@@ -178,7 +186,7 @@ class ShortsModel(
         val cues = doc?.let { SubtitleOps.toSrt(it, TextChoice.BURMESE) }.orEmpty()
         val dub = dubFile(open)
         return ShortsSource(dub ?: video.file, video.durationMs, video.width, video.height, cues, style = tool.captionStyle,
-            captionsBurned = tool.burnSubtitles, screen = DUBBING_SCREEN, needsDub = dub == null)
+            fitLines = tool.burnLines, fitLength = tool.burnLength, captionsBurned = tool.burnSubtitles, screen = DUBBING_SCREEN, needsDub = dub == null)
     }
 
     /** `exports/<base>-dub-<key>.<mp4|mkv>` of the current script version (relative); the last by name when there are several. */

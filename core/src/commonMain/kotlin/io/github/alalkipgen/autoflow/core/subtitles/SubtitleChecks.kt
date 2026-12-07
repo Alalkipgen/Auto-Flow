@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.core.subtitles
 
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
+import io.github.alalkipgen.autoflow.core.text.CaptionWidths
 
 /** What a line may need checking for. Checks never block Save. */
 enum class CueIssue { OVERLAP, TOO_SHORT, LINE_TOO_LONG, TOO_MANY_LINES, EMPTY, NOT_TRANSLATED, ORIGINAL_CHANGED }
@@ -53,8 +54,15 @@ object SubtitleChecks {
         return if (fixed == doc.cues) doc else doc.copy(cues = fixed)
     }
 
-    /** Line length as `CaptionChunks` measures it: characters after joining runs of spaces. */
-    fun width(line: String): Int = line.replace(Regex("\\s+"), " ").trim().length
+    /**
+     * Line length in average characters, measured like the burned captions (Caption Fit, [CaptionWidths]): the line's
+     * width in Pyidaungsu after joining runs of spaces, over [CHAR_EM] — so a Burmese line (about 0.44 em a code point, nearly one average Latin letter)
+     * counts by how wide it is, not by its code points.
+     */
+    fun width(line: String): Int = kotlin.math.round(CaptionWidths.PYIDAUNGSU.em(line.replace(Regex("\\s+"), " ").trim()) / CHAR_EM).toInt()
+
+    /** One average character of `subtitles.maxCharsPerLine`, in em (a Latin letter in Pyidaungsu). */
+    const val CHAR_EM = 0.45
 
     /** The texts on screen for [choice], the main one first (Both = the original, then the Burmese when there is one). */
     private fun shownTexts(c: SubtitleCue, choice: TextChoice): List<String> = when (choice) {

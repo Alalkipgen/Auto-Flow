@@ -78,6 +78,8 @@ class BackupModel(
             } catch (e: CancellationException) {
                 _state.update { it.copy(progress = null, message = UiText.BACKUP_CANCELLED.en, notice = UiNotice(UiText.BACKUP_CANCELLED)) }
                 throw e
+            } catch (e: Exception) {
+                PlatformResult.Failed(e.message ?: e::class.simpleName ?: "backup failed") // never stuck at "running"
             }
             _state.update { s ->
                 when (r) {
@@ -100,34 +102,47 @@ class BackupModel(
         val dest = appDirs?.projectsHome ?: run { _state.update { it.copy(message = UiText.PROJECTS_FOLDER_UNSET.en, notice = UiNotice(UiText.PROJECTS_FOLDER_UNSET)) }; return }
         if (job?.isActive == true) return
         job = scope.launch {
-            _state.update { it.copy(progress = BackupProgress(0, 1), message = null, notice = null) }
-            val paths = when (val r = picker.pickFiles(UiText.RESTORE_PICKER.text(language()), extensions = setOf("zip"))) {
-                is PlatformResult.Ok -> r.value
-                is PlatformResult.Failed -> { _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }; return@launch }
-                is PlatformResult.Unsupported -> { _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }; return@launch }
+            try {
+                restoreFrom(b, picker, dest)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val reason = e.message ?: e::class.simpleName ?: "restore failed"
+                _state.update { it.copy(progress = null, message = reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to reason)) }
+            } finally {
+                _state.update { if (it.progress != null) it.copy(progress = null) else it } // also on a cancel
             }
-            val path = paths.firstOrNull() ?: run { _state.update { it.copy(progress = null) }; return@launch }
-            when (val r = b.restore(path, dest)) {
-                is PlatformResult.Ok -> {
-                    val store = ProjectStore(fs)
-                    var listError: String? = null
-                    for (entry in r.value) {
-                        // Only the actual published destination, not the original/same-name project.
-                        val dir = joinPath(dest, entry.folder)
-                        val project = (store.open(dir) as? CoreResult.Ok)?.value
-                        if (project == null) {
-                            // Kept on disk untouched; say why it is not listed.
-                            if (newerProject(dir)) listError = UiText.NEEDS_NEWER_APP.text(language()) + " (${entry.folder})"
-                            continue
-                        }
-                        (index.record(dir, project) as? PlatformResult.Failed)?.let { listError = it.reason }
+        }
+    }
+
+    private suspend fun restoreFrom(b: ProjectBackup, picker: FilePicker, dest: String) {
+        _state.update { it.copy(progress = BackupProgress(0, 1), message = null, notice = null) }
+        val paths = when (val r = picker.pickFiles(UiText.RESTORE_PICKER.text(language()), extensions = setOf("zip"))) {
+            is PlatformResult.Ok -> r.value
+            is PlatformResult.Failed -> { _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }; return }
+            is PlatformResult.Unsupported -> { _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }; return }
+        }
+        val path = paths.firstOrNull() ?: run { _state.update { it.copy(progress = null) }; return }
+        when (val r = b.restore(path, dest)) {
+            is PlatformResult.Ok -> {
+                val store = ProjectStore(fs)
+                var listError: String? = null
+                for (entry in r.value) {
+                    // Only the actual published destination, not the original/same-name project.
+                    val dir = joinPath(dest, entry.folder)
+                    val project = (store.open(dir) as? CoreResult.Ok)?.value
+                    if (project == null) {
+                        // Kept on disk untouched; say why it is not listed.
+                        if (newerProject(dir)) listError = UiText.NEEDS_NEWER_APP.text(language()) + " (${entry.folder})"
+                        continue
                     }
-                    val notice = listError?.let { UiNotice(UiText.RESULT_DETAIL, "detail" to "${restored(r.value, language())} · $it") } ?: restoredNotice(r.value)
-                    _state.update { it.copy(progress = null, message = notice.text(UiLanguage.ENGLISH), notice = notice) }
+                    (index.record(dir, project) as? PlatformResult.Failed)?.let { listError = it.reason }
                 }
-                is PlatformResult.Failed -> _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }
-                is PlatformResult.Unsupported -> _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }
+                val notice = listError?.let { UiNotice(UiText.RESULT_DETAIL, "detail" to "${restored(r.value, language())} · $it") } ?: restoredNotice(r.value)
+                _state.update { it.copy(progress = null, message = notice.text(UiLanguage.ENGLISH), notice = notice) }
             }
+            is PlatformResult.Failed -> _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }
+            is PlatformResult.Unsupported -> _state.update { it.copy(progress = null, message = r.reason, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }
         }
     }
 

@@ -103,4 +103,57 @@ class CaptionChunksTest {
             assertEquals(automatic, CaptionChunks.timed(text, 3_000, bad, 20), bad.toString())
         }
     }
+
+    /** A dot below (U+1037) between a final and its asat keeps the syllable whole: ကြ|ည့်, သ|ည့်, ပြ|ည့်, က|န့်, မြ|င့် were cut. */
+    @Test
+    fun aDotBelowBeforeTheAsatKeepsTheSyllableWhole() {
+        for (word in listOf("ကြည့်", "သည့်", "ပြည့်", "ကန့်", "မြင့်")) {
+            (1 until word.length).forEach { i -> assertFalse(CaptionChunks.isSyllableStart(word, i), "$word cut at $i") }
+        }
+        // The next syllable still starts where it should.
+        val s = "ကြည့်ရှု"
+        assertTrue(CaptionChunks.isSyllableStart(s, s.indexOf('ရ')))
+        // Long text of such words never breaks inside one.
+        val text = "ကြည့်ရှုသူများကြည့်ကြည့်ပြည့်ပြည့်ကန့်ကန့်မြင့်မြင့်သည့်သည့်ကြည့်ရှုသူများကြည့်ကြည့်"
+        CaptionChunks.lines(text, 7).forEach { line ->
+            assertFalse(line.first() in '\u102B'..'\u103E' || line.first() == 'ည' && line.getOrNull(1) == '\u1037', line)
+        }
+        assertEquals(text, CaptionChunks.lines(text, 7).joinToString(""))
+    }
+
+    /** A number stays with the word after it, and is never split. */
+    @Test
+    fun aNumberStaysWithTheNextWord() {
+        val text = "ဒီဇာတ်ကားမှာ ၂၀၂၄ ခုနှစ် ဇွန်လ 15 ရက်နေ့ ထွက်ခဲ့ပါတယ်"
+        for (width in 10..30) {
+            val lines = CaptionChunks.lines(text, width)
+            lines.dropLast(1).forEach { l -> assertFalse(l.last().isDigit() || l.last() in '\u1040'..'\u1049', "width $width: ${lines}") }
+            assertTrue(lines.none { l -> l.first() in '\u1040'..'\u1049' && l.length < 4 && lines.indexOf(l) > 0 && lines[lines.indexOf(l) - 1].last() in '\u1040'..'\u1049' })
+        }
+        assertFalse(CaptionChunks.isSyllableStart("၂၀၂၄", 2))
+    }
+
+    /** Two lines from one sentence are balanced: similar widths, not one full line and a short one. */
+    @Test
+    fun twoLinesAreBalanced() {
+        val text = "The hero walks into the city looking for his old friend"
+        val lines = CaptionChunks.lines(text, 40)
+        assertEquals(2, lines.size, lines.toString())
+        assertTrue(kotlin.math.abs(lines[0].length - lines[1].length) <= 8, lines.toString())
+        // Measured in pixels: the same with a pixel fit.
+        val px = CaptionLayout.Lines(1000.0, 60, io.github.alalkipgen.autoflow.core.text.CaptionWidths.PYIDAUNGSU)
+        val my = CaptionChunks.lines("ဒီဇာတ်ကားရဲ့ အဓိက ဇာတ်ကောင်ဟာ သူ့မိသားစုကို ကာကွယ်ဖို့ ကြိုးစားခဲ့ပါတယ်", CaptionChunks.Fit.of(px))
+        assertEquals(2, my.size, my.toString())
+        assertTrue(kotlin.math.abs(px.px(my[0]) - px.px(my[1])) < 0.35 * px.maxPx, my.toString())
+        assertTrue(my.all { px.fits(it) })
+    }
+
+    /** Each part lasts at least the minimum while the cue is long enough; a short cue is shared by weight alone. */
+    @Test
+    fun partsKeepTheMinimumTime() {
+        assertEquals(listOf(700L, 700L, 2_600L), CaptionChunks.shares(listOf(1, 1, 10), 4_000, 700))
+        assertEquals(listOf(1_000L, 1_000L), CaptionChunks.shares(listOf(1, 1), 2_000, 700))
+        assertEquals(listOf(100L, 900L), CaptionChunks.shares(listOf(1, 9), 1_000, 700), "too short for both: by weight")
+        assertEquals(4_000L, CaptionChunks.shares(listOf(3, 1, 7, 2), 4_000, 700).sum())
+    }
 }

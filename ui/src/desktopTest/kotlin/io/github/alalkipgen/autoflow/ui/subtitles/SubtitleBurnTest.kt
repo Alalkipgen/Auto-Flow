@@ -56,11 +56,15 @@ import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlin.test.*
 
 /** Video with subtitles — pre-flight, the burn task on the queue, progress / Cancel, then Play · Share · Save. */
@@ -90,9 +94,11 @@ class SubtitleBurnTest {
 
     /** ffmpeg stand-in for Check one frame: writes a 64×27 PNG to the last argument, or fails with [fail]. */
     private class Frames(val fs: InMemoryFileSystem) : ToolRunner {
-        val commands = mutableListOf<List<String>>(); var fail: String? = null
+        val commands = mutableListOf<List<String>>(); var fail: String? = null; var crash: Exception? = null; var hang = false
         override suspend fun run(command: List<String>, workDir: String, timeoutMs: Long, keepOutput: Boolean, onLine: (String) -> Unit): ToolExec {
             commands += command
+            crash?.let { throw it }
+            if (hang) kotlinx.coroutines.awaitCancellation()
             fail?.let { return ToolExec.Done(1, "", listOf(it), 1, false) }
             val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(java.awt.image.BufferedImage(64, 27, 1), "png", it) }
             fs.writeDurably("$workDir/${command.last()}", png.toByteArray())
@@ -187,7 +193,8 @@ class SubtitleBurnTest {
         assertEquals(f.out(TextChoice.BURMESE, "clean-medium-1l-short"), t.output)
         assertTrue(f.fs.list("$dir/.cache/fonts").any { it.endsWith(".ttf") }, f.fs.list("$dir/.cache/fonts").toString())
         assertTrue(t.args[t.args.indexOf("-vf") + 1].endsWith(":fontsdir=.cache/fonts"))
-        val ass = f.ass()
+        // Noto Sans Myanmar has no Latin letters: they are drawn in Pyidaungsu (\fn runs), installed beside it.
+        val ass = f.ass().replace(Regex("\\{\\\\fn[^}]*\\}"), "")
         assertTrue("ဒီည ထွက်သွားရမယ်။" in ass && "Not yet translated" in ass, ass)
     }
 
@@ -203,12 +210,12 @@ class SubtitleBurnTest {
         onNodeWithTag("burn-preview-info").performMouseInput { click() }
         onNodeWithTag("burn-preview-hint").assertExists()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("burn-preview-unavailable").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("subtitles-burn-CLEAN").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
+        onNodeWithTag("subtitles-burn-caption-preset-CLEAN").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
         onNodeWithTag("subtitles-burn-make").performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-burn-notice").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("subtitles-burn-notice").assertTextContains("Burmese font", substring = true)
         onNodeWithTag("subtitles-export-ORIGINAL").performScrollTo().performMouseInput { click() }
-        onNodeWithTag("subtitles-burn-OUTLINE").performScrollTo().performMouseInput { click() }
+        onNodeWithTag("subtitles-burn-caption-preset-OUTLINE").performScrollTo().performMouseInput { click() }
         onNodeWithTag("subtitles-burn-make").performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-burn-job").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(f.out(TextChoice.ORIGINAL, "outline-medium-1l-short"), f.task().output)
@@ -255,9 +262,9 @@ class SubtitleBurnTest {
             val main = hasAnyAncestor(hasTestTag("editor-main")); val side = hasAnyAncestor(hasTestTag("editor-side"))
             onNode(hasTestTag("subtitles-export-video") and main).assertExists()
             onNode(hasTestTag("subtitles-check-frame") and main, useUnmergedTree = true).assertExists()
-            for (tag in listOf("subtitles-export-BURMESE", "subtitles-export-srt", "subtitles-export-look", "subtitles-burn-BOXED", "subtitles-burn-LARGE", "subtitles-burn-lines-2"))
+            for (tag in listOf("subtitles-export-BURMESE", "subtitles-export-srt", "subtitles-export-look", "subtitles-burn-caption-preset-BOXED", "subtitles-burn-burn-size-LARGE", "subtitles-burn-lines-2"))
                 onNode(hasTestTag(tag) and side, useUnmergedTree = true).assertExists()
-            onNode(hasTestTag("subtitles-burn-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertDoesNotExist()
+            onNode(hasTestTag("subtitles-burn-caption-preset-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertDoesNotExist()
             assertCardIcon("subtitles-export-look", My.breakSyllables(UiText.V3_STYLE_LOOK.text(language)), 30f, "card-tile")
             val video = onNodeWithTag("subtitles-export-video").fetchSemanticsNode().boundsInRoot
             val srt = onNodeWithTag("subtitles-export-srt").fetchSemanticsNode().boundsInRoot
@@ -276,7 +283,7 @@ class SubtitleBurnTest {
             onNodeWithTag("subtitles-export-open").performMouseInput { click() }
             onNodeWithTag("subtitles-export-look").assertDoesNotExist()
             onNodeWithTag("editor-side").assertDoesNotExist()
-            onNode(hasTestTag("subtitles-burn-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertExists()
+            onNode(hasTestTag("subtitles-burn-caption-preset-BOXED") and hasAnyAncestor(hasTestTag("subtitles-export-video")), useUnmergedTree = true).assertExists()
         }
     }
 
@@ -324,6 +331,22 @@ class SubtitleBurnTest {
         g.burner.checkFrame(g.doc, g.version, TextChoice.BURMESE, 0)
         assertEquals(UiText.SUB_BURN_NO_FONT, g.burner.state.value.notice?.key)
         assertTrue(g.runner.commands.isEmpty())
+    }
+
+    @Test fun checkOneFrameEndsOnACancelOrAnError() = runBlocking {
+        val f = Fixture(shares = true, withFont = true)
+        f.runner.hang = true
+        val job = launch(Dispatchers.Default) { f.burner.checkFrame(f.doc, f.version, TextChoice.ORIGINAL, 0) }
+        withTimeout(5_000) { while (!f.burner.state.value.checking) delay(5) }
+        job.cancelAndJoin()
+        assertFalse(f.burner.state.value.checking, "a cancelled check can be started again")
+
+        f.runner.hang = false
+        f.runner.crash = IllegalStateException("pipe closed")
+        f.burner.checkFrame(f.doc, f.version, TextChoice.ORIGINAL, 0)
+        assertFalse(f.burner.state.value.checking)
+        assertNull(f.burner.state.value.frame)
+        assertEquals("pipe closed", f.burner.state.value.notice?.text(UiLanguage.ENGLISH))
     }
 
     @Test fun checkOneFrameInTheDialog() = runDesktopComposeUiTest(width = 412, height = 900) {

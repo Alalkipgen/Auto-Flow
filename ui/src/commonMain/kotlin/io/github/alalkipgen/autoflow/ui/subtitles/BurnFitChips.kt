@@ -3,7 +3,6 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.BurnSize
@@ -14,10 +13,6 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcon
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-/** The longest burned line for [fit]: Short = `subtitles.shortCharsPerLine`, Long = `subtitles.maxCharsPerLine`. */
-fun BurnFit.maxChars(config: ToolsConfig.Subtitles): Int =
-    if (length == BurnLength.SHORT) config.shortCharsPerLine else config.maxCharsPerLine
 
 /** The output name part of a burn choice, so another choice makes another file (never overwritten). */
 fun BurnFit.nameSuffix(): String = "${lines}l-${length.name.lowercase()}"

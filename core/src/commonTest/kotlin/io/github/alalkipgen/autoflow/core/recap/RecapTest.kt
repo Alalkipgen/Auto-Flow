@@ -84,6 +84,7 @@ class RecapTest {
         assertEquals("1\n00:00:01,000 --> 00:00:02,500\nHello\nthere\n\n", Srt.write(cues.take(1)))
         assertEquals("Hello there", Srt.textIn(cues, 0, 3000, 100))
         assertEquals("Hello…", Srt.textIn(cues, 0, 3000, 6))
+        assertEquals("…", Srt.textIn(cues, 0, 3000, -1), "a negative length is no text, not an error")
     }
 
     private val picked = listOf(RecapScene(0, 4000, true), RecapScene(4000, 6000), RecapScene(6000, 9000, true))

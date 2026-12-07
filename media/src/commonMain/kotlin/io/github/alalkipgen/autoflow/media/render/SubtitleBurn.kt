@@ -9,10 +9,13 @@ import kotlin.math.roundToInt
 /** How burned subtitles look (docs/specs/subtitles.md, Export): a thin outline, a see-through box, or a thick outline. */
 enum class BurnLook { CLEAN, BOXED, OUTLINE }
 
-/** Text height as a share of the video height. */
+/** Text height as a share of the video height (a tall 9:16 frame: of its short side, Medium = 1/18 as Recap's captions). */
 enum class BurnSize(val share: Double) { SMALL(0.045), MEDIUM(0.055), LARGE(0.07) }
 
-/** How long one burned line may be: [SHORT] = `subtitles.shortCharsPerLine`, [LONG] = `subtitles.maxCharsPerLine`. */
+/**
+ * How long one burned line may be (Caption Fit, [CaptionLayout.lines]): [LONG] = the frame's whole safe width,
+ * [SHORT] = [CaptionLayout.SHORT_SHARE] of it; measured in pixels with the font's own widths.
+ */
 enum class BurnLength { SHORT, LONG }
 
 /**
@@ -22,8 +25,14 @@ enum class BurnLength { SHORT, LONG }
  */
 data class BurnFit(val lines: Int, val length: BurnLength) {
     companion object {
-        /** By the frame: landscape → one short line (the picture stays clear); portrait or square → two short lines. */
-        fun auto(width: Int, height: Int): BurnFit = BurnFit(if (width > height) 1 else 2, BurnLength.SHORT)
+        /** By the frame: landscape → one Short line (the picture stays clear); portrait or square → two Long lines. */
+        fun auto(width: Int, height: Int): BurnFit = if (width > height) BurnFit(1, BurnLength.SHORT) else BurnFit(2, BurnLength.LONG)
+
+        /** A saved fit: [lines] 1 / 2 and [length] "SHORT" / "LONG"; anything else (0, "") = [auto] for the frame. */
+        fun saved(lines: Int, length: String?, width: Int, height: Int): BurnFit {
+            val auto = auto(width, height)
+            return BurnFit(if (lines in 1..2) lines else auto.lines, BurnLength.entries.firstOrNull { it.name == length } ?: auto.length)
+        }
     }
 }
 
@@ -40,37 +49,47 @@ object SubtitleBurn {
     fun copiesSound(codec: String?): Boolean = codec?.lowercase() in MP4_SOUND
 
     /**
-     * One overlay per cue at the cue's own times (never re-timed). A line wider than the picture — at most
-     * [maxChars], fewer when the text is large for the width — is broken like [CaptionChunks] (never inside a
-     * Burmese syllable); the `.ass` has no automatic wrap. [maxLines] > 0 ([BurnFit.lines]): a cue with more lines is
-     * shown in parts of at most that many lines, one after another inside the cue's time ([CaptionChunks.split]).
+     * One overlay per cue at the cue's own times (never re-timed). A line wider than the [length] allows
+     * ([CaptionLayout.lines], measured) is broken like [CaptionChunks] (never inside a Burmese syllable); the `.ass`
+     * has no automatic wrap. [maxLines] > 0 ([BurnFit.lines]): a cue with more lines is shown in parts of at most that
+     * many lines, one after another inside the cue's time, each at least [minCueMs] when the cue allows.
      */
-    fun overlays(cues: List<SrtCue>, width: Int, height: Int, font: String, look: BurnLook, size: BurnSize, maxChars: Int,
-        maxLines: Int = 0): List<Overlay> {
-        val px = px(height, size.share)
-        return parts(cues, width, px, maxChars, maxLines).map { c ->
-            Overlay(c.text, c.startMs, c.endMs, font, px, box = look == BurnLook.BOXED,
-                strokeWidth = if (look == BurnLook.OUTLINE) maxOf(3, px / 10) else 0)
+    fun overlays(cues: List<SrtCue>, width: Int, height: Int, font: String, look: BurnLook, size: BurnSize, length: BurnLength,
+        maxLines: Int = 0, minCueMs: Long = 0): List<Overlay> {
+        val px = px(width, height, size.share)
+        val stroke = if (look == BurnLook.OUTLINE) maxOf(3, px / 10) else 0
+        val box = look == BurnLook.BOXED
+        val lines = CaptionLayout.lines(width, height, px, font, length, box, stroke, lines = maxLines.coerceAtLeast(1))
+        return parts(cues, lines, maxLines, minCueMs).map { c ->
+            Overlay(c.text, c.startMs, c.endMs, font, px, box = box, strokeWidth = stroke)
         }
     }
 
     /**
-     * Dubbing's burned subtitles in a caption style (Movie Recap's [CaptionStyle]): its colour, the dark box or
-     * the outline ([CaptionStyle.strokeWidth] is pixels at 1080, scaled to the video's short side; 0 = the thin
-     * automatic outline), at [share] of the video height. Cues are broken and split as in the [BurnLook] overlays;
-     * [centerY] (0–1 of the frame) = centred there instead of the usual bottom place (on a blur band).
-     * The default Dubbing style (white, Medium, boxed) gives the same overlays as [BurnLook.BOXED] at [BurnSize.MEDIUM].
+     * Dubbing's (and Subtitles') burned subtitles in a caption style (Movie Recap's [CaptionStyle]): its colour, the dark
+     * box or the outline ([CaptionStyle.strokeWidth] is pixels at 1080, scaled to the video's short side; 0 = the thin
+     * automatic outline), its size ([share]) and its Caption Place. Cues are broken and split as in the [BurnLook]
+     * overlays; [centerY] (0–1 of the frame) = centred there instead of the usual bottom place (on a blur band) while
+     * the place is Bottom. [logos] (x, y, w, h in 0–1) narrow bottom captions so they never run under a logo.
      */
-    fun overlays(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, maxChars: Int,
-        maxLines: Int = 0, centerY: Float? = null): List<Overlay> {
-        val px = px(height, share(style))
-        val stroke = if (style.box || style.strokeWidth <= 0) 0
-            else maxOf(1, (style.strokeWidth * minOf(width, height).coerceAtLeast(1) / 1080.0).roundToInt())
-        return parts(cues, width, px, maxChars, maxLines).map { c ->
-            Overlay(c.text, c.startMs, c.endMs, font, px, color = style.effectiveColour, centerY = centerY, box = style.box,
-                strokeWidth = stroke, strokeColour = style.strokeColour)
+    fun overlays(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, length: BurnLength,
+        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList()): List<Overlay> {
+        val px = px(width, height, share(style))
+        val stroke = strokePx(style, width, height)
+        val place = style.place
+        val lines = CaptionLayout.lines(width, height, px, font, length, style.box, stroke, logos, maxLines.coerceAtLeast(1), place)
+        val onBand = centerY?.takeIf { (place?.anchor ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM) ==
+            io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM }
+        return parts(cues, lines, maxLines, minCueMs).map { c ->
+            Overlay(c.text, c.startMs, c.endMs, font, px, color = style.effectiveColour, position = CaptionLayout.pos(place), centerY = onBand,
+                box = style.box, strokeWidth = stroke, strokeColour = style.strokeColour,
+                nudgeX = (place?.dx ?: 0) / 100f, nudgeY = (place?.dy ?: 0) / 100f)
         }
     }
+
+    /** A caption style's outline in output pixels: 0 with the box or the automatic outline, else its 1080p width scaled to the short side. */
+    fun strokePx(style: CaptionStyle, width: Int, height: Int): Int = if (style.box || style.strokeWidth <= 0) 0
+        else maxOf(1, (style.strokeWidth * minOf(width, height).coerceAtLeast(1) / 1080.0).roundToInt())
 
     /**
      * A caption style's text height as a share of the video height: Small / Medium / Large = [BurnSize]'s (the
@@ -83,36 +102,38 @@ object SubtitleBurn {
             CaptionSize.L -> BurnSize.LARGE.share
         }
 
-    private fun px(height: Int, share: Double) = maxOf(12, (height * share).roundToInt())
+    /**
+     * The em in pixels for [share]: of the height, but in a tall frame (9:16) of the short side so Medium is 1/18 of it
+     * (60 px at 1080 × 1920, as Movie Recap's captions; it was 106 px of the height and showed few words a line).
+     */
+    fun px(width: Int, height: Int, share: Double): Int =
+        if (width > 0 && height * 10 >= width * 16) maxOf(12, (minOf(width, height) / 18.0 * share / BurnSize.MEDIUM.share).roundToInt())
+        else maxOf(12, (height * share).roundToInt())
 
     /**
-     * The shown cues (split into parts of [maxLines], each inside its cue's time) with every line at most the fitting
-     * characters for [px] text ([fitChars]); never broken inside a Burmese syllable. Music Video lyrics use it too.
+     * The shown cues (split into parts of [maxLines], each inside its cue's time) with every line fitting [lines]
+     * (measured); never broken inside a Burmese syllable. Music Video lyrics use it too.
      */
-    fun parts(cues: List<SrtCue>, width: Int, px: Int, maxChars: Int, maxLines: Int): List<SrtCue> {
-        val fit = fit(width, px, maxChars)
+    fun parts(cues: List<SrtCue>, lines: CaptionLayout.Lines, maxLines: Int, minCueMs: Long = 0): List<SrtCue> {
+        val fit = CaptionChunks.Fit.of(lines)
         val shown = cues.filter { it.text.isNotBlank() && it.endMs > it.startMs }
-        val parts = if (maxLines > 0) CaptionChunks.split(shown, fit, maxLines).filter { it.text.isNotBlank() && it.endMs > it.startMs } else shown
+        val parts = if (maxLines > 0) CaptionChunks.split(shown, fit, maxLines, minCueMs).filter { it.text.isNotBlank() && it.endMs > it.startMs } else shown
         return parts.map { c ->
-            c.copy(text = c.text.trim().split('\n').flatMap { l -> if (l.trim().length > fit) CaptionChunks.lines(l, fit) else listOf(l.trim()) }
+            c.copy(text = c.text.trim().split('\n').flatMap { l -> if (!fit.fits(l.trim())) CaptionChunks.lines(l, fit) else listOf(l.trim()) }
                 .joinToString("\n"))
         }
     }
 
-    /** The longest line in characters: [maxChars], fewer when the text is large for the picture width. */
-    fun fitChars(width: Int, height: Int, size: BurnSize, maxChars: Int): Int = fit(width, px(height, size.share), maxChars)
-
-    private fun fit(width: Int, px: Int, maxChars: Int): Int = maxOf(8, minOf(maxChars, (width * 0.9 / (px * 0.6)).toInt()))
-
     /** The `.ass` text; [assScale] = the font's [FontInfo.assScale] (null = 1.0); [maxLines] as in [overlays]. */
-    fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, look: BurnLook, size: BurnSize, maxChars: Int, assScale: Double?,
-        maxLines: Int = 0): String =
-        AssWriter.write(overlays(cues, width, height, font, look, size, maxChars, maxLines), Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })
+    fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, look: BurnLook, size: BurnSize, length: BurnLength, assScale: Double?,
+        maxLines: Int = 0, minCueMs: Long = 0): String =
+        AssWriter.write(overlays(cues, width, height, font, look, size, length, maxLines, minCueMs), Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })
 
     /** The `.ass` of a caption style, as the styled [overlays]. */
-    fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, maxChars: Int, assScale: Double?,
-        maxLines: Int = 0, centerY: Float? = null): String =
-        AssWriter.write(overlays(cues, width, height, font, style, maxChars, maxLines, centerY), Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })
+    fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, length: BurnLength, assScale: Double?,
+        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList()): String =
+        AssWriter.write(overlays(cues, width, height, font, style, length, maxLines, centerY, minCueMs, logos),
+            Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), { assScale })
 
     internal fun filter(ass: String, fontsDir: String) = "ass=filename=${RenderCompiler.filterPath(ass)}:fontsdir=${RenderCompiler.filterPath(fontsDir)}"
 

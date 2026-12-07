@@ -33,6 +33,9 @@ class RunBudgetTest {
         assertEquals(BudgetStop(60_001, 40_000, 100_000), BudgetCheck.next(60_001, 40_000, 100_000))
         assertEquals(BudgetStop(0, 120_000, 100_000), BudgetCheck.next(0, 120_000, 100_000), "even the first request")
         assertEquals(BudgetStop(0, 5, 0), BudgetCheck.next(-3, 5, 0), "nothing below zero")
+        assertEquals(BudgetStop(Long.MAX_VALUE, 1, 100_000), BudgetCheck.next(Long.MAX_VALUE, 1, 100_000), "no overflow into fits")
+        assertEquals(BudgetStop(1, Long.MAX_VALUE, Long.MAX_VALUE), BudgetCheck.next(1, Long.MAX_VALUE, Long.MAX_VALUE))
+        assertNull(BudgetCheck.next(0, Long.MAX_VALUE, Long.MAX_VALUE))
     }
 
     @Test fun theUsageCountsRealTokensElseTheHighEnd() {

@@ -26,7 +26,13 @@ Diagnostics → **Check everything** says what is missing. Still frames and Exac
 - **New app icon** — the owner's logo on the Android launcher (also as a themed icon), the Windows installer, Start
   menu and taskbar, the Linux menu and the window's title bar.
 - **Recap caption fit** — Movie Recap's captions get the Lines (1 / 2) and Length (Short / Long) chips of the other
-  tools.
+  tools. Hand-tuned chunk times go back to automatic when a block's number of chunks changes.
+- **Captions that fit** — every tool breaks caption lines by their real width in the caption font, never inside a
+  syllable, numbers with the next word, two lines balanced. Long uses the whole safe width, Short about two thirds;
+  9:16 and 1:1 start with two Long lines, 16:9 with one Short line. Big custom sizes stay inside the safe area.
+- **Caption position** — Bottom / Middle / Top, 1 % nudges, Reset and dragging on the preview, saved in the project,
+  presets and Brand Kits; the caption always stays inside the frame and keeps clear of a bottom logo.
+- **Preview = render** — one box with the same padding, the same outline, the same line spacing, the same place.
 - **Config only** — the Render package card makes a package without the big videos; Open package asks for them and
   checks each by size and length.
 - **Quick tool tiles** — on Home, Quick Subtitles and Quick Dub are the Subtitles and Dubbing tiles with one Lightning

@@ -20,9 +20,11 @@ internal class CrashLog(private val appRoot: String, private val build: String =
         last = error
         val dir = File(appRoot, DIR).apply { mkdirs() }
         val time = now()
-        var file = File(dir, "crash-${time.format(NAME)}.txt")
-        var n = 2
-        while (file.exists()) file = File(dir, "crash-${time.format(NAME)}-${n++}.txt")
+        val second = time.format(NAME)
+        // After the highest number of this second, not the first free name: a pruned name must not come back as older.
+        val n = 1 + (dir.listFiles { f -> f.isFile && f.name.startsWith("crash-$second") && f.name.endsWith(".txt") }.orEmpty()
+            .filter { stamp(it) == second }.maxOfOrNull(::number) ?: 0)
+        val file = File(dir, if (n == 1) "crash-$second.txt" else "crash-$second-$n.txt")
         file.writeText(buildString {
             appendLine("Auto Flow crash ${time.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)}")
             if (build.isNotBlank()) appendLine("Build: $build")
@@ -35,14 +37,20 @@ internal class CrashLog(private val appRoot: String, private val build: String =
         file
     }.getOrNull()
 
+    /** Newest first by time, then by the same second's number (`crash-<time>.txt` is 1, `-2`, … `-10`; not by name). */
     private fun prune(dir: File) {
         dir.listFiles { f -> f.isFile && f.name.startsWith("crash-") && f.name.endsWith(".txt") }
-            ?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { it.delete() }
+            ?.sortedWith(compareByDescending<File> { stamp(it) }.thenByDescending { number(it) })?.drop(KEEP)?.forEach { it.delete() }
     }
+
+    private fun stem(f: File) = f.name.removePrefix("crash-").removeSuffix(".txt")
+    private fun stamp(f: File) = stem(f).take(STAMP_LENGTH)
+    private fun number(f: File) = stem(f).drop(STAMP_LENGTH).removePrefix("-").toIntOrNull() ?: 1
 
     companion object {
         const val DIR = "logs"
         const val KEEP = 10
         private val NAME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+        private const val STAMP_LENGTH = 15 // yyyyMMdd-HHmmss
     }
 }

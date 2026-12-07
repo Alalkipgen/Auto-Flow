@@ -242,7 +242,7 @@ class ToolPreviewTest {
         val long = "မိုးတွေရွာနေတယ် ညမှာတစ်ယောက်တည်း လမ်းလျှောက်နေတယ်\nမင်းကိုသတိရနေတယ် အမြဲတမ်း\nနောက်တစ်ကြောင်း ရှိသေးတယ်"
         session.save(session.open!!.project.let { p -> p.copy(shots = p.shots.map { if (it.number == 1) it.copy(lyricsMy = long) else it }) })
         val m = model()
-        assertEquals(BurnFit(2, BurnLength.SHORT), m.lyricFit(), "9:16 default: two short lines")
+        assertEquals(BurnFit(2, BurnLength.LONG), m.lyricFit(), "9:16 default: two long lines")
         setContent {
             CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
                 Column(Modifier.verticalScroll(rememberScrollState())) { MusicVideoPreview(m) { _, _, mod, _ -> Box(mod) } }
@@ -252,12 +252,12 @@ class ToolPreviewTest {
         onNodeWithTag("mv-lyric-fit-lines-1").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
         assertEquals(1, session.open!!.project.settings.lyricLines)
-        assertEquals(BurnFit(1, BurnLength.SHORT), m.lyricFit())
+        assertEquals(BurnFit(1, BurnLength.LONG), m.lyricFit())
         val overlays = assertNotNull(m.musicPreview()).graph.overlays
         assertTrue(overlays.size > 1 && overlays.none { it.text.contains('\n') }, overlays.toString())
-        onNodeWithTag("mv-lyric-fit-length-LONG").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        onNodeWithTag("mv-lyric-fit-length-SHORT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
-        assertEquals("LONG", session.open!!.project.settings.lyricLength)
+        assertEquals("SHORT", session.open!!.project.settings.lyricLength)
     }
 
     /** Style & Preview — the lyric style and place are saved and the preview draws the render's overlays. */
@@ -285,7 +285,12 @@ class ToolPreviewTest {
         assertEquals(io.github.alalkipgen.autoflow.core.recap.CaptionSize.L, s.lyricStyle?.size)
         assertEquals(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, s.lyricPosition)
         val graph = assertNotNull(m.musicPreview()).graph
-        assertTrue(graph.overlays.isNotEmpty() && graph.overlays.all { it.color == "#FFE14D" && (it.centerY ?: 1f) < 0.5f }, graph.overlays.toString())
+        // Top: the whole block in the upper half, inside the safe area (Caption Place).
+        assertTrue(graph.overlays.isNotEmpty() && graph.overlays.all { o ->
+            val b = io.github.alalkipgen.autoflow.media.render.CaptionLayout.block(o, graph.output.width, graph.output.height)
+            o.color == "#FFE14D" && b.centerY < graph.output.height / 2 &&
+                b.top >= graph.output.height * io.github.alalkipgen.autoflow.media.render.SafeArea.of(graph.output).top - 1
+        }, graph.overlays.toString())
         onNodeWithTag("mv-safe-area").assertDoesNotExist()
         onNodeWithTag("mv-safe-area-toggle").performScrollTo().performMouseInput { click() }
         waitForIdle()

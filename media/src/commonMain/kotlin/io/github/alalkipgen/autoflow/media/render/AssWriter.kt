@@ -1,9 +1,14 @@
 package io.github.alalkipgen.autoflow.media.render
 
+import io.github.alalkipgen.autoflow.core.text.CaptionWidths
+
 /**
  * Overlays → the `.ass` file that the compiler's `ass=` filter draws (docs/ARCHITECTURE.md, Rendering):
- * `PlayResX/Y` = output size, one `Style` per font / size / colour, one `Dialogue` per overlay with `\an` + `\pos`
- * from [Pos] and `\fad` for [Anim.FADE]. No auto-wrap (`WrapStyle: 2`): line breaks come only from `\n` in the text.
+ * `PlayResX/Y` = output size, one `Style` per font / size / colour, one `Dialogue` per overlay centred (`\an5\pos`)
+ * on its Caption Place block ([CaptionLayout.block]: anchor, nudges, kept inside the frame — the preview places the
+ * same block) and `\fad` for [Anim.FADE]. A boxed caption gets one see-through box drawn under the whole block
+ * (an ASS drawing on layer 0), not libass's box per line, so it matches the preview's one box with the same padding.
+ * No auto-wrap (`WrapStyle: 2`): line breaks come only from `\n` in the text.
  */
 object AssWriter {
     const val FADE_MS = 300
@@ -23,41 +28,64 @@ object AssWriter {
             append("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, ")
             append("Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
             styles.forEachIndexed { i, s ->
-                if (s.box) {
-                    // BorderStyle 3 = opaque box; libass fills it with OutlineColour, Outline = the padding.
-                    val pad = maxOf(4, s.size / 6)
-                    append("Style: s${i + 1},${s.font.replace(',', ' ')},${s.size},${s.color},${s.color},$BOX_COLOUR,$BOX_COLOUR,0,0,0,0,100,100,0,0,3,$pad,0,2,0,0,0,1\n")
-                } else {
-                    // Outline width: custom strokeWidth if >0, else auto (size/24 clamped to ≥2).
-                    val outline = if (s.strokeWidth > 0) s.strokeWidth else maxOf(2, s.size / 24)
-                    val outlineColour = if (s.strokeWidth > 0) s.strokeColour else "&H00000000"
-                    append("Style: s${i + 1},${s.font.replace(',', ' ')},${s.size},${s.color},${s.color},$outlineColour,&H80000000,0,0,0,0,100,100,0,0,1,$outline,0,2,0,0,0,1\n")
-                }
+                // The outline is measured on the em (as the preview), not on the larger libass Fontsize.
+                val outline = if (s.box) 0 else CaptionLayout.edge(s.em, false, s.strokeWidth)
+                val outlineColour = if (s.strokeWidth > 0) s.strokeColour else "&H00000000"
+                append("Style: s${i + 1},${s.font.replace(',', ' ')},${s.size},${s.color},${s.color},$outlineColour,&H80000000,0,0,0,0,100,100,0,0,1,$outline,0,2,0,0,0,1\n")
             }
             append("\n[Events]\n")
             append("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
             overlays.sortedBy { it.startMs }.forEach { o ->
                 val style = styles.indexOf(key(o, assScale)) + 1
-                val centreY = o.centerY
-                val centreX = o.centerX
-                val (an, x, y) = if (centreY != null || centreX != null) Triple(
-                    5,
-                    centreX?.let { (w * it.coerceIn(0f, 1f)).toInt() } ?: (w / 2),
-                    centreY?.let { (h * it.coerceIn(0.05f, 0.95f)).toInt() } ?: (h / 2),
-                ) else when (o.position) {
-                    Pos.TOP -> Triple(8, w / 2, h * MARGIN_PERCENT / 100)
-                    Pos.CENTER -> Triple(5, w / 2, h / 2)
-                    Pos.BOTTOM -> Triple(2, w / 2, h - h * MARGIN_PERCENT / 100)
-                }
+                val block = CaptionLayout.block(o, w, h, assScale(o.font))
                 val fade = if (o.anim == Anim.FADE) {
                     val ms = minOf(FADE_MS.toLong(), (o.endMs - o.startMs) / 2)
                     "\\fad($ms,$ms)"
                 } else {
                     ""
                 }
-                append("Dialogue: 0,${time(o.startMs)},${time(o.endMs)},s$style,,0,0,0,,{\\an$an\\pos($x,$y)$fade}${escape(o.text)}\n")
+                val times = "${time(o.startMs)},${time(o.endMs)},s$style,,0,0,0,"
+                if (o.box) {
+                    val bw = block.width
+                    val bh = block.height
+                    append("Dialogue: 0,$times,{\\an7\\pos(${block.left},${block.top})\\bord0\\shad0\\1c&H000000&\\1a&H$BOX_ALPHA&$fade\\p1}")
+                    append("m 0 0 l $bw 0 $bw $bh 0 $bh\n")
+                }
+                append("Dialogue: ${if (o.box) 1 else 0},$times,{\\an5\\pos(${block.centerX},${block.centerY})$fade}${withFallback(o, assScale)}\n")
             }
         }
+    }
+
+    /**
+     * [o]'s text, escaped, with every run of characters its built-in font lacks but Pyidaungsu has (Noto Sans
+     * Myanmar has no Latin letters or digits) drawn in Pyidaungsu at the same em (`\fn` + `\fs`). libass on
+     * Android has no fontconfig and no fallback of its own (it drew ☐), and the caption measure counts those
+     * characters at Pyidaungsu's widths, so the render matches it on every platform. Pyidaungsu is installed beside
+     * the caption font.
+     */
+    internal fun withFallback(o: Overlay, assScale: (String) -> Double?): String {
+        val own = CaptionWidths.of(o.font)
+        val fallback = CaptionWidths.PYIDAUNGSU
+        if (own === fallback) return escape(o.text)
+        val size = fontSize(o, assScale)
+        val fbSize = maxOf(1, kotlin.math.round(o.sizePx * (assScale(CaptionWidths.FALLBACK_FAMILY) ?: fallback.lineEm.toDouble())).toInt())
+        val out = StringBuilder()
+        var i = 0
+        var inFallback = false
+        while (i < o.text.length) {
+            val cp = CaptionWidths.codePointAt(o.text, i)
+            val n = if (cp > 0xFFFF) 2 else 1
+            val c = o.text.substring(i, i + n)
+            // Spaces and line breaks stay in the caption font, as the measure counts them.
+            val want = !c.isBlank() && !own.has(cp) && fallback.has(cp)
+            if (want != inFallback) {
+                out.append(if (want) "{\\fn${CaptionWidths.FALLBACK_FAMILY}\\fs$fbSize}" else "{\\fn${o.font.replace(',', ' ')}\\fs$size}")
+                inFallback = want
+            }
+            out.append(escape(c))
+            i += n
+        }
+        return out.toString()
     }
 
     /** `H:MM:SS.cc`, centiseconds rounded down. */
@@ -97,17 +125,18 @@ object AssWriter {
 
     /** The style an overlay uses; the Style lines and each Dialogue's `sN` come from this one key. */
     private fun key(o: Overlay, assScale: (String) -> Double?) =
-        StyleKey(o.font, fontSize(o, assScale), assColor(o.color), o.box, o.strokeWidth, assColor(o.strokeColour))
+        StyleKey(o.font, fontSize(o, assScale), o.sizePx, assColor(o.color), o.box, o.strokeWidth, assColor(o.strokeColour))
 
-    private data class StyleKey(val font: String, val size: Int, val color: String, val box: Boolean = false, val strokeWidth: Int = 0, val strokeColour: String = "&H00000000")
+    private data class StyleKey(val font: String, val size: Int, val em: Int, val color: String, val box: Boolean = false, val strokeWidth: Int = 0,
+        val strokeColour: String = "&H00000000")
 
     private fun pad(v: Long) = v.toString().padStart(2, '0')
 
     private fun hex2(v: Int) = v.toString(16).uppercase().padStart(2, '0')
 
-    /** The usual top / bottom caption place: this much of the height from the edge. */
+    /** The bottom caption place of a frame that is not tall: this much of the height from the edge ([SafeArea.OTHER]). */
     const val MARGIN_PERCENT = 8
 
-    /** Black at about 40 % see-through for caption boxes. */
-    private const val BOX_COLOUR = "&H60000000"
+    /** The caption box's ASS alpha: black at about 38 % see-through (the preview's 62 % black). */
+    private const val BOX_ALPHA = "60"
 }

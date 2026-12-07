@@ -7,6 +7,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
+# Every job reads only; `release` alone may write (it publishes the GitHub Release).
+permissions: { contents: read }
+
 jobs:
   labels:
     # Every push, docs only too.
@@ -348,13 +351,12 @@ jobs:
         with: { name: "${{ env.DEB_ARTIFACT }}", path: "${{ runner.temp }}/deb", if-no-files-found: error, retention-days: 30 }
 
   android:
-    # Every push with more than docs builds the release APK (not debuggable, the stable key; an Actions artifact); a v0.* tag, or
-    # a change to .github/release-tag.txt on main, also publishes it as a GitHub Release so the owner can install it.
+    # Every push with more than docs builds the release APK (not debuggable, the stable key; an Actions artifact). The
+    # `release` job publishes it; this job's token only reads.
     needs: preflight
     if: needs.preflight.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 2 }
@@ -364,9 +366,16 @@ jobs:
       - name: Signing key from secrets (stable across builds; never committed)
         env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
         run: |
+          # A release request (a v0.* / v1.* tag, or .github/release-tag.txt changed on main) needs the stable key.
+          RELEASE=""
+          if [[ "$GITHUB_REF" == refs/tags/v0.* || "$GITHUB_REF" == refs/tags/v1.* ]]; then RELEASE=1
+          elif [[ "$GITHUB_REF" == refs/heads/main ]] && git diff --name-only HEAD~1 HEAD | grep -qx .github/release-tag.txt; then RELEASE=1; fi
+          echo "APK_RELEASE=$RELEASE" >> "$GITHUB_ENV"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/autoflow.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/autoflow.jks" >> "$GITHUB_ENV"
+          elif [ -n "$RELEASE" ]; then
+            echo "::error title=Release APK::ANDROID_KEYSTORE_B64 is not set: a release APK must be signed with the stable key"; exit 1
           else
             echo "::warning::ANDROID_KEYSTORE_B64 is not set: the APK is signed with this runner's debug key and will not install over a previous build"
           fi
@@ -446,7 +455,7 @@ jobs:
           grep -q "package: name='io.github.alalkipgen.autoflow' versionCode='${{ github.run_number }}' versionName='$APK_VERSION'" "$RUNNER_TEMP/badging.txt" \
             || { head -n 1 "$RUNNER_TEMP/badging.txt"; echo "::error title=Release APK::unexpected app ID / version"; exit 1; }
           "${BT}apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/apk-certs.txt"
-          if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then
+          if [ -n "${ANDROID_KEYSTORE_FILE:-}" ] || [ -n "${APK_RELEASE:-}" ]; then
             grep -qi 'certificate SHA-256 digest: d7c3e543c25fa829b31b81cd459febdd10ff1cc67d9b16b32601a1962036f2f0' "$RUNNER_TEMP/apk-certs.txt" \
               || { echo "::error title=Release APK::the APK is not signed with the stable key"; exit 1; }
             echo "::notice title=Release APK::release build $APK_VERSION, not debuggable, signed with the stable key"
@@ -498,24 +507,6 @@ jobs:
           cp apk-dist/qa-fixture/AutoFlow-QA-synthetic-backup.zip app-android/build/generated/restore-regression/
           ./gradlew :app-android:lintDebug :app-android:assembleDebugAndroidTest --continue --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
 
-      - name: GitHub Release (tag v0.* or .github/release-tag.txt on main)
-        if: startsWith(github.ref, 'refs/tags/v0.') || github.ref == 'refs/heads/main'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v0.* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-          elif git diff --name-only HEAD~1 HEAD | grep -qx .github/release-tag.txt; then
-            TAG="$(tr -d '[:space:]' < .github/release-tag.txt)"
-          else
-            echo "No release requested"; exit 0
-          fi
-          if [[ "$TAG" == v1.* ]]; then echo "$TAG: the release job publishes the APK, EXE and .deb together"; exit 0; fi
-          [[ "$TAG" == v0.* ]] || { echo "::error::.github/release-tag.txt must hold a v0.* or v1.* tag, got '$TAG'"; exit 1; }
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
-          else
-            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Auto Flow $TAG" --notes-file .github/release-notes.md
-          fi
 
   desktop-playback:
     # Real libVLC only on this disposable runner. Native libraries are NOT copied into app/installer/APK.
@@ -552,11 +543,12 @@ jobs:
           if-no-files-found: error
 
   release:
-    # V1.* only after the owner's go — a pushed v1.* tag, or .github/release-tag.txt changed to v1.* on main.
-    # One GitHub Release with the three packages that passed their jobs (APK, EXE installed/launched/uninstalled, .deb
-    # installed/launched/removed), their .sha256 files and the notes in .github/release-notes.md. v0.* stays in android.
+    # Only after the owner's go — a pushed v0.* / v1.* tag, or .github/release-tag.txt changed on main. v1.*: one GitHub
+    # Release with the three packages that passed their jobs (APK, EXE installed/launched/uninstalled, .deb
+    # installed/launched/removed); v0.*: the APK only. Each with its .sha256 and the notes in .github/release-notes.md.
+    # The only job whose token may write.
     needs: [android, windows-installer, linux-deb]
-    if: startsWith(github.ref, 'refs/tags/v1.') || github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v0.') || startsWith(github.ref, 'refs/tags/v1.') || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
@@ -566,13 +558,15 @@ jobs:
         id: tag
         run: |
           TAG=""
-          if [[ "$GITHUB_REF" == refs/tags/v1.* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           elif git diff --name-only HEAD~1 HEAD | grep -qx .github/release-tag.txt; then
-            t="$(tr -d '[:space:]' < .github/release-tag.txt)"
-            [[ "$t" == v1.* ]] && TAG="$t"
+            TAG="$(tr -d '[:space:]' < .github/release-tag.txt)"
           fi
-          [ -n "$TAG" ] || echo "No v1 release requested"
+          if [ -z "$TAG" ]; then echo "No release requested"
+          elif ! [[ "$TAG" =~ ^v[01]\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error title=Release::the tag must look like v1.2.3 (v0.* or v1.*), got '$TAG'"; exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v7
         if: steps.tag.outputs.tag != ''
@@ -582,9 +576,21 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.tag.outputs.tag }}" }
         run: |
           shopt -s nullglob
-          files=(dist/*.apk dist/*.apk.sha256 dist/*.exe dist/*.exe.sha256 dist/*.deb dist/*.deb.sha256)
-          for want in '*.apk' '*.exe' '*.deb'; do
-            compgen -G "dist/$want" > /dev/null || { echo "::error title=Release::no $want among the artifacts"; exit 1; }
+          if [[ "$TAG" == v0.* ]]; then kinds=(apk); else kinds=(apk exe deb); fi
+          files=()
+          for k in "${kinds[@]}"; do
+            compgen -G "dist/*.$k" > /dev/null || { echo "::error title=Release::no .$k among the artifacts"; exit 1; }
+            files+=(dist/*."$k" dist/*."$k".sha256)
+          done
+          # Every package carries the tag's version (versionName / desktopVersion), so a tag cannot publish another build.
+          v="${TAG#v}"
+          for f in "${files[@]}"; do
+            n="$(basename "$f")"
+            case "$n" in
+              *.sha256) ;;
+              "autoflow-$v-"*.apk | "AutoFlow-$v-"*-unsigned-setup.exe | "autoflow_${v}_amd64.deb") ;;
+              *) echo "::error title=Release::$n is not version $v"; exit 1 ;;
+            esac
           done
           ls -l "${files[@]}"
           if gh release view "$TAG" > /dev/null 2>&1; then

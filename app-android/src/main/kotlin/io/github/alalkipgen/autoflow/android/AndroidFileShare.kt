@@ -92,7 +92,10 @@ class AndroidFileShare(private val context: Context) : FileShare {
         return try {
             resolver.openOutputStream(uri, "w")?.use { out -> source.inputStream().use { it.copyTo(out, BUFFER) } }
                 ?: throw java.io.IOException("Cannot write to $folder")
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            // A file still pending is hidden from other apps and removed by the system after a week.
+            if (resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) != 1) {
+                throw java.io.IOException("Cannot finish the file in $folder")
+            }
             PlatformResult.Ok("$folder/${shownName(uri) ?: displayName}")
         } catch (e: CancellationException) {
             withContext(NonCancellable) { delete(uri) }
@@ -141,6 +144,8 @@ class AndroidFileShare(private val context: Context) : FileShare {
         PlatformResult.Ok(Unit)
     } catch (_: ActivityNotFoundException) {
         PlatformResult.Unsupported(none)
+    } catch (e: RuntimeException) {
+        PlatformResult.Failed(e.message ?: e::class.simpleName ?: none) // e.g. a SecurityException from the receiving app
     }
 
     companion object {

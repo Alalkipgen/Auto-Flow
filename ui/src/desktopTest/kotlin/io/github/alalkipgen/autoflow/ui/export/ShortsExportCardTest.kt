@@ -176,7 +176,8 @@ class ShortsExportCardTest {
             assertEquals(pick.durationMs, job.durationMs)
             val ass = ShortRender.assPath("source/movie.mp4", pick.startMs, pick.endMs)
             assertTrue(job.args.any { "ass=filename=" in it && ass in it }, "${job.args}")
-            val text = h.fs.read("${h.dir}/$ass").decodeToString()
+            // Without the Pyidaungsu runs the .ass draws Latin letters and digits in (Noto Sans Myanmar has none).
+            val text = h.fs.read("${h.dir}/$ass").decodeToString().replace(Regex("\\{\\\\fn[^}]*\\}"), "")
             val first = ShortPicks.clipCues(source.cues, pick.startMs, pick.endMs).first()
             assertTrue("PlayResX: 1080" in text && "PlayResY: 1920" in text, text.take(400))
             assertTrue(first.text in text && first.startMs < 5_000, "clip time: $first")

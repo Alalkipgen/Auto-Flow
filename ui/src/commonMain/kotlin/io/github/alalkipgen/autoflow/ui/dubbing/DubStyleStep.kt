@@ -46,6 +46,7 @@ internal fun StyleStep(model: DubExportModel, open: OpenProject?, go: (DubStep) 
                         DubCaptionSize(model, style, idle, open.dir)
                         BurnFitChips(model.fit(open), model::setFit, "dub-burn", enabled = idle, glass = true)
                     }
+                    CaptionPlaceControls(style.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT, model::setPlace, idle, "dub")
                     DubSaveCaptionStyle(model, style, idle, open.dir, s.styleNotice, s.styleOk)
                 }
                 GlassFact(AfIcons.Regular.FileText, My.breakSyllables(tr(UiText.CAPTIONS_SRT_ALWAYS)), colour = AutoFlowColors.Muted, caption = true)

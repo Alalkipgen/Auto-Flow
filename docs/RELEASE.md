@@ -26,8 +26,8 @@ Every CI run on `main` and every PR builds the three packages as artifacts:
 
 Each file has a `.sha256` of the binary itself (an Actions zip digest is not a binary hash). Desktop
 packages come with the matching application source and the pinned VLCJ / JNA sources. Without the
-keystore secret the APK is signed with the runner's debug key and will not install over an earlier
-build.
+keystore secret a PR or `main` build is signed with the runner's debug key (with a warning) and will
+not install over an earlier build; a release build without the secret fails.
 
 ## Publishing
 
@@ -38,7 +38,18 @@ on the owner's go:
 - a commit on `main` that changes `.github/release-tag.txt` to `v1.*`.
 
 It creates (or updates) one GitHub Release "Auto Flow <tag>" with the APK, EXE, `.deb` and their
-`.sha256` files and the notes from `.github/release-notes.md`. Nothing is published by any other path.
+`.sha256` files and the notes from `.github/release-notes.md`. Nothing is published by any other path:
+every other job's token can only read.
+
+The job refuses to publish when:
+
+- the tag is not `vMAJOR.MINOR.PATCH` (`v0.*` or `v1.*`);
+- a package's file name does not carry the tag's version (`versionName` / `desktopVersion`), so a tag
+  cannot publish another build;
+- a package is missing. An old-style `v0.*` tag publishes the APK only.
+
+The `android` job of a release run (a `v0.*` / `v1.*` tag, or `.github/release-tag.txt` changed on `main`)
+fails without the `ANDROID_KEYSTORE_*` secrets and checks the stable certificate.
 
 ## Checklist
 
