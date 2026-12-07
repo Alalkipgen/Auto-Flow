@@ -608,7 +608,8 @@ class DubExportModelTest {
         assertTrue(Regex(".*-dub-medium-1l-short-[0-9a-f]{8}\\.ass").matches(name), name)
         val ass = f.fs.read("${f.dir}/$name").decodeToString()
         assertTrue("&H004DE1FF" in ass && "&H004444FF" in ass, ass)
-        assertEquals(preview.size, ass.lines().count { it.startsWith("Dialogue:") }, "the preview shows every part the burn draws")
+        // Each part's text (a boxed part also has its one box drawn under it).
+        assertEquals(preview.size, ass.lines().count { it.startsWith("Dialogue:") && "\\p1}" !in it }, "the preview shows every part the burn draws")
         f.queue.done(2)
         f.model.setCustomSize(1.4f)
         assertEquals(1.4f, f.model.style().customSizeFactor)

@@ -29,6 +29,7 @@ def onset_ms(s):
     100 ms whose frames all reach max(floor + 10 dB, floor + a quarter of the floor-to-peak range)."""
     x = _biquad(_biquad([v / 32768 for v in s], "hp", 250), "lp", 4000)
     db = [10 * math.log10(max(1e-12, sum(v * v for v in x[i:i + 160]) / 160)) for i in range(0, len(x) - 159, 160)]
+    if len(db) < 10: return None  # under 100 ms: no onset to find
     o = sorted(db); floor = o[len(o) // 10]; peak = o[int(len(o) * 0.99)]
     bar = max(floor + 10, floor + (peak - floor) / 4)
     return next((i * 10 for i in range(len(db) - 9) if all(d >= bar for d in db[i:i + 10])), None)
@@ -49,35 +50,35 @@ for lang, cfg in LANGS.items():
     os.makedirs(os.path.join(out, lang), exist_ok=True)
     seen, got = set(), 0
     with urllib.request.urlopen(BASE + cfg + f"/audio/{split}.tar.gz", timeout=300) as resp:
-        tar = tarfile.open(fileobj=resp, mode="r|gz")
-        for m in tar:
-            name = os.path.basename(m.name)
-            if not m.isfile() or name not in rows or rows[name][0] in seen: continue
-            data = tar.extractfile(m).read()
-            # FLEURS wavs are 32-bit float (format 3) or 16-bit PCM, mono 16 kHz.
-            fmt = int.from_bytes(data[20:22], "little"); ch = int.from_bytes(data[22:24], "little")
-            rate = int.from_bytes(data[24:28], "little"); bits = int.from_bytes(data[34:36], "little")
-            p = 12; pcm = None
-            while p + 8 <= len(data):
-                cid, size = data[p:p + 4], int.from_bytes(data[p + 4:p + 8], "little")
-                if cid == b"data": pcm = data[p + 8:p + 8 + size]; break
-                p += 8 + size + (size & 1)
-            if pcm is None or ch != 1 or rate != 16000: continue
-            if fmt == 3 and bits == 32:
-                f = array.array("f"); f.frombytes(pcm[: len(pcm) // 4 * 4])
-                s = array.array("h", (max(-32768, min(32767, int(x * 32767))) for x in f))
-            elif fmt == 1 and bits == 16:
-                s = array.array("h"); s.frombytes(pcm[: len(pcm) // 2 * 2])
-            else: continue
-            file = os.path.join(lang, name)
-            with wave.open(os.path.join(out, file), "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(s.tobytes())
-            seen.add(rows[name][0]); got += 1
-            key = file.replace(os.sep, "/")
-            if split == "test" and key not in checked: print("::warning::no checked start for", key, flush=True)
-            start = checked.get(key)
-            refs.append({"lang": lang, "id": rows[name][0], "file": file, "text": rows[name][1], "onsetMs": start if start is not None else onset_ms(s)})
-            if got >= n: break
+        with tarfile.open(fileobj=resp, mode="r|gz") as tar:
+            for m in tar:
+                name = os.path.basename(m.name)
+                if not m.isfile() or name not in rows or rows[name][0] in seen: continue
+                data = tar.extractfile(m).read()
+                # FLEURS wavs are 32-bit float (format 3) or 16-bit PCM, mono 16 kHz.
+                fmt = int.from_bytes(data[20:22], "little"); ch = int.from_bytes(data[22:24], "little")
+                rate = int.from_bytes(data[24:28], "little"); bits = int.from_bytes(data[34:36], "little")
+                p = 12; pcm = None
+                while p + 8 <= len(data):
+                    cid, size = data[p:p + 4], int.from_bytes(data[p + 4:p + 8], "little")
+                    if cid == b"data": pcm = data[p + 8:p + 8 + size]; break
+                    p += 8 + size + (size & 1)
+                if pcm is None or ch != 1 or rate != 16000: continue
+                if fmt == 3 and bits == 32:
+                    f = array.array("f"); f.frombytes(pcm[: len(pcm) // 4 * 4])
+                    s = array.array("h", (max(-32768, min(32767, int(x * 32767))) for x in f))
+                elif fmt == 1 and bits == 16:
+                    s = array.array("h"); s.frombytes(pcm[: len(pcm) // 2 * 2])
+                else: continue
+                file = os.path.join(lang, name)
+                with wave.open(os.path.join(out, file), "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(s.tobytes())
+                seen.add(rows[name][0]); got += 1
+                key = file.replace(os.sep, "/")
+                if split == "test" and key not in checked: print("::warning::no checked start for", key, flush=True)
+                start = checked.get(key)
+                refs.append({"lang": lang, "id": rows[name][0], "file": file, "text": rows[name][1], "onsetMs": start if start is not None else onset_ms(s)})
+                if got >= n: break
     print(lang, got, "clips", flush=True)
     if got < n: sys.exit(f"{lang}: only {got} clips")
 json.dump(refs, open(os.path.join(out, "refs.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)

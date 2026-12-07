@@ -20,8 +20,15 @@ val decodeBuiltInFonts = tasks.register("decodeBuiltInFonts") {
         val dir = out.get().asFile
         dir.deleteRecursively()
         dir.mkdirs()
-        src.asFile.listFiles { f -> f.name.endsWith(".ttf.b64") }.orEmpty().forEach { f ->
-            File(dir, f.name.removeSuffix(".b64")).writeBytes(Base64.getMimeDecoder().decode(f.readText().trim()))
+        val fonts = src.asFile.listFiles { f -> f.name.endsWith(".ttf.b64") }.orEmpty()
+        // A package without its Burmese fonts would render boxes: no fonts, or one that is not TrueType, fails the build.
+        if (fonts.isEmpty()) throw GradleException("no built-in fonts (*.ttf.b64) in ${src.asFile}")
+        fonts.forEach { f ->
+            val ttf = Base64.getMimeDecoder().decode(f.readText().trim())
+            if (ttf.size < 4 || ttf[0] != 0.toByte() || ttf[1] != 1.toByte() || ttf[2] != 0.toByte() || ttf[3] != 0.toByte()) {
+                throw GradleException("${f.name} does not decode to a TrueType font")
+            }
+            File(dir, f.name.removeSuffix(".b64")).writeBytes(ttf)
         }
     }
 }

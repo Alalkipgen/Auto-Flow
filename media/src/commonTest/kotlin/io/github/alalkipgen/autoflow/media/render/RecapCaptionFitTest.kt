@@ -39,15 +39,15 @@ class RecapCaptionFitTest {
         RecapRender.job(r, story, Ratio.R9_16, "/p", Quality.PREVIEW, files, "Padauk", ".cache/fonts", "exports/x", "x", subtitles = subtitles)
     private fun cues(r: RecapV2) = Srt.parse(job(r).srt!!)
 
-    @Test fun theDefaultIsTwoLinesAndLongSoOldProjectsRenderTheSame() {
-        assertEquals(BurnFit(2, BurnLength.LONG), RecapRender.captionFit(recap))
-        val long = RecapRender.lineChars(output, recap.captionStyle)
-        assertEquals(long, RecapRender.lineChars(output, recap.captionStyle, BurnLength.LONG))
-        // The chunks the render made before the fit existed: two lines of the long length.
-        val before = CaptionChunks.chunks(text, long, 2)
-        assertEquals(before, cues(recap).map { it.text })
+    @Test fun theDefaultFollowsTheFrame() {
+        // 9:16 and 1:1: two Long lines; 16:9: one Short line.
+        assertEquals(BurnFit(2, BurnLength.LONG), RecapRender.captionFit(recap, output))
+        assertEquals(BurnFit(2, BurnLength.LONG), RecapRender.captionFit(recap, RecapRender.outputFor(recap, Ratio.R1_1, Quality.PREVIEW)))
+        assertEquals(BurnFit(1, BurnLength.SHORT), RecapRender.captionFit(recap, RecapRender.outputFor(recap, Ratio.R16_9, Quality.PREVIEW)))
+        val chunks = RecapRender.captionChunks(text, recap, output, "Padauk")
+        assertEquals(chunks, cues(recap).map { it.text })
         assertEquals(cues(recap), cues(recap.copy(captionLines = 2, captionLength = "LONG")))
-        // Never written while default: older project files keep their bytes.
+        // Never written while automatic: older project files keep their bytes.
         val json = CoreJson.encodeToString(RecapV2.serializer(), recap)
         assertFalse("captionLines" in json || "captionLength" in json, json)
         val chosen = recap.copy(captionLines = 1, captionLength = "SHORT")
@@ -65,19 +65,23 @@ class RecapCaptionFitTest {
         assertEquals(200L, srt.first().startMs); assertEquals(8_200L, srt.last().endMs)
     }
 
-    @Test fun shortIsShorterBySubtitlesRatio() {
-        val style = CaptionStyle()
-        val long = RecapRender.lineChars(output, style)
-        assertEquals(kotlin.math.round(long * 30.0 / 42).toInt(), RecapRender.lineChars(output, style, BurnLength.SHORT))
-        // The ratio comes from `config/tools.json` subtitles, not from code.
-        assertEquals(kotlin.math.round(long * 0.5).toInt(),
-            RecapRender.lineChars(output, style, BurnLength.SHORT, ToolsConfig.Subtitles(maxCharsPerLine = 40, shortCharsPerLine = 20)))
+    @Test fun shortIsAboutTwoThirdsOfLongMeasured() {
+        val long = RecapRender.captionLines(recap.copy(captionLength = "LONG"), output, "Padauk")
+        val shortLines = RecapRender.captionLines(recap.copy(captionLength = "SHORT"), output, "Padauk")
+        assertTrue(shortLines.maxPx < long.maxPx * 0.7 && shortLines.maxPx > long.maxPx * 0.6, "${shortLines.maxPx} vs ${long.maxPx}")
         val short = recap.copy(captionLength = "SHORT")
-        val chars = RecapRender.lineChars(output, style, BurnLength.SHORT)
         val srt = cues(short)
         assertTrue(srt.size > cues(recap).size, "shorter lines need more chunks")
-        assertTrue(srt.all { c -> c.text.split('\n').let { it.size <= 2 && it.all { l -> l.length <= chars } } }, srt.toString())
-        val half = Srt.parse(job(short, ToolsConfig.Subtitles(maxCharsPerLine = 40, shortCharsPerLine = 20)).srt!!)
-        assertTrue(half.size > srt.size, "the config's ratio is used")
+        assertTrue(srt.all { c -> c.text.split('\n').let { it.size <= 2 && it.all { l -> shortLines.fits(l) } } }, srt.toString())
+    }
+
+    /** A custom size factor (here 2.5) uses its own size for the fit: the lines never run past the safe area. */
+    @Test fun aCustomSizeIsFittedAtItsRealSize() {
+        val big = recap.copy(captionStyle = CaptionStyle(customSizeFactor = 2.5f))
+        val g = job(big).graph
+        g.overlays.forEach { o ->
+            val b = CaptionLayout.block(o, g.output.width, g.output.height)
+            assertTrue(b.width <= g.output.width * (1 - 2 * SafeArea.TALL.side) + 1, "${o.text}: ${b.width}")
+        }
     }
 }

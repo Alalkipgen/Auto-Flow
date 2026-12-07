@@ -9,7 +9,9 @@ import kotlinx.coroutines.delay
  * [pace] suspends until there is a free slot under [rpm].
  * [recordRetryDelay] overrides the next wait with the server-supplied backoff.
  */
-class RpmPacer(val rpm: Int) {
+class RpmPacer(rpm: Int) {
+    /** At least 1: a cap of 0 (a bad setting) would have no slot to wait for. */
+    val rpm: Int = rpm.coerceAtLeast(1)
     private val windowMs = 60_000L
     private val timestamps = ArrayDeque<Long>()
     private var retryDelayMs: Long = 0L

@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 /**
  * Settings navigation: the main page's four groups, row → page → back (at the same
- * scroll position, also by system Back), the Chatbox AI row landing on its card, the key chip's four states, the
+ * scroll position, also by system Back), the one API keys row opening both key cards, the key chips' four states, the
  * Language radio list and the Models page's closed "More options".
  */
 @OptIn(ExperimentalTestApi::class)
@@ -62,11 +62,14 @@ class SettingsNavigationTest {
         val labels = listOf(UiText.SETTINGS_GENERAL, UiText.V3_AI_KEYS, UiText.SETTINGS_EXPORT, UiText.SETTINGS_STORAGE)
             .map { onNodeWithText(it.en).fetchSemanticsNode().positionInRoot.y }
         assertEquals(labels.sorted(), labels)
-        val rows = listOf("language", "gemini", "chatbox", "models").map { "settings-row-$it" } + "settings-lexicon" +
+        val rows = listOf("language", "gemini", "models").map { "settings-row-$it" } + "settings-lexicon" +
             listOf("defaults", "fonts", "tools", "diagnostics").map { "settings-row-$it" } + "settings-about"
         val tops = rows.map { top(it) }
         assertEquals(tops.sorted(), tops, rows.toString())
-        assertTrue(tops[1] > labels[1] && tops[4] < labels[2] && tops[5] > labels[2] && tops[8] > labels[3])
+        assertTrue(tops[1] > labels[1] && tops[3] < labels[2] && tops[4] > labels[2] && tops[7] > labels[3])
+        // One key row for the Gemini and Chatbox AI keys.
+        onNodeWithTag("settings-row-chatbox").assertDoesNotExist()
+        onNodeWithTag("settings-row-gemini").assert(hasText(UiText.API_KEYS.en))
         onNodeWithTag("settings-row-language").assert(hasText("English"))
         onNodeWithTag("settings-row-labs").assertDoesNotExist() // Preview features deleted with the last flag
         onNodeWithTag("settings-row-backup").assertDoesNotExist()
@@ -129,17 +132,16 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun theChatboxRowOpensTheAiPageWithTheChatboxCardOnTop() = runDesktopComposeUiTest(width = 360, height = 560) {
+    fun theApiKeysRowOpensTheAiPageWithBothKeyCards() = runDesktopComposeUiTest(width = 360, height = 560) {
         setContent { SettingsScreen(model(json = chatboxJson)) }
         open("gemini")
-        val pad = top("settings-ai") - bottom("settings-page-title")
-        assertTrue(top("settings-chatbox") - bottom("settings-page-title") > pad + 100f, "the Chatbox card is below the Gemini card")
-        back()
-        open("chatbox")
         title(UiText.V3_AI_KEYS.en)
-        onNodeWithTag("settings-chatbox").assertIsDisplayed()
-        assertEquals(pad, top("settings-chatbox") - bottom("settings-page-title"), 2f)
-        // Back and in again through the Gemini row: the AI page starts at its top.
+        val pad = top("settings-ai") - bottom("settings-page-title")
+        assertTrue(pad >= 0f && pad < 40f, "the AI page starts at its top")
+        onNodeWithTag("settings-gemini-keys").assertIsDisplayed()
+        assertTrue(bottom("settings-gemini-keys") <= top("settings-chatbox"), "the Gemini API keys card is above the Chatbox AI card")
+        onNodeWithTag("settings-more-keys").assertDoesNotExist()
+        // Back and in again: the AI page starts at its top again.
         back()
         open("gemini")
         assertEquals(pad, top("settings-ai") - bottom("settings-page-title"), 1f)
@@ -155,43 +157,50 @@ class SettingsNavigationTest {
         }
         var current by mutableStateOf(model(MemorySecureStorage(), chatboxJson))
         setContent { SettingsScreen(current) }
-        fun chips(gemini: UiText?, chatbox: UiText?) {
+        // The main page has the API keys row's chip only; the AI page has one chip per key card.
+        fun row(text: UiText?) {
+            listOf("gemini-key-chip", "chatbox-key-chip").forEach { onNodeWithTag(it).assertDoesNotExist() }
+            if (text == null) onNodeWithTag("api-keys-chip").assertDoesNotExist() else onNodeWithTag("api-keys-chip").assertTextEquals(text.en)
+        }
+        fun cards(gemini: UiText?, chatbox: UiText?) {
+            onNodeWithTag("api-keys-chip").assertDoesNotExist()
             listOf("gemini-key-chip" to gemini, "chatbox-key-chip" to chatbox).forEach { (tag, text) ->
-                if (text == null) onNodeWithTag(tag).assertDoesNotExist() else onNodeWithTag(tag).assertTextEquals(text.en)
+                if (text == null) onNodeWithTag(tag).assertDoesNotExist() else onNodeWithTag(tag).performScrollTo().assertTextEquals(text.en)
             }
         }
         // MISSING: Not saved (neutral), the old "…: not saved" line as its description.
-        chips(UiText.KEY_NOT_SAVED_SHORT, UiText.KEY_NOT_SAVED_SHORT)
+        row(UiText.KEY_NOT_SAVED_SHORT)
+        onNodeWithTag("api-keys-chip").assert(hasContentDescription(UiText.API_KEYS_NOT_SAVED.en))
+        open("gemini")
+        cards(UiText.KEY_NOT_SAVED_SHORT, UiText.KEY_NOT_SAVED_SHORT)
         onNodeWithTag("gemini-key-chip").assert(hasContentDescription(UiText.KEY_NOT_SAVED.en))
         onNodeWithTag("chatbox-key-chip").assert(hasContentDescription(UiText.CHATBOX_KEY_NOT_SAVED.en))
-        open("gemini")
-        chips(UiText.KEY_NOT_SAVED_SHORT, UiText.KEY_NOT_SAVED_SHORT)
         back()
-        // SET: Saved, the masked key in a pill on the card.
+        // SET: Saved, the masked keys in pills on the cards.
         current = model(saved, chatboxJson)
         waitForIdle()
-        chips(UiText.V3_SAVED, UiText.V3_SAVED)
+        row(UiText.V3_SAVED)
         open("gemini")
-        chips(UiText.V3_SAVED, UiText.V3_SAVED)
+        cards(UiText.V3_SAVED, UiText.V3_SAVED)
         onNodeWithText("••••1234").assertExists()
         onNodeWithText("••••9876").assertExists()
         back()
-        // UNREADABLE: Save again (error) and the problem line on the card.
+        // UNREADABLE: Save again (error) and the problem lines on the cards.
         current = model(unreadable, chatboxJson)
         waitForIdle()
-        chips(UiText.KEY_SAVE_AGAIN, UiText.KEY_SAVE_AGAIN)
+        row(UiText.KEY_SAVE_AGAIN)
         open("gemini")
-        chips(UiText.KEY_SAVE_AGAIN, UiText.KEY_SAVE_AGAIN)
+        cards(UiText.KEY_SAVE_AGAIN, UiText.KEY_SAVE_AGAIN)
         onNodeWithText(UiText.KEY_UNREADABLE.en).assertExists()
         onNodeWithText(UiText.CHATBOX_KEY_PROBLEM.en).assertExists()
         back()
         // UNSUPPORTED (desktop off Windows): no chip; the row says why.
         current = model(MemorySecureStorage(unsupported = true), chatboxJson)
         waitForIdle()
-        chips(null, null)
+        row(null)
         onNodeWithTag("settings-row-gemini").assert(hasText(UiText.KEY_UNSUPPORTED.en))
         open("gemini")
-        chips(null, null)
+        cards(null, null)
         onNodeWithText(UiText.KEY_UNSUPPORTED.en).assertExists()
     }
 

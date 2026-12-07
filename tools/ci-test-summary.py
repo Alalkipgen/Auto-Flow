@@ -5,15 +5,23 @@ import os
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+def escape(value):
+    return value.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+
+
 rows = {}
 for path in sorted(Path('.').glob('*/build/test-results/**/*.xml')):
     parts = path.parts
-    key = f'{parts[0]}/{parts[3]}'
+    # <module>/build/test-results/<task>/TEST-*.xml; a file directly under test-results counts for the module.
+    key = f'{parts[0]}/{parts[3]}' if len(parts) > 4 else parts[0]
+    try:
+        root = ET.parse(path).getroot()
+    except (ET.ParseError, OSError) as error:
+        # A truncated report (a killed test JVM) must not hide every other count.
+        print(f'::warning title=JUnit report unreadable::{escape(f"{path}: {error}")}')
+        continue
     row = rows.setdefault(key, dict(tests=0, failures=0, skipped=0))
-    root = ET.parse(path).getroot()
     failed = False
-    def escape(value):
-        return value.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
     for case in root.iter('testcase'):
         row['tests'] += 1
         failure = case.find('failure')

@@ -215,6 +215,24 @@ class ChatboxProviderTest {
         registry.close()
     }
 
+    /** Check everything's Transcribe check: one second of 16 kHz silence as a WAV to the Transcribe model, with the license key. */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    @Test fun theTranscribeCheckSendsOneSecondOfSilenceToTheTranscribeModel() = runTest {
+        val client = http(200 to answer("""{"segments":[]}"""))
+        val config = ModelConfig(text = TextModels(listOf("gemini-3.5-flash")),
+            chatbox = ChatboxConfig("https://ai.chatboxai.app/v1", listOf("gpt-6-luna"), listOf("gemini-2.5-flash")))
+        val registry = ProviderRegistry(Host(AiService.GEMINI, AiService.CHATBOX), config, http = lazy { client })
+        assertEquals("gemini-2.5-flash", assertIs<AiResult.Ok<Unit>>(registry.testChatboxTranscribe()).usage!!.model)
+        val (url, body) = sent.single()
+        assertTrue("ai.chatboxai.app" in url, url)
+        assertEquals("Bearer LIC", auth.single())
+        val audio = Json.parseToJsonElement(body).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonArray
+            .first { it.jsonObject["type"]!!.jsonPrimitive.content == "input_audio" }.jsonObject["input_audio"]!!.jsonObject
+        assertEquals("wav", audio["format"]!!.jsonPrimitive.content)
+        assertEquals(44 + 2 * ProviderRegistry.TRANSCRIBE_TEST_RATE, kotlin.io.encoding.Base64.decode(audio["data"]!!.jsonPrimitive.content).size)
+        registry.close()
+    }
+
     /** Chatbox AI's own error answers (`error.detail`) are shown, and a refused model goes to the next one. */
     @Test fun chatboxErrorDetailsAreShownAndARefusedModelFallsToTheNext() = runTest {
         val wire = ChatCompletionsWire(http(), "https://x/v1")

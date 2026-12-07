@@ -289,6 +289,23 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Offered only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
   every language. (2026-12-03)
 
+## Captions
+
+- **Caption Fit measures pixels.** Lines are broken by the caption font's own advance widths (`cmap` + `hmtx`),
+  read once from the built-in fonts into a table in `:core` (`tools/caption-widths.py`, checked against the fonts by
+  a test), with Myanmar stacks and kinzi at zero width and Pyidaungsu's widths for missing glyphs. Why: a character
+  count gave 15 characters for both Short and Long in 9:16 and let large sizes run off the frame; the sum of advances
+  is within 0.3 % of libass for plain text, and a table needs no font file, so phone, PC and `--render` break the same.
+  Long = the safe width, Short = 65 % of it. (2026-12-07)
+- **Caption Place is one block.** `CaptionLayout.block` places the whole caption (lines × the font's real line height,
+  plus padding or outline) and keeps it inside the frame; the `.ass` (`\an5\pos`) and every preview use it. The box
+  is one ASS drawing under the block, not libass's box per line. Why: the preview's one box and libass's per-line boxes
+  (664 / 159 px) never matched, and only the centre was clamped. (2026-12-07)
+- **No fallback fonts on Android.** The `.ass` draws characters Noto Sans Myanmar lacks in Pyidaungsu (`\fn` runs),
+  installed beside the caption font; characters no caption font has stop the burn with a message. Why: Android's ffmpeg
+  has no fontconfig and drew ☐; bundling a CJK / emoji font would add tens of MB for text the owner does not burn.
+  (2026-12-07)
+
 ## Release and CI
 
 - **Release build.** The APK is the release build (not debuggable, no R8 shrinking), signed with the stable
@@ -298,6 +315,11 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Release notes and licences.** `.github/release-notes.md` is the release body;
   `docs/THIRD-PARTY.md` ships inside both apps. Desktop packages are GPL-3.0 because of VLCJ.
   (2026-12-04)
+- **Release safety.** Only the `release` job may write (the workflow token is read-only elsewhere); it
+  publishes `v0.*` (APK only) and `v1.*` (three packages), checks the tag's form and that every package
+  carries the tag's version. A release APK without the stable key fails instead of falling back to the debug
+  key. Why: an audit found that the `android` job could publish a `v0.*` APK with a write token and a
+  debug-signed APK, and a tag could publish packages of another version. (2026-12-06)
 - **CI.** Every push runs the label check; a push that changes more than docs also runs the checks and
   builds the APK and the desktop packages (`tools/ci-docs-only.py`; a tag always does). Live AI tests
   run only by hand with a token cap. Why docs only skip: a one-line docs change ran every job on Linux,

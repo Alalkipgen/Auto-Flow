@@ -8,7 +8,10 @@ import kotlin.math.roundToInt
 /** A picture [width] × [height], 8-bit RGB row by row ([rgb] has width × height × 3 bytes: `ffmpeg -pix_fmt rgb24`). */
 class RgbImage(val width: Int, val height: Int, val rgb: ByteArray) {
     init {
-        require(width > 0 && height > 0 && rgb.size == width * height * 3) { "RGB image $width×$height needs ${width * height * 3} bytes, got ${rgb.size}" }
+        // In Long: a huge width × height must not wrap around to the array's size.
+        require(width > 0 && height > 0 && rgb.size.toLong() == width.toLong() * height * 3) {
+            "RGB image $width×$height needs ${width.toLong() * height * 3} bytes, got ${rgb.size}"
+        }
     }
 
     /** Channel [c] (0 R, 1 G, 2 B) at ([x], [y]), 0 … 255. */
@@ -132,6 +135,9 @@ object PpOcr {
     /** Greedy CTC over [steps] × [classes] probabilities: the text and its mean confidence (0 when empty). */
     fun decode(probs: FloatArray, steps: Int, classes: Int, keys: List<String>): Pair<String, Float> {
         require(classes == keys.size) { "the recogniser has $classes classes, the key list ${keys.size}" }
+        require(classes > 0 && steps >= 0 && probs.size.toLong() >= steps.toLong() * classes) {
+            "the recogniser answered ${probs.size} values for $steps steps × $classes classes"
+        }
         val text = StringBuilder()
         var sum = 0f; var n = 0; var prev = 0
         for (t in 0 until steps) {

@@ -58,8 +58,8 @@ class DiagnosticReport(
             add("System: ${info?.system ?: "unknown"}")
             add("UI language: ${s.uiLanguage}")
             add("AI services: text: ${s.textService} · transcribe: ${s.transcribeService}")
-            add("Gemini key: ${secrets.get(SecretNames.GEMINI_API_KEY).toKeyState().name.lowercase()}")
-            add("More Gemini keys: ${(2..SecretNames.GEMINI_KEY_SLOTS).count { secrets.get(SecretNames.geminiKey(it)).toKeyState() == KeyState.SET }} saved")
+            val savedKeys = (1..SecretNames.GEMINI_KEY_SLOTS).filter { secrets.get(SecretNames.geminiKey(it)).toKeyState() == KeyState.SET }
+            add("Gemini keys: ${secrets.geminiKeyState().name.lowercase()} · saved: ${savedKeys.joinToString().ifEmpty { "none" }}")
             add("Chatbox AI key: ${secrets.get(SecretNames.CHATBOX_LICENSE_KEY).toKeyState().name.lowercase()}")
             add("Model config: ${models.source}")
             models.problem?.let { add("Model config problem: $it") }

@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.ui.settings
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
+import io.github.alalkipgen.autoflow.ai.registry.AiService
+import io.github.alalkipgen.autoflow.ai.config.ChatboxConfig
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import io.github.alalkipgen.autoflow.ai.config.TextModels
 import io.github.alalkipgen.autoflow.ai.config.TtsCandidate
@@ -23,7 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** One button, one report — keys, Edge, models, storage, ffmpeg; a key is never written in it. */
+/** One button, one report — keys, voices, Transcribe, Edge, models, storage, ffmpeg; a key is never written in it. */
 class CheckEverythingTest {
     private class FreeFs(val inner: InMemoryFileSystem = InMemoryFileSystem(), var free: Long? = 50_000_000_000L) : FileSystem by inner {
         override fun freeBytes(path: String): Long? = free
@@ -39,10 +41,16 @@ class CheckEverythingTest {
     private var gemini: AiResult<Unit> = AiResult.Ok(Unit, Usage("text-a", 1, 10))
     private var edge: AiResult<ByteArray> = AiResult.Ok(ByteArray(4))
 
-    private fun check(chatbox: Boolean = true) = CheckEverything(settings, secrets, models, fs, { listOf("/app", "/projects") }, tools,
-        geminiKey = { calls += "gemini"; gemini },
-        chatboxKey = if (chatbox) ({ calls += "chatbox"; AiResult.Ok(Unit) }) else null,
-        edgeVoice = { calls += "edge"; edge })
+    private var chatbox: AiResult<Unit> = AiResult.Ok(Unit)
+    private var tts: AiResult<ByteArray> = AiResult.Ok(ByteArray(4), Usage("tts-a", 1, 10))
+    private var heard: AiResult<Unit> = AiResult.Ok(Unit, Usage("hear-a", 1, 10))
+
+    private fun check(chatbox: Boolean = true, voice: Boolean = false) = CheckEverything(settings, secrets, models, fs, { listOf("/app", "/projects") }, tools,
+        geminiKey = { slot -> calls += if (slot == 1) "gemini" else "gemini-$slot"; gemini },
+        chatboxKey = if (chatbox) ({ calls += "chatbox"; this.chatbox }) else null,
+        edgeVoice = { calls += "edge"; edge },
+        geminiTts = if (voice) ({ calls += "gemini-tts"; tts }) else null,
+        chatboxTranscribe = if (voice) ({ calls += "chatbox-transcribe"; heard }) else null)
 
     private fun List<CheckRow>.status(id: String) = first { it.id == id }.status
     private fun List<CheckRow>.detail(id: String) = first { it.id == id }.detail.text(UiLanguage.ENGLISH)
@@ -72,6 +80,97 @@ class CheckEverythingTest {
         assertFalse(fs.exists("/projects/${CheckEverything.PROBE}"), "nothing is left in the projects folder")
         assertEquals(CheckStatus.OK, rows.status("ffmpeg"))
         assertFalse(check(chatbox = false).run().any { it.id == "chatbox" })
+    }
+
+    @Test
+    fun everySavedGeminiKeyIsAskedNotOnlyKeyOne() = runTest {
+        secrets.put(SecretNames.geminiKey(2), "AIza-second")
+        val only2 = check(chatbox = false).run()
+        assertEquals(listOf("gemini-2", "edge"), calls, "key 2 alone is still asked")
+        assertEquals(listOf("gemini-2", "edge"), only2.map { it.id }.take(2))
+        assertEquals(CheckStatus.OK, only2.status("gemini-2"))
+        assertEquals("Key 2 · Key works (text-a)", only2.detail("gemini-2"))
+
+        calls.clear()
+        secrets.put(SecretNames.GEMINI_API_KEY, "AIza-first")
+        secrets.put(SecretNames.geminiKey(4), "AIza-fourth")
+        gemini = AiResult.Failed("http_400", "API key not valid")
+        val three = check(chatbox = false).run()
+        assertEquals(listOf("gemini", "gemini-2", "gemini-4", "edge"), calls, "each saved key once, in order")
+        assertEquals(listOf("gemini", "gemini-2", "gemini-4"), three.map { it.id }.take(3))
+        assertEquals("Key 1 · API key not valid", three.detail("gemini"))
+        assertEquals(CheckStatus.FAIL, three.status("gemini-4"))
+        assertTrue(three.none { "AIza" in it.detail.text(UiLanguage.ENGLISH) }, "never a key in the report")
+    }
+
+    @Test
+    fun theGeminiVoiceIsAskedOnlyWithAGeminiKey() = runTest {
+        val none = check(voice = true).run()
+        assertEquals(listOf("edge"), calls, "no Gemini key = no voice request")
+        assertEquals(CheckStatus.SKIPPED, none.status("gemini-tts"))
+        assertEquals("No key saved", none.detail("gemini-tts"))
+
+        calls.clear()
+        secrets.put(SecretNames.geminiKey(3), "AIza-third")
+        val rows = check(voice = true).run()
+        assertEquals(listOf("gemini-3", "gemini-tts", "chatbox", "edge"), rows.map { it.id }.take(4))
+        assertEquals(listOf("gemini-3", "gemini-tts", "edge"), calls)
+        assertEquals(CheckStatus.OK, rows.status("gemini-tts"))
+        assertEquals("Gemini TTS works (tts-a)", rows.detail("gemini-tts"))
+
+        tts = AiResult.Ok(ByteArray(4), Usage("tts-b", 2, 10))
+        assertEquals("Key works, but tts-a did not answer; tts-b did. Check models.json.", check(voice = true).run().detail("gemini-tts"))
+        tts = AiResult.RateLimited(60_000, "voice limit")
+        assertEquals(CheckStatus.WARN, check(voice = true).run().status("gemini-tts"))
+        tts = AiResult.Failed("http_404", "no voice model")
+        assertEquals(CheckStatus.FAIL, check(voice = true).run().status("gemini-tts"))
+    }
+
+    @Test
+    fun chatboxTranscribeIsAskedOnlyWhenTranscribeUsesChatbox() = runTest {
+        models = LoadedModelConfig(config.copy(chatbox = ChatboxConfig("https://chatbox.example/v1", listOf("talk-a"), listOf("hear-a"))),
+            "{}", LoadedModelConfig.BUNDLED, null)
+        secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "cb-secret")
+        assertTrue(check(voice = true).run().none { it.id == "chatbox-transcribe" }, "Transcribe on Gemini = no row")
+        assertEquals(listOf("chatbox", "edge"), calls)
+
+        calls.clear()
+        settings.update { it.copy(transcribeService = AiService.CHATBOX) }
+        val rows = check(voice = true).run()
+        assertEquals(listOf("chatbox", "chatbox-transcribe", "edge"), rows.map { it.id }.filter { it.startsWith("chatbox") || it == "edge" })
+        assertEquals(listOf("chatbox", "chatbox-transcribe", "edge"), calls)
+        assertEquals("Transcribe works (hear-a)", rows.detail("chatbox-transcribe"))
+        assertTrue(rows.none { "cb-secret" in it.detail.text(UiLanguage.ENGLISH) }, "never a key in the report")
+
+        settings.update { it.copy(chatboxTranscribeModel = "hear-b") }
+        assertEquals("Key works, but hear-b did not answer; hear-a did. Check models.json.", check(voice = true).run().detail("chatbox-transcribe"))
+        heard = AiResult.Failed("model_refused", "hear-a does not take audio")
+        assertEquals(CheckStatus.FAIL, check(voice = true).run().status("chatbox-transcribe"))
+
+        calls.clear()
+        settings.update { it.copy(chatboxTranscribeModel = "talk-a") }
+        val same = check(voice = true).run()
+        assertEquals(CheckStatus.SKIPPED, same.status("chatbox-transcribe"))
+        assertEquals("Same model as text (talk-a): the key row asked it", same.detail("chatbox-transcribe"))
+        assertEquals(listOf("chatbox", "edge"), calls, "the text model already answered: no second request")
+
+        secrets.remove(SecretNames.CHATBOX_LICENSE_KEY)
+        calls.clear()
+        assertEquals(CheckStatus.SKIPPED, check(voice = true).run().status("chatbox-transcribe"))
+        assertEquals(listOf("edge"), calls, "no Chatbox AI key = not asked")
+    }
+
+    @Test
+    fun theChatboxRowNamesAModelThatFellBack() = runTest {
+        models = LoadedModelConfig(config.copy(chatbox = ChatboxConfig("https://chatbox.example/v1", listOf("talk-a", "talk-b"))),
+            "{}", LoadedModelConfig.BUNDLED, null)
+        secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "cb")
+        chatbox = AiResult.Ok(Unit, Usage("talk-a", 1, 10))
+        assertEquals("Key works (talk-a)", check().run().detail("chatbox"))
+        chatbox = AiResult.Ok(Unit, Usage("talk-b", 1, 10))
+        assertEquals(CheckStatus.WARN, check().run().status("chatbox"))
+        settings.update { it.copy(chatboxTextModel = "talk-b") }
+        assertEquals(CheckStatus.OK, check().run().status("chatbox"), "the picked model is asked first")
     }
 
     @Test

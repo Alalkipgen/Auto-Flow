@@ -33,6 +33,17 @@ class FfmpegRunnerTest {
         assertEquals(listOf(FfmpegProgress.Progress(2_500, 0.25, 1.5, false), FfmpegProgress.Progress(10_200, 1.0, 1.1, true)), out)
     }
 
+    /**
+     * Despite its name ffmpeg writes `out_time_ms` in microseconds, the same number as `out_time_us` (checked with
+     * ffmpeg 7: a 2 s output ends with `out_time_ms=2000000`). A block with only `out_time_ms` is read as microseconds.
+     */
+    @Test
+    fun outTimeMsIsMicrosecondsLikeOutTimeUs() {
+        val p = FfmpegProgress(durationMs = 4_000)
+        val out = listOf("out_time_ms=2000000", "speed=1x", "progress=continue").mapNotNull(p::feed)
+        assertEquals(listOf(FfmpegProgress.Progress(2_000, 0.5, 1.0, false)), out)
+    }
+
     @Test
     fun statsLineAlsoCounts() {
         val p = FfmpegProgress(durationMs = 20_000)
