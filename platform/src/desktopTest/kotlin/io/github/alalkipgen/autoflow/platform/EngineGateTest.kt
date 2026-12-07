@@ -8,6 +8,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class EngineGateTest {
@@ -19,13 +20,13 @@ class EngineGateTest {
             val started = CompletableDeferred<Unit>()
             val finish = CompletableDeferred<Unit>()
             val running = async(Dispatchers.Default) { gate.run { started.complete(Unit); finish.await(); "read" } }
-            val waiting = async(Dispatchers.Default) { started.await(); gate.run { "second" } }
+            val waiting = async(Dispatchers.Default) { started.await(); runCatching { gate.run { "second" } } }
             started.await()
             gate.close()
             assertEquals(0, released, "nothing is freed under a running call")
             finish.complete(Unit)
             assertEquals("read", running.await(), "the running call keeps its engine to the end")
-            assertFailsWith<IllegalStateException> { waiting.await() }
+            assertTrue(waiting.await().exceptionOrNull() is IllegalStateException, "a call waiting behind close fails")
             assertEquals(1, released, "freed once, after the call")
             assertFailsWith<IllegalStateException> { gate.run { fail("nothing runs after close") } }
             assertEquals(1, released)
