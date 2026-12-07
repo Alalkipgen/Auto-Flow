@@ -14,6 +14,8 @@ import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
 import io.github.alalkipgen.autoflow.core.recap.AiJobStore
+import io.github.alalkipgen.autoflow.core.recap.Lexicon
+import io.github.alalkipgen.autoflow.core.recap.LexiconEntry
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
@@ -102,6 +104,29 @@ class DubVoiceModelTest {
         scope.cancel()
     }
 
+    /** Lines that changed after Start get no voice; the notice says how many were spoken and how many were skipped. */
+    @Test fun linesChangedAfterStartAreCountedAsSkipped() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        var lexicon = Lexicon.EMPTY
+        val speak = DubSpeakJob(session, fs, FakeTtsProvider(), config, lexicon = { lexicon })
+        val runner = DesktopAiJobRunner(AiJobStore(fs, "/files/ai-jobs"), scope, RecapJobProcessor({ null }, { null }, { null }, { null }, { speak }),
+            pacer = { RpmPacer(1_000) })
+        val m = DubVoiceModel(session, speak, runner, scope, config, models = listOf("tts-a"))
+        m.setLock(m.defaultLock()!!)
+        m.ask()
+        assertEquals(listOf("c1", "c2", "c3"), m.state.value.confirm?.lines?.map { it.id })
+        m.start()
+        lexicon = Lexicon(listOf(LexiconEntry("ကောင်း", "ကောင်", inside = true))) // c2 and c3 now say something else
+        advanceUntilIdle()
+        val notice = m.state.value.notice
+        assertEquals(UiText.DUB_SPEAK_DONE_SKIPPED, notice?.key)
+        assertEquals(mapOf<String, Any?>("n" to 1, "skipped" to 2), notice?.arguments)
+        assertFalse(m.state.value.ok, "not shown as all done")
+        assertEquals(setOf("c1"), tool().takes.keys)
+        assertEquals(1, runner.jobs.value.single().savedClips)
+        scope.cancel()
+    }
+
     /** The Elder chip is for the Edge voices; another voice clears it. */
     @Test fun elderIsKeptOnlyWithAnEdgeVoice() = runTest {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
@@ -120,5 +145,12 @@ class DubVoiceModelTest {
         m.setLock(m.defaultLock()!!)
         assertNull(tool().tone, "a Gemini voice clears it")
         scope.cancel()
+    }
+
+    /** ↑ / ↓ scroll to the chosen line past the rows above the lines: (Shorten,) the filters, the numbers, (Read back all). */
+    @Test fun theChosenLineIsCountedAfterTheRowsAboveTheLines() {
+        assertEquals(2, dubRowsBeforeLines(shorten = false, readBack = false))
+        assertEquals(3, dubRowsBeforeLines(shorten = true, readBack = false))
+        assertEquals(4, dubRowsBeforeLines(shorten = true, readBack = true))
     }
 }

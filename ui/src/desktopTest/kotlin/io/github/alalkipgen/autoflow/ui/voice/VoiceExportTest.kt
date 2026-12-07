@@ -124,6 +124,28 @@ class VoiceExportTest {
         }
     }
 
+    /** A take that joins a part while the voice is being joined makes that file out of date: it is not used. */
+    @Test fun aPartChangedWhileJoiningIsNotUsed() {
+        val mem = InMemoryFileSystem(); val dir = "/p/Voice.autoflow"
+        var meanwhile: (() -> Unit)? = null
+        val fs = object : FileSystem by mem {
+            private fun hook(path: String) { if ("/${ArtifactStore.ARTIFACTS_DIR}/" in path) meanwhile?.also { meanwhile = null }?.invoke() }
+            override fun writeDurably(path: String, bytes: ByteArray) { mem.writeDurably(path, bytes); hook(path) }
+            override fun atomicMove(from: String, to: String) { mem.atomicMove(from, to); hook(to) }
+        }
+        val (session, store) = project(fs, dir)
+        val id = (store.open(dir) as CoreResult.Ok).value.id
+        meanwhile = {
+            session.update(dir, id) { p -> p.copy(voice = p.voice!!.copy(parts = p.voice!!.parts.mapIndexed { i, part ->
+                if (i == 1) part.copy(take = io.github.alalkipgen.autoflow.core.model.ArtifactId.of(ArtifactKind.AUDIO, "0".repeat(64))) else part
+            })) }
+        }
+        val export = VoiceExportModel(session, fs, MediaTasks(null, MainScope()), config, null, MainScope())
+        assertNull(export.joined())
+        assertEquals(UiText.VA_JOIN_CHANGED, export.state.value.notice?.key)
+        assertNull((store.open(dir) as CoreResult.Ok).value.voice!!.joined)
+    }
+
     @Test fun notEveryPartVoicedSavesNothing() {
         val fs = InMemoryFileSystem(); val dir = "/p/Voice.autoflow"
         val (session, store) = project(fs, dir, voiced = 1)

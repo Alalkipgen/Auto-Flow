@@ -47,6 +47,7 @@
 - **Busy states that always end**: an on-device model download that hit a storage error, a stopped Check one frame, and a backup or restore that hit an unexpected error could stay busy for good; they now end and say why.
 - **Android robustness**: two quick taps on a file pick or on Record no longer lose the first pick or open the microphone twice; a backup or saved file that Android did not finish publishing is reported instead of shown as saved; Share report with no app to receive it says so; Self-test runs the Media3 fallback when ffmpeg cannot list its filters or encoders.
 - **New app icon**: Auto Flow now shows the owner's logo as its icon: the Android launcher (also as a themed icon), the Windows installer, Start menu and taskbar, the Linux menu and the window's title bar.
+- **Skipped voice lines are counted**: a Dub or text-to-voice Speak whose lines changed (or whose script was no longer approved) after Start said every line was spoken; it now says how many were spoken and how many were skipped, and the Jobs row counts the saved clips. Find speakers says when the video is missing or no project is open, and when it ended without answers; a voice card saved for a speaker that could not switch to it says so; a speaker search whose saved part cannot be read fails instead of ending with nothing; a joined voice made while a part changed is not used; a dub preview that failed has Retry; ↑ / ↓ on a long dub list keep the chosen line in view.
 
 ## v1.0.1
 

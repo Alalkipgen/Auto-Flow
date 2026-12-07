@@ -38,6 +38,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -154,5 +155,23 @@ class DubSpeakersCardTest {
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-speakers-job").fetchSemanticsNodes().isNotEmpty() }
             } finally { scope.cancel() }
         }
+    }
+
+    /** A finished job whose answers did not join says so, and a project without its video says that, not "no lines". */
+    @Test fun theNoticesSayWhatHappened() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val h = Harness(scope)
+            h.model.ask()
+            assertNotNull(h.model.state.value.confirm)
+            h.model.start()
+            val queued = h.runner.jobs.value.single()
+            h.runner.jobs.value = listOf(queued.copy(state = AiJobState.DONE, items = emptyList()))
+            assertEquals(UiText.DUB_SPEAKERS_NO_RESULT, h.model.state.value.notice?.key)
+            h.runner.jobs.value = emptyList()
+            h.f.session.update(h.open.dir, h.open.project.id) { it.copy(subtitles = it.subtitles!!.copy(video = null)) }
+            h.model.ask()
+            assertEquals(UiText.DUB_LOCK_NO_VIDEO, h.model.state.value.notice?.key)
+        } finally { scope.cancel() }
     }
 }
