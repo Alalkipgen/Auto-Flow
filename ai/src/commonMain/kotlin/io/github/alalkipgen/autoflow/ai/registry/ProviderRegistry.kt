@@ -329,8 +329,8 @@ private val KEY_TEST_SCHEMA = JsonSchema(
 fun defaultAiHttpClient(): HttpClient = HttpClient {
     expectSuccess = false
     install(HttpTimeout) {
-        requestTimeoutMillis = 120_000
-        socketTimeoutMillis = 120_000
+        requestTimeoutMillis = 180_000
+        socketTimeoutMillis = 180_000
         connectTimeoutMillis = 20_000
     }
 }

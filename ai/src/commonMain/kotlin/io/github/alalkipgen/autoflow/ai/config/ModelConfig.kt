@@ -177,7 +177,7 @@ data class TextModels(
  * finished texts. A part cut off at the output limit or timed out is halved and asked again.
  *
  * [chunkSeconds] is only the first guess. Once real answers are timed (`ScriptPace`), parts are sized so one
- * request is predicted to take [targetSeconds] (well inside the 120 s attempt timeout), and a recap within
+ * request is predicted to take [targetSeconds] (well inside the 180 s attempt timeout), and a recap within
  * [singleMaxSeconds] stays one request only while it is predicted to take at most 1.5 × [targetSeconds].
  */
 @Serializable

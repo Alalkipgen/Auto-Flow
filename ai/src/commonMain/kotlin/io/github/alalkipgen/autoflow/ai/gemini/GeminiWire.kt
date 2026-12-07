@@ -4,13 +4,13 @@ import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
+import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
 import io.github.alalkipgen.autoflow.core.recap.AiTimingSample
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
 import io.ktor.client.HttpClient
-import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.onDownload
@@ -170,10 +170,8 @@ internal object GeminiWire {
             return Attempt.Unavailable("timeout", "$model timed out")
         } catch (e: SocketTimeoutException) {
             return Attempt.Unavailable("timeout", "$model timed out")
-        } catch (e: ConnectTimeoutException) {
-            return Attempt.Fatal("network", "Cannot reach the Gemini API (connect timeout)")
         } catch (e: Exception) {
-            return Attempt.Fatal("network", "Cannot reach the Gemini API: ${e.message ?: e::class.simpleName}")
+            return NetworkFailure.attempt("the Gemini API", e)
         } finally {
             trace?.add(AiTimingSample(AiTimingStage.RESPONSE, start.elapsedNow().inWholeMilliseconds,
                 bytes = requestedBytes, httpStatus = statusSeen, retryDelayMs = retryDelay))

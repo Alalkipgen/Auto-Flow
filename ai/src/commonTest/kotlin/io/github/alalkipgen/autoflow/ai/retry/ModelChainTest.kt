@@ -31,6 +31,10 @@ class ModelChainTest {
 
     private val e503 = Attempt.Transient("http_503", "overloaded")
 
+    /** Named like the platform's own exceptions: [NetworkFailure] goes by the name. */
+    private class ConnectException : Exception("Connection refused")
+    private class UnknownHostException : Exception("generativelanguage.googleapis.com")
+
     private suspend fun run(s: Script, chain: ModelChain = ModelChain()) = chain.run(models, s.attempt)
 
     /** Every answered request adds what it reported, the cached part too, to the run's log. */
@@ -96,13 +100,51 @@ class ModelChainTest {
     }
 
     @Test
-    fun attemptTimeoutMovesToTheNextCandidate() = runTest {
-        val chain = ModelChain(RetryPolicy(attemptTimeoutMs = 120_000))
-        val r = chain.run(models) { m -> if (m == "m1") delay(300_000).let { Attempt.Success("late") } else Attempt.Success("ok") }
-        assertEquals("ok", assertIs<AiResult.Ok<String>>(r).value)
-        assertEquals(120_000, currentTime)
-        val all = chain.run(models) { delay(300_000).let { Attempt.Success("late") } }
-        assertEquals("timeout", assertIs<AiResult.Failed>(all).code)
+    fun attemptTimeoutEndsTheCallWithoutAskingTheNextCandidate() = runTest {
+        val chain = ModelChain()
+        val calls = mutableListOf<String>()
+        val r = chain.run(models) { m -> calls += m; delay(300_000).let { Attempt.Success("late") } }
+        assertEquals("timeout", assertIs<AiResult.Failed>(r).code)
+        assertTrue(r.isBusy(), "a timeout pauses the job")
+        assertEquals(180_000, currentTime)
+        assertEquals(listOf("m1"), calls, "the timed-out request may be billed: no other model does the same work again")
+        val http = Script("m1" to listOf(Attempt.Unavailable("timeout", "m1 timed out")))
+        assertEquals(AiResult.Failed("timeout", "m1 timed out"), run(http))
+        assertEquals(listOf("m1"), http.calls)
+    }
+
+    @Test
+    fun aRequestThatNeverLeftAsksTheSameModelAgainThenEndsAsNetwork() = runTest {
+        val down = Attempt.Fatal(NetworkFailure.NOT_CONNECTED, "Cannot reach the Gemini API: Connection refused")
+        val back = Script("m1" to listOf(down, down))
+        assertEquals("ok-m1", assertIs<AiResult.Ok<String>>(run(back)).value)
+        assertEquals(listOf("m1", "m1", "m1"), back.calls)
+        assertEquals(3_000, currentTime, "backoff 1 s, 2 s")
+
+        val gone = Script("m1" to List(5) { down })
+        val r = assertIs<AiResult.Failed>(run(gone))
+        assertEquals(AiResult.Failed("network", down.msg), r)
+        assertTrue(r.isBusy(), "no connection pauses the job")
+        assertEquals(listOf("m1", "m1", "m1"), gone.calls, "never another model")
+    }
+
+    @Test
+    fun aConnectionLostHalfWayIsNotAskedAgain() = runTest {
+        val lost = Script("m1" to listOf(Attempt.Fatal("network", "Cannot reach the Gemini API: Connection reset")))
+        val r = assertIs<AiResult.Failed>(run(lost))
+        assertEquals("network", r.code)
+        assertTrue(r.isBusy())
+        assertEquals(listOf("m1"), lost.calls)
+        assertEquals(0, currentTime)
+    }
+
+    @Test
+    fun networkFailuresAreSortedByWhetherTheRequestLeft() {
+        assertEquals(NetworkFailure.NOT_CONNECTED, NetworkFailure.attempt("the Gemini API", ConnectException()).code)
+        assertEquals(NetworkFailure.NOT_CONNECTED, NetworkFailure.attempt("x", IllegalStateException("wrapped", UnknownHostException())).code)
+        assertEquals("network", NetworkFailure.attempt("x", IllegalStateException("Connection reset")).code)
+        assertEquals("Cannot reach Chatbox AI: Connection refused", NetworkFailure.attempt("Chatbox AI", ConnectException()).msg)
+        assertTrue(AiResult.Failed("network", "x").isBusy())
     }
 
     @Test
@@ -161,6 +203,6 @@ class ModelChainTest {
         run(s, ModelChain(retired = retired))
         run(s, ModelChain(retired = retired))
         assertEquals(emptySet(), retired.ids.value)
-        assertEquals(listOf("m1", "m2", "m1", "m2"), s.calls)
+        assertEquals(listOf("m1", "m1", "m2"), s.calls)
     }
 }
