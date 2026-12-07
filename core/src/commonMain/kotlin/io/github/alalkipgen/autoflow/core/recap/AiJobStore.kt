@@ -32,6 +32,7 @@ class AiJobStore(
 
     /** The job file [id] as it is on disk now. */
     fun read(id: String): Read {
+        if (!jobId.matches(id)) return Read.Missing
         val path = pathOf(id)
         if (!fs.exists(path)) return Read.Missing
         val text = try {
@@ -121,7 +122,7 @@ class AiJobStore(
 
     private fun ids(): List<String> {
         if (!fs.exists(jobsDir)) return emptyList()
-        return fs.list(jobsDir).filter { it.endsWith(".json") }.map { it.removeSuffix(".json") }
+        return fs.list(jobsDir).filter { it.endsWith(".json") }.map { it.removeSuffix(".json") }.filter { jobId.matches(it) }
     }
 
     private fun write(job: AiJob) = replace(job.id, CoreJson.encodeToString(AiJob.serializer(), job))
@@ -133,7 +134,11 @@ class AiJobStore(
         fs.atomicMove(tmp, path)
     }
 
-    private fun pathOf(id: String) = joinPath(jobsDir, "$id.json")
+    /** Every read, write and removal goes through here: an id that is not `[a-zA-Z0-9_-]` never names another path. */
+    private fun pathOf(id: String): String {
+        require(jobId.matches(id)) { "Not an AI job id: \"$id\"" }
+        return joinPath(jobsDir, "$id.json")
+    }
 
     private companion object {
         const val REMOVED = """{"removed":true}"""

@@ -73,6 +73,8 @@ class ArtifactStore(
     }
 
     fun get(id: ArtifactId): CoreResult<Artifact> = io(metaPath(id)) {
+        // An id from a damaged or hand-edited project never names a path outside `artifacts/`.
+        if (!id.isWellFormed) return CoreResult.Err(CoreError.InvalidInput("Not an artifact id: \"$id\""))
         val path = metaPath(id)
         if (!fs.exists(path)) CoreResult.Err(CoreError.NotFound(path)) else decodeMeta(path, id)
     }
@@ -135,16 +137,24 @@ class ArtifactStore(
         fs.atomicMove(tmp, path)
     }
 
+    /**
+     * The sidecar at [path] for [id]. Its data file must be `<id>.<ext>` in `artifacts/`: a sidecar naming any other
+     * file (`../…`, an absolute path, another artifact) is Corrupt, so it can never read or reuse a file elsewhere.
+     */
     private fun decodeMeta(path: String, id: ArtifactId): CoreResult<Artifact> = try {
         val artifact = CoreJson.decodeFromString<Artifact>(fs.read(path).decodeToString())
-        if (artifact.id != id) {
-            CoreResult.Err(CoreError.Corrupt(path, "sidecar id ${artifact.id} does not match file name"))
-        } else {
-            CoreResult.Ok(artifact)
+        when {
+            artifact.id != id -> CoreResult.Err(CoreError.Corrupt(path, "sidecar id ${artifact.id} does not match file name"))
+            !id.isWellFormed -> CoreResult.Err(CoreError.Corrupt(path, "sidecar name $id is not an artifact id"))
+            !ownFile(artifact) -> CoreResult.Err(CoreError.Corrupt(path, "sidecar file ${artifact.file} is not $id.<ext>"))
+            else -> CoreResult.Ok(artifact)
         }
     } catch (e: IllegalArgumentException) {
         CoreResult.Err(CoreError.Corrupt(path, e.message ?: "invalid artifact sidecar"))
     }
+
+    private fun ownFile(artifact: Artifact): Boolean =
+        artifact.file.startsWith("${artifact.id}.") && EXT.matches(artifact.file.substring(artifact.id.value.length + 1))
 
     private fun metaPath(id: ArtifactId) = joinPath(dir, "$id$META_SUFFIX")
 

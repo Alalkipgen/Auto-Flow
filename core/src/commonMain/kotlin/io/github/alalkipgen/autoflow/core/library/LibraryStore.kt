@@ -42,8 +42,12 @@ class LibraryStore(
         _lexicon.value = Lexicon(lib.lexicon.toList())
     }
 
-    /** Path to a library file asset, given its relative path (e.g. `files/logo.png`). */
-    fun assetPath(relative: String): String = joinPath(libraryRoot, relative)
+    /**
+     * Path to a library file asset, given its relative path (`files/<name>`, e.g. `files/logo.png`).
+     * @throws IllegalArgumentException for anything else (`../`, an absolute path, a folder): a damaged or
+     * hand-edited `library.json` never reads or copies a file outside `files/`.
+     */
+    fun assetPath(relative: String): String = joinPath(libraryRoot, FILES_DIR + "/" + assetName(relative))
 
     /**
      * Copies a library asset into [destDir] using the filename component.
@@ -51,23 +55,35 @@ class LibraryStore(
      */
     fun copyAsset(relative: String, destDir: String): String {
         val src = assetPath(relative)
-        val name = relative.substringAfterLast('/')
-        val dest = joinPath(destDir, name)
+        val dest = joinPath(destDir, assetName(relative))
         fs.copyDurably(src, dest)
         return dest
     }
 
     /**
-     * Copies an arbitrary file [srcAbsolute] into the Library's `files/` directory under [destName].
+     * Copies an arbitrary file [srcAbsolute] into the Library's `files/` directory under [destName] (a plain file name).
      * Returns the relative path (`files/<destName>`) for storage in a [BrandKit] or similar.
      * Silently returns null when [srcAbsolute] does not exist.
      */
     fun copyAssetFromPath(srcAbsolute: String, destName: String): String? {
+        require(plainName(destName)) { "Not a Library file name: \"$destName\"" }
         if (!fs.exists(srcAbsolute)) return null
-        val filesDir = joinPath(libraryRoot, "files")
+        val filesDir = joinPath(libraryRoot, FILES_DIR)
         fs.createDirectories(filesDir)
         val dest = joinPath(filesDir, destName)
         fs.copyDurably(srcAbsolute, dest)
-        return "files/$destName"
+        return "$FILES_DIR/$destName"
+    }
+
+    private fun assetName(relative: String): String {
+        val name = relative.removePrefix("$FILES_DIR/")
+        require(relative.startsWith("$FILES_DIR/") && plainName(name)) { "Not a Library file: \"$relative\"" }
+        return name
+    }
+
+    private fun plainName(name: String) = name.isNotBlank() && name != "." && name != ".." && name.none { it in "/\\:" || it.code < 32 }
+
+    private companion object {
+        const val FILES_DIR = "files"
     }
 }
