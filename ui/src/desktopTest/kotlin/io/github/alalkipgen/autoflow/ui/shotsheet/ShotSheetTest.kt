@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.onAllNodesWithTag
+import io.github.alalkipgen.autoflow.ui.shots.badgeLabel
 import io.github.alalkipgen.autoflow.ui.shots.pillLabel
 import androidx.compose.ui.test.click
 import kotlin.test.assertContentEquals
@@ -472,9 +473,10 @@ class ShotSheetTest {
         for (n in 1..4) assertEquals(1, pills("shot-sheet-select-$n"), "one status pill on shot row $n")
         assertEquals(1, pills("shot-sheet-navigator"), "the open shot's navigator shows the same pill")
         for (n in 1..4) onNodeWithTag("shot-number-$n", useUnmergedTree = true).assertExists()
-        // Prompt ready is the new key in both languages (the classic badge said English-only "✓ Prompt"); no symbols in the words.
+        // Prompt ready is one key in both languages, on the pill and on the classic badge; no symbols in the pill's words.
         assertEquals("Prompt ready", io.github.alalkipgen.autoflow.core.workflow.ShotStatus.PROMPT_READY.pillLabel())
         assertEquals("Prompt အသင့်", io.github.alalkipgen.autoflow.core.workflow.ShotStatus.PROMPT_READY.pillLabel(UiLanguage.BURMESE))
+        assertEquals("✓ Prompt အသင့်", io.github.alalkipgen.autoflow.core.workflow.ShotStatus.PROMPT_READY.badgeLabel(UiLanguage.BURMESE))
         for (status in io.github.alalkipgen.autoflow.core.workflow.ShotStatus.entries) for (language in UiLanguage.entries) {
             val label = status.pillLabel(language)
             assertTrue(label.none { it in "✓⚠●○↗⤓↻✕" }, "$status $language: $label")

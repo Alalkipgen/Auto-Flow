@@ -129,7 +129,7 @@ internal fun HandoffCard(
         // Header
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showHeader) {
-                AfText("Shot ${row.number}", bold = true, size = 14.sp)
+                AfText(tr(UiText.SHOT_NUMBER, "n" to row.number), bold = true, size = 14.sp)
                 AfText(row.timecode, muted = true, size = 12.sp)
             }
             handoffBadges(row.state, row.accepted).forEach { StatePill(it) }
@@ -320,9 +320,9 @@ private fun CreditQuestion(
 ) {
     AfText(tr(UiText.CREDITS_QUESTION), size = 12.sp)
     WrapRow {
-        AfButton("$fast (Fast)", { model.logCredits(row.number, fast); onDone() },
+        AfButton(tr(UiText.CREDITS_FAST, "n" to fast), { model.logCredits(row.number, fast); onDone() },
             kind = if (row.creditDefault == fast) ButtonKind.Primary else ButtonKind.Secondary)
-        AfButton("$quality (Quality)", { model.logCredits(row.number, quality); onDone() },
+        AfButton(tr(UiText.CREDITS_QUALITY, "n" to quality), { model.logCredits(row.number, quality); onDone() },
             kind = if (row.creditDefault == quality && fast != quality) ButtonKind.Primary else ButtonKind.Secondary)
         AfTextField(
             value = creditInput,
@@ -357,7 +357,7 @@ internal fun CreditCounter(state: FlowHandoffUiState, model: FlowHandoffModel) {
         if (open) {
             state.creditLog.forEach { e ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AfText("${e.date} · ${e.shot?.let { "Shot $it" } ?: "—"} · ${e.credits}", size = 12.sp)
+                    AfText("${e.date} · ${e.shot?.let { tr(UiText.SHOT_NUMBER, "n" to it) } ?: "—"} · ${e.credits}", size = 12.sp)
                     AfButton("✕", { model.removeCredit(e.index) }, kind = ButtonKind.Danger)
                 }
             }

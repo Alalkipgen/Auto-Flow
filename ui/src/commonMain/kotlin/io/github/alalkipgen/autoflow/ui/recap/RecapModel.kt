@@ -3,12 +3,13 @@ package io.github.alalkipgen.autoflow.ui.recap
 import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.jobs.foregroundRunId
+import io.github.alalkipgen.autoflow.ui.jobs.jobErrorNotice
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.storyboard.notice
 import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
-import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
@@ -1318,7 +1319,7 @@ class RecapModel(
             try {
                 val message = withGeminiProgress(run.id) { speakInto(target, lock, style) }
                 ok = message == null
-                outcome = message?.let(::diagnostic) ?: UiNotice(UiText.VOICE_SPOKEN_ONE, "n" to run.number)
+                outcome = message?.let { speakNotice(it, lock) } ?: UiNotice(UiText.VOICE_SPOKEN_ONE, "n" to run.number)
             } catch (e: CancellationException) {
                 outcome = UiNotice(UiText.JOB_CANCELLED)
                 throw e
@@ -1474,10 +1475,9 @@ class RecapModel(
                 )
                 timedAiStage(AiTimingStage.SAVE) { saveTake(target, r.value, "wav", TakeSource.TTS, ms, made) }
             }
-            is AiResult.RateLimited -> "${lockedModel ?: "Gemini TTS"} is busy · Resume (${RATE_LIMITED})"
-            is AiResult.Failed -> if (lastSpeakBusy && r.code == NetworkFailure.NETWORK) "No connection to ${lockedModel ?: "Gemini TTS"} · Resume (${r.msg})"
-                else if (lastSpeakBusy) "${lockedModel ?: "Gemini TTS"} is busy · Resume (${r.msg})"
-                else "Gemini TTS: ${r.msg}"
+            // A busy or offline pause in the words the Jobs card reads ([jobErrorNotice]); this screen says it the same way.
+            is AiResult.RateLimited -> "${lockedModel ?: TTS_NAME} is busy ($RATE_LIMITED). Resume to go on."
+            is AiResult.Failed -> if (lastSpeakBusy) r.pauseText(lockedModel ?: TTS_NAME) else "$TTS_NAME: ${r.msg}"
             is AiResult.Deferred -> r.instruction
         }
     }
@@ -1995,6 +1995,12 @@ class RecapModel(
 
     private fun diagnostic(detail: String): UiNotice = UiNotice(UiText.RESULT_DETAIL, "detail" to detail)
 
+    /** Why a take was not made, in the UI language: a busy or offline pause as the Jobs card says it, a TTS error with its detail. */
+    private fun speakNotice(message: String, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): UiNotice =
+        jobErrorNotice(message, lock)
+            ?: message.takeIf { it.startsWith("$TTS_NAME: ") }?.let { UiNotice(UiText.TTS_FAILED, "detail" to it.removePrefix("$TTS_NAME: ")) }
+            ?: diagnostic(message)
+
     internal fun busy(job: String, progress: Double? = null) = busyNotice(diagnostic(job), progress)
     internal fun busyNotice(notice: UiNotice, progress: Double? = null, runnerJobId: String? = null) {
         _state.value = _state.value.copy(job = notice.text(UiLanguage.ENGLISH), jobNotice = notice, progress = progress, runnerJobId = runnerJobId, message = null, notice = null)
@@ -2029,6 +2035,9 @@ class RecapModel(
         const val RATE_LIMITED = "The free-tier limit is reached; try again later"
         /** The provider of every TTS take and voice lock this app makes (Gemini TTS). */
         const val TTS_PROVIDER = "gemini"
+
+        /** The TTS named in a pause or an error when the voice lock has no model yet. */
+        private const val TTS_NAME = "Gemini TTS"
         const val BLOCK_GONE = "This scene was removed or replaced while its voice was made; the take was not saved"
         /** TTS requests per minute per model (`tts.rpm`): the Speak All job's pacing and its ETA. */
         const val TTS_RPM = 3

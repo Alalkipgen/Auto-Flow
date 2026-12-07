@@ -164,7 +164,7 @@ class DashboardModel(
                 if (projectsHome == null) settings.update { it.copy(projectsDir = parent) }
                 opened(dir, project.value)
             }
-            is CoreResult.Err -> fail(project.error.toText())
+            is CoreResult.Err -> say(project.error.notice(), ok = false)
         }
     }
 
@@ -264,9 +264,9 @@ class DashboardModel(
             // Under the folder lock: no save of another window can land between the check and the write.
             fs.withFolderLock(dir) { RecapMigration.migrateFolder(fs, dir, burmeseTtsModel) }
         } catch (e: MigrationException) {
-            return fail("Cannot update this project to the new format: ${e.message}. The project was not changed.")
+            return say(UiNotice(UiText.PROJECT_MIGRATE_FAILED, "detail" to (e.message ?: e::class.simpleName)), ok = false)
         } catch (e: Exception) {
-            return fail("Cannot update this project to the new format (${e.message ?: e::class.simpleName}). The project was not changed.")
+            return say(UiNotice(UiText.PROJECT_MIGRATE_FAILED, "detail" to (e.message ?: e::class.simpleName)), ok = false)
         }
         val firstTry = store.open(dir)
         if (firstTry is CoreResult.Ok) return opened(dir, firstTry.value)
@@ -277,16 +277,19 @@ class DashboardModel(
         } catch (e: Exception) {
             RecapMigration.Recovery.Failed("Recovering from ${RecapMigration.BACKUP_FILE} failed (${e.message ?: e::class.simpleName})")
         }
-        val problem = (firstTry as CoreResult.Err).error.toText()
+        val problem = (firstTry as CoreResult.Err).error.notice()
+        val backup = RecapMigration.BACKUP_FILE
         return when (recovery) {
             is RecapMigration.Recovery.Recovered -> when (val reopened = store.open(dir)) {
                 is CoreResult.Ok -> opened(dir, reopened.value).also {
-                    done("Opened from ${RecapMigration.BACKUP_FILE}" + (recovery.kept?.let { "; the damaged project.json was kept as $it" } ?: ""))
+                    say(recovery.kept?.let { UiNotice(UiText.PROJECT_OPENED_FROM_BACKUP_KEPT, "backup" to backup, "kept" to it) }
+                        ?: UiNotice(UiText.PROJECT_OPENED_FROM_BACKUP, "backup" to backup))
                 }
-                is CoreResult.Err -> fail("$problem. Recovering from ${RecapMigration.BACKUP_FILE} did not help: ${reopened.error.toText()}")
+                is CoreResult.Err -> say(UiNotice(UiText.PROJECT_BACKUP_DID_NOT_HELP, "problem" to problem, "backup" to backup,
+                    "detail" to reopened.error.notice()), ok = false)
             }
-            is RecapMigration.Recovery.Failed -> fail("$problem. ${recovery.reason}; nothing was changed.")
-            RecapMigration.Recovery.NoBackup -> fail(problem)
+            is RecapMigration.Recovery.Failed -> say(UiNotice(UiText.PROJECT_NOTHING_CHANGED, "problem" to problem, "detail" to recovery.reason), ok = false)
+            RecapMigration.Recovery.NoBackup -> say(problem, ok = false)
         }
     }
 
@@ -417,6 +420,12 @@ class DashboardModel(
         _state.value = snapshot(message)
     }
 
+    /** Shows [notice] in the UI language ([DashboardUiState.message] keeps its English words); returns [ok]. */
+    private fun say(notice: UiNotice, ok: Boolean = true): Boolean {
+        _state.value = snapshot(notice.text(UiLanguage.ENGLISH)).copy(notice = notice)
+        return ok
+    }
+
     private fun snapshot(message: String?) = DashboardUiState(
         rows = index.entries.value.map { DashboardRow(it, missing = !exists(joinPath(it.path, ProjectStore.PROJECT_FILE))) },
         removed = removedManagedProjects(),
@@ -431,15 +440,12 @@ class DashboardModel(
         false
     }
 
-    companion object {
-        const val RIGHTS_REQUIRED = "Tick the rights box first: use only footage you own or have permission to use."
-    }
-
-    private fun CoreError.toText(): String = when (this) {
-        is CoreError.NotFound -> "No Auto Flow project here (project.json is missing)"
-        is CoreError.AlreadyExists -> "A folder with this name already exists and is not empty: $path"
-        is CoreError.Corrupt -> message + if (backupAvailable) ". A backup (project.json.bak) exists." else ""
-        else -> message
+    /** A project error in the UI language; the reasons the store gives stay as they are (the detail). */
+    private fun CoreError.notice(): UiNotice = when (this) {
+        is CoreError.NotFound -> UiNotice(UiText.PROJECT_NOT_HERE)
+        is CoreError.AlreadyExists -> UiNotice(UiText.PROJECT_FOLDER_NOT_EMPTY, "path" to path)
+        is CoreError.Corrupt -> if (backupAvailable) UiNotice(UiText.PROJECT_DAMAGED_BACKUP_EXISTS, "detail" to message) else UiNotice(UiText.AI_DETAIL, "detail" to message)
+        else -> UiNotice(UiText.AI_DETAIL, "detail" to message)
     }
 }
 

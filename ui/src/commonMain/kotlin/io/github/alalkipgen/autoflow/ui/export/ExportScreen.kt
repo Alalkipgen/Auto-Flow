@@ -52,7 +52,6 @@ import io.github.alalkipgen.autoflow.ui.components.SectionCard
 import io.github.alalkipgen.autoflow.ui.components.StatusChip
 import io.github.alalkipgen.autoflow.ui.components.StudioStatus
 import io.github.alalkipgen.autoflow.ui.input.InputModel
-import io.github.alalkipgen.autoflow.ui.projects.RIGHTS_NOTICE
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.recap.RecapStep
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors

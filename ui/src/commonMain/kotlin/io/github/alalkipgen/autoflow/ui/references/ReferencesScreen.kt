@@ -99,7 +99,7 @@ private fun RefCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AfText("Shot ${row.number}", bold = true, size = 14.sp)
+            AfText(tr(UiText.SHOT_NUMBER, "n" to row.number), bold = true, size = 14.sp)
             AfText(row.timecode, muted = true, size = 12.sp)
             // The shared status pill look — Approved green check-circle, Imported cyan download-simple.
             if (row.chosenRef != null) {

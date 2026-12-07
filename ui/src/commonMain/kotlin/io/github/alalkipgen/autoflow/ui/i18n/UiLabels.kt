@@ -19,6 +19,10 @@ fun CaptionSize.uiLabel(language: UiLanguage): String = when (this) {
 }
 @Composable fun CaptionSize.uiLabel(): String = uiLabel(LocalUiLanguage.current)
 
+/** The name a new caption preset starts with (the owner can change it): its size, and box or outline. */
+fun CaptionStyle.presetName(language: UiLanguage): String =
+    (if (box) UiText.CAPTION_PRESET_NAME_BOX else UiText.CAPTION_PRESET_NAME_OUTLINE).text(language, "size" to size.uiLabel(language))
+
 fun WatermarkAnchor.uiLabel(language: UiLanguage): String = when (this) {
     WatermarkAnchor.TOP_LEFT -> UiText.ANCHOR_TL.text(language)
     WatermarkAnchor.TOP_RIGHT -> UiText.ANCHOR_TR.text(language)

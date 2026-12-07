@@ -239,7 +239,8 @@ private fun CaptionStyleControls(style: io.github.alalkipgen.autoflow.core.recap
 @Composable
 internal fun SaveCaptionPresetControls(recap: RecapV2, idle: Boolean, model: RecapModel, projectKey: String? = null, glass: Boolean = false) {
     var name by remember(projectKey) { mutableStateOf("") }
-    val open = { name = "Caption ${recap.captionStyle.size.label} ${if (recap.captionStyle.box) "box" else "outline"}" }
+    val language = LocalUiLanguage.current
+    val open = { name = recap.captionStyle.presetName(language) }
     if (glass) {
         // C 16 / 17 · 9: Save caption style… (floppy-disk) → a glass card with the name and Save to Library.
         if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_CAPTION_PRESET), open, enabled = idle, icon = AfIcons.Regular.FloppyDisk) }
@@ -265,15 +266,16 @@ internal fun SaveCaptionPresetControls(recap: RecapV2, idle: Boolean, model: Rec
 @Composable
 internal fun SaveBrandKitControls(recap: RecapV2, idle: Boolean, model: RecapModel, projectKey: String? = null, glass: Boolean = false) {
     var name by remember(projectKey) { mutableStateOf("") }
+    val language = LocalUiLanguage.current
     if (glass) {
         // C 15 / 17 · 8: Save as Brand Kit… (briefcase) → an inner glass card with the name and Save to Library.
-        if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_BRAND_KIT), { name = "My Brand Kit" }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
+        if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_BRAND_KIT), { name = UiText.BRAND_KIT_NAME_NEW.text(language) }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
         else InnerGlassCard(null, null, gap = 8.dp) {
             LibraryNameForm(name, { name = it }, tr(UiText.BRAND_KIT_NAME), idle, { model.saveBrandKit(name); name = "" }, { name = "" })
         }
         return
     }
-    WrapRow { AfButton(tr(UiText.SAVE_BRAND_KIT), { name = "My Brand Kit" }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
+    WrapRow { AfButton(tr(UiText.SAVE_BRAND_KIT), { name = UiText.BRAND_KIT_NAME_NEW.text(language) }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
     if (name.isNotEmpty()) {
         AfTextField(name, { name = it }, tr(UiText.BRAND_KIT_NAME))
         WrapRow {

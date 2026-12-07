@@ -7,6 +7,7 @@ import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob
@@ -24,28 +25,33 @@ import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
  * would not start in the background get their own strings, every key at its daily limit says when they reset (from now) and
  * a Watch job that moves to another key says which and how big the upload is; anything else stays as it is (the detail).
  */
-internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGLISH, lock: VoiceLock? = null): String? = when {
-    error == null || error == VideoTranscriber.PAUSED || error == VideoOcr.PAUSED -> null
-    GeminiKeys.ALL_AT_LIMIT in error -> UiText.GEMINI_KEYS_ALL_AT_LIMIT.text(language, "left" to GeminiKeys.left(GeminiKeys.msToReset(nowMs())))
+internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGLISH, lock: VoiceLock? = null): String? = when (error) {
+    null, VideoTranscriber.PAUSED, VideoOcr.PAUSED -> null
+    else -> jobErrorNotice(error, lock)?.text(language) ?: error
+}
+
+/** [jobErrorText] kept as a notice, so a screen says it in the language shown later; null = an error said as it is. */
+internal fun jobErrorNotice(error: String, lock: VoiceLock? = null): UiNotice? = when {
+    GeminiKeys.ALL_AT_LIMIT in error -> UiNotice(UiText.GEMINI_KEYS_ALL_AT_LIMIT, "left" to GeminiKeys.left(GeminiKeys.msToReset(nowMs())))
     WatchLedgerJob.keySwitchOf(error) != null -> WatchLedgerJob.keySwitchOf(error)!!.let { (from, to, mb) ->
-        UiText.WATCH_KEY_SWITCH.text(language, "from" to from, "to" to to, "mb" to mb)
+        UiNotice(UiText.WATCH_KEY_SWITCH, "from" to from, "to" to to, "mb" to mb)
     }
-    error.startsWith(NO_CONNECTION) -> UiText.AI_NO_CONNECTION_RESUME.text(language)
-    error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
-    error.startsWith(CHATBOX_BUSY) -> UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to Engine.CHATBOX.label)
-    error == AiJobExecutor.BACKGROUND_REFUSED -> UiText.AI_JOB_BACKGROUND_REFUSED.text(language)
-    error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
-    error == VoiceSpeakJob.NO_TTS -> UiText.V3_VA_NO_TTS.text(language)
-    error == VideoTranscriber.NO_ON_DEVICE || error == VideoOcr.NO_ON_DEVICE -> UiText.OD_MODELS_MISSING.text(language)
-    error == VideoTranscriber.NO_SOUND -> UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE.text(language)
-    error == VideoTranscriber.NO_FFMPEG -> UiText.V3_SUB_NO_FFMPEG.text(language)
-    error == VideoTranscriber.VIDEO_CHANGED -> UiText.V3_SUB_VIDEO_CHANGED.text(language)
-    error == VideoOcr.NO_FFMPEG -> UiText.V3_OCR_NO_FFMPEG.text(language)
-    error == VideoOcr.VIDEO_CHANGED -> UiText.V3_OCR_VIDEO_CHANGED.text(language)
-    error == VideoOcr.OLD_JOB -> UiText.V3_OCR_OLD_JOB.text(language)
+    error.startsWith(NO_CONNECTION) -> UiNotice(UiText.AI_NO_CONNECTION_RESUME)
+    error.startsWith(GEMINI_BUSY) -> UiNotice(UiText.V3_GEMINI_BUSY_RESUME)
+    error.startsWith(CHATBOX_BUSY) -> UiNotice(UiText.V3_VOICE_BUSY_RESUME, "name" to Engine.CHATBOX.label)
+    error == AiJobExecutor.BACKGROUND_REFUSED -> UiNotice(UiText.AI_JOB_BACKGROUND_REFUSED)
+    error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiNotice(UiText.V3_SUB_NO_GEMINI)
+    error == VoiceSpeakJob.NO_TTS -> UiNotice(UiText.V3_VA_NO_TTS)
+    error == VideoTranscriber.NO_ON_DEVICE || error == VideoOcr.NO_ON_DEVICE -> UiNotice(UiText.OD_MODELS_MISSING)
+    error == VideoTranscriber.NO_SOUND -> UiNotice(UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE)
+    error == VideoTranscriber.NO_FFMPEG -> UiNotice(UiText.V3_SUB_NO_FFMPEG)
+    error == VideoTranscriber.VIDEO_CHANGED -> UiNotice(UiText.V3_SUB_VIDEO_CHANGED)
+    error == VideoOcr.NO_FFMPEG -> UiNotice(UiText.V3_OCR_NO_FFMPEG)
+    error == VideoOcr.VIDEO_CHANGED -> UiNotice(UiText.V3_OCR_VIDEO_CHANGED)
+    error == VideoOcr.OLD_JOB -> UiNotice(UiText.V3_OCR_OLD_JOB)
     else -> TTS_BUSY.matchEntire(error)?.let { m ->
-        UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to (lock?.let(EdgeVoices::ttsName) ?: ttsNameOf(m.groupValues[1])))
-    } ?: error
+        UiNotice(UiText.V3_VOICE_BUSY_RESUME, "name" to (lock?.let(EdgeVoices::ttsName) ?: ttsNameOf(m.groupValues[1])))
+    }
 }
 
 /**

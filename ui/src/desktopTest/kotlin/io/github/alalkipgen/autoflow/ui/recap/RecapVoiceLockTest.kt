@@ -19,7 +19,10 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import io.github.alalkipgen.autoflow.core.recap.RecapV2
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.jobs.DesktopAiJobRunner
+import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
@@ -99,14 +102,21 @@ class RecapVoiceLockTest {
         val block = m.state.value.story!!.blocks[0].id
         val paused = assertFailsWith<AiItemPaused> { m.speakJobItem("/p/R.autoflow", block) }
         assertTrue(locked in paused.message.orEmpty() && "busy" in paused.message.orEmpty(), paused.message)
+        val busyMy = UiText.V3_VOICE_BUSY_RESUME.text(UiLanguage.BURMESE, "name" to "Gemini TTS")
+        assertEquals(busyMy, jobErrorText(paused.message, UiLanguage.BURMESE), "the Jobs card says the pause in Burmese")
 
         tts.reply = AiResult.Failed("http_503", "overloaded")
-        assertFailsWith<AiItemPaused> { m.speakJobItem("/p/R.autoflow", block) }
+        val overloaded = assertFailsWith<AiItemPaused> { m.speakJobItem("/p/R.autoflow", block) }
+        assertEquals(busyMy, jobErrorText(overloaded.message, UiLanguage.BURMESE))
+
+        tts.reply = AiResult.Failed("network", "Cannot reach the Gemini API")
+        val offline = assertFailsWith<AiItemPaused> { m.speakJobItem("/p/R.autoflow", block) }
+        assertEquals(UiText.AI_NO_CONNECTION_RESUME.text(UiLanguage.BURMESE), jobErrorText(offline.message, UiLanguage.BURMESE))
 
         tts.reply = AiResult.Failed("model_unavailable", "model not found")
         assertFailsWith<IllegalStateException> { m.speakJobItem("/p/R.autoflow", block) } // a FAILED job, not PAUSED
 
-        assertEquals(List<String?>(3) { locked }, tts.locks, "always the locked model, never another")
+        assertEquals(List<String?>(4) { locked }, tts.locks, "always the locked model, never another")
         assertEquals(VoiceLock("gemini", locked, "Kore", "my"), recap().voiceLock, "the lock is not changed by failures")
     }
 

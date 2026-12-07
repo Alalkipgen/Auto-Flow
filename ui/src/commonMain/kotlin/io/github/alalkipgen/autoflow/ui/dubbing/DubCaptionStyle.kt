@@ -140,9 +140,10 @@ internal fun DubCaptionSize(model: CaptionStyleEditor, style: CaptionStyle, idle
 @Composable
 internal fun DubSaveCaptionStyle(model: DubExportModel, style: CaptionStyle, idle: Boolean, projectKey: String?, notice: UiNotice?, ok: Boolean) {
     var name by remember(projectKey) { mutableStateOf("") }
+    val language = LocalUiLanguage.current
     if (name.isEmpty()) WrapRow {
         GlassButton(My.breakSyllables(tr(UiText.SAVE_CAPTION_PRESET)), {
-            name = "Caption ${style.size.label} ${if (style.box) "box" else "outline"}"
+            name = style.presetName(language)
         }, Modifier.testTag("dub-caption-save"), enabled = idle, icon = AfIcons.Regular.FloppyDisk)
     } else InsetOptions(Modifier.testTag("dub-caption-save-form")) {
         DubOptionLabel(tr(UiText.CAPTION_PRESET_NAME))

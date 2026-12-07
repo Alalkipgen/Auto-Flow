@@ -18,6 +18,8 @@ import io.github.alalkipgen.autoflow.core.recap.Scenes
 import io.github.alalkipgen.autoflow.core.recap.toV1
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.recap.fitFooter
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
@@ -77,6 +79,7 @@ class DashboardModelTest {
         picker.folder = "/usb"
         assertFalse(model.openFolder())
         assertEquals("No Auto Flow project here (project.json is missing)", model.state.value.message)
+        assertEquals(UiText.PROJECT_NOT_HERE.my, model.state.value.notice?.text(UiLanguage.BURMESE), "said in the UI language")
 
         picker.folder = null // cancelled
         assertFalse(model.openFolder())
@@ -214,6 +217,8 @@ class DashboardModelTest {
         assertEquals(validJson, fs.read("$dir/project.json").decodeToString())
         assertEquals("""{"schemaVersion":2,"recap":{"sources":{}}}""", fs.read("$dir/${RecapMigration.DAMAGED_FILE}").decodeToString())
         assertTrue(RecapMigration.DAMAGED_FILE in model.state.value.message!!)
+        assertEquals(UiText.PROJECT_OPENED_FROM_BACKUP_KEPT.text(UiLanguage.BURMESE, "backup" to RecapMigration.BACKUP_FILE,
+            "kept" to RecapMigration.DAMAGED_FILE), model.state.value.notice?.text(UiLanguage.BURMESE))
     }
 
     // ---- true v1 projects ----
