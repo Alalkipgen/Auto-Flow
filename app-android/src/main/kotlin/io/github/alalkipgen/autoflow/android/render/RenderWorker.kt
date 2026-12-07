@@ -1,6 +1,5 @@
 package io.github.alalkipgen.autoflow.android.render
 
-import io.github.alalkipgen.autoflow.core.getOrNull
 import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,6 +13,8 @@ import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import io.github.alalkipgen.autoflow.android.AndroidLanguage
+import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.media.render.FfmpegProgress
 import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
@@ -22,6 +23,7 @@ import io.github.alalkipgen.autoflow.media.render.RenderJobRunner
 import io.github.alalkipgen.autoflow.media.render.RenderState
 import io.github.alalkipgen.autoflow.platform.AndroidToolLocator
 import io.github.alalkipgen.autoflow.platform.JvmFs
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -94,7 +96,7 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
      * job fails rather than silently running without the background-execution guarantee.
      */
     private suspend fun startForeground(title: String): Pair<String, Boolean> {
-        val n = progressNotification(title, "Starting…", null)
+        val n = progressNotification(title, AndroidLanguage.text(UiText.NOTIFY_STARTING), null)
         val (info, type) = when {
             Build.VERSION.SDK_INT >= 35 -> ForegroundInfo(ID_PROGRESS, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING) to "mediaProcessing"
             Build.VERSION.SDK_INT >= 29 -> ForegroundInfo(ID_PROGRESS, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) to "dataSync"
@@ -137,14 +139,14 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         ensureChannel(applicationContext)
         return Notification.Builder(applicationContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Rendering $title")
+            .setContentTitle(AndroidLanguage.text(UiText.RENDER_NOTIFY_RUNNING, "title" to title))
             .setContentText(text)
             .setContentIntent(openIntent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, percent ?: 0, percent == null)
             // Not WorkManager's cancel intent: that would also cancel every render queued behind this one.
-            .addAction(Notification.Action.Builder(null, "Cancel", RenderCancelReceiver.intent(applicationContext, id.toString())).build())
+            .addAction(Notification.Action.Builder(null, AndroidLanguage.text(UiText.CANCEL), RenderCancelReceiver.intent(applicationContext, id.toString())).build())
             .build()
     }
 
@@ -154,7 +156,7 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private fun notifyStopped(title: String, reason: String) {
         val n = Notification.Builder(applicationContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
-            .setContentTitle("Render stopped: $title")
+            .setContentTitle(AndroidLanguage.text(UiText.RENDER_NOTIFY_STOPPED, "title" to title))
             .setContentText(reason)
             .setStyle(Notification.BigTextStyle().bigText(reason))
             .setContentIntent(openIntent())
@@ -165,13 +167,13 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     private fun notifyFinished(title: String, state: RenderState) {
         val text = when (state) {
-            is RenderState.Done -> "Saved ${File(state.output).name}"
-            is RenderState.Failed -> "Failed: ${state.reason}"
+            is RenderState.Done -> AndroidLanguage.text(UiText.RENDER_NOTIFY_SAVED, "file" to File(state.output).name)
+            is RenderState.Failed -> AndroidLanguage.text(UiText.RENDER_NOTIFY_FAILED_WHY, "reason" to state.reason)
             else -> return
         }
         val n = Notification.Builder(applicationContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
-            .setContentTitle(if (state is RenderState.Done) "Rendered $title" else "Render failed: $title")
+            .setContentTitle(AndroidLanguage.text(if (state is RenderState.Done) UiText.RENDER_NOTIFY_DONE else UiText.RENDER_NOTIFY_FAILED, "title" to title))
             .setContentText(text)
             .setContentIntent(openIntent())
             .setAutoCancel(true)
@@ -197,11 +199,10 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val PROGRESS_EVERY_MS = 500L
         private const val NOTIFY_EVERY_MS = 1_000L
 
+        /** Created again each time: the same id only renames the channel, in the language chosen now. */
         fun ensureChannel(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
-            if (nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Renders", NotificationManager.IMPORTANCE_LOW))
-            }
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, AndroidLanguage.text(UiText.CHANNEL_RENDERS), NotificationManager.IMPORTANCE_LOW))
         }
     }
 }

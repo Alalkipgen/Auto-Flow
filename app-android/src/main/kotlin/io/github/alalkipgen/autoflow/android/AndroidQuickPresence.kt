@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.quick.ProjectOpenRequests
 import io.github.alalkipgen.autoflow.ui.quick.QuickPresence
 
@@ -38,9 +39,8 @@ class AndroidQuickPresence(private val app: Application, private val sdk: Int = 
 
     override fun notifyPaused(dir: String, title: String, text: String) {
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Quick runs", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        // Created again each time: the same id only renames the channel, in the language chosen now.
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, AndroidLanguage.text(UiText.CHANNEL_QUICK_RUNS), NotificationManager.IMPORTANCE_DEFAULT))
         val n = Notification.Builder(app, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setContentTitle(title)

@@ -180,8 +180,8 @@ internal fun musicGeminiRow(state: JobState, language: UiLanguage): JobRow? {
         projectScreen = run.screen, timedRun = true, indeterminate = true)
 }
 
-/** Burmese name of an AI job kind; the saved kind stays the enum. */
-internal fun aiKindLabel(kind: AiJobKind, language: UiLanguage = UiLanguage.ENGLISH): String = when (kind) {
+/** The name of an AI job kind in [language] (the Jobs screen, the Android job notification); the saved kind stays the enum. */
+fun aiKindLabel(kind: AiJobKind, language: UiLanguage = UiLanguage.ENGLISH): String = when (kind) {
     AiJobKind.TTS_ALL -> UiText.JOB_TTS_ALL.text(language)
     AiJobKind.TRANSCRIBE -> UiText.JOB_TRANSCRIBE.text(language)
     AiJobKind.SCRIPT -> UiText.JOB_SCRIPT.text(language)
