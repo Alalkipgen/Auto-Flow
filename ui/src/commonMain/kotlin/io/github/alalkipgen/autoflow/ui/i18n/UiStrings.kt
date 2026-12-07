@@ -1811,6 +1811,13 @@ enum class UiText(val en: String, val my: String?) {
     V3_LIBRARY_PARTIAL("Not all Brand Kit files/settings could be applied ({done}/{total} files copied). Some project changes may have been saved.", "Brand Kit ဖိုင်နှင့် ဆက်တင်အားလုံးကို မသုံးနိုင်ပါ (ဖိုင် {done}/{total} ခု ကူးပြီး)။ Project ပြောင်းလဲမှုအချို့ သိမ်းပြီး ဖြစ်နိုင်သည်။"),
     V3_LIBRARY_PRESET_UNSUPPORTED("Only caption presets can be applied here. Style/export preset application is planned.", "ဒီနေရာတွင် စာတန်း Preset များကိုသာ သုံးနိုင်သည်။ ပုံစံနှင့် ထုတ်ယူ Preset သုံးနိုင်ရန် နောက်မှ ထည့်မည်။"),
     V3_LIBRARY_PRESET_INVALID("This caption preset cannot be read.", "ဒီစာတန်း Preset ကို မဖတ်နိုင်ပါ။"),
+    LIBRARY_DAMAGED("The Library file cannot be read, so nothing in it is shown and nothing is saved to it. The file is kept as it is.", "စာကြည့်တိုက် ဖိုင်ကို မဖတ်နိုင်လို့ ဘာမှ မပြဘဲ ဘာမှလည်း မသိမ်းပါ။ ဖိုင်ကို ဒီအတိုင်း ထားထားပါတယ်။"),
+    LIBRARY_DAMAGED_NO_BACKUP("There is no good copy to restore.", "ပြန်ယူစရာ ကောင်းတဲ့ မိတ္တူ မရှိပါ။"),
+    LIBRARY_RESTORE_BACKUP("Restore the last good copy", "နောက်ဆုံး ကောင်းတဲ့ မိတ္တူ ပြန်ယူမယ်"),
+    LIBRARY_START_NEW("Start a new Library", "စာကြည့်တိုက် အသစ် စမယ်"),
+    LIBRARY_RESTORED("The last good copy of the Library is back. The damaged file is kept as {name}.", "စာကြည့်တိုက်ရဲ့ နောက်ဆုံး ကောင်းတဲ့ မိတ္တူ ပြန်ရပါပြီ။ ပျက်နေတဲ့ ဖိုင်ကို {name} အဖြစ် ထားထားပါတယ်။"),
+    LIBRARY_STARTED_NEW("A new Library is started. The damaged file is kept as {name}.", "စာကြည့်တိုက် အသစ် စပါပြီ။ ပျက်နေတဲ့ ဖိုင်ကို {name} အဖြစ် ထားထားပါတယ်။"),
+    LIBRARY_DAMAGED_NOT_SAVED("Not saved: the Library file cannot be read. Restore the last good copy or start a new Library on the Library screen.", "မသိမ်းရပါ — စာကြည့်တိုက် ဖိုင်ကို မဖတ်နိုင်ပါ။ စာကြည့်တိုက် စာမျက်နှာမှာ နောက်ဆုံး ကောင်းတဲ့ မိတ္တူ ပြန်ယူပါ (သို့) အသစ် စပါ။"),
     // Dubbing (docs/specs/dubbing.md); the owner checks the Burmese.
     DUB_STEP_VIDEO("Video", "ဗီဒီယို"),
     DUB_STEP_TRANSLATE("Translate", "ဘာသာပြန်"),

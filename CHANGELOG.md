@@ -2,6 +2,7 @@
 
 ## v1.0.2
 
+- **A damaged Library is never wiped**: when `library.json` could not be read, the Library showed empty and the next save (a Brand Kit, a voice card, a pronunciation fix, opening a render package) replaced everything in it. Now nothing is saved to it; the Library screen says so and offers Restore the last good copy (each save keeps `library.json.bak`) or Start a new Library, and either keeps the damaged file as `library.json.damaged-<time>`.
 - **Smart Fit speed and slow motion on any system language**: on a phone or computer set to Burmese (or a language that writes 1,5), a render that sped up a voice or slowed a clip failed; ffmpeg now always gets 1.5.
 - **Background image without a picture**: choosing Background image before picking a picture closed the app; the preview now shows black bars, as the render does, until a picture is chosen.
 - **Crash report on Android**: when the app could not start its parts, it closed again at every launch without showing why; it now shows the saved report and Self-test.
