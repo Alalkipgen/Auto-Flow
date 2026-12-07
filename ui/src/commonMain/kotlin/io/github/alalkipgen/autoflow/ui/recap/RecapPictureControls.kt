@@ -339,7 +339,7 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
             AfH3(tr(UiText.CUSTOM_COLOUR))
             valueField(colourInput, { colourInput = it }, "#RRGGBB", "caption-custom-colour") {
                 button(tr(UiText.APPLY), {
-                    manualChange { model.setCaptionCustomColour(colourInput.ifBlank { null }); colourInput = model.project()?.recap?.captionStyle?.customColour ?: "" }
+                    manualChange { if (model.setCaptionCustomColour(colourInput)) colourInput = model.project()?.recap?.captionStyle?.customColour ?: "" }
                 }, Modifier.testTag("caption-colour-apply"))
                 if (recap.captionStyle.customColour != null) {
                     button(tr(UiText.CLEAR), { manualChange { model.setCaptionCustomColour(null); colourInput = "" } }, Modifier.testTag("caption-colour-clear"))
@@ -368,7 +368,7 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
             AfH3(tr(UiText.CUSTOM_SIZE_FACTOR))
             valueField(sizeInput, { sizeInput = it }, tr(UiText.SIZE_FACTOR_EXAMPLE), "caption-custom-size") {
                 button(tr(UiText.APPLY), {
-                    manualChange { model.setCaptionCustomSize(sizeInput.toFloatOrNull()); sizeInput = model.project()?.recap?.captionStyle?.customSizeFactor?.toString() ?: "" }
+                    manualChange { if (model.setCaptionCustomSizeText(sizeInput)) sizeInput = model.project()?.recap?.captionStyle?.customSizeFactor?.toString() ?: "" }
                 }, Modifier.testTag("caption-factor-apply"))
                 if (recap.captionStyle.customSizeFactor != null) {
                     button(tr(UiText.CLEAR), { manualChange { model.setCaptionCustomSize(null); sizeInput = "" } }, Modifier.testTag("caption-factor-clear"))

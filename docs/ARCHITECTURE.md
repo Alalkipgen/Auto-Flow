@@ -64,6 +64,10 @@ platform code uses `expect` / `actual` only in `:media` and `:platform`.
   fields are not written while unset.
 - **Writes.** Serialize → `project.json.tmp` → fsync → rename, keeping `project.json.bak`. A save
   based on an older revision is refused (`CoreResult`), never merged.
+- **Library.** `library.json` in the app's `library/` folder is written the same way, keeping the
+  readable file it replaces as `library.json.bak`. A `library.json` that cannot be read is never
+  replaced: the Library shows empty with a warning, saves are refused, and only Restore the last good
+  copy or Start a new Library changes it, keeping the damaged file as `library.json.damaged-<time>`.
 - **Migration.** A `schemaVersion` bump needs a migration in `:core` with a test that loads an old
   fixture. A recap v1 project is migrated to story blocks with its v1 copy kept.
 - **Deletion.** A live project never deletes an artifact. Only Delete permanently, after Remove and

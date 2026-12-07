@@ -161,13 +161,15 @@ internal fun ScenesCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
         }
         val rows = recap.scenes.withIndex().filter { (selectedScene == null || it.index == selectedScene) && (!pickedOnly || it.value.picked) }
         val pages = maxOf(1, (rows.size + SCENES_PER_PAGE - 1) / SCENES_PER_PAGE)
-        val shown = rows.drop(page * SCENES_PER_PAGE).take(SCENES_PER_PAGE)
+        // Fewer rows (a scene unpicked while "picked only" is on, or one scene selected) keep the page in range.
+        val shownPage = page.coerceIn(0, pages - 1)
+        val shown = rows.drop(shownPage * SCENES_PER_PAGE).take(SCENES_PER_PAGE)
         shown.forEach { (i, scene) -> SceneRow(model, i, scene) }
         if (pages > 1) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AfIconButton(AfIcons.Regular.Chevron, tr(UiText.PREVIOUS_PAGE), { page-- }, Modifier.graphicsLayer(scaleX = -1f), enabled = page > 0)
-                AfText(tr(UiText.SCENES_PAGE, "page1" to (page + 1), "pages" to (pages), "size" to (rows.size)), muted = true)
-                AfIconButton(AfIcons.Regular.Chevron, tr(UiText.NEXT_PAGE), { page++ }, enabled = page < pages - 1)
+                AfIconButton(AfIcons.Regular.Chevron, tr(UiText.PREVIOUS_PAGE), { page = shownPage - 1 }, Modifier.graphicsLayer(scaleX = -1f), enabled = shownPage > 0)
+                AfText(tr(UiText.SCENES_PAGE, "page1" to (shownPage + 1), "pages" to (pages), "size" to (rows.size)), muted = true)
+                AfIconButton(AfIcons.Regular.Chevron, tr(UiText.NEXT_PAGE), { page = shownPage + 1 }, enabled = shownPage < pages - 1)
             }
         }
     }

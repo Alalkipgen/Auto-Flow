@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.pack
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
+import io.github.alalkipgen.autoflow.core.library.LibraryHealth
 import io.github.alalkipgen.autoflow.core.library.LibraryStore
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.Mode
@@ -69,14 +70,17 @@ data class RenderPlan(
 
         /**
          * Adds the package's pronunciation fixes that the Library does not have yet (a `written` it already has keeps its
-         * own `spoken`), so the takes made with them are not shown as changed. Answers how many were added.
+         * own `spoken`), so the takes made with them are not shown as changed. Answers how many were added. A Library
+         * file that cannot be read is left as it is (the Library screen offers its backup) and one that cannot be
+         * written adds nothing: the package still opens.
          */
         fun mergeLexicon(library: LibraryStore, entries: List<LexiconEntry>): Int {
             val lib = library.load()
+            if (library.health.value is LibraryHealth.Damaged) return 0
             val known = lib.lexicon.map { it.written }.toSet()
             val added = entries.filter { it.written.isNotEmpty() && it.written !in known }.distinctBy { it.written }
-            if (added.isNotEmpty()) library.save(lib.copy(lexicon = lib.lexicon + added))
-            return added.size
+            if (added.isEmpty()) return 0
+            return if (runCatching { library.save(lib.copy(lexicon = lib.lexicon + added)) }.isSuccess) added.size else 0
         }
 
         fun read(fs: FileSystem, projectDir: String): RenderPlan? = runCatching {

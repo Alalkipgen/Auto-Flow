@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ui.jobs.foregroundRunId
 import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.storyboard.notice
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
@@ -780,7 +781,8 @@ class RecapModel(
         // Finished parts of an earlier run of exactly this request continue; any change starts over.
         val v2 = promptsV2()
         val draftKey = RecapScriptDrafts.key(brief, v2)
-        val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
+        val draft = RecapScriptDrafts.draft(fs, origin.dir, draftKey)
+        val resume = draft.texts
         var kept = resume.size
         val ai = writer(gen, manual)
         busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING, "ai" to ai) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to picked.size, "ai" to ai))
@@ -789,7 +791,7 @@ class RecapModel(
             try {
                 trace.stage(AiTimingStage.RESPONSE)
                 val r = withContext(trace) {
-                    gen.write(brief, resume, v2) { done, part, parts ->
+                    gen.write(brief, resume, v2, draft.timeouts) { done, part, parts ->
                         RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
                         kept = done.size
                         if (_state.value.scriptRunId == run.id) {
@@ -817,7 +819,10 @@ class RecapModel(
                         doneNotice(if (saved) UiNotice(UiText.SCRIPT_WRITTEN, "n" to blocks.size) else null, ok = saved)
                     }
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
-                    is AiResult.Failed -> {
+                    is AiResult.Failed -> if (r.code == AiCodes.TIMEOUT) {
+                        terminal = AiJobState.PAUSED
+                        scriptTimedOut(origin.dir, draftKey, r, kept, picked.size)
+                    } else {
                         terminal = AiJobState.FAILED
                         doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to aiDetail(r.msg), "done" to kept, "total" to picked.size)
                             else UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
@@ -900,6 +905,15 @@ class RecapModel(
     }
 
     /** Who writes this run's script, as "… is writing the script" names it: Manual AI on a pasted run, else the text service. */
+    /**
+     * A script part got no answer in time. The request may already be billed, so nothing was asked again: the run pauses
+     * with its finished scenes kept, and the next ✨ Write script asks the part that timed out in halves.
+     */
+    private fun scriptTimedOut(dir: String, draftKey: String, r: AiResult.Failed, kept: Int, total: Int) {
+        RecapScriptDrafts.timedOut(fs, dir, draftKey)
+        doneNotice(UiNotice(UiText.SCRIPT_TIMED_OUT, "detail" to aiDetail(r.msg), "done" to kept, "total" to total))
+    }
+
     private fun writer(gen: RecapScriptGenerator, manual: Boolean): String =
         if (manual) io.github.alalkipgen.autoflow.ai.registry.Engine.MANUAL.label else gen.service
 
@@ -955,12 +969,13 @@ class RecapModel(
                     memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
                 )
                 val draftKey = RecapScriptDrafts.key(brief, v2)
-                val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
+                val draft = RecapScriptDrafts.draft(fs, origin.dir, draftKey)
+                val resume = draft.texts
                 kept = resume.size
                 total = units.size
                 busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING, "ai" to ai) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to total, "ai" to ai))
                 val r = withContext(trace) {
-                    gen.write(brief, resume, v2) { done, part, parts ->
+                    gen.write(brief, resume, v2, draft.timeouts) { done, part, parts ->
                         RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
                         kept = done.size
                         if (_state.value.scriptRunId == run.id) {
@@ -984,7 +999,10 @@ class RecapModel(
                         doneNotice(if (saved) UiNotice(UiText.WATCH_SCRIPT_WRITTEN, "n" to blocks.size, "matched" to m.matched, "snapped" to m.snapped) else null, ok = saved)
                     }
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
-                    is AiResult.Failed -> {
+                    is AiResult.Failed -> if (r.code == AiCodes.TIMEOUT) {
+                        terminal = AiJobState.PAUSED
+                        scriptTimedOut(origin.dir, draftKey, r, kept, total)
+                    } else {
                         terminal = AiJobState.FAILED
                         doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to aiDetail(r.msg), "done" to kept, "total" to total)
                             else UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
@@ -1772,11 +1790,11 @@ class RecapModel(
             val dest = io.github.alalkipgen.autoflow.core.io.joinPath(libDir, name)
             runCatching { fs.createDirectories(libDir); fs.writeDurably(dest, bytes) }
                 .onFailure { return@launch sayNotice(UiNotice(UiText.IMAGE_SAVE_FAILED, "detail" to it.message)) }
-            // Store path relative to project dir
+            // Stored relative to the project folder: the preview and the render read it from there.
             val rel = "library/$name"
             update { it.copy(visual = it.visual.copy(
                 background = io.github.alalkipgen.autoflow.core.recap.FrameBackground.IMAGE,
-                backgroundImageFile = dest,
+                backgroundImageFile = rel,
             )) }
             sayNotice(UiNotice(UiText.BACKGROUND_SET, "name" to name))
         }
@@ -1872,17 +1890,39 @@ class RecapModel(
         recap.copy(captionStyle = recap.captionStyle.copy(colour = hex, customColour = null))
     }
 
-    /** Set a free hex colour for captions. Pass null to clear and use the preset [colour]. */
-    fun setCaptionCustomColour(hex: String?) = update { recap ->
-        val h = hex?.trim()?.let { if (it.startsWith("#")) it else "#$it" }
-            ?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) }
-        recap.copy(captionStyle = recap.captionStyle.copy(customColour = h))
+    /**
+     * Set a free hex colour for captions. Null or blank clears it and uses the preset [colour]; a value that is
+     * not `#RRGGBB` changes nothing and says so (false), so a typo never wipes the colour already chosen.
+     */
+    fun setCaptionCustomColour(hex: String?): Boolean {
+        val typed = hex?.trim().orEmpty()
+        val h = if (typed.isEmpty()) null else CaptionCustomInput.colour(typed)
+            ?: run { sayNotice(UiNotice(UiText.CUSTOM_COLOUR_INVALID, "value" to typed)); return false }
+        return update { recap -> recap.copy(captionStyle = recap.captionStyle.copy(customColour = h)) }
     }
 
-    /** Set a custom size factor for captions, 0.5–3.0. Pass null to use the preset [size]. */
-    fun setCaptionCustomSize(factor: Float?) = update { recap ->
-        val f = factor?.coerceIn(0.5f, 3.0f)
-        recap.copy(captionStyle = recap.captionStyle.copy(customSizeFactor = f))
+    /** Set a custom size factor for captions, 0.5–3.0. Pass null to use the preset [size]; not a number = no change. */
+    fun setCaptionCustomSize(factor: Float?): Boolean {
+        if (factor != null && !factor.isFinite()) {
+            sayNotice(UiNotice(UiText.CUSTOM_SIZE_INVALID, "value" to factor.toString())); return false
+        }
+        val f = factor?.coerceIn(CaptionCustomInput.MIN_SIZE, CaptionCustomInput.MAX_SIZE)
+        return update { recap -> recap.copy(captionStyle = recap.captionStyle.copy(customSizeFactor = f)) }
+    }
+
+    /**
+     * The typed size factor: blank clears it, `1,5` reads as 1.5, text that is not a number changes nothing and
+     * says so; a number outside 0.5–3.0 is kept at the nearest end and says which value was used.
+     */
+    fun setCaptionCustomSizeText(text: String): Boolean {
+        val typed = text.trim()
+        if (typed.isEmpty()) return setCaptionCustomSize(null)
+        val factor = CaptionCustomInput.size(typed)
+            ?: run { sayNotice(UiNotice(UiText.CUSTOM_SIZE_INVALID, "value" to typed)); return false }
+        val used = factor.coerceIn(CaptionCustomInput.MIN_SIZE, CaptionCustomInput.MAX_SIZE)
+        if (!setCaptionCustomSize(used)) return false
+        if (used != factor) sayNotice(UiNotice(UiText.CUSTOM_SIZE_LIMITED, "value" to used.toString()))
+        return true
     }
 
     /** Set caption outline/stroke width. 0 = no custom stroke (auto). */
@@ -2022,15 +2062,18 @@ class RecapModel(
         /** Gemini prebuilt voices offered as chips (name to Gemini's own description). */
         val TTS_VOICES = listOf("Charon" to "Informative", "Kore" to "Firm", "Puck" to "Upbeat", "Zephyr" to "Bright", "Fenrir" to "Excitable", "Aoede" to "Breezy")
 
-        fun seconds(ms: Long): String = "${ms / 1000}.${(ms % 1000) / 100} s"
+        /** `4.3 s`; a time below 0 keeps its sign (`-0.5 s`). */
+        fun seconds(ms: Long): String =
+            (if (ms <= -100) "-" else "") + "${kotlin.math.abs(ms / 1000)}.${kotlin.math.abs(ms % 1000) / 100} s"
 
-        /** `1:05:09` / `4:05`. */
+        /** `1:05:09` / `4:05`; a time below 0 keeps its sign (`-0:01`). */
         fun clock(ms: Long): String {
-            val s = ms / 1000
+            val s = kotlin.math.abs(ms / 1000)
             val h = s / 3600
             val m = s / 60 % 60
             val sec = (s % 60).toString().padStart(2, '0')
-            return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
+            val sign = if (ms <= -1000) "-" else ""
+            return sign + if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
         }
     }
 }

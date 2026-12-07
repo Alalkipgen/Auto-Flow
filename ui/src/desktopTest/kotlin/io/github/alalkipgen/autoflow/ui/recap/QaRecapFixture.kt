@@ -6,7 +6,9 @@ import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.core.store.*
 import io.github.alalkipgen.autoflow.media.audio.PcmWav
 import io.github.alalkipgen.autoflow.platform.*
+import io.github.alalkipgen.autoflow.ui.e2e.RealMedia
 import kotlinx.coroutines.runBlocking
+import org.junit.AssumptionViolatedException
 import java.awt.image.BufferedImage
 import java.io.File
 import java.security.MessageDigest
@@ -14,12 +16,20 @@ import javax.imageio.ImageIO
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Synthetic, offline fixture shared by the native-player test and the owner backup. No provider/API calls. */
+/**
+ * Synthetic, offline fixture shared by the native-player test and the owner backup. No provider/API calls.
+ * It makes its movie with ffmpeg: without one the test using it is skipped (shown as skipped, not passed), and with
+ * `AUTOFLOW_EXPECT_FFMPEG=1` (CI) it fails instead.
+ */
 internal object QaRecapFixture {
     data class Built(val dir: File, val project: Project, val story: RecapStory)
 
     fun create(root: File, name: String = "QA Landscape", ratio: Ratio = Ratio.R16_9,
                looks: List<Look> = emptyList(), background: BackgroundMode = BackgroundMode.COLOUR): Built {
+        val ffmpeg = RealMedia.ffmpeg ?: run {
+            check(System.getenv("AUTOFLOW_EXPECT_FFMPEG") != "1") { "AUTOFLOW_EXPECT_FFMPEG=1 but no ffmpeg for the QA fixture" }
+            throw AssumptionViolatedException("SKIP QA fixture \"$name\": no ffmpeg binary")
+        }
         val fs = JvmFs(); val store = ProjectStore(fs); val dir = File(root, "$name.autoflow")
         require(!dir.exists()) { "Fixture never overwrites an existing project: $dir" }
         val project = (store.create(dir.path, name, Mode.MOVIE_RECAP) as CoreResult.Ok).value
@@ -27,7 +37,7 @@ internal object QaRecapFixture {
         val patches = listOf("0xff0000", "0x00ff00", "0x0000ff", "0xffff00", "0xff00ff").mapIndexed { i, colour ->
             "drawbox=x=0:y=0:w=80:h=60:color=$colour:t=fill:enable='gte(t,${i * 2})*lt(t,${i * 2 + 2})'"
         }.joinToString(",")
-        val process = ProcessBuilder(System.getenv("AUTOFLOW_FFMPEG") ?: "ffmpeg", "-v", "error", "-nostdin", "-y",
+        val process = ProcessBuilder(ffmpeg, "-v", "error", "-nostdin", "-y",
             "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25", "-t", "10", "-vf", patches,
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "25", movie.path).redirectErrorStream(true).start()
         val log = process.inputStream.bufferedReader().readText()

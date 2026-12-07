@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.settings
 
+import io.github.alalkipgen.autoflow.ui.assumeShots
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
@@ -182,7 +183,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
      * draws the page at its full height, writes the PNG and checks the texts.
      */
     private fun shot(name: String, demo: () -> Demo = { Demo() }, open: ComposeUiTest.(Demo) -> Unit = {}) {
-        val dir = out ?: return
+        val dir = assumeShots(out)
         fun ComposeUiTest.show(): Demo {
             val d = demo()
             setContent {
