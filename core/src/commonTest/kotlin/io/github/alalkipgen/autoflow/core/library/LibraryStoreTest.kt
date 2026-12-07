@@ -4,7 +4,12 @@ import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.recap.LexiconEntry
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LibraryStoreTest {
@@ -75,5 +80,83 @@ class LibraryStoreTest {
         assertEquals(1, loaded.presets.size)
         assertEquals("1080p Export", loaded.presets.first().name)
         assertEquals(PresetKind.EXPORT, loaded.presets.first().kind)
+    }
+}
+
+/**
+ * A `library.json` that cannot be read is never replaced: it shows an empty Library marked Damaged, saving is
+ * refused, a readable file becomes `library.json.bak` on each save, and only Restore the last good copy or Start a new
+ * Library changes it, keeping the damaged file as `library.json.damaged-<time>`.
+ */
+class LibraryStoreDamagedTest {
+    private val fs = InMemoryFileSystem()
+    private val clock = object : kotlin.time.Clock { override fun now() = kotlin.time.Instant.fromEpochMilliseconds(1_234) }
+    private val a = Library(lexicon = listOf(LexiconEntry("AI", "အေအိုင်")))
+    private val b = Library(lexicon = listOf(LexiconEntry("TV", "တီဗီ")))
+    private val broken = "{ \"brandKits\": [".encodeToByteArray()
+
+    private fun store() = LibraryStore(fs, "/library", clock)
+    private fun damage() = fs.writeDurably("/library/library.json", broken)
+
+    @Test fun aDamagedFileIsShownEmptyAndNeverOverwritten() {
+        store().save(a)
+        damage()
+        val store = store()
+        assertTrue(store.load().lexicon.isEmpty())
+        assertTrue(store.lexicon.value.entries.isEmpty())
+        val health = assertIs<LibraryHealth.Damaged>(store.health.value)
+        assertFalse(health.backupAvailable, "the first save had nothing to back up")
+        val refused = assertFailsWith<LibraryDamagedException> { store.save(b) }
+        assertEquals("/library/library.json", refused.path)
+        assertContentEquals(broken, fs.read("/library/library.json"))
+        assertFalse(fs.exists("/library/library.json.bak"), "a damaged file never becomes the backup")
+    }
+
+    @Test fun aFileThatBreaksAfterLoadingIsStillNotOverwritten() {
+        val store = store()
+        store.save(a)
+        damage()
+        assertFailsWith<LibraryDamagedException> { store.save(b) }
+        assertContentEquals(broken, fs.read("/library/library.json"))
+        assertIs<LibraryHealth.Damaged>(store.health.value)
+    }
+
+    @Test fun eachSaveKeepsTheReadableFileItReplacesAndRestoreBringsItBack() {
+        store().save(a)
+        store().save(b)
+        assertEquals(a, CoreJsonLibrary.decode(fs.read("/library/library.json.bak")))
+        damage()
+        val store = store()
+        assertTrue(assertIs<LibraryHealth.Damaged>(store.health.value).backupAvailable)
+        assertEquals("library.json.damaged-1234", store.restoreBackup())
+        assertEquals(a, store.load())
+        assertEquals(LibraryHealth.Ok, store.health.value)
+        assertEquals(listOf(LexiconEntry("AI", "အေအိုင်")), store.lexicon.value.entries)
+        assertContentEquals(broken, fs.read("/library/library.json.damaged-1234"))
+    }
+
+    @Test fun startANewLibraryKeepsTheDamagedFile() {
+        store().save(a)
+        damage()
+        val store = store()
+        assertNull(store.restoreBackup(), "no good copy: nothing changes")
+        assertContentEquals(broken, fs.read("/library/library.json"))
+        assertEquals("library.json.damaged-1234", store.startNew())
+        assertEquals(LibraryHealth.Ok, store.health.value)
+        assertEquals(Library(), store.load())
+        store.save(b)
+        assertEquals(b, store.load())
+        assertContentEquals(broken, fs.read("/library/library.json.damaged-1234"))
+    }
+
+    @Test fun aReadableLibraryIsNeverMovedAside() {
+        val store = store()
+        store.save(a)
+        assertNull(store.startNew())
+        assertEquals(a, store.load())
+    }
+
+    private object CoreJsonLibrary {
+        fun decode(bytes: ByteArray) = io.github.alalkipgen.autoflow.core.model.CoreJson.decodeFromString(Library.serializer(), bytes.decodeToString())
     }
 }

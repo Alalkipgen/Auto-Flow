@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.media.tool.*
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
+import io.github.alalkipgen.autoflow.ui.e2e.RealMedia
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -200,6 +201,7 @@ class StudioExportWorkflowTest {
 
     @Test fun queuedRunningCancelFailureAndRealExactFrameRemainUserReachable() =
         runDesktopComposeUiTest(width = 412, height = 760) {
+            RealMedia.available("queuedRunningCancelFailureAndRealExactFrameRemainUserReachable")
             ExportHarness().use { h ->
                 setContent { CompositionLocalProvider(LocalCompact provides true, LocalUiFontFamily provides BurmeseTestFont.family) {
                     StudioExportScreen(h.model, h.recap, 412f, RecapNavigation({}, {}, {}))

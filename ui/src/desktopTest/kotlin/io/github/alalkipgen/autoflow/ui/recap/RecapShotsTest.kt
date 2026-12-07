@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.recap
 
+import io.github.alalkipgen.autoflow.ui.assumeShots
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -218,8 +219,8 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
     private fun ComposeUiTest.play() { click("timeline-play"); ready() }
 
     /**
-     * Every scene / block thumbnail slot in the window has its frame (only those load; at most 20 s, a missing one stays
-     * the placeholder).
+     * Every scene / block thumbnail slot in the window has its frame (only those load); a slot still without its frame
+     * after 20 s fails the shot instead of being drawn as a placeholder.
      */
     private fun ComposeUiTest.thumbnails() {
         fun count(slot: Boolean) = onAllNodes(SemanticsMatcher("thumbnail") { n ->
@@ -228,7 +229,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
                     t.endsWith("-slot") == slot
             } == true && !n.boundsInWindow.isEmpty
         }, useUnmergedTree = true).fetchSemanticsNodes().size
-        runCatching { waitUntil(timeoutMillis = 20_000) { count(false) >= count(true) } }
+        waitUntil("every thumbnail slot in the window has its frame", timeoutMillis = 20_000) { count(false) >= count(true) }
         waitForIdle()
     }
 
@@ -255,7 +256,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
     private fun shot(name: String, step: RecapStep, ratio: Ratio = Ratio.R16_9, full: Boolean = true, width: Int = WIDTH, height: Int = HEIGHT,
         crop: String? = null, prepare: (Shots) -> Unit = {}, area: (ComposeUiTest.() -> androidx.compose.ui.geometry.Rect)? = null,
         recorder: Boolean = false, history: Boolean = false, preview: Boolean = true, open: ComposeUiTest.() -> Unit = {}) {
-        if (out == null) return
+        assumeShots(out)
         var extra = 0
         if (full) runDesktopComposeUiTest(width = (width * SCALE).toInt(), height = (height * SCALE).toInt()) {
             Shots(ratio, recorder, history).use { s ->
@@ -335,7 +336,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
             s.current.set(OpenProject(s.fixture.dir.path, saved)); s.recap.refresh()
             s.recap.setSummary(StoryStates.SUMMARY) // something to write from (the demo has no subtitles), as in the sample
         }) { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("story-approve").fetchSemanticsNodes().isNotEmpty() } }
-        if (out == null) return
+        assumeShots(out)
         val tall = if (font > 1.5f) 10000 else 4800 // font 2.0: the eight states in one column
         try {
             // Few frames: every frame redraws the whole tall sheet (font 2.0: 20 000 px, ~1.5 s) and the test must end within
@@ -637,7 +638,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
      * shows its stand-in box where the phone shows ExoPlayer.
      */
     @Test fun exportStates() {
-        if (out == null) return
+        assumeShots(out)
         val tall = if (font > 1.5f) 6000 else 3400 // font 2.0: exact frames in one column
         runDesktopComposeUiTest(width = (WIDTH * SCALE).toInt(), height = (tall * SCALE).toInt()) {
             Shots(Ratio.R16_9).use { s ->
@@ -695,7 +696,7 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
      * and the Render card (queued · failed + log · cancelled · last renders · not available here).
      */
     @Test fun exportInnerStates() {
-        if (out == null) return
+        assumeShots(out)
         @Composable fun label(text: String) = AfText(text, color = AutoFlowColors.PrimaryText, type = AfType.Caption)
         @Composable fun page(content: @Composable () -> Unit) =
             CompositionLocalProvider(LocalCompact provides true, LocalDensity provides Density(SCALE, font), LocalUiLanguage provides language,

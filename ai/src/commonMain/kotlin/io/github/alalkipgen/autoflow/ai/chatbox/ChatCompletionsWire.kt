@@ -148,7 +148,7 @@ class ChatCompletionsWire(
                 }
             }
             statusSeen = response.status.value
-            val retryAfter = response.headers[HttpHeaders.RetryAfter]?.trim()?.toDoubleOrNull()?.let { (it * 1000).toLong() }
+            val retryAfter = response.headers[HttpHeaders.RetryAfter]?.trim()?.toDoubleOrNull()?.let { (it * 1000).toLong().coerceAtLeast(0) }
             Reply.Answer(response.status.value, response.bodyAsText(), retryAfter)
         } catch (e: CancellationException) {
             throw e
