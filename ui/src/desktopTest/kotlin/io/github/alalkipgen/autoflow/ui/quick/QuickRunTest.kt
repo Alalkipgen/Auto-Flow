@@ -70,11 +70,16 @@ import io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesScreen
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
+import java.util.concurrent.Callable
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -266,7 +271,9 @@ class QuickRunTest {
                 quick = QuickRun(QuickTool.DUB, QuickStage.REVIEW)), dubbing = DubbingTool(lock = VoiceLock("gemini", "tts-a", "Charon", "my")))) as CoreResult.Ok).value
             current.set(OpenProject(dir, saved))
         }
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        /** The fixture's one worker thread (a daemon), so [settle] can tell when its coroutines have all run as far as they can. */
+        private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()) { r -> Thread(r, "quick-dub").apply { isDaemon = true } }
+        val scope = CoroutineScope(SupervisorJob() + worker.asCoroutineDispatcher())
         val tts = FakeTtsProvider(msPerChar = 100)
         val speak = DubSpeakJob(session, fs, tts, config)
         val runner = DesktopAiJobRunner(AiJobStore(fs, "/files/ai-jobs"), scope, RecapJobProcessor({ null }, { null }, { null }, { null }, { speak }),
@@ -277,13 +284,19 @@ class QuickRunTest {
         val export = DubExportModel(session, fs, MediaTasks(queue, scope), scope)
         val quick = QuickRunModel(session, null, null, script, voice, export, scope)
         fun project() = (store.open(dir) as CoreResult.Ok).value
+
+        /** Waits until the worker is free with nothing queued: every coroutine of the fixture is suspended or done. */
+        fun settle() {
+            repeat(1_000) { if (worker.submit(Callable { worker.queue.isEmpty() }).get(10, TimeUnit.SECONDS)) return }
+            fail("the Quick Dub fixture never settles")
+        }
     }
 
     @Test fun quickDubWaitsForApproveThenSpeaksEveryLineAndMakesTheVideo() {
         val f = DubFixture()
         assertEquals(VoiceLock("gemini", "tts-a", "Charon", "my"), f.quick.quickLock(), "no Edge here: the Voice step's Gemini default")
         f.quick.attach()
-        Thread.sleep(400)
+        f.settle()
         assertTrue(f.runner.jobs.value.isEmpty() && f.queue.jobs.isEmpty(), "nothing is spoken or made before the Dub script's Approve")
         assertEquals(QuickStage.REVIEW, f.project().subtitles?.quick?.stage)
         assertTrue(f.quick.state.value.running, "it listens for Approve")
@@ -315,7 +328,7 @@ class QuickRunTest {
         assertFalse(f.quick.state.value.running)
         f.script.open()
         assertTrue(f.script.approve())
-        Thread.sleep(400)
+        f.settle()
         assertTrue(f.runner.jobs.value.isEmpty(), "after Step by step, Approve no longer starts Speak")
         f.scope.cancel()
     }

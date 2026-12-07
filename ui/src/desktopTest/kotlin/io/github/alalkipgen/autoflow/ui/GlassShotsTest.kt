@@ -202,7 +202,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
      * screen.
      */
     private fun shot(name: String, frames: Int, content: @Composable () -> Unit) {
-        val dir = out ?: return
+        val dir = assumeShots(out)
         val provide: @Composable (@Composable () -> Unit) -> Unit = { inner ->
             CompositionLocalProvider(LocalCompact provides true, LocalDensity provides Density(SCALE, font),
                 LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family, content = inner)
@@ -245,7 +245,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
     private fun UiLanguage.code() = if (this == UiLanguage.BURMESE) "my" else "en"
 
     @Test fun home() {
-        if (out == null) return
+        assumeShots(out)
         val f = Fixture(); val rows = f.rows(); liveTiming()
         val actions = JobsActions(scope, runner = f.ai)
         val step = UiText.V3_STEP.text(language, "step" to UiText.STORY.text(language), "n" to 2, "total" to 5)
@@ -261,7 +261,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
     }
 
     @Test fun projects() {
-        if (out == null) return
+        assumeShots(out)
         val f = Fixture(); val rows = f.rows()
         val packages = object : RenderPackages {
             override suspend fun pack(projectDir: String, folder: String, extras: List<io.github.alalkipgen.autoflow.platform.PackageFile>,
@@ -304,7 +304,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
 
     /** Library: the v4 demo library. */
     @Test fun library() {
-        if (out == null) return
+        assumeShots(out)
         val f = Fixture(); val rows = f.rows()
         val model = libraryModel(f, demoLibrary())
         shot("3-library", 0) {
@@ -334,7 +334,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
      * the frames settle; writes `<language>/<name>-<font>.png` and checks that no text is cut.
      */
     private fun screen(name: String, content: @Composable () -> Unit, open: ComposeUiTest.() -> Unit) {
-        val dir = out ?: return
+        val dir = assumeShots(out)
         runDesktopComposeUiTest(width = (WIDTH * SCALE).toInt(), height = (FOLLOW_UP_HEIGHT * SCALE).toInt()) {
             setContent {
                 CompositionLocalProvider(LocalCompact provides true, LocalDensity provides Density(SCALE, font), LocalUiLanguage provides language,
@@ -355,7 +355,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
      * for "Auto Flow Studio".
      */
     @Test fun libraryFollowUp() {
-        if (out == null) return
+        assumeShots(out)
         val f = Fixture(); val rows = f.rows()
         val empty = libraryModel(f, Library())
         shot("3-library-empty", 0) {
@@ -379,7 +379,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
 
     /** On Jobs: the delete-from-history dialog for a finished job (Interstellar's voice, its frame). */
     @Test fun jobsDelete() {
-        if (out == null) return
+        assumeShots(out)
         val f = Fixture()
         val done = AiJob("inter-voice", AiJobKind.TTS_ALL, f.dir("Interstellar"), state = AiJobState.DONE, initialItemCount = 12)
         val runner = object : AiJobRunner {
@@ -408,7 +408,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
 
     /** Jobs: the finished Interstellar export is a real (fake-queue) render, so its file actions show. */
     @Test fun jobs() {
-        if (out == null) return
+        assumeShots(out)
         ExportHarness().use { h ->
             val f = Fixture(h.fixture.dir.path)
             h.model.refresh(); h.model.render(Quality.EXPORT)

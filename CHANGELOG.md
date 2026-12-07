@@ -2,6 +2,7 @@
 
 ## v1.0.2
 
+- **A damaged Library is never wiped**: when `library.json` could not be read, the Library showed empty and the next save (a Brand Kit, a voice card, a pronunciation fix, opening a render package) replaced everything in it. Now nothing is saved to it; the Library screen says so and offers Restore the last good copy (each save keeps `library.json.bak`) or Start a new Library, and either keeps the damaged file as `library.json.damaged-<time>`.
 - **Recap background picture after a move**: a background picture was saved as a full path, so the preview could not show it and the render lost it once the project folder moved; it is now saved as `library/<name>`, and an older project's full path into its own `library/` is put right when it opens.
 - **Recap caption timing**: the timing fields showed `0:60.0` near a full minute and, on a phone set to Burmese or another language that writes 1,5, could not be read back; a typed `0:32.3` was saved as 32.299 s and Save without a change moved the time. The fields now read the same in every language, accept a comma and Burmese digits, keep typed tenths exactly, and keep the exact time of a field left as it was.
 - **Times below zero**: a clip start or a timing slightly before zero read as `0.-500` or `0:0-1`; it now keeps its sign (`-0.500`).
@@ -17,6 +18,7 @@
 - **Lighter preview on Android**: the paused Movie Recap preview kept copying the same picture 25 times a second; it now copies only new pictures, so the phone stays cooler.
 - **Tiny widths**: a segmented choice or the subtitle cue strip squeezed to almost nothing (while a panel opens) could close the app; they now just draw nothing.
 - **Synced lyrics past the song end**: Music Video storyboard could stop with an error when a synced line started after the song's end; such a line no longer moves a section.
+- **Storyboard edits kept while the AI writes**: an AI storyboard action saved the project as it was when the request started, or threw away its whole answer when anything had changed meanwhile; it now writes into the project as it is when the answer comes, so a shot you edited keeps your edit (and says so), other shots get the AI's work, and settings or approvals changed meanwhile stay. A whole new storyboard is still not saved over shots changed meanwhile. The "Keep my Burmese scene" switch no longer resets while another job runs, and your idea or style text can contain the words "STYLE" or "LANGUAGE" without them being replaced in the prompt.
 - **Voice recording on the computer**: a recording that could not be written (disk full, no permission) was shown as saved; it now says so.
 - **Tools end cleanly**: a tool that read its input waited until its timeout, a tool's pipes stayed open after it ended, and a very long timeout ended a run at once; all three are fixed.
 - **Cancel during measuring**: a cancel during the loudness measurement or the Edge voice decode was read as a failure; it now stops the work as a cancel.
@@ -47,7 +49,8 @@
 - **Busy states that always end**: an on-device model download that hit a storage error, a stopped Check one frame, and a backup or restore that hit an unexpected error could stay busy for good; they now end and say why.
 - **Android robustness**: two quick taps on a file pick or on Record no longer lose the first pick or open the microphone twice; a backup or saved file that Android did not finish publishing is reported instead of shown as saved; Share report with no app to receive it says so; Self-test runs the Media3 fallback when ffmpeg cannot list its filters or encoders.
 - **New app icon**: Auto Flow now shows the owner's logo as its icon: the Android launcher (also as a themed icon), the Windows installer, Start menu and taskbar, the Linux menu and the window's title bar.
-- **Storyboard edits kept while the AI writes**: an AI storyboard action saved the project as it was when the request started, or threw away its whole answer when anything had changed meanwhile; it now writes into the project as it is when the answer comes, so a shot you edited keeps your edit (and says so), other shots get the AI's work, and settings or approvals changed meanwhile stay. A whole new storyboard is still not saved over shots changed meanwhile. The "Keep my Burmese scene" switch no longer resets while another job runs, and your idea or style text can contain the words "STYLE" or "LANGUAGE" without them being replaced in the prompt.
+- **Write script after a timeout**: a script part that got no answer in 180 s was asked again at once in two halves, so a request that may already be billed was paid again; the run now stops with the finished scenes kept and says so, and the next ✨ Write script asks that part in halves (smaller again after another timeout).
+- **A Gemini model that does not take a setting**: when a model answered 400 because it does not take a thinking or media resolution setting, the job stopped; the next model in the list now does the work (the refused request is not billed). Any other 400 still stops the job.
 
 ## v1.0.1
 
