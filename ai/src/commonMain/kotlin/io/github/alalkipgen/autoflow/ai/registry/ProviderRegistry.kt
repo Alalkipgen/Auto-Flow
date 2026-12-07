@@ -14,6 +14,7 @@ import io.github.alalkipgen.autoflow.ai.TtsCapabilities
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.chatbox.ChatCompletionsWire
+import io.github.alalkipgen.autoflow.ai.codec.Wav
 import io.github.alalkipgen.autoflow.ai.config.ImageMode
 import io.github.alalkipgen.autoflow.ai.config.ModelCapability
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
@@ -278,6 +279,19 @@ class ProviderRegistry(
         is AiResult.Deferred -> r
     }
 
+    /**
+     * "Check everything" with Transcribe set to Chatbox AI: one second of silence (16 kHz WAV) to the picked Transcribe
+     * model, else the first `chatbox.transcribe` one — so the audio path is checked, not only the key. Ok = it answered;
+     * `usage.model` names the model that did.
+     */
+    suspend fun testChatboxTranscribe(): AiResult<Unit> =
+        when (val r = chatboxTranscribe.transcribe(Wav.pcm16Mono(ShortArray(TRANSCRIBE_TEST_RATE), TRANSCRIBE_TEST_RATE), "my")) {
+            is AiResult.Ok -> AiResult.Ok(Unit, r.usage)
+            is AiResult.RateLimited -> r
+            is AiResult.Failed -> r
+            is AiResult.Deferred -> r
+        }
+
     /** Settings → Chatbox AI → Choose model: the chat models Chatbox AI offers now. */
     suspend fun chatboxModels(): AiResult<List<String>> = chatboxWire.models(host.chatboxKey())
 
@@ -311,6 +325,8 @@ class ProviderRegistry(
         /** "Hello." */
         const val EDGE_TEST_TEXT = "မင်္ဂလာပါ။"
         const val TTS_TEST_STYLE = "calm, clear movie recap narrator"
+        /** One second of silence at this rate is the Chatbox AI Transcribe check's audio. */
+        const val TRANSCRIBE_TEST_RATE = 16_000
     }
 }
 
@@ -329,8 +345,8 @@ private val KEY_TEST_SCHEMA = JsonSchema(
 fun defaultAiHttpClient(): HttpClient = HttpClient {
     expectSuccess = false
     install(HttpTimeout) {
-        requestTimeoutMillis = 120_000
-        socketTimeoutMillis = 120_000
+        requestTimeoutMillis = 180_000
+        socketTimeoutMillis = 180_000
         connectTimeoutMillis = 20_000
     }
 }

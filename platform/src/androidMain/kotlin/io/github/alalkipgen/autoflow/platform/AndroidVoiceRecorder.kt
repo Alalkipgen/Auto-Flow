@@ -10,6 +10,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
 
 /**
  * [VoiceRecorder] with `MediaRecorder` (AAC in MPEG-4, 44.1 kHz mono). The activity sets [requestPermission]
@@ -22,6 +23,7 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
     var requestPermission: () -> Unit = { onPermissionResult(false) }
 
     private val pending = AtomicReference<((Boolean) -> Unit)?>(null)
+    private val starting = Mutex()
     private var recorder: MediaRecorder? = null
     private var file: File? = null
     private var startedAt = 0L
@@ -32,15 +34,28 @@ class AndroidVoiceRecorder(private val context: Context) : VoiceRecorder {
 
     private fun granted() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    /** One start at a time: two quick taps must not open two recorders (the second would leak the microphone). */
     override suspend fun start(path: String): PlatformResult<Unit> {
+        if (!starting.tryLock()) return PlatformResult.Failed("A recording is already starting")
+        return try {
+            startOnce(path)
+        } finally {
+            starting.unlock()
+        }
+    }
+
+    private suspend fun startOnce(path: String): PlatformResult<Unit> {
         if (recorder != null) return PlatformResult.Failed("A recording is already running")
         if (!granted()) {
-            if (pending.get() != null) return PlatformResult.Failed("Waiting for the microphone permission")
-            val ok = suspendCancellableCoroutine { cont ->
-                pending.set { g -> if (cont.isActive) cont.resume(g) }
-                cont.invokeOnCancellation { pending.set(null) }
+            val ok = suspendCancellableCoroutine<Boolean?> { cont ->
+                val answer: (Boolean) -> Unit = { g -> if (cont.isActive) cont.resume(g) }
+                if (!pending.compareAndSet(null, answer)) {
+                    cont.resume(null)
+                    return@suspendCancellableCoroutine
+                }
+                cont.invokeOnCancellation { pending.compareAndSet(answer, null) }
                 requestPermission()
-            }
+            } ?: return PlatformResult.Failed("Waiting for the microphone permission")
             if (!ok || !granted()) return PlatformResult.Failed("Auto Flow needs the microphone permission to record (phone Settings → Apps → Auto Flow → Permissions).")
         }
         val out = File(path)

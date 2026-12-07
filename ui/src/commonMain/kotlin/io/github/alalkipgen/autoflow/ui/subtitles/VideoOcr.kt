@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.ocr.OcrProvider
 import io.github.alalkipgen.autoflow.ai.ocr.SheetOcr
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.io.FileSystem
@@ -222,7 +223,7 @@ class VideoOcr(
                 fs.atomicMove("$path.tmp", path)
             }
             is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
-            is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.") else error("Gemini: ${r.msg}")
+            is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused(r.pauseText("Gemini")) else error("Gemini: ${r.msg}")
             is AiResult.Deferred -> error(r.instruction)
         }
     }
@@ -379,6 +380,7 @@ class VideoOcr(
         val runner = media?.runner ?: return null
         val ffmpeg = media.ffmpeg() ?: return null
         return OcrSheetCutter { movie, startMs, durationMs, picks, out, workDir ->
+            if (picks.isEmpty()) return@OcrSheetCutter "no frames to cut"
             ffmpegRun(runner.run(listOf(ffmpeg, "-hide_banner") + s.args(movie, startMs, durationMs, out, picks), workDir, CUT_TIMEOUT_MS, keepOutput = false) {})
         }
     }
@@ -387,6 +389,7 @@ class VideoOcr(
         val runner = media?.runner ?: return null
         val ffmpeg = media.ffmpeg() ?: return null
         return OcrStripCutter { movie, startMs, durationMs, picks, width, height, out, workDir ->
+            if (picks.isEmpty()) return@OcrStripCutter "no frames to cut"
             ffmpegRun(runner.run(listOf(ffmpeg, "-hide_banner") + s.stripArgs(movie, startMs, durationMs, picks, width, height, out), workDir, CUT_TIMEOUT_MS,
                 keepOutput = false) {})
         }

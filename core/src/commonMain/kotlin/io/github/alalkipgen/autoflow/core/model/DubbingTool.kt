@@ -149,7 +149,8 @@ data class DubSpeaker(
  * lower half (the old subtitles' band). [watermark]: the image on every frame, null = none. [music]: the
  * background music, null = none. [size]: the export's short side (`DubSize`: 1080 / 720), 0 = the
  * video's own size. [speakers]: who speaks the lines (`SubtitleCue.speaker` = a [DubSpeaker.id]), in id
- * order; empty = one voice for every line, as before. None of these is written while it keeps its default.
+ * order; empty = one voice for every line, as before. [burnLines] / [burnLength]: the burned subtitles' Caption Fit
+ * (1 / 2 lines, "SHORT" / "LONG"; 0 / "" = by the frame). None of these is written while it keeps its default.
  */
 @Serializable
 @SerialName("DubbingTool")
@@ -185,6 +186,12 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val speakers: List<DubSpeaker> = emptyList(),
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLines: Int = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val burnLength: String = "",
 ) {
     companion object {
         /** The burned subtitles before caption styles: white, Medium, on the see-through dark box. */

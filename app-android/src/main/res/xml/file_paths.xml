@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AndroidFileShare: other apps may read files under the projects folder (<external files dir>/projects),
-     e.g. the Export screen's exports/*.mp4, through read-only content URIs granted per share. -->
+<!-- AndroidFileShare: other apps may read files under the projects folder, e.g. the Export screen's exports/*.mp4,
+     through read-only content URIs granted per share. The projects folder is <external files dir>/projects, or
+     <files dir>/projects when the phone has no external files dir (AndroidModule); both are shared. -->
 <paths>
     <external-files-path name="projects" path="projects/" />
+    <files-path name="projects-internal" path="projects/" />
 </paths>

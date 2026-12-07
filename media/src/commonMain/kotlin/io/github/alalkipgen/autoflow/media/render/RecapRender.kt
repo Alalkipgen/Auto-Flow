@@ -64,7 +64,7 @@ object RecapRender {
         val cues = layout.mapNotNull { p ->
             p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed) }
         }
-        val overlays = if (font == null || !recap.burnCaptions) emptyList() else captions(layout, recap, story, output, subtitles).map { c ->
+        val overlays = if (font == null || !recap.burnCaptions) emptyList() else captions(layout, recap, story, output, subtitles, font).map { c ->
             captionOverlay(recap, output, c, font)
         }
         // Brand Kit watermark layer: position driven by watermarkAnchor.
@@ -112,6 +112,8 @@ object RecapRender {
         lexicon: Lexicon = Lexicon.EMPTY,
         fit: SmartFitConfig = SmartFitConfig(),
         subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles(),
+        /** The caption font's family: the lines are measured with its widths (null = Pyidaungsu's). */
+        font: String? = null,
     ): RecapTimeline {
         val placed = layout(recap, story, takeFile, lexicon, fit)
         val duration = recap.movie?.durationMs ?: 0
@@ -123,7 +125,7 @@ object RecapRender {
             }
         }
         val voice = placed.mapNotNull { p -> p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed) } }
-        return RecapTimeline(clips, if (recap.burnCaptions) captions(placed, recap, story, output, subtitles) else emptyList(), voice)
+        return RecapTimeline(clips, if (recap.burnCaptions) captions(placed, recap, story, output, subtitles, font) else emptyList(), voice)
     }
 
     /** v1 shape: [graph] of [Recap.toV2]. */
@@ -168,37 +170,50 @@ object RecapRender {
         return RecapVisuals.outputX(
             x, movie.width, movie.height, output.width, output.height,
             zoom = Look.ZOOM in recap.looks, fill = Look.FILL in recap.looks,
-        ).coerceIn(0.05f, 0.95f)
+        )
     }
 
-    /** One burned-in caption cue as the export draws it: size, colour, outline or box, on the caption box or at the bottom. */
-    fun captionOverlay(recap: RecapV2, output: Output, cue: SrtCue, font: String): Overlay = Overlay(
-        cue.text, cue.startMs, cue.endMs, font, captionSizePx(output, recap.captionStyle),
-        color = recap.captionStyle.effectiveColour, centerY = captionY(recap, output), centerX = captionX(recap, output),
-        box = recap.captionStyle.box, strokeWidth = recap.captionStyle.strokeWidth, strokeColour = recap.captionStyle.strokeColour,
-    )
+    /**
+     * One burned-in caption cue as the export draws it: size, colour, outline (its 1080p width scaled to the output) or
+     * box, at its Caption Place — Bottom = on the caption box when there is one, else the safe area's bottom — moved by
+     * the nudges; the block is kept inside the frame ([CaptionLayout.block]).
+     */
+    fun captionOverlay(recap: RecapV2, output: Output, cue: SrtCue, font: String): Overlay {
+        val style = recap.captionStyle
+        val place = style.place
+        val bottom = (place?.anchor ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM) ==
+            io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM
+        return Overlay(
+            cue.text, cue.startMs, cue.endMs, font, captionSizePx(output, style),
+            color = style.effectiveColour, position = CaptionLayout.pos(place),
+            centerY = if (bottom) captionY(recap, output) else null, centerX = if (bottom) captionX(recap, output) else null,
+            box = style.box, strokeWidth = SubtitleBurn.strokePx(style, output.width, output.height), strokeColour = style.strokeColour,
+            nudgeX = (place?.dx ?: 0) / 100f, nudgeY = (place?.dy ?: 0) / 100f,
+        )
+    }
 
     /**
-     * Where the export draws the captions, in the Recap preview's terms: [x] / [y] in 0–1 of the movie
-     * picture — the centre of the caption, or with [bottom] the centre of its bottom edge (the usual place, ASS `\an2`);
+     * Where the export draws the captions, in the Recap preview's terms: [x] / [y] in 0–1 of the movie picture — the
+     * centre of the caption block ([CaptionLayout.block] of [text]: its Caption Place, on the caption box or at the safe
+     * area's bottom, kept inside the frame); [bottom] is always false now (the block is placed whole);
      * [emOfPicture] = the caption's em size over the movie-picture height. Null when the caption sits outside the
      * picture (on the bars or the background), where the preview cannot show it.
      */
     data class CaptionSpot(val x: Float, val y: Float, val bottom: Boolean, val emOfPicture: Float)
 
-    fun captionSpot(recap: RecapV2, output: Output): CaptionSpot? {
+    fun captionSpot(recap: RecapV2, output: Output, text: String = "က"): CaptionSpot? {
         val movie = recap.movie ?: return null
         val zoom = Look.ZOOM in recap.looks
         val fill = Look.FILL in recap.looks
-        val oy = captionY(recap, output)
-        val ox = captionX(recap, output) ?: 0.5f
-        val y = oy ?: (1f - AssWriter.MARGIN_PERCENT / 100f)
+        val block = CaptionLayout.block(captionOverlay(recap, output, SrtCue(0, 1, text), ""), output.width, output.height)
+        val ox = block.centerX.toFloat() / output.width.coerceAtLeast(1)
+        val oy = block.centerY.toFloat() / output.height.coerceAtLeast(1)
         val mx = RecapVisuals.movieX(ox, movie.width, movie.height, output.width, output.height, zoom, fill)
             .let { if (Look.MIRROR in recap.looks) 1f - it else it }
-        val my = RecapVisuals.movieY(y, movie.width, movie.height, output.width, output.height, zoom, fill)
+        val my = RecapVisuals.movieY(oy, movie.width, movie.height, output.width, output.height, zoom, fill)
         if (mx !in 0f..1f || my !in 0f..1f) return null
         val em = captionSizePx(output, recap.captionStyle) / RecapVisuals.pictureHeightPx(movie.width, movie.height, output.width, output.height, zoom, fill)
-        return CaptionSpot(mx, my, bottom = oy == null, emOfPicture = em)
+        return CaptionSpot(mx, my, bottom = false, emOfPicture = em)
     }
 
     fun captionY(recap: Recap, output: Output): Float? {
@@ -238,7 +253,7 @@ object RecapRender {
             files = graph.layers.mapNotNull { it.params.image }.distinct().mapNotNull { id -> imageFile(id)?.let { id to it } }.toMap(),
             fontsDir = fontsDir,
             outputName = outputName,
-            srt = Srt.write(captions(recap, story, takeFile, graph.output, lexicon, fit, subtitles)),
+            srt = Srt.write(captions(recap, story, takeFile, graph.output, lexicon, fit, subtitles, font)),
         )
     }
 
@@ -262,46 +277,53 @@ object RecapRender {
 
     /**
      * Captions in output time: each voiced block's text (`textMy`; captions never show the speak-as text) over its
-     * take, cut by [CaptionChunks] into chunks of the Recap caption fit's lines ([captionFit]: 1 or 2) whose lines
-     * fit [output]'s width at its length — at the owner's chunk edges when `captions.chunkEdits` has valid ones for
-     * the block — one after the other. The same cues are burned in and written to `.srt`.
+     * take, cut by [CaptionChunks] into chunks of the Recap caption fit's lines ([captionFit]: 1 or 2) that fit the
+     * caption's measured width ([captionLines]) — at the owner's chunk edges when `captions.chunkEdits` has valid ones
+     * for the block (one more edge than chunks; otherwise automatic again) — one after the other, each part at least
+     * `subtitles.minCueMs` when its take allows. The same cues are burned in and written to `.srt`.
      */
     fun captions(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, output: Output, lexicon: Lexicon = Lexicon.EMPTY,
-        fit: SmartFitConfig = SmartFitConfig(), subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles()): List<SrtCue> =
-        captions(layout(recap, story, takeFile, lexicon, fit), recap, story, output, subtitles)
+        fit: SmartFitConfig = SmartFitConfig(), subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles(), font: String? = null): List<SrtCue> =
+        captions(layout(recap, story, takeFile, lexicon, fit), recap, story, output, subtitles, font)
 
-    private fun captions(layout: List<Placed>, recap: RecapV2, story: RecapStory, output: Output, subtitles: ToolsConfig.Subtitles): List<SrtCue> {
-        val captionFit = captionFit(recap)
-        val chars = lineChars(output, recap.captionStyle, captionFit.length, subtitles)
+    private fun captions(layout: List<Placed>, recap: RecapV2, story: RecapStory, output: Output, subtitles: ToolsConfig.Subtitles,
+        font: String?): List<SrtCue> {
+        val captionFit = captionFit(recap, output)
+        val lines = CaptionChunks.Fit.of(captionLines(recap, output, font))
         return layout.flatMap { p ->
             val voiced = p.voiced ?: return@flatMap emptyList()
             val block = story.blocks[p.row.segment]
             val text = block.textMy.trim()
             if (text.isEmpty()) return@flatMap emptyList()
             val at = p.startMs + RecapFit.LEAD_MS
-            CaptionChunks.timed(text, voiced.take.durationMs, recap.captions.chunkEdits[block.id], chars, captionFit.lines)
+            CaptionChunks.timed(text, voiced.take.durationMs, recap.captions.chunkEdits[block.id], lines, captionFit.lines, subtitles.minCueMs)
                 // SPEED changes the take's output time, not its persisted chunk edges. Match VoiceCue.atempo.
                 .map { it.copy(startMs = at + (it.startMs / p.row.voiceSpeed).toLong(), endMs = at + (it.endMs / p.row.voiceSpeed).toLong()) }
         }
     }
 
-    /** Characters per caption line: fewer for large captions, more for small ones (same chunks burned and in `.srt`). */
-    fun lineChars(output: Output, style: CaptionStyle): Int =
-        maxOf(8, kotlin.math.round(ProjectRender.lineChars(output) / style.size.factor).toInt())
-
     /**
-     * [lineChars] at the Recap caption fit's [length]: Long is the length above (as before the fit existed); Short
-     * is shorter by the Subtitles ratio, `subtitles.shortCharsPerLine` / `subtitles.maxCharsPerLine`.
+     * How wide a Recap caption line may be on [output] (Caption Fit, measured): the fit's length of the safe width,
+     * less the box padding or outline, and clear of a bottom watermark; at the caption's real size (custom factor
+     * included) in [font]'s widths.
      */
-    fun lineChars(output: Output, style: CaptionStyle, length: BurnLength, subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles()): Int {
-        val long = lineChars(output, style)
-        if (length == BurnLength.LONG) return long
-        return maxOf(8, kotlin.math.round(long * subtitles.shortCharsPerLine.toDouble() / subtitles.maxCharsPerLine.coerceAtLeast(1)).toInt())
+    fun captionLines(recap: RecapV2, output: Output, font: String? = null): CaptionLayout.Lines {
+        val style = recap.captionStyle
+        val fit = captionFit(recap, output)
+        val logos = listOfNotNull(recap.visual.watermarkFile?.let { recap.visual.watermarkRect() })
+        return CaptionLayout.lines(output.width, output.height, captionSizePx(output, style), font.orEmpty(), fit.length, style.box,
+            SubtitleBurn.strokePx(style, output.width, output.height), logos, fit.lines, style.place)
     }
 
-    /** The Recap caption fit saved beside the caption style: lines on screen (1 or 2) and line length; default 2 and Long. */
-    fun captionFit(recap: RecapV2): BurnFit =
-        BurnFit(recap.captionLines.coerceIn(1, 2), if (recap.captionLength == BurnLength.SHORT.name) BurnLength.SHORT else BurnLength.LONG)
+    /** [text]'s caption chunks as the export cuts them (the chunk editor shows these). */
+    fun captionChunks(text: String, recap: RecapV2, output: Output, font: String? = null): List<String> =
+        CaptionChunks.chunks(text, CaptionChunks.Fit.of(captionLines(recap, output, font)), captionFit(recap, output).lines)
+
+    /**
+     * The Recap caption fit saved beside the caption style: lines on screen (1 or 2) and line length; when not chosen,
+     * by the frame ([BurnFit.auto]: 16:9 one Short line, 9:16 and 1:1 two Long lines).
+     */
+    fun captionFit(recap: RecapV2, output: Output): BurnFit = BurnFit.saved(recap.captionLines, recap.captionLength, output.width, output.height)
 
     /** Preview = 540p; Export = the project's quality (Auto = the movie's short side, at most 1080). */
     fun outputFor(recap: RecapV2, ratio: Ratio, quality: Quality): Output =

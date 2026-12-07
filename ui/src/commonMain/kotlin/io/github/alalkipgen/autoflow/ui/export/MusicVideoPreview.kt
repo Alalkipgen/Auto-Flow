@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.export
 
+import io.github.alalkipgen.autoflow.ui.dubbing.nudge
+import io.github.alalkipgen.autoflow.ui.dubbing.setPlace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -141,7 +143,8 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
                 val mark = graph.layers.firstOrNull { it.id == "watermark" }
                 if (mark != null && markImage != null) MvWatermark(mark.rect, markImage)
                 if (showSafe) SafeAreaGuide(io.github.alalkipgen.autoflow.media.render.SafeArea.of(graph.output))
-                BurnedCaption(graph.overlays, positionMs, graph.output.height, "mv-preview-lyric", all = true)
+                BurnedCaption(graph.overlays, positionMs, graph.output.width, graph.output.height, "mv-preview-lyric", all = true,
+                    onNudge = if (io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool == "mv") { dx, dy -> model.nudge(dx, dy) } else null)
                 if (!playing && video) Box(Modifier.testTag("mv-preview-big-play")) { BigPlay(bar.toggle) }
             }
         }
@@ -216,6 +219,9 @@ private fun MvLyricStyle(model: ExportModel, look: Int, projectKey: String?, sho
                 io.github.alalkipgen.autoflow.ui.dubbing.DubOptionChip(tr(label), position == p, { model.setLyricPosition(p) }, "mv-lyric-pos-${p.name}", true)
             }
         }
+        // The lyric position above is the anchor; the nudges and drag move the lyrics from it.
+        io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceControls((style.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT).copy(anchor = position),
+            { model.setPlace(it.copy(anchor = io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM)) }, true, "mv", anchors = false)
         // UI clean-up 4: the rule lives behind ⓘ at the end of its switch row.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             GlassSwitchRow(My.breakSyllables(tr(UiText.MV_SAFE_AREA)), showSafe, onSafe, Modifier.weight(1f).testTag("mv-safe-area-toggle"))

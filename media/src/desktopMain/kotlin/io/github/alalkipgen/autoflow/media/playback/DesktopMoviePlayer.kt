@@ -92,13 +92,16 @@ private class VlcMoviePlayer(private val factory: MediaPlayerFactory, private va
         }
         val render = object : RenderCallback {
             override fun display(mediaPlayer: MediaPlayer, nativeBuffers: Array<ByteBuffer>, bufferFormat: BufferFormat) {
-                if (closed) return
+                // A callback without a buffer, or with fewer bytes than its format, is dropped: an exception here would
+                // end on libVLC's decoder thread and stop the preview.
+                if (closed || nativeBuffers.isEmpty()) return
                 val width = if (displayWidth > 0 && sourceWidth > 0) (displayWidth.toLong() * bufferFormat.width / sourceWidth).toInt().coerceIn(1, bufferFormat.width) else bufferFormat.width
                 val height = if (displayHeight > 0 && sourceHeight > 0) (displayHeight.toLong() * bufferFormat.height / sourceHeight).toInt().coerceIn(1, bufferFormat.height) else bufferFormat.height
                 val size = bufferFormat.width.toLong() * bufferFormat.height * 4
                 if (size !in 1..(8192L * 8192 * 4)) return
                 // Never expose/reuse libVLC's mutable native buffer on the UI thread.
                 val buffer = nativeBuffers[0].duplicate().apply { clear() }
+                if (buffer.remaining() < size) return
                 val bytes = ByteArray(size.toInt()); buffer.get(bytes)
                 // RV32 is BGRX, NOT premultiplied BGRA. Its unused X byte may be zero. Normalize only our
                 // copy, or nested offscreen Compose compositing can add the background through transparent RGB.

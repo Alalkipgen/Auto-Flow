@@ -173,7 +173,8 @@ class NativeOutputParityTest {
                     } else {
                         assertNull(bounds(native, base, listOf(0f, 0f, 1f, 1f), 48), "all native effects inactive at $ms")
                     }
-                    if (timeline.captionsAt(ms).isNotEmpty()) geometry("CAPTION", full, native, ef, en, listOf(0f, .84f, 1f, .16f))
+                    // The lower half: a 9:16 caption sits on the safe area's 20 %, a 16:9 one on its 8 %.
+                    if (timeline.captionsAt(ms).isNotEmpty()) geometry("CAPTION", full, native, ef, en, listOf(0f, .5f, 1f, .5f))
                     else assertNull(bounds(full, native, listOf(0f, 0f, 1f, 1f), 48), "no stale caption at $ms")
 
                 }

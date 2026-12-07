@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetch the on-device models pinned in config/models.json (from this repo's models-1 mirror; the
 # speech pair, the OCR model, the separation models) and the upstream SenseVoice test clips into $1, checking
-# every model file's size and SHA-256. Linux and Windows (Git Bash).
+# every file's size and SHA-256. Linux and Windows (Git Bash).
 set -euo pipefail
 dir="${1:?usage: ci-on-device-models.sh <dir>}"
 mkdir -p "$dir/test_wavs"
@@ -9,29 +9,45 @@ py=$(command -v python3 || command -v python)
 "$py" - "$dir" <<'PY'
 import hashlib, json, os, sys, urllib.request
 out = sys.argv[1]
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as r:
+        for b in iter(lambda: r.read(1 << 20), b""): h.update(b)
+    return h.hexdigest()
+
+
+def fetch(url, path, size, sha256):
+    """Download to path.part, check size and SHA-256, then move into place; never leave a partial file."""
+    if os.path.isfile(path) and os.path.getsize(path) == size and digest(path) == sha256.lower():
+        return
+    print("fetch", url, flush=True)
+    part = path + ".part"
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r, open(part, "wb") as w:
+            for b in iter(lambda: r.read(1 << 20), b""): w.write(b)
+        if os.path.getsize(part) != size or digest(part) != sha256.lower():
+            sys.exit(f"{os.path.basename(path)}: wrong size or SHA-256")
+        os.replace(part, path)
+    finally:
+        if os.path.exists(part): os.remove(part)
+
+
 cfg = json.load(open("config/models.json", encoding="utf-8"))["onDevice"]
 for m in cfg["models"]:
     for f in m["files"]:
-        path = os.path.join(out, f["name"])
-        ok = os.path.isfile(path) and os.path.getsize(path) == f["bytes"]
-        if ok:
-            h = hashlib.sha256()
-            with open(path, "rb") as r:
-                for b in iter(lambda: r.read(1 << 20), b""): h.update(b)
-            ok = h.hexdigest() == f["sha256"].lower()
-        if not ok:
-            print("fetch", f["url"], flush=True)
-            h = hashlib.sha256()
-            with urllib.request.urlopen(f["url"], timeout=120) as r, open(path + ".part", "wb") as w:
-                for b in iter(lambda: r.read(1 << 20), b""): h.update(b); w.write(b)
-            if os.path.getsize(path + ".part") != f["bytes"] or h.hexdigest() != f["sha256"].lower():
-                sys.exit(f"{f['name']}: wrong size or SHA-256")
-            os.replace(path + ".part", path)
+        fetch(f["url"], os.path.join(out, f["name"]), f["bytes"], f["sha256"])
         print("ok", f["name"], f["bytes"])
+# Upstream test clips, pinned like the models: a changed clip would change what the speech tests hear.
 base = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/test_wavs/"
-for lang in ("en", "zh", "ja", "ko"):
-    path = os.path.join(out, "test_wavs", lang + ".wav")
-    if not os.path.isfile(path):
-        urllib.request.urlretrieve(base + lang + ".wav", path)
-    print("ok test_wavs/" + lang + ".wav", os.path.getsize(path))
+clips = {
+    "en": (228908, "eb1eb008904465b74c304aad8342e8c7d3c6e61ffe9f66adcaca9cf0f76a93f4"),
+    "zh": (178988, "b77f1794fe374a0ba1ee1dc458bfaf9349496cbbfc32780c50ba3c5a7ad8e373"),
+    "ja": (230444, "460bd8dccb0d2a5f4e29c628f837be4082d13defc64c3fc21dd1b6bb0e119095"),
+    "ko": (147500, "0dc797a5c81ed30fc339d91f3da718ab02854e17ffa37cb93c4c039ac5c6bb9c"),
+}
+for lang, (size, sha256) in clips.items():
+    fetch(base + lang + ".wav", os.path.join(out, "test_wavs", lang + ".wav"), size, sha256)
+    print("ok test_wavs/" + lang + ".wav", size)
 PY

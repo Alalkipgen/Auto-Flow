@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.storyboard.notice
 import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
@@ -1447,7 +1448,8 @@ class RecapModel(
                 timedAiStage(AiTimingStage.SAVE) { saveTake(target, r.value, "wav", TakeSource.TTS, ms, made) }
             }
             is AiResult.RateLimited -> "${lockedModel ?: "Gemini TTS"} is busy · Resume (${RATE_LIMITED})"
-            is AiResult.Failed -> if (lastSpeakBusy) "${lockedModel ?: "Gemini TTS"} is busy · Resume (${r.msg})"
+            is AiResult.Failed -> if (lastSpeakBusy && r.code == NetworkFailure.NETWORK) "No connection to ${lockedModel ?: "Gemini TTS"} · Resume (${r.msg})"
+                else if (lastSpeakBusy) "${lockedModel ?: "Gemini TTS"} is busy · Resume (${r.msg})"
                 else "Gemini TTS: ${r.msg}"
             is AiResult.Deferred -> r.instruction
         }
@@ -1654,19 +1656,31 @@ class RecapModel(
         update { r -> r.copy(looks = Look.entries.filter { if (it == look) it !in r.looks else it in r.looks }) }
     }
 
-    /** The Recap caption fit saved in the project: lines on screen and line length (2 and Long until chosen). */
-    fun captionFit(): io.github.alalkipgen.autoflow.media.render.BurnFit =
-        io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(recap() ?: io.github.alalkipgen.autoflow.core.recap.RecapV2())
+    /** The Recap caption fit saved in the project: lines on screen and line length (by the output frame until chosen). */
+    fun captionFit(): io.github.alalkipgen.autoflow.media.render.BurnFit {
+        val r = recap() ?: io.github.alalkipgen.autoflow.core.recap.RecapV2()
+        return io.github.alalkipgen.autoflow.media.render.RecapRender.captionFit(r,
+            io.github.alalkipgen.autoflow.media.render.RenderPresets.preview(outputRatio(r)))
+    }
+
+    /** Caption Place of the Recap captions (in the caption style, so presets and Brand Kits carry it); Bottom, not moved = none. */
+    fun setCaptionPlace(place: io.github.alalkipgen.autoflow.core.recap.CaptionPlace) {
+        if (_state.value.busy) return
+        update { r -> r.copy(captionStyle = r.captionStyle.copy(place = place.takeIf { it != io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT })) }
+    }
 
     /**
      * Saves the Recap caption fit beside the caption style, so a look preset keeps it. Other lines drop dragged
-     * per-chunk caption times back to the caption's window (first … last edge); a window stays as it is.
+     * per-chunk caption times back to the caption's window (first … last edge); a window stays as it is. Hand-tuned
+     * chunk times also go back to automatic whenever the chunk count changes (a new fit, size or text).
      */
     fun setCaptionFit(fit: io.github.alalkipgen.autoflow.media.render.BurnFit) {
         if (_state.value.busy) return
         val lines = fit.lines.coerceIn(1, 2)
+        // The lines on screen now (by the frame until chosen), so choosing only another length keeps the dragged times.
+        val before = captionFit().lines
         update { r ->
-            val edits = if (lines == r.captionLines) r.captions.chunkEdits
+            val edits = if (lines == before) r.captions.chunkEdits
                 else r.captions.chunkEdits.mapValues { (_, e) -> if (e.size > 2) listOf(e.first(), e.last()) else e }
             r.copy(captionLines = lines, captionLength = fit.length.name, captions = r.captions.copy(chunkEdits = edits))
         }

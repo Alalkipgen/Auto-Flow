@@ -9,6 +9,7 @@ import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.platform.SecretNames
+import io.github.alalkipgen.autoflow.platform.SecureStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -104,6 +105,72 @@ class SettingsModelTest {
         // Only another key saved: Home does not say there is no key.
         m.removeKey()
         assertNull(status.currentWarning())
+    }
+
+    /**
+     * The Gemini card's one field: key 1 while it is empty (also after Remove) or unreadable, else the first empty slot
+     * 2–5; a key saved twice and a sixth key are refused.
+     */
+    @Test
+    fun addGeminiKeyFillsTheFirstEmptySlot() {
+        val m = model()
+        m.addGeminiKey(" first-key-0001 ")
+        assertEquals("first-key-0001", secrets.values[SecretNames.GEMINI_API_KEY])
+        m.addGeminiKey("second-key-0002")
+        assertEquals("second-key-0002", secrets.values[SecretNames.geminiKey(2)])
+        m.addGeminiKey("second-key-0002")
+        assertEquals("This key is already saved.", m.state.value.message)
+
+        m.removeKey()
+        assertEquals(KeyState.MISSING, m.state.value.keyState)
+        assertEquals(KeyState.SET, m.state.value.geminiKeysState, "key 2 is still saved")
+        assertEquals(listOf(2), m.state.value.savedKeys.map { it.slot })
+        m.addGeminiKey("new-first-key-0011")
+        assertEquals("new-first-key-0011", secrets.values[SecretNames.GEMINI_API_KEY], "key 1 is filled again")
+        assertEquals(listOf(SavedGeminiKey(1, "••••0011"), SavedGeminiKey(2, "••••0002")), m.state.value.savedKeys)
+
+        (3..SecretNames.GEMINI_KEY_SLOTS).forEach { m.addGeminiKey("key-$it-000$it") }
+        assertEquals((1..SecretNames.GEMINI_KEY_SLOTS).toList(), m.state.value.savedKeys.map { it.slot })
+        m.addGeminiKey("sixth-key-0006")
+        assertEquals("Five keys saved. Remove one to add another.", m.state.value.message)
+
+        // Key 1 cannot be read: the field saves it again into key 1.
+        val inner = MemorySecureStorage()
+        var unreadable = true
+        val storage = object : SecureStorage {
+            override fun get(name: String): PlatformResult<String?> =
+                if (unreadable && name == SecretNames.GEMINI_API_KEY) PlatformResult.Failed("cannot decrypt") else inner.get(name)
+            override fun put(name: String, value: String): PlatformResult<Unit> =
+                inner.put(name, value).also { if (name == SecretNames.GEMINI_API_KEY) unreadable = false }
+            override fun remove(name: String): PlatformResult<Unit> = inner.remove(name)
+        }
+        val broken = SettingsModel(settings, storage, ProviderStatusModel(settings, storage), usage, loadModelConfig(fs, null) { TEST_MODELS_JSON },
+            tools, picker, { PlatformResult.Ok(Unit) }, { testResult })
+        assertEquals(KeyState.UNREADABLE, broken.state.value.geminiKeysState)
+        broken.addGeminiKey("fixed-key-0001")
+        assertEquals("fixed-key-0001", inner.values[SecretNames.GEMINI_API_KEY])
+        assertEquals(KeyState.SET, broken.state.value.keyState)
+    }
+
+    /** Test sends one request with the first saved key, whichever slot it is in; with no key saved nothing is sent. */
+    @Test
+    fun testKeyTestsTheFirstSavedKey() = runTest {
+        val slots = mutableListOf<Int>()
+        val m = SettingsModel(settings, secrets, status, usage, loadModelConfig(fs, null) { TEST_MODELS_JSON }, tools, picker,
+            { PlatformResult.Ok(Unit) }, { slot -> slots += slot; testResult })
+        m.testKey()
+        assertEquals(emptyList(), slots, "no key saved: no request")
+        assertFalse(m.state.value.testing)
+
+        secrets.values[SecretNames.geminiKey(3)] = "third-key-0003"
+        m.refresh()
+        m.testKey()
+        assertEquals(listOf(3), slots)
+        assertEquals("Key works (gemini-x)", m.state.value.message)
+
+        m.saveKey("first-key-0001")
+        m.testKey()
+        assertEquals(listOf(3, 1), slots, "key 1 first once it is saved")
     }
 
     /** The Chatbox AI license key sits next to the Gemini key and picks who answers text / Transcribe. */
@@ -215,6 +282,7 @@ class SettingsModelTest {
     @Test
     fun testKeyReportsEachOutcomeAndRefreshesUsage() = runTest {
         val m = model()
+        m.saveKey("fixture-not-a-real-key")
         usage.record("gemini-x")
         m.testKey()
         assertEquals("Key works (gemini-x)", m.state.value.message)

@@ -321,7 +321,10 @@ object RenderCompiler {
 
     private fun invalid(graph: RenderGraph, env: Env): String? {
         if (graph.clips.isEmpty()) return "the timeline has no clips"
-        val frameMs = 1000L / graph.output.fps
+        // Before any division by the frame rate: a broken saved output must be a reason, not a crash.
+        val o = graph.output
+        if (o.fps <= 0 || o.width <= 0 || o.height <= 0) return "the output size or frame rate is not valid (${o.width}×${o.height}, ${o.fps} fps)"
+        val frameMs = 1000L / o.fps
         graph.clips.forEachIndexed { k, c ->
             val n = "clip ${k + 1}"
             if (c.durationMs < frameMs) return "$n is shorter than one frame"

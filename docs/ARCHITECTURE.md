@@ -105,8 +105,11 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   every call. `ProviderRegistry` asks it.
 - **Gemini.** REST through Ktor with the key from secure storage and structured JSON output. Each task
   tries the `candidates` of `config/models.json` in order: backoff on 500 / 503, on 429 only with a
-  short retry delay, 120 s per attempt, Cancel on every running call. A cut-off answer is never
-  retried; the caller splits the work. Usage is counted per model per day in `~/.autoflow/usage.json`.
+  short retry delay, 180 s per attempt, Cancel on every running call. A cut-off answer is never
+  retried; the caller splits the work. A timeout or a connection lost half way ends the call with
+  `timeout` / `network` and the job pauses, without the next model; a request that never left the
+  device (`NetworkFailure`: no name lookup, refused, no route) is asked again on the same model and
+  key twice, with backoff, first. The job card then says to reconnect and Resume. Usage is counted per model per day in `~/.autoflow/usage.json`.
 - **Gemini keys.** Up to five keys (`gemini.apiKey`, `gemini.apiKey.2` … `.5` in secure storage).
   `GeminiKeys` keeps, in memory for the session, which key is at its daily limit, refused (a failed
   authentication, until that key is saved again) or without free quota for a model. `ModelChain`

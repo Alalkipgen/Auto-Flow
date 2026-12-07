@@ -26,17 +26,58 @@ class AssWriterTest {
 
             [V4+ Styles]
             Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-            Style: s1,Noto Sans Myanmar,140,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,5,0,2,0,0,0,1
-            Style: s2,Noto Sans Myanmar,140,&H7F00CCFF,&H7F00CCFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,5,0,2,0,0,0,1
+            Style: s1,Noto Sans Myanmar,140,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,0,0,0,1
+            Style: s2,Noto Sans Myanmar,140,&H7F00CCFF,&H7F00CCFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,0,2,0,0,0,1
 
             [Events]
             Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-            Dialogue: 0,0:00:00.00,0:00:02.00,s2,,0,0,0,,{\an8\pos(540,153)}Title
+            Dialogue: 0,0:00:00.00,0:00:02.00,s2,,0,0,0,,{\an5\pos(540,302)}{\fnPyidaungsu\fs110}Title
             Dialogue: 0,0:00:02.00,0:00:02.40,s1,,0,0,0,,{\an5\pos(540,960)\fad(200,200)}မိုး
-            Dialogue: 0,0:00:05.00,0:00:08.00,s1,,0,0,0,,{\an2\pos(540,1767)\fad(300,300)}ကမ္ဘာ ကြွက်\Nညှိ ဉာဏ်
+            Dialogue: 0,0:00:05.00,0:00:08.00,s1,,0,0,0,,{\an5\pos(540,1394)\fad(300,300)}ကမ္ဘာ ကြွက်\Nညှိ ဉာဏ်
 
         """.trimIndent()
         assertEquals(expected, ass)
+    }
+
+    /**
+     * Caption Place: the 9:16 bottom sits on the safe area's 20 % (not the old 8 %), the top under its 12 %, each
+     * block centred on its real height (lines × the font's line height + the outline), the outline measured on the em.
+     */
+    @Test
+    fun blocksSitInsideTheSafeAreaAndInsideTheFrame() {
+        val out = RenderPresets.export(Ratio.R9_16)
+        val bottom = CaptionLayout.block(Overlay("ကမ္ဘာ", 0, 1_000, noto, 64), out.width, out.height, 2.184)
+        assertEquals((1920 * 0.8).toInt(), bottom.top + bottom.height)
+        // Only centerX given: still at the bottom (the y = h/2 bug), at that x.
+        val x = CaptionLayout.block(Overlay("ကမ္ဘာ", 0, 1_000, noto, 64, centerX = 0.3f), out.width, out.height, 2.184)
+        assertEquals(bottom.top, x.top)
+        kotlin.test.assertTrue(x.centerX < bottom.centerX)
+        // A centre near the edge keeps the whole block inside the frame.
+        val edge = CaptionLayout.block(Overlay("ကမ္ဘာ ကြွက် ညှိ ဉာဏ်", 0, 1_000, noto, 64, centerX = 0.01f, centerY = 0.99f), out.width, out.height, 2.184)
+        kotlin.test.assertTrue(edge.left == 0 && edge.top + edge.height == 1920, edge.toString())
+    }
+
+    /** A boxed caption: one box drawn under the whole block (not libass's box per line), text on the layer above. */
+    @Test
+    fun aBoxIsOneDrawingUnderTheBlock() {
+        val ass = AssWriter.write(listOf(Overlay("ကမ္ဘာ\nကြွက်", 0, 1_000, noto, 60, box = true)), RenderPresets.export(Ratio.R16_9)) { 2.184 }
+        val events = ass.lines().filter { it.startsWith("Dialogue:") }
+        assertEquals(2, events.size, ass)
+        kotlin.test.assertTrue(events[0].startsWith("Dialogue: 0,") && "\\p1}m 0 0 l " in events[0] && "\\1a&H60&" in events[0], events[0])
+        kotlin.test.assertTrue(events[1].startsWith("Dialogue: 1,") && "\\an5" in events[1], events[1])
+        kotlin.test.assertTrue(",0,0,1,0,0,2,0,0,0,1" in ass, "no libass box, no outline on the boxed text")
+        val block = CaptionLayout.block(Overlay("ကမ္ဘာ\nကြွက်", 0, 1_000, noto, 60, box = true), 1920, 1080, 2.184)
+        assertEquals(10, block.edge, "padding = em / 6 on every side")
+        kotlin.test.assertTrue("l ${block.width} 0 ${block.width} ${block.height} 0 ${block.height}" in events[0], events[0])
+    }
+
+    /** Characters Noto Sans Myanmar lacks (Latin, digits) are drawn in Pyidaungsu at the same em; spaces stay in Noto. */
+    @Test
+    fun missingGlyphsAreDrawnInPyidaungsu() {
+        val o = Overlay("ကမ္ဘာ 2026 ok", 0, 1_000, noto, 60)
+        assertEquals("ကမ္ဘာ {\\fnPyidaungsu\\fs103}2026{\\fnNoto Sans Myanmar\\fs131} {\\fnPyidaungsu\\fs103}ok",
+            AssWriter.withFallback(o, { if (it == noto) 2.184 else 1.7236 }))
+        assertEquals("Hello", AssWriter.withFallback(Overlay("Hello", 0, 1_000, "Pyidaungsu", 60)) { null })
     }
 
     @Test

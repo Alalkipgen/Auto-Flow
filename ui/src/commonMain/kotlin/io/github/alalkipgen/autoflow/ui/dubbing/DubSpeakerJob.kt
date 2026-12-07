@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.dubbing
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.ai.speakers.KnownSpeaker
 import io.github.alalkipgen.autoflow.ai.speakers.SpeakerPass
 import io.github.alalkipgen.autoflow.ai.speakers.VoiceSample
@@ -198,7 +199,7 @@ class DubSpeakerJob(
                     fs.atomicMove("$path.tmp", path)
                 }
                 is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
-                is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.") else error("Gemini: ${r.msg}")
+                is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused(r.pauseText("Gemini")) else error("Gemini: ${r.msg}")
                 is AiResult.Deferred -> error(r.instruction)
             }
         }

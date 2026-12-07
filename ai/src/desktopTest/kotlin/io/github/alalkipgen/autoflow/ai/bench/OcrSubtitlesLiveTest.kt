@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.OcrCues
 import io.github.alalkipgen.autoflow.core.subtitles.OcrDedupe
 import io.github.alalkipgen.autoflow.core.subtitles.OcrRead
 import io.github.alalkipgen.autoflow.media.ocr.OcrSheets
+import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.BurnLook
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.FontInfo
@@ -71,7 +72,7 @@ class OcrSubtitlesLiveTest {
             val info = FontInfo.parse(font.readBytes())!!
             val burnDir = File(out, "burn").apply { mkdirs() }
             File(burnDir, "fonts").mkdirs(); font.copyTo(File(burnDir, "fonts/${font.name}"))
-            val ass = File(burnDir, "tos.ass").apply { writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, 42, info.assScale)) }
+            val ass = File(burnDir, "tos.ass").apply { writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, BurnLength.LONG, info.assScale)) }
             val burnArgs = SubtitleBurn.args(film.path, ass.path, File(burnDir, "fonts").path, "pcm", "veryfast", 20)
             ff(burnArgs.take(2) + listOf("-t", RenderCompiler.sec(durationMs)) + burnArgs.drop(2).dropLast(1) + burned.path)
             "${info.family} (${font.name})"

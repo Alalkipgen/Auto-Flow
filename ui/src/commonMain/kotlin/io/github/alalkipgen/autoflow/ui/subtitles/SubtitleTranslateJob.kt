@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator
 import io.github.alalkipgen.autoflow.ai.subtitles.TranslateBrief
@@ -121,7 +122,7 @@ class SubtitleTranslateJob(
                     unresolved = lines.map { it.id } - r.value.map { it.first }.toSet())
                 is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
                 is AiResult.Failed -> when {
-                    r.isBusy() -> throw AiItemPaused("Gemini is busy (${r.msg}). Resume to go on.")
+                    r.isBusy() -> throw AiItemPaused(r.pauseText("Gemini"))
                     r.code == SubtitleTranslator.INVALID_OUTPUT -> TranslatedBatch(failed = r.msg)
                     r.code == AiCodes.BLOCKED -> TranslatedBatch(failed = r.msg, refused = true) // The rest goes on
                     else -> error("Gemini: ${r.msg}")

@@ -44,7 +44,8 @@ object BudgetCheck {
     fun next(usedTokens: Long, nextTokens: Long, limitTokens: Long?): BudgetStop? {
         val used = usedTokens.coerceAtLeast(0)
         val next = nextTokens.coerceAtLeast(0)
-        return if (limitTokens == null || used + next <= limitTokens) null else BudgetStop(used, next, limitTokens)
+        // `used <= limit - next`, not `used + next <= limit`: a huge estimate must not overflow into "fits".
+        return if (limitTokens == null || (next <= limitTokens && used <= limitTokens - next)) null else BudgetStop(used, next, limitTokens)
     }
 
     /**

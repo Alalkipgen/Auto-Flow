@@ -7,6 +7,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.SubtitleLines
 import io.github.alalkipgen.autoflow.core.recap.Srt
 import io.github.alalkipgen.autoflow.core.subtitles.OcrDedupe
 import io.github.alalkipgen.autoflow.media.ocr.OcrSheets
+import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.BurnLook
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.FontInfo
@@ -71,7 +72,7 @@ class OnDeviceOcrBenchTest {
                 .map { it.copy(endMs = minOf(it.endMs, durationMs), text = plain(it.text)) }.filter { it.text.isNotBlank() }
             File(dir, "fonts").mkdirs(); font.copyTo(File(dir, "fonts/${font.name}"), overwrite = true)
             val ass = File(dir, "burn.ass").apply {
-                writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, 42, info.assScale).trimEnd() + "\n" +
+                writeText(SubtitleBurn.ass(truth, size.first, size.second, info.family, BurnLook.CLEAN, BurnSize.MEDIUM, BurnLength.LONG, info.assScale).trimEnd() + "\n" +
                     extraAss.joinToString("") { "$it\n" })
             }
             val burned = File(dir, "burned.mp4")

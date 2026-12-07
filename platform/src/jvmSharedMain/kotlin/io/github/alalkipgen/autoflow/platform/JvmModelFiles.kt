@@ -60,7 +60,13 @@ class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open)
                     part.delete()
                     return@withContext ModelFetch.WrongFile(sha256.lowercase(), got)
                 }
-                Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                try {
+                    Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    // Some file systems (a FAT card, some network folders) cannot rename atomically; the mark written
+                    // after this move still makes a half-moved file "not ready".
+                    Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
                 ModelFetch.Done
             } catch (e: IOException) {
                 ModelFetch.Failed(e.message ?: e::class.simpleName.orEmpty())

@@ -40,7 +40,7 @@ class GeminiTextProviderTest {
 
     /**
      * Answers each request with the next (status, fixture) pair; the last one repeats. The engine runs on the test
-     * scheduler so backoff and the 120 s attempt timeout use virtual time.
+     * scheduler so backoff and the 180 s attempt timeout use virtual time.
      */
     private fun TestScope.provider(vararg replies: Pair<Int, String>, key: String? = "test-key", chain: ModelChain = ModelChain(),
         thinking: ((String) -> WatchThinking)? = null) =
@@ -51,7 +51,8 @@ class GeminiTextProviderTest {
                     addHandler { req ->
                         requests += req
                         val (status, file) = replies[minOf(requests.size - 1, replies.lastIndex)]
-                        if (file == "!io") throw IOException("network is unreachable")
+                        if (file == "!io") throw IOException("Connection reset")
+                        if (file == "!down") throw java.net.ConnectException("Connection refused")
                         respond(fixture(file), HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))
                     }
                 }
@@ -137,6 +138,16 @@ class GeminiTextProviderTest {
         assertEquals("no_api_key", assertIs<AiResult.Failed>(provider(200 to "ok-analysis.json", key = " ").json("x", schema)).code)
         assertEquals(1, requests.size)
         assertEquals("network", assertIs<AiResult.Failed>(provider(0 to "!io").json("x", schema)).code)
+        assertEquals(2, requests.size, "a connection lost half way is not asked again")
+    }
+
+    @Test
+    fun noConnectionAsksTheSameModelAgainThenPauses() = runTest {
+        val r = assertIs<AiResult.Failed>(provider(0 to "!down", 0 to "!down", 0 to "!down", 200 to "ok-analysis.json").json("x", schema))
+        assertEquals("network", r.code)
+        assertEquals("Cannot reach the Gemini API: Connection refused", r.msg)
+        assertEquals(3, requests.size)
+        assertTrue(requests.all { "gemini-3.5-flash" in it.url.encodedPath }, "never the next model")
     }
 
     @Test

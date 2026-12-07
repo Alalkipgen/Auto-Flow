@@ -13,6 +13,17 @@ class RpmPacerTest {
     }
 
     @Test
+    fun aZeroOrNegativeCapStillLetsOneRequestAMinuteThrough() = kotlinx.coroutines.test.runTest {
+        assertEquals(1, RpmPacer(0).rpm)
+        assertEquals(1, RpmPacer(-5).rpm)
+        var now = 0L
+        val pacer = RpmPacer(0).withClock { now }
+        pacer.pace() // the first request goes at once instead of failing on an empty window
+        now = 61_000L
+        pacer.pace()
+    }
+
+    @Test
     fun etaSeconds_mixedMeasured_returnsMax() {
         val job = AiJob(
             id = "j1",

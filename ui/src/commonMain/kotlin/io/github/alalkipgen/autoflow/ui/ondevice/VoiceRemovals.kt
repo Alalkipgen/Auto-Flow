@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Where on-device voice removal stands on this device. */
 sealed interface VoiceRemovalStatus {
@@ -88,16 +89,23 @@ class VoiceRemovals(
         val total = set.sumOf { it.bytes }
         _status.value = VoiceRemovalStatus.Downloading(0, total)
         return scope.launch {
-            var before = 0L
-            for (m in set) {
-                val r = withContext(Dispatchers.Default) { s.fetch(m) { done, _ -> _status.value = VoiceRemovalStatus.Downloading(before + done, total) } }
-                if (r != ModelFetch.Done) {
-                    _status.value = VoiceRemovalStatus.DownloadFailed(reason(r), total)
-                    return@launch
+            try {
+                var before = 0L
+                for (m in set) {
+                    val r = withContext(Dispatchers.Default) { s.fetch(m) { done, _ -> _status.value = VoiceRemovalStatus.Downloading(before + done, total) } }
+                    if (r != ModelFetch.Done) {
+                        _status.value = VoiceRemovalStatus.DownloadFailed(reason(r), total)
+                        return@launch
+                    }
+                    before += m.bytes
                 }
-                before += m.bytes
+                _status.value = check()
+            } catch (e: CancellationException) {
+                _status.value = check() // a stopped download shows what is on disk, not "Downloading"
+                throw e
+            } catch (e: Exception) {
+                _status.value = VoiceRemovalStatus.DownloadFailed(e.message ?: e::class.simpleName ?: "error", total)
             }
-            _status.value = check()
         }.also { job = it }
     }
 

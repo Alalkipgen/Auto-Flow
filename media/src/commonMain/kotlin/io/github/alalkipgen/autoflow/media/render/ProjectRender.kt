@@ -5,12 +5,15 @@ import io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs
 import io.github.alalkipgen.autoflow.core.lyrics.LyricLine
 import io.github.alalkipgen.autoflow.core.lyrics.LyricTranslations
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
+import io.github.alalkipgen.autoflow.core.model.LyricPosition
 import io.github.alalkipgen.autoflow.core.model.Project
+import io.github.alalkipgen.autoflow.core.recap.CaptionPlace
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.Layer
 import io.github.alalkipgen.autoflow.core.recap.LayerParams
 import io.github.alalkipgen.autoflow.core.recap.LayerType
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.text.CaptionWidths
 
 /**
  * Project → [RenderGraph] / [RenderJob] for the Export screen: one clip per shot in number order (the
@@ -26,8 +29,9 @@ object ProjectRender {
      * [videoFile] gives the file of an accepted video (absolute, or relative to the project folder) or null when it
      * is missing on disk; [songFile] likewise for the song; [font] is the font family for lyrics and cards.
      * [timings] (song time) replace the per-shot lyrics: one overlay per line, cut at the video's end.
-     * [fit] = lines on screen (null = [BurnFit.auto] for the frame); [maxChars] = the longest line for its length.
-     * [markAspect] = the watermark image's height / width (so a bottom logo sits inside the safe area).
+     * [fit] = lines on screen and line length (null = [BurnFit.auto] for the frame), measured ([CaptionLayout.lines]).
+     * [markAspect] = the watermark image's height / width (so a bottom logo sits inside the safe area, and the lyrics
+     * beside it stay clear of it). [minCueMs] = the shortest part a long lyric is split into, when its time allows.
      */
     fun graph(
         project: Project,
@@ -37,8 +41,8 @@ object ProjectRender {
         font: String?,
         timings: List<LyricLine>? = null,
         fit: BurnFit? = null,
-        maxChars: Int = DEFAULT_SHORT_CHARS,
         markAspect: Float = 1f,
+        minCueMs: Long = 0,
     ): RenderGraph {
         val output = RenderPresets.of(project.settings.ratio, quality)
         val shots = project.shots.filter { it.durationMs > 0 }.sortedBy { it.number }
@@ -52,7 +56,8 @@ object ProjectRender {
         // The captions' languages; two languages = room for each line's translation under it.
         val langs = project.settings.captionLangs
         val translated = LyricTranslations.map(project.lyricTranslations)
-        val lines = (fit ?: BurnFit.auto(output.width, output.height)).lines * (if (langs == CaptionLangs.BOTH) 2 else 1)
+        val chosen = fit ?: BurnFit.auto(output.width, output.height)
+        val lines = chosen.lines * (if (langs == CaptionLangs.BOTH) 2 else 1)
         val total = shots.sumOf { it.durationMs }
         val cues = when {
             font == null -> emptyList()
@@ -72,20 +77,33 @@ object ProjectRender {
             }
         }
         val position = project.settings.lyricPosition
+        // Caption Place: the lyric position is the anchor; the style keeps the owner's nudges.
+        val place = CaptionPlace(position, style.place?.dx ?: 0, style.place?.dy ?: 0)
+        val stroke = SubtitleBurn.strokePx(style, output.width, output.height)
+        val lineEm = CaptionWidths.of(font).lineEm
+        val logo = project.settings.mvWatermark?.let { m -> SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect) }
         fun overlay(c: SrtCue, px: Int, centerY: Float?, colour: String = style.effectiveColour) = Overlay(c.text, c.startMs, c.endMs,
-            font!!, px, color = colour, anim = Anim.FADE, centerY = centerY, box = style.box, strokeWidth = style.strokeWidth,
-            strokeColour = style.strokeColour)
-        val parts = if (font == null) emptyList() else SubtitleBurn.parts(cues, SafeArea.width(output), size, maxChars, lines)
+            font!!, px, color = colour, position = CaptionLayout.pos(place), anim = Anim.FADE, centerY = centerY, box = style.box,
+            strokeWidth = stroke, strokeColour = style.strokeColour, nudgeX = place.dx / 100f, nudgeY = if (centerY == null) place.dy / 100f else 0f)
+        val fitLines = CaptionLayout.lines(output.width, output.height, size, font.orEmpty(), chosen.length, style.box, stroke,
+            listOfNotNull(logo), lines, place)
+        val parts = if (font == null) emptyList() else SubtitleBurn.parts(cues, fitLines, lines, minCueMs)
         // Line karaoke (synced timings only) — the next part, dimmed, waits under the part being sung.
         val karaoke = project.settings.karaoke && !timings.isNullOrEmpty()
+        val edge = CaptionLayout.edge(size, style.box, stroke)
         val lyricOverlays = parts.flatMapIndexed { i, c ->
             val next = parts.getOrNull(i + 1)?.takeIf { karaoke && it.startMs - c.endMs <= KARAOKE_GAP_MS }
             val n = c.text.lines().size
-            if (next == null) return@flatMapIndexed listOf(overlay(c, size, SafeArea.lyricCenterY(position, output, n, size, style.box)))
+            if (next == null) return@flatMapIndexed listOf(overlay(c, size, null))
             val m = next.text.lines().size
-            val both = SafeArea.blockHeight(output, n + m, size, style.box)
-            val top = SafeArea.blockCenterY(position, output, n + m, size, style.box) - both / 2f
-            val own = SafeArea.blockHeight(output, n, size, style.box)
+            // The two blocks stacked, each with its own padding or outline, placed as one at the lyric position.
+            val own = SafeArea.blockHeight(output, n, size, lineEm, edge)
+            val both = own + SafeArea.blockHeight(output, m, size, lineEm, edge)
+            val top = when (position) {
+                LyricPosition.BOTTOM -> 1f - SafeArea.of(output).bottom - both
+                LyricPosition.MIDDLE -> 0.5f - both / 2f
+                LyricPosition.TOP -> SafeArea.of(output).top
+            } + place.dy / 100f
             listOf(overlay(c, size, top + own / 2f),
                 overlay(c.copy(text = next.text), size, top + own + (both - own) / 2f, KARAOKE_DIM + style.effectiveColour.removePrefix("#")))
         }
@@ -97,15 +115,17 @@ object ProjectRender {
             project.settings.titleCard.trim().takeIf { it.isNotEmpty() }?.let { SrtCue(0, cardMs, clean(it)) },
             project.settings.endCard.trim().takeIf { it.isNotEmpty() }?.let { SrtCue(total - cardMs, total, clean(it)) },
         ).takeIf { font != null && cardMs > 0 }.orEmpty()
-        val cards = SubtitleBurn.parts(cardCues, SafeArea.width(output), cardSize, maxChars, CARD_LINES).map { c ->
+        val cardLines = CaptionLayout.lines(output.width, output.height, cardSize, font.orEmpty(), BurnLength.LONG, style.box, stroke)
+        val cards = SubtitleBurn.parts(cardCues, cardLines, CARD_LINES).map { c ->
             val n = c.text.lines().size
-            overlay(c, cardSize, if (position == io.github.alalkipgen.autoflow.core.model.LyricPosition.MIDDLE)
-                SafeArea.blockCenterY(io.github.alalkipgen.autoflow.core.model.LyricPosition.TOP, output, n, cardSize, style.box) else 0.5f)
+            overlay(c, cardSize, if (position == LyricPosition.MIDDLE)
+                SafeArea.blockCenterY(LyricPosition.TOP, output, n, cardSize, lineEm, CaptionLayout.edge(cardSize, style.box, stroke)) else 0.5f)
+                .copy(nudgeX = 0f)
         }
         val overlays = lyricOverlays + cards
         // The watermark / logo over the whole video, inside the safe area (a project path, as Recap's).
         val layers = listOfNotNull(project.settings.mvWatermark?.let { m ->
-            Layer(id = "watermark", type = LayerType.IMAGE, rect = SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect),
+            Layer(id = "watermark", type = LayerType.IMAGE, rect = logo ?: SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect),
                 fromMs = 0, toMs = null, params = LayerParams(image = m.file, opacity = DubMarks.OPACITY))
         })
         // The song's fades (at most half the video each) and volume.
@@ -162,11 +182,11 @@ object ProjectRender {
         title: String,
         timings: List<LyricLine>? = null,
         fit: BurnFit? = null,
-        maxChars: Int = DEFAULT_SHORT_CHARS,
         markAspect: Float = 1f,
+        minCueMs: Long = 0,
     ): RenderJob {
         val found = mutableMapOf<ArtifactId, String>()
-        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings, fit, maxChars, markAspect)
+        val graph = graph(project, quality, songFile, { id -> videoFile(id)?.also { found[id] = it } }, font, timings, fit, markAspect, minCueMs)
         val files = graph.clips.mapNotNull { it.artifact }.distinct().mapNotNull { id -> found[id]?.let { id.value to it } }.toMap()
         return RenderJob(
             title = title,
@@ -184,16 +204,6 @@ object ProjectRender {
 
     /** Lyric em size: 1/15 of the short side (72 px at 1080, 36 px at 540). */
     fun lyricSizePx(output: Output): Int = minOf(output.width, output.height) / 15
-
-    /** Rough characters per lyric line before breaking at a space: narrow (9:16, 4:5) 22, square 28, wide 40. */
-    fun lineChars(output: Output): Int = when {
-        output.width * 10 < output.height * 9 -> 22
-        output.width * 10 <= output.height * 11 -> 28
-        else -> 40
-    }
-
-    /** `subtitles.shortCharsPerLine`'s default: the longest Short lyric line before the frame width limits it. */
-    const val DEFAULT_SHORT_CHARS = 30
 
     /** The lyric's own lines, trimmed, blank lines dropped (their breaks are where parts are split first). */
     fun clean(text: String): String = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")

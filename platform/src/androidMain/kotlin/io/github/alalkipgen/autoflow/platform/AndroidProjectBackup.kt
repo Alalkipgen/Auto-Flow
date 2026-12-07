@@ -60,7 +60,10 @@ class AndroidProjectBackup(
             val size = resolver.openOutputStream(uri, "w")?.buffered()?.use { out ->
                 ProjectZip.write(plan, out, time.toString(), onProgress)
             } ?: throw java.io.IOException("Cannot write to Download")
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            // A file still pending is hidden from other apps and removed by the system after a week: not a backup.
+            if (resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) != 1) {
+                throw java.io.IOException("Cannot finish the backup file in Download")
+            }
             val shown = displayName(uri) ?: name
             PlatformResult.Ok(BackupResult("${Environment.DIRECTORY_DOWNLOADS}/$FOLDER/$shown", size, plan.projects.size, plan.entries.size, uri.toString()))
         } catch (e: CancellationException) {
@@ -97,6 +100,8 @@ class AndroidProjectBackup(
             PlatformResult.Ok(Unit)
         } catch (_: ActivityNotFoundException) {
             PlatformResult.Unsupported("No app can receive the backup")
+        } catch (e: RuntimeException) {
+            PlatformResult.Failed("Cannot share the backup: ${e.message ?: e::class.simpleName}")
         }
     }
 
