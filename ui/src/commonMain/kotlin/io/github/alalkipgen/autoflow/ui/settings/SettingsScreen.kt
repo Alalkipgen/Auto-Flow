@@ -17,15 +17,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +43,6 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.Tone
-import kotlin.math.roundToInt
 
 /** The Settings pages: the main page of grouped rows ([MAIN]) and one pushed page per row, with its title. */
 enum class SettingsPage(val title: UiText) {
@@ -63,7 +58,7 @@ enum class SettingsPage(val title: UiText) {
 }
 
 /**
- * Settings (DESIGN.md): a main page of four groups whose rows open one page each — language, AI
+ * Settings (DESIGN.md): a main page of four groups whose rows open one page each — language, API
  * keys, model config, export defaults, fonts, tools, backup ([backup], Android) and diagnostics
  * — and an About footer ([info]). The Panel bar's back button calls [onBack] on the main page (none when
  * null) and returns to the main page, at its scroll position, from a page; so does system Back through [backHandler].
@@ -87,28 +82,16 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
     LaunchedEffect(backup) { backup?.refresh() }
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.MAIN.name) }
     val page = SettingsPage.valueOf(pageName)
-    // The Chatbox AI row opens the AI page with the Chatbox card at the top.
-    var toChatbox by rememberSaveable { mutableStateOf(false) }
     val mainScroll = rememberScrollState()
-    val back = { toChatbox = false; pageName = SettingsPage.MAIN.name }
+    val back = { pageName = SettingsPage.MAIN.name }
     if (page != SettingsPage.MAIN) backHandler(true, back)
     Column(modifier.fillMaxSize()) {
         GlassTopBar(tr(page.title), if (page == SettingsPage.MAIN) Modifier.testTag("settings-heading") else Modifier.testTag("settings-page-title"),
             onBack = if (page == SettingsPage.MAIN) onBack else back,
             backModifier = Modifier.testTag(if (page == SettingsPage.MAIN) "subscreen-back" else "settings-page-back"))
-        var viewportTop by remember { mutableStateOf(0f) }
-        var chatboxTop by remember { mutableStateOf<Float?>(null) }
-        val padTop = with(LocalDensity.current) { screenPadding.toPx() }
-        Box(Modifier.fillMaxWidth().weight(1f).onGloballyPositioned { viewportTop = it.positionInRoot().y }, contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
             key(page) {
                 val scroll = if (page == SettingsPage.MAIN) mainScroll else rememberScrollState()
-                if (page == SettingsPage.AI) LaunchedEffect(toChatbox, chatboxTop != null) {
-                    val top = chatboxTop
-                    if (toChatbox && top != null) {
-                        scroll.scrollTo((scroll.value + top - viewportTop - padTop).roundToInt().coerceAtLeast(0))
-                        toChatbox = false
-                    }
-                }
                 // The viewport includes the padding (GlassScrollColumn), so scrolling to a bottom button can finish.
                 GlassScrollColumn(Modifier.widthIn(max = 900.dp).fillMaxSize(), PaddingValues(screenPadding),
                     Arrangement.spacedBy(if (page == SettingsPage.MAIN) 18.dp else 16.dp), scroll) {
@@ -117,11 +100,9 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
                             Modifier.testTag("settings-notice"), color = AutoFlowColors.Cyan)
                     }
                     when (page) {
-                        SettingsPage.MAIN -> MainPage(state, model, info, backup, onOpenLexicon,
-                            open = { pageName = it.name }, openChatbox = { toChatbox = true; pageName = SettingsPage.AI.name })
+                        SettingsPage.MAIN -> MainPage(state, model, info, backup, onOpenLexicon, open = { pageName = it.name })
                         SettingsPage.LANGUAGE -> LanguagePage(model)
-                        SettingsPage.AI -> AiPage(state, model, scope,
-                            Modifier.onGloballyPositioned { chatboxTop = it.positionInRoot().y })
+                        SettingsPage.AI -> AiPage(state, model, scope)
                         SettingsPage.MODELS -> ModelsPage(state, model, scope)
                         SettingsPage.DEFAULTS -> DefaultsPage(state.settings, model)
                         SettingsPage.FONTS -> FontsPage(state.settings.fontPaths, model.builtInFontPaths, model, scope)
@@ -138,7 +119,7 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
 /** Settings main page: General · AI & keys · Export · Storage & checks, then the About footer. */
 @Composable
 private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo?, backup: BackupModel?, onOpenLexicon: (() -> Unit)?,
-    open: (SettingsPage) -> Unit, openChatbox: () -> Unit) {
+    open: (SettingsPage) -> Unit) {
     val language = LocalUiLanguage.current
     Group(tr(UiText.SETTINGS_GENERAL), listOf<@Composable () -> Unit> {
         GlassSettingsRow(tr(UiText.LANGUAGE), { open(SettingsPage.LANGUAGE) }, { GlassRowTile(AfIcons.Fill.Globe, AutoFlowColors.Info) },
@@ -146,15 +127,12 @@ private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo
     })
     Group(tr(UiText.V3_AI_KEYS), buildList<@Composable () -> Unit> {
         add {
-            GlassSettingsRow(tr(UiText.GEMINI_KEY), { open(SettingsPage.AI) }, { GlassRowTile(AfIcons.Fill.Key, AutoFlowColors.Purple) },
+            // One row for every key (the Gemini keys and, when offered, the Chatbox AI key); Saved when any is saved.
+            GlassSettingsRow(tr(UiText.API_KEYS), { open(SettingsPage.AI) }, { GlassRowTile(AfIcons.Fill.Key, AutoFlowColors.Purple) },
                 Modifier.testTag("settings-row-gemini"),
                 subtitle = if (state.keyState == KeyState.UNSUPPORTED) tr(UiText.KEY_UNSUPPORTED) else todayCalls(state, retries = false),
-                trailing = keyChip(state.keyState, tr(UiText.KEY_NOT_SAVED), "gemini-key-chip"))
-        }
-        if (model.chatboxOffered) add {
-            GlassSettingsRow(tr(UiText.CHATBOX_AI), openChatbox, { GlassRowTile(AfIcons.Fill.Spark, AutoFlowColors.Cyan) },
-                Modifier.testTag("settings-row-chatbox"),
-                trailing = keyChip(state.chatboxKeyState, tr(UiText.CHATBOX_KEY_NOT_SAVED), "chatbox-key-chip"))
+                trailing = keyChip(apiKeysState(state.geminiKeysState, state.chatboxKeyState.takeIf { model.chatboxOffered }),
+                    tr(UiText.API_KEYS_NOT_SAVED), "api-keys-chip"))
         }
         add {
             val source = state.models.source

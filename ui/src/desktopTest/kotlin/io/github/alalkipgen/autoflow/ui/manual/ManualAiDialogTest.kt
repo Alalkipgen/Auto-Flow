@@ -137,7 +137,7 @@ class ManualAiDialogTest {
                     CompositionLocalProvider(LocalCompact provides (width < 600), LocalDensity provides Density(1f, font),
                         LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family) {
                         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) {
-                            AiPage(state, model, rememberCoroutineScope(), Modifier)
+                            AiPage(state, model, rememberCoroutineScope())
                         }
                     }
                 }

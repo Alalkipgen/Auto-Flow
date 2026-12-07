@@ -59,6 +59,16 @@ fun SecureStorage.geminiKeyState(): KeyState {
     return if (other) KeyState.SET else first
 }
 
+/**
+ * Settings' one API keys row: SET when any Gemini key or the Chatbox AI key is saved; else UNREADABLE when either
+ * cannot be read; else the Gemini state. [chatbox] is null when Chatbox AI is not offered.
+ */
+internal fun apiKeysState(gemini: KeyState, chatbox: KeyState?): KeyState = when {
+    gemini == KeyState.SET || chatbox == KeyState.SET -> KeyState.SET
+    gemini == KeyState.UNREADABLE || chatbox == KeyState.UNREADABLE -> KeyState.UNREADABLE
+    else -> gemini
+}
+
 fun SecureStorage.chatboxKeyState(): KeyState = get(SecretNames.CHATBOX_LICENSE_KEY).toKeyState()
 
 internal fun PlatformResult<String?>.toKeyState(): KeyState = when (this) {
