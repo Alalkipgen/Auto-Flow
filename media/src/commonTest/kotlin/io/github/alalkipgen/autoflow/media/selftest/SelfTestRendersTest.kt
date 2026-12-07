@@ -33,7 +33,13 @@ class SelfTestRendersTest {
     fun onlyTheOverlayRendersUseLibassWithTheFontsDir() {
         val (r1, r2, r3) = renders
         assertFalse("ass=" in r1.graph())
-        listOf(r2, r3).forEach { assertTrue("[vc]ass=filename='/in/lyrics.ass':fontsdir='/in/fonts'[v]" in it.graph(), it.id) }
+        listOf(r2, r3).forEach { assertTrue("[vc]ass=filename=/in/lyrics.ass:fontsdir=/in/fonts[v]" in it.graph(), it.id) }
+    }
+
+    @Test
+    fun aSubtitlePathWithQuotesCommasOrADriveIsEscapedForTheFilter() {
+        val odd = SelfTestRenders.all(inputs.copy(ass = "C:\\Users\\Ko's, test\\lyrics.ass", fontsDir = "C:/fonts"))[1]
+        assertTrue("[vc]ass=filename=C\\\\:/Users/Ko\\\\\\'s\\, test/lyrics.ass:fontsdir=C\\\\:/fonts[v]" in odd.graph(), odd.graph())
     }
 
     @Test
