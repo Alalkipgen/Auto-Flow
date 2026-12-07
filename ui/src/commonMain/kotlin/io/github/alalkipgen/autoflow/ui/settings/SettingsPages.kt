@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,12 +124,11 @@ private fun LanguageChoices(model: SettingsModel) {
 // AI & keys
 
 @Composable
-internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope, chatboxModifier: Modifier) {
+internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
     Column(Modifier.fillMaxWidth().testTag("settings-ai"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        GeminiKeyCard(state, model, scope)
-        if (state.keyState != KeyState.UNSUPPORTED) MoreKeysCard(state, model)
+        GeminiKeysCard(state, model, scope)
         if (model.chatboxOffered) {
-            ChatboxKeyCard(state, model, scope, chatboxModifier)
+            ChatboxKeyCard(state, model, scope)
             ChatboxModelCard(state, model, scope)
         }
         ServicesCard(state, model, model.chatboxOffered)
@@ -176,90 +174,81 @@ private fun BudgetCard(settings: AppSettings, model: SettingsModel) {
 /** 300 000 → `300 k`, 1 000 000 → `1 M`. */
 internal fun tokenLabel(t: Long): String = if (t >= 1_000_000 && t % 1_000_000 == 0L) "${t / 1_000_000} M" else "${t / 1_000} k"
 
-@Composable
-private fun GeminiKeyCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
-    var input by remember { mutableStateOf("") }
-    val hasKey = state.keyState == KeyState.SET
-    KeyCard(
-        title = tr(UiText.GEMINI_KEY), icon = AfIcons.Fill.Key, colour = AutoFlowColors.Purple, key = state.keyState, chipTag = "gemini-key-chip",
-        missing = tr(UiText.KEY_NOT_SAVED), masked = state.maskedKey, maskedSentence = tr(UiText.KEY_SAVED_MASKED, "orEmpty" to state.maskedKey.orEmpty()),
-        problem = when (state.keyState) {
-            KeyState.UNREADABLE -> tr(UiText.KEY_UNREADABLE)
-            KeyState.UNSUPPORTED -> tr(UiText.KEY_UNSUPPORTED)
-            else -> null
-        },
-        field = { GlassTextField(input, { input = it }, tr(UiText.KEY_PASTE), Modifier.fillMaxWidth(), secret = true) },
-        actions = listOf(
-            GlassDialogAction(tr(UiText.SAVE), { model.saveKey(input); input = "" }, ButtonKind.Primary, enabled = input.isNotBlank()),
-            GlassDialogAction(tr(UiText.TEST), { scope.launch { model.testKey() } }, enabled = hasKey && !state.testing),
-            GlassDialogAction(tr(UiText.REMOVE), model::removeKey, ButtonKind.Danger, enabled = hasKey),
-        ),
-        diagnostic = { state.geminiTest?.takeIf { it.label == UiText.JOB_TEST_GEMINI_KEY }?.let { GeminiDiagnosticCard(it, model) } },
-        hint = tr(UiText.KEY_TEST_HINT),
-    ) {
-        if (hasKey && state.keyRefused) Hint(tr(UiText.KEY_NOT_ACCEPTED_HINT), Modifier.testTag("gemini-key-refused"), colour = AutoFlowColors.Failed)
-        if (model.canTestTts) {
-            var playing by remember { mutableStateOf(false) }
-            GlassHairline()
-            WrapRow {
-                GlassButton(tr(UiText.TEST_TTS), { scope.launch { model.testTts() } }, enabled = hasKey && !state.testing, icon = AfIcons.Fill.Volume)
-                state.ttsSample?.let { AudioPlayButton(it, playing, { playing = !playing }) }
-            }
-            state.geminiTest?.takeIf { it.label == UiText.TEST_TTS }?.let { GeminiDiagnosticCard(it, model) }
-            Hint(tr(UiText.TTS_TEST_HINT))
-        }
-    }
-}
-
 /**
- * More Gemini keys (Gemini keys): keys 2–5, used in order after the key above. Each saved key shows `••••abcd`, today's
- * requests with it and "Not accepted" when Gemini refused it (skipped until saved again); key 1's count is the first row.
- * One field saves into the first empty slot. The ⓘ says which accounts to use and that keys of one Google project share
- * its limits.
+ * Gemini API keys: up to five keys in one card, used in order (when a key reaches its daily limit, the work goes on with
+ * the next). The chip is Saved when any key is saved. Each saved key is one row: `••••abcd`, today's requests with it,
+ * "Not accepted" when Gemini refused it (skipped until saved again) and Remove. One field adds a key: key 1 while it is
+ * empty, else the first empty slot; with five saved it gives way to a line saying so. Test sends one request with the
+ * first saved key; Test TTS speaks one sentence through the saved keys in order. The ⓘ says which accounts to use and
+ * that keys of one Google project share its limits. Without secure storage only that reason is shown.
  */
 @Composable
-private fun MoreKeysCard(state: SettingsUiState, model: SettingsModel) {
+private fun GeminiKeysCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
     var input by remember { mutableStateOf("") }
-    GlassCard(Modifier.testTag("settings-more-keys"), tint = AutoFlowColors.Purple, tintAlpha = GlassColors.TintSettingsCard, gap = 10.dp) {
-        GlassCardHeader(tr(UiText.MORE_GEMINI_KEYS), { GlassRowTile(AfIcons.Regular.Key, AutoFlowColors.Purple) }, end = {
-            GlassInfoButton(tr(UiText.MORE_GEMINI_KEYS), Modifier.testTag("more-keys-info")) {
-                InfoParagraph(tr(UiText.MORE_KEYS_ACCOUNTS))
-                InfoParagraph(tr(UiText.MORE_KEYS_PROJECT))
-                InfoParagraph(tr(UiText.MORE_KEYS_LIMITS))
+    val keys = state.geminiKeysState
+    GlassCard(Modifier.testTag("settings-gemini-keys"), tint = AutoFlowColors.Purple, tintAlpha = GlassColors.TintSettingsCard, gap = 10.dp) {
+        GlassCardHeader(tr(UiText.GEMINI_API_KEYS), { GlassRowTile(AfIcons.Fill.Key, AutoFlowColors.Purple) },
+            trailing = keyChip(keys, tr(UiText.KEY_NOT_SAVED), "gemini-key-chip"), end = {
+                GlassInfoButton(tr(UiText.GEMINI_API_KEYS), Modifier.testTag("more-keys-info")) {
+                    InfoParagraph(tr(UiText.MORE_KEYS_ACCOUNTS))
+                    InfoParagraph(tr(UiText.MORE_KEYS_PROJECT))
+                    InfoParagraph(tr(UiText.MORE_KEYS_LIMITS))
+                }
+            })
+        when (keys) {
+            KeyState.UNREADABLE -> Hint(tr(UiText.KEY_UNREADABLE), colour = AutoFlowColors.Failed)
+            KeyState.UNSUPPORTED -> {
+                Hint(tr(UiText.KEY_UNSUPPORTED))
+                return@GlassCard
             }
-        })
+            else -> Unit
+        }
         Hint(tr(UiText.MORE_KEYS_HINT))
-        // Key 1's masked key is on the card above; here only its count and mark.
-        if (state.keyState == KeyState.SET) SavedKeyRow(1, null, state.usageByKey[1] ?: 0, state.keyRefused, null)
-        state.moreKeys.forEach { k -> SavedKeyRow(k.slot, k.masked, state.usageByKey[k.slot] ?: 0, k.refused) { model.removeMoreKey(k.slot) } }
-        if (state.moreKeys.size < SecretNames.GEMINI_KEY_SLOTS - 1) {
-            GlassTextField(input, { input = it }, tr(UiText.MORE_KEYS_PASTE), Modifier.fillMaxWidth().testTag("more-keys-field"), secret = true)
-            GlassButton(tr(UiText.ADD_KEY), { model.saveMoreKey(input); input = "" }, Modifier.testTag("more-keys-save"), kind = ButtonKind.Primary,
+        state.savedKeys.forEach { k ->
+            SavedKeyRow(k.slot, k.masked, state.usageByKey[k.slot] ?: 0, k.refused) {
+                if (k.slot == 1) model.removeKey() else model.removeMoreKey(k.slot)
+            }
+        }
+        if (state.savedKeys.any { it.refused })
+            Hint(tr(UiText.KEY_NOT_ACCEPTED_HINT), Modifier.testTag("gemini-key-refused"), colour = AutoFlowColors.Failed)
+        if (state.savedKeys.size < SecretNames.GEMINI_KEY_SLOTS) {
+            GlassTextField(input, { input = it }, tr(UiText.KEY_PASTE), Modifier.fillMaxWidth().testTag("more-keys-field"), secret = true)
+            GlassButton(tr(UiText.ADD_KEY), { model.addGeminiKey(input); input = "" }, Modifier.testTag("more-keys-save"), kind = ButtonKind.Primary,
                 enabled = input.isNotBlank())
         } else Hint(tr(UiText.MORE_KEYS_FULL), Modifier.testTag("more-keys-full"))
+        GlassHairline()
+        val canTest = keys == KeyState.SET && !state.testing
+        var playing by remember { mutableStateOf(false) }
+        WrapRow {
+            GlassButton(tr(UiText.TEST), { scope.launch { model.testKey() } }, Modifier.testTag("gemini-key-test"), enabled = canTest)
+            if (model.canTestTts) {
+                GlassButton(tr(UiText.TEST_TTS), { scope.launch { model.testTts() } }, enabled = canTest, icon = AfIcons.Fill.Volume)
+                state.ttsSample?.let { AudioPlayButton(it, playing, { playing = !playing }) }
+            }
+        }
+        state.geminiTest?.takeIf { it.label == UiText.JOB_TEST_GEMINI_KEY || it.label == UiText.TEST_TTS }?.let { GeminiDiagnosticCard(it, model) }
+        Hint(tr(UiText.KEY_TEST_HINT))
+        if (model.canTestTts) Hint(tr(UiText.TTS_TEST_HINT))
     }
 }
 
-/**
- * One saved key: "Key 2", `••••abcd` ([masked] null = key 1, shown above), today's requests, "Not accepted" when refused,
- * and Remove ([remove] null = key 1, removed above).
- */
+/** One saved Gemini key: "Key 2", `••••abcd`, today's requests with it, "Not accepted" when Gemini refused it, and Remove. */
 @Composable
-private fun SavedKeyRow(slot: Int, masked: String?, today: Int, refused: Boolean, remove: (() -> Unit)?) {
+private fun SavedKeyRow(slot: Int, masked: String, today: Int, refused: Boolean, remove: () -> Unit) {
     Row(Modifier.fillMaxWidth().testTag("more-keys-row-$slot"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WrapRow(Modifier.weight(1f)) {
             AfText(tr(UiText.KEY_SLOT, "slot" to slot), type = AfType.RowTitle)
-            masked?.let { GlassPill(it, description = tr(UiText.KEY_SLOT, "slot" to slot)) }
+            GlassPill(masked, description = tr(UiText.KEY_SLOT, "slot" to slot))
             AfText(tr(UiText.KEY_TODAY, "count" to today), Modifier.testTag("more-keys-today-$slot"), muted = true)
             if (refused) ToneChip(tr(UiText.KEY_NOT_ACCEPTED), Tone.Error, Modifier.testTag("more-keys-refused-$slot"), AfIcons.Fill.Warn)
         }
-        remove?.let { GlassButton(tr(UiText.REMOVE), it, Modifier.testTag("more-keys-remove-$slot"), kind = ButtonKind.Danger, small = true) }
+        GlassButton(tr(UiText.REMOVE), remove, Modifier.testTag("more-keys-remove-$slot"), kind = ButtonKind.Danger, small = true)
     }
 }
 
-/** The Chatbox AI license key, laid out as the Gemini key card. */
+/** The Chatbox AI license key in a [KeyCard]: Save, Test and Remove, with what Chatbox AI covers behind its ⓘ. */
 @Composable
-private fun ChatboxKeyCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope, modifier: Modifier) {
+private fun ChatboxKeyCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
     var input by remember { mutableStateOf("") }
     val hasKey = state.chatboxKeyState == KeyState.SET
     KeyCard(
@@ -275,7 +264,7 @@ private fun ChatboxKeyCard(state: SettingsUiState, model: SettingsModel, scope: 
         ),
         diagnostic = { state.geminiTest?.takeIf { it.label == UiText.JOB_TEST_CHATBOX_KEY }?.let { GeminiDiagnosticCard(it, model) } },
         hint = tr(UiText.CHATBOX_KEY_HINT),
-        modifier = modifier.testTag("settings-chatbox"),
+        modifier = Modifier.testTag("settings-chatbox"),
         info = { ChatboxCoverInfo() },
     )
 }
@@ -295,16 +284,15 @@ private fun ChatboxCoverInfo() {
 }
 
 /**
- * A key card (tint [colour] .14, gap 10): header tile + [title] + the key chip; the masked key in a mono
- * pill (SET; [maskedSentence] is its description), the [problem] line (UNREADABLE in Failed, UNSUPPORTED Muted) or
- * nothing (MISSING); the field, Save / Test / Remove, a running test, the [hint], then [extra]. [info] (an ⓘ) sits at
- * the header's end.
+ * A card for one key (the Chatbox AI license key; tint [colour] .14, gap 10): header tile + [title] + the key chip; the
+ * masked key in a mono pill (SET; [maskedSentence] is its description), the [problem] line (UNREADABLE in Failed,
+ * UNSUPPORTED Muted) or nothing (MISSING); the field, Save / Test / Remove, a running test, then the [hint]. [info] (an ⓘ)
+ * sits at the header's end.
  */
 @Composable
 private fun KeyCard(title: String, icon: ImageVector, colour: Color, key: KeyState, chipTag: String, missing: String, masked: String?,
     maskedSentence: String, problem: String?, field: @Composable () -> Unit, actions: List<GlassDialogAction>,
-    diagnostic: @Composable () -> Unit, hint: String, modifier: Modifier = Modifier, info: (@Composable () -> Unit)? = null,
-    extra: @Composable ColumnScope.() -> Unit = {}) {
+    diagnostic: @Composable () -> Unit, hint: String, modifier: Modifier = Modifier, info: (@Composable () -> Unit)? = null) {
     GlassCard(modifier, tint = colour, tintAlpha = GlassColors.TintSettingsCard, gap = 10.dp) {
         GlassCardHeader(title, { GlassRowTile(icon, colour) }, trailing = keyChip(key, missing, chipTag), end = info)
         when (key) {
@@ -316,7 +304,6 @@ private fun KeyCard(title: String, icon: ImageVector, colour: Color, key: KeySta
         GlassEqualButtons(actions)
         diagnostic()
         Hint(hint)
-        extra()
     }
 }
 
@@ -426,7 +413,7 @@ private fun ServicesCard(state: SettingsUiState, model: SettingsModel, chatbox: 
         if (chatbox) {
             ServiceChoice(tr(UiText.AI_SERVICE_TRANSCRIBE), state.settings.transcribeService, ready, "transcribe-service", model::setTranscribeService)
             val chatboxChosen = state.settings.textService == AiService.CHATBOX || state.settings.transcribeService == AiService.CHATBOX
-            if (chatboxChosen && state.keyState != KeyState.SET)
+            if (chatboxChosen && state.geminiKeysState != KeyState.SET)
                 GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.CHATBOX_GEMINI_WARNING)), AutoFlowColors.Amber,
                     Modifier.testTag("chatbox-gemini-warning"), textColour = AutoFlowColors.Text)
         }

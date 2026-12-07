@@ -324,7 +324,7 @@ val uiModule = module {
         val dirs = getOrNull<AppDirs>()
         val fs = get<FileSystem>()
         SettingsModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = { registry.testGeminiKey() }, ffmpegRunner = getOrNull(),
+            get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = { slot -> registry.testGeminiKey(slot) }, ffmpegRunner = getOrNull(),
             testTtsCall = { registry.testGeminiTts() },
             testChatboxCall = registry::testChatboxKey,
             chatboxModelsCall = registry::chatboxModels,

@@ -78,7 +78,7 @@ class SettingsScreenTest {
         val tag = "gemini-diagnostic-run"
         fun cancel() = onNode(hasText(UiText.CANCEL.en) and hasAnyAncestor(hasTestTag(tag)))
             .performScrollTo().assertIsDisplayed().performMouseInput { click() }
-        onNodeWithText(UiText.TEST.en).performScrollTo().performMouseInput { click() }
+        onNodeWithTag("gemini-key-test").performScrollTo().assertIsEnabled().performMouseInput { click() }
         onNodeWithText(UiText.JOB_TEST_GEMINI_KEY.en).performScrollTo().assertIsDisplayed()
         onNodeWithText("Gemini limit reached · retrying in", substring = true).performScrollTo().assertIsDisplayed()
         val keyRun = requireNotNull(diag.state.value.geminiTest)
@@ -102,32 +102,33 @@ class SettingsScreenTest {
     @Test
     fun keyIsSavedMaskedTestedAndRemoved() = runComposeUiTest {
         setContent { SettingsScreen(model) }
-        onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
+        onNodeWithTag("api-keys-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
         open("gemini")
         // The old "…: not saved" line is now the Not saved chip's description.
         onNodeWithContentDescription("Gemini API key: not saved").assertExists()
-        onNodeWithText("Test").assertIsNotEnabled()
+        onNodeWithTag("gemini-key-test").assertIsNotEnabled()
         onNodeWithContentDescription("Paste a Gemini API key").performScrollTo().assertIsDisplayed().performTextInput("test-key-not-real")
-        onNodeWithText("Save").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("more-keys-save").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         waitForIdle()
         assertEquals("test-key-not-real", secrets.values[SecretNames.GEMINI_API_KEY])
         onNodeWithText("Key saved").assertExists()
-        onNodeWithContentDescription("Gemini API key: saved ••••real").assertExists()
+        onNodeWithTag("more-keys-row-1").performScrollTo().assertIsDisplayed()
         onNodeWithText("••••real").assertIsDisplayed()
         onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.V3_SAVED.en)
         onNodeWithText("test-key-not-real", substring = true).assertDoesNotExist()
 
-        onNodeWithText("Test").assertIsEnabled().performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("gemini-key-test").assertIsEnabled().performScrollTo().assertIsDisplayed().performMouseInput { click() }
         waitForIdle()
         onNodeWithText("Key works (gemini-x)").assertExists()
-        onNodeWithText("Remove").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("more-keys-remove-1").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         waitForIdle()
+        onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
         onNodeWithContentDescription("Gemini API key: not saved").assertExists()
         back()
-        onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
+        onNodeWithTag("api-keys-chip").assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
     }
 
-    /** Multiple Gemini keys: under key 1 (masked on its card above), more keys are added masked with today's count and removed. */
+    /** Multiple Gemini keys in one card: every saved key (key 1 too) is masked with today's count and Remove; one field adds the next. */
     @Test
     fun moreGeminiKeysAreAddedMaskedCountedAndRemoved() = runComposeUiTest {
         secrets.values[SecretNames.GEMINI_API_KEY] = "first-key-0001"
@@ -138,10 +139,10 @@ class SettingsScreenTest {
         open("gemini")
         onNodeWithTag("more-keys-row-1").performScrollTo().assertIsDisplayed()
         onNodeWithTag("more-keys-today-1").assertTextEquals("Today: 0")
-        onNodeWithTag("more-keys-remove-1").assertDoesNotExist()
+        onNodeWithTag("more-keys-remove-1").assertExists()
         onNodeWithText("••••0001").assertExists()
         onNodeWithTag("more-keys-save").performScrollTo().assertIsNotEnabled()
-        onNodeWithContentDescription(UiText.MORE_KEYS_PASTE.en).performScrollTo().performTextInput("second-key-0002")
+        onNodeWithContentDescription(UiText.KEY_PASTE.en).performScrollTo().performTextInput("second-key-0002")
         onNodeWithTag("more-keys-save").assertIsEnabled().performMouseInput { click() }
         waitForIdle()
         assertEquals("second-key-0002", secrets.values[SecretNames.geminiKey(2)])
@@ -155,7 +156,57 @@ class SettingsScreenTest {
         assertEquals("first-key-0001", secrets.values[SecretNames.GEMINI_API_KEY], "key 1 stays")
     }
 
-    /** Chatbox AI's license key under the Gemini key; its chips choose who answers text and Transcribe. */
+    /** Key 1 removed and key 2 kept: still Saved on the row and the card; Test tests key 2 and Test TTS is on. */
+    @Test
+    fun onlyAnotherKeySavedStillCountsAsSaved() = runComposeUiTest {
+        secrets.values[SecretNames.geminiKey(2)] = "second-key-0002"
+        val slots = mutableListOf<Int>()
+        val m = SettingsModel(settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
+            loadModelConfig(fs, null) { TEST_MODELS_JSON }, tools, FakePicker(), { PlatformResult.Ok(Unit) },
+            testKeyCall = { slot -> slots += slot; AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
+            testTtsCall = { AiResult.Failed("model_unavailable", "no TTS model answered") })
+        setContent { SettingsScreen(m) }
+        onNodeWithTag("api-keys-chip").assertTextEquals(UiText.V3_SAVED.en)
+        open("gemini")
+        onNodeWithTag("gemini-key-chip").assertTextEquals(UiText.V3_SAVED.en)
+        onNodeWithTag("more-keys-row-1").assertDoesNotExist()
+        onNodeWithTag("more-keys-row-2").performScrollTo().assertIsDisplayed()
+        onNodeWithText(UiText.TEST_TTS.en).performScrollTo().assertIsEnabled()
+        onNodeWithTag("gemini-key-test").performScrollTo().assertIsEnabled().performMouseInput { click() }
+        waitForIdle()
+        onNodeWithText("Key works (gemini-x)").assertExists()
+        assertEquals(listOf(2), slots)
+    }
+
+    /** With Chatbox AI offered, its key alone marks the API keys row Saved; the Gemini card still says Not saved. */
+    @Test
+    fun chatboxKeyAloneMarksTheApiKeysRowSaved() = runComposeUiTest {
+        val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash"]}}"""
+        secrets.values[SecretNames.CHATBOX_LICENSE_KEY] = "LIC-abcd-1234"
+        val m = SettingsModel(settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
+            loadModelConfig(fs, null) { json }, tools, FakePicker(), { PlatformResult.Ok(Unit) },
+            { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
+            testChatboxCall = { AiResult.Ok(Unit) })
+        setContent { SettingsScreen(m) }
+        onNodeWithTag("api-keys-chip").assertTextEquals(UiText.V3_SAVED.en)
+        open("gemini")
+        onNodeWithTag("gemini-key-chip").performScrollTo().assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
+        onNodeWithTag("chatbox-key-chip").performScrollTo().assertTextEquals(UiText.V3_SAVED.en)
+    }
+
+    /** Five Gemini keys saved: the field gives way to the line saying to remove one first. */
+    @Test
+    fun fiveKeysHideTheField() = runComposeUiTest {
+        (1..SecretNames.GEMINI_KEY_SLOTS).forEach { secrets.values[SecretNames.geminiKey(it)] = "key-$it-000$it" }
+        setContent { SettingsScreen(model) }
+        open("gemini")
+        (1..SecretNames.GEMINI_KEY_SLOTS).forEach { onNodeWithTag("more-keys-row-$it").assertExists() }
+        onNodeWithTag("more-keys-field").assertDoesNotExist()
+        onNodeWithTag("more-keys-save").assertDoesNotExist()
+        onNodeWithTag("more-keys-full").performScrollTo().assertIsDisplayed()
+    }
+
+    /** Chatbox AI's license key under the Gemini API keys card; its chips choose who answers text and Transcribe. */
     @Test
     fun chatboxKeyAndServiceChips() = runComposeUiTest {
         val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash"]}}"""
@@ -164,7 +215,7 @@ class SettingsScreenTest {
             { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
             testChatboxCall = { AiResult.Ok(Unit, Usage(model = "gemini-2.5-flash", latencyMs = 1)) })
         setContent { SettingsScreen(m) }
-        open("chatbox")
+        open("gemini")
         onNodeWithContentDescription(UiText.CHATBOX_KEY_NOT_SAVED.en).performScrollTo().assertIsDisplayed()
         onNodeWithTag("text-service-chatbox").assertIsNotEnabled()
         onNodeWithTag("chatbox-key-test").assertIsNotEnabled()
@@ -202,7 +253,7 @@ class SettingsScreenTest {
             testChatboxCall = { AiResult.Ok(Unit) },
             chatboxModelsCall = { listed++; AiResult.Ok(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5")) })
         setContent { SettingsScreen(m) }
-        open("chatbox")
+        open("gemini")
         // UI clean-up 5: where the list comes from and what the plan allows is behind the card's ⓘ.
         val planRule = io.github.alalkipgen.autoflow.ui.i18n.My.breakSyllables(UiText.CHATBOX_MODEL_HINT.en)
         onAllNodesWithText(planRule).assertCountEquals(0)
