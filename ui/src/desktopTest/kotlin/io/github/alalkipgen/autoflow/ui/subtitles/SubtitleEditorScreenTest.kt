@@ -25,6 +25,7 @@ import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
@@ -234,7 +235,8 @@ class SubtitleEditorScreenTest {
             click(button)
             onNodeWithTag("subtitles-edit-panel").assertExists()
         }
-        onNodeWithTag("subtitles-editor-notice").assertTextEquals(UiText.SUB_TIME_FORMAT.text(UiLanguage.ENGLISH))
+        // The notice sits in the list's header, which the open panel can scroll out of view (Windows fonts): read it from the state.
+        assertEquals(UiNotice(UiText.SUB_TIME_FORMAT), f.editor.state.value.notice)
         onNodeWithTag("subtitles-start-time").assertTextEquals("soon")
         assertEquals(3 to "Third line", f.editor.state.value.draft!!.doc.cues.size to c3().text, "nothing applied, nothing split")
         onNodeWithTag("subtitles-start-time").performTextReplacement("0:04.5")
