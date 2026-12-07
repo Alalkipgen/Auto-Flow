@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
+import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
@@ -11,7 +12,6 @@ import io.github.alalkipgen.autoflow.core.recap.AiTimingSample
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
 import io.ktor.client.HttpClient
-import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.onDownload
@@ -154,10 +154,8 @@ class ChatCompletionsWire(
             Reply.Failed(Attempt.Unavailable("timeout", "$model timed out"))
         } catch (e: SocketTimeoutException) {
             Reply.Failed(Attempt.Unavailable("timeout", "$model timed out"))
-        } catch (e: ConnectTimeoutException) {
-            Reply.Failed(Attempt.Fatal("network", "Cannot reach $service (connect timeout)"))
         } catch (e: Exception) {
-            Reply.Failed(Attempt.Fatal("network", "Cannot reach $service: ${e.message ?: e::class.simpleName}"))
+            Reply.Failed(NetworkFailure.attempt(service, e))
         } finally {
             trace?.add(AiTimingSample(AiTimingStage.RESPONSE, start.elapsedNow().inWholeMilliseconds, bytes = requestedBytes, httpStatus = statusSeen))
         }

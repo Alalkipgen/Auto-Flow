@@ -48,7 +48,7 @@ class ProviderRegistryTest {
     private var httpCalls = 0
     private val bodies = mutableListOf<String>()
 
-    /** Mock Gemini on the test scheduler (virtual time, so the 120 s attempt timeout cannot fire early). */
+    /** Mock Gemini on the test scheduler (virtual time, so the 180 s attempt timeout cannot fire early). */
     private fun TestScope.http() = lazy {
         HttpClient(MockEngine) {
             engine {

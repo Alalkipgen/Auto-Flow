@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.hash.Sha256
@@ -140,7 +141,7 @@ class VoiceSpeakJob(
                 }
             }
             is AiResult.RateLimited -> throw AiItemPaused("${model ?: io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.ttsName(lock)} is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
-            is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused("${model ?: io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.ttsName(lock)} is busy (${r.msg}). Resume to go on.")
+            is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused(r.pauseText(model ?: io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.ttsName(lock)))
                 else error("${io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.ttsName(lock)}: ${r.msg}")
             is AiResult.Deferred -> error(r.instruction)
         }

@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.storyboard.notice
 import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
@@ -1447,7 +1448,8 @@ class RecapModel(
                 timedAiStage(AiTimingStage.SAVE) { saveTake(target, r.value, "wav", TakeSource.TTS, ms, made) }
             }
             is AiResult.RateLimited -> "${lockedModel ?: "Gemini TTS"} is busy · Resume (${RATE_LIMITED})"
-            is AiResult.Failed -> if (lastSpeakBusy) "${lockedModel ?: "Gemini TTS"} is busy · Resume (${r.msg})"
+            is AiResult.Failed -> if (lastSpeakBusy && r.code == NetworkFailure.NETWORK) "No connection to ${lockedModel ?: "Gemini TTS"} · Resume (${r.msg})"
+                else if (lastSpeakBusy) "${lockedModel ?: "Gemini TTS"} is busy · Resume (${r.msg})"
                 else "Gemini TTS: ${r.msg}"
             is AiResult.Deferred -> r.instruction
         }

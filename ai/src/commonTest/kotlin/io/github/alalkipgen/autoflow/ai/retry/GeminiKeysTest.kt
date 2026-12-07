@@ -156,6 +156,19 @@ class GeminiKeysTest {
     }
 
     @Test
+    fun aTimeoutOrALostConnectionEndsTheCallOnTheSameKey() = runTest {
+        val slow = Script("k1/m1" to listOf(Attempt.Unavailable("timeout", "m1 timed out")))
+        assertEquals(AiResult.Failed("timeout", "m1 timed out"), ModelChain(keys = keys("k1", "k2")).run(models, "k1", slow.attempt))
+        assertEquals(listOf("k1/m1"), slow.calls, "no other key or model does the same work again")
+
+        val down = Attempt.Fatal(NetworkFailure.NOT_CONNECTED, "Cannot reach the Gemini API: Connection refused")
+        val offline = Script("k1/m1" to List(5) { down })
+        val r = ModelChain(RetryPolicy(baseDelayMs = 1), keys = keys("k1", "k2")).run(models, "k1", offline.attempt)
+        assertEquals(AiResult.Failed("network", down.msg), r)
+        assertEquals(listOf("k1/m1", "k1/m1", "k1/m1"), offline.calls)
+    }
+
+    @Test
     fun keysNeverShowInText() {
         assertEquals("key 2", KeySlot(2, "AIzaSecret").toString())
         assertEquals("5 h 12 min", GeminiKeys.left(5 * 3_600_000L + 12 * 60_000L))

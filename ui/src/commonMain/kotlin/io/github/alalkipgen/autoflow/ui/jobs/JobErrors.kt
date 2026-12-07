@@ -1,6 +1,8 @@
 package io.github.alalkipgen.autoflow.ui.jobs
 
+import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
+import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
@@ -16,7 +18,7 @@ import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
  * An AI job's `error` as the job card says it in [language] (shared by the Subtitles panels,
  * Voice & Audio's Speak card and the Jobs card). The engines keep their English texts (and the jobs file its old ones, so
  * old jobs still read); the known ones get the UI's words: the pause request says nothing (the card already says Paused),
- * "Gemini is busy (…)" drops the raw API detail, a TTS model's "… is busy (…). Resume to go on." names the TTS
+ * "Gemini is busy (…)" drops the raw API detail, "No connection to … (…)" says to reconnect, a TTS model's "… is busy (…). Resume to go on." names the TTS
  * ([EdgeVoices.ttsName] of [lock] when known), no Gemini / no TTS / no sound / no ffmpeg / video changed and a job Android
  * would not start in the background get their own strings, every key at its daily limit says when they reset (from now) and
  * a Watch job that moves to another key says which and how big the upload is; anything else stays as it is (the detail).
@@ -27,6 +29,7 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     WatchLedgerJob.keySwitchOf(error) != null -> WatchLedgerJob.keySwitchOf(error)!!.let { (from, to, mb) ->
         UiText.WATCH_KEY_SWITCH.text(language, "from" to from, "to" to to, "mb" to mb)
     }
+    error.startsWith(NO_CONNECTION) -> UiText.AI_NO_CONNECTION_RESUME.text(language)
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
     error == AiJobExecutor.BACKGROUND_REFUSED -> UiText.AI_JOB_BACKGROUND_REFUSED.text(language)
     error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
@@ -42,6 +45,17 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
         UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to (lock?.let(EdgeVoices::ttsName) ?: ttsNameOf(m.groupValues[1])))
     } ?: error
 }
+
+/**
+ * The pause of an AI job whose request [isBusy][io.github.alalkipgen.autoflow.ai.retry.isBusy] says to wait: "<service> is
+ * busy (<detail>). <then>", or "No connection to <service> (<detail>). <then>" when the network failed. [jobErrorText] says
+ * both in the UI language.
+ */
+internal fun AiResult.Failed.pauseText(service: String, then: String = "Resume to go on."): String =
+    if (code == NetworkFailure.NETWORK) "$NO_CONNECTION to $service ($msg). $then" else "$service is busy ($msg). $then"
+
+/** How a job whose request found no network starts its pause ([pauseText]). */
+private const val NO_CONNECTION = "No connection"
 
 /** How [VideoTranscriber] starts its busy pause ("Gemini is busy (429 …). Resume to go on."). */
 private const val GEMINI_BUSY = "Gemini is busy"
