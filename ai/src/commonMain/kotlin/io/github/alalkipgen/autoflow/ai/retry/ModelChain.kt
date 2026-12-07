@@ -68,8 +68,10 @@ class ModelChain(
      * [run] with the API key: without [keys] every request goes with [key]. With them, every saved key (in
      * [GeminiKeys.order], or only the [PinnedKey]) asks a model before any key asks the next one, each key inside its
      * own limits: a per-minute 429 is waited for on the same key, up to a full minute, then the work moves to the next
-     * key; a daily one, `limit: 0` or a refused key goes to the next key at once; a missing model (404) or a server error
-     * that stays goes to the next model; a timeout or a lost connection ends the call. Every key at its daily limit: [AiResult.RateLimited] until
+     * key; a daily one, `limit: 0`, a refused key or a 403 (the key may not do this work: skipped for the rest of the
+     * call, the next calls start on the next key; a [PinnedKey] stops) goes to the next key at once; a missing model (404)
+     * or a server error that stays goes to the next model; a timeout or a lost connection ends the call. Every key at its
+     * daily limit: [AiResult.RateLimited] until
      * midnight Pacific ([GeminiKeys.ALL_AT_LIMIT]). [key] is used when no key is saved in the list (tests, a key set
      * another way).
      */
@@ -84,9 +86,12 @@ class ModelChain(
         var limited: Attempt.Limited? = null
         var daily = false
         var last: Attempt<Nothing>? = null
+        /** Keys that answered 403 to this call: the key is valid but may not do this work, so the next key asks. */
+        val denied = mutableSetOf<Int>()
         models@ for (model in retired?.order(candidates) ?: candidates) {
             keys@ for (k in slots) {
                 when {
+                    k.slot in denied -> continue@keys
                     ring.refused(k) -> { if (last == null) last = Attempt.Fatal(INVALID_KEY, "Gemini did not accept key ${k.slot}. Check it in Settings."); continue@keys }
                     ring.noFreeQuota(k, model) -> continue@keys
                     ring.atDailyLimit(k, model) -> { daily = true; continue@keys }
@@ -101,6 +106,13 @@ class ModelChain(
                     val outcome = withTimeoutOrNull(policy.attemptTimeoutMs) { attempt(model, k.key) }
                         ?: Attempt.Unavailable(AiCodes.TIMEOUT, "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
                     when (outcome) {
+                        // A pinned key has no other to hand the work to.
+                        is Attempt.Fatal if outcome.code == PERMISSION_DENIED && pinned == null -> {
+                            denied += k.slot
+                            ring.moveOn(k, saved)
+                            last = outcome
+                            continue@keys
+                        }
                         is Attempt.Success -> {
                             retired?.answered(model)
                             return answered(outcome, model, attempts, mark)
@@ -243,6 +255,7 @@ fun AiResult<*>.isBusy(): Boolean = when (this) {
 private val BUSY_CODES = setOf(AiCodes.TIMEOUT, "empty_response", "invalid_response", "invalid_audio", NetworkFailure.NETWORK)
 
 private const val INVALID_KEY = "invalid_api_key"
+private const val PERMISSION_DENIED = "permission_denied"
 private const val NO_FREE_QUOTA = "no_free_quota"
 
 /** A per-minute 429 is asked again at most this often on one key (short retry delays add up to the minute first). */

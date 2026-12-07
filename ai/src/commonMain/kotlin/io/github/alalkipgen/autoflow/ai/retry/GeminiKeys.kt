@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.retry
 
+import io.github.alalkipgen.autoflow.ai.usage.PacificTime
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -104,18 +105,16 @@ class GeminiKeys(
             refused = m.refused - slot, spent = m.spent - slot)
     }
 
-    /** Milliseconds until the next midnight Pacific (fixed UTC−8, as [UsageCounter]). */
+    /** Milliseconds until the next midnight Pacific ([PacificTime], as [UsageCounter]). */
     fun msToReset(): Long = msToReset(nowMs())
 
     companion object {
         const val MAX = 5
         /** The start of the pause every job writes when no key has a daily request left. */
         const val ALL_AT_LIMIT = "All keys at their daily limit"
-        private const val DAY_MS = 86_400_000L
-        private const val PACIFIC_OFFSET_MS = -8 * 3_600_000L
 
         /** Milliseconds from [nowMs] until the next midnight Pacific, when Gemini's daily quotas reset. */
-        fun msToReset(nowMs: Long): Long = DAY_MS - (nowMs + PACIFIC_OFFSET_MS).mod(DAY_MS)
+        fun msToReset(nowMs: Long): Long = PacificTime.msToMidnight(nowMs)
 
         /** 5 h 12 min, 40 min, 1 min. */
         fun left(ms: Long): String {
