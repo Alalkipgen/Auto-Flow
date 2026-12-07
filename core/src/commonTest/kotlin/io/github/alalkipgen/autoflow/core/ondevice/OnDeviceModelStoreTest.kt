@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.core.ondevice
 
+import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,6 +56,24 @@ class OnDeviceModelStoreTest {
         assertEquals(ModelState.PARTIAL, store.state(asr))
         assertEquals(ModelFetch.Done, store.fetch(asr))
         assertEquals(ModelState.READY, store.state(asr))
+    }
+
+    @Test
+    fun storageTroubleIsAFailedFetchAndAnUnreadableFolderIsNotReady() = runTest {
+        var broken = true
+        val flaky = object : FileSystem by fs {
+            override fun writeDurably(path: String, bytes: ByteArray) {
+                if (broken && path.endsWith(OnDeviceModelStore.MARK)) error("disk full")
+                fs.writeDurably(path, bytes)
+            }
+            override fun exists(path: String): Boolean = if (broken) throw IllegalStateException("no access") else fs.exists(path)
+        }
+        val store = OnDeviceModelStore(flaky, "/app/models", FakeFiles(fs))
+        assertEquals(ModelState.PARTIAL, store.state(vad), "an unreadable folder is not ready")
+        assertEquals(ModelFetch.Failed("disk full"), store.fetch(vad), "the mark could not be written")
+        broken = false
+        assertEquals(ModelFetch.Done, store.fetch(vad))
+        assertEquals(ModelState.READY, store.state(vad))
     }
 
     @Test

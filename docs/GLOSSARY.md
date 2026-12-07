@@ -43,6 +43,8 @@ feature gets its name here first.
 | Looks | Mirror, Zoom and Fill of the movie picture, and the 16:9 → 9:16 background (blur, image, colour) | `Look`, `BackgroundMode` |
 | Caption style | Caption font, size, colours, stroke, box and place, shared by Recap, Dubbing and Music Video | `CaptionStyle` |
 | Recap caption fit | Movie Recap's caption lines (1 / 2) and line length (Short / Long), the Subtitle fit chips | `RecapRender.captionFit`, `BurnFitChips` |
+| Caption Fit | Caption lines broken by their measured width in the caption font: Long = the safe width, Short ≈ two thirds, less padding, outline and a bottom logo | `CaptionWidths`, `CaptionLayout.lines`, `CaptionChunks` |
+| Caption Place | Where a caption block sits: Bottom / Middle / Top, nudged by 1 %, dragged on the preview, kept inside the frame | `CaptionPlace`, `CaptionLayout.block`, `CaptionPlaceControls` |
 | Live preview | Plays the picture with layers, captions, voice and music before any render | `RecapTimeline`, `VideoPreview` |
 | Preview before render | Every tool can be watched before its render, placed exactly as the export | `PreviewGeometry`, `DubExport` |
 | Exact Frame | One frame rendered by the real export path, to check placement | `ExactFrame` |
@@ -180,7 +182,7 @@ feature gets its name here first.
 | Job cards | Each AI job also shows on its own project page | `JobRunCard` |
 | Settings | Keys, voices, models, language and Diagnostics | `SettingsScreen` |
 | Self-test | Settings → Self-test: runs the bundled ffmpeg (or Media3) on the phone and writes a report | `SelfTestRunner`, `SelfTestReport` |
-| Check everything | One button that checks key, Edge token, models, model files and storage | `CheckEverything` |
+| Check everything | One button that checks every saved key, the Gemini voice, Chatbox AI Transcribe (when picked), Edge token, models, model files and storage | `CheckEverything` |
 | Diagnostic report | A report without keys, to find a problem quickly | `DiagnosticReport` |
 | Crash log | On the computer, an error nothing caught is saved to `logs/crash-<time>.txt` in the app folder (newest 10 kept) | `CrashLog` |
 | Update notice | Checks the latest GitHub release and shows a notice; never installs | `UpdateCheck` |

@@ -314,6 +314,8 @@ class LibraryModel(
                 put("strokeWidth", style.strokeWidth)
                 put("strokeColour", style.strokeColour)
             }
+            // Caption Place, only once one is set (older presets have none and keep the project's).
+            style.place?.let { p -> put("place", p.anchor.name); put("placeX", p.dx); put("placeY", p.dy) }
         }
         val preset = Preset(id = id, name = name, kind = PresetKind.CAPTION, value = value)
         val lib = store.load()
@@ -353,6 +355,11 @@ class LibraryModel(
                         customSizeFactor = text("customSizeFactor")?.toFloatOrNull(),
                         strokeWidth = text("strokeWidth")?.toIntOrNull() ?: 0,
                         strokeColour = text("strokeColour") ?: "#000000")
+                }.let { s ->
+                    val anchor = text("place")?.let { a -> io.github.alalkipgen.autoflow.core.model.LyricPosition.entries.firstOrNull { it.name == a } }
+                        ?: return@let s
+                    s.copy(place = io.github.alalkipgen.autoflow.core.recap.CaptionPlace(anchor, text("placeX")?.toIntOrNull() ?: 0, text("placeY")?.toIntOrNull() ?: 0)
+                        .takeIf { it != io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT })
                 }
                 val project = open.project.recap?.let { open.project.copy(recap = it.copy(captionStyle = newStyle)) }
                     ?: open.project.copy(dubbing = (open.project.dubbing ?: io.github.alalkipgen.autoflow.core.model.DubbingTool()).copy(captionStyle = newStyle))

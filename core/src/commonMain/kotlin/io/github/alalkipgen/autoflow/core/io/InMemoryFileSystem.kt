@@ -1,8 +1,11 @@
 package io.github.alalkipgen.autoflow.core.io
 
+import kotlin.jvm.Synchronized
+
 /**
  * In-memory [FileSystem] for tests and fakes. [failWhen] injects a failure before an operation runs, e.g. to
  * simulate a crash between "write temp" and "rename". Every completed operation is appended to [log].
+ * Operations are synchronized: background jobs may list a directory while a test thread writes to it.
  */
 class InMemoryFileSystem(
     var failWhen: (op: String, path: String) -> Boolean = { _, _ -> false },
@@ -11,8 +14,10 @@ class InMemoryFileSystem(
     private val dirs = mutableSetOf("/")
     val log = mutableListOf<String>()
 
+    @Synchronized
     override fun exists(path: String): Boolean = norm(path).let { it in files || it in dirs }
 
+    @Synchronized
     override fun createDirectories(path: String) {
         check("mkdirs", path)
         var p = norm(path)
@@ -21,17 +26,20 @@ class InMemoryFileSystem(
         log += "mkdirs ${norm(path)}"
     }
 
+    @Synchronized
     override fun list(path: String): List<String> {
         val dir = norm(path)
         if (dir !in dirs) return emptyList()
         return (files.keys + dirs).filter { it != dir && parent(it) == dir }.map { it.substringAfterLast('/') }.sorted()
     }
 
+    @Synchronized
     override fun read(path: String): ByteArray {
         check("read", path)
         return files[norm(path)]?.copyOf() ?: throw NoSuchElementException("no file: ${norm(path)}")
     }
 
+    @Synchronized
     override fun writeDurably(path: String, bytes: ByteArray) {
         check("write", path)
         val p = norm(path)
@@ -41,6 +49,7 @@ class InMemoryFileSystem(
         log += "write $p"
     }
 
+    @Synchronized
     override fun atomicMove(from: String, to: String) {
         check("move", from)
         val src = norm(from)

@@ -61,7 +61,7 @@ class RenderCompilerTest {
             ),
             r.args,
         )
-        check("Dialogue: 0,0:00:01.00,0:00:04.00,s1,,0,0,0,,{\\an2\\pos(540,1767)}မိုးရွာနေတဲ့ ည" in r.ass!!) { r.ass }
+        check("Dialogue: 0,0:00:01.00,0:00:04.00,s1,,0,0,0,,{\\an5\\pos(540,1464)}မိုးရွာနေတဲ့ ည" in r.ass!!) { r.ass }
     }
 
     @Test
@@ -108,7 +108,7 @@ class RenderCompilerTest {
         )
         check("lavfi" !in r.args) { r.args.toString() }
         // The pending card's label starts where the crossfade into it starts.
-        check("Dialogue: 0,0:00:07.50,0:00:11.50,s1,,0,0,0,,{\\an5\\pos(270,480)}#02 — pending" in r.ass!!) { r.ass }
+        check("Dialogue: 0,0:00:07.50,0:00:11.50,s1,,0,0,0,,{\\an5\\pos(270,480)}#02 — pending" in r.ass!!.replace(Regex("\\{\\\\fn[^}]*\\}"), "")) { r.ass }
         assEqualsPreset(r.args, "ultrafast", "23", "128k")
     }
 
@@ -142,6 +142,9 @@ class RenderCompilerTest {
         fun reason(g: RenderGraph) = assertIs<Compiled.Invalid>(RenderCompiler.compile(g, env)).reason
         assertEquals("the timeline has no clips", reason(RenderGraph(clips = emptyList(), output = out)))
         assertEquals("clip 1 is shorter than one frame", reason(RenderGraph(clips = listOf(Clip(a, trimOutMs = 10)), output = out)))
+        val clip = listOf(Clip(a, trimOutMs = 2_000))
+        assertEquals("the output size or frame rate is not valid (${out.width}×${out.height}, 0 fps)", reason(RenderGraph(clips = clip, output = out.copy(fps = 0))))
+        assertEquals("the output size or frame rate is not valid (0×${out.height}, ${out.fps} fps)", reason(RenderGraph(clips = clip, output = out.copy(width = 0))))
         assertEquals("clip 1: the video vd_cccccccccccc is missing", reason(RenderGraph(clips = listOf(Clip(ArtifactId("vd_cccccccccccc"), trimOutMs = 8_000)), output = out)))
         val long = listOf(Clip(a, trimOutMs = 2_000), Clip(b, trimOutMs = 8_000, transition = Transition.CROSSFADE, transitionMs = 2_000))
         assertEquals("clip 2: the crossfade is longer than a clip", reason(RenderGraph(clips = long, output = out)))

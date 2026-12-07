@@ -61,6 +61,9 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 4.2 | Source card | A video with burned-in Chinese subtitles | **Read burned-in subtitles** on the device is offered first; English stays Gemini | | |
 | 4.3 | Translate → Export | Burn the Burmese subtitles | 1–2 lines on screen; the export plays in the phone's or PC's own player | | |
 | 4.4 | Export → Shorts | Make a Short | Up to five picks of 30 / 45 / 60 s; the Short exports and plays | | |
+| 4.5 | Export → Video with subtitles | 9:16, 16:9 and 1:1 videos; Long then Short; Large then custom 3.0 | Long lines use the safe width, Short about two thirds (they differ in 9:16 too); no line leaves the yellow safe area of the preview; the burned video matches the preview (one box, same place) | | |
+| 4.6 | Export → Video with subtitles | Top, Middle, nudges ↑ ↓ ← →, drag on the preview, Reset; reopen the project | The captions move by 1 %, never leave the frame; the choice, look and size are still there after a reopen; the video burns them there | | |
+| 4.7 | Export → Video with subtitles | Burmese with ကြည့် / ပြည့် / ကန့် words and a number such as ၂၀၂၄ ခုနှစ် | No line starts inside a syllable; the number stays with the next word; with Noto Sans Myanmar on the phone, English words and digits show (no ☐) | | |
 
 ## 5. Dubbing
 
@@ -118,7 +121,8 @@ do not block a release.
 | 8.21 | Background render | A long render (Android 12+ and a Samsung): screen off and the app in the background throughout; again with notifications turned off and with battery saver on; then swipe the app away mid-render | Progress and Cancel work and the file is saved; with notifications off it still renders; when battery saver or the phone stops it, the job says why and does not start again; after the swipe the job says the app was closed and no part file stays |
 | 8.22 | Quick run in the background | Start Quick Dub, then switch apps until Speak ends | The run waits before the dubbed video; the notification names it and opens the project, where Continue goes on |
 | 8.23 | Computer render | A long render with the window minimised, the screen locked, then sleep and wake | The render goes on after wake and is saved; it does not end as timed out |
-| 8.24 | Multiple Gemini keys | Save two keys from different accounts in Settings → AI & keys; run Watch the video and a long Translate until the first key answers 429; then save a wrong key as key 3 | Each key's Today count goes up; at key 1's daily limit the work goes on with key 2 (Watch pauses first and says it uploads the video again with key 2, with its size); the wrong key is marked Not accepted and skipped; no key shows in the log or the diagnostic report |
+| 8.24 | Multiple Gemini keys | Save two keys from different accounts in Settings → API keys; run Watch the video and a long Translate until the first key answers 429; then save a wrong key as key 3 | Each key's Today count goes up; at key 1's daily limit the work goes on with key 2 (Watch pauses first and says it uploads the video again with key 2, with its size); the wrong key is marked Not accepted and skipped; no key shows in the log or the diagnostic report |
+| 8.25 | One API keys row | In Settings → API keys, remove Key 1 while Key 2 stays; then, with no Gemini key, save only the Chatbox AI key | With Key 2 only, the card and row chips stay Saved, Test (it uses Key 2) and Test TTS work, and the next Add key fills Key 1; with the Chatbox AI key only, the API keys row says Saved and the Gemini API keys card Not saved |
 
 ## 9. Sign-off
 

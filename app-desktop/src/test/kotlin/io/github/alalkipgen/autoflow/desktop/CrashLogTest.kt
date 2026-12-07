@@ -48,6 +48,14 @@ class CrashLogTest {
         assertEquals("crash-20261204-183012.txt", names.last())
     }
 
+    @Test fun manyErrorsInOneSecondKeepTheNewestNotTheFirstByName() {
+        repeat(CrashLog.KEEP + 2) { log.write(IllegalStateException("crash $it")) }
+        val names = File(root, "logs").listFiles()!!.map { it.name }.toSet()
+        assertEquals(CrashLog.KEEP, names.size)
+        assertTrue("crash-20261204-183005-12.txt" in names && "crash-20261204-183005-10.txt" in names, names.toString())
+        assertTrue("crash-20261204-183005.txt" !in names && "crash-20261204-183005-2.txt" !in names, "the two oldest went")
+    }
+
     @Test fun aFolderThatCannotBeWrittenIsSkipped() {
         val blocked = File(root, "file").apply { writeText("not a folder") }
         assertNull(CrashLog(blocked.path).write(IllegalStateException("x")))

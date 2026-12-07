@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 /**
  * Settings → AI & keys says what Chatbox AI does not cover: behind the Chatbox AI card's ⓘ (with the Transcribe note,
- * no longer on the page), and one warning line only while Chatbox AI is chosen and no Gemini key is saved.
+ * no longer on the page), and one warning line only while Chatbox AI is chosen and no Gemini key (1–5) is saved.
  */
 @OptIn(ExperimentalTestApi::class)
 class ChatboxCoverTest {
@@ -41,7 +41,7 @@ class ChatboxCoverTest {
         testChatboxCall = { AiResult.Ok(Unit, Usage(model = "gemini-2.5-flash", latencyMs = 1)) })
 
     private fun ComposeUiTest.openAi() {
-        onNodeWithTag("settings-row-chatbox").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("settings-row-gemini").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         onNodeWithTag("settings-page-title").assertIsDisplayed()
     }
 
@@ -82,6 +82,19 @@ class ChatboxCoverTest {
         onNodeWithTag("chatbox-gemini-warning").assertExists()
         model.setTranscribeService(AiService.GEMINI)
         waitForIdle()
+        onNodeWithTag("chatbox-gemini-warning").assertDoesNotExist()
+    }
+
+    /** Any saved Gemini key counts: with only key 2 saved, Chatbox AI chosen shows no warning. */
+    @Test
+    fun aLaterGeminiKeyAloneMeansNoWarning() = runComposeUiTest {
+        secrets.values[io.github.alalkipgen.autoflow.platform.SecretNames.geminiKey(2)] = "second-key-0002"
+        secrets.values[io.github.alalkipgen.autoflow.platform.SecretNames.CHATBOX_LICENSE_KEY] = "LIC-abcd-1234"
+        model.setTextService(AiService.CHATBOX)
+        setContent { SettingsScreen(model) }
+        openAi()
+        onNodeWithTag("text-service-chatbox").performScrollTo().assertIsDisplayed()
+        assertEquals(AiService.CHATBOX, settings.state.value.textService)
         onNodeWithTag("chatbox-gemini-warning").assertDoesNotExist()
     }
 

@@ -23,7 +23,6 @@ import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.ProjectRender
 import io.github.alalkipgen.autoflow.media.render.RenderPresets
-import io.github.alalkipgen.autoflow.ui.subtitles.maxChars
 import io.github.alalkipgen.autoflow.media.render.Quality
 import io.github.alalkipgen.autoflow.media.render.RenderJob
 import io.github.alalkipgen.autoflow.media.render.RenderGraph
@@ -470,6 +469,7 @@ class ExportModel(
             val job = frames.job(open, quality, font?.family, joinPath(EXPORTS_DIR, name), "${open.project.name} · ${label(quality)}",
                 movieSound = removal?.output)
                 ?: return say("The recap script cannot be read.", UiNotice(UiText.EXPORT_SCRIPT_UNREADABLE))
+            cannotDraw(font, job)?.let { return it }
             if (removal == null) return start(q, job, open, quality, name, fallback)
             return removeThenStart(q, removal, job, open, quality, name)
         }
@@ -479,12 +479,19 @@ class ExportModel(
             outputName = joinPath(EXPORTS_DIR, name),
             title = "${open.project.name} · ${label(quality)}",
             timings = timings(),
-            fit = lyricFit(), maxChars = lyricFit().maxChars(config.subtitles), markAspect = markAspect(open),
+            fit = lyricFit(), markAspect = markAspect(open), minCueMs = config.subtitles.minCueMs,
         )
+        cannotDraw(font, job)?.let { return it }
         val timeline = CoreJson.encodeToJsonElement(RenderGraph.serializer(), job.graph)
         (session.save(open.project.copy(timeline = timeline)) as? CoreResult.Err)?.let { return say(it.error.message) }
         start(q, job, open, quality, name)
     }
+
+    /** Stops the render when a caption has characters the fonts cannot draw ([RecapFrames.cannotDraw]); null = none. */
+    private fun cannotDraw(font: RecapFrames.LyricFont?, job: RenderJob): Unit? =
+        frames.cannotDraw(font, job.graph.overlays.map { it.text })?.let { chars ->
+            say("These characters cannot be drawn in the captions: $chars", UiNotice(UiText.CAPTION_CANNOT_DRAW, "chars" to chars))
+        }
 
     private fun start(q: RenderQueue, job: RenderJob, open: OpenProject, quality: Quality, name: String, removeFallback: UiNotice? = null) {
         val id = q.enqueue(job)
@@ -592,7 +599,7 @@ class ExportModel(
         val files = mutableMapOf<ArtifactId, String>()
         val graph = ProjectRender.graph(open.project, Quality.PREVIEW, session.songPath(),
             { id -> videoFile(open, id)?.let { joinPath(open.dir, it) }?.also { files[id] = it } }, frames.font()?.family, timings(),
-            lyricFit(), lyricFit().maxChars(config.subtitles), markAspect(open))
+            lyricFit(), markAspect(open), config.subtitles.minCueMs)
         return MusicPreview(graph, files, session.songPath()?.takeIf { fs.exists(it) })
     }
 
@@ -601,11 +608,9 @@ class ExportModel(
      * ratio: landscape 1, else 2) and line length. Preview and Export use the same fit.
      */
     fun lyricFit(): BurnFit {
-        val s = session.open?.project?.settings ?: return BurnFit(2, BurnLength.SHORT)
-        val length = if (s.lyricLength == BurnLength.LONG.name) BurnLength.LONG else BurnLength.SHORT
-        if (s.lyricLines in 1..2) return BurnFit(s.lyricLines, length)
+        val s = session.open?.project?.settings ?: return BurnFit(2, BurnLength.LONG)
         val out = RenderPresets.export(s.ratio)
-        return BurnFit.auto(out.width, out.height).copy(length = length)
+        return BurnFit.saved(s.lyricLines, s.lyricLength, out.width, out.height)
     }
 
     /** Saves [fit] as the project's Music Video lyric fit. */

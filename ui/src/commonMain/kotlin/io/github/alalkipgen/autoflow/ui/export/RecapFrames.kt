@@ -30,6 +30,8 @@ import io.github.alalkipgen.autoflow.media.render.RenderState
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.core.text.CaptionWidths
+import io.github.alalkipgen.autoflow.core.text.FontWidths
 import io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.theme.UiFont
@@ -117,16 +119,58 @@ class RecapFrames(
         else fs.list(fonts).filter { it.substringAfterLast('.').lowercase() in setOf("ttf", "otf") }.sorted().map { joinPath(fonts, it) }
     }.getOrDefault(emptyList())
 
-    /** Copies [font] into the project's `.cache/fonts` (libass reads fonts only from there); null = done. */
+    /** The caption font's family for measuring lines ([font]'s), read once per font list; null = none. */
+    fun fontFamily(projectDir: String? = session.open?.dir): String? {
+        val key = projectDir?.let(::packagedFonts).orEmpty().ifEmpty { BuiltInFonts.withBuiltIns(settings.state.value.fontPaths, builtInFonts) }
+        familyCache?.takeIf { it.first == key }?.let { return it.second }
+        return font(projectDir)?.family.also { familyCache = key to it }
+    }
+
+    private var familyCache: Pair<List<String>, String?>? = null
+
+    /**
+     * Copies [font] into the project's `.cache/fonts` (libass reads fonts only from there), and built-in Pyidaungsu
+     * beside it: the `.ass` draws the characters the caption font lacks (Noto Sans Myanmar has no Latin letters or
+     * digits) in Pyidaungsu, and Android's libass has no fontconfig to find another font. Null = done.
+     */
     fun installFont(open: OpenProject, font: LyricFont?): String? {
         font ?: return null
+        val fallback = if (font.family == CaptionWidths.FALLBACK_FAMILY) null
+            else builtInFonts?.paths?.firstOrNull { it.substringAfterLast('/').substringAfterLast('\\') == FALLBACK_FILE }
+                ?.let { p -> runCatching { fs.read(p) }.getOrNull() }
         val copied = runCatching {
             fs.createDirectories(joinPath(open.dir, FONTS_DIR))
-            val target = joinPath(joinPath(open.dir, FONTS_DIR), font.fileName)
-            fs.writeDurably("$target.tmp", font.bytes)
-            fs.atomicMove("$target.tmp", target)
+            listOfNotNull(font.fileName to font.bytes, fallback?.let { FALLBACK_FILE to it }).forEach { (name, bytes) ->
+                val target = joinPath(joinPath(open.dir, FONTS_DIR), name)
+                fs.writeDurably("$target.tmp", bytes)
+                fs.atomicMove("$target.tmp", target)
+            }
         }
         return copied.exceptionOrNull()?.let { "Cannot copy the font into the project: ${it.message}" }
+    }
+
+    /**
+     * The characters of [texts] that [font] cannot draw — nor Pyidaungsu, which the `.ass` falls back to for Noto Sans
+     * Myanmar (Chinese, emoji, ♪ …) — at most a few, or null when every one can. libass on Android has no other font to fall back to and would draw ☐, and the PC
+     * would draw them in some system font the measure does not know: the burn stops with [UiText.CAPTION_CANNOT_DRAW].
+     */
+    fun cannotDraw(font: LyricFont?, texts: List<String>): String? {
+        val wanted = texts.flatMap { t -> t.codePointsList() }.filter { cp -> cp > 0x20 && cp !in 0x200B..0x200D && cp != 0x2060 && cp != 0xFEFF }.distinct()
+        if (wanted.isEmpty()) return null
+        val own = font?.let { f -> FontWidths.read(f.bytes, wanted.map { it..it }) }
+        val table = CaptionWidths.of(font?.family)
+        // The .ass falls back to Pyidaungsu only for a built-in font that is not Pyidaungsu (Noto Sans Myanmar).
+        val falls = table !== CaptionWidths.PYIDAUNGSU
+        val missing = wanted.filter { cp -> !(own?.has(cp) ?: table.has(cp)) && !(falls && CaptionWidths.PYIDAUNGSU.has(cp)) }
+        if (missing.isEmpty()) return null
+        return missing.take(8).joinToString(" ") { cp -> if (cp > 0xFFFF) String(charArrayOf(((cp - 0x10000) shr 10 or 0xD800).toChar(), ((cp - 0x10000) and 0x3FF or 0xDC00).toChar())) else cp.toChar().toString() }
+    }
+
+    private fun String.codePointsList(): List<Int> {
+        val out = mutableListOf<Int>()
+        var i = 0
+        while (i < length) { val cp = CaptionWidths.codePointAt(this, i); out += cp; i += if (cp > 0xFFFF) 2 else 1 }
+        return out
     }
 
     /** The story of [open] — read from [open]'s own folder, not whichever project is open by the time this runs. */
@@ -238,6 +282,9 @@ class RecapFrames(
 
     companion object {
         const val FONTS_DIR = ".cache/fonts"
+
+        /** The built-in font the `.ass` falls back to, installed beside every caption font. */
+        const val FALLBACK_FILE = "Pyidaungsu-Regular.ttf"
         /** A render package's font folder (`RenderPackage.FONTS` in :platform). */
         const val PACKAGED_FONTS_DIR = "fonts"
         const val FRAMES_DIR = ".cache/frames"
