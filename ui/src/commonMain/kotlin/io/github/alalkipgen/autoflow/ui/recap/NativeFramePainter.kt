@@ -142,19 +142,16 @@ internal class NativeFramePainter(private val measurer: TextMeasurer, private va
         return result
     }
 
+    /** [event] in the block the `.ass` uses ([CaptionLayout.block]): its place, one box, the real line height. */
     private fun DrawScope.text(event: Overlay, output: Output) {
-        val style = TextStyle(fontFamily = family, fontSize = event.sizePx.sp, textAlign = TextAlign.Center)
+        val block = CaptionLayout.block(event, output.width, output.height)
+        val style = TextStyle(fontFamily = family, fontSize = event.sizePx.sp, textAlign = TextAlign.Center, lineHeight = block.lineHeightPx.toFloat().sp)
         val layout = measurer.measure(event.text, style, softWrap = false, density = Density(1f))
-        val explicit = event.centerX != null || event.centerY != null
-        val x = event.centerX?.coerceIn(0f, 1f)?.times(output.width) ?: (output.width / 2f)
-        val y = event.centerY?.coerceIn(.05f, .95f)?.times(output.height) ?: when { explicit || event.position == Pos.CENTER -> output.height / 2f; event.position == Pos.TOP -> output.height * .08f; else -> output.height * .92f }
-        val at = Offset(x - layout.size.width / 2f, y - when { explicit || event.position == Pos.CENTER -> layout.size.height / 2f; event.position == Pos.TOP -> 0f; else -> layout.size.height.toFloat() })
+        val at = Offset(block.centerX - layout.size.width / 2f, block.centerY - layout.size.height / 2f)
         if (event.box) {
-            val pad = maxOf(4, event.sizePx / 6).toFloat()
-            drawRect(Color.Black.copy(alpha = 159 / 255f), at - Offset(pad, pad), Size(layout.size.width + 2 * pad, layout.size.height + 2 * pad))
+            drawRect(Color.Black.copy(alpha = 159 / 255f), Offset(block.left.toFloat(), block.top.toFloat()), Size(block.width.toFloat(), block.height.toFloat()))
         } else {
-            val stroke = if (event.strokeWidth > 0) event.strokeWidth else maxOf(2, event.sizePx / 24)
-            drawText(layout, colour(event.strokeColour), at, drawStyle = Stroke(width = stroke * 2f, join = StrokeJoin.Round))
+            drawText(layout, colour(event.strokeColour), at, drawStyle = Stroke(width = block.edge * 2f, join = StrokeJoin.Round))
         }
         drawText(layout, colour(event.color), at)
     }

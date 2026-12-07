@@ -23,6 +23,7 @@ data class OcrSheets(val fps: Double = 2.0, val rows: Int = 10, val width: Int =
 
     /** [picks]: only these frames (0 = the first from the start time), stacked in order; null = every frame. */
     fun filter(picks: List<Int>? = null): String {
+        require(picks == null || picks.isNotEmpty()) { "no frames picked" } // `select=''` is an ffmpeg error
         val select = picks?.let { p -> "select='${p.joinToString("+") { "eq(n,$it)" }}'," }.orEmpty()
         return "fps=${num(fps)}:round=up,$select${band()},scale=$width:-2,tile=1x$rows:padding=$padding:color=magenta"
     }
@@ -43,7 +44,7 @@ data class OcrSheets(val fps: Double = 2.0, val rows: Int = 10, val width: Int =
 
     /** Only [picks] (0 = the first frame from the start time), the band at [width] × [height] as RGB for on-device OCR. */
     fun stripFilter(picks: List<Int>, width: Int, height: Int): String =
-        "fps=${num(fps)}:round=up,select='${picks.joinToString("+") { "eq(n,$it)" }}',${band()},scale=$width:$height,format=rgb24"
+        if (picks.isEmpty()) throw IllegalArgumentException("no frames picked") else "fps=${num(fps)}:round=up,select='${picks.joinToString("+") { "eq(n,$it)" }}',${band()},scale=$width:$height,format=rgb24"
 
     /** [durationMs] of [source] from [startMs] → [out]: the [picks]' strips of [stripFilter] as raw RGB, one after another. */
     fun stripArgs(source: String, startMs: Long, durationMs: Long, picks: List<Int>, width: Int, height: Int, out: String): List<String> =

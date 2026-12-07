@@ -138,7 +138,7 @@ class RecapRenderTest {
         assertTrue("[bbl0][bfs0]overlay=(main_w-overlay_w)/2:(main_h-overlay_h)/2,setsar=1,format=yuv420p,tpad" in fc, fc)
         // The ASS event is centred on the box.
         val ass = assertIs<Compiled.Ok>(RenderCompiler.compile(g, env)).ass.orEmpty()
-        assertTrue("\\an5\\pos(270,${(960 * y).toInt()})" in ass, ass)
+        assertTrue(Regex("\\\\an5\\\\pos\\(270,(\\d+)\\)").find(ass)!!.groupValues[1].toInt().let { kotlin.math.abs(it - 960 * y) <= 1 }, ass)
 
         // Colour background; captions back at the bottom when turned off; Fill frame crops (no background).
         val colour = RecapRender.graph(wide.copy(visual = visual.copy(background = FrameBackground.COLOUR, backgroundColour = "#2b1640", captionsOnMask = false)), script, Ratio.R9_16, Quality.PREVIEW, files, "Noto Sans Myanmar")
@@ -162,7 +162,9 @@ class RecapRenderTest {
         val o = g.overlays.first()
         assertEquals(0.28f, assertNotNull(o.centerX), 0.001f)
         val ass = assertIs<Compiled.Ok>(RenderCompiler.compile(g, env)).ass.orEmpty()
-        assertTrue("\\an5\\pos(${(g.output.width * o.centerX!!).toInt()},${(g.output.height * o.centerY!!).toInt()})" in ass, ass)
+        val b = CaptionLayout.block(o, g.output.width, g.output.height)
+        assertTrue(kotlin.math.abs(b.centerX - g.output.width * o.centerX!!) <= 1 && kotlin.math.abs(b.centerY - g.output.height * o.centerY!!) <= 1)
+        assertTrue("\\an5\\pos(${b.centerX},${b.centerY})" in ass, ass)
         // A full-width strip keeps the frame's centre; no caption box = no centre (the usual bottom place).
         val strip = RecapRender.graph(wide.copy(visual = RecapVisual(masks = listOf(RecapMask(MaskPreset.BOTTOM, MaskPreset.BOTTOM.rect)))), script, Ratio.R1_1, Quality.PREVIEW, files, "Noto Sans Myanmar")
         assertEquals(0.5f, assertNotNull(strip.overlays.first().centerX), 0.001f)
@@ -208,14 +210,18 @@ class RecapRenderTest {
         assertEquals(36, o.sizePx) // 540 / 18 = 30 × 1.2
         assertEquals("#FFE14D", o.color)
         assertTrue(o.box)
-        assertEquals(18, RecapRender.lineChars(g.output, style)) // 22 / 1.2
-        assertEquals(26, RecapRender.lineChars(g.output, CaptionStyle(size = CaptionSize.S)))
+        // Larger text, fewer words a line: the fit is measured at the caption's size.
+        val v2 = recap.toV2(script).first
+        assertTrue(RecapRender.captionLines(v2.copy(captionStyle = style), g.output).let { it.maxPx / it.sizePx } <
+            RecapRender.captionLines(v2.copy(captionStyle = CaptionStyle(size = CaptionSize.S)), g.output).let { it.maxPx / it.sizePx })
         val ass = assertIs<Compiled.Ok>(RenderCompiler.compile(g, env)).ass.orEmpty()
-        assertTrue("Style: s1,Noto Sans Myanmar,36,&H004DE1FF,&H004DE1FF,&H60000000,&H60000000,0,0,0,0,100,100,0,0,3,6,0,2,0,0,0,1" in ass, ass)
+        // The box is one ASS drawing under the block; the text style has no libass box.
+        assertTrue("Style: s1,Noto Sans Myanmar,36,&H004DE1FF,&H004DE1FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,0,0,2,0,0,0,1" in ass, ass)
+        assertTrue("\\p1}m 0 0 l " in ass, ass)
         // Default: white outline as before.
         val plain = RecapRender.graph(recap, script, Ratio.R9_16, Quality.PREVIEW, files, "Noto Sans Myanmar")
         assertEquals(30, plain.overlays.first().sizePx)
         val pass = assertIs<Compiled.Ok>(RenderCompiler.compile(plain, env)).ass.orEmpty()
-        assertTrue(",0,0,1,2,0,2,0,0,0,1" in pass, pass)
+        assertTrue(",0,0,1,1,0,2,0,0,0,1" in pass, pass) // 30 px em / 24 → a 1 px outline at 540p (2 px at 1080p)
     }
 }

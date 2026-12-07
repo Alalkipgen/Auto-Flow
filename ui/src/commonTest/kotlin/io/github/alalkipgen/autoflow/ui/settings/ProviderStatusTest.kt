@@ -1,8 +1,11 @@
 package io.github.alalkipgen.autoflow.ui.settings
 
+import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.platform.SecretNames
+import io.github.alalkipgen.autoflow.platform.SecureStorage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -53,6 +56,43 @@ class ProviderStatusTest {
 
         assertEquals("Gemini API ● Windows only", providerWarning(MemorySecureStorage(unsupported = true).geminiKeyState()))
         assertEquals("Gemini API ● Key မရှိ", providerWarning(KeyState.UNREADABLE, io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
+    }
+
+    /** Settings' API keys row: Saved when any Gemini key or the Chatbox AI key (when offered) is saved. */
+    @Test
+    fun apiKeysStateIsSavedWhenAnyKeyIs() {
+        val set = KeyState.SET
+        val missing = KeyState.MISSING
+        val unreadable = KeyState.UNREADABLE
+        val unsupported = KeyState.UNSUPPORTED
+        listOf(
+            Triple(set, null, set), Triple(missing, set, set), Triple(missing, missing, missing), Triple(missing, null, missing),
+            Triple(unreadable, missing, unreadable), Triple(missing, unreadable, unreadable), Triple(unsupported, unsupported, unsupported),
+        ).forEach { (gemini, chatbox, want) -> assertEquals(want, apiKeysState(gemini, chatbox), "$gemini, $chatbox") }
+    }
+
+    /** Settings counts the Gemini keys by Home's rule: any saved key (1–5) is SET. */
+    @Test
+    fun settingsGeminiKeysStateMatchesHome() {
+        val unreadable = object : SecureStorage {
+            override fun get(name: String): PlatformResult<String?> = PlatformResult.Failed("cannot decrypt")
+            override fun put(name: String, value: String): PlatformResult<Unit> = PlatformResult.Failed("cannot encrypt")
+            override fun remove(name: String): PlatformResult<Unit> = PlatformResult.Ok(Unit)
+        }
+        val storages = mapOf(
+            "none" to MemorySecureStorage(),
+            "only key 1" to MemorySecureStorage().apply { values[SecretNames.GEMINI_API_KEY] = "first-key-0001" },
+            "only key 2" to MemorySecureStorage().apply { values[SecretNames.geminiKey(2)] = "second-key-0002" },
+            "unreadable" to unreadable,
+            "unsupported" to MemorySecureStorage(unsupported = true),
+        )
+        val settings = SettingsStore(fs, "/e/settings.json")
+        storages.forEach { (name, secrets) ->
+            val model = SettingsModel(settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/e/usage.json"),
+                loadModelConfig(fs, null) { TEST_MODELS_JSON }, FakeTools(), FakePicker(), { PlatformResult.Ok(Unit) }, { AiResult.Ok(Unit) })
+            assertEquals(secrets.geminiKeyState(), model.state.value.geminiKeysState, name)
+        }
+        assertEquals(KeyState.SET, MemorySecureStorage().apply { values[SecretNames.geminiKey(2)] = "k-2" }.geminiKeyState())
     }
 
     @Test

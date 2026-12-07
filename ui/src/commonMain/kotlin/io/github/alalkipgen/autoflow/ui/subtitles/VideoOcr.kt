@@ -380,6 +380,7 @@ class VideoOcr(
         val runner = media?.runner ?: return null
         val ffmpeg = media.ffmpeg() ?: return null
         return OcrSheetCutter { movie, startMs, durationMs, picks, out, workDir ->
+            if (picks.isEmpty()) return@OcrSheetCutter "no frames to cut"
             ffmpegRun(runner.run(listOf(ffmpeg, "-hide_banner") + s.args(movie, startMs, durationMs, out, picks), workDir, CUT_TIMEOUT_MS, keepOutput = false) {})
         }
     }
@@ -388,6 +389,7 @@ class VideoOcr(
         val runner = media?.runner ?: return null
         val ffmpeg = media.ffmpeg() ?: return null
         return OcrStripCutter { movie, startMs, durationMs, picks, width, height, out, workDir ->
+            if (picks.isEmpty()) return@OcrStripCutter "no frames to cut"
             ffmpegRun(runner.run(listOf(ffmpeg, "-hide_banner") + s.stripArgs(movie, startMs, durationMs, picks, width, height, out), workDir, CUT_TIMEOUT_MS,
                 keepOutput = false) {})
         }

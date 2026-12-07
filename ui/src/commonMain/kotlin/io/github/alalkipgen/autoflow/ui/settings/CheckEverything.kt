@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.settings
 
 import io.github.alalkipgen.autoflow.ai.AiResult
+import io.github.alalkipgen.autoflow.ai.registry.AiService
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.ondevice.ModelState
@@ -26,9 +27,11 @@ data class CheckRow(val id: String, val label: UiText, val status: CheckStatus, 
 data class CheckReport(val rows: List<CheckRow> = emptyList(), val running: Boolean = false)
 
 /**
- * "Check everything": one button, one report — the Gemini and Chatbox AI keys (one tiny request
- * each, only when a key is saved), the Edge voices (one free sentence: endpoint + Sec-MS-GEC token), the model config,
- * free storage, the on-device models and ffmpeg. Never shows a key.
+ * "Check everything": one button, one report — every saved Gemini key (1–5, one row each) and the Chatbox AI key (one
+ * tiny request each, only when a key is saved), the Gemini voice (one short line, only when a Gemini key is saved), Chatbox AI
+ * Transcribe (one second of silence, only when Transcribe is set to Chatbox AI, its key is saved and its model is not the text
+ * model the key row just asked), the Edge voices (one
+ * free sentence: endpoint + Sec-MS-GEC token), the model config, free storage, the on-device models and ffmpeg. Never shows a key.
  */
 class CheckEverything(
     private val settings: SettingsStore,
@@ -38,9 +41,14 @@ class CheckEverything(
     /** The app folder (also written to once) and the projects folder (as New project picks it), asked at each run. */
     private val folders: () -> List<String>,
     private val tools: ToolLocator,
-    private val geminiKey: suspend () -> AiResult<Unit>,
+    /** One tiny request with the Gemini key in that slot (1–[SecretNames.GEMINI_KEY_SLOTS]). */
+    private val geminiKey: suspend (slot: Int) -> AiResult<Unit>,
     private val chatboxKey: (suspend () -> AiResult<Unit>)? = null,
     private val edgeVoice: (suspend () -> AiResult<ByteArray>)? = null,
+    /** One short line with the Gemini voice chain; Ok = WAV bytes, `usage.model` = the voice model that answered. */
+    private val geminiTts: (suspend () -> AiResult<ByteArray>)? = null,
+    /** One second of silence to Chatbox AI Transcribe; asked only when Settings sends Transcribe to Chatbox AI. */
+    private val chatboxTranscribe: (suspend () -> AiResult<Unit>)? = null,
     /** The on-device model files, when this build can run them. */
     private val onDevice: OnDeviceModelStore? = null,
 ) {
@@ -55,8 +63,19 @@ class CheckEverything(
     }
 
     internal suspend fun run(): List<CheckRow> = buildList {
-        add(key("gemini", UiText.CHECK_GEMINI_KEY, SecretNames.GEMINI_API_KEY, geminiKey, models.config.text.candidates.firstOrNull()))
-        chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it, null)) }
+        val geminiRows = geminiKeys()
+        addAll(geminiRows)
+        geminiTts?.let { add(geminiVoice(it, saved = geminiRows.any { r -> r.status != CheckStatus.SKIPPED })) }
+        val s = settings.state.value
+        val chatboxText = s.chatboxTextModel.takeIf(String::isNotBlank) ?: models.config.chatbox.text.firstOrNull()
+        chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it, chatboxText)) }
+        chatboxTranscribe?.takeIf { s.transcribeService == AiService.CHATBOX }?.let {
+            val hears = s.chatboxTranscribeModel.takeIf(String::isNotBlank) ?: models.config.chatbox.transcribeModels.firstOrNull()
+            // The same model as text was just asked with the key: no second request.
+            add(if (chatboxKey != null && hears != null && hears == chatboxText)
+                CheckRow("chatbox-transcribe", UiText.CHECK_CHATBOX_TRANSCRIBE, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_SAME_MODEL_AS_TEXT, "model" to hears))
+            else key("chatbox-transcribe", UiText.CHECK_CHATBOX_TRANSCRIBE, SecretNames.CHATBOX_LICENSE_KEY, it, hears, UiText.CHECK_TRANSCRIBE_WORKS))
+        }
         edgeVoice?.let { add(edge(it)) }
         add(modelConfig())
         onDevice?.let { store -> models.config.onDevice.asrPair.takeIf { it.isNotEmpty() }?.let { add(onDevice(store, it)) } }
@@ -65,15 +84,40 @@ class CheckEverything(
             else CheckRow("ffmpeg", UiText.CHECK_FFMPEG_ROW, CheckStatus.FAIL, UiNotice(UiText.FFMPEG_NOT_FOUND)))
     }
 
-    private suspend fun key(id: String, label: UiText, secret: String, call: suspend () -> AiResult<Unit>, first: String?): CheckRow {
+    /**
+     * One row per saved Gemini key, each asked once: key 1 alone keeps the plain "gemini" row; with another key saved
+     * every detail starts with its key number. None saved = one skipped "gemini" row.
+     */
+    private suspend fun geminiKeys(): List<CheckRow> {
+        val saved = (1..SecretNames.GEMINI_KEY_SLOTS).filter { !secrets.get(SecretNames.geminiKey(it)).getOrNull().isNullOrBlank() }
+        if (saved.isEmpty()) return listOf(CheckRow("gemini", UiText.CHECK_GEMINI_KEY, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_NO_KEY)))
+        val first = models.config.text.candidates.firstOrNull()
+        return saved.map { slot ->
+            val row = ask(if (slot == 1) "gemini" else "gemini-$slot", UiText.CHECK_GEMINI_KEY, { geminiKey(slot) }, first)
+            if (saved == listOf(1)) row else row.copy(detail = UiNotice(UiText.CHECK_KEY_SLOT, "slot" to slot, "detail" to row.detail))
+        }
+    }
+
+    private suspend fun key(id: String, label: UiText, secret: String, call: suspend () -> AiResult<Unit>, first: String?,
+                            works: UiText = UiText.KEY_WORKS): CheckRow {
         if (secrets.get(secret).getOrNull().isNullOrBlank()) return CheckRow(id, label, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_NO_KEY))
+        return ask(id, label, call, first, works)
+    }
+
+    /** The Gemini voice, asked only when a Gemini key is saved ([saved]); a later voice model answering is Look. */
+    private suspend fun geminiVoice(call: suspend () -> AiResult<ByteArray>, saved: Boolean): CheckRow =
+        if (!saved) CheckRow("gemini-tts", UiText.CHECK_GEMINI_TTS, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_NO_KEY))
+        else ask("gemini-tts", UiText.CHECK_GEMINI_TTS, call, models.config.tts.candidates.firstOrNull()?.id, UiText.TTS_WORKS)
+
+    /** One call: Ok names the model that answered ([works]); not [first] = the first model did not answer (Look). */
+    private suspend fun ask(id: String, label: UiText, call: suspend () -> AiResult<*>, first: String?, works: UiText = UiText.KEY_WORKS): CheckRow {
         return when (val r = call()) {
             is AiResult.Ok -> {
                 val answered = r.usage?.model
                 // The first models.json candidate did not answer (retired or not in the plan): the next one did.
                 if (first != null && answered != null && answered != first) CheckRow(id, label, CheckStatus.WARN,
                     UiNotice(UiText.CHECK_MODEL_FELL_BACK, "first" to first, "model" to answered))
-                else CheckRow(id, label, CheckStatus.OK, UiNotice(UiText.KEY_WORKS, "model" to (answered?.let { " ($it)" } ?: "")))
+                else CheckRow(id, label, CheckStatus.OK, UiNotice(works, "model" to (answered?.let { " ($it)" } ?: "")))
             }
             is AiResult.RateLimited -> CheckRow(id, label, CheckStatus.WARN, UiNotice(UiText.KEY_RATE_LIMIT))
             is AiResult.Failed -> CheckRow(id, label, CheckStatus.FAIL, UiNotice(UiText.RESULT_DETAIL, "detail" to r.msg))

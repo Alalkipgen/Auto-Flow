@@ -49,13 +49,24 @@ data class Usage(
     val cachedTokens: Int? = null,
 )
 
-/** Two calls' usage together ([Usage.model] = the later one); null when neither reported any. */
+/**
+ * Two calls' usage together ([Usage.model] and [Usage.thinking] = the later one's, when it has one); null when neither
+ * reported any. Token counts and [Usage.promptByModality] add up.
+ */
 fun Usage?.plus(other: Usage?): Usage? = when {
     other == null -> this
     this == null -> other
     else -> Usage(other.model, attempts + other.attempts, latencyMs + other.latencyMs, sumOrNull(promptTokens, other.promptTokens),
         sumOrNull(outputTokens, other.outputTokens), sumOrNull(thoughtTokens, other.thoughtTokens),
+        thinking = other.thinking ?: thinking,
+        promptByModality = sumOrNull(promptByModality, other.promptByModality),
         cachedTokens = sumOrNull(cachedTokens, other.cachedTokens))
+}
+
+private fun sumOrNull(a: Map<String, Int>?, b: Map<String, Int>?): Map<String, Int>? = when {
+    a == null -> b
+    b == null -> a
+    else -> (a.keys + b.keys).associateWith { (a[it] ?: 0) + (b[it] ?: 0) }
 }
 
 private fun sumOrNull(a: Int?, b: Int?) = if (a == null && b == null) null else (a ?: 0) + (b ?: 0)

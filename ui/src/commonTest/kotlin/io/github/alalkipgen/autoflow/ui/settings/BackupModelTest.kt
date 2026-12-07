@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.platform.BackupProgress
 import io.github.alalkipgen.autoflow.platform.BackupProject
 import io.github.alalkipgen.autoflow.platform.BackupResult
@@ -18,6 +19,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -109,6 +111,37 @@ class BackupModelTest {
         assertEquals("Backup cancelled; nothing was saved", model.state.value.message)
         model.share() // no finished backup yet: nothing to share
         assertTrue(backup.shared.isEmpty())
+    }
+
+    @Test
+    fun anErrorOrACancelEndsTheBackupAndTheRestore() = runTest {
+        listed("Rain")
+        val model = BackupModel(backup, index, fs, this)
+        model.start()
+        runCurrent()
+        backup.gate.completeExceptionally(IllegalStateException("zip writer broke"))
+        runCurrent()
+        assertFalse(model.state.value.running)
+        assertEquals("zip writer broke", model.state.value.message)
+
+        var hang = false
+        val broken = object : ProjectBackup by backup {
+            override suspend fun restore(zipPath: String, destDir: String): PlatformResult<List<RestoredProject>> =
+                if (hang) awaitCancellation() else throw IllegalStateException("bad zip")
+        }
+        val restoring = BackupModel(broken, index, fs, this, FakePicker(files = listOf("/dl/AutoFlow-backup.zip")), AppDirs("/app", home))
+        restoring.restore()
+        runCurrent()
+        assertFalse(restoring.state.value.running)
+        assertEquals("bad zip", restoring.state.value.message)
+
+        hang = true
+        restoring.restore()
+        runCurrent()
+        assertTrue(restoring.state.value.running)
+        restoring.cancel()
+        runCurrent()
+        assertFalse(restoring.state.value.running, "a cancelled restore does not stay busy")
     }
 
     @Test

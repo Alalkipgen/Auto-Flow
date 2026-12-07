@@ -103,6 +103,10 @@ Nothing talks to Flow automatically — no page scripting, cookie reuse or priva
   fades, lyric overlays from the shots, title and end cards.
 - **Style & Preview:** lyric style, place and safe area, Brand Kit, watermark, song fades and section
   dissolve, caption languages (a lyric translation is sent only after a confirm card), title / end
-  card and karaoke (needs synced timings). The preview is the export's own layout.
+  card and karaoke (needs synced timings). The preview is the export's own layout. Lyric lines and the
+  cards are measured in pixels (Caption Fit: lines 1 / 2, Short / Long, by default 16:9 one Short line,
+  9:16 and 1:1 two Long lines, clear of a bottom watermark); the lyric position (Bottom / Middle / Top)
+  is the anchor of Caption Place, with 1 % nudges, Reset and drag on the preview; lines are spaced by
+  the font's real line height, so the karaoke's next line never overlaps the sung one.
 - **Export:** the render graph with the song, accepted clips (placeholder cards for missing ones),
   lyrics via libass, Preview / Export, Save, Share and Render package.

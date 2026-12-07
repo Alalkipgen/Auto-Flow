@@ -88,13 +88,19 @@ it runs.
 
 - **Text:** Burmese by default, Original offered.
 - **`.srt`:** instant; Share / Save to Downloads (desktop: the file in `exports/` + Open folder).
-- **Video with subtitles:** look Clean / Boxed / Outline, size, lines on screen 1 / 2 and line length
-  Short / Long — by default from the frame (landscape 1 short line, portrait and square 2). A cue
-  needing more lines is shown in timed parts inside its own time. The burn keeps the exact size and
+- **Video with subtitles:** Dubbing's caption style card (look Clean / Boxed / Outline, colour,
+  outline, box, size up to a custom factor), lines on screen 1 / 2 and line length Short / Long — by
+  default from the frame (landscape 1 Short line, portrait and square 2 Long lines) — and Caption Place
+  (Bottom / Middle / Top, 1 % nudges, Reset, drag on the preview), all saved in the project
+  (`subtitles.burnStyle`, `burnLines`, `burnLength`). Lines are measured in pixels (Caption Fit). A
+  cue needing more lines is shown in timed parts inside its own time, each at least `subtitles.minCueMs`
+  when the cue allows. Both = each line's original and Burmese stacked (two lines per language). The burn keeps the exact size and
   frame rate and copies the sound:
   `-vf "ass=<st>.ass:fontsdir=<fonts>" -c:v libx264 -preset veryfast -crf 20 -c:a copy`. Check one
   frame renders a single frame at a line. The preview shows the burned subtitles before Burn.
-- Export blocks only on no lines, an end before its start, or no Burmese font for a Burmese burn.
+- Export blocks only on no lines, an end before its start, no Burmese font for a Burmese burn, or a
+  character no caption font can draw (Chinese, emoji, ♪; Latin and digits in Noto Sans Myanmar are
+  drawn in Pyidaungsu).
 
 ## Quick Subtitles
 

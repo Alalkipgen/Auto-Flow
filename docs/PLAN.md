@@ -28,7 +28,11 @@ Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG,
 everything here are done. Everything planned here is done, the new app icon included (DESIGN.md ›
 App icon, `docs/brand/`). The versions are raised to 1.0.2 and the release notes written; what is
 left are the on-device rows in [V1-QA.md](V1-QA.md), then `.github/release-tag.txt` → `v1.0.2`
-([RELEASE.md](RELEASE.md)).
+([RELEASE.md](RELEASE.md)). The fixes from the code audit of 2026-12-06 (release safety, busy states that
+always end, Android double taps, input guards) go into v1.0.2 too (CHANGELOG).
+
+Caption Fit and Caption Place (GLOSSARY) are in v1.0.2 too: captions in every tool are measured in pixels,
+placed as one block inside the frame, and drawn the same in the preview and the export (V1-QA 4.5–4.7).
 
 ## Open owner decisions
 

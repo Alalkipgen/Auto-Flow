@@ -20,6 +20,7 @@ import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.runBlocking
+import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
 
 /**
@@ -109,10 +110,11 @@ object HeadlessRender {
         val log = Log(File(outDir, LOG), out)
         val home = a.home ?: File(outDir, HOME)
         val previousHome = System.getProperty(AppDirs.HOME_OVERRIDE_PROPERTY)
-        System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, home.path)
-        val app = koinApplication { modules(desktopModule(), uiModule, aiModule) }
-        val koin = app.koin
+        var app: KoinApplication? = null
+        // The home override and Koin are undone in `finally`, also when Koin cannot start.
         try {
+            System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, home.path)
+            val koin = koinApplication { modules(desktopModule(), uiModule, aiModule) }.also { app = it }.koin
             val dir = if (!zip) a.input else {
                 log.line("UNPACK ${a.input.path} -> ${outDir.path}")
                 when (val r = runBlocking { JvmRenderPackages().unpack(a.input.path, outDir.path) }) {
@@ -145,7 +147,7 @@ object HeadlessRender {
         } catch (e: Exception) {
             return log.fail("${e::class.simpleName}: ${e.message}", FAILED, err)
         } finally {
-            app.close()
+            app?.let { stopBackgroundWork(it.koin, aiJobs = false); it.close() } // no ffmpeg outlives the command
             if (previousHome == null) System.clearProperty(AppDirs.HOME_OVERRIDE_PROPERTY) else System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, previousHome)
         }
     }

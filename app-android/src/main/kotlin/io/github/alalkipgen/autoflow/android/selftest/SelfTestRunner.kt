@@ -84,9 +84,11 @@ class SelfTestRunner(
                     is Exec.Done -> if (v.exitCode != 0) {
                         execError = "ffmpeg -version exited with ${v.exitCode}: ${v.tail.takeLast(3).joinToString(" / ")}"
                     } else {
-                        val filters = (cancellable { exec(listOf(ffmpeg, "-hide_banner", "-filters")) } as? Exec.Done)?.output.orEmpty()
-                        val encoders = (cancellable { exec(listOf(ffmpeg, "-hide_banner", "-encoders")) } as? Exec.Done)?.output.orEmpty()
-                        caps = FfmpegCapabilities.parse(v.output, filters, encoders)
+                        // A refused or failed probe is an ffmpeg that cannot run here: the Media3 fallback runs instead.
+                        val filters = cancellable { exec(listOf(ffmpeg, "-hide_banner", "-filters")) }
+                        val encoders = cancellable { exec(listOf(ffmpeg, "-hide_banner", "-encoders")) }
+                        execError = probeError("-filters", filters) ?: probeError("-encoders", encoders)
+                        caps = FfmpegCapabilities.parse(v.output, (filters as? Exec.Done)?.output.orEmpty(), (encoders as? Exec.Done)?.output.orEmpty())
                     }
                 }
             }
@@ -186,6 +188,13 @@ class SelfTestRunner(
         val wall = (result as? Exec.Done)?.wallMs ?: 0
         val rss = (result as? Exec.Done)?.tail?.joinToString("\n")?.let(FfmpegBenchmark::maxRssKb)
         return RenderResult(r.id, r.title, Engine.FFMPEG, wall, rss, "ffmpeg maxrss", outcome).also(::finishStep)
+    }
+
+    /** Why a capability probe ([what] = `-filters` / `-encoders`) failed; null = it ran, or the run was cancelled. */
+    private fun probeError(what: String, r: Exec?): String? = when (r) {
+        null -> null
+        is Exec.CannotStart -> "ffmpeg $what could not run: ${r.message}"
+        is Exec.Done -> if (r.exitCode == 0) null else "ffmpeg $what exited with ${r.exitCode}: ${r.tail.takeLast(3).joinToString(" / ")}"
     }
 
     private fun finishStep(r: RenderResult) {

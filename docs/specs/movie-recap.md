@@ -141,11 +141,14 @@ frame. Limits live in `config/tools.json` `smartFit`.
 - **Captions:** each voiced block's text over its take, in chunks of at most the **Recap caption fit**'s
   lines that break at a sentence end, then a clause mark, then a space, then a syllable boundary —
   never inside a syllable. Recap caption fit is the Subtitles chips: Lines (1 / 2) and Length (Short /
-  Long), default 2 and Long (the length from the frame and caption size); Short is shorter by
-  `subtitles.shortCharsPerLine` / `subtitles.maxCharsPerLine`. It is saved beside the caption style
-  (`recap.captionLines`, `recap.captionLength`), so a caption preset keeps it; preview, burn and `.srt`
-  use it. Dragged chunk times are kept in `captions.chunkEdits`; other lines drop per-chunk times back
-  to the caption's window. The same cues are burned in and written to
+  Long), by the frame until chosen (16:9 one Short line, 9:16 and 1:1 two Long lines). Lines are
+  measured in pixels (Caption Fit, at the caption's real size, custom factor included): Long = the
+  frame's safe width, Short ≈ two thirds, less padding or outline and clear of a bottom watermark. It
+  is saved beside the caption style (`recap.captionLines`, `recap.captionLength`, never written while
+  automatic), so a caption preset keeps it; preview, chunk editor, burn and `.srt` use it. Dragged chunk
+  times are kept in `captions.chunkEdits` while the block has as many chunks as before; another count
+  (fit, size or text) goes back to automatic timing. Caption Place (Bottom = on the lowest blur box,
+  else the safe bottom; Middle; Top; 1 % nudges; drag) is in the caption style. The same cues are burned in and written to
   `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm).
 - **Sound:** movie volume Off / Low 0.2 / Full 1.0, background music (Quiet / Medium / Loud) ducked
   under the voice, voice polish and two-pass loudness to −14 LUFS. **Remove the movie's voices**

@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.core.ondevice
 
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -115,37 +116,51 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
 
     fun path(model: OnDeviceModel, file: ModelFile): String = joinPath(dir(model), file.name)
 
+    /** A folder that cannot be read counts as [ModelState.PARTIAL]: not ready, and the next download repairs it. */
     fun state(model: OnDeviceModel): ModelState {
         if (model.files.isNotEmpty() && model.files.all { ready(model, it) }) return ModelState.READY
-        val started = model.files.any { fs.exists(path(model, it)) || fs.exists(path(model, it) + PART) }
+        val started = try {
+            model.files.any { fs.exists(path(model, it)) || fs.exists(path(model, it) + PART) }
+        } catch (e: Exception) {
+            true
+        }
         return if (started) ModelState.PARTIAL else ModelState.MISSING
     }
 
     fun ready(models: List<OnDeviceModel>): Boolean = models.isNotEmpty() && models.all { state(it) == ModelState.READY }
 
-    /** Downloads what is missing, one file after another; [progress] gets (bytes done, bytes in all). */
-    suspend fun fetch(model: OnDeviceModel, progress: (Long, Long) -> Unit = { _, _ -> }): ModelFetch {
+    /**
+     * Downloads what is missing, one file after another; [progress] gets (bytes done, bytes in all). Storage trouble
+     * (no folder, a full disk, a mark that cannot be written) is [ModelFetch.Failed], never an exception.
+     */
+    suspend fun fetch(model: OnDeviceModel, progress: (Long, Long) -> Unit = { _, _ -> }): ModelFetch = try {
         fs.createDirectories(dir(model))
         var done = 0L
+        var result: ModelFetch = ModelFetch.Done
         for (f in model.files) {
             if (!ready(model, f)) {
                 val r = files.download(f.url, path(model, f), f.bytes, f.sha256) { progress(done + it, model.bytes) }
-                if (r != ModelFetch.Done) return r
+                if (r != ModelFetch.Done) { result = r; break }
                 fs.writeDurably(path(model, f) + MARK, f.sha256.lowercase().encodeToByteArray())
             }
             done += f.bytes
             progress(done, model.bytes)
         }
-        return ModelFetch.Done
+        result
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        ModelFetch.Failed(e.message ?: e::class.simpleName ?: "storage error")
     }
 
     /** Removes the model's folder (the user's Delete in Settings); never touches projects or artifacts. */
     fun delete(model: OnDeviceModel): Boolean = files.deleteDir(dir(model))
 
-    private fun ready(model: OnDeviceModel, f: ModelFile): Boolean {
+    private fun ready(model: OnDeviceModel, f: ModelFile): Boolean = try {
         val p = path(model, f)
-        if (!fs.exists(p) || !fs.exists(p + MARK) || fs.size(p) != f.bytes) return false
-        return fs.read(p + MARK).decodeToString().trim() == f.sha256.lowercase()
+        fs.exists(p) && fs.exists(p + MARK) && fs.size(p) == f.bytes && fs.read(p + MARK).decodeToString().trim() == f.sha256.lowercase()
+    } catch (e: Exception) {
+        false // unreadable: not ready
     }
 
     companion object {

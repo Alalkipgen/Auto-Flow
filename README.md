@@ -67,7 +67,7 @@ version and keep your projects, Library and settings (`~/.autoflow`). Each file 
 
 ## How it works
 
-- AI runs on **your own Gemini API key** (free tier; Settings → AI & keys holds up to five, used in
+- AI runs on **your own Gemini API key** (free tier; Settings → API keys holds up to five, used in
   order), stored only on your device — Android Keystore or Windows DPAPI; Linux cannot save a key.
   Chatbox AI and Microsoft Edge's free voices are optional. Every paid or quota-using step shows its
   cost and asks first. Some steps run on the device with no request

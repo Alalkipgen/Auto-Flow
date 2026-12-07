@@ -4,7 +4,8 @@ package io.github.alalkipgen.autoflow.media.render
  * Long → Shorts: one clip of a long video made into a 9:16 Short as one direct ffmpeg command — the
  * same on Android, Windows and Linux. The picture fits inside [WIDTH]×[HEIGHT] (never cropped) on a blurred, filled
  * copy of itself (blurred at a quarter size, then scaled up — cheap on the phone), and the clip's captions are
- * burned below the picture from an `.ass` of clip times (the clip starts at 0). Input seeking (`-ss` before `-i`) is
+ * burned from an `.ass` of clip times (the clip starts at 0) with the source tool's Caption Fit and Caption Place
+ * (Bottom = the tall frame's safe bottom, on the blurred band below a landscape picture). Input seeking (`-ss` before `-i`) is
  * frame-exact because the picture is made again (H.264), and the sound is AAC. Output = [MediaTaskJob.PART] →
  * [output] in the project's `shorts/` folder.
  */
@@ -13,9 +14,6 @@ object ShortRender {
     const val DIR = "shorts"
     const val WIDTH = 1080
     const val HEIGHT = 1920
-
-    /** Where captions sit (0–1 of the frame): on the blurred band below a landscape picture. */
-    const val CAPTION_Y = 0.76f
 
     /** `[0:v]` → `[v]`: the blurred fill, the whole picture centred on it, then the captions when [ass] is given. */
     fun filter(ass: String?, fontsDir: String): String {

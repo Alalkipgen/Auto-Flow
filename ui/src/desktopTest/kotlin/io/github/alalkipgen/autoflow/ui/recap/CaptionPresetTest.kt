@@ -37,7 +37,10 @@ class CaptionPresetTest {
         assertNull(matchingCaptionPreset(after))
         val output = RenderPresets.preview(Ratio.R16_9)
         assertEquals(42, RecapRender.captionSizePx(output, after))
-        assertEquals(RecapRender.lineChars(output, CaptionStyle(size = CaptionSize.L)), RecapRender.lineChars(output, after))
+        // XL is fitted at its own size (it used Large's line length and ran past the safe area): fewer em a line.
+        val large = RecapRender.captionLines(RecapV2(captionStyle = CaptionStyle(size = CaptionSize.L)), output)
+        val xl = RecapRender.captionLines(RecapV2(captionStyle = after), output)
+        assertTrue(xl.maxPx / xl.sizePx < large.maxPx / large.sizePx)
     }
     @Test fun assRetainsRealAutoOutlineBoxAndUnsupportedBoldContract() {
         val output = RenderPresets.preview(Ratio.R16_9)
@@ -48,8 +51,12 @@ class CaptionPresetTest {
             val values = ass.lineSequence().first { it.startsWith("Style:") }.substringAfter(": ").split(',')
             val style = columns.zip(values).toMap()
             assertEquals("0", style["Bold"], "font weight is not configurable; no fake Bold choice")
-            assertEquals(if (preset == CaptionLookPreset.BOXED) "3" else "1", style["BorderStyle"])
-            assertEquals(if (preset == CaptionLookPreset.BOXED) "5" else if (preset == CaptionLookPreset.OUTLINE) "3" else "2", style["Outline"])
+            // The box is one drawing under the block (as the preview), not libass's box per line; the outline is on the em,
+            // and a custom outline (3 px at 1080) is scaled to the 540p preview.
+            assertEquals("1", style["BorderStyle"])
+            // Clean = em / 24 (1 px on the 30 px em of 540p), Outline = 3 px at 1080 → 2 px here.
+            assertEquals(when (preset) { CaptionLookPreset.BOXED -> "0"; CaptionLookPreset.OUTLINE -> "2"; else -> "1" }, style["Outline"])
+            assertEquals(preset == CaptionLookPreset.BOXED, ass.lines().any { it.startsWith("Dialogue: 0,") && "\\p1}" in it })
         }
     }
 }
