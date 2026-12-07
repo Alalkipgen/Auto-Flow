@@ -46,7 +46,9 @@ import kotlinx.serialization.json.putJsonObject
  * OpenAI-compatible `POST {baseUrl}/chat/completions`, used for Chatbox AI (`https://ai.chatboxai.app/v1`,
  * the license key as a Bearer token). The JSON Schema goes into the prompt and `response_format` asks for a JSON
  * object; a service that refuses `response_format` gets the same request once more without it. Audio goes in as
- * `input_audio` (base64 + format from the mime type). No temperature is sent: some models (GPT-5) take only their own.
+ * `input_audio` (base64 + format from the mime type); checked against the live service on 2026-12-07: Transcribe's
+ * 16 kHz mono 32 kbit/s AAC `.m4a`, sent as format `m4a` to `gemini-3.8-flash`, came back word for word in English and
+ * in Burmese, its audio tokens counted. No temperature is sent: some models (GPT-5) take only their own.
  * [effort] (Settings: low / medium / high, read per call) goes in as `reasoning_effort`; a model that refuses it
  * gets the same request once more without it. [models] lists what the service offers now (`GET {baseUrl}/models`).
  */
@@ -174,7 +176,12 @@ class ChatCompletionsWire(
         val message = "$code $text"
         return when {
             status == 401 -> Attempt.Fatal("invalid_api_key", text)
-            status == 402 || (status == 403 || status == 429) && NO_POINTS.containsMatchIn(message) -> Attempt.Fatal("no_points", text)
+            // Too long for the model's context window: every model gets the same request, the caller asks for less.
+            (status == 400 || status == 413 || status == 422) && TOO_LONG.containsMatchIn(message) -> Attempt.Fatal("too_big", text)
+            status == 402 -> Attempt.Fatal("no_points", text)
+            // A per-minute limit is waited for, even when it says "quota"; a used-up plan is not.
+            status == 429 && RATE_LIMITED.containsMatchIn(message) -> Attempt.Limited(retryAfterMs, text)
+            (status == 403 || status == 429) && NO_POINTS.containsMatchIn(message) -> Attempt.Fatal("no_points", text)
             status == 404 -> Attempt.Unavailable("model_unavailable", text)
             (status == 400 || status == 403 || status == 422) && MODEL_REFUSED.containsMatchIn(message) -> Attempt.Unavailable("model_unavailable", text)
             status == 403 -> Attempt.Fatal("permission_denied", text)
@@ -319,8 +326,27 @@ class ChatCompletionsWire(
         private val FENCE = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
         private val FORMAT_REFUSED = Regex("response_format|json_object|json mode", RegexOption.IGNORE_CASE)
         private val EFFORT_REFUSED = Regex("reasoning|effort", RegexOption.IGNORE_CASE)
-        private val MODEL_REFUSED = Regex("model", RegexOption.IGNORE_CASE)
-        private val NO_POINTS = Regex("insufficient|quota|points|credit|balance|expired|subscription", RegexOption.IGNORE_CASE)
+        /** The model itself is missing or not in the plan (not every error that names "model"): the next model asks. */
+        private val MODEL_REFUSED = Regex(
+            "model_not_found|no such model|(unknown|invalid|unsupported) model|does not support|" +
+                "model\\b.{0,80}?\\b(not found|not available|unavailable|not supported|does not exist|doesn't exist|not accessible|" +
+                "not in your plan|not included|not allowed|not permitted|no access|deprecated|retired|disabled)",
+            RegexOption.IGNORE_CASE,
+        )
+        private val NO_POINTS = Regex(
+            "insufficient[_ ](quota|balance|credits?|points|funds)|exceeded your (current )?quota|quota exceeded|points|credit|balance|" +
+                "expired|subscription",
+            RegexOption.IGNORE_CASE,
+        )
+        private val RATE_LIMITED = Regex(
+            "rate[_ ]?limit|too many requests|requests? per (second|minute)|per[_ ]minute|\\b[rt]pm\\b|slow down|concurren",
+            RegexOption.IGNORE_CASE,
+        )
+        private val TOO_LONG = Regex(
+            "context_length_exceeded|context (length|window)|maximum context|prompt is too long|input is too long|too many (input )?tokens|" +
+                "token limit|tokens? exceed|exceeds? the (maximum|max) (number of )?tokens|reduce the length",
+            RegexOption.IGNORE_CASE,
+        )
         private val LENIENT = Json { ignoreUnknownKeys = true }
 
         private fun parse(text: String): JsonObject? = parseElement(text) as? JsonObject

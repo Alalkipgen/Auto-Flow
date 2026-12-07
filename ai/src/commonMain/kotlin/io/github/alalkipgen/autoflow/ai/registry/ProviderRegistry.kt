@@ -110,8 +110,14 @@ class ProviderRegistry(
     /** Who answers each task. */
     val router = CapabilityRouter(host, config.tts.edge.model)
 
-    /** Text models that answered "not found" this session go last in every text chain. */
+    /** Text models that answered "not found" this session go last in every Gemini text chain. */
     val retired = RetiredModels()
+
+    /**
+     * The same for the Chatbox AI chains: a model id Chatbox AI does not offer (or not in the plan) says nothing about
+     * Gemini's model of that name, and the other way round.
+     */
+    val chatboxRetired = RetiredModels()
 
     /** The Gemini keys every Gemini chain and the File API use, each inside its own limits (never Chatbox AI). */
     val geminiKeys = GeminiKeys({ host.apiKeys() })
@@ -140,11 +146,11 @@ class ProviderRegistry(
     }
     private val chatboxWire by lazy { ChatCompletionsWire(http.value, config.chatbox.baseUrl, effort = { host.chatboxEffort() }) }
     private val chatboxText by lazy {
-        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(retired = retired), wire = chatboxWire,
+        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(retired = chatboxRetired), wire = chatboxWire,
             picked = { host.chatboxTextModel() })
     }
     private val chatboxTranscribe by lazy {
-        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(retired = retired), wire = chatboxWire,
+        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(retired = chatboxRetired), wire = chatboxWire,
             picked = { host.chatboxTranscribeModel() })
     }
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }
