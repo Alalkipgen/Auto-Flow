@@ -77,7 +77,7 @@ class TranscribeScenesFfmpegTest {
         val ff = ffmpeg; val fp = ffprobe
         if (ff == null || fp == null) {
             if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("AUTOFLOW_EXPECT_FFMPEG=1 but no ffmpeg / ffprobe")
-            println("SKIP TranscribeScenesFfmpegTest: no ffmpeg / ffprobe binary"); return@runBlocking
+            throw org.junit.AssumptionViolatedException("SKIP TranscribeScenesFfmpegTest: no ffmpeg / ffprobe binary")
         }
         val root = Files.createTempDirectory("af-transcribe").toFile()
         try {

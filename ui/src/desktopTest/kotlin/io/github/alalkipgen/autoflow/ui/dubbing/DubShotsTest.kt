@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.ui.assumeShots
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -243,7 +244,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
     private fun shot(name: String, desktop: Boolean = false, durationMs: Long = DURATION, lines: List<Line> = lines(),
         prep: Demo.() -> Unit = {}, crop: String? = null, only: String? = null, until: String? = null, landscape: Boolean = false, margin: Int = 8, tall: Int = 2,
         open: ComposeUiTest.() -> Unit = {}) {
-        if (out == null) return
+        assumeShots(out)
         val width = if (desktop) 1440 else WIDTH
         val scale = if (desktop) 1f else SCALE
         // A card alone gets a twice-high window ([tall] times for the open voice card) so the whole card is in sight at font 2.0
