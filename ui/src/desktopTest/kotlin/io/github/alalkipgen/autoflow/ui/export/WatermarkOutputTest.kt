@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
+import io.github.alalkipgen.autoflow.ui.e2e.RealMedia
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.recap.WatermarkWidth
 import io.github.alalkipgen.autoflow.core.CoreResult
@@ -60,6 +61,7 @@ class WatermarkOutputTest {
     }
 
     @Test fun styleExactAndExportMatchAtEachWidthAndRatio() = runBlocking {
+        RealMedia.available("styleExactAndExportMatchAtEachWidthAndRatio")
         ExportHarness().use { h ->
             val open = requireNotNull(h.session.open)
             val recap = requireNotNull(open.project.recap)

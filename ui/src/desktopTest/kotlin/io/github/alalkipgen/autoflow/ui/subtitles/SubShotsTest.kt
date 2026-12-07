@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import io.github.alalkipgen.autoflow.ui.assumeShots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -275,7 +276,7 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
         failing: Boolean = false, window: Boolean = false, dialog: Boolean = false, pad: Int = 8, view: TextChoice = TextChoice.BURMESE,
         cues: List<Line> = lines(), prep: Demo.() -> Unit = {},
         only: String? = null, crop: String? = null, open: ComposeUiTest.() -> Unit = {}) {
-        if (out == null) return
+        assumeShots(out)
         val w = if (desktop) 1440 else width
         val h = if (desktop) 900 else height
         val scale = if (desktop) 1f else SCALE

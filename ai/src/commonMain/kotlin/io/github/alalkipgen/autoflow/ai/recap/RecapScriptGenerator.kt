@@ -65,10 +65,12 @@ data class RecapBrief(
  * Burmese recap narration, one text per picked scene, on any [TextProvider].
  *
  * A recap of at most [RecapScriptChunking.singleMaxSeconds] of scenes is one request (as before); a longer one,
- * or one whose single answer was cut off / timed out, is written in consecutive parts that each carry the summary,
+ * or one whose single answer was cut off, is written in consecutive parts that each carry the summary,
  * names and the last finished texts. Every answer is matched by scene number, never by position. A wrong count,
  * order or shape is retried once with the error appended, then `Failed("invalid_output")`. A part cut off at the
- * output limit or timed out is halved and asked again; a 429 stops at once. Finished parts are reported through
+ * output limit is halved and asked again (a cut-off answer is complete and paid once). A timeout stops at once, like
+ * a 429: the request may already be billed, so nothing is asked again by itself; the caller pauses and, when the user
+ * goes on, asks the part that timed out in halves ([write] `timeouts`). Finished parts are reported through
  * `progress` so the caller can keep them and resume ([write] `resume`).
  *
  * Every timed answer teaches [pace]; parts are then sized to the measured speed (the first part of a run that
@@ -88,6 +90,9 @@ class RecapScriptGenerator(
 
     /**
      * [resume]: texts by 0-based scene index kept from an earlier run of the same brief (only the rest is asked for).
+     * [timeouts]: how many runs of the same brief in a row ended on a timeout. Parts are asked in order, so the part that
+     * timed out is the first one still to ask: it is halved that many times (never below one scene), and the whole recap
+     * is not asked as one request again.
      * [progress]: after each finished part, every text so far, the finished part count and the current part total.
      * [v2]: the prompt set (the v2 rule pack, the only one) with lint's syllable rate.
      */
@@ -95,6 +100,7 @@ class RecapScriptGenerator(
         brief: RecapBrief,
         resume: Map<Int, String> = emptyMap(),
         v2: PromptsV2 = PromptsV2(),
+        timeouts: Int = 0,
         progress: (suspend (done: Map<Int, String>, part: Int, parts: Int) -> Unit)? = null,
     ): AiResult<List<String>> {
         val n = brief.scenes.size
@@ -102,13 +108,13 @@ class RecapScriptGenerator(
         val done = resume.filter { (i, t) -> i in 0 until n && t.isNotBlank() }.toMutableMap()
         var usage: Usage? = null
         var singleFailed = false
-        if (done.isEmpty() && ScriptPace.single(chunking, RecapPrompts.seconds(brief.scenes), pace.msPerSecond())) {
+        if (done.isEmpty() && timeouts <= 0 && ScriptPace.single(chunking, RecapPrompts.seconds(brief.scenes), pace.msPerSecond())) {
             when (val r = ask(RecapPrompts.prompt(brief, v2), 0 until n)) {
                 is AiResult.Ok -> {
                     learn(r.usage, brief, 0 until n)
                     return AiResult.Ok(List(n) { r.value.getValue(it) }, r.usage)
                 }
-                is AiResult.Failed -> if (!splittable(r) || n < 2) return r else singleFailed = true // too long for one answer: parts
+                is AiResult.Failed -> if (!cutOff(r) || n < 2) return r else singleFailed = true // too long for one answer: parts
                 is AiResult.RateLimited -> return r
                 is AiResult.Deferred -> return r
             }
@@ -117,7 +123,13 @@ class RecapScriptGenerator(
         val queue = ArrayDeque(RecapPrompts.parts(brief.scenes, chunk).flatMap { part -> missingRuns(part, done) })
         // The whole recap already failed as one answer: never ask for the same span again.
         if (singleFailed && queue.size == 1) queue.removeFirst().let { all -> queue.addAll(halves(all)) }
-        var resize = !singleFailed
+        // The part that timed out last time is asked in smaller pieces, halved once more for each timeout in a row.
+        repeat(timeouts.coerceIn(0, MAX_HALVINGS)) {
+            val first = queue.firstOrNull()?.takeIf { it.count() >= 2 } ?: return@repeat
+            queue.removeFirst()
+            halves(first).reversed().forEach { queue.addFirst(it) }
+        }
+        var resize = !singleFailed && timeouts <= 0
         var finished = 0
         while (queue.isNotEmpty()) {
             val part = queue.removeFirst()
@@ -138,7 +150,7 @@ class RecapScriptGenerator(
                     progress?.invoke(done.toMap(), finished, finished + queue.size)
                 }
                 is AiResult.Failed -> {
-                    if (!splittable(r) || part.count() < 2) return r
+                    if (!cutOff(r) || part.count() < 2) return r
                     resize = false
                     halves(part).reversed().forEach { queue.addFirst(it) }
                 }
@@ -206,7 +218,8 @@ class RecapScriptGenerator(
         return listOf(part.first until mid, mid..part.last)
     }
 
-    private fun splittable(r: AiResult.Failed) = r.code == AiCodes.OUTPUT_TRUNCATED || r.code == AiCodes.TIMEOUT
+    /** Only an answer cut off at the output limit is asked again in halves by itself; a timeout waits for the user. */
+    private fun cutOff(r: AiResult.Failed) = r.code == AiCodes.OUTPUT_TRUNCATED
 
     /** The scenes of [part] that still need a text, as consecutive runs (a resumed run skips finished scenes). */
     private fun missingRuns(part: IntRange, done: Map<Int, String>): List<IntRange> {
@@ -239,6 +252,9 @@ class RecapScriptGenerator(
 
     companion object {
         const val INVALID_OUTPUT = "invalid_output"
+
+        /** Halvings of a part that timed out: 1/16 of a part is a scene or two, so more timeouts mean something else is wrong. */
+        const val MAX_HALVINGS = 4
     }
 }
 

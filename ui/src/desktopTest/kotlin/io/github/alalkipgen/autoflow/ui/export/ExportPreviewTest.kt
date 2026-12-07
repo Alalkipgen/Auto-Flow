@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.media.playback.MovieSnapshot
 import io.github.alalkipgen.autoflow.media.probe.MediaInfo
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.media.render.*
+import io.github.alalkipgen.autoflow.ui.e2e.RealMedia
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -56,6 +57,7 @@ class ExportPreviewTest {
     }
 
     @Test fun productionPreviewsMatchFfprobeAndLoadTheirPostersOutsideTheProject() = runBlocking {
+        RealMedia.available("productionPreviewsMatchFfprobeAndLoadTheirPostersOutsideTheProject")
         ExportHarness().use { h ->
             val tools = requireNotNull(h.media.runner)
             val probe = MediaProbe(tools, requireNotNull(h.media.ffprobe()))

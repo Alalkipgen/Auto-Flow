@@ -4,6 +4,8 @@ import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.core.library.BrandKit
 import io.github.alalkipgen.autoflow.core.library.Library
+import io.github.alalkipgen.autoflow.core.library.LibraryDamagedException
+import io.github.alalkipgen.autoflow.core.library.LibraryHealth
 import io.github.alalkipgen.autoflow.core.library.LibraryStore
 import io.github.alalkipgen.autoflow.core.library.Preset
 import io.github.alalkipgen.autoflow.core.library.PresetKind
@@ -32,6 +34,8 @@ import kotlin.uuid.Uuid
 
 data class LibraryUiState(
     val library: Library = Library(),
+    /** Damaged = `library.json` cannot be read: nothing is shown or saved until Restore the last good copy / Start a new Library. */
+    val health: LibraryHealth = LibraryHealth.Ok,
     val message: String? = null,
     val messageOk: Boolean = false,
     val notice: UiNotice? = null,
@@ -65,7 +69,7 @@ class LibraryModel(
     fun refresh() {
         val library = store.load()
         val (speech, transcript) = projectTexts()
-        _state.value = _state.value.copy(library = library,
+        _state.value = _state.value.copy(library = library, health = store.health.value,
             lexiconChanged = Lexicon(library.lexicon.toList()).matchesChanged(speech), speechTexts = speech, transcriptTexts = transcript)
     }
 
@@ -80,7 +84,7 @@ class LibraryModel(
         val entry = lib.lexicon.getOrNull(index) ?: return say(UiText.V3_LIBRARY_NOT_FOUND)
         runCatching { store.save(lib.copy(lexicon = lib.lexicon.toMutableList().also { it[index] = entry.copy(inside = inside) })) }
             .onSuccess { refresh() }
-            .onFailure { say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
+            .onFailure { saveFailed(it) }
     }
 
     /** Confirms the suggested entry at [index]: TTS uses it from now on; takes whose spoken text changed show ⚠ Stale. */
@@ -97,7 +101,7 @@ class LibraryModel(
         val next = change(lib.lexicon) ?: return say(UiText.V3_LIBRARY_NOT_FOUND)
         runCatching { store.save(lib.copy(lexicon = next)) }
             .onSuccess { refresh(); done?.let { say(UiNotice(it), ok = true) } }
-            .onFailure { say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
+            .onFailure { saveFailed(it) }
     }
 
     /**
@@ -381,7 +385,25 @@ class LibraryModel(
     private fun saveLibrary(library: Library, success: UiNotice) {
         runCatching { store.save(library); refresh() }
             .onSuccess { say(success, ok = true) }
-            .onFailure { say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
+            .onFailure { saveFailed(it) }
+    }
+
+    /** Restore the last good copy (`library.json.bak`); the damaged file is kept beside it. */
+    fun restoreBackup() = repair(UiText.LIBRARY_RESTORED) { store.restoreBackup() }
+
+    /** Start a new, empty Library; the damaged file is kept beside it. */
+    fun startNewLibrary() = repair(UiText.LIBRARY_STARTED_NEW) { store.startNew() }
+
+    private fun repair(done: UiText, change: () -> String?) {
+        if (_state.value.health !is LibraryHealth.Damaged) return
+        runCatching(change)
+            .onSuccess { kept -> refresh(); if (store.health.value is LibraryHealth.Ok) say(UiNotice(done, "name" to (kept ?: "")), ok = true) }
+            .onFailure { refresh(); say(UiNotice(UiText.SAVE_FAILED, "detail" to it.message)) }
+    }
+
+    private fun saveFailed(error: Throwable) {
+        if (error is LibraryDamagedException) { refresh(); say(UiText.LIBRARY_DAMAGED_NOT_SAVED) }
+        else say(UiNotice(UiText.SAVE_FAILED, "detail" to error.message))
     }
 
     private fun say(key: UiText) = say(UiNotice(key))

@@ -158,12 +158,16 @@ class SubExportBytesTest {
         } finally { scope.cancel() }
     }
 
+    /** Without `AUTOFLOW_SUB_BYTES_DIR` the cases are skipped (shown as skipped, not passed): a tool to compare two builds. */
+    private fun assumeBytesDir() = org.junit.Assume.assumeTrue("No AUTOFLOW_SUB_BYTES_DIR set: skipped", out != null)
+
     /** Burmese (the default), Clean / Medium / the fit by the video (1 line, short). */
-    @Test fun burmeseDefaults() { if (out != null) case("burmese-default", emptyList()) }
+    @Test fun burmeseDefaults() { assumeBytesDir(); case("burmese-default", emptyList()) }
 
     /** Original, Outline / Large / 2 lines / Long. */
     @Test fun originalOutlineLarge() {
-        if (out != null) case("original-outline", listOf("subtitles-export-ORIGINAL", "subtitles-burn-caption-preset-OUTLINE", "subtitles-burn-burn-size-LARGE",
+        assumeBytesDir()
+        case("original-outline", listOf("subtitles-export-ORIGINAL", "subtitles-burn-caption-preset-OUTLINE", "subtitles-burn-burn-size-LARGE",
             "subtitles-burn-lines-2", "subtitles-burn-length-LONG"))
     }
 }
