@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What one ✨ Suggest pronunciations run does: [starter] entries found in the starter list (no request) and the words to [ask]. */
@@ -31,8 +32,12 @@ data class LexiconSuggestPlan(val starter: List<LexiconEntry> = emptyList(), val
     val isEmpty: Boolean get() = starter.isEmpty() && ask.isEmpty()
 }
 
-/** One run: [busy] while asking, then how many suggestions were added and how many words got none ([error] = why). */
-data class LexiconSuggestRun(val busy: Boolean = true, val added: Int = 0, val unresolved: Int = 0, val error: String? = null)
+/**
+ * One run: [busy] while asking, then how many suggestions were added and how many words got none ([error] = why);
+ * [saveError] = the Library could not take them (nothing was added).
+ */
+data class LexiconSuggestRun(val busy: Boolean = true, val added: Int = 0, val unresolved: Int = 0, val error: String? = null,
+    val saveError: String? = null)
 
 /**
  * ✨ Suggest pronunciations: the Latin words TTS would still meet in the open project
@@ -64,24 +69,33 @@ class LexiconSuggestions(
         if (plan.isEmpty || _run.value?.busy == true) return null
         _run.value = LexiconSuggestRun()
         return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
-            var unresolved = 0
-            var error: String? = null
-            val fromAi = if (plan.ask.isEmpty() || suggester == null) emptyList() else {
-                val r = try { suggester.suggest(plan.ask) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
-                when (r) {
-                    is AiResult.Ok -> {
-                        unresolved = r.value.unresolved.size
-                        error = r.value.unresolved.values.firstOrNull()
-                        LexiconSuggester.ids(plan.ask).zip(plan.ask).mapNotNull { (id, w) -> r.value.texts[id]?.let { LexiconSuggest.entry(w.word, it) } }
+            try {
+                var unresolved = 0
+                var error: String? = null
+                val fromAi = if (plan.ask.isEmpty() || suggester == null) emptyList() else {
+                    val r = try { suggester.suggest(plan.ask) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
+                    when (r) {
+                        is AiResult.Ok -> {
+                            unresolved = r.value.unresolved.size
+                            error = r.value.unresolved.values.firstOrNull()
+                            LexiconSuggester.ids(plan.ask).zip(plan.ask).mapNotNull { (id, w) -> r.value.texts[id]?.let { LexiconSuggest.entry(w.word, it) } }
+                        }
+                        is AiResult.RateLimited -> { unresolved = plan.ask.size; error = r.message.ifBlank { "rate limited" }; emptyList() }
+                        is AiResult.Failed -> { unresolved = plan.ask.size; error = r.msg.ifBlank { r.code }; emptyList() }
+                        is AiResult.Deferred -> { unresolved = plan.ask.size; error = r.instruction; emptyList() }
                     }
-                    is AiResult.RateLimited -> { unresolved = plan.ask.size; error = r.message.ifBlank { "rate limited" }; emptyList() }
-                    is AiResult.Failed -> { unresolved = plan.ask.size; error = r.msg.ifBlank { r.code }; emptyList() }
-                    is AiResult.Deferred -> { unresolved = plan.ask.size; error = r.instruction; emptyList() }
                 }
+                // Nothing is said to be in the Library unless it was saved there.
+                val added = try { save(plan.starter + fromAi) } catch (e: Exception) {
+                    _run.value = LexiconSuggestRun(false, 0, unresolved, error, saveError = e.message ?: e::class.simpleName.orEmpty())
+                    return@launch
+                }
+                _run.value = LexiconSuggestRun(false, added, unresolved, error)
+                saved()
+            } finally {
+                // Stopped (Manual AI cancelled, the app closing): Suggest can be asked again.
+                _run.update { r -> if (r?.busy == true) r.copy(busy = false) else r }
             }
-            val added = runCatching { save(plan.starter + fromAi) }.getOrElse { error = it.message ?: "save failed"; 0 }
-            _run.value = LexiconSuggestRun(false, added, unresolved, error)
-            saved()
         }
     }
 
@@ -116,7 +130,9 @@ internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: Lexicon
         !plan.isEmpty -> GlassButton(title, { suggestions.dismiss(); asking = true }, Modifier.testTag(tag), small = true)
     }
     run?.takeIf { !it.busy }?.let { r ->
-        GlassFact(AfIcons.Fill.CheckCircle, tr(UiText.LEX_SUGGEST_DONE, "n" to r.added), iconColour = AutoFlowColors.Green, textModifier = Modifier.testTag("$tag-done"))
+        if (r.saveError != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.SAVE_FAILED, "detail" to r.saveError), iconColour = AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("$tag-save-failed"))
+        else GlassFact(AfIcons.Fill.CheckCircle, tr(UiText.LEX_SUGGEST_DONE, "n" to r.added), iconColour = AutoFlowColors.Green, textModifier = Modifier.testTag("$tag-done"))
         if (r.unresolved > 0) GlassFact(AfIcons.Fill.Warn, tr(UiText.LEX_SUGGEST_NONE, "n" to r.unresolved, "e" to (r.error ?: "")),
             iconColour = AutoFlowColors.Amber, textModifier = Modifier.testTag("$tag-unresolved"))
         else if (r.error != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.AI_DETAIL, "detail" to aiDetail(r.error)), iconColour = AutoFlowColors.Amber,

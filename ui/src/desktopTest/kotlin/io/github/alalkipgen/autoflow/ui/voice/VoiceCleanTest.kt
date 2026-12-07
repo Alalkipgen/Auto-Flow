@@ -153,6 +153,37 @@ class VoiceCleanTest {
         assertEquals(UiText.VA_NO_SOUND, clean.state.value.notice?.key)
     }
 
+    /** Save without a media queue says so in the owner's words; a stopped or failed ffmpeg never leaves "Listening…". */
+    @Test fun noQueueSaysSoAndAStoppedOrFailedAnalysisIsNotLeftListening() = runBlocking {
+        val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+        val index = ProjectIndex(fs, "/app/projects.json")
+        val session = ProjectSession(fs, store, index, current)
+        val dir = "/p/Talk.autoflow"
+        val created = (store.create(dir, "Talk", Mode.VOICE_AUDIO) as CoreResult.Ok).value
+        current.set(OpenProject(dir, (store.save(dir, created.copy(voice = VoiceTool(task = VoiceTool.TASK_CLEAN,
+            source = SourceVideo("source/song.wav", 10, 8_000)))) as CoreResult.Ok).value))
+        val dashboard = DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val tasks = MediaTasks(null, scope)
+        fun model(ffmpeg: suspend (List<String>, String, Long) -> Pair<Int, String>?) = VoiceCleanModel(session, fs, dashboard, FakePicker(), tasks,
+            VoiceExportModel(session, fs, tasks, ToolsConfig(), null, scope), ToolsConfig(), scope, { null }, ffmpeg)
+        try {
+            val noQueue = model { _, _, _ -> 0 to "" }
+            noQueue.save("wav")!!.join()
+            assertEquals(UiText.VA_CANNOT_SAVE, noQueue.state.value.notice?.key)
+            assertEquals("ဒီနေရာမှာ အသံဖိုင် ထုတ်လို့ မရပါ။", noQueue.state.value.notice?.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
+            val waiting = model { _, _, _ -> kotlinx.coroutines.awaitCancellation() }
+            val job = waiting.preview()!!
+            assertEquals(UiText.VA_LISTENING, waiting.state.value.busy?.key)
+            job.cancel(); job.join()
+            assertNull(waiting.state.value.busy, "stopped")
+            val failing = model { _, _, _ -> throw java.io.IOException("ffmpeg vanished") }
+            failing.preview()!!.join()
+            assertNull(failing.state.value.busy)
+            assertEquals(UiText.VA_CLEAN_FAILED, failing.state.value.notice?.key)
+        } finally { scope.cancel() }
+    }
+
     @Test fun cleanScreenShowsChoicesAndSaveButtons() = runDesktopComposeUiTest(width = 412, height = 900) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
@@ -174,6 +205,6 @@ class VoiceCleanTest {
         onNodeWithTag("voice-clean-m4a").assertIsEnabled()
         onNodeWithTag("voice-clean-wav").performMouseInput { click() }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-clean-notice").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals("This app cannot make audio files here.", clean.state.value.notice?.arguments?.get("detail"))
+        assertEquals("This app cannot make audio files here.", clean.state.value.notice?.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH))
     }
 }

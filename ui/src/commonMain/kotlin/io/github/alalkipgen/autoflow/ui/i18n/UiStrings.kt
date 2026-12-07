@@ -1599,6 +1599,7 @@ enum class UiText(val en: String, val my: String?) {
     VA_NO_SOUND("This file has no sound.", "ဒီဖိုင်မှာ အသံ မပါပါ။"),
     VA_UNREADABLE("The file was copied, but it cannot be read. Is it an audio or video file?", "ဖိုင်ကို ကူးပြီးပေမယ့် ဖတ်မရပါ။ အသံ (သို့) ဗီဒီယို ဖိုင် ဟုတ်ရဲ့လား?"),
     VA_NO_FFMPEG("ffmpeg is not available here, so the sound cannot be cleaned.", "ဒီမှာ ffmpeg မရှိလို့ အသံကို သန့်စင်လို့ မရပါ။"),
+    VA_CANNOT_SAVE("This app cannot make audio files here.", "ဒီနေရာမှာ အသံဖိုင် ထုတ်လို့ မရပါ။"),
     VA_CUT_PAUSES("Shorten long pauses", "ကြာတဲ့ အသံတိတ်တွေကို တိုမယ်"),
     VA_REDUCE_NOISE("Reduce noise", "ဆူညံသံ လျှော့မယ်"),
     VA_EVEN_LOUDNESS("Even loudness (−14 LUFS)", "အသံကျယ်မှု ညီအောင် လုပ်မယ် (−14 LUFS)"),

@@ -22,6 +22,7 @@ import io.github.alalkipgen.autoflow.platform.PackageFile
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.ui.export.RecapFrames
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
@@ -118,6 +119,35 @@ class RenderPackageModelTest {
             assertEquals(fontEntry.removePrefix("Film.autoflow/"), plan.font)
             assertEquals(listOf(LexiconEntry("AI", "အေအိုင်")), plan.lexicon)
         }
+    }
+
+    /** A package that fails part way, or is stopped, never leaves Make package waiting. */
+    @Test
+    fun aFailedOrStoppedPackageGivesMakePackageBack() = runBlocking<Unit> {
+        open()
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var fail = true
+        val packages = object : io.github.alalkipgen.autoflow.platform.RenderPackages by JvmRenderPackages() {
+            override suspend fun pack(projectDir: String, folder: String, extras: List<PackageFile>, zip: String,
+                onProgress: (io.github.alalkipgen.autoflow.platform.BackupProgress) -> Unit, leave: Set<String>):
+                PlatformResult<io.github.alalkipgen.autoflow.platform.PackedProject> {
+                if (fail) throw java.io.IOException("disk full")
+                started.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        val model = RenderPackageModel(session, fs, packages, RecapFrames(session, settings, fs), lexicon = { Lexicon.EMPTY }, share = null, scope = scope)
+        model.pack(RenderPlan(mode = Mode.SUBTITLES))
+        val failed = withTimeout(10_000) { model.state.first { it.dir == dir && !it.busy } }
+        assertEquals(UiNotice(UiText.RESULT_DETAIL, "detail" to "disk full"), failed.notice)
+        assertFalse(failed.ok)
+        // Stopped part way (the app's scope cancelled): the card is not left busy.
+        fail = false
+        model.pack(RenderPlan(mode = Mode.SUBTITLES), configOnly = true)
+        withTimeout(10_000) { started.await() }
+        assertTrue(model.state.value.busy)
+        scope.coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.cancel() }
+        withTimeout(10_000) { model.state.first { !it.busy } }
     }
 
     @Test

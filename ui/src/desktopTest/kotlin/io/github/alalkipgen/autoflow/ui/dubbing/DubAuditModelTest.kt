@@ -92,6 +92,19 @@ class DubAuditModelTest {
         assertTrue(f.fs.exists("${open.dir}/.cache/dub-audit.json"))
     }
 
+    /** Answers that cannot be saved (a full disk) stop the run with why; it is never left busy. */
+    @Test fun answersThatCannotBeSavedStopTheRunAndSayWhy() = withModel(Ai()) { f, _, script ->
+        val full = object : io.github.alalkipgen.autoflow.core.io.FileSystem by f.fs {
+            override fun writeDurably(path: String, bytes: ByteArray) =
+                if ("dub-audit" in path) throw java.io.IOException("disk full") else f.fs.writeDurably(path, bytes)
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val r = DubAuditModel(full, DubAuditor(Ai()), scope, chunk = 2).runAll(f, script)
+            assertFalse(r.busy); assertEquals(0, r.checked); assertEquals(5, r.unresolved); assertEquals("disk full", r.error)
+        } finally { scope.cancel() }
+    }
+
     @Test fun aStoppedRunGoesOnWithTheLinesNotCheckedYet() {
         val ai = Ai(busyFrom = 2)
         withModel(ai) { f, audit, script ->
