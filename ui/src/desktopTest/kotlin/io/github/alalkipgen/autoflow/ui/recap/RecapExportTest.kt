@@ -139,6 +139,70 @@ class RecapExportTest {
      * Remove the movie's voices runs the `voice-removal` task first, then the recap reads its music &
      * effects as the movie's sound; where removal cannot run, the movie keeps its own sound and the run says why.
      */
+    /** Voice removal on this device, with its models not downloaded yet (download() fetches fake files). */
+    private fun removals(scope: kotlinx.coroutines.CoroutineScope): VoiceRemovals {
+        val sha = "b".repeat(64)
+        val catalog = OnDeviceCatalog(models = listOf(
+            OnDeviceModel("spleeter", OnDeviceModel.SEPARATION, files = listOf(ModelFile("vocals.int8.onnx", "https://x/v", 4, sha),
+                ModelFile("accompaniment.int8.onnx", "https://x/a", 4, sha))),
+            OnDeviceModel("uvr", OnDeviceModel.SEPARATION, files = listOf(ModelFile("UVR_MDXNET_9482.onnx", "https://x/u", 6, sha))),
+            OnDeviceModel("vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/s", 2, sha)))))
+        val files = object : ModelFiles {
+            override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+                fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done
+            }
+            override fun deleteDir(dir: String) = true
+        }
+        return VoiceRemovals(OnDeviceModelStore(fs, "/app/models", files), { catalog }, null, scope)
+    }
+
+    /**
+     * The recap render follows its voice removal whichever project is open when the removal ends, and a render started in
+     * another project meanwhile does not stop it.
+     */
+    @Test
+    fun theRecapRenderStartsAfterItsVoiceRemovalEvenFromAnotherProject() = runTest {
+        val m = recapModel(this)
+        open(m)
+        assertTrue(m.approveScript())
+        m.speak(0)!!.join()
+        m.setAudio { it.copy(removeVoices = true) }
+        val removals = removals(backgroundScope)
+        removals.download()!!.join()
+        val e = ExportModel(session, settings, fs, queue, null, BatteryReader { BatteryReading(80, charging = true) }, backgroundScope, removals = removals)
+        e.render(Quality.EXPORT)
+        val removalId = "job${queue.jobs.size}"
+        assertNotNull(queue.jobs.last().mediaTask)
+        testScheduler.runCurrent()
+
+        // Another project is opened and renders while the removal runs.
+        val other = "/p/Other.autoflow"
+        val mv = (store.create(other, "Other", Mode.MUSIC_VIDEO) as CoreResult.Ok).value
+        current.set(OpenProject(other, mv))
+        val video = (session.artifacts()!!.put(byteArrayOf(1, 2, 3), io.github.alalkipgen.autoflow.core.model.ArtifactKind.VIDEO, "mp4", 1) as CoreResult.Ok).value.id
+        session.save(mv.copy(shots = listOf(io.github.alalkipgen.autoflow.core.model.Shot(1, 0, 4_000, acceptedVideo = video))))
+        e.refresh()
+        assertNull(e.state.value.run)
+        e.render(Quality.PREVIEW)
+        val otherId = "job${queue.jobs.size}"
+        assertEquals(other, e.state.value.run!!.projectDir)
+        testScheduler.runCurrent()
+
+        queue.states.getValue(removalId).value = RenderState.Done(queue.jobs[removalId.removePrefix("job").toInt() - 1].mediaTask!!.output, 1_000, 9_000, null)
+        testScheduler.runCurrent()
+        val recap = queue.jobs.last()
+        assertEquals("exports/export", recap.outputName, "the recap render started with another project open")
+        assertNull(recap.mediaTask)
+        assertEquals(otherId, e.state.value.run!!.id, "the open project still shows its own run")
+
+        current.set(OpenProject(dir, (store.open(dir) as CoreResult.Ok).value))
+        e.refresh()
+        val run = assertNotNull(e.state.value.run)
+        assertEquals("job${queue.jobs.size}", run.id)
+        assertFalse(run.removing)
+        assertTrue(e.state.value.busy)
+    }
+
     @Test
     fun removeVoicesRunsVoiceRemovalFirstThenTheRecapReadsItsMusic() = runTest {
         val m = recapModel(this)
@@ -154,19 +218,7 @@ class RecapExportTest {
         assertNull(queue.jobs.single().graph.voice!!.clipsSound, "no engine: the movie's own sound")
         assertEquals(UiNotice(UiText.RECAP_REMOVE_NO_ENGINE), plain.state.value.run!!.removeFallback)
 
-        val sha = "b".repeat(64)
-        val catalog = OnDeviceCatalog(models = listOf(
-            OnDeviceModel("spleeter", OnDeviceModel.SEPARATION, files = listOf(ModelFile("vocals.int8.onnx", "https://x/v", 4, sha),
-                ModelFile("accompaniment.int8.onnx", "https://x/a", 4, sha))),
-            OnDeviceModel("uvr", OnDeviceModel.SEPARATION, files = listOf(ModelFile("UVR_MDXNET_9482.onnx", "https://x/u", 6, sha))),
-            OnDeviceModel("vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/s", 2, sha)))))
-        val files = object : ModelFiles {
-            override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
-                fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done
-            }
-            override fun deleteDir(dir: String) = true
-        }
-        val removals = VoiceRemovals(OnDeviceModelStore(fs, "/app/models", files), { catalog }, null, backgroundScope)
+        val removals = removals(backgroundScope)
         val notYet = ExportModel(session, settings, fs, queue, null, battery, backgroundScope, removals = removals)
         notYet.render(Quality.EXPORT)
         assertEquals(UiNotice(UiText.RECAP_REMOVE_NO_MODELS), notYet.state.value.run!!.removeFallback)
