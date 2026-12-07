@@ -2,6 +2,7 @@
 
 ## v1.0.2
 
+- **A damaged Library is never wiped**: when `library.json` could not be read, the Library showed empty and the next save (a Brand Kit, a voice card, a pronunciation fix, opening a render package) replaced everything in it. Now nothing is saved to it; the Library screen says so and offers Restore the last good copy (each save keeps `library.json.bak`) or Start a new Library, and either keeps the damaged file as `library.json.damaged-<time>`.
 - **Recap background picture after a move**: a background picture was saved as a full path, so the preview could not show it and the render lost it once the project folder moved; it is now saved as `library/<name>`, and an older project's full path into its own `library/` is put right when it opens.
 - **Recap caption timing**: the timing fields showed `0:60.0` near a full minute and, on a phone set to Burmese or another language that writes 1,5, could not be read back; a typed `0:32.3` was saved as 32.299 s and Save without a change moved the time. The fields now read the same in every language, accept a comma and Burmese digits, keep typed tenths exactly, and keep the exact time of a field left as it was.
 - **Times below zero**: a clip start or a timing slightly before zero read as `0.-500` or `0:0-1`; it now keeps its sign (`-0.500`).
