@@ -117,6 +117,22 @@ object RecapVisuals {
     /** Colour chips for [FrameBackground.COLOUR]. */
     val COLOURS = listOf("Black" to "#000000", "White" to "#FFFFFF", "Grey" to "#2A2A2A", "Purple" to "#2B1640")
 
+    /**
+     * `library/<name>` for a background image that an older version saved as a full path to the project's own
+     * `library/` folder, when [inProject] finds `library/<name>` in the project now; null when [path] needs no change
+     * (already relative, somewhere else, or the file is gone).
+     */
+    fun projectRelativeBackground(path: String?, inProject: (String) -> Boolean): String? {
+        val p = path?.replace('\\', '/') ?: return null
+        if (!p.startsWith('/') && !DRIVE.containsMatchIn(p)) return null
+        val parts = p.split('/')
+        val name = parts.last()
+        if (parts.size < 2 || parts[parts.size - 2] != "library" || name.isBlank() || name == "." || name == "..") return null
+        return "library/$name".takeIf(inProject)
+    }
+
+    private val DRIVE = Regex("^[A-Za-z]:/")
+
     /** Smallest mask side (3 % of the picture). */
     const val MIN_SIZE = 0.03f
     const val STEP = 0.02f
