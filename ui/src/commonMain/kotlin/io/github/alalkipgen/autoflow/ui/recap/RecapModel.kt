@@ -1772,11 +1772,11 @@ class RecapModel(
             val dest = io.github.alalkipgen.autoflow.core.io.joinPath(libDir, name)
             runCatching { fs.createDirectories(libDir); fs.writeDurably(dest, bytes) }
                 .onFailure { return@launch sayNotice(UiNotice(UiText.IMAGE_SAVE_FAILED, "detail" to it.message)) }
-            // Store path relative to project dir
+            // Stored relative to the project folder: the preview and the render read it from there.
             val rel = "library/$name"
             update { it.copy(visual = it.visual.copy(
                 background = io.github.alalkipgen.autoflow.core.recap.FrameBackground.IMAGE,
-                backgroundImageFile = dest,
+                backgroundImageFile = rel,
             )) }
             sayNotice(UiNotice(UiText.BACKGROUND_SET, "name" to name))
         }
@@ -1872,17 +1872,39 @@ class RecapModel(
         recap.copy(captionStyle = recap.captionStyle.copy(colour = hex, customColour = null))
     }
 
-    /** Set a free hex colour for captions. Pass null to clear and use the preset [colour]. */
-    fun setCaptionCustomColour(hex: String?) = update { recap ->
-        val h = hex?.trim()?.let { if (it.startsWith("#")) it else "#$it" }
-            ?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}")) }
-        recap.copy(captionStyle = recap.captionStyle.copy(customColour = h))
+    /**
+     * Set a free hex colour for captions. Null or blank clears it and uses the preset [colour]; a value that is
+     * not `#RRGGBB` changes nothing and says so (false), so a typo never wipes the colour already chosen.
+     */
+    fun setCaptionCustomColour(hex: String?): Boolean {
+        val typed = hex?.trim().orEmpty()
+        val h = if (typed.isEmpty()) null else CaptionCustomInput.colour(typed)
+            ?: run { sayNotice(UiNotice(UiText.CUSTOM_COLOUR_INVALID, "value" to typed)); return false }
+        return update { recap -> recap.copy(captionStyle = recap.captionStyle.copy(customColour = h)) }
     }
 
-    /** Set a custom size factor for captions, 0.5–3.0. Pass null to use the preset [size]. */
-    fun setCaptionCustomSize(factor: Float?) = update { recap ->
-        val f = factor?.coerceIn(0.5f, 3.0f)
-        recap.copy(captionStyle = recap.captionStyle.copy(customSizeFactor = f))
+    /** Set a custom size factor for captions, 0.5–3.0. Pass null to use the preset [size]; not a number = no change. */
+    fun setCaptionCustomSize(factor: Float?): Boolean {
+        if (factor != null && !factor.isFinite()) {
+            sayNotice(UiNotice(UiText.CUSTOM_SIZE_INVALID, "value" to factor.toString())); return false
+        }
+        val f = factor?.coerceIn(CaptionCustomInput.MIN_SIZE, CaptionCustomInput.MAX_SIZE)
+        return update { recap -> recap.copy(captionStyle = recap.captionStyle.copy(customSizeFactor = f)) }
+    }
+
+    /**
+     * The typed size factor: blank clears it, `1,5` reads as 1.5, text that is not a number changes nothing and
+     * says so; a number outside 0.5–3.0 is kept at the nearest end and says which value was used.
+     */
+    fun setCaptionCustomSizeText(text: String): Boolean {
+        val typed = text.trim()
+        if (typed.isEmpty()) return setCaptionCustomSize(null)
+        val factor = CaptionCustomInput.size(typed)
+            ?: run { sayNotice(UiNotice(UiText.CUSTOM_SIZE_INVALID, "value" to typed)); return false }
+        val used = factor.coerceIn(CaptionCustomInput.MIN_SIZE, CaptionCustomInput.MAX_SIZE)
+        if (!setCaptionCustomSize(used)) return false
+        if (used != factor) sayNotice(UiNotice(UiText.CUSTOM_SIZE_LIMITED, "value" to used.toString()))
+        return true
     }
 
     /** Set caption outline/stroke width. 0 = no custom stroke (auto). */
@@ -2022,15 +2044,18 @@ class RecapModel(
         /** Gemini prebuilt voices offered as chips (name to Gemini's own description). */
         val TTS_VOICES = listOf("Charon" to "Informative", "Kore" to "Firm", "Puck" to "Upbeat", "Zephyr" to "Bright", "Fenrir" to "Excitable", "Aoede" to "Breezy")
 
-        fun seconds(ms: Long): String = "${ms / 1000}.${(ms % 1000) / 100} s"
+        /** `4.3 s`; a time below 0 keeps its sign (`-0.5 s`). */
+        fun seconds(ms: Long): String =
+            (if (ms <= -100) "-" else "") + "${kotlin.math.abs(ms / 1000)}.${kotlin.math.abs(ms % 1000) / 100} s"
 
-        /** `1:05:09` / `4:05`. */
+        /** `1:05:09` / `4:05`; a time below 0 keeps its sign (`-0:01`). */
         fun clock(ms: Long): String {
-            val s = ms / 1000
+            val s = kotlin.math.abs(ms / 1000)
             val h = s / 3600
             val m = s / 60 % 60
             val sec = (s % 60).toString().padStart(2, '0')
-            return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
+            val sign = if (ms <= -1000) "-" else ""
+            return sign + if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
         }
     }
 }
