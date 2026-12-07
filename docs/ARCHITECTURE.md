@@ -136,8 +136,9 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   repaired once; a part that still fails fails alone.
 - **Model config.** `config/models.json` holds model names, candidates, limits, costs, voices, the
   on-device models and Watch settings. The app reads the repository's copy at most once a day and
-  uses it only when it passes its checks; a model that answers "not available" goes last for the
-  session.
+  uses it only when it passes its checks (`RemoteModelConfig`: known hosts only, no key, and the
+  Chatbox AI and Edge endpoints only on their own hosts, since a key or token goes with them); a
+  model that answers "not available" goes last for the session.
 - **Prompts.** System texts live in `:ai` and word for word in `docs/prompts/` (one file per prompt,
   checked by tests).
 

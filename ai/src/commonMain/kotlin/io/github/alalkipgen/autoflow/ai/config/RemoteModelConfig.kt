@@ -32,6 +32,12 @@ object RemoteModelConfig {
         "github.com",
     )
 
+    /** The only host the Chatbox AI license key is sent to (`chatbox.baseUrl`). */
+    const val CHATBOX_HOST = "ai.chatboxai.app"
+
+    /** The only host the Edge voices' token is sent to (`tts.edge.endpoint`). */
+    const val EDGE_HOST = "speech.platform.bing.com"
+
     /** Where every on-device model file must come from (each one pinned by size and SHA-256 as well). */
     const val RELEASES = "https://github.com/Alalkipgen/Auto-Flow/releases/download/"
 
@@ -39,7 +45,10 @@ object RemoteModelConfig {
     private val keyNames = listOf("apikey", "secret", "password", "licensekey", "authorization")
     private val geminiKey = Regex("AIza[0-9A-Za-z_\\-]{30,}")
 
-    /** Null when [text] may be used: small, parses, has text and voice models, links only to [HOSTS] (model files only to [RELEASES]), holds no key. */
+    /**
+     * Null when [text] may be used: small, parses, has text and voice models, links only to [HOSTS] (model files only to
+     * [RELEASES], the Chatbox AI and Edge endpoints only to [CHATBOX_HOST] / [EDGE_HOST]), holds no key.
+     */
     fun problem(text: String): String? {
         if (text.encodeToByteArray().size > MAX_BYTES) return "larger than ${MAX_BYTES / 1024} KB"
         val root = try { json.parseToJsonElement(text) } catch (e: IllegalArgumentException) { return "not JSON" }
@@ -49,8 +58,16 @@ object RemoteModelConfig {
         if (config.tts.candidates.isEmpty()) return "no voice models"
         config.onDevice.models.flatMap { it.files }.firstOrNull { !it.url.startsWith(RELEASES) || ".." in it.url }
             ?.let { return "on-device model file outside this repository's releases (${it.url})" }
-        return walk(root)
+        walk(root)?.let { return it }
+        return pinned("chatbox.baseUrl", config.chatbox.baseUrl, CHATBOX_HOST) ?: pinned("tts.edge.endpoint", config.tts.edge.endpoint, EDGE_HOST)
     }
+
+    /** A key or token goes with every request to [field]: another known host (a page, GitHub) is still refused. */
+    private fun pinned(field: String, url: String, host: String): String? =
+        if (url.isBlank() || host(url) == host) null else "$field must point to $host"
+
+    private fun host(s: String): String =
+        s.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':').lowercase()
 
     private fun walk(e: JsonElement): String? = when (e) {
         is JsonObject -> e.entries.firstNotNullOfOrNull { (k, v) ->
@@ -65,7 +82,7 @@ object RemoteModelConfig {
         val scheme = s.substringBefore("://", "").lowercase()
         if (scheme !in setOf("http", "https", "ws", "wss")) return null
         if (scheme == "http" || scheme == "ws") return "insecure link $s"
-        val host = s.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':').lowercase()
+        val host = host(s)
         return if (host in HOSTS) null else "link to an unknown host ($host)"
     }
 }
