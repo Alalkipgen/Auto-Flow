@@ -12,6 +12,7 @@
 - **Background image without a picture**: choosing Background image before picking a picture closed the app; the preview now shows black bars, as the render does, until a picture is chosen.
 - **Crash report on Android**: when the app could not start its parts, it closed again at every launch without showing why; it now shows the saved report and Self-test.
 - **Large files on Android**: picking a big movie froze the app while it was copied (and could show "isn't responding"); the copy now runs in the background.
+- **Inbox Attach without freezing**: attaching a video from the Inbox to a shot read the whole file into memory on the main thread, so a big video froze the app (and could close it on a phone); it is now copied a part at a time in the background, and a change made to the project meanwhile is kept.
 - **AI jobs in the background on Android**: when Android refused to start the next queued AI job in the background, it stayed "Queued" forever; it now pauses with the reason and Resume continues it.
 - **Delete permanently waits for renders on the computer**: a project could be deleted while its render was still writing on Windows and Linux; it is now refused as busy, as on Android.
 - **Closing the computer app stops its work**: closing Auto Flow during a render left ffmpeg running in the background; closing now stops the render (and removes its unfinished file) and stops AI jobs, which go on the next time the app opens.

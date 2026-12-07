@@ -86,6 +86,8 @@ class InboxGlassTest {
                 onNodeWithTag("inbox-shot-2").assertDoesNotExist()
                 tap(inRow("inbox-file-clip.mp4", "inbox-attach"))
                 tap(onNodeWithTag("inbox-shot-2"))
+                // The copy runs off the main thread; the row goes once it is attached.
+                waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("inbox-file-clip.mp4").fetchSemanticsNodes().isEmpty() }
                 shows("inbox-message", UiText.VIDEO_ATTACHED.text(language, "n" to 2))
                 onNodeWithTag("inbox-file-clip.mp4").assertDoesNotExist()
                 assertEquals(1, session.open!!.project.shots.single { it.number == 2 }.videos.size)

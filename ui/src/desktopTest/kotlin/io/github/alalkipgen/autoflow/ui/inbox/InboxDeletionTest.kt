@@ -44,7 +44,7 @@ class InboxDeletionTest {
         val original = Files.write(root.resolve(clip), byteArrayOf(1, 2, 3))
         Files.copy(original, hold.resolve(clip))
         shared.received()
-        model.attach(model.refresh().items.single(), 1)
+        kotlinx.coroutines.runBlocking { model.attach(model.refresh().items.single(), 1) }
         val attached = session.open!!.project.shots.single().videos.single()
         val manifest = fs.read("$dir/project.json")
 

@@ -33,6 +33,28 @@ class ArtifactStoreTest {
         assertTrue(store.exists(a.id))
     }
 
+    /** A file put a part at a time gets the same name and record as its bytes, without being read whole. */
+    @Test
+    fun putFileReadsInPartsAndMatchesPut() {
+        val video = ByteArray(2_500_000) { (it % 251).toByte() }
+        fs.createDirectories("/in")
+        fs.writeDurably("/in/clip.mp4", video)
+        val parts = object : io.github.alalkipgen.autoflow.core.io.FileSystem by fs {
+            override fun read(path: String): ByteArray = if (path == "/in/clip.mp4") error("read whole") else fs.read(path)
+        }
+        val streamed = ArtifactStore(parts, "/p", TestClock())
+        val a = streamed.putFile("/in/clip.mp4", ArtifactKind.VIDEO, "mp4", shot = 2, provider = "inbox").ok()
+        assertEquals(ArtifactId("vd_" + Sha256.hex(video).take(12)), a.id)
+        assertEquals("${a.id}.mp4", a.file)
+        assertContentEquals(video, fs.read("/p/artifacts/${a.file}"))
+        assertTrue(fs.exists("/in/clip.mp4"), "copied, never moved")
+        assertEquals(a, streamed.putFile("/in/clip.mp4", ArtifactKind.VIDEO, "mp4", shot = 5).ok(), "dedupe to the first record")
+        assertEquals(a, store.put(video, ArtifactKind.VIDEO, "mp4").ok(), "the same artifact as its bytes")
+        val missing = assertIs<CoreError.Io>(streamed.putFile("/in/gone.mp4", ArtifactKind.VIDEO, "mp4").err())
+        assertEquals("/in/gone.mp4", missing.path)
+        assertIs<CoreError.InvalidInput>(streamed.putFile("/in/clip.mp4", ArtifactKind.VIDEO, "../mp4").err())
+    }
+
     @Test
     fun identicalBytesDedupeToTheFirstRecord() {
         val first = store.put(png, ArtifactKind.IMAGE, "png", shot = 3).ok()
