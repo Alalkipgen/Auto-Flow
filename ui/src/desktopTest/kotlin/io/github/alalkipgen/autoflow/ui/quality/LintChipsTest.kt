@@ -36,6 +36,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 /** Lint pills with Preview fix → Apply, "Only lines with warnings" in Subtitles and Dub script, flag off = nothing. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -112,6 +113,21 @@ class LintChipsTest {
             assertEquals("ဒုတိယ စာကြောင်း", f.editor.state.value.draft!!.doc.cues.first { it.id == "c2" }.textMy)
             onNodeWithTag("subtitles-lint-c2").assertDoesNotExist()
         }
+    }
+
+    /** The amber "to check" chip goes to a line the filter hides by turning the filter off, never to another line. */
+    @Test fun theNextLineToCheckShowsEvenWhenTheFilterHidesIt() = runDesktopComposeUiTest(width = 412, height = 1400) {
+        val f = SubtitlesFixture(listOf(Line(1_000, 3_000, "We leave tonight.", "ဒီည ထွက်သွားရမယ်"),
+            Line(2_500, 2_900, "Too short", "တိုလွန်း"), Line(7_000, 9_000, "Last line", "ဒုတိယ **စာကြောင်း**")), 12_000)
+        showSubtitles(f, checks)
+        onNodeWithTag("subtitles-lint-only").performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        onNodeWithTag("subtitles-cue-c1").assertDoesNotExist()
+        onNodeWithTag("subtitles-issues").performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        val chosen = f.editor.state.value.selected!!
+        assertNotEquals("c3", chosen, "a line with a timing check, not the one the filter shows")
+        onNodeWithTag("subtitles-cue-$chosen").assertExists()
     }
 
     @Test fun withTheFlagOffSubtitlesHaveNoLintChipOrPill() = runDesktopComposeUiTest(width = 412, height = 1400) {

@@ -65,7 +65,9 @@ are in `config/lint.json`. Lint only warns (info or warn) and never blocks.
 One ffmpeg measuring pass per audio file (take, dub line, mix or export) plus pure-Kotlin parsers,
 cached by artifact hash in `.cache/audio-check/`: length, leading and trailing silence, the longest
 inner pause, integrated loudness, true peak, loudness range, clipping (3 or more samples in a row at
-|x| ≥ 0.999), speech rate (syllables ÷ speaking time) and fit. Rules from `config/audio-check.json`:
+|x| ≥ 0.999), speech rate (syllables ÷ speaking time) and fit. A file not measured yet (no ffmpeg
+yet, the file not written yet, or ffmpeg failed) is measured again when it is shown 30 s or more
+later — ffmpeg is tried three times at most. Rules from `config/audio-check.json`:
 
 | Finding | Default rule |
 |---|---|

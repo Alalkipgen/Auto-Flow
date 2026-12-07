@@ -79,7 +79,19 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
     }
     var onlyLint by remember(s.dir) { mutableStateOf(false) }
     val shown = cues.withIndex().filter { !onlyLint || it.value.id in lint }
-    fun row(i: Int) = 1 + shown.indexOfFirst { it.index == i }.coerceAtLeast(0)
+    // The list row of line [i] (row 0 = the header); null while "Only lines with warnings" hides it.
+    fun row(i: Int): Int? = shown.indexOfFirst { it.index == i }.takeIf { it >= 0 }?.plus(1)
+    // Scrolls to line [i]; a line the filter hides turns the filter off first (the scroll waits for the full list),
+    // so the list never jumps to another line.
+    var revealing by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(revealing, shown.size) { revealing?.let { r -> row(r)?.let { list.animateScrollToItem(it) }; revealing = null } }
+    fun reveal(i: Int) {
+        if (i !in cues.indices) return
+        val at = row(i) ?: return run { onlyLint = false; revealing = i }
+        scope.launch { list.animateScrollToItem(at) }
+    }
+    // ↑ / ↓: the next or previous line the list shows.
+    fun step(at: Int, by: Int): Int? = if (by > 0) shown.firstOrNull { it.index > at }?.index else shown.lastOrNull { it.index < at }?.index
     var scrolledAt by remember { mutableLongStateOf(0L) }
     var following by remember { mutableStateOf(false) }
     val wide = windowWidthDp() >= WIDE_DP
@@ -87,13 +99,13 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
     LaunchedEffect(live, playhead.playing) {
         if (playhead.playing && live >= 0 && nowMs() - scrolledAt > FOLLOW_PAUSE_MS) {
             following = true
-            try { list.animateScrollToItem(row(live)) } finally { following = false }
+            try { row(live)?.let { list.animateScrollToItem(it) } } finally { following = false }
         }
     }
     fun goTo(i: Int) {
         val c = cues.getOrNull(i) ?: return
         editor.select(c.id); playhead.seek(c.startMs)
-        scope.launch { list.animateScrollToItem(row(i)) }
+        reveal(i)
     }
     val onKey: (KeyEvent) -> Boolean = onKey@{ e ->
         if (e.type != KeyEventType.KeyDown || !idle) return@onKey false
@@ -105,8 +117,8 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
             ctrl || e.isAltPressed || e.isShiftPressed -> return@onKey false
             e.key == Key.Spacebar -> playhead.toggle()
             editing != null -> return@onKey false // the open panel keeps its typed text until Done / Previous / Next
-            e.key == Key.DirectionDown -> goTo((at + 1).coerceAtMost(cues.lastIndex))
-            e.key == Key.DirectionUp -> goTo((at - 1).coerceAtLeast(0))
+            e.key == Key.DirectionDown -> step(at, 1)?.let(::goTo)
+            e.key == Key.DirectionUp -> step(at, -1)?.let(::goTo)
             e.key == Key.Enter || e.key == Key.NumPadEnter -> { if (at >= 0) editing = cues[at].id }
             else -> return@onKey false
         }
@@ -145,7 +157,7 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                         GlassSegmented(TextChoice.entries.map { GlassSegment(tr(viewLabel(it)), "subtitles-view-${it.name}") },
                             TextChoice.entries.indexOf(s.view), { editor.setView(TextChoice.entries[it]) }, hug = true)
                         if (s.issues.isNotEmpty()) IssuesChip(My.breakSyllables(tr(UiText.SUB_TO_CHECK, "n" to s.issues.size))) {
-                            editor.nextIssue()?.let { id -> scope.launch { list.animateScrollToItem(row(cues.indexOfFirst { it.id == id })) } }
+                            editor.nextIssue()?.let { id -> reveal(cues.indexOfFirst { it.id == id }) }
                         }
                         if (lintChecks != null) io.github.alalkipgen.autoflow.ui.quality.LintOnlyChip(onlyLint, lint.size, { onlyLint = !onlyLint }, "subtitles-lint-only")
                         // Here only L2 (another script) is for the AI; a fix changes the Burmese line.
@@ -386,15 +398,18 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
     var start by remember(c.id, c.startMs) { mutableStateOf(TimeText.show(c.startMs)) }
     var end by remember(c.id, c.endMs) { mutableStateOf(TimeText.show(c.endMs)) }
     val nudge = editor.config.subtitles.nudgeMs
-    fun commit() {
-        if (text != c.text) editor.edit { SubtitleOps.setText(it, c.id, text) }
-        if (my != c.textMy.orEmpty()) editor.edit { SubtitleOps.setTextMy(it, c.id, my) }
-        if (start != TimeText.show(c.startMs) || end != TimeText.show(c.endMs)) {
-            val a = TimeText.parse(start)
-            val b = TimeText.parse(end)
-            if (a == null || b == null) editor.say(UiNotice(UiText.SUB_TIME_FORMAT))
-            else editor.edit { SubtitleOps.setTimes(it, c.id, a, b) }
-        }
+    // The typed time when it is one, else the saved one: − / + and Use playhead start from what is typed.
+    fun typedStart() = TimeText.parse(start) ?: c.startMs
+    fun typedEnd() = TimeText.parse(end) ?: c.endMs
+    /** Applies what was typed; false (nothing moves on, the typed text stays) when a time is not a time or is refused. */
+    fun commit(): Boolean {
+        val timed = start != TimeText.show(c.startMs) || end != TimeText.show(c.endMs)
+        val a = TimeText.parse(start)
+        val b = TimeText.parse(end)
+        if (timed && (a == null || b == null)) return false.also { editor.say(UiNotice(UiText.SUB_TIME_FORMAT)) }
+        if (text != c.text && !editor.edit { SubtitleOps.setText(it, c.id, text) }) return false
+        if (my != c.textMy.orEmpty() && !editor.edit { SubtitleOps.setTextMy(it, c.id, my) }) return false
+        return !timed || editor.edit { SubtitleOps.setTimes(it, c.id, a!!, b!!) }
     }
     val title = My.breakSyllables(tr(UiText.SUB_EDIT_LINE))
     GlassCard(Modifier.testTag("subtitles-edit-panel"), tint = AutoFlowColors.Purple, tintAlpha = .10f, gap = 10.dp) {
@@ -408,14 +423,14 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
             lines = if (wide) 1 else 2, mono = false, glass = true, showPlaceholder = false, multiline = true)
         val startRow: @Composable (Modifier) -> Unit = { m ->
             TimeRow(UiText.SUB_START, start, { start = it }, "start", nudge, m,
-                usePlayhead = { editor.edit { SubtitleOps.setTimes(it, c.id, playhead.positionMs, c.endMs) } }) { d ->
-                editor.edit { SubtitleOps.setTimes(it, c.id, c.startMs + d, c.endMs) }
+                usePlayhead = { editor.edit { SubtitleOps.setTimes(it, c.id, playhead.positionMs, typedEnd()) } }) { d ->
+                editor.edit { SubtitleOps.setTimes(it, c.id, typedStart() + d, typedEnd()) }
             }
         }
         val endRow: @Composable (Modifier) -> Unit = { m ->
             TimeRow(UiText.SUB_END, end, { end = it }, "end", nudge, m,
-                usePlayhead = { editor.edit { SubtitleOps.setTimes(it, c.id, c.startMs, playhead.positionMs) } }) { d ->
-                editor.edit { SubtitleOps.setTimes(it, c.id, c.startMs, c.endMs + d) }
+                usePlayhead = { editor.edit { SubtitleOps.setTimes(it, c.id, typedStart(), playhead.positionMs) } }) { d ->
+                editor.edit { SubtitleOps.setTimes(it, c.id, typedStart(), typedEnd() + d) }
             }
         }
         // Desktop: Start and End side by side while each half still holds its stepper; else one under the other.
@@ -429,25 +444,25 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
             others, totalMs)
         GlassHairline()
         WrapRow(spacing = 8.dp) {
-            GlassButton(My.breakSyllables(tr(UiText.SUB_SPLIT)), { commit(); editor.splitAt(c.id, playhead.positionMs.takeIf { playhead.inside(c) }) },
+            GlassButton(My.breakSyllables(tr(UiText.SUB_SPLIT)), { if (commit()) editor.splitAt(c.id, playhead.positionMs.takeIf { playhead.inside(c) }) },
                 Modifier.testTag("subtitles-split"), icon = AfIcons.Regular.Scissors, small = true)
-            GlassButton(My.breakSyllables(tr(UiText.SUB_MERGE_NEXT)), { commit(); editor.edit { SubtitleOps.merge(it, c.id) } },
+            GlassButton(My.breakSyllables(tr(UiText.SUB_MERGE_NEXT)), { if (commit()) editor.edit { SubtitleOps.merge(it, c.id) } },
                 Modifier.testTag("subtitles-merge"), icon = AfIcons.Regular.ArrowsMerge, small = true)
-            GlassButton(My.breakSyllables(tr(UiText.SUB_ADD_AFTER)), { commit(); editor.edit { SubtitleOps.insertAfter(it, c.id) } },
+            GlassButton(My.breakSyllables(tr(UiText.SUB_ADD_AFTER)), { if (commit()) editor.edit { SubtitleOps.insertAfter(it, c.id) } },
                 Modifier.testTag("subtitles-add"), icon = AfIcons.Regular.Plus, small = true)
             GlassButton(My.breakSyllables(tr(UiText.SUB_DELETE)), { editor.edit { SubtitleOps.delete(it, c.id) }; onClose() },
                 Modifier.testTag("subtitles-delete"), kind = ButtonKind.Danger, icon = AfIcons.Regular.Trash, small = true)
         }
         // The move row: Previous · Play line · Next, then Done at the end of the row (on its own row, right, when it does not fit).
         WrapRow(spacing = 8.dp) {
-            onPrev?.let { GlassButton(My.breakSyllables(tr(UiText.SUB_PREV_LINE)), { commit(); it() }, Modifier.testTag("subtitles-prev"),
+            onPrev?.let { GlassButton(My.breakSyllables(tr(UiText.SUB_PREV_LINE)), { if (commit()) it() }, Modifier.testTag("subtitles-prev"),
                 icon = AfIcons.Regular.CaretLeft, small = true) }
             GlassButton(My.breakSyllables(tr(UiText.SUB_PLAY_LINE)), { playhead.playLine(c) }, Modifier.testTag("subtitles-play-line"),
                 icon = AfIcons.Fill.Play, small = true)
-            onNext?.let { GlassButton(My.breakSyllables(tr(UiText.SUB_NEXT_LINE)), { commit(); it() }, Modifier.testTag("subtitles-next"),
+            onNext?.let { GlassButton(My.breakSyllables(tr(UiText.SUB_NEXT_LINE)), { if (commit()) it() }, Modifier.testTag("subtitles-next"),
                 trailingIcon = AfIcons.Regular.CaretRight, small = true) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                GlassButton(My.breakSyllables(tr(UiText.SUB_DONE)), { commit(); onClose() }, Modifier.testTag("subtitles-done"), kind = ButtonKind.Primary,
+                GlassButton(My.breakSyllables(tr(UiText.SUB_DONE)), { if (commit()) onClose() }, Modifier.testTag("subtitles-done"), kind = ButtonKind.Primary,
                     icon = AfIcons.Regular.Check, small = true)
             }
         }

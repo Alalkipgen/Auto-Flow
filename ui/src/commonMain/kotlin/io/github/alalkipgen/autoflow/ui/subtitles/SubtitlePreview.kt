@@ -52,7 +52,8 @@ internal class Playhead {
     fun seek(ms: Long) { seekMs = ms.coerceAtLeast(0); positionMs = seekMs; revision++ }
     fun playLine(c: SubtitleCue) { seek(c.startMs); stopAtMs = c.endMs; playing = true }
     fun toggle() { stopAtMs = null; playing = !playing }
-    fun inside(c: SubtitleCue) = positionMs > c.startMs && positionMs < c.endMs
+    /** True while [c] is the line on screen (from its start up to its end), as the preview and the "#n" show it. */
+    fun inside(c: SubtitleCue) = positionMs >= c.startMs && positionMs < c.endMs
 
     /** A snapshot of the platform player; while playing it moves the playhead. */
     fun report(now: MovieSnapshot): Boolean {

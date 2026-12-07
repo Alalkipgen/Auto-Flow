@@ -48,6 +48,7 @@
 - **Busy states that always end**: an on-device model download that hit a storage error, a stopped Check one frame, and a backup or restore that hit an unexpected error could stay busy for good; they now end and say why.
 - **Android robustness**: two quick taps on a file pick or on Record no longer lose the first pick or open the microphone twice; a backup or saved file that Android did not finish publishing is reported instead of shown as saved; Share report with no app to receive it says so; Self-test runs the Media3 fallback when ffmpeg cannot list its filters or encoders.
 - **New app icon**: Auto Flow now shows the owner's logo as its icon: the Android launcher (also as a themed icon), the Windows installer, Start menu and taskbar, the Linux menu and the window's title bar.
+- **Subtitle edits are never lost**: in the edit panel, a time that is not a time no longer lets Done, Previous, Next, Split, Merge or Add go on (which dropped the typed text); the panel stays on the line until the time is fixed. − / + and Use playhead start from the typed time instead of the saved one. With "Only lines with warnings" on, ↑ / ↓ move through the lines shown, "To check" on a hidden line shows it instead of jumping to the first row, and the playhead line is the same one the preview shows (also at its first moment). An audio check that could not run yet (no ffmpeg yet, or it failed) is tried again later instead of never for the session.
 
 ## v1.0.1
 
