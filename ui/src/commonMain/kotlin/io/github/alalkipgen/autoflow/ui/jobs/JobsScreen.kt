@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.core.recap.AiJob
-import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
@@ -155,7 +154,7 @@ fun jobRows(recap: RecapUiState?, render: ExportRun?, storyboard: JobState?, ai:
                 progress = progress, running = active, failed = job.state == AiJobState.FAILED, canCancel = active, aiJobId = job.id,
                 timedRun = timed, indeterminate = timed && progress == null && job.state == AiJobState.RUNNING, projectIdentity = job.projectIdentity,
                 projectDir = job.project, jobId = job.id, resumeCount = job.items.size.takeIf { job.canResume() }, aiKind = job.kind,
-                kindLabel = aiKindLabel(job.kind, language), reason = (if (job.kind == AiJobKind.TEXT_TTS || job.error == AiJobExecutor.BACKGROUND_REFUSED) jobErrorText(job.error, language) else job.error)?.takeIf { it.isNotBlank() },
+                kindLabel = aiKindLabel(job.kind, language), reason = jobErrorText(job.error, language)?.takeIf { it.isNotBlank() },
                 status = when (job.state) {
                     AiJobState.QUEUED -> StudioStatus.QUEUED; AiJobState.RUNNING -> StudioStatus.RUNNING
                     AiJobState.PAUSED -> StudioStatus.PAUSED; AiJobState.FAILED -> StudioStatus.FAILED
@@ -413,9 +412,10 @@ private fun JobDetail(row: JobRow, thumbSource: (suspend (String) -> MediaThumbn
     }
 }
 
-/** The key in a job's tags (`job-card-<key>`, `job-open-<key>`, …). */
+/** The key in a job's tags (`job-card-<key>`, `job-open-<key>`, …); each media task has its own (`media-<id>`). */
 private val JobRow.tagKey: String
-    get() = aiJobId ?: jobId?.takeIf { source == JobSource.RECAP_VOICE } ?: source.name.lowercase()
+    get() = aiJobId ?: jobId?.takeIf { source == JobSource.RECAP_VOICE }
+        ?: jobId?.takeIf { source == JobSource.MEDIA }?.let { "media-$it" } ?: source.name.lowercase()
 
 /** Needs you: a warning (paused) or error (failed) card. */
 private val JobRow.attention: Tone? get() = when { group != JobGroup.NEEDS_YOU -> null; failed -> Tone.Error; else -> Tone.Warning }

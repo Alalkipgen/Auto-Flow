@@ -48,6 +48,7 @@
 - **Busy states that always end**: an on-device model download that hit a storage error, a stopped Check one frame, and a backup or restore that hit an unexpected error could stay busy for good; they now end and say why.
 - **Android robustness**: two quick taps on a file pick or on Record no longer lose the first pick or open the microphone twice; a backup or saved file that Android did not finish publishing is reported instead of shown as saved; Share report with no app to receive it says so; Self-test runs the Media3 fallback when ffmpeg cannot list its filters or encoders.
 - **New app icon**: Auto Flow now shows the owner's logo as its icon: the Android launcher (also as a themed icon), the Windows installer, Start menu and taskbar, the Linux menu and the window's title bar.
+- **Library, Jobs and Inbox say what happened**: applying a Brand Kit whose watermark file could not be copied no longer points the project at a missing file, and a kit without a watermark keeps the project's own; a caption preset with an unknown size says it cannot be used instead of applying size M. Every Jobs card says its error in the app's words (not only Speak), each media task has its own buttons, and Open on a job whose folder now holds another project says so instead of opening it. An Inbox file attached to its shot that could not be moved out of the Inbox says so.
 
 ## v1.0.1
 

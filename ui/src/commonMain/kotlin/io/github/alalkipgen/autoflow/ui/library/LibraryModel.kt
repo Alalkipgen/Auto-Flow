@@ -199,12 +199,13 @@ class LibraryModel(
         val open = session.open ?: return run { say(UiText.NO_PROJECT_IS_OPEN); null }
         val files = listOfNotNull(kit.logo, kit.watermark, kit.font)
         var copied = 0
+        val inProject = mutableSetOf<String>()
         files.forEach { rel ->
             runCatching {
                 val dest = joinPath(open.dir, "library")
                 fs?.createDirectories(dest) // Existing UI-owned destination, as in RecapModel watermark import.
                 store.copyAsset(rel, dest)
-            }.onSuccess { copied++ }
+            }.onSuccess { copied++; inProject += rel }
         }
         // Apply captionStyle to the open recap
         val captionStyle = kit.captionStyle?.let {
@@ -215,14 +216,12 @@ class LibraryModel(
         if (recap != null) {
             var updatedRecap = recap
             if (captionStyle != null) updatedRecap = updatedRecap.copy(captionStyle = captionStyle)
-            // Wire watermark file into RecapVisual so RecapRender adds it as an IMAGE layer.
-            val wmDestRel = kit.watermark?.substringAfterLast('/')?.let { name ->
-                val destPath = joinPath("library", name)
-                // The file was just copied into <project>/library/; store a relative path.
-                destPath
+            // Wire watermark file into RecapVisual so RecapRender adds it as an IMAGE layer — only once it was copied
+            // into <project>/library/ (a relative path); a kit without one, or a copy that failed, keeps the project's.
+            kit.watermark?.takeIf { it in inProject }?.substringAfterLast('/')?.let { name ->
+                updatedRecap = updatedRecap.copy(visual = updatedRecap.visual.copy(
+                    watermarkFile = joinPath("library", name), watermarkWidthPercent = kit.watermarkWidthPercent))
             }
-            updatedRecap = updatedRecap.copy(visual = updatedRecap.visual.copy(
-                watermarkFile = wmDestRel, watermarkWidthPercent = kit.watermarkWidthPercent))
             if (updatedRecap != recap) {
                 val result = session.save(open.project.copy(recap = updatedRecap))
                 if (result is CoreResult.Err) { say(UiNotice(UiText.SAVE_FAILED, "detail" to result.error.message)); return captionStyle }
@@ -351,7 +350,8 @@ class LibraryModel(
                 val sizeName = text("size") ?: return say(UiText.V3_LIBRARY_PRESET_INVALID)
                 val colour = text("colour") ?: "#FFFFFF"
                 val box = text("box")?.toBooleanStrictOrNull() ?: false
-                val size = runCatching { io.github.alalkipgen.autoflow.core.recap.CaptionSize.valueOf(sizeName) }.getOrElse { io.github.alalkipgen.autoflow.core.recap.CaptionSize.M }
+                val size = io.github.alalkipgen.autoflow.core.recap.CaptionSize.entries.firstOrNull { it.name == sizeName }
+                    ?: return say(UiText.V3_LIBRARY_PRESET_INVALID)
                 // A preset saved before caption styles has only size / colour / box: the rest of the project's style stays.
                 val full = preset.value.containsKey("customColour") || preset.value.containsKey("customSizeFactor") || preset.value.containsKey("strokeWidth")
                 val newStyle = current.copy(size = size, colour = colour, box = box).let { s ->
