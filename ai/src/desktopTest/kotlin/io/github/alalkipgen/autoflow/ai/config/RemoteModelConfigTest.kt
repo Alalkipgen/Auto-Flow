@@ -35,6 +35,15 @@ class RemoteModelConfigTest {
         assertTrue(problem(repo.replace("Auto-Flow/releases/download/models-1/silero-vad.onnx", "Auto-Flow/releases/download/../../x/silero-vad.onnx"))!!.contains("outside"))
     }
 
+    /** The license key and the Edge token go only to their own service, not to another host the file may link to. */
+    @Test
+    fun theKeyedEndpointsStayOnTheirOwnHost() {
+        assertEquals("chatbox.baseUrl must point to ai.chatboxai.app", problem(repo.replace("https://ai.chatboxai.app/v1", "https://github.com/v1")))
+        assertEquals("chatbox.baseUrl must point to ai.chatboxai.app", problem(repo.replace("https://ai.chatboxai.app/v1", "https://chatboxai.app/v1")))
+        assertEquals("tts.edge.endpoint must point to speech.platform.bing.com",
+            problem(repo.replace("wss://speech.platform.bing.com/consumer", "wss://ai.chatboxai.app/consumer")))
+    }
+
     @Test
     fun aFileWithAKeyIsRefused() {
         assertTrue(problem(repo.replaceFirst("\"text\":", "\"apiKey\": \"x\", \"text\":"))!!.contains("key field (apiKey)"))
