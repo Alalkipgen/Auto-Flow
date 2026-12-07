@@ -179,24 +179,53 @@ class RecapScriptGeneratorTest {
     }
 
     @Test
-    fun aPartCutOffOrTimedOutIsHalved() = runTest {
-        // Only up to two scenes fit one answer; one of the halves also times out once.
-        var timedOut = false
-        val text = Fn { p, _ ->
-            val scenes = Fn.scenes(p)
-            when {
-                scenes.size > 2 -> truncated
-                scenes == listOf(5, 6) && !timedOut -> { timedOut = true; AiResult.Failed(AiCodes.TIMEOUT, "slow") }
-                else -> Fn.Ok(scenes)
-            }
-        }
+    fun aPartCutOffIsHalved() = runTest {
+        // Only up to two scenes fit one answer.
+        val text = Fn { p, _ -> Fn.scenes(p).let { if (it.size > 2) truncated else Fn.Ok(it) } }
         val r = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(text).write(long(7)))
         assertEquals((1..7).map { "t$it" }, r.value)
-        assertTrue(timedOut)
         assertEquals(
-            listOf(listOf(1, 2, 3), listOf(1), listOf(2, 3), listOf(4, 5, 6), listOf(4), listOf(5, 6), listOf(5), listOf(6), listOf(7)),
+            listOf(listOf(1, 2, 3), listOf(1), listOf(2, 3), listOf(4, 5, 6), listOf(4), listOf(5, 6), listOf(7)),
             text.prompts.map(Fn::scenes),
         )
+    }
+
+    /** The request may already be billed: a timeout is never asked again by itself, and the finished parts stay. */
+    @Test
+    fun aTimedOutPartStopsAfterOneRequestAndKeepsTheFinishedParts() = runTest {
+        var kept = emptyMap<Int, String>()
+        val text = Fn { p, _ -> Fn.scenes(p).let { if (4 in it) AiResult.Failed(AiCodes.TIMEOUT, "slow") else Fn.Ok(it) } }
+        val r = assertIs<AiResult.Failed>(RecapScriptGenerator(text).write(long(7)) { done, _, _ -> kept = done })
+        assertEquals(AiCodes.TIMEOUT, r.code)
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6)), text.prompts.map(Fn::scenes))
+        assertEquals(mapOf(0 to "t1", 1 to "t2", 2 to "t3"), kept)
+
+        val single = Fn { _, _ -> AiResult.Failed(AiCodes.TIMEOUT, "slow") }
+        assertEquals(AiCodes.TIMEOUT, assertIs<AiResult.Failed>(RecapScriptGenerator(single).write(long(2, seconds = 60))).code)
+        assertEquals(1, single.prompts.size, "a whole recap that timed out is not asked again in halves by itself")
+    }
+
+    /** When the user goes on after a timeout, the part that timed out (the first one still to ask) is asked in halves. */
+    @Test
+    fun theNextRunAfterATimeoutAsksThatPartInHalves() = runTest {
+        val kept = mapOf(0 to "t1", 1 to "t2", 2 to "t3")
+        val once = Fn()
+        val r = assertIs<AiResult.Ok<List<String>>>(RecapScriptGenerator(once).write(long(7), resume = kept, timeouts = 1))
+        assertEquals((1..7).map { "t$it" }, r.value)
+        assertEquals(listOf(listOf(4), listOf(5, 6), listOf(7)), once.prompts.map(Fn::scenes))
+
+        // Two timeouts in a row: the part of eight scenes is halved twice; a part is never cut below one scene.
+        val twice = Fn()
+        RecapScriptGenerator(twice).write(long(8, seconds = 30), timeouts = 2)
+        assertEquals(listOf(listOf(1, 2), listOf(3, 4), listOf(5, 6, 7, 8)), twice.prompts.map(Fn::scenes))
+        val one = Fn()
+        RecapScriptGenerator(one).write(long(7), resume = kept + (3 to "t4"), timeouts = 3)
+        assertEquals(listOf(listOf(5), listOf(6), listOf(7)), one.prompts.map(Fn::scenes))
+
+        // A whole recap that timed out as one request goes in halves, not as one request again.
+        val whole = Fn()
+        RecapScriptGenerator(whole).write(long(2, seconds = 60), timeouts = 1)
+        assertEquals(listOf(listOf(1), listOf(2)), whole.prompts.map(Fn::scenes))
     }
 
     @Test
