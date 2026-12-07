@@ -23,6 +23,11 @@ python3 tools/check-comment-only.py <base>                                      
 - On-device engine tests use the real models from `AUTOFLOW_ON_DEVICE_MODELS`
   (`tools/ci-on-device-models.sh <dir>` fetches them with pinned SHA-256).
 - Screenshots: `AUTOFLOW_SCREENSHOTS_DIR=<dir>` writes the UI screenshot grid.
+- Screenshot suites (`*ShotsTest`, with the text-fit check) and `SubExportBytesTest` run only when their folder is
+  set (`AUTOFLOW_GLASS_SHOTS_DIR`, `AUTOFLOW_PR_SHOTS_DIR`, `AUTOFLOW_DIALOG_SHOTS_DIR`, `AUTOFLOW_README_SHOTS_DIR`,
+  `AUTOFLOW_SUB_BYTES_DIR`); otherwise they show as skipped. The Screenshots workflow
+  (`.github/workflows/shots.yml`) runs them every night and from the Actions tab; run it by hand before merging a
+  change to UI words.
 - README pictures (`docs/readme/`): `xvfb-run -a bash tools/readme-shots.sh` remakes them from
   `ReadmeShotsTest` (Burmese UI, fixture data only). Each is a WebP inside an SVG, so the files are plain
   text; the script needs ImageMagick 7 with WebP. Remake them only when a shown screen visibly changes.

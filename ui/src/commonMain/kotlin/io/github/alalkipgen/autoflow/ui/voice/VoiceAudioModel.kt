@@ -129,7 +129,8 @@ class VoiceAudioModel(
             _state.value = _state.value.copy(savedVoices = store.load().voices, cardNotice = UiNotice(UiText.VOICE_CARD_SAVED, "name" to card.name))
             true
         }, {
-            _state.value = _state.value.copy(notice = UiNotice(UiText.VOICE_CARD_SAVE_FAILED, "detail" to (it.message ?: "")))
+            _state.value = _state.value.copy(notice = if (it is io.github.alalkipgen.autoflow.core.library.LibraryDamagedException)
+                UiNotice(UiText.LIBRARY_DAMAGED_NOT_SAVED) else UiNotice(UiText.VOICE_CARD_SAVE_FAILED, "detail" to (it.message ?: "")))
             false
         })
     }

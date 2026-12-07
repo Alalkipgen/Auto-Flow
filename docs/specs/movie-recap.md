@@ -136,8 +136,10 @@ frame. Limits live in `config/tools.json` `smartFit`.
   drawing order, captions always last: BLUR (`gblur`, optional feather), IMAGE (logo, watermark; a
   missing image fails the render), TEXT (libass at its list position), BORDER, BACKGROUND (blurred
   copy, image or colour behind the fitted movie when the ratios differ; Background image before a
-  picture is chosen shows black bars, in the preview as in the render). Layers are edited on the
-  paused output frame; Exact frame renders one real frame.
+  picture is chosen shows black bars, in the preview as in the render; the picture is copied to the
+  project as `library/<name>` and saved by that path, and an older full path into the project's own
+  `library/` is rewritten so when the project opens). Layers are edited on the paused output frame;
+  Exact frame renders one real frame.
 - **Captions:** each voiced block's text over its take, in chunks of at most the **Recap caption fit**'s
   lines that break at a sentence end, then a clause mark, then a space, then a syllable boundary —
   never inside a syllable. Recap caption fit is the Subtitles chips: Lines (1 / 2) and Length (Short /

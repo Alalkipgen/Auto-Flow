@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.shell
 
+import io.github.alalkipgen.autoflow.ui.assumeShots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Brush
@@ -303,7 +304,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
     private fun shot(name: String, width: Int = WIDTH, height: Int = HEIGHT, full: Boolean = true, waiting: Int = 0, running: Boolean = false,
         exit: Boolean = false, screen: String = "Input", body: (@Composable (Demo) -> Unit)? = null, prep: (Demo) -> Unit = {},
         crop: List<String>? = null, open: ComposeUiTest.() -> Unit = {}) {
-        if (out == null) return
+        assumeShots(out)
         var extra = 0
         fun ComposeUiTest.load(d: Demo) {
             prep(d)
@@ -336,7 +337,7 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
     /** A labelled sheet of [states] on the ambient background (like the samples' variant pages). */
     private fun sheet(name: String, tall: Int, states: List<Pair<String, @Composable (Demo) -> Unit>>, waiting: Int = 0, running: Boolean = false,
         prep: (Demo) -> Unit = {}) {
-        if (out == null) return
+        assumeShots(out)
         runDesktopComposeUiTest(width = (WIDTH * SCALE).toInt(), height = (tall * SCALE).toInt()) {
             Demo(waiting).use { d ->
                 prep(d)

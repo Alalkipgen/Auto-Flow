@@ -101,7 +101,7 @@ class PrShotsTest(val width: Int, val font: Float) {
 
     private fun shot(screen: String, after: (ComposeUiTest.() -> Unit)? = null, ready: (ComposeUiTest.() -> Unit)? = null,
         content: @Composable () -> Unit) {
-        val dir = out ?: return
+        val dir = assumeShots(out)
         val scale = if (phone) 2f else 1f
         runDesktopComposeUiTest(width = (width * scale).toInt(), height = ((if (phone) 760 else 900) * scale).toInt()) {
             setContent {

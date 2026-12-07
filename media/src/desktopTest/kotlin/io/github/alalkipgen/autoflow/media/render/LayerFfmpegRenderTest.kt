@@ -36,8 +36,7 @@ class LayerFfmpegRenderTest {
     private fun ffmpegOrSkip(): String? {
         ffmpeg?.let { return it }
         if (System.getenv("AUTOFLOW_EXPECT_FFMPEG") == "1") fail("AUTOFLOW_EXPECT_FFMPEG=1 but no ffmpeg on PATH / AUTOFLOW_FFMPEG")
-        println("SKIP LayerFfmpegRenderTest: no ffmpeg binary")
-        return null
+        throw org.junit.AssumptionViolatedException("SKIP LayerFfmpegRenderTest: no ffmpeg binary")
     }
 
     private fun run(cmd: List<String>): Pair<Int, String> {

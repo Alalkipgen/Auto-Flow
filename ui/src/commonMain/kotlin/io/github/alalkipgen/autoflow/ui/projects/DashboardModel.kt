@@ -376,14 +376,30 @@ class DashboardModel(
         false
     }
 
-    private fun opened(dir: String, project: Project): Boolean {
-        if (!project.mode.openableHere()) {
-            (index.record(dir, project, opened = false) as? PlatformResult.Failed)?.let { return fail(it.reason) }
+    private fun opened(dir: String, loaded: Project): Boolean {
+        if (!loaded.mode.openableHere()) {
+            (index.record(dir, loaded, opened = false) as? PlatformResult.Failed)?.let { return fail(it.reason) }
             return fail(UiText.NEEDS_NEWER_APP)
         }
+        val project = withRelativeBackground(dir, loaded)
         current.set(OpenProject(dir, project))
         done((index.record(dir, project) as? PlatformResult.Failed)?.reason)
         return true
+    }
+
+    /**
+     * A recap background image that an older version saved as a full path into this folder's `library/` becomes
+     * `library/<name>` again (written once), so the preview and the render find it, also after the folder moved.
+     */
+    private fun withRelativeBackground(dir: String, project: Project): Project {
+        val old = project.recap?.visual?.backgroundImageFile
+        val fixed = io.github.alalkipgen.autoflow.core.recap.RecapVisuals.projectRelativeBackground(old) { fs.exists(joinPath(dir, it)) }
+            ?: return project
+        val change = { p: Project ->
+            p.recap?.takeIf { it.visual.backgroundImageFile == old }
+                ?.let { r -> p.copy(recap = r.copy(visual = r.visual.copy(backgroundImageFile = fixed))) } ?: p
+        }
+        return (store.update(dir, change) as? CoreResult.Ok)?.value ?: change(project)
     }
 
     private fun fail(key: UiText): Boolean {

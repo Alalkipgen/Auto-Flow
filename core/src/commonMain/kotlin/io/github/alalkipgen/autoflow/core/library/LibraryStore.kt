@@ -7,6 +7,19 @@ import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Clock
+
+/** Whether `library.json` could be read the last time it was loaded or saved. */
+sealed interface LibraryHealth {
+    data object Ok : LibraryHealth
+
+    /** The file is there but cannot be read; it is left exactly as it is. [backupAvailable] = a readable `.bak`. */
+    data class Damaged(val reason: String, val backupAvailable: Boolean) : LibraryHealth
+}
+
+/** A save refused because `library.json` cannot be read: saving would replace everything in it. */
+class LibraryDamagedException(val path: String, val reason: String) :
+    IllegalStateException("The Library file $path cannot be read ($reason), so nothing was saved.")
 
 /**
  * Loads and saves the [Library] from `<libraryRoot>/library.json`.
@@ -14,12 +27,22 @@ import kotlinx.coroutines.flow.asStateFlow
  * [libraryRoot] = `<app data>/library`.
  * File assets sit in `<libraryRoot>/files/`.
  * Projects never reference library paths — Apply copies each file into the project.
+ *
+ * A `library.json` that cannot be read is never replaced: [load] shows an empty Library and [health] says
+ * Damaged, [save] refuses, and only the user's choice ([restoreBackup] or [startNew]) changes it, keeping the
+ * damaged file as `library.json.damaged-<time>`. Each save keeps the readable file it replaces as `library.json.bak`.
  */
 class LibraryStore(
     private val fs: FileSystem,
     private val libraryRoot: String,
+    private val clock: Clock = Clock.System,
 ) {
-    private val jsonPath get() = joinPath(libraryRoot, "library.json")
+    private val jsonPath get() = joinPath(libraryRoot, FILE)
+    private val backupPath get() = joinPath(libraryRoot, BACKUP_FILE)
+
+    private val _health = MutableStateFlow<LibraryHealth>(LibraryHealth.Ok)
+    /** Damaged while `library.json` cannot be read; updated by every load and save. */
+    val health: StateFlow<LibraryHealth> = _health.asStateFlow()
 
     private val _lexicon = MutableStateFlow(Lexicon(readLibrary().lexicon.toList()))
     /** The last successfully loaded/saved pronunciation snapshot, shared by speech, jobs and rendering. */
@@ -28,18 +51,72 @@ class LibraryStore(
     fun load(): Library = readLibrary().also { _lexicon.value = Lexicon(it.lexicon.toList()) }
 
     private fun readLibrary(): Library {
-        if (!fs.exists(jsonPath)) return Library()
-        return runCatching {
-            CoreJson.decodeFromString(Library.serializer(), fs.read(jsonPath).decodeToString())
-        }.getOrDefault(Library())
+        val (library, problem) = readFile(jsonPath) ?: (Library() to null)
+        _health.value = if (problem == null) LibraryHealth.Ok
+            else LibraryHealth.Damaged(problem, backupReadable())
+        return library
     }
 
+    private fun backupReadable() = readFile(backupPath)?.let { it.second == null } == true
+
+    /** Null when [path] does not exist; else the Library, or an empty one and why it could not be read. */
+    private fun readFile(path: String): Pair<Library, String?>? {
+        if (!fs.exists(path)) return null
+        return try {
+            CoreJson.decodeFromString(Library.serializer(), fs.read(path).decodeToString()) to null
+        } catch (e: Exception) {
+            Library() to (e.message?.lineSequence()?.firstOrNull()?.take(200) ?: "invalid JSON")
+        }
+    }
+
+    /** @throws LibraryDamagedException when `library.json` cannot be read (it is left as it is). */
     fun save(lib: Library) {
         fs.createDirectories(libraryRoot)
+        val onDisk = readFile(jsonPath)
+        onDisk?.second?.let { problem ->
+            readLibrary()
+            throw LibraryDamagedException(jsonPath, problem)
+        }
         val tmp = "$jsonPath.tmp"
         fs.writeDurably(tmp, CoreJson.encodeToString(Library.serializer(), lib).encodeToByteArray())
+        // Only a readable Library becomes the backup, so the last good copy is never replaced by a damaged one.
+        if (onDisk != null) {
+            val bakTmp = "$backupPath.tmp"
+            fs.copyDurably(jsonPath, bakTmp)
+            fs.atomicMove(bakTmp, backupPath)
+        }
         fs.atomicMove(tmp, jsonPath)
+        _health.value = LibraryHealth.Ok
         _lexicon.value = Lexicon(lib.lexicon.toList())
+    }
+
+    /**
+     * Puts the last good copy (`library.json.bak`) back, keeping the damaged file as `library.json.damaged-<time>`.
+     * Answers that file's name; null when there is no readable backup (nothing is changed).
+     */
+    fun restoreBackup(): String? {
+        if (!backupReadable()) return null
+        val kept = keepDamaged()
+        val tmp = "$jsonPath.tmp"
+        fs.copyDurably(backupPath, tmp)
+        fs.atomicMove(tmp, jsonPath)
+        load()
+        return kept
+    }
+
+    /** Starts an empty Library, keeping the damaged file as `library.json.damaged-<time>` (its name; null = none). */
+    fun startNew(): String? {
+        val kept = keepDamaged()
+        load()
+        return kept
+    }
+
+    /** Moves an unreadable `library.json` aside; a readable one is never moved. */
+    private fun keepDamaged(): String? {
+        if (readFile(jsonPath)?.second == null) return null
+        val name = "$FILE.damaged-${clock.now().toEpochMilliseconds()}"
+        fs.atomicMove(jsonPath, joinPath(libraryRoot, name))
+        return name
     }
 
     /**
@@ -83,7 +160,9 @@ class LibraryStore(
 
     private fun plainName(name: String) = name.isNotBlank() && name != "." && name != ".." && name.none { it in "/\\:" || it.code < 32 }
 
-    private companion object {
-        const val FILES_DIR = "files"
+    companion object {
+        const val FILE = "library.json"
+        const val BACKUP_FILE = "library.json.bak"
+        private const val FILES_DIR = "files"
     }
 }
