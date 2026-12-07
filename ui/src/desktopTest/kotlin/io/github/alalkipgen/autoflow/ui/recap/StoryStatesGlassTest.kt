@@ -101,7 +101,7 @@ internal object StoryStates {
         val folded = hasContentDescription(title) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
             UiText.V3_COLLAPSED.text(language))
         while (onAllNodes(folded).fetchSemanticsNodes().isNotEmpty()) { onAllNodes(folded)[0].performSemanticsAction(SemanticsActions.OnClick); waitForIdle() }
-        fun click(n: Int, key: UiText) = onNode(hasClickAction() and hasText(key.text(language)) and hasAnyAncestor(hasTestTag("story-state-$n")))
+        fun click(n: Int, key: UiText) = onNode(hasClickAction() and hasText(key.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text)) and hasAnyAncestor(hasTestTag("story-state-$n")))
             .assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick).also { waitForIdle() }
         click(3, UiText.WRITE_SCRIPT); click(4, UiText.WRITE_SCRIPT); click(5, UiText.WRITE_MYSELF)
         onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("story-state-6"))).apply {
@@ -138,7 +138,7 @@ class StoryStatesGlassTest {
                 } }
                 waitForIdle()
                 with(StoryStates) { open(language) }
-                fun text(key: UiText, vararg args: Pair<String, Any?>) = key.text(language, *args)
+                fun text(key: UiText, vararg args: Pair<String, Any?>) = key.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text, *args)
                 fun inState(n: Int) = hasAnyAncestor(hasTestTag("story-state-$n"))
                 // 1–2: the Script run = the glass job card (Writing options tile, small danger Cancel with x), its live line.
                 onAllNodesWithTag("recap-script-run").assertCountEquals(2)
@@ -203,7 +203,7 @@ class StoryStatesGlassTest {
                     onAllNodes(hasText(text)).assertCountEquals(0)
                 onNodeWithTag("story-approve").assertIsNotEnabled()
                 // The Writing options card comes first and is open (no story yet), Write script with its sparkle.
-                onAllNodes(hasTestTag("button-icon") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText(UiText.WRITE_SCRIPT.text(language)))),
+                onAllNodes(hasTestTag("button-icon") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText(UiText.WRITE_SCRIPT.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text)))),
                     useUnmergedTree = true).assertCountEquals(1)
                 assertEquals(emptyList(), textFitProblems(360, font), "${language.code} $font")
                 assertEquals(before, h.bytes(), "looking must not write the project")

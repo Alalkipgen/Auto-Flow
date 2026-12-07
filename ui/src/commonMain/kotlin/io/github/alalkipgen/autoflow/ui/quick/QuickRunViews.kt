@@ -83,7 +83,7 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
             } else remember(video) { t.estimate(video) }?.let { SourceCost(it, "quick-cost-transcribe") }
         }
         // 2 · Translate to Burmese (the text service; its requests are counted on the job card).
-        Step(2, AfIcons.Regular.Translate, tr(UiText.QUICK_STEP_TRANSLATE))
+        Step(2, AfIcons.Regular.Translate, tr(UiText.QUICK_STEP_TRANSLATE, "ai" to LocalAiNames.current.text))
         var n = 3
         if (run.tool == QuickTool.DUB) model.voice?.let { v ->
             val d = open.project.dubbing

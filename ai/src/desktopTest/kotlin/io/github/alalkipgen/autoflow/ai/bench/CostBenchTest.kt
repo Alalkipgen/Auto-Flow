@@ -23,6 +23,7 @@ class CostBenchTest {
 
     private class Answers(val answers: ArrayDeque<AiResult<JsonElement>>) : TextProvider, TranscribeProvider {
         var sent = 0
+        override val service: String get() = "Gemini"
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> { sent++; return answers.removeFirst() }
         override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> = error("not used")
         override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> { sent++; return answers.removeFirst() }

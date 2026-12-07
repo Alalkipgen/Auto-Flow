@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.SceneSpan
 import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
+import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
 import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
@@ -151,8 +152,8 @@ class VideoTranscriber(
                     fs.writeDurably("$path.tmp", CoreJson.encodeToString(Transcript.serializer(), part).encodeToByteArray())
                     fs.atomicMove("$path.tmp", path)
                 }
-                is AiResult.RateLimited -> throw AiItemPaused("Gemini is busy (${r.message.ifBlank { "rate limited" }}). Resume to go on.")
-                is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused(r.pauseText("Gemini")) else error("Gemini: ${r.msg}")
+                is AiResult.RateLimited -> throw AiItemPaused(r.pauseText(p.service))
+                is AiResult.Failed -> if (r.isBusy()) throw AiItemPaused(r.pauseText(p.service)) else error(aiDetail(p.service, r.msg))
                 is AiResult.Deferred -> error(r.instruction)
             }
         }

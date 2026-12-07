@@ -73,7 +73,7 @@ class RecapButtonsTest(val width: Int, val font: Float, val language: UiLanguage
 
     /** The button labelled [key]: exactly its catalog label, ≥ 48 × 48, one 18 dp icon inside it, left of the text. */
     private fun ComposeUiTest.iconButton(key: UiText, tag: String? = null) {
-        val label = key.text(language)
+        val label = key.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text)
         val button = onNode((tag?.let(::hasTestTag) ?: isButton) and hasText(label)).performScrollTo().assertIsDisplayed()
         val node = button.fetchSemanticsNode()
         assertEquals(listOf(label), node.config[SemanticsProperties.Text].map { it.text }, "label only, no glyph")
@@ -133,7 +133,7 @@ class RecapButtonsTest(val width: Int, val font: Float, val language: UiLanguage
         try {
             setContent { Recap(model, RecapStep.STORY) }
             // The options section is closed while a story exists.
-            if (onAllNodes(isButton and hasText(UiText.WRITE_SCRIPT.text(language))).fetchSemanticsNodes().isEmpty())
+            if (onAllNodes(isButton and hasText(UiText.WRITE_SCRIPT.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text))).fetchSemanticsNodes().isEmpty())
                 onNodeWithContentDescription(My.breakSyllables(UiText.V3_STORY_OPTIONS.text(language))).performScrollTo().performMouseInput { click() }
             iconButton(UiText.WRITE_SCRIPT)
             iconButton(UiText.WRITE_MYSELF)

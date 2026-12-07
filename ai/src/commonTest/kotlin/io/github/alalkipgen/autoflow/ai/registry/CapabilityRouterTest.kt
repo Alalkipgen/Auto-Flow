@@ -20,6 +20,7 @@ class CapabilityRouterTest {
     @Test
     fun theAppHasNoOfflineEngine() {
         assertEquals(listOf("GEMINI", "CHATBOX", "EDGE", "MANUAL"), Engine.entries.map { it.name })
+        assertEquals(listOf("Gemini", "Chatbox AI", "Edge TTS", "Manual AI"), Engine.entries.map { it.label })
     }
 
     @Test

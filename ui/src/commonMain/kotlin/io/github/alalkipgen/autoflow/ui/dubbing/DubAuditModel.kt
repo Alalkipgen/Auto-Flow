@@ -133,7 +133,7 @@ class DubAuditModel(
                         _run.value = _run.value?.copy(done = (_run.value?.done ?: 0) + part.size)
                     }
                     is AiResult.RateLimited -> { error = r.message.ifBlank { "rate limited" }; break }
-                    is AiResult.Failed -> { error = if (r.isBusy()) r.pauseText("Gemini", "Check again to go on.") else r.msg.ifBlank { r.code }; break }
+                    is AiResult.Failed -> { error = if (r.isBusy()) r.pauseText(a.service, "Check again to go on.") else r.msg.ifBlank { r.code }; break }
                     is AiResult.Deferred -> { error = r.instruction; break }
                 }
             }

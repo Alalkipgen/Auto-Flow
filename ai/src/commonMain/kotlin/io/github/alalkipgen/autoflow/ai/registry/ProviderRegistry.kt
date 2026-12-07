@@ -164,6 +164,8 @@ class ProviderRegistry(
     val text: TextProvider = object : TextProvider {
         override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
             textNow(manual = kotlinx.coroutines.currentCoroutineContext()[ManualRun] != null).json(prompt, schema, system)
+
+        override val service: String get() = router.engine(AiTask.TEXT).label
     }
 
     /**
@@ -201,6 +203,8 @@ class ProviderRegistry(
     fun isEdge(lockedModel: String?): Boolean = router.isEdge(lockedModel)
 
     val transcribe: TranscribeProvider = object : TranscribeProvider {
+        override val service: String get() = router.engine(AiTask.TRANSCRIBE).label
+
         override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> =
             transcribeNow().transcribe(audio, lang, mime, lines)
 

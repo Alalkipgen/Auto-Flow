@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.recap
 
+import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.jobs.foregroundRunId
 import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
@@ -243,6 +244,8 @@ class RecapModel(
 
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
+    /** Who transcribes the scenes now, for "… is busy". */
+    private val transcribes: () -> String = { transcriber?.service ?: io.github.alalkipgen.autoflow.ai.registry.Engine.GEMINI.label }
     private val _state = MutableStateFlow(RecapUiState())
 
     /** A block the next Story / Voice step opens (a pre-flight finding's line); taken once, then null. */
@@ -703,7 +706,7 @@ class RecapModel(
         when {
             end == null || end.state == AiJobState.CANCELLED -> doneNotice(UiNotice(UiText.TRANSCRIBE_CANCELLED_KEEP))
             end.state == AiJobState.DONE -> doneNotice(transcribedNotice(), ok = true)
-            end.state == AiJobState.PAUSED -> doneNotice(end.error?.let(::diagnostic) ?: UiNotice(UiText.TRANSCRIBE_RETRY_BUSY))
+            end.state == AiJobState.PAUSED -> doneNotice(end.error?.let(::diagnostic) ?: UiNotice(UiText.TRANSCRIBE_RETRY_BUSY, "ai" to transcribes()))
             else -> doneNotice(UiNotice(UiText.TRANSCRIBE_RETRY_DETAIL, "detail" to (end.error?.let(::diagnostic) ?: UiNotice(UiText.TRANSCRIBE_STOPPED))))
         }
     }
@@ -779,7 +782,8 @@ class RecapModel(
         val draftKey = RecapScriptDrafts.key(brief, v2)
         val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
         var kept = resume.size
-        busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to picked.size))
+        val ai = writer(gen, manual)
+        busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING, "ai" to ai) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to picked.size, "ai" to ai))
         _state.value = _state.value.copy(scriptRunId = run.id)
         return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             try {
@@ -789,7 +793,7 @@ class RecapModel(
                         RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
                         kept = done.size
                         if (_state.value.scriptRunId == run.id) {
-                            busyNotice(UiNotice(UiText.SCRIPT_WRITING_PARTS, "done" to part, "parts" to parts), progress = part.toDouble() / parts)
+                            busyNotice(UiNotice(UiText.SCRIPT_WRITING_PARTS, "done" to part, "parts" to parts, "ai" to ai), progress = part.toDouble() / parts)
                         }
                     }
                 }
@@ -815,8 +819,8 @@ class RecapModel(
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
                     is AiResult.Failed -> {
                         terminal = AiJobState.FAILED
-                        doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to r.msg, "done" to kept, "total" to picked.size)
-                            else UiNotice(UiText.GEMINI_DETAIL, "detail" to r.msg))
+                        doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to aiDetail(r.msg), "done" to kept, "total" to picked.size)
+                            else UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
                     }
                     is AiResult.Deferred -> { terminal = AiJobState.PAUSED; done(r.instruction) }
                 }
@@ -895,6 +899,10 @@ class RecapModel(
         return io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(beats, back, 1, rates) + script
     }
 
+    /** Who writes this run's script, as "… is writing the script" names it: Manual AI on a pasted run, else the text service. */
+    private fun writer(gen: RecapScriptGenerator, manual: Boolean): String =
+        if (manual) io.github.alalkipgen.autoflow.ai.registry.Engine.MANUAL.label else gen.service
+
     private fun writeWatchScript(origin: OpenProject, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2, summary: String, gen: RecapScriptGenerator,
         manual: Boolean): Job? {
         val ledgerId = recap.watch?.ledger ?: return null
@@ -913,7 +921,8 @@ class RecapModel(
         var total = 0
         val outlineKey = WatchOutlines.key(ledgerId.value, recap.targetMs, title, summary)
         val cached = WatchOutlines.read(fs, origin.dir, outlineKey)
-        busyNotice(UiNotice(if (cached == null && outliner != null) UiText.WATCH_SCRIPT_OUTLINING else UiText.SCRIPT_WRITING))
+        val ai = writer(gen, manual)
+        busyNotice(UiNotice(if (cached == null && outliner != null) UiText.WATCH_SCRIPT_OUTLINING else UiText.SCRIPT_WRITING, "ai" to ai))
         _state.value = _state.value.copy(scriptRunId = run.id)
         fun stale(): Boolean {
             val current = session.open
@@ -926,7 +935,7 @@ class RecapModel(
                     null -> io.github.alalkipgen.autoflow.core.watch.StoryOutline(title, summary)
                     is AiResult.Ok -> o.value.outline.also { WatchOutlines.write(fs, origin.dir, outlineKey, it) }
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; if (!stale()) done(RATE_LIMITED); return@launch }
-                    is AiResult.Failed -> { terminal = AiJobState.FAILED; if (!stale()) doneNotice(UiNotice(UiText.GEMINI_DETAIL, "detail" to o.msg)); return@launch }
+                    is AiResult.Failed -> { terminal = AiJobState.FAILED; if (!stale()) doneNotice(UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(o.msg))); return@launch }
                     is AiResult.Deferred -> { terminal = AiJobState.PAUSED; if (!stale()) done(o.instruction); return@launch }
                 }
                 if (stale()) return@launch
@@ -949,13 +958,13 @@ class RecapModel(
                 val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
                 kept = resume.size
                 total = units.size
-                busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to total))
+                busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING, "ai" to ai) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to total, "ai" to ai))
                 val r = withContext(trace) {
                     gen.write(brief, resume, v2) { done, part, parts ->
                         RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
                         kept = done.size
                         if (_state.value.scriptRunId == run.id) {
-                            busyNotice(UiNotice(UiText.SCRIPT_WRITING_PARTS, "done" to part, "parts" to parts), progress = part.toDouble() / parts)
+                            busyNotice(UiNotice(UiText.SCRIPT_WRITING_PARTS, "done" to part, "parts" to parts, "ai" to ai), progress = part.toDouble() / parts)
                         }
                     }
                 }
@@ -977,8 +986,8 @@ class RecapModel(
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
                     is AiResult.Failed -> {
                         terminal = AiJobState.FAILED
-                        doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to r.msg, "done" to kept, "total" to total)
-                            else UiNotice(UiText.GEMINI_DETAIL, "detail" to r.msg))
+                        doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to aiDetail(r.msg), "done" to kept, "total" to total)
+                            else UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
                     }
                     is AiResult.Deferred -> { terminal = AiJobState.PAUSED; done(r.instruction) }
                 }

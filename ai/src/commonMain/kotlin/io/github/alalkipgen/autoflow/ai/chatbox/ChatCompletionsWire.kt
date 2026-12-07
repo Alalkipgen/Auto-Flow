@@ -153,9 +153,9 @@ class ChatCompletionsWire(
         } catch (e: CancellationException) {
             throw e
         } catch (e: HttpRequestTimeoutException) {
-            Reply.Failed(Attempt.Unavailable("timeout", "$model timed out"))
+            Reply.Failed(Attempt.Unavailable("timeout", "$service: $model timed out"))
         } catch (e: SocketTimeoutException) {
-            Reply.Failed(Attempt.Unavailable("timeout", "$model timed out"))
+            Reply.Failed(Attempt.Unavailable("timeout", "$service: $model timed out"))
         } catch (e: Exception) {
             Reply.Failed(NetworkFailure.attempt(service, e))
         } finally {

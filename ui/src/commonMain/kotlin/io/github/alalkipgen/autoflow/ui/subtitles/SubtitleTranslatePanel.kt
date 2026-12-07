@@ -66,10 +66,10 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
  */
 @Composable
 private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateConfirm) {
-    GlassDialog({ model.dismiss() }, AfIcons.Fill.Translate, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.SUB_TRANSLATE)),
+    GlassDialog({ model.dismiss() }, AfIcons.Fill.Translate, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.SUB_TRANSLATE, "ai" to LocalAiNames.current.text)),
         Modifier.testTag("subtitles-translate-confirm")) {
         val manual = c.manual || io.github.alalkipgen.autoflow.ui.manual.LocalManualAi.current?.always == true
-        AfText(My.breakSyllables(tr(if (manual) UiText.SUB_TRANSLATE_CONFIRM_MANUAL else UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests)),
+        AfText(My.breakSyllables(tr(if (manual) UiText.SUB_TRANSLATE_CONFIRM_MANUAL else UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests, "ai" to LocalAiNames.current.text)),
             Modifier.testTag("subtitles-translate-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_ONLY_NEW)), muted = true)
         // ≈ tokens: the lines sent and about as much Burmese back; Manual AI sends nothing.

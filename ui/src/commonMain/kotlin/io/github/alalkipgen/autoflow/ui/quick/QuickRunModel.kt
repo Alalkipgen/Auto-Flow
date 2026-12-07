@@ -243,7 +243,7 @@ class QuickRunModel(
         if (job != null && job.state in setOf(AiJobState.QUEUED, AiJobState.RUNNING, AiJobState.DONE)) return null
         if (!p.inBackground()) return null
         val lang = language()
-        val step = UiNotice(stepName(run.stage))
+        val step = UiNotice(stepName(run.stage), "ai" to (translate?.service ?: io.github.alalkipgen.autoflow.ai.registry.Engine.GEMINI.label))
         p.notifyPaused(open.dir, UiText.QUICK_PAUSED_TITLE.text(lang, "tool" to quickTitle(run.tool).text(lang), "project" to open.project.name),
             UiText.QUICK_PAUSED_NOTIFICATION.text(lang, "step" to step.text(lang)))
         return stopped(open.dir, UiNotice(UiText.QUICK_PAUSED_BACKGROUND, "step" to step))
