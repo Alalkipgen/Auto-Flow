@@ -33,14 +33,17 @@ class AndroidFilePicker(private val context: Context) : FilePicker {
         multiple: Boolean,
         startDir: String?,
     ): PlatformResult<List<String>> {
-        // If another pick is in progress (should not happen), return Unsupported gracefully.
-        if (pending.get() != null) return PlatformResult.Unsupported("Another file pick is already running")
-        val uris = suspendCancellableCoroutine { cont ->
-            pending.set { uris -> if (cont.isActive) cont.resume(uris) }
-            cont.invokeOnCancellation { pending.set(null) }
+        // One pick at a time: a second one (two quick taps) is refused at once instead of replacing the first's answer.
+        val uris = suspendCancellableCoroutine<List<Uri>?> { cont ->
+            val answer: (List<Uri>) -> Unit = { uris -> if (cont.isActive) cont.resume(uris) }
+            if (!pending.compareAndSet(null, answer)) {
+                cont.resume(null)
+                return@suspendCancellableCoroutine
+            }
+            cont.invokeOnCancellation { pending.compareAndSet(answer, null) }
             // The activity listens for this via launchPickIntent()
             launchPickIntent(title, extensions, multiple)
-        }
+        } ?: return PlatformResult.Unsupported("Another file pick is already running")
         if (uris.isEmpty()) return PlatformResult.Ok(emptyList())
         // Copy each URI to a cache temp file so the rest of the app can read it as a plain path; the provider
         // queries and the copy run off the main thread (a movie can be gigabytes).

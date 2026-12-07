@@ -127,7 +127,13 @@ object SelfTestJob {
         val startedAt = System.currentTimeMillis()
         val id = q.enqueue(job(dir)).also { current = it }
         val queued = Queued(id, dir, startedAt, battery.toString(), battery.lowWarning)
-        withContext(Dispatchers.IO) { writeMark(app, queued) }
+        // Without the mark a restarted app could not follow the queued render: stop it instead of leaving it unseen.
+        withContext(Dispatchers.IO) { writeMark(app, queued) }.exceptionOrNull()?.let { e ->
+            q.cancel(id)
+            current = null
+            SelfTestState.step(step, Status.FAILED, "cannot save the job mark: ${e.message ?: e::class.simpleName}")
+            return Ended(section(listOf("- Result: **FAILED** — cannot save the job mark (${e.message ?: e::class.simpleName})")))
+        }
         if (cancelRequested) q.cancel(id)
         return queued
     }
@@ -186,8 +192,12 @@ object SelfTestJob {
 
     private fun queue(app: Context) = queue ?: WorkManagerRenderQueue(app, SelfTestActivity::class.java.name).also { queue = it }
 
+    /** Whole or not at all: written beside and renamed, so a crash mid-write never leaves half a mark. */
     private fun writeMark(app: Context, q: Queued) = runCatching {
-        File(app.filesDir, MARK).writeText(listOf(q.id, q.dir.path, q.startedAt, q.battery, q.lowBattery).joinToString("\n"))
+        val mark = File(app.filesDir, MARK)
+        val part = File(app.filesDir, "$MARK.part")
+        part.writeText(listOf(q.id, q.dir.path, q.startedAt, q.battery, q.lowBattery).joinToString("\n"))
+        if (!part.renameTo(mark)) { part.delete(); throw java.io.IOException("cannot rename ${part.name}") }
     }
 
     private fun readMark(app: Context): Queued? = runCatching {
