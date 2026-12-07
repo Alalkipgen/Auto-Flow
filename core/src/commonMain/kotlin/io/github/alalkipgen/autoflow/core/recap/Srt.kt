@@ -33,10 +33,11 @@ object Srt {
         "${k + 1}\n${stamp(c.startMs)} --> ${stamp(c.endMs)}\n${c.text}\n\n"
     }
 
-    /** Cue texts that overlap `[startMs, endMs)`, joined with spaces and cut to [maxChars]. */
+    /** Cue texts that overlap `[startMs, endMs)`, joined with spaces and cut to [maxChars] (below 0 counts as 0). */
     fun textIn(cues: List<SrtCue>, startMs: Long, endMs: Long, maxChars: Int): String {
         val t = cues.filter { it.endMs > startMs && it.startMs < endMs }.joinToString(" ") { it.text.replace('\n', ' ') }
-        return if (t.length <= maxChars) t else t.take(maxChars).trimEnd() + "…"
+        val max = maxChars.coerceAtLeast(0)
+        return if (t.length <= max) t else t.take(max).trimEnd() + "…"
     }
 
     fun stamp(ms: Long): String {

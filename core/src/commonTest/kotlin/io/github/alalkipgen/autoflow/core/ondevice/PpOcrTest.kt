@@ -62,6 +62,8 @@ class PpOcrTest {
         assertTrue(abs(confidence - 0.8f) < 1e-5)
         assertEquals("" to 0f, PpOcr.decode(FloatArray(2 * keys.size) { if (it % keys.size == 0) 1f else 0f }, 2, keys.size, keys))
         assertFailsWith<IllegalArgumentException> { PpOcr.decode(probs, best.size, keys.size, keys.dropLast(1)) }
+        assertFailsWith<IllegalArgumentException>("fewer values than steps × classes") { PpOcr.decode(probs, best.size + 1, keys.size, keys) }
+        assertFailsWith<IllegalArgumentException>("a wrapped-around size") { RgbImage(65_536, 65_536, ByteArray(0)) }
     }
 
     @Test

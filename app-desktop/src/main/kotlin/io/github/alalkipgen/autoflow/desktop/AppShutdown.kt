@@ -14,14 +14,15 @@ import org.koin.core.Koin
  * Closing the window ends the process, but a tool it started (ffmpeg) keeps running on Windows and Linux. So before
  * Koin stops, the running renders are cancelled (ffmpeg stopped, the unfinished file removed) and so are the AI jobs
  * (they go on from their remaining items at the next start), waiting at most [timeoutMs]. Closing during a render
- * asks nothing: it stops the render.
+ * asks nothing: it stops the render. [aiJobs] false (`--render`): only the renders, so no AI job runner is made just to
+ * be stopped.
  */
-internal fun stopBackgroundWork(koin: Koin, timeoutMs: Long = STOP_WAIT_MS) {
+internal fun stopBackgroundWork(koin: Koin, timeoutMs: Long = STOP_WAIT_MS, aiJobs: Boolean = true) {
     runBlocking {
         withTimeoutOrNull(timeoutMs) {
             coroutineScope {
                 launch { (koin.getOrNull<RenderQueue>() as? InProcessRenderQueue)?.shutdown() }
-                launch { (koin.getOrNull<AiJobRunner>() as? DesktopAiJobRunner)?.shutdown() }
+                if (aiJobs) launch { (koin.getOrNull<AiJobRunner>() as? DesktopAiJobRunner)?.shutdown() }
             }
         }
     }
