@@ -56,13 +56,23 @@ class DiagnosticReportTest {
             tokens = io.github.alalkipgen.autoflow.core.recap.AiTokens(3, 5_000, 2_048, 300, 0))
         check.runAll()
         val text = report().text()
-        listOf("Build: 1.0.0 (abc1234)", "System: Linux 6.1 (amd64)", "AI services: text: gemini · transcribe: gemini", "Gemini key: set", "Chatbox AI key: set",
+        listOf("Build: 1.0.0 (abc1234)", "System: Linux 6.1 (amd64)", "AI services: text: gemini · transcribe: gemini", "Gemini keys: set · saved: 1", "Chatbox AI key: set",
             "Text models: text-a, text-b", "Retired this session: text-a", "ffmpeg: /bin/ffmpeg", "Check everything:", "[OK] Gemini key",
             "MEDIA_TRANSCRIBE FAILED · 3/4 done", "TTS_ALL DONE · 2/2 done", "5300 tokens (2048 cached) in 3 requests").forEach { assertTrue(it in text, "missing \"$it\" in:\n$text") }
         assertFalse(key in text, "the Gemini key never appears")
         assertFalse("thisIsTheUsersOwnKey" in text)
         assertFalse("cb-license-9876" in text, "nor the Chatbox AI key")
         assertTrue("key=${DiagnosticReport.MASK}" in text)
+    }
+
+    @Test
+    fun everyGeminiKeyCountsNotOnlyTheFirst() = runTest {
+        assertTrue("Gemini keys: missing · saved: none" in report().text())
+        secrets.put(SecretNames.geminiKey(2), "AIzaSecondKey-4321")
+        secrets.put(SecretNames.geminiKey(4), "AIzaFourthKey-8765")
+        val text = report().text()
+        assertTrue("Gemini keys: set · saved: 2, 4" in text, "only keys 2 and 4 saved:\n$text")
+        assertFalse("SecondKey" in text || "FourthKey" in text, "never a key")
     }
 
     @Test

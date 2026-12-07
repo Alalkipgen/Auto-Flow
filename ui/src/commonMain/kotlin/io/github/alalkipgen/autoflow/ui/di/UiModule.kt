@@ -309,7 +309,7 @@ val uiModule = module {
         val settings = get<SettingsStore>()
         io.github.alalkipgen.autoflow.ui.settings.CheckEverything(settings, get(), get(), get(),
             { listOfNotNull(dirs.root, dirs.projectsHome ?: settings.state.value.projectsDir) }, get(),
-            registry::testGeminiKey, registry::testChatboxKey, registry::testEdgeVoice,
+            { slot -> registry.testGeminiKey(slot) }, registry::testChatboxKey, registry::testEdgeVoice,
             onDevice = getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get() })
     }
     // Settings → Diagnostics → Diagnostic report (no keys).
