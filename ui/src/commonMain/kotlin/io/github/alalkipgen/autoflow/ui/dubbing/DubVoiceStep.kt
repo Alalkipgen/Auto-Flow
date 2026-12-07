@@ -116,8 +116,9 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
     // ↑ / ↓ move through the lines the filter shows; Enter = Edit line (Dub script at the chosen line).
     if (wide) {
         BindLineKeys(keys, shown.map { it.id to it.startMs }, chosen?.id, playhead?.let { p -> { ms: Long -> p.seek(ms) } }, editLine)
-        // The list on desktop: (shorten,) filters, (empty,) the lines.
-        FollowLineKeys(keys, list, shown.indexOfFirst { it.id == chosen?.id }.takeIf { it >= 0 }?.let { it + (if (shortenOn) 2 else 1) })
+        FollowLineKeys(keys, list, shown.indexOfFirst { it.id == chosen?.id }.takeIf { it >= 0 }?.let {
+            it + dubRowsBeforeLines(shortenOn, readClips.isNotEmpty())
+        })
     }
     val lines = @Composable { modifier: Modifier -> LazyColumn(modifier.testTag("dub-voice-rows"), state = list, contentPadding = PaddingValues(screenPadding),
             verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 12.dp)) {
@@ -577,3 +578,9 @@ private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String,
         }
     }
 }
+
+/**
+ * The desktop list's rows above the first line, as `lines` lays them out: (Shorten,) the filters, the numbers row,
+ * (Read back all,) — the empty note shows only when there are no lines.
+ */
+internal fun dubRowsBeforeLines(shorten: Boolean, readBack: Boolean): Int = (if (shorten) 1 else 0) + 2 + (if (readBack) 1 else 0)

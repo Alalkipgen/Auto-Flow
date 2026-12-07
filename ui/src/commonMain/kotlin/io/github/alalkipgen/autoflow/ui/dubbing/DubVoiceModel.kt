@@ -20,6 +20,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.voice.VoiceTakes
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.voice.spokenNotice
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlinx.coroutines.CoroutineScope
@@ -175,7 +176,7 @@ class DubVoiceModel(
     private suspend fun follow(r: AiJobRunner, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
         when (end?.state) {
-            AiJobState.DONE -> say(dir, UiNotice(UiText.DUB_SPEAK_DONE, "n" to (end.initialItemCount ?: 0)), ok = true)
+            AiJobState.DONE -> spokenNotice(end, UiText.DUB_SPEAK_DONE, UiText.DUB_SPEAK_DONE_SKIPPED).let { (notice, ok) -> say(dir, notice, ok) }
             null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.DUB_SPEAK_CANCELLED))
             else -> Unit // PAUSED / FAILED: the job card says why and offers Resume
         }

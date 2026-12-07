@@ -66,8 +66,13 @@ class VoiceExportModel(
             is CoreResult.Ok -> put.value.id
             is CoreResult.Err -> return say(UiNotice(UiText.RESULT_DETAIL, "detail" to put.error.message))
         }
-        session.update(open.dir, open.project.id) { p -> p.copy(voice = p.voice?.takeIf { it.parts == voice.parts }?.copy(joined = id) ?: p.voice) }
-        return id
+        // A take that joined a part meanwhile (a Speak job) makes this file out of date: it is not kept or used.
+        var current = false
+        val saved = session.update(open.dir, open.project.id) { p ->
+            p.voice?.takeIf { it.parts == voice.parts }?.let { current = true; p.copy(voice = it.copy(joined = id)) } ?: p
+        }
+        if (saved is CoreResult.Err) return say(UiNotice(UiText.RESULT_DETAIL, "detail" to saved.error.message))
+        return if (current) id else say(UiNotice(UiText.VA_JOIN_CHANGED))
     }
 
     /** Save wav: the joined voice copied to `exports/<project>-voice-<id>.wav` (kept when it is there already). */

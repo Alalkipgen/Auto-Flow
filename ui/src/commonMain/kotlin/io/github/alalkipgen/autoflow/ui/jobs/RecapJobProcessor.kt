@@ -50,8 +50,12 @@ class RecapJobProcessor(
         else -> false
     }
 
-    override fun hasSavedClip(job: AiJob, item: String): Boolean =
-        job.kind == AiJobKind.TTS_ALL && model().hasSavedJobClip(job.project, item)
+    override fun hasSavedClip(job: AiJob, item: String): Boolean = when (job.kind) {
+        AiJobKind.TTS_ALL -> model().hasSavedJobClip(job.project, item)
+        AiJobKind.TEXT_TTS -> speak()?.hasSavedPart(job.project, job.id, item) == true
+        AiJobKind.DUB_TTS -> dub()?.hasSavedLine(job.project, job.id, item) == true
+        else -> false
+    }
 
     private fun model(): RecapModel = recap() ?: error("the Movie Recap screen is not available")
     private fun transcriber(): VideoTranscriber = video() ?: error("Transcription is not available here")

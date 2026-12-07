@@ -204,14 +204,19 @@ class DubSpeakerJob(
                 is AiResult.Deferred -> error(r.instruction)
             }
         }
-        finish(dir, jobId, request)
+        finish(dir, jobId, request, index)
     }
 
-    /** Once every part is saved (and not yet joined): the answers join the current `st` and `dubbing.speakers`. */
-    private fun finish(dir: String, jobId: String, request: DubSpeakerRequest) {
+    /**
+     * Once every part is saved (and not yet joined): the answers join the current `st` and `dubbing.speakers`. Part
+     * [index] was just saved; while a later part is not, nothing joins yet. A saved part that cannot be read fails the
+     * job, so it never ends as done without its answers.
+     */
+    private fun finish(dir: String, jobId: String, request: DubSpeakerRequest, index: Int) {
         val folder = VideoTranscriber.jobDir(dir, jobId)
         if (fs.exists(joinPath(folder, VideoTranscriber.RESULT))) return
-        val parts = request.parts.map { part(folder, it.id) ?: return }
+        if (request.parts.drop(index + 1).any { !isItemDone(dir, jobId, it.id) }) return
+        val parts = request.parts.map { part(folder, it.id) ?: error("Part ${it.id} of this speaker job cannot be read; start again") }
         val answers = parts.fold(emptyMap<String, String?>()) { acc, p -> acc + p.lines }
         val unresolved = parts.flatMap { it.unresolved.keys }.toSet() - answers.keys
         val found = parts.last().speakers
