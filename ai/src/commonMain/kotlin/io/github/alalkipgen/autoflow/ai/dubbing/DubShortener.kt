@@ -28,6 +28,9 @@ data class ShortenLine(val id: String, val spokenMy: String, val maxChars: Int)
  * while a line still over its limit is returned as it is (the owner sees it and decides per line).
  */
 class DubShortener(private val text: TextProvider) {
+    /** Who answers ([TextProvider.service]). */
+    val service: String get() = text.service
+
     suspend fun shorten(lines: List<ShortenLine>): AiResult<List<Pair<String, String>>> {
         val base = prompt(lines)
         var p = base

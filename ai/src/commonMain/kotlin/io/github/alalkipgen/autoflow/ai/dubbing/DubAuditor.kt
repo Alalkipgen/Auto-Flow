@@ -49,6 +49,9 @@ data class AuditAnswer(val verdicts: Map<String, AuditVerdict>, val unresolved: 
  * line has Latin letters, a length flag only while the line has more syllables than its limit.
  */
 class DubAuditor(private val text: TextProvider) {
+    /** Who answers ([TextProvider.service]). */
+    val service: String get() = text.service
+
     suspend fun audit(lines: List<AuditLine>, lang: String?, cast: TranslateCast? = null): AiResult<AuditAnswer> {
         val byId = lines.associateBy { it.id }
         val rules = IdRules(maxLength = { id -> byId[id]?.let { maxLength(it.textMy) } }, checks = listOf { id, t -> problem(byId[id], t) })

@@ -21,19 +21,19 @@ enum class AiTask {
     IMAGE,
 }
 
-/** Who answers an [AiTask]. */
-enum class Engine {
+/** Who answers an [AiTask]; [label] = how the job cards name it. */
+enum class Engine(val label: String) {
     /** Gemini with the Gemini API key. */
-    GEMINI,
+    GEMINI("Gemini"),
 
     /** Chatbox AI with its license key: text and Transcribe only. */
-    CHATBOX,
+    CHATBOX("Chatbox AI"),
 
     /** Edge voices: no key and no published quota. */
-    EDGE,
+    EDGE("Edge TTS"),
 
     /** Nothing is sent: copy and paste with any chatbot, pictures by hand in Flow. */
-    MANUAL,
+    MANUAL("Manual AI"),
 }
 
 /**
@@ -46,15 +46,23 @@ enum class Engine {
  */
 class CapabilityRouter(private val host: AiHost, private val edgeModel: String) {
     fun engine(task: AiTask, lockedModel: String? = null): Engine = when (task) {
-        AiTask.TEXT -> when (host.textService()) {
+        AiTask.TEXT -> textEngine(host.textService())
+        AiTask.TRANSCRIBE -> transcribeEngine(host.transcribeService())
+        AiTask.TTS -> if (isEdge(lockedModel)) Engine.EDGE else Engine.GEMINI
+        AiTask.IMAGE -> Engine.MANUAL
+        AiTask.OCR, AiTask.WATCH -> Engine.GEMINI
+    }
+
+    companion object {
+        /** Who answers text for a Settings text service (`AiService`); labels such as "Write script (Chatbox AI)" read it too. */
+        fun textEngine(service: String): Engine = when (service) {
             AiService.CHATBOX -> Engine.CHATBOX
             AiService.MANUAL -> Engine.MANUAL
             else -> Engine.GEMINI
         }
-        AiTask.TRANSCRIBE -> if (host.transcribeService() == AiService.CHATBOX) Engine.CHATBOX else Engine.GEMINI
-        AiTask.TTS -> if (isEdge(lockedModel)) Engine.EDGE else Engine.GEMINI
-        AiTask.IMAGE -> Engine.MANUAL
-        AiTask.OCR, AiTask.WATCH -> Engine.GEMINI
+
+        /** Who answers Transcribe for a Settings Transcribe service (never Manual). */
+        fun transcribeEngine(service: String): Engine = if (service == AiService.CHATBOX) Engine.CHATBOX else Engine.GEMINI
     }
 
     /** True when [lockedModel] is the Edge voices' model id (`tts.edge.model`): no API key, no Gemini fallback. */

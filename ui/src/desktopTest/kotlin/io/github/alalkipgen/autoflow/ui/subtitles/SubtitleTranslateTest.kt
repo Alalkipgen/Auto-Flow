@@ -33,6 +33,8 @@ import io.github.alalkipgen.autoflow.core.subtitles.myHash
 import io.github.alalkipgen.autoflow.media.playback.MoviePhase
 import io.github.alalkipgen.autoflow.media.playback.MovieSnapshot
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.i18n.AiNames
+import io.github.alalkipgen.autoflow.ui.i18n.LocalAiNames
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
@@ -132,9 +134,9 @@ class SubtitleTranslateTest {
     }
 
     private fun ComposeUiTest.show(f: Fixture, language: UiLanguage = UiLanguage.ENGLISH, font: Float = 1f,
-        manual: io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer? = null) = setContent {
+        manual: io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer? = null, ai: AiNames = AiNames()) = setContent {
         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family,
-            io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manual) {
+            io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manual, LocalAiNames provides ai) {
             SubtitlesScreen(f.model, f.session, f.editor, player = noDecoder, exporter = null, translate = f.translate, onBack = {}) // Undo in the top bar
         }
     }
@@ -144,6 +146,18 @@ class SubtitleTranslateTest {
     private fun ComposeUiTest.type(tag: String, text: String) = onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag))).performTextInput(text)
     private fun ComposeUiTest.waitTag(tag: String, ms: Long = 10_000) = waitUntil(timeoutMillis = ms) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private val selected = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected")
+
+    /** Settings → Services sends text to Chatbox AI: the button and the confirm card name it, not Gemini. */
+    @Test fun theButtonAndConfirmNameTheTextServiceSettingsPicks() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture()
+        show(f, ai = AiNames.of(io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX, io.github.alalkipgen.autoflow.ai.registry.AiService.GEMINI))
+        waitTag("subtitles-translate")
+        onNodeWithTag("subtitles-translate").assertTextContains("Translate to Burmese (Chatbox AI)", substring = true)
+        press("subtitles-translate")
+        waitTag("subtitles-translate-confirm")
+        onNodeWithTag("subtitles-translate-facts").assertTextEquals("Translate 3 lines: 2 Chatbox AI requests.")
+        assertTrue(f.sent.isEmpty(), "nothing is sent before Start")
+    }
 
     @Test fun confirmSendsNothingThenTheJobLocksTheEditorAndDoneOpensTheNewVersion() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture()
@@ -318,7 +332,7 @@ class SubtitleTranslateTest {
                 press("subtitles-translate")
                 waitTag("subtitles-translate-confirm")
                 tap("subtitles-translate-name-add")
-                assertCardIcon("subtitles-translate-confirm", My.breakSyllables(UiText.SUB_TRANSLATE.text(language)), 44f, "glass-dialog-tile")
+                assertCardIcon("subtitles-translate-confirm", My.breakSyllables(UiText.SUB_TRANSLATE.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text)), 44f, "glass-dialog-tile")
                 assertIconOnly("subtitles-translate-name-remove-0", UiText.SUB_NAME_REMOVE, language)
                 // E 1: the names grid — the In Burmese label sits over the second field.
                 val label = onAllNodes(hasText(My.breakSyllables(UiText.SUB_NAME_MY.text(language))) and hasAnyAncestor(hasTestTag("subtitles-translate-confirm")),

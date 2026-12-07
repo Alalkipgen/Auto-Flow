@@ -103,6 +103,9 @@ class SubtitleTranslateModel(
     /** Translate can run here (a text service is set up). */
     val available: Boolean get() = translate?.available == true && runner != null
 
+    /** Who translates now, as the background step names it. */
+    val service: String get() = translate?.service ?: io.github.alalkipgen.autoflow.ai.registry.Engine.GEMINI.label
+
     /**
      * Quick Subtitles / Quick Dub — the lines without Burmese, in the default style with this project's
      * names, started at once (the Quick card was the confirm). The returned job ends when the translate job ends; done =

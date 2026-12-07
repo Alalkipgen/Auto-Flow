@@ -163,6 +163,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < COMPACT_WIDTH
         CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage provides io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(settings.uiLanguage), LocalCompact provides compact, LocalUiFontFamily provides uiFont,
+            io.github.alalkipgen.autoflow.ui.i18n.LocalAiNames provides io.github.alalkipgen.autoflow.ui.i18n.AiNames.of(settings.textService, settings.transcribeService),
             io.github.alalkipgen.autoflow.ui.pack.LocalRenderPackages provides renderPackages,
             io.github.alalkipgen.autoflow.ui.components.LocalMediaThumbnails provides mediaThumbnails,
             io.github.alalkipgen.autoflow.ui.quality.LocalAudioChecks provides audioChecks,

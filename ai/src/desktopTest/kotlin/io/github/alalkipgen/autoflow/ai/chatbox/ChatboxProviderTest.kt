@@ -190,7 +190,11 @@ class ChatboxProviderTest {
         val host = Host(AiService.GEMINI)
         val registry = ProviderRegistry(host, config, http = lazy { client })
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        assertEquals("Gemini", registry.text.service)
         host.text = AiService.CHATBOX
+        // The job cards name who answers: text now Chatbox AI, Transcribe still Gemini.
+        assertEquals("Chatbox AI", registry.text.service)
+        assertEquals("Gemini", registry.transcribe.service)
         assertEquals("gemini-2.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertTrue("chatboxai" in sent.last().first)
         assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey())

@@ -95,7 +95,7 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
             AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_ON_DEVICE, "minutes" to minutes)),
                 Modifier.testTag("subtitles-transcribe-facts"), type = AfType.Button, weight = FontWeight.Bold)
         } else {
-            AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_CONFIRM, "minutes" to minutes, "requests" to c.requests)),
+            AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_CONFIRM, "minutes" to minutes, "requests" to c.requests, "ai" to LocalAiNames.current.transcribe)),
                 Modifier.testTag("subtitles-transcribe-facts"), type = AfType.Button, weight = FontWeight.Bold)
             AfText(My.breakSyllables(tr(UiText.TRANSCRIBE_USED_TODAY, "toString" to (c.usedToday?.toString() ?: "…"))),
                 Modifier.testTag("subtitles-transcribe-today"), muted = true, size = 12.sp)

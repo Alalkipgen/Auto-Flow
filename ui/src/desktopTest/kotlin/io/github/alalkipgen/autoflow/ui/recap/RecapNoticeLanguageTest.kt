@@ -74,7 +74,7 @@ class RecapNoticeLanguageTest {
             waitForIdle()
             onNodeWithText(UiText.SCENES_FOUND.text(UiLanguage.ENGLISH, "n" to count)).performScrollTo().assertIsDisplayed()
             assertContentEquals(projectBytes, fs.read("/p/project.json"))
-            model.busyNotice(UiNotice(UiText.SCRIPT_WRITING))
+            model.busyNotice(UiNotice(UiText.SCRIPT_WRITING, "ai" to "Gemini"))
             assertEquals(RecapModel.WRITING, model.state.value.job, "legacy writing/cancellation checks remain valid")
             model.done(null)
             model.say("owner diagnostic မြန်မာ {n}")

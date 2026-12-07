@@ -238,7 +238,7 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
             }
             else {
                 val toMy = translate?.takeIf { it.offers(draft.doc.lang) }?.let { m ->
-                    StudioAction(My.breakSyllables(tr(UiText.SUB_TRANSLATE)), { m.ask() }, // The confirm is a dialog, no jump to the top
+                    StudioAction(My.breakSyllables(tr(UiText.SUB_TRANSLATE, "ai" to LocalAiNames.current.text)), { m.ask() }, // The confirm is a dialog, no jump to the top
                         enabled = idle, tag = "subtitles-translate", icon = AfIcons.Regular.Spark, accent = AutoFlowColors.Purple.takeIf { exporter != null })
                 }
                 val export = exporter?.let { StudioAction(tr(UiText.EXPORT), { onExporting(true) }, enabled = idle, tag = "subtitles-export-open",

@@ -25,7 +25,7 @@ class SubtitleIconLabelsTest {
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.assertIconButton(tag: String, key: UiText, language: UiLanguage, scroll: Boolean = true, iconDp: Float = 18f) {
-    val label = My.breakSyllables(key.text(language))
+    val label = My.breakSyllables(key.text(language, "ai" to io.github.alalkipgen.autoflow.ui.i18n.AiNames().text))
     val node = onNodeWithTag(tag).apply { if (scroll) performScrollTo() }.assertIsDisplayed().fetchSemanticsNode()
     assertEquals(listOf(label), node.config[SemanticsProperties.Text].map { it.text }, "$tag: the label only")
     val b = node.boundsInRoot
