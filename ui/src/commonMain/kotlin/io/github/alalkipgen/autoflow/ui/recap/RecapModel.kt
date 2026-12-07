@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ui.jobs.foregroundRunId
 import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.storyboard.notice
+import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
@@ -780,7 +781,8 @@ class RecapModel(
         // Finished parts of an earlier run of exactly this request continue; any change starts over.
         val v2 = promptsV2()
         val draftKey = RecapScriptDrafts.key(brief, v2)
-        val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
+        val draft = RecapScriptDrafts.draft(fs, origin.dir, draftKey)
+        val resume = draft.texts
         var kept = resume.size
         val ai = writer(gen, manual)
         busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING, "ai" to ai) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to picked.size, "ai" to ai))
@@ -789,7 +791,7 @@ class RecapModel(
             try {
                 trace.stage(AiTimingStage.RESPONSE)
                 val r = withContext(trace) {
-                    gen.write(brief, resume, v2) { done, part, parts ->
+                    gen.write(brief, resume, v2, draft.timeouts) { done, part, parts ->
                         RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
                         kept = done.size
                         if (_state.value.scriptRunId == run.id) {
@@ -817,7 +819,10 @@ class RecapModel(
                         doneNotice(if (saved) UiNotice(UiText.SCRIPT_WRITTEN, "n" to blocks.size) else null, ok = saved)
                     }
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
-                    is AiResult.Failed -> {
+                    is AiResult.Failed -> if (r.code == AiCodes.TIMEOUT) {
+                        terminal = AiJobState.PAUSED
+                        scriptTimedOut(origin.dir, draftKey, r, kept, picked.size)
+                    } else {
                         terminal = AiJobState.FAILED
                         doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to aiDetail(r.msg), "done" to kept, "total" to picked.size)
                             else UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
@@ -900,6 +905,15 @@ class RecapModel(
     }
 
     /** Who writes this run's script, as "… is writing the script" names it: Manual AI on a pasted run, else the text service. */
+    /**
+     * A script part got no answer in time. The request may already be billed, so nothing was asked again: the run pauses
+     * with its finished scenes kept, and the next ✨ Write script asks the part that timed out in halves.
+     */
+    private fun scriptTimedOut(dir: String, draftKey: String, r: AiResult.Failed, kept: Int, total: Int) {
+        RecapScriptDrafts.timedOut(fs, dir, draftKey)
+        doneNotice(UiNotice(UiText.SCRIPT_TIMED_OUT, "detail" to aiDetail(r.msg), "done" to kept, "total" to total))
+    }
+
     private fun writer(gen: RecapScriptGenerator, manual: Boolean): String =
         if (manual) io.github.alalkipgen.autoflow.ai.registry.Engine.MANUAL.label else gen.service
 
@@ -955,12 +969,13 @@ class RecapModel(
                     memory = io.github.alalkipgen.autoflow.core.prompt.StoryMemory.facts(characters),
                 )
                 val draftKey = RecapScriptDrafts.key(brief, v2)
-                val resume = RecapScriptDrafts.read(fs, origin.dir, draftKey)
+                val draft = RecapScriptDrafts.draft(fs, origin.dir, draftKey)
+                val resume = draft.texts
                 kept = resume.size
                 total = units.size
                 busyNotice(if (resume.isEmpty()) UiNotice(UiText.SCRIPT_WRITING, "ai" to ai) else UiNotice(UiText.SCRIPT_RESUMING, "done" to kept, "total" to total, "ai" to ai))
                 val r = withContext(trace) {
-                    gen.write(brief, resume, v2) { done, part, parts ->
+                    gen.write(brief, resume, v2, draft.timeouts) { done, part, parts ->
                         RecapScriptDrafts.write(fs, origin.dir, draftKey, done)
                         kept = done.size
                         if (_state.value.scriptRunId == run.id) {
@@ -984,7 +999,10 @@ class RecapModel(
                         doneNotice(if (saved) UiNotice(UiText.WATCH_SCRIPT_WRITTEN, "n" to blocks.size, "matched" to m.matched, "snapped" to m.snapped) else null, ok = saved)
                     }
                     is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
-                    is AiResult.Failed -> {
+                    is AiResult.Failed -> if (r.code == AiCodes.TIMEOUT) {
+                        terminal = AiJobState.PAUSED
+                        scriptTimedOut(origin.dir, draftKey, r, kept, total)
+                    } else {
                         terminal = AiJobState.FAILED
                         doneNotice(if (kept > 0) UiNotice(UiText.SCRIPT_PARTS_KEPT, "detail" to aiDetail(r.msg), "done" to kept, "total" to total)
                             else UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))

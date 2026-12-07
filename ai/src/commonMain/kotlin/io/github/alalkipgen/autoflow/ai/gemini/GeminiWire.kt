@@ -193,6 +193,8 @@ internal object GeminiWire {
             404 -> Attempt.Unavailable("model_unavailable", message)
             400, 401, 403 -> when {
                 isKeyError(error, message) -> Attempt.Fatal("invalid_api_key", message)
+                // Refused before the model ran (nothing is billed): this model does not take a setting sent to it, the next may.
+                status == 400 && UNSUPPORTED_SETTING.containsMatchIn(message) -> Attempt.Unavailable("model_unavailable", message)
                 status == 400 -> Attempt.Fatal("bad_request", message)
                 else -> Attempt.Fatal("permission_denied", message)
             }
@@ -262,7 +264,7 @@ internal object GeminiWire {
             ?.str("retryDelay")
             ?.removeSuffix("s")
             ?.toDoubleOrNull()
-            ?.let { (it * 1000).roundToLong() }
+            ?.let { (it * 1000).roundToLong().coerceAtLeast(0) }
 
     /**
      * The quota a 429 names (`QuotaFailure.violations[].quotaId`, e.g. `GenerateRequestsPerDayPerProjectPerModel-FreeTier`):
@@ -281,6 +283,16 @@ internal object GeminiWire {
     }
 
     private val NO_FREE_QUOTA = Regex("""\blimit: 0\b""")
+
+    /**
+     * A 400 that names a thinking or media resolution setting as not supported by the model (for example
+     * "Thinking level is not supported for this model"). Any other 400 is a wrong request and stops the job.
+     */
+    private val UNSUPPORTED_SETTING = Regex(
+        """(thinking|media[_ ]?resolution)[^.]{0,80}?(not supported|unsupported|only supported|not enabled|not available)|""" +
+            """(not supported|unsupported|does not support|doesn't support)[^.]{0,80}?(thinking|media[_ ]?resolution)""",
+        RegexOption.IGNORE_CASE,
+    )
     private val BLOCKING_FINISH = setOf("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII")
     private val LENIENT = Json { ignoreUnknownKeys = true }
 
