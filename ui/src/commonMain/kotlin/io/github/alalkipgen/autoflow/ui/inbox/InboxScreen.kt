@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,7 @@ import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
+import kotlinx.coroutines.launch
 
 /**
  * Inbox screen: lists `<project>/inbox/` files; lets the user attach a video or image to a shot. Glass look of the
@@ -75,6 +77,8 @@ fun InboxScreen(model: InboxModel, modifier: Modifier = Modifier, shared: Shared
     var deletedNotice by remember(model, shared, project) { mutableStateOf<UiNotice?>(null) }
     val sharedState = shared?.state?.collectAsState()?.value
     val language = LocalUiLanguage.current
+    val scope = rememberCoroutineScope()
+    var attaching by remember(model) { mutableStateOf(false) }
 
     fun refresh() {
         shared?.refresh()
@@ -126,8 +130,14 @@ fun InboxScreen(model: InboxModel, modifier: Modifier = Modifier, shared: Shared
                             caption = tr(UiText.INBOX), kind = item.kind,
                         ) { modifier ->
                             InboxItemRow(item, state.shotNumbers, state.shotStartsMs, modifier) { shotNumber ->
-                                model.attach(item, shotNumber)
-                                refresh()
+                                // The copy runs off the main thread; one at a time.
+                                if (!attaching) {
+                                    attaching = true
+                                    scope.launch {
+                                        try { model.attach(item, shotNumber) } finally { attaching = false }
+                                        refresh()
+                                    }
+                                }
                             }
                         }
                     }

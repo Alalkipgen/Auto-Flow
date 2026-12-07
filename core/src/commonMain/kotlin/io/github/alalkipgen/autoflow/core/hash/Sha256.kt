@@ -13,42 +13,67 @@ object Sha256 {
         0x748f82ee, 0x78a5636f, -0x7b3787ec, -0x7338fdf8, -0x6f410006, -0x5baf9315, -0x41065c09, -0x398e870e,
     )
 
-    fun digest(input: ByteArray): ByteArray {
-        val h = intArrayOf(
+    fun digest(input: ByteArray): ByteArray = Hasher().apply { update(input) }.digest()
+
+    /** The hash of bytes given a part at a time: a file too large for memory, read in parts. One [digest] per hasher. */
+    class Hasher {
+        private val h = intArrayOf(
             0x6a09e667, -0x4498517b, 0x3c6ef372, -0x5ab00ac6, 0x510e527f, -0x64fa9774, 0x1f83d9ab, 0x5be0cd19,
         )
-        val bitLength = input.size.toLong() * 8
-        val padded = ByteArray(((input.size + 8) / 64 + 1) * 64)
-        input.copyInto(padded)
-        padded[input.size] = 0x80.toByte()
-        for (i in 0 until 8) padded[padded.size - 1 - i] = (bitLength ushr (8 * i)).toByte()
+        private val w = IntArray(64)
+        private val block = ByteArray(64)
+        private var filled = 0
+        private var length = 0L
 
-        val w = IntArray(64)
-        for (block in padded.indices step 64) {
+        fun update(input: ByteArray, from: Int = 0, to: Int = input.size) {
+            var i = from
+            length += to - from
+            if (filled > 0) {
+                val n = minOf(64 - filled, to - i)
+                input.copyInto(block, filled, i, i + n)
+                filled += n; i += n
+                if (filled < 64) return
+                compress(block, 0); filled = 0
+            }
+            while (to - i >= 64) { compress(input, i); i += 64 }
+            input.copyInto(block, 0, i, to)
+            filled = to - i
+        }
+
+        fun digest(): ByteArray {
+            val bitLength = length * 8
+            block[filled++] = 0x80.toByte()
+            if (filled > 56) { block.fill(0, filled); compress(block, 0); filled = 0 }
+            block.fill(0, filled, 56)
+            for (i in 0 until 8) block[63 - i] = (bitLength ushr (8 * i)).toByte()
+            compress(block, 0)
+            return ByteArray(32) { i -> (h[i / 4] ushr (24 - 8 * (i % 4))).toByte() }
+        }
+
+        private fun compress(b: ByteArray, at: Int) {
             for (t in 0 until 16) {
-                val o = block + t * 4
-                w[t] = (padded[o].toInt() and 0xff shl 24) or (padded[o + 1].toInt() and 0xff shl 16) or
-                    (padded[o + 2].toInt() and 0xff shl 8) or (padded[o + 3].toInt() and 0xff)
+                val o = at + t * 4
+                w[t] = (b[o].toInt() and 0xff shl 24) or (b[o + 1].toInt() and 0xff shl 16) or
+                    (b[o + 2].toInt() and 0xff shl 8) or (b[o + 3].toInt() and 0xff)
             }
             for (t in 16 until 64) {
                 val s0 = w[t - 15].rotateRight(7) xor w[t - 15].rotateRight(18) xor (w[t - 15] ushr 3)
                 val s1 = w[t - 2].rotateRight(17) xor w[t - 2].rotateRight(19) xor (w[t - 2] ushr 10)
                 w[t] = w[t - 16] + s0 + w[t - 7] + s1
             }
-            var a = h[0]; var b = h[1]; var c = h[2]; var d = h[3]
+            var a = h[0]; var b1 = h[1]; var c = h[2]; var d = h[3]
             var e = h[4]; var f = h[5]; var g = h[6]; var hh = h[7]
             for (t in 0 until 64) {
                 val s1 = e.rotateRight(6) xor e.rotateRight(11) xor e.rotateRight(25)
                 val ch = (e and f) xor (e.inv() and g)
-                val t1 = hh + s1 + ch + K[t] + w[t]
+                val t1 = hh + s1 + ch + Sha256.K[t] + w[t]
                 val s0 = a.rotateRight(2) xor a.rotateRight(13) xor a.rotateRight(22)
-                val maj = (a and b) xor (a and c) xor (b and c)
+                val maj = (a and b1) xor (a and c) xor (b1 and c)
                 val t2 = s0 + maj
-                hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2
+                hh = g; g = f; f = e; e = d + t1; d = c; c = b1; b1 = a; a = t1 + t2
             }
-            h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh
+            h[0] += a; h[1] += b1; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh
         }
-        return ByteArray(32) { i -> (h[i / 4] ushr (24 - 8 * (i % 4))).toByte() }
     }
 
     fun hex(input: ByteArray): String = digest(input).toHexString()

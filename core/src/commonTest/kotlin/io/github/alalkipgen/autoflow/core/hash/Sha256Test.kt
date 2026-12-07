@@ -21,6 +21,23 @@ class Sha256Test {
         )
     }
 
+    /** Bytes given a part at a time hash as the same bytes at once, at every block edge. */
+    @Test
+    fun partsHashAsTheWhole() {
+        for (size in listOf(0, 1, 55, 56, 57, 63, 64, 65, 119, 120, 127, 128, 129, 1_000)) {
+            val bytes = ByteArray(size) { (it * 7 + 3).toByte() }
+            val whole = Sha256.hex(bytes)
+            for (part in listOf(1, 3, 63, 64, 65, 200)) {
+                val h = Sha256.Hasher()
+                var at = 0
+                while (at < size) { val to = minOf(size, at + part); h.update(bytes.copyOfRange(at, to)); at = to }
+                assertEquals(whole, h.digest().toHexString(), "size $size in parts of $part")
+            }
+            val offset = Sha256.Hasher().apply { update(byteArrayOf(9) + bytes + byteArrayOf(9), 1, size + 1) }
+            assertEquals(whole, offset.digest().toHexString(), "a range of a larger array")
+        }
+    }
+
     @Test
     fun styleHashIgnoresHashFieldAndTracksContent() {
         val style = GlobalStyle(visual = "35mm film", palette = "teal")

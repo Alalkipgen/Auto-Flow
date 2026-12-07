@@ -1,20 +1,21 @@
 package io.github.alalkipgen.autoflow.ui.inbox
 
 import io.github.alalkipgen.autoflow.ui.i18n.*
+import io.github.alalkipgen.autoflow.core.CoreError
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.HandoffState
-import io.github.alalkipgen.autoflow.core.model.Project
-import io.github.alalkipgen.autoflow.core.model.Shot
 import io.github.alalkipgen.autoflow.core.workflow.Inputs
 import io.github.alalkipgen.autoflow.platform.InboxFileDeletion
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 enum class InboxItemKind { VIDEO, IMAGE, OTHER }
 
@@ -133,64 +134,63 @@ class InboxModel(private val session: ProjectSession, private val fs: FileSystem
      * Attach [item] to shot [shotNumber]:
      * - VIDEO → save as `vd` artifact, state = IMPORTED
      * - IMAGE → save as `im` artifact, set as chosenRef
+     *
+     * The file is copied a part at a time off the main thread (a video can be large), then the shot is changed in the
+     * project as it is by then, in the folder the item came from.
      */
-    fun attach(item: InboxItem, shotNumber: Int) {
+    suspend fun attach(item: InboxItem, shotNumber: Int) {
         if (item.kind == InboxItemKind.OTHER) { reportNotice(UiNotice(UiText.INBOX_CANNOT_ATTACH)); return }
-        val project = session.open?.project ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
-        val shot = project.shots.firstOrNull { it.number == shotNumber } ?: run { reportNotice(UiNotice(UiText.SHOT_NOT_FOUND, "n" to shotNumber)); return }
-        val bytes = try { fs.read(item.path) } catch (e: Exception) { reportNotice(UiNotice(UiText.NAMED_FILE_UNREADABLE, "name" to item.name)); return }
-        val ext = item.name.substringAfterLast('.').lowercase()
+        val open = session.open ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
+        val shot = open.project.shots.firstOrNull { it.number == shotNumber } ?: run { reportNotice(UiNotice(UiText.SHOT_NOT_FOUND, "n" to shotNumber)); return }
         val artifacts = session.artifacts() ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
-
-        when (item.kind) {
-            InboxItemKind.VIDEO -> attachVideo(project, shot, bytes, ext, artifacts, item)
-            InboxItemKind.IMAGE -> attachImage(project, shot, bytes, ext, artifacts, item)
-            InboxItemKind.OTHER -> { /* guarded above */ }
+        val ext = item.name.substringAfterLast('.').lowercase()
+        val video = item.kind == InboxItemKind.VIDEO
+        val put = withContext(Dispatchers.IO) {
+            if (video) {
+                val inputs = buildMap {
+                    shot.promptIr?.let { put(Inputs.PROMPT_IR, it.value) }
+                    shot.chosenRef?.let { put(Inputs.REF, it.value) }
+                }
+                artifacts.putFile(item.path, ArtifactKind.VIDEO, ext, shot.number, inputs, provider = "inbox", note = shot.handoff.pass.name.lowercase())
+            } else {
+                val inputs = shot.promptIr?.let { mapOf(Inputs.PROMPT_IR to it.value) } ?: emptyMap()
+                artifacts.putFile(item.path, ArtifactKind.IMAGE, ext, shot.number, inputs, provider = "inbox")
+            }
+        }
+        val artifact = when (put) {
+            is CoreResult.Ok -> put.value
+            is CoreResult.Err -> {
+                val unreadable = (put.error as? CoreError.Io)?.path == item.path
+                reportNotice(when {
+                    unreadable -> UiNotice(UiText.NAMED_FILE_UNREADABLE, "name" to item.name)
+                    video -> UiNotice(UiText.SAVE_VIDEO_FAILED, "detail" to put.error.message)
+                    else -> UiNotice(UiText.SAVE_IMAGE_FAILED, "detail" to put.error.message)
+                })
+                return
+            }
+        }
+        val saved = session.update(open.dir, open.project.id) { p ->
+            p.copy(shots = p.shots.map { s ->
+                when {
+                    s.number != shot.number -> s
+                    video -> s.copy(videos = (s.videos + artifact.id).distinct(), handoff = s.handoff.copy(state = HandoffState.IMPORTED))
+                    else -> s.copy(refImages = (s.refImages + artifact.id).distinct(), chosenRef = s.chosenRef ?: artifact.id,
+                        approvals = s.approvals.copy(ref = false))
+                }
+            })
+        }
+        when (saved) {
+            is CoreResult.Ok -> {
+                reportNotice(UiNotice(if (video) UiText.VIDEO_ATTACHED else UiText.IMAGE_ATTACHED, "n" to shot.number))
+                moveToArchive(open.dir, item)
+            }
+            is CoreResult.Err -> reportNotice(UiNotice(UiText.SAVE_FAILED, "detail" to saved.error.message))
         }
     }
 
-    private fun attachVideo(project: Project, shot: Shot, bytes: ByteArray, ext: String, artifacts: io.github.alalkipgen.autoflow.core.store.ArtifactStore, item: InboxItem) {
-        val inputs = buildMap {
-            shot.promptIr?.let { put(Inputs.PROMPT_IR, it.value) }
-            shot.chosenRef?.let { put(Inputs.REF, it.value) }
-        }
-        val artifact = when (val r = artifacts.put(bytes, ArtifactKind.VIDEO, ext, shot.number, inputs, provider = "inbox", note = shot.handoff.pass.name.lowercase())) {
-            is CoreResult.Ok -> r.value
-            is CoreResult.Err -> { reportNotice(UiNotice(UiText.SAVE_VIDEO_FAILED, "detail" to r.error.message)); return }
-        }
-        val shots = project.shots.map { s ->
-            if (s.number == shot.number)
-                s.copy(videos = (s.videos + artifact.id).distinct(), handoff = s.handoff.copy(state = HandoffState.IMPORTED))
-            else s
-        }
-        when (val r = session.save(project.copy(shots = shots))) {
-            is CoreResult.Ok -> { reportNotice(UiNotice(UiText.VIDEO_ATTACHED, "n" to shot.number)); moveToArchive(item) }
-            is CoreResult.Err -> reportNotice(UiNotice(UiText.SAVE_FAILED, "detail" to r.error.message))
-        }
-    }
-
-    private fun attachImage(project: Project, shot: Shot, bytes: ByteArray, ext: String, artifacts: io.github.alalkipgen.autoflow.core.store.ArtifactStore, item: InboxItem) {
-        val inputs = shot.promptIr?.let { mapOf(Inputs.PROMPT_IR to it.value) } ?: emptyMap()
-        val artifact = when (val r = artifacts.put(bytes, ArtifactKind.IMAGE, ext, shot.number, inputs, provider = "inbox")) {
-            is CoreResult.Ok -> r.value
-            is CoreResult.Err -> { reportNotice(UiNotice(UiText.SAVE_IMAGE_FAILED, "detail" to r.error.message)); return }
-        }
-        val shots = project.shots.map { s ->
-            if (s.number == shot.number) {
-                val refs = (s.refImages + artifact.id).distinct()
-                val chosen = s.chosenRef ?: artifact.id
-                s.copy(refImages = refs, chosenRef = chosen, approvals = s.approvals.copy(ref = false))
-            } else s
-        }
-        when (val r = session.save(project.copy(shots = shots))) {
-            is CoreResult.Ok -> { reportNotice(UiNotice(UiText.IMAGE_ATTACHED, "n" to shot.number)); moveToArchive(item) }
-            is CoreResult.Err -> reportNotice(UiNotice(UiText.SAVE_FAILED, "detail" to r.error.message))
-        }
-    }
-
-    private fun moveToArchive(item: InboxItem) {
+    private fun moveToArchive(dir: String, item: InboxItem) {
         try {
-            val doneDir = session.open?.let { joinPath(it.dir, DONE_DIR) } ?: return
+            val doneDir = joinPath(dir, DONE_DIR)
             fs.createDirectories(doneDir)
             val dest = joinPath(doneDir, item.name)
             fs.atomicMove(item.path, dest)

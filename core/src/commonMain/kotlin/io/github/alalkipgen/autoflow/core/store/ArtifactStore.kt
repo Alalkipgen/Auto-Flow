@@ -59,6 +59,45 @@ class ArtifactStore(
     }
 
     /**
+     * As [put] for the file at [from], read a part at a time and copied (never moved), so a video too large for memory
+     * can be kept: the same content-hash name, dedupe and write-once data file. A [from] that cannot be read is an
+     * [CoreError.Io] naming [from].
+     */
+    fun putFile(
+        from: String,
+        kind: ArtifactKind,
+        ext: String,
+        shot: Int? = null,
+        inputs: Map<String, String> = emptyMap(),
+        provider: String? = null,
+        model: String? = null,
+        note: String? = null,
+    ): CoreResult<Artifact> {
+        if (!EXT.matches(ext)) return CoreResult.Err(CoreError.InvalidInput("Invalid file extension: \"$ext\""))
+        val hex = try { fileHex(from) } catch (e: Exception) { return CoreResult.Err(CoreError.Io(from, e.message ?: e.toString())) }
+        val id = ArtifactId.of(kind, hex)
+        return io(metaPath(id)) {
+            fs.createDirectories(dir)
+            val metaPath = metaPath(id)
+            if (fs.exists(metaPath)) {
+                val existing = when (val r = decodeMeta(metaPath, id)) {
+                    is CoreResult.Ok -> r.value
+                    is CoreResult.Err -> return r
+                }
+                return ensureFile(joinPath(dir, existing.file), from, hex, id) ?: CoreResult.Ok(existing)
+            }
+            val file = "$id.$ext"
+            ensureFile(joinPath(dir, file), from, hex, id)?.let { return it }
+            val artifact = Artifact(
+                id = id, kind = kind, file = file, shot = shot, inputs = inputs, provider = provider, model = model,
+                createdAt = clock.now(), note = note,
+            )
+            writeNew(metaPath, CoreJson.encodeToString(artifact).encodeToByteArray())
+            CoreResult.Ok(artifact)
+        }
+    }
+
+    /**
      * Re-record the [inputs] of an existing artifact when identical bytes were produced again from newer inputs
      * (a recompile that gives the same prompt). Only the sidecar's `inputs` change (atomic rewrite); the data file
      * stays write-once. Without this, a deduplicated artifact would keep its first inputs and stay ⚠ Stale forever.
@@ -126,7 +165,30 @@ class ArtifactStore(
             writeNew(path, bytes)
             return null
         }
-        return if (Sha256.hex(fs.read(path)) == hex) null else CoreResult.Err(CoreError.HashCollision(id))
+        return if (fileHex(path) == hex) null else CoreResult.Err(CoreError.HashCollision(id))
+    }
+
+    /** As [ensureData] for the file at [from], copied and checked a part at a time. */
+    private fun ensureFile(path: String, from: String, hex: String, id: ArtifactId): CoreResult.Err? {
+        if (!fs.exists(path)) {
+            val tmp = joinPath(dir, ".tmp-" + path.substringAfterLast('/'))
+            fs.copyDurably(from, tmp)
+            fs.atomicMove(tmp, path)
+            return null
+        }
+        return if (fileHex(path) == hex) null else CoreResult.Err(CoreError.HashCollision(id))
+    }
+
+    private fun fileHex(path: String): String {
+        val hasher = Sha256.Hasher()
+        var at = 0L
+        while (true) {
+            val part = fs.readRange(path, at, READ_PART)
+            if (part.isEmpty()) break
+            hasher.update(part)
+            at += part.size
+        }
+        return hasher.digest().toHexString()
     }
 
     private fun writeNew(path: String, bytes: ByteArray) {
@@ -157,6 +219,8 @@ class ArtifactStore(
     companion object {
         const val ARTIFACTS_DIR = "artifacts"
         const val META_SUFFIX = ".meta.json"
+        /** How much of a file [putFile] reads at a time. */
+        private const val READ_PART = 1 shl 20
         private val EXT = Regex("[a-z0-9]{1,8}")
     }
 }

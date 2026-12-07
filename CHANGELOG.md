@@ -47,6 +47,7 @@
 - **Busy states that always end**: an on-device model download that hit a storage error, a stopped Check one frame, and a backup or restore that hit an unexpected error could stay busy for good; they now end and say why.
 - **Android robustness**: two quick taps on a file pick or on Record no longer lose the first pick or open the microphone twice; a backup or saved file that Android did not finish publishing is reported instead of shown as saved; Share report with no app to receive it says so; Self-test runs the Media3 fallback when ffmpeg cannot list its filters or encoders.
 - **New app icon**: Auto Flow now shows the owner's logo as its icon: the Android launcher (also as a themed icon), the Windows installer, Start menu and taskbar, the Linux menu and the window's title bar.
+- **Inbox Attach without freezing**: attaching a video from the Inbox to a shot read the whole file into memory on the main thread, so a big video froze the app (and could close it on a phone); it is now copied a part at a time in the background, and a change made to the project meanwhile is kept.
 
 ## v1.0.1
 
