@@ -147,7 +147,7 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
                     AfText(My.breakSyllables(tr(UiText.SUB_PREVIEW_UNAVAILABLE)), muted = true, type = AfType.Caption, textAlign = TextAlign.Center)
                     // A player that failed once (a busy file, a short read) may play now: a new player from where the clock is.
                     GlassButton(My.breakSyllables(tr(UiText.RETRY)), { failed = false; playhead.seek(playhead.positionMs) },
-                        Modifier.testTag("dub-preview-retry"), icon = AfIcons.Regular.ArrowClockwise, small = true)
+                        Modifier.testTag("dub-preview-retry"), icon = AfIcons.Regular.Redo, small = true)
                 } else Box(Modifier.width(width.dp).aspectRatio(aspect).shadow(6.dp, shape).clip(shape).background(Color.Black)
                     .border(1.dp, GlassColors.MvFrameEdge, shape).testTag("dub-preview"), contentAlignment = Alignment.Center) {
                     if (!fullscreen) picture(Modifier.fillMaxSize())
