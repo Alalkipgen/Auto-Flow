@@ -77,7 +77,7 @@ class VoiceSpeakModel(
     private suspend fun follow(r: AiJobRunner, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
         when (end?.state) {
-            AiJobState.DONE -> say(dir, UiNotice(UiText.VA_SPEAK_DONE, "n" to (end.initialItemCount ?: 0)), ok = true)
+            AiJobState.DONE -> spokenNotice(end, UiText.VA_SPEAK_DONE, UiText.VA_SPEAK_DONE_SKIPPED).let { (notice, ok) -> say(dir, notice, ok) }
             null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.VA_SPEAK_CANCELLED))
             else -> Unit // PAUSED / FAILED: the job card says why and offers Resume
         }
@@ -89,4 +89,16 @@ class VoiceSpeakModel(
         private val ACTIVE = setOf(AiJobState.QUEUED, AiJobState.RUNNING)
         private val OPEN = ACTIVE + setOf(AiJobState.PAUSED, AiJobState.FAILED)
     }
+}
+
+/**
+ * The notice of a finished voice job [job] and whether it is all good: [done] with the clips saved, or [skipped] with
+ * the spoken and skipped counts when some items were not voiced (changed or no longer approved since Start). A job
+ * from before the clips were counted says [done] with all its items.
+ */
+internal fun spokenNotice(job: io.github.alalkipgen.autoflow.core.recap.AiJob, done: UiText, skipped: UiText): Pair<UiNotice, Boolean> {
+    val total = job.initialItemCount ?: 0
+    val spoken = (job.savedClips ?: total).coerceIn(0, total)
+    return if (spoken < total) UiNotice(skipped, "n" to spoken, "skipped" to total - spoken) to false
+    else UiNotice(done, "n" to spoken) to true
 }

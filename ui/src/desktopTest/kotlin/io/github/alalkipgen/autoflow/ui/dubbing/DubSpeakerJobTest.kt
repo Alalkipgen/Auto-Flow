@@ -204,6 +204,23 @@ class DubSpeakerJobTest {
         scope2.cancel()
     }
 
+    /** A saved part that cannot be read fails the job instead of ending it as done without its answers. */
+    @Test fun aDamagedSavedPartFailsTheJob() = runTest {
+        setUp()
+        busy += 2
+        val (scope, r) = runner()
+        val id = job.enqueue(r, dir, job.plan(dir)!!)
+        advanceUntilIdle()
+        assertEquals(listOf("p2"), jobs.load(id)!!.items)
+        fs.writeDurably(VideoTranscriber.jobDir(dir, id) + "/p1.json", "{".encodeToByteArray())
+        r.enqueue(jobs.load(id)!!)
+        advanceUntilIdle()
+        assertEquals(AiJobState.FAILED, jobs.load(id)!!.state)
+        assertNull(job.result(dir, id), "not joined")
+        assertNull(cues().getValue("c2").speaker, "no answer joins the project")
+        scope.cancel()
+    }
+
     @Test fun theModelAsksFirstAndSaysWhatWasFound() = runTest {
         setUp()
         val (scope, r) = runner()

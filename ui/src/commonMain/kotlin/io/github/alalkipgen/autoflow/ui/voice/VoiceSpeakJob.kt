@@ -122,6 +122,13 @@ class VoiceSpeakJob(
         session.update(dir, project.id) { p -> p.copy(voice = p.voice?.let { attach(it, item, spoken) }) }
     }
 
+    /** True when part [item] of job [jobId] was spoken and its take is the part's take in the project now (not skipped). */
+    fun hasSavedPart(dir: String, jobId: String, item: String): Boolean {
+        val path = joinPath(VideoTranscriber.jobDir(dir, jobId), "$item.json")
+        val spoken = runCatching { CoreJson.decodeFromString(VoiceSpokenPart.serializer(), fs.read(path).decodeToString()) }.getOrNull() ?: return false
+        return session.projectAt(dir)?.voice?.parts?.any { it.id == item && it.take?.value == spoken.take } == true
+    }
+
     private suspend fun speak(dir: String, folder: String, request: VoiceSpeakRequest, part: VoiceSpeakPart): VoiceSpokenPart {
         val t = tts ?: error(NO_TTS)
         val lock = request.lock

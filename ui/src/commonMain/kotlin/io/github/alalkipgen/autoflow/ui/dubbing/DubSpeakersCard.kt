@@ -78,9 +78,11 @@ class DubSpeakersModel(
         if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
         when (t.blocker(open.dir)) {
             null -> Unit
+            DubSpeakerJob.Blocker.NO_PROJECT -> return say(open.dir, UiNotice(UiText.NO_PROJECT_IS_OPEN))
+            DubSpeakerJob.Blocker.NO_VIDEO -> return say(open.dir, UiNotice(UiText.DUB_LOCK_NO_VIDEO))
             DubSpeakerJob.Blocker.NO_SOUND -> return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_NO_SOUND))
+            DubSpeakerJob.Blocker.NO_LINES -> return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_NO_LINES))
             DubSpeakerJob.Blocker.ALL_CONFIRMED -> return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_ALL_CONFIRMED), ok = true)
-            else -> return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_NO_LINES))
         }
         val request = t.plan(open.dir) ?: return say(open.dir, UiNotice(UiText.DUB_SPEAKERS_NO_LINES))
         _state.value = DubSpeakersUi(open.dir, confirm = request, estimate = t.estimate(request))
@@ -177,7 +179,7 @@ class DubSpeakersModel(
             return false
         }
         // The speaker is now that card (its voice made explicit), so the card line shows.
-        speaker(id) { VoiceCards.apply(card, it) }
+        if (!speaker(id) { VoiceCards.apply(card, it) }) return false.also { say(open.dir, UiNotice(UiText.VOICE_CARD_SAVED_NOT_USED, "name" to card.name)) }
         say(open.dir, UiNotice(UiText.VOICE_CARD_SAVED, "name" to card.name), ok = true)
         return true
     }
@@ -232,8 +234,9 @@ class DubSpeakersModel(
     private suspend fun follow(r: AiJobRunner, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
         when (end?.state) {
-            AiJobState.DONE -> job?.result(dir, id)?.let {
-                say(dir, UiNotice(UiText.DUB_SPEAKERS_DONE, "n" to it.speakers, "s" to it.suggested, "u" to it.unsure), ok = true)
+            AiJobState.DONE -> when (val found = job?.result(dir, id)) {
+                null -> say(dir, UiNotice(UiText.DUB_SPEAKERS_NO_RESULT))
+                else -> say(dir, UiNotice(UiText.DUB_SPEAKERS_DONE, "n" to found.speakers, "s" to found.suggested, "u" to found.unsure), ok = true)
             }
             null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.DUB_SPEAKERS_CANCELLED))
             else -> Unit // PAUSED / FAILED: the card says why and offers Resume

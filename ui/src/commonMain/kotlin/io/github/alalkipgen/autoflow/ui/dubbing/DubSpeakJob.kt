@@ -176,6 +176,13 @@ class DubSpeakJob(
         }
     }
 
+    /** True when line [item] of job [jobId] was spoken and its take is the line's take in the project now (not skipped). */
+    fun hasSavedLine(dir: String, jobId: String, item: String): Boolean {
+        val path = joinPath(VideoTranscriber.jobDir(dir, jobId), "$item.json")
+        val spoken = runCatching { CoreJson.decodeFromString(DubSpokenLine.serializer(), fs.read(path).decodeToString()) }.getOrNull() ?: return false
+        return session.projectAt(dir)?.dubbing?.takes?.get(item)?.au?.value == spoken.take
+    }
+
     private fun keyOf(p: Project, doc: SubtitleDoc, id: String): String? {
         val d = view(p) ?: return null
         val cue = doc.cues.firstOrNull { it.id == id } ?: return null

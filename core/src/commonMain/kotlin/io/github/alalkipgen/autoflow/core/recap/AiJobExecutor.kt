@@ -80,7 +80,7 @@ class AiJobExecutor(
             } catch (e: Throwable) {
                 return end(id, AiJobState.FAILED, e.message ?: e::class.simpleName, trace)
             }
-            val saved = job.savedClips != null && job.kind == AiJobKind.TTS_ALL && processor.hasSavedClip(job, item)
+            val saved = job.savedClips != null && job.kind in AiJobKind.SPEAKS && processor.hasSavedClip(job, item)
             job = save(id, trace) { it.copy(items = it.items - item, msPerItem = measured ?: it.msPerItem,
                 savedClips = it.savedClips?.let { n -> n + if (saved && item in it.items) 1 else 0 }) } ?: return Outcome.Missing
             if (job.state == AiJobState.CANCELLED) return Outcome.Cancelled

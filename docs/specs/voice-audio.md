@@ -22,6 +22,7 @@ the task, text, voice lock, tone, parts and the picked source.
   + voice lock + tone; nothing is re-spoken until Speak.
 - Parts list with ✓ / not voiced, ▶ and ↻. Sticky bar: m4a / wav, then **Speak N remaining parts**
   (confirm card with the real request count), then Save / Share. Parts are joined with a 300 ms gap.
+  A part that changed after Start is skipped, and the end notice says how many were spoken and skipped.
 
 ### Clean up sound
 

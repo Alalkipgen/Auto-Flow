@@ -37,6 +37,15 @@ class AiJobStoreTest {
     }
 
     @Test
+    fun everyVoiceKindCountsItsSavedClipsFromZero() {
+        val store = makeStore()
+        AiJobKind.entries.forEach { kind -> store.prepareEnqueue(job(kind.name, kind)) }
+        val counted = store.loadAll().filter { it.savedClips == 0 }.map { it.kind }.toSet()
+        assertEquals(setOf(AiJobKind.TTS_ALL, AiJobKind.TEXT_TTS, AiJobKind.DUB_TTS), counted)
+        assertTrue(store.loadAll().filter { it.kind !in AiJobKind.SPEAKS }.all { it.savedClips == null })
+    }
+
+    @Test
     fun saveAndLoad_roundTrip() {
         val store = makeStore()
         val j = job("j_001")

@@ -55,6 +55,12 @@ enum class AiJobKind {
     @SerialName("WATCH_LEDGER") WATCH_LEDGER,
     /** Burned-in subtitles of a Subtitles project read from the picture: items = sheets `o<start ms>`, in order. */
     @SerialName("OCR_SUBTITLES") OCR_SUBTITLES,
+    ;
+
+    companion object {
+        /** Kinds that make one voice clip per item: they count the clips saved ([AiJob.savedClips]), so skipped items show. */
+        val SPEAKS: Set<AiJobKind> = setOf(TTS_ALL, TEXT_TTS, DUB_TTS)
+    }
 }
 
 @Serializable

@@ -47,7 +47,11 @@ fun interface AiItemProcessor {
      */
     suspend fun alreadyDone(job: AiJob, item: String): Boolean = false
 
-    /** False for skipped/removed blocks; a checkpoint is not by itself proof of a saved voice clip. */
+    /**
+     * For the voice kinds ([AiJobKind.SPEAKS]): true when [item]'s voice is now in the project. False for skipped,
+     * changed or removed items, so the job can say how many were spoken and how many skipped; a checkpoint is not by
+     * itself proof of a saved voice clip.
+     */
     fun hasSavedClip(job: AiJob, item: String): Boolean = false
 }
 

@@ -25,7 +25,8 @@ is done and says why it is locked; a finished step's sticky bar names the next o
   text"). **Approve the dub script**; any later change to a spoken line clears the approval.
 - **Voice:** voice lock and tone (one voice, or one per speaker), Original sound, and line rows with
   slot, take length, fit chip, ▶, ↻ and ⋯ (Edit spoken line · Shorten). Speak n lines (confirm card)
-  → Next: Style. Shorten shows old and new side by side; Use changes the spoken line, which needs
+  → Next: Style. A line that changed after Start (or a script no longer approved) gets no voice; the
+  end notice says how many lines were spoken and how many were skipped. Shorten shows old and new side by side; Use changes the spoken line, which needs
   approval again.
 - **Style** (desktop: options left, preview right):
   - **Brand Kit** — Apply sets a kit's caption style and watermark (or logo) in one tap; **Save this
