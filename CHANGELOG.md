@@ -4,6 +4,7 @@
 
 - **Backup sizes in GB**: a backup above 1000 MB read as `5120 MB`; it now reads `5.1 GB`.
 - **Diagnostic report hides more secrets**: `secret=`, `password=`, `access_token=` and `Bearer` values in a job error are masked like keys.
+- **All shots stays as you left it**: closing or opening All shots on the Shot sheet was undone when the window was resized or the phone turned across the wide layout.
 - **Saved lyric timings stay in their project**: saving lyric timings while another project opened could write the timings file into that other project's folder.
 - **A damaged Library is never wiped**: when `library.json` could not be read, the Library showed empty and the next save (a Brand Kit, a voice card, a pronunciation fix, opening a render package) replaced everything in it. Now nothing is saved to it; the Library screen says so and offers Restore the last good copy (each save keeps `library.json.bak`) or Start a new Library, and either keeps the damaged file as `library.json.damaged-<time>`.
 - **Files stay in their folders**: a damaged or hand-edited `library.json`, render meta file or AI job could name a file outside Auto Flow's folders (`../`, a full path), and Auto Flow read or copied it; a Library file must now be `files/<name>`, a saved render must be its own file and an AI job id must be a plain id, else it is shown as damaged or missing.

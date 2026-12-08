@@ -16,6 +16,8 @@ import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.recap.assertProjectPanesAndStickyActions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -353,6 +355,24 @@ class ShotSheetTest {
             forSheet("No compiled prompt for shot 2 — compile it on the Shots screen first", UiLanguage.BURMESE))
         assertEquals("Approve the reference image first", forSheet("Approve the reference image first"))
         assertEquals("Owner စာသား {n}", forSheet("Owner စာသား {n}", UiLanguage.BURMESE))
+    }
+
+    /** All shots opens by width until the user opens or closes it; then the choice stays across the 840 dp line. */
+    @Test
+    fun allShotsKeepsTheUsersChoiceWhenTheWidthChanges() = runDesktopComposeUiTest(width = 1100, height = 1400) {
+        open()
+        var width by androidx.compose.runtime.mutableStateOf(1100f)
+        setContent { sheet(width)() }
+        waitForIdle()
+        onNodeWithTag("all-shots-storyboard").assertExists() // the wide list opens All shots
+        onNodeWithTag("shot-sheet-all").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("all-shots-storyboard").assertDoesNotExist()
+        width = 700f
+        waitForIdle()
+        width = 1100f
+        waitForIdle()
+        onNodeWithTag("all-shots-storyboard").assertDoesNotExist() // still closed: the user closed it
     }
 
     @Test
