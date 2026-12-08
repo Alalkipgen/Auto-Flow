@@ -11,15 +11,17 @@ import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import io.github.alalkipgen.autoflow.android.AndroidLanguage
 import io.github.alalkipgen.autoflow.android.MainActivity
+import io.github.alalkipgen.autoflow.core.recap.AiItemProcessor
 import io.github.alalkipgen.autoflow.core.recap.AiJob
-import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.AiJobStore
-import io.github.alalkipgen.autoflow.core.recap.AiItemProcessor
-import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.RpmPacers
 import io.github.alalkipgen.autoflow.platform.JvmFs
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.jobs.aiKindLabel
 import java.io.File
 import kotlinx.coroutines.CancellationException
 
@@ -56,7 +58,7 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
         if (job.state == AiJobState.CANCELLED || job.state == AiJobState.DONE) return Result.success()
 
         try {
-            setForeground(buildForeground(labelFor(job), "Starting…"))
+            setForeground(buildForeground(labelFor(job), AndroidLanguage.text(UiText.NOTIFY_STARTING)))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -70,25 +72,13 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
         // No processor (not registered in this process) → the executor FAILS the job with a reason; never DONE.
         AiJobExecutor(store, AiWorkerRegistry.processor, onChange = {
             AiWorkerRegistry.onJobsChanged?.invoke()
-            updateNotification(labelFor(it), "${it.items.size} items left")
+            updateNotification(labelFor(it), AndroidLanguage.text(UiText.AI_NOTIFY_LEFT, "n" to it.items.size))
         }).run(jobId)
         return Result.success()
     }
 
-    private fun labelFor(job: AiJob): String = when (job.kind) {
-        AiJobKind.TTS_ALL -> "Speaking (${job.items.size} left)"
-        AiJobKind.TRANSCRIBE -> "Transcribing"
-        AiJobKind.QUICK_RECAP -> "Quick Recap"
-        AiJobKind.PUBLISH_KIT -> "Publish Kit"
-        AiJobKind.SCRIPT -> "Script"
-        AiJobKind.MEDIA_TRANSCRIBE -> "Transcribing the video"
-        AiJobKind.SUB_TRANSLATE -> "Translating subtitles"
-        AiJobKind.TEXT_TTS -> "Speaking the text"
-        AiJobKind.DUB_TTS -> "Speaking the dub lines"
-        AiJobKind.DUB_SPEAKERS -> "Finding the speakers"
-        AiJobKind.WATCH_LEDGER -> "Watching the video"
-        AiJobKind.OCR_SUBTITLES -> "Reading the subtitles in the picture"
-    }
+    /** The job's name as the Jobs screen shows it, in the language chosen now. */
+    private fun labelFor(job: AiJob): String = aiKindLabel(job.kind, AndroidLanguage.current())
 
     /** Tapping the notification opens the app, from the first one and from every update. */
     private fun tap(): PendingIntent = PendingIntent.getActivity(
@@ -127,7 +117,7 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT < 26) return
         nm?.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "AI Jobs", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, AndroidLanguage.text(UiText.CHANNEL_AI_JOBS), NotificationManager.IMPORTANCE_LOW)
         )
     }
 

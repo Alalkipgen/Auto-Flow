@@ -7,9 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import io.github.alalkipgen.autoflow.platform.AndroidFilePicker
-import org.koin.android.ext.android.getKoin
-import org.koin.android.ext.android.inject
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,14 +28,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.android.selftest.SelfTestActivity
+import io.github.alalkipgen.autoflow.platform.AndroidFilePicker
 import io.github.alalkipgen.autoflow.ui.components.AfButton
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
+import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.inbox.SharedInbox
 import io.github.alalkipgen.autoflow.ui.shell.App
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+import org.koin.android.ext.android.getKoin
+import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
     private val filePicker: AndroidFilePicker by inject()
@@ -106,23 +108,28 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Shown once after a crash: the owner copies or shares the text back (there is no adb on the phone). When the
-     * wiring failed at start-up it stays (the app cannot open) and says so.
+     * wiring failed at start-up it stays (the app cannot open) and says so, in English then (no settings to read).
      */
-    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun CrashScreen(crash: StartScreen.Crash, onDismiss: () -> Unit) {
         val text = crash.report.orEmpty()
+        CompositionLocalProvider(LocalUiLanguage provides remember { AndroidLanguage.current() }) { CrashContent(crash, text, onDismiss) }
+    }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    private fun CrashContent(crash: StartScreen.Crash, text: String, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AfText("Auto Flow stopped last time", size = 18.sp, bold = true)
-            if (crash.canDismiss) AfText("Copy or share this report and send it back, then continue.", muted = true)
+            AfText(tr(UiText.CRASH_TITLE), size = 18.sp, bold = true)
+            if (crash.canDismiss) AfText(tr(UiText.CRASH_HINT), muted = true)
             else AfText(tr(UiText.APP_NOT_STARTED), muted = true)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (crash.report != null) {
-                    AfButton("Copy report", { Share.copy(this@MainActivity, "Auto Flow crash", text) }, kind = ButtonKind.Primary)
-                    AfButton("Share report", { Share.send(this@MainActivity, "Auto Flow crash report", text) })
+                    AfButton(tr(UiText.COPY_REPORT), { Share.copy(this@MainActivity, "Auto Flow crash", text) }, kind = ButtonKind.Primary)
+                    AfButton(tr(UiText.SHARE_REPORT), { Share.send(this@MainActivity, "Auto Flow crash report", text) })
                 }
-                AfButton("Open Self-test", { SelfTestActivity.open(this@MainActivity) })
-                if (crash.canDismiss) AfButton("Dismiss", onDismiss)
+                AfButton(tr(UiText.OPEN_SELF_TEST), { SelfTestActivity.open(this@MainActivity) })
+                if (crash.canDismiss) AfButton(tr(UiText.DISMISS), onDismiss)
             }
             if (crash.report != null) AfText(text, mono = true, size = 11.sp)
         }

@@ -13,7 +13,9 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
+import io.github.alalkipgen.autoflow.android.AndroidLanguage
 import io.github.alalkipgen.autoflow.android.selftest.SelfTestState.Status
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,7 +44,7 @@ class SelfTestService : Service() {
         }
         if (job?.isActive == true) return START_NOT_STICKY
         SelfTestState.begin()
-        val foreground = startInForeground(notification("Starting…", null))
+        val foreground = startInForeground(notification(AndroidLanguage.text(UiText.NOTIFY_STARTING), null))
         wakeLock = getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoFlow:SelfTest")
             ?.apply { acquire(WAKE_LOCK_MS) }
@@ -127,21 +129,21 @@ class SelfTestService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("Auto Flow Self-test")
+            .setContentTitle(AndroidLanguage.text(UiText.SELFTEST_NOTIFY_TITLE))
             .setContentText(text)
             .setContentIntent(openActivity())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, percent ?: 0, percent == null)
-            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+            .addAction(Notification.Action.Builder(null, AndroidLanguage.text(UiText.CANCEL), cancel).build())
             .build()
     }
 
     private fun notifyDone(ok: Boolean) {
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
-            .setContentTitle("Auto Flow Self-test finished")
-            .setContentText(if (ok) "Open to copy the report" else "Open to see what happened")
+            .setContentTitle(AndroidLanguage.text(UiText.SELFTEST_NOTIFY_FINISHED))
+            .setContentText(AndroidLanguage.text(if (ok) UiText.SELFTEST_NOTIFY_OPEN_REPORT else UiText.SELFTEST_NOTIFY_OPEN_PROBLEM))
             .setContentIntent(openActivity())
             .setAutoCancel(true)
             .build()
@@ -175,11 +177,10 @@ class SelfTestService : Service() {
             context.startService(Intent(context, SelfTestService::class.java).setAction(ACTION_CANCEL))
         }
 
+        /** Created again each time: the same id only renames the channel, in the language chosen now. */
         fun ensureChannel(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
-            if (nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Self-test", NotificationManager.IMPORTANCE_LOW))
-            }
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, AndroidLanguage.text(UiText.SELF_TEST), NotificationManager.IMPORTANCE_LOW))
         }
     }
 }
