@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.voice
 
+import io.github.alalkipgen.autoflow.ui.TestScopes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -41,7 +42,8 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class VoiceSpeakUiTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
-    @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
+    private val scopes = TestScopes()
+    @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
 
     private fun ComposeUiTest.text(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
 
@@ -56,11 +58,11 @@ class VoiceSpeakUiTest {
         val created = (store.create(dir, "Voice", Mode.VOICE_AUDIO) as CoreResult.Ok).value
         current.set(OpenProject(dir, (store.save(dir, created.copy(voice = voice)) as CoreResult.Ok).value))
         val job = VoiceSpeakJob(session, fs, FakeTtsProvider(), config)
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val scope = scopes.jobs()
         val runner = DesktopAiJobRunner(AiJobStore(fs, "/files/ai-jobs"), scope, RecapJobProcessor({ null }, { null }, { null }, { job }), pacer = { RpmPacer(1_000) })
         val model = VoiceAudioModel(session, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
-            config, MainScope(), models = listOf("tts-a"))
-        val speak = VoiceSpeakModel(session, job, runner, MainScope())
+            config, scopes.main(), models = listOf("tts-a"))
+        val speak = VoiceSpeakModel(session, job, runner, scopes.main())
         try {
             setContent { VoiceAudioScreen(model, session, onBack = {}, speak = speak) }
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-speak").fetchSemanticsNodes().isNotEmpty() }

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import io.github.alalkipgen.autoflow.ui.TestScopes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +80,8 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleTranslateTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
-    @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
+    private val scopes = TestScopes()
+    @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
 
     private inner class Fixture(lang: String? = "en") {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
@@ -117,13 +119,13 @@ class SubtitleTranslateTest {
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
             id
         }
-        val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val runScope = scopes.jobs()
         val job = SubtitleTranslateJob(session, fs, SubtitleTranslator(text), config)
         val jobs = AiJobStore(fs, "/app/ai-jobs")
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { null }, { job }), pacer = { RpmPacer(6_000) })
-        val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, MainScope(), probe = { null })
-        val editor = SubtitleEditorModel(session, fs, MainScope())
-        val translate = SubtitleTranslateModel(session, job, runner, config, MainScope())
+        val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, scopes.main(), probe = { null })
+        val editor = SubtitleEditorModel(session, fs, scopes.main())
+        val translate = SubtitleTranslateModel(session, job, runner, config, scopes.main())
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
         fun doc() = CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(tool().current!!) as CoreResult.Ok).value.decodeToString())
     }

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.ui.TestScopes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
@@ -64,7 +65,8 @@ import org.koin.dsl.module
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class DubbingScreenTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
-    @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
+    private val scopes = TestScopes()
+    @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
     private val chosen = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "selected")
     private val tab = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)
 
@@ -126,12 +128,12 @@ class DubbingScreenTest {
                 current.set(OpenProject(dir, p))
                 val session = ProjectSession(fs, store, index, current)
                 val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
-                    null, MainScope(), probe = { null })
+                    null, scopes.main(), probe = { null })
                 val script = DubScriptModel(session, fs)
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
                         LocalUiFontFamily provides BurmeseTestFont.family) {
-                        DubbingScreen(script, subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                        DubbingScreen(script, subtitles, session, SubtitleEditorModel(session, fs, scopes.main()), onBack = {},
                             player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) })
                     }
                 }
@@ -189,9 +191,9 @@ class DubbingScreenTest {
                 current.set(OpenProject(dir, p))
                 val session = ProjectSession(fs, store, index, current)
                 val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
-                    null, MainScope(), probe = { null })
+                    null, scopes.main(), probe = { null })
                 val speak = DubSpeakJob(session, fs, io.github.alalkipgen.autoflow.ai.fake.FakeTtsProvider(msPerChar = 100))
-                val jobScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+                val jobScope = scopes.jobs()
                 val runner = io.github.alalkipgen.autoflow.ui.jobs.DesktopAiJobRunner(io.github.alalkipgen.autoflow.core.recap.AiJobStore(fs, "/files/ai-jobs"),
                     jobScope, io.github.alalkipgen.autoflow.ui.jobs.RecapJobProcessor({ null }, { null }, { null }, { null }, { speak }),
                     pacer = { io.github.alalkipgen.autoflow.core.recap.RpmPacer(1_000) })
@@ -200,7 +202,7 @@ class DubbingScreenTest {
                     setContent {
                         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
                             LocalUiFontFamily provides BurmeseTestFont.family) {
-                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, scopes.main()), onBack = {},
                                 player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) }, voice = voice)
                         }
                     }
@@ -258,7 +260,7 @@ class DubbingScreenTest {
                 current.set(OpenProject(dir, p))
                 val session = ProjectSession(fs, store, index, current)
                 val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
-                    null, MainScope(), probe = { null })
+                    null, scopes.main(), probe = { null })
                 val gemini = object : io.github.alalkipgen.autoflow.ai.TextProvider {
                     override suspend fun json(prompt: String, schema: io.github.alalkipgen.autoflow.ai.JsonSchema, system: String?) =
                         io.github.alalkipgen.autoflow.ai.AiResult.Ok(kotlinx.serialization.json.Json.parseToJsonElement(
@@ -269,9 +271,9 @@ class DubbingScreenTest {
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
                         LocalUiFontFamily provides BurmeseTestFont.family) {
-                        DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                        DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, scopes.main()), onBack = {},
                             player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
-                            voice = DubVoiceModel(session, null, null, MainScope(), models = listOf("tts-a")), shorten = shorten)
+                            voice = DubVoiceModel(session, null, null, scopes.main(), models = listOf("tts-a")), shorten = shorten)
                     }
                 }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-voice-rows").fetchSemanticsNodes().isNotEmpty() }
@@ -320,7 +322,7 @@ class DubbingScreenTest {
                 current.set(OpenProject(dir, p))
                 val session = ProjectSession(fs, store, index, current)
                 val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
-                    null, MainScope(), probe = { null })
+                    null, scopes.main(), probe = { null })
                 val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
                 fs.createDirectories("/pick"); fs.writeDurably("/pick/Calm tune.mp3", byteArrayOf(1, 2, 3))
                 val picker = FakePicker(files = listOf("/pick/Calm tune.mp3"))
@@ -329,7 +331,7 @@ class DubbingScreenTest {
                     setContent {
                         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
                             LocalUiFontFamily provides BurmeseTestFont.family) {
-                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, scopes.main()), onBack = {},
                                 player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
                                 voice = DubVoiceModel(session, null, null, scope, models = listOf("tts-a")), export = export)
                         }
@@ -406,7 +408,7 @@ class DubbingScreenTest {
                 current.set(OpenProject(dir, p))
                 val session = ProjectSession(fs, store, index, current)
                 val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
-                    null, MainScope(), probe = { null })
+                    null, scopes.main(), probe = { null })
                 val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
                 val png = java.io.ByteArrayOutputStream().also { ImageIO.write(java.awt.image.BufferedImage(40, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", it) }.toByteArray()
                 fs.createDirectories("/app/library/files"); fs.writeDurably("/app/library/files/bk_w.png", png)
@@ -422,7 +424,7 @@ class DubbingScreenTest {
                     setContent {
                         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
                             LocalUiFontFamily provides BurmeseTestFont.family) {
-                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, scopes.main()), onBack = {},
                                 player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
                                 voice = DubVoiceModel(session, null, null, scope, models = listOf("tts-a")), export = export)
                         }
@@ -484,7 +486,7 @@ class DubbingScreenTest {
                 current.set(OpenProject(dir, p))
                 val session = ProjectSession(fs, store, index, current)
                 val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
-                    null, MainScope(), probe = { null })
+                    null, scopes.main(), probe = { null })
                 val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
                 val queue = DubExportModelTest.Queue()
                 // Set watermark… picks a real PNG (the preview decodes and draws it).
@@ -500,7 +502,7 @@ class DubbingScreenTest {
                     setContent {
                         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
                             LocalUiFontFamily provides BurmeseTestFont.family) {
-                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, MainScope()), onBack = {},
+                            DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, scopes.main()), onBack = {},
                                 player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) },
                                 voice = DubVoiceModel(session, null, null, scope, models = listOf("tts-a")), export = export)
                         }
