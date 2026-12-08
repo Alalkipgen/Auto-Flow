@@ -50,6 +50,8 @@ internal class TopPreviewLink {
     var movieMs by mutableStateOf<Long?>(null); private set
     /** Less than a quarter of the card is inside the page's viewport (it is scrolled away above). */
     var cardHidden by mutableStateOf(false); internal set
+    /** The card's picture is in its Fullscreen window, over the page. */
+    var fullscreen by mutableStateOf(false); internal set
     val requester = BringIntoViewRequester()
     private var control: Control? = null
 
@@ -58,7 +60,7 @@ internal class TopPreviewLink {
     internal fun attach(timeline: RecapTimeline, isPlaying: () -> Boolean, togglePlay: () -> Unit, seek: (Long) -> Unit) {
         control = Control(timeline, isPlaying, togglePlay, seek); attached = true
     }
-    internal fun detach() { control = null; attached = false; playing = false; cardHidden = false }
+    internal fun detach() { control = null; attached = false; playing = false; cardHidden = false; fullscreen = false }
     internal fun report(playing: Boolean, outputMs: Long, durationMs: Long, blockId: String?, title: String?, movieMs: Long?,
         thumb: Pair<Long, Long>? = null) {
         this.playing = playing; this.outputMs = outputMs; this.durationMs = durationMs
@@ -106,11 +108,11 @@ internal fun TopPreviewHost(model: RecapModel, state: RecapUiState, phone: Boole
 /**
  * Mini bar: 72 dp thumbnail of the playing block (Source: scene) · Block n (Source: "#n · movie
  * time") · mono time · Pause · caret-up back to the card; a 3 dp progress line at the bottom. Shown only while playing with
- * the card out of view.
+ * the card out of view, and not under the card's Fullscreen window.
  */
 @Composable
 internal fun RecapMiniBar(model: RecapModel, state: RecapUiState, link: TopPreviewLink, modifier: Modifier = Modifier) {
-    if (!(link.attached && link.playing && link.cardHidden)) return
+    if (!(link.attached && link.playing && link.cardHidden) || link.fullscreen) return
     val scope = rememberCoroutineScope()
     val range = link.thumb ?: link.blockId?.let { id -> state.story?.blocks?.firstOrNull { it.id == id }?.clips?.firstOrNull() }
         ?.let { it.inMs to it.outMs }

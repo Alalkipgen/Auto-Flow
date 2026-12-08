@@ -22,12 +22,13 @@ internal fun BlockClipsCard(model: RecapModel, state: RecapUiState, block: Recap
     val edit by editor.state.collectAsState()
     val idle = !state.busy && state.recording == null
     DisposableEffect(state.projectDir, block.id) { onDispose { editor.cancel() } }
-    // Scissors tile, each range a film-strip row in mono (never broken), Edit = glass pencil button.
+    // Scissors tile, each range a film-strip row in mono (at large fonts it wraps after the dash, never inside a number),
+    // Edit = glass pencil button.
     TileCard(tr(UiText.V3_CLIPS), RecapTiles.Clips) {
         block.clips.forEach {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AfIcon(AfIcons.Regular.FilmStrip, tint = AutoFlowColors.Muted, size = 17.dp)
-                AfText("${ClipRangeInput.seconds(it.inMs)}–${ClipRangeInput.seconds(it.outMs)} s", mono = true, maxLines = 1, muted = true)
+                AfText("${ClipRangeInput.seconds(it.inMs)}–${ClipRangeInput.seconds(it.outMs)} s", mono = true, muted = true)
             }
         }
         WrapRow { GlassButton(tr(UiText.V3_EDIT_CLIPS), { editor.edit(block.id, clips = true) },

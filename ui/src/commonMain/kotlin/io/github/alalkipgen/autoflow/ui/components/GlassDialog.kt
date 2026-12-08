@@ -246,6 +246,7 @@ fun GlassCallout(icon: ImageVector, text: String, tone: Color, modifier: Modifie
  * breaks only after "/" (a zero-width space after each separator); a piece still wider than the box (e.g.
  * "io.github.alalkipgen.autoflow/" at font 2.0) may also break after ".", "-" or "_", so no word is cut letter by letter;
  * only a part still wider than the box after that (a key or hash in the models JSON) may break between its letters.
+ * A line may also break after "{ ", "[ " or "( ".
  */
 @Composable
 internal fun MonoText(text: String, size: TextUnit, colour: Color, bold: Boolean = false, modifier: Modifier = Modifier) {
@@ -273,7 +274,9 @@ internal fun MonoText(text: String, size: TextUnit, colour: Color, bold: Boolean
                     .joinToString("\u200B") { part -> if (tooWide(part)) part.replace(Regex("(?<=[A-Za-z0-9])(?=[A-Za-z0-9])"), "\u200B") else part }
                 soft.replace("/", "/\u200B").replace("\\", "\\\u200B")
             }
-            annotated(broken)
+            // No line may break after an opening bracket and its space ("{ " keeps the next key on its line), so the two
+            // could be wider than the box together; a zero-width space after the space lets the line break there.
+            annotated(broken.replace(Regex("(?<=[\\[{(] )"), "\u200B"))
         }
         BasicText(content, modifier, style = style)
     }

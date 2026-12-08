@@ -134,6 +134,8 @@ private fun TopPreviewCard(ui: TopPreviewUi, scope: String, collapsed: MutableSt
     val title = tr(UiText.PROJECT_PAGE_PREVIEW)
     val folded = collapsed.value
     val link = LocalTopPreviewLink.current
+    // In Fullscreen the mini bar, which stands for this card, would only sit unseen under the window.
+    if (link != null) DisposableEffect(link, fullscreen) { link.fullscreen = fullscreen; onDispose { link.fullscreen = false } }
     val follow = if (link == null) Modifier else Modifier.bringIntoViewRequester(link.requester).onGloballyPositioned {
         link.cardHidden = it.boundsInWindow().height < it.size.height * .25f
     }
