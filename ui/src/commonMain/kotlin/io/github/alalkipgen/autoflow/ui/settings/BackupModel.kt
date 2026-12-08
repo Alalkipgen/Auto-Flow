@@ -189,14 +189,18 @@ class BackupModel(
             "projects" to if (r.projects == 1) UiNotice(UiText.ONE_PROJECT) else UiNotice(UiText.PROJECT_COUNT, "n" to r.projects))
 
         /**
-         * `899 B`, `12 KB`, `0.4 MB`, `14.5 MB`, `1203 MB`: decimal units like the phone's Files app, so a backup of
-         * projects without media does not read "0.0 MB" (owner's v0.1.6 check).
+         * `899 B`, `12 KB`, `0.4 MB`, `14.5 MB`, `120 MB`, `1.2 GB`: decimal units like the phone's Files app, so a
+         * backup of projects without media does not read "0.0 MB" (owner's v0.1.6 check) and one with films does not
+         * read "5120 MB".
          */
         fun fileSize(bytes: Long): String {
-            if (bytes < 1_000) return "$bytes B"
-            if (bytes < 100_000) return "${(bytes + 500) / 1_000} KB"
-            val tenths = (bytes + 50_000) / 100_000
-            return if (tenths >= 1000) "${tenths / 10} MB" else "${tenths / 10}.${tenths % 10} MB"
+            val b = bytes.coerceAtLeast(0)
+            if (b < 1_000) return "$b B"
+            if (b < 100_000) return "${(b + 500) / 1_000} KB"
+            val tenths = (b + 50_000) / 100_000
+            if (tenths < 10_000) return if (tenths >= 1000) "${tenths / 10} MB" else "${tenths / 10}.${tenths % 10} MB"
+            val gb = (b + 50_000_000) / 100_000_000
+            return "${gb / 10}.${gb % 10} GB"
         }
     }
 }

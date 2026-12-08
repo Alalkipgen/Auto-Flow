@@ -82,6 +82,23 @@ class DiagnosticReportTest {
     }
 
     @Test
+    fun secretsPasswordsAndAccessTokensAreMasked() {
+        val m = DiagnosticReport.MASK
+        assertEquals("u?access_token=$m&secret=$m&password=$m&client_secret=$m x", report().mask("u?access_token=ya29.a0Af&secret=s3cr3t&password=hunter2&client_secret=abc x"))
+        assertEquals("Authorization: Bearer $m end", report().mask("Authorization: Bearer ya29.a0AfH6SMB-xyz== end"))
+    }
+
+    @Test
+    fun aSavedKeyNotShapedLikeAGoogleKeyIsMaskedToo() = runTest {
+        val saved = "plainSavedKey-7788"
+        secrets.put(SecretNames.geminiKey(3), saved)
+        jobs = jobs + AiJob("j3", AiJobKind.TTS_ALL, "/p/R.autoflow", state = AiJobState.FAILED, initialItemCount = 1, error = "refused for $saved today")
+        val text = report().text()
+        assertFalse(saved in text, "a saved key never appears:\n$text")
+        assertTrue("refused for ${DiagnosticReport.MASK} today" in text, text)
+    }
+
+    @Test
     fun copyAndSaveOnAPhoneAndOnAComputer() = runTest {
         val r = report()
         r.copy()
