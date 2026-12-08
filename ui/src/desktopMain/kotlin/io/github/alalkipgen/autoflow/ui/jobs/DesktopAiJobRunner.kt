@@ -63,6 +63,12 @@ class DesktopAiJobRunner internal constructor(
     /** Active coroutine per ai-job id. */
     private val running = mutableMapOf<String, Job>()
 
+    /** Numbers each [publish]; declared before `init`, whose first [publish] can run at once. */
+    private val publishes = java.util.concurrent.atomic.AtomicLong()
+
+    /** The number of the list shown; guarded by `this`. */
+    private var shown = 0L
+
     init {
         scope.launch {
             refresh()
@@ -71,12 +77,6 @@ class DesktopAiJobRunner internal constructor(
     }
 
     override suspend fun refresh() = publish()
-
-    /** Numbers each [publish]. */
-    private val publishes = java.util.concurrent.atomic.AtomicLong()
-
-    /** The number of the list shown; guarded by `this`. */
-    private var shown = 0L
 
     /**
      * Reads the jobs with no lock held (a slow disk never holds up another caller), then shows them unless a later
