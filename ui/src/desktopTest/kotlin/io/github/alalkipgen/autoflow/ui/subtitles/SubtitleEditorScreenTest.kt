@@ -25,6 +25,7 @@ import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
@@ -218,6 +219,32 @@ class SubtitleEditorScreenTest {
         click("subtitles-restore-yes")
         onNodeWithTag("subtitles-cue-c1").assertTextContains("From the earlier session")
         onNodeWithTag("subtitles-save").assertIsDisplayed()
+    }
+
+    /** A time that is not a time keeps the panel open with what was typed; − / + start from the typed time. */
+    @Test fun aBadTimeKeepsThePanelOpenAndTheNudgeStartsFromTheTypedTime() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture()
+        show(f, 412, 1f, UiLanguage.ENGLISH)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-cue-c1").fetchSemanticsNodes().isNotEmpty() }
+        fun c3() = f.editor.state.value.draft!!.doc.cues.first { it.id == "c3" }
+        onNodeWithTag("subtitles-cues").performScrollToKey("c3")
+        click("subtitles-cue-edit-c3")
+        onNode(hasAnyAncestor(hasTestTag("subtitles-edit-text")) and hasSetTextAction()).performTextReplacement("Typed text")
+        onNodeWithTag("subtitles-start-time").performTextReplacement("soon")
+        for (button in listOf("subtitles-done", "subtitles-split", "subtitles-merge", "subtitles-add", "subtitles-prev")) {
+            click(button)
+            onNodeWithTag("subtitles-edit-panel").assertExists()
+        }
+        // The notice sits in the list's header, which the open panel can scroll out of view (Windows fonts): read it from the state.
+        assertEquals(UiNotice(UiText.SUB_TIME_FORMAT), f.editor.state.value.notice)
+        onNodeWithTag("subtitles-start-time").assertTextEquals("soon")
+        assertEquals(3 to "Third line", f.editor.state.value.draft!!.doc.cues.size to c3().text, "nothing applied, nothing split")
+        onNodeWithTag("subtitles-start-time").performTextReplacement("0:04.5")
+        click("subtitles-start-plus")
+        assertEquals(4_600, c3().startMs, "from the typed 0:04.5, not the saved 0:04.0")
+        click("subtitles-done")
+        onNodeWithTag("subtitles-edit-panel").assertDoesNotExist()
+        assertEquals("Typed text", c3().text)
     }
 
     @Test fun thePlayheadSeeksPlaysAndFeedsTheEditPanel() = runDesktopComposeUiTest(width = 412, height = 900) {

@@ -66,7 +66,10 @@ an unknown mode is kept as it is and shows "Needs a newer app".
   Ctrl Z.
 - **Edit panel** (a sheet on the phone): Original and Burmese text, Start / End with ±0.1 s and Use
   playhead, Split here, Merge with next, Add after, Delete (with Undo), Previous / Play line / Next.
-  Times accept `h:mm:ss.mmm` or `mm:ss.mmm`; invalid input keeps the old value and says why.
+  Times accept `h:mm:ss.mmm` or `mm:ss.mmm`; invalid input keeps the old value and says why, and
+  Done, Previous, Next, Split, Merge and Add stay on the line with the typed text until it is fixed.
+  ± and Use playhead start from the typed time. With "Only lines with warnings" on, ↑ / ↓ move
+  through the lines shown; "To check" on a hidden line turns the filter off to show it.
 - **Shift times:** all lines or from line n; a shift before 0:00 is refused with the largest allowed
   amount.
 - **Checks** never block Save: overlaps next, shorter than 700 ms, line too long (Burmese width as in

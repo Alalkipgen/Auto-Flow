@@ -35,14 +35,31 @@ class AudioChecks(private val fs: FileSystem, private val media: MediaTools?, va
     val measured: StateFlow<Map<Key, AudioMetrics>> = _measured
     private val asked = MutableStateFlow<Set<Key>>(emptySet())
     private val mutex = Mutex()
+    /** How many times ffmpeg could not measure a file (guarded by [mutex]); after [MAX_TRIES] it is not asked again. */
+    private val failed = mutableMapOf<Key, Int>()
 
-    /** Measure [file] as [hash] of [projectDir] unless it was asked before; the result lands in [measured]. */
+    /**
+     * Measure [file] as [hash] of [projectDir] unless it was asked before; the result lands in [measured]. A file not
+     * measured (ffmpeg not found yet, the file not written yet, or ffmpeg failed) is measured again by a request
+     * [RETRY_MS] later — ffmpeg is tried [MAX_TRIES] times at most.
+     */
     fun request(projectDir: String, hash: String, file: String) {
         val key = Key(projectDir, hash)
         var first = false
         asked.update { first = key !in it; it + key }
         if (!first) return
-        scope.launch { mutex.withLock { measure(key, file) }?.let { m -> _measured.update { it + (key to m) } } }
+        scope.launch {
+            when (val r = mutex.withLock { measure(key, file) }) {
+                is Measure.Done -> _measured.update { it + (key to r.metrics) }
+                Measure.NotYet -> retryLater(key)
+                Measure.Failed -> if (mutex.withLock { (failed.getOrElse(key) { 0 } + 1).also { failed[key] = it } } < MAX_TRIES) retryLater(key)
+            }
+        }
+    }
+
+    private suspend fun retryLater(key: Key) {
+        delay(RETRY_MS)
+        asked.update { it - key }
     }
 
     /** [request] each artifact of [projectDir] (e.g. every selected take, for the project's median take). */
@@ -64,21 +81,31 @@ class AudioChecks(private val fs: FileSystem, private val media: MediaTools?, va
     fun medianLufs(projectDir: String): Double? =
         AudioCheck.median(_measured.value.filterKeys { it.projectDir == projectDir && !it.hash.startsWith(MIX) }.values.mapNotNull { it.lufs })
 
-    private suspend fun measure(key: Key, file: String): AudioMetrics? = try {
+    private sealed interface Measure {
+        data class Done(val metrics: AudioMetrics) : Measure
+        /** Nothing ran: no ffmpeg (yet) or no file (yet). */
+        data object NotYet : Measure
+        data object Failed : Measure
+    }
+
+    private suspend fun measure(key: Key, file: String): Measure = try {
         val cache = AudioCheckCache(fs, key.projectDir)
-        cache.get(key.hash)?.metrics ?: run {
-            val runner = media?.runner ?: return null
-            val ffmpeg = media.ffmpeg() ?: return null
-            if (!fs.exists(file)) return null
+        cache.get(key.hash)?.metrics?.let { Measure.Done(it) } ?: run {
+            val runner = media?.runner ?: return Measure.NotYet
+            val ffmpeg = media.ffmpeg() ?: return Measure.NotYet
+            if (!fs.exists(file)) return Measure.NotYet
             val work = joinPath(joinPath(key.projectDir, ".cache"), "audio-check")
             fs.createDirectories(work)
             val r = AudioMeasure(runner, ffmpeg, fs).measure(file, work, TIMEOUT_MS, config)
-            (r as? AudioMeasure.Result.Measured)?.metrics?.also { cache.put(AudioCheckResult(key.hash, it, AudioCheck.findings(it, config))) }
+            (r as? AudioMeasure.Result.Measured)?.metrics?.let {
+                cache.put(AudioCheckResult(key.hash, it, AudioCheck.findings(it, config)))
+                Measure.Done(it)
+            } ?: Measure.Failed
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
-        null
+        Measure.Failed
     }
 
     /**
@@ -95,6 +122,9 @@ class AudioChecks(private val fs: FileSystem, private val media: MediaTools?, va
 
     companion object {
         const val TIMEOUT_MS = 10 * 60_000L
+        /** A file not measured is asked again no sooner than this (so a screen redrawn often does not run ffmpeg each time). */
+        const val RETRY_MS = 30_000L
+        const val MAX_TRIES = 3
         /** The hash prefix of an export's mix check. */
         const val MIX = "mix-"
 

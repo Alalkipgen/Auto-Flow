@@ -6,6 +6,9 @@ import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -42,5 +45,21 @@ class AudioChecksTest {
         assertEquals(-18.0, checks.medianLufs("/P"))
         assertEquals(-17.0, checks.medianLufs("/P", listOf("au_a", "au_b", "au_missing")))
         assertNull(checks.medianLufs("/Other"))
+    }
+
+    /** A file not measured yet (no ffmpeg yet, not written yet) is measured on a later pass, not never again. */
+    @Test fun aFileNotMeasuredYetIsAskedAgainOnALaterPass() = runTest {
+        val later = AudioChecks(fs, null, scope = this)
+        val key = AudioChecks.Key("/P", "au_x")
+        later.request("/P", "au_x", "/P/artifacts/au_x.wav")
+        advanceTimeBy(1_000)
+        AudioCheckCache(fs, "/P").put(AudioCheckResult("au_x", clean, emptyList()))
+        later.request("/P", "au_x", "/P/artifacts/au_x.wav")
+        advanceTimeBy(1_000)
+        assertNull(later.measured.value[key], "not asked again right away")
+        advanceUntilIdle()
+        later.request("/P", "au_x", "/P/artifacts/au_x.wav")
+        advanceUntilIdle()
+        assertEquals(clean, later.measured.value[key])
     }
 }

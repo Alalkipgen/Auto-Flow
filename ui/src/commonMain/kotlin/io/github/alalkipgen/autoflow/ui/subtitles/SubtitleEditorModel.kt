@@ -75,14 +75,15 @@ class SubtitleEditorModel(
     /** Discards the offered draft: the file is overwritten with the saved version. */
     fun dismissOffer() = update { s -> s.copy(offer = null).also { writeDraft(it) } }
 
-    /** Applies [op] to the draft; a refusal only explains (the draft is unchanged). */
-    fun edit(op: (SubtitleDoc) -> Edit) {
+    /** Applies [op] to the draft; a refusal only explains (the draft is unchanged). False when it was not applied. */
+    fun edit(op: (SubtitleDoc) -> Edit): Boolean {
         val s = _state.value
-        val draft = s.draft ?: return
-        if (s.offer != null) return // Restore or Discard first
+        val draft = s.draft ?: return false
+        if (s.offer != null) return false // Restore or Discard first
         val (next, refused) = draft.apply(op)
         _state.value = s.copy(draft = next, notice = refused?.let(::explain), ok = false).withIssues()
         if (next !== draft) schedulePersist()
+        return refused == null
     }
 
     /** Split here: at [atMs] when it is inside the line (the playhead), else in proportion to the line break. */
