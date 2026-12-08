@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.config.WatchModels
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -48,7 +49,10 @@ class FileUploader(
      * uploaded again.
      */
     suspend fun ensure(path: String, sourceKey: String, mime: String, statePath: String, keySlot: Int? = null,
-        onProgress: (Double) -> Unit = {}): AiResult<RemoteFile> {
+        onProgress: (Double) -> Unit = {}): AiResult<RemoteFile> = local { ensureOn(path, sourceKey, mime, statePath, keySlot, onProgress) }
+
+    private suspend fun ensureOn(path: String, sourceKey: String, mime: String, statePath: String, keySlot: Int?,
+        onProgress: (Double) -> Unit): AiResult<RemoteFile> {
         val size = fs.size(path)
         val blank = UploadState(sourceKey, size, mime, keySlot = keySlot)
         val saved = load(statePath)
@@ -83,12 +87,24 @@ class FileUploader(
      * Deletes the remote copy [statePath] names (after the run), with the key that uploaded it, and forgets it; nothing
      * named = nothing to do.
      */
-    suspend fun release(statePath: String): AiResult<Unit> {
+    suspend fun release(statePath: String): AiResult<Unit> = local {
         val state = load(statePath) ?: return AiResult.Ok(Unit)
         val file = state.file ?: return AiResult.Ok(Unit)
         val r = withContext(PinnedKey(state.keySlot ?: 1)) { store.delete(file.name) }
         if (r is AiResult.Ok) save(statePath, state.copy(sessionUrl = null, sentBytes = 0, file = null))
-        return r
+        r
+    }
+
+    /**
+     * [block] with what the device's files throw (the video deleted before its upload, a full disk for the upload's
+     * state) as a failure, never an exception out of the AI calls.
+     */
+    private inline fun <T> local(block: () -> AiResult<T>): AiResult<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AiResult.Failed("file_io", "The video for the AI could not be read or its upload saved: ${e.message ?: e::class.simpleName}")
     }
 
     private suspend fun upload(path: String, start: UploadState, statePath: String, onProgress: (Double) -> Unit): AiResult<RemoteFile> {

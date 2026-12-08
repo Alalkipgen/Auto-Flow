@@ -33,6 +33,25 @@ class FileUploaderTest {
     private fun saved() = Json.decodeFromString(UploadState.serializer(), fs.read(state).decodeToString())
 
     @Test
+    fun aWaitShorterThanOnePollStillLooksOnce() = runTest {
+        // A downloaded config with a 10 s wait and a 60 s poll gave up before its first look.
+        val safe = WatchModels(chunkBytes = chunk, activeTimeoutSeconds = 10, pollSeconds = 60).safe()
+        assertEquals(60, safe.activeTimeoutSeconds)
+        val files = FakeFiles(now = { clock }, processingChecks = 0)
+        val file = assertIs<AiResult.Ok<RemoteFile>>(FileUploader(files, fs, WatchModels(chunkBytes = chunk, activeTimeoutSeconds = 10, pollSeconds = 60)) { clock }
+            .ensure()).value
+        assertEquals(FileState.ACTIVE, file.state)
+    }
+
+    @Test
+    fun aVideoGoneBeforeItsUploadIsAFailureNotAnException() = runTest {
+        val r = assertIs<AiResult.Failed>(uploader(FakeFiles(now = { clock })).ensure("/p/.cache/watch/gone.mp4", "9-60000", "video/mp4", state))
+        assertEquals("file_io", r.code)
+        fs.writeDurably(state, "{".encodeToByteArray())
+        assertIs<AiResult.Ok<Unit>>(uploader(FakeFiles(now = { clock })).release(state), "an unreadable state is nothing to release")
+    }
+
+    @Test
     fun uploadsInChunksWaitsUntilActiveAndThenReusesTheFile() = runTest {
         val files = FakeFiles(now = { clock }, processingChecks = 2)
         val progress = mutableListOf<Double>()
