@@ -15,7 +15,9 @@ class LevelMeter(sampleRate: Int, val frameMs: Int = 50) {
     private var n = 0
     private var odd: Int? = null
 
+    /** [bytes] from [from] until [to]: 16-bit little-endian samples (a sample may span two feeds). */
     fun feed(bytes: ByteArray, from: Int = 0, to: Int = bytes.size) {
+        require(from in 0..to && to <= bytes.size) { "bad range $from until $to of ${bytes.size} bytes" }
         var i = from
         odd?.let { low -> if (i < to) { sample(low or (bytes[i].toInt() shl 8)); i++; odd = null } }
         while (i + 1 < to) {

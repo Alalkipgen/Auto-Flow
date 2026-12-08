@@ -38,7 +38,8 @@ object SubtitleLines {
 
     /** [Look] of [strips]' lines with at least [Tuning.minLetters] letters; null when there are none. */
     fun look(strips: List<List<OcrLine>>, width: Int, t: Tuning = Tuning()): Look? {
-        val all = strips.flatten().filter { letters(it.text) >= t.minLetters }
+        // A line without letters weighs nothing, also when a custom tuning lets one through.
+        val all = strips.flatten().filter { letters(it.text) >= t.minLetters.coerceAtLeast(1) }
         if (all.isEmpty()) return null
         val centre = median(all.map { it.centre to letters(it.text) })
         val near = all.filter { abs(it.centre - centre) <= t.centre * width }

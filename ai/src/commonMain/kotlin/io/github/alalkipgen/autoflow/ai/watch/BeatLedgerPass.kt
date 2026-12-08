@@ -54,6 +54,7 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
         var problems = emptyMap<Int, String>()
         var shape: String? = null
         var shift: Long? = null
+        var shifted = false
         var usage: Usage? = null
         var requests = 0
         val calls = mutableListOf<Call>()
@@ -83,7 +84,11 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
             }
             val wanted = if (shape != null || good.isEmpty() && problems.isEmpty()) null else problems.keys
             shape = null
-            val by = shift ?: (if (relative(raw.map { it.second }, window)) window.startMs else 0L).also { shift = it }
+            // Each answer in its own time base when that is clear (a repair may count from the film's start although
+            // the first answer counted from the window's); an unclear one keeps the first answer's base.
+            val by = base(raw.map { it.second }, window) ?: shift ?: 0L
+            if (shift == null) shift = by
+            if (by != 0L) shifted = true
             val next = problems.toMutableMap()
             for ((n, b) in raw) {
                 if (if (wanted == null) n in good else n !in wanted) continue
@@ -106,7 +111,7 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
         val kept = good.entries.sortedBy { it.key }.flatMap { it.value }.fold(emptyList<Beat>()) { kept, b ->
             if (kept.any { BeatRules.duplicate(it, b) }) kept else kept + b
         }
-        return AiResult.Ok(Outcome(BeatRules.number(kept), unresolved, (shift ?: 0L) != 0L, usage, requests, calls, fixed), usage)
+        return AiResult.Ok(Outcome(BeatRules.number(kept), unresolved, shifted, usage, requests, calls, fixed), usage)
     }
 
     /**
@@ -136,13 +141,21 @@ class BeatLedgerPass(private val provider: WatchProvider, private val rounds: In
         }
     }
 
-    /** Most beats lie inside the window only when moved by its start: the model counted from the window's start. */
-    private fun relative(beats: List<Beat>, w: BeatWindow, edge: Long = BeatRules.EDGE_MS): Boolean {
-        if (w.startMs == 0L || beats.isEmpty()) return false
+    /**
+     * How far to move [beats] into film time: the window's start when most lie inside the window only when moved by it
+     * (the model counted from the window's start), 0 when most lie inside only as given; null when it is not clear.
+     */
+    private fun base(beats: List<Beat>, w: BeatWindow, edge: Long = BeatRules.EDGE_MS): Long? {
+        if (w.startMs == 0L) return 0L
+        if (beats.isEmpty()) return null
         fun inside(b: Beat, by: Long) = b.startMs + by >= w.startMs - edge && b.endMs + by <= w.endMs + edge
         val asGiven = beats.count { inside(it, 0) }
         val moved = beats.count { inside(it, w.startMs) }
-        return moved > asGiven && moved * 2 > beats.size
+        return when {
+            moved > asGiven && moved * 2 > beats.size -> w.startMs
+            asGiven > moved && asGiven * 2 > beats.size -> 0L
+            else -> null
+        }
     }
 
     private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()
