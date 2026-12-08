@@ -170,7 +170,8 @@ object AudioFilters {
         )
     }
 
-    private fun sec(ms: Long): String = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+    /** Seconds with three decimals; a time below zero is 0 (ffmpeg refuses `0.-500`). */
+    private fun sec(ms: Long): String = ms.coerceAtLeast(0).let { "${it / 1000}.${(it % 1000).toString().padStart(3, '0')}" }
 
     /** Seconds with six decimals (microseconds), never in exponent form. */
     private fun secs(v: Double): String {

@@ -24,6 +24,13 @@ class DubMixerTest {
         DubCue("takes/c.wav", 3_500, 150, 2_500, speed = 1.2),
     )
 
+    /** A cue whose times or gain are not usable never writes `0.-500` or `volume=NaNdB` into the graph. */
+    @Test fun aCueBelowZeroOrWithoutAGainNumberStaysValid() {
+        val chain = DubMixer.chain(1, DubCue("a.wav", atMs = -200, leadMs = -500, maxMs = -1, gainDb = Double.NaN), "c1")
+        assertTrue("atrim=start=0.000" in chain && "atrim=duration=0.001" in chain && "adelay=0:all=1" in chain, chain)
+        assertFalse("NaN" in chain || ".-" in chain, chain)
+    }
+
     @Test fun argumentsAndNames() {
         assertEquals("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start=0.150,asetpts=PTS-STARTPTS,atrim=duration=1.400," +
             "adelay=500:all=1[c0]", DubMixer.chain(0, cues[0], "c0"))

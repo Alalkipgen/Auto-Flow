@@ -8,6 +8,12 @@ import kotlin.test.assertTrue
 
 class AudioFiltersTest {
     @Test
+    fun aTimeBelowZeroIsWrittenAsZero() {
+        assertTrue("silencedetect=n=-35dB:d=0.000" in AudioFilters.silenceDetectArgs("in.wav", gapMs = -500, thresholdDb = -35).joinToString(" "))
+        assertTrue("d=0.350" in AudioFilters.silenceDetectArgs("in.wav", gapMs = 350, thresholdDb = -35).joinToString(" "))
+    }
+
+    @Test
     fun polishCleansBeforeCompressing() {
         val f = AudioFilters.voicePolish()
         assertTrue(f.indexOf("highpass") < f.indexOf("afftdn"))
