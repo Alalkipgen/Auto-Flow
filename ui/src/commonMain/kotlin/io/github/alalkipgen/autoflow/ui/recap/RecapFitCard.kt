@@ -239,9 +239,11 @@ private fun CaptionStyleControls(style: io.github.alalkipgen.autoflow.core.recap
 @Composable
 internal fun SaveCaptionPresetControls(recap: RecapV2, idle: Boolean, model: RecapModel, projectKey: String? = null, glass: Boolean = false) {
     var name by remember(projectKey) { mutableStateOf("") }
-    val open = { name = "Caption ${recap.captionStyle.size.label} ${if (recap.captionStyle.box) "box" else "outline"}" }
+    val suggested = tr(if (recap.captionStyle.box) UiText.CAPTION_PRESET_BOX_NAME else UiText.CAPTION_PRESET_OUTLINE_NAME,
+        "size" to recap.captionStyle.size.uiLabel())
+    val open = { name = suggested }
     if (glass) {
-        // C 16 / 17 · 9: Save caption style… (floppy-disk) → a glass card with the name and Save to Library.
+        // Save caption style… (floppy-disk) → a glass card with the name and Save to Library.
         if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_CAPTION_PRESET), open, enabled = idle, icon = AfIcons.Regular.FloppyDisk) }
         else GlassCard(padding = PaddingValues(12.dp), gap = 8.dp) {
             LibraryNameForm(name, { name = it }, tr(UiText.CAPTION_PRESET_NAME), idle, { model.saveCaptionPreset(name); name = "" }, { name = "" })
@@ -265,15 +267,16 @@ internal fun SaveCaptionPresetControls(recap: RecapV2, idle: Boolean, model: Rec
 @Composable
 internal fun SaveBrandKitControls(recap: RecapV2, idle: Boolean, model: RecapModel, projectKey: String? = null, glass: Boolean = false) {
     var name by remember(projectKey) { mutableStateOf("") }
+    val suggested = tr(UiText.BRAND_KIT_DEFAULT_NAME)
     if (glass) {
-        // C 15 / 17 · 8: Save as Brand Kit… (briefcase) → an inner glass card with the name and Save to Library.
-        if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_BRAND_KIT), { name = "My Brand Kit" }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
+        // Save as Brand Kit… (briefcase) → an inner glass card with the name and Save to Library.
+        if (name.isEmpty()) WrapRow { GlassButton(tr(UiText.SAVE_BRAND_KIT), { name = suggested }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
         else InnerGlassCard(null, null, gap = 8.dp) {
             LibraryNameForm(name, { name = it }, tr(UiText.BRAND_KIT_NAME), idle, { model.saveBrandKit(name); name = "" }, { name = "" })
         }
         return
     }
-    WrapRow { AfButton(tr(UiText.SAVE_BRAND_KIT), { name = "My Brand Kit" }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
+    WrapRow { AfButton(tr(UiText.SAVE_BRAND_KIT), { name = suggested }, enabled = idle, icon = AfIcons.Regular.Briefcase) }
     if (name.isNotEmpty()) {
         AfTextField(name, { name = it }, tr(UiText.BRAND_KIT_NAME))
         WrapRow {

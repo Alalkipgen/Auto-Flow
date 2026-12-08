@@ -29,6 +29,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import io.github.alalkipgen.autoflow.ui.jobs.SPEECH_UNREADABLE
 
 /** One part Speak sends: its id, take key and the exact text after the Lexicon. */
 @Serializable
@@ -140,7 +141,7 @@ class VoiceSpeakJob(
                 val styled = if (!elderly) r.value else (elder ?: error(ElderStyle.NO_FFMPEG)).apply(folder, part.id, r.value)
                 // The voice card's speed, after the style.
                 val bytes = if (request.speed == null) styled else (elder ?: error(ElderStyle.NO_FFMPEG_SPEED)).speed(folder, part.id, styled, request.speed)
-                val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes)?.durationMs } ?: error("The speech audio cannot be read")
+                val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes)?.durationMs } ?: error(SPEECH_UNREADABLE)
                 when (val put = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.AUDIO, "wav", provider = lock.provider,
                     model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "voice ${lock.voice}${if (elderly) " elder" else ""}${request.speed?.let { " speed $it" }.orEmpty()}")) {
                     is CoreResult.Ok -> VoiceSpokenPart(put.value.id.value, part.hash, ms)

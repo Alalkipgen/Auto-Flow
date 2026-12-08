@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.projects
 
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -58,9 +59,9 @@ class DashboardScreenTest {
         onNodeWithContentDescription("Project name").performTextInput("Recap")
         onNodeWithText("Browse…").performClick()
         waitForIdle()
-        onNodeWithText(RIGHTS_NOTICE).assertExists()
+        onNodeWithText(UiText.RIGHTS_NOTICE.en).assertExists()
         onNodeWithText("Create").assertIsNotEnabled()
-        onNodeWithText(RIGHTS_TICK).performClick()
+        onNodeWithText(UiText.RIGHTS_TICK.en).performClick()
         onNodeWithText("Create").performClick()
         waitForIdle()
         assertEquals(1, opened)
@@ -68,7 +69,7 @@ class DashboardScreenTest {
         assertEquals(Mode.MOVIE_RECAP, p.mode)
         assertEquals(true, p.recap?.rightsConfirmed)
         assertEquals(false, model.createMovieRecap("/videos", "Other", rightsConfirmed = false))
-        assertEquals(DashboardModel.RIGHTS_REQUIRED, model.state.value.message)
+        assertEquals(UiText.PROJECT_RIGHTS_REQUIRED.en, model.state.value.message)
     }
 
     // Phone rows (a tap opens); the desktop grid selects first — ProjectsDesktopTest.

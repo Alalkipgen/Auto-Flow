@@ -1,6 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.recap
 
+import io.github.alalkipgen.autoflow.ui.jobs.SPEECH_UNREADABLE
 import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
+import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
+import io.github.alalkipgen.autoflow.ui.jobs.pauseText
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.jobs.foregroundRunId
 import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
@@ -8,7 +11,6 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.storyboard.notice
 import io.github.alalkipgen.autoflow.ai.AiCodes
 import io.github.alalkipgen.autoflow.ai.AiResult
-import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
@@ -818,7 +820,7 @@ class RecapModel(
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)
                         doneNotice(if (saved) UiNotice(UiText.SCRIPT_WRITTEN, "n" to blocks.size) else null, ok = saved)
                     }
-                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
+                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; doneNotice(UiNotice(UiText.AI_FREE_TIER_LIMIT)) }
                     is AiResult.Failed -> if (r.code == AiCodes.TIMEOUT) {
                         terminal = AiJobState.PAUSED
                         scriptTimedOut(origin.dir, draftKey, r, kept, picked.size)
@@ -948,7 +950,7 @@ class RecapModel(
                 val outline = cached ?: when (val o = outliner?.let { pass -> withContext(trace) { pass.run(ledger.beats, title, summary, recap.targetMs) } }) {
                     null -> io.github.alalkipgen.autoflow.core.watch.StoryOutline(title, summary)
                     is AiResult.Ok -> o.value.outline.also { WatchOutlines.write(fs, origin.dir, outlineKey, it) }
-                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; if (!stale()) done(RATE_LIMITED); return@launch }
+                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; if (!stale()) doneNotice(UiNotice(UiText.AI_FREE_TIER_LIMIT)); return@launch }
                     is AiResult.Failed -> { terminal = AiJobState.FAILED; if (!stale()) doneNotice(UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(o.msg))); return@launch }
                     is AiResult.Deferred -> { terminal = AiJobState.PAUSED; if (!stale()) done(o.instruction); return@launch }
                 }
@@ -998,7 +1000,7 @@ class RecapModel(
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)
                         doneNotice(if (saved) UiNotice(UiText.WATCH_SCRIPT_WRITTEN, "n" to blocks.size, "matched" to m.matched, "snapped" to m.snapped) else null, ok = saved)
                     }
-                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; done(RATE_LIMITED) }
+                    is AiResult.RateLimited -> { terminal = AiJobState.PAUSED; doneNotice(UiNotice(UiText.AI_FREE_TIER_LIMIT)) }
                     is AiResult.Failed -> if (r.code == AiCodes.TIMEOUT) {
                         terminal = AiJobState.PAUSED
                         scriptTimedOut(origin.dir, draftKey, r, kept, total)
@@ -1318,7 +1320,8 @@ class RecapModel(
             try {
                 val message = withGeminiProgress(run.id) { speakInto(target, lock, style) }
                 ok = message == null
-                outcome = message?.let(::diagnostic) ?: UiNotice(UiText.VOICE_SPOKEN_ONE, "n" to run.number)
+                outcome = message?.let { UiNotice(UiText.RESULT_DETAIL, "detail" to jobErrorText(it, uiLanguage(), lock)) }
+                    ?: UiNotice(UiText.VOICE_SPOKEN_ONE, "n" to run.number)
             } catch (e: CancellationException) {
                 outcome = UiNotice(UiText.JOB_CANCELLED)
                 throw e
@@ -1444,7 +1447,7 @@ class RecapModel(
 
     /** Speaks [target] with Gemini TTS under [lock] and stores the take in [target]'s project. null = saved. */
     private suspend fun speakInto(target: VoiceTarget, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?, storyStyle: RecapStyle): String? {
-        val provider = tts ?: return "Text to speech is not available here"
+        val provider = tts ?: return TTS_OFF
         val style = when (storyStyle) {
             io.github.alalkipgen.autoflow.core.recap.RecapStyle.PLAIN -> "calm, clear movie recap narrator"
             io.github.alalkipgen.autoflow.core.recap.RecapStyle.COMMENTARY -> "lively movie recap narrator with feeling"
@@ -1460,7 +1463,7 @@ class RecapModel(
         lastSpeakBusy = r.isBusy()
         return when (r) {
             is AiResult.Ok -> {
-                val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(r.value)?.durationMs } ?: return "The speech audio cannot be read"
+                val ms = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(r.value)?.durationMs } ?: return SPEECH_UNREADABLE
                 // Provenance of this answer: the model that answered (the locked one when the provider does not
                 // say), the voice it spoke with, now. The first TTS take sets the lock if it has no model yet.
                 val answered = r.usage?.model?.takeIf { it.isNotBlank() }
@@ -1474,10 +1477,9 @@ class RecapModel(
                 )
                 timedAiStage(AiTimingStage.SAVE) { saveTake(target, r.value, "wav", TakeSource.TTS, ms, made) }
             }
-            is AiResult.RateLimited -> "${lockedModel ?: "Gemini TTS"} is busy · Resume (${RATE_LIMITED})"
-            is AiResult.Failed -> if (lastSpeakBusy && r.code == NetworkFailure.NETWORK) "No connection to ${lockedModel ?: "Gemini TTS"} · Resume (${r.msg})"
-                else if (lastSpeakBusy) "${lockedModel ?: "Gemini TTS"} is busy · Resume (${r.msg})"
-                else "Gemini TTS: ${r.msg}"
+            // The same words as the other TTS jobs, so the Jobs card and Speak one say them in the UI's language.
+            is AiResult.RateLimited -> r.pauseText(lockedModel ?: TTS_NAME)
+            is AiResult.Failed -> if (lastSpeakBusy) r.pauseText(lockedModel ?: TTS_NAME) else aiDetail(TTS_NAME, r.msg)
             is AiResult.Deferred -> r.instruction
         }
     }
@@ -2026,7 +2028,9 @@ class RecapModel(
         const val SUMMARY_FILE = "summary.txt"
         const val SUBTITLES_FILE = "subtitles.srt"
         const val WRITING = "Gemini is writing the script…"
-        const val RATE_LIMITED = "The free-tier limit is reached; try again later"
+        /** Speak without a text to speech provider (the Jobs card says it as [UiText.TTS_UNAVAILABLE]). */
+        const val TTS_OFF = "Text to speech is not available here"
+        private const val TTS_NAME = "Gemini TTS"
         /** The provider of every TTS take and voice lock this app makes (Gemini TTS). */
         const val TTS_PROVIDER = "gemini"
         const val BLOCK_GONE = "This scene was removed or replaced while its voice was made; the take was not saved"
