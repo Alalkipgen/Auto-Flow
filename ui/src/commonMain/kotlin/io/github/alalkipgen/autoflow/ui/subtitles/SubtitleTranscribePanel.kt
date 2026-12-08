@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.jobs.SourceCost
 import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
+import io.github.alalkipgen.autoflow.ui.jobs.emptyJobText
 import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -143,7 +144,7 @@ private fun JobCard(model: SubtitleTranscribeModel, job: AiJob) {
     var pausing by remember(job.id, job.state) { mutableStateOf(false) }
     ToolAiJobCard(job, Modifier.testTag("subtitles-transcribe-job"), tile = CardTile(AfIcons.Fill.Wave, GlassColors.RecapPink)) {
         val error = jobErrorText(job.error, language)
-        val text = when (job.state) {
+        val text = if (n == 0) emptyJobText(job.state, error, language) else when (job.state) {
             AiJobState.PAUSED -> tr(UiText.SUB_TRANSCRIBE_PAUSED, "done" to done, "n" to n) + (error?.let { " $it" } ?: "")
             AiJobState.FAILED -> tr(UiText.SUB_TRANSCRIBE_STOPPED, "detail" to (error ?: tr(UiText.TRANSCRIBE_STOPPED)), "done" to done, "n" to n)
             else -> tr(UiText.SUB_TRANSCRIBE_PROGRESS, "k" to minOf(done + 1, n), "n" to n)

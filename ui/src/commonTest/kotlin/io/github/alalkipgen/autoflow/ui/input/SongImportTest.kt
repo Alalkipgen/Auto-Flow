@@ -138,6 +138,8 @@ class SongImportTest {
         assertEquals("C:\\ff\\bin\\ffprobe.exe", MediaTools.probeNextTo("C:\\ff\\bin\\ffmpeg.exe"))
         assertEquals("/n/lib/libffprobe.so", MediaTools.probeNextTo("/n/lib/libffmpeg.so"))
         assertEquals("ffprobe", MediaTools.probeNextTo("ffmpeg"))
+        assertEquals("C:\\ff\\ffprobe.exe", MediaTools.probeNextTo("C:\\ff\\encoder.exe"), "a renamed ffmpeg is never probed as itself")
+        assertEquals("/opt/bin/ffprobe", MediaTools.probeNextTo("/opt/bin/avtool"))
         val bundled = FakeTools(ffmpeg = "/n/libffmpeg.so", bundled = true)
         assertEquals("/n/libffprobe.so", MediaTools(SettingsStore(fs, "/a/s.json"), bundled, runner).ffprobe())
     }

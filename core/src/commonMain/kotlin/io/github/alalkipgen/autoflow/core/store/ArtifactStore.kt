@@ -126,6 +126,16 @@ class ArtifactStore(
         }
     }
 
+    /**
+     * Removes artifact [id] (data file and sidecar) that [put] just made and nothing points to — its project save
+     * failed. Never for an artifact that was there before the put: identical bytes are one artifact (dedupe).
+     */
+    fun discardNew(id: ArtifactId) {
+        val artifact = (get(id) as? CoreResult.Ok)?.value ?: return
+        runCatching { fs.deleteFile(joinPath(dir, artifact.file)) }
+        runCatching { fs.deleteFile(metaPath(id)) }
+    }
+
     /** True when both the sidecar and the data file are present. */
     fun exists(id: ArtifactId): Boolean = (get(id) as? CoreResult.Ok)?.let { fs.exists(joinPath(dir, it.value.file)) } ?: false
 

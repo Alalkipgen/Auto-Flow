@@ -125,7 +125,7 @@ internal fun TimingStrip(file: String?, line: TimingView.Line, others: List<Timi
 
 /** The notes under the strip: no speech under the line, or a start / end at least [TimingView.NOTE_MS] off the speech. */
 internal fun timingNotes(v: TimingView.View, language: UiLanguage): List<String> {
-    fun s(ms: Long) = (abs(ms) / 100) / 10.0
+    fun s(ms: Long) = ((abs(ms) + 50) / 100) / 10.0
     if (v.lines.none { it.current }) return emptyList()
     val start = v.startOffsetMs
     val end = v.endOffsetMs

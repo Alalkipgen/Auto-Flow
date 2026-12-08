@@ -341,7 +341,7 @@ private fun RestoreCard(offer: DraftFile, editor: SubtitleEditorModel) {
 @Composable
 private fun CueRow(n: Int, c: SubtitleCue, view: TextChoice, issues: Set<CueIssue>?, selected: Boolean, live: Boolean, editing: Boolean, idle: Boolean,
     config: ToolsConfig, onTap: () -> Unit, onEdit: () -> Unit, lint: @Composable () -> Unit = {}) {
-    val dur = ((c.endMs - c.startMs) / 100) / 10.0
+    val dur = (((c.endMs - c.startMs).coerceAtLeast(0) + 50) / 100) / 10.0
     val tone = when { issues.isNullOrEmpty() -> null; CueIssue.NOT_TRANSLATED in issues -> Tone.Error; else -> Tone.Warning }
     GlassCard(Modifier.testTag("subtitles-cue-${c.id}"), attention = tone, onClick = onTap,
         tint = AutoFlowColors.Purple.takeIf { selected }, tintAlpha = .10f,

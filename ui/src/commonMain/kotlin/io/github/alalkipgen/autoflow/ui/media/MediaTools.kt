@@ -34,10 +34,16 @@ class MediaTools(private val settings: SettingsStore, private val tools: ToolLoc
     }
 
     companion object {
-        /** `…/ffmpeg.exe` → `…/ffprobe.exe`, `…/libffmpeg.so` → `…/libffprobe.so`; `/` or `\` separators. */
+        /**
+         * `…/ffmpeg.exe` → `…/ffprobe.exe`, `…/libffmpeg.so` → `…/libffprobe.so`; `/` or `\` separators. A name
+         * without `ffmpeg` (a renamed binary) → `ffprobe` (`.exe` kept) in the same folder, never the ffmpeg itself.
+         */
         fun probeNextTo(ffmpeg: String): String {
             val cut = maxOf(ffmpeg.lastIndexOf('/'), ffmpeg.lastIndexOf('\\')) + 1
-            return ffmpeg.substring(0, cut) + ffmpeg.substring(cut).replace("ffmpeg", "ffprobe", ignoreCase = true)
+            val name = ffmpeg.substring(cut)
+            val probe = if (name.contains("ffmpeg", ignoreCase = true)) name.replace("ffmpeg", "ffprobe", ignoreCase = true)
+                else "ffprobe" + if (name.endsWith(".exe", ignoreCase = true)) ".exe" else ""
+            return ffmpeg.substring(0, cut) + probe
         }
 
         fun parentOf(file: String): String {

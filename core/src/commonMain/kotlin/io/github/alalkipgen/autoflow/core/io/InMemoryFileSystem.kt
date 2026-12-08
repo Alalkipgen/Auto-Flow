@@ -40,6 +40,14 @@ class InMemoryFileSystem(
     }
 
     @Synchronized
+    override fun deleteFile(path: String): Boolean {
+        check("delete", path)
+        val removed = files.remove(norm(path)) != null
+        if (removed) log += "delete ${norm(path)}"
+        return removed
+    }
+
+    @Synchronized
     override fun writeDurably(path: String, bytes: ByteArray) {
         check("write", path)
         val p = norm(path)

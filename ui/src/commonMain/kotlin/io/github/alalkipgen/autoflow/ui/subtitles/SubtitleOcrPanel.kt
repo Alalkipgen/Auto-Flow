@@ -16,6 +16,7 @@ import io.github.alalkipgen.autoflow.ui.jobs.LastRunFact
 import io.github.alalkipgen.autoflow.ui.jobs.SourceCost
 import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
+import io.github.alalkipgen.autoflow.ui.jobs.emptyJobText
 import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
@@ -107,7 +108,7 @@ private fun OcrJobCard(model: SubtitleOcrModel, job: AiJob) {
     var pausing by remember(job.id, job.state) { mutableStateOf(false) }
     ToolAiJobCard(job, Modifier.testTag("subtitles-ocr-job"), tile = CardTile(AfIcons.Fill.Eye, AutoFlowColors.Cyan)) {
         val error = jobErrorText(job.error, language)
-        val text = when (job.state) {
+        val text = if (n == 0) emptyJobText(job.state, error, language) else when (job.state) {
             AiJobState.PAUSED -> tr(UiText.SUB_OCR_PAUSED, "done" to done, "n" to n) + (error?.let { " $it" } ?: "")
             AiJobState.FAILED -> tr(UiText.SUB_OCR_STOPPED, "detail" to (error ?: tr(UiText.SUB_OCR_FAILED)), "done" to done, "n" to n)
             else -> tr(UiText.SUB_OCR_PROGRESS, "k" to minOf(done + 1, n), "n" to n)
