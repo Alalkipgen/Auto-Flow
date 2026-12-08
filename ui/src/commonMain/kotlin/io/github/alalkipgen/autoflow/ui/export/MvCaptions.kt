@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.testTag
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.subtitles.SubtitleTranslator
 import io.github.alalkipgen.autoflow.ai.subtitles.TranslateBrief
+import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs
 import io.github.alalkipgen.autoflow.core.lyrics.LyricTranslation
@@ -23,6 +24,7 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.theme.AfType
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,26 +92,34 @@ class MvCaptionsModel(
         val lang = if (LyricsLanguage.detect(session.readLyrics()) == SceneLang.ENGLISH) "en" else null
         return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
             var done = 0
-            for (chunk in lines.chunked(config.translate.batchLines.coerceAtLeast(1))) {
-                val brief = TranslateBrief(lang, config.translate.style, lines = chunk.mapIndexed { i, l -> "l${done + i + 1}" to l })
-                val reason = when (val r = t.translate(brief)) {
-                    is AiResult.Ok -> {
-                        val byId = r.value.toMap()
-                        val fresh = brief.lines.mapNotNull { (id, line) -> byId[id]?.takeIf { it.isNotBlank() }?.let { LyricTranslation(line, it.trim()) } }
-                        session.update(open.dir, open.project.id) { p -> p.copy(lyricTranslations = LyricTranslations.merge(p.lyricTranslations, fresh)) }
-                        done += fresh.size
-                        null
+            try {
+                for (chunk in lines.chunked(config.translate.batchLines.coerceAtLeast(1))) {
+                    val brief = TranslateBrief(lang, config.translate.style, lines = chunk.mapIndexed { i, l -> "l${done + i + 1}" to l })
+                    val answer = try { t.translate(brief) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
+                    val reason = when (answer) {
+                        is AiResult.Ok -> {
+                            val byId = answer.value.toMap()
+                            val fresh = brief.lines.mapNotNull { (id, line) -> byId[id]?.takeIf { it.isNotBlank() }?.let { LyricTranslation(line, it.trim()) } }
+                            // A batch counts only once it is in the project.
+                            when (val saved = session.update(open.dir, open.project.id) { p -> p.copy(lyricTranslations = LyricTranslations.merge(p.lyricTranslations, fresh)) }) {
+                                is CoreResult.Ok -> { done += fresh.size; null }
+                                is CoreResult.Err -> saved.error.message
+                            }
+                        }
+                        is AiResult.RateLimited -> answer.message.ifBlank { "rate limited" }
+                        is AiResult.Failed -> answer.msg.ifBlank { answer.code }
+                        is AiResult.Deferred -> answer.instruction
                     }
-                    is AiResult.RateLimited -> r.message.ifBlank { "rate limited" }
-                    is AiResult.Failed -> r.msg
-                    is AiResult.Deferred -> r.instruction
+                    if (reason != null) {
+                        _state.value = MvCaptionsUi(open.dir, notice = UiNotice(UiText.MV_TRANSLATE_FAILED, "n" to done, "detail" to reason))
+                        return@launch
+                    }
                 }
-                if (reason != null) {
-                    _state.value = MvCaptionsUi(open.dir, notice = UiNotice(UiText.MV_TRANSLATE_FAILED, "n" to done, "detail" to reason))
-                    return@launch
-                }
+                _state.value = MvCaptionsUi(open.dir, notice = UiNotice(UiText.MV_TRANSLATED, "n" to done), ok = true)
+            } finally {
+                // Stopped (Manual AI cancelled, the app closing): Translate can be asked again.
+                _state.update { if (it.dir == open.dir && it.busy) it.copy(busy = false) else it }
             }
-            _state.value = MvCaptionsUi(open.dir, notice = UiNotice(UiText.MV_TRANSLATED, "n" to done), ok = true)
         }
     }
 }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** One Shorten suggestion: line [id] (#[n]) now says [old]; Gemini offers [new] for at most [maxChars]; [use] = chosen. */
@@ -48,12 +49,17 @@ class DubShortenModel(private val shortener: DubShortener?, private val scope: C
         _state.value = DubShortenUi(dir, busy = true)
         val numbers = rows.associate { it.id to it.n }
         return scope.launch {
-            val r = try { s.shorten(lines) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
-            _state.value = when (r) {
-                is AiResult.Ok -> DubShortenUi(dir, lines.zip(r.value) { l, (_, new) -> DubShortenRow(l.id, numbers[l.id] ?: 0, l.spokenMy, new, l.maxChars) })
-                is AiResult.RateLimited -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.message)))
-                is AiResult.Failed -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
-                is AiResult.Deferred -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.instruction)))
+            try {
+                val r = try { s.shorten(lines) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
+                _state.value = when (r) {
+                    is AiResult.Ok -> DubShortenUi(dir, lines.zip(r.value) { l, (_, new) -> DubShortenRow(l.id, numbers[l.id] ?: 0, l.spokenMy, new, l.maxChars) })
+                    is AiResult.RateLimited -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.message)))
+                    is AiResult.Failed -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.msg)))
+                    is AiResult.Deferred -> DubShortenUi(dir, notice = UiNotice(UiText.AI_DETAIL, "detail" to aiDetail(r.instruction)))
+                }
+            } finally {
+                // Stopped (screen closed, Manual AI cancelled): Shorten can be asked again.
+                _state.update { if (it.dir == dir && it.busy) it.copy(busy = false) else it }
             }
         }
     }

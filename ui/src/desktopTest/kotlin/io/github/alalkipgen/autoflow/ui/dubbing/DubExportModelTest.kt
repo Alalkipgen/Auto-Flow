@@ -28,6 +28,7 @@ import io.github.alalkipgen.autoflow.media.render.RenderState
 import io.github.alalkipgen.autoflow.platform.FileShare
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.ui.export.RecapFrames
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.media.MediaTasks
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
@@ -61,7 +62,10 @@ class DubExportModelTest {
     internal class Queue : RenderQueue {
         val jobs: MutableList<RenderJob> = java.util.Collections.synchronizedList(mutableListOf())
         val states: MutableMap<String, MutableStateFlow<RenderState>> = java.util.concurrent.ConcurrentHashMap()
+        /** Set: the next enqueue throws this (the background queue could not take the step). */
+        @Volatile var refuse: String? = null
         override fun enqueue(job: RenderJob): String = synchronized(this) {
+            refuse?.let { refuse = null; throw IllegalStateException(it) }
             "job${jobs.size + 1}".also { states[it] = MutableStateFlow(RenderState.Queued); jobs += job }
         }
         override fun observe(id: String): Flow<RenderState> = states.getValue(id)
@@ -168,6 +172,19 @@ class DubExportModelTest {
         assertNull(f.model.start(f.doc))
         assertEquals(UiText.V3_DUB_CANNOT_MAKE, f.model.state.value.notice?.key)
         assertEquals("ဒီနေရာမှာ ဗီဒီယို ထုတ်လို့ မရပါ။", f.model.state.value.notice?.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
+    }
+
+    /** Stopped while a step runs, or a step the queue cannot take: Export comes back and says why. */
+    @Test fun aStoppedOrRefusedExportGivesExportBack() {
+        val f = Fixture()
+        val job = assertNotNull(f.model.start(f.doc))
+        assertTrue(f.model.state.value.busy)
+        job.cancel()
+        assertFalse(f.model.state.value.busy, "stopped while the first step runs")
+        f.queue.refuse = "queue closed"
+        f.model.start(f.doc)
+        assertFalse(f.model.state.value.busy)
+        assertEquals(UiNotice(UiText.RESULT_DETAIL, "detail" to "queue closed"), f.model.state.value.notice)
     }
 
     /** The Jobs / notification title of each step is in the owner's language (was always English). */

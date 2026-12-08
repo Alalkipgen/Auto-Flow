@@ -120,26 +120,33 @@ class DubAuditModel(
         val todo = asks.filter { it.key !in cache(open.dir).lines }
         _run.value = DubAuditRun(open.dir, done = asks.size - todo.size, total = asks.size)
         return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
-            var unresolved = 0
             var error: String? = null
-            for (part in todo.chunked(chunk.coerceAtLeast(1))) {
-                val r = try { a.audit(part.map { it.line }, doc.lang, cast) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
-                when (r) {
-                    is AiResult.Ok -> {
-                        val keys = part.associate { it.line.id to it.key }
-                        save(open.dir, r.value.verdicts.mapKeys { keys.getValue(it.key) })
-                        unresolved += r.value.unresolved.size
-                        if (error == null) error = r.value.unresolved.values.firstOrNull()
-                        _run.value = _run.value?.copy(done = (_run.value?.done ?: 0) + part.size)
+            try {
+                for (part in todo.chunked(chunk.coerceAtLeast(1))) {
+                    val r = try { a.audit(part.map { it.line }, doc.lang, cast) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
+                    when (r) {
+                        is AiResult.Ok -> {
+                            val keys = part.associate { it.line.id to it.key }
+                            save(open.dir, r.value.verdicts.mapNotNull { (id, v) -> keys[id]?.let { it to v } }.toMap())
+                            if (error == null) error = r.value.unresolved.values.firstOrNull()
+                            _run.value = _run.value?.copy(done = (_run.value?.done ?: 0) + part.size)
+                        }
+                        is AiResult.RateLimited -> { error = r.message.ifBlank { "rate limited" }; break }
+                        is AiResult.Failed -> { error = if (r.isBusy()) r.pauseText(a.service, "Check again to go on.") else r.msg.ifBlank { r.code }; break }
+                        is AiResult.Deferred -> { error = r.instruction; break }
                     }
-                    is AiResult.RateLimited -> { error = r.message.ifBlank { "rate limited" }; break }
-                    is AiResult.Failed -> { error = if (r.isBusy()) r.pauseText(a.service, "Check again to go on.") else r.msg.ifBlank { r.code }; break }
-                    is AiResult.Deferred -> { error = r.instruction; break }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The answers could not be saved (a full disk): the run stops and says why.
+                error = e.message ?: e::class.simpleName
+            } finally {
+                // Done, stopped or failed: never left busy; what was saved shows.
+                val saved = cache(open.dir).lines
+                val known = asks.filter { it.key in saved }
+                _run.value = DubAuditRun(open.dir, false, known.size, asks.size, flagged(known, saved), known.size, asks.size - known.size, error)
             }
-            val saved = cache(open.dir).lines
-            val known = asks.filter { it.key in saved }
-            _run.value = DubAuditRun(open.dir, false, known.size, asks.size, flagged(known, saved), known.size, asks.size - known.size, error)
         }
     }
 

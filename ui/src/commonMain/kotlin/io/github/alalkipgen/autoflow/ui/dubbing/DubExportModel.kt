@@ -59,6 +59,7 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.shell.DUBBING_SCREEN
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -536,15 +537,24 @@ class DubExportModel(
         _state.value = DubExportUi(open.dir, wav, total = all.size, srt = srt,
             voice = keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, busy = true, removeFallback = fallback)
         return scope.launch {
-            for (t in all) {
-                // The Jobs / notification title in the owner's language (was always `.en`).
-                val title = "${open.project.name} · ${stepText(t.kind).text(uiLanguage())}"
-                val run = tasks.start(t, open.dir, title, DUBBING_SCREEN) ?: break
-                _state.update { it.copy(runs = it.runs + run.id) }
-                val end = tasks.runs.first { l -> l.firstOrNull { it.id == run.id }?.state?.finished == true }.first { it.id == run.id }.state
-                if (end !is RenderState.Done) break
+            try {
+                for (t in all) {
+                    // The Jobs / notification title in the owner's language (was always `.en`).
+                    val title = "${open.project.name} · ${stepText(t.kind).text(uiLanguage())}"
+                    val run = tasks.start(t, open.dir, title, DUBBING_SCREEN) ?: break
+                    _state.update { if (it.dir == open.dir) it.copy(runs = it.runs + run.id) else it }
+                    val end = tasks.runs.first { l -> l.firstOrNull { it.id == run.id }?.state?.finished == true }.first { it.id == run.id }.state
+                    if (end !is RenderState.Done) break
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val why = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))
+                _state.update { if (it.dir == open.dir) it.copy(notice = why, ok = false) else it }
+            } finally {
+                // Stopped or failed too: Export comes back, and only for this project.
+                _state.update { if (it.dir == open.dir) it.copy(busy = false) else it }
             }
-            _state.update { it.copy(busy = false) }
         }
     }
 

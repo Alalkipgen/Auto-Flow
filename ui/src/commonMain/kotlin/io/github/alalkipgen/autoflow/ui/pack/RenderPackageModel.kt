@@ -20,6 +20,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.BackupModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,24 +135,33 @@ class RenderPackageModel(
         val zip = joinPath(joinPath(open.dir, EXPORTS_DIR), name)
         _state.value = RenderPackageUi(open.dir, busy = true)
         job = scope.launch {
-            val left = if (configOnly) ConfigOnly.plan(open.project, open.dir, fs, length) else ConfigOnly.Plan(emptySet(), emptyList())
-            val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted)
-            val extras = listOfNotNull(
-                PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), full).encodeToByteArray()),
-                font?.let { PackageFile(fontPath!!, it.bytes) },
-            )
-            val r = p.pack(open.dir, folder, extras, zip, { pr -> _state.update { if (it.dir == open.dir) it.copy(progress = pr.fraction) else it } },
-                leave = left.leave)
-            _state.value = when (r) {
-                is PlatformResult.Ok -> {
-                    // A phone keeps a copy where uninstalling does not delete it; the desktop file stays in exports.
-                    val copy = if (sharesFiles) share?.saveToDownloads(r.value.zip, ZIP_MIME, name) else null
-                    val location = (copy as? PlatformResult.Ok)?.value ?: r.value.zip
-                    RenderPackageUi(open.dir, zip = r.value.zip, ok = true, notice = UiNotice(UiText.PACKAGE_SAVED, "location" to location,
-                        "size" to BackupModel.fileSize(r.value.zipBytes), "n" to r.value.files))
+            try {
+                val left = if (configOnly) ConfigOnly.plan(open.project, open.dir, fs, length) else ConfigOnly.Plan(emptySet(), emptyList())
+                val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted)
+                val extras = listOfNotNull(
+                    PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), full).encodeToByteArray()),
+                    font?.let { PackageFile(fontPath!!, it.bytes) },
+                )
+                val r = p.pack(open.dir, folder, extras, zip, { pr -> _state.update { if (it.dir == open.dir) it.copy(progress = pr.fraction) else it } },
+                    leave = left.leave)
+                _state.value = when (r) {
+                    is PlatformResult.Ok -> {
+                        // A phone keeps a copy where uninstalling does not delete it; the desktop file stays in exports.
+                        val copy = if (sharesFiles) share?.saveToDownloads(r.value.zip, ZIP_MIME, name) else null
+                        val location = (copy as? PlatformResult.Ok)?.value ?: r.value.zip
+                        RenderPackageUi(open.dir, zip = r.value.zip, ok = true, notice = UiNotice(UiText.PACKAGE_SAVED, "location" to location,
+                            "size" to BackupModel.fileSize(r.value.zipBytes), "n" to r.value.files))
+                    }
+                    is PlatformResult.Failed -> RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason))
+                    is PlatformResult.Unsupported -> RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason))
                 }
-                is PlatformResult.Failed -> RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason))
-                is PlatformResult.Unsupported -> RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
+            } finally {
+                // Stopped or failed too: Make package comes back.
+                _state.update { if (it.dir == open.dir && it.busy) it.copy(busy = false) else it }
             }
         }
     }

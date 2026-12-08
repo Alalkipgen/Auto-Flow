@@ -102,6 +102,30 @@ class LexiconSuggestScreenTest {
         s.scope.cancel()
     }
 
+    /** Suggestions the Library cannot take (a full disk) are never shown as added, and the screen is not told so. */
+    @Test fun suggestionsThatCannotBeSavedAreNotShownAsAdded() = kotlinx.coroutines.runBlocking {
+        val base = InMemoryFileSystem()
+        var full = false
+        val fs = object : io.github.alalkipgen.autoflow.core.io.FileSystem by base {
+            override fun writeDurably(path: String, bytes: ByteArray) = if (full) throw java.io.IOException("disk full") else base.writeDurably(path, bytes)
+        }
+        val store = LibraryStore(fs, "/h/library").apply { save(Library(lexicon = listOf(ceo))) }
+        full = true
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val suggestions = LexiconSuggestions(store, null, LexiconStarter(entries = emptyList()), scope)
+            var told = false
+            suggestions.start(io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestPlan(starter = listOf(LexiconSuggest.entry("Facebook", "ဖေ့စ်ဘွတ်"))),
+                saved = { told = true })!!.join()
+            val r = kotlin.test.assertNotNull(suggestions.run.value)
+            kotlin.test.assertFalse(r.busy)
+            assertEquals(0, r.added)
+            assertEquals("disk full", r.saveError)
+            kotlin.test.assertFalse(told, "nothing was added")
+            assertEquals(listOf(ceo), store.load().lexicon)
+        } finally { scope.cancel() }
+    }
+
     @Test fun confirmEditRejectRoundTrip() = runDesktopComposeUiTest(width = 412, height = 1200) {
         val s = setup(listOf(ceo, LexiconSuggest.entry("Facebook", "ဖေ့စ်ဘွတ်"), LexiconSuggest.entry("Anna", "အန်နာ")))
         setContent {

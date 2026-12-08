@@ -53,19 +53,28 @@ object ConfigOnly {
         return Plan(setOf(path), listOf(LeftOutVideo(path, size, durationMs)))
     }
 
-    /** Every shot's videos are left out; the render needs back only the accepted ones. */
+    /**
+     * Every shot's videos are left out; the render needs back only the accepted ones, each file once (a video that is
+     * one shot's version and another shot's accepted video is still asked back). A video whose size cannot be read is
+     * packed as it is.
+     */
     private suspend fun shots(project: Project, dir: String, fs: FileSystem, length: suspend (String) -> Long?): Plan {
         val artifacts = ArtifactStore(fs, dir)
         val leave = mutableSetOf<String>()
+        val kept = mutableSetOf<String>()
         val wanted = mutableListOf<LeftOutVideo>()
         for (shot in project.shots) for (id in (shot.videos + listOfNotNull(shot.acceptedVideo)).distinct()) {
             val file = (artifacts.get(id) as? CoreResult.Ok)?.value?.file ?: continue
             val path = "${ArtifactStore.ARTIFACTS_DIR}/$file"
             val full = joinPath(dir, path)
-            if (!fs.exists(full) || !leave.add(path)) continue
-            if (id == shot.acceptedVideo) wanted += LeftOutVideo(path, fs.size(full), length(full) ?: 0L, shot.number)
+            if (!fs.exists(full)) continue
+            leave += path
+            if (id != shot.acceptedVideo || wanted.any { it.path == path } || path in kept) continue
+            val size = runCatching { fs.size(full) }.getOrNull()
+            if (size == null) { kept += path; continue }
+            wanted += LeftOutVideo(path, size, length(full) ?: 0L, shot.number)
         }
-        return Plan(leave, wanted)
+        return Plan(leave - kept, wanted)
     }
 
     /** The left-out videos of [plan] that are not in the project at [dir] yet. */

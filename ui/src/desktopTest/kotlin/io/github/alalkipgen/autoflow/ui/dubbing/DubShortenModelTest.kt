@@ -108,6 +108,24 @@ class DubShortenModelTest {
         scope.cancel()
     }
 
+    /** Stopped while Gemini is asked (screen closed, Manual AI cancelled): Shorten can be asked again. */
+    @Test fun aStoppedShortenCanBeAskedAgain() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        val waiting = object : TextProvider {
+            override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> = kotlinx.coroutines.awaitCancellation()
+        }
+        val m = DubShortenModel(DubShortener(waiting), scope)
+        val rows = DubVoiceModel(session, null, null, scope).rows(current.state.value, doc)
+        val job = assertNotNull(m.ask(dir, rows, doc))
+        advanceUntilIdle()
+        assertTrue(m.state.value.busy)
+        job.cancel()
+        advanceUntilIdle()
+        assertFalse(m.state.value.busy)
+        assertNotNull(m.ask(dir, rows, doc), "asked again")
+        scope.cancel()
+    }
+
     @Test fun withoutGeminiItSaysSo() {
         val m = DubShortenModel(null, CoroutineScope(Job()))
         m.ask(dir, emptyList(), doc)

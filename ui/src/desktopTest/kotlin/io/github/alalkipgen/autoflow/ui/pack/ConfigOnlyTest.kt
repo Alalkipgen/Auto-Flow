@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.alalkipgen.autoflow.core.CoreResult
+import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.Mode
@@ -69,7 +70,7 @@ class ConfigOnlyTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val dir = "$root/projects/Film.autoflow"
     /** The fake ffprobe: a file's length is its first byte × 1 s. */
-    private val length: suspend (String) -> Long? = { f -> File(f).readBytes().firstOrNull()?.let { it * 1_000L } }
+    private val length: suspend (String) -> Long? = { f -> File(f).readBytes().firstOrNull()?.let { (it.toInt() and 0xFF) * 1_000L } }
 
     @AfterTest
     fun cleanup() {
@@ -120,6 +121,26 @@ class ConfigOnlyTest {
         val plan = ConfigOnly.plan(p.copy(shots = shots), dir, fs, length)
         assertEquals(setOf("artifacts/${take.file}", "artifacts/${accepted.file}"), plan.leave)
         assertEquals(listOf(LeftOutVideo("artifacts/${accepted.file}", 200, 5_000, shot = 1)), plan.wanted)
+    }
+
+    @Test
+    fun aVideoSharedByTwoShotsIsAskedBackOnceAndOneWhoseSizeCannotBeReadIsPacked() = runBlocking {
+        val p = (store.create(dir, "Song", Mode.MUSIC_VIDEO) as CoreResult.Ok).value
+        val artifacts = ArtifactStore(fs, dir)
+        val shared = (artifacts.put(ByteArray(300) { 200.toByte() }, ArtifactKind.VIDEO, "mp4", 1) as CoreResult.Ok).value
+        val other = (artifacts.put(ByteArray(200) { 5 }, ArtifactKind.VIDEO, "mp4", 2) as CoreResult.Ok).value
+        // Shot 1 keeps the video as a version only; shot 2 and shot 3 both accepted it.
+        val shots = listOf(Shot(1, 0, 5_000, videos = listOf(shared.id)), Shot(2, 5_000, 5_000, videos = listOf(other.id), acceptedVideo = shared.id),
+            Shot(3, 10_000, 5_000, acceptedVideo = shared.id))
+        val plan = ConfigOnly.plan(p.copy(shots = shots), dir, fs, length)
+        assertEquals(setOf("artifacts/${shared.file}", "artifacts/${other.file}"), plan.leave)
+        assertEquals(listOf(LeftOutVideo("artifacts/${shared.file}", 300, 200_000, shot = 2)), plan.wanted, "asked back once; 200 s, not negative")
+        val unreadable = object : FileSystem by fs {
+            override fun size(path: String): Long = if (path.endsWith(shared.file)) throw java.io.IOException("unreadable") else fs.size(path)
+        }
+        val packed = ConfigOnly.plan(p.copy(shots = shots), dir, unreadable, length)
+        assertEquals(setOf("artifacts/${other.file}"), packed.leave, "a video whose size cannot be read stays in the package")
+        assertEquals(emptyList(), packed.wanted)
     }
 
     @Test

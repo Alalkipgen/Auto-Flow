@@ -219,7 +219,15 @@ class DashboardModel(
             is PlatformResult.Unsupported -> { _packageVideos.value = ask.copy(problem = UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)); return false }
         }
         _packageVideos.value = ask.copy(busy = true, problem = null)
-        val match = ConfigOnly.match(ask.wanted, files, fs, videoLength)
+        val match = try {
+            ConfigOnly.match(ask.wanted, files, fs, videoLength)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            _packageVideos.value = ask
+            throw e
+        } catch (e: Exception) {
+            _packageVideos.value = ask.copy(problem = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
+            return false
+        }
         if (match !is ConfigOnly.Match.Ok) {
             _packageVideos.value = ask.copy(problem = ConfigOnly.notice(match))
             return false

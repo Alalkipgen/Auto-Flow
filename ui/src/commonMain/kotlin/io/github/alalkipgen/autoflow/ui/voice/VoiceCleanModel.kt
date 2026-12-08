@@ -25,12 +25,14 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.shell.VOICE_SCREEN
 import io.github.alalkipgen.autoflow.ui.subtitles.localOffsetMs
 import io.github.alalkipgen.autoflow.ui.subtitles.localStamp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
@@ -152,7 +154,7 @@ class VoiceCleanModel(
 
     /** Save m4a / Save wav: the whole file cleaned into `exports/` as a media task (Jobs row, Cancel). */
     fun save(format: String): Job? = withSource { dir, source, choice, model ->
-        if (!tasks.available) return@withSource say<Unit>(dir, UiNotice(UiText.RESULT_DETAIL, "detail" to "This app cannot make audio files here.")).let {}
+        if (!tasks.available) return@withSource say<Unit>(dir, UiNotice(UiText.VA_CANNOT_SAVE)).let {}
         val a = analyze(dir, source, choice, model) ?: return@withSource
         val kept = kept(a, choice)
         val ms = kept?.sumOf { (from, to) -> ((to ?: (source.durationMs / 1000.0)) - from).coerceAtLeast(0.0) }?.times(1000)?.toLong() ?: source.durationMs
@@ -198,8 +200,17 @@ class VoiceCleanModel(
         val source = voice.source ?: return null
         if (job?.isActive == true) return null
         return launch {
-            val model = if (voice.clean.noise && voice.clean.speech) speechModel(open.dir) else null
-            block(open.dir, source, if (model == null) voice.clean.copy(speech = false) else voice.clean, model)
+            try {
+                val model = if (voice.clean.noise && voice.clean.speech) speechModel(open.dir) else null
+                block(open.dir, source, if (model == null) voice.clean.copy(speech = false) else voice.clean, model)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say<Unit>(open.dir, UiNotice(UiText.VA_CLEAN_FAILED, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
+            } finally {
+                // Every way out (no queue, stopped, failed) clears "Listening to the sound…".
+                _state.update { if (it.dir == open.dir && it.busy != null) it.copy(busy = null) else it }
+            }
         }
     }
 

@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,8 +85,15 @@ class SubtitleExportModel(
         val to = share ?: return result(unsupported(path))
         _state.value = _state.value.copy(busy = true, notice = null)
         scope.launch {
-            val r = to.saveToDownloads(path, SubtitleExport.SRT_MIME, path.substringAfterLast('/'))
-            _state.value = _state.value.copy(busy = false)
+            val r = try {
+                to.saveToDownloads(path, SubtitleExport.SRT_MIME, path.substringAfterLast('/'))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformResult.Failed(e.message ?: e::class.simpleName.orEmpty())
+            } finally {
+                _state.value = _state.value.copy(busy = false)
+            }
             when (r) {
                 is PlatformResult.Ok -> say(UiNotice(UiText.SUB_EXPORT_DOWNLOADED, "path" to r.value), ok = true)
                 is PlatformResult.Failed -> say(UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason))
