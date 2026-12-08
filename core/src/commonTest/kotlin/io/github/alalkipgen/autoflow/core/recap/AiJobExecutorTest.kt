@@ -111,6 +111,22 @@ class AiJobExecutorTest {
         assertEquals(AiJobExecutor.Outcome.Cancelled, executor(p).run("j"), "a cancelled job never runs again")
     }
 
+    /** A Cancel that lands after the last checkpoint but before the job is ended keeps the items it still lists. */
+    @Test fun aCancelRightBeforeTheEndKeepsItsItems() = runTest {
+        store.save(job())
+        var cancelled = false
+        val out = AiJobExecutor(store, Project(), pacer = { fast }, onChange = {
+            if (!cancelled && it.state == AiJobState.RUNNING && it.items.isEmpty()) {
+                cancelled = true
+                store.update("j") { j -> j.copy(state = AiJobState.CANCELLED, items = listOf("d")) }
+            }
+        }).run("j")
+        assertEquals(AiJobExecutor.Outcome.Cancelled, out)
+        val saved = store.load("j")!!
+        assertEquals(AiJobState.CANCELLED, saved.state)
+        assertEquals(listOf("d"), saved.items, "not cleared as if it were done")
+    }
+
     @Test fun busyPausesAndOtherErrorsFailKeepingTheRemainingItems() = runTest {
         store.save(job("busy"))
         val busy = Project { if (it == "b") AiItemPaused("model is busy · Resume") else null }

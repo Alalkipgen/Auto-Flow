@@ -90,6 +90,17 @@ class RecapMigrationTest {
         assertNull(recapOf(run(project)).voiceLock)
     }
 
+    /** A replicated voice is a generated one: it keeps a lock (TTS, as its takes), not read back as recorded. */
+    @Test
+    fun replicatedProjectStaysAGeneratedVoice() {
+        val recap = v1["recap"]!!.jsonObject.toMutableMap()
+        recap["voiceSource"] = Json.parseToJsonElement("\"REPLICATED\"")
+        val project = JsonObject(v1.toMutableMap().apply { put("recap", JsonObject(recap)) })
+        val r = recapOf(run(project))
+        assertEquals(VoiceLock("gemini", "gemini-3.8-flash-tts", "Kore", "my"), r.voiceLock)
+        assertEquals(VoiceSource.TTS, r.voiceSource)
+    }
+
     @Test
     fun absentScriptGivesNoStoryAndNoApproval() {
         val recap = v1["recap"]!!.jsonObject.toMutableMap().apply { remove("script") }

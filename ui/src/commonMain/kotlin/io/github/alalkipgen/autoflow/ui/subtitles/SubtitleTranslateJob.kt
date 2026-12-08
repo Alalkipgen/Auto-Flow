@@ -111,7 +111,7 @@ class SubtitleTranslateJob(
         val request = request(dir, jobId) ?: error("This Translate job's request is missing in $dir")
         if (!isItemDone(dir, jobId, item)) {
             val t = translator ?: error(NO_GEMINI)
-            val ids = request.batches.firstOrNull { SubtitleTranslate.item(it) == item } ?: error("This Translate job has an unknown item: $item")
+            val ids = request.batches.firstOrNull { it.isNotEmpty() && SubtitleTranslate.item(it) == item } ?: error("This Translate job has an unknown item: $item")
             val base = read(dir, ArtifactId(request.base)) ?: error("The subtitles this job started from cannot be read")
             val byId = base.cues.associateBy { it.id }
             val lines = ids.mapNotNull { byId[it] }.filter { it.text.isNotBlank() }
@@ -151,7 +151,7 @@ class SubtitleTranslateJob(
     private fun finish(dir: String, jobId: String, request: TranslateRequest) {
         val folder = VideoTranscriber.jobDir(dir, jobId)
         if (fs.exists(joinPath(folder, VideoTranscriber.RESULT))) return
-        val saved = request.batches.map { ids ->
+        val saved = request.batches.filter { it.isNotEmpty() }.map { ids ->
             val text = runCatching { fs.read(joinPath(folder, "${SubtitleTranslate.item(ids)}.json")).decodeToString() }.getOrNull() ?: return
             ids to CoreJson.decodeFromString(TranslatedBatch.serializer(), text)
         }

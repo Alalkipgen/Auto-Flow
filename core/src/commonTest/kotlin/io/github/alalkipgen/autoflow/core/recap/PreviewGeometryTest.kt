@@ -1,5 +1,9 @@
 package io.github.alalkipgen.autoflow.core.recap
 
+import io.github.alalkipgen.autoflow.core.dubbing.DubMasks
+import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.model.DubMask
+import io.github.alalkipgen.autoflow.core.model.DubMaskKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -161,5 +165,24 @@ class PreviewGeometryTest {
         val r = listOf(0.1f, 0.1f, 0.3f, 0.3f)
         assertEquals(r, PreviewGeometry.transform(r, 0f, 0f, Float.NaN, 0.5f, 0.5f))
         assertEquals(r, PreviewGeometry.transform(r, 0f, 0f, 0f, 0.5f, 0.5f))
+    }
+
+    /** A box from a hand-edited or damaged project.json with too few numbers reads as a usable one: nothing indexes past its end. */
+    @Test
+    fun aBrokenSavedBoxIsReadAsAUsableOne() {
+        val mask = CoreJson.decodeFromString(DubMask.serializer(), """{"kind":"LOGO_TL","rect":[0.1,0.2]}""")
+        assertEquals(PreviewGeometry.MIDDLE_BOX, mask.rect)
+        assertEquals(PreviewGeometry.FULL, CoreJson.decodeFromString(Layer.serializer(), """{"id":"l","type":"BLUR","rect":[0.5]}""").rect)
+        assertEquals(PreviewGeometry.MIDDLE_BOX, CoreJson.decodeFromString(RecapMask.serializer(), """{"preset":"LOGO_TL","rect":[]}""").rect)
+        val good = listOf(0.1f, 0.2f, 0.3f, 0.4f)
+        assertEquals(good, CoreJson.decodeFromString(Layer.serializer(), """{"id":"l","type":"BLUR","rect":[0.1,0.2,0.3,0.4]}""").rect)
+        // Built in memory with a short box: the helpers still answer.
+        val short = listOf(0.2f, 0.2f)
+        assertEquals(4, DubMasks.move(listOf(DubMask(DubMaskKind.CUSTOM, short)), 0, 0.02f, 0f).single().rect.size)
+        assertEquals(4, RecapVisuals.move(RecapVisual(masks = listOf(RecapMask(MaskPreset.LOGO_TL, short))), MaskPreset.LOGO_TL, 0.02f).masks.single().rect.size)
+        assertEquals(4, PreviewGeometry.drag(short, 0.1f, 0f).size)
+        assertEquals(4, PreviewGeometry.transform(short, 0f, 0f, 1.1f, 0.5f, 0.5f).size)
+        assertEquals(1, PreviewGeometry.hit(listOf(short, good), 0.2f, 0.3f), "a short box is never hit")
+        assertEquals(PreviewGeometry.FULL, PreviewGeometry.fromPixels(listOf(1f), 100f, 100f))
     }
 }

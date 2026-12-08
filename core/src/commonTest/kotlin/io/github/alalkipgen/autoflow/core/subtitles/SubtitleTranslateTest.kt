@@ -31,6 +31,7 @@ class SubtitleTranslateTest {
         val batches = SubtitleTranslate.batches(todo, 2)
         assertEquals(listOf(listOf("c1", "c3"), listOf("c4", "c6"), listOf("c7")), batches)
         assertEquals(listOf("bc1", "bc4", "bc7"), batches.map(SubtitleTranslate::item))
+        assertEquals("b", SubtitleTranslate.item(emptyList()), "an empty batch from a damaged request file does not throw")
         assertEquals(listOf("c2", "c3"), SubtitleTranslate.context(doc, "c4", 2).map { it.id })
         assertEquals(emptyList(), SubtitleTranslate.context(doc, "c1", 5))
         assertEquals(emptyList(), SubtitleTranslate.context(doc, "gone", 5))
