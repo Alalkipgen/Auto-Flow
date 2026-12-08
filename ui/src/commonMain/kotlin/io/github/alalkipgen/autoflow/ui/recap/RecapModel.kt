@@ -434,7 +434,8 @@ class RecapModel(
         val movie = recap()?.movie ?: return@withContext null
         val dir = session.open?.dir ?: return@withContext null
         val thumbsDir = joinPath(joinPath(dir, ProjectSession.CACHE_DIR), "thumbs")
-        val file = joinPath(thumbsDir, "${movie.sizeBytes}-${scene.startMs}.jpg")
+        // The movie's facts in the name: a replaced movie (even one of the same size) never shows the old frames.
+        val file = joinPath(thumbsDir, "${Sha256.hex(movie.toString().encodeToByteArray()).take(16)}-${scene.startMs}-${scene.endMs}.jpg")
         session.readFile(file)?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
         val runner = media?.runner ?: return@withContext null
         val ffmpeg = media.ffmpeg() ?: return@withContext null

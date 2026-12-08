@@ -297,6 +297,9 @@ class FlowHandoffModel(
         }
     }
 
+    /** The open project's folder: a card's open credits question and typed number belong to it and its shot. */
+    val openDir: String? get() = session.open?.dir
+
     private fun shotOf(number: Int): Shot? = session.open?.project?.shots?.firstOrNull { it.number == number }
 
     private fun artifactPath(id: ArtifactId): String? {
@@ -338,7 +341,7 @@ class FlowHandoffModel(
         val open = session.open ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
         val disk = fs ?: run { reportNotice(UiNotice(UiText.SAVE_FILES_UNAVAILABLE)); return }
         val project = open.project
-        val artifacts = session.artifacts() ?: return
+        val artifacts = session.artifacts() ?: run { reportNotice(UiNotice(UiText.SAVE_FILES_UNAVAILABLE)); return }
         val ticked = build(project).rows.filter { it.inBatch }.map { it.number }.toSet()
         if (ticked.isEmpty()) { reportNotice(UiNotice(UiText.BATCH_SELECT_FIRST)); return }
         val shots = project.shots.filter { it.number in ticked }.mapNotNull { shot ->

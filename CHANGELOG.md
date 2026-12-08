@@ -3,6 +3,7 @@
 ## v1.0.2
 
 - **Large text fits**: at the largest font a clip's time range in a Movie Recap block was cut with "…" and the Model config JSON broke a key mid-word; both now wrap after a dash or a bracket. The Movie Recap mini bar no longer squeezes in under the full-screen timeline.
+- **Recap, Dubbing and Flow details**: a replaced movie of the same size no longer shows the old movie's scene frames; Scene transcription and Shorts read only the subtitles file the import wrote; one damaged row in `projects.json` no longer empties the project list; Dubbing's No voice filter skips lines with nothing to say; approving a reference that cannot be saved says why; a Flow card's typed credits stay with their project; the folder box shows a folder name without a trailing `/`; a Chatbox effort saved as `High` shows High.
 - **More screens in Burmese**: the shot badge and button "✓ Prompt", the Movie Recap titles and the thumbnail's "frame at" time were English in the Burmese UI; a test now finds English-only text on the shared screens.
 - **Backup sizes in GB**: a backup above 1000 MB read as `5120 MB`; it now reads `5.1 GB`.
 - **Diagnostic report hides more secrets**: `secret=`, `password=`, `access_token=` and `Bearer` values in a job error are masked like keys.

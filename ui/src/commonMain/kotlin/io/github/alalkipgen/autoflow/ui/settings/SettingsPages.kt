@@ -330,7 +330,8 @@ private fun ChatboxModelCard(state: SettingsUiState, model: SettingsModel, scope
                 "medium" to UiText.CHATBOX_EFFORT_MEDIUM, "high" to UiText.CHATBOX_EFFORT_HIGH)
             GlassSegmented(
                 efforts.map { (id, label) -> GlassSegment(tr(label), "chatbox-effort-${id.ifEmpty { "default" }}") },
-                selected = efforts.indexOfFirst { it.first == s.chatboxEffort }.coerceAtLeast(0),
+                // Read as Chatbox AI's calls read it: case and spaces do not matter, anything else is the default.
+                selected = efforts.indexOfFirst { it.first == s.chatboxEffort.trim().lowercase() }.coerceAtLeast(0),
                 onSelect = { model.setChatboxEffort(efforts[it].first) },
                 hug = true,
             )
@@ -434,6 +435,7 @@ private fun ServiceChoice(label: String, service: String, chatboxReady: Boolean,
                     else -> GlassSegment("Gemini", "$tag-gemini")
                 }
             },
+            // An unknown value (old or hand-edited) shows Gemini: the engine the calls use for it.
             selected = services.indexOf(service).coerceAtLeast(0),
             onSelect = { onPick(services[it]) },
             hug = services.size > 2,

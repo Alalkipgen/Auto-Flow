@@ -54,14 +54,14 @@ private val TONES = listOf("calm" to UiText.VA_TONE_CALM, "lively" to UiText.VA_
 
 internal fun sec(ms: Long) = ((ms + 99) / 100) / 10.0
 
-/** The Voice step's line filters: To fix = too long; No voice = no take or an old one; Done = the rest. */
+/** The Voice step's line filters: To fix = too long; No voice = no take or an old one (a line with nothing to say is not counted); Done = the rest. */
 internal enum class DubLineFilter(val tag: String) {
     ALL("all"), FIX("fix"), NONE("none"), DONE("done");
 
     fun has(r: DubVoiceRow): Boolean = when (this) {
         ALL -> true
         FIX -> r.fit?.kind == DubFitKind.TOO_LONG
-        NONE -> r.take == null
+        NONE -> r.take == null && r.spoken.isNotBlank()
         DONE -> r.take != null && r.fit?.kind != DubFitKind.TOO_LONG
     }
 }
@@ -97,7 +97,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
             r.spoken.takeUnless { r.old }?.takeIf { it.isNotBlank() }?.let { io.github.alalkipgen.autoflow.ui.quality.ReadBacks.Clip(t.au.value, f, it) }
         }
     }
-    val missing = rows.count { it.take == null && it.spoken.isNotEmpty() }
+    val missing = rows.count { it.take == null && it.spoken.isNotBlank() }
     var playing by remember { mutableStateOf<String?>(null) }
     var filter by remember(dir) { mutableStateOf(DubLineFilter.ALL) }
     val shown = rows.filter { filter.has(it) }
@@ -174,7 +174,7 @@ internal fun VoiceStep(model: DubVoiceModel, open: OpenProject?, doc: SubtitleDo
             if (speakersOn) DubSpeakersCard(open, doc, idle, model)
         }, Modifier.weight(1f))
         else lines(Modifier.fillMaxWidth().weight(1f))
-        val n = rows.count { it.spoken.isNotEmpty() }
+        val n = rows.count { it.spoken.isNotBlank() }
         if (missing > 0 || !idle) StickyActionBar(StudioAction(My.breakSyllables(tr(UiText.DUB_SPEAK_LINES, "n" to missing)), { model.ask() },
             enabled = idle && missing > 0 && s.confirm == null, tag = "dub-speak", icon = AfIcons.Regular.Dub),
             caption = My.breakSyllables(tr(UiText.V3_DUB_SPEAK_CAPTION, "done" to (n - missing), "n" to n,

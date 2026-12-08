@@ -43,6 +43,18 @@ class ToolProjectIndexTest {
     }
 
     @Test
+    fun aRowThatIsNotAnObjectIsKeptAndTheListStaysReadable() {
+        fs.createDirectories("/home/u/.autoflow")
+        fs.writeDurably(path, """{"schemaVersion":1,"projects":[42,$newerRow],"removedPaths":[],"deletedProjects":{}}""".encodeToByteArray())
+        val index = ProjectIndex(fs, path, StepClock())
+        assertNull(index.problem)
+        assertEquals(listOf("Dub"), index.newerEntries().map { it.name })
+        index.record("/p/a.autoflow", testProject("A"))
+        assertEquals(listOf("A"), ProjectIndex(fs, path, StepClock()).entries.value.map { it.name })
+        assertEquals(Json.parseToJsonElement("42"), rowsOnDisk()[1], "written back as it was")
+    }
+
+    @Test
     fun unknownModeRowIsKeptVerbatimAndTheRestStaysReadable() {
         writeIndexWithNewerRow()
         val index = ProjectIndex(fs, path, StepClock())
