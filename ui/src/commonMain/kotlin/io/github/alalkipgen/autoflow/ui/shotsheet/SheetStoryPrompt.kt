@@ -77,6 +77,8 @@ internal fun StoryCard?.stepOutline(): Pair<Color?, androidx.compose.ui.unit.Dp>
 internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: StoryboardModel, busy: Boolean) {
     var editing by remember(card.number) { mutableStateOf(false) }
     var asking by remember(card.number) { mutableStateOf(false) }
+    // Outside the dialog, so a job that hides it for a while does not reset the switch.
+    var keep by remember(card.number, asking) { mutableStateOf(card.tag.endsWith("edited")) }
     val view by model.sceneView.collectAsState()
     val spec = card.spec
     val langs = sceneOrder(state)
@@ -137,7 +139,7 @@ internal fun SheetStoryboard(card: StoryCard, state: StoryboardUiState, model: S
     if (asking && !busy) {
         val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
         val cost = remember(card) { model.cost(card.number, rates = rates) }
-        NewTakeDialog(card, cost, onBack = { asking = false }) { keep ->
+        NewTakeDialog(card, cost, keep, { keep = it }, onBack = { asking = false }) {
             asking = false
             model.regenerate(card.number, keepScene = keep)
         }
@@ -239,18 +241,17 @@ private fun SheetField(icon: ImageVector?, label: String, value: String, onChang
  * ≈ its [cost], Back / Regenerate primary.
  */
 @Composable
-private fun NewTakeDialog(card: StoryCard, cost: io.github.alalkipgen.autoflow.ai.usage.CostEstimate?, onBack: () -> Unit,
-    onConfirm: (keepScene: Boolean) -> Unit) {
-    var keep by remember(card.number) { mutableStateOf(card.tag.endsWith("edited")) }
+private fun NewTakeDialog(card: StoryCard, cost: io.github.alalkipgen.autoflow.ai.usage.CostEstimate?, keep: Boolean,
+    onKeep: (Boolean) -> Unit, onBack: () -> Unit, onConfirm: () -> Unit) {
     GlassDialog(onBack, AfIcons.Fill.Redo, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.STORYBOARD_NEW_TAKE, "number" to card.number)),
         Modifier.testTag("confirm-new-take")) {
         AfText(My.breakSyllables(tr(UiText.STORYBOARD_TAKE_HINT) + if (card.hasDownstream) tr(UiText.STORYBOARD_TAKE_STALE) else "."))
         QuoteBox(Modifier.padding(0.dp)) {
-            GlassSwitchRow(My.breakSyllables(tr(UiText.KEEP_BURMESE_SCENE)), keep, { keep = it }, Modifier.testTag("new-take-keep-scene"))
+            GlassSwitchRow(My.breakSyllables(tr(UiText.KEEP_BURMESE_SCENE)), keep, onKeep, Modifier.testTag("new-take-keep-scene"))
         }
         cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "new-take-cost") }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), onBack, tag = "confirm-new-take-back"),
-            GlassDialogAction(My.breakSyllables(tr(UiText.REGENERATE)), { onConfirm(keep) }, ButtonKind.Primary, AfIcons.Regular.Redo,
+            GlassDialogAction(My.breakSyllables(tr(UiText.REGENERATE)), onConfirm, ButtonKind.Primary, AfIcons.Regular.Redo,
                 tag = "confirm-new-take-ok"))
     }
 }

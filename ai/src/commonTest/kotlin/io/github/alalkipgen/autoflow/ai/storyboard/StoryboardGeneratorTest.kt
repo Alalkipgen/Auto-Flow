@@ -172,6 +172,15 @@ class StoryboardGeneratorTest {
         assertFalse("Follow the story outline" in StoryboardPrompts.storyboardPrompt(brief, "{}", shots, emptyMap()))
         assertFalse("MV idea" in StoryboardPrompts.analysisPrompt(brief), "blank idea → no line")
     }
+
+    /** The user's own words that match a placeholder name reach the prompt as written. */
+    @Test
+    fun placeholderWordsInTheUsersTextStayAsWritten() {
+        val idea = brief.copy(settings = brief.settings.copy(mvIdea = "a LANGUAGE school in the STYLE of old films"))
+        val prompt = StoryboardPrompts.analysisPrompt(idea)
+        assertTrue("MV idea from the director: a LANGUAGE school in the STYLE of old films." in prompt, prompt)
+        assertFalse("LANGUAGE descriptions" in prompt, "the template's own placeholders are filled")
+    }
 }
 
 /** Both in one request, and the scene-only request behind "✨ Re-sync" / "✨ Add … scenes". */

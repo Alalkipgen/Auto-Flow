@@ -37,6 +37,8 @@ private fun Blocker.textKey(): UiText = when (this) {
 
 fun StoryboardResult.message(language: UiLanguage = UiLanguage.ENGLISH): String? = when (this) {
     StoryboardResult.Done -> null
+    is StoryboardResult.KeptEdits -> shots.singleOrNull()?.let { UiText.STORYBOARD_EDIT_KEPT.text(language, "number" to it) }
+        ?: UiText.STORYBOARD_EDITS_KEPT.text(language, "n" to shots.size)
     is StoryboardResult.Blocked -> blockers.joinToString(" · ") { it.text(language) }
     is StoryboardResult.Failed -> notice?.text(language) ?: UiText.RESULT_DETAIL.text(language, "detail" to message)
 }

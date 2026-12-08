@@ -84,7 +84,8 @@ object StoryboardPrompts {
      * the original lines into `lyricsMy`, in any language.
      */
     fun analysisPrompt(brief: StoryboardBrief): String = with(brief.settings) {
-        // Lyrics are appended after trimIndent: their lines have no indent and would stop it from trimming.
+        // Lyrics are appended after trimIndent: their lines have no indent and would stop it from trimming. LANGUAGE is
+        // filled before STYLE: the user's text that replaces STYLE may contain the word itself.
         """
         Analyse these song lyrics for a ${ratio.label} AI music video.
         Song length: ${timecode(durationMs)} ($durationMs ms). Shots are about ${clipMs / 1000} s each.
@@ -98,7 +99,7 @@ object StoryboardPrompts {
         it happens and its motif. The story moves on in every section; a returning chorus keeps its motif but changes
         the action, the situation or the meaning.
         Lyrics (numbered lines):
-        """.trimIndent().replace("STYLE", styleLines(brief)).replace("LANGUAGE", language(brief.mainScene)) + "\n" +
+        """.trimIndent().replace("LANGUAGE", language(brief.mainScene)).replace("STYLE", styleLines(brief)) + "\n" +
             LyricsLanguage.numbered(brief.lyricsMy)
     }
 
