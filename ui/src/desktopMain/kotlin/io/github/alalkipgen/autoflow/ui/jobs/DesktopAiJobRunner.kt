@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Desktop (in-process) [AiJobRunner]: the shared [AiJobExecutor] loop in [scope], one job
@@ -62,6 +63,12 @@ class DesktopAiJobRunner internal constructor(
     /** Active coroutine per ai-job id. */
     private val running = mutableMapOf<String, Job>()
 
+    /** Numbers each [publish]; declared before `init`, whose first [publish] can run at once. */
+    private val publishes = java.util.concurrent.atomic.AtomicLong()
+
+    /** The number of the list shown; guarded by `this`. */
+    private var shown = 0L
+
     init {
         scope.launch {
             refresh()
@@ -71,10 +78,19 @@ class DesktopAiJobRunner internal constructor(
 
     override suspend fun refresh() = publish()
 
-    @Synchronized private fun publish() {
+    /**
+     * Reads the jobs with no lock held (a slow disk never holds up another caller), then shows them unless a later
+     * call, which read after every change this one saw, showed its list first.
+     */
+    private fun publish() {
+        val ticket = publishes.incrementAndGet()
         val all = store.loadAll()
-        _jobs.value = all.filter { it.state != AiJobState.CANCELLED }
-        _history.value = all
+        synchronized(this) {
+            if (ticket < shown) return
+            shown = ticket
+            _jobs.value = all.filter { it.state != AiJobState.CANCELLED }
+            _history.value = all
+        }
     }
 
     override suspend fun removeFinished(id: String, project: String): Boolean {
@@ -119,16 +135,20 @@ class DesktopAiJobRunner internal constructor(
     /**
      * Closing the app: stops the running job's coroutine (and the tool or request it waits on) and returns once it has
      * stopped. The job keeps its RUNNING or QUEUED state in [store], so the next start goes on from its remaining
-     * items, as after a crash ([recover]).
+     * items, as after a crash ([recover]). Waits at most [timeoutMs]; false when a job had not stopped by then.
      */
-    suspend fun shutdown() {
+    suspend fun shutdown(timeoutMs: Long = SHUTDOWN_MS): Boolean {
         val all = mutex.withLock { running.values.toList() }
         all.forEach { it.cancel() }
-        all.joinAll()
+        return withTimeoutOrNull(timeoutMs) { all.joinAll() } != null
     }
 
-    /** Call with [mutex] held: registers the coroutine before it can run, so a job never runs twice at once. */
+    /**
+     * Call with [mutex] held: registers the coroutine before it can run, so a job never runs twice at once — also when
+     * the id is not the one asked for (a damaged job's `<id>-r`) and that one already runs.
+     */
     private fun launchLocked(id: String) {
+        if (running[id]?.isActive == true) return
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 serial.withLock {
@@ -144,5 +164,10 @@ class DesktopAiJobRunner internal constructor(
         }
         running[id] = job
         job.start()
+    }
+
+    private companion object {
+        /** A job's tool or request gets this long to stop when the app closes. */
+        const val SHUTDOWN_MS = 10_000L
     }
 }

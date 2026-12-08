@@ -4,12 +4,14 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.nio.channels.OverlappingFileLockException
 import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 
@@ -112,7 +114,8 @@ class JvmFs internal constructor(
      * call because the JVM refuses a second overlapping lock from the same process. `.cache/` is never backed up.
      * Never creates [dir] itself. When the folder is missing or read-only, or its file system cannot lock (some
      * network shares), only the in-process lock is held: a missing or read-only folder cannot be written anyway, and
-     * a share without locks gets no protection from other processes (a documented limit).
+     * a share without locks gets no protection from other processes (a documented limit). On Windows the folder's name
+     * is compared without case, as Windows does.
      */
     override fun <T> withFolderLock(dir: String, block: () -> T): T = withPathLock(dir) { folder, lock ->
         if (lock.holdCount > 1) return@withPathLock block()
@@ -122,6 +125,8 @@ class JvmFs internal constructor(
                 channel.lock()
             } catch (e: IOException) {
                 null
+            } catch (e: OverlappingFileLockException) {
+                null // this process holds it under another name of the folder (a link): only this name's lock, as on a share
             }
             try {
                 block()
@@ -136,7 +141,7 @@ class JvmFs internal constructor(
     /** Same process lock, without touching the folder. For moving an app-owned directory out of the namespace. */
     internal fun <T> withPathLock(dir: String, block: (Path, ReentrantLock) -> T): T {
         val folder = p(dir).toAbsolutePath().normalize()
-        val lock = FOLDER_LOCKS.computeIfAbsent(folder.toString()) { ReentrantLock() }
+        val lock = FOLDER_LOCKS.computeIfAbsent(lockKey(folder)) { ReentrantLock() }
         lock.lock()
         try {
             return block(folder, lock)
@@ -158,14 +163,20 @@ class JvmFs internal constructor(
 
     private fun p(path: String): Path = Paths.get(path)
 
+    private fun lockKey(folder: Path): String = folderLockKey(folder.toString(), WINDOWS)
+
     private companion object {
         const val MOVE_ATTEMPTS = 5
         const val RETRY_DELAY_MS = 20L
         const val LOCK_DIR = ".cache"
         const val LOCK_FILE = "project.lock"
         val FOLDER_LOCKS = ConcurrentHashMap<String, ReentrantLock>()
+        val WINDOWS = System.getProperty("os.name").orEmpty().startsWith("Windows")
     }
 }
+
+/** The process lock's key for [folder]: Windows names `C:\Work\A` and `c:\work\a` the same folder, so they share one. */
+internal fun folderLockKey(folder: String, windows: Boolean): String = if (windows) folder.lowercase(Locale.ROOT) else folder
 
 private fun nioAtomicMove(src: Path, dst: Path) {
     Files.move(src, dst, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

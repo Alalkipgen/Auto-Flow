@@ -8,8 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import io.github.alalkipgen.autoflow.media.playback.*
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -20,14 +22,33 @@ actual val moviePreviewAtOnce: Boolean = false
 
 @Composable
 actual fun MoviePlayback(path: String, request: MovieRequest, modifier: Modifier, vlcDir: String?, frameSize: androidx.compose.ui.unit.IntSize?, onFrame: ((androidx.compose.ui.graphics.ImageBitmap) -> Unit)?, onSnapshot: (MovieSnapshot) -> Unit) {
-    val opened = remember(path, vlcDir, request.muted) { DesktopMoviePlayer.open(path, vlcDir, request.muted) }
+    // Finding and loading libVLC can take seconds: off the UI thread. The player opened is closed when the movie,
+    // the VLC folder or muting changes or the preview goes, even when that happens while it was still opening.
+    val opened by produceState<MovieOpen?>(null, path, vlcDir, request.muted) {
+        value = null
+        val result = withContext(NonCancellable + Dispatchers.IO) { DesktopMoviePlayer.open(path, vlcDir, request.muted) }
+        try {
+            value = result
+            awaitCancellation()
+        } finally {
+            (result as? MovieOpen.Ready)?.player?.close()
+            if (value === result) value = null
+        }
+    }
     val callback by rememberUpdatedState(onSnapshot)
     val frameCallback by rememberUpdatedState(onFrame)
     val player = (opened as? MovieOpen.Ready)?.player
-    DisposableEffect(player) { onDispose { player?.close() } }
     LaunchedEffect(opened) {
-        if (opened is MovieOpen.Unavailable) callback(MovieSnapshot(phase = MoviePhase.FAILED, problem = opened.reason))
-        else while (true) { player?.snapshot()?.let(callback); withContext(Dispatchers.Default) { delay(40) } }
+        when (val o = opened) {
+            null -> Unit
+            is MovieOpen.Unavailable -> callback(MovieSnapshot(phase = MoviePhase.FAILED, problem = o.reason))
+            is MovieOpen.Ready -> while (true) {
+                val snapshot = o.player.snapshot()
+                callback(snapshot)
+                if (snapshot.phase.stopped) break // a failed or closed player never changes again
+                withContext(Dispatchers.Default) { delay(40) }
+            }
+        }
     }
     if (player == null) { Box(modifier); return }
     LaunchedEffect(player, request.seekRevision) { player.seek(request.sourceMs) }

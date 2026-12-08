@@ -16,6 +16,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.RgbImage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -112,5 +113,16 @@ class OnDeviceToolsTest {
         assertNotNull(speech.download()).join()
         assertEquals(listOf("https://x/vad"), files.asked)
         assertEquals(ModelSetStatus.Ready, speech.status.value)
+    }
+
+    /** Screens ask `ready` on every frame: it reads no file; [OnDeviceModelSet.refresh] reads them again. */
+    @Test
+    fun readyReadsNoFileAndRefreshReadsThemAgain() = runTest {
+        val speech = SpeechOnDevice(store, { catalog }, engines, this)
+        assertNotNull(speech.download()).join()
+        fs.failWhen = { op, _ -> op == "read" }
+        assertTrue(speech.ready, "the last read, not a new one")
+        assertNotEquals(ModelSetStatus.Ready, speech.refresh())
+        assertFalse(speech.ready)
     }
 }

@@ -20,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -157,6 +158,13 @@ class ProjectSaveConcurrencyTest {
         val missing = tmp.resolve("missing.autoflow").toString().toPortablePath()
         assertEquals(1, JvmFs().withFolderLock(missing) { 1 })
         assertFalse(File(missing).exists())
+    }
+
+    @Test
+    fun onWindowsOneFolderWrittenInAnotherCaseSharesItsLock() {
+        assertEquals(folderLockKey("C:\\Work\\Film.autoflow", windows = true), folderLockKey("c:\\work\\FILM.autoflow", windows = true))
+        assertNotEquals(folderLockKey("/work/Film.autoflow", windows = false), folderLockKey("/work/film.autoflow", windows = false),
+            "Linux and Android names are case-sensitive")
     }
 
     private fun childClassPath(): String = listOf(FolderLockHolder::class.java, JvmFs::class.java, FileSystem::class.java, Unit::class.java)

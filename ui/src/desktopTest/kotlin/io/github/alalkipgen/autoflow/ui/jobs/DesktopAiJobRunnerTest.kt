@@ -11,16 +11,20 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobStore
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 /**
  * The job queue on the desktop runner: no processor is never Done; a job a closed app left RUNNING / QUEUED resumes
@@ -188,6 +192,42 @@ class DesktopAiJobRunnerTest {
         advanceUntilIdle()
         assertEquals(listOf("a", "b", "b", "c"), calls)
         assertEquals(AiJobState.DONE, store.load("tts")!!.state)
+        scope.cancel()
+    }
+
+    /** A damaged job runs as `<id>-r`; asking for it again while that one waits starts no second coroutine. */
+    @Test fun aDamagedJobAskedForAgainRunsInOneCoroutine() = runTest {
+        gate = "w" to CompletableDeferred()
+        fs.createDirectories("/jobs")
+        fs.writeDurably("/jobs/dmg.json", "{ not a job".encodeToByteArray())
+        val (runner, scope) = app()
+        runner.enqueue(job("busy", "w"))
+        runCurrent()
+        assertEquals("dmg-r", runner.enqueue(job("dmg", "a")))
+        assertEquals("dmg-r", runner.enqueue(job("dmg", "a")))
+        runCurrent()
+        assertEquals(2, scope.coroutineContext[Job]!!.children.count { it.isActive }, "busy and one dmg-r, not two")
+        gate!!.second.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("busy:w", "dmg-r:a"), calls)
+        assertEquals(AiJobState.DONE, store.load("dmg-r")!!.state)
+        scope.cancel()
+    }
+
+    /** Closing the app waits for a job that does not stop only so long, then says so. */
+    @Test fun shutdownGivesUpAfterItsTime() = runTest {
+        val stuck = CompletableDeferred<Unit>()
+        val ignoresCancel = object : AiItemProcessor {
+            override suspend fun process(job: AiJob, item: String) = withContext(NonCancellable) { stuck.await() }
+            override suspend fun alreadyDone(job: AiJob, item: String) = false
+        }
+        val (runner, scope) = app(ignoresCancel)
+        runner.enqueue(job("stuck", "a"))
+        runCurrent()
+        assertFalse(runner.shutdown(timeoutMs = 1_000))
+        stuck.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(runner.shutdown(timeoutMs = 1_000))
         scope.cancel()
     }
 }
