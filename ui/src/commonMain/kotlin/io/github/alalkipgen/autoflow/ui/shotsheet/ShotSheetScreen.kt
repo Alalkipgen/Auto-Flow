@@ -160,9 +160,11 @@ fun ShotSheetScreen(
         }
     }
 
-    // ≥ 840 dp: the list pane opens with All shots open (the boxes were always shown there).
-    var allOpen by remember(wide) { mutableStateOf(wide) }
-    val allShotsRow: @Composable () -> Unit = { AllShotsRow(allOpen, { allOpen = !allOpen }, allShots) }
+    // ≥ 840 dp: the list pane opens with All shots open (the boxes were always shown there). Once the user opens or
+    // closes it, that choice stays when the window is resized or the phone turned across 840 dp.
+    var chosenOpen by remember { mutableStateOf<Boolean?>(null) }
+    val allOpen = chosenOpen ?: wide
+    val allShotsRow: @Composable () -> Unit = { AllShotsRow(allOpen, { chosenOpen = !allOpen }, allShots) }
 
     val list: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize().paneScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
