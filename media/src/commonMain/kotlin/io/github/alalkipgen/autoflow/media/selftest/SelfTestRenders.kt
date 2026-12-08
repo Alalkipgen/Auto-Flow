@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.media.selftest
 
+import io.github.alalkipgen.autoflow.media.render.RenderCompiler
+
 /**
  * The three Self-test renders as ffmpeg argument lists — the filtergraph shapes of docs/ARCHITECTURE.md Rendering
  * (scale/pad per clip, concat, `ass=` with `fontsdir`, music mixed with `amix`, `-shortest`, preview/export presets).
@@ -48,7 +50,7 @@ object SelfTestRenders {
             add("[0:v]$fit[v0]")
             add("[1:v]$fit[v1]")
             add("[v0][0:a][v1][1:a]concat=n=2:v=1:a=1[vc][ac]")
-            add(if (ass) "[vc]ass=filename='${i.ass}':fontsdir='${i.fontsDir}'[v]" else "[vc]null[v]")
+            add(if (ass) "[vc]ass=filename=${RenderCompiler.filterPath(i.ass)}:fontsdir=${RenderCompiler.filterPath(i.fontsDir)}[v]" else "[vc]null[v]")
             add(
                 if (music) "[2:a]afade=t=in:d=0.5,afade=t=out:st=15:d=1[m];[ac]volume=0.3[ca];[ca][m]amix=inputs=2:duration=first:normalize=0[a]"
                 else "[ac]anull[a]",

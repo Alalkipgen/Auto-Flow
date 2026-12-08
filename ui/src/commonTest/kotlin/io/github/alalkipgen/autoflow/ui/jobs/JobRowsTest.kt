@@ -148,4 +148,13 @@ class JobRowsTest {
         assertEquals("projects/မြန်မာ.autoflow", ai.project)
         assertEquals(listOf("stable-block"), ai.items)
     }
+
+    /** Every kind of AI job says its error in the UI's words, not the provider's raw text. */
+    @Test fun everyKindSaysItsErrorInTheUiLanguage() {
+        for (kind in AiJobKind.entries) {
+            val job = AiJob("j", kind, "/p/A.autoflow", listOf("a"), AiJobState.PAUSED, error = "Gemini is busy (http 503: overloaded). Resume to go on.")
+            val row = jobRows(null, null, null, listOf(job), io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE).single()
+            assertEquals(io.github.alalkipgen.autoflow.ui.i18n.UiText.V3_GEMINI_BUSY_RESUME.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE), row.reason, kind.name)
+        }
+    }
 }

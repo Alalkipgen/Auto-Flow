@@ -410,6 +410,19 @@ class DashboardModel(
         return (store.update(dir, change) as? CoreResult.Ok)?.value ?: change(project)
     }
 
+    /**
+     * Opens [dir] for a job of the project [identity]: false, saying so, when another project is in that folder now
+     * (moved or replaced). A folder that reads is checked before it is opened, so the other project is not opened.
+     */
+    fun openFor(dir: String, identity: String): Boolean {
+        val now = current.state.value
+        if (now?.dir == dir && now.project.id == identity) return true
+        val there = if (now?.dir == dir) now.project.id else (store.open(dir) as? CoreResult.Ok)?.value?.id
+        if (there != null && there != identity) return fail(UiText.JOB_PROJECT_REPLACED)
+        if (!open(dir)) return false
+        return current.state.value?.project?.id == identity || fail(UiText.JOB_PROJECT_REPLACED)
+    }
+
     private fun fail(key: UiText): Boolean {
         val notice = UiNotice(key)
         _state.value = snapshot(notice.text(UiLanguage.ENGLISH)).copy(notice = notice)

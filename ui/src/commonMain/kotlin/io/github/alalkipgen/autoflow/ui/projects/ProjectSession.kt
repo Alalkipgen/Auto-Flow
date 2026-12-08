@@ -275,10 +275,12 @@ class ProjectSession(
 
     /** Stores [timings] as a `tx` artifact and points `project.lyricTiming` at it; null clears the pointer. */
     fun saveLyricTimings(timings: LyricTimings?): CoreResult<Project> {
-        val project = open?.project ?: return noProject()
+        // One read of the open project: the artifact goes into the folder of the project it is saved for.
+        val open = open ?: return noProject()
+        val project = open.project
         if (timings == null) return if (project.lyricTiming == null) CoreResult.Ok(project) else save(project.copy(lyricTiming = null))
         val bytes = CoreJson.encodeToString(LyricTimings.serializer(), timings).encodeToByteArray()
-        val artifact = when (val r = artifacts()!!.put(bytes, ArtifactKind.TRANSCRIPT, "json", provider = timings.source)) {
+        val artifact = when (val r = ArtifactStore(fs, open.dir, clock).put(bytes, ArtifactKind.TRANSCRIPT, "json", provider = timings.source)) {
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return r
         }

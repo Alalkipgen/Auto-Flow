@@ -98,6 +98,22 @@ class LibraryApplyIsolationTest {
         assertEquals(47, f.saved(f.a).recap!!.visual.watermarkPercent)
     }
 
+    /** A kit's watermark joins the project only once its file was copied; a kit without one keeps the project's own. */
+    @Test fun aWatermarkThatWasNotCopiedNeverReplacesTheProjectsOwn() = LibraryTestFixture().use { f ->
+        val recap = f.session.open!!.project.recap!!
+        assertIs<CoreResult.Ok<*>>(f.session.save(f.session.open!!.project.copy(recap = recap.copy(visual = recap.visual.copy(watermarkFile = "library/own.png")))))
+        File(f.libraryDir, "files/qa-watermark.png").delete()
+        assertEquals(f.style, f.model.applyBrandKit("kit"))
+        assertEquals(UiText.V3_LIBRARY_PARTIAL, f.model.state.value.notice!!.key)
+        assertEquals(f.style to "library/own.png", f.saved(f.a).recap!!.let { it.captionStyle to it.visual.watermarkFile })
+        f.libraryStore.save(f.library.copy(brandKits = listOf(BrandKit("plain", "Plain", captionStyle = f.kit.captionStyle)))); f.model.refresh()
+        f.model.applyBrandKit("plain"); assertTrue(f.model.state.value.messageOk)
+        assertEquals("library/own.png", f.saved(f.a).recap!!.visual.watermarkFile)
+        f.libraryStore.save(f.library.copy(presets = listOf(Preset("big", "Big", PresetKind.CAPTION, buildJsonObject { put("size", "HUGE") })))); f.model.refresh()
+        f.model.applyPreset("big"); assertEquals(UiText.V3_LIBRARY_PRESET_INVALID, f.model.state.value.notice!!.key)
+        assertEquals(f.style, f.saved(f.a).recap!!.captionStyle, "an unknown size is not read as M")
+    }
+
     /**
      * A voice card goes into any project — Voice & Audio gets its voice, style and speed, Dubbing the
      * project voice and style (speed is a speaker's), Movie Recap the narrator's voice; another kind of project is told

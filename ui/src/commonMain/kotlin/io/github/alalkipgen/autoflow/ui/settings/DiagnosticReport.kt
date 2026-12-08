@@ -119,12 +119,16 @@ class DiagnosticReport(
         return path
     }
 
-    /** Every saved key value, then anything shaped like a Google key or a `key=` / `token=` value, masked. */
+    /**
+     * Every saved key value, then anything shaped like a Google key, a `key=` / `token=` / `access_token=` /
+     * `secret=` / `password=` value or a `Bearer` token, masked.
+     */
     internal fun mask(text: String): String {
         var out = text
         ((1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey) + SecretNames.CHATBOX_LICENSE_KEY).mapNotNull { secrets.get(it).getOrNull()?.trim()?.takeIf { k -> k.length >= 4 } }
             .forEach { out = out.replace(it, MASK) }
         out = GOOGLE_KEY.replace(out, MASK)
+        out = BEARER.replace(out) { "${it.groupValues[1]} $MASK" }
         return QUERY_SECRET.replace(out) { "${it.groupValues[1]}=$MASK" }
     }
 
@@ -134,7 +138,11 @@ class DiagnosticReport(
         const val MASK = "••••"
         private const val JOBS = 10
         private val GOOGLE_KEY = Regex("AIza[0-9A-Za-z_\\-]{8,}")
-        private val QUERY_SECRET = Regex("(?i)\\b(key|api_?key|token|trustedclienttoken|authorization)=([^&\\s\"']+)")
+        private val QUERY_SECRET = Regex(
+            "(?i)\\b(key|api_?key|token|access_?token|refresh_?token|id_?token|client_?secret|secret|password|passwd|pwd|" +
+                "trustedclienttoken|authorization)=([^&\\s\"']+)",
+        )
+        private val BEARER = Regex("(?i)\\b(Bearer)\\s+[A-Za-z0-9._~+/\\-]+=*")
 
         private fun stamp(t: Instant): String = t.toString().take(19).replace(":", "").replace("-", "").replace("T", "-")
     }

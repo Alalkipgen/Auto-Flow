@@ -126,7 +126,8 @@ class SherpaSeparation private constructor(private val api: NativeLibrary, priva
             val bytes = SherpaSeparation::class.java.getResourceAsStream("/sherpa-onnx-c-api/$name")?.use { it.readBytes() }
                 ?: error("$name is not in this build")
             val file = File(System.getProperty("java.io.tmpdir"), "autoflow-sherpa-onnx-c-api-$VERSION/$name")
-            if (!file.isFile || file.length() != bytes.size.toLong()) {
+            // The same bytes, not only the same size: a damaged or other copy of the same length is written again.
+            if (!file.isFile || file.length() != bytes.size.toLong() || !file.readBytes().contentEquals(bytes)) {
                 file.parentFile.mkdirs()
                 val part = File(file.parentFile, "$name.${System.nanoTime()}.part")
                 part.writeBytes(bytes)

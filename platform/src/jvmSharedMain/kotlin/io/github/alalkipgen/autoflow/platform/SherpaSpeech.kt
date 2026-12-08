@@ -17,8 +17,6 @@ import io.github.alalkipgen.autoflow.core.ondevice.VadTuning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -26,7 +24,8 @@ import java.io.File
  * [OnDeviceSpeech] on sherpa-onnx's Java API — one class for Android, Windows and Linux: the
  * Silero VAD finds the stretches of speech in a level-matched copy of the sound, SenseVoice reads each one from the
  * original sound with a little padding ([SpeechCuts], tuned on FLEURS dev). The recognizer is loaded on first use
- * (≈ 240 MB) and kept for the next call while the language stays the same; [close] frees it. Calls run one at a time.
+ * (≈ 240 MB) and kept for the next call while the language stays the same. Calls run one at a time ([EngineGate]):
+ * [close] returns at once and frees the models when no call runs, else as the running call ends; a call after it fails.
  *
  * sherpa-onnx stops the process on a config it cannot load, so the files are checked here first: [from] gives null
  * until the model store says both models are ready (size + SHA-256 at download).
@@ -38,12 +37,12 @@ class SherpaSpeech(
     private val tuning: VadTuning = VadTuning(),
     private val threads: Int = defaultThreads(),
 ) : OnDeviceSpeech {
-    private val lock = Mutex()
+    private val gate = EngineGate("The on-device speech engine was closed") { release() }
     private var recognizer: OfflineRecognizer? = null
     private var recognizerLang: String? = null
     private var vad: Vad? = null
 
-    override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> = lock.withLock {
+    override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> = gate.run {
         require(rate == OnDeviceSpeech.RATE) { "On-device speech needs ${OnDeviceSpeech.RATE} Hz sound, not $rate" }
         withContext(Dispatchers.Default) {
             check(listOf(model, tokens, vadModel).all { File(it).isFile }) { "The on-device model files are missing" }
@@ -69,7 +68,7 @@ class SherpaSpeech(
     }
 
     /** Only the VAD (F3d-3 lowers the music under speech): the stretches (start, end) of [samples] at [OnDeviceSpeech.RATE]. */
-    suspend fun stretchesOf(samples: ShortArray): List<Pair<Int, Int>> = lock.withLock {
+    suspend fun stretchesOf(samples: ShortArray): List<Pair<Int, Int>> = gate.run {
         withContext(Dispatchers.Default) {
             check(File(vadModel).isFile) { "The on-device VAD model is missing" }
             stretches(samples)
@@ -105,7 +104,9 @@ class SherpaSpeech(
         found
     }
 
-    override fun close() {
+    override fun close() = gate.close()
+
+    private fun release() {
         closeRecognizer()
         vad?.release()
         vad = null

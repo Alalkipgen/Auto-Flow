@@ -171,7 +171,12 @@ class BackupModelTest {
         assertEquals("0.1 MB", BackupModel.fileSize(100_000))
         assertEquals("0.4 MB", BackupModel.fileSize(420_000))
         assertEquals("14.5 MB", BackupModel.fileSize(14_480_000))
-        assertEquals("1203 MB", BackupModel.fileSize(1_203_400_000))
+        assertEquals("120 MB", BackupModel.fileSize(120_340_000))
+        assertEquals("999 MB", BackupModel.fileSize(999_000_000))
+        assertEquals("1.0 GB", BackupModel.fileSize(999_950_000))
+        assertEquals("1.2 GB", BackupModel.fileSize(1_203_400_000))
+        assertEquals("5.4 GB", BackupModel.fileSize(5_368_709_120))
+        assertEquals("0 B", BackupModel.fileSize(-5))
     }
 
     @Test

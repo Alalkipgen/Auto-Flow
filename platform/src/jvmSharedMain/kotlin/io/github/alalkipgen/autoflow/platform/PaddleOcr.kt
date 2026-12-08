@@ -10,8 +10,6 @@ import io.github.alalkipgen.autoflow.core.ondevice.PpOcr
 import io.github.alalkipgen.autoflow.core.ondevice.RgbImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -27,12 +25,12 @@ class PaddleOcr(
     private val keys: String,
     private val threads: Int = SherpaSpeech.defaultThreads(),
 ) : OnDeviceOcr {
-    private val lock = Mutex()
+    private val gate = EngineGate("The on-device OCR engine was closed") { release() }
     private var loaded: Loaded? = null
 
     private class Loaded(val det: OrtModel, val rec: OrtModel, val keys: List<String>)
 
-    override suspend fun lines(image: RgbImage): List<OcrLine> = lock.withLock {
+    override suspend fun lines(image: RgbImage): List<OcrLine> = gate.run {
         withContext(Dispatchers.Default) {
             val m = loaded ?: load().also { loaded = it }
             val (input, w, h) = PpOcr.detInput(image)
@@ -57,7 +55,10 @@ class PaddleOcr(
             .getOrElse { d.close(); throw it }
     }
 
-    override fun close() {
+    /** Returns at once; the models are freed when no read runs, else as the running read ends ([EngineGate]). */
+    override fun close() = gate.close()
+
+    private fun release() {
         loaded?.let { it.det.close(); it.rec.close() }
         loaded = null
     }

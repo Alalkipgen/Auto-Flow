@@ -206,6 +206,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   goes on from its part file; a part the server will not resume (HTTP 416) is dropped, so the next
   try starts again.
 - `OnDeviceOffer` holds the languages each engine is offered for (Chinese for speech and OCR).
+- An engine runs one call at a time. Closing it (a new model list) never waits: a call that runs keeps
+  its models and frees them when it ends; a call after that fails at once.
 
 ## Render package
 
@@ -240,7 +242,8 @@ CI job.
 - Sync is the user's (Syncthing or a folder copy). Artifacts never conflict; a `project.json`
   conflict keeps both and asks.
 - Keys: Windows DPAPI (`~/.autoflow/secrets.bin`), Android Keystore. Never serialized, logged or
-  sent anywhere but their service.
+  sent anywhere but their service. Saving or removing a key holds the app folder's lock, so two keys
+  saved at once (also from two open apps) both stay.
 
 ## Not built on purpose
 

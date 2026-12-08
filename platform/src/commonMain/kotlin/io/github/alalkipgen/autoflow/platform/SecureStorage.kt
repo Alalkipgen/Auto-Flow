@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.io.FileSystem
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlin.jvm.Synchronized
 
 /**
  * Small secrets (the Gemini API key), encrypted at rest for the current OS user. Values never appear in
@@ -44,6 +45,9 @@ interface SecretCipher {
  *
  * A file that cannot be decrypted (copied from another Windows account, damaged) reads as `Failed`; the next [put]
  * replaces it, so the user can always enter the key again. An I/O error never causes an overwrite.
+ *
+ * [put] and [remove] read, change and write the whole file, so they run one at a time: in this process (one lock per
+ * storage) and across processes (the folder lock of [FileSystem.withFolderLock]), so two keys saved at once both stay.
  */
 class FileSecureStorage(
     private val fs: FileSystem,
@@ -59,18 +63,36 @@ class FileSecureStorage(
 
     override fun put(name: String, value: String): PlatformResult<Unit> {
         if (value.isBlank()) return PlatformResult.Failed("The value is empty")
-        val current = when (val r = load()) {
-            is Loaded.Ok -> r.secrets
-            is Loaded.Unreadable -> emptyMap()
-            is Loaded.Error -> return r.result
+        return changing {
+            val current = when (val r = load()) {
+                is Loaded.Ok -> r.secrets
+                is Loaded.Unreadable -> emptyMap()
+                is Loaded.Error -> return@changing r.result
+            }
+            store(current + (name to value))
         }
-        return store(current + (name to value))
     }
 
-    override fun remove(name: String): PlatformResult<Unit> = when (val r = load()) {
-        is Loaded.Ok -> if (name in r.secrets) store(r.secrets - name) else PlatformResult.Ok(Unit)
-        is Loaded.Unreadable -> store(emptyMap())
-        is Loaded.Error -> r.result
+    override fun remove(name: String): PlatformResult<Unit> = changing {
+        when (val r = load()) {
+            is Loaded.Ok -> if (name in r.secrets) store(r.secrets - name) else PlatformResult.Ok(Unit)
+            is Loaded.Unreadable -> store(emptyMap())
+            is Loaded.Error -> r.result
+        }
+    }
+
+    /** [change] (read, change, write) with no other change of this file running, in this process or another. */
+    @Synchronized
+    private fun changing(change: () -> PlatformResult<Unit>): PlatformResult<Unit> {
+        if (cipher == null) return PlatformResult.Unsupported(unsupportedReason)
+        val dir = path.substringBeforeLast('/', "")
+        if (dir.isEmpty()) return change()
+        return try {
+            if (!fs.exists(dir)) fs.createDirectories(dir)
+            fs.withFolderLock(dir, change)
+        } catch (e: Exception) {
+            PlatformResult.Failed("Cannot save the secrets file: ${e::class.simpleName}")
+        }
     }
 
     private sealed interface Loaded {

@@ -55,7 +55,11 @@ open class OnDeviceModelSet(
     /** The set can be offered here (downloaded or not). */
     val offered: Boolean get() = models.isNotEmpty()
 
-    val ready: Boolean get() = refresh() == ModelSetStatus.Ready
+    /**
+     * The models are here, as last read ([refresh]: at start, after a download, on opening a card that offers them) —
+     * no file is read, so screens can ask on every frame.
+     */
+    val ready: Boolean get() = _status.value == ModelSetStatus.Ready
 
     init { refresh() }
 

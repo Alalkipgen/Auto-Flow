@@ -195,7 +195,8 @@ class InboxModel(private val session: ProjectSession, private val fs: FileSystem
             val dest = joinPath(doneDir, item.name)
             fs.atomicMove(item.path, dest)
         } catch (e: Exception) {
-            // Advisory: file stays; not fatal
+            // The file is attached; it only stays in the Inbox — said, so it is not attached again by mistake.
+            reportNotice(UiNotice(UiText.INBOX_ARCHIVE_FAILED, "name" to item.name, "detail" to (e.message ?: e::class.simpleName)))
         }
     }
 
