@@ -83,7 +83,7 @@ private fun ClassicRecapContent(model: RecapModel, state: RecapUiState, modifier
         modifier.fillMaxSize().paneScroll(rememberScrollState()).padding(screenPadding).widthIn(max = 900.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        AfText("Movie Recap", size = 18.sp, bold = true)
+        AfText(tr(UiText.MOVIE_RECAP), size = 18.sp, bold = true)
         AfText(tr(UiText.RIGHTS_NOTICE), color = AutoFlowColors.Amber, size = 12.sp)
         state.job?.takeIf { state.scriptRunId == null && state.runnerJobId == null }?.let { job ->
             val pct = state.progress?.let { " ${(it * 100).toInt()} %" }.orEmpty()

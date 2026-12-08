@@ -47,7 +47,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.My
 /** Human-readable badge label + color for each [ShotStatus]. */
 fun ShotStatus.badgeLabel(language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH): String = when (this) {
     ShotStatus.DRAFT -> UiText.DRAFT.text(language)
-    ShotStatus.PROMPT_READY -> "✓ Prompt"
+    ShotStatus.PROMPT_READY -> "✓ ${UiText.V3_PROMPT_READY.text(language)}"
     ShotStatus.NEEDS_FLOW -> "→ ${UiText.NEEDS_FLOW.text(language)}"
     ShotStatus.IMPORTED -> UiText.IMPORTED.text(language)
     ShotStatus.ACCEPTED -> "✓ ${UiText.ACCEPTED.text(language)}"
@@ -204,7 +204,7 @@ internal fun PromptSection(detail: ShotDetail, model: ShotsModel) {
             ) {
                 AfText(detail.promptText, size = 12.sp, mono = true)
             }
-            val approveLabel = if (detail.approvedPrompt) "✓ ${tr(UiText.APPROVED)}" else "✓ Prompt ${tr(UiText.APPROVE)}"
+            val approveLabel = if (detail.approvedPrompt) "✓ ${tr(UiText.APPROVED)}" else "✓ ${tr(UiText.V3_APPROVE_PROMPT)}"
             WrapRow {
                 AfButton(approveLabel,
                     { model.approvePrompt(detail.number, !detail.approvedPrompt) },

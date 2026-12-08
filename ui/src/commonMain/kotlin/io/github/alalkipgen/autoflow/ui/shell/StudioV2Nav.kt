@@ -56,7 +56,7 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import io.github.alalkipgen.autoflow.ui.theme.afTextStyle
 
 
-/** Studio v2 top-level destinations (DESIGN.md); [label] is the Burmese nav text, never saved. */
+/** Studio v2 top-level destinations (DESIGN.md); [textKey] is the nav text in the chosen language, never saved. */
 enum class StudioV2Dest(val textKey: UiText) {
     HOME(UiText.HOME),
     PROJECTS(UiText.PROJECTS),

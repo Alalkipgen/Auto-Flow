@@ -2413,6 +2413,7 @@ enum class UiText(val en: String, val my: String?) {
     V3_OCR_NO_FFMPEG("ffmpeg is not available, so the video’s picture cannot be cut.", "ffmpeg မရနိုင်သဖြင့် ဗီဒီယိုပုံကို ဖြတ်မရပါ။"),
     V3_OCR_VIDEO_CHANGED("The video changed after this started. Read the subtitles again.", "စတင်ပြီးနောက် ဗီဒီယို ပြောင်းသွားသည်။ စာတန်း ပြန်ဖတ်ပါ။"),
     V3_OCR_OLD_JOB("This reading was started by an older version of the app. Read the subtitles again.", "ဒီဖတ်တာကို app ဗားရှင်းအဟောင်းနဲ့ စခဲ့တာပါ။ စာတန်း ပြန်ဖတ်ပါ။"),
+    THUMBNAIL_FRAME_AT("frame at {time}", "{time} မှ ပုံ"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

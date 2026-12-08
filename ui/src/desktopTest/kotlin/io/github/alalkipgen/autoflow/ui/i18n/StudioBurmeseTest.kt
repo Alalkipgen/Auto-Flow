@@ -92,6 +92,7 @@ class StudioBurmeseTest {
         // Where the Music Video screens say them.
         assertTrue(ShotStatus.NEEDS_FLOW.badgeLabel(UiLanguage.BURMESE).contains(My.NEEDS_FLOW))
         assertTrue(ShotStatus.STALE.badgeLabel(UiLanguage.BURMESE).contains(My.STALE))
+        assertTrue(ShotStatus.PROMPT_READY.badgeLabel(UiLanguage.BURMESE).contains(UiText.V3_PROMPT_READY.text(UiLanguage.BURMESE)))
         val storyboard = source("storyboard/StoryboardScreen.kt")
         for (word in listOf(My.APPROVE, My.EDIT, My.REGENERATE, My.STALE)) assertTrue(storyboard.contains(word), word)
         assertTrue(source("handoff/FlowHandoffScreen.kt").contains("UiText.COPY_PROMPT") && source("handoff/FlowHandoffScreen.kt").contains("UiText.ACCEPT_VIDEO"))
