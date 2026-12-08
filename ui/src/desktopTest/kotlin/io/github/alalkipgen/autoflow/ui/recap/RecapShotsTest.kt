@@ -59,6 +59,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
@@ -337,12 +339,12 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
             s.recap.setSummary(StoryStates.SUMMARY) // something to write from (the demo has no subtitles), as in the sample
         }) { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("story-approve").fetchSemanticsNodes().isNotEmpty() } }
         assumeShots(out)
-        val tall = if (font > 1.5f) 10000 else 4800 // font 2.0: the eight states in one column
+        val tall = if (font > 1.5f) 13200 else 6800 // font 2.0: the eight states in one column
         try {
-            // Few frames: every frame redraws the whole tall sheet (font 2.0: 20 000 px, ~1.5 s) and the test must end within
-            // its 1 min, so while the sheet is opened its animations end in one frame.
+            // Few frames: every frame redraws the whole tall sheet (font 2.0: 26 400 px, ~2 s), so while the sheet is opened
+            // its animations end in one frame, and the test gets 3 min.
             val motion = object : MotionDurationScale { var scale = 0f; override val scaleFactor get() = scale }
-            runDesktopComposeUiTest(width = (WIDTH * SCALE).toInt(), height = (tall * SCALE).toInt(), effectContext = motion) {
+            runTallComposeUiTest(width = (WIDTH * SCALE).toInt(), height = (tall * SCALE).toInt(), effectContext = motion) {
                 Shots(Ratio.R16_9).use { s ->
                     s.recap.refresh()
                     val base = s.recap.state.value
@@ -350,7 +352,8 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
                     setContent {
                         CompositionLocalProvider(LocalCompact provides true, LocalDensity provides Density(SCALE, font), LocalUiLanguage provides language,
                             LocalUiFontFamily provides BurmeseTestFont.family, LocalPreviewPlayer provides player) {
-                            Column(Modifier.fillMaxWidth().ambientBackground().padding(12.dp).testTag("states"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).ambientBackground()
+                                .padding(12.dp).testTag("states"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 StoryStates.Sheet(s.recap, base) { AfText(it, color = AutoFlowColors.PrimaryText, type = AfType.Caption) }
                             }
                         }
@@ -361,10 +364,11 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
                     // job cards (frame 1 composes, frame 2 starts the bar), then one 16 ms frame = 550 ms of the bar.
                     mainClock.autoAdvance = false; motion.scale = 16f / 550f; runOnIdle { StoryStates.bars.intValue++ }
                     repeat(3) { mainClock.advanceTimeByFrame() }
-                    val box = onNodeWithTag("states").fetchSemanticsNode().boundsInRoot
+                    // The sheet's own height (its bounds in the window stop at the window's edge).
+                    val bottom = onNodeWithTag("states").fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
                     val image = onAllNodes(isRoot())[0].captureToImage().toAwtImage()
-                    write("22-story-states", image.getSubimage(0, 0, image.width, box.bottom.toInt().coerceAtMost(image.height)))
-                    assertTrue(box.bottom <= image.height, "22-story-states is cut: ${box.bottom} > ${image.height}")
+                    write("22-story-states", image.getSubimage(0, 0, image.width, bottom.toInt().coerceAtMost(image.height)))
+                    assertTrue(bottom <= image.height, "22-story-states is cut: $bottom > ${image.height}")
                     assertEquals(emptyList(), textFitProblems((WIDTH * SCALE).toInt(), font, strict = true, minNodes = 3), "22-story-states ${language.code()} $font")
                 }
             }
@@ -781,5 +785,18 @@ class RecapShotsTest(val language: UiLanguage, val font: Float) {
         shot("25d-fullscreen-landscape", RecapStep.STORY, full = false, width = HEIGHT, height = WIDTH) {
             playing(); click("timeline-fullscreen"); ready()
         }
+    }
+}
+
+/**
+ * The v2 `runDesktopComposeUiTest` with [effectContext] and 3 min on both of its `runTest`s: its outer `runTest` keeps
+ * the default 1 min whatever `testTimeout` says, and the tall Story states sheet at font 2.0 needs longer on a busy runner.
+ */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+private fun runTallComposeUiTest(width: Int, height: Int, effectContext: kotlin.coroutines.CoroutineContext,
+    block: suspend androidx.compose.ui.test.DesktopComposeUiTest.() -> Unit) {
+    kotlinx.coroutines.test.runTest(timeout = kotlin.time.Duration.parse("3m")) {
+        with(androidx.compose.ui.test.DesktopComposeUiTest(width = width, height = height, effectContext = effectContext,
+            testTimeout = kotlin.time.Duration.parse("3m"), useStandardTestDispatcherForComposition = true)) { runTest { block() } }
     }
 }

@@ -36,7 +36,8 @@ import kotlin.math.roundToInt
  * one after another, its size in pixels of the [videoWidth] × [videoHeight] frame), scaled to this box, in the block
  * the `.ass` uses ([CaptionLayout.block]: its Caption Place, kept inside the frame): the colour, one see-through box
  * (≈ 62 % black, padding em / 6) or the outline (em / 24 black, or the style's width and colour), the font's real line
- * height. The `.ass` never wraps by itself, so neither does this. [onNudge] (drag edit mode): a 48 dp handle on the
+ * height. The `.ass` never wraps by itself, so neither does this. The text is as wide as the block, so each line is
+ * centred in the block and the laid-out text matches the drawn one. [onNudge] (drag edit mode): a 48 dp handle on the
  * block moves it; on release the move is given in whole percent of the frame.
  */
 @Composable
@@ -73,10 +74,10 @@ private fun BoxScope.BurnedOverlay(o: Overlay, videoWidth: Int, videoHeight: Int
                     val outline = CaptionLayout.edge(o.sizePx, false, o.strokeWidth) * scale
                     val edge = if (o.strokeWidth > 0) overlayColour(o.strokeColour) else Color.Black
                     // The outline is drawn on both sides of the glyph edge, as libass's Outline is outside it.
-                    BasicText(o.text, Modifier.clearAndSetSemantics {}, softWrap = false,
+                    BasicText(o.text, Modifier.fillMaxWidth().clearAndSetSemantics {}, softWrap = false,
                         style = style.copy(color = edge, drawStyle = Stroke(width = outline * 2, join = StrokeJoin.Round)))
                 }
-                BasicText(o.text, style = style, softWrap = false)
+                BasicText(o.text, Modifier.fillMaxWidth(), style = style, softWrap = false)
             }
         }
         if (onNudge != null) CaptionDragHandle(o, block, scale, tag, drag, { drag = it }, onNudge)

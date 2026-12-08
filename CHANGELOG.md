@@ -2,6 +2,7 @@
 
 ## v1.0.2
 
+- **Large text fits**: at the largest font a clip's time range in a Movie Recap block was cut with "…" and the Model config JSON broke a key mid-word; both now wrap after a dash or a bracket. The Movie Recap mini bar no longer squeezes in under the full-screen timeline.
 - **More screens in Burmese**: the shot badge and button "✓ Prompt", the Movie Recap titles and the thumbnail's "frame at" time were English in the Burmese UI; a test now finds English-only text on the shared screens.
 - **Backup sizes in GB**: a backup above 1000 MB read as `5120 MB`; it now reads `5.1 GB`.
 - **Diagnostic report hides more secrets**: `secret=`, `password=`, `access_token=` and `Bearer` values in a job error are masked like keys.

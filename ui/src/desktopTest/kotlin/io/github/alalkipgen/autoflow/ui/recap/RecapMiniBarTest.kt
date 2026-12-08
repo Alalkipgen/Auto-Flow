@@ -103,6 +103,12 @@ class RecapMiniBarTest(val width: Int, val font: Float, val language: UiLanguage
             onNodeWithTag("recap-mini-bar").assertIsDisplayed()
             onNode(hasText(UiText.V3_BLOCK.text(language, "n" to 2)) and hasAnyAncestor(miniBar)).assertIsDisplayed()
             assertEquals(emptyList(), textFitProblems(width, font, strict = true))
+            // Fullscreen: no bar under its window; back from it, the bar again.
+            onNodeWithTag("timeline-fullscreen").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("timeline-fullscreen-exit").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("recap-mini-bar").assertDoesNotExist()
+            onNodeWithTag("timeline-fullscreen-exit").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(miniBar).fetchSemanticsNodes().isNotEmpty() }
             // caret-up brings the card back; the bar goes (the card is in view), playback goes on.
             onNode(hasContentDescription(UiText.PROJECT_PAGE_PREVIEW.text(language)) and hasAnyAncestor(miniBar)).performMouseInput { click() }
             waitUntil(timeoutMillis = 5_000) { onAllNodes(miniBar).fetchSemanticsNodes().isEmpty() }
