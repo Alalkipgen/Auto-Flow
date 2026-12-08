@@ -2,6 +2,7 @@
 
 ## v1.0.2
 
+- **More screens in Burmese**: the shot badge and button "✓ Prompt", the Movie Recap titles and the thumbnail's "frame at" time were English in the Burmese UI; a test now finds English-only text on the shared screens.
 - **Backup sizes in GB**: a backup above 1000 MB read as `5120 MB`; it now reads `5.1 GB`.
 - **Diagnostic report hides more secrets**: `secret=`, `password=`, `access_token=` and `Bearer` values in a job error are masked like keys.
 - **All shots stays as you left it**: closing or opening All shots on the Shot sheet was undone when the window was resized or the phone turned across the wide layout.

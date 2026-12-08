@@ -263,7 +263,7 @@ fun MusicVideoExportScreen(model: ExportModel, livePreview: (@Composable () -> U
 @Composable
 private fun RecapSummary(recap: RecapExport, font: String?, model: ExportModel, studio: Boolean, busy: Boolean) {
     if (studio) return GlassRecapSummary(recap, font, model, busy)
-    AfCard("Movie Recap", Modifier.testTag("export-output")) {
+    AfCard(tr(UiText.MOVIE_RECAP), Modifier.testTag("export-output")) {
         AfText(tr(UiText.RIGHTS_NOTICE), color = AutoFlowColors.Amber, size = 12.sp)
         AfText(tr(UiText.RECAP_SCENE_COUNT, "segments" to (recap.segments), "durationMs" to (InputModel.formatDuration(recap.durationMs))) + (recap.movieFile?.let { " · 🎬 $it" } ?: ""))
         val silent = recap.segments - recap.voiced
@@ -700,7 +700,7 @@ internal fun GlassPublishThumb(kit: PublishKit, thumb: PublishThumb?, model: Exp
                 .shadow(8.dp, VideoShape).clip(VideoShape).testTag("publish-thumb-image"))
         }
         AfText(
-            "${PublishKitText.thumbPath(ExportModel.EXPORT_NAME)} · ${bmp?.let { "${it.width}×${it.height} · " }.orEmpty()}frame at ${RecapModel.seconds(thumb.atMs)}",
+            "${PublishKitText.thumbPath(ExportModel.EXPORT_NAME)} · ${bmp?.let { "${it.width}×${it.height} · " }.orEmpty()}${tr(UiText.THUMBNAIL_FRAME_AT, "time" to RecapModel.seconds(thumb.atMs))}",
             Modifier.testTag("publish-thumb-info"), muted = true, type = AfType.Caption,
         )
         if (thumb.stale && !working) {
@@ -731,7 +731,7 @@ private fun PublishThumbSection(kit: PublishKit, thumb: PublishThumb?, model: Ex
             Image(bmp, tr(UiText.THUMBNAIL), Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(bmp.width.toFloat() / bmp.height).clip(AutoFlowShapes.Card).testTag("publish-thumb-image"))
         }
         AfText(
-            "${PublishKitText.thumbPath(ExportModel.EXPORT_NAME)} · ${bmp?.let { "${it.width}×${it.height} · " }.orEmpty()}frame at ${RecapModel.seconds(thumb.atMs)}",
+            "${PublishKitText.thumbPath(ExportModel.EXPORT_NAME)} · ${bmp?.let { "${it.width}×${it.height} · " }.orEmpty()}${tr(UiText.THUMBNAIL_FRAME_AT, "time" to RecapModel.seconds(thumb.atMs))}",
             Modifier.testTag("publish-thumb-info"), muted = true, size = 11.sp,
         )
         if (thumb.stale && !working) {
