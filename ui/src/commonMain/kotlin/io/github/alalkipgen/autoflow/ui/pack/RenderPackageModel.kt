@@ -22,6 +22,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.BackupModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,14 +128,15 @@ class RenderPackageModel(
     fun pack(plan: RenderPlan, configOnly: Boolean = false) {
         val p = packages ?: return
         val open = session.open ?: return
-        if (job?.isActive == true) return
+        // A run whose answer is shown is done even while its coroutine still ends, so Make package works again at once.
+        if (job?.isActive == true && _state.value.busy) return
         val font = frames?.font(open.dir)
         val fontPath = font?.let { "${RecapFrames.PACKAGED_FONTS_DIR}/${it.fileName}" }
         val folder = open.dir.trimEnd('/').substringAfterLast('/').let { if (it.endsWith(SUFFIX)) it else "$it$SUFFIX" }
         val name = "${safeName(open.project.name)}-${if (configOnly) "config-only" else "render-package"}.zip"
         val zip = joinPath(joinPath(open.dir, EXPORTS_DIR), name)
         _state.value = RenderPackageUi(open.dir, busy = true)
-        job = scope.launch {
+        val run = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val left = if (configOnly) ConfigOnly.plan(open.project, open.dir, fs, length) else ConfigOnly.Plan(emptySet(), emptyList())
                 val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted)
@@ -160,10 +162,12 @@ class RenderPackageModel(
             } catch (e: Exception) {
                 _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
             } finally {
-                // Stopped or failed too: Make package comes back.
-                _state.update { if (it.dir == open.dir && it.busy) it.copy(busy = false) else it }
+                // Stopped or failed too: Make package comes back, unless a newer run owns the card now.
+                if (job === coroutineContext[Job]) _state.update { if (it.dir == open.dir && it.busy) it.copy(busy = false) else it }
             }
         }
+        job = run
+        run.start()
     }
 
     fun share(title: String) = done()?.let { result(share?.share(it, ZIP_MIME, title)) }
