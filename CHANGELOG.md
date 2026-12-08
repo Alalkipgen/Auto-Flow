@@ -2,6 +2,7 @@
 
 ## v1.0.2
 
+- **More screens in Burmese**: the shot badge and button "✓ Prompt", the Movie Recap titles and the thumbnail's "frame at" time were English in the Burmese UI; a test now finds English-only text on the shared screens.
 - **A damaged Library is never wiped**: when `library.json` could not be read, the Library showed empty and the next save (a Brand Kit, a voice card, a pronunciation fix, opening a render package) replaced everything in it. Now nothing is saved to it; the Library screen says so and offers Restore the last good copy (each save keeps `library.json.bak`) or Start a new Library, and either keeps the damaged file as `library.json.damaged-<time>`.
 - **Files stay in their folders**: a damaged or hand-edited `library.json`, render meta file or AI job could name a file outside Auto Flow's folders (`../`, a full path), and Auto Flow read or copied it; a Library file must now be `files/<name>`, a saved render must be its own file and an AI job id must be a plain id, else it is shown as damaged or missing.
 - **Recap background picture after a move**: a background picture was saved as a full path, so the preview could not show it and the render lost it once the project folder moved; it is now saved as `library/<name>`, and an older project's full path into its own `library/` is put right when it opens.
