@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.subtitles
 
+import io.github.alalkipgen.autoflow.ui.TestScopes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -70,7 +71,8 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class SubtitleTranscribeTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
-    @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
+    private val scopes = TestScopes()
+    @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
 
     private inner class Fixture(hasAudio: Boolean = true, withDoc: Boolean = false, onDevice: Boolean = false, withGemini: Boolean = true) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
@@ -101,16 +103,16 @@ class SubtitleTranscribeTest {
             val project = created.copy(subtitles = SubtitlesTool(video = SourceVideo("source/movie.mp4", 9, 1_500_000, 1920, 800, 25.0, hasAudio), current = old))
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
         }
-        val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val runScope = scopes.jobs()
         val od = OnDeviceFakes(fs)
-        val speech = if (onDevice) od.speech(MainScope()) else null
+        val speech = if (onDevice) od.speech(scopes.main()) else null
         val transcriber = VideoTranscriber(session, fs, null, gemini.takeIf { withGemini }, cutter = cutter, pauses = { _, _ -> listOf(MediaChunks.Pause(590_000, 591_000)) },
             speech = speech, pcm = od.pcm)
         val jobs = AiJobStore(fs, "/app/ai-jobs")
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { transcriber }), pacer = { RpmPacer(6_000) })
-        val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, MainScope(), probe = { null })
-        val editor = SubtitleEditorModel(session, fs, MainScope())
-        val transcribe = SubtitleTranscribeModel(session, transcriber, runner, usage, ToolsConfig(), MainScope(), speech = speech)
+        val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, scopes.main(), probe = { null })
+        val editor = SubtitleEditorModel(session, fs, scopes.main())
+        val transcribe = SubtitleTranscribeModel(session, transcriber, runner, usage, ToolsConfig(), scopes.main(), speech = speech)
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
     }
 
