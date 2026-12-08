@@ -91,10 +91,7 @@ class VoiceRemovalRun(
         val pcm = File(work, "voice16k.pcm")
         ff(listOf("-hide_banner", "-y", "-nostdin") + raw(voice) + listOf("-ac", "1", "-ar", "${OnDeviceSpeech.RATE}", "-f", "s16le", pcm.path), workDir, task.durationMs)
             ?.let { return it }
-        val samples = withContext(Dispatchers.IO) {
-            val b = ByteBuffer.wrap(pcm.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-            ShortArray(b.remaining()).also { b.get(it) }
-        }
+        val samples = withContext(Dispatchers.IO) { readPcm16(pcm) }
         pcm.delete()
         val duck = Duck(stretches(job, samples), job.db)
         F32(music, write = true, append = false).use { it.inPlace(duck::apply) }
@@ -167,6 +164,29 @@ class VoiceRemovalRun(
     }
 
     companion object {
+        /**
+         * 16-bit little-endian mono [pcm] as samples, read in 64 KB pieces straight into the array: no second whole
+         * copy of the file in memory (a 3-hour movie's voice is about 345 MB at 16 kHz).
+         */
+        internal fun readPcm16(pcm: File): ShortArray {
+            val n = pcm.length() / 2
+            require(n <= Int.MAX_VALUE) { "the voice is too long to scan for speech" }
+            val out = ShortArray(n.toInt())
+            FileChannel.open(pcm.toPath()).use { ch ->
+                val buf = ByteBuffer.allocate(1 shl 16).order(ByteOrder.LITTLE_ENDIAN)
+                var at = 0
+                while (at < out.size && ch.read(buf) >= 0) {
+                    buf.flip()
+                    val k = minOf(buf.remaining() / 2, out.size - at)
+                    buf.asShortBuffer().get(out, at, k)
+                    buf.position(buf.position() + k * 2)
+                    buf.compact()
+                    at += k
+                }
+            }
+            return out
+        }
+
         private const val RATE = OnDeviceSeparation.SAMPLE_RATE
         private const val CHUNK = 1L shl 18
         /** Room left beside the scratch files (the two m4a files and the VAD's copy are small). */

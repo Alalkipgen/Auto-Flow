@@ -76,6 +76,21 @@ class VoiceRemovalRunTest {
         return sqrt(s / n)
     }
 
+    /** The voice for the speech scan is read in pieces straight into the samples, the same values as one whole read. */
+    @Test
+    fun theVoiceIsReadInPiecesAsTheSameSamples() {
+        val n = 100_003
+        val want = ShortArray(n) { ((it * 37) % 65_536 - 32_768).toShort() }
+        val bytes = ByteBuffer.allocate(n * 2 + 1).order(ByteOrder.LITTLE_ENDIAN).apply { asShortBuffer().put(want) }.array()
+        val f = Files.createTempFile("voice16k", ".pcm").toFile()
+        try {
+            f.writeBytes(bytes) // an odd last byte is no sample
+            assertTrue(want.contentEquals(VoiceRemovalRun.readPcm16(f)))
+        } finally {
+            f.delete()
+        }
+    }
+
     @Test
     fun bothStemsAreWrittenAndTheMusicIsLoweredOnlyUnderSpeech() = runBlocking {
         if (!hasFfmpeg) {
