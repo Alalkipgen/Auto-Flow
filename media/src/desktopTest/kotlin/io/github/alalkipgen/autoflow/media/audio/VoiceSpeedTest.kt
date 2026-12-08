@@ -17,6 +17,15 @@ class VoiceSpeedTest {
         assertEquals("atempo=1.1", VoiceSpeed.args("a", 1.1, "b")[7])
     }
 
+    /** A speed ffmpeg's one atempo cannot take never reaches it: not a number plays at 1, the rest is kept in 0.5–2. */
+    @Test fun aSpeedOutsideTheRangeOrNotANumberIsKeptSafe() {
+        assertEquals("atempo=1.0", VoiceSpeed.args("a", Double.NaN, "b")[7])
+        assertEquals("atempo=1.0", VoiceSpeed.args("a", Double.POSITIVE_INFINITY, "b")[7])
+        assertEquals("atempo=2.0", VoiceSpeed.args("a", 5.0, "b")[7])
+        assertEquals("atempo=0.5", VoiceSpeed.args("a", 0.1, "b")[7])
+        assertEquals("atempo=0.5", VoiceSpeed.args("a", -1.0, "b")[7])
+    }
+
     @Test fun realFfmpegChangesTheLengthNotThePitch() {
         val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("VoiceSpeedTest") ?: return
         val dir = RealFfmpeg.tempDir("voice-speed")

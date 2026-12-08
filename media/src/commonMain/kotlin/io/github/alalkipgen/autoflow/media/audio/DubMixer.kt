@@ -53,7 +53,7 @@ object DubMixer {
     /** One cue's filter chain from input [input] to [label]. */
     fun chain(input: Int, c: DubCue, label: String): String {
         val tempo = if (c.speed > 1.0) ",atempo=${num(c.speed.coerceAtMost(2.0))}" else ""
-        val gain = if (c.gainDb != 0.0) ",volume=${num(c.gainDb)}dB" else ""
+        val gain = if (c.gainDb.isFinite() && c.gainDb != 0.0) ",volume=${num(c.gainDb)}dB" else ""
         return "[$input:a]$FORMAT$gain,atrim=start=${sec(c.leadMs.coerceAtLeast(0))},asetpts=PTS-STARTPTS$tempo," +
             "atrim=duration=${sec(c.maxMs.coerceAtLeast(1))},adelay=${c.atMs.coerceAtLeast(0)}:all=1[$label]"
     }
@@ -163,7 +163,8 @@ object DubMixer {
             listOf("-filter_complex", graph, "-map", "[aout]", "-c:a", "pcm_s16le", "-f", "wav", MediaTaskJob.PART)
     }
 
-    private fun sec(ms: Long) = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+    /** Seconds with three decimals; a time below zero is 0 (ffmpeg refuses `0.-500`). */
+    private fun sec(ms: Long) = ms.coerceAtLeast(0).let { "${it / 1000}.${(it % 1000).toString().padStart(3, '0')}" }
 
     private fun num(v: Double): String = (kotlin.math.round(v * 1000) / 1000).toString().removeSuffix(".0")
 }
