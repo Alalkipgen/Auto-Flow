@@ -90,19 +90,21 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
         AiJobKind.OCR_SUBTITLES -> "Reading the subtitles in the picture"
     }
 
+    /** Tapping the notification opens the app, from the first one and from every update. */
+    private fun tap(): PendingIntent = PendingIntent.getActivity(
+        applicationContext, 0,
+        Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun buildForeground(title: String, text: String): ForegroundInfo {
         ensureChannel()
-        val tap = PendingIntent.getActivity(
-            applicationContext, 0,
-            Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
         val n = Notification.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
-            .setContentIntent(tap)
+            .setContentIntent(tap())
             .build()
         return if (Build.VERSION.SDK_INT >= 29)
             ForegroundInfo(ID_NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -117,6 +119,7 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
+            .setContentIntent(tap())
             .build()
         nm?.notify(ID_NOTIFICATION, n)
     }

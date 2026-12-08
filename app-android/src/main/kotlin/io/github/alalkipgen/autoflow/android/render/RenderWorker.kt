@@ -23,6 +23,7 @@ import io.github.alalkipgen.autoflow.media.render.RenderState
 import io.github.alalkipgen.autoflow.platform.AndroidToolLocator
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import java.io.File
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -129,7 +130,7 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (now - lastNotify >= NOTIFY_EVERY_MS) {
             lastNotify = now
             val percent = (p.fraction * 100).toInt()
-            nm?.notify(ID_PROGRESS, progressNotification(title, "$percent%" + (p.speed?.let { " · %.2f×".format(it) } ?: ""), percent))
+            nm?.notify(ID_PROGRESS, progressNotification(title, "$percent%" + (p.speed?.let { " · %.2f×".format(Locale.ROOT, it) } ?: ""), percent))
         }
     }
 
