@@ -132,8 +132,9 @@ class JobsActions(
 fun openJobProject(row: JobRow, dashboard: DashboardModel, current: CurrentProject): V2Nav? {
     if (row.projectDeleted) return null
     val dir = row.projectDir ?: return V2Nav(StudioV2Dest.PROJECTS)
-    if (current.state.value?.dir != dir && !dashboard.open(dir)) return null
-    if (row.projectIdentity != null && current.state.value?.project?.id != row.projectIdentity) return null
+    val identity = row.projectIdentity
+    if (identity != null) { if (!dashboard.openFor(dir, identity)) return null }
+    else if (current.state.value?.dir != dir && !dashboard.open(dir)) return null
     val screen = when (row.source) {
         JobSource.RENDER -> "Export"
         JobSource.MEDIA -> row.projectScreen ?: "Export"
