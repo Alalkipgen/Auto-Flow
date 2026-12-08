@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.media.render.*
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import org.junit.AssumptionViolatedException
 import java.awt.image.BufferedImage
@@ -68,7 +69,7 @@ class NativeOutputParityTest {
             throw AssumptionViolatedException("NativeOutputParityTest not executed: ffmpeg unavailable")
         }
         val root = Files.createTempDirectory("s10-native").toFile()
-        val evidence = File(System.getenv("AUTOFLOW_S10_DIR") ?: "build/reports/s10", name).apply { mkdirs() }
+        val evidence = File(System.getenv("AUTOFLOW_S10_DIR") ?: buildPath("build/reports/s10"), name).apply { mkdirs() }
         val version = ProcessBuilder(bin, "-version").redirectErrorStream(true).start().let { p ->
             p.inputStream.bufferedReader().readText().also { assertEquals(0, p.waitFor()) }
         }

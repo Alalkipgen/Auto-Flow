@@ -19,6 +19,7 @@ import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.media.render.*
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.export.ExportHarness
 import io.github.alalkipgen.autoflow.ui.export.ExportRun
@@ -128,7 +129,7 @@ class StudioJobsLayoutTest(val width: Int, val font: Float, val language: UiLang
                 fun capture(state: String) {
                     assertEquals(emptyList(), textFitProblems(width, font))
                     if (selected) {
-                        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "jobs").apply { mkdirs() }
+                        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "jobs").apply { mkdirs() }
                         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "08-jobs-$state-$width-${language.code}-$font-$bundled.png"))
                     }
                 }
@@ -333,7 +334,7 @@ class StudioJobsWorkflowTest {
             assertEquals(0, jobsBadgeValue(emptyList<JobRow>()))
             UiLanguage.entries.forEach { lang ->
                 language = lang; waitForIdle()
-                val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "jobs").apply { mkdirs() }
+                val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "jobs").apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "08-jobs-empty-360-${lang.code}.png"))
             }
             ExportHarness().use { h ->

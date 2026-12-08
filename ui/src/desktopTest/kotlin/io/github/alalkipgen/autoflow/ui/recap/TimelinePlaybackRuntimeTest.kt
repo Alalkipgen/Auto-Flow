@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.core.store.*
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.platform.DesktopToolLocator
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
@@ -111,7 +112,7 @@ class TimelinePlaybackRuntimeTest {
                         val c = pixels[(pixels.width * 0.1f).toInt(), (pixels.height * 0.1f).toInt()]
                         (if (red) c.red > 0.7f else c.red < 0.2f) && (if (green) c.green > 0.7f else c.green < 0.2f) && (if (blue) c.blue > 0.7f else c.blue < 0.2f)
                     } } catch (e: Throwable) {
-                        val file = File("build/reports/playback/failed-seek.png").apply { parentFile.mkdirs() }
+                        val file = File(buildPath("build/reports/playback/failed-seek.png")).apply { parentFile.mkdirs() }
                         javax.imageio.ImageIO.write(node.captureToImage().toAwtImage(), "png", file)
                         println(onRoot().printToString())
                         throw e
@@ -212,7 +213,7 @@ class TimelinePlaybackRuntimeTest {
                     if (isPlaying()) click("timeline-play") // do not accidentally restart a clip that already reached EOF
                     try { await(timeoutMillis = 5_000) { !isPlaying() } }
                     catch (failure: Throwable) {
-                        val file = File("build/reports/playback/$name-failed-pause.png").apply { parentFile.mkdirs() }
+                        val file = File(buildPath("build/reports/playback/$name-failed-pause.png")).apply { parentFile.mkdirs() }
                         javax.imageio.ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
                         println("LIVE_PAUSE_FAILURE $name position=${position()} playing=${isPlaying()} button=${onNodeWithTag("timeline-play").fetchSemanticsNode().boundsInRoot}")
                         throw failure
@@ -238,7 +239,7 @@ class TimelinePlaybackRuntimeTest {
                     }
                 }
                 fun evidence(ms: Long) {
-                    val file = File("build/reports/playback/$name-$ms.png").apply { parentFile.mkdirs() }
+                    val file = File(buildPath("build/reports/playback/$name-$ms.png")).apply { parentFile.mkdirs() }
                     javax.imageio.ImageIO.write(onNodeWithTag("timeline-video").performScrollTo().captureToImage().toAwtImage(), "png", file)
                 }
                 click("timeline-play"); await(timeoutMillis = 20_000) { position() > 200 }; pause()

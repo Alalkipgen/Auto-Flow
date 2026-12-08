@@ -21,6 +21,7 @@ import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.media.render.RenderPresets
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.export.ExportHarness
 import io.github.alalkipgen.autoflow.ui.i18n.*
@@ -35,7 +36,7 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.*
 
-internal fun onVideoEvidence(name: String) = File(System.getenv("AUTOFLOW_ON_VIDEO_DIR") ?: "build/reports/on-video", name).apply { mkdirs() }
+internal fun onVideoEvidence(name: String) = File(System.getenv("AUTOFLOW_ON_VIDEO_DIR") ?: buildPath("build/reports/on-video"), name).apply { mkdirs() }
 internal fun onVideoDecode(file: File, ms: Long, target: File): BufferedImage {
     val args = listOf(System.getenv("AUTOFLOW_FFMPEG") ?: "ffmpeg", "-v", "error", "-nostdin", "-y", "-i", file.path,
         "-ss", "${ms / 1000.0}", "-frames:v", "1", target.path)

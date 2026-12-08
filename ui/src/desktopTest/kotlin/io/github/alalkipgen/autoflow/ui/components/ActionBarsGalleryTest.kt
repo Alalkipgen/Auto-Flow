@@ -13,6 +13,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
@@ -85,7 +86,7 @@ class ActionBarsGalleryTest(val width: Int, val font: Float, val language: UiLan
             val hint = onNodeWithText(tr(UiText.APPROVED, language)).fetchSemanticsNode().boundsInRoot
             assertTrue(hint.right <= back.left, "the hint sits left of the buttons on the desktop")
         }
-        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "gallery").apply { mkdirs() }
+        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "gallery").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "actions-$width-$font-${language.name.lowercase()}.png"))
         System.getenv("AUTOFLOW_PR_SHOTS_DIR")?.let { if (language == UiLanguage.BURMESE)
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(File(it).apply { mkdirs() }, "actions-${if (width < 600) "phone-$font" else "desktop-$font"}.png")) }

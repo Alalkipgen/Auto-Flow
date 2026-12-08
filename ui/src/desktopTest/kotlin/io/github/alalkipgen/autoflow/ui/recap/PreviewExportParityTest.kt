@@ -35,6 +35,7 @@ import io.github.alalkipgen.autoflow.media.render.RenderCompiler
 import io.github.alalkipgen.autoflow.media.render.RenderGraph
 import io.github.alalkipgen.autoflow.media.render.RenderPresets
 import io.github.alalkipgen.autoflow.media.render.VoiceTrack
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import java.awt.image.BufferedImage
 import java.io.File
@@ -130,7 +131,7 @@ class PreviewExportParityTest {
             throw org.junit.AssumptionViolatedException("PreviewExportParityTest not executed: no ffmpeg binary")
         }
         val dir = Files.createTempDirectory("s10").toFile()
-        val evidence = File(System.getenv("AUTOFLOW_S10_DIR") ?: "build/reports/s10").apply { mkdirs() }
+        val evidence = File(System.getenv("AUTOFLOW_S10_DIR") ?: buildPath("build/reports/s10")).apply { mkdirs() }
         val report = StringBuilder("case\tbox\tpreview(frame 0-1)\texport(frame 0-1)\tmax edge diff (% of frame)\n")
         val problems = mutableListOf<String>()
         try {

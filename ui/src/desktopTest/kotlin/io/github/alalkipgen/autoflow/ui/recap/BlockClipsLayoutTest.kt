@@ -14,6 +14,7 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -65,7 +66,7 @@ class BlockClipsLayoutTest(val width: Int, val font: Float, val language: UiLang
             onNodeWithTag("block-clips-save").assertIsDisplayed().assertIsEnabled()
             click("clip-from-0"); field(UiText.V3_CLIP_FROM, 0).performTextReplacement("2.500")
             click("clip-to-0"); field(UiText.V3_CLIP_TO, 0).performTextReplacement("3.500")
-            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "block-clips").apply { mkdirs() }
+            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "block-clips").apply { mkdirs() }
             fun capture(state: String) = ImageIO.write(onNode(isRoot() and hasAnyDescendant(hasTestTag("block-clips-form"))).captureToImage().toAwtImage(),
                 "png", File(dir, "04-cuts-$state-$width-${language.code}-$font-$bundled.png"))
             assertEquals(emptyList(), textFitProblems(width, font)); capture("fields")

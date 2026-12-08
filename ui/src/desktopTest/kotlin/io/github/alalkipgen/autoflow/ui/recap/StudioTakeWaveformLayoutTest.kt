@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.shell.*
@@ -66,7 +67,7 @@ class StudioTakeWaveformLayoutTest(val width: Int, val font: Float, val language
                     val bar = onNodeWithTag("voice-block-request").assertIsDisplayed().assertIsEnabled().getUnclippedBoundsInRoot()
                     assertTrue((bar.right - bar.left).value >= 48 && (bar.bottom - bar.top).value >= 48)
                 }
-                val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "take-waveform").apply { mkdirs() }
+                val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "take-waveform").apply { mkdirs() }
                 fun capture(name: String) {
                     assertEquals(emptyList(), textFitProblems(width, font))
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png",

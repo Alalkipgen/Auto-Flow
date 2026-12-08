@@ -22,6 +22,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.Edit
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
@@ -135,7 +136,7 @@ class SubtitleEditorScreenTest {
                 onNodeWithTag("subtitles-start-plus").performScrollTo()
                 assertEquals(emptyList(), textFitProblems(width, font, strict = true), "$width × $font × $language")
                 if (font != 1.3f) {
-                    val shots = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "subtitles").apply { mkdirs() }
+                    val shots = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "subtitles").apply { mkdirs() }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png",
                         File(shots, "03-editor-$width-$font-${language.name.lowercase()}.png"))
                 }

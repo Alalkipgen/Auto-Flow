@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.syllableCuts
@@ -87,7 +88,7 @@ class AfButtonSymbolTest(val language: UiLanguage, val bundled: Boolean) {
             }
             val ordinaryText = onNodeWithText(plain).fetchSemanticsNode().config[SemanticsProperties.Text].single()
             assertTrue(ordinaryText.spanStyles.isEmpty(), "ordinary Burmese text must remain unstyled")
-            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "regenerate-symbol")
+            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "regenerate-symbol")
                 .apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "${language.code}-2.0-$bundled.png"))
         }

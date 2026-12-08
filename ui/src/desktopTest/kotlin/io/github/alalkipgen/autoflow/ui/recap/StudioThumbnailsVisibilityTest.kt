@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import io.github.alalkipgen.autoflow.media.tool.*
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
@@ -160,7 +161,7 @@ class StudioThumbnailsVisibilityTest {
                 onNodeWithText("0:02–0:04").assertIsDisplayed()
                 onNodeWithTag("scene-thumbnail-0", useUnmergedTree = true).assertDoesNotExist()
                 assertProjectPanesAndStickyActions(412, "recap-next")
-                val capture = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "thumbnails")
+                val capture = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "thumbnails")
                     .apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(capture, "02-source-unavailable-412-en.png"))
                 onNodeWithTag("recap-next").assertIsDisplayed().performMouseInput { click() }

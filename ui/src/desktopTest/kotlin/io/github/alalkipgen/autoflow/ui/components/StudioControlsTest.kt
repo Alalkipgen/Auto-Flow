@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.recap.QaRecapFixture
 import io.github.alalkipgen.autoflow.ui.testTempDir
@@ -72,7 +73,7 @@ class StudioControlsTest(val width: Int, val font: Float, val language: UiLangua
         assertEquals(emptyList(), textFitProblems(width, font))
         assertContentEquals(before, File(fixture.dir, "project.json").readBytes(), "browsing UI must not save")
         onNodeWithTag("fixture-block").performScrollTo().assertIsDisplayed()
-        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "components").apply { mkdirs() }
+        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "components").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "${if (width == 1440) "11" else "03"}-components-$width-${language.code}-$font-$bundled.png"))
     }
 }

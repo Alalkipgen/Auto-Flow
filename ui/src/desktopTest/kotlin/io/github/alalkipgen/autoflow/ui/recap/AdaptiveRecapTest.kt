@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.recap
 
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import androidx.compose.foundation.layout.*
@@ -120,7 +121,7 @@ class AdaptiveRecapTest {
         }
         onNodeWithTag("classic-recap").assertIsDisplayed().performMouseInput { click() }
         assertEquals(emptyList<String>(), textFitProblems(width, font))
-        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/studio-layout").apply { mkdirs() }
+        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/studio-layout")).apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "recap-$width-font${(font * 100).toInt()}.png"))
         onNodeWithTag("recap-next").assertIsDisplayed().performMouseInput { click() }
         onNodeWithText(My.breakSyllables(UiText.V3_STEP.text(UiLanguage.BURMESE,

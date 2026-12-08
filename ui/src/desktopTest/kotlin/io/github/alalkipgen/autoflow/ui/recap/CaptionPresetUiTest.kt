@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.export.ExportHarness
 import io.github.alalkipgen.autoflow.ui.i18n.*
@@ -63,7 +64,7 @@ class CaptionPresetUiTest(val width: Int, val font: Float, val language: UiLangu
                 captionClick("style-section-CAPTIONS")
                 fun capture(state: String) {
                     assertEquals(emptyList(), textFitProblems(width, font))
-                    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "caption-presets").apply { mkdirs() }
+                    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "caption-presets").apply { mkdirs() }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$state-$width-${language.code}-$font-$bundled.png"))
                 }
                 for (preset in CaptionLookPreset.entries) {

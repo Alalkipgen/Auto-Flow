@@ -17,6 +17,20 @@ private val made: MutableList<Path> = mutableListOf<Path>().also { dirs ->
     Runtime.getRuntime().addShutdownHook(Thread { synchronized(dirs) { dirs.forEach(::deleteTree) } })
 }
 
+/**
+ * [path] (`build/...`) under this module's build folder, which the Gradle test task passes in, so evidence lands in
+ * `ui/build/...` whatever the working directory is. Outside Gradle it stays relative to the working directory.
+ */
+internal fun buildPath(path: String): String {
+    val build = System.getProperty("autoflow.buildDir") ?: return path
+    return File(build, path.removePrefix("build/")).path
+}
+
+/** The repository folder: passed in by the Gradle test task, else the nearest parent with `settings.gradle.kts`. */
+internal fun repositoryRoot(): File = System.getProperty("autoflow.rootDir")?.let(::File)
+    ?: generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "settings.gradle.kts").isFile }
+    ?: error("No settings.gradle.kts above ${File("").absolutePath}: run the test from the repository")
+
 private fun deleteTree(dir: Path) {
     if (!Files.exists(dir)) return
     runCatching { Files.walk(dir).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { runCatching { Files.deleteIfExists(it) } } } }

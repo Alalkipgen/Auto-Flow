@@ -14,6 +14,7 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.export.ExportHarness
 import io.github.alalkipgen.autoflow.ui.i18n.*
@@ -118,7 +119,7 @@ class RecapButtonsTest(val width: Int, val font: Float, val language: UiLanguage
 
     private fun ComposeUiTest.capture(name: String) {
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
-        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "recap-buttons").apply { mkdirs() }
+        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "recap-buttons").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$name-$width-${language.code}-$font.png"))
     }
 

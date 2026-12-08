@@ -25,6 +25,7 @@ import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.platform.FilePicker
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.di.uiModule
 import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
@@ -75,7 +76,7 @@ class DubbingScreenTest {
         onNodeWithTag("dub-step-${s.name}").assertHeightIsAtLeast(AfSize.Touch).assert(tab)
             .assert(hasContentDescription(s.text.text(language))).assert(if (s == shown) chosen else !chosen)
     }
-    private fun shots() = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "dubbing").apply { mkdirs() }
+    private fun shots() = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "dubbing").apply { mkdirs() }
 
     @Test fun tileCreatesADubbingProjectThatOpensOnVideo() = runDesktopComposeUiTest(width = 412, height = 760) {
         val root = Files.createTempDirectory("p7-dubbing-route").toFile()

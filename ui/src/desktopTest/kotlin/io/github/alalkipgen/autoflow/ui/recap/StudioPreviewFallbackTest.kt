@@ -9,6 +9,7 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.media.tool.*
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -83,7 +84,7 @@ class StudioPreviewFallbackTest {
                 onNodeWithText("${UiText.EXACT_FRAME.text(language)} · 4.0 s").performScrollTo().assertIsDisplayed()
             }
             assertProjectPanesAndStickyActions(width, "voice-block-request")
-            val captures = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "wide-playback").apply { mkdirs() }
+            val captures = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "wide-playback").apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(captures, "11-voice-exact-$width-${language.code}.png"))
             assertContentEquals(before, File(fixture.dir, "project.json").readBytes())
         } finally { scope.cancel(); root.deleteRecursively() }

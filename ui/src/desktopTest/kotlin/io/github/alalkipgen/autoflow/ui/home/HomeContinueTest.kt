@@ -17,6 +17,7 @@ import io.github.alalkipgen.autoflow.core.recap.RecapV2
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.platform.JvmFs
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.di.uiModule
 import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
@@ -120,7 +121,7 @@ class HomeContinueRoutingTest {
             else onNodeWithText(UiText.SHOT_SHEET.en).assertIsDisplayed().performMouseInput { click() }
             waitUntil(timeoutMillis = 5_000) { HomeContinueCache(fs, appDirs.root).read(path, mode)?.step == route }
             home(); assertStep()
-            val dirForImages = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "home-continue").apply { mkdirs() }
+            val dirForImages = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "home-continue").apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dirForImages, "01-home-$width-${mode.name}-resume.png"))
             // Koin Module holds its singleton factories; tear down the first graph before opening a second.
             runOnIdle { active = null }

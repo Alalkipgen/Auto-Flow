@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.thumbSource
@@ -91,7 +92,7 @@ class JobsDesktopTest(val width: Int, val font: Float, val language: UiLanguage)
         onAllNodes(hasTestTag("job-open-run")).assertCountEquals(1)
         onNode(hasTestTag("media-thumb") and hasAnyAncestor(hasTestTag("jobs-detail"))).assertIsDisplayed()
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
-        val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "jobs").apply { mkdirs() }
+        val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "jobs").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(images, "desktop-$width-${language.code}-$font.png"))
         fun click(tag: String) {
             val node = onNodeWithTag(tag).performScrollTo().assertIsDisplayed()

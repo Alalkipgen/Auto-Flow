@@ -17,6 +17,7 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -83,7 +84,7 @@ class StudioSourceLayoutTest(val width: Int, val font: Float, val language: UiLa
                 } }
                 assertProjectPanesAndStickyActions(width, "recap-next")
                 fun click(tag: String) = onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performMouseInput { click() }
-                val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "source").apply { mkdirs() }
+                val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "source").apply { mkdirs() }
                 fun capture(state: String) {
                     assertEquals(emptyList(), textFitProblems(width, font))
                     val action = onNodeWithTag("recap-next").assertIsDisplayed().assertIsEnabled().getUnclippedBoundsInRoot()

@@ -64,6 +64,10 @@ class RecapThumbnailsTest {
         assertEquals("2.250", calls.last().let { it[it.indexOf("-ss") + 1] }, "end/trim participates in the cache key")
         assertEquals(before, projectBytes())
         assertEquals(listOf("artifacts", "project.json", "source").sorted(), fs.list(source.dir).sorted())
+        // The saved record reads back through the cache's own format: header, key, then the JPEG it showed.
+        val jpeg = assertNotNull(RecapThumbnails.jpegOf(fs.read(slot())))
+        assertEquals(RecapThumbnails.WIDTH, assertNotNull(ImageIO.read(jpeg.inputStream())).width)
+        assertNull(RecapThumbnails.jpegOf("not a record".encodeToByteArray()))
     }
 
     @Test fun sameSizeReplacementProjectIdentityAndSlotCollisionsNeverReuseAnotherFrame() = runBlocking {

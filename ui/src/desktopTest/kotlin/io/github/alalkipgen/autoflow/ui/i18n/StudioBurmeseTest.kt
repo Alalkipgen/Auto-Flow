@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.i18n
 
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
@@ -199,7 +200,7 @@ class StudioBurmeseTest {
                     assertTrue(tab.left >= -0.5f && tab.right <= width + 0.5f, "${dest.name} tab inside the window at $width/$font")
                 }
                 assertEquals(emptyList<String>(), textFitProblems(width, font))
-                val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/studio-layout").apply { mkdirs() }
+                val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/studio-layout")).apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "burmese-home-$width-font${(font * 100).toInt()}.png"))
             }
         } finally {

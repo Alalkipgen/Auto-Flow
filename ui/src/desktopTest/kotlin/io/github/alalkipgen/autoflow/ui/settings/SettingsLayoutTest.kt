@@ -17,6 +17,7 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.library.*
@@ -59,7 +60,7 @@ class SettingsLayoutTest(val width: Int, val font: Float, val language: UiLangua
         val library = LibraryModel(LibraryStore(fs, "/app/library"), session, scope)
         val backup = if (width < 600) BackupModel(FakeBackup(), index, projectFs, scope) else null
         fun capture(name: String) {
-            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "settings").apply { mkdirs() }
+            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "settings").apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$name-$width-${language.code}-$font-$bundled.png"))
         }
         try {

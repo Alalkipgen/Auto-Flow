@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.shotsheet
 
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import androidx.compose.ui.text.font.FontFamily
@@ -632,7 +633,7 @@ class ShotSheetTest {
         val originalFiles = projectFiles()
         setContent { CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage provides language, LocalDensity provides Density(1f, font), io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily provides if (bundled) io.github.alalkipgen.autoflow.ui.BurmeseTestFont.family else FontFamily.Default) { Box { sheet(width.toFloat())() } } }
         onNodeWithTag(if (width >= 840) "project-three-panes" else "project-single-pane").assertExists()
-        val shotsDir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "music-video").apply { mkdirs() }
+        val shotsDir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "music-video").apply { mkdirs() }
         val cell = "$width-${language.code}-${"%.1f".format(java.util.Locale.ROOT, font)}-$bundled"
         for (tag in ShotFilter.entries.map { "shot-filter-${it.name}" } + "shot-sheet-select-1") {
             val node = onNodeWithTag(tag).performScrollTo().assertIsDisplayed().fetchSemanticsNode()
@@ -680,7 +681,7 @@ class ShotSheetTest {
         assertEquals(emptyList<String>(), textFitProblems(width, font))
         assertContentEquals(originalBytes, fs.read(projectPath), "UI language/layout/navigation never saves project content")
         assertEquals(originalFiles, projectFiles(), "opening and browsing never changes any artifact or project file")
-        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/studio-layout").apply { mkdirs() }
+        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/studio-layout")).apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "shotsheet-$width-font${(font * 100).toInt()}-${language.code}-${if (bundled) "bundled" else "fallback"}.png"))
     }
 }

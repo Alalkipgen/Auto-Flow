@@ -12,6 +12,7 @@ import io.github.alalkipgen.autoflow.platform.DesktopToolLocator
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.platform.ProcessRunner
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
@@ -37,7 +38,7 @@ class StudioThumbnailObservationTest {
             val before = TakeWaveformFixture.bytes(f.dir)
             val (session, _) = TakeWaveformFixture.session(f)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val evidence = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "thumbnail-observation").apply { mkdirs() }
+            val evidence = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "thumbnail-observation").apply { mkdirs() }
             val trace = File(evidence, "tool-events.jsonl")
             val monitor = Any(); val start = System.nanoTime()
             fun elapsed() = (System.nanoTime() - start) / 1_000_000
@@ -100,11 +101,9 @@ class StudioThumbnailObservationTest {
                 snapshot("both-actual-thumbnail-tags-visible"); capture("04-eventual-thumbnails")
                 val savedCache = File(evidence, "cache").apply { mkdirs() }
                 cache.listFiles().orEmpty().filter { it.isFile && it.extension == "bin" }.forEach { record ->
-                    val bytes = record.readBytes(); val prefix = "autoflow-scene-thumb-v1\n"
-                    assertTrue(bytes.copyOfRange(0, prefix.length).decodeToString() == prefix)
-                    val jpeg = bytes.copyOfRange(prefix.length + 65, bytes.size)
+                    val jpeg = assertNotNull(RecapThumbnails.jpegOf(record.readBytes()), "not a scene thumbnail record: $record")
                     val file = File(savedCache, record.nameWithoutExtension + ".jpg").apply { writeBytes(jpeg) }
-                    val image = assertNotNull(ImageIO.read(file)); assertEquals(240, image.width); assertTrue(image.height > 0)
+                    val image = assertNotNull(ImageIO.read(file)); assertEquals(RecapThumbnails.WIDTH, image.width); assertTrue(image.height > 0)
                     record.copyTo(File(savedCache, record.name))
                 }
                 assertTrue(savedCache.listFiles().orEmpty().any { it.extension == "jpg" }, "retain real cache payload, allowing documented64-slot key collisions")

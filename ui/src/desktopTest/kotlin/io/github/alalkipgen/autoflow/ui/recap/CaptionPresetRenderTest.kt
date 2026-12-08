@@ -16,6 +16,7 @@ import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.media.render.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.bitmapFromArgb
 import io.github.alalkipgen.autoflow.ui.export.ExportHarness
 import io.github.alalkipgen.autoflow.ui.export.RecapFrames
@@ -31,7 +32,7 @@ class CaptionPresetRenderTest {
     private fun variants() = CaptionLookPreset.entries.associate { it.name to it.style } +
         ("XL" to captionExtraLarge(CaptionLookPreset.CLEAN.style))
     private fun ImageBitmap.pixels() = IntArray(width * height).also { readPixels(it) }
-    private fun evidence() = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "caption-presets/render").apply { mkdirs() }
+    private fun evidence() = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "caption-presets/render").apply { mkdirs() }
 
     @Test fun everySupportedLookAndXlKeepsActualCaptionPixelsIndependentOfUiLanguageAndScale() {
         val rendered = mutableMapOf<String, IntArray>()

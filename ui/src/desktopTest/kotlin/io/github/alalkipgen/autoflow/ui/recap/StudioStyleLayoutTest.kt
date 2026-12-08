@@ -16,6 +16,7 @@ import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.model.*
 import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.*
 import io.github.alalkipgen.autoflow.ui.export.ExportHarness
 import io.github.alalkipgen.autoflow.ui.i18n.*
@@ -60,7 +61,7 @@ private fun ComposeUiTest.styleCapture(name: String, width: Int, font: Float) {
     val next = onNodeWithTag("recap-next").assertIsDisplayed().getUnclippedBoundsInRoot()
     val bar = onNodeWithTag("sticky-action-bar").getUnclippedBoundsInRoot()
     assertTrue(next.top >= bar.top && next.bottom <= bar.bottom && (next.bottom - next.top).value >= 48f)
-    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "style").apply { mkdirs() }
+    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "style").apply { mkdirs() }
     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$name.png"))
 }
 

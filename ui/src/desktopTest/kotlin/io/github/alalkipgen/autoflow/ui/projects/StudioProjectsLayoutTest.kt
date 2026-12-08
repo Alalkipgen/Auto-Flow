@@ -8,6 +8,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
@@ -94,7 +95,7 @@ class StudioProjectsLayoutTest(val width: Int, val font: Float, val language: Ui
             onNode(hasTestTag("status-RUNNING") and hasAnyAncestor(hasTestTag(rowTag))).assertDoesNotExist()
             val row = onNodeWithText(f.project.name).performScrollTo().assertIsDisplayed()
             assertEquals(emptyList(), textFitProblems(width, font))
-            val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "projects").apply { mkdirs() }
+            val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "projects").apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png",
                 File(images, "projects-$width-${language.code}-$font-$bundled.png"))
             row.performTouchInput { longClick() }

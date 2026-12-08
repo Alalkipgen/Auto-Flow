@@ -14,6 +14,7 @@ import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.jobs.*
@@ -89,7 +90,7 @@ class HomeScreenTest(val width: Int, val font: Float, val language: UiLanguage, 
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
         assertContentEquals(before, File(fixture.dir, "project.json").readBytes())
         onNodeWithTag("home-header").performScrollTo().assertIsDisplayed()
-        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "home").apply { mkdirs() }
+        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "home").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "01-home-$width-${language.code}-$font-$bundled.png"))
     }
 }

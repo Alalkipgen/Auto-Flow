@@ -17,6 +17,7 @@ import io.github.alalkipgen.autoflow.media.render.*
 import io.github.alalkipgen.autoflow.media.tool.*
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.e2e.RealMedia
 import io.github.alalkipgen.autoflow.ui.i18n.*
@@ -135,7 +136,7 @@ class StudioExportLayoutTest(val width: Int, val font: Float, val language: UiLa
                     val selected = bundled && width == 412 && font in listOf(1f, 2f) ||
                         width in listOf(360, 1440) || !bundled && language == UiLanguage.BURMESE && font == 2f && width in listOf(412, 840)
                     if (selected) {
-                        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "export").apply { mkdirs() }
+                        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "export").apply { mkdirs() }
                         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "07-export-$state-$width-${language.code}-$font-$bundled.png"))
                     }
                 }
@@ -209,7 +210,7 @@ class StudioExportWorkflowTest {
                 fun click(tag: String) = onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performMouseInput { click() }
                 fun action(tag: String) = onNodeWithTag(tag).assertIsDisplayed().performMouseInput { click() }
                 fun capture(state: String) {
-                    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "export").apply { mkdirs() }
+                    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "export").apply { mkdirs() }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "07-export-workflow-$state-412-en-1.0-true.png"))
                 }
                 click("export-thumbs-make")

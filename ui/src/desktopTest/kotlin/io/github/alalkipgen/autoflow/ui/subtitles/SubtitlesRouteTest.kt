@@ -9,6 +9,7 @@ import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.platform.FilePicker
 import io.github.alalkipgen.autoflow.platform.JvmFs
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.di.uiModule
 import io.github.alalkipgen.autoflow.ui.fakeAiModule
 import io.github.alalkipgen.autoflow.ui.fakePlatformModule
@@ -85,7 +86,7 @@ class SubtitlesRouteTest {
                 onNodeWithTag("subtitles-notice").assertTextEquals(UiText.MOVIE_UNREADABLE.en)
                 onNodeWithTag("subtitles-no-video").assertIsDisplayed()
                 onNodeWithTag("subtitles-source").assertDoesNotExist() // no source without a readable video
-                val shots = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "subtitles").apply { mkdirs() }
+                val shots = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "subtitles").apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots, "01-subtitles-412-unreadable.png"))
                 assertEquals(listOf(Mode.SUBTITLES), app.koin.get<ProjectIndex>().entries.value.map { it.mode })
 
@@ -151,7 +152,7 @@ class SubtitlesRouteTest {
                 }
                 if (!withDoc) assertIconButton("subtitles-import-srt", UiText.IMPORT_SUBTITLES, language)
                 assertEquals(emptyList(), textFitProblems(width, font, strict = true))
-                val shots = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "subtitles").apply { mkdirs() }
+                val shots = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "subtitles").apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png",
                     File(shots, "02-${if (withDoc) "doc" else "source"}-$width-${language.name.lowercase()}.png"))
             }

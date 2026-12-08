@@ -14,6 +14,7 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
@@ -74,7 +75,7 @@ class RecapListsTest(val width: Int, val font: Float, val language: UiLanguage) 
                     }
                 }
             }
-            val captures = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "recap-lists").apply { mkdirs() }
+            val captures = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "recap-lists").apply { mkdirs() }
             // Scroll the row and its frame slot into view (a frame loads only on screen), then wait for the real frame.
             fun frame(row: String, thumb: String): Rect {
                 onNodeWithTag(row).performScrollTo()

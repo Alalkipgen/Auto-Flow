@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.graphics.toAwtImage
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.testTempDir
 import javax.imageio.ImageIO
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -107,7 +108,7 @@ class StudioSourceWorkflowTest {
             setContent { StudioRecapScreen(model, RecapStep.SOURCE, 412f, {}, RecapNavigation({}, {}, {})) }
             fun click(tag: String) = onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performMouseInput { click() }
             fun capture(state: String) {
-                val out = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "source").apply { mkdirs() }
+                val out = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "source").apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "02-source-$state-412-en-1.0-true.png"))
             }
             capture("empty")
@@ -184,7 +185,7 @@ class StudioSourceWorkflowTest {
                 "detail" to "ffprobe cannot start: fixture probe unavailable")).performScrollTo().assertIsDisplayed()
             onNodeWithText(UiText.MOVIE_UNREADABLE.en).assertDoesNotExist()
             onNodeWithTag("source-movie-metadata").assertTextEquals("1:00")
-            val out = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "source").apply { mkdirs() }
+            val out = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "source").apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "02-source-probe-failed-412-en-1.0-true.png"))
             read(); waitUntil { model.state.value.movieSubtitleTracksRead }
             onNodeWithTag("source-track-4").performScrollTo().assertIsDisplayed()

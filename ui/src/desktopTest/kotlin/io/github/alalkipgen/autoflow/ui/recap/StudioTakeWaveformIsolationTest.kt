@@ -11,6 +11,7 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.media.tool.*
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -95,7 +96,7 @@ class StudioTakeWaveformIsolationTest {
                 onNodeWithTag("take-waveform-ready").assertDoesNotExist()
                 onNodeWithTag("voice-take-play-2").performScrollTo().assertIsDisplayed().assert(hasAnyDescendant(hasClickAction()))
                 onNodeWithTag("voice-block-request").assertIsDisplayed().assertIsEnabled()
-                val out = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "take-waveform").apply { mkdirs() }
+                val out = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "take-waveform").apply { mkdirs() }
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "04-fallback-360-my-2.0-true.png"))
                 onNodeWithTag("project-back").assertIsDisplayed().performMouseInput { click() }
                 assertEquals(before, TakeWaveformFixture.bytes(f.dir))
@@ -139,7 +140,7 @@ class StudioTakeWaveformIsolationTest {
                 try {
                     waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag("take-waveform-ready").fetchSemanticsNodes().isNotEmpty() && count.get() == 2 }
                 } catch (failure: Throwable) {
-                    val evidence = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "take-waveform-failures").apply { mkdirs() }
+                    val evidence = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "take-waveform-failures").apply { mkdirs() }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(evidence, "revision-failure.png"))
                     println("TAKE_WAVEFORM_REVISION_FAILURE: decodeCount=${count.get()}\n${onRoot().printToString()}")
                     throw failure

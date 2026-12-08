@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -65,7 +66,7 @@ class StudioVoiceLayoutTest(val width: Int, val font: Float, val language: UiLan
             onNodeWithTag("change-voice").performScrollTo().assertIsDisplayed()
             onNodeWithTag("voice-content").performMouseInput { scroll(-20_000f) }
             waitForIdle()
-            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "voice").apply { mkdirs() }
+            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "voice").apply { mkdirs() }
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "03-voice-$width-${language.code}-$font-$bundled.png"))
             onNodeWithTag("voice-fit-0").performScrollTo().assertIsDisplayed().performMouseInput { click() }
             onNodeWithText(UiText.FIT_SLOW_VIDEO.text(language)).performScrollTo().assertIsDisplayed()

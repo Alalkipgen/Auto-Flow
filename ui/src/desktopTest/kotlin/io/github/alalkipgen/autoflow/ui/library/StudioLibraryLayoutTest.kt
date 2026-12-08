@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.recap.StudioVoiceLayoutTest
@@ -48,7 +49,7 @@ class StudioLibraryLayoutTest(val width: Int, val font: Float, val language: UiL
                         .performScrollTo().assertIsDisplayed().performMouseInput { moveTo(center); click(); exit() }
                 }
                 val tags = listOf("library-kits", "library-voices", "library-lexicon", "library-music", "library-fonts", "library-presets")
-                val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "library").apply { mkdirs() }
+                val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "library").apply { mkdirs() }
                 fun capture(name: String) {
                     assertEquals(emptyList(), textFitProblems(width, font))
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(images, "$name-$width-${language.code}-$font-$bundled.png"))

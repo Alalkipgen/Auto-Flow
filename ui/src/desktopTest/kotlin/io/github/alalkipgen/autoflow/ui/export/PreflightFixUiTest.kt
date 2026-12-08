@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.core.recap.PreflightCheck
 import io.github.alalkipgen.autoflow.media.render.Quality
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
@@ -61,7 +62,7 @@ class PreflightFixUiTest(val width: Int, val font: Float, val language: UiLangua
                 } }
                 fun capture(state: String) {
                     assertEquals(emptyList(), textFitProblems(width, font))
-                    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "preflight-fix").apply { mkdirs() }
+                    val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "preflight-fix").apply { mkdirs() }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$state-$width-${language.code}-$font-$bundled.png"))
                 }
                 for (reason in listOf(PreflightCheck.Reason.UNVOICED, PreflightCheck.Reason.STALE, PreflightCheck.Reason.RUNS_ON)) {

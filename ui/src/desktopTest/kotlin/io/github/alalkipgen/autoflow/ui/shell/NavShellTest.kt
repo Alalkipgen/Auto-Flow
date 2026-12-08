@@ -12,6 +12,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
@@ -66,7 +67,7 @@ class NavShellTest(val width: Int, val font: Float) {
         onNodeWithTag("jobs-badge", useUnmergedTree = true).assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "${UiText.V3_JOBS_NEEDS_YOU.text(language)} 3"))
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
-        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "nav").apply { mkdirs() }
+        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "nav").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "nav-${style.name.lowercase()}-$width-$font.png"))
 
         tab(StudioV2Dest.JOBS).performMouseInput { click() }

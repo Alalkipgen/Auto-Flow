@@ -15,6 +15,7 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.jobs.*
@@ -126,7 +127,7 @@ class ProjectsDesktopTest(val width: Int, val font: Float, val language: UiLangu
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
         onNodeWithTag("project-detail-remove").performScrollTo()
         assertEquals(emptyList(), textFitProblems(width, font, strict = true))
-        val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "projects").apply { mkdirs() }
+        val images = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "projects").apply { mkdirs() }
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(images, "desktop-$width-${language.code}-$font.png"))
         // Show in folder hands the project folder to the file manager.
         click("project-detail-folder")

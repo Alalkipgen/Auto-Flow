@@ -52,7 +52,7 @@ internal class RecapThumbnails(private val fs: FileSystem, private val media: Me
                     val video = joinPath(source.dir, movie.file)
                     if (!fs.exists(video) || (movie.sizeBytes > 0 && fs.size(video) != movie.sizeBytes)) return@withLock null
                     val key = source.key(fromMs, toMs)
-                    val prefix = "autoflow-scene-thumb-v1\n$key\n".encodeToByteArray()
+                    val prefix = "$HEADER$key\n".encodeToByteArray()
                     val slot = joinPath(cache, "${key.take(2).toInt(16) % 64}.bin")
                     if (fs.exists(slot) && fs.size(slot) in (prefix.size + 1L)..(MAX_BYTES + prefix.size)) {
                         val bytes = fs.read(slot)
@@ -66,7 +66,7 @@ internal class RecapThumbnails(private val fs: FileSystem, private val media: Me
                     // A failed/no-output process must never reuse the preceding request's work image.
                     fs.writeDurably(work, byteArrayOf())
                     val at = fromMs + (toMs - fromMs) / 2
-                    if (FrameGrab(runner, ffmpeg).thumb(video, at, work, cache, 240) !is FrameGrab.Result.Ok) return@withLock null
+                    if (FrameGrab(runner, ffmpeg).thumb(video, at, work, cache, WIDTH) !is FrameGrab.Result.Ok) return@withLock null
                     ensureActive()
                     if (!current() || !fs.exists(work) || fs.size(work) !in 1L..MAX_BYTES) return@withLock null
                     val bytes = fs.read(work)
@@ -90,11 +90,25 @@ internal class RecapThumbnails(private val fs: FileSystem, private val media: Me
         }
 
     private fun decode(bytes: ByteArray): ImageBitmap? = decodeImage(bytes)?.takeIf {
-        it.width in 1..240 && it.height in 1..1024
+        it.width in 1..WIDTH && it.height in 1..1024
     }
 
     companion object {
         private const val MAX_BYTES = 2_097_152L
+
+        /** How wide a scene thumbnail is made, in px. */
+        internal const val WIDTH = 240
+
+        /** A cache record is this line, then its key and a newline, then the JPEG. */
+        private const val HEADER = "autoflow-scene-thumb-v1\n"
+
+        /** The JPEG in a cache [record], or null when it is not a scene thumbnail record. */
+        internal fun jpegOf(record: ByteArray): ByteArray? {
+            val header = HEADER.encodeToByteArray()
+            if (record.size <= header.size || !record.copyOfRange(0, header.size).contentEquals(header)) return null
+            val keyEnd = (header.size until record.size).firstOrNull { record[it] == '\n'.code.toByte() } ?: return null
+            return record.copyOfRange(keyEnd + 1, record.size).takeIf { it.isNotEmpty() }
+        }
     }
 }
 

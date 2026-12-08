@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -59,7 +60,7 @@ class BlockScriptLayoutTest(val width: Int, val font: Float, val language: UiLan
             onNodeWithTag("info-dialog").assertDoesNotExist()
             onNodeWithContentDescription(UiText.V3_SPOKEN_OVERRIDE.text(language)).performScrollTo().assertIsDisplayed()
             assertEquals(emptyList(), textFitProblems(width, font))
-            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "block-script").apply { mkdirs() }
+            val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "block-script").apply { mkdirs() }
             ImageIO.write(onNode(isRoot() and hasAnyDescendant(hasTestTag("block-script-form"))).captureToImage().toAwtImage(), "png", File(dir, "04-script-$width-${language.code}-$font-$bundled.png"))
             onNodeWithTag("block-script-cancel").assertIsDisplayed().performMouseInput { click() }
             onNodeWithTag("block-script-input").assertDoesNotExist()

@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.*
@@ -103,7 +104,7 @@ class StudioTimelinePlaybackRuntimeTest {
                         val p = pixels(); val c = p[(p.width * .1f).toInt(), (p.height * .1f).toInt()]
                         (if (red) c.red > .7f else c.red < .2f) && (if (green) c.green > .7f else c.green < .2f) && (if (blue) c.blue > .7f else c.blue < .2f)
                     }
-                    val file = File("build/reports/playback/uiv3-$ms.png").apply { parentFile.mkdirs() }
+                    val file = File(buildPath("build/reports/playback/uiv3-$ms.png")).apply { parentFile.mkdirs() }
                     ImageIO.write(onNodeWithTag("timeline-video").captureToImage().toAwtImage(), "png", file)
                 }
                 fun captionInk(): Int {
@@ -131,7 +132,7 @@ class StudioTimelinePlaybackRuntimeTest {
                 onNodeWithTag("timeline-video").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "FIRST"))
                 patch(4500, false, false, true); await { captionInk() > blankInk + 20 }
                 onNodeWithTag("timeline-video").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "SECOND"))
-                ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File("build/reports/playback/uiv3-container-4500.png"))
+                ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(buildPath("build/reports/playback/uiv3-container-4500.png")))
                 click("timeline-play"); await { position() > 4_700 }; pause()
                 // No phone preview page to close any more; folding the top card keeps the same decoder playing unseen.
                 click("recap-top-preview-collapse"); onNodeWithTag("timeline-scrubber").assertDoesNotExist()

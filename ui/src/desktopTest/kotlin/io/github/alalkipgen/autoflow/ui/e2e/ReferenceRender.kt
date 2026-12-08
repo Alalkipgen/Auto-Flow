@@ -8,6 +8,7 @@ import io.github.alalkipgen.autoflow.core.audio.AudioSubject
 import io.github.alalkipgen.autoflow.core.config.AudioCheckConfig
 import io.github.alalkipgen.autoflow.media.audio.AudioMeasure
 import io.github.alalkipgen.autoflow.platform.JvmFs
+import io.github.alalkipgen.autoflow.ui.buildPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.assertEquals
@@ -33,7 +34,7 @@ object ReferenceRender {
         val gaps: List<Span> get() = heard.filter { it.second <= floorDb }.map { it.first }
     }
 
-    val dir: File get() = File(System.getenv("AUTOFLOW_REFERENCE_DIR") ?: "build/reference-renders")
+    val dir: File get() = File(System.getenv("AUTOFLOW_REFERENCE_DIR") ?: buildPath("build/reference-renders"))
 
     /** Measures [file], judges it, writes the report and the copy, and fails the test on a finding or a silent span. */
     fun check(flow: String, file: File, targetLufs: Double?, spans: List<Span>, floorDb: Double = -45.0): Report {

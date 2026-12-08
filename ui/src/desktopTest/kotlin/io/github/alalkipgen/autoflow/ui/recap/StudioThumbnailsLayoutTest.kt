@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.media.tool.*
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
@@ -76,7 +77,7 @@ class StudioThumbnailsLayoutTest(val width: Int, val font: Float, val language: 
                         }
                     }
                 }
-                val captures = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "thumbnails").apply { mkdirs() }
+                val captures = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: buildPath("build/reports/ui-v3"), "thumbnails").apply { mkdirs() }
                 fun image(tag: String, parent: String) {
                     onNodeWithTag(parent).performScrollTo().assertIsDisplayed()
                     // At 360 dp / font 2.0 the card is taller than the space between the bars: bring its picture slot

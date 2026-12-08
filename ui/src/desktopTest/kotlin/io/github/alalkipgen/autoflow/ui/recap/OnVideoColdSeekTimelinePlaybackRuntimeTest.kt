@@ -12,6 +12,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.platform.DesktopToolLocator
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
+import io.github.alalkipgen.autoflow.ui.buildPath
 import io.github.alalkipgen.autoflow.ui.export.ExportHarness
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
@@ -36,7 +37,7 @@ class OnVideoColdSeekTimelinePlaybackRuntimeTest {
             assertIs<CoreResult.Ok<*>>(h.session.save(h.session.open!!.project.copy(recap = recap)))
             h.settings.update { it.copy(vlcPath = System.getenv("AUTOFLOW_VLC_DIR")) }
             val model = RecapModel(h.session, h.fs, MediaTools(h.settings, DesktopToolLocator(h.fs), h.media.runner), null, h.scope, frames = h.frames)
-            val evidence = File("build/reports/playback/on-video-cold/$trial-$width-${language.code}-$font").apply { mkdirs() }
+            val evidence = File(buildPath("build/reports/playback/on-video-cold/$trial-$width-${language.code}-$font")).apply { mkdirs() }
             runDesktopComposeUiTest(width = width, height = if (width == 1440) 900 else 760) {
                 setContent { CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiFontFamily provides BurmeseTestFont.family, LocalUiLanguage provides language) {
                     StudioV2Shell(StudioV2Dest.PROJECTS, {}, 0, width.toFloat()) { StudioRecapScreen(model, RecapStep.STYLE, width.toFloat(), {}, RecapNavigation({}, {}, {})) }
