@@ -17,12 +17,12 @@ import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.recap.QaRecapFixture
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.*
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -30,7 +30,7 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class)
 class StudioControlsTest(val width: Int, val font: Float, val language: UiLanguage, val bundled: Boolean) {
     companion object {
-        private val fixture by lazy { QaRecapFixture.create(Files.createTempDirectory("uiv3-controls").toFile()) }
+        private val fixture by lazy { QaRecapFixture.create(testTempDir("uiv3-controls")) }
         @JvmStatic @Parameterized.Parameters(name = "{0}px/{1}/{2}/bundled={3}")
         fun cases() = listOf(412, 840).flatMap { w -> listOf(1f, 1.3f, 2f).flatMap { f ->
             UiLanguage.entries.flatMap { l -> listOf(true, false).map { b -> arrayOf<Any>(w, f, l, b) } }

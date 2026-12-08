@@ -73,7 +73,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,7 +107,7 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
     private val out = System.getenv("AUTOFLOW_GLASS_SHOTS_DIR")?.let(::File)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val fs = JvmFs()
-    private val root by lazy { Files.createTempDirectory("glass-shots").toFile() }
+    private val root by lazy { testTempDir("glass-shots") }
     private val now = Instant.parse("2025-06-01T12:00:00Z")
     private val clock = object : Clock { override fun now() = now }
 
@@ -414,6 +413,9 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
             h.model.refresh(); h.model.render(Quality.EXPORT)
             val deadline = System.currentTimeMillis() + 180_000
             while (h.model.state.value.run == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            check(h.model.state.value.run != null) { "the export did not start within 180 s" }
+            // The fake queue never encodes: once the export has started, a stand-in file and a finished state give
+            // the Jobs row its file actions (this shot is about that row, not about the render).
             val output = File(h.fixture.dir, "exports/Interstellar_16x9.mp4").apply { parentFile.mkdirs(); writeBytes(byteArrayOf(0)) }.path
             h.run.value = RenderState.Done(output, 1, 2, null)
             val share = object : FileShare {

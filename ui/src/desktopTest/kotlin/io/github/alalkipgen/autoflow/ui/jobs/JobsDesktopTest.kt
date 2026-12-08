@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.thumbSource
 import io.github.alalkipgen.autoflow.ui.recap.QaRecapFixture
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +28,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -50,7 +50,7 @@ private class DesktopJobsRunner(initial: List<AiJob>) : AiJobRunner {
 @OptIn(ExperimentalTestApi::class)
 class JobsDesktopTest(val width: Int, val font: Float, val language: UiLanguage) {
     companion object {
-        private val fixture by lazy { QaRecapFixture.create(Files.createTempDirectory("uiv3-jobs-desktop").toFile()) }
+        private val fixture by lazy { QaRecapFixture.create(testTempDir("uiv3-jobs-desktop")) }
         @JvmStatic @Parameterized.Parameters(name = "{0}px/{1}/{2}")
         fun cases() = listOf(1440, 1024).flatMap { w -> listOf(1f, 2f).flatMap { f -> UiLanguage.entries.map { l -> arrayOf<Any>(w, f, l) } } }
     }

@@ -14,11 +14,11 @@ import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 /**
@@ -39,7 +39,7 @@ class StudioVoiceDetailGlassTest {
         assertEquals("Back", UiText.BACK.en)
         assertEquals("နောက်သို့", UiText.BACK.my)
         for ((language, font) in listOf(UiLanguage.ENGLISH to 1f, UiLanguage.BURMESE to 2f)) runDesktopComposeUiTest(width = 360, height = 760) {
-            val fixture = QaRecapFixture.create(Files.createTempDirectory("g2c-detail").toFile())
+            val fixture = QaRecapFixture.create(testTempDir("g2c-detail"))
             val before = File(fixture.dir, "project.json").readBytes()
             val fs = JvmFs(); val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

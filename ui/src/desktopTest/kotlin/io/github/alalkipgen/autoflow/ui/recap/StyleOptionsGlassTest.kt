@@ -22,12 +22,12 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 /**
@@ -134,7 +134,7 @@ class StyleOptionsGlassTest {
 
     /** The Script dialog's caption field (`block-script-input`) — no ring at rest, a 1.5 dp cyan ring while focused. */
     @Test fun scriptCaptionFieldShowsTheCyanFocusRing() = runDesktopComposeUiTest(width = 360, height = 760) {
-        val fixture = QaRecapFixture.create(Files.createTempDirectory("g2c-focus").toFile())
+        val fixture = QaRecapFixture.create(testTempDir("g2c-focus"))
         val fs = JvmFs(); val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val model = RecapModel(ProjectSession(fs, ProjectStore(fs), ProjectIndex(fs, File(fixture.dir.parentFile, "index.json").path), current), fs, null, null, scope)

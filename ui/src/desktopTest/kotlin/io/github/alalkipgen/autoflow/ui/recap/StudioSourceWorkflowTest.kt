@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.graphics.toAwtImage
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import javax.imageio.ImageIO
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.alalkipgen.autoflow.core.CoreResult
@@ -19,7 +20,6 @@ import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
@@ -32,7 +32,7 @@ class StudioSourceWorkflowTest {
         }
     }
     @Test fun sourceEditsReopenWithoutLosingStoryVoiceHistoryOrDuplicatingStoryInputs() = runDesktopComposeUiTest(width = 412, height = 760) {
-        val fixture = QaRecapFixture.create(Files.createTempDirectory("source-save").toFile())
+        val fixture = QaRecapFixture.create(testTempDir("source-save"))
         val fs = JvmFs(); val store = ProjectStore(fs)
         val original = fixture.project.recap!!.copy(scenes = listOf(RecapScene(0, 2_000, true), RecapScene(2_000, 4_000)))
         val saved = (store.save(fixture.dir.path, fixture.project.copy(recap = original)) as CoreResult.Ok).value

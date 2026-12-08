@@ -26,12 +26,12 @@ import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.shell.StudioV2Dest
 import io.github.alalkipgen.autoflow.ui.shell.StudioV2Shell
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 import io.github.alalkipgen.autoflow.ui.theme.GlassColors
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,7 +43,7 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalTestApi::class)
 class ProjectCardArtTest {
-    private val root = Files.createTempDirectory("card-art").toFile()
+    private val root = testTempDir("card-art")
     private val fs = JvmFs()
     private val colours = listOf(0xd97706, 0x2563eb, 0x16a34a, 0xdb2777)
     private val projects = colours.indices.map { i ->
@@ -61,10 +61,13 @@ class ProjectCardArtTest {
         override fun findVlc(): String? = null
         override fun isVlcDir(dir: String) = false
     }
-    // The fake ffmpeg writes one plain JPEG per source (its colour from the source folder).
+    // The fake ffmpeg writes one plain JPEG per source (its colour from the source folder). It is strict: a run
+    // that is not ffmpeg reading one project's source fails the test instead of drawing some colour.
     private val runner = ToolRunner { cmd, _, _, _, _ ->
+        check(cmd.first() == "/fake/ffmpeg") { "not ffmpeg: $cmd" }
         val i = projects.indexOfFirst { (dir, _) -> cmd.any { it.startsWith(dir) } }
-        File(cmd.last()).writeBytes(jpeg(colours[i.coerceAtLeast(0)]))
+        check(i >= 0) { "ffmpeg was not given a project's source: $cmd" }
+        File(cmd.last()).writeBytes(jpeg(colours[i]))
         ToolExec.Done(0, "", emptyList(), 1, false)
     }
     private val thumbs = MediaThumbnails(fs, MediaTools(SettingsStore(fs, File(root, "settings.json").path), locator, runner),

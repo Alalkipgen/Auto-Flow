@@ -292,7 +292,8 @@ try {
     if ($graceful) {
         Write-Output "::notice title=Windows installer smoke::graceful close: WM_CLOSE sent to $closeSent window(s), exited in $closeSeconds s (code $($proc.ExitCode))"
     } else {
-        Write-Output "::warning title=Windows installer smoke::the installed app did not exit within 30 s of closing its window (WM_CLOSE sent to $closeSent window(s); launcher pid $($proc.Id), window pid $windowPid; windows left: $($leftWindows -join ' | '))"
+        # A window that ignores its title-bar X is a bug a user would hit: fail, do not just warn (it was killed above).
+        throw "the installed app did not exit within 30 s of closing its window (WM_CLOSE sent to $closeSent window(s); launcher pid $($proc.Id), window pid $windowPid; windows left: $($leftWindows -join ' | '))"
     }
     $appLog = (@($appOut, $appErr) | Where-Object { Test-Path $_ } | ForEach-Object { Get-Content $_ -Raw }) -join "`n"
     if ($appLog -match 'Main dispatcher is missing|Exception in thread|Could not create instance') { throw 'the installed app logged a startup exception (see app-stderr.log)' }

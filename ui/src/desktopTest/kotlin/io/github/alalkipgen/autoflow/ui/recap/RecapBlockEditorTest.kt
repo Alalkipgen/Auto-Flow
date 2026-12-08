@@ -6,14 +6,14 @@ import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.core.store.*
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.projects.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 /** Real serialized files and store conflicts, not mocked setter/callback assertions. */
 class RecapBlockEditorTest {
     private class Fixture {
-        val root = Files.createTempDirectory("uiv3-block-edit").toFile()
+        val root = testTempDir("uiv3-block-edit")
         val dir = File(root, "one.autoflow").path
         val fs = JvmFs(); val store = ProjectStore(fs); val current = CurrentProject()
         val session = ProjectSession(fs, store, ProjectIndex(fs, File(root, "index.json").path), current)

@@ -17,13 +17,13 @@ import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -32,7 +32,7 @@ import kotlin.test.*
 class StudioStoryLayoutTest(val width: Int, val font: Float, val language: UiLanguage, val bundled: Boolean) {
     companion object {
         private val fixture by lazy {
-            val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-story").toFile())
+            val f = QaRecapFixture.create(testTempDir("uiv3-story"))
             f.copy(project = (ProjectStore(JvmFs()).save(f.dir.path, f.project.copy(recap = f.project.recap!!.copy(
                 scenes = listOf(RecapScene(2_000, 4_000, true), RecapScene(6_000, 8_000, true))))) as CoreResult.Ok).value)
         }

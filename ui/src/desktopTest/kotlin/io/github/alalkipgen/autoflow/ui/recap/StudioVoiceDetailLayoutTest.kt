@@ -16,13 +16,13 @@ import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -31,7 +31,7 @@ import kotlin.test.*
 class StudioVoiceDetailLayoutTest(val width: Int, val font: Float, val language: UiLanguage, val bundled: Boolean) {
     companion object {
         private val fixture by lazy {
-            val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-detail-layout").toFile())
+            val f = QaRecapFixture.create(testTempDir("uiv3-detail-layout"))
             val r = f.project.recap!!
             val history = r.takes.last().copy(block = f.story.blocks.first().id, spokenHash = "old-spoken-text")
             f.copy(project = (ProjectStore(JvmFs()).save(f.dir.path, f.project.copy(recap = r.copy(takes = r.takes + history))) as CoreResult.Ok).value)

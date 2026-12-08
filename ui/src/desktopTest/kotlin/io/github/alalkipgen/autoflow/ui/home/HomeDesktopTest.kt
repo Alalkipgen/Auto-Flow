@@ -20,12 +20,12 @@ import io.github.alalkipgen.autoflow.ui.media.thumbSource
 import io.github.alalkipgen.autoflow.ui.projects.ProjectEntry
 import io.github.alalkipgen.autoflow.ui.recap.QaRecapFixture
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.*
@@ -41,7 +41,7 @@ import kotlin.time.Instant
 @OptIn(ExperimentalTestApi::class)
 class HomeDesktopTest(val width: Int, val height: Int, val font: Float, val language: UiLanguage) {
     companion object {
-        private val fixture by lazy { QaRecapFixture.create(Files.createTempDirectory("uiv3-home-d1").toFile()) }
+        private val fixture by lazy { QaRecapFixture.create(testTempDir("uiv3-home-d1")) }
         @JvmStatic @Parameterized.Parameters(name = "{0}x{1}/{2}/{3}")
         fun cases() = listOf(1440 to 900, 1024 to 680).flatMap { (w, h) -> listOf(1f, 2f).map { arrayOf<Any>(w, h, it, UiLanguage.BURMESE) } } +
             listOf(arrayOf<Any>(1440, 900, 1f, UiLanguage.ENGLISH))

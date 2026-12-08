@@ -24,7 +24,6 @@ import io.github.alalkipgen.autoflow.ui.shell.App
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardResult
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardService
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +45,7 @@ class StudioBrowseOnlyTreeTest {
     @Test fun fullCurrentProjectTreesSurviveWideBrowse() = browse(1440, 900)
 
     private fun browse(width: Int, height: Int) = runDesktopComposeUiTest(width = width, height = height) {
-        val root = Files.createTempDirectory("uiv3-browse").toFile()
+        val root = testTempDir("uiv3-browse")
         val a = QaRecapFixture.create(root, "QA Browse Recap")
         val b = File(root, "QA Browse Music.autoflow")
         val bPath = b.invariantSeparatorsPath

@@ -11,16 +11,16 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.projects.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class StudioBlockVoiceWorkflowTest {
     @Test fun visibleConfirmRevoicesOnlyItsNativeBlockAndReopensWithAllOtherContentAndImmutableHistory() = runDesktopComposeUiTest(width = 412, height = 760) {
-        val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-one-voice").toFile())
+        val f = QaRecapFixture.create(testTempDir("uiv3-one-voice"))
         val fs = JvmFs(); val store = ProjectStore(fs)
         val current = CurrentProject().apply { set(OpenProject(f.dir.path, f.project)) }
         val session = ProjectSession(fs, store, ProjectIndex(fs, File(f.dir.parentFile, "index.json").path), current)
@@ -56,7 +56,7 @@ class StudioBlockVoiceWorkflowTest {
         } finally { scope.cancel() }
     }
     @Test fun oldProjectOrRevisionConfirmationAndLateHistoryNeverTargetNewProject() {
-        val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-voice-guard").toFile())
+        val f = QaRecapFixture.create(testTempDir("uiv3-voice-guard"))
         val fs = JvmFs(); val store = ProjectStore(fs); val current = CurrentProject().apply { set(OpenProject(f.dir.path, f.project)) }
         val session = ProjectSession(fs, store, ProjectIndex(fs, File(f.dir.parentFile, "index.json").path), current)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined); val tts = FakeTtsProvider()
@@ -82,7 +82,7 @@ class StudioBlockVoiceWorkflowTest {
         } finally { scope.cancel() }
     }
     @Test fun externalRevisionAndLivePronunciationInvalidateTheCapturedRequestAndMissingHistoryFilesStayExplicit() {
-        val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-voice-revision").toFile())
+        val f = QaRecapFixture.create(testTempDir("uiv3-voice-revision"))
         val fs = JvmFs(); val store = ProjectStore(fs); val current = CurrentProject().apply { set(OpenProject(f.dir.path, f.project)) }
         val session = ProjectSession(fs, store, ProjectIndex(fs, File(f.dir.parentFile, "index.json").path), current)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined); val tts = FakeTtsProvider()

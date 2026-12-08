@@ -19,13 +19,13 @@ import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Collections
 import javax.imageio.ImageIO
@@ -36,7 +36,7 @@ import kotlin.test.*
 class StudioThumbnailsLayoutTest(val width: Int, val font: Float, val language: UiLanguage, val bundled: Boolean) {
     companion object {
         private val fixture by lazy {
-            val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-thumbnails").toFile())
+            val f = QaRecapFixture.create(testTempDir("uiv3-thumbnails"))
             f.copy(project = (ProjectStore(JvmFs()).save(f.dir.path, f.project.copy(recap = f.project.recap!!.copy(
                 scenes = listOf(RecapScene(2_000, 4_000, true), RecapScene(6_000, 8_000, true))))) as CoreResult.Ok).value)
         }

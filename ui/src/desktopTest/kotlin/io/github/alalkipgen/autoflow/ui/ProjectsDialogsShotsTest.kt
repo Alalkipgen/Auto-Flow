@@ -48,7 +48,6 @@ import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,7 +78,7 @@ class ProjectsDialogsShotsTest(val language: UiLanguage, val font: Float) {
         private const val HOME = "/storage/emulated/0/Android/data/io.github.alalkipgen.autoflow/files/projects"
     }
     private val out = System.getenv("AUTOFLOW_DIALOG_SHOTS_DIR")?.let(::File)
-    private val root by lazy { Files.createTempDirectory("dialog-shots").toFile() }
+    private val root by lazy { testTempDir("dialog-shots") }
     private val now = Instant.parse("2025-06-01T12:00:00Z")
     private val clock = object : Clock { override fun now() = now }
 

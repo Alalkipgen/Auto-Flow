@@ -23,12 +23,12 @@ import io.github.alalkipgen.autoflow.ui.recap.QaRecapFixture
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.*
@@ -43,7 +43,7 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class)
 class ProjectsDesktopTest(val width: Int, val font: Float, val language: UiLanguage) {
     companion object {
-        private val root by lazy { Files.createTempDirectory("uiv3-projects-desktop").toFile() }
+        private val root by lazy { testTempDir("uiv3-projects-desktop") }
         private val fixture by lazy { QaRecapFixture.create(File(root, "recap").apply { mkdirs() }) }
         private val music by lazy { project("Rain Song", Mode.MUSIC_VIDEO) }
         private val subs by lazy { project("Interview", Mode.SUBTITLES) }

@@ -23,9 +23,9 @@ import io.github.alalkipgen.autoflow.ui.jobs.JobsActions
 import io.github.alalkipgen.autoflow.ui.jobs.JobsScreen
 import io.github.alalkipgen.autoflow.ui.jobs.jobRows
 import io.github.alalkipgen.autoflow.ui.projects.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
@@ -37,7 +37,7 @@ class StudioVoiceWorkflowTest {
         voiceProgress(RecapStep.STORY, UiLanguage.ENGLISH, 1f)
 
     private fun voiceProgress(step: RecapStep, language: UiLanguage, font: Float) = runDesktopComposeUiTest(width = 412, height = 760) {
-        val fixture = QaRecapFixture.create(Files.createTempDirectory("uiv3-voice-progress").toFile())
+        val fixture = QaRecapFixture.create(testTempDir("uiv3-voice-progress"))
         val fs = JvmFs()
         val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }
         val session = ProjectSession(fs, ProjectStore(fs), ProjectIndex(fs, File(fixture.dir.parentFile, "index.json").path), current)
@@ -84,7 +84,7 @@ class StudioVoiceWorkflowTest {
     }
 
     @Test fun visibleNativeScriptSaveReopensWithSpeakAsAndKeepsAllTakesLayersAndOtherBlocks() = runDesktopComposeUiTest(width = 412, height = 760) {
-        val fixture = QaRecapFixture.create(Files.createTempDirectory("uiv3-script-save").toFile())
+        val fixture = QaRecapFixture.create(testTempDir("uiv3-script-save"))
         val fs = JvmFs(); val store = ProjectStore(fs)
         val current = CurrentProject().apply { set(OpenProject(fixture.dir.path, fixture.project)) }
         val session = ProjectSession(fs, store, ProjectIndex(fs, File(fixture.dir.parentFile, "index.json").path), current)
@@ -109,7 +109,7 @@ class StudioVoiceWorkflowTest {
         } finally { scope.cancel() }
     }
     @Test fun remainingVoiceRequiresVisibleConfirmationThenPersistsOnlyTheMissingNativeBlock() = runDesktopComposeUiTest(width = 412, height = 760) {
-        val fixture = QaRecapFixture.create(Files.createTempDirectory("uiv3-voice-save").toFile())
+        val fixture = QaRecapFixture.create(testTempDir("uiv3-voice-save"))
         val fs = JvmFs(); val store = ProjectStore(fs); val original = fixture.project.recap!!
         val missing = fixture.story.blocks.last().id
         val prepared = (store.save(fixture.dir.path, fixture.project.copy(recap = original.copy(

@@ -672,11 +672,18 @@ class MvShotsTest(val language: UiLanguage, val font: Float) {
             cuts.mapIndexed { i, c -> if (i % 3 == 2) c else c + 180 }))
     }
 
-    /** Snap cuts to beat on, waiting for the job (its beats are read on another thread). */
+    /** Snap cuts to beat on, waiting for the job (its beats are read on another thread) and its summary. */
     private fun Demo.snap() {
         storyboard.setSnapToBeat(true)
-        runBlocking { withTimeout(10_000) { while (jobs.state.value.running != null || jobs.state.value.last == null) delay(20) } }
-        Thread.sleep(200)
+        runBlocking {
+            withTimeout(10_000) {
+                while (jobs.state.value.running != null || jobs.state.value.last == null) delay(20)
+                // The summary is set just after the job's result; a done snap that never shows one fails at the deadline.
+                if (jobs.state.value.last == io.github.alalkipgen.autoflow.ui.storyboard.StoryboardResult.Done) {
+                    while (storyboard.snapped.value == null) delay(20)
+                }
+            }
+        }
     }
 
     /**

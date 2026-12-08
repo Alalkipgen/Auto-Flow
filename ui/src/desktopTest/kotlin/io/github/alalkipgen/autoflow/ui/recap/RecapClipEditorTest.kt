@@ -6,13 +6,13 @@ import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.core.store.*
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.projects.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 class RecapClipEditorTest {
     private class Fixture {
-        val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-clips").toFile())
+        val f = QaRecapFixture.create(testTempDir("uiv3-clips"))
         val fs = JvmFs(); val store = ProjectStore(fs)
         val current = CurrentProject().apply { set(OpenProject(f.dir.path, f.project)) }
         val session = ProjectSession(fs, store, ProjectIndex(fs, File(f.dir.parentFile, "index.json").path), current)

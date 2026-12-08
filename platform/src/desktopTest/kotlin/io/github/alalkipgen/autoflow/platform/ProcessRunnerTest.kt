@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.platform
 import io.github.alalkipgen.autoflow.platform.ProcessRunner.Exec
 import java.io.File
 import java.nio.file.Files
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -16,6 +17,9 @@ import kotlinx.coroutines.runBlocking
 class ProcessRunnerTest {
     private val dir: File = Files.createTempDirectory("af-process").toFile()
     private val java = File(System.getProperty("java.home"), "bin/" + if (File.separatorChar == '\\') "java.exe" else "java").path
+
+    /** Best effort: on Windows a child that is still exiting may hold a file a little longer. */
+    @AfterTest fun deleteTheFolder() { dir.deleteRecursively() }
 
     private fun program(name: String, body: String): List<String> {
         val f = File(dir, "$name.java")

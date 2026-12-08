@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.desktop
 import java.io.File
 import java.nio.file.Files
 import java.time.LocalDateTime
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -13,6 +14,8 @@ class CrashLogTest {
     private val root = Files.createTempDirectory("crash-log").toFile()
     private var time = LocalDateTime.of(2026, 12, 4, 18, 30, 5)
     private val log = CrashLog(root.path, build = "1.0.1 abc1234", now = { time })
+
+    @AfterTest fun deleteTheFolder() { root.deleteRecursively() }
 
     @Test fun writesTheStackTraceIntoTheLogsFolder() {
         val file = assertNotNull(log.write(IllegalArgumentException("Can't represent a width of 0"), "AWT-EventQueue-0"))

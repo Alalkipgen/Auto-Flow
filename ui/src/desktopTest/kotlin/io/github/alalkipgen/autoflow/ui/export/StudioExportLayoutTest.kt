@@ -25,6 +25,7 @@ import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.recap.*
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Base64
 import javax.imageio.ImageIO
@@ -40,7 +40,7 @@ import kotlin.test.*
 
 /** [quality] = the pre-flight quality checks of the model, built on the harness file system; null = none. */
 internal class ExportHarness(quality: ((JvmFs) -> PreflightQuality)? = null) : AutoCloseable {
-    val root = Files.createTempDirectory("uiv3-export").toFile()
+    val root = testTempDir("uiv3-export")
     val fixture = QaRecapFixture.create(root)
     val fs = JvmFs()
     val store = ProjectStore(fs)

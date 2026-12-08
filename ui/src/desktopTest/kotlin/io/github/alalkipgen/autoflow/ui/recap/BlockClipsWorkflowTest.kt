@@ -10,9 +10,9 @@ import io.github.alalkipgen.autoflow.core.store.*
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.projects.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
@@ -20,7 +20,7 @@ class BlockClipsWorkflowTest {
     @Test fun actualVisibleSaveReopensTrimmedNativeRangeAndPreservesUnrelatedDataAndArtifacts() = saveAndReopen(RecapStep.VOICE)
     @Test fun storySaveThenExplicitApprovalUsesTheSameNativeTransaction() = saveAndReopen(RecapStep.STORY)
     private fun saveAndReopen(step: RecapStep) = runDesktopComposeUiTest(width = 412, height = 760) {
-        val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-cuts-save").toFile())
+        val f = QaRecapFixture.create(testTempDir("uiv3-cuts-save"))
         val fs = JvmFs(); val store = ProjectStore(fs)
         val current = CurrentProject().apply { set(OpenProject(f.dir.path, f.project)) }
         val session = ProjectSession(fs, store, ProjectIndex(fs, File(f.dir.parentFile, "index.json").path), current)

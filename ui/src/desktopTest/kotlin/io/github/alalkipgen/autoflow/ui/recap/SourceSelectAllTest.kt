@@ -9,16 +9,16 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 /** Select all: every scene picked through the model's write path; Clear picks undoes it. */
 @OptIn(ExperimentalTestApi::class)
 class SourceSelectAllTest {
     private fun model(name: String, scope: CoroutineScope): Triple<RecapModel, ProjectStore, File> {
-        val fixture = QaRecapFixture.create(Files.createTempDirectory(name).toFile())
+        val fixture = QaRecapFixture.create(testTempDir(name))
         val fs = JvmFs(); val store = ProjectStore(fs)
         val recap = fixture.project.recap!!.copy(scenes = listOf(RecapScene(0, 2_000, true), RecapScene(2_000, 4_000), RecapScene(4_000, 6_000)))
         val saved = (store.save(fixture.dir.path, fixture.project.copy(recap = recap)) as CoreResult.Ok).value

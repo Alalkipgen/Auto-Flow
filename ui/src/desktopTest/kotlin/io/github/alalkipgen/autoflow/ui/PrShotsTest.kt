@@ -70,7 +70,6 @@ import kotlinx.coroutines.SupervisorJob
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.Test
 
@@ -84,7 +83,7 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class PrShotsTest(val width: Int, val font: Float) {
     companion object {
-        private val fixture by lazy { QaRecapFixture.create(Files.createTempDirectory("pr-shots").toFile()) }
+        private val fixture by lazy { QaRecapFixture.create(testTempDir("pr-shots")) }
         @JvmStatic @Parameterized.Parameters(name = "{0}dp/{1}")
         fun cases() = listOf(arrayOf<Any>(360, 1f), arrayOf<Any>(360, 2f), arrayOf<Any>(760, 1f), arrayOf<Any>(1440, 1f))
     }
@@ -198,7 +197,7 @@ class PrShotsTest(val width: Int, val font: Float) {
         val media = MediaTools(SettingsStore(fs, File(fixture.dir.parentFile, "settings-shots.json").path), DesktopToolLocator(fs),
             StudioThumbnailsLayoutTest.tools(mutableListOf()))
         val model = RecapModel(ProjectSession(fs, ProjectStore(fs), index(), current), fs, media, null, scope,
-            thumbnailCacheDir = Files.createTempDirectory("pr-shots-cache").toString())
+            thumbnailCacheDir = testTempDir("pr-shots-cache").path)
         shot(screen, ready = {
             onNodeWithTag(row).performScrollTo()
             onNodeWithTag("$thumb-slot", useUnmergedTree = true).performScrollTo()
@@ -213,7 +212,7 @@ class PrShotsTest(val width: Int, val font: Float) {
 
     /** Source with two detected scenes, one picked (a separate fixture copy: the shared one has no scenes). */
     @Test fun recapSource() = recapList("recap-source", RecapStep.SOURCE, "scene-pick-0", "scene-thumbnail-0",
-        QaRecapFixture.create(Files.createTempDirectory("pr-shots-source").toFile()).let { f ->
+        QaRecapFixture.create(testTempDir("pr-shots-source")).let { f ->
             f.copy(project = (ProjectStore(JvmFs()).save(f.dir.path, f.project.copy(recap = f.project.recap!!.copy(
                 scenes = listOf(RecapScene(2_000, 4_000, true), RecapScene(6_000, 8_000, false))))) as CoreResult.Ok).value)
         })
@@ -234,7 +233,7 @@ class PrShotsTest(val width: Int, val font: Float) {
 
     /** Story writing options (Write script / Write it myself) with two picked scenes. */
     @Test fun recapStoryOptions() = recapStep("recap-story-options", RecapStep.STORY,
-        QaRecapFixture.create(Files.createTempDirectory("pr-shots-options").toFile()).let { f ->
+        QaRecapFixture.create(testTempDir("pr-shots-options")).let { f ->
             f.copy(project = (ProjectStore(JvmFs()).save(f.dir.path, f.project.copy(recap = f.project.recap!!.copy(
                 scenes = listOf(RecapScene(2_000, 4_000, true), RecapScene(6_000, 8_000, true))))) as CoreResult.Ok).value)
         }) {

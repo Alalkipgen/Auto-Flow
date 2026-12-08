@@ -15,10 +15,10 @@ import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
@@ -28,7 +28,7 @@ import kotlin.test.*
 class StudioTakeWaveformIsolationTest {
     @Test fun lateRealDecodeCannotBeRelabelledAfterAProjectSwitchWithTheSameBlockIds() =
         runDesktopComposeUiTest(width = 412, height = 760) {
-            val root = Files.createTempDirectory("waveform-switch").toFile()
+            val root = testTempDir("waveform-switch")
             val a = TakeWaveformFixture.create(File(root, "a")); val b = TakeWaveformFixture.create(File(root, "b"), 2)
             val beforeA = TakeWaveformFixture.bytes(a.dir); val beforeB = TakeWaveformFixture.bytes(b.dir)
             val (session, current) = TakeWaveformFixture.session(a)
@@ -75,7 +75,7 @@ class StudioTakeWaveformIsolationTest {
 
     @Test fun unavailableDecoderKeepsHonestDurationFallbackPlayHistoryAndStickyControlsAtBurmeseDoubleFont() =
         runDesktopComposeUiTest(width = 360, height = 760) {
-            val root = Files.createTempDirectory("waveform-unavailable").toFile(); val f = TakeWaveformFixture.create(root)
+            val root = testTempDir("waveform-unavailable"); val f = TakeWaveformFixture.create(root)
             val before = TakeWaveformFixture.bytes(f.dir); val (session, _) = TakeWaveformFixture.session(f)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             val model = RecapModel(session, JvmFs(), null, null, scope, thumbnailCacheDir = File(root, "cache").path)
@@ -104,7 +104,7 @@ class StudioTakeWaveformIsolationTest {
 
     @Test fun offscreenTakesDoNotDecodeAndAnExternalRevisionDiscardsTheVisibleOldWaveform() =
         runDesktopComposeUiTest(width = 412, height = 760) {
-            val root = Files.createTempDirectory("waveform-visibility").toFile(); val f = TakeWaveformFixture.create(root)
+            val root = testTempDir("waveform-visibility"); val f = TakeWaveformFixture.create(root)
             val (session, current) = TakeWaveformFixture.session(f); val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             val count = AtomicInteger(); val media = TakeWaveformFixture.media(root)
             val tracked = ToolRunner { cmd, dir, timeout, keep, line ->

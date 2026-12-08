@@ -10,16 +10,16 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import kotlinx.coroutines.*
 import java.io.File
-import java.nio.file.Files
 import kotlin.test.*
 
 /** Glass details: subtitles row without emoji, Next without the arrow character, Voice filter chips and lock line. */
 @OptIn(ExperimentalTestApi::class)
 class RecapGlassStepsTest {
     private fun model(name: String, scope: CoroutineScope): Pair<RecapModel, File> {
-        val fixture = QaRecapFixture.create(Files.createTempDirectory(name).toFile())
+        val fixture = QaRecapFixture.create(testTempDir(name))
         val fs = JvmFs(); val store = ProjectStore(fs)
         val recap = fixture.project.recap!!.let { it.copy(scenes = listOf(RecapScene(0, 2_000, true), RecapScene(2_000, 4_000)),
             sources = it.sources.copy(subtitles = "source/subtitles.srt")) }

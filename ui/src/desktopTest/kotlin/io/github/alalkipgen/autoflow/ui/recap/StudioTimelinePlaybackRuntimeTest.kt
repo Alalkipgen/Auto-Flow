@@ -85,8 +85,8 @@ class StudioTimelinePlaybackRuntimeTest {
                 fun pause() {
                     if (playing()) click("timeline-play")
                     await { !playing() }
-                    val at = position(); Thread.sleep(200); mainClock.advanceTimeByFrame()
-                    assertTrue(kotlin.math.abs(position() - at) < 100, "pause freezes the real output clock")
+                    val at = position(); Thread.sleep(PAUSE_WATCH_MS); mainClock.advanceTimeByFrame()
+                    assertTrue(kotlin.math.abs(position() - at) < PAUSE_DRIFT_MS, "pause freezes the real output clock")
                 }
                 fun scrub(ms: Long) {
                     assertFalse(playing())
@@ -124,8 +124,8 @@ class StudioTimelinePlaybackRuntimeTest {
                 }
                 space(); await { playing() && position() > 750 }
                 space(); await { !playing() }
-                val keyboardPausedAt = position(); Thread.sleep(200); mainClock.advanceTimeByFrame()
-                assertTrue(kotlin.math.abs(position() - keyboardPausedAt) < 100, "Space pauses the real clock")
+                val keyboardPausedAt = position(); Thread.sleep(PAUSE_WATCH_MS); mainClock.advanceTimeByFrame()
+                assertTrue(kotlin.math.abs(position() - keyboardPausedAt) < PAUSE_DRIFT_MS, "Space pauses the real clock")
                 patch(2500, true, true, false); val blankInk = captionInk()
                 patch(500, false, true, false); await { captionInk() > blankInk + 20 }
                 onNodeWithTag("timeline-video").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "FIRST"))

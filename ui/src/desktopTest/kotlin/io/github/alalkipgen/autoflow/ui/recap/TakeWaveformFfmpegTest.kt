@@ -9,9 +9,9 @@ import io.github.alalkipgen.autoflow.platform.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.nio.file.Files
 import kotlin.math.*
 import kotlin.test.*
 
@@ -51,7 +51,7 @@ internal object TakeWaveformFixture {
 
 class TakeWaveformFfmpegTest {
     @Test fun actualFfmpegDecodesTheSelectedArtifactAndPreservesQuietLoudAndSilentTimeRegions() = runBlocking {
-        val root = Files.createTempDirectory("take-waveform-real").toFile()
+        val root = testTempDir("take-waveform-real")
         val f = TakeWaveformFixture.create(root); val before = TakeWaveformFixture.bytes(f.dir)
         val source = TakeWaveformFixture.source(f); val commands = mutableListOf<List<String>>()
         val store = RecapTakeWaveforms(JvmFs(), TakeWaveformFixture.media(root, commands), File(root, "cache").path)
@@ -67,7 +67,7 @@ class TakeWaveformFfmpegTest {
     }
 
     @Test fun realSilentAudioRemainsExactlyFlatAndCompressedAudioStillComesFromRealDecoding() = runBlocking {
-        val root = Files.createTempDirectory("take-waveform-codecs").toFile()
+        val root = testTempDir("take-waveform-codecs")
         val f = TakeWaveformFixture.create(root)
         val originalSource = TakeWaveformFixture.source(f) // Capture before a deliberate new selected-take revision.
         val silent = TakeWaveformFixture.addSelected(f, PcmWav.encode(16_000, FloatArray(16_000)), "wav", 1_000)
@@ -89,7 +89,7 @@ class TakeWaveformFfmpegTest {
     }
 
     @Test fun actualDecoderRejectsCorruptOrNoAudioInputInsteadOfInventingBars() = runBlocking {
-        val root = Files.createTempDirectory("take-waveform-bad").toFile(); val f = TakeWaveformFixture.create(root)
+        val root = testTempDir("take-waveform-bad"); val f = TakeWaveformFixture.create(root)
         val corrupt = TakeWaveformFixture.addSelected(f, "not an audio file".encodeToByteArray(), "wav", 1_000)
         val before = TakeWaveformFixture.bytes(corrupt.dir)
         val store = RecapTakeWaveforms(JvmFs(), TakeWaveformFixture.media(root), File(root, "cache").path)
@@ -104,7 +104,7 @@ class TakeWaveformFfmpegTest {
     }
 
     @Test fun sourceUsesOnlyCoreSelectedTakeAndFullProjectGuardRejectsLateHistory() {
-        val root = Files.createTempDirectory("take-waveform-identity").toFile(); val f = TakeWaveformFixture.create(root)
+        val root = testTempDir("take-waveform-identity"); val f = TakeWaveformFixture.create(root)
         val (session, current) = TakeWaveformFixture.session(f)
         val inspector = RecapVoiceInspector(session, JvmFs(), { Lexicon.EMPTY }, {})
         val request = inspector.begin(f.story.blocks.first().id)!!

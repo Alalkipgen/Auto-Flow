@@ -17,12 +17,12 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import javax.imageio.ImageIO
 import kotlin.test.*
@@ -32,7 +32,7 @@ import kotlin.test.*
 class StudioThumbnailObservationTest {
     @Test fun retainWaveformReadySnapshotThenBoundedActualThumbnailOutcomesWithoutSaving() =
         runDesktopComposeUiTest(width = 1440, height = 900) {
-            val root = Files.createTempDirectory("thumbnail-observation").toFile()
+            val root = testTempDir("thumbnail-observation")
             val f = TakeWaveformFixture.create(root)
             val before = TakeWaveformFixture.bytes(f.dir)
             val (session, _) = TakeWaveformFixture.session(f)

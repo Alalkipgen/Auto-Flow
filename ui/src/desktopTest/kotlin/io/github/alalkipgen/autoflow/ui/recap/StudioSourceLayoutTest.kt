@@ -21,13 +21,13 @@ import io.github.alalkipgen.autoflow.ui.components.LocalCompact
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.projects.*
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.*
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import javax.imageio.ImageIO
 import kotlin.test.*
@@ -37,7 +37,7 @@ import kotlin.test.*
 class StudioSourceLayoutTest(val width: Int, val font: Float, val language: UiLanguage, val bundled: Boolean) {
     companion object {
         private val fixture by lazy {
-            val f = QaRecapFixture.create(Files.createTempDirectory("uiv3-source").toFile())
+            val f = QaRecapFixture.create(testTempDir("uiv3-source"))
             // Same synthetic QA fixture, with real AAC sound for the Source transcription confirmation.
             val movie = File(f.dir, "source/movie.mp4"); val audio = File(f.dir.parentFile, "source-audio.mp4")
             val p = ProcessBuilder(System.getenv("AUTOFLOW_FFMPEG") ?: "ffmpeg", "-v", "error", "-nostdin", "-y",

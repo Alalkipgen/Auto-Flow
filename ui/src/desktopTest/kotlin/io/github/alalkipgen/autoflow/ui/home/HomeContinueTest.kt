@@ -25,6 +25,7 @@ import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.shell.App
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
@@ -34,7 +35,6 @@ import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -73,7 +73,7 @@ class HomeContinueRoutingTest {
     @Test fun musicVideoShotSheetReopensFromHomeAfterAColdAppGraph() = coldReopen(Mode.MUSIC_VIDEO, 1440)
 
     private fun coldReopen(mode: Mode, width: Int) = runDesktopComposeUiTest(width = width, height = if (width == 1440) 900 else 760) {
-        val dir = Files.createTempDirectory("uiv3-home-resume").toFile()
+        val dir = testTempDir("uiv3-home-resume")
         val fs = JvmFs()
         val appDirs = AppDirs(File(dir, "app").invariantSeparatorsPath)
         val path = File(dir, "resume.autoflow").invariantSeparatorsPath

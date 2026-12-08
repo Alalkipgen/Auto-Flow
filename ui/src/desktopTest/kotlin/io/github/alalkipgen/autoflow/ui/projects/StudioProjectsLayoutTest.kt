@@ -19,6 +19,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.recap.*
 import io.github.alalkipgen.autoflow.ui.settings.*
 import io.github.alalkipgen.autoflow.ui.shell.*
+import io.github.alalkipgen.autoflow.ui.testTempDir
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,7 +30,6 @@ import org.junit.runners.Parameterized
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import java.io.File
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -38,7 +38,7 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class)
 class StudioProjectsLayoutTest(val width: Int, val font: Float, val language: UiLanguage, val bundled: Boolean) {
     companion object {
-        private val fixture by lazy { QaRecapFixture.create(Files.createTempDirectory("projects-layout").toFile()) }
+        private val fixture by lazy { QaRecapFixture.create(testTempDir("projects-layout")) }
         @JvmStatic @Parameterized.Parameters(name = "{0}px/{1}/{2}/bundled={3}")
         fun cases() = StudioVoiceLayoutTest.cases()
     }

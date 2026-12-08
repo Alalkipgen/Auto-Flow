@@ -129,7 +129,18 @@ internal object RealFfmpeg {
         .sortedBy { f -> listOf("DejaVuSans.ttf", "LiberationSans-Regular.ttf", "arial.ttf").indexOf(f.name).let { if (it < 0) 99 else it } }
         .firstOrNull { f -> FontInfo.parse(f.readBytes()) != null }
 
-    fun tempDir(name: String): File = Files.createTempDirectory(name).toFile()
+    /** A fresh temp folder, deleted with everything in it (links removed, never followed) when the test JVM exits. */
+    fun tempDir(name: String): File = Files.createTempDirectory(name).also { dir -> synchronized(made) { made += dir } }.toFile()
+
+    private val made = mutableListOf<java.nio.file.Path>().also { dirs ->
+        Runtime.getRuntime().addShutdownHook(Thread {
+            synchronized(dirs) {
+                dirs.filter { Files.exists(it) }.forEach { dir ->
+                    runCatching { Files.walk(dir).use { p -> p.sorted(Comparator.reverseOrder()).forEach { runCatching { Files.deleteIfExists(it) } } } }
+                }
+            }
+        })
+    }
 }
 
 /** [ToolRunner] over [ProcessBuilder] (stdout + stderr merged, `\r` ends a line too). */

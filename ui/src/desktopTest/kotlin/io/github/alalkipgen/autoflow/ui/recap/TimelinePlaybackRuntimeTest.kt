@@ -33,6 +33,13 @@ import kotlin.test.*
 /** Play / Pause carry an icon instead of the ⏸ glyph; the label alone tells the state. */
 private val PAUSE_LABELS = setOf(UiText.PAUSE.en, UiText.PAUSE.my)
 
+/**
+ * How long a paused output clock is watched. That a clock stays still can only be seen by letting real time pass, so
+ * this is a deliberate wall-clock wait, not a settle; a clock that moves less than [PAUSE_DRIFT_MS] in it held.
+ */
+internal const val PAUSE_WATCH_MS = 250L
+internal const val PAUSE_DRIFT_MS = 100L
+
 /** Real production screen + callback video surface + native decoder. Still preview parity tests do not stand in for this. */
 @OptIn(ExperimentalTestApi::class)
 class TimelinePlaybackRuntimeTest {
@@ -89,10 +96,10 @@ class TimelinePlaybackRuntimeTest {
                 click("timeline-play")
                 await(5_000) { !playing() }
                 val paused = position()
-                Thread.sleep(300); mainClock.advanceTimeByFrame(); waitForIdle()
+                Thread.sleep(PAUSE_WATCH_MS); mainClock.advanceTimeByFrame(); waitForIdle()
                 val drift = kotlin.math.abs(position() - paused)
                 println("LIVE_CLASSIC_PAUSE at=$paused drift=$drift playing=${playing()}")
-                assertTrue(drift < 100, "real output clock freezes after user pause")
+                assertTrue(drift < PAUSE_DRIFT_MS, "real output clock freezes after user pause")
                 fun seek(ms: String) {
                     reach(onNodeWithContentDescription("Output ms")).performTextReplacement(ms)
                     click("timeline-seek")
@@ -113,13 +120,16 @@ class TimelinePlaybackRuntimeTest {
                 seek("150"); waitForIdle(); onNodeWithTag("timeline-caption").assertTextEquals("—"); decodedPatch(false, true, false)
                 seek("500"); waitForIdle(); decodedPatch(false, true, false)
                 onNodeWithTag("timeline-caption").assertTextEquals("FIRST")
-                Thread.sleep(250)
-                mainClock.advanceTimeByFrame()
-                val first = reach(onNodeWithTag("timeline-video")).captureToImage().toPixelMap()
-                val colorful = (0 until first.height step 4).sumOf { y -> (0 until first.width step 4).count { x ->
-                    val c = first[x, y]; maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue) > 0.2f
-                } }
-                assertTrue(colorful > 200, "actual native video pixels rendered through Compose, not an empty surface")
+                fun colorful(): Int {
+                    mainClock.advanceTimeByFrame()
+                    val first = reach(onNodeWithTag("timeline-video")).captureToImage().toPixelMap()
+                    return (0 until first.height step 4).sumOf { y -> (0 until first.width step 4).count { x ->
+                        val c = first[x, y]; maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue) > 0.2f
+                    } }
+                }
+                // Waits for the decoded frame instead of a fixed settle; an empty surface fails at the deadline.
+                await(5_000) { colorful() > 200 }
+                assertTrue(colorful() > 200, "actual native video pixels rendered through Compose, not an empty surface")
                 seek("4_500".replace("_", "")); waitForIdle()
                 onNodeWithTag("timeline-caption").assertTextEquals("SECOND"); decodedPatch(false, false, true)
                 assertEquals(4_500L, position(), "second block source 4.5s maps to OUTPUT 4.5s, not first-clip looping")
@@ -207,8 +217,8 @@ class TimelinePlaybackRuntimeTest {
                         println("LIVE_PAUSE_FAILURE $name position=${position()} playing=${isPlaying()} button=${onNodeWithTag("timeline-play").fetchSemanticsNode().boundsInRoot}")
                         throw failure
                     }
-                    val at = position(); Thread.sleep(150); waitForIdle()
-                    assertTrue(kotlin.math.abs(position() - at) < 100, "real output clock freezes after user pause")
+                    val at = position(); Thread.sleep(PAUSE_WATCH_MS); waitForIdle()
+                    assertTrue(kotlin.math.abs(position() - at) < PAUSE_DRIFT_MS, "real output clock freezes after user pause")
                 }
                 fun seek(ms: Long) {
                     assertFalse(isPlaying(), "test seeks below deliberately exercise paused seeking")

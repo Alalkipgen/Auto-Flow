@@ -20,6 +20,9 @@ import kotlin.math.sin
  * Synthetic, offline fixture shared by the native-player test and the owner backup. No provider/API calls.
  * It makes its movie with ffmpeg: without one the test using it is skipped (shown as skipped, not passed), and with
  * `AUTOFLOW_EXPECT_FFMPEG=1` (CI) it fails instead.
+ *
+ * Sharing: a test class may make one fixture for all its runs (a companion `by lazy`, in a `testTempDir` deleted when
+ * the test JVM exits) only when its runs read it; a test that changes the project makes its own.
  */
 internal object QaRecapFixture {
     data class Built(val dir: File, val project: Project, val story: RecapStory)

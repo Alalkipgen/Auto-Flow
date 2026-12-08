@@ -9,7 +9,18 @@ import java.io.File
 import java.nio.file.Files
 import java.util.UUID
 
-fun tempDir(): File = Files.createTempDirectory("af-render").toFile()
+/** A fresh temp folder, deleted with everything in it (links removed, never followed) when the test JVM exits. */
+fun tempDir(): File = Files.createTempDirectory("af-render").also { dir -> synchronized(made) { made += dir } }.toFile()
+
+private val made = mutableListOf<java.nio.file.Path>().also { dirs ->
+    Runtime.getRuntime().addShutdownHook(Thread {
+        synchronized(dirs) {
+            dirs.filter { Files.exists(it) }.forEach { dir ->
+                runCatching { Files.walk(dir).use { p -> p.sorted(Comparator.reverseOrder()).forEach { runCatching { Files.deleteIfExists(it) } } } }
+            }
+        }
+    })
+}
 
 fun newId(): String = UUID.randomUUID().toString()
 
