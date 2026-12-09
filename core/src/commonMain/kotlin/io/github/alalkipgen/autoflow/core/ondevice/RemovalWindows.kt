@@ -15,6 +15,7 @@ object RemovalWindows {
     const val SIZE = 600L * OnDeviceSeparation.SAMPLE_RATE
     const val MARGIN = 10L * OnDeviceSeparation.SAMPLE_RATE
     const val FADE = OnDeviceSeparation.SAMPLE_RATE / 20L
+    private const val ALIGN = OnDeviceSeparation.SAMPLE_RATE / 10L
 
     /** The windows over [total] frames; an end shorter than [margin] stays in the window before it. */
     fun of(total: Long, size: Long = SIZE, margin: Long = MARGIN, fade: Long = FADE): List<RemovalWindow> {
@@ -24,7 +25,9 @@ object RemovalWindows {
             val last = k == count - 1
             val keepFrom = if (k == 0L) 0L else k * size - fade / 2
             val keepTo = if (last) total else (k + 1) * size + (fade - fade / 2)
-            RemovalWindow(k.toInt(), maxOf(0L, keepFrom - margin), if (last) total else keepTo + margin, keepFrom, keepTo, last)
+            // Read from a whole tenth of a second, a whole sample at every usual rate, so each window's resampled
+            // frames fall where the whole sound's do.
+            RemovalWindow(k.toInt(), maxOf(0L, keepFrom - margin) / ALIGN * ALIGN, if (last) total else keepTo + margin, keepFrom, keepTo, last)
         }
     }
 

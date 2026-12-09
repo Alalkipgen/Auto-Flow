@@ -24,8 +24,8 @@ import kotlinx.coroutines.runBlocking
 /**
  * `VoiceRemovalRun` — the voice removal pipeline as a queue task. With stand-in engines (music = half the
  * input from both, so min-spec keeps it) and the real ffmpeg (skipped without one): both m4a files, the music lowered
- * 3 dB only where the VAD heard speech, the voice the other half, the scratch folder gone; and the refusals before any
- * work. The real engines run in `SherpaSeparationTest` and `VoiceRemovalRealTest`.
+ * 3 dB only where the VAD heard speech, the voice the other half, the work folder gone; windows that join as one
+ * run and a stop that keeps the made windows; and the refusals before any work. The real engines run in `SherpaSeparationTest` and `VoiceRemovalRealTest`.
  */
 class VoiceRemovalRunTest {
     private val ffmpeg = System.getenv("AUTOFLOW_FFMPEG") ?: "ffmpeg"
@@ -122,13 +122,60 @@ class VoiceRemovalRunTest {
         val t = task()
         val part = t.partPath(dir.path)
         // Between the passes the first pass's music file loses its second half (as on a full or failing disk).
-        val cut = { java.io.RandomAccessFile(File("$part.work/spleeter.f32"), "rw").use { it.setLength(it.length() / 2) }; Half() }
+        val cut = { java.io.RandomAccessFile(File("$part.work/scratch/spleeter.f32"), "rw").use { it.setLength(it.length() / 2) }; Half() }
         val state = VoiceRemovalRun(FfmpegRunner(Tools, ffmpeg), memory = { null }, freeBytes = { null },
             spleeter = { Half() }, uvr = { cut() }, stretches = { _, _ -> emptyList() }).run(t, dir.path, part) {}
         val failed = assertIs<RenderState.Failed>(state, "$state")
         assertTrue(failed.reason.startsWith("the voice removal work files could not be read or written"), failed.reason)
-        assertFalse(File("$part.work").exists(), "the scratch folder is deleted")
+        assertTrue(File("$part.work").isDirectory, "the work folder stays for the next run")
         assertFalse(File(part).exists())
+    }
+
+    /** In 2-s windows the 6-s sound comes out as one run makes it, and a stop in the third window keeps the first two. */
+    @Test
+    fun windowsJoinAsOneRunAndAStopKeepsTheMadeOnes() = runBlocking {
+        if (!hasFfmpeg) { println("VoiceRemovalRunTest skipped (no ffmpeg)"); return@runBlocking }
+        val t = task()
+        val part = t.partPath(dir.path)
+        val music = File(part.removeSuffix(".part.m4a") + ".m4a")
+        fun windowed(spleeter: () -> OnDeviceSeparation, heard: MutableList<Int> = mutableListOf()) = VoiceRemovalRun(FfmpegRunner(Tools, ffmpeg),
+            memory = { null }, freeBytes = { null }, spleeter = { spleeter() }, uvr = { Half() }, stretches = { _, s -> heard += s.size; emptyList() },
+            windowFrames = 2L * 44_100, marginFrames = 44_100L / 2)
+        // One run, then the same in windows: the same music, sample for sample within the encoding.
+        assertIs<RenderState.Done>(VoiceRemovalRun(FfmpegRunner(Tools, ffmpeg), memory = { null }, freeBytes = { null },
+            spleeter = { Half() }, uvr = { Half() }, stretches = { _, _ -> emptyList() }).run(t, dir.path, part) {})
+        File(part).renameTo(music)
+        val once = samples(music)
+        File(dir, "exports/voice-removal/other.part.m4a.work").mkdirs()
+        var opened = 0
+        val stopped = runCatching { windowed({ if (++opened == 3) throw kotlinx.coroutines.CancellationException("stopped"); Half() }).run(t, dir.path, part) {} }
+        assertIs<kotlinx.coroutines.CancellationException>(stopped.exceptionOrNull())
+        val work = File("$part.work")
+        assertTrue(listOf("0.music.flac", "0.voice.flac", "1.music.flac", "1.voice.flac").all { File(work, it).isFile }, "${work.list()?.toList()}")
+        assertFalse(File(work, "2.music.flac").exists())
+        assertFalse(File(dir, "exports/voice-removal/other.part.m4a.work").exists(), "another source's work folder goes")
+        // Export again: only the third window is made.
+        opened = 0
+        val heard = mutableListOf<Int>()
+        assertIs<RenderState.Done>(windowed({ opened++; Half() }, heard).run(t, dir.path, part) {})
+        assertEquals(1, opened, "only the window the stop left")
+        assertEquals(1, heard.size); assertTrue(heard.single() in 41_000..42_200, "the VAD reads one window (its 2 s and the context before it): ${heard.single()}")
+        assertFalse(work.exists(), "the work folder goes once both files are made")
+        val joined = samples(File(part))
+        assertEquals(once.size.toDouble(), joined.size.toDouble(), 2_048.0, "the same length")
+        val n = minOf(once.size, joined.size)
+        val diff = sqrt((0 until n).sumOf { ((once[it] - joined[it]) * (once[it] - joined[it])).toDouble() } / n)
+        val level = sqrt((0 until n).sumOf { (once[it] * once[it]).toDouble() } / n)
+        assertTrue(diff < level * 0.02, "windows join without a gap or a jump: ${diff / level}")
+    }
+
+    /** [file]'s left channel as 44.1 kHz float samples. */
+    private fun samples(file: File): FloatArray {
+        val p = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", file.path, "-ac", "1", "-ar", "44100", "-f", "f32le", "-")
+            .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        val b = ByteBuffer.wrap(p.inputStream.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        p.waitFor()
+        return FloatArray(b.remaining()).also { b.get(it) }
     }
 
     @Test
@@ -143,7 +190,7 @@ class VoiceRemovalRunTest {
         if (hasFfmpeg) {
             val full = assertIs<RenderState.Failed>(run(free = 1_000_000).run(t, dir.path, part) {})
             assertTrue(full.reason.startsWith("not enough free storage"), full.reason)
-            assertFalse(File("$part.work").exists())
+            assertFalse(File("$part.work/scratch").exists(), "refused before the window is read")
         }
         assertFalse(File(part).exists())
     }
