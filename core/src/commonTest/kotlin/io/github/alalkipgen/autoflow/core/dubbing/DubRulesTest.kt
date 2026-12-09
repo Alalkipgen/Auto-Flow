@@ -86,4 +86,25 @@ class DubRulesTest {
         val tight = doc.copy(cues = listOf(doc.cues[0], doc.cues[1].copy(startMs = 1_550)))
         assertEquals(listOf(1_500L, 2_450L), DubRules.slots(tight, 4_000, 100)) // never shorter than the line; video end below the line end
     }
+
+    /** Past 10 minutes only with the owner's consent, and only for that video: a replaced video asks again. */
+    @Test fun theLengthConsentIsBoundToTheVideo() {
+        val config = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Dubbing()
+        val long = SourceVideo("source/movie.mp4", 9_000_000_000, 2 * 3_600_000L)
+        assertEquals(600_000, DubRules.limitMs(DubbingTool(), long, config), "no consent: the 10-minute limit")
+        assertTrue(DubRules.tooLong(long.durationMs, DubRules.limitMs(DubbingTool(), long, config)))
+        val agreed = DubRules.consent(DubbingTool(), long)
+        assertEquals(DubRules.videoKey(long), agreed.lengthOk)
+        assertEquals(0, DubRules.limitMs(agreed, long, config), "customMaxMs 0: no limit")
+        assertFalse(DubRules.tooLong(long.durationMs, DubRules.limitMs(agreed, long, config)))
+        assertEquals(4 * 3_600_000L, DubRules.limitMs(agreed, long, config.copy(customMaxMs = 4 * 3_600_000L)))
+        assertEquals(600_000, DubRules.limitMs(agreed, long, config.copy(customMaxMs = 60_000)), "never below the limit")
+        for (other in listOf(long.copy(file = "source/movie-2.mp4"), long.copy(sizeBytes = 9_000_000_001), long.copy(durationMs = 3 * 3_600_000L))) {
+            assertEquals(600_000, DubRules.limitMs(agreed, other, config), "a replaced video asks again: $other")
+        }
+        assertEquals(600_000, DubRules.limitMs(agreed, null, config))
+        val json = CoreJson.encodeToString(DubbingTool.serializer(), DubbingTool())
+        assertFalse("lengthOk" in json, "not written until given: $json")
+        assertEquals(agreed, CoreJson.decodeFromString(DubbingTool.serializer(), CoreJson.encodeToString(DubbingTool.serializer(), agreed)))
+    }
 }

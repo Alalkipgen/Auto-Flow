@@ -76,6 +76,8 @@ data class ToolsConfig(
         val maxVoiceSpeed: Double = 1.0,
         val originalVolume: Double = 0.15,
         val maxSourceMs: Long = 600_000,
+        /** Past [maxSourceMs] once the owner agreed for this video (`DubbingTool.lengthOk`): this limit, 0 = none. */
+        val customMaxMs: Long = 0,
         val stemGroup: Int = 50,
         /** The original sound between lines when it is lowered only while the voice speaks. */
         val betweenVolume: Double = 1.0,

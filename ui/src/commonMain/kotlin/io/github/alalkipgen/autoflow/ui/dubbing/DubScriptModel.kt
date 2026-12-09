@@ -38,7 +38,8 @@ class DubScriptModel(private val session: ProjectSession, fs: FileSystem, privat
     private val versions = SubtitleVersions(session, fs, clock)
     private val _state = MutableStateFlow(DubScriptUi())
     val state: StateFlow<DubScriptUi> = _state.asStateFlow()
-    val maxMinutes: Long get() = config.dubbing.maxSourceMs / 60_000
+    /** The length limit of the open project's video in minutes (its consent counted). */
+    val maxMinutes: Long get() = session.open?.project.let { p -> DubRules.limitMs(p?.dubbing, p?.subtitles?.video, config.dubbing) } / 60_000
 
     /** Reads the current `st` of the open Dubbing project (again only when the pointer moved). */
     fun open() {
@@ -52,7 +53,7 @@ class DubScriptModel(private val session: ProjectSession, fs: FileSystem, privat
 
     fun gates(open: OpenProject?, doc: SubtitleDoc?): DubGates {
         val video = open?.project?.subtitles?.video
-        val max = config.dubbing.maxSourceMs
+        val max = DubRules.limitMs(open?.project?.dubbing, video, config.dubbing)
         val videoBlock = when {
             video == null -> DubBlock.NO_VIDEO
             DubRules.tooLong(video.durationMs, max) -> DubBlock.TOO_LONG
@@ -105,10 +106,11 @@ class DubScriptModel(private val session: ProjectSession, fs: FileSystem, privat
         val (open, doc) = current() ?: return false
         val video = open.project.subtitles?.video
         val at = clock.now().toEpochMilliseconds()
-        if (DubRules.approve(open.project.dubbing ?: DubbingTool(), video?.durationMs, config.dubbing.maxSourceMs, doc, at) == null) return false
+        val limit = DubRules.limitMs(open.project.dubbing, video, config.dubbing)
+        if (DubRules.approve(open.project.dubbing ?: DubbingTool(), video?.durationMs, limit, doc, at) == null) return false
         val r = session.update(open.dir, open.project.id) { p ->
             val d = p.dubbing ?: DubbingTool()
-            p.copy(dubbing = DubRules.approve(d, p.subtitles?.video?.durationMs, config.dubbing.maxSourceMs, doc, at) ?: d)
+            p.copy(dubbing = DubRules.approve(d, p.subtitles?.video?.durationMs, DubRules.limitMs(d, p.subtitles?.video, config.dubbing), doc, at) ?: d)
         }
         return when (r) {
             is CoreResult.Ok -> DubRules.isApproved(r.value.dubbing, doc).also { if (it) say(UiNotice(UiText.DUB_APPROVED), ok = true) }
