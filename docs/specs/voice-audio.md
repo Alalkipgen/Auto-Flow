@@ -48,6 +48,15 @@ two m4a files in `exports/voice-removal/`: **Music & effects** (3 dB lower under
 **Voices**, each with play and Share / Save to Music (phone) or Open folder (computer). The same file
 with the same models is reused.
 
+The task works in windows of 10 minutes (each read with 10 s more on both sides for the engines,
+from a whole tenth of a second): per window Spleeter, UVR, the VAD and the lowering, then its kept
+part as a FLAC pair in the work folder (`<music>.part.m4a.work`), its first 50 ms crossfaded with the
+window before. The windows are joined into the two m4a files at the end. Work files are one window's
+(about 0.85 GB) plus the FLAC pairs (about 0.7 GB per hour), and memory does not grow with the
+length. Free storage is checked before each window. A stop or a failure keeps the finished windows
+and the next run starts at the first one not made; the work folder goes once both files are made,
+and another source's work folder goes when a new run starts.
+
 ## Voices
 
 | Source | Notes |
