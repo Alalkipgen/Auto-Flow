@@ -88,6 +88,8 @@ data class ToolsConfig(
         /** Dub coverage (pre-flight): two voices may overlap this long; the original voice heard back up this long in a line is reported. */
         val maxOverlapMs: Long = 50,
         val minLeakMs: Long = 300,
+        /** A drawn dub picture of twice this or longer is made in pieces this long (Resume loses one piece at most). */
+        val pictureSegmentMs: Long = 600_000,
     )
 
     /**

@@ -47,12 +47,21 @@ data class DubVoicePlan(val windows: List<DubVoiceWindow>, val list: String, val
 }
 
 /**
+ * A drawn picture made in pieces: the [pieces] in order and the concat [list] (its text [listText]) that joins them,
+ * each piece read whole (`inpoint 0`) for exactly its own length.
+ */
+data class DubPicturePlan(val pieces: List<MediaTaskJob>, val list: String, val listText: String) {
+    val files: Set<String> get() = pieces.map { it.output }.toSet() + list
+}
+
+/**
  * The dub mix and export (docs/specs/dubbing.md) as direct ffmpeg commands on the render queue, one per task:
  * the voice track in windows of about 10 minutes, each cut where no line sounds — stems of `dubbing.stemGroup` cues
  * (every cue an `amix` input over a silent bed of the window's length, as the Dubbing spike measured), then the window's
  * voice mixing them — then the export in two stages: [AUDIO] reads the windows in order through the concat demuxer
  * and mixes the original sound at its Lower volume (none for Mute) under the voice into one AAC `.m4a`; [EXPORT] adds
- * it unchanged to the picture, copied (`-c:v copy`) or, with Burmese subtitles, burned like [SubtitleBurn]. Part
+ * it unchanged to the picture, copied (`-c:v copy`) or, with Burmese subtitles, burned like [SubtitleBurn] — a drawn
+ * picture of two [SEGMENT_MS] or more in [PICTURE] pieces first, which [EXPORT] joins without encoding again. Part
  * names come from their own arguments, so the same lines give the same files and a finished one is reused (Resume),
  * and a changed line gives a new file for its window only.
  */
@@ -60,11 +69,14 @@ object DubMixer {
     const val STEM = "dub-stem"
     const val VOICE = "dub-voice"
     const val AUDIO = "dub-audio"
+    const val PICTURE = "dub-picture"
     const val EXPORT = "dub-export"
     const val PARTS_DIR = "exports/dub-parts"
 
     /** About this long each window of the voice track (10 minutes); a window ends where no line sounds. */
     const val WINDOW_MS = 600_000L
+    /** A drawn picture is made in pieces this long (the last one up to twice as long), so a stop loses one piece at most. */
+    const val SEGMENT_MS = 600_000L
     private const val FORMAT = "aformat=sample_rates=48000:channel_layouts=stereo"
 
     /** One cue's filter chain from input [input] to [label]. */
@@ -193,6 +205,45 @@ object DubMixer {
         return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-i", audio) + mark + pictureArgs +
             listOf("-map", "1:a:0", "-c:a", "copy", "-t", sec(totalMs)) + container + MediaTaskJob.PART
     }
+
+    /**
+     * A drawn [picture] of [video] in pieces of [segmentMs] — cut at k × [segmentMs] of the video's own times, the last
+     * piece running to [totalMs] — or null when the picture is copied or shorter than two pieces (made in one go).
+     * A piece's name comes from its arguments and [assKey] (the subtitles' text), so a finished one is reused (Resume).
+     */
+    fun picturePlan(video: String, totalMs: Long, picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20,
+        assKey: String = "", segmentMs: Long = SEGMENT_MS): DubPicturePlan? {
+        val count = if (segmentMs > 0) totalMs / segmentMs else 0
+        if (!picture.drawn || count < 2) return null
+        val pieces = (0 until count).map { k ->
+            val from = k * segmentMs
+            val to = if (k == count - 1) totalMs else from + segmentMs
+            val args = pieceArgs(video, from, to, picture, x264Preset, crf)
+            MediaTaskJob(PICTURE, args, "$PARTS_DIR/picture-${key(args + assKey)}.mp4", to - from)
+        }
+        val text = "ffconcat version 1.0\n" + pieces.joinToString("") {
+            "file '${it.output.substringAfterLast('/')}'\ninpoint 0\nduration ${sec(it.durationMs)}\n"
+        }
+        return DubPicturePlan(pieces, "$PARTS_DIR/picture-${key(listOf(text))}.ffconcat", text)
+    }
+
+    /**
+     * One piece of [picturePlan]: [fromMs] until [toMs] of [video] (`-ss` before the input, so ffmpeg jumps there; each
+     * frame falls in exactly one piece), drawn as [pictureArgs] does and encoded without sound. The frames keep their
+     * own times (`-fps_mode passthrough` on a 1/90000 clock), so a variable frame rate comes back as it was.
+     */
+    fun pieceArgs(video: String, fromMs: Long, toMs: Long, picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20): List<String> {
+        val seek = if (fromMs > 0) listOf("-ss", sec(fromMs)) else emptyList()
+        val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty()
+        return listOf("-hide_banner", "-y", "-nostdin") + seek + listOf("-i", video) + mark + listOf("-t", sec(toMs - fromMs),
+            "-filter_complex", picture.chain(markInput = 1, fromMs = fromMs), "-map", "[vout]", "-c:v", "libx264", "-preset", x264Preset,
+            "-crf", crf.toString(), "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-enc_time_base", "1/90000", "-an", "-f", "mp4", MediaTaskJob.PART)
+    }
+
+    /** The export of a picture made in pieces: the pieces of [list] joined and the [audio] added, both copied, [totalMs] long. */
+    fun joinArgs(list: String, audio: String, totalMs: Long): List<String> = listOf("-hide_banner", "-y", "-nostdin",
+        "-f", "concat", "-i", list, "-i", audio, "-map", "0:v:0", "-c:v", "copy", "-map", "1:a:0", "-c:a", "copy",
+        "-t", sec(totalMs), "-movflags", "+faststart", "-f", "mp4", MediaTaskJob.PART)
 
     /**
      * The level over time as an FFmpeg expression of `t` (seconds), the same curve as `DubDuck.level`: [between] minus

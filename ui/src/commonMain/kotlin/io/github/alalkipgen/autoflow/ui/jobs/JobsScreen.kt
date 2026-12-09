@@ -232,6 +232,7 @@ private fun mediaTaskRow(run: MediaTaskRun, language: UiLanguage, name: String?)
         io.github.alalkipgen.autoflow.media.audio.DubMixer.STEM, io.github.alalkipgen.autoflow.media.audio.DubMixer.VOICE -> UiText.DUB_EXPORT_MIXING
         io.github.alalkipgen.autoflow.media.audio.DubMixer.EXPORT -> UiText.DUB_EXPORT_MAKING
         io.github.alalkipgen.autoflow.media.audio.DubMixer.AUDIO -> UiText.DUB_EXPORT_SOUND
+        io.github.alalkipgen.autoflow.media.audio.DubMixer.PICTURE -> UiText.DUB_EXPORT_PICTURE
         io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND -> UiText.VA_SPLIT
         else -> UiText.EXPORT
     }.text(language)

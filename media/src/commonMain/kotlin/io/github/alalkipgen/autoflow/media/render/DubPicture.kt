@@ -25,9 +25,11 @@ data class DubPicture(val masks: List<DubMask> = emptyList(), val sigma: Int = 3
      * The video chain from `[0:v]` to `[vout]`. A blurred box = split, crop the box (0–1 of the picture), `gblur`,
      * overlay it back (as Movie Recap's boxes); a colour box = `drawbox … t=fill`. The watermark = input [markInput]
      * scaled, made see-through and overlaid at its anchor (as Recap's IMAGE layer). Subtitles only = the burn's chain as
-     * before (`[0:v]ass=…[vout]`). A [size] adds `scale=W:H` at the end of the last step.
+     * before (`[0:v]ass=…[vout]`). A [size] adds `scale=W:H` at the end of the last step. [fromMs]: the chain of a
+     * piece of the video that starts there (its frames from 0), so the subtitles are drawn at the video's own times —
+     * moved by a whole number of ticks there and back, every frame keeps its time.
      */
-    fun chain(markInput: Int = 2): String {
+    fun chain(markInput: Int = 2, fromMs: Long = 0): String {
         val parts = mutableListOf<String>()
         var cur = "0:v"
         masks.forEachIndexed { j, m ->
@@ -47,7 +49,11 @@ data class DubPicture(val masks: List<DubMask> = emptyList(), val sigma: Int = 3
         }
         val scale = size?.let { (w, h) -> "scale=$w:$h" }
         parts += when {
-            ass != null -> "[$cur]${SubtitleBurn.filter(ass, fontsDir)}${scale?.let { ",$it" }.orEmpty()}[vout]"
+            ass != null -> {
+                val ticks = if (fromMs > 0) "round(${fromMs / 1000}.${(fromMs % 1000).toString().padStart(3, '0')}/TB)" else null
+                "[$cur]${ticks?.let { "setpts=PTS+$it," }.orEmpty()}${SubtitleBurn.filter(ass, fontsDir)}${ticks?.let { ",setpts=PTS-$it" }.orEmpty()}" +
+                    "${scale?.let { ",$it" }.orEmpty()}[vout]"
+            }
             scale != null -> "[$cur]$scale[vout]"
             else -> "[$cur]null[vout]"
         }

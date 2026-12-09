@@ -580,23 +580,32 @@ class DubExportModel(
         // The sound mixed once into its own .m4a, kept with the voice windows (another look reuses it), then the picture.
         val mix = DubMixer.audioArgs(video.file, plan.list, video.durationMs, sound, video.hasAudio, config.tts.m4aBitrate)
         val audio = MediaTaskJob(DubMixer.AUDIO, mix, "${DubMixer.PARTS_DIR}/audio-${DubMixer.key(mix)}.m4a", video.durationMs)
-        val args = DubMixer.pictureArgs(video.file, audio.output, video.durationMs, ext, picture, config.burn.x264Preset, config.burn.crf)
+        // A long drawn picture in 10-minute pieces (a stop loses one at most), joined without encoding again.
+        val assKey = ass?.let { DubMixer.key(listOf(fs.read(joinPath(open.dir, it)).decodeToString())) }.orEmpty()
+        val pictures = DubMixer.picturePlan(video.file, video.durationMs, picture, config.burn.x264Preset, config.burn.crf, assKey,
+            config.dubbing.pictureSegmentMs)
+        val args = pictures?.let { DubMixer.joinArgs(it.list, audio.output, video.durationMs) }
+            ?: DubMixer.pictureArgs(video.file, audio.output, video.durationMs, ext, picture, config.burn.x264Preset, config.burn.crf)
         val export = MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
-        if (!writeList(open, plan)) return null
+        if (!writeList(open, plan.list, plan.listText)) return null
+        if (pictures != null && !writeList(open, pictures.list, pictures.listText)) return null
+        // The pieces go once the video is made; the voice and the sound stay for another look.
         val parts = plan.files + audio.output
-        cleanParts(open.dir, parts, unfinished = false)
+        cleanParts(open.dir, parts + pictures?.files.orEmpty(), unfinished = false)
         val voice = plan.windows.filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.voice.output)) }.flatMap { it.tasks }
-        return Prepared(listOfNotNull(removal) + voice + listOfNotNull(keep) + audio + export, plan, parts, srt,
+        val pieces = if (fs.exists(MediaTaskJob.absolute(open.dir, export.output))) emptyList()
+            else pictures?.pieces.orEmpty().filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.output)) }
+        return Prepared(listOfNotNull(removal) + voice + listOfNotNull(keep) + audio + pieces + export, plan, parts, srt,
             keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, fallback)
     }
 
-    /** The concat list of the voice windows (written once; its name comes from its text); false = [say] why. */
-    private fun writeList(open: OpenProject, plan: DubVoicePlan): Boolean = try {
-        val path = joinPath(open.dir, plan.list)
+    /** A concat list of the voice windows or the picture's pieces (written once; its name comes from its text); false = [say] why. */
+    private fun writeList(open: OpenProject, list: String, text: String): Boolean = try {
+        val path = joinPath(open.dir, list)
         if (!fs.exists(path)) {
             fs.createDirectories(joinPath(open.dir, DubMixer.PARTS_DIR))
-            fs.writeDurably("$path.part", plan.listText.encodeToByteArray())
+            fs.writeDurably("$path.part", text.encodeToByteArray())
             fs.atomicMove("$path.part", path)
         }
         true
@@ -730,6 +739,7 @@ internal object CaptionStyles {
 internal fun stepText(kind: String): UiText = when (kind) {
     DubMixer.EXPORT -> UiText.DUB_EXPORT_MAKING
     DubMixer.AUDIO -> UiText.DUB_EXPORT_SOUND
+    DubMixer.PICTURE -> UiText.DUB_EXPORT_PICTURE
     io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND -> UiText.DUB_EXPORT_REMOVING
     else -> UiText.DUB_EXPORT_MIXING
 }

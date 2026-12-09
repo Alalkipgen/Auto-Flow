@@ -2069,6 +2069,7 @@ enum class UiText(val en: String, val my: String?) {
     DUB_EXPORT_GO("Make the dubbed video", "Dubbing ဗီဒီယို ထုတ်မယ်"),
     DUB_EXPORT_MIXING("Mixing the voices", "အသံတွေ ပေါင်းနေတယ်"),
     DUB_EXPORT_SOUND("Mixing the sound", "အသံအားလုံး ပေါင်းစပ်နေတယ်"),
+    DUB_EXPORT_PICTURE("Drawing the picture, part by part", "ရုပ်ပုံကို အပိုင်းလိုက် ဆွဲနေတယ်"),
     DUB_EXPORT_REMOVING("Removing the original voices", "မူရင်းလူသံ ဖယ်နေတယ်"),
     DUB_ORIGINAL_REMOVED("The original voices are removed when you export, so the music and effects play at full volume under the Burmese voice. The preview plays the original lowered.",
         "Export လုပ်တဲ့အခါ မူရင်းလူသံကို ဖယ်မယ်၊ မြန်မာအသံအောက်မှာ တေးဂီတ၊ အသံထူးတွေ အသံအပြည့် ကြားရမယ်။ Preview မှာတော့ မူရင်းကို လျှော့ပြီး ဖွင့်တယ်။"),
