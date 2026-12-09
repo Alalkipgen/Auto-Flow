@@ -9,7 +9,17 @@ editor ([subtitles.md](subtitles.md)) and the voices of [voice-audio.md](voice-a
 
 - **The picture is fixed.** Dubbing never changes the picture's length or speed; only the voice side
   fits. Style only draws on the picture (captions, boxes, watermark).
-- **Up to 10 minutes** (`dubbing.maxSourceMs`); a longer video is refused at the Video step.
+- **Up to 10 minutes** (`dubbing.maxSourceMs`); a longer video is refused at the Video step unless
+  the project holds the owner's consent for that video (`dubbing.lengthOk` = a hash of its file, size
+  and length, so a replaced video asks again); then `customMaxMs` applies (0 = no limit, never below
+  `maxSourceMs`). `DubRules.limitMs` is the one limit the script gates, Approve and Speak use.
+- **Whole-dub estimate.** `DubLengthEstimate` (pure, linear in the length, from the 10-minute cost
+  bench): lines (57–81 per 10 min before Transcribe, the real count after), tokens and a USD hint,
+  requests, time per stage paced by each provider's requests a minute (Gemini voices 3 a minute;
+  Edge 2.4 s a line), disk (the copy, voice windows 0.69 GB/h, the dub sound, voice-removal scratch,
+  picture pieces, the output, 0.5 GB margin) against free space, how often a phone run needs the app
+  opened (6 hours a day in the background), an Edge suggestion past an hour of Gemini voices, and the
+  run budget's verdict. After Transcribe a second card is due only when the dub is over 25 % dearer.
 - **Subtitle text and spoken line are different fields.** `spokenMy` defaults to the subtitle text,
   may be shortened, and any change needs approval of the dub script again before speaking.
 - Only audio is sent to Gemini, never video. Voice removal runs on the device and sends nothing.
