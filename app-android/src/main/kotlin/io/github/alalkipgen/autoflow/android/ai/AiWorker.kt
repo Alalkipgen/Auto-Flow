@@ -43,7 +43,8 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
     private val nm = context.getSystemService(NotificationManager::class.java)
 
     override suspend fun doWork(): Result {
-        val jobId = inputData.getString(KEY_JOB_ID) ?: return Result.failure()
+        // Success, as for a missing or damaged job: a failure would also fail every job queued after it in the chain.
+        val jobId = inputData.getString(KEY_JOB_ID) ?: return Result.success().also { android.util.Log.w("AiWorker", "no job id") }
         val jobsDir = File(applicationContext.filesDir, "autoflow/ai-jobs").absolutePath
         val store = AiJobStore(JvmFs(), jobsDir)
         val job = when (val r = store.read(jobId)) {

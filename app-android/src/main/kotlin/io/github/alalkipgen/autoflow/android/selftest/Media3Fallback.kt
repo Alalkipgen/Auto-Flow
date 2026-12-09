@@ -32,6 +32,8 @@ import io.github.alalkipgen.autoflow.media.selftest.RenderOutcome
 import io.github.alalkipgen.autoflow.media.selftest.RenderResult
 import io.github.alalkipgen.autoflow.media.selftest.SelfTestRenders
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -185,8 +187,16 @@ internal object Media3Fallback {
 
     private fun frame(video: File, png: File): Boolean = retriever(video) { r ->
         val bmp = r.getFrameAtTime(SelfTestRenders.FRAME_AT_S * 1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST) ?: return@retriever false
-        png.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        writeFrame(png) { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     } ?: false
+
+    /** A frame that cannot be written (no space, the folder gone) is no picture, not the end of the self-test run. */
+    internal fun writeFrame(png: File, write: (OutputStream) -> Boolean): Boolean = try {
+        png.outputStream().use(write).also { if (!it) png.delete() }
+    } catch (_: IOException) {
+        png.delete()
+        false
+    }
 
     private fun <T> retriever(video: File, block: (MediaMetadataRetriever) -> T): T? {
         val r = MediaMetadataRetriever()
