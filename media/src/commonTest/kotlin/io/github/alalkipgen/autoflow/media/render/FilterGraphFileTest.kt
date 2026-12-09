@@ -70,7 +70,7 @@ class FilterGraphFileTest {
         val second = tools.commands[1]
         val at = second.indexOf("-filter_complex_script")
         assertEquals(tools.commands[0][tools.commands[0].indexOf("-/filter_complex") + 1], second[at + 1], "the same file")
-        assertEquals(listOf(long, long), tools.graphs)
+        assertEquals(listOf<String?>(long, long), tools.graphs)
         assertEquals(emptyList(), graphFiles(fs))
     }
 
