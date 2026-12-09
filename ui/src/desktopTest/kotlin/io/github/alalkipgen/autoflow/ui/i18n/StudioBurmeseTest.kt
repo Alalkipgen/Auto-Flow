@@ -133,16 +133,16 @@ class StudioBurmeseTest {
         labels.forEach { assertTrue(my(it), "not Burmese: $it") }
     }
 
-    /** Every literal label on the Studio v2 screens (buttons, chips, cards, headings, text) carries Burmese. */
+    /** Every literal label on every screen (buttons, chips, cards, headings, text) carries Burmese. */
     @Test
-    fun studioV2ScreensHaveNoEnglishOnlyLabels() {
-        val files = listOf(
-            "shell/StudioV2Nav.kt", "home/HomeScreen.kt", "recap/StudioRecapScreen.kt", "shotsheet/ShotSheetScreen.kt",
-            "jobs/JobsScreen.kt", "library/LibraryScreen.kt", "recap/VoiceLockCard.kt", "recap/VoiceBlockCard.kt",
-        )
+    fun screensHaveNoEnglishOnlyLabels() {
+        val root = File(sourceRoot(), "ui/src/commonMain/kotlin/io/github/alalkipgen/autoflow/ui")
+        val files = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        assertTrue(files.any { it.name == "StudioRecapScreen.kt" }, "the screens are found")
         val call = Regex("""\bAf(Button|Chip|Card|H3|Text)\(\s*"((?:[^"\\]|\\.)*)"""")
         val bad = files.flatMap { f ->
-            call.findAll(withoutTemplates(source(f))).map { it.groupValues[2] }.filter(::englishOnly).map { "$f: \"$it\"" }.toList()
+            call.findAll(withoutTemplates(f.readText())).map { it.groupValues[2] }.filter(::englishOnly)
+                .map { "${f.relativeTo(root)}: \"$it\"" }.toList()
         }
         assertEquals(emptyList(), bad)
     }
@@ -160,15 +160,19 @@ class StudioBurmeseTest {
         }
     }
 
+    /** A unit, the export folder's name and Flow's own model names, which stay as they are in a label. */
+    private val technical = setOf("ms", "exports", "Fast", "Quality")
+
     private fun englishOnly(s: String): Boolean {
         val words = s.replace(Regex("""\$\{[^}]*}|\$\w+"""), " ")
-        return !my(words) && Regex("[A-Za-z]{2,}").findAll(words).any { it.value !in loanwords }
+        return !my(words) && Regex("[A-Za-z]{2,}").findAll(words).any { it.value !in loanwords && it.value !in technical }
     }
 
-    private fun source(path: String): String {
-        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "ui/src/commonMain").isDirectory }
-        return File(root, "ui/src/commonMain/kotlin/io/github/alalkipgen/autoflow/ui/$path").readText()
-    }
+    private fun sourceRoot(): File =
+        generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "ui/src/commonMain").isDirectory }
+
+    private fun source(path: String): String =
+        File(sourceRoot(), "ui/src/commonMain/kotlin/io/github/alalkipgen/autoflow/ui/$path").readText()
 
     @Test fun phone360Font100() = shell(360, 1f)
     @Test fun phone360Font200() = shell(360, 2f)

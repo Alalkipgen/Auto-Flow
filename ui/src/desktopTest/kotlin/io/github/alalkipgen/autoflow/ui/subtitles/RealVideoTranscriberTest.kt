@@ -104,7 +104,7 @@ class RealVideoTranscriberTest {
             val plan = t.plan(dir, video)
             assertEquals(3, plan.chunks.size, plan.chunks.toString())
             val cut = plan.chunks[0].endMs
-            assertTrue(cut in 5_300..5_700, "cut in the pause: $cut")
+            assertTrue(cut in 5_000..6_000, "cut in the 5–6 s pause: $cut")
             assertEquals(listOf(0L to cut, cut to cut + 8_000, cut + 7_500 to 14_000L), plan.chunks.map { it.startMs to it.endMs }, "then a hard cut with overlap")
 
             val runner = DesktopAiJobRunner(AiJobStore(fs, File(root, "jobs").path), scope, RecapJobProcessor({ null }, { t }), pacer = { RpmPacer(600) })

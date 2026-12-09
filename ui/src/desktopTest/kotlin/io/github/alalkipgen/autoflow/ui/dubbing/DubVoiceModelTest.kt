@@ -91,7 +91,8 @@ class DubVoiceModelTest {
         assertEquals(UiText.DUB_SPEAK_DONE, m.state.value.notice?.key)
         val rows = m.rows(current.state.value, doc)
         assertEquals(listOf(DubFitKind.TOO_LONG, DubFitKind.USES_PAUSE, DubFitKind.USES_PAUSE), rows.map { it.fit?.kind })
-        assertTrue(rows[0].fit!!.overMs in 690..700, "2.6 s voice in a 1.9 s slot: ${rows[0].fit}")
+        // The fake take holds whole samples, so the 2.6 s voice reads back as 2 599 ms.
+        assertEquals(699L, rows[0].fit!!.overMs, "2.6 s voice in a 1.9 s slot: ${rows[0].fit}")
         m.ask()
         assertEquals(UiText.DUB_ALL_VOICED, m.state.value.notice?.key)
 
