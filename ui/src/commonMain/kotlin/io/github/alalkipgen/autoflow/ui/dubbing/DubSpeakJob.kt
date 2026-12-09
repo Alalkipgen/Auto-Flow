@@ -35,6 +35,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
+import io.github.alalkipgen.autoflow.ui.jobs.SPEECH_UNREADABLE
 
 /**
  * One line Speak sends: its cue id, take key and the exact text after the Lexicon. [lock]: the voice of
@@ -203,7 +204,7 @@ class DubSpeakJob(
                 // The speaker's speed, after the style, so the take is measured as it is heard.
                 val bytes = if (line.speed == null) styled
                     else (elder ?: error(io.github.alalkipgen.autoflow.ui.voice.ElderStyle.NO_FFMPEG_SPEED)).speed(folder, line.id, styled, line.speed)
-                val wav = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes) } ?: error("The speech audio cannot be read")
+                val wav = timedAiStage(AiTimingStage.PARSE) { PcmWav.parse(bytes) } ?: error(SPEECH_UNREADABLE)
                 val (lead, ms) = wav.voicedMs() ?: error("The speech audio is silent")
                 when (val put = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.AUDIO, "wav", provider = lock.provider,
                     model = r.usage?.model?.takeIf { it.isNotBlank() } ?: model, note = "dub ${line.id} voice ${lock.voice}${if (elderly) " elder" else ""}${line.speed?.let { " speed $it" }.orEmpty()}")) {

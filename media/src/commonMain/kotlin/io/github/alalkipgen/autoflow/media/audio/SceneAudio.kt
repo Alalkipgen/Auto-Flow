@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.media.audio
 
 import io.github.alalkipgen.autoflow.core.recap.AudioChunk
+import io.github.alalkipgen.autoflow.media.render.RenderCompiler
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
@@ -38,7 +39,7 @@ class SceneAudio(private val tools: ToolRunner, private val ffmpeg: String) {
             addAll(listOf("-ac", "1", "-ar", SAMPLE_RATE.toString(), "-c:a", "aac", "-b:a", BITRATE, "-f", "mp4", out))
         }
 
-        /** Milliseconds → `s.mmm`. */
-        fun secs(ms: Long): String = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+        /** Milliseconds → `s.mmm` (below zero = 0: a seek or length). */
+        fun secs(ms: Long): String = RenderCompiler.sec(maxOf(0, ms))
     }
 }

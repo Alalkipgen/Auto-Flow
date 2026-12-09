@@ -83,8 +83,22 @@ class JobErrorsTest {
         assertEquals(2, row.resumeCount, "Resume runs the two lines left")
     }
 
+    /** Movie Recap's voice errors read in the UI language on the voice card and the Jobs card. */
+    @Test fun recapVoiceErrorsAreSaidInTheUiLanguage() = UiLanguage.entries.forEach { l ->
+        assertEquals(UiText.TTS_UNAVAILABLE.text(l), jobErrorText(io.github.alalkipgen.autoflow.ui.recap.RecapModel.TTS_OFF, l))
+        assertEquals(UiText.TTS_AUDIO_UNREADABLE.text(l), jobErrorText(SPEECH_UNREADABLE, l))
+        assertEquals(UiText.TTS_FAILED.text(l, "detail" to "API key not valid"), jobErrorText("Gemini TTS: API key not valid", l))
+    }
+
     @Test fun anyOtherErrorStaysAsTheDetail() {
         assertEquals("Edge: socket closed", jobErrorText("Edge: socket closed", UiLanguage.BURMESE, nilar))
         assertNull(jobErrorText(null, UiLanguage.BURMESE, kore))
+    }
+
+    @Test fun aJobWithNoItemsYetSaysItsStateNotZeroOfZero() {
+        assertEquals("Starting…", emptyJobText(AiJobState.RUNNING, null, UiLanguage.ENGLISH))
+        assertEquals("Paused Edge: socket closed", emptyJobText(AiJobState.PAUSED, "Edge: socket closed", UiLanguage.ENGLISH))
+        assertEquals("Stopped: Edge: socket closed", emptyJobText(AiJobState.FAILED, "Edge: socket closed", UiLanguage.ENGLISH))
+        assertEquals("ရပ်သွားတယ်:", emptyJobText(AiJobState.FAILED, null, UiLanguage.BURMESE))
     }
 }

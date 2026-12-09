@@ -5,15 +5,27 @@ import io.github.alalkipgen.autoflow.ai.registry.Engine
 import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
 import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
 import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
+
+/**
+ * What a Subtitles job card says while its job has no items yet, instead of "0 of 0": paused (and why), stopped with the
+ * reason, or starting. [error] is the [jobErrorText] already in [language].
+ */
+internal fun emptyJobText(state: AiJobState, error: String?, language: UiLanguage): String = when (state) {
+    AiJobState.PAUSED -> UiText.JOB_PAUSED.text(language) + (error?.let { " $it" } ?: "")
+    AiJobState.FAILED -> UiText.JOB_STOPPED_DETAIL.text(language, "detail" to (error ?: "")).trim()
+    else -> UiText.NOTIFY_STARTING.text(language)
+}
 
 /**
  * An AI job's `error` as the job card says it in [language] (shared by the Subtitles panels,
@@ -36,6 +48,9 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     error == AiJobExecutor.BACKGROUND_REFUSED -> UiText.AI_JOB_BACKGROUND_REFUSED.text(language)
     error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
     error == VoiceSpeakJob.NO_TTS -> UiText.V3_VA_NO_TTS.text(language)
+    error == RecapModel.TTS_OFF -> UiText.TTS_UNAVAILABLE.text(language)
+    error == SPEECH_UNREADABLE -> UiText.TTS_AUDIO_UNREADABLE.text(language)
+    error.startsWith(TTS_FAILED) -> UiText.TTS_FAILED.text(language, "detail" to error.removePrefix(TTS_FAILED))
     error == VideoTranscriber.NO_ON_DEVICE || error == VideoOcr.NO_ON_DEVICE -> UiText.OD_MODELS_MISSING.text(language)
     error == VideoTranscriber.NO_SOUND -> UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE.text(language)
     error == VideoTranscriber.NO_FFMPEG -> UiText.V3_SUB_NO_FFMPEG.text(language)
@@ -65,6 +80,12 @@ internal fun aiDetail(service: String, msg: String): String = if (msg.startsWith
 /** [aiDetail] of a detail that does not say who answered: Chatbox AI's own texts start with its name, others are Gemini's. */
 internal fun aiDetail(msg: String): String =
     aiDetail(if (msg.startsWith(Engine.CHATBOX.label)) Engine.CHATBOX.label else Engine.GEMINI.label, msg)
+
+/** A TTS answer whose audio is not a WAV it can read (Movie Recap, Dubbing and Text to voice say the same). */
+internal const val SPEECH_UNREADABLE = "The speech audio cannot be read"
+
+/** How a Gemini TTS failure's detail starts ([aiDetail] of `Gemini TTS`). */
+private const val TTS_FAILED = "Gemini TTS: "
 
 /** How a job whose request found no network starts its pause ([pauseText]). */
 private const val NO_CONNECTION = "No connection"

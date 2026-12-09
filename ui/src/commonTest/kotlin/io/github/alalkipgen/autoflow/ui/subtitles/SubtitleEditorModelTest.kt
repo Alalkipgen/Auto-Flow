@@ -88,6 +88,18 @@ class SubtitleEditorModelTest {
     }
 
     @Test
+    fun aVersionWhoseProjectSaveFailsIsNotLeftUnused() {
+        val before = fs.list("$dir/artifacts")
+        fs.failWhen = { op, path -> op != "read" && path.endsWith("project.json.tmp") }
+        val r = SubtitleVersions(session, fs, kotlin.time.Clock.System).save(dir, SubtitleOps.fromCues(listOf(SrtCue(0, 1_000, "New")), "srt"))
+        fs.failWhen = { _, _ -> false }
+        assertTrue(r is CoreResult.Err)
+        assertEquals(before, fs.list("$dir/artifacts"), "the new version and its sidecar are removed")
+        assertEquals(first, saved())
+        assertTrue(fs.exists("$dir/artifacts/${first.value}.json"))
+    }
+
+    @Test
     fun refusedEditsExplainAndUndoRedoFollowTheChecks() = runTest {
         val m = model(this)
         m.edit { SubtitleOps.merge(it, "c3") }

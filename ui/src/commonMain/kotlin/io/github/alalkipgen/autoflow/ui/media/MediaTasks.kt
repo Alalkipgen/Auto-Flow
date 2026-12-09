@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,7 +38,9 @@ class MediaTasks(private val queue: RenderQueue?, private val scope: CoroutineSc
         val run = MediaTaskRun(id, projectDir, task.kind, MediaTaskJob.absolute(projectDir, task.output), screen)
         _runs.update { list -> list.filterNot { it.id == id } + run }
         scope.launch {
-            q.observe(id).collect { s -> _runs.update { list -> list.map { if (it.id == id) it.copy(state = s) else it } } }
+            // Stops after the run's last state: the queue's flow never ends, so a collector per render would stay all session.
+            q.observe(id).transformWhile { emit(it); !it.finished }
+                .collect { s -> _runs.update { list -> list.map { if (it.id == id) it.copy(state = s) else it } } }
         }
         return run
     }

@@ -7,19 +7,28 @@ import kotlin.math.roundToInt
 object VoiceJoin {
     const val VOICE_M4A = "voice-m4a"
 
+    /** The longest silence between two takes (a damaged config may ask for hours). */
+    const val MAX_GAP_MS = 10_000L
+
+    /** The most samples a joined wav holds: 16-bit samples plus the 44-byte header within one array. */
+    const val MAX_SAMPLES = (Int.MAX_VALUE - 64L) / 2
+
     /**
      * The 16-bit mono WAV of [takes] (16-bit PCM WAVs, stereo averaged) one after another with [gapMs] of silence
-     * between them; samples are copied exactly. Null when a take cannot be read or the sample rates differ.
+     * between them (at most [MAX_GAP_MS]); samples are copied exactly. Null when a take cannot be read, the sample
+     * rates differ or the joined wav would pass [MAX_SAMPLES] (a WAV and an array hold at most about 2 GB).
      */
     fun join(takes: List<ByteArray>, gapMs: Long): ByteArray? {
         val wavs = takes.map { PcmWav.parse(it) ?: return null }
         val rate = wavs.firstOrNull()?.rate ?: return null
         if (wavs.any { it.rate != rate }) return null
-        val gap = (rate * gapMs.coerceAtLeast(0) / 1000).toInt()
-        val out = FloatArray(wavs.sumOf { it.samples.size } + gap * (wavs.size - 1))
+        val gap = rate.toLong() * gapMs.coerceIn(0, MAX_GAP_MS) / 1000
+        val total = wavs.sumOf { it.samples.size.toLong() } + gap * (wavs.size - 1)
+        if (total > MAX_SAMPLES) return null
+        val out = FloatArray(total.toInt())
         var at = 0
         wavs.forEachIndexed { i, w ->
-            if (i > 0) at += gap
+            if (i > 0) at += gap.toInt()
             w.samples.copyInto(out, at)
             at += w.samples.size
         }

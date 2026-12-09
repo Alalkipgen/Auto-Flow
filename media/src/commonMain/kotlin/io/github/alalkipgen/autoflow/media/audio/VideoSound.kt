@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.media.audio
 
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
+import io.github.alalkipgen.autoflow.media.render.RenderCompiler
 
 /**
  * Video sound: Save the sound only · Replace the sound · Add voice or music on
@@ -45,7 +46,7 @@ object VideoSound {
 
     private fun container(ext: String) = if (ext == "mkv") listOf("-f", "matroska") else listOf("-movflags", "+faststart", "-f", "mp4")
 
-    private fun secs(ms: Long) = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+    private fun secs(ms: Long) = RenderCompiler.sec(maxOf(0, ms))
 
     private fun num(v: Double): String {
         val r = kotlin.math.round(v * 1000) / 1000

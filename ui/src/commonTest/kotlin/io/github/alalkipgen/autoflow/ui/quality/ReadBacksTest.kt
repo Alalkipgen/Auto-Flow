@@ -52,6 +52,16 @@ class ReadBacksTest {
         assertEquals(1, fake.calls)
     }
 
+    @Test fun aClipNotReadBackYetIsLookedUpAgainNextTime() = runTest {
+        val shown = readBacks()
+        shown.load("/P", listOf("au_a"))
+        assertNull(shown.result("/P", a))
+        assertTrue(readBacks().start("/P", listOf(a)))
+        shown.load("/P", listOf("au_a"))
+        assertEquals(ReadBackFinding.SAME, shown.result("/P", a)?.finding, "read from the cache the other run wrote")
+        assertEquals(1, fake.calls)
+    }
+
     @Test fun aFailedRunKeepsNothingAndSaysWhy() {
         val failing = object : TranscribeProvider {
             override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> = error("unused")

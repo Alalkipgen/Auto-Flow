@@ -318,7 +318,7 @@ class ProviderRegistry(
      */
     suspend fun testEdgeVoice(): AiResult<ByteArray> {
         val edge = config.tts.edge
-        val voice = edge.voices.firstOrNull { it.lang.startsWith("my") } ?: edge.voices.firstOrNull()
+        val voice = edge.voicesFor("my").firstOrNull() ?: edge.voices.firstOrNull()
             ?: return AiResult.Failed("edge_not_configured", "Edge voices are not set up in config/models.json")
         return edgeTts.speak(EDGE_TEST_TEXT, VoiceRef(voice.id), "my", null, edge.model)
     }

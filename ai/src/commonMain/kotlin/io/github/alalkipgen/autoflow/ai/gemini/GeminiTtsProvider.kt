@@ -79,6 +79,8 @@ class GeminiTtsProvider(
 
         /** Gemini TTS raw PCM rate. */
         const val PCM_RATE = 24_000
+        /** PCM sample rates a voice answer may name (8–96 kHz). */
+        val PCM_RATES = 8_000..96_000
 
         /** `{mimeType, data}` → WAV bytes; null when the data is not base64 or not audio. */
         internal fun wav(inline: JsonElement): ByteArray? {
@@ -93,7 +95,8 @@ class GeminiTtsProvider(
             if (Wav.parse(bytes) != null) return bytes
             val mime = (o["mimeType"] as? JsonPrimitive)?.contentOrNull.orEmpty().lowercase()
             if (!mime.startsWith("audio/l16") && !mime.startsWith("audio/pcm")) return null
-            val rate = Regex("rate=(\\d+)").find(mime)?.groupValues?.get(1)?.toIntOrNull() ?: PCM_RATE
+            // A rate a voice never has (0, or one whose byte rate overflows the header) is read as Gemini's own 24 kHz.
+            val rate = Regex("rate=(\\d+)").find(mime)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in PCM_RATES } ?: PCM_RATE
             val samples = ShortArray(bytes.size / 2) { i -> ((bytes[2 * i].toInt() and 0xFF) or (bytes[2 * i + 1].toInt() shl 8)).toShort() }
             return Wav.pcm16Mono(samples, rate)
         }

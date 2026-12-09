@@ -47,6 +47,19 @@ class BeatLedgerPassTest {
     }
 
     @Test
+    fun aRepairAnswerInFilmTimeIsNotMovedAgainAfterAFirstAnswerInWindowTime() = runTest {
+        val fake = FakeWatchProvider(listOf(
+            answer(beat(1, 1.0, 8.0), beat(2, 20.0, 26.0, "DIALOGUE")), // from the window's start: 101–108 s, 120–126 s
+            answer(beat(2, 120.0, 126.0, "DIALOGUE", dialogue = "Run!")), // the repair counts from the film's start
+        ))
+        val r = assertIs<AiResult.Ok<BeatLedgerPass.Outcome>>(BeatLedgerPass(fake).run(video, window, 1.0)).value
+        assertEquals(2, fake.calls.size)
+        assertEquals(listOf(101_000L, 120_000L), r.beats.map { it.startMs })
+        assertEquals(emptyMap(), r.unresolved)
+        assertTrue(r.shifted)
+    }
+
+    @Test
     fun onlyWhatNeedsThePictureOrSoundIsAskedAgainOnceAndWhatStaysInvalidIsLeftOut() = runTest {
         // An empty visual and a DIALOGUE beat without words need the window again; one round at most (ROUNDS).
         val fake = FakeWatchProvider(listOf(

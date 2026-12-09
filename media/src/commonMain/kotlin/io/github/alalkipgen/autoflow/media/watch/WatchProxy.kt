@@ -9,6 +9,8 @@ import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 import kotlin.math.ceil
 import kotlin.math.roundToLong
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Watch Mode's low-resolution copy of the movie: what is uploaded to the AI instead of the
@@ -43,6 +45,12 @@ class WatchProxy(private val tools: ToolRunner, private val ffmpeg: String, priv
         onProgress: (Double) -> Unit = {},
     ): Result {
         val out = joinPath(cacheDir, fileName(sourceKey, settings, slow))
+        // One make per copy at a time (Watch Mode and a prefetch, a quick second tap): the second waits, then finds it made.
+        return lockFor(out).withLock { makeLocked(source, out, durationMs, cacheDir, settings, slow, onProgress) }
+    }
+
+    private suspend fun makeLocked(source: String, out: String, durationMs: Long, cacheDir: String, settings: ToolsConfig.Watch,
+        slow: Boolean, onProgress: (Double) -> Unit): Result {
         if (fs.exists(out)) {
             val size = runCatching { fs.size(out) }.getOrDefault(0L)
             if (size > 0) return Result.Made(out, size, cached = true)
@@ -69,6 +77,11 @@ class WatchProxy(private val tools: ToolRunner, private val ffmpeg: String, priv
 
     companion object {
         const val MIME = "video/mp4"
+
+        private val locksLock = Mutex()
+        private val locks = mutableMapOf<String, Mutex>()
+
+        private suspend fun lockFor(out: String): Mutex = locksLock.withLock { locks.getOrPut(out) { Mutex() } }
 
         /** The frames per second of the copy: [ToolsConfig.Watch.fps], or [ToolsConfig.Watch.slowFps] with [slow]. */
         fun fps(settings: ToolsConfig.Watch, slow: Boolean): Double = if (slow) settings.slowFps else settings.fps

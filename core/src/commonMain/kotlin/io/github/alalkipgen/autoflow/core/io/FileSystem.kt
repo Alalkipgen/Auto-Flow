@@ -25,6 +25,9 @@ interface FileSystem {
     /** Renames [from] to [to] atomically, replacing [to] if it exists. */
     fun atomicMove(from: String, to: String)
 
+    /** Removes the file [path] if it is there; false when nothing was removed (a file system that cannot remove keeps it). */
+    fun deleteFile(path: String): Boolean = false
+
     /** Bytes free for the app on the storage that holds [path] (or its nearest existing parent); null = unknown. */
     fun freeBytes(path: String): Long? = null
 

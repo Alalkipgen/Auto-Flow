@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.media.watch
 
 import io.github.alalkipgen.autoflow.media.audio.VideoSound
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
+import io.github.alalkipgen.autoflow.media.render.RenderCompiler
 
 /**
  * Save clip of Shorts ideas: one ffmpeg command that copies a stretch of the source film into the
@@ -32,5 +33,5 @@ object ShortClip {
     fun task(source: String, startMs: Long, endMs: Long): MediaTaskJob =
         MediaTaskJob(KIND, args(source, startMs, endMs), output(source, startMs, endMs), endMs - startMs)
 
-    private fun secs(ms: Long) = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+    private fun secs(ms: Long) = RenderCompiler.sec(maxOf(0, ms))
 }

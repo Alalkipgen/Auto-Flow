@@ -95,11 +95,14 @@ object RecapMigration {
      * the project had no script); [burmeseTtsModel] = the first `tts.candidates` model that speaks `my`.
      * Takes and fit choices whose segment has no block are dropped from the list (audio artifacts stay on disk).
      * Every other v1 field the v2 schema has is carried over: subtitle track, transcript, fit (segment
-     * index → block id), caption style, publish kit, Quick Recap state, quality, looks, picture and sound.
+     * index → block id), caption style, publish kit, Quick Recap state, quality, looks, picture and sound. A
+     * REPLICATED (generated) voice has no v2 source of its own: it becomes TTS with the Burmese TTS lock, as its takes do,
+     * so the project is not read back as RECORDED.
      */
     fun recapV2(v1: Recap, story: RecapStory?, storyId: ArtifactId?, burmeseTtsModel: String?): RecapV2 {
         val blocks = story?.blocks.orEmpty()
-        val lock = v1.voiceLock ?: if (v1.voiceSource == VoiceSource.TTS && burmeseTtsModel != null) {
+        val generated = v1.voiceSource == VoiceSource.TTS || v1.voiceSource == VoiceSource.REPLICATED
+        val lock = v1.voiceLock ?: if (generated && burmeseTtsModel != null) {
             VoiceLock(provider = "gemini", model = burmeseTtsModel, voice = v1.ttsVoice, lang = "my")
         } else null
         return RecapV2(

@@ -87,6 +87,17 @@ abstract class FileSystemContractTest {
     }
 
     @Test
+    fun deleteFileRemovesAFileButNeverADirectory() {
+        fs.createDirectories(path("d"))
+        fs.writeDurably(path("d", "f"), byteArrayOf(1))
+        assertTrue(fs.deleteFile(path("d", "f")))
+        assertFalse(fs.exists(path("d", "f")))
+        assertFalse(fs.deleteFile(path("d", "f")), "already gone")
+        assertFalse(fs.deleteFile(path("d")), "a folder stays")
+        assertTrue(fs.exists(path("d")))
+    }
+
+    @Test
     fun createDirectoriesOverAFileFails() {
         fs.createDirectories(root)
         fs.writeDurably(path("file"), byteArrayOf(1))

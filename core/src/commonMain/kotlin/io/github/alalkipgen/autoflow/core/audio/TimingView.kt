@@ -64,11 +64,13 @@ object TimingView {
         val speech = found.speech.map { AdaptiveSilence.Span(window.startMs + it.startMs, minOf(window.endMs, window.startMs + it.endMs)) }
             .filter { it.endMs > it.startMs }
         val floor = found.floorDb
+        // From the floor to 0 dB; a floor at or above 0 (a hand-edited tools.json) still gives bars, never NaN.
+        val range = (-floor).coerceAtLeast(1.0)
         val count = minOf(BARS, levels.size)
         val bars = List(count) { b ->
             var top = LevelMeter.SILENT_DB
             for (i in b * levels.size / count until (b + 1) * levels.size / count) top = maxOf(top, levels[i])
-            ((top - floor) / -floor).toFloat().coerceIn(0f, 1f)
+            ((top - floor) / range).toFloat().coerceIn(0f, 1f)
         }
         return View(window, bars, speech, shown, floor)
     }

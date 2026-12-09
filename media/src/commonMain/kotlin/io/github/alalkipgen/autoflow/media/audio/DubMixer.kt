@@ -106,19 +106,19 @@ object DubMixer {
         val chains = mutableListOf<String>()
         val mixed = mutableListOf<String>()
         if ((hasSound || sound.originalFile != null) && (sound.originalVolume > 0 || (sound.betweenVolume ?: 0.0) > 0)) {
-            val level = sound.betweenVolume?.let { envelope(sound.spans, sound.originalVolume, it, sound.rampMs) }
+            val level = sound.betweenVolume?.let { envelope(sound.spans, gain(sound.originalVolume), gain(it), sound.rampMs) }
             val from = if (sound.originalFile != null) "[$originalInput:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS" else "[0:a]$FORMAT"
-            chains += "$from,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(sound.originalVolume)}"}[orig]"
+            chains += "$from,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(gain(sound.originalVolume))}"}[orig]"
             mixed += "[orig]"
         }
         chains += "[1:a]$FORMAT[dub]"
         mixed += "[dub]"
         sound.music?.let { m ->
-            val level = m.underVoice?.let { envelope(sound.spans, it, m.volume, sound.rampMs) }
+            val level = m.underVoice?.let { envelope(sound.spans, gain(it), gain(m.volume), sound.rampMs) }
             val fade = minOf(AudioFilters.BGM_FADE_MS, totalMs / 3)
             val fades = if (fade > 0) ",afade=t=in:st=0:d=${sec(fade)},afade=t=out:st=${sec(totalMs - fade)}:d=${sec(fade)}" else ""
             chains += "[$musicInput:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS," +
-                "${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(m.volume)}"}$fades[bgm]"
+                "${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(gain(m.volume))}"}$fades[bgm]"
             mixed += "[bgm]"
         }
         val audio = if (mixed.size == 1) "[1:a]$FORMAT[aout]"
@@ -165,6 +165,9 @@ object DubMixer {
 
     /** Seconds with three decimals; a time below zero is 0 (ffmpeg refuses `0.-500`). */
     private fun sec(ms: Long) = ms.coerceAtLeast(0).let { "${it / 1000}.${(it % 1000).toString().padStart(3, '0')}" }
+
+    /** A saved volume as `volume=` takes it: 0–4, and 1 (as it is) when it is not a number (a damaged project). */
+    private fun gain(v: Double): Double = if (v.isFinite()) v.coerceIn(0.0, 4.0) else 1.0
 
     private fun num(v: Double): String = (kotlin.math.round(v * 1000) / 1000).toString().removeSuffix(".0")
 }

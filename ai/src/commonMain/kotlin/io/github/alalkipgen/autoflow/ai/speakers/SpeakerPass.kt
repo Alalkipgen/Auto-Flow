@@ -55,11 +55,18 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
         mime: String = "audio/wav",
     ): AiResult<Outcome> {
         val byNumber = chunk.lines.withIndex().associate { (i, l) -> (i + 1).toString() to l }
+        // The speakers the requests list: the known ones and those a line already kept names. An answer's own speakers
+        // (new ones, filled-in genders) are in [round] for its checks, and join only when one of its kept lines names them,
+        // so a speaker made up in an answer whose lines were refused is not offered to the repair round as known.
         val registry = known.associateBy { it.id }.toMutableMap()
+        var round = registry.toMutableMap()
+        val kept = mutableMapOf<String, String>()
         val lineGender = mutableMapOf<String, CastGender>()
         val heard = mutableMapOf<String, String>()
-        val rules = IdRules(checks = listOf { n, speaker -> check(speaker, registry[speaker], lineGender[n], n) })
-        val r = repair.run(byNumber.keys.toList(), rules, decode = { lineGender.clear(); decode(it, registry, lineGender, heard) }) { ids, problems ->
+        fun keepRound() = round.values.filter { it.id in kept.values }.forEach { registry[it.id] = it }
+        val rules = IdRules(checks = listOf { n, speaker -> check(speaker, round[speaker], lineGender[n], n).also { if (it == null) kept[n] = speaker } })
+        val r = repair.run(byNumber.keys.toList(), rules, decode = { lineGender.clear(); round = registry.toMutableMap(); decode(it, round, lineGender, heard) }) { ids, problems ->
+            keepRound()
             val lines = ids.map { n -> SpeakerLineIn(n.toInt(), clips[byNumber.getValue(n).id] ?: ByteArray(0), mime) }
             val note = if (problems.isEmpty()) null else IdRepair.repairNote(ids, problems)
             val sent = samples.filter { it.speakerId in registry }
@@ -67,6 +74,7 @@ class SpeakerPass(private val provider: TranscribeProvider, private val repair: 
         }
         return when (r) {
             is AiResult.Ok -> {
+                keepRound()
                 val lines = r.value.texts.entries.associate { (n, s) -> byNumber.getValue(n).id to s.takeUnless { it == SpeakerPrompt.UNSURE } }
                 val keep = lines.values.filterNotNull().toSet() + known.map { it.id }
                 val speakers = registry.values.filter { it.id in keep }.sortedWith(compareBy({ it.id.drop(1).toIntOrNull() ?: Int.MAX_VALUE }, { it.id }))

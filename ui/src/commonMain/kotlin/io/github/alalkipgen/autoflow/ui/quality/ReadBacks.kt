@@ -49,13 +49,16 @@ class ReadBacks(
 
     /** Reads what is already cached for [hashes] of [projectDir] (no AI call). */
     fun load(projectDir: String, hashes: Collection<String>) {
-        val keys = hashes.map { Key(projectDir, it) }.filter { it !in loaded.value }
+        val keys = hashes.map { Key(projectDir, it) }.filter { it !in loaded.value && it !in _heard.value }
         if (keys.isEmpty()) return
         loaded.update { it + keys }
         scope.launch {
             val cache = ReadBackCache(fs, projectDir)
             val found = keys.mapNotNull { k -> runCatching { cache.get(k.hash) }.getOrNull()?.let { k to it.heard } }
             if (found.isNotEmpty()) _heard.update { it + found }
+            // [loaded] only stops a second read while this one runs: a clip not found (not read back yet, or its cache
+            // file could not be read just now) is looked up again next time, so it is not paid for twice.
+            loaded.update { it - keys.toSet() }
         }
     }
 

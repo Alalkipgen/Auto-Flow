@@ -235,7 +235,7 @@ private fun NoVideo() {
 
 @Composable
 private fun VideoFacts(video: SourceVideo, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 13.sp) {
-    val fps = video.fps?.let { ((it * 100).toLong() / 100.0).toString().removeSuffix(".0") } ?: "?"
+    val fps = video.fps?.let { (kotlin.math.round(it * 100) / 100.0).toString().removeSuffix(".0") } ?: "?"
     AfText(My.breakSyllables(tr(UiText.SUBTITLES_VIDEO_FACTS, "duration" to RecapModel.clock(video.durationMs),
         "width" to video.width, "height" to video.height, "fps" to fps,
         "sound" to tr(if (video.hasAudio) UiText.SUBTITLES_SOUND_YES else UiText.SUBTITLES_SOUND_NO))),

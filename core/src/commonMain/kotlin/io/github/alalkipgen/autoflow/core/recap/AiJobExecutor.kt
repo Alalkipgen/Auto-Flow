@@ -88,11 +88,12 @@ class AiJobExecutor(
         return end(id, AiJobState.DONE, null, trace)
     }
 
-    /** Ends the job in [state] unless it was cancelled meanwhile; DONE also clears the items. */
+    /** Ends the job in [state] unless it was cancelled meanwhile; DONE also clears the items (a cancelled job keeps them). */
     private fun end(id: String, state: AiJobState, error: String?, trace: AiRunTiming): Outcome {
         val saved = save(id, trace) {
-            when (state) {
-                AiJobState.DONE -> it.copy(state = state, items = emptyList(), error = null)
+            when {
+                it.state == AiJobState.CANCELLED -> it
+                state == AiJobState.DONE -> it.copy(state = state, items = emptyList(), error = null)
                 else -> it.copy(state = state, error = error)
             }
         } ?: return Outcome.Missing

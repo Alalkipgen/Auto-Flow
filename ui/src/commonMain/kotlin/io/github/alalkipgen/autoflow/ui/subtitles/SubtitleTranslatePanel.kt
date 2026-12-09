@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 
 import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.jobs.ToolAiJobCard
+import io.github.alalkipgen.autoflow.ui.jobs.emptyJobText
 import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -140,7 +141,7 @@ private fun TranslateJobCard(model: SubtitleTranslateModel, job: AiJob) {
     val language = LocalUiLanguage.current
     ToolAiJobCard(job, Modifier.testTag("subtitles-translate-job"), tile = CardTile(AfIcons.Fill.Translate, AutoFlowColors.Purple)) {
         val error = jobErrorText(job.error, language)
-        val text = when (job.state) {
+        val text = if (n == 0) emptyJobText(job.state, error, language) else when (job.state) {
             AiJobState.PAUSED -> tr(UiText.SUB_TRANSLATE_PAUSED, "done" to done, "n" to n) + (error?.let { " $it" } ?: "")
             AiJobState.FAILED -> tr(UiText.SUB_TRANSLATE_STOPPED, "detail" to (error ?: ""), "done" to done, "n" to n).collapseSpaces()
             else -> tr(UiText.SUB_TRANSLATE_PROGRESS, "k" to minOf(done + 1, n), "n" to n)
