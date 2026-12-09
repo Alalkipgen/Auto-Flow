@@ -137,9 +137,10 @@ object DubMixer {
     /**
      * The level over time as an FFmpeg expression of `t` (seconds), the same curve as `DubDuck.level`: [between] minus
      * (between − [under]) × the depth, where each span adds `clip(min((t−(start−ramp))/ramp, ((end+ramp)−t)/ramp), 0, 1)`
-     * (the sum is capped at 1). No spans = [between]. The spans are sorted and grouped where their ramps touch, and the
-     * groups are picked by a balanced tree of `if(lt(t,…),…,…)`, so each audio frame works out about log₂(groups) tests
-     * and one group instead of every span (a two-hour dub has thousands).
+     * (the sum is capped at 1). No spans = [between]. The spans are sorted, and a balanced tree of `if(lt(t,…),…,…)`
+     * picks the span whose ramp starts last before `t` with the earlier ones whose ramps still reach it, so each audio
+     * frame works out about log₂(spans) tests and one or two spans instead of every span (a two-hour dub has thousands),
+     * even where the ramps of many lines in a row touch.
      */
     fun envelope(spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>, under: Double, between: Double, rampMs: Long): String {
         if (spans.isEmpty()) return num(between)
@@ -150,31 +151,29 @@ object DubMixer {
             val from = if (a < 0) "t+${sec(-a)}" else "t-${sec(a)}"
             return "clip(min(($from)/$r,(${sec(s.endMs + ramp)}-t)/$r),0,1)"
         }
-        // Each group: where its first ramp starts, where its last ramp ends, and its spans.
-        val groups = mutableListOf<Triple<Long, Long, MutableList<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>>>()
+        // A leaf from where a span's ramp starts until the next one's: that span and every earlier one whose ramp
+        // still reaches it (spans whose ramps touch overlap there; the others give 0 outside their ramps).
+        val leaves = mutableListOf<Pair<Long, List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>>>()
+        var active = emptyList<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>()
         for (s in spans.sortedBy { it.startMs }) {
-            val last = groups.lastOrNull()
-            if (last != null && s.startMs - ramp < last.second) {
-                last.third += s
-                groups[groups.lastIndex] = Triple(last.first, maxOf(last.second, s.endMs + ramp), last.third)
-            } else {
-                groups += Triple(s.startMs - ramp, s.endMs + ramp, mutableListOf(s))
-            }
+            val from = s.startMs - ramp
+            active = active.filter { it.endMs + ramp > from } + s
+            leaves += from to active
         }
         val out = StringBuilder()
         fun tree(from: Int, to: Int) {
             if (from == to) {
-                groups[from].third.forEachIndexed { i, s -> if (i > 0) out.append('+'); out.append(term(s)) }
+                leaves[from].second.forEachIndexed { i, s -> if (i > 0) out.append('+'); out.append(term(s)) }
                 return
             }
             val mid = (from + to) / 2
-            out.append("if(lt(t,").append(sec(groups[mid + 1].first)).append("),")
+            out.append("if(lt(t,").append(sec(leaves[mid + 1].first)).append("),")
             tree(from, mid)
             out.append(',')
             tree(mid + 1, to)
             out.append(')')
         }
-        tree(0, groups.lastIndex)
+        tree(0, leaves.lastIndex)
         return "${num(between)}-${num(between - under)}*min(1,$out)"
     }
 
