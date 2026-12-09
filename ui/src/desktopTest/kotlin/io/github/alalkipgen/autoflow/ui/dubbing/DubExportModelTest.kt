@@ -88,7 +88,8 @@ class DubExportModelTest {
     private inner class Fixture(takes: Boolean = true, withFont: Boolean = false,
         language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true,
         removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
-        background: kotlin.coroutines.CoroutineContext = Dispatchers.Unconfined) {
+        background: kotlin.coroutines.CoroutineContext = Dispatchers.Unconfined,
+        config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig()) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val dir = "/p/Dub film.autoflow"
         val session = ProjectSession(fs, store, ProjectIndex(fs, "/app/projects.json"), current)
@@ -115,7 +116,7 @@ class DubExportModelTest {
         val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
         val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
         val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
-            uiLanguage = { language }, library = library, picker = picker, removals = removals, background = background)
+            uiLanguage = { language }, library = library, picker = picker, removals = removals, background = background, config = config)
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
     }
@@ -255,6 +256,46 @@ class DubExportModelTest {
         // Export again (say, another caption size): the made window is not made again.
         f.model.start(f.doc)
         assertEquals(listOf(DubMixer.AUDIO), f.queue.jobs.drop(4).map { it.mediaTask!!.kind }, "a made sound is reused by the queue")
+        assertEquals(2, f.model.state.value.total)
+    }
+
+    /** A long burned picture in pieces (here 30 s for a 65 s video): a stop keeps the made piece, Export again makes the rest. */
+    @Test fun aLongBurnedPictureIsMadeInPiecesAndAStopKeepsTheMadeOnes() {
+        val f = Fixture(withFont = true, config = io.github.alalkipgen.autoflow.core.config.ToolsConfig(
+            dubbing = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Dubbing(pictureSegmentMs = 30_000)))
+        fun finish(i: Int) { f.fs.writeDurably("${f.dir}/${f.queue.task(i).output}", byteArrayOf(1)); f.queue.done(i) }
+        fun kinds(from: Int) = f.queue.jobs.drop(from).map { it.mediaTask!!.kind }
+        f.model.setBurn(true)
+        f.model.start(f.doc)
+        assertEquals(6, f.model.state.value.total, "stem, voice, sound, two pieces, video")
+        (0..3).forEach(::finish)
+        assertEquals(listOf(DubMixer.STEM, DubMixer.VOICE, DubMixer.AUDIO, DubMixer.PICTURE, DubMixer.PICTURE), kinds(0))
+        assertFalse("-ss" in f.args(3))
+        assertEquals("30.000", f.args(4)[f.args(4).indexOf("-ss") + 1], "the second piece starts at 30 s")
+        assertEquals(UiText.DUB_EXPORT_PICTURE, stepText(DubMixer.PICTURE))
+        val pieces = listOf(f.queue.task(3).output, f.queue.task(4).output)
+        f.model.cancel()
+        assertFalse(f.model.state.value.busy)
+
+        f.model.start(f.doc)
+        assertEquals(3, f.model.state.value.total, "the sound (made), the piece not made, the video")
+        f.queue.done(5); finish(6)
+        assertEquals(listOf(DubMixer.AUDIO, DubMixer.PICTURE, DubMixer.EXPORT), kinds(5))
+        assertEquals(pieces[1], f.queue.task(6).output, "only the piece the stop left")
+        val list = f.args(7).let { it[it.indexOf("concat") + 2] }
+        assertEquals("ffconcat version 1.0\n" + pieces.zip(listOf("30.000", "35.000")).joinToString("") { (p, s) ->
+            "file '${p.substringAfterLast('/')}'\ninpoint 0\nduration $s\n" }, f.fs.read("${f.dir}/$list").decodeToString())
+        assertEquals(listOf("copy", "copy"), listOf(f.args(7)[f.args(7).indexOf("-c:v") + 1], f.args(7)[f.args(7).indexOf("-c:a") + 1]), "joined, never encoded again")
+        val sound = f.queue.task(5).output
+        val video = f.queue.task(7).output
+        f.fs.writeDurably("${f.dir}/$video", byteArrayOf(2)); f.queue.done(7)
+        assertFalse(f.model.state.value.busy)
+        assertTrue((pieces + list).none { f.fs.exists("${f.dir}/$it") }, "the pieces go once the video is made")
+        assertTrue(f.fs.exists("${f.dir}/$sound"), "the sound stays for another look")
+
+        f.model.start(f.doc)
+        f.queue.done(8)
+        assertEquals(listOf(DubMixer.AUDIO, DubMixer.EXPORT), kinds(8), "a made video makes no piece again")
         assertEquals(2, f.model.state.value.total)
     }
 
