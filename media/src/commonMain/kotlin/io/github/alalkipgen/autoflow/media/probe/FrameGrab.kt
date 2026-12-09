@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.media.probe
 
+import io.github.alalkipgen.autoflow.media.render.RenderCompiler
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 
@@ -35,9 +36,9 @@ class FrameGrab(private val tools: ToolRunner, private val ffmpeg: String) {
             listOf("-hide_banner", "-y", "-nostdin", "-sseof", "-1", "-i", video, "-map", "0:v:0", "-fps_mode", "passthrough", "-update", "1", png)
 
         fun thumbArgs(video: String, ms: Long, jpg: String, width: Int) =
-            listOf("-hide_banner", "-y", "-nostdin", "-ss", "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}", "-i", video, "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=$width:-2", "-q:v", "5", jpg)
+            listOf("-hide_banner", "-y", "-nostdin", "-ss", RenderCompiler.sec(maxOf(0, ms)), "-i", video, "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=$width:-2", "-q:v", "5", jpg)
 
         fun atArgs(video: String, ms: Long, png: String) =
-            listOf("-hide_banner", "-y", "-nostdin", "-ss", "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}", "-i", video, "-map", "0:v:0", "-frames:v", "1", png)
+            listOf("-hide_banner", "-y", "-nostdin", "-ss", RenderCompiler.sec(maxOf(0, ms)), "-i", video, "-map", "0:v:0", "-frames:v", "1", png)
     }
 }

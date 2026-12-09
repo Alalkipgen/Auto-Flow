@@ -4,6 +4,10 @@ import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.media.tool.FakeToolRunner
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
+import io.github.alalkipgen.autoflow.media.tool.ToolRunner
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,6 +73,24 @@ class WatchProxyTest {
         val second = assertIs<WatchProxy.Result.Made>(proxy.make("/p/source/movie.mp4", "9-60000", 60_000, "/p/.cache/watch"))
         assertTrue(second.cached)
         assertEquals(1, tools.commands.size, "ffmpeg ran once")
+    }
+
+    /** Two makes of the same copy at once (Watch Mode and a prefetch): ffmpeg runs once, the second gets the made copy. */
+    @Test
+    fun twoMakesAtOnceRunFfmpegOnce() = runTest {
+        val fs = InMemoryFileSystem()
+        var runs = 0
+        val tools = ToolRunner { cmd, _, _, _, _ ->
+            runs++
+            delay(1_000)
+            fs.writeDurably(cmd.last(), ByteArray(4_000))
+            ToolExec.Done(0, "", emptyList(), 10, false)
+        }
+        val proxy = WatchProxy(tools, "ffmpeg", fs)
+        val both = listOf(async { proxy.make("/p/movie.mp4", "k2", 60_000, "/p/.cache/watch") },
+            async { proxy.make("/p/movie.mp4", "k2", 60_000, "/p/.cache/watch") }).awaitAll()
+        assertEquals(1, runs, "ffmpeg ran once")
+        assertEquals(listOf(false, true), both.map { assertIs<WatchProxy.Result.Made>(it).cached })
     }
 
     @Test

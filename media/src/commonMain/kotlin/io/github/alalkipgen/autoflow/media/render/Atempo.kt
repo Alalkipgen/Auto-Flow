@@ -8,8 +8,9 @@ import java.util.Locale
  * The factors are written with ASCII digits and a dot on every system language; ffmpeg cannot read `1,5` or `၁.၅`.
  */
 object Atempo {
+    /** A speed that is not a number (NaN, infinity: a damaged project) adds nothing, as no speed-up does. */
     fun chain(speed: Float): String {
-        if (speed <= 1.01f) return ""
+        if (!speed.isFinite() || speed <= 1.01f) return ""
         val factors = mutableListOf<Float>()
         var rem = speed
         while (rem > 2.0f) { factors += 2.0f; rem /= 2.0f }

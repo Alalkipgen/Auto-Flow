@@ -108,9 +108,12 @@ object ProcessRunner {
     internal fun budgetNanos(timeoutMs: Long): Long =
         if (timeoutMs >= Long.MAX_VALUE / NANOS_PER_MS / 2) Long.MAX_VALUE / 2 else timeoutMs.coerceAtLeast(0) * NANOS_PER_MS
 
-    /** ffmpeg ends progress lines with `\r`, so both `\r` and `\n` end a line. */
+    /**
+     * ffmpeg ends progress lines with `\r`, so both `\r` and `\n` end a line. Read as UTF-8 on every system (a Burmese
+     * file name in ffmpeg's output), never the Windows code page.
+     */
     private fun readLines(input: InputStream, onLine: (String) -> Unit) {
-        val reader = input.bufferedReader()
+        val reader = input.bufferedReader(Charsets.UTF_8)
         val buf = CharArray(8192)
         val line = StringBuilder()
         while (true) {

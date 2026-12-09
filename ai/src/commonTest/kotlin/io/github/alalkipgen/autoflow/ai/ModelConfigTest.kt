@@ -87,4 +87,27 @@ class ModelConfigTest {
         assertEquals(ImageMode.MANUAL, ModelCapability.from(c, Availability.UNAVAILABLE).imageMode)
         assertEquals(ImageMode.API, ModelCapability.from(c, Availability.AVAILABLE).imageMode)
     }
+
+    @Test
+    fun aDownloadedFilesCostAndWatchValuesAreMadeSafe() {
+        val c = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse("""
+            {"cost": {"audioTokensPerSecond": -5, "low": 2.0, "high": 0.5},
+             "watch": {"activeTimeoutSeconds": 10, "pollSeconds": 60, "tokensPerFrame": {"MEDIA_RESOLUTION_LOW": -66}}}
+        """)).value
+        assertEquals(0, c.cost.audioTokensPerSecond)
+        assertEquals(0.5 to 2.0, c.cost.low to c.cost.high)
+        assertEquals(60, c.watch.activeTimeoutSeconds, "the wait is at least one poll")
+        assertEquals(0, c.watch.frameTokens)
+    }
+
+    @Test
+    fun edgeIsOfferedOnlyWithEveryValueARequestSends() {
+        val full = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig(model = "edge-tts", endpoint = "wss://e", trustedClientToken = "T",
+            secMsGecVersion = "1-1", origin = "chrome-extension://x", userAgent = "UA", outputFormat = "audio-24khz-48kbitrate-mono-mp3",
+            voices = listOf(io.github.alalkipgen.autoflow.ai.config.EdgeVoice("my-MM-ThihaNeural", "Thiha", lang = "my")))
+        assertTrue(full.available)
+        for (missing in listOf(full.copy(origin = ""), full.copy(userAgent = " "), full.copy(outputFormat = ""), full.copy(secMsGecVersion = ""))) {
+            assertFalse(missing.available, missing.toString())
+        }
+    }
 }

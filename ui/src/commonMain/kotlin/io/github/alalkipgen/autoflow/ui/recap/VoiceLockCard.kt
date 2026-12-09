@@ -57,7 +57,7 @@ internal fun VoiceLockControls(model: RecapModel, state: RecapUiState, recap: Re
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             var selectedModel by remember(captured) { mutableStateOf(lock?.model?.takeIf { it in controls.models } ?: controls.models.firstOrNull().orEmpty()) }
             var voice by remember(captured) { mutableStateOf(lock?.voice ?: "Charon") }
-            var error by remember { mutableStateOf<String?>(null) }
+            var error by remember { mutableStateOf<UiNotice?>(null) }
             val next = VoiceLock("gemini", selectedModel, voice, "my")
             val affected = controls.affected(captured.project.recap!!, captured.story, next)
             val requests = controls.regenerationCount(captured, next, state.lexicon)
@@ -71,7 +71,7 @@ internal fun VoiceLockControls(model: RecapModel, state: RecapUiState, recap: Re
                 textModifier = Modifier.testTag("voice-change-impact"))
             else GlassFact(AfIcons.Regular.Info, impact, colour = AutoFlowColors.Muted, caption = true, textModifier = Modifier.testTag("voice-change-impact"))
             GlassFact(AfIcons.Regular.CheckCircle, tr(UiText.VOICE_CHANGE_PRESERVES), colour = AutoFlowColors.Muted, caption = true)
-            error?.let { GlassCallout(AfIcons.Fill.Warn, it, AutoFlowColors.Amber) }
+            error?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Amber) }
             fun commit(regenerate: Boolean) {
                 error = controls.apply(captured, next)
                 if (error == null) {

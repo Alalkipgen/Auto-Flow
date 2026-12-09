@@ -68,6 +68,8 @@ object PpOcr {
     const val BOX_THRESHOLD = 0.6f
     const val UNCLIP = 1.5
     const val REC_HEIGHT = 48
+    /** The recogniser's input at most this wide: far above any subtitle line, so its float array always fits. */
+    const val MAX_REC_WIDTH = 32_768
     const val MIN_CONFIDENCE = 0.5f
     /** Text lower than this (picture px) is not a subtitle line. */
     const val MIN_LINE_PX = 8
@@ -126,7 +128,9 @@ object PpOcr {
 
     /** The recogniser's input for [box] of [image]: CHW floats [REC_HEIGHT] high and its width. */
     fun recInput(image: RgbImage, box: TextBox): Pair<FloatArray, Int> {
-        val w = maxOf(8, ceil(REC_HEIGHT.toDouble() * box.width / box.height).toInt())
+        require(box.width > 0 && box.height > 0) { "empty text box" }
+        // At most [MAX_REC_WIDTH] wide: a very flat box would ask for more floats than an array holds.
+        val w = ceil(REC_HEIGHT.toDouble() * box.width / box.height).coerceIn(8.0, MAX_REC_WIDTH.toDouble()).toInt()
         val out = FloatArray(3 * REC_HEIGHT * w)
         resize(image, box.left, box.top, box.width, box.height, w, REC_HEIGHT, out) { _, v -> (v / 255f - 0.5f) / 0.5f }
         return out to w

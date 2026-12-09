@@ -11,7 +11,7 @@ package io.github.alalkipgen.autoflow.core.subtitles
  * strip is read instead. Pure Kotlin, the same on Android, Windows and Linux.
  */
 class OcrDedupe(val width: Int, val height: Int) {
-    init { require(width >= 8 && height >= 8) { "bad strip size" } }
+    init { require(width >= 8 && height >= 8 && width.toLong() * height <= MAX_PIXELS) { "bad strip size" } }
 
     private var rep: BooleanArray? = null
     private var repStrokes = 0
@@ -31,7 +31,7 @@ class OcrDedupe(val width: Int, val height: Int) {
 
     /** One strip: [width] × [height] gray bytes of [gray] from [offset]. */
     fun add(gray: ByteArray, offset: Int = 0) {
-        require(offset >= 0 && offset + width * height <= gray.size) { "short strip" }
+        require(offset >= 0 && offset.toLong() + width * height <= gray.size) { "short strip" }
         val m = mask(gray, offset, width, height)
         val n = m.count { it }
         if (n < MIN_STROKES) _faint += count
@@ -43,6 +43,9 @@ class OcrDedupe(val width: Int, val height: Int) {
     }
 
     companion object {
+        /** The most pixels a strip may have (far above [size]'s 1280 × 160), so `width × height` never wraps. */
+        private const val MAX_PIXELS = 16_777_216L
+
         /** Strip pixels for the video's short side: the bench film (1280 × 534) at half size, where the strokes were tuned. */
         const val SHORT_SIDE = 267
         /** A stroke pixel is at least this bright … */
@@ -71,6 +74,7 @@ class OcrDedupe(val width: Int, val height: Int) {
 
         /** The stroke pixels of one strip. */
         fun mask(gray: ByteArray, offset: Int, w: Int, h: Int): BooleanArray {
+            require(w > 0 && h > 0 && w.toLong() * h <= MAX_PIXELS && offset >= 0 && offset.toLong() + w.toLong() * h <= gray.size) { "bad strip" }
             val out = BooleanArray(w * h)
             fun at(x: Int, y: Int): Int = gray[offset + y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)].toInt() and 0xFF
             for (y in 0 until h) for (x in 0 until w) {

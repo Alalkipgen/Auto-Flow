@@ -52,6 +52,10 @@ class DubSpeakersTest {
         assertEquals("S1", DubSpeakers.nextId(emptyList()))
         assertEquals("S4", DubSpeakers.nextId(listOf(DubSpeaker("S1"), DubSpeaker("S3"))))
         assertEquals("S2", DubSpeakers.nextId(listOf(DubSpeaker("S1"), DubSpeaker("narrator"))))
+        assertEquals("S2", DubSpeakers.nextId(listOf(DubSpeaker("S1"), DubSpeaker("S999"))), "after S999 the lowest free id")
+        val all = (1..999).map { DubSpeaker("S$it") }
+        assertEquals(null, DubSpeakers.nextId(all), "never S1000")
+        assertEquals(null, DubSpeakers.added(all))
         assertEquals(listOf("S2", "S10", "x"), DubSpeakers.sorted(listOf(DubSpeaker("x"), DubSpeaker("S10"), DubSpeaker("S2"))).map { it.id })
         assertTrue(DubSpeakers.isId("S12"))
         assertFalse(DubSpeakers.isId("S0"))

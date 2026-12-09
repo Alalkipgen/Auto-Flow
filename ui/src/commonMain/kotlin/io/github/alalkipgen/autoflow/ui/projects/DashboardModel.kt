@@ -12,7 +12,6 @@ import io.github.alalkipgen.autoflow.core.model.ProjectSettings
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.recap.QuickRecap
-import io.github.alalkipgen.autoflow.core.recap.MigrationException
 import io.github.alalkipgen.autoflow.core.recap.RecapMigration
 import io.github.alalkipgen.autoflow.core.recap.RecapStyle
 import io.github.alalkipgen.autoflow.core.recap.RecapV2
@@ -164,7 +163,7 @@ class DashboardModel(
                 if (projectsHome == null) settings.update { it.copy(projectsDir = parent) }
                 opened(dir, project.value)
             }
-            is CoreResult.Err -> fail(project.error.toText())
+            is CoreResult.Err -> fail(project.error.notice())
         }
     }
 
@@ -271,29 +270,32 @@ class DashboardModel(
         try {
             // Under the folder lock: no save of another window can land between the check and the write.
             fs.withFolderLock(dir) { RecapMigration.migrateFolder(fs, dir, burmeseTtsModel) }
-        } catch (e: MigrationException) {
-            return fail("Cannot update this project to the new format: ${e.message}. The project was not changed.")
         } catch (e: Exception) {
-            return fail("Cannot update this project to the new format (${e.message ?: e::class.simpleName}). The project was not changed.")
+            // A MigrationException's message says what would be lost; any other error names itself.
+            return fail(UiNotice(UiText.PROJECT_MIGRATE_FAILED, "detail" to (e.message ?: e::class.simpleName)))
         }
         val firstTry = store.open(dir)
         if (firstTry is CoreResult.Ok) return opened(dir, firstTry.value)
         // A newer app's project is not damaged: never replace it from an older backup.
         if (newerProject(dir)) return fail(UiText.NEEDS_NEWER_APP)
+        val backup = "file" to RecapMigration.BACKUP_FILE
+        val problem = (firstTry as CoreResult.Err).error.notice()
         val recovery = try {
             fs.withFolderLock(dir) { RecapMigration.recoverFromBackup(fs, dir, burmeseTtsModel) }
         } catch (e: Exception) {
-            RecapMigration.Recovery.Failed("Recovering from ${RecapMigration.BACKUP_FILE} failed (${e.message ?: e::class.simpleName})")
+            val reason = UiNotice(UiText.PROJECT_BACKUP_READ_FAILED, backup, "detail" to (e.message ?: e::class.simpleName))
+            return fail(UiNotice(UiText.PROJECT_BACKUP_FAILED, "problem" to problem, "reason" to reason))
         }
-        val problem = (firstTry as CoreResult.Err).error.toText()
         return when (recovery) {
             is RecapMigration.Recovery.Recovered -> when (val reopened = store.open(dir)) {
                 is CoreResult.Ok -> opened(dir, reopened.value).also {
-                    done("Opened from ${RecapMigration.BACKUP_FILE}" + (recovery.kept?.let { "; the damaged project.json was kept as $it" } ?: ""))
+                    done(recovery.kept?.let { UiNotice(UiText.PROJECT_OPENED_FROM_BACKUP_KEPT, backup, "kept" to it) }
+                        ?: UiNotice(UiText.PROJECT_OPENED_FROM_BACKUP, backup))
                 }
-                is CoreResult.Err -> fail("$problem. Recovering from ${RecapMigration.BACKUP_FILE} did not help: ${reopened.error.toText()}")
+                is CoreResult.Err -> fail(UiNotice(UiText.PROJECT_BACKUP_DID_NOT_HELP, "problem" to problem, backup, "detail" to reopened.error.notice()))
             }
-            is RecapMigration.Recovery.Failed -> fail("$problem. ${recovery.reason}; nothing was changed.")
+            // The reason comes from the core migration (English, names the file).
+            is RecapMigration.Recovery.Failed -> fail(UiNotice(UiText.PROJECT_BACKUP_FAILED, "problem" to problem, "reason" to recovery.reason))
             RecapMigration.Recovery.NoBackup -> fail(problem)
         }
     }
@@ -423,10 +425,16 @@ class DashboardModel(
         return current.state.value?.project?.id == identity || fail(UiText.JOB_PROJECT_REPLACED)
     }
 
-    private fun fail(key: UiText): Boolean {
-        val notice = UiNotice(key)
-        _state.value = snapshot(notice.text(UiLanguage.ENGLISH)).copy(notice = notice)
+    private fun fail(key: UiText): Boolean = fail(UiNotice(key))
+
+    /** [DashboardUiState.message] keeps the English text (logs, tests); the screen shows [notice] in the UI language. */
+    private fun fail(notice: UiNotice): Boolean {
+        done(notice)
         return false
+    }
+
+    private fun done(notice: UiNotice) {
+        _state.value = snapshot(notice.text(UiLanguage.ENGLISH)).copy(notice = notice)
     }
 
     private fun fail(message: String): Boolean {
@@ -452,15 +460,12 @@ class DashboardModel(
         false
     }
 
-    companion object {
-        const val RIGHTS_REQUIRED = "Tick the rights box first: use only footage you own or have permission to use."
-    }
-
-    private fun CoreError.toText(): String = when (this) {
-        is CoreError.NotFound -> "No Auto Flow project here (project.json is missing)"
-        is CoreError.AlreadyExists -> "A folder with this name already exists and is not empty: $path"
-        is CoreError.Corrupt -> message + if (backupAvailable) ". A backup (project.json.bak) exists." else ""
-        else -> message
+    private fun CoreError.notice(): UiNotice = when (this) {
+        is CoreError.NotFound -> UiNotice(UiText.PROJECT_MISSING_HERE)
+        is CoreError.AlreadyExists -> UiNotice(UiText.PROJECT_FOLDER_TAKEN, "path" to path)
+        is CoreError.Corrupt -> if (backupAvailable) UiNotice(UiText.PROJECT_DAMAGED_WITH_BACKUP, "detail" to message)
+            else UiNotice(UiText.RESULT_DETAIL, "detail" to message)
+        else -> UiNotice(UiText.RESULT_DETAIL, "detail" to message)
     }
 }
 

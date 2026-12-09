@@ -100,6 +100,21 @@ class SpeakerPassTest {
     }
 
     @Test
+    fun aSpeakerOnlyARefusedLineNamedIsNotKnownInTheRepair() = runTest {
+        // The first answer makes up speaker S5 (MALE) for a FEMALE voice: refused. The repair must not list that speaker
+        // as known, and a line it then gives to the speaker without listing it again is refused too.
+        val (fake, asked) = scripted(
+            """{"speakers":[{"id":"S5","gender":"MALE","age":"ADULT","voice":"x"}],"lines":[{"n":1,"speaker":"S5","gender":"FEMALE"}]}""",
+            """{"speakers":[],"lines":[{"n":1,"speaker":"S5","gender":"MALE"}]}""",
+        )
+        val r = assertIs<AiResult.Ok<SpeakerPass.Outcome>>(SpeakerPass(fake).run(SpeakerPass.Chunk(0, 1_000, listOf(line("a", 0, 1_000))), clips, emptyList())).value
+        assertTrue(asked.drop(1).all { it.known.isEmpty() }, asked.map { q -> q.known.map { it.id } }.toString())
+        assertTrue(r.lines.isEmpty(), r.lines.toString())
+        assertTrue(r.speakers.isEmpty(), r.speakers.toString())
+        assertTrue("S5" in r.unresolved.getValue("a"), r.unresolved.toString())
+    }
+
+    @Test
     fun linesStillInvalidAfterTwoRepairsAreUnresolvedNotGuessed() = runTest {
         val (fake, asked) = scripted("""{"speakers":[],"lines":[{"n":1,"speaker":"S4","gender":"MALE"}]}""")
         val r = assertIs<AiResult.Ok<SpeakerPass.Outcome>>(SpeakerPass(fake).run(SpeakerPass.Chunk(0, 1_000, listOf(line("a", 0, 1_000))), clips, emptyList())).value

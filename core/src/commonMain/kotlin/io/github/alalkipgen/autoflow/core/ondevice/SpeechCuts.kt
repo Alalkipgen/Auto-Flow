@@ -35,13 +35,15 @@ object SpeechCuts {
     }
 
     /**
-     * [stretches] (start, end) from the VAD, in order, over [total] samples at [rate] Hz → what to read: each padded by
+     * [stretches] (start, end) from the VAD over [total] samples at [rate] Hz → what to read: each padded by
      * [VadTuning.padMs] on both sides but never past halfway to its neighbour; the line starts [VadTuning.leadMs]
-     * before the VAD's start, never before the sound or the previous stretch's end.
+     * before the VAD's start, never before the sound or the previous stretch's end. Stretches out of order, overlapping,
+     * empty or past the sound are first sorted, joined and clipped to it, so a cut never reads backwards.
      */
     fun cuts(stretches: List<Pair<Int, Int>>, total: Int, rate: Int, tuning: VadTuning = VadTuning()): List<Cut> {
         val pad = tuning.padMs * rate / 1000
         val lead = tuning.leadMs * rate / 1000
+        val stretches = tidy(stretches, total)
         return stretches.mapIndexed { i, (start, end) ->
             val prevEnd = if (i == 0) 0 else stretches[i - 1].second
             val nextStart = if (i == stretches.lastIndex) total else stretches[i + 1].first
@@ -49,5 +51,16 @@ object SpeechCuts {
             val hi = if (i == stretches.lastIndex) total else (end + nextStart) / 2
             Cut(start, end, maxOf(lo, start - pad), minOf(hi, end + pad), maxOf(prevEnd, start - lead).coerceAtLeast(0))
         }
+    }
+
+    /** [stretches] clipped to `0..total`, empty ones dropped, sorted, and overlapping or touching ones joined. */
+    private fun tidy(stretches: List<Pair<Int, Int>>, total: Int): List<Pair<Int, Int>> {
+        val out = mutableListOf<Pair<Int, Int>>()
+        stretches.map { (s, e) -> s.coerceIn(0, maxOf(0, total)) to e.coerceIn(0, maxOf(0, total)) }.filter { it.second > it.first }
+            .sortedBy { it.first }.forEach { s ->
+                val last = out.lastOrNull()
+                if (last != null && s.first <= last.second) out[out.lastIndex] = last.first to maxOf(last.second, s.second) else out += s
+            }
+        return out
     }
 }

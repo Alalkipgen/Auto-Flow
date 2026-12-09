@@ -51,6 +51,7 @@ import io.github.alalkipgen.autoflow.ui.components.WrapRow
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel.Companion.clock
 import io.github.alalkipgen.autoflow.ui.storyboard.text
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 
 const val WRITE_SCRIPT = "✨ Write script (Gemini)"
 const val WRITE_MYSELF = "✎ Write it myself"
@@ -309,7 +310,8 @@ internal fun TranscribeSection(model: RecapModel, state: RecapUiState, recap: Re
         }
         job != null && (job.state == AiJobState.FAILED || job.state == AiJobState.PAUSED) -> Column(verticalArrangement = Arrangement.spacedBy(if (glass) 10.dp else 6.dp)) {
             val paused = job.state == AiJobState.PAUSED
-            val text = (job.error ?: tr(UiText.TRANSCRIBE_STOPPED)) + tr(UiText.TRANSCRIBE_REQUESTS_LEFT, "size" to (job.items.size))
+            val text = (jobErrorText(job.error, LocalUiLanguage.current) ?: tr(UiText.TRANSCRIBE_STOPPED)) +
+                tr(UiText.TRANSCRIBE_REQUESTS_LEFT, "size" to (job.items.size))
             if (glass) GlassCallout(if (paused) AfIcons.Fill.Pause else AfIcons.Fill.Warn, text, AutoFlowColors.Amber,
                 textModifier = Modifier.testTag("transcribe-failed"))
             else AfText(text, Modifier.testTag("transcribe-failed"), color = AutoFlowColors.Amber)

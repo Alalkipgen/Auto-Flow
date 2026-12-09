@@ -32,7 +32,8 @@ object LyricTranslations {
 
     /** The lines with no translation yet ("only new or changed lines"). */
     fun missing(lyrics: String, shots: List<Shot>, have: List<LyricTranslation>): List<String> {
-        val done = have.filter { it.textMy.isNotBlank() }.map { it.line }.toSet()
+        // By [key], like [lines], [merge] and the captions: a stored line with spaces around it is still done.
+        val done = have.filter { it.textMy.isNotBlank() }.map { key(it.line) }.toSet()
         return lines(lyrics, shots).filter { it !in done }
     }
 

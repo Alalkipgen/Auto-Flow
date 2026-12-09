@@ -28,6 +28,7 @@ import io.github.alalkipgen.autoflow.ui.quality.grouped
 import io.github.alalkipgen.autoflow.ui.settings.BackupModel
 import io.github.alalkipgen.autoflow.ui.storyboard.text
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
+import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
 
 /**
  * The Story step's Beats card (no flag): ✨ Watch the video (asks first: the windows, the
@@ -145,11 +146,12 @@ private fun WatchJobCard(model: WatchBeatsModel, job: AiJob) {
         val n = maxOf(job.initialItemCount ?: 0, job.items.size)
         val done = n - job.items.size
         val stop = remember(job.id, job.state, job.items, job.error) { if (job.state == AiJobState.PAUSED) model.budgetStop(job) else null }
+        val reason = jobErrorText(job.error, LocalUiLanguage.current)
         val text = when {
             stop != null -> tr(UiText.WATCH_BUDGET_STOPPED, "k" to minOf(done + 1, n), "n" to n, "limit" to grouped(stop.limitTokens),
                 "used" to grouped(stop.usedTokens), "next" to grouped(stop.nextTokens))
-            job.state == AiJobState.PAUSED -> tr(UiText.DUB_SPEAKERS_PAUSED, "done" to done, "n" to n) + (job.error?.let { " $it" } ?: "")
-            job.state == AiJobState.FAILED -> tr(UiText.DUB_SPEAKERS_STOPPED, "detail" to (job.error ?: ""), "done" to done, "n" to n)
+            job.state == AiJobState.PAUSED -> tr(UiText.DUB_SPEAKERS_PAUSED, "done" to done, "n" to n) + (reason?.let { " $it" } ?: "")
+            job.state == AiJobState.FAILED -> tr(UiText.DUB_SPEAKERS_STOPPED, "detail" to (reason ?: ""), "done" to done, "n" to n)
             else -> tr(UiText.WATCH_PROGRESS, "k" to minOf(done + 1, n), "n" to n)
         }
         when {

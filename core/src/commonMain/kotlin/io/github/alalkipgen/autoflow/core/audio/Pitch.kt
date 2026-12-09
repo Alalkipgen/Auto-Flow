@@ -15,8 +15,12 @@ object Pitch {
     const val MAX_HZ = 400.0
     private const val MIN_VOICED = 5
 
-    /** Median F0 in Hz of mono [samples] (any scale) at [rate] Hz; null when fewer than five frames are voiced. */
+    /** Below this a 40 ms frame has too few samples to find a voice's period in (at 0 it has none). */
+    private const val MIN_RATE = 1_000
+
+    /** Median F0 in Hz of mono [samples] (any scale) at [rate] Hz; null when fewer than five frames are voiced or the rate is too low to measure. */
     fun medianF0(samples: FloatArray, rate: Int): Double? {
+        if (rate < MIN_RATE) return null
         val frame = rate * 40 / 1000
         val hop = frame / 2
         if (samples.size < frame) return null

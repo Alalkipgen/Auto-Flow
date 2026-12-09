@@ -62,8 +62,18 @@ class NumberSpeech(private val config: SpeechConfig.Numbers = SpeechConfig.Numbe
         if ('@' in written) return token(Kind.SKIP, "email-or-name")
         if (written.startsWith("#")) return token(Kind.SKIP, "tag")
         if ("://" in written || written.startsWith("www.")) return token(Kind.SKIP, "url")
-        if (written.any { it in 'A'..'Z' || it in 'a'..'z' }) return token(Kind.SKIP, "id")
-        val s = written.map(MyNumberWords::toAscii).joinToString("")
+        // A currency key of more than one character (`Ks`, `USD`) written against the number, before or after it.
+        val word = words.firstOrNull { k -> written.length > k.length && (written.startsWith(k) || written.endsWith(k)) }
+        val body = when {
+            word == null -> written
+            written.startsWith(word) -> written.substring(word.length)
+            else -> written.dropLast(word.length)
+        }
+        if (body.any { it in 'A'..'Z' || it in 'a'..'z' }) return token(Kind.SKIP, "id")
+        val s = body.map(MyNumberWords::toAscii).joinToString("")
+        if (word != null && PLAIN.matchEntire(s)?.let { it.groupValues[1].isEmpty() && it.groupValues[4].isEmpty() } != true) {
+            return token(Kind.AMBIGUOUS, "currency")
+        }
         val digitCount = s.count { it in '0'..'9' }
         if (digitCount >= 7 && (s.startsWith("+") || s.startsWith("0"))) return token(Kind.SKIP, "phone")
         date(s)?.let { return token(Kind.AMBIGUOUS, "date", it) }
@@ -89,7 +99,7 @@ class NumberSpeech(private val config: SpeechConfig.Numbers = SpeechConfig.Numbe
         if (digits.length > 1 && digits.startsWith("0")) return token(Kind.AMBIGUOUS, "leading-zero", digits.map { MyNumberWords.digit(it - '0') }.joinToString(""))
         val value = digits.toLongOrNull()
         if (value == null || value > MyNumberWords.MAX) return token(Kind.AMBIGUOUS, "large")
-        val currency = (pre.ifEmpty { null } ?: post.takeIf { it != "%" && it.isNotEmpty() })?.let { config.currency[it] ?: return token(Kind.AMBIGUOUS, "currency") }
+        val currency = (word ?: pre.ifEmpty { null } ?: post.takeIf { it != "%" && it.isNotEmpty() })?.let { config.currency[it] ?: return token(Kind.AMBIGUOUS, "currency") }
         val number = if (fraction.isEmpty()) MyNumberWords.integer(value) else MyNumberWords.decimal(value, fraction)
         val say = number + (if (post == "%") config.percent else "") + (currency ?: "")
         return token(Kind.SAFE, "number", say, unitJoin(text, end))
@@ -123,6 +133,8 @@ class NumberSpeech(private val config: SpeechConfig.Numbers = SpeechConfig.Numbe
     private fun words(n: Long): String = MyNumberWords.integer(n) ?: n.toString()
 
     private val symbols = config.currency.keys.filter { it.length == 1 }.map { it[0] }.toSet()
+    /** Currency keys longer than one character, the longest first; written in letters and the run's marks they join a number. */
+    private val words = config.currency.keys.filter { it.length > 1 }.sortedByDescending { it.length }
     private fun inRun(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || MyNumberWords.isDigit(c) || c in RUN_PUNCT || c in symbols
 
     companion object {

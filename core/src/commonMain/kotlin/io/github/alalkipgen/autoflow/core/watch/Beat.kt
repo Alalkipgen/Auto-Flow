@@ -104,8 +104,14 @@ object BeatRules {
         if (b.importance !in 1..5) { b = b.copy(importance = b.importance.coerceIn(1, 5)); notes += IMPORTANCE }
         val len = b.endMs - b.startMs
         if (len < MIN_MS) {
-            val start = (b.startMs + len / 2 - MIN_MS / 2).coerceIn(window.startMs, maxOf(window.startMs, window.endMs - MIN_MS))
-            b = b.copy(startMs = start, endMs = minOf(start + MIN_MS, window.endMs))
+            var start = (b.startMs + len / 2 - MIN_MS / 2).coerceIn(window.startMs, maxOf(window.startMs, window.endMs - MIN_MS))
+            var end = minOf(start + MIN_MS, window.endMs)
+            if (end - start < MIN_MS) {
+                // The window itself is shorter than MIN_MS: use the EDGE_MS past it that [check] allows.
+                end = minOf(start + MIN_MS, window.endMs + EDGE_MS)
+                start = maxOf(end - MIN_MS, window.startMs - EDGE_MS, 0)
+            }
+            b = b.copy(startMs = start, endMs = end)
             notes += WIDENED
         }
         if (b.endMs - b.startMs > MAX_MS) {
