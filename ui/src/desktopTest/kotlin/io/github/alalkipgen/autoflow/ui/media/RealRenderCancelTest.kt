@@ -124,8 +124,8 @@ class RealRenderCancelTest {
             assertEquals(1L, ffmpegsFor(part.path), "one ffmpeg writes the part file")
             q.cancel(second)
             withTimeout(15_000) { while (part.exists() || ffmpegsFor(part.path) > 0) delay(25) }
-            delay(300) // nothing comes back afterwards
-            val state = q.observe(second).first()
+            // The render has ended for good once its state is final, so nothing can write the part file again.
+            val state = withTimeout(15_000) { q.observe(second).first { it.finished } }
             println("Real cancel: state=$state; partBytesBefore=$partBefore; partExistsAfter=${part.exists()}; " +
                 "ffmpegLeft=${ffmpegsFor(part.path)}; goodSameBytes=${goodSha.contentEquals(sha(good))}")
             assertEquals(RenderState.Cancelled, state)

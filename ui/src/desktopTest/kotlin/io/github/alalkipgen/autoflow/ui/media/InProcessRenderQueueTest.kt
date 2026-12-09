@@ -39,6 +39,8 @@ class InProcessRenderQueueTest {
     private val deleted = mutableListOf<String>()
     /** ffmpeg runs that were stopped (their coroutine cancelled = the process killed, ToolRunner contract). */
     private var ffmpegStopped = 0
+    /** ffmpeg's reader still passes on a progress line after the stop (it runs on its own thread). */
+    private var lateProgress = false
 
     private class Locator(val ffmpeg: String?) : ToolLocator {
         override fun findFfmpeg(): String? = ffmpeg
@@ -60,6 +62,7 @@ class InProcessRenderQueueTest {
                 gate?.await()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 ffmpegStopped++
+                if (lateProgress) { onLine("out_time_us=6000000"); onLine("progress=continue") }
                 throw e
             }
             fs.writeDurably(cmd.last(), "mp4".encodeToByteArray())
@@ -117,6 +120,27 @@ class InProcessRenderQueueTest {
         runCurrent()
         assertIs<RenderState.Done>(q.observe(third).first(), "the job behind keeps its place")
         assertEquals(listOf("/p/exports/one.part.mp4", "/p/exports/three.part.mp4"), ffmpegCalls)
+    }
+
+    @Test
+    fun aProgressLineAfterCancelAndACancelAfterDoneChangeNothing() = runTest {
+        val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope)
+        gate = CompletableDeferred()
+        lateProgress = true
+        val stopped = q.enqueue(job("one"))
+        runCurrent()
+        q.cancel(stopped)
+        runCurrent()
+        assertEquals(1, ffmpegStopped)
+        assertEquals(RenderState.Cancelled, q.observe(stopped).first(), "a late progress line does not bring the render back")
+
+        gate!!.complete(Unit)
+        val done = q.enqueue(job("two"))
+        runCurrent()
+        assertIs<RenderState.Done>(q.observe(done).first())
+        q.cancel(done)
+        runCurrent()
+        assertIs<RenderState.Done>(q.observe(done).first(), "a finished render stays finished")
     }
 
     /** A cancelled or failed job deletes only its own `.part.mp4`; a Done job and older exports keep theirs. */

@@ -29,13 +29,17 @@ class JobErrorsTest {
 
     /** Gemini keys: every key at its daily limit says when they reset; a Watch job moving to another key says which and how big. */
     @Test fun keyLimitsAreSaidInTheUiLanguage() = UiLanguage.entries.forEach { l ->
-        val ms = io.github.alalkipgen.autoflow.ai.retry.GeminiKeys.msToReset(kotlin.time.Clock.System.now().toEpochMilliseconds())
-        // The time left is counted from now, not from when the job paused (a minute may turn meanwhile).
-        val expected = listOf(ms, ms - 60_000).map { UiText.GEMINI_KEYS_ALL_AT_LIMIT.text(l, "left" to io.github.alalkipgen.autoflow.ai.retry.GeminiKeys.left(it)) }
-        val daily = jobErrorText("Gemini is busy (All keys at their daily limit; they reset at midnight Pacific, in 3 h 0 min). Resume to go on.", l)
-        assertTrue(daily in expected, "$daily")
-        val tts = jobErrorText("tts-a is busy (All keys at their daily limit; they reset at midnight Pacific, in 1 h 0 min). Resume to go on.", l, kore)
-        assertTrue(tts in expected, "$tts")
+        // The time left is counted from now, not from when the job paused: the text is the one for a moment
+        // between just before and just after it was made (a minute, or midnight, may turn meanwhile).
+        fun limitAt(ms: Long) = UiText.GEMINI_KEYS_ALL_AT_LIMIT.text(l, "left" to io.github.alalkipgen.autoflow.ai.retry.GeminiKeys.left(
+            io.github.alalkipgen.autoflow.ai.retry.GeminiKeys.msToReset(ms)))
+        fun now() = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        fun assertLimitText(error: String, lock: VoiceLock? = null) {
+            val before = now(); val said = jobErrorText(error, l, lock); val after = now()
+            assertTrue(said == limitAt(before) || said == limitAt(after), "$said")
+        }
+        assertLimitText("Gemini is busy (All keys at their daily limit; they reset at midnight Pacific, in 3 h 0 min). Resume to go on.")
+        assertLimitText("tts-a is busy (All keys at their daily limit; they reset at midnight Pacific, in 1 h 0 min). Resume to go on.", kore)
         val switch = io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob.keySwitch(1, 2, 38)
         assertEquals(UiText.WATCH_KEY_SWITCH.text(l, "from" to 1, "to" to 2, "mb" to 38L), jobErrorText(switch, l))
     }

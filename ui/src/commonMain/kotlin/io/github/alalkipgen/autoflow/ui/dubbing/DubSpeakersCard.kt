@@ -233,7 +233,8 @@ class DubSpeakersModel(
 
     private suspend fun follow(r: AiJobRunner, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
-        when (end?.state) {
+        // A job removed from the list as it finished counts as Done when its result is there.
+        when (end?.state ?: AiJobState.DONE.takeIf { job?.result(dir, id) != null }) {
             AiJobState.DONE -> when (val found = job?.result(dir, id)) {
                 null -> say(dir, UiNotice(UiText.DUB_SPEAKERS_NO_RESULT))
                 else -> say(dir, UiNotice(UiText.DUB_SPEAKERS_DONE, "n" to found.speakers, "s" to found.suggested, "u" to found.unsure), ok = true)

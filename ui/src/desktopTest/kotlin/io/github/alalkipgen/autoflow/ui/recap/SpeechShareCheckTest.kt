@@ -40,4 +40,11 @@ class SpeechShareCheckTest {
         assertEquals(1, f.read.size, "it stops at the first span not read")
         assertNull(SpeechShareFake().check.share("/p/movie.mp4", 0, hasAudio = true, "/p/.cache"), "no length, nothing to hear")
     }
+
+    @Test fun aVadThatCannotLoadGivesNoShareInsteadOfAnError() = runBlocking {
+        val f = SpeechShareFake()
+        f.vadFails = true
+        assertNull(f.check.share("/p/movie.mp4", 600_000, hasAudio = true, "/p/.cache"))
+        assertTrue(f.read.isEmpty(), "no span is read without a VAD")
+    }
 }

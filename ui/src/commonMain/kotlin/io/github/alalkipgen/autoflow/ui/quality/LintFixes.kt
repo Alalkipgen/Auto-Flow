@@ -25,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** A line ✨ Fix flagged lines sends: [line] for the AI, its number [n] on screen, and whether the answer goes to the speech text. */
@@ -54,14 +55,19 @@ class LintFixes(private val fixer: LintFixer?, private val scope: CoroutineScope
         if (asks.isEmpty() || _run.value?.busy == true) return null
         _run.value = LintFixRun(key)
         return scope.launch(io.github.alalkipgen.autoflow.ai.manual.ManualRun.of(manual)) {
-            val r = try { f.fix(asks.map { it.line }) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
-            _run.value = when (r) {
-                is AiResult.Ok -> LintFixRun(key, false, asks.mapNotNull { a ->
-                    r.value.texts[a.line.id]?.takeIf { it != a.line.text }?.let { LintFixRow(a.line.id, a.n, a.line.text, it, a.speech) }
-                }, r.value.unresolved.size, r.value.unresolved.values.firstOrNull())
-                is AiResult.RateLimited -> LintFixRun(key, false, error = r.message.ifBlank { "rate limited" })
-                is AiResult.Failed -> LintFixRun(key, false, error = r.msg.ifBlank { r.code })
-                is AiResult.Deferred -> LintFixRun(key, false, error = r.instruction)
+            try {
+                val r = try { f.fix(asks.map { it.line }) } catch (e: CancellationException) { throw e } catch (e: Exception) { AiResult.Failed("error", e.message ?: "") }
+                _run.value = when (r) {
+                    is AiResult.Ok -> LintFixRun(key, false, asks.mapNotNull { a ->
+                        r.value.texts[a.line.id]?.takeIf { it != a.line.text }?.let { LintFixRow(a.line.id, a.n, a.line.text, it, a.speech) }
+                    }, r.value.unresolved.size, r.value.unresolved.values.firstOrNull())
+                    is AiResult.RateLimited -> LintFixRun(key, false, error = r.message.ifBlank { "rate limited" })
+                    is AiResult.Failed -> LintFixRun(key, false, error = r.msg.ifBlank { r.code })
+                    is AiResult.Deferred -> LintFixRun(key, false, error = r.instruction)
+                }
+            } finally {
+                // Stopped (Manual AI cancelled, the app closing): Fix can be asked again.
+                _run.update { r -> if (r?.busy == true) null else r }
             }
         }
     }

@@ -54,8 +54,8 @@ class InputScreenTest {
     /** Unconfined: the fake AI never suspends, so a job finishes inside the click. */
     private val jobs = StoryboardJobs(StoryboardService(session, StoryboardGenerator(FakeTextProvider())), CoroutineScope(Dispatchers.Unconfined))
 
-    private fun open() {
-        val p = (store.create(dir, "Rain", Mode.MUSIC_VIDEO, ProjectSettings()) as CoreResult.Ok).value
+    private fun open(settings: ProjectSettings = ProjectSettings()) {
+        val p = (store.create(dir, "Rain", Mode.MUSIC_VIDEO, settings) as CoreResult.Ok).value
         current.set(OpenProject(dir, p))
     }
 
@@ -160,7 +160,7 @@ class InputScreenTest {
 
     @Test
     fun suggestTimingsAsksFirst() = runComposeUiTest {
-        open()
+        open(ProjectSettings(durationMs = 30_000))
         fs.writeDurably("$dir/source/lyrics.txt", "One line\nSecond line".encodeToByteArray())
         fs.writeDurably("$dir/source/song.mp3", byteArrayOf(1, 2, 3))
         val model = InputModel(session, jobs)
@@ -169,7 +169,7 @@ class InputScreenTest {
         onNodeWithText(UiText.SUGGEST_TIMINGS.en).performScrollTo().performClick()
         onNodeWithTag("confirm-suggest-timings").assertExists()
         onNodeWithText(UiText.SUGGEST_TIMINGS_CONFIRM.en).assertExists()
-        if (onDisk().settings.durationMs > 0) onNodeWithTag("suggest-timings-cost").assertTextContains("· 1 requests", substring = true)
+        onNodeWithTag("suggest-timings-cost").assertTextContains("· 1 requests", substring = true)
         onNodeWithTag("confirm-suggest-timings-back").performClick()
         onNodeWithTag("confirm-suggest-timings").assertDoesNotExist()
         assertEquals(null, jobs.state.value.gemini, "Back sends nothing")
