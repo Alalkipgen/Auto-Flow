@@ -238,7 +238,7 @@ object RenderCompiler {
             val delay = if (a.offsetMs > 0) ",adelay=${a.offsetMs}|${a.offsetMs}" else ""
             val fadeIn = if (a.fadeInMs > 0) ",afade=t=in:st=${sec(maxOf(0, a.offsetMs))}:d=${sec(a.fadeInMs.toLong())}" else ""
             val fadeOut = if (a.fadeOutMs > 0) ",afade=t=out:st=${sec(maxOf(0, total - a.fadeOutMs))}:d=${sec(a.fadeOutMs.toLong())}" else ""
-            val volume = if (a.volume != 1.0) ",volume=${a.volume.coerceIn(0.0, 4.0)}" else ""
+            val volume = if (a.volume != 1.0) ",volume=${gain(a.volume)}" else ""
             "[$s:a]$AUDIO_FORMAT$delay$volume$fadeIn$fadeOut,apad=whole_dur=${sec(total)},atrim=duration=${sec(total)}"
         }
         // SmartFit SPEED: atempo filter — chain multiple atempos if factor > 2 (ffmpeg limit per filter).
@@ -249,7 +249,7 @@ object RenderCompiler {
         /** The narrated mix ending in `[aout]`, with [loud] (`,loudnorm…` or nothing) as its last filters. */
         fun narrated(voice: VoiceTrack, loud: String): String {
             // Polished takes are mixed on their own ([vo]) so the music can duck under the voice only.
-            val base = if (useClipAudio) "[aseq]volume=${voice.clipsVolume}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
+            val base = if (useClipAudio) "[aseq]volume=${gain(voice.clipsVolume)}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
             val polish = if (voice.polish) "," + AudioFilters.voicePolish() else ""
             val delayed = cues.mapIndexed { k, (i, at, spd) -> "[${i}:a]$AUDIO_FORMAT,${atempoChain(spd)}$polish,adelay=$at|$at[c$k]".replace(",,", ",") }
             val bed = "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[vbed]"
@@ -266,7 +266,7 @@ object RenderCompiler {
         val lufs = voice?.loudnessLufs
         val finalSound = when {
             voice != null && voice.music == null && lufs == null && !voice.polish -> {
-                val base = if (useClipAudio) "[aseq]volume=${voice.clipsVolume}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
+                val base = if (useClipAudio) "[aseq]volume=${gain(voice.clipsVolume)}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
                 val delayed = cues.mapIndexed { k, (i, at, spd) -> "[${i}:a]$AUDIO_FORMAT,${atempoChain(spd)}adelay=$at|$at[c$k]" }
                 (listOf(base) + delayed).joinToString(";") + ";[base]" + cues.indices.joinToString("") { "[c$it]" } +
                     "amix=inputs=${cues.size + 1}:duration=first:normalize=0,atrim=duration=${sec(total)}[aout]"
@@ -276,7 +276,7 @@ object RenderCompiler {
             } ?: "")
             song == null -> "[aseq]anull[aout]"
             !useClipAudio -> "$song[aout]"
-            else -> "$song[song];[aseq]volume=${audio.clipsVolume}[clips];[clips][song]amix=inputs=2:duration=first:normalize=0[aout]"
+            else -> "$song[song];[aseq]volume=${gain(audio.clipsVolume)}[clips];[clips][song]amix=inputs=2:duration=first:normalize=0[aout]"
         }
         chains += finalSound
 
@@ -384,7 +384,10 @@ object RenderCompiler {
     }
 
     /** `#RRGGBB` → `0xRRGGBB` (black when it is not a colour). */
-    private fun hexColour(c: String): String {
+    /** A saved volume as `volume=` takes it: 0–4, and 1 (as it is) when it is not a number (a damaged project). */
+    private fun gain(v: Double): Double = if (v.isFinite()) v.coerceIn(0.0, 4.0) else 1.0
+
+    internal fun hexColour(c: String): String {
         val hex = c.removePrefix("#")
         return if (hex.length == 6 && hex.all { it in "0123456789abcdefABCDEF" }) "0x${hex.uppercase()}" else "0x000000"
     }
@@ -395,8 +398,11 @@ object RenderCompiler {
         return if (r % 1000 == 0) "${r / 1000}" else "${r / 1000}.${(r % 1000).toString().padStart(3, '0').trimEnd('0')}"
     }
 
-    /** Milliseconds as ffmpeg seconds: `8.000`. */
-    fun sec(ms: Long): String = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
+    /** Milliseconds as ffmpeg seconds: `8.000`; below zero `-0.500` (never `0.-500`, which ffmpeg refuses). */
+    fun sec(ms: Long): String {
+        val a = if (ms == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(ms)
+        return (if (ms < 0) "-" else "") + "${a / 1000}.${(a % 1000).toString().padStart(3, '0')}"
+    }
 
     /**
      * A path as a filter option value inside `-filter_complex`: `\` → `/`, then escaped for the option parser

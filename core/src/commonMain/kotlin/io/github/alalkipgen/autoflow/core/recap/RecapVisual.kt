@@ -68,6 +68,7 @@ object WatermarkSize {
 @SerialName("RecapMask")
 data class RecapMask(
     val preset: MaskPreset,
+    @Serializable(with = BoxRectSerializer::class)
     val rect: List<Float>,
     val strength: MaskStrength = MaskStrength.STRONG,
 ) {
@@ -164,10 +165,11 @@ object RecapVisuals {
         edit(v, preset) { r -> listOf(r[0], r[1] - dh / 2, r[2], r[3] + dh) }
 
     private fun edit(v: RecapVisual, preset: MaskPreset, change: (List<Float>) -> List<Float>): RecapVisual =
-        v.copy(masks = v.masks.map { m -> if (m.preset == preset) m.copy(rect = clamp(change(m.rect))) else m })
+        v.copy(masks = v.masks.map { m -> if (m.preset == preset) m.copy(rect = clamp(change(PreviewGeometry.usable(m.rect, preset.rect)))) else m })
 
     /** Keeps `[x, y, w, h]` inside the picture with sides ≥ [MIN_SIZE], rounded to 0.001. */
-    fun clamp(r: List<Float>): List<Float> {
+    fun clamp(rect: List<Float>): List<Float> {
+        val r = PreviewGeometry.usable(rect, PreviewGeometry.MIDDLE_BOX)
         val w = r[2].coerceIn(MIN_SIZE, 1f)
         val h = r[3].coerceIn(MIN_SIZE, 1f)
         val x = r[0].coerceIn(0f, 1f - w)

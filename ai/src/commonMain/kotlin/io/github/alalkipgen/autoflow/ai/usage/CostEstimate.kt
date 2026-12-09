@@ -39,7 +39,23 @@ data class CostRates(
     val watchUsdPer10Min: Double = 0.0319,
     val low: Double = 0.8,
     val high: Double = 1.3,
-)
+) {
+    /**
+     * A downloaded file's rates as hints that still make a range: a rate below zero counts as 0, a number too large to
+     * be one ([Double.isFinite]) as the default, and [low] … [high] in that order.
+     */
+    fun safe(): CostRates {
+        val d = CostRates()
+        fun n(v: Int) = v.coerceAtLeast(0)
+        fun n(v: Double, default: Double) = if (v.isFinite()) v.coerceAtLeast(0.0) else default
+        val a = n(low, d.low)
+        val b = n(high, d.high)
+        return CostRates(n(audioTokensPerSecond), n(outputTokensPerSecond), n(promptTokensPerRequest), n(secondsPerRequest),
+            n(textTokensPerChar, d.textTokensPerChar), n(speechCharsPerSecond, d.speechCharsPerSecond), n(shotSpecChars),
+            n(ocrTokensPerSecond), n(ocrSheetsSent, d.ocrSheetsSent).coerceAtMost(1.0), n(watchSlowTokensPer10Min), n(watchTokensPer10Min),
+            n(watchSlowUsdPer10Min, d.watchSlowUsdPer10Min), n(watchUsdPer10Min, d.watchUsdPer10Min), minOf(a, b), maxOf(a, b))
+    }
+}
 
 /** A run's cost as a range: tokens [lowTokens]–[highTokens], [requests] requests, [uploadBytes] sent, about [seconds]. */
 data class CostEstimate(val lowTokens: Long, val highTokens: Long, val requests: Int, val uploadBytes: Long, val seconds: Long) {

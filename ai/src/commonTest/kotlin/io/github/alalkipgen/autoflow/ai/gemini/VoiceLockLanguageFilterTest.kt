@@ -41,6 +41,19 @@ class VoiceLockLanguageFilterTest {
     }
 
     @Test
+    fun aRegionalTagSpeaksItsLanguage() {
+        val c = TtsCandidate("m", langs = listOf("my-MM"))
+        assertTrue(c.speaksLanguage("my"))
+        assertTrue(c.speaksLanguage("my_MM"))
+        assertFalse(c.speaksLanguage("m"))
+        assertFalse(c.speaksLanguage("en"))
+        val edge = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig(voices = listOf(
+            io.github.alalkipgen.autoflow.ai.config.EdgeVoice("my-MM-ThihaNeural", "Thiha", lang = "my-MM"),
+            io.github.alalkipgen.autoflow.ai.config.EdgeVoice("en-US-Ava", "Ava", lang = "en")))
+        kotlin.test.assertEquals(listOf("Thiha"), edge.voicesFor("my").map { it.name })
+    }
+
+    @Test
     fun emptyLangsNeverSpeaksAnyLanguage() {
         assertFalse(noLangs.speaksLanguage("my"))
         assertFalse(noLangs.speaksLanguage("en"))

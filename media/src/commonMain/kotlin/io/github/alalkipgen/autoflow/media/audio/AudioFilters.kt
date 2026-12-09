@@ -115,7 +115,7 @@ object AudioFilters {
         val fades = if (fade > 0) {
             ",afade=t=in:st=0:d=${sec(fade)},afade=t=out:st=${sec(totalMs - fade)}:d=${sec(fade)}"
         } else ""
-        return "${fill}atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS,volume=${num(volume)}$fades"
+        return "${fill}atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS,volume=${num(if (volume.isFinite()) volume.coerceIn(0.0, 4.0) else 1.0)}$fades"
     }
 
     /**
@@ -134,17 +134,17 @@ object AudioFilters {
 
     /** `loudnorm` pass 1: measures only; ffmpeg prints a JSON block on stderr (see [parseMeasurement]). */
     fun loudnormMeasure(lufs: Double = DEFAULT_LUFS): String =
-        "loudnorm=I=${num(lufs)}:TP=${num(TRUE_PEAK_DB)}:LRA=${num(LRA)}:print_format=json"
+        "loudnorm=I=${num(target(lufs))}:TP=${num(TRUE_PEAK_DB)}:LRA=${num(LRA)}:print_format=json"
 
     /** `loudnorm` pass 2 with the pass-1 [m]easurement; `linear=true` keeps dynamics instead of compressing them. */
     fun loudnormApply(m: LoudnessMeasurement, lufs: Double = DEFAULT_LUFS): String =
-        "loudnorm=I=${num(lufs)}:TP=${num(TRUE_PEAK_DB)}:LRA=${num(LRA)}" +
+        "loudnorm=I=${num(target(lufs))}:TP=${num(TRUE_PEAK_DB)}:LRA=${num(LRA)}" +
             ":measured_I=${num(m.inputI)}:measured_TP=${num(m.inputTp)}:measured_LRA=${num(m.inputLra)}" +
             ":measured_thresh=${num(m.inputThresh)}:offset=${num(m.targetOffset)}:linear=true"
 
     /** Single-pass fallback when pass 1 failed or was skipped. */
     fun loudnormSinglePass(lufs: Double = DEFAULT_LUFS): String =
-        "loudnorm=I=${num(lufs)}:TP=${num(TRUE_PEAK_DB)}:LRA=${num(LRA)}"
+        "loudnorm=I=${num(target(lufs))}:TP=${num(TRUE_PEAK_DB)}:LRA=${num(LRA)}"
 
     /**
      * Reads the last `{ … }` block of ffmpeg's stderr after [loudnormMeasure]. Null when it is missing, not JSON,
@@ -178,6 +178,9 @@ object AudioFilters {
         val us = kotlin.math.round(maxOf(0.0, v) * 1_000_000).toLong()
         return "${us / 1_000_000}.${(us % 1_000_000).toString().padStart(6, '0')}"
     }
+
+    /** A saved loudness target as `loudnorm` takes it (−70…−5 LUFS); not a number (a damaged project) = [DEFAULT_LUFS]. */
+    private fun target(lufs: Double): Double = if (lufs.isFinite()) lufs.coerceIn(-70.0, -5.0) else DEFAULT_LUFS
 
     private fun num(v: Double): String {
         val r = kotlin.math.round(v * 1000) / 1000
