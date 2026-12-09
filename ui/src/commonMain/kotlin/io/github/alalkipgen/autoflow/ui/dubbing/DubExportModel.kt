@@ -33,6 +33,7 @@ import io.github.alalkipgen.autoflow.media.audio.DubBgm
 import io.github.alalkipgen.autoflow.media.audio.DubCue
 import io.github.alalkipgen.autoflow.media.audio.DubMixer
 import io.github.alalkipgen.autoflow.media.audio.DubSound
+import io.github.alalkipgen.autoflow.media.audio.DubVoicePlan
 import io.github.alalkipgen.autoflow.media.audio.VideoSound
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.BurnFit
@@ -61,6 +62,7 @@ import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.shell.DUBBING_SCREEN
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +70,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** A Brand Kit image Style can use as the watermark: the kit's watermark, or its logo when [logo]. */
@@ -119,6 +122,8 @@ class DubExportModel(
     private val picker: FilePicker? = null,
     /** On-device voice removal for Remove the original voices (null = not in this build). */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
+    /** Where Export reads the takes and writes its files before the tasks run (never the main thread of a long dub). */
+    private val background: kotlin.coroutines.CoroutineContext = Dispatchers.Default,
 ) : CaptionStyleEditor, BrandEditor {
     private val _state = MutableStateFlow(DubExportUi())
     val state: StateFlow<DubExportUi> = _state.asStateFlow()
@@ -480,6 +485,13 @@ class DubExportModel(
 
     fun cancel() { current()?.let { tasks.cancel(it.id) } }
 
+    /** What [start] runs, worked out off the main thread: the tasks in order, the files around them and why Remove fell back. */
+    private class Prepared(val all: List<MediaTaskJob>, val plan: DubVoicePlan, val srt: String, val keep: String?, val fallback: UiNotice?)
+
+    /**
+     * Export: the quick checks here, then everything that grows with the length of the dub — each take's file and
+     * level, the voice windows, the subtitles to burn, the `.srt` — on [background], and the tasks one after another.
+     */
     fun start(doc: SubtitleDoc): Job? {
         if (_state.value.busy) return null
         val open = session.open ?: return null
@@ -489,34 +501,69 @@ class DubExportModel(
         val lines = DubExport.lines(tool, doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
             ?: return say(open.dir, UiNotice(UiText.DUB_EXPORT_NOT_READY))
         val store = session.artifacts() ?: return null
+        val font = if (tool.burnSubtitles) frames?.font() ?: return say(open.dir, UiNotice(UiText.DUB_BURN_NO_FONT)) else null
+        // The watermark's image and the background music must still be in the project.
+        if (tool.watermark?.let { fs.exists(joinPath(open.dir, it.file)) } == false) return say(open.dir, UiNotice(UiText.DUB_WATERMARK_MISSING))
+        if (tool.music?.let { fs.exists(joinPath(open.dir, it.file)) } == false) return say(open.dir, UiNotice(UiText.DUB_MUSIC_MISSING))
+        val wav = _state.value.takeIf { it.dir == open.dir }?.wav == true
+        _state.value = DubExportUi(open.dir, wav, busy = true)
+        return scope.launch {
+            try {
+                val ready = withContext(background) { prepare(open, doc, video, tool, lines, store, font, wav) } ?: return@launch
+                _state.update { if (it.dir == open.dir) it.copy(total = ready.all.size, srt = ready.srt, voice = ready.keep, removeFallback = ready.fallback) else it }
+                // A window's stems are not needed once its voice is made.
+                val stems = ready.plan.windows.associate { w -> w.voice.output to w.stems.map { it.output } }
+                var made = true
+                for (t in ready.all) {
+                    // The Jobs / notification title in the owner's language (was always `.en`).
+                    val title = "${open.project.name} · ${stepText(t.kind).text(uiLanguage())}"
+                    val run = tasks.start(t, open.dir, title, DUBBING_SCREEN)
+                    if (run == null) { made = false; break }
+                    _state.update { if (it.dir == open.dir) it.copy(runs = it.runs + run.id) else it }
+                    val end = tasks.runs.first { l -> l.firstOrNull { it.id == run.id }?.state?.finished == true }.first { it.id == run.id }.state
+                    if (end !is RenderState.Done) { made = false; break }
+                    stems[t.output]?.let { withContext(background) { it.forEach { s -> runCatching { fs.deleteFile(MediaTaskJob.absolute(open.dir, s)) } } } }
+                }
+                if (made) withContext(background) { cleanParts(open.dir, ready.plan, unfinished = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val why = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))
+                _state.update { if (it.dir == open.dir) it.copy(notice = why, ok = false) else it }
+            } finally {
+                // Stopped or failed too: Export comes back, and only for this project.
+                _state.update { if (it.dir == open.dir) it.copy(busy = false) else it }
+            }
+        }
+    }
+
+    /**
+     * The export's tasks for [lines]: a window whose voice is already made is left out (its stems were deleted), the
+     * concat list is written, and parts no longer in the plan are deleted. Null = [say] why.
+     */
+    private fun prepare(open: OpenProject, doc: SubtitleDoc, video: io.github.alalkipgen.autoflow.core.model.SourceVideo, tool: DubbingTool,
+        lines: List<io.github.alalkipgen.autoflow.core.dubbing.DubMixLine>, store: ArtifactStore,
+        font: RecapFrames.LyricFont?, wav: Boolean): Prepared? {
         val gains = levels(tool, doc, lines, store)
         val cues = lines.map { l ->
-            val file = store.get(l.au).getOrNull()?.file ?: return say(open.dir, UiNotice(UiText.DUB_EXPORT_NO_VOICE, "n" to 1))
+            val file = store.get(l.au).getOrNull()?.file ?: return say(open.dir, UiNotice(UiText.DUB_EXPORT_NO_VOICE, "n" to 1)).let { null }
             DubCue("${ArtifactStore.ARTIFACTS_DIR}/$file", l.atMs, l.leadMs, l.slotMs, l.speed, gains[l.id] ?: 0.0)
         }
         val base = SubtitleExport.fileName(open.project.name, TextChoice.BURMESE, open.project.subtitles?.current?.value.orEmpty(), "srt").removeSuffix(".srt")
-        val group = config.dubbing.stemGroup
-        val wav = _state.value.takeIf { it.dir == open.dir }?.wav == true
-        val voice = DubMixer.voicePlan(cues, video.durationMs, group)
-        // the kept .wav is the same mix written once more into exports, so the video's name never depends on it
-        val keep = if (!wav) null else voice.voice.copy(output = "${SubtitleExport.EXPORTS_DIR}/$base-voice-${voice.voice.output.substringAfterLast('-').take(8)}.wav")
-        val ass = if (tool.burnSubtitles) burnAss(open, doc, base) ?: return null else null
-        // The watermark's image must still be in the project.
-        val mark = tool.watermark?.let { w ->
-            if (!fs.exists(joinPath(open.dir, w.file))) return say(open.dir, UiNotice(UiText.DUB_WATERMARK_MISSING))
-            DubMark(w.file, DubMarks.widthPx(w.widthPercent, video.width.takeIf { it > 0 } ?: 1280), w.anchor)
-        }
+        val plan = DubMixer.voicePlan(cues, video.durationMs, config.dubbing.stemGroup)
+        // the kept .wav is the windows written once more into exports, so the video's name never depends on it
+        val keep = if (!wav) null else MediaTaskJob(DubMixer.VOICE, DubMixer.wavArgs(plan.list),
+            "${SubtitleExport.EXPORTS_DIR}/$base-voice-${plan.list.substringAfterLast('-').take(8)}.wav", video.durationMs)
+        val ass = if (font != null) burnAss(open, doc, base, font) ?: return null else null
+        val mark = tool.watermark?.let { w -> DubMark(w.file, DubMarks.widthPx(w.widthPercent, video.width.takeIf { it > 0 } ?: 1280), w.anchor) }
         // The boxes, the watermark, then the subtitles; nothing drawn = the picture copied as before.
         // A smaller size scales the finished picture last (never larger than the video).
         val picture = DubPicture(tool.masks, DubMasks.sigma(tool.blurStrength, video.height.takeIf { it > 0 } ?: 1080), ass, RecapFrames.FONTS_DIR, mark,
             DubSize.of(video.width, video.height, tool.size))
         val ext = if (picture.drawn) "mp4" else VideoSound.videoExt(video.file.substringAfterLast('.', "mp4"))
-        // The original (ducked in the voice spans when asked) and the background music, whose file must still be here.
+        // The original (ducked in the voice spans when asked) and the background music.
         val mute = tool.original.mode == DubOriginal.MUTE
-        val music = tool.music?.let { m ->
-            if (!fs.exists(joinPath(open.dir, m.file))) return say(open.dir, UiNotice(UiText.DUB_MUSIC_MISSING))
-            DubBgm(m.file, m.volume, if (m.duck) m.volume * DubDuck.MUSIC_UNDER_VOICE else null)
-        }
+        val music = tool.music?.let { m -> DubBgm(m.file, m.volume, if (m.duck) m.volume * DubDuck.MUSIC_UNDER_VOICE else null) }
         // Remove = the music & effects of a `voice-removal` task (run first, reused when already made)
         // at full under the dub; where it cannot run now, Lower at `dubbing.originalVolume`, and the step says why.
         val removing = tool.original.mode == DubOriginal.REMOVE && video.hasAudio
@@ -530,31 +577,41 @@ class DubExportModel(
         }
         val sound = DubSound(volume, if (tool.original.ducked) config.dubbing.betweenVolume else null,
             spans(tool, doc, video.durationMs), config.dubbing.duckRampMs, music, originalFile = removal?.output)
-        val args = DubMixer.exportArgs(video.file, voice.voice.output, video.durationMs, sound, video.hasAudio, ext, config.tts.m4aBitrate,
+        val args = DubMixer.exportArgs(video.file, plan.list, video.durationMs, sound, video.hasAudio, ext, config.tts.m4aBitrate,
             picture, config.burn.x264Preset, config.burn.crf)
-        val all = listOfNotNull(removal) + voice.tasks + listOfNotNull(keep) + MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
+        val export = MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
-        _state.value = DubExportUi(open.dir, wav, total = all.size, srt = srt,
-            voice = keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, busy = true, removeFallback = fallback)
-        return scope.launch {
-            try {
-                for (t in all) {
-                    // The Jobs / notification title in the owner's language (was always `.en`).
-                    val title = "${open.project.name} · ${stepText(t.kind).text(uiLanguage())}"
-                    val run = tasks.start(t, open.dir, title, DUBBING_SCREEN) ?: break
-                    _state.update { if (it.dir == open.dir) it.copy(runs = it.runs + run.id) else it }
-                    val end = tasks.runs.first { l -> l.firstOrNull { it.id == run.id }?.state?.finished == true }.first { it.id == run.id }.state
-                    if (end !is RenderState.Done) break
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val why = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))
-                _state.update { if (it.dir == open.dir) it.copy(notice = why, ok = false) else it }
-            } finally {
-                // Stopped or failed too: Export comes back, and only for this project.
-                _state.update { if (it.dir == open.dir) it.copy(busy = false) else it }
-            }
+        if (!writeList(open, plan)) return null
+        cleanParts(open.dir, plan, unfinished = false)
+        val voice = plan.windows.filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.voice.output)) }.flatMap { it.tasks }
+        return Prepared(listOfNotNull(removal) + voice + listOfNotNull(keep) + export, plan, srt,
+            keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, fallback)
+    }
+
+    /** The concat list of the voice windows (written once; its name comes from its text); false = [say] why. */
+    private fun writeList(open: OpenProject, plan: DubVoicePlan): Boolean = try {
+        val path = joinPath(open.dir, plan.list)
+        if (!fs.exists(path)) {
+            fs.createDirectories(joinPath(open.dir, DubMixer.PARTS_DIR))
+            fs.writeDurably("$path.part", plan.listText.encodeToByteArray())
+            fs.atomicMove("$path.part", path)
+        }
+        true
+    } catch (e: Exception) {
+        say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); false
+    }
+
+    /**
+     * Deletes the voice parts of project [dir] that [plan] does not use (made for lines as they were before), so the
+     * parts never add up over edits; files still being written (`.part`) only with [unfinished], once the export is done.
+     */
+    private fun cleanParts(dir: String, plan: DubVoicePlan, unfinished: Boolean) {
+        val keep = plan.files.map { it.substringAfterLast('/') }.toSet()
+        val parts = joinPath(dir, DubMixer.PARTS_DIR)
+        val names = runCatching { fs.list(parts) }.getOrDefault(emptyList())
+        for (name in names) {
+            if (name in keep || (!unfinished && ".part" in name)) continue
+            runCatching { fs.deleteFile(joinPath(parts, name)) }
         }
     }
 
@@ -585,9 +642,9 @@ class DubExportModel(
      * The font into `.cache/fonts` and the Burmese `.ass` (as Subtitles' burn, in the caption style, lines and line
      * length — named by them, so another choice makes another video; the default style keeps its old name); null = [say] why.
      */
-    private fun burnAss(open: OpenProject, doc: SubtitleDoc, base: String): String? {
+    private fun burnAss(open: OpenProject, doc: SubtitleDoc, base: String, font: RecapFrames.LyricFont): String? {
         val video = open.project.subtitles?.video ?: return null
-        val font = frames?.font() ?: return say(open.dir, UiNotice(UiText.DUB_BURN_NO_FONT)).let { null }
+        if (frames == null) return say(open.dir, UiNotice(UiText.DUB_BURN_NO_FONT)).let { null }
         val cues = SubtitleOps.toSrt(doc, TextChoice.BURMESE)
         frames.installFont(open, font, cues.joinToString("\n") { it.text })?.let { return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to it)).let { null } }
         val style = style(open)

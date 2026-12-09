@@ -30,24 +30,39 @@ data class DubSound(val originalVolume: Double, val betweenVolume: Double? = nul
     val spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan> = emptyList(), val rampMs: Long = 300, val music: DubBgm? = null,
     val originalFile: String? = null)
 
-/** The voice track as queue tasks: the stems, then the voice that mixes them (run in this order). */
-data class DubVoicePlan(val stems: List<MediaTaskJob>, val voice: MediaTaskJob) {
+/** One part of the voice track, [startMs] until [endMs] of the video: its stems, then the [voice] WAV that mixes them. */
+data class DubVoiceWindow(val startMs: Long, val endMs: Long, val stems: List<MediaTaskJob>, val voice: MediaTaskJob) {
     val tasks: List<MediaTaskJob> get() = stems + voice
 }
 
 /**
+ * The voice track as queue tasks: [windows] of about [DubMixer.WINDOW_MS] in order, and the concat [list] (its text
+ * [listText]) that the export reads them through, one after another — no WAV of the whole video is written.
+ */
+data class DubVoicePlan(val windows: List<DubVoiceWindow>, val list: String, val listText: String) {
+    val tasks: List<MediaTaskJob> get() = windows.flatMap { it.tasks }
+
+    /** Every file of this plan; a part not among them was made for lines as they were before. */
+    val files: Set<String> get() = tasks.map { it.output }.toSet() + list
+}
+
+/**
  * The dub mix and export (docs/specs/dubbing.md) as direct ffmpeg commands on the render queue, one per task:
- * stems of `dubbing.stemGroup` cues (every cue an `amix` input over a silent bed of the video's length, as the Dubbing spike
- * measured), the voice track mixing the stems, then the export — the original sound at its Lower volume (none for
- * Mute) under the voice, the picture copied (`-c:v copy`) or, with Burmese subtitles, burned like [SubtitleBurn].
- * Stem and voice names come from their own arguments, so the same lines give the same files and a finished one is
- * reused (Resume), and changed lines give new files.
+ * the voice track in windows of about 10 minutes, each cut where no line sounds — stems of `dubbing.stemGroup` cues
+ * (every cue an `amix` input over a silent bed of the window's length, as the Dubbing spike measured), then the window's
+ * voice mixing them — then the export, which reads the windows in order through the concat demuxer: the original
+ * sound at its Lower volume (none for Mute) under the voice, the picture copied (`-c:v copy`) or, with Burmese
+ * subtitles, burned like [SubtitleBurn]. Stem and window names come from their own arguments, so the same lines give
+ * the same files and a finished one is reused (Resume), and a changed line gives a new file for its window only.
  */
 object DubMixer {
     const val STEM = "dub-stem"
     const val VOICE = "dub-voice"
     const val EXPORT = "dub-export"
     const val PARTS_DIR = "exports/dub-parts"
+
+    /** About this long each window of the voice track (10 minutes); a window ends where no line sounds. */
+    const val WINDOW_MS = 600_000L
     private const val FORMAT = "aformat=sample_rates=48000:channel_layouts=stereo"
 
     /** One cue's filter chain from input [input] to [label]. */
@@ -62,18 +77,63 @@ object DubMixer {
     fun stemArgs(cues: List<DubCue>, totalMs: Long): List<String> =
         mix(cues.map { it.file }, cues.mapIndexed { k, c -> chain(k, c, "c$k") }, totalMs)
 
-    /** The voice track: [stems] (each already the video's length) mixed as they are. */
+    /** A window's voice: [stems] (each already the window's length, [totalMs]) mixed as they are. */
     fun voiceArgs(stems: List<String>, totalMs: Long): List<String> = mix(stems, stems.indices.map { "[$it:a]$FORMAT[c$it]" }, totalMs)
 
-    /** Stems of [group] cues each, then the voice at [voiceOut] (null = in [PARTS_DIR], named by its arguments). */
-    fun voicePlan(cues: List<DubCue>, totalMs: Long, group: Int, voiceOut: String? = null): DubVoicePlan {
-        val stems = cues.chunked(group.coerceAtLeast(1)).map { g ->
-            val args = stemArgs(g, totalMs)
-            MediaTaskJob(STEM, args, "$PARTS_DIR/stem-${key(args)}.wav", totalMs)
+    /**
+     * Where the voice track of [totalMs] is cut: every [targetMs], or later at the first moment no cue sounds
+     * (a cue sounds from its start for at most its [DubCue.maxMs]), so no cue is ever split. Start and end of each window.
+     */
+    fun windows(cues: List<DubCue>, totalMs: Long, targetMs: Long = WINDOW_MS): List<Pair<Long, Long>> {
+        // Where a cue sounds, joined where they overlap: [from, to) in order.
+        val busy = mutableListOf<LongArray>()
+        for (c in cues.sortedBy { it.atMs }) {
+            val from = c.atMs.coerceAtLeast(0)
+            val to = from + c.maxMs.coerceAtLeast(1)
+            val last = busy.lastOrNull()
+            if (last != null && from < last[1]) last[1] = maxOf(last[1], to) else busy += longArrayOf(from, to)
         }
-        val args = voiceArgs(stems.map { it.output }, totalMs)
-        return DubVoicePlan(stems, MediaTaskJob(VOICE, args, voiceOut ?: "$PARTS_DIR/voice-${key(args)}.wav", totalMs))
+        val out = mutableListOf<Pair<Long, Long>>()
+        var start = 0L
+        var i = 0
+        while (start < totalMs) {
+            var end = start + targetMs.coerceAtLeast(1)
+            while (i < busy.size && busy[i][1] <= end) i++
+            if (i < busy.size && busy[i][0] < end) end = busy[i][1]
+            end = minOf(end, totalMs)
+            out += start to end
+            start = end
+        }
+        return out
     }
+
+    /**
+     * The voice track of [cues] over [totalMs] in [windows]: per window, stems of [group] cues each placed from the
+     * window's start, then the window's voice; and the concat list of the windows in order (a name made from its text).
+     */
+    fun voicePlan(cues: List<DubCue>, totalMs: Long, group: Int, windowMs: Long = WINDOW_MS): DubVoicePlan {
+        val cuts = windows(cues, totalMs, windowMs)
+        val starts = cuts.map { it.first }
+        val byWindow = cues.filter { it.atMs < totalMs }.groupBy { c ->
+            starts.binarySearch(c.atMs.coerceAtLeast(0)).let { if (it >= 0) it else -it - 2 }
+        }
+        val windows = cuts.mapIndexed { w, (from, to) ->
+            val ms = to - from
+            val mine = byWindow[w].orEmpty().map { it.copy(atMs = it.atMs.coerceAtLeast(0) - from) }
+            val stems = mine.chunked(group.coerceAtLeast(1)).ifEmpty { listOf(emptyList()) }.map { g ->
+                val args = stemArgs(g, ms)
+                MediaTaskJob(STEM, args, "$PARTS_DIR/stem-${key(args)}.wav", ms)
+            }
+            val args = voiceArgs(stems.map { it.output }, ms)
+            DubVoiceWindow(from, to, stems, MediaTaskJob(VOICE, args, "$PARTS_DIR/voice-${key(args)}.wav", ms))
+        }
+        val text = "ffconcat version 1.0\n" + windows.joinToString("") { "file '${it.voice.output.substringAfterLast('/')}'\n" }
+        return DubVoicePlan(windows, "$PARTS_DIR/voice-${key(listOf(text))}.ffconcat", text)
+    }
+
+    /** The whole voice track of [list] as one WAV (Keep .wav): the windows one after another; RF64 past 4 GiB. */
+    fun wavArgs(list: String): List<String> = listOf("-hide_banner", "-y", "-nostdin", "-f", "concat", "-i", list,
+        "-c:a", "pcm_s16le", "-rf64", "auto", "-f", "wav", MediaTaskJob.PART)
 
     /**
      * The export of [video] with the [voice] track: the original sound (when [hasSound]) at [originalVolume] under it
@@ -130,7 +190,9 @@ object DubMixer {
         val container = if (!drawn && outExt == "mkv") listOf("-f", "matroska") else listOf("-movflags", "+faststart", "-f", "mp4")
         val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty() + sound.originalFile?.let { listOf("-i", it) }.orEmpty()
         val music = sound.music?.let { listOf("-stream_loop", "-1", "-i", it.file) }.orEmpty()
-        return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-i", voice) + mark + music + listOf("-filter_complex", graph) + pictureArgs +
+        // The voice track's windows through the concat demuxer (a single WAV as before).
+        val voiceIn = if (voice.endsWith(".ffconcat")) listOf("-f", "concat", "-i", voice) else listOf("-i", voice)
+        return listOf("-hide_banner", "-y", "-nostdin", "-i", video) + voiceIn + mark + music + listOf("-filter_complex", graph) + pictureArgs +
             listOf("-map", "[aout]", "-c:a", "aac", "-b:a", bitrate, "-t", sec(totalMs)) + container + MediaTaskJob.PART
     }
 

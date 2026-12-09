@@ -87,7 +87,8 @@ class DubExportModelTest {
 
     private inner class Fixture(takes: Boolean = true, withFont: Boolean = false,
         language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true,
-        removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null) {
+        removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
+        background: kotlin.coroutines.CoroutineContext = Dispatchers.Unconfined) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val dir = "/p/Dub film.autoflow"
         val session = ProjectSession(fs, store, ProjectIndex(fs, "/app/projects.json"), current)
@@ -114,7 +115,7 @@ class DubExportModelTest {
         val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
         val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
         val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
-            uiLanguage = { language }, library = library, picker = picker, removals = removals)
+            uiLanguage = { language }, library = library, picker = picker, removals = removals, background = background)
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
     }
@@ -211,6 +212,48 @@ class DubExportModelTest {
         assertNull(f.model.start(f.doc))
         assertTrue(f.queue.jobs.isEmpty())
         assertEquals(UiText.DUB_EXPORT_NOT_READY, f.model.state.value.notice?.key)
+    }
+
+    /** Export reads the takes and writes its files on the background context: start returns before any of it runs. */
+    @Test fun theExportIsPreparedOffTheMainThread() {
+        val later = ArrayDeque<Runnable>()
+        val background = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { later += block }
+        }
+        val f = Fixture(background = background)
+        assertNotNull(f.model.start(f.doc))
+        assertTrue(f.model.state.value.busy, "Export cannot be pressed twice meanwhile")
+        assertTrue(f.queue.jobs.isEmpty() && f.model.state.value.srt == null, "nothing read, written or queued yet")
+        while (later.isNotEmpty()) later.removeFirst().run()
+        assertEquals(listOf(DubMixer.STEM), f.queue.jobs.map { it.mediaTask!!.kind })
+        assertEquals(3, f.model.state.value.total)
+        assertNotNull(f.model.state.value.srt)
+    }
+
+    /** A window whose voice is made is not made again, its stems go once it is, and parts of earlier lines are deleted. */
+    @Test fun madeWindowsAreReusedAndOldPartsAreDeleted() {
+        val f = Fixture()
+        val parts = "${f.dir}/${DubMixer.PARTS_DIR}"
+        f.fs.createDirectories(parts)
+        for (name in listOf("stem-0000000000000000.wav", "voice-0000000000000000.wav", "voice-1111.part.wav")) f.fs.writeDurably("$parts/$name", byteArrayOf(1))
+        f.model.start(f.doc)
+        assertFalse(f.fs.exists("$parts/stem-0000000000000000.wav") || f.fs.exists("$parts/voice-0000000000000000.wav"), "parts of earlier lines are deleted")
+        assertTrue(f.fs.exists("$parts/voice-1111.part.wav"), "a file still being written stays while the export runs")
+        val stem = f.queue.task(0).output
+        f.fs.writeDurably("${f.dir}/$stem", byteArrayOf(2)); f.queue.done(0)
+        val voice = f.queue.task(1).output
+        f.fs.writeDurably("${f.dir}/$voice", byteArrayOf(3)); f.queue.done(1)
+        assertFalse(f.fs.exists("${f.dir}/$stem"), "a stem goes once its window is made")
+        val list = f.args(2).let { it[it.indexOf("concat") + 2] }
+        assertEquals("ffconcat version 1.0\nfile '${voice.substringAfterLast('/')}'\n", f.fs.read("${f.dir}/$list").decodeToString())
+        f.queue.done(2)
+        assertFalse(f.model.state.value.busy)
+        assertFalse(f.fs.exists("$parts/voice-1111.part.wav"), "once the video is made, unfinished files go too")
+        assertTrue(f.fs.exists("${f.dir}/$voice") && f.fs.exists("${f.dir}/$list"), "the voice is kept for the next export")
+        // Export again (say, another caption size): the made window is not made again.
+        f.model.start(f.doc)
+        assertEquals(listOf(DubMixer.EXPORT), f.queue.jobs.drop(3).map { it.mediaTask!!.kind })
+        assertEquals(1, f.model.state.value.total)
     }
 
     @Test fun stemsThenVoiceThenTheVideoOneAfterAnotherWithTheOriginalLowered() {
@@ -317,7 +360,7 @@ class DubExportModelTest {
         assertEquals(f.queue.task(0), f.queue.task(2))
         f.queue.done(2); f.queue.done(3)
         val kept = f.queue.task(4)
-        assertEquals(f.queue.task(3).args, kept.args, "the kept .wav is the same mix")
+        assertEquals(DubMixer.wavArgs(f.args(5).let { it[it.indexOf("concat") + 2] }), kept.args, "the kept .wav is the voice the video reads")
         assertTrue(kept.output.startsWith("exports/") && "-voice-" in kept.output && kept.output.endsWith(".wav"))
         f.queue.done(4)
         val g = f.graph(5)

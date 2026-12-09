@@ -36,16 +36,25 @@ class DubMixerTest {
             "adelay=500:all=1[c0]", DubMixer.chain(0, cues[0], "c0"))
         assertTrue(",atempo=1.2,atrim=duration=2.500,adelay=3500:all=1[c2]" in DubMixer.chain(2, cues[2], "c2"), "atempo only above 1.0")
         val plan = DubMixer.voicePlan(cues, 6_000, group = 2)
-        assertEquals(listOf(2, 1), plan.stems.map { s -> s.args.count { it == "-i" } }, "stems of two cues")
+        val window = plan.windows.single()
+        assertEquals(0L to 6_000L, window.startMs to window.endMs, "a short video is one window")
+        assertEquals(listOf(2, 1), window.stems.map { s -> s.args.count { it == "-i" } }, "stems of two cues")
         assertEquals(listOf(DubMixer.STEM, DubMixer.STEM, DubMixer.VOICE), plan.tasks.map { it.kind })
-        assertEquals(plan.stems.map { it.output }, plan.voice.args.filterIndexed { i, _ -> i > 0 && plan.voice.args[i - 1] == "-i" })
+        assertEquals(window.stems.map { it.output }, window.voice.args.filterIndexed { i, _ -> i > 0 && window.voice.args[i - 1] == "-i" })
         assertEquals(plan, DubMixer.voicePlan(cues, 6_000, group = 2), "the same lines, the same files (Resume reuses them)")
-        val moved = DubMixer.voicePlan(cues.take(2) + cues[2].copy(atMs = 3_600), 6_000, group = 2)
-        assertEquals(plan.stems[0].output, moved.stems[0].output, "an unchanged stem keeps its file")
-        assertNotEquals(plan.stems[1].output, moved.stems[1].output)
-        assertNotEquals(plan.voice.output, moved.voice.output)
+        val moved = DubMixer.voicePlan(cues.take(2) + cues[2].copy(atMs = 3_600), 6_000, group = 2).windows.single()
+        assertEquals(window.stems[0].output, moved.stems[0].output, "an unchanged stem keeps its file")
+        assertNotEquals(window.stems[1].output, moved.stems[1].output)
+        assertNotEquals(window.voice.output, moved.voice.output)
         assertTrue(plan.tasks.all { it.output.startsWith(DubMixer.PARTS_DIR + "/") && it.args.last() == MediaTaskJob.PART && it.durationMs == 6_000L })
-        assertEquals("out/voice.wav", DubMixer.voicePlan(cues, 6_000, 50, voiceOut = "out/voice.wav").voice.output)
+        assertEquals("ffconcat version 1.0\nfile '${window.voice.output.substringAfterLast('/')}'\n", plan.listText)
+        assertTrue(plan.list.startsWith(DubMixer.PARTS_DIR + "/voice-") && plan.list.endsWith(".ffconcat"), plan.list)
+        assertEquals(plan.tasks.map { it.output }.toSet() + plan.list, plan.files)
+        val windowed = DubMixer.exportArgs("source/v.mp4", plan.list, 6_000, 0.15, hasSound = true, outExt = "mp4", bitrate = "192k")
+        assertEquals(listOf("-i", "source/v.mp4", "-f", "concat", "-i", plan.list, "-filter_complex"),
+            windowed.subList(windowed.indexOf("-i"), windowed.indexOf("-filter_complex") + 1), "the windows are read through the concat demuxer")
+        assertEquals(listOf("-f", "concat", "-i", plan.list, "-c:a", "pcm_s16le", "-rf64", "auto", "-f", "wav", MediaTaskJob.PART),
+            DubMixer.wavArgs(plan.list).drop(3), "Keep .wav: the windows in one file, RF64 past 4 GiB")
 
         val copy = DubMixer.exportArgs("source/v.mp4", "v.wav", 6_000, 0.15, hasSound = true, outExt = "mp4", bitrate = "192k")
         assertEquals(listOf("-map", "0:v:0", "-c:v", "copy"), copy.subList(copy.indexOf("-filter_complex") + 2, copy.indexOf("-filter_complex") + 6))
@@ -205,6 +214,7 @@ class DubMixerTest {
             }
             val plan = DubMixer.voicePlan(cues.map { it.copy(speed = 1.0) }, 6_000, group = 2)
             val voice = plan.tasks.map(::run).last()
+            File(dir, plan.list).writeText(plan.listText)
             assertTrue(abs(RealFfmpeg.durationMs(ffprobe, voice) - 6_000) <= 40, "the voice track is the video's length")
             val log = RealFfmpeg.run(listOf(ffmpeg, "-hide_banner", "-nostdin", "-i", voice.path, "-af", "silencedetect=n=-40dB:d=0.1", "-f", "null", "-")).second
             val silences = AudioFilters.parseSilences(log)
@@ -219,7 +229,7 @@ class DubMixerTest {
             val source = RealFfmpeg.samples(ffmpeg, File(dir, "source/v.mp4"), dir)
             val quiet = RealFfmpeg.rms(source, 1_300, 1_900) // between two lines: only the original plays
             for ((name, volume) in listOf("lower" to 0.15, "mute" to 0.0)) {
-                val out = run(MediaTaskJob(DubMixer.EXPORT, DubMixer.exportArgs("source/v.mp4", plan.voice.output, 6_000, volume, true, "mp4", "192k"),
+                val out = run(MediaTaskJob(DubMixer.EXPORT, DubMixer.exportArgs("source/v.mp4", plan.list, 6_000, volume, true, "mp4", "192k"),
                     "exports/$name.mp4", 6_000))
                 assertEquals(picture(File(dir, "source/v.mp4")), picture(out), "$name: the picture is copied")
                 assertTrue(abs(RealFfmpeg.durationMs(ffprobe, out) - 6_000) <= 100, name)
@@ -235,7 +245,7 @@ class DubMixerTest {
             val info = FontInfo.parse(font.readBytes())!!
             File(dir, "fonts").mkdirs(); font.copyTo(File(dir, "fonts/${font.name}"))
             File(dir, "a.ass").writeText(SubtitleBurn.ass(listOf(SrtCue(500, 1_500, "One")), 320, 180, info.family, BurnLook.BOXED, BurnSize.LARGE, BurnLength.LONG, info.assScale))
-            val burned = run(MediaTaskJob(DubMixer.EXPORT, DubMixer.exportArgs("source/v.mp4", plan.voice.output, 6_000, 0.15, true, "mp4", "192k",
+            val burned = run(MediaTaskJob(DubMixer.EXPORT, DubMixer.exportArgs("source/v.mp4", plan.list, 6_000, 0.15, true, "mp4", "192k",
                 ass = "a.ass", fontsDir = "fonts", x264Preset = "ultrafast"), "exports/burned.mp4", 6_000))
             val streams = RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-show_entries", "stream=codec_name,codec_type,width,height", "-of", "csv=p=0", burned.path)).second
             assertTrue(streams.lines().any { it.startsWith("h264,video,320,180") } && streams.lines().any { it.startsWith("aac,audio") }, streams)

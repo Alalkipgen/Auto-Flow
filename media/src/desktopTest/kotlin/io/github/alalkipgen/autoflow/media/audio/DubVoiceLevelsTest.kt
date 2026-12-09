@@ -78,7 +78,7 @@ class DubVoiceLevelsTest {
                 var last: File? = null
                 for (t in plan.tasks) {
                     val out = File(dir, "$name-${t.output.substringAfterLast('/')}")
-                    RealFfmpeg.ok(listOf(ffmpeg) + t.args.map { arg -> if (arg == MediaTaskJob.PART) out.path else plan.stems.firstOrNull { it.output == arg }
+                    RealFfmpeg.ok(listOf(ffmpeg) + t.args.map { arg -> if (arg == MediaTaskJob.PART) out.path else plan.windows.flatMap { it.stems }.firstOrNull { it.output == arg }
                         ?.let { File(dir, "$name-${it.output.substringAfterLast('/')}").path } ?: arg }, dir)
                     last = out
                 }
