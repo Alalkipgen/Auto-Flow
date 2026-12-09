@@ -91,7 +91,8 @@ class CaptionPresetRenderTest {
             assertEquals(a.width to a.height, b.width to b.height)
             var changed = 0
             for (y in 0 until a.height) for (x in 0 until a.width) if (a.getRGB(x, y) != b.getRGB(x, y)) changed++
-            assertTrue(changed > 40, "existing real ffmpeg must burn $name; changed=$changed")
+            // A burned line of text, not a few stray pixels: at least 0.2% of the frame changes.
+            assertTrue(changed >= a.width * a.height / 500, "existing real ffmpeg must burn $name; changed=$changed of ${a.width}x${a.height}")
             File(evidence(), "exact-$name.png").writeBytes(exact.bytes)
             File(evidence(), "exact-$name-bare.png").writeBytes(bare.bytes)
             File(evidence(), "exact-$name.txt").writeText("existing RecapFrames/RenderCompiler real ffmpeg, output=$at, changed=$changed, style=$style\n")

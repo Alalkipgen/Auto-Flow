@@ -7,6 +7,8 @@ import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import kotlinx.coroutines.*
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
 import kotlin.test.*
 
@@ -72,10 +74,12 @@ class MediaThumbnailsTest {
     }
 
     @Test fun waitsWhileAnExportRunsAndRunsOneAtATime() = runBlocking {
-        seed(); var busy = true; val s = store(busy = { busy })
+        seed(); val busy = AtomicBoolean(true); val polls = AtomicInteger(0)
+        val s = store(busy = { polls.incrementAndGet(); busy.get() })
         val job = async { s.load(source) }
-        delay(400); assertEquals(0, calls.size, "nothing runs while an export runs")
-        busy = false
+        withTimeout(5_000) { while (polls.get() < 1) delay(10) }
+        assertEquals(0, calls.size, "nothing runs while an export runs")
+        busy.set(false)
         assertNotNull(job.await()); assertEquals(1, calls.size)
         (1..8).map { async { s.load(source.copy(revision = "same")) } }.awaitAll()
         assertEquals(2, calls.size, "concurrent requests for one source share one ffmpeg run")

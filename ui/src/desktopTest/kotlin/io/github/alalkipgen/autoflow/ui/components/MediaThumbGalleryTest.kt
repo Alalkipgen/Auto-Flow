@@ -122,7 +122,11 @@ class MediaThumbSourceTest {
                 }
             }
             if (works) waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("media-thumb-image", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-            else { Thread.sleep(500); waitForIdle(); onNodeWithTag("media-thumb-placeholder", useUnmergedTree = true).assertExists() }
+            else {
+                // The failed source is remembered once its load has finished; the row then keeps its placeholder.
+                waitUntil(timeoutMillis = 5_000) { kotlinx.coroutines.runBlocking { thumbs.remembered() } == 1 }
+                waitForIdle(); onNodeWithTag("media-thumb-placeholder", useUnmergedTree = true).assertExists()
+            }
             assertTrue(offMain, "ffmpeg ran on the UI thread")
             assertEquals(listOf("movie.mp4"), fs.list("/p/source"), "nothing written next to the project's video")
         }
