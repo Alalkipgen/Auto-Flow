@@ -33,13 +33,55 @@ data class DubGates(val video: DubBlock?, val script: DubBlock?, val voice: DubB
  * The Dub script step. Every change is a new immutable `st` version through [SubtitleVersions], whose
  * same `project.json` write clears the approval when the spoken lines changed; Approve stores `DubRules.approve`.
  */
-class DubScriptModel(private val session: ProjectSession, fs: FileSystem, private val config: ToolsConfig = ToolsConfig(),
-    private val clock: Clock = Clock.System) {
+class DubScriptModel(private val session: ProjectSession, private val fs: FileSystem, private val config: ToolsConfig = ToolsConfig(),
+    private val clock: Clock = Clock.System,
+    /** The length card's phone notes and budget line (Settings → AI), and the cost rates of its tokens. */
+    private val phone: Boolean = !io.github.alalkipgen.autoflow.ui.components.PointerFirst,
+    private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
+    private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates()) {
     private val versions = SubtitleVersions(session, fs, clock)
     private val _state = MutableStateFlow(DubScriptUi())
     val state: StateFlow<DubScriptUi> = _state.asStateFlow()
-    /** The length limit of the open project's video in minutes (its consent counted). */
-    val maxMinutes: Long get() = session.open?.project.let { p -> DubRules.limitMs(p?.dubbing, p?.subtitles?.video, config.dubbing) } / 60_000
+    /**
+     * The length limit of the open project's video in minutes: with the owner's consent when the length card can
+     * still give it (so a video over a set `customMaxMs` says that limit), else as it is now.
+     */
+    val maxMinutes: Long get() = session.open?.project.let { p ->
+        val video = p?.subtitles?.video
+        val now = DubRules.limitMs(p?.dubbing, video, config.dubbing)
+        if (video == null || p.let(::asks)) now else DubRules.limitMs(DubRules.consent(p.dubbing ?: DubbingTool(), video), video, config.dubbing)
+    } / 60_000
+
+    /** [p]'s video is over the limit without consent, and consent would let it through. */
+    private fun asks(p: io.github.alalkipgen.autoflow.core.model.Project): Boolean {
+        val video = p.subtitles?.video ?: return false
+        val tool = p.dubbing ?: DubbingTool()
+        return DubRules.tooLong(video.durationMs, DubRules.limitMs(tool, video, config.dubbing)) &&
+            !DubRules.tooLong(video.durationMs, DubRules.limitMs(DubRules.consent(tool, video), video, config.dubbing))
+    }
+
+    /**
+     * The length card for the open project's video when it is over the limit without the owner's consent (a video
+     * replaced, or a project from before the card) and consent would let it through; null = not needed or not enough.
+     */
+    fun lengthAsk(): DubLengthAsk? {
+        val open = session.open ?: return null
+        val video = open.project.subtitles?.video ?: return null
+        val tool = open.project.dubbing ?: DubbingTool()
+        if (!asks(open.project)) return null
+        val free = runCatching { fs.freeBytes(open.dir) }.getOrNull()
+        return DubLengthAsk.of(video.durationMs, video.sizeBytes, free, phone, open.project.subtitles?.quick != null, budget(), rates,
+            removeVoices = tool.original.mode == io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, copied = true)
+    }
+
+    /** The length card's Continue: the owner's consent for this video is saved and the steps open. */
+    fun agreeLength(): Boolean {
+        val open = session.open ?: return false
+        val ask = lengthAsk() ?: return false
+        if (!ask.canContinue) return false
+        val video = open.project.subtitles?.video ?: return false
+        return session.update(open.dir, open.project.id) { it.copy(dubbing = DubRules.consent(it.dubbing ?: DubbingTool(), video)) } is CoreResult.Ok
+    }
 
     /** Reads the current `st` of the open Dubbing project (again only when the pointer moved). */
     fun open() {

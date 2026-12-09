@@ -52,6 +52,8 @@ data class SubtitlesUiState(
     val warning: UiNotice? = null,
     /** The `st` version `project.subtitles.current` points at, once read. */
     val doc: SubtitleDoc? = null,
+    /** A dub past the length limit waits on this card (Continue / Cancel) before it goes on. */
+    val length: io.github.alalkipgen.autoflow.ui.dubbing.DubLengthAsk? = null,
 )
 
 /**
@@ -73,19 +75,29 @@ class SubtitlesModel(
     private val clock: Clock = Clock.System,
     private val offsetMs: (Long) -> Int = ::localOffsetMs,
     private val uiLanguage: () -> UiLanguage = { UiLanguage.ENGLISH },
-    /** `dubbing.maxSourceMs`: a longer video is refused for Dubbing with `DUB_LIMIT`. */
-    private val dubMaxMs: Long = ToolsConfig().dubbing.maxSourceMs,
+    /** `dubbing.maxSourceMs` and `customMaxMs`: a longer video asks first with the length card. */
+    private val dubbingConfig: ToolsConfig.Dubbing = ToolsConfig().dubbing,
+    /** The length card's phone notes (Android's background limit). */
+    private val phone: Boolean = !io.github.alalkipgen.autoflow.ui.components.PointerFirst,
+    /** Settings → AI: the length card's budget line. */
+    private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
+    private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates(),
 ) {
+    private val dubMaxMs: Long get() = dubbingConfig.maxSourceMs
     private val versions = SubtitleVersions(session, fs, clock)
     private val _state = MutableStateFlow(SubtitlesUiState())
     val state: StateFlow<SubtitlesUiState> = _state.asStateFlow()
     private var job: Job? = null
+    private var answer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
 
     /**
      * Home tile: pick a video and make a Subtitles project from it — or a Dubbing project when [dubbing] (same
-     * source and editor); [onOpened] runs once the project is open. A video known to be over the Dubbing limit
-     * creates nothing; one found over it only after the copy keeps its project, says `DUB_LIMIT` and stays locked.
-     * [quick]: Home's Quick Subtitles / Quick Dub — the project starts on its one Quick card.
+     * source and editor); [onOpened] runs once the project is open. A dub needs the disk for its whole run (else it is
+     * refused with both sizes and nothing is made), and a video over `dubbing.maxSourceMs` shows the length card first:
+     * Cancel creates nothing, Continue records the owner's consent for this video (`DubRules.consent`). A length read
+     * only after the copy (an Android file) shows the card then, and Cancel deletes the copy. A video over a set
+     * `customMaxMs` is refused with `DUB_LIMIT`. [quick]: Home's Quick Subtitles / Quick Dub — the project starts on
+     * its one Quick card.
      */
     fun start(dubbing: Boolean = false, quick: io.github.alalkipgen.autoflow.core.model.QuickTool? = null, onOpened: () -> Unit): Job? {
         val p = picker ?: run { _state.value = SubtitlesUiState(notice = UiNotice(UiText.CHOOSE_FILES_UNAVAILABLE)); return null }
@@ -102,8 +114,17 @@ class SubtitlesModel(
             }
             val before = probe(from)
             if (before != null && !isVideo(before)) return@launch fail(UiNotice(UiText.MOVIE_NO_PICTURE))
-            if (dubbing && before != null && DubRules.tooLong(before.durationMs, dubMaxMs)) return@launch fail(limit())
+            if (dubbing && before != null && over(before.durationMs, ceiling())) return@launch fail(limit())
             val parent = dashboard.lastParent ?: dashboard.pickParent() ?: return@launch
+            var agreed = false
+            if (dubbing && before != null) {
+                val card = card(before.durationMs, runCatching { fs.size(from) }.getOrDefault(0L), parent, quick != null, copied = false)
+                if (!card.enoughDisk) return@launch fail(card.diskNotice())
+                if (DubRules.tooLong(before.durationMs, dubMaxMs)) {
+                    if (!ask(null, card)) return@launch fail(null) // Cancel: nothing is created
+                    agreed = true
+                }
+            }
             val base = from.replace('\\', '/').substringAfterLast('/').substringBeforeLast('.').ifBlank { if (dubbing) "Dubbing" else "Subtitles" }
             val name = "$base · ${localStamp(clock.now(), offsetMs)}"
             if (!(if (dubbing) dashboard.createDubbing(parent, name) else dashboard.createSubtitles(parent, name))) {
@@ -119,6 +140,21 @@ class SubtitlesModel(
             val info = before ?: probe(path) ?: return@launch fail(UiNotice(UiText.MOVIE_UNREADABLE))
             if (!isVideo(info)) return@launch fail(UiNotice(UiText.MOVIE_NO_PICTURE))
             val folder = dir ?: return@launch fail(null)
+            if (dubbing && before == null && DubRules.tooLong(info.durationMs, dubMaxMs)) {
+                // Read only now: the card comes after the copy, and Cancel (or too little disk) takes the copy out again.
+                val card = card(info.durationMs, runCatching { fs.size(path) }.getOrDefault(0L), folder, quick != null, copied = true)
+                val refused = when {
+                    over(info.durationMs, ceiling()) -> limit()
+                    !card.enoughDisk -> card.diskNotice()
+                    !ask(dir, card) -> UiNotice(UiText.DUB_LENGTH_NOT_ADDED)
+                    else -> null
+                }
+                if (refused != null) {
+                    runCatching { fs.deleteFile(path) }
+                    return@launch fail(refused)
+                }
+                agreed = true
+            }
             val video = SourceVideo(
                 file = path.removePrefix(folder.trimEnd('/') + "/"),
                 sizeBytes = runCatching { fs.size(path) }.getOrDefault(0L),
@@ -131,10 +167,11 @@ class SubtitlesModel(
             val saved = session.update(folder, session.open?.project?.id ?: return@launch fail(null)) {
                 // Quick Subtitles / Quick Dub start on their one Quick card once the video is in.
                 it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).let { t -> t.copy(video = video,
-                    quick = quick?.let { q -> io.github.alalkipgen.autoflow.core.model.QuickRun(q) } ?: t.quick) })
+                    quick = quick?.let { q -> io.github.alalkipgen.autoflow.core.model.QuickRun(q) } ?: t.quick) },
+                    dubbing = if (agreed) DubRules.consent(it.dubbing ?: io.github.alalkipgen.autoflow.core.model.DubbingTool(), video) else it.dubbing)
             }
             when (saved) {
-                is CoreResult.Ok -> if (dubbing && DubRules.tooLong(video.durationMs, dubMaxMs)) fail(limit()) else _state.value = SubtitlesUiState(dir,
+                is CoreResult.Ok -> _state.value = SubtitlesUiState(dir,
                     notice = UiNotice(UiText.SUBTITLES_VIDEO_READY, "duration" to RecapModel.clock(video.durationMs)), ok = true,
                     tracks = info.subtitleTracks, tracksRead = true)
                 is CoreResult.Err -> fail(UiNotice(UiText.RESULT_DETAIL, "detail" to saved.error.message))
@@ -143,7 +180,34 @@ class SubtitlesModel(
     }
 
     private fun isVideo(info: MediaInfo) = info.hasVideo && info.durationMs > 0
-    private fun limit() = UiNotice(UiText.DUB_LIMIT, "minutes" to dubMaxMs / 60_000)
+
+    /** A set `customMaxMs` (0 = none): the longest dub even with consent. */
+    private fun ceiling(): Long = if (dubbingConfig.customMaxMs > 0) maxOf(dubbingConfig.customMaxMs, dubMaxMs) else 0
+    private fun over(durationMs: Long, ceiling: Long) = DubRules.tooLong(durationMs, ceiling)
+    private fun limit() = UiNotice(UiText.DUB_LIMIT, "minutes" to ceiling() / 60_000)
+
+    private fun card(durationMs: Long, sourceBytes: Long, folder: String, quick: Boolean, copied: Boolean) =
+        io.github.alalkipgen.autoflow.ui.dubbing.DubLengthAsk.of(durationMs, sourceBytes, runCatching { fs.freeBytes(folder) }.getOrNull(),
+            phone, quick, budget(), rates, copied = copied)
+
+    /** Shows [card] for the project at [dir] (null = none made yet) and waits for Continue (true) or Cancel. */
+    private suspend fun ask(dir: String?, card: io.github.alalkipgen.autoflow.ui.dubbing.DubLengthAsk): Boolean {
+        val d = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        answer = d
+        _state.value = SubtitlesUiState(dir, length = card)
+        return try {
+            d.await() && card.canContinue
+        } finally {
+            answer = null
+            if (_state.value.length === card) _state.value = SubtitlesUiState(dir)
+        }
+    }
+
+    /** The length card's Continue: the dub goes on with the owner's consent for this video. */
+    fun continueLength() { answer?.complete(true) }
+
+    /** The length card's Cancel (or Back): nothing is made, and a copy made already is deleted. */
+    fun cancelLength() { answer?.complete(false) }
 
     // --- Source: a text track or an .srt file becomes the first `st` version. ----------
 

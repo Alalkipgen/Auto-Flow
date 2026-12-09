@@ -73,6 +73,7 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
     quick: io.github.alalkipgen.autoflow.ui.quick.QuickRunModel? = null) {
     val open by session.state.collectAsState()
     val st by script.state.collectAsState()
+    val sub by subtitles.state.collectAsState()
     val ed by editor.state.collectAsState()
     val current = open?.project?.subtitles?.current
     LaunchedEffect(open?.dir, current) { script.open() }
@@ -128,7 +129,7 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
         val go: (DubStep) -> Unit = { step = it }
         val body = @Composable {
             when (shown) {
-                DubStep.VIDEO -> if (gates.video == DubBlock.TOO_LONG) Lock(block(DubBlock.TOO_LONG, gates, script), tooLong = true) else
+                DubStep.VIDEO -> if (gates.video == DubBlock.TOO_LONG) LengthLock(script, open) else
                     SubtitlesScreen(subtitles, session, editor, vlcDir = vlcDir, player = player, transcribe = transcribe,
                         onEditorShown = { subtitlesEditor = it }, quick = quick, quickBanner = false)
                 DubStep.TRANSLATE -> gates.video?.let { Lock(block(it, gates, script), DubStep.VIDEO, go) }
@@ -180,6 +181,8 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
         discard = { leaving = false; editor.discard(); onBack() },
         stay = { leaving = false },
     )
+    // A length read only after the copy (an Android file): the length card waits here, on the new project.
+    sub.length?.takeIf { sub.dir != null && sub.dir == open?.dir }?.let { DubLengthDialog(it, subtitles::continueLength, subtitles::cancelLength) }
 }
 
 /** The Dubbing step a Quick Dub at [stage] shows. */
@@ -195,6 +198,20 @@ private fun target(b: DubBlock) = when (b) {
     DubBlock.NO_VIDEO, DubBlock.TOO_LONG, DubBlock.NO_LINES -> DubStep.VIDEO
     DubBlock.NOT_TRANSLATED -> DubStep.TRANSLATE
     DubBlock.NOT_APPROVED -> DubStep.SCRIPT
+}
+
+/**
+ * Video over the limit: when the owner's consent can let it through, the lock says so with See what it needs, which
+ * opens the length card (Continue saves the consent); past a set `customMaxMs` it only says the limit.
+ */
+@Composable
+private fun LengthLock(script: DubScriptModel, open: io.github.alalkipgen.autoflow.ui.projects.OpenProject?) {
+    var asking by remember(open?.dir) { mutableStateOf<DubLengthAsk?>(null) }
+    val can = remember(open) { script.lengthAsk() != null }
+    if (!can) return Lock(tr(UiText.DUB_LIMIT, "minutes" to script.maxMinutes), tooLong = true)
+    Lock(tr(UiText.DUB_LENGTH_LOCK, "minutes" to script.maxMinutes), tooLong = true,
+        action = tr(UiText.DUB_LENGTH_REVIEW) to { asking = script.lengthAsk() })
+    asking?.let { a -> DubLengthDialog(a, { if (script.agreeLength()) asking = null }, { asking = null }) }
 }
 
 @Composable
@@ -222,7 +239,8 @@ internal val DubStep.icon: ImageVector get() = when (this) {
  * button to the step that unlocks it with that step's icon and a trailing arrow. It scrolls when taller than the area.
  */
 @Composable
-private fun Lock(why: String, to: DubStep? = null, go: (DubStep) -> Unit = {}, tooLong: Boolean = false) {
+private fun Lock(why: String, to: DubStep? = null, go: (DubStep) -> Unit = {}, tooLong: Boolean = false,
+    action: Pair<String, () -> Unit>? = null) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(screenPadding),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -233,6 +251,8 @@ private fun Lock(why: String, to: DubStep? = null, go: (DubStep) -> Unit = {}, t
                     AfText(My.breakSyllables(why), size = 15.sp, textAlign = TextAlign.Center)
                     to?.let { GlassButton(My.breakSyllables(tr(UiText.DUB_GO_TO, "step" to tr(it.text))), { go(it) }, Modifier.testTag("dub-go-${it.name}"),
                         kind = ButtonKind.Primary, icon = it.icon, trailingIcon = AfIcons.Regular.ArrowRight) }
+                    action?.let { (label, onClick) -> GlassButton(My.breakSyllables(label), onClick, Modifier.testTag("dub-length-review"),
+                        kind = ButtonKind.Primary, icon = AfIcons.Regular.Clock) }
                 }
             }
             Spacer(Modifier.weight(2f))
