@@ -76,7 +76,8 @@ class InboxGlassTest {
                 Files.write(root.resolve("Music.autoflow/inbox/clip.mp4"), byteArrayOf(3, 4))
                 // At the top of the page; its 48 dp touch area reaches past the scrolled content (performScrollTo would never settle).
                 click(onNodeWithTag("inbox-refresh"))
-                inRow("inbox-file-notes.pdf", "inbox-cannot-attach").assertIsDisplayed()
+                // The folder box above can take several lines (a long temp path at font 2), so the row may be below the window.
+                inRow("inbox-file-notes.pdf", "inbox-cannot-attach").performScrollTo().assertIsDisplayed()
                 inRow("inbox-file-notes.pdf", "inbox-attach").assertDoesNotExist()
                 tap(inRow("inbox-file-clip.mp4", "inbox-attach"))
                 shows("inbox-file-clip.mp4", UiText.CHOOSE_SHOT.text(language))
