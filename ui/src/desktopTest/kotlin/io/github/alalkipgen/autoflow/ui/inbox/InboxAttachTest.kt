@@ -20,6 +20,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /** Attach a shot: the file is copied in parts off the caller's thread, and the shot changes in the project as it is then. */
@@ -66,6 +69,22 @@ class InboxAttachTest {
         val artifact = assertNotNull((ArtifactStore(fs, dir).get(shot.videos.single()) as? CoreResult.Ok)?.value)
         assertContentEquals(video, base.read("$dir/artifacts/${artifact.file}"))
         assertTrue(readers.isNotEmpty() && Thread.currentThread().name !in readers, "read on $readers")
+        assertFalse(fs.exists("$dir/inbox/clip.mp4"), "moved out of the inbox")
+    }
+
+    /** Leaving the Inbox while the copy runs (its screen's scope cancelled): the copy still ends in the shot and leaves the Inbox. */
+    @Test fun leavingTheInboxDuringTheCopyStillAttachesTheFile() = runBlocking {
+        val model = InboxModel(session, fs)
+        val item = model.refresh().items.single()
+        val screen = launch(Dispatchers.Default, start = CoroutineStart.LAZY) { model.attach(item, 1) }
+        duringCopy = { screen.cancel() }
+        screen.start()
+        screen.join()
+        assertTrue(screen.isCancelled)
+        val shot = session.open!!.project.shots.single { it.number == 1 }
+        val artifact = assertNotNull((ArtifactStore(fs, dir).get(shot.videos.single()) as? CoreResult.Ok)?.value, "the copy is attached")
+        assertContentEquals(video, base.read("$dir/artifacts/${artifact.file}"))
+        assertEquals(HandoffState.IMPORTED, shot.handoff.state)
         assertFalse(fs.exists("$dir/inbox/clip.mp4"), "moved out of the inbox")
     }
 

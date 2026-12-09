@@ -1195,6 +1195,7 @@ enum class UiText(val en: String, val my: String?) {
     BATCH_SAVED_ONE("Batch sheet saved: {path} (1 shot). Open it in a browser next to Flow.", "Batch စာရွက် သိမ်းပြီး: {path} (shot 1 ခု)။ Flow နှင့်အတူ browser တွင် ဖွင့်ပါ။"),
     BATCH_SAVED_MANY("Batch sheet saved: {path} ({n} shots). Open it in a browser next to Flow.", "Batch စာရွက် သိမ်းပြီး: {path} (shot {n} ခု)။ Flow နှင့်အတူ browser တွင် ဖွင့်ပါ။"),
     INBOX_CANNOT_ATTACH("Cannot attach this file type", "ဒီဖိုင်အမျိုးအစားကို မတွဲနိုင်ပါ"),
+    INBOX_ATTACHING("Attaching “{name}” to the shot… A large video takes a while.", "“{name}” ကို shot နဲ့ တွဲနေတယ်… ဗွီဒီယို ကြီးရင် အချိန် ကြာမယ်။"),
     INBOX_READ_FAILED("Could not read inbox: {detail}", "ဝင်စာဖိုင်တွဲ မဖတ်နိုင်ပါ: {detail}"),
     INBOX_ARCHIVE_FAILED("Attached, but “{name}” could not be moved out of the Inbox ({detail}), so it is still listed.",
         "တွဲပြီးပါပြီ၊ သို့သော် “{name}” ကို ဝင်စာထဲက ရွှေ့လို့ မရလို့ ({detail}) စာရင်းထဲ ကျန်နေပါသေးတယ်။"),
