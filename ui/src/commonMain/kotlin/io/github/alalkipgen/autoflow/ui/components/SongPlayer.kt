@@ -23,3 +23,12 @@ interface SongPlayer {
 /** A player for the audio file at [path], released with the composition; null where audio playback is unsupported. */
 @Composable
 expect fun rememberSongPlayer(path: String): SongPlayer?
+
+/** The values a [SongPlayer] passes on to its engine; null (keep the current one) when the value is not a number. */
+object SongPlayerLevels {
+    /** 0–1, as [SongPlayer.setVolume] takes it. */
+    fun volume(volume: Float): Float? = volume.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+
+    /** 0.5–2, as [SongPlayer.setSpeed] takes it. */
+    fun speed(speed: Float): Float? = speed.takeIf { it.isFinite() }?.coerceIn(0.5f, 2f)
+}
