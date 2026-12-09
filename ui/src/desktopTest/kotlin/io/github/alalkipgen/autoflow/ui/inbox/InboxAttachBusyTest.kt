@@ -53,8 +53,8 @@ class InboxAttachBusyTest {
                     waitForIdle()
                     tap(inRow("clip.mp4", "inbox-attach"))
                     tap(inRow("clip.mp4", "inbox-shot-2"))
-                    waitUntil(10_000) { started.count == 0L }
-                    waitUntil(10_000) { onAllNodesWithTag("inbox-attaching").fetchSemanticsNodes().isNotEmpty() }
+                    waitUntil(timeoutMillis = 10_000) { started.count == 0L }
+                    waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("inbox-attaching").fetchSemanticsNodes().isNotEmpty() }
                     val busy = UiText.INBOX_ATTACHING.text(language, "name" to "clip.mp4")
                     onNode(hasAnyAncestor(hasTestTag("inbox-attaching")) and (hasText(busy) or hasText(My.breakSyllables(busy))),
                         useUnmergedTree = true).assertExists()
@@ -62,8 +62,8 @@ class InboxAttachBusyTest {
                     inRow("clip.mp4", "inbox-attach").assertIsNotEnabled()
 
                     release.countDown()
-                    waitUntil(10_000) { onAllNodesWithTag("inbox-attaching").fetchSemanticsNodes().isEmpty() }
-                    waitUntil(10_000) { onAllNodesWithTag("inbox-message").fetchSemanticsNodes().isNotEmpty() }
+                    waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("inbox-attaching").fetchSemanticsNodes().isEmpty() }
+                    waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("inbox-message").fetchSemanticsNodes().isNotEmpty() }
                     val done = UiText.VIDEO_ATTACHED.text(language, "n" to 2)
                     onNode(hasAnyAncestor(hasTestTag("inbox-message")) and (hasText(done, substring = true) or hasText(My.breakSyllables(done), substring = true)),
                         useUnmergedTree = true).assertExists()
