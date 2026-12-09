@@ -18,6 +18,8 @@ import io.github.alalkipgen.autoflow.core.recap.Scenes
 import io.github.alalkipgen.autoflow.core.recap.toV1
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.recap.fitFooter
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
@@ -77,6 +79,7 @@ class DashboardModelTest {
         picker.folder = "/usb"
         assertFalse(model.openFolder())
         assertEquals("No Auto Flow project here (project.json is missing)", model.state.value.message)
+        assertEquals(UiText.PROJECT_MISSING_HERE.my, model.state.value.notice!!.text(UiLanguage.BURMESE), "the screen says it in Burmese")
 
         picker.folder = null // cancelled
         assertFalse(model.openFolder())
@@ -295,6 +298,7 @@ class DashboardModelTest {
         fs.writeDurably("$dir/${RecapMigration.BACKUP_FILE}", "{backup".encodeToByteArray())
         assertFalse(model.open(dir))
         assertTrue("nothing was changed" in model.state.value.message!!, model.state.value.message)
+        assertTrue("ဘာမှ မပြောင်းထားပါ" in model.state.value.notice!!.text(UiLanguage.BURMESE), model.state.value.notice!!.text(UiLanguage.BURMESE))
         assertEquals("{main", fs.read("$dir/project.json").decodeToString())
         assertEquals("{backup", fs.read("$dir/${RecapMigration.BACKUP_FILE}").decodeToString())
     }

@@ -50,7 +50,6 @@ import io.github.alalkipgen.autoflow.ui.components.ButtonKind
 import io.github.alalkipgen.autoflow.ui.components.WrapRow
 import io.github.alalkipgen.autoflow.ui.components.decodeImage
 import io.github.alalkipgen.autoflow.ui.components.screenPadding
-import io.github.alalkipgen.autoflow.ui.projects.RIGHTS_NOTICE
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel.Companion.clock
 import io.github.alalkipgen.autoflow.ui.storyboard.text
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors

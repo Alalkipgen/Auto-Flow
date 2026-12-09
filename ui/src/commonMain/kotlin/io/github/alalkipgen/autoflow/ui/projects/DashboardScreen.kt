@@ -42,11 +42,6 @@ import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
 
-/** Rights notice of New Movie Recap; repeated on Movie Recap and Export. */
-const val RIGHTS_NOTICE = "Use only footage you own or have permission to use. Recaps of other people's movies can be " +
-    "blocked, muted or demonetized by YouTube / Facebook / TikTok."
-const val RIGHTS_TICK = "I own this footage or have permission to use it"
-
 /**
  * Projects (DESIGN.md, panel 2): title with the project count and "+" (opens the create card — open by itself
  * while the list is empty), filter chips All + one per mode with projects, thumbnail rows (mode chip, a status chip

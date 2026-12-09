@@ -11,6 +11,8 @@ import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.core.recap.RecapV2
 import io.github.alalkipgen.autoflow.core.recap.TakeSource
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 
 /** Voice identity is independent of spoken-text staleness; recording/import never becomes "Different voice". */
@@ -55,20 +57,20 @@ class RecapVoiceSettings(
                     take.voiceStatus(next) in setOf(TakeVoiceStatus.DIFFERENT, TakeVoiceStatus.UNKNOWN))
         }
 
-    /** null = committed; a reason means no project bytes were changed. Old takes and choices are retained. */
-    fun apply(draft: VoiceChangeDraft, next: VoiceLock): String? {
+    /** null = committed; a reason (in the UI's words) means no project bytes were changed. Old takes and choices are retained. */
+    fun apply(draft: VoiceChangeDraft, next: VoiceLock): UiNotice? {
         val open = session.open
-        if (open?.dir != draft.dir || open.project.id != draft.project.id) return "Project changed — reopen Change voice."
-        if (open.project != draft.project) return "Project was edited — reopen Change voice."
+        if (open?.dir != draft.dir || open.project.id != draft.project.id) return UiNotice(UiText.VOICE_CHANGE_PROJECT_CHANGED)
+        if (open.project != draft.project) return UiNotice(UiText.VOICE_CHANGE_PROJECT_EDITED)
         if (next.provider != "gemini" || next.lang != "my" || next.model !in models ||
-            next.voice !in RecapModel.TTS_VOICES.map { it.first }) return "Choose a configured Burmese-capable model and voice."
+            next.voice !in RecapModel.TTS_VOICES.map { it.first }) return UiNotice(UiText.VOICE_CHANGE_PICK)
         if (jobs?.jobs?.value.orEmpty().any {
                 it.project == draft.dir && it.kind == AiJobKind.TTS_ALL && it.state in setOf(AiJobState.QUEUED, AiJobState.RUNNING)
-            }) return "Pause or cancel this project's voice job before changing its voice."
-        val recap = draft.project.recap ?: return "Not a Recap project."
+            }) return UiNotice(UiText.VOICE_CHANGE_JOB_OPEN)
+        val recap = draft.project.recap ?: return UiNotice(UiText.VOICE_CHANGE_PROJECT_CHANGED)
         return when (val result = session.save(draft.project.copy(recap = recap.copy(voiceLock = next)))) {
             is CoreResult.Ok -> { changed(); null }
-            is CoreResult.Err -> result.error.message
+            is CoreResult.Err -> UiNotice(UiText.SAVE_FAILED, "detail" to result.error.message)
         }
     }
 }
