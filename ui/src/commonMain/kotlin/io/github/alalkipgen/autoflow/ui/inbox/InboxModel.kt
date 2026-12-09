@@ -6,11 +6,15 @@ import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
+import io.github.alalkipgen.autoflow.core.model.Shot
+import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.model.HandoffState
 import io.github.alalkipgen.autoflow.core.workflow.Inputs
 import io.github.alalkipgen.autoflow.platform.InboxFileDeletion
+import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -136,13 +140,18 @@ class InboxModel(private val session: ProjectSession, private val fs: FileSystem
      * - IMAGE → save as `im` artifact, set as chosenRef
      *
      * The file is copied a part at a time off the main thread (a video can be large), then the shot is changed in the
-     * project as it is by then, in the folder the item came from.
+     * project as it is by then, in the folder the item came from. Once the copy starts it ends in the shot even when the
+     * Inbox is left meanwhile: a copy that is never attached would stay unused while the file waits in the Inbox.
      */
     suspend fun attach(item: InboxItem, shotNumber: Int) {
         if (item.kind == InboxItemKind.OTHER) { reportNotice(UiNotice(UiText.INBOX_CANNOT_ATTACH)); return }
         val open = session.open ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
         val shot = open.project.shots.firstOrNull { it.number == shotNumber } ?: run { reportNotice(UiNotice(UiText.SHOT_NOT_FOUND, "n" to shotNumber)); return }
         val artifacts = session.artifacts() ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
+        withContext(NonCancellable) { copyAndAttach(item, open, shot, artifacts) }
+    }
+
+    private suspend fun copyAndAttach(item: InboxItem, open: OpenProject, shot: Shot, artifacts: ArtifactStore) {
         val ext = item.name.substringAfterLast('.').lowercase()
         val video = item.kind == InboxItemKind.VIDEO
         val put = withContext(Dispatchers.IO) {

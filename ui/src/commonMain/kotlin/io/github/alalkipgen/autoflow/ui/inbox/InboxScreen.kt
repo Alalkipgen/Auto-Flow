@@ -78,7 +78,8 @@ fun InboxScreen(model: InboxModel, modifier: Modifier = Modifier, shared: Shared
     val sharedState = shared?.state?.collectAsState()?.value
     val language = LocalUiLanguage.current
     val scope = rememberCoroutineScope()
-    var attaching by remember(model) { mutableStateOf(false) }
+    // The file being copied to a shot, one at a time; null = none.
+    var attaching by remember(model) { mutableStateOf<String?>(null) }
 
     fun refresh() {
         shared?.refresh()
@@ -112,6 +113,10 @@ fun InboxScreen(model: InboxModel, modifier: Modifier = Modifier, shared: Shared
                 if (done) AutoFlowColors.Green else AutoFlowColors.Amber,
                 Modifier.testTag("inbox-deleted").semantics { liveRegion = LiveRegionMode.Polite })
         }
+        attaching?.let { name ->
+            GlassCallout(AfIcons.Fill.Hourglass, My.breakSyllables(tr(UiText.INBOX_ATTACHING, "name" to name)), AutoFlowColors.Cyan,
+                Modifier.testTag("inbox-attaching").semantics { liveRegion = LiveRegionMode.Polite })
+        }
         if (shared != null && sharedState != null) {
             key(shared, project) {
                 SharedCard(shared, sharedState, state.projectId != null, ::deletionResult, ::refresh)
@@ -129,12 +134,12 @@ fun InboxScreen(model: InboxModel, modifier: Modifier = Modifier, shared: Shared
                             onResult = ::deletionResult,
                             caption = tr(UiText.INBOX), kind = item.kind,
                         ) { modifier ->
-                            InboxItemRow(item, state.shotNumbers, state.shotStartsMs, modifier) { shotNumber ->
-                                // The copy runs off the main thread; one at a time.
-                                if (!attaching) {
-                                    attaching = true
+                            InboxItemRow(item, state.shotNumbers, state.shotStartsMs, modifier, busy = attaching != null) { shotNumber ->
+                                // The copy runs off the main thread; one at a time, said above the list while it runs.
+                                if (attaching == null) {
+                                    attaching = item.name
                                     scope.launch {
-                                        try { model.attach(item, shotNumber) } finally { attaching = false }
+                                        try { model.attach(item, shotNumber) } finally { attaching = null }
                                         refresh()
                                     }
                                 }
@@ -222,6 +227,7 @@ private fun InboxItemRow(
     shotNumbers: List<Int>,
     shotStartsMs: Map<Int, Long>,
     modifier: Modifier,
+    busy: Boolean,
     onAttach: (Int) -> Unit,
 ) {
     var expanded by remember(item.path) { mutableStateOf(false) }
@@ -243,7 +249,7 @@ private fun InboxItemRow(
             item.kind == InboxItemKind.OTHER ->
                 GlassCallout(AfIcons.Fill.Warn, tr(UiText.CANNOT_ATTACH), AutoFlowColors.Amber, Modifier.testTag("inbox-cannot-attach"))
             !expanded -> GlassButton(tr(UiText.ATTACH_SHOT), { expanded = true }, Modifier.testTag("inbox-attach"),
-                icon = AfIcons.Regular.Paperclip, small = true)
+                enabled = !busy, icon = AfIcons.Regular.Paperclip, small = true)
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AfText(tr(UiText.CHOOSE_SHOT), color = AutoFlowColors.Muted, type = AfType.Micro)
                 if (shotNumbers.isEmpty()) {
