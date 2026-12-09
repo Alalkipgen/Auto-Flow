@@ -118,7 +118,8 @@ class VoiceRemovalRun(
         val ended = !w.last && frames < w.readTo - w.readFrom
         val keepFrom = w.keepFrom - w.readFrom
         val keepTo = if (w.last || ended) frames else w.keepTo - w.readFrom
-        if (keepTo - keepFrom < (if (w.index > 0) RemovalWindows.FADE else 1)) return RenderState.Failed("the sound ended before ${seconds(w.keepFrom)} s")
+        val least = if (w.index > 0) RemovalWindows.FADE else 1L
+        if (keepTo - keepFrom < least) return RenderState.Failed("the sound ended before ${seconds(w.keepFrom)} s")
         val first = File(scratch, "spleeter.f32")
         val music = File(scratch, "music.f32")
         val voice = File(scratch, "voice.f32")
