@@ -68,7 +68,7 @@ class InProcessRenderQueue(
                 var result: RenderState = RenderState.Cancelled
                 try {
                     result = try {
-                        render(job) { p -> if (!state.value.finished) state.value = RenderState.Running(p.fraction, p.speed) }
+                        render(job) { p -> state.update { if (it.finished) it else RenderState.Running(p.fraction, p.speed) } }
                     } catch (e: CancellationException) {
                         state.value = RenderState.Cancelled
                         throw e
@@ -79,8 +79,9 @@ class InProcessRenderQueue(
                     // ffmpeg is stopped by now (ProcessRunner waits for it); the cancel is rethrown after this.
                     if (result !is RenderState.Done) withContext(NonCancellable) { runCatching { deleteFile(RenderJobRunner.partPath(job)) } }
                 }
-                // A Cancel that ffmpeg's runner turned into a failure stays a Cancel.
-                if (state.value != RenderState.Cancelled) state.value = result
+                // A Cancel that ffmpeg's runner turned into a failure stays a Cancel. Progress (ffmpeg's reader thread),
+                // Cancel (the UI) and this end each change the state in one compare-and-set, so none undoes another.
+                state.update { if (it == RenderState.Cancelled) it else result }
             }
         }
         entries.update { all -> all[id]?.let { all + (id to it.copy(launched = launched)) } ?: all }
@@ -91,9 +92,9 @@ class InProcessRenderQueue(
 
     override fun cancel(id: String) {
         val entry = entries.value[id] ?: return
-        if (entry.state.value.finished) return
-        entry.state.value = RenderState.Cancelled
-        entry.launched?.cancel()
+        var cancelled = false
+        entry.state.update { if (it.finished) it else RenderState.Cancelled.also { cancelled = true } }
+        if (cancelled) entry.launched?.cancel()
     }
 
     /**

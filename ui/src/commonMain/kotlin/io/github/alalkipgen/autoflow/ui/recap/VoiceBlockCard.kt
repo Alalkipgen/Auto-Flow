@@ -75,7 +75,8 @@ fun VoiceBlockCard(
     var tab by remember { mutableStateOf(
         if (recap.voiceSource == VoiceSource.TTS) VoiceTab.SPEAK else VoiceTab.RECORD
     ) }
-    var playing by remember { mutableStateOf(false) }
+    // Per block: a take playing in one block must not start the next block's take when the detail moves on.
+    var playing by remember(segmentIndex) { mutableStateOf(false) }
 
     val card: @Composable (@Composable ColumnScope.() -> Unit) -> Unit = { body ->
         // Studio: the microphone-stage tile card.

@@ -122,7 +122,8 @@ internal fun LintOnlyChip(on: Boolean, count: Int, onClick: () -> Unit, tag: Str
 internal fun lintFixIn(editable: String, checked: String, f: LintFinding): String? {
     val suggestion = f.suggestion ?: return null
     if (editable == checked) return f.apply(editable)
-    val flagged = checked.substring(f.start.coerceIn(0, checked.length), f.end.coerceIn(0, checked.length))
+    val start = f.start.coerceIn(0, checked.length)
+    val flagged = checked.substring(start, f.end.coerceIn(start, checked.length)) // a finding that ends before it starts flags nothing
     val at = editable.indexOf(flagged).takeIf { flagged.isNotEmpty() && it >= 0 } ?: return null
     return editable.substring(0, at) + suggestion + editable.substring(at + flagged.length)
 }

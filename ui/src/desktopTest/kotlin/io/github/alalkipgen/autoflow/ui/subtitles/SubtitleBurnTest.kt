@@ -53,6 +53,7 @@ import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.textFitProblems
 import io.github.alalkipgen.autoflow.ui.theme.LocalUiFontFamily
 import java.util.Base64
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
@@ -95,18 +96,21 @@ class SubtitleBurnTest {
     /** ffmpeg stand-in for Check one frame: writes a 64×27 PNG to the last argument, or fails with [fail]. */
     private class Frames(val fs: InMemoryFileSystem) : ToolRunner {
         val commands = mutableListOf<List<String>>(); var fail: String? = null; var crash: Exception? = null; var hang = false
+        /** Writes bytes that are not an image (a damaged frame). */
+        var garbage = false
         override suspend fun run(command: List<String>, workDir: String, timeoutMs: Long, keepOutput: Boolean, onLine: (String) -> Unit): ToolExec {
             commands += command
             crash?.let { throw it }
             if (hang) kotlinx.coroutines.awaitCancellation()
             fail?.let { return ToolExec.Done(1, "", listOf(it), 1, false) }
+            if (garbage) { fs.writeDurably("$workDir/${command.last()}", "not a png".encodeToByteArray()); return ToolExec.Done(0, "", emptyList(), 1, false) }
             val png = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(java.awt.image.BufferedImage(64, 27, 1), "png", it) }
             fs.writeDurably("$workDir/${command.last()}", png.toByteArray())
             return ToolExec.Done(0, "", emptyList(), 1, false)
         }
     }
 
-    private inner class Fixture(shares: Boolean, withFont: Boolean) {
+    private inner class Fixture(shares: Boolean, withFont: Boolean, codec: suspend (String, String) -> String? = { _, _ -> "aac" }) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/My film.autoflow"
@@ -140,7 +144,7 @@ class SubtitleBurnTest {
             override fun isVlcDir(dir: String) = false
         }
         val burner = SubtitleBurnModel(session, fs, tasks, RecapFrames(session, settings, fs), MediaTools(settings, locator, runner), share = share,
-            audioCodec = { _, _ -> "aac" })
+            audioCodec = codec)
         fun out(choice: TextChoice, look: String) =
             "exports/" + SubtitleExport.fileName("My film", choice, version.value, "mp4").removeSuffix(".mp4") + "-$look.mp4"
         fun task(i: Int = 0): MediaTaskJob = queue.jobs[i].mediaTask!!
@@ -182,6 +186,21 @@ class SubtitleBurnTest {
         assertEquals(1, f.queue.jobs.size)
         f.burner.cancel()
         assertEquals(listOf("job1"), f.queue.cancelled)
+    }
+
+    /** A second tap while the first is still reading the sound track queues nothing more. */
+    @Test fun aSecondStartWhileTheFirstReadsTheSoundTrackQueuesOneVideo() = runBlocking {
+        val gate = CompletableDeferred<String?>(); val entered = CompletableDeferred<Unit>()
+        val f = Fixture(shares = true, withFont = false, codec = { _, _ -> entered.complete(Unit); gate.await() })
+        val first = launch(Dispatchers.Default) { f.burner.start(f.doc, f.version, TextChoice.ORIGINAL) }
+        withTimeout(5_000) { entered.await() }
+        val second = launch(Dispatchers.Default) { f.burner.start(f.doc, f.version, TextChoice.ORIGINAL) }
+        withTimeout(5_000) { second.join() } // it returns at once instead of reading the sound track again
+        gate.complete("aac")
+        first.join()
+        assertEquals(1, f.queue.jobs.size, "one video for two taps")
+        f.burner.start(f.doc, f.version, TextChoice.ORIGINAL)
+        assertEquals(1, f.queue.jobs.size, "still one burn at a time once it is queued")
     }
 
     private val dir = "/p/My film.autoflow"
@@ -406,6 +425,18 @@ class SubtitleBurnTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-check-image").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("5.000", f.runner.commands.single()[5])
         onNodeWithTag("subtitles-export-ORIGINAL").performScrollTo().performMouseInput { click() }
+        onNodeWithTag("subtitles-check-image").assertDoesNotExist()
+    }
+
+    @Test fun aFrameThatIsNotAnImageSaysSo() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(shares = true, withFont = true)
+        f.runner.garbage = true
+        show(f)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-export-open").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("subtitles-export-open").performMouseInput { click() }
+        onNodeWithTag("subtitles-check-frame").performScrollTo().performMouseInput { click() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("subtitles-check-unreadable").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("subtitles-check-unreadable").assertTextContains("cannot be shown", substring = true)
         onNodeWithTag("subtitles-check-image").assertDoesNotExist()
     }
 
