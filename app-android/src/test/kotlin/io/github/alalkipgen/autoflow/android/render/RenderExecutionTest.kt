@@ -130,6 +130,60 @@ class RenderExecutionTest {
         assertEquals(null, jobs.interrupted(id))
     }
 
+    /** Android 15's 6 hours: the stop pauses, the rerun waits for the foreground (the app opened), then renders. */
+    @Test
+    fun aStopAtTheSixHourLimitPausesAndTheRerunRendersOnceTheAppIsOpen() = runTest {
+        val (id, _) = queued()
+        val started = CompletableDeferred<Unit>()
+        val run = async {
+            RenderExecution(jobs, { _, _ -> started.complete(Unit); awaitCancellation() }, { deleted += it },
+                { RenderStops.reason(WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) }, pauses = { true }).run(id, foreground = { true })
+        }
+        started.await()
+        run.cancel()
+        assertIs<CancellationException>(runCatching { run.await() }.exceptionOrNull())
+        assertTrue(jobs.isPaused(id))
+
+        // The rerun in the background: refused twice, then the app is opened.
+        var asks = 0
+        var waits = 0
+        val told = mutableListOf<String>()
+        var rendered = 0
+        val rerun = RenderExecution(jobs, { _, _ -> rendered++; RenderState.Done("/x/test.mp4", 1, 1, null) }, { deleted += it },
+            waitForeground = { waits++ }, onPaused = { told += it.title }).run(id, foreground = { ++asks > 2 })
+        assertEquals(RenderState.Done("/x/test.mp4", 1, 1, null), rerun.state)
+        assertEquals(3, asks)
+        assertEquals(2, waits)
+        assertEquals(listOf("Test"), told, "the pause is told once")
+        assertEquals(1, rendered)
+        assertFalse(jobs.isPaused(id))
+        assertEquals(null, jobs.interrupted(id))
+    }
+
+    @Test
+    fun aCancelWhileItWaitsForTheAppEndsItAndAStopKeepsItPaused() = runTest {
+        val (id, _) = queued()
+        jobs.paused(id)
+        var rendered = false
+        val stopped = async {
+            RenderExecution(jobs, { _, _ -> rendered = true; RenderState.Done("", 0, 0, null) }, { deleted += it }, { "timeout" },
+                waitForeground = { awaitCancellation() }).run(id, foreground = { false })
+        }
+        testScheduler.runCurrent()
+        stopped.cancel() // WorkManager's 10 minutes for a worker without the foreground
+        assertIs<CancellationException>(runCatching { stopped.await() }.exceptionOrNull())
+        assertTrue(jobs.isPaused(id), "still waits for the app")
+        assertEquals(null, runCatching { File(root, "render-jobs/$id.stopped").readText() }.getOrNull())
+
+        var waits = 0
+        val out = RenderExecution(jobs, { _, _ -> rendered = true; RenderState.Done("", 0, 0, null) }, { deleted += it },
+            waitForeground = { if (++waits == 2) jobs.cancel(id) }).run(id, foreground = { false })
+        assertEquals(RenderState.Cancelled, out.state)
+        assertFalse(rendered)
+        assertFalse(jobs.isPaused(id))
+        assertFalse(jobs.isRunning(id))
+    }
+
     @Test
     fun theRerunAfterTheAppWasKilledMidRenderDeletesThePartFileAndSaysItStopped() = runTest {
         val (id, job) = queued()

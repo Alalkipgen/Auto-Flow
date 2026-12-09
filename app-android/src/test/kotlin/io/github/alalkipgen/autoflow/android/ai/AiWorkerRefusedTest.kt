@@ -53,4 +53,32 @@ class AiWorkerRefusedTest {
         assertNull(queued.error)
         assertEquals(listOf("l1", "l2"), queued.items)
     }
+
+    @Test fun aJobStoppedAtTheSixHourLimitKeepsThatReasonWhenItsRerunIsRefused() {
+        store.save(job("long", AiJobState.RUNNING))
+        val paused = AiWorker.pauseLimit(store, "long")!!
+        assertEquals(AiJobState.PAUSED, paused.state)
+        assertEquals(AiJobExecutor.FGS_LIMIT, paused.error)
+        assertEquals(AiJobExecutor.FGS_LIMIT, AiWorker.pauseRefused(store, "long")!!.error, "the rerun in the background is refused")
+        store.save(job("cancelled", AiJobState.CANCELLED))
+        assertNull(AiWorker.pauseLimit(store, "cancelled"), "a cancelled job stays cancelled")
+        assertEquals(AiJobState.CANCELLED, store.load("cancelled")!!.state)
+    }
+
+    /** Opening the app continues the jobs Android paused, and only those. */
+    @Test fun openingTheAppContinuesOnlyTheJobsAndroidPaused() = runTest {
+        store.save(job("a").copy(state = AiJobState.PAUSED, error = AiJobExecutor.FGS_LIMIT))
+        store.save(job("b").copy(state = AiJobState.PAUSED, error = AiJobExecutor.BACKGROUND_REFUSED))
+        store.save(job("c").copy(state = AiJobState.PAUSED, error = "Gemini is busy"))
+        store.save(job("d").copy(state = AiJobState.FAILED, error = AiJobExecutor.FGS_LIMIT))
+        store.save(job("e", AiJobState.CANCELLED))
+        val chain = mutableListOf<String>()
+        val runner = WorkManagerAiJobRunner(store, { chain += it }, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        assertEquals(listOf("a", "b"), runner.continueWaiting())
+        assertEquals(listOf("a", "b"), chain)
+        assertEquals(listOf(AiJobState.QUEUED, AiJobState.QUEUED, AiJobState.PAUSED, AiJobState.FAILED, AiJobState.CANCELLED),
+            listOf("a", "b", "c", "d", "e").map { store.load(it)!!.state })
+        assertEquals(listOf("l1", "l2"), store.load("a")!!.items, "it continues with the items left")
+        assertEquals(emptyList<String>(), runner.continueWaiting(), "queued jobs are not added again")
+    }
 }

@@ -172,8 +172,10 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`). Closing the
   computer app stops its render (the unfinished file is removed) and its AI jobs, which go on at the
   next start. `RenderJobs` marks a render that began (`.started`); when WorkManager stops the worker
-  (Android 15's 6 hours in 24, battery saver, the user) its stop reason is kept (`.stopped`,
-  `RenderStops`) and the rerun WorkManager starts ends at once with it, and a render cut off by the
+  (battery saver, the user) its stop reason is kept (`.stopped`, `RenderStops`) and the rerun
+  WorkManager starts ends at once with it. A stop at Android 15's 6 hours in 24 pauses it instead
+  (`.paused`): a notification says "Paused by Android's 6-hour background limit", and the rerun asks
+  for the foreground every 10 s and renders once the app is opened, keeping what was made. A render cut off by the
   app being killed ends the same way: never a second render, no part file left. A screen follows its render
   by the id the queue gave it; a render outlives the screen, not the app's process, so there is nothing to
   follow again after a restart. A tool's timeout
@@ -187,7 +189,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
   `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining
   items; finished items are kept and never sent again. When Android will not start a queued job in the
-  background, `AiWorker` pauses it with the reason; Resume runs it.
+  background, or stops one at its 6-hour background limit, `AiWorker` pauses it with the reason (and a
+  notification for the limit); it continues by itself when the app opens (`ContinueOnOpen`), or with Resume.
 - **Run budget.** A confirm card shows requests and ≈ tokens before every paid run; the budget is
   checked in `:core` before each request. Text runs (Write script, Translate, Storyboard) count the
   prompts they would send (`RecapScriptGenerator.estimate`, `StoryboardGenerator.estimate`) and Gemini
