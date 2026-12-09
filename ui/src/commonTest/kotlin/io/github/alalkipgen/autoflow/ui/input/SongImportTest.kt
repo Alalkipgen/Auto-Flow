@@ -26,7 +26,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 class SongImportTest {
@@ -38,8 +42,13 @@ class SongImportTest {
     private val probed = mutableListOf<List<String>>()
     private var probeOutput = """{"streams":[{"codec_type":"audio","codec_name":"mp3"}],"format":{"duration":"205.432"}}"""
 
+    private var crash = false
+    private var hang = false
+
     private val runner = ToolRunner { cmd, _, _, _, _ ->
         probed += cmd
+        if (hang) awaitCancellation()
+        if (crash) throw IllegalStateException("ffprobe crashed")
         ToolExec.Done(0, probeOutput, emptyList(), 5, timedOut = false)
     }
 
@@ -118,6 +127,37 @@ class SongImportTest {
         assertEquals(120_000, s.settings.durationMs)
         assertEquals(InputModel.SONG_NO_LENGTH, s.songMessage)
         assertFalse(s.songMessageOk)
+    }
+
+    @Test
+    fun anErrorAfterTheCopyEndsTheImportAndAnotherOneWorks() = runTest {
+        open()
+        crash = true
+        val m = model()
+        m.importSongFile(file("/cache/x.mp3", byteArrayOf(1)))
+        val s = m.state.value
+        assertFalse(s.importingSong, "Import song is not stuck")
+        assertEquals("song.mp3", s.songFile, "the copied song is shown")
+        assertEquals("ffprobe crashed", s.songMessage)
+        assertFalse(s.songMessageOk)
+
+        crash = false
+        m.importSongFile(file("/cache/y.m4a", byteArrayOf(2)))
+        assertEquals("song.m4a", m.state.value.songFile)
+        assertEquals(205_432, m.state.value.settings.durationMs)
+        assertTrue(m.state.value.songMessageOk)
+    }
+
+    @Test
+    fun aCancelledImportIsNotLeftBusy() = runTest {
+        open()
+        hang = true
+        val m = model()
+        val job = launch { m.importSongFile(file("/cache/x.mp3", byteArrayOf(1))) }
+        advanceUntilIdle()
+        assertTrue(m.state.value.importingSong)
+        job.cancelAndJoin()
+        assertFalse(m.state.value.importingSong)
     }
 
     @Test
