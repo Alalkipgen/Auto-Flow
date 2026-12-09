@@ -120,7 +120,7 @@ class LexiconSuggestScreenTest {
             val r = kotlin.test.assertNotNull(suggestions.run.value)
             kotlin.test.assertFalse(r.busy)
             assertEquals(0, r.added)
-            assertEquals("disk full", r.saveError)
+            assertEquals(io.github.alalkipgen.autoflow.ui.i18n.UiNotice(io.github.alalkipgen.autoflow.ui.i18n.UiText.SAVE_FAILED, "detail" to "disk full"), r.saveError)
             kotlin.test.assertFalse(told, "nothing was added")
             assertEquals(listOf(ceo), store.load().lexicon)
         } finally { scope.cancel() }

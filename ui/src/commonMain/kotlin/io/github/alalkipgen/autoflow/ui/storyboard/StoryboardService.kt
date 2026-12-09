@@ -109,7 +109,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     /** The user's edited outline, saved as a new analysis (provider user); nothing else changes, no AI call. */
     fun editOutline(lines: List<String>): StoryboardResult {
         val project = session.open?.project ?: return noProject
-        val current = (analysis(project) as? CoreResult.Ok)?.value ?: return StoryboardResult.Failed("The analysis could not be read")
+        val current = (analysis(project) as? CoreResult.Ok)?.value ?: return StoryboardResult.Failed("The analysis could not be read", UiNotice(UiText.STORYBOARD_ANALYSIS_UNREADABLE))
         val outline = lines.map { it.trim() }.filter { it.isNotEmpty() }
         if (outline == current.outlineMy) return StoryboardResult.Done
         val artifacts = session.artifacts() ?: return noProject
@@ -217,7 +217,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
         val origin = session.open ?: return noProject
         val project = origin.project
         val lyrics = session.readLyrics()
-        val old = project.currentStoryboard ?: return StoryboardResult.Failed("Generate the storyboard first")
+        val old = project.currentStoryboard ?: return StoryboardResult.Failed("Generate the storyboard first", UiNotice(UiText.STORYBOARD_FIRST))
         val (version, realigned) = realigned(project) ?: return StoryboardResult.Done
         val todo = project.shots.filter { it.number in rewrite }
         val written: Map<Int, ShotSpec> = if (todo.isEmpty()) emptyMap() else {
@@ -336,7 +336,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     suspend fun regenerateShot(number: Int, keepScene: Boolean = false): StoryboardResult {
         val origin = session.open ?: return noProject
         val project = origin.project
-        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
+        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number", UiNotice(UiText.SHOT_NOT_FOUND, "n" to number))
         // A written-by-hand storyboard has no analysis; the request then works from the lyrics and scenes.
         val analysis = when (val r = analysis(project)) {
             is CoreResult.Ok -> r.value
@@ -402,8 +402,8 @@ class StoryboardService(private val session: ProjectSession, private val generat
     suspend fun translateScene(number: Int): StoryboardResult {
         val origin = session.open ?: return noProject
         val project = origin.project
-        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
-        val spec = spec(shot) ?: return StoryboardResult.Failed("No scene for shot $number")
+        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number", UiNotice(UiText.SHOT_NOT_FOUND, "n" to number))
+        val spec = spec(shot) ?: return StoryboardResult.Failed("No scene for shot $number", UiNotice(UiText.STORYBOARD_NO_SCENE))
         val langs = listOf(SceneLang.BURMESE, SceneLang.ENGLISH)
         val from = langs.singleOrNull { SceneText.of(spec, it).isNotBlank() } ?: return StoryboardResult.Done
         val to = SceneText.other(from)
@@ -434,7 +434,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
      */
     fun editSpec(number: Int, spec: ShotSpec): StoryboardResult {
         val project = session.open?.project ?: return noProject
-        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
+        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number", UiNotice(UiText.SHOT_NOT_FOUND, "n" to number))
         val marked = spec(shot)?.let { SceneText.edit(it, spec) } ?: spec
         return replaceSpec(project, shot, marked, provider = PROVIDER_USER, model = null)
     }
@@ -446,8 +446,8 @@ class StoryboardService(private val session: ProjectSession, private val generat
     suspend fun resyncScene(number: Int): StoryboardResult {
         val origin = session.open ?: return noProject
         val project = origin.project
-        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number")
-        val spec = spec(shot) ?: return StoryboardResult.Failed("No scene for shot $number")
+        val shot = project.shots.firstOrNull { it.number == number } ?: return StoryboardResult.Failed("No shot $number", UiNotice(UiText.SHOT_NOT_FOUND, "n" to number))
+        val spec = spec(shot) ?: return StoryboardResult.Failed("No scene for shot $number", UiNotice(UiText.STORYBOARD_NO_SCENE))
         val stale = spec.sceneOutOfDate ?: return StoryboardResult.Done
         val source = SceneText.of(spec, SceneText.other(stale)).takeIf { it.isNotBlank() } ?: return StoryboardResult.Done
         return when (val r = generator.scenes(brief(project, session.readLyrics()), listOf(number to source), stale)) {
@@ -514,7 +514,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
     /** Makes an earlier version current again: its timings and specs (re-put, same ids) replace the shots' specs. */
     fun switchVersion(id: ArtifactId): StoryboardResult {
         val project = session.open?.project ?: return noProject
-        if (id !in project.storyboards) return StoryboardResult.Failed("Unknown storyboard version $id")
+        if (id !in project.storyboards) return StoryboardResult.Failed("Unknown storyboard version $id", UiNotice(UiText.STORYBOARD_VERSION_UNKNOWN))
         val version = when (val r = session.readJson(id, StoryboardVersion.serializer())) {
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
@@ -530,7 +530,7 @@ class StoryboardService(private val session: ProjectSession, private val generat
      */
     fun retime(snap: Boolean): StoryboardResult {
         val project = session.open?.project ?: return noProject
-        val id = project.currentStoryboard ?: return StoryboardResult.Failed("Generate the storyboard first")
+        val id = project.currentStoryboard ?: return StoryboardResult.Failed("Generate the storyboard first", UiNotice(UiText.STORYBOARD_FIRST))
         val version = when (val r = session.readJson(id, StoryboardVersion.serializer())) {
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> return StoryboardResult.Failed(r.error.message)
@@ -678,8 +678,8 @@ class StoryboardService(private val session: ProjectSession, private val generat
         internal val projectChanged = StoryboardResult.Failed("Project changed; the result was not saved.", UiNotice(UiText.GEMINI_PROJECT_CHANGED))
         private const val PROVIDER_AI = "ai"
         private const val PROVIDER_USER = "user"
-        private val noProject = StoryboardResult.Failed("No project is open")
-        private val writeFailed = StoryboardResult.Failed("Could not write to the project's artifacts folder")
+        private val noProject = StoryboardResult.Failed("No project is open", UiNotice(UiText.NO_PROJECT_OPEN))
+        private val writeFailed = StoryboardResult.Failed("Could not write to the project's artifacts folder", UiNotice(UiText.STORYBOARD_WRITE_FAILED))
         private val aiMismatch = StoryboardResult.Failed("The AI answer did not match the shots", UiNotice(UiText.STORYBOARD_AI_MISMATCH))
         private const val NO_BEATS = "No beats found for this song yet"
     }

@@ -210,7 +210,7 @@ fun ShotSheetScreen(
             StepCard(SheetStep.STORYBOARD, steps[0], outline, outlineWidth) {
                 job.lastFor(storyboard.openProject)?.takeIf { it != StoryboardResult.Done }
                     ?.message(uiLanguage)?.let { SheetNotice(it) }
-                sbMessage?.let { SheetNotice(it) }
+                sbMessage?.message(uiLanguage)?.let { SheetNotice(it) }
                 sbSnapped?.let { SnapDoneCallout(it) }
                 if (card != null) SheetStoryboard(card, sb, storyboard, busy)
                 else SheetNotice(tr(UiText.SHEET_NO_STORY_CARD))

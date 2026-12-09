@@ -383,10 +383,10 @@ object RenderCompiler {
             "[bbl$k][bfs$k]overlay=(main_w-overlay_w)/2:(main_h-overlay_h)/2,"
     }
 
-    /** `#RRGGBB` → `0xRRGGBB` (black when it is not a colour). */
     /** A saved volume as `volume=` takes it: 0–4, and 1 (as it is) when it is not a number (a damaged project). */
     private fun gain(v: Double): Double = if (v.isFinite()) v.coerceIn(0.0, 4.0) else 1.0
 
+    /** `#RRGGBB` → `0xRRGGBB` (black when it is not a colour). */
     internal fun hexColour(c: String): String {
         val hex = c.removePrefix("#")
         return if (hex.length == 6 && hex.all { it in "0123456789abcdefABCDEF" }) "0x${hex.uppercase()}" else "0x000000"

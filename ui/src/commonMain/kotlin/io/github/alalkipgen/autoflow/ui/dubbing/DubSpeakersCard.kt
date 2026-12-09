@@ -175,7 +175,8 @@ class DubSpeakersModel(
         val card = VoiceCards.fromSpeaker(lib, name, s, open.project.dubbing)
             ?: return false.also { say(open.dir, UiNotice(UiText.VOICE_CARD_NO_VOICE)) }
         runCatching { store.save(VoiceCards.put(lib, card)) }.onFailure {
-            say(open.dir, UiNotice(UiText.VOICE_CARD_SAVE_FAILED, "detail" to (it.message ?: "")))
+            say(open.dir, if (it is io.github.alalkipgen.autoflow.core.library.LibraryDamagedException) UiNotice(UiText.LIBRARY_DAMAGED_NOT_SAVED)
+                else UiNotice(UiText.VOICE_CARD_SAVE_FAILED, "detail" to (it.message ?: "")))
             return false
         }
         // The speaker is now that card (its voice made explicit), so the card line shows.

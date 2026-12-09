@@ -34,10 +34,10 @@ data class LexiconSuggestPlan(val starter: List<LexiconEntry> = emptyList(), val
 
 /**
  * One run: [busy] while asking, then how many suggestions were added and how many words got none ([error] = why);
- * [saveError] = the Library could not take them (nothing was added).
+ * [saveError] = why the Library could not take them (nothing was added), said in the UI language.
  */
 data class LexiconSuggestRun(val busy: Boolean = true, val added: Int = 0, val unresolved: Int = 0, val error: String? = null,
-    val saveError: String? = null)
+    val saveError: UiNotice? = null)
 
 /**
  * ✨ Suggest pronunciations: the Latin words TTS would still meet in the open project
@@ -87,7 +87,7 @@ class LexiconSuggestions(
                 }
                 // Nothing is said to be in the Library unless it was saved there.
                 val added = try { save(plan.starter + fromAi) } catch (e: Exception) {
-                    _run.value = LexiconSuggestRun(false, 0, unresolved, error, saveError = e.message ?: e::class.simpleName.orEmpty())
+                    _run.value = LexiconSuggestRun(false, 0, unresolved, error, saveError = saveFailed(e))
                     return@launch
                 }
                 _run.value = LexiconSuggestRun(false, added, unresolved, error)
@@ -130,7 +130,7 @@ internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: Lexicon
         !plan.isEmpty -> GlassButton(title, { suggestions.dismiss(); asking = true }, Modifier.testTag(tag), small = true)
     }
     run?.takeIf { !it.busy }?.let { r ->
-        if (r.saveError != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.SAVE_FAILED, "detail" to r.saveError), iconColour = AutoFlowColors.Amber,
+        if (r.saveError != null) GlassFact(AfIcons.Fill.Warn, r.saveError.text(LocalUiLanguage.current), iconColour = AutoFlowColors.Amber,
             textModifier = Modifier.testTag("$tag-save-failed"))
         else GlassFact(AfIcons.Fill.CheckCircle, tr(UiText.LEX_SUGGEST_DONE, "n" to r.added), iconColour = AutoFlowColors.Green, textModifier = Modifier.testTag("$tag-done"))
         if (r.unresolved > 0) GlassFact(AfIcons.Fill.Warn, tr(UiText.LEX_SUGGEST_NONE, "n" to r.unresolved, "e" to (r.error ?: "")),
@@ -155,3 +155,8 @@ internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: Lexicon
         if (plan.ask.isNotEmpty()) io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(manual, { manual = it }, "$tag-manual")
     }
 }
+
+/** Why the Library did not take a run's suggestions: a damaged Library file says how to fix it, anything else keeps its detail. */
+private fun saveFailed(e: Exception): UiNotice =
+    if (e is io.github.alalkipgen.autoflow.core.library.LibraryDamagedException) UiNotice(UiText.LIBRARY_DAMAGED_NOT_SAVED)
+    else UiNotice(UiText.SAVE_FAILED, "detail" to (e.message ?: e::class.simpleName.orEmpty()))

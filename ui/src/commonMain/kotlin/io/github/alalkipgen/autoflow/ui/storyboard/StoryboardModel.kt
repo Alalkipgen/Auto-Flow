@@ -82,10 +82,13 @@ class StoryboardModel(
     private val beats = BeatFinder(session, media)
 
     val state: Flow<StoryboardUiState> = session.state.map(::build)
-    private val _message = MutableStateFlow<String?>(null)
+    private val _message = MutableStateFlow<StoryboardResult?>(null)
 
-    /** Result of the last quick action; AI job results are in [StoryboardJobs.state]. */
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /**
+     * Result of the last quick action, said in the UI language by the screen ([message]); null = nothing to say.
+     * AI job results are in [StoryboardJobs.state].
+     */
+    val message: StateFlow<StoryboardResult?> = _message.asStateFlow()
     private val _snapped = MutableStateFlow<SnapSummary?>(null)
 
     /** How many cuts the last "Snap cuts to beat" moved, until the next action; shown in the UI language. */
@@ -126,15 +129,15 @@ class StoryboardModel(
     }
 
     /** A new message from an action; it replaces the snap summary too. */
-    private fun say(text: String?) {
-        _message.value = text
+    private fun say(result: StoryboardResult?) {
+        _message.value = result?.takeIf { it != StoryboardResult.Done }
         _snapped.value = null
     }
 
     /** ✎ ပြင်မယ်: saves the edited Burmese scene and English fields of shot [number]. */
     fun edit(number: Int, edit: (ShotSpec) -> ShotSpec) = quick {
         val shot = session.open?.project?.shots?.firstOrNull { it.number == number }
-        val spec = shot?.let(service::spec) ?: return@quick StoryboardResult.Failed("Shot $number has no storyboard yet")
+        val spec = shot?.let(service::spec) ?: return@quick StoryboardResult.Failed("Shot $number has no storyboard yet", UiNotice(UiText.STORYBOARD_NO_SCENE))
         val next = edit(spec)
         if (next == spec) StoryboardResult.Done else service.editSpec(number, next)
     }
@@ -216,12 +219,13 @@ class StoryboardModel(
 
     private fun quick(action: () -> StoryboardResult): Boolean {
         if (jobs.busy) {
-            say("Wait for “${jobs.state.value.running}” to finish.")
+            val running = jobs.state.value
+            say(StoryboardResult.Failed("Wait for “${running.running}” to finish.", UiNotice(UiText.STORYBOARD_WAIT_FOR_JOB, "job" to (running.notice ?: running.running))))
             return false
         }
         jobs.clearLast()
         val result = action()
-        say(result.message())
+        say(result)
         return result == StoryboardResult.Done
     }
 
