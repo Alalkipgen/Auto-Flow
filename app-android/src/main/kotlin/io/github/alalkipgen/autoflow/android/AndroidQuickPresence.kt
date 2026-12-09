@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
@@ -46,7 +47,7 @@ class AndroidQuickPresence(private val app: Application, private val sdk: Int = 
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
-            .setContentIntent(PendingIntent.getActivity(app, dir.hashCode(), openIntent(app, dir),
+            .setContentIntent(PendingIntent.getActivity(app, dir.hashCode(), openIntent(app, dir).setData(identity(dir)),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setAutoCancel(true)
             .build()
@@ -61,6 +62,12 @@ class AndroidQuickPresence(private val app: Application, private val sdk: Int = 
         const val EXTRA_OPEN_PROJECT = "io.github.alalkipgen.autoflow.OPEN_PROJECT"
         private const val CHANNEL = "quick"
         private const val ID = 31
+
+        /**
+         * What tells one project's notification from another's: Android tells PendingIntents apart by their request code
+         * and data, not their extras, so two folders whose names share a hash code would share one and open the same project.
+         */
+        fun identity(dir: String): Uri = Uri.fromParts("autoflow-project", dir, null)
 
         fun openIntent(context: Context, dir: String): Intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_OPEN_PROJECT, dir)

@@ -285,7 +285,8 @@ class WatchBeatsModel(
 
     private suspend fun follow(r: AiJobRunner, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
-        when (end?.state) {
+        // A job removed from the list as it finished counts as Done when its result is there.
+        when (end?.state ?: AiJobState.DONE.takeIf { job?.result(dir, id) != null }) {
             AiJobState.DONE -> job?.result(dir, id)?.let { say(dir, UiNotice(UiText.WATCH_DONE, "n" to it.beats, "g" to it.gaps), ok = true) }
             null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.WATCH_CANCELLED))
             else -> Unit // PAUSED / FAILED: the job card says why and offers Resume

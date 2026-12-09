@@ -78,7 +78,10 @@ class VoiceSpeakModel(
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
         when (end?.state) {
             AiJobState.DONE -> spokenNotice(end, UiText.VA_SPEAK_DONE, UiText.VA_SPEAK_DONE_SKIPPED).let { (notice, ok) -> say(dir, notice, ok) }
-            null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.VA_SPEAK_CANCELLED))
+            AiJobState.CANCELLED -> say(dir, UiNotice(UiText.VA_SPEAK_CANCELLED))
+            // Removed from the Jobs list as it finished: its takes were saved as they came, and it may not have been
+            // cancelled, so nothing is said.
+            null -> Unit
             else -> Unit // PAUSED / FAILED: the job card says why and offers Resume
         }
     }

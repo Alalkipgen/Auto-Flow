@@ -187,17 +187,25 @@ class SubtitleTranscribeModel(
 
     private suspend fun follow(r: AiJobRunner, t: VideoTranscriber, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
-        when (end?.state) {
-            AiJobState.DONE -> t.resultLines(dir, id)?.let { say(dir, UiNotice(UiText.SUB_TRANSCRIBE_DONE, "n" to it), ok = true) }
-            null, AiJobState.CANCELLED -> say(dir, UiNotice(UiText.SUB_TRANSCRIBE_CANCELLED))
-            else -> Unit // PAUSED / FAILED: the job card says why and offers Resume
-        }
+        endNotice(end?.state) { t.resultLines(dir, id) }?.let { (notice, ok) -> say(dir, notice, ok) }
     }
 
     private fun say(dir: String, notice: UiNotice, ok: Boolean = false): Job? { _state.value = SubtitleTranscribeUi(dir, notice = notice, ok = ok); return null }
 
-    private companion object {
-        val ACTIVE = setOf(AiJobState.QUEUED, AiJobState.RUNNING)
-        val OPEN = ACTIVE + setOf(AiJobState.PAUSED, AiJobState.FAILED)
+    internal companion object {
+        /**
+         * What the end of a followed job says, and whether it went well: Done with its line count, also for a job that
+         * left the list (removed once finished) after writing its result; Cancelled for one that left without a result;
+         * nothing for Paused / Failed (the job card says why and offers Resume).
+         */
+        fun endNotice(state: AiJobState?, resultLines: () -> Int?): Pair<UiNotice, Boolean>? = when (state) {
+            AiJobState.DONE -> resultLines()?.let { UiNotice(UiText.SUB_TRANSCRIBE_DONE, "n" to it) to true }
+            null -> resultLines()?.let { UiNotice(UiText.SUB_TRANSCRIBE_DONE, "n" to it) to true } ?: (UiNotice(UiText.SUB_TRANSCRIBE_CANCELLED) to false)
+            AiJobState.CANCELLED -> UiNotice(UiText.SUB_TRANSCRIBE_CANCELLED) to false
+            else -> null
+        }
+
+        private val ACTIVE = setOf(AiJobState.QUEUED, AiJobState.RUNNING)
+        private val OPEN = ACTIVE + setOf(AiJobState.PAUSED, AiJobState.FAILED)
     }
 }

@@ -73,6 +73,7 @@ class SubtitleBurnModel(
     private val audioCodec: (suspend (file: String, dir: String) -> String?)? = null,
 ) : CaptionStyleEditor {
     private val _state = MutableStateFlow(SubtitleBurnUi())
+    private val starting = kotlinx.coroutines.sync.Mutex()
     val state: StateFlow<SubtitleBurnUi> = _state.asStateFlow()
 
     /** The burned captions' caption style (Movie Recap's / Dubbing's): the project's, else Clean, Medium, at the bottom. */
@@ -173,14 +174,20 @@ class SubtitleBurnModel(
     }
 
     suspend fun start(doc: SubtitleDoc, version: ArtifactId?, choice: TextChoice) {
-        if (run()?.state?.finished == false) return
-        if (!tasks.available) return say(UiNotice(UiText.RESULT_DETAIL, "detail" to "This app cannot make videos here."))
-        val p = prepare(doc, version, choice) ?: return
-        val codec = if (!p.video.hasAudio) null else (audioCodec ?: ::probeAudio)(joinPath(p.dir, p.video.file), p.dir)
-        val args = SubtitleBurn.args(p.video.file, p.ass, RecapFrames.FONTS_DIR, codec, config.burn.x264Preset, config.burn.crf)
-        val task = MediaTaskJob(MediaTaskJob.SUBTITLE_BURN, args, "${SubtitleExport.EXPORTS_DIR}/${p.name}.mp4", p.video.durationMs)
-        val started = tasks.start(task, p.dir, "${p.project} · ${UiText.SUB_EXPORT_VIDEO.en}", SUBTITLES_SCREEN) ?: return
-        _state.value = _state.value.copy(output = started.output, notice = null)
+        // A second tap while the first is still reading the sound track would queue the same video twice.
+        if (!starting.tryLock()) return
+        try {
+            if (run()?.state?.finished == false) return
+            if (!tasks.available) return say(UiNotice(UiText.RESULT_DETAIL, "detail" to "This app cannot make videos here."))
+            val p = prepare(doc, version, choice) ?: return
+            val codec = if (!p.video.hasAudio) null else (audioCodec ?: ::probeAudio)(joinPath(p.dir, p.video.file), p.dir)
+            val args = SubtitleBurn.args(p.video.file, p.ass, RecapFrames.FONTS_DIR, codec, config.burn.x264Preset, config.burn.crf)
+            val task = MediaTaskJob(MediaTaskJob.SUBTITLE_BURN, args, "${SubtitleExport.EXPORTS_DIR}/${p.name}.mp4", p.video.durationMs)
+            val started = tasks.start(task, p.dir, "${p.project} · ${UiText.SUB_EXPORT_VIDEO.en}", SUBTITLES_SCREEN) ?: return
+            _state.value = _state.value.copy(output = started.output, notice = null)
+        } finally {
+            starting.unlock()
+        }
     }
 
     /**

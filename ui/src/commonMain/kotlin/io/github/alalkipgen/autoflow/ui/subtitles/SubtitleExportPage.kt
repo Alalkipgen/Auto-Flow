@@ -289,6 +289,6 @@ private fun CheckFrame(burner: SubtitleBurnModel, doc: SubtitleDoc, version: Art
             Image(bmp, caption, Modifier.fillMaxWidth().aspectRatio(bmp.width.toFloat() / bmp.height).clip(RoundedCornerShape(12.dp))
                 .testTag("subtitles-check-image"))
             AfText(My.breakSyllables(caption), muted = true, size = 12.sp, textAlign = TextAlign.Center)
-        }
+        } else AfText(My.breakSyllables(tr(UiText.SUB_FRAME_UNREADABLE)), Modifier.testTag("subtitles-check-unreadable"), color = AutoFlowColors.Amber)
     }
 }
