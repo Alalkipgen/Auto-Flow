@@ -89,7 +89,8 @@ class DubExportModelTest {
         language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true,
         removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
         background: kotlin.coroutines.CoroutineContext = Dispatchers.Unconfined,
-        config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig()) {
+        config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig(),
+        free: Long? = null) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val dir = "/p/Dub film.autoflow"
         val session = ProjectSession(fs, store, ProjectIndex(fs, "/app/projects.json"), current)
@@ -115,7 +116,10 @@ class DubExportModelTest {
         val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(fs, "/app/library")
         val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
         val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
-        val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
+        private val modelFs = if (free == null) fs else object : io.github.alalkipgen.autoflow.core.io.FileSystem by fs {
+            override fun freeBytes(path: String): Long? = free
+        }
+        val model = DubExportModel(session, modelFs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
             uiLanguage = { language }, library = library, picker = picker, removals = removals, background = background, config = config)
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
@@ -215,6 +219,20 @@ class DubExportModelTest {
         assertEquals(UiText.DUB_EXPORT_NOT_READY, f.model.state.value.notice?.key)
     }
 
+    /** Too little disk for the stages still to make: Export says both sizes in GB and queues nothing; enough disk starts. */
+    @Test fun tooLittleDiskForTheStagesLeftStartsNothing() {
+        val low = Fixture(free = 100_000_000)
+        low.model.start(low.doc)
+        assertTrue(low.queue.jobs.isEmpty())
+        val notice = assertNotNull(low.model.state.value.notice)
+        assertEquals(UiText.DUB_DISK_LOW, notice.key)
+        assertTrue("0.1 GB" in notice.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH), notice.toString())
+        assertFalse(low.model.state.value.busy)
+        val plenty = Fixture(free = 10_000_000_000)
+        plenty.model.start(plenty.doc)
+        assertEquals(listOf(DubMixer.STEM), plenty.queue.jobs.map { it.mediaTask!!.kind })
+    }
+
     /** Export reads the takes and writes its files on the background context: start returns before any of it runs. */
     @Test fun theExportIsPreparedOffTheMainThread() {
         val later = ArrayDeque<Runnable>()
@@ -229,6 +247,24 @@ class DubExportModelTest {
         assertEquals(listOf(DubMixer.STEM), f.queue.jobs.map { it.mediaTask!!.kind })
         assertEquals(4, f.model.state.value.total)
         assertNotNull(f.model.state.value.srt)
+    }
+
+    /** Stems left behind by a stop after their window's voice was made are deleted at the next export. */
+    @Test fun stemsOfAMadeWindowAreDeletedAtTheNextExport() {
+        val f = Fixture()
+        val first = assertNotNull(f.model.start(f.doc))
+        val stem = f.queue.task(0).output
+        f.fs.writeDurably("${f.dir}/$stem", byteArrayOf(2)); f.queue.done(0)
+        val voice = f.queue.task(1).output
+        assertEquals(DubMixer.VOICE, f.queue.task(1).kind)
+        f.fs.writeDurably("${f.dir}/$voice", byteArrayOf(3))
+        // Stopped once the voice was written, before its stems were deleted: the next export finds both.
+        first.cancel()
+        assertFalse(f.model.state.value.busy)
+        assertTrue(f.fs.exists("${f.dir}/$stem"))
+        f.model.start(f.doc)
+        assertFalse(f.fs.exists("${f.dir}/$stem"), "the made window's stems are deleted")
+        assertTrue(f.fs.exists("${f.dir}/$voice"), "its voice stays")
     }
 
     /** A window whose voice is made is not made again, its stems go once it is, and parts of earlier lines are deleted. */

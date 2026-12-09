@@ -16,10 +16,11 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 /**
  * The length card as a glass dialog (docs/specs/dubbing.md, Rules): the whole dub's lines, tokens and US dollar hint,
  * the time with Edge voices and with Gemini voices, the disk, the budget line and on a phone Android's background
- * limit (and Quick Dub's note). Continue only when the disk and the budget allow it; Back and a tap outside cancel.
+ * limit (and Quick Dub's note); [note] says why it is shown again after Transcribe. Continue only when the disk and
+ * the budget allow it; Back and a tap outside cancel.
  */
 @Composable
-internal fun DubLengthDialog(ask: DubLengthAsk, onContinue: () -> Unit, onCancel: () -> Unit) {
+internal fun DubLengthDialog(ask: DubLengthAsk, onContinue: () -> Unit, onCancel: () -> Unit, note: String? = null) {
     val e = ask.edge
     val g = ask.gemini
     GlassDialog(onCancel, AfIcons.Regular.Clock, AutoFlowColors.Amber,
@@ -28,6 +29,7 @@ internal fun DubLengthDialog(ask: DubLengthAsk, onContinue: () -> Unit, onCancel
                 GlassDialogAction(My.breakSyllables(tr(if (ask.verdict == BudgetVerdict.CONFIRM) UiText.START_ANYWAY else UiText.DUB_LENGTH_CONTINUE)),
                     onContinue, ButtonKind.Primary, enabled = ask.canContinue, tag = "dub-length-continue"))
         }) {
+        note?.let { GlassCallout(AfIcons.Regular.Info, My.breakSyllables(it), AutoFlowColors.Cyan, textModifier = Modifier.testTag("dub-length-again")) }
         AfText(My.breakSyllables(tr(UiText.DUB_LENGTH_INTRO)), muted = true)
         GlassFact(AfIcons.Regular.ListNumbers, My.breakSyllables(tr(UiText.DUB_LENGTH_LINES, "lo" to e.lines.low, "hi" to e.lines.high)),
             textModifier = Modifier.testTag("dub-length-lines"))

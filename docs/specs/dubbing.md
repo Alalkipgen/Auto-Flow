@@ -24,13 +24,19 @@ editor ([subtitles.md](subtitles.md)) and the voices of [voice-audio.md](voice-a
   Android, where the length is known only after the copy, the card comes after it and a cancel, the
   ceiling or a full disk delete the copy again. Quick Dub shows the same card; on a phone it adds that
   Quick Dub runs each step by itself, so the phone stays charging and the app is opened now and then.
+  Export checks again for the stages still to make (`DubExportDisk`: voice windows not made yet and the
+  largest one's stems, the dub sound, picture pieces, the video, voice removal's scratch, 0.5 GB margin)
+  and starts nothing when they do not fit, with both sizes in GB.
 - **Whole-dub estimate.** `DubLengthEstimate` (pure, linear in the length, from the 10-minute cost
   bench): lines (57–81 per 10 min before Transcribe, the real count after), tokens and a USD hint,
   requests, time per stage paced by each provider's requests a minute (Gemini voices 3 a minute;
   Edge 2.4 s a line), disk (the copy, voice windows 0.69 GB/h, the dub sound, voice-removal scratch,
   picture pieces, the output, 0.5 GB margin) against free space, how often a phone run needs the app
   opened (6 hours a day in the background), an Edge suggestion past an hour of Gemini voices, and the
-  run budget's verdict. After Transcribe a second card is due only when the dub is over 25 % dearer.
+  run budget's verdict. After Transcribe, Approve shows the card again only when the real lines make
+  the agreed dub over 25 % dearer (with Gemini voices unless an Edge voice is chosen) and waits for it;
+  Continue saves that line count (`dubbing.lengthLines`, cleared by a new consent), so it is not asked
+  again until the lines grow past it by the same share.
 - **Subtitle text and spoken line are different fields.** `spokenMy` defaults to the subtitle text,
   may be shortened, and any change needs approval of the dub script again before speaking.
 - Only audio is sent to Gemini, never video. Voice removal runs on the device and sends nothing.

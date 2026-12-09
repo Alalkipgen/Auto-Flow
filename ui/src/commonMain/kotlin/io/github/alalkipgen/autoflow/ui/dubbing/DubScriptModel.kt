@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.ai.usage.DubLengthEstimate
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.dubbing.DubBlock
@@ -83,6 +84,37 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         return session.update(open.dir, open.project.id) { it.copy(dubbing = DubRules.consent(it.dubbing ?: DubbingTool(), video)) } is CoreResult.Ok
     }
 
+    /**
+     * After Transcribe: the length card again when the open project's real lines make its agreed dub more than 25 %
+     * dearer than the card the owner agreed to (with Gemini voices unless an Edge voice is chosen); null = not due.
+     */
+    fun linesAsk(): DubLengthAsk? {
+        val open = session.open ?: return null
+        val video = open.project.subtitles?.video ?: return null
+        val tool = open.project.dubbing ?: return null
+        if (tool.lengthOk != DubRules.videoKey(video) || !DubRules.tooLong(video.durationMs, config.dubbing.maxSourceMs)) return null
+        val s = _state.value
+        val lines = s.doc?.takeIf { s.dir == open.dir && s.base == open.project.subtitles?.current }?.cues?.size ?: return null
+        val quick = open.project.subtitles?.quick != null
+        val removeVoices = tool.original.mode == io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE
+        val agreed = DubLengthAsk.of(video.durationMs, video.sizeBytes, null, phone, quick, budget(), rates, removeVoices, copied = true,
+            lines = tool.lengthLines)
+        val free = runCatching { fs.freeBytes(open.dir) }.getOrNull()
+        val now = DubLengthAsk.of(video.durationMs, video.sizeBytes, free, phone, quick, budget(), rates, removeVoices, copied = true, lines = lines)
+        val edge = tool.lock?.provider == "edge"
+        val dearer = if (edge) DubLengthEstimate.asksAgain(agreed.edge, now.edge) else DubLengthEstimate.asksAgain(agreed.gemini, now.gemini)
+        return now.takeIf { dearer }
+    }
+
+    /** The second length card's Continue: the line count is saved as agreed, so the card is due again only past it. */
+    fun agreeLines(): Boolean {
+        val open = session.open ?: return false
+        val ask = linesAsk() ?: return false
+        if (!ask.canContinue) return false
+        val lines = _state.value.doc?.cues?.size ?: return false
+        return session.update(open.dir, open.project.id) { it.copy(dubbing = (it.dubbing ?: DubbingTool()).copy(lengthLines = lines)) } is CoreResult.Ok
+    }
+
     /** Reads the current `st` of the open Dubbing project (again only when the pointer moved). */
     fun open() {
         val open = session.open ?: return
@@ -149,6 +181,7 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         val video = open.project.subtitles?.video
         val at = clock.now().toEpochMilliseconds()
         val limit = DubRules.limitMs(open.project.dubbing, video, config.dubbing)
+        linesAsk()?.let { say(UiNotice(UiText.DUB_LENGTH_AGAIN, "lines" to doc.cues.size)); return false }
         if (DubRules.approve(open.project.dubbing ?: DubbingTool(), video?.durationMs, limit, doc, at) == null) return false
         val r = session.update(open.dir, open.project.id) { p ->
             val d = p.dubbing ?: DubbingTool()

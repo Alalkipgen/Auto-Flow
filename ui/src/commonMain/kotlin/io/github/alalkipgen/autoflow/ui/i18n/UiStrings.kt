@@ -1902,6 +1902,8 @@ enum class UiText(val en: String, val my: String?) {
     DUB_LENGTH_LOCK("This video is over {minutes} min. See what the whole dub needs, then continue.",
         "ဒီဗီဒီယိုက {minutes} မိနစ်ထက် ရှည်ပါတယ်။ အသံထပ်တာ တစ်ခုလုံးအတွက် ဘာတွေလိုလဲ ကြည့်ပြီးမှ ဆက်လုပ်ပါ။"),
     DUB_LENGTH_REVIEW("See what it needs", "ဘာလိုလဲ ကြည့်မယ်"),
+    DUB_LENGTH_AGAIN("This video has {lines} lines, so the dub needs more than the first estimate said. See what it needs, then approve.",
+        "ဒီဗီဒီယိုမှာ စာကြောင်း {lines} ကြောင်း ရှိလို့ အသံထပ်တာက ပထမ ခန့်မှန်းထားတာထက် ပိုလိုပါတယ်။ ဘာလိုလဲ ကြည့်ပြီးမှ အတည်ပြုပါ။"),
     DUB_LENGTH_TITLE("Dub this {length} video?", "ဒီ {length} ဗီဒီယိုကို အသံထပ်မလား?"),
     DUB_LENGTH_INTRO("A long dub runs for hours and needs disk space. This is about what the whole dub needs:",
         "ရှည်တဲ့ ဗီဒီယိုကို အသံထပ်ရင် နာရီပေါင်းများစွာ ကြာပြီး disk နေရာလည်း လိုပါတယ်။ တစ်ခုလုံးအတွက် ခန့်မှန်းချက်က ဒါပါ:"),
