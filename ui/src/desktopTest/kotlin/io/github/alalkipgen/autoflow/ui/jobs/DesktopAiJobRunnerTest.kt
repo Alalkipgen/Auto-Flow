@@ -122,6 +122,22 @@ class DesktopAiJobRunnerTest {
         s2.cancel()
     }
 
+    @Test fun aJobAskedForAfterTheShutdownWaitsForTheNextStart() = runTest {
+        val (r1, s1) = app()
+        r1.shutdown()
+        r1.enqueue(job("late", "z"))
+        runCurrent()
+        assertEquals(emptyList(), calls, "nothing starts while the app closes")
+        assertEquals(AiJobState.QUEUED, store.load("late")!!.state)
+        s1.cancel()
+
+        val (_, s2) = app()
+        advanceUntilIdle()
+        assertEquals(listOf("late:z"), calls)
+        assertEquals(AiJobState.DONE, store.load("late")!!.state)
+        s2.cancel()
+    }
+
     /** Close the app mid-item, restart, close again, restart, cancel, restart: nothing redone, nothing skipped. */
     @Test fun repeatedRestartResumeAndCancel() = runTest {
         // Run 1: item a done, closed while b runs.

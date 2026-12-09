@@ -29,7 +29,9 @@ class ProviderStatusTest {
         assertEquals("gemini", host.transcribeService())
         assertEquals("LIC", host.chatboxKey())
         val status = ProviderStatusModel(settings, secrets)
-        assertNull(status.currentWarning(), "the Chatbox key is set")
+        assertEquals("Gemini API ● No key", status.currentWarning(), "Transcribe still goes to Gemini, which has no key")
+        settings.update { it.copy(transcribeService = "chatbox") }
+        assertNull(status.currentWarning(), "the Chatbox key is set and nothing goes to Gemini")
         secrets.remove(SecretNames.CHATBOX_LICENSE_KEY)
         status.refreshKey()
         assertEquals("Chatbox AI ● No key", status.warning.first())
@@ -53,6 +55,12 @@ class ProviderStatusTest {
         secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "LIC")
         model.refreshKey()
         assertNull(model.warning.first())
+
+        // Text on Gemini, Transcribe on Chatbox AI without its key: Home says so.
+        settings.update { it.copy(textService = "gemini", transcribeService = "chatbox") }
+        secrets.remove(SecretNames.CHATBOX_LICENSE_KEY)
+        model.refreshKey()
+        assertEquals("Chatbox AI ● No key", model.warning.first())
 
         assertEquals("Gemini API ● Windows only", providerWarning(MemorySecureStorage(unsupported = true).geminiKeyState()))
         assertEquals("Gemini API ● Key မရှိ", providerWarning(KeyState.UNREADABLE, io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))

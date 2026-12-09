@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.recap.RecapStep
+import io.github.alalkipgen.autoflow.ui.settings.fileName
 import io.github.alalkipgen.autoflow.ui.shell.*
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardJobs
 import kotlinx.coroutines.*
@@ -100,7 +101,7 @@ class JobsActions(
             return
         }
         val output = row.output ?: return
-        val galleryName = run(row)?.let { ExportModel.galleryName(row.projectTitle ?: "AutoFlow", it) } ?: output.substringAfterLast('/')
+        val galleryName = run(row)?.let { ExportModel.galleryName(row.projectTitle ?: "AutoFlow", it) } ?: output.fileName() // a Windows path's name too
         saving = true
         dispatch(row) {
             try {

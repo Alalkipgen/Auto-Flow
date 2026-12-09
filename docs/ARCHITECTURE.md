@@ -174,7 +174,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   next start. `RenderJobs` marks a render that began (`.started`); when WorkManager stops the worker
   (Android 15's 6 hours in 24, battery saver, the user) its stop reason is kept (`.stopped`,
   `RenderStops`) and the rerun WorkManager starts ends at once with it, and a render cut off by the
-  app being killed ends the same way: never a second render, no part file left. A tool's timeout
+  app being killed ends the same way: never a second render, no part file left. A screen follows its render
+  by the id the queue gave it; a render outlives the screen, not the app's process, so there is nothing to
+  follow again after a restart. A tool's timeout
   leaves out the time the computer slept. The foreground check looks a few times
   (`ForegroundCheck`), as some phones list the service late.
 - **Quick runs in the background.** Android 12+ starts no foreground work while the app is in the

@@ -31,13 +31,21 @@ fun AudioPlayButton(path: String, playing: Boolean, onToggle: () -> Unit, glass:
         return
     }
     LaunchedEffect(player) {
-        player.seekTo(0)
-        player.play()
-        kotlinx.coroutines.delay(300)
-        while (player.playing) kotlinx.coroutines.delay(200)
+        playToEnd(player)
         onToggle()
     }
     if (glass) GlassIconButton(playingIcon, tr(UiText.AUDIO_STOP), { player.pause(); onToggle() }, size = GlassShapes.IconButtonHeader,
         selected = playingTone == null, tone = playingTone)
     else AfIconButton(AfIcons.Fill.Square, tr(UiText.AUDIO_STOP), { player.pause(); onToggle() }, selected = true)
+}
+
+/**
+ * Plays [player] from the start and returns when it has stopped. A slow start (a big file, a busy disk) is waited for,
+ * up to [startMs], before "not playing" is taken as the end.
+ */
+internal suspend fun playToEnd(player: SongPlayer, startMs: Long = 5_000) {
+    player.seekTo(0)
+    player.play()
+    kotlinx.coroutines.withTimeoutOrNull(startMs) { while (!player.playing && player.positionMs <= 0) kotlinx.coroutines.delay(50) }
+    while (player.playing) kotlinx.coroutines.delay(200)
 }

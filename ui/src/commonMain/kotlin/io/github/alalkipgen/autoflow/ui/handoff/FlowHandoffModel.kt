@@ -189,6 +189,9 @@ class FlowHandoffModel(
 
     /** Import [bytes] directly (used in tests or when the caller already has the bytes). */
     fun importVideoBytes(project: Project, shot: Shot, bytes: ByteArray, ext: String) {
+        val open = session.open ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
+        // The picker and the read can take long: a project opened meanwhile gets nothing of this one's video.
+        if (open.project.id != project.id) { reportNotice(UiNotice(UiText.VIDEO_PROJECT_CHANGED)); return }
         val artifacts = session.artifacts() ?: run { reportNotice(UiNotice(UiText.NO_PROJECT_OPEN)); return }
         val inputs = buildMap {
             shot.promptIr?.let { put(Inputs.PROMPT_IR, it.value) }
@@ -198,15 +201,18 @@ class FlowHandoffModel(
             is CoreResult.Ok -> r.value
             is CoreResult.Err -> { reportNotice(UiNotice(UiText.SAVE_VIDEO_FAILED, "detail" to r.error.message)); return }
         }
-        val newHandoff = shot.handoff.copy(state = HandoffState.IMPORTED)
-        val shots = project.shots.map { s ->
-            if (s.number == shot.number)
-                s.copy(videos = (s.videos + artifact.id).distinct(), handoff = newHandoff)
-            else s
+        // Read-modify-write: a change made to the project while the file was picked and read is kept.
+        var found = false
+        val r = session.update(open.dir, project.id) { p ->
+            p.copy(shots = p.shots.map { s ->
+                if (s.number != shot.number) s
+                else s.copy(videos = (s.videos + artifact.id).distinct(), handoff = s.handoff.copy(state = HandoffState.IMPORTED)).also { found = true }
+            })
         }
-        when (val r = session.save(project.copy(shots = shots))) {
-            is CoreResult.Ok -> reportNotice(UiNotice(UiText.VIDEO_IMPORTED_SHOT, "n" to shot.number))
-            is CoreResult.Err -> reportNotice(UiNotice(UiText.SAVE_FAILED, "detail" to r.error.message))
+        when {
+            r is CoreResult.Err -> reportNotice(UiNotice(UiText.SAVE_FAILED, "detail" to r.error.message))
+            !found -> reportNotice(UiNotice(UiText.SHOT_NOT_FOUND, "n" to shot.number))
+            else -> reportNotice(UiNotice(UiText.VIDEO_IMPORTED_SHOT, "n" to shot.number))
         }
     }
 

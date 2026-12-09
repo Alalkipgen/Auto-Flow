@@ -127,4 +127,20 @@ class FlowCreditsTest {
         assertTrue(session.open!!.project.flowCredits.manualLog.isEmpty())
         assertEquals("Credits must be a number from 1 to ${FlowHandoffModel.MAX_CREDITS}", model.current().message)
     }
+
+    @Test
+    fun anImportKeepsAChangeMadeMeanwhileAndAnotherProjectGetsNothing() {
+        open()
+        val before = session.open!!.project
+        session.update(dir, before.id) { it.copy(flowCredits = FlowCredits(listOf(CreditEntry("2026-11-12", 20, 1)))) }
+        model.importVideoBytes(before, before.shots.first(), byteArrayOf(9), "mp4")
+        val after = session.open!!.project
+        assertEquals(1, after.shots.first().videos.size)
+        assertEquals(1, after.flowCredits.manualLog.size, "the credit logged while the file was read is kept")
+
+        val other = (store.create("/p/Other.autoflow", "Other", Mode.MUSIC_VIDEO, ProjectSettings()) as CoreResult.Ok).value
+        current.set(OpenProject("/p/Other.autoflow", other.copy(shots = listOf(Shot(1, 0, 8_000)))))
+        model.importVideoBytes(after, after.shots.first(), byteArrayOf(8), "mp4")
+        assertTrue(fs.list("/p/Other.autoflow/artifacts").none { it.endsWith(".mp4") }, "no file in the project opened meanwhile")
+    }
 }

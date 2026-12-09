@@ -81,7 +81,8 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
     LaunchedEffect(model) { model.refresh(); model.refreshUsage() }
     LaunchedEffect(backup) { backup?.refresh() }
     var pageName by rememberSaveable { mutableStateOf(SettingsPage.MAIN.name) }
-    val page = SettingsPage.valueOf(pageName)
+    // A page saved by an older version that no longer exists opens the main page.
+    val page = SettingsPage.entries.firstOrNull { it.name == pageName } ?: SettingsPage.MAIN
     val mainScroll = rememberScrollState()
     val back = { pageName = SettingsPage.MAIN.name }
     if (page != SettingsPage.MAIN) backHandler(true, back)

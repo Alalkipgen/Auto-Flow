@@ -39,6 +39,8 @@ class CheckEverythingTest {
     private var models = LoadedModelConfig(config, "{}", LoadedModelConfig.BUNDLED, null)
     private val calls = mutableListOf<String>()
     private var gemini: AiResult<Unit> = AiResult.Ok(Unit, Usage("text-a", 1, 10))
+    /** Thrown by the Gemini and Edge checks instead of an answer (a broken connection). */
+    private var thrown: Exception? = null
     private var edge: AiResult<ByteArray> = AiResult.Ok(ByteArray(4))
 
     private var chatbox: AiResult<Unit> = AiResult.Ok(Unit)
@@ -46,9 +48,9 @@ class CheckEverythingTest {
     private var heard: AiResult<Unit> = AiResult.Ok(Unit, Usage("hear-a", 1, 10))
 
     private fun check(chatbox: Boolean = true, voice: Boolean = false) = CheckEverything(settings, secrets, models, fs, { listOf("/app", "/projects") }, tools,
-        geminiKey = { slot -> calls += if (slot == 1) "gemini" else "gemini-$slot"; gemini },
+        geminiKey = { slot -> calls += if (slot == 1) "gemini" else "gemini-$slot"; thrown?.let { throw it }; gemini },
         chatboxKey = if (chatbox) ({ calls += "chatbox"; this.chatbox }) else null,
-        edgeVoice = { calls += "edge"; edge },
+        edgeVoice = { calls += "edge"; thrown?.let { throw it }; edge },
         geminiTts = if (voice) ({ calls += "gemini-tts"; tts }) else null,
         chatboxTranscribe = if (voice) ({ calls += "chatbox-transcribe"; heard }) else null)
 
@@ -62,6 +64,20 @@ class CheckEverythingTest {
         assertEquals(listOf("gemini", "chatbox", "edge", "models", "storage-0", "storage-1", "ffmpeg"), rows.map { it.id })
         assertEquals(CheckStatus.SKIPPED, rows.status("chatbox"), "no Chatbox AI key saved")
         assertTrue(rows.none { "AIza-secret" in it.detail.text(UiLanguage.ENGLISH) }, "never a key in the report")
+    }
+
+    @Test
+    fun aCheckThatThrowsFailsItsRowAndTheRestStillRun() = runTest {
+        secrets.put(SecretNames.GEMINI_API_KEY, "k")
+        thrown = IllegalStateException("connection reset")
+        val c = check(chatbox = false)
+        c.runAll()
+        val rows = c.report.value.rows
+        assertEquals(CheckStatus.FAIL, rows.status("gemini"))
+        assertEquals("connection reset", rows.detail("gemini"))
+        assertEquals(CheckStatus.FAIL, rows.status("edge"))
+        assertEquals(CheckStatus.OK, rows.status("ffmpeg"), "the checks after it still ran")
+        assertEquals(false, c.report.value.running)
     }
 
     @Test

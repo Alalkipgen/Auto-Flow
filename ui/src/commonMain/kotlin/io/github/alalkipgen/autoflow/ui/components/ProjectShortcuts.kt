@@ -59,7 +59,7 @@ class ProjectPreviewPage {
     private var offers by mutableIntStateOf(0)
     val available: Boolean get() = offers > 0
     internal fun offer() { offers++ }
-    internal fun withdraw() { offers--; if (offers == 0) shown = false }
+    internal fun withdraw() { offers = (offers - 1).coerceAtLeast(0); if (offers == 0) shown = false } // never below zero
 }
 
 val LocalProjectPreviewPage = staticCompositionLocalOf<ProjectPreviewPage?> { null }

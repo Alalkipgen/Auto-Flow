@@ -83,7 +83,7 @@ class PackageRenderer(
 
     private suspend fun renderDub(dir: String, plan: RenderPlan?, onProgress: (Double) -> Unit): PackageRenderResult {
         plan?.size?.let { enumOrNull<BurnSize>(it) }?.let(dub::setSize)
-        fit(plan)?.let(dub::setFit)
+        planFit(plan?.lines, plan?.length) { dub.fit() }?.let(dub::setFit)
         if (plan?.wav == true) dub.setWav(true)
         val doc = doc(dir, plan) ?: return PackageRenderResult.Failed("The project has no subtitles to dub.")
         val job = dub.start(doc) ?: return fail(dub.state.value.notice, "The dub cannot be made yet.")
@@ -99,7 +99,7 @@ class PackageRenderer(
     private suspend fun renderBurn(dir: String, plan: RenderPlan?, onProgress: (Double) -> Unit): PackageRenderResult {
         plan?.look?.let { enumOrNull<BurnLook>(it) }?.let(burn::setLook)
         plan?.size?.let { enumOrNull<BurnSize>(it) }?.let(burn::setSize)
-        fit(plan)?.let(burn::setFit)
+        planFit(plan?.lines, plan?.length) { burn.fit() }?.let(burn::setFit)
         val doc = doc(dir, plan) ?: return PackageRenderResult.Failed("The project has no subtitles to burn.")
         val version = plan?.docVersion?.let(::ArtifactId) ?: session.open?.project?.subtitles?.current
         val choice = plan?.text?.let { enumOrNull<TextChoice>(it) } ?: SubtitleExport.defaultChoice(doc)
@@ -114,12 +114,6 @@ class PackageRenderer(
     /** The document the export showed (in the package), else the project's current version. */
     private fun doc(dir: String, plan: RenderPlan?): SubtitleDoc? =
         plan?.doc ?: session.open?.project?.subtitles?.current?.let { versions.read(dir, it) }
-
-    private fun fit(plan: RenderPlan?): BurnFit? {
-        val lines = plan?.lines ?: return null
-        val length = plan.length?.let { enumOrNull<BurnLength>(it) } ?: return null
-        return BurnFit(lines, length)
-    }
 
     private fun ended(state: RenderState): PackageRenderResult = when (state) {
         is RenderState.Done -> PackageRenderResult.Done(state.output)
@@ -137,3 +131,15 @@ class PackageRenderer(
 }
 
 private inline fun <reified T : Enum<T>> enumOrNull(name: String): T? = enumValues<T>().firstOrNull { it.name == name }
+
+/**
+ * A package's lines on screen (1 or 2) and line length; null = neither is in the package. One that is missing or not
+ * known keeps the project's ([now]) instead of dropping the other.
+ */
+internal fun planFit(lines: Int?, length: String?, now: () -> BurnFit): BurnFit? {
+    val n = lines?.takeIf { it in 1..2 }
+    val l = length?.let { enumOrNull<BurnLength>(it) }
+    if (n == null && l == null) return null
+    val keep = now()
+    return BurnFit(n ?: keep.lines, l ?: keep.length)
+}

@@ -146,4 +146,12 @@ class BatchSheetTest {
         assertEquals("batch-2026-11-12-3.html", BatchSheet.fileName("2026-11-12") { it in taken })
         assertEquals("a &lt;b&gt; &#39;c&#39;", BatchSheet.esc("a <b> 'c'"))
     }
+
+    @Test
+    fun twoRowsWithOneShotNumberEachCopyTheirOwnPrompt() {
+        val html = BatchSheet.html("Rain", "9:16", "2026-11-12", listOf(
+            BatchShot(3, "0:00", 8_000, "Draft", "", "first prompt"), BatchShot(3, "0:00", 8_000, "Final", "", "second prompt")))
+        assertTrue("<pre id=\"p1\">first prompt</pre>" in html && "<pre id=\"p2\">second prompt</pre>" in html)
+        assertTrue("cp(1, this)" in html && "cp(2, this)" in html)
+    }
 }

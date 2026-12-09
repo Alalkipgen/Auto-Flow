@@ -111,7 +111,7 @@ class CheckEverything(
 
     /** One call: Ok names the model that answered ([works]); not [first] = the first model did not answer (Look). */
     private suspend fun ask(id: String, label: UiText, call: suspend () -> AiResult<*>, first: String?, works: UiText = UiText.KEY_WORKS): CheckRow {
-        return when (val r = call()) {
+        return when (val r = answer(call)) {
             is AiResult.Ok -> {
                 val answered = r.usage?.model
                 // The first models.json candidate did not answer (retired or not in the plan): the next one did.
@@ -125,7 +125,12 @@ class CheckEverything(
         }
     }
 
-    private suspend fun edge(call: suspend () -> AiResult<ByteArray>): CheckRow = when (val r = call()) {
+    /** A check that throws (a broken connection) is its row's failure, not the end of the whole run. */
+    private suspend fun <T> answer(call: suspend () -> AiResult<T>): AiResult<T> = try { call() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { AiResult.Failed("error", e.message ?: e::class.simpleName ?: "error") }
+
+    private suspend fun edge(call: suspend () -> AiResult<ByteArray>): CheckRow = when (val r = answer(call)) {
         is AiResult.Ok -> CheckRow("edge", UiText.CHECK_EDGE, CheckStatus.OK, UiNotice(UiText.CHECK_EDGE_OK))
         is AiResult.RateLimited -> CheckRow("edge", UiText.CHECK_EDGE, CheckStatus.WARN, UiNotice(UiText.RESULT_DETAIL, "detail" to r.message))
         is AiResult.Failed -> CheckRow("edge", UiText.CHECK_EDGE, CheckStatus.FAIL, UiNotice(UiText.RESULT_DETAIL, "detail" to r.msg))

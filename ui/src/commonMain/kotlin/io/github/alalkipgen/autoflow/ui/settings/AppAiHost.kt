@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.ui.settings
 
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.registry.AiHost
+import io.github.alalkipgen.autoflow.ai.registry.CapabilityRouter
+import io.github.alalkipgen.autoflow.ai.registry.Engine
 import io.github.alalkipgen.autoflow.platform.Clipboard
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.platform.SecretNames
@@ -78,14 +80,14 @@ internal fun PlatformResult<String?>.toKeyState(): KeyState = when (this) {
 }
 
 /**
- * Home's AI line: null while AI calls can run — a Gemini key, or the Chatbox AI key when Settings sends text
- * calls there — so Home shows nothing; otherwise the provider state (no key, Windows-only key storage)
- * as a warning that opens Settings. "Flow ● Manual" is never shown: Flow is always manual.
+ * Home's AI line: null while AI calls can run — the Chatbox AI key when Settings sends text or Transcribe there
+ * ([chatbox] = its key state), and a Gemini key when either still goes to Gemini ([gemini]) — so Home shows nothing;
+ * otherwise the provider state (no key, Windows-only key storage) as a warning that opens Settings.
+ * "Flow ● Manual" is never shown: Flow is always manual.
  */
-fun providerWarning(key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null): String? = when {
-    chatbox == KeyState.SET -> null
-    chatbox != null -> UiText.AI_CHATBOX_NO_KEY.text(language)
-    key == KeyState.SET -> null
+fun providerWarning(key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null, gemini: Boolean = chatbox == null): String? = when {
+    chatbox != null && chatbox != KeyState.SET -> UiText.AI_CHATBOX_NO_KEY.text(language)
+    !gemini || key == KeyState.SET -> null
     key == KeyState.UNSUPPORTED -> UiText.AI_WINDOWS.text(language)
     else -> UiText.AI_NO_KEY.text(language)
 }
@@ -100,8 +102,10 @@ class ProviderStatusModel(private val settings: SettingsStore, private val secre
 
     fun currentWarning(): String? = warningText(settings.state.value, key.value, chatbox.value)
 
-    private fun warningText(s: AppSettings, k: KeyState, c: KeyState) =
-        providerWarning(k, UiLanguage.fromCode(s.uiLanguage), c.takeIf { s.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX })
+    private fun warningText(s: AppSettings, k: KeyState, c: KeyState): String? {
+        val engines = listOf(CapabilityRouter.textEngine(s.textService), CapabilityRouter.transcribeEngine(s.transcribeService))
+        return providerWarning(k, UiLanguage.fromCode(s.uiLanguage), c.takeIf { Engine.CHATBOX in engines }, gemini = Engine.GEMINI in engines)
+    }
 
     fun refreshKey() {
         key.value = secrets.geminiKeyState()

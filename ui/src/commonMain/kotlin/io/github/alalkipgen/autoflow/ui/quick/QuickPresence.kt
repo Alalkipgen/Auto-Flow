@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.quick
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 
 /**
  * Whether the app is on screen, for Quick Subtitles and Quick Dub. Android 12+ will not start a step's foreground work
@@ -29,6 +30,6 @@ class ProjectOpenRequests {
         _pending.value = dir
     }
 
-    /** The waiting request, once. */
-    fun take(): String? = _pending.value.also { _pending.value = null }
+    /** The waiting request, once: read and cleared in one step, so a request made meanwhile is never lost. */
+    fun take(): String? = _pending.getAndUpdate { null }
 }
