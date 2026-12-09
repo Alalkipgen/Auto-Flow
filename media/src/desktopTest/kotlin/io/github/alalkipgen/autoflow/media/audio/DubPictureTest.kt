@@ -18,6 +18,37 @@ class DubPictureTest {
 
     private fun graph(args: List<String>) = args[args.indexOf("-filter_complex") + 1]
 
+    @Test fun aPieceDrawsTheSubtitlesAtTheVideosOwnTimes() {
+        assertEquals("[0:v]setpts=PTS+round(600.000/TB),ass=filename=a.ass:fontsdir=fonts,setpts=PTS-round(600.000/TB),scale=1280:720[vout]",
+            DubPicture(ass = "a.ass", fontsDir = "fonts", size = 1280 to 720).chain(fromMs = 600_000))
+        assertEquals(DubPicture(ass = "a.ass", fontsDir = "fonts").chain(), DubPicture(ass = "a.ass", fontsDir = "fonts").chain(fromMs = 0), "the first piece as one go")
+        assertFalse("setpts" in DubPicture(listOf(red)).chain(fromMs = 600_000), "boxes do not change over time")
+    }
+
+    @Test fun aLongDrawnPictureIsMadeInPiecesCutAtTheVideosOwnTimes() {
+        val drawn = DubPicture(ass = "a.ass", fontsDir = "fonts")
+        assertNull(DubMixer.picturePlan("v.mp4", 7_200_000, DubPicture()), "a copied picture is made in one go")
+        assertNull(DubMixer.picturePlan("v.mp4", 1_199_999, drawn), "shorter than two pieces: one go")
+        val plan = assertNotNull(DubMixer.picturePlan("v.mp4", 1_500_500, drawn))
+        assertEquals(listOf(600_000L, 900_500L), plan.pieces.map { it.durationMs }, "the last piece runs to the end")
+        assertTrue(plan.pieces.all { it.kind == DubMixer.PICTURE && it.output.startsWith("${DubMixer.PARTS_DIR}/picture-") && it.output.endsWith(".mp4") })
+        val (a, b) = plan.pieces.map { it.args }
+        assertFalse("-ss" in a)
+        assertEquals(listOf("-ss", "600.000", "-i", "v.mp4", "-t", "900.500"), b.subList(3, 9), "the seek before the input")
+        assertEquals(listOf("passthrough", "1/90000"), listOf(b[b.indexOf("-fps_mode") + 1], b[b.indexOf("-enc_time_base") + 1]))
+        assertTrue("-an" in b && "copy" !in b && "setpts=PTS+round(600.000/TB)" in graph(b))
+        val names = plan.pieces.map { it.output.substringAfterLast('/') }
+        assertEquals("ffconcat version 1.0\nfile '${names[0]}'\ninpoint 0\nduration 600.000\nfile '${names[1]}'\ninpoint 0\nduration 900.500\n", plan.listText)
+        assertTrue(plan.list.startsWith("${DubMixer.PARTS_DIR}/picture-") && plan.list.endsWith(".ffconcat"))
+        assertEquals(plan.pieces[0].output, DubMixer.picturePlan("v.mp4", 1_500_500, drawn)!!.pieces[0].output, "the same piece, the same name")
+        assertNotEquals(plan.pieces[0].output, DubMixer.picturePlan("v.mp4", 1_500_500, drawn, assKey = "new")!!.pieces[0].output, "new subtitles, new pieces")
+        val marked = DubMixer.picturePlan("v.mp4", 1_500_500, DubPicture(mark = DubMark("m.png", 100)))!!.pieces[1].args
+        assertEquals(listOf("v.mp4", "m.png"), marked.indices.filter { marked[it] == "-i" }.map { marked[it + 1] })
+        assertTrue("[1:v]scale=100:-2" in graph(marked), "the watermark is a piece's second input")
+        assertEquals(listOf("-f", "concat", "-i", plan.list, "-i", "a.m4a", "-map", "0:v:0", "-c:v", "copy", "-map", "1:a:0", "-c:a", "copy", "-t", "1500.500"),
+            DubMixer.joinArgs(plan.list, "a.m4a", 1_500_500).subList(3, 19))
+    }
+
     @Test fun subtitlesAloneBurnAndNothingDrawnCopiesThePicture() {
         val burn = DubMixer.pictureArgs("v.mp4", "a.m4a", 6_000, "mp4", DubPicture(ass = "a.ass", fontsDir = "fonts"))
         assertEquals("[0:v]ass=filename=a.ass:fontsdir=fonts[vout]", graph(burn))
