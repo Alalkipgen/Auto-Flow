@@ -327,7 +327,9 @@ class DubExportModelTest {
         f.queue.done(3); f.queue.done(4); f.queue.done(5)
         val export = f.queue.task(6)
         assertEquals(DubMixer.EXPORT, export.kind)
-        assertEquals(listOf("source/movie.mp4", f.queue.task(5).output, removal.output), export.args.filterIndexed { i, _ -> i > 0 && export.args[i - 1] == "-i" })
+        val list = export.args[export.args.indexOf("concat") + 2]
+        assertTrue(list.startsWith(DubMixer.PARTS_DIR + "/voice-") && list.endsWith(".ffconcat"), list)
+        assertEquals(listOf("source/movie.mp4", list, removal.output), export.args.filterIndexed { i, _ -> i > 0 && export.args[i - 1] == "-i" })
         assertTrue("[2:a]$FMT,atrim=duration=65.000,asetpts=PTS-STARTPTS,volume=1[orig]" in f.graph(6) && "[0:a]" !in f.graph(6), f.graph(6))
         f.queue.done(6)
         assertEquals("${f.dir}/${export.output}", f.model.done())
