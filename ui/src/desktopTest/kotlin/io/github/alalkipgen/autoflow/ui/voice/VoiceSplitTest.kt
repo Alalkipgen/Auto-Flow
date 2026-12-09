@@ -146,8 +146,10 @@ class VoiceSplitTest {
             assertEquals(1, w.split.runs)
 
             val again = assertNotNull(model.split())
+            assertEquals(run.id, again.id, "no new run: no Jobs row, no notification")
             withTimeout(10_000) { while (w.tasks.forOutput(again.output)?.state?.finished != true) delay(10) }
             assertEquals(1, w.split.runs, "the same file with the same models is not separated again")
+            assertNotNull(model.ready())
 
             w.fs.createDirectories("/trash"); w.fs.atomicMove(voices, "/trash/voices.m4a")
             val redo = assertNotNull(model.split())
