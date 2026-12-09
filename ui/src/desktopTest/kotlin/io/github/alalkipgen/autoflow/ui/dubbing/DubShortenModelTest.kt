@@ -6,6 +6,8 @@ import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.dubbing.DubShortener
 import io.github.alalkipgen.autoflow.core.CoreResult
+import io.github.alalkipgen.autoflow.core.dubbing.DubFit
+import io.github.alalkipgen.autoflow.core.dubbing.DubFitKind
 import io.github.alalkipgen.autoflow.core.dubbing.DubRules
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
@@ -28,6 +30,7 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleVersions
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -123,6 +126,51 @@ class DubShortenModelTest {
         advanceUntilIdle()
         assertFalse(m.state.value.busy)
         assertNotNull(m.ask(dir, rows, doc), "asked again")
+        scope.cancel()
+    }
+
+    /** A long video: 30 lines per request, each answer shown at once; a failed batch keeps the rows before it. */
+    @Test fun longListsGoThirtyLinesAtATimeAndAFailedBatchKeepsTheEarlierRows() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        val cues = (1..70).map { SubtitleCue("c$it", it * 2_000L, it * 2_000L + 1_000, "Line.", textMy = "ကျွန်တော်တို့ ဒီည ထွက်သွားကြရမယ်နော်") }
+        val long = SubtitleDoc(source = "srt", nextId = 71, cues = cues)
+        val rows = cues.mapIndexed { i, c ->
+            DubVoiceRow(i + 1, c.id, c.startMs, c.endMs, 1_000, DubRules.spoken(c), DubTake(ArtifactId("au_000000000001"), "k", 3_000), false,
+                DubFit(DubFitKind.TOO_LONG))
+        }
+        val sent = mutableListOf<List<String>>()
+        val second = CompletableDeferred<Unit>()
+        val batches = object : TextProvider {
+            override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+                val ids = Json.parseToJsonElement(prompt).jsonObject["lines"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+                sent += ids
+                if (sent.size == 2) second.await()
+                if (sent.size == 3) return AiResult.Failed("http_503", "busy")
+                return AiResult.Ok(Json.parseToJsonElement(ids.joinToString(",", "{\"lines\":[", "]}") { "{\"id\":\"$it\",\"spokenMy\":\"သွားမယ်\"}" }))
+            }
+        }
+        val m = DubShortenModel(DubShortener(batches), scope)
+        val script = DubScriptModel(session, fs).also { it.open() }
+        assertNotNull(m.ask(dir, rows, long))
+        advanceUntilIdle()
+        assertEquals(listOf(30), sent.map { it.size })
+        assertTrue(m.state.value.busy)
+        assertEquals((1..30).map { "c$it" }, m.state.value.rows.map { it.id }, "the first answer is shown while the next is asked")
+        m.toggle("c1")
+        assertFalse(m.use(script), "Use waits for the last batch")
+        m.dismiss()
+        assertEquals(30, m.state.value.rows.size, "Back waits too")
+
+        second.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(30, 30, 10), sent.map { it.size })
+        assertEquals((1..70).map { "c$it" }, sent.flatten(), "every line once, in order")
+        val s = m.state.value
+        assertFalse(s.busy)
+        assertEquals((1..60).map { "c$it" }, s.rows.map { it.id }, "the failed batch keeps the rows before it")
+        assertTrue(s.rows.first().use, "the choice made while busy is kept")
+        assertEquals(UiText.AI_DETAIL, s.notice?.key)
+        assertNotNull(m.ask(dir, rows, long), "Shorten can be asked again")
         scope.cancel()
     }
 

@@ -5,6 +5,9 @@ import io.github.alalkipgen.autoflow.ai.ReadClip
 import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.Transcript
 import io.github.alalkipgen.autoflow.ai.fake.FakeTranscribeProvider
+import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
+import io.github.alalkipgen.autoflow.core.config.ToolsConfig
+import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.quality.ReadBackFinding
 import io.github.alalkipgen.autoflow.core.quality.ReadBackOp
@@ -12,6 +15,7 @@ import io.github.alalkipgen.autoflow.core.quality.ReadBackOp.Kind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,6 +80,50 @@ class ReadBacksTest {
         rb.dismiss()
         assertNull(rb.run.value)
         assertFalse(ReadBacks(fs, null).start("/P", listOf(a)), "no transcription provider, no run")
+    }
+
+    /** Records every whole-file read; the rest goes to [base]. */
+    private class Counting(val base: FileSystem) : FileSystem by base {
+        val reads = mutableListOf<String>()
+        override fun read(path: String): ByteArray { reads += path; return base.read(path) }
+    }
+
+    /** A long dub: each request reads only its own clips and keeps what was heard; a later failure keeps the earlier batches. */
+    @Test fun eachBatchReadsOnlyItsClipsAndIsKeptBeforeTheNext() {
+        val counting = Counting(fs)
+        val clips = (1..5).map { k ->
+            fs.writeDurably("/P/artifacts/c$k.wav", ByteArray(100 + k))
+            ReadBacks.Clip("au_c$k", "/P/artifacts/c$k.wav", "စာကြောင်း $k")
+        }
+        val readAtAsk = mutableListOf<Int>()
+        val third = object : TranscribeProvider {
+            override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> = error("unused")
+            override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> {
+                readAtAsk += counting.reads.count { it.endsWith(".wav") }
+                if (readAtAsk.size == 3) return AiResult.Failed("http_503", "busy")
+                return AiResult.Ok(Json.parseToJsonElement(clips.joinToString(",", "{\"clips\":[", "]}") { "{\"n\":${it.n},\"text\":\"စာကြောင်း ${it.audio.size - 100}\"}" }))
+            }
+        }
+        val rb = ReadBacks(counting, third, ToolsConfig.ReadBack(clipsPerRequest = 2), scope = CoroutineScope(Dispatchers.Unconfined))
+        assertTrue(rb.start("/P", clips))
+        assertEquals(listOf(2, 4, 5), readAtAsk, "only the clips of the batch sent are read")
+        assertEquals(ReadBacks.Run("/P", total = 3, done = 2, active = false, read = 4, unread = 1, error = "busy"), rb.run.value)
+        assertEquals(ReadBackFinding.SAME, rb.result("/P", clips[3])?.finding)
+        assertTrue((1..4).all { fs.exists("/P/.cache/read-back/au_c$it.json") }, "each answered batch is kept at once")
+        assertFalse(fs.exists("/P/.cache/read-back/au_c5.json"))
+        assertEquals(listOf(clips[4]), rb.pending("/P", clips), "a new run asks only the failed batch")
+    }
+
+    @Test fun theEstimateReadsOnlyTheWavHeader() = runTest {
+        val wav = ByteArray(44 + 16_000).also { b ->
+            "RIFF".encodeToByteArray().copyInto(b, 0); "WAVE".encodeToByteArray().copyInto(b, 8)
+            byteArrayOf(0x80.toByte(), 0x3E, 0, 0).copyInto(b, 28) // 16,000 bytes a second
+        }
+        fs.writeDurably("/P/artifacts/w.wav", wav)
+        val counting = Counting(fs)
+        val e = ReadBacks(counting, fake, scope = CoroutineScope(Dispatchers.Unconfined)).estimate("/P", listOf(ReadBacks.Clip("au_w", "/P/artifacts/w.wav", "က")))
+        assertEquals(CostEstimate.readBack(listOf(1_000L to 16_044L), 10), e, "one second from the header")
+        assertTrue(counting.reads.isEmpty(), "no whole clip is read for the estimate")
     }
 
     @Test fun theDiffIsShownAsRunsAndTokensAreGrouped() {

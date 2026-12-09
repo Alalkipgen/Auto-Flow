@@ -88,8 +88,10 @@ Generated speech is transcribed with the language pinned to Burmese, up to 10 cl
 between `--- START OF CLIP n ---` and `--- END OF CLIP n ---`. Both sides are normalised (NFC; no
 spaces, punctuation or zero-width characters; Myanmar digits → ASCII; numbers → words; Pronunciation
 applied to the intended text) and compared on Burmese syllables: **Diff** above 10 % error, **Bad**
-above 25 % (`config/tools.json` `readBack`). A cost card comes first; results are cached by take
-hash; it never runs by itself. Read back is evidence of what a recogniser hears, not proof — the UI
+above 25 % (`config/tools.json` `readBack`). A cost card comes first (it reads only each WAV's
+header); results are cached by take hash as soon as each request is answered, and only the clips of
+the request being sent are read, so a long dub's earlier answers survive a failed or stopped request;
+it never runs by itself. Read back is evidence of what a recogniser hears, not proof — the UI
 says so in one ⓘ line.
 
 ## Voice bench

@@ -105,7 +105,8 @@ re-spoken.
 
 - **Dub voices** job: one item per cue; a take's key is the hash of the speech text + voice lock +
   tone; Resume skips current takes. Shorten asks for `{id, spokenMy}` within
-  `floor(chars × slotMs / takeMs × 0.95)` characters, shown as a diff, approved per line.
+  `floor(chars × slotMs / takeMs × 0.95)` characters, 30 lines a request, shown as a diff as each
+  request is answered, approved per line once the last is in; a failed request keeps the lines before it.
 - **DubMixer** places each take at its line start (`adelay`) at its fit speed and mixes with the
   original at its level; stems of 50 cues (`dubbing.stemGroup`) keep the command under Windows'
   length limit.
