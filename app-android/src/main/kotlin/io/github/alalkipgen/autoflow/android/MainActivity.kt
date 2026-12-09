@@ -102,8 +102,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun takeIntent(intent: Intent?) {
-        if (SharedReceiver.handle(this, intent, sharedInbox) || AndroidQuickPresence.takeOpen(intent, openRequests))
-            setIntent(Intent(this, MainActivity::class.java))
+        // Both are read: one intent can carry shared files and a project to open.
+        val shared = SharedReceiver.handle(this, intent, sharedInbox)
+        val opened = AndroidQuickPresence.takeOpen(intent, openRequests)
+        if (shared || opened) setIntent(Intent(this, MainActivity::class.java))
     }
 
     /**

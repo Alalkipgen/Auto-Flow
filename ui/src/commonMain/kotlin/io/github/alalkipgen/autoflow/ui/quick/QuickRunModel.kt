@@ -223,15 +223,11 @@ class QuickRunModel(
 
     /**
      * One automatic stage: an open job of it is waited on (running) or resumed (paused / failed), else [begin] starts it;
-     * then [ok] says whether it ended well. A job that ends while nobody follows it counts when it is Done.
+     * then [ok] says whether it ended well. A job that ends while nobody follows it counts when it is Done; one that left
+     * the list (removed once finished) counts when its tool says it went well.
      */
-    private suspend fun step(job: AiJob?, jobs: StateFlow<List<AiJob>>, resume: (AiJob) -> Job?, begin: () -> Job?, ok: () -> Boolean): Boolean = when {
-        job == null -> { begin()?.join(); ok() }
-        job.state == AiJobState.QUEUED || job.state == AiJobState.RUNNING -> jobs.first { l ->
-            l.firstOrNull { it.id == job.id }?.state.let { it == null || (it != AiJobState.QUEUED && it != AiJobState.RUNNING) }
-        }.firstOrNull { it.id == job.id }?.state == AiJobState.DONE
-        else -> { resume(job)?.join(); ok() }
-    }
+    private suspend fun step(job: AiJob?, jobs: StateFlow<List<AiJob>>, resume: (AiJob) -> Job?, begin: () -> Job?, ok: () -> Boolean): Boolean =
+        followStage(job, jobs, resume, begin, ok)
 
     /**
      * Before [run]'s stage starts its work: with the app in the background (Android 12+ would refuse the work's
@@ -278,4 +274,13 @@ class QuickRunModel(
         val open = session.open ?: return
         session.update(open.dir, open.project.id) { p -> p.copy(subtitles = p.subtitles?.copy(quick = run)) }
     }
+}
+
+/** [QuickRunModel]'s one automatic stage (see its `step`); top level so a test can follow a job that leaves the list. */
+internal suspend fun followStage(job: AiJob?, jobs: StateFlow<List<AiJob>>, resume: (AiJob) -> Job?, begin: () -> Job?, ok: () -> Boolean): Boolean = when {
+    job == null -> { begin()?.join(); ok() }
+    job.state == AiJobState.QUEUED || job.state == AiJobState.RUNNING -> jobs.first { l ->
+        l.firstOrNull { it.id == job.id }?.state.let { it == null || (it != AiJobState.QUEUED && it != AiJobState.RUNNING) }
+    }.firstOrNull { it.id == job.id }.let { end -> if (end == null) ok() else end.state == AiJobState.DONE }
+    else -> { resume(job)?.join(); ok() }
 }

@@ -54,11 +54,7 @@ object SharedReceiver {
         if (copied == null) {
             part.delete()
             false
-        } else {
-            val taken = dir.list()?.toSet().orEmpty()
-            val target = File(dir, SharedInbox.freeName(name, taken))
-            part.renameTo(target).also { if (!it) part.delete() }
-        }
+        } else claim(part, dir, name)
     } catch (e: Exception) {
         false
     }
@@ -79,4 +75,15 @@ object SharedReceiver {
     }
 
     private const val BUFFER = 1 shl 16
+}
+
+private val claimLock = Any()
+
+/**
+ * Renames the finished [part] to a free [name] in [dir]. Two shares copied at once may pick the same name, and a rename
+ * replaces a file of that name: one at a time, each picks among the names already taken.
+ */
+internal fun claim(part: File, dir: File, name: String): Boolean = synchronized(claimLock) {
+    val target = File(dir, SharedInbox.freeName(name, dir.list()?.toSet().orEmpty()))
+    part.renameTo(target).also { if (!it) part.delete() }
 }
