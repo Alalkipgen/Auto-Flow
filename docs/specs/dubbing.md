@@ -154,6 +154,12 @@ re-spoken.
   `.cache/ffmpeg-graphs/` and ffmpeg reads them with `-/filter_complex` (an older ffmpeg gets
   `-filter_complex_script`); the file is deleted after the run. One command-line argument may be at
   most 128 KiB on Linux and Android and a whole command 32 767 characters on Windows.
+- **Long sources** are tested end to end: a 24-hour plan (voice windows of 600–603.5 s with no line
+  cut, 144 picture pieces that add up to the day, voice-removal windows in `Long` frames that share
+  their fade, ducking that grows linearly, and no command argument over 4 000 characters or command
+  over 32 767), a three-hour export with real ffmpeg on a 160×90 source (18 windows, 18 pieces, the
+  sound exact to the sample, a beep and a flash at the end within one frame), and a 10 000-line Dub
+  script that saves, loads and lists in the Voice step in seconds.
 - **Picture chain** (only when something is drawn): blur boxes, colour boxes, the watermark, then the
   subtitles' `ass`; a smaller Video size scales at the very end so every place stays exact.
 
