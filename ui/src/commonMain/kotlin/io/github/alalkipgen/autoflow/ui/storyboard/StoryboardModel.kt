@@ -120,11 +120,12 @@ class StoryboardModel(
         }
     }
 
-    private fun snapSummary(before: List<Shot>): SnapSummary? {
+    internal fun snapSummary(before: List<Shot>): SnapSummary? {
         val p = session.open?.project ?: return null
         val bpm = session.readBeats()?.bpm?.let { round(it).toInt() }
+        val first = p.shots.firstOrNull() ?: return null // no shots: nothing to summarise (never "0 of -1")
         val old = before.associate { it.number to it.startMs }
-        val moved = p.shots.count { s -> s.number != p.shots.first().number && old[s.number]?.let { it != s.startMs } == true }
+        val moved = p.shots.count { s -> s.number != first.number && old[s.number]?.let { it != s.startMs } == true }
         return SnapSummary(moved, p.shots.size - 1, bpm)
     }
 
