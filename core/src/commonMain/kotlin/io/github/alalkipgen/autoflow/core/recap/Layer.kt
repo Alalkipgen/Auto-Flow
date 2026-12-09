@@ -14,6 +14,7 @@ data class Layer(
     val id: String,
     val type: LayerType,
     /** [x, y, w, h] in 0–1 of the output frame. Ignored by BORDER and BACKGROUND. */
+    @Serializable(with = FrameRectSerializer::class)
     val rect: List<Float> = listOf(0f, 0f, 1f, 1f),
     val fromMs: Long = 0,
     val toMs: Long? = null,

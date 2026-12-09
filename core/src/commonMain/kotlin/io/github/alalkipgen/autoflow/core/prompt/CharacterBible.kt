@@ -24,10 +24,11 @@ object CharacterBible {
     /** Why the bible cannot be used as is, one line per problem (empty = fine). Blank rows are ignored. */
     fun problems(characters: List<Character>): List<String> = buildList {
         val rows = characters.filterNot(::blank)
-        rows.filter { it.token.isBlank() }.forEach { add("A character has no token (e.g. HERO).") }
+        rows.filter { normalizeToken(it.token).isBlank() }.forEach { add("A character has no token (e.g. HERO).") }
         rows.filter { it.token.isNotBlank() && it.descriptionEn.isBlank() }
             .forEach { add("{{${it.token}}} has no English description: shots that use it will not compile.") }
-        rows.map { it.token }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        // Grouped as saved: "hero girl" and "HERO_GIRL" both become HERO_GIRL in [clean], so they clash too.
+        rows.map { normalizeToken(it.token) }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
             .forEach { add("{{$it}} is used by more than one character.") }
     }
 
