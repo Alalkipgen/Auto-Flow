@@ -472,7 +472,7 @@ class DubExportModelTest {
         assertEquals(1f, f.model.previewOriginalAt(open(), spans, 3_200), "between lines: back up")
         assertEquals(0.15f, f.model.previewOriginalAt(open(), spans, 1_500), 1e-6f, "under the voice: 15 %")
         f.model.start(f.doc); f.queue.done(0); f.queue.done(1)
-        assertTrue("volume='1-0.85*min(1,clip(min((t-0.550)/0.300,(3.050-t)/0.300),0,1)+clip(min((t-3.550)/0.300,(6.050-t)/0.300),0,1))':eval=frame[orig]" in f.graph(2), f.graph(2))
+        assertTrue("volume='1-0.85*min(1,if(lt(t,3.550),clip(min((t-0.550)/0.300,(3.050-t)/0.300),0,1),clip(min((t-3.550)/0.300,(6.050-t)/0.300),0,1)))':eval=frame[orig]" in f.graph(2), f.graph(2))
         assertEquals(2, f.args(2).count { it == "-i" }, "no music input yet")
         f.queue.done(2)
 

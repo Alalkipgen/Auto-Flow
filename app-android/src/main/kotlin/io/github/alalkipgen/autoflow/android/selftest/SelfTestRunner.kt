@@ -2,16 +2,21 @@ package io.github.alalkipgen.autoflow.android.selftest
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import io.github.alalkipgen.autoflow.android.render.ProcessToolRunner
 import io.github.alalkipgen.autoflow.android.selftest.SelfTestState.Status
+import io.github.alalkipgen.autoflow.core.dubbing.DubSpan
 import io.github.alalkipgen.autoflow.media.FfmpegBenchmark
 import io.github.alalkipgen.autoflow.media.FfmpegCapabilities
 import io.github.alalkipgen.autoflow.media.audio.Denoise
+import io.github.alalkipgen.autoflow.media.audio.DubMixer
+import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
 import io.github.alalkipgen.autoflow.media.selftest.Engine
 import io.github.alalkipgen.autoflow.media.selftest.RenderOutcome
 import io.github.alalkipgen.autoflow.media.selftest.RenderResult
 import io.github.alalkipgen.autoflow.media.selftest.SelfTestRenders
 import io.github.alalkipgen.autoflow.media.selftest.SelfTestReport
 import io.github.alalkipgen.autoflow.platform.AndroidToolLocator
+import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.platform.ProcessRunner
 import io.github.alalkipgen.autoflow.platform.ProcessRunner.Exec
 import java.io.File
@@ -100,6 +105,7 @@ class SelfTestRunner(
             )
             if (execError == null && ffmpeg != null) {
                 cancellable { denoiseCheck(ffmpeg, caps, inputs.song) }?.let { notes += it }
+                cancellable { graphFileCheck(ffmpeg) }?.let { notes += it }
                 for (r in SelfTestRenders.all(inputs)) {
                     val result = cancellable { ffmpegRender(ffmpeg, tools.findFfprobe(), r) { screenOffDuring += r.id } }
                         ?: RenderResult(r.id, r.title, Engine.FFMPEG, 0, null, null, RenderOutcome.Cancelled).also(::finishStep)
@@ -227,6 +233,32 @@ class SelfTestRunner(
         if (r !is Exec.Done || r.exitCode != 0) return failed("arnndn failed: " + ((r as? Exec.Done)?.tail?.takeLast(2)?.joinToString(" / ") ?: (r as Exec.CannotStart).message))
         SelfTestState.step(label, Status.OK, "2 s of sound in $ms ms")
         return "Speech denoise: arnndn with ${Denoise.MODEL} ran on 2 s of sound in $ms ms"
+    }
+
+    /**
+     * A long dub's ducking (3 000 voice spans, a graph longer than one command-line argument may be) on 2 s of sound,
+     * the way an export runs it: the graph from a file. The result as a report note.
+     */
+    private suspend fun graphFileCheck(ffmpeg: String): String {
+        val label = "Long filter graph (from a file)"
+        val spans = List(3_000) { k -> DubSpan(k * 1_000L + 200, k * 1_000L + 700) }
+        val graph = "anullsrc=r=48000:cl=stereo:d=2,volume='${DubMixer.envelope(spans, 0.15, 1.0, 100)}':eval=frame[a]"
+        val args = listOf("-hide_banner", "-y", "-nostdin", "-filter_complex", graph, "-map", "[a]", "-f", "null", "-")
+        val t0 = System.currentTimeMillis()
+        val r = FfmpegRunner(ProcessToolRunner(), ffmpeg, JvmFs()).render(args, work.path, 2_000)
+        val ms = System.currentTimeMillis() - t0
+        val kb = graph.length / 1024
+        val failure = when (r) {
+            is FfmpegRunner.Outcome.Rendered -> null
+            is FfmpegRunner.Outcome.Failed -> "exit ${r.exitCode}: ${r.tail.takeLast(2).joinToString(" / ")}"
+            is FfmpegRunner.Outcome.CannotStart -> r.message
+        }
+        if (failure != null) {
+            SelfTestState.step(label, Status.FAILED, failure)
+            return "Long filter graph: $kb KB failed: $failure"
+        }
+        SelfTestState.step(label, Status.OK, "$kb KB in $ms ms")
+        return "Long filter graph: $kb KB read from a file ran in $ms ms"
     }
 
     private suspend fun exec(command: List<String>): Exec = ProcessRunner.run(command, work, SHORT_TIMEOUT_MS, keepOutput = true)

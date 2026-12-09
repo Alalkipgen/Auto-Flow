@@ -84,11 +84,12 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val ffprobe = tools.findFfprobe()
         if (ffmpeg == null || ffprobe == null) return RenderState.Failed("the bundled ffmpeg/ffprobe is not in this app (nativeLibraryDir)")
         val runner = ProcessToolRunner()
-        val ff = FfmpegRunner(runner, ffmpeg)
+        val fs = JvmFs()
+        val ff = FfmpegRunner(runner, ffmpeg, fs)
         // On-device voice removal runs here too, checked against ActivityManager's free memory.
         val own = mapOf(io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND to
             io.github.alalkipgen.autoflow.platform.VoiceRemovalRun(ff, memory = { availableMemory(applicationContext) }))
-        return RenderJobRunner(JvmFs(), ff, MediaProbe(runner, ffprobe), own).run(job, onProgress)
+        return RenderJobRunner(fs, ff, MediaProbe(runner, ffprobe), own).run(job, onProgress)
     }
 
     /**

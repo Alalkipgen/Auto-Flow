@@ -112,7 +112,12 @@ re-spoken.
 - **Ducking** follows the dub's own timeline: each voiced span runs from its line start to where its
   take stops; spans closer than 1 s are joined; the level ramps over 300 ms just outside each span.
   The original gets a time-based `volume` expression and the music the same curve; the preview uses
-  the same levels.
+  the same levels. The expression picks the span by time (a balanced tree of `if(lt(t,…))`), so a
+  long dub with thousands of spans costs about as much per audio frame as a short one.
+- **Long filter graphs** (over 4 000 characters) go to a file under the project's
+  `.cache/ffmpeg-graphs/` and ffmpeg reads them with `-/filter_complex` (an older ffmpeg gets
+  `-filter_complex_script`); the file is deleted after the run. One command-line argument may be at
+  most 128 KiB on Linux and Android and a whole command 32 767 characters on Windows.
 - **Picture chain** (only when something is drawn): blur boxes, colour boxes, the watermark, then the
   subtitles' `ass`; a smaller Video size scales at the very end so every place stays exact.
 

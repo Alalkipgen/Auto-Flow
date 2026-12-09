@@ -137,18 +137,44 @@ object DubMixer {
     /**
      * The level over time as an FFmpeg expression of `t` (seconds), the same curve as `DubDuck.level`: [between] minus
      * (between − [under]) × the depth, where each span adds `clip(min((t−(start−ramp))/ramp, ((end+ramp)−t)/ramp), 0, 1)`
-     * (the spans are merged, so their ramps never overlap; the sum is capped at 1). No spans = [between].
+     * (the sum is capped at 1). No spans = [between]. The spans are sorted, and a balanced tree of `if(lt(t,…),…,…)`
+     * picks the span whose ramp starts last before `t` with the earlier ones whose ramps still reach it, so each audio
+     * frame works out about log₂(spans) tests and one or two spans instead of every span (a two-hour dub has thousands),
+     * even where the ramps of many lines in a row touch.
      */
     fun envelope(spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>, under: Double, between: Double, rampMs: Long): String {
         if (spans.isEmpty()) return num(between)
         val ramp = io.github.alalkipgen.autoflow.core.dubbing.DubDuck.ramp(rampMs)
         val r = sec(ramp)
-        val terms = spans.joinToString("+") { s ->
+        fun term(s: io.github.alalkipgen.autoflow.core.dubbing.DubSpan): String {
             val a = s.startMs - ramp
             val from = if (a < 0) "t+${sec(-a)}" else "t-${sec(a)}"
-            "clip(min(($from)/$r,(${sec(s.endMs + ramp)}-t)/$r),0,1)"
+            return "clip(min(($from)/$r,(${sec(s.endMs + ramp)}-t)/$r),0,1)"
         }
-        return "${num(between)}-${num(between - under)}*min(1,$terms)"
+        // A leaf from where a span's ramp starts until the next one's: that span and every earlier one whose ramp
+        // still reaches it (spans whose ramps touch overlap there; the others give 0 outside their ramps).
+        val leaves = mutableListOf<Pair<Long, List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>>>()
+        var active = emptyList<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>()
+        for (s in spans.sortedBy { it.startMs }) {
+            val from = s.startMs - ramp
+            active = active.filter { it.endMs + ramp > from } + s
+            leaves += from to active
+        }
+        val out = StringBuilder()
+        fun tree(from: Int, to: Int) {
+            if (from == to) {
+                leaves[from].second.forEachIndexed { i, s -> if (i > 0) out.append('+'); out.append(term(s)) }
+                return
+            }
+            val mid = (from + to) / 2
+            out.append("if(lt(t,").append(sec(leaves[mid + 1].first)).append("),")
+            tree(from, mid)
+            out.append(',')
+            tree(mid + 1, to)
+            out.append(')')
+        }
+        tree(0, leaves.lastIndex)
+        return "${num(between)}-${num(between - under)}*min(1,$out)"
     }
 
     /** A short name for [args] (16 hex of their SHA-256): the same task, the same name. */
