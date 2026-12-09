@@ -8,6 +8,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
 /**
@@ -19,13 +20,19 @@ import kotlinx.coroutines.ensureActive
  * - a half-written `.part.mp4` is deleted (the last good export stays as it was);
  * - when WorkManager itself stops the worker (Android 15's 6 hours a day, battery saver, the user) the reason
  *   ([stopReason]) is recorded and the cancellation rethrown, as WorkManager wants; its rerun — like the one after
- *   the process died mid-render — never renders a second time: it deletes the part file and ends with the reason.
+ *   the process died mid-render — never renders a second time: it deletes the part file and ends with the reason;
+ * - a stop at Android's 6-hour background limit ([pauses]) is a pause instead: the rerun asks for the foreground every
+ *   [waitForeground] until Android allows it again (the app is opened), says so once ([onPaused]), then renders,
+ *   keeping what the stopped run made. A cancel while it waits ends it; a stop while it waits keeps it paused.
  */
 class RenderExecution(
     private val jobs: RenderJobs,
     private val render: suspend (RenderJob, (FfmpegProgress.Progress) -> Unit) -> RenderState,
     private val deleteFile: (String) -> Unit = { File(it).delete() },
     private val stopReason: () -> String = { RenderStops.reason(null) },
+    private val pauses: () -> Boolean = { false },
+    private val waitForeground: suspend () -> Unit = { delay(PAUSED_RETRY_MS) },
+    private val onPaused: (RenderJob) -> Unit = {},
 ) {
     /** [job] is null when the job file could not be read. */
     data class Outcome(val state: RenderState, val job: RenderJob?)
@@ -43,7 +50,8 @@ class RenderExecution(
         } catch (e: Exception) {
             return@coroutineScope Outcome(RenderState.Failed("cannot read the render job: ${e.message}"), null)
         }
-        jobs.interrupted(id)?.let { reason ->
+        val paused = jobs.isPaused(id)
+        if (!paused) jobs.interrupted(id)?.let { reason ->
             // The rerun of a render that was cut off: no second render, no foreground service.
             runCatching { deleteFile(partPath(job)) }
             jobs.end(id)
@@ -65,9 +73,19 @@ class RenderExecution(
         var state: RenderState = RenderState.Cancelled
         var finished = true
         try {
-            state = if (!foreground(job)) {
+            var up = foreground(job)
+            if (paused) {
+                var told = false
+                while (!up && !jobs.isCancelled(id)) {
+                    if (!told) { told = true; onPaused(job) }
+                    waitForeground()
+                    if (!jobs.isCancelled(id)) up = foreground(job)
+                }
+                jobs.resumed(id) // in the foreground again, or cancelled while it waited
+            }
+            state = if (!up) {
                 work.cancel()
-                RenderState.Failed("could not start the foreground service")
+                if (paused) RenderState.Cancelled else RenderState.Failed("could not start the foreground service")
             } else {
                 try {
                     work.await()
@@ -80,7 +98,8 @@ class RenderExecution(
             // WorkManager stopped the worker: keep why, so its rerun ends with that instead of rendering again.
             finished = false
             work.cancel()
-            runCatching { jobs.stopped(id, stopReason()) }
+            // At the 6-hour limit, or stopped while it waited for the app: paused, its rerun waits again.
+            runCatching { if (pauses()) jobs.paused(id) else if (!jobs.isPaused(id)) jobs.stopped(id, stopReason()) }
             throw e
         } finally {
             // Before end(): once the job no longer runs, a watcher may already check for the half-written file.
@@ -91,6 +110,9 @@ class RenderExecution(
     }
 
     companion object {
+        /** How often a paused render asks for the foreground again: soon after the app opens, it renders. */
+        const val PAUSED_RETRY_MS = 10_000L
+
         /** Where the shared RenderJobRunner writes before the rename (`<outputName>.part.mp4`, or a media task's part). */
         fun partPath(job: RenderJob): String {
             job.mediaTask?.let { return it.partPath(job.workDir) }

@@ -1766,7 +1766,9 @@ enum class UiText(val en: String, val my: String?) {
     // The Transcribe / Translate jobs' known English errors, said in the UI language (`jobErrorText`).
     V3_GEMINI_BUSY_RESUME("Gemini is busy. Resume a little later.", "Gemini အလုပ်များနေသည်။ ခဏနေမှ ဆက်လုပ်ပါ။"),
     AI_NO_CONNECTION_RESUME("No internet connection. Reconnect, then Resume.", "အင်တာနက် ချိတ်ဆက်မှု မရှိပါ။ ပြန်ချိတ်ပြီးမှ Resume လုပ်ပါ။"),
-    AI_JOB_BACKGROUND_REFUSED("Android did not let this job start in the background. Open Auto Flow and tap Resume.", "Android က ဤအလုပ်ကို နောက်ခံတွင် စခွင့်မပေးပါ။ Auto Flow ကို ဖွင့်ပြီး Resume ကို နှိပ်ပါ။"),
+    AI_JOB_BACKGROUND_REFUSED("Android did not let this job start in the background. It continues by itself when Auto Flow is open.", "Android က ဤအလုပ်ကို နောက်ခံတွင် စခွင့်မပေးပါ။ Auto Flow ကို ဖွင့်ထားရင် သူ့အလိုလို ဆက်လုပ်ပါမယ်။"),
+    FGS_LIMIT_PAUSED("Paused by Android's 6-hour background limit. Open Auto Flow to continue.", "Android ရဲ့ နောက်ခံ ၆ နာရီ ကန့်သတ်ချက်ကြောင့် ခဏရပ်ထားတယ်။ ဆက်လုပ်ဖို့ Auto Flow ကို ဖွင့်ပါ။"),
+    FGS_LIMIT_PAUSED_TITLE("Paused: {title}", "ခဏရပ်ထားတယ်: {title}"),
     V3_SUB_NO_GEMINI("Gemini is not set up. Add a key in Settings.", "Gemini မသတ်မှတ်ရသေးပါ။ Settings မှာ key ထည့်ပါ။"),
     // The Speak job's busy pause ({name} = Edge TTS / Gemini TTS) and no TTS key, said in the UI language (`jobErrorText`).
     V3_VOICE_BUSY_RESUME("{name} is busy. Resume a little later.", "{name} အလုပ်များနေသည်။ ခဏနေမှ ဆက်လုပ်ပါ။"),

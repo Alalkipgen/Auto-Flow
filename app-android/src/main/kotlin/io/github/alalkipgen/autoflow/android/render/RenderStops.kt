@@ -11,6 +11,12 @@ object RenderStops {
     /** The process died mid-render (swiped away, killed, a crash): nothing could record a reason. */
     const val CLOSED = "The render stopped: the app was closed while it ran. Start it again."
 
+    /**
+     * Whether a stop with [code] pauses the render instead of ending it: Android 15's 6 hours a day of background
+     * rendering are used up, and opening the app gives new time, so the render waits for that ([RenderExecution]).
+     */
+    fun pauses(code: Int?): Boolean = code == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT
+
     /** [code] = `ListenableWorker.getStopReason()` (Android 12+), null below Android 12. */
     fun reason(code: Int?): String = when (code) {
         WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT ->
