@@ -31,7 +31,7 @@ actual fun VideoPreview(path: String, modifier: Modifier) {
 
     if (!file.exists()) {
         Box(
-            modifier.fillMaxWidth().background(AutoFlowColors.Panel),
+            modifier.fillMaxWidth().aspectRatio(16f / 9f).background(AutoFlowColors.Panel),
             contentAlignment = Alignment.Center,
         ) {
             AfText("Video file not found", muted = true, size = 12.sp)
@@ -59,7 +59,8 @@ actual fun VideoPreview(path: String, modifier: Modifier) {
                 keepScreenOn = true
             }
         },
-        modifier = modifier.fillMaxWidth(),
+        // A 16:9 box from the start: before its first frame the player has no size of its own (it would be 0 dp high).
+        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f),
         update = { view -> view.player = exoPlayer },
     )
 }

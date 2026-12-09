@@ -82,7 +82,8 @@ class DiagnosticReport(
             else {
                 add("AI jobs (last ${last.size}):")
                 last.forEach { j ->
-                    val total = j.initialItemCount ?: j.items.size
+                    // Items added after the start (a retry) never make "done" below zero.
+                    val total = maxOf(j.initialItemCount ?: 0, j.items.size)
                     val ms = j.timings.sumOf { it.ms }
                     add("  ${j.kind} ${j.state} · ${total - j.items.size}/$total done · ${j.msPerItem?.let { "$it ms/item" } ?: "-"}" +
                         (if (ms > 0) " · ${ms} ms timed" else "") +

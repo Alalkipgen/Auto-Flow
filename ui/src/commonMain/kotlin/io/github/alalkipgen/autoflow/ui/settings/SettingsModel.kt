@@ -210,6 +210,9 @@ class SettingsModel(
         _chatboxModels.value = _chatboxModels.value.copy(loading = true, problem = null)
         val result = try { call() } catch (e: kotlinx.coroutines.CancellationException) {
             _chatboxModels.value = _chatboxModels.value.copy(loading = false); throw e
+        } catch (e: Exception) {
+            // A call that throws (a broken connection) is said like a failed answer, and the list can be asked again.
+            AiResult.Failed("error", e.message ?: e::class.simpleName ?: "error")
         }
         _chatboxModels.value = when (result) {
             is AiResult.Ok -> ChatboxModelList(result.value)

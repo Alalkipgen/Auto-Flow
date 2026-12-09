@@ -91,6 +91,8 @@ internal fun LyricSyncCard(model: InputModel, songFile: String, locked: Boolean,
     val state by model.sync.state.collectAsState()
     val scope = rememberCoroutineScope()
     var confirming by remember { mutableStateOf(false) }
+    // Another job took the card: the confirm closes and does not come back by itself when that job ends.
+    LaunchedEffect(locked) { if (locked) confirming = false }
     val run = job.gemini?.takeIf { it.action == UiText.JOB_LYRIC_TIMINGS && it.belongsTo(model.openProject) }
     LaunchedEffect(model, run?.id, job.last) {
         if (run != null && job.last == StoryboardResult.Done) model.sync.refresh(model.state.value.lyrics)

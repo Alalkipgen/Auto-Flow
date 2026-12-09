@@ -214,10 +214,11 @@ class SettingsModelTest {
     fun chatboxModelsAreListedAndTheChoiceIsSaved() = runTest {
         val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-3.8-flash", "gpt-6-luna"], "transcribe": ["gemini-3.8-flash"]}}"""
         var reply: AiResult<List<String>> = AiResult.Failed("http_401", "Chatbox AI: The license key you entered does not exist.")
+        var thrown: Exception? = null
         var calls = 0
         val model = SettingsModel(settings, secrets, status, usage, loadModelConfig(fs, null) { json }, tools, picker,
             { PlatformResult.Ok(Unit) }, { testResult }, testChatboxCall = { AiResult.Ok(Unit) },
-            chatboxModelsCall = { calls++; reply })
+            chatboxModelsCall = { calls++; thrown?.let { throw it }; reply })
         assertEquals("gemini-3.8-flash", model.chatboxDefaultTextModel)
         assertEquals("gemini-3.8-flash", model.chatboxDefaultTranscribeModel)
 
@@ -231,6 +232,11 @@ class SettingsModelTest {
         assertEquals(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5"), model.chatboxModels.value.ids, "a failed refresh keeps the list")
         assertEquals("Cannot reach Chatbox AI: offline", model.chatboxModels.value.problem)
         assertEquals(3, calls)
+        thrown = IllegalStateException("connection reset")
+        model.loadChatboxModels()
+        assertEquals(ChatboxModelList(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5"), problem = "connection reset"), model.chatboxModels.value,
+            "a call that throws keeps the list, says why and is not left loading")
+        thrown = null
 
         model.setChatboxTextModel(" claude-haiku-5-5 ")
         model.setChatboxTranscribeModel("gpt-6-luna")

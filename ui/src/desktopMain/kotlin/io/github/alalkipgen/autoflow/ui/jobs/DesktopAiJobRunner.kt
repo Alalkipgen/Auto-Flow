@@ -63,6 +63,9 @@ class DesktopAiJobRunner internal constructor(
     /** Active coroutine per ai-job id. */
     private val running = mutableMapOf<String, Job>()
 
+    /** Set by [shutdown] (with [mutex] held): no job is started after it. */
+    private var closed = false
+
     /** Numbers each [publish]; declared before `init`, whose first [publish] can run at once. */
     private val publishes = java.util.concurrent.atomic.AtomicLong()
 
@@ -138,7 +141,7 @@ class DesktopAiJobRunner internal constructor(
      * items, as after a crash ([recover]). Waits at most [timeoutMs]; false when a job had not stopped by then.
      */
     suspend fun shutdown(timeoutMs: Long = SHUTDOWN_MS): Boolean {
-        val all = mutex.withLock { running.values.toList() }
+        val all = mutex.withLock { closed = true; running.values.toList() }
         all.forEach { it.cancel() }
         return withTimeoutOrNull(timeoutMs) { all.joinAll() } != null
     }
@@ -148,7 +151,8 @@ class DesktopAiJobRunner internal constructor(
      * the id is not the one asked for (a damaged job's `<id>-r`) and that one already runs.
      */
     private fun launchLocked(id: String) {
-        if (running[id]?.isActive == true) return
+        // After [shutdown] a job is only saved: it stays QUEUED and runs at the next start.
+        if (closed || running[id]?.isActive == true) return
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 serial.withLock {

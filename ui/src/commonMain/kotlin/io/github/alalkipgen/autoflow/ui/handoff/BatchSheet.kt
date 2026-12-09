@@ -26,7 +26,8 @@ object BatchSheet {
         append("<style>").append(CSS).append("</style></head><body>\n")
         append("<h1>").append(esc(projectName)).append("</h1>")
         append("<p class=\"muted\">").append(esc("Batch sheet · $date · ${shots.size} shot(s) · $ratio")).append("</p>\n")
-        shots.forEach { s ->
+        // Ids by place in the sheet, so two rows with one shot number still copy their own prompt.
+        shots.forEachIndexed { i, s ->
             append("<section class=\"shot\">")
             append("<h2>").append("Shot ").append(s.number.toString().padStart(2, '0')).append("</h2>")
             append("<p class=\"meta\">").append(esc("${s.timecode} · ${seconds(s.durationMs)} · $ratio · ${s.pass}")).append("</p>")
@@ -36,8 +37,8 @@ object BatchSheet {
                 append("<img alt=\"").append(esc("Shot ${s.number} reference")).append("\" src=\"data:").append(mime)
                     .append(";base64,").append(Base64.encode(bytes)).append("\">")
             }
-            append("<pre id=\"p").append(s.number).append("\">").append(esc(s.prompt)).append("</pre>")
-            append("<button onclick=\"cp(").append(s.number).append(", this)\">Copy prompt</button>")
+            append("<pre id=\"p").append(i + 1).append("\">").append(esc(s.prompt)).append("</pre>")
+            append("<button onclick=\"cp(").append(i + 1).append(", this)\">Copy prompt</button>")
             append("</section>\n")
         }
         append("<script>").append(JS).append("</script>\n</body></html>\n")

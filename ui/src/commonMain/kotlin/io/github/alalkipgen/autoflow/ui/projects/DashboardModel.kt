@@ -338,7 +338,7 @@ class DashboardModel(
         fun busy() = ai?.hasPendingProject(key, index::canonical) == true || foregroundBusy(key)
         val renderPending = try { renders?.hasPendingProject(key, index::canonical) == true }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { return UiText.PROJECT_DELETE_BUSY }
+            catch (_: Exception) { return UiText.PROJECT_DELETE_CHECK_FAILED } // not known to be busy: say the check failed
         if (!index.isRemoved(target.folder)) return UiText.PROJECT_DELETE_CHANGED
         if (renderPending || busy()) return UiText.PROJECT_DELETE_BUSY
         return when (val result = guard.delete(root, target, ::busy)) {

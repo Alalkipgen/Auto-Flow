@@ -107,6 +107,24 @@ class GuardedProjectDeletionTest {
         }
     }
 
+    /** A render check that fails is said as a failed check, not as "busy", and nothing is deleted. */
+    @Test fun aRenderCheckThatFailsDeletesNothingAndSaysSo() = runTest {
+        Fixture().use { f ->
+            val broken = object : io.github.alalkipgen.autoflow.media.render.RenderQueue {
+                override fun enqueue(job: io.github.alalkipgen.autoflow.media.render.RenderJob): String = error("not used")
+                override fun observe(id: String) = kotlinx.coroutines.flow.emptyFlow<io.github.alalkipgen.autoflow.media.render.RenderState>()
+                override fun cancel(id: String) = Unit
+                override suspend fun hasPendingProject(key: String, canonical: (String) -> String): Boolean = throw IllegalStateException("work list unreadable")
+            }
+            val model = DashboardModel(f.fs, f.projects, ProjectIndex(f.fs, f.indexPath), f.settings, FakePicker(), CurrentProject(),
+                projectsHome = f.home, deletion = f.guard, renders = broken)
+            model.refresh()
+            model.remove(f.a)
+            assertEquals(UiText.PROJECT_DELETE_CHECK_FAILED, model.deleteProject(f.target()))
+            assertTrue(File(f.a, "project.json").exists())
+        }
+    }
+
     @Test fun unsafeBackupDestinationStopsBeforeDeletingAnything() = Fixture().use { f ->
         val backup = File(f.a, "Keep.zip").apply { writeText("keep") }
         val occupied = File(f.home, "retained-backups").apply { writeText("not a directory") }
