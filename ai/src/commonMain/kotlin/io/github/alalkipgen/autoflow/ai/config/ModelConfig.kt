@@ -41,6 +41,7 @@ data class ModelConfig(
                     image = config.image.copy(candidates = clean(config.image.candidates)),
                     tts = config.tts,  // TtsCandidate ids are validated by the JSON deserializer
                     chatbox = config.chatbox.copy(text = clean(config.chatbox.text), transcribe = clean(config.chatbox.transcribe)),
+                    cost = config.cost.safe(),
                     watch = config.watch.safe(),
                     onDevice = config.onDevice.safe(),
                 ),
@@ -100,13 +101,20 @@ data class WatchModels(
     /** The thinking a watch request to a model asks for. */
     val thinkingByModel: (String) -> WatchThinking get() = { model -> WatchThinking.parse(thinking[model]) }
 
-    /** Wrong or extreme file values never make a request per byte, a chunk of a whole movie or an endless wait. */
-    fun safe() = copy(
-        chunkBytes = chunkBytes.coerceIn(CHUNK_UNIT, 64L * 1024 * 1024) / CHUNK_UNIT * CHUNK_UNIT,
-        activeTimeoutSeconds = activeTimeoutSeconds.coerceIn(10, 3_600),
-        pollSeconds = pollSeconds.coerceIn(1, 60),
-        expiryMarginMinutes = expiryMarginMinutes.coerceIn(0, 24 * 60),
-    )
+    /**
+     * Wrong or extreme file values never make a request per byte, a chunk of a whole movie, an endless wait, a wait
+     * shorter than one poll (it would give up before the first look) or a frame that costs less than nothing.
+     */
+    fun safe(): WatchModels {
+        val poll = pollSeconds.coerceIn(1, 60)
+        return copy(
+            tokensPerFrame = tokensPerFrame.mapValues { it.value.coerceAtLeast(0) },
+            chunkBytes = chunkBytes.coerceIn(CHUNK_UNIT, 64L * 1024 * 1024) / CHUNK_UNIT * CHUNK_UNIT,
+            activeTimeoutSeconds = activeTimeoutSeconds.coerceIn(10, 3_600).coerceAtLeast(poll),
+            pollSeconds = poll,
+            expiryMarginMinutes = expiryMarginMinutes.coerceIn(0, 24 * 60),
+        )
+    }
 
     companion object {
         const val LOW = "MEDIA_RESOLUTION_LOW"
@@ -226,8 +234,17 @@ data class TtsCandidate(
     val id: String,
     val langs: List<String> = emptyList(),
 ) {
-    /** True when this candidate can speak [lang] (BCP-47, e.g. "my", "en"). Empty [langs] = no language declared. */
-    fun speaksLanguage(lang: String): Boolean = langs.any { it.equals(lang, ignoreCase = true) }
+    /**
+     * True when this candidate can speak [lang] (BCP-47, e.g. "my", "en"). Empty [langs] = no language declared. A
+     * regional tag matches its language: `my-MM` speaks `my` ([sameLanguage]).
+     */
+    fun speaksLanguage(lang: String): Boolean = langs.any { sameLanguage(it, lang) }
+}
+
+/** `my`, `MY`, `my-MM` and `my_MM` are one language: the tags are compared by their first part, ignoring case. */
+fun sameLanguage(a: String, b: String): Boolean {
+    fun base(tag: String) = tag.trim().substringBefore('-').substringBefore('_').lowercase()
+    return base(a).isNotEmpty() && base(a) == base(b)
 }
 
 @Serializable
@@ -276,9 +293,11 @@ data class EdgeTtsConfig(
      */
     val rpm: Int = 20,
 ) {
-    val available: Boolean get() = model.isNotBlank() && endpoint.isNotBlank() && trustedClientToken.isNotBlank() && voices.isNotEmpty()
+    /** Every value a request sends is set: without the origin, user agent, output format or token version Edge refuses it. */
+    val available: Boolean get() = listOf(model, endpoint, trustedClientToken, secMsGecVersion, origin, userAgent, outputFormat).all { it.isNotBlank() } &&
+        voices.isNotEmpty()
 
-    fun voicesFor(lang: String): List<EdgeVoice> = voices.filter { it.lang.equals(lang, ignoreCase = true) }
+    fun voicesFor(lang: String): List<EdgeVoice> = voices.filter { sameLanguage(it.lang, lang) }
 }
 
 /** One Edge voice: [id] is Microsoft's short name, [name] what the chip shows. */

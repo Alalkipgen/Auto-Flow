@@ -68,7 +68,8 @@ object SubtitleTranslate {
 
     fun batches(todo: List<SubtitleCue>, batchLines: Int): List<List<String>> = todo.map { it.id }.chunked(batchLines.coerceAtLeast(1))
 
-    fun item(batch: List<String>): String = "b${batch.first()}"
+    /** The job item of [batch] (`b` + its first cue id); an empty batch (only in a damaged request file) is just `b`. */
+    fun item(batch: List<String>): String = "b${batch.firstOrNull().orEmpty()}"
 
     /** Up to [n] lines just before cue [firstId] in time order (their original and Burmese) — context, never sent to change. */
     fun context(doc: SubtitleDoc, firstId: String, n: Int): List<SubtitleCue> {

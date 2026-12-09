@@ -43,6 +43,11 @@ class CharacterBibleTest {
             CharacterBible.problems(bible),
         )
         assertTrue(CharacterBible.problems(bible.take(1)).isEmpty())
+        assertEquals(
+            listOf("A character has no token (e.g. HERO).", "{{HERO_GIRL}} is used by more than one character."),
+            CharacterBible.problems(listOf(Character("hero girl", "a", "x"), Character("HERO_GIRL", "b", "y"), Character("!!", "c", "z"))),
+            "checked as saved: both tokens become HERO_GIRL, and !! becomes no token",
+        )
     }
 
     @Test

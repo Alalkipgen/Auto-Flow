@@ -40,8 +40,8 @@ object LyricSync {
     /**
      * Suggested (AI) times for [lines], one `start to end` per line in order, made usable: starts only increase (at
      * least [TapSync.MIN_GAP_MS] apart), a line ends by the next start and after at most [TapSync.MAX_LINE_MS], a
-     * missing end becomes the next start (last line: [TapSync.LAST_LINE_MS]), all cut at [songMs]. Null when the
-     * counts differ.
+     * missing end becomes the next start (last line: [TapSync.LAST_LINE_MS]), all cut at [songMs] (a start at or after
+     * the song end moves to its last millisecond, so every line still ends after it starts). Null when the counts differ.
      */
     fun suggested(lines: List<String>, times: List<Pair<Long, Long>>, songMs: Long? = null): List<LyricLine>? {
         if (lines.isEmpty() || times.size != lines.size) return null
@@ -49,7 +49,7 @@ object LyricSync {
         times.forEach { (start, _) -> starts += maxOf(start, 0, (starts.lastOrNull() ?: -TapSync.MIN_GAP_MS) + TapSync.MIN_GAP_MS) }
         val limit = songMs ?: Long.MAX_VALUE
         return lines.indices.map { i ->
-            val start = starts[i]
+            val start = if (limit > 0) minOf(starts[i], limit - 1) else starts[i]
             val next = starts.getOrNull(i + 1)
             val wanted = times[i].second.takeIf { it > start } ?: next ?: (start + TapSync.LAST_LINE_MS)
             val end = minOf(wanted, next ?: Long.MAX_VALUE, start + TapSync.MAX_LINE_MS, limit)

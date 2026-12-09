@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.model.DubMask
 import io.github.alalkipgen.autoflow.core.model.DubMaskKind
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.recap.MaskStrength
+import io.github.alalkipgen.autoflow.core.recap.PreviewGeometry
 import kotlin.math.round
 
 /**
@@ -54,11 +55,12 @@ object DubMasks {
 
     private fun edit(masks: List<DubMask>, index: Int, change: (List<Float>) -> List<Float>): List<DubMask> =
         masks.mapIndexed { i, m ->
-            if (i != index) m else m.copy(rect = clamp(change(m.rect).let { r -> if (m.kind.isStrip) listOf(0f, r[1], 1f, r[3]) else r }))
+            if (i != index) m else m.copy(rect = clamp(change(PreviewGeometry.usable(m.rect, m.kind.rect)).let { r -> if (m.kind.isStrip) listOf(0f, r[1], 1f, r[3]) else r }))
         }
 
     /** Keeps `[x, y, w, h]` inside the picture with sides ≥ [MIN_SIZE], rounded to 0.001. */
-    fun clamp(r: List<Float>): List<Float> {
+    fun clamp(rect: List<Float>): List<Float> {
+        val r = PreviewGeometry.usable(rect, PreviewGeometry.MIDDLE_BOX)
         val w = r[2].coerceIn(MIN_SIZE, 1f)
         val h = r[3].coerceIn(MIN_SIZE, 1f)
         val x = r[0].coerceIn(0f, 1f - w)

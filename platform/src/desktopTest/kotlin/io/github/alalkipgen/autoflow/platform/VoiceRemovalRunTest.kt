@@ -76,6 +76,21 @@ class VoiceRemovalRunTest {
         return sqrt(s / n)
     }
 
+    /** The voice for the speech scan is read in pieces straight into the samples, the same values as one whole read. */
+    @Test
+    fun theVoiceIsReadInPiecesAsTheSameSamples() {
+        val n = 100_003
+        val want = ShortArray(n) { ((it * 37) % 65_536 - 32_768).toShort() }
+        val bytes = ByteBuffer.allocate(n * 2 + 1).order(ByteOrder.LITTLE_ENDIAN).apply { asShortBuffer().put(want) }.array()
+        val f = Files.createTempFile("voice16k", ".pcm").toFile()
+        try {
+            f.writeBytes(bytes) // an odd last byte is no sample
+            assertTrue(want.contentEquals(VoiceRemovalRun.readPcm16(f)))
+        } finally {
+            f.delete()
+        }
+    }
+
     @Test
     fun bothStemsAreWrittenAndTheMusicIsLoweredOnlyUnderSpeech() = runBlocking {
         if (!hasFfmpeg) {
@@ -98,6 +113,22 @@ class VoiceRemovalRunTest {
         val clear = rms(music, 3.2, 3.8)
         assertEquals(-VoiceRemoval.OFFERED_DB, 20 * kotlin.math.log10(under / clear), 0.2)
         assertEquals(rms(voice, 3.2, 3.8), clear, clear * 0.03) // half each, away from the lowered stretch
+    }
+
+    /** A scratch file that ends early fails the task with a plain reason (no exception out of the task). */
+    @Test
+    fun aWorkFileThatEndsEarlyFailsTheTaskInsteadOfThrowing() = runBlocking {
+        if (!hasFfmpeg) { println("VoiceRemovalRunTest skipped (no ffmpeg)"); return@runBlocking }
+        val t = task()
+        val part = t.partPath(dir.path)
+        // Between the passes the first pass's music file loses its second half (as on a full or failing disk).
+        val cut = { java.io.RandomAccessFile(File("$part.work/spleeter.f32"), "rw").use { it.setLength(it.length() / 2) }; Half() }
+        val state = VoiceRemovalRun(FfmpegRunner(Tools, ffmpeg), memory = { null }, freeBytes = { null },
+            spleeter = { Half() }, uvr = { cut() }, stretches = { _, _ -> emptyList() }).run(t, dir.path, part) {}
+        val failed = assertIs<RenderState.Failed>(state, "$state")
+        assertTrue(failed.reason.startsWith("the voice removal work files could not be read or written"), failed.reason)
+        assertFalse(File("$part.work").exists(), "the scratch folder is deleted")
+        assertFalse(File(part).exists())
     }
 
     @Test

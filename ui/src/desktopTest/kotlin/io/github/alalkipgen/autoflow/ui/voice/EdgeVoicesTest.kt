@@ -37,7 +37,7 @@ class EdgeVoicesTest {
     @BeforeTest fun setupDispatcher() { Dispatchers.setMain(Dispatchers.Unconfined) }
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
 
-    private val edge = EdgeTtsConfig(model = "edge-tts", endpoint = "wss://e", trustedClientToken = "T",
+    private val edge = EdgeTtsConfig(model = "edge-tts", endpoint = "wss://e", trustedClientToken = "T", secMsGecVersion = "1-1", origin = "o", userAgent = "UA", outputFormat = "mp3",
         voices = listOf(EdgeVoice("my-MM-ThihaNeural", "Thiha", "male", "my"), EdgeVoice("my-MM-NilarNeural", "Nilar", "female", "my")))
     private val thiha = VoiceLock(EdgeVoices.PROVIDER, "edge-tts", "my-MM-ThihaNeural", "my")
 
