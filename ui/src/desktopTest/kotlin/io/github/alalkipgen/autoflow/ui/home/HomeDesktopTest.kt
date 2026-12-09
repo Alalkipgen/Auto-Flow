@@ -93,7 +93,10 @@ class HomeDesktopTest(val width: Int, val height: Int, val font: Float, val lang
         assertTrue(tops.all { abs(it.top - tops[0].top) < 1f && abs(it.bottom - tops[0].bottom) < 1f }, "one row of equal cards: $tops")
         onAllNodesWithTag("home-mode-MOVIE_RECAP").assertCountEquals(1)
         onNodeWithTag("home-continue-step").performScrollTo().assertIsDisplayed()
-        onNode(hasText("0:10") and hasAnyAncestor(hasTestTag("home-continue"))).performScrollTo().assertIsDisplayed()
+        // The duration shows once the project is read off the UI thread (a slow runner takes a while).
+        val duration = hasText("0:10") and hasAnyAncestor(hasTestTag("home-continue"))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(duration).fetchSemanticsNodes().isNotEmpty() }
+        onNode(duration).performScrollTo().assertIsDisplayed()
         onNodeWithTag("recent-${recent[1].name}").performScrollTo().performMouseInput { click() }
         assertEquals(recent[1].path, opened)
         onNodeWithTag("home-all-projects").performScrollTo().performMouseInput { click() }

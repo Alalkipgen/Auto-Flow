@@ -90,6 +90,8 @@ class ProjectsListTest(val width: Int, val font: Float, val language: UiLanguage
         inRow("Interview", hasTestTag("project-mode-SUBTITLES")).performScrollTo().assertIsDisplayed()
         assertTrue(onAllNodes(hasAnyAncestor(hasTestTag(row("Interview"))) and hasTestTagPrefix("status-")).fetchSemanticsNodes().isEmpty())
         // The recap thumbnail carries the recorded movie duration (10 s); thumbnails sit left of the text when it fits.
+        // The project is read off the UI thread, so the duration may show a moment later.
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("0:10") and hasAnyAncestor(hasTestTag(row(recap)))).fetchSemanticsNodes().isNotEmpty() }
         inRow(recap, hasText("0:10")).performScrollTo().assertIsDisplayed()
         val thumb = inRow(recap, hasTestTag("media-thumb")).performScrollTo().fetchSemanticsNode()
         val title = inRow(recap, hasText(recap)).fetchSemanticsNode()
