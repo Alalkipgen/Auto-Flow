@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardJobs
 import io.github.alalkipgen.autoflow.ui.storyboard.StoryboardResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -162,19 +163,27 @@ class InputModel(
      */
     suspend fun importSongFile(path: String) {
         _state.value = _state.value.copy(importingSong = true, songMessage = null, songNotice = null)
-        val saved = when (val r = withContext(Dispatchers.Default) { session.importSong(path) }) {
-            is CoreResult.Ok -> r.value
-            is CoreResult.Err -> {
-                _state.value = _state.value.copy(importingSong = false)
-                return say(r.error.message)
+        try {
+            val saved = when (val r = withContext(Dispatchers.Default) { session.importSong(path) }) {
+                is CoreResult.Ok -> r.value
+                is CoreResult.Err -> return say(r.error.message)
             }
+            val ms = media?.audioDurationMs(saved)
+            sync.clear(LyricSyncModel.CLEARED_NEW_SONG, UiNotice(UiText.TIMINGS_NEW_SONG))
+            _state.value = _state.value.copy(importingSong = false, songFile = saved.substringAfterLast('/'))
+            if (ms == null) return say(UiNotice(UiText.SONG_NO_LENGTH))
+            draft { it.copy(durationText = formatDuration(ms), settings = it.settings.copy(durationMs = ms)) }
+            if (save()) say(UiNotice(UiText.SONG_IMPORTED, "duration" to formatDuration(ms)), ok = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The copy may already be in source/: show the song that is there and why the rest did not finish.
+            _state.value = _state.value.copy(songFile = session.songPath()?.substringAfterLast('/'))
+            say(e.message ?: "the song could not be imported")
+        } finally {
+            // Whatever ended the import (an error, or the screen closing mid-copy), Import song works again.
+            if (_state.value.importingSong) _state.value = _state.value.copy(importingSong = false)
         }
-        val ms = media?.audioDurationMs(saved)
-        sync.clear(LyricSyncModel.CLEARED_NEW_SONG, UiNotice(UiText.TIMINGS_NEW_SONG))
-        _state.value = _state.value.copy(importingSong = false, songFile = saved.substringAfterLast('/'))
-        if (ms == null) return say(UiNotice(UiText.SONG_NO_LENGTH))
-        draft { it.copy(durationText = formatDuration(ms), settings = it.settings.copy(durationMs = ms)) }
-        if (save()) say(UiNotice(UiText.SONG_IMPORTED, "duration" to formatDuration(ms)), ok = true)
     }
 
     /** Writes the draft (lyrics file + project.json) if it differs from what is saved. */
