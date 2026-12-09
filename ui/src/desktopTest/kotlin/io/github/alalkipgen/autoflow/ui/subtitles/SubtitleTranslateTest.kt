@@ -83,7 +83,8 @@ class SubtitleTranslateTest {
     private val scopes = TestScopes()
     @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
 
-    private inner class Fixture(lang: String? = "en") {
+    /** [onlyEdited]: the film's only line has a Burmese text the user wrote. */
+    private inner class Fixture(lang: String? = "en", onlyEdited: Boolean = false) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -113,7 +114,7 @@ class SubtitleTranslateTest {
             val created = (store.create(dir, "Film", Mode.SUBTITLES) as CoreResult.Ok).value
             val doc = SubtitleDoc(source = SubtitleDoc.SOURCE_SRT, lang = lang, nextId = 5, cues = listOf(
                 SubtitleCue("c1", 1_000, 2_000, "One"), SubtitleCue("c2", 3_000, 4_000, "Two"), SubtitleCue("c3", 5_000, 6_000, "Three"),
-                SubtitleCue("c4", 7_000, 8_000, "Four", textMy = "ကိုယ်ပြင်", myFrom = myHash("Four"), myEdited = true)))
+                SubtitleCue("c4", 7_000, 8_000, "Four", textMy = "ကိုယ်ပြင်", myFrom = myHash("Four"), myEdited = true)).let { all -> if (onlyEdited) all.takeLast(1) else all })
             val id = (ArtifactStore(fs, dir).put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(), ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
             val project = created.copy(subtitles = SubtitlesTool(video = SourceVideo("source/movie.mp4", 9, 60_000, 1920, 800, 25.0, true), current = id))
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
@@ -306,6 +307,21 @@ class SubtitleTranslateTest {
         waitUntil(timeoutMillis = 5_000) { f.jobs.loadAll().single().state == AiJobState.CANCELLED }
         assertEquals(f.old, f.tool().current)
         onNodeWithTag("subtitles-cue-edit-c1").assertIsEnabled()
+        f.runScope.cancel()
+    }
+
+    @Test fun onlyEditedLinesLeftSaysHowToSendThem() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onlyEdited = true)
+        show(f)
+        waitTag("subtitles-translate")
+        press("subtitles-translate")
+        waitTag("subtitles-translate-confirm")
+        onNodeWithTag("subtitles-translate-only-edited").assertExists()
+        onNodeWithTag("subtitles-translate-facts").assertDoesNotExist()
+        tap("subtitles-translate-replace")
+        onNodeWithTag("subtitles-translate-only-edited").assertDoesNotExist()
+        onNodeWithTag("subtitles-translate-facts").assertTextContains("Translate 1", substring = true)
+        assertTrue(f.sent.isEmpty())
         f.runScope.cancel()
     }
 

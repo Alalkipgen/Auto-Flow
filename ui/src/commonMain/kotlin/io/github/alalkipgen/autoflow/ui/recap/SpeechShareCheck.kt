@@ -31,7 +31,8 @@ class SpeechShareCheck(
         if (!hasAudio) return 0.0
         val spans = SpeechShare.spans(durationMs).takeIf { it.isNotEmpty() } ?: return null
         val read = reader() ?: return null
-        val vad = store?.let { s -> engines?.vad(s, catalog()) } ?: return null
+        // A damaged model or an engine that cannot load is "cannot be heard here", not an error for the Watch card.
+        val vad = try { store?.let { s -> engines?.vad(s, catalog()) } } catch (_: Exception) { null } ?: return null
         return try {
             SpeechShare.total(spans.map { (from, to) ->
                 when (val r = read.read(movie, from, to, workDir)) {

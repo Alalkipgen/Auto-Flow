@@ -70,7 +70,10 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Translate, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.SUB_TRANSLATE, "ai" to LocalAiNames.current.text)),
         Modifier.testTag("subtitles-translate-confirm")) {
         val manual = c.manual || io.github.alalkipgen.autoflow.ui.manual.LocalManualAi.current?.always == true
-        AfText(My.breakSyllables(tr(if (manual) UiText.SUB_TRANSLATE_CONFIRM_MANUAL else UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests, "ai" to LocalAiNames.current.text)),
+        // Only edited lines are left: say how to send them instead of "Translate 0 lines".
+        if (c.lines == 0 && !c.replaceEdited) AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_ONLY_EDITED)),
+            Modifier.testTag("subtitles-translate-only-edited"), type = AfType.Button, weight = FontWeight.Bold)
+        else AfText(My.breakSyllables(tr(if (manual) UiText.SUB_TRANSLATE_CONFIRM_MANUAL else UiText.SUB_TRANSLATE_CONFIRM, "lines" to c.lines, "requests" to c.requests, "ai" to LocalAiNames.current.text)),
             Modifier.testTag("subtitles-translate-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_ONLY_NEW)), muted = true)
         // ≈ tokens: the lines sent and about as much Burmese back; Manual AI sends nothing.

@@ -139,7 +139,8 @@ class SubtitleTranslateModel(
 
     private suspend fun follow(r: AiJobRunner, t: SubtitleTranslateJob, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
-        when (end?.state) {
+        // A job removed from the list as it finished counts as Done when its result is there.
+        when (end?.state ?: AiJobState.DONE.takeIf { t.result(dir, id) != null }) {
             AiJobState.DONE -> t.result(dir, id)?.let {
                 if (it.refused > 0) _state.value = SubtitleTranslateUi(dir, notice = UiNotice(UiText.AI_REFUSED, "n" to it.refused), retry = true, refused = true)
                 else if (it.failed > 0) _state.value = SubtitleTranslateUi(dir, notice = UiNotice(UiText.SUB_TRANSLATE_NOT_ALL, "n" to it.failed), retry = true)

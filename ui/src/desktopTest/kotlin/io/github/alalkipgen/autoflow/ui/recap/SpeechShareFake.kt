@@ -17,12 +17,14 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * On-device speech fakes: the Silero VAD model (downloaded with [vadReady], else never — [downloads] counts any fetch), a VAD that
- * hears [share] of every span as speech, and spans of 1 000 samples ([read]: each span asked for; [fail] = not read).
+ * hears [share] of every span as speech ([vadFails]: the engine throws while loading), and spans of 1 000 samples ([read]: each
+ * span asked for; [fail] = not read).
  */
 internal class SpeechShareFake(private val fs: InMemoryFileSystem = InMemoryFileSystem(), var share: Double = 0.1, vadReady: Boolean = true) {
     val read = mutableListOf<Pair<Long, Long>>()
     var downloads = 0
     var fail = false
+    var vadFails = false
     val vad = OnDeviceModel("silero-vad", OnDeviceModel.VAD, "Silero VAD", license = "MIT", files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, "f".repeat(64))))
     val catalog = OnDeviceCatalog(models = listOf(vad))
     val store = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
@@ -38,7 +40,7 @@ internal class SpeechShareFake(private val fs: InMemoryFileSystem = InMemoryFile
         override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? = null
         override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr? = null
         override fun vad(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceVad? =
-            catalog.forTask(OnDeviceModel.VAD)?.takeIf { store.ready(listOf(it)) }?.let {
+            if (vadFails) throw IllegalStateException("model file damaged") else catalog.forTask(OnDeviceModel.VAD)?.takeIf { store.ready(listOf(it)) }?.let {
                 object : OnDeviceVad {
                     override suspend fun stretches(samples: ShortArray) = listOf(0 to (samples.size * share).toInt())
                     override fun close() {}

@@ -133,7 +133,8 @@ class SubtitleOcrModel(
 
     private suspend fun follow(r: AiJobRunner, o: VideoOcr, dir: String, id: String) {
         val end = r.jobs.first { list -> list.firstOrNull { it.id == id }?.state?.let { it !in ACTIVE } ?: true }.firstOrNull { it.id == id }
-        when (end?.state) {
+        // A job removed from the list as it finished counts as Done when its result is there.
+        when (end?.state ?: AiJobState.DONE.takeIf { o.resultCues(dir, id) != null }) {
             AiJobState.DONE -> o.resultCues(dir, id)?.let { n ->
                 if (n > 0) say(dir, UiNotice(UiText.SUB_OCR_DONE, "n" to n), ok = true) else say(dir, UiNotice(UiText.SUB_OCR_NONE))
             }
