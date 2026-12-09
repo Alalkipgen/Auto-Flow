@@ -30,11 +30,11 @@ class DubLengthCardTest {
     private val twoHours = 7_200_000L
     private val plenty = RunBudget(confirmTokens = Long.MAX_VALUE)
 
-    private fun ComposeUiTest.show(ask: DubLengthAsk, language: UiLanguage, font: Float, answers: MutableList<String>) {
+    private fun ComposeUiTest.show(ask: DubLengthAsk, language: UiLanguage, font: Float, answers: MutableList<String>, note: String? = null) {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
                 LocalUiFontFamily provides BurmeseTestFont.family) {
-                DubLengthDialog(ask, onContinue = { answers += "continue" }, onCancel = { answers += "cancel" })
+                DubLengthDialog(ask, onContinue = { answers += "continue" }, onCancel = { answers += "cancel" }, note = note)
             }
         }
         waitForIdle()
@@ -98,6 +98,17 @@ class DubLengthCardTest {
             show(DubLengthAsk.of(twoHours, 0, null, phone = false, quick = false, budget = RunBudget(confirmTokens = 1)), UiLanguage.ENGLISH, 1f, mutableListOf())
             onNodeWithTag("dub-length-budget", useUnmergedTree = true).assertExists()
             onNodeWithTag("dub-length-continue").assertIsEnabled().assert(hasText(UiText.START_ANYWAY.text(UiLanguage.ENGLISH)))
+        }
+    }
+
+    @Test fun afterTranscribeTheCardSaysWhyItAsksAgain() {
+        for (language in UiLanguage.entries) for (font in listOf(1f, 2f)) runDesktopComposeUiTest(width = 360, height = 1600) {
+            val ask = DubLengthAsk.of(twoHours, 4_000_000_000, null, phone = true, quick = false, budget = plenty, copied = true, lines = 1_600)
+            val note = UiText.DUB_LENGTH_AGAIN.text(language, "lines" to 1_600)
+            show(ask, language, font, mutableListOf(), note)
+            assertEquals(My.breakSyllables(note), text("dub-length-again"))
+            assertEquals(My.breakSyllables(UiText.DUB_LENGTH_LINES.text(language, "lo" to 1_600L, "hi" to 1_600L)), text("dub-length-lines"))
+            assertEquals(emptyList<String>(), textFitProblems(360, font), "${language.code} $font")
         }
     }
 }
