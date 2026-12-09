@@ -112,12 +112,18 @@ re-spoken.
 - **Voice windows.** The voice track is made in windows of about 10 minutes, each cut at the first
   moment after 10 minutes where no line sounds, so no line is split: a window's stems are as long as
   the window and place each take from the window's start, and the window's voice WAV mixes them.
-  The export reads the windows in order through the concat demuxer (`voice-<hash>.ffconcat` in
+  The export's sound reads the windows in order through the concat demuxer (`voice-<hash>.ffconcat` in
   `exports/dub-parts/`), so no WAV of the whole video is written (a single WAV stops at 4 GiB,
   about 6.2 hours). Disk grows by about 0.7 GB per hour of video, an edited line makes its own
   window again, a window's stems are deleted once its voice is made, and parts no longer in the
   plan are deleted when an export starts (files still being written once it is done). Export works
   this plan out off the main thread. Keep .wav writes the windows into one WAV (RF64 past 4 GiB).
+- **Export stages.** The sound is mixed once (`dub-audio`): the original (from the video, or the
+  separated music & effects), the voice windows and the music go into one AAC `.m4a`
+  (`audio-<hash>.m4a` in `exports/dub-parts/`), exactly the video's length. The video is then made
+  with that sound copied in (`-c:a copy`): the picture copied when nothing is drawn, else drawn and
+  encoded. A stop during the picture keeps the sound, and another look (subtitles, watermark, size)
+  reuses it; the sound file is kept with the voice windows until its plan changes.
 - **Ducking** follows the dub's own timeline: each voiced span runs from its line start to where its
   take stops; spans closer than 1 s are joined; the level ramps over 300 ms just outside each span.
   The original gets a time-based `volume` expression and the music the same curve; the preview uses

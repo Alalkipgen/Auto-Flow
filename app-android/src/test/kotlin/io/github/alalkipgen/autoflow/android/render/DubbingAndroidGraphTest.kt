@@ -176,8 +176,8 @@ class DubbingAndroidGraphTest {
             }
         }
         val kinds = ran.map { renderJobs.read(it).mediaTask!!.kind }
-        assertEquals(DubMixer.EXPORT, kinds.last(), kinds.toString())
-        assertTrue(kinds.dropLast(1).all { it == DubMixer.STEM || it == DubMixer.VOICE } && kinds.size >= 2, kinds.toString())
+        assertEquals(listOf(DubMixer.AUDIO, DubMixer.EXPORT), kinds.takeLast(2), kinds.toString())
+        assertTrue(kinds.dropLast(2).all { it == DubMixer.STEM || it == DubMixer.VOICE } && kinds.size >= 4, kinds.toString())
         val takes = doc.cues.map { c -> File(dir, ArtifactStore.ARTIFACTS_DIR + "/" + ArtifactStore(fs, dir).get(DubRules.currentTake(tool, c, Lexicon.EMPTY)!!.au).getOrNull()!!.file).canonicalPath }
         val inputs = tools.ffmpeg.dropLast(1).flatMap { cmd -> cmd.zipWithNext().filter { it.first == "-i" }.map { inDir(dir, it.second) } }
         assertTrue(takes.all { it in inputs }, "every take is read by the voice steps: $inputs")

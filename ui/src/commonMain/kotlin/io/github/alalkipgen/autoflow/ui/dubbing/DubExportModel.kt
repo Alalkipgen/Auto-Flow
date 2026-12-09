@@ -486,7 +486,7 @@ class DubExportModel(
     fun cancel() { current()?.let { tasks.cancel(it.id) } }
 
     /** What [start] runs, worked out off the main thread: the tasks in order, the files around them and why Remove fell back. */
-    private class Prepared(val all: List<MediaTaskJob>, val plan: DubVoicePlan, val srt: String, val keep: String?, val fallback: UiNotice?)
+    private class Prepared(val all: List<MediaTaskJob>, val plan: DubVoicePlan, val parts: Set<String>, val srt: String, val keep: String?, val fallback: UiNotice?)
 
     /**
      * Export: the quick checks here, then everything that grows with the length of the dub — each take's file and
@@ -524,7 +524,7 @@ class DubExportModel(
                     if (end !is RenderState.Done) { made = false; break }
                     stems[t.output]?.let { withContext(background) { it.forEach { s -> runCatching { fs.deleteFile(MediaTaskJob.absolute(open.dir, s)) } } } }
                 }
-                if (made) withContext(background) { cleanParts(open.dir, ready.plan, unfinished = true) }
+                if (made) withContext(background) { cleanParts(open.dir, ready.parts, unfinished = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -577,14 +577,17 @@ class DubExportModel(
         }
         val sound = DubSound(volume, if (tool.original.ducked) config.dubbing.betweenVolume else null,
             spans(tool, doc, video.durationMs), config.dubbing.duckRampMs, music, originalFile = removal?.output)
-        val args = DubMixer.exportArgs(video.file, plan.list, video.durationMs, sound, video.hasAudio, ext, config.tts.m4aBitrate,
-            picture, config.burn.x264Preset, config.burn.crf)
+        // The sound mixed once into its own .m4a, kept with the voice windows (another look reuses it), then the picture.
+        val mix = DubMixer.audioArgs(video.file, plan.list, video.durationMs, sound, video.hasAudio, config.tts.m4aBitrate)
+        val audio = MediaTaskJob(DubMixer.AUDIO, mix, "${DubMixer.PARTS_DIR}/audio-${DubMixer.key(mix)}.m4a", video.durationMs)
+        val args = DubMixer.pictureArgs(video.file, audio.output, video.durationMs, ext, picture, config.burn.x264Preset, config.burn.crf)
         val export = MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
         if (!writeList(open, plan)) return null
-        cleanParts(open.dir, plan, unfinished = false)
+        val parts = plan.files + audio.output
+        cleanParts(open.dir, parts, unfinished = false)
         val voice = plan.windows.filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.voice.output)) }.flatMap { it.tasks }
-        return Prepared(listOfNotNull(removal) + voice + listOfNotNull(keep) + export, plan, srt,
+        return Prepared(listOfNotNull(removal) + voice + listOfNotNull(keep) + audio + export, plan, parts, srt,
             keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, fallback)
     }
 
@@ -602,11 +605,11 @@ class DubExportModel(
     }
 
     /**
-     * Deletes the voice parts of project [dir] that [plan] does not use (made for lines as they were before), so the
-     * parts never add up over edits; files still being written (`.part`) only with [unfinished], once the export is done.
+     * Deletes the parts of project [dir] that are not among [files] (made for lines or a sound as they were before), so
+     * the parts never add up over edits; files still being written (`.part`) only with [unfinished], once the export is done.
      */
-    private fun cleanParts(dir: String, plan: DubVoicePlan, unfinished: Boolean) {
-        val keep = plan.files.map { it.substringAfterLast('/') }.toSet()
+    private fun cleanParts(dir: String, files: Set<String>, unfinished: Boolean) {
+        val keep = files.map { it.substringAfterLast('/') }.toSet()
         val parts = joinPath(dir, DubMixer.PARTS_DIR)
         val names = runCatching { fs.list(parts) }.getOrDefault(emptyList())
         for (name in names) {
@@ -726,6 +729,7 @@ internal object CaptionStyles {
 /** What a step of the export does, for its Jobs title and the step's progress (removing the original voices first). */
 internal fun stepText(kind: String): UiText = when (kind) {
     DubMixer.EXPORT -> UiText.DUB_EXPORT_MAKING
+    DubMixer.AUDIO -> UiText.DUB_EXPORT_SOUND
     io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob.KIND -> UiText.DUB_EXPORT_REMOVING
     else -> UiText.DUB_EXPORT_MIXING
 }

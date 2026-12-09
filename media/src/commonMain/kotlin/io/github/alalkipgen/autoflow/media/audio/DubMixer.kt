@@ -50,14 +50,16 @@ data class DubVoicePlan(val windows: List<DubVoiceWindow>, val list: String, val
  * The dub mix and export (docs/specs/dubbing.md) as direct ffmpeg commands on the render queue, one per task:
  * the voice track in windows of about 10 minutes, each cut where no line sounds — stems of `dubbing.stemGroup` cues
  * (every cue an `amix` input over a silent bed of the window's length, as the Dubbing spike measured), then the window's
- * voice mixing them — then the export, which reads the windows in order through the concat demuxer: the original
- * sound at its Lower volume (none for Mute) under the voice, the picture copied (`-c:v copy`) or, with Burmese
- * subtitles, burned like [SubtitleBurn]. Stem and window names come from their own arguments, so the same lines give
- * the same files and a finished one is reused (Resume), and a changed line gives a new file for its window only.
+ * voice mixing them — then the export in two stages: [AUDIO] reads the windows in order through the concat demuxer
+ * and mixes the original sound at its Lower volume (none for Mute) under the voice into one AAC `.m4a`; [EXPORT] adds
+ * it unchanged to the picture, copied (`-c:v copy`) or, with Burmese subtitles, burned like [SubtitleBurn]. Part
+ * names come from their own arguments, so the same lines give the same files and a finished one is reused (Resume),
+ * and a changed line gives a new file for its window only.
  */
 object DubMixer {
     const val STEM = "dub-stem"
     const val VOICE = "dub-voice"
+    const val AUDIO = "dub-audio"
     const val EXPORT = "dub-export"
     const val PARTS_DIR = "exports/dub-parts"
 
@@ -136,64 +138,60 @@ object DubMixer {
         "-c:a", "pcm_s16le", "-rf64", "auto", "-f", "wav", MediaTaskJob.PART)
 
     /**
-     * The export of [video] with the [voice] track: the original sound (when [hasSound]) at [originalVolume] under it
-     * (0 = Mute: only the voice), the length of the video ([totalMs]). [ass] null = the picture is copied into
-     * [outExt] (`VideoSound.videoExt`); else the subtitles are burned (libx264 [x264Preset] / [crf], mp4).
+     * Stage [AUDIO] of the export: the [sound] — the original (when [hasSound], or its own file) constant or ducked in
+     * the voice spans (`volume` with a timeline expression, `eval=frame`), the [voice] track (its windows through the
+     * concat demuxer), and the background music (looped by the demuxer, trimmed to the video, ducked the same way,
+     * faded in and out) — mixed without normalising and encoded once into AAC `.m4a` of [totalMs]. The video is an
+     * input only when its own sound plays. A stop restarts only this stage, which takes minutes.
      */
-    fun exportArgs(video: String, voice: String, totalMs: Long, originalVolume: Double, hasSound: Boolean, outExt: String, bitrate: String,
-        ass: String? = null, fontsDir: String = "", x264Preset: String = "veryfast", crf: Int = 20): List<String> =
-        exportArgs(video, voice, totalMs, originalVolume, hasSound, outExt, bitrate, DubPicture(ass = ass, fontsDir = fontsDir), x264Preset, crf)
-
-    /**
-     * The export with what Style draws on the picture: [picture] = the blur / colour boxes, the
-     * watermark (its image the third input) and the burned subtitles, made into a new libx264 mp4; nothing drawn = the
-     * picture copied, as above. Subtitles only make the same command as before.
-     */
-    fun exportArgs(video: String, voice: String, totalMs: Long, originalVolume: Double, hasSound: Boolean, outExt: String, bitrate: String,
-        picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20): List<String> =
-        exportArgs(video, voice, totalMs, DubSound(originalVolume), hasSound, outExt, bitrate, picture, x264Preset, crf)
-
-    /**
-     * The export with its [sound]: the original constant or ducked in the voice spans (`volume` with a timeline
-     * expression, `eval=frame`), the voice, and the background music (its own input after the watermark's, looped by the
-     * demuxer, trimmed to the video, ducked the same way, faded in and out), mixed without normalising. Without
-     * ducking or music this is the command of before.
-     */
-    fun exportArgs(video: String, voice: String, totalMs: Long, sound: DubSound, hasSound: Boolean, outExt: String, bitrate: String,
-        picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20): List<String> {
-        val originalInput = 2 + (if (picture.mark != null) 1 else 0)
-        val musicInput = originalInput + (if (sound.originalFile != null) 1 else 0)
+    fun audioArgs(video: String, voice: String, totalMs: Long, sound: DubSound, hasSound: Boolean, bitrate: String): List<String> {
+        val inputs = mutableListOf<String>()
+        fun input(vararg args: String): Int = inputs.count { it == "-i" }.also { inputs += args }
+        val original = (hasSound || sound.originalFile != null) && (sound.originalVolume > 0 || (sound.betweenVolume ?: 0.0) > 0)
+        val videoIn = if (original && sound.originalFile == null) input("-i", video) else -1
+        val voiceIn = if (voice.endsWith(".ffconcat")) input("-f", "concat", "-i", voice) else input("-i", voice)
+        val fileIn = if (original) sound.originalFile?.let { input("-i", it) } else null
+        val musicIn = sound.music?.let { input("-stream_loop", "-1", "-i", it.file) }
         val chains = mutableListOf<String>()
         val mixed = mutableListOf<String>()
-        if ((hasSound || sound.originalFile != null) && (sound.originalVolume > 0 || (sound.betweenVolume ?: 0.0) > 0)) {
+        if (original) {
             val level = sound.betweenVolume?.let { envelope(sound.spans, gain(sound.originalVolume), gain(it), sound.rampMs) }
-            val from = if (sound.originalFile != null) "[$originalInput:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS" else "[0:a]$FORMAT"
-            chains += "$from,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(gain(sound.originalVolume))}"}[orig]"
+            val src = if (fileIn != null) "[$fileIn:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS" else "[$videoIn:a]$FORMAT"
+            chains += "$src,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(gain(sound.originalVolume))}"}[orig]"
             mixed += "[orig]"
         }
-        chains += "[1:a]$FORMAT[dub]"
+        chains += "[$voiceIn:a]$FORMAT[dub]"
         mixed += "[dub]"
-        sound.music?.let { m ->
+        val m = sound.music
+        if (m != null && musicIn != null) {
             val level = m.underVoice?.let { envelope(sound.spans, gain(it), gain(m.volume), sound.rampMs) }
             val fade = minOf(AudioFilters.BGM_FADE_MS, totalMs / 3)
             val fades = if (fade > 0) ",afade=t=in:st=0:d=${sec(fade)},afade=t=out:st=${sec(totalMs - fade)}:d=${sec(fade)}" else ""
-            chains += "[$musicInput:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS," +
+            chains += "[$musicIn:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS," +
                 "${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(gain(m.volume))}"}$fades[bgm]"
             mixed += "[bgm]"
         }
-        val audio = if (mixed.size == 1) "[1:a]$FORMAT[aout]"
+        val graph = if (mixed.size == 1) "[$voiceIn:a]$FORMAT[aout]"
             else (chains + "${mixed.joinToString("")}amix=inputs=${mixed.size}:duration=longest:normalize=0[aout]").joinToString(";")
+        return listOf("-hide_banner", "-y", "-nostdin") + inputs + listOf("-filter_complex", graph, "-map", "[aout]",
+            "-c:a", "aac", "-b:a", bitrate, "-t", sec(totalMs), "-f", "mp4", MediaTaskJob.PART)
+    }
+
+    /**
+     * The export of [video] with the [audio] of [audioArgs] added as it is (`-c:a copy`, never encoded again), both
+     * [totalMs] long. [picture] = what Style draws — the blur / colour boxes, the watermark (its image the third input),
+     * the burned subtitles, a smaller size — made into a new libx264 ([x264Preset] / [crf]) mp4; nothing drawn = the
+     * picture copied (`-c:v copy`) into [outExt] (`VideoSound.videoExt`).
+     */
+    fun pictureArgs(video: String, audio: String, totalMs: Long, outExt: String, picture: DubPicture,
+        x264Preset: String = "veryfast", crf: Int = 20): List<String> {
         val drawn = picture.drawn
         val pictureArgs = if (!drawn) listOf("-map", "0:v:0", "-c:v", "copy")
-            else listOf("-map", "[vout]", "-c:v", "libx264", "-preset", x264Preset, "-crf", crf.toString(), "-pix_fmt", "yuv420p")
-        val graph = if (!drawn) audio else "${picture.chain()};$audio"
+            else listOf("-filter_complex", picture.chain(), "-map", "[vout]", "-c:v", "libx264", "-preset", x264Preset, "-crf", crf.toString(), "-pix_fmt", "yuv420p")
         val container = if (!drawn && outExt == "mkv") listOf("-f", "matroska") else listOf("-movflags", "+faststart", "-f", "mp4")
-        val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty() + sound.originalFile?.let { listOf("-i", it) }.orEmpty()
-        val music = sound.music?.let { listOf("-stream_loop", "-1", "-i", it.file) }.orEmpty()
-        // The voice track's windows through the concat demuxer (a single WAV as before).
-        val voiceIn = if (voice.endsWith(".ffconcat")) listOf("-f", "concat", "-i", voice) else listOf("-i", voice)
-        return listOf("-hide_banner", "-y", "-nostdin", "-i", video) + voiceIn + mark + music + listOf("-filter_complex", graph) + pictureArgs +
-            listOf("-map", "[aout]", "-c:a", "aac", "-b:a", bitrate, "-t", sec(totalMs)) + container + MediaTaskJob.PART
+        val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty()
+        return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-i", audio) + mark + pictureArgs +
+            listOf("-map", "1:a:0", "-c:a", "copy", "-t", sec(totalMs)) + container + MediaTaskJob.PART
     }
 
     /**

@@ -18,12 +18,11 @@ class DubPictureTest {
 
     private fun graph(args: List<String>) = args[args.indexOf("-filter_complex") + 1]
 
-    @Test fun subtitlesAloneMakeTheSameCommandAsBefore() {
-        val before = DubMixer.exportArgs("v.mp4", "v.wav", 6_000, 0.15, true, "mp4", "192k", ass = "a.ass", fontsDir = "fonts")
-        assertEquals(before, DubMixer.exportArgs("v.mp4", "v.wav", 6_000, 0.15, true, "mp4", "192k", DubPicture(ass = "a.ass", fontsDir = "fonts")))
-        assertTrue(graph(before).startsWith("[0:v]ass=filename=a.ass:fontsdir=fonts[vout];"), graph(before))
-        assertEquals(DubMixer.exportArgs("v.mkv", "v.wav", 6_000, 0.15, true, "mkv", "192k"),
-            DubMixer.exportArgs("v.mkv", "v.wav", 6_000, 0.15, true, "mkv", "192k", DubPicture()), "nothing drawn = the picture copied")
+    @Test fun subtitlesAloneBurnAndNothingDrawnCopiesThePicture() {
+        val burn = DubMixer.pictureArgs("v.mp4", "a.m4a", 6_000, "mp4", DubPicture(ass = "a.ass", fontsDir = "fonts"))
+        assertEquals("[0:v]ass=filename=a.ass:fontsdir=fonts[vout]", graph(burn))
+        val copy = DubMixer.pictureArgs("v.mkv", "a.m4a", 6_000, "mkv", DubPicture())
+        assertTrue("-filter_complex" !in copy && "libx264" !in copy, "nothing drawn = the picture copied")
     }
 
     @Test fun boxesComeFirstThenTheSubtitles() {
@@ -33,8 +32,8 @@ class DubPictureTest {
             "[dm0]drawbox=x=iw*0.76:y=ih*0.03:w=iw*0.22:h=ih*0.13:color=0xFF0000@1:t=fill[dm1];" +
             "[dm1]ass=filename=a.ass:fontsdir=fonts[vout]", chain)
         assertEquals("[0:v]drawbox=x=iw*0.76:y=ih*0.03:w=iw*0.22:h=ih*0.13:color=0xFF0000@1:t=fill[dm0];[dm0]null[vout]", DubPicture(listOf(red)).chain())
-        val args = DubMixer.exportArgs("v.mkv", "v.wav", 6_000, 0.15, true, "mkv", "192k", DubPicture(listOf(bottom)))
-        assertTrue("libx264" in args && "copy" !in args && args.takeLast(3) == listOf("-f", "mp4", MediaTaskJob.PART), "boxes make a new mp4")
+        val args = DubMixer.pictureArgs("v.mkv", "a.m4a", 6_000, "mkv", DubPicture(listOf(bottom)))
+        assertTrue("libx264" in args && "0:v:0" !in args && args.takeLast(3) == listOf("-f", "mp4", MediaTaskJob.PART), "boxes make a new mp4")
     }
 
     @Test fun theWatermarkGoesOverTheBoxesAndUnderTheSubtitles() {
@@ -46,8 +45,8 @@ class DubPictureTest {
         assertEquals("[2:v]scale=70:-2,format=yuva420p,colorchannelmixer=aa=0.75[dwi];" +
             "[0:v][dwi]overlay=x=main_w*0.02:y=main_h*0.02[dw];[dw]null[vout]", DubPicture(mark = mark.copy(anchor = WatermarkAnchor.TOP_LEFT)).chain())
         assertTrue("overlay=x=(main_w-overlay_w)/2:y=(main_h-overlay_h)/2" in DubPicture(mark = mark.copy(anchor = WatermarkAnchor.CENTER)).chain())
-        val args = DubMixer.exportArgs("v.mkv", "v.wav", 6_000, 0.15, true, "mkv", "192k", DubPicture(mark = mark))
-        assertEquals(listOf("-i", "v.mkv", "-i", "v.wav", "-i", "library/watermark-abc.png"), args.subList(3, 9), "the image is input 2")
+        val args = DubMixer.pictureArgs("v.mkv", "a.m4a", 6_000, "mkv", DubPicture(mark = mark))
+        assertEquals(listOf("-i", "v.mkv", "-i", "a.m4a", "-i", "library/watermark-abc.png"), args.subList(3, 9), "the image is input 2")
         assertTrue("libx264" in args && args.takeLast(3) == listOf("-f", "mp4", MediaTaskJob.PART), "a watermark makes a new mp4")
         assertFalse("-loop" in args, "one picture, held by overlay (no endless input)")
     }
@@ -58,8 +57,8 @@ class DubPictureTest {
         assertEquals("[0:v]drawbox=x=iw*0.76:y=ih*0.03:w=iw*0.22:h=ih*0.13:color=0xFF0000@1:t=fill[dm0];[dm0]scale=720:1280[vout]",
             DubPicture(listOf(red), size = 720 to 1280).chain())
         assertEquals("[0:v]scale=1280:720[vout]", DubPicture(size = 1280 to 720).chain())
-        val args = DubMixer.exportArgs("v.mkv", "v.wav", 6_000, 0.15, true, "mkv", "192k", DubPicture(size = 1280 to 720))
-        assertTrue("libx264" in args && "copy" !in args && args.takeLast(3) == listOf("-f", "mp4", MediaTaskJob.PART), "a smaller size makes a new mp4")
+        val args = DubMixer.pictureArgs("v.mkv", "a.m4a", 6_000, "mkv", DubPicture(size = 1280 to 720))
+        assertTrue("libx264" in args && "0:v:0" !in args && args.takeLast(3) == listOf("-f", "mp4", MediaTaskJob.PART), "a smaller size makes a new mp4")
         assertFalse(DubPicture().drawn)
     }
 
@@ -71,10 +70,9 @@ class DubPictureTest {
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=2", "-f", "lavfi",
                 "-i", "sine=f=300:d=2", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "source/v.mp4"), dir)
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "sine=f=800:d=2:sample_rate=48000", "-ac", "2",
-                "-c:a", "pcm_s16le", "voice.wav"), dir)
+                "-c:a", "aac", "sound.m4a"), dir)
             val out = File(dir, "out.mp4")
-            val args = DubMixer.exportArgs("source/v.mp4", "voice.wav", 2_000, 0.15, true, "mp4", "192k", DubPicture(listOf(red), size = 160 to 90),
-                x264Preset = "ultrafast")
+            val args = DubMixer.pictureArgs("source/v.mp4", "sound.m4a", 2_000, "mp4", DubPicture(listOf(red), size = 160 to 90), x264Preset = "ultrafast")
             RealFfmpeg.ok(listOf(ffmpeg) + args.map { if (it == MediaTaskJob.PART) out.path else it }, dir)
             val streams = RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries",
                 "stream=width,height,nb_read_frames", "-of", "csv=p=0", out.path)).second.trim()
@@ -99,12 +97,12 @@ class DubPictureTest {
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=4", "-f", "lavfi",
                 "-i", "sine=f=300:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "source/v.mp4"), dir)
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "sine=f=800:d=4:sample_rate=48000", "-ac", "2",
-                "-c:a", "pcm_s16le", "voice.wav"), dir)
+                "-c:a", "aac", "sound.m4a"), dir)
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i",
                 "color=c=black:s=64x32,format=rgba,geq=r='0':g='255':b='0':a='if(lt(X,32),0,255)'", "-frames:v", "1", "library/w.png"), dir)
             fun export(out: File, mark: DubMark?) {
-                val args = DubMixer.exportArgs("source/v.mp4", "voice.wav", 4_000, 0.15, true, "mp4", "192k",
-                    DubPicture(listOf(bottom), sigma = 12, mark = mark), x264Preset = "ultrafast")
+                val args = DubMixer.pictureArgs("source/v.mp4", "sound.m4a", 4_000, "mp4", DubPicture(listOf(bottom), sigma = 12, mark = mark),
+                    x264Preset = "ultrafast")
                 RealFfmpeg.ok(listOf(ffmpeg) + args.map { if (it == MediaTaskJob.PART) out.path else it }, dir)
             }
             val out = File(dir, "out.mp4")
@@ -140,10 +138,9 @@ class DubPictureTest {
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=4", "-f", "lavfi",
                 "-i", "sine=f=300:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "source/v.mp4"), dir)
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "sine=f=800:d=4:sample_rate=48000", "-ac", "2",
-                "-c:a", "pcm_s16le", "voice.wav"), dir)
+                "-c:a", "aac", "sound.m4a"), dir)
             val out = File(dir, "out.mp4")
-            val args = DubMixer.exportArgs("source/v.mp4", "voice.wav", 4_000, 0.15, true, "mp4", "192k", DubPicture(listOf(bottom, red), sigma = 12),
-                x264Preset = "ultrafast")
+            val args = DubMixer.pictureArgs("source/v.mp4", "sound.m4a", 4_000, "mp4", DubPicture(listOf(bottom, red), sigma = 12), x264Preset = "ultrafast")
             RealFfmpeg.ok(listOf(ffmpeg) + args.map { if (it == MediaTaskJob.PART) out.path else it }, dir)
             assertTrue(abs(RealFfmpeg.durationMs(ffprobe, out) - 4_000) <= 100, "the dub keeps the video's length")
             val frames = RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames",
