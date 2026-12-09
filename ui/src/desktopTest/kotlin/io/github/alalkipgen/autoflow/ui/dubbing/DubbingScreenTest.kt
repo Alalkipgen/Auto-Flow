@@ -637,7 +637,7 @@ class DubbingScreenTest {
                     onNodeWithTag("dub-export-go").assertIsNotEnabled()
                     assertEquals(emptyList(), textFitProblems(width, font))
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "05-export-running-$width-${language.name.lowercase()}.png"))
-                    for (i in 0 until 4) { waitUntil(timeoutMillis = 5_000) { queue.jobs.size == i + 1 }; queue.done(i) }
+                    for (i in 0 until 5) { waitUntil(timeoutMillis = 5_000) { queue.jobs.size == i + 1 }; queue.done(i) }
                     waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-export-done").fetchSemanticsNodes().isNotEmpty() }
                     onNodeWithTag("dub-export-done").performScrollTo()
                     onNodeWithTag("dub-export-srt").assertExists()

@@ -95,7 +95,7 @@ class DubShotsTest(val language: UiLanguage, val font: Float) {
         val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(f.fs, "/app/library")
         val library by lazy { io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, f.session, scope, f.fs) }
         val export by lazy { DubExportModel(f.session, f.fs, io.github.alalkipgen.autoflow.ui.media.MediaTasks(queue.takeIf { tasksOn }, scope), scope,
-            share = share, library = library) }
+            share = share, library = library, background = Dispatchers.Unconfined) }
         /** The stand-in decoder: a sunset picture (no VLC in the shots), paused at the seek; [failed] = it cannot play here. */
         var failed = false
         val player: io.github.alalkipgen.autoflow.ui.subtitles.SubtitlePlayer = { _, req, m, report ->

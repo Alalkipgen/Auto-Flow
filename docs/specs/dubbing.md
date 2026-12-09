@@ -109,6 +109,31 @@ re-spoken.
 - **DubMixer** places each take at its line start (`adelay`) at its fit speed and mixes with the
   original at its level; stems of 50 cues (`dubbing.stemGroup`) keep the command under Windows'
   length limit.
+- **Voice windows.** The voice track is made in windows of about 10 minutes, each cut at the first
+  moment after 10 minutes where no line sounds, so no line is split: a window's stems are as long as
+  the window and place each take from the window's start, and the window's voice WAV mixes them.
+  The export's sound reads the windows in order through the concat demuxer (`voice-<hash>.ffconcat` in
+  `exports/dub-parts/`), so no WAV of the whole video is written (a single WAV stops at 4 GiB,
+  about 6.2 hours). Disk grows by about 0.7 GB per hour of video, an edited line makes its own
+  window again, a window's stems are deleted once its voice is made, and parts no longer in the
+  plan are deleted when an export starts (files still being written once it is done). Export works
+  this plan out off the main thread. Keep .wav writes the windows into one WAV (RF64 past 4 GiB).
+- **Export stages.** The sound is mixed once (`dub-audio`): the original (from the video, or the
+  separated music & effects), the voice windows and the music go into one AAC `.m4a`
+  (`audio-<hash>.m4a` in `exports/dub-parts/`), exactly the video's length. The video is then made
+  with that sound copied in (`-c:a copy`): the picture copied when nothing is drawn, else drawn and
+  encoded. A stop during the picture keeps the sound, and another look (subtitles, watermark, size)
+  reuses it; the sound file is kept with the voice windows until its plan changes.
+- **Picture pieces.** A drawn picture of 20 minutes or more is made in pieces of 10 minutes
+  (`dubbing.pictureSegmentMs`; the last piece up to 20 minutes), cut at 10, 20, 30… minutes of the
+  video's own times, so each frame is in exactly one piece (`dub-picture`, `picture-<hash>.mp4` in
+  `exports/dub-parts/`, no sound). A piece keeps each frame's time (`-fps_mode passthrough` on a
+  1/90000 clock) and draws the subtitles at the video's times; the video then joins the pieces
+  through a concat list (`inpoint 0` and each piece's exact length) with the sound, both copied, so
+  a variable frame rate and the subtitles across a cut stay where they were. A stop keeps the
+  finished pieces and Export again makes only the rest; a piece's name comes from its command and
+  the subtitles' text. The pieces are deleted once the video is made, and when that video is
+  already there no piece is made again. A shorter or copied picture is made in one go.
 - **Ducking** follows the dub's own timeline: each voiced span runs from its line start to where its
   take stops; spans closer than 1 s are joined; the level ramps over 300 ms just outside each span.
   The original gets a time-based `volume` expression and the music the same curve; the preview uses
