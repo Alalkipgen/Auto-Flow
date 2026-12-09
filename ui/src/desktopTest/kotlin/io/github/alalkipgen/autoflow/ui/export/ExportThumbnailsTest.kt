@@ -50,6 +50,9 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
@@ -141,7 +144,8 @@ class ExportThumbnailsTest {
         current.set(OpenProject(open.dir, saved))
     }
 
-    private fun model() = ExportModel(session, settings, fs, null, share, null, CoroutineScope(Dispatchers.Default), frames = frames)
+    private fun model(scope: CoroutineScope = CoroutineScope(Dispatchers.Default)) =
+        ExportModel(session, settings, fs, null, share, null, scope, frames = frames)
 
     private fun await(what: String, done: () -> Boolean) = runBlocking {
         withTimeout(20_000) { while (!done()) { yield(); kotlinx.coroutines.delay(10) } }
@@ -197,7 +201,8 @@ class ExportThumbnailsTest {
     @Test
     fun exactFramesStayInTheProjectTheyWereStartedIn() {
         recapProject("/p/R.autoflow", "R")
-        val m = model()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val m = model(scope)
         gate = CompletableDeferred()
         m.makeThumbnails()
         assertTrue(m.state.value.thumbs!!.working)
@@ -205,7 +210,8 @@ class ExportThumbnailsTest {
         m.refresh()
         assertNull(m.state.value.thumbs, "R's stills are not shown in S")
         gate!!.complete(Unit)
-        runBlocking { kotlinx.coroutines.delay(300) }
+        // The stills run has ended for good, so whatever it was going to write is written.
+        runBlocking { withTimeout(20_000) { scope.coroutineContext.job.children.toList().joinAll() } }
         assertNull(m.state.value.thumbs)
         assertFalse(fs.exists("/p/S.autoflow/.cache/frames"), "nothing of R is written into S")
         val written = synchronized(stills) { stills.map { it.last() } }
