@@ -72,7 +72,9 @@ import org.junit.runners.Parameterized
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
+import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 
 /**
  * Before / after screenshots for every PR (DESIGN.md): a 360 dp phone in Burmese at font 1.0 and 2.0
@@ -84,7 +86,11 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class PrShotsTest(val width: Int, val font: Float) {
     companion object {
-        private val fixture by lazy { QaRecapFixture.create(Files.createTempDirectory("pr-shots").toFile()) }
+        // Shared by every case; its project file is read back after each test so no case can change what the next one sees.
+        private var pristine: ByteArray? = null
+        private val fixture by lazy {
+            QaRecapFixture.create(Files.createTempDirectory("pr-shots").toFile()).also { pristine = File(it.dir, "project.json").readBytes() }
+        }
         @JvmStatic @Parameterized.Parameters(name = "{0}dp/{1}")
         fun cases() = listOf(arrayOf<Any>(360, 1f), arrayOf<Any>(360, 2f), arrayOf<Any>(760, 1f), arrayOf<Any>(1440, 1f))
     }
@@ -98,6 +104,10 @@ class PrShotsTest(val width: Int, val font: Float) {
         ShellShortcut(UiText.MOVIE_RECAP, AfIcons.Duotone.Film, AutoFlowColors.PrimaryFill, "nav-create-recap") {},
         ShellShortcut(UiText.MUSIC_VIDEO, AfIcons.Duotone.Music, AutoFlowColors.Info, "nav-create-mv") {},
     ))
+
+    @AfterTest fun sharedFixtureUnchanged() {
+        pristine?.let { assertContentEquals(it, File(fixture.dir, "project.json").readBytes(), "screenshots must not save the shared fixture") }
+    }
 
     private fun shot(screen: String, after: (ComposeUiTest.() -> Unit)? = null, ready: (ComposeUiTest.() -> Unit)? = null,
         content: @Composable () -> Unit) {

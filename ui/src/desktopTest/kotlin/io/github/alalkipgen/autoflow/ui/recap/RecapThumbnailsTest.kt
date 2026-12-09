@@ -135,4 +135,12 @@ class RecapThumbnailsTest {
         assertFailsWith<CancellationException> { cancelled.await() }
         assertTrue(fs.list("/app/cache").none { it.startsWith("working-") || it.startsWith("pending-") })
     }
+
+    @Test fun aCacheRecordIsItsFormatLineAndKeyThenTheJpeg() {
+        val jpeg = byteArrayOf(-1, -40, 1, 2, 10, 3)
+        val key = "ab".repeat(32)
+        assertContentEquals(jpeg, RecapThumbnails.jpegIn(RecapThumbnails.recordPrefix(key) + jpeg))
+        assertNull(RecapThumbnails.jpegIn("autoflow-scene-thumb-v0\n$key\n".encodeToByteArray() + jpeg))
+        assertNull(RecapThumbnails.jpegIn("autoflow-scene-thumb-v1\n$key".encodeToByteArray()))
+    }
 }

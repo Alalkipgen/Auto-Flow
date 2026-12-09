@@ -52,8 +52,8 @@ internal class RecapThumbnails(private val fs: FileSystem, private val media: Me
                     val video = joinPath(source.dir, movie.file)
                     if (!fs.exists(video) || (movie.sizeBytes > 0 && fs.size(video) != movie.sizeBytes)) return@withLock null
                     val key = source.key(fromMs, toMs)
-                    val prefix = "autoflow-scene-thumb-v1\n$key\n".encodeToByteArray()
-                    val slot = joinPath(cache, "${key.take(2).toInt(16) % 64}.bin")
+                    val prefix = recordPrefix(key)
+                    val slot = joinPath(cache, "${key.take(2).toInt(16) % SLOTS}.bin")
                     if (fs.exists(slot) && fs.size(slot) in (prefix.size + 1L)..(MAX_BYTES + prefix.size)) {
                         val bytes = fs.read(slot)
                         if (bytes.take(prefix.size).toByteArray().contentEquals(prefix)) {
@@ -66,7 +66,7 @@ internal class RecapThumbnails(private val fs: FileSystem, private val media: Me
                     // A failed/no-output process must never reuse the preceding request's work image.
                     fs.writeDurably(work, byteArrayOf())
                     val at = fromMs + (toMs - fromMs) / 2
-                    if (FrameGrab(runner, ffmpeg).thumb(video, at, work, cache, 240) !is FrameGrab.Result.Ok) return@withLock null
+                    if (FrameGrab(runner, ffmpeg).thumb(video, at, work, cache, WIDTH) !is FrameGrab.Result.Ok) return@withLock null
                     ensureActive()
                     if (!current() || !fs.exists(work) || fs.size(work) !in 1L..MAX_BYTES) return@withLock null
                     val bytes = fs.read(work)
@@ -90,11 +90,27 @@ internal class RecapThumbnails(private val fs: FileSystem, private val media: Me
         }
 
     private fun decode(bytes: ByteArray): ImageBitmap? = decodeImage(bytes)?.takeIf {
-        it.width in 1..240 && it.height in 1..1024
+        it.width in 1..WIDTH && it.height in 1..1024
     }
 
     companion object {
         private const val MAX_BYTES = 2_097_152L
+        /** A cached frame's width in pixels (its height keeps the movie's shape). */
+        internal const val WIDTH = 240
+        /** The cache keeps this many records; a key's first byte picks its slot, so two keys may share one. */
+        internal const val SLOTS = 64
+        private const val MAGIC = "autoflow-scene-thumb-v1\n"
+
+        /** A cache record is this prefix (format line and key) followed by the JPEG. */
+        internal fun recordPrefix(key: String): ByteArray = "$MAGIC$key\n".encodeToByteArray()
+
+        /** The JPEG in a cache [record], or null when it is not one (wrong format line or no key line). */
+        internal fun jpegIn(record: ByteArray): ByteArray? {
+            val magic = MAGIC.encodeToByteArray()
+            if (record.size <= magic.size || !record.copyOfRange(0, magic.size).contentEquals(magic)) return null
+            val keyEnd = (magic.size until record.size).firstOrNull { record[it] == '\n'.code.toByte() } ?: return null
+            return record.copyOfRange(keyEnd + 1, record.size)
+        }
     }
 }
 

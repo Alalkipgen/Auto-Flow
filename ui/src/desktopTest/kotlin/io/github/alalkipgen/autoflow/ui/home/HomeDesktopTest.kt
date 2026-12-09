@@ -48,7 +48,7 @@ class HomeDesktopTest(val width: Int, val height: Int, val font: Float, val lang
     }
 
     @Test fun heroBesideJobsContinueRowAndOneTileRow() = runDesktopComposeUiTest(width = width, height = height) {
-        val t0 = Instant.parse("2026-11-20T10:00:00Z")
+        val t0 = Instant.parse("2026-11-20T10:00:00Z"); val before = File(fixture.dir, "project.json").readBytes()
         val recent = listOf(ProjectEntry(fixture.dir.path, fixture.project.name, Mode.MOVIE_RECAP, Ratio.R16_9, 3, 8, t0)) +
             listOf("ဇာတ်လမ်းတို" to Mode.MUSIC_VIDEO, "Trailer cut" to Mode.MOVIE_RECAP, "Rain clip" to Mode.SUBTITLES, "Old one" to Mode.VOICE_AUDIO)
                 .mapIndexed { i, (name, mode) -> ProjectEntry("${fixture.dir.parent}/p$i.autoflow", name, mode, Ratio.R16_9, 0, 0, t0 - (i + 1).hours) }
@@ -106,6 +106,8 @@ class HomeDesktopTest(val width: Int, val height: Int, val font: Float, val lang
         val tiles = tags.map { onNodeWithTag(it).fetchSemanticsNode().unclipped() }
         if (font < 2f) assertTrue(tiles.all { abs(it.top - tiles[0].top) < 1f }, "one tile row: $tiles")
         assertTrue(tiles.zipWithNext().all { (a, b) -> b.left >= a.right || b.top >= a.bottom }, "tiles never overlap: $tiles")
+        // The fixture is shared by every case, so no case may change it.
+        assertContentEquals(before, File(fixture.dir, "project.json").readBytes(), "Home browsing must not save the project")
     }
 }
 

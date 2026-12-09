@@ -85,6 +85,7 @@ class StudioTimelinePlaybackRuntimeTest {
                 fun pause() {
                     if (playing()) click("timeline-play")
                     await { !playing() }
+                    // A real decoder runs on the wall clock, so "the paused clock does not move" needs a real wait.
                     val at = position(); Thread.sleep(200); mainClock.advanceTimeByFrame()
                     assertTrue(kotlin.math.abs(position() - at) < 100, "pause freezes the real output clock")
                 }

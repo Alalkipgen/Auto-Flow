@@ -35,6 +35,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,12 +47,15 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * Byte check: the Dubbing export with a real ffmpeg, so its files can be compared byte for byte between two
- * builds (the look changes must not change what is made). Runs only when `AUTOFLOW_DUB_BYTES_DIR` is set: makes a 12 s
- * test video and three spoken takes in `<dir>/work-<case>` (the same paths every run), exports (a) Lower 15 % + the
- * `.wav`, (b) Burmese subtitles burned + Mute, and writes `<dir>/<case>.sha256` (`sha256  path` of every file made).
+ * builds (the look changes must not change what is made). Runs only when `AUTOFLOW_DUB_BYTES_DIR` is set (otherwise it
+ * shows as skipped): makes a 12 s test video and three spoken takes in `<dir>/work-<case>` (the same paths every run),
+ * exports (a) Lower 15 % + the `.wav`, (b) Burmese subtitles burned + Mute, and writes `<dir>/<case>.sha256`
+ * (`sha256  path  size` of every file made). With `AUTOFLOW_DUB_BYTES_BASELINE=<dir of an earlier build's run>` it
+ * fails when a file differs from that build's; without it the listing is only written, for a later comparison.
  */
 class DubExportBytesTest {
     private val out = System.getenv("AUTOFLOW_DUB_BYTES_DIR")?.let(::File)
+    private val baseline = System.getenv("AUTOFLOW_DUB_BYTES_BASELINE")?.let(::File)
     private val ffmpeg = System.getenv("AUTOFLOW_FFMPEG") ?: "ffmpeg"
     private val tools = ToolRunner { cmd, wd, timeout, keep, onLine ->
         when (val r = ProcessRunner.run(cmd, File(wd), timeout, keep, onLine)) {
@@ -123,10 +127,17 @@ class DubExportBytesTest {
             val made = listOf(File(dir, "exports"), File(dir, ".cache/burn")).filter { it.exists() }
                 .flatMap { it.walkTopDown().filter(File::isFile).toList() }.sortedBy { it.path }
             assertTrue(made.isNotEmpty())
-            File(out, "$name.sha256").writeText(made.joinToString("") { "${sha(it)}  ${it.relativeTo(dir).path}  ${it.length()}\n" })
+            val listing = made.joinToString("") { "${sha(it)}  ${it.relativeTo(dir).invariantSeparatorsPath}  ${it.length()}\n" }
+            File(out, "$name.sha256").writeText(listing)
+            baseline?.let { File(it, "$name.sha256") }?.let { earlier ->
+                assertTrue(earlier.isFile, "no $name.sha256 in AUTOFLOW_DUB_BYTES_BASELINE ($baseline)")
+                assertEquals(earlier.readText(), listing, "the $name export differs from the earlier build's")
+            }
         } finally { scope.cancel() }
     }
 
-    @Test fun lowerAndWav() { if (out != null) case("lower-wav", burn = false, mute = false, wav = true) }
-    @Test fun burnAndMute() { if (out != null) case("burn-mute", burn = true, mute = true, wav = false) }
+    @Test fun lowerAndWav() { assumeBytesDir(); case("lower-wav", burn = false, mute = false, wav = true) }
+    @Test fun burnAndMute() { assumeBytesDir(); case("burn-mute", burn = true, mute = true, wav = false) }
+
+    private fun assumeBytesDir() = org.junit.Assume.assumeTrue("No AUTOFLOW_DUB_BYTES_DIR set: skipped", out != null)
 }

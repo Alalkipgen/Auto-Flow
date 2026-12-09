@@ -414,6 +414,8 @@ class GlassShotsTest(val language: UiLanguage, val font: Float) {
             h.model.refresh(); h.model.render(Quality.EXPORT)
             val deadline = System.currentTimeMillis() + 180_000
             while (h.model.state.value.run == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            // The fake queue's finished file below stands for a real render only once the render really started.
+            checkNotNull(h.model.state.value.run) { "the Interstellar render did not start within 180 s: ${h.model.state.value.notice}" }
             val output = File(h.fixture.dir, "exports/Interstellar_16x9.mp4").apply { parentFile.mkdirs(); writeBytes(byteArrayOf(0)) }.path
             h.run.value = RenderState.Done(output, 1, 2, null)
             val share = object : FileShare {

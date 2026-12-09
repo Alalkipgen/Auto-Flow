@@ -28,6 +28,13 @@ python3 tools/check-comment-only.py <base>                                      
   `AUTOFLOW_SUB_BYTES_DIR`); otherwise they show as skipped. The Screenshots workflow
   (`.github/workflows/shots.yml`) runs them every night and from the Actions tab; run it by hand before merging a
   change to UI words.
+- Dubbing export bytes: `DubExportBytesTest` runs by hand with `AUTOFLOW_DUB_BYTES_DIR=<dir>` (else it shows as
+  skipped) and writes `<case>.sha256` for every file it made; with `AUTOFLOW_DUB_BYTES_BASELINE=<an earlier run's
+  folder>` it fails when any file differs from that run's.
+- "Before" pictures: with `AUTOFLOW_SHOTS_BEFORE` set, the subtitle and voice screenshot suites only print their
+  text-fit problems (`TEXT_FIT_BEFORE (not checked)`) instead of failing, so a screen can be pictured as it was.
+- Each test task runs in its module folder and keeps its temp folders in `<module>/build/test-tmp/<task>`, emptied
+  at the start of every run; tests never leave folders in the system temp directory.
 - README pictures (`docs/readme/`): `xvfb-run -a bash tools/readme-shots.sh` remakes them from
   `ReadmeShotsTest` (Burmese UI, fixture data only). Each is a WebP inside an SVG, so the files are plain
   text; the script needs ImageMagick 7 with WebP. Remake them only when a shown screen visibly changes.
