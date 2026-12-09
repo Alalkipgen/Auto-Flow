@@ -5,6 +5,7 @@ import io.github.alalkipgen.autoflow.ai.registry.Engine
 import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
 import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
 import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
+import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
@@ -15,6 +16,16 @@ import io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
 import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
+
+/**
+ * What a Subtitles job card says while its job has no items yet, instead of "0 of 0": paused (and why), stopped with the
+ * reason, or starting. [error] is the [jobErrorText] already in [language].
+ */
+internal fun emptyJobText(state: AiJobState, error: String?, language: UiLanguage): String = when (state) {
+    AiJobState.PAUSED -> UiText.JOB_PAUSED.text(language) + (error?.let { " $it" } ?: "")
+    AiJobState.FAILED -> UiText.JOB_STOPPED_DETAIL.text(language, "detail" to (error ?: "")).trim()
+    else -> UiText.NOTIFY_STARTING.text(language)
+}
 
 /**
  * An AI job's `error` as the job card says it in [language] (shared by the Subtitles panels,

@@ -78,6 +78,7 @@ private fun Models(removals: VoiceRemovals, tag: String) {
 
 /** 82 777 325 → "83 MB", 2 451 000 000 → "2.5 GB" (decimal units, as the stores and phones show them). */
 internal fun sizeText(bytes: Long): String = when {
-    bytes >= 1_000_000_000L -> "${(bytes + 50_000_000L) / 100_000_000L / 10.0} GB"
-    else -> "${(bytes + 500_000L) / 1_000_000L} MB"
+    bytes >= 999_500_000L -> "${(bytes + 50_000_000L) / 100_000_000L / 10.0} GB"
+    bytes >= 999_500L -> "${(bytes + 500_000L) / 1_000_000L} MB"
+    else -> "${(bytes.coerceAtLeast(0) + 500L) / 1_000L} KB"
 }

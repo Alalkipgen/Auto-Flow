@@ -91,6 +91,8 @@ class JvmFs internal constructor(
         }
     }
 
+    override fun deleteFile(path: String): Boolean = p(path).let { Files.isRegularFile(it) && Files.deleteIfExists(it) }
+
     override fun atomicMove(from: String, to: String) {
         val src = p(from)
         val dst = p(to)

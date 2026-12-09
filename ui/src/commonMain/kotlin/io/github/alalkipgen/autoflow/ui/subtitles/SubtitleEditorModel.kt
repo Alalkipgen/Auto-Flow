@@ -195,6 +195,7 @@ class SubtitleEditorModel(
             EditRefusal.SplitOutside -> UiNotice(UiText.SUB_SPLIT_OUTSIDE)
             EditRefusal.SplitNeedsTextCut -> UiNotice(UiText.SUB_SPLIT_WHERE)
             EditRefusal.NoNextLine -> UiNotice(UiText.SUB_NO_NEXT)
+            // Rounded down on purpose: the largest shift is a limit, never shown larger than it is.
             is EditRefusal.ShiftBeforeStart -> UiNotice(UiText.SUB_SHIFT_LIMIT, "s" to (-why.largestMs / 100) / 10.0)
         }
     }

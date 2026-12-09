@@ -94,4 +94,11 @@ class JobErrorsTest {
         assertEquals("Edge: socket closed", jobErrorText("Edge: socket closed", UiLanguage.BURMESE, nilar))
         assertNull(jobErrorText(null, UiLanguage.BURMESE, kore))
     }
+
+    @Test fun aJobWithNoItemsYetSaysItsStateNotZeroOfZero() {
+        assertEquals("Starting…", emptyJobText(AiJobState.RUNNING, null, UiLanguage.ENGLISH))
+        assertEquals("Paused Edge: socket closed", emptyJobText(AiJobState.PAUSED, "Edge: socket closed", UiLanguage.ENGLISH))
+        assertEquals("Stopped: Edge: socket closed", emptyJobText(AiJobState.FAILED, "Edge: socket closed", UiLanguage.ENGLISH))
+        assertEquals("ရပ်သွားတယ်:", emptyJobText(AiJobState.FAILED, null, UiLanguage.BURMESE))
+    }
 }

@@ -155,7 +155,8 @@ class SubtitlesModel(
         val known = _state.value.takeIf { it.dir == open.dir }
         return scope.launch {
             val doc = tool.current?.let { withContext(Dispatchers.Default) { versions.read(open.dir, it) } }
-            val tracks = if (known?.tracksRead == true) known.tracks
+            // A probe that failed (null) is tried again the next time the screen opens.
+            val tracks = if (known?.tracksRead == true && known.tracks != null) known.tracks
                 else tool.video?.let { probe(joinPath(open.dir, it.file)) }?.subtitleTracks
             if (session.open?.dir != open.dir) return@launch
             val base = _state.value.takeIf { it.dir == open.dir } ?: SubtitlesUiState(open.dir)

@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 import io.github.alalkipgen.autoflow.core.CoreError
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.dubbing.DubRules
+import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
@@ -30,7 +31,9 @@ internal class SubtitleVersions(private val session: ProjectSession, private val
         val open = session.open?.takeIf { it.dir == dir } ?: return CoreResult.Err(CoreError.InvalidInput(ProjectSession.OTHER_PROJECT))
         val next = doc.copy(derivedFrom = open.project.subtitles?.current)
         val bytes = CoreJson.encodeToString(SubtitleDoc.serializer(), next).encodeToByteArray()
-        val id = when (val r = ArtifactStore(fs, dir, clock).put(bytes, ArtifactKind.SUBTITLES, "json")) {
+        val store = ArtifactStore(fs, dir, clock)
+        val existed = store.exists(ArtifactId.of(ArtifactKind.SUBTITLES, Sha256.hex(bytes)))
+        val id = when (val r = store.put(bytes, ArtifactKind.SUBTITLES, "json")) {
             is CoreResult.Ok -> r.value.id
             is CoreResult.Err -> return r
         }
@@ -38,7 +41,11 @@ internal class SubtitleVersions(private val session: ProjectSession, private val
             also(it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).copy(current = id), dubbing = it.dubbing?.let { d -> DubRules.afterEdit(d, next) }))
         }) {
             is CoreResult.Ok -> CoreResult.Ok(id to next)
-            is CoreResult.Err -> r
+            is CoreResult.Err -> {
+                // The project still points at the old version: the new one, made just now, would be left unused.
+                if (!existed) store.discardNew(id)
+                r
+            }
         }
     }
 }

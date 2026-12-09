@@ -109,6 +109,7 @@ enum class UiText(val en: String, val my: String?) {
     JOB_QUEUED("Queued", "စောင့်နေသည်"),
     JOB_PAUSED("Paused", "ခဏရပ်ထားသည်"),
     JOB_FAILED("Failed", "မအောင်မြင်ပါ"),
+    JOB_STOPPED_DETAIL("Stopped: {detail}", "ရပ်သွားတယ်: {detail}"),
     HOME_JOB_ROW("[{stateLabel}] {name} · {value3} · {itemsLeft} left{etaText}", "[{stateLabel}] {name} · {value3} · {itemsLeft} ခု ကျန်{etaText}"),
     STYLE_PLAIN("Plain", "ရိုးရိုး"),
     STYLE_COMMENTARY("Commentary", "မှတ်ချက်ပေး"),
