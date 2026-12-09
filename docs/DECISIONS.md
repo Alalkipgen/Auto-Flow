@@ -224,9 +224,10 @@ A change to a decision is a new line here, in the same pull request as the code.
 
 - **Picture fixed.** Dubbing never changes the picture; only the voice side fits (cut pauses, use the
   pause, then "too long"). Voice speed limit 1.0. (2026-11-20, 2026-11-30)
-- **Length limit 10 minutes.** A longer video is refused at the Video step. Why: the 45-minute limit
-  needed the token-cost gate, and Dubbing costs 46 % of the old tokens with on-device speech (the gate
-  asked ≤ 30 %); the owner accepted the failed gate. (2026-12-04)
+- **Custom length, no ceiling.** A dub past 10 minutes needs the owner's consent per video, given on a
+  card with the whole-dub estimate (tokens, USD, time per voice provider, disk, budget, Android's
+  background limit). Why: the owner chose it over the failed token-cost gate; safety comes from the
+  windowed, resumable stages and the disk checks, not from a length. (2026-12-09)
 - **Data.** A Dubbing project keeps its video and lines in `project.subtitles`; the mixer mixes in
   stems of 50 cues to stay under Windows' command-line limit. The voice track is made in windows of
   about 10 minutes cut where no line sounds and read by the export through the concat demuxer: disk

@@ -9,10 +9,21 @@ editor ([subtitles.md](subtitles.md)) and the voices of [voice-audio.md](voice-a
 
 - **The picture is fixed.** Dubbing never changes the picture's length or speed; only the voice side
   fits. Style only draws on the picture (captions, boxes, watermark).
-- **Up to 10 minutes** (`dubbing.maxSourceMs`); a longer video is refused at the Video step unless
-  the project holds the owner's consent for that video (`dubbing.lengthOk` = a hash of its file, size
-  and length, so a replaced video asks again); then `customMaxMs` applies (0 = no limit, never below
-  `maxSourceMs`). `DubRules.limitMs` is the one limit the script gates, Approve and Speak use.
+- **Past 10 minutes asks first** (`dubbing.maxSourceMs`). Picking a longer video for a dub shows the
+  length card before any project is made: the whole dub's lines, tokens and USD hint, the time with
+  Edge voices and with Gemini voices, the disk it needs against the free space, the run budget's line
+  and, on a phone, how often Android's 6 hours a day of background work means opening the app again
+  (a job that reaches it pauses and goes on when the app opens). Continue saves the owner's consent for
+  that video (`dubbing.lengthOk` = a hash of its file, size and length, so a replaced video asks again);
+  Cancel makes nothing. Continue is off when the disk is too small or the run is over the budget's
+  limit. A video already in a project without consent is locked at the Video step with See what it needs,
+  which opens the same card. `customMaxMs` is a ceiling (0 = none, never below `maxSourceMs`) that is
+  refused with the limit; `DubRules.limitMs` is the one limit the script gates, Approve and Speak use.
+- **Disk before a dub.** A video whose dub needs more space than is free where the project is (the copy,
+  the voice windows, the sound and the output) is refused before the copy, with both sizes in GB. On
+  Android, where the length is known only after the copy, the card comes after it and a cancel, the
+  ceiling or a full disk delete the copy again. Quick Dub shows the same card; on a phone it adds that
+  Quick Dub runs each step by itself, so the phone stays charging and the app is opened now and then.
 - **Whole-dub estimate.** `DubLengthEstimate` (pure, linear in the length, from the 10-minute cost
   bench): lines (57–81 per 10 min before Transcribe, the real count after), tokens and a USD hint,
   requests, time per stage paced by each provider's requests a minute (Gemini voices 3 a minute;
