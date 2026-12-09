@@ -158,6 +158,10 @@ data class DubSpeaker(
 data class DubbingTool(
     val schemaVersion: Int = 1,
     val scriptApproved: DubApproval? = null,
+    /** The video ([io.github.alalkipgen.autoflow.core.dubbing.DubRules.videoKey]) the owner agreed to dub past the length limit; null = none. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lengthOk: String? = null,
     val lock: VoiceLock? = null,
     val tone: String? = null,
     val takes: Map<String, DubTake> = emptyMap(),

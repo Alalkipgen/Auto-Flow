@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import io.github.alalkipgen.autoflow.android.AndroidLanguage
 import io.github.alalkipgen.autoflow.android.MainActivity
@@ -33,7 +34,9 @@ import kotlinx.coroutines.CancellationException
  * with the screen off. The loop is the shared [AiJobExecutor] (the same as desktop): checkpoints after
  * every item, items already done in the job's project are checked off without a request, a CANCELLED state is never
  * overwritten, busy → PAUSED, other errors → FAILED. When Android refuses the foreground start (a job that comes up in the
- * background on Android 12+), the job is PAUSED with [AiJobExecutor.BACKGROUND_REFUSED] and the chain goes on. A job file that cannot be read is left as it is and reported
+ * background on Android 12+), the job is PAUSED with [AiJobExecutor.BACKGROUND_REFUSED] and the chain goes on; when Android 15
+ * stops it after its 6 hours a day in the background, it is PAUSED with [AiJobExecutor.FGS_LIMIT] and a notification says
+ * so. Both continue by themselves when the app opens ([WorkManagerAiJobRunner.continueWaiting]). A job file that cannot be read is left as it is and reported
  * (never treated as a finished job); a missing one means there is nothing to do.
  *
  * [AiItemProcessor] is resolved from [AiWorkerRegistry] so it survives process recreation.
@@ -71,10 +74,20 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
             return Result.success()
         }
         // No processor (not registered in this process) → the executor FAILS the job with a reason; never DONE.
-        AiJobExecutor(store, AiWorkerRegistry.processor, onChange = {
-            AiWorkerRegistry.onJobsChanged?.invoke()
-            updateNotification(labelFor(it), AndroidLanguage.text(UiText.AI_NOTIFY_LEFT, "n" to it.items.size))
-        }).run(jobId)
+        try {
+            AiJobExecutor(store, AiWorkerRegistry.processor, onChange = {
+                AiWorkerRegistry.onJobsChanged?.invoke()
+                updateNotification(labelFor(it), AndroidLanguage.text(UiText.AI_NOTIFY_LEFT, "n" to it.items.size))
+            }).run(jobId)
+        } catch (e: CancellationException) {
+            // Android 15's 6 hours a day of background work are used up: paused until the app opens (WorkManager's
+            // rerun in the background is refused and keeps the reason).
+            if (Build.VERSION.SDK_INT >= 31 && stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) {
+                pauseLimit(store, jobId)?.let { notifyLimit(labelFor(it)) }
+                AiWorkerRegistry.onJobsChanged?.invoke()
+            }
+            throw e
+        }
         return Result.success()
     }
 
@@ -115,6 +128,21 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
         nm?.notify(ID_NOTIFICATION, n)
     }
 
+    /** A plain notification (the foreground one goes with the service): what stopped the job and how it goes on. */
+    private fun notifyLimit(title: String) {
+        ensureChannel()
+        val text = AndroidLanguage.text(UiText.FGS_LIMIT_PAUSED)
+        val n = Notification.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_pause)
+            .setContentTitle(AndroidLanguage.text(UiText.FGS_LIMIT_PAUSED_TITLE, "title" to title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(tap())
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm?.notify(ID_PAUSED, n) }
+    }
+
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT < 26) return
         nm?.createNotificationChannel(
@@ -123,16 +151,26 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
     }
 
     companion object {
-        /** A job the system would not start in the background: PAUSED with [AiJobExecutor.BACKGROUND_REFUSED], unless it ended meanwhile. */
+        /**
+         * A job the system would not start in the background: PAUSED with [AiJobExecutor.BACKGROUND_REFUSED] (one paused by
+         * the 6-hour limit keeps that reason), unless it ended meanwhile.
+         */
         internal fun pauseRefused(store: AiJobStore, jobId: String): AiJob? = store.update(jobId) {
             if (it.state == AiJobState.CANCELLED || it.state == AiJobState.DONE) it
-            else it.copy(state = AiJobState.PAUSED, error = AiJobExecutor.BACKGROUND_REFUSED)
+            else it.copy(state = AiJobState.PAUSED, error = if (it.error == AiJobExecutor.FGS_LIMIT) it.error else AiJobExecutor.BACKGROUND_REFUSED)
         }
+
+        /** A job Android stopped at its 6-hour background limit: PAUSED with [AiJobExecutor.FGS_LIMIT], unless it ended meanwhile. */
+        internal fun pauseLimit(store: AiJobStore, jobId: String): AiJob? = store.update(jobId) {
+            if (it.state == AiJobState.CANCELLED || it.state == AiJobState.DONE) it
+            else it.copy(state = AiJobState.PAUSED, error = AiJobExecutor.FGS_LIMIT)
+        }?.takeIf { it.state == AiJobState.PAUSED }
 
         const val KEY_JOB_ID = "job_id"
         const val CHAIN_NAME = "ai"
         const val CHANNEL_ID = "af_ai"
         const val ID_NOTIFICATION = 2001
+        const val ID_PAUSED = 2002
     }
 }
 

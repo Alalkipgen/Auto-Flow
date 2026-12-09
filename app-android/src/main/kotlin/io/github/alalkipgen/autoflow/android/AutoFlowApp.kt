@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.android
 
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.content.Context
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
@@ -31,6 +32,12 @@ class AutoFlowApp : Application() {
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubSpeakerJob>() },
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob>() },
                 { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.VideoOcr>() })
+            // Jobs Android paused in the background (refused start, the 6-hour limit) continue when the app opens.
+            registerActivityLifecycleCallbacks(io.github.alalkipgen.autoflow.android.ai.ContinueOnOpen {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    runCatching { (koin.getOrNull<io.github.alalkipgen.autoflow.core.recap.AiJobRunner>() as? io.github.alalkipgen.autoflow.android.ai.WorkManagerAiJobRunner)?.continueWaiting() }
+                }
+            })
             wired = true
         } catch (e: Exception) {
             CrashLog.record(this, Thread.currentThread(), e)

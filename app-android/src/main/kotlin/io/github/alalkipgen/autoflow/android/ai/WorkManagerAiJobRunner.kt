@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
@@ -95,6 +96,14 @@ class WorkManagerAiJobRunner internal constructor(
         store.update(id) { if (it.state == AiJobState.DONE) it else it.copy(state = AiJobState.CANCELLED) }
         refresh()
         // The running Worker reads the CANCELLED flag before its next item and stops; the executor never overwrites it.
+    }
+
+    /**
+     * The app came to the foreground: every job paused only because Android would not let it run in the background
+     * ([AiJobExecutor.waitsForTheApp]) goes back in the chain, in the job list's order. Returns their ids.
+     */
+    suspend fun continueWaiting(): List<String> = withContext(Dispatchers.IO) {
+        store.loadAll().filter(AiJobExecutor::waitsForTheApp).map { enqueue(it) }
     }
 
     companion object {

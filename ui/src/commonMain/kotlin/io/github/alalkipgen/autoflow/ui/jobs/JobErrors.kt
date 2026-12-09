@@ -46,6 +46,7 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
     error.startsWith(CHATBOX_BUSY) -> UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to Engine.CHATBOX.label)
     error == AiJobExecutor.BACKGROUND_REFUSED -> UiText.AI_JOB_BACKGROUND_REFUSED.text(language)
+    error == AiJobExecutor.FGS_LIMIT -> UiText.FGS_LIMIT_PAUSED.text(language)
     error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
     error == VoiceSpeakJob.NO_TTS -> UiText.V3_VA_NO_TTS.text(language)
     error == RecapModel.TTS_OFF -> UiText.TTS_UNAVAILABLE.text(language)

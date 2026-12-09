@@ -43,7 +43,8 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         var foreground: String? = null
         val outcome = try {
-            RenderExecution(RenderJobs.of(applicationContext), ::render, stopReason = ::stopReasonText).run(
+            RenderExecution(RenderJobs.of(applicationContext), ::render, stopReason = ::stopReasonText, pauses = ::pausesNow,
+                onPaused = { notifyPaused(it.title) }).run(
                 id.toString(),
                 foreground = { job ->
                     title = job.title
@@ -56,7 +57,9 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         } catch (e: CancellationException) {
             // Stopped by WorkManager: the reason is recorded, its rerun ends with it (RenderExecution).
             nm?.cancel(ID_PROGRESS)
-            if (title.isNotEmpty()) notifyStopped(title, stopReasonText())
+            if (title.isNotEmpty()) {
+                if (pausesNow() || RenderJobs.of(applicationContext).isPaused(id.toString())) notifyPaused(title) else notifyStopped(title, stopReasonText())
+            }
             throw e
         } catch (e: Throwable) {
             RenderExecution.Outcome(RenderState.Failed("the render crashed: ${e::class.simpleName}: ${e.message}"), null)
@@ -154,6 +157,23 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     /** WorkManager's stop reason in words; it is only known on Android 12+. */
     private fun stopReasonText(): String = RenderStops.reason(if (Build.VERSION.SDK_INT >= 31) stopReason else null)
+
+    /** Android 15's 6 hours a day of background rendering are used up: the render waits for the app ([RenderStops.pauses]). */
+    private fun pausesNow(): Boolean = Build.VERSION.SDK_INT >= 31 && RenderStops.pauses(stopReason)
+
+    private fun notifyPaused(title: String) {
+        ensureChannel(applicationContext)
+        val text = AndroidLanguage.text(UiText.FGS_LIMIT_PAUSED)
+        val n = Notification.Builder(applicationContext, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_media_pause)
+            .setContentTitle(AndroidLanguage.text(UiText.FGS_LIMIT_PAUSED_TITLE, "title" to title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(openIntent())
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm?.notify(ID_DONE, n) }
+    }
 
     private fun notifyStopped(title: String, reason: String) {
         val n = Notification.Builder(applicationContext, CHANNEL)

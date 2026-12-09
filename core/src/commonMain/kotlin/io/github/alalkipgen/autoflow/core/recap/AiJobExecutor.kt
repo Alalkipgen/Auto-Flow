@@ -116,8 +116,14 @@ class AiJobExecutor(
 
     companion object {
         const val NO_PROCESSOR = "this app has nothing that can run this job"
-        /** Android 12+ refused to start the job's foreground work from the background; the job is PAUSED, Resume runs it. */
+        /** Android 12+ refused to start the job's foreground work from the background; the job is PAUSED and continues when the app opens. */
         const val BACKGROUND_REFUSED = "Android did not let this job start in the background. Open Auto Flow and tap Resume."
+
+        /** Android 15 stopped the job's foreground work after its 6 hours a day in the background; PAUSED, continues when the app opens. */
+        const val FGS_LIMIT = "Paused by Android's 6-hour background limit. Open Auto Flow to continue."
+
+        /** Paused only because Android would not let it run in the background: it continues by itself when the app opens. */
+        fun waitsForTheApp(job: AiJob): Boolean = job.state == AiJobState.PAUSED && (job.error == BACKGROUND_REFUSED || job.error == FGS_LIMIT)
     }
 }
 

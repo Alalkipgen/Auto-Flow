@@ -20,6 +20,8 @@ import java.util.UUID
  *   the render was cut off ([interrupted]): the process died, or WorkManager stopped the worker and will run it
  *   again. That rerun must not render a second time.
  * - `<id>.stopped` — why WorkManager stopped it ([stopped]), the text its job ends with.
+ * - `<id>.paused` — WorkManager stopped it at Android's 6-hour background limit ([paused]): its rerun waits until it
+ *   may run in the foreground again (the app is opened) and then renders, keeping what earlier runs made.
  */
 class RenderJobs(private val dir: File) {
     private val running = HashMap<String, () -> Unit>()
@@ -56,6 +58,7 @@ class RenderJobs(private val dir: File) {
         file(id, CANCEL)?.delete()
         file(id, STARTED)?.delete()
         file(id, STOPPED)?.delete()
+        file(id, PAUSED)?.delete()
         cancelled -= id
     }
 
@@ -90,6 +93,20 @@ class RenderJobs(private val dir: File) {
         val f = file(id, STOPPED) ?: return
         runCatching { dir.mkdirs(); f.writeText(reason) }
     }
+
+    /** WorkManager stopped the render of [id] at the 6-hour limit: its rerun waits for the app instead of ending. */
+    @Synchronized
+    fun paused(id: String) {
+        val f = file(id, PAUSED) ?: return
+        runCatching { dir.mkdirs(); f.createNewFile() }
+    }
+
+    @Synchronized
+    fun isPaused(id: String): Boolean = file(id, PAUSED)?.isFile == true
+
+    /** The paused render of [id] is in the foreground again. */
+    @Synchronized
+    fun resumed(id: String) { file(id, PAUSED)?.delete() }
 
     /** Why the render of [id] was cut off, when it began, never ended normally and does not run in this process; else null. */
     @Synchronized
@@ -137,6 +154,7 @@ class RenderJobs(private val dir: File) {
         private const val CANCEL = ".cancel"
         private const val STARTED = ".started"
         private const val STOPPED = ".stopped"
+        private const val PAUSED = ".paused"
 
         @Volatile private var shared: RenderJobs? = null
 

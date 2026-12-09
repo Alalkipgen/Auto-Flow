@@ -10,7 +10,7 @@
                   "story": "Read like a storyteller, with warmth and gentle expression." } },
   "burn":       { "x264Preset": "veryfast", "crf": 20 },
   "clean":      { "pauseMs": 700, "keepMs": 350, "previewMs": 30000 },
-  "dubbing":    { "minGapMs": 100, "maxVoiceSpeed": 1.0, "originalVolume": 0.15, "maxSourceMs": 600000, "stemGroup": 50,
+  "dubbing":    { "minGapMs": 100, "maxVoiceSpeed": 1.0, "originalVolume": 0.15, "maxSourceMs": 600000, "customMaxMs": 0, "stemGroup": 50,
                   "betweenVolume": 1.0, "duckRampMs": 300, "duckHoldMs": 1000,
                   "duckPadStartMs": 150, "duckPadEndMs": 250, "maxOverlapMs": 50, "minLeakMs": 300,
                   "pictureSegmentMs": 600000 },

@@ -119,7 +119,8 @@ class DubSpeakJob(
         val p = session.projectAt(dir) ?: return null
         val doc = p.subtitles?.current?.let { versions.read(dir, it) } ?: return null
         if (p.dubbing?.lock == null) return null
-        return if (DubRules.canSpeak(p.subtitles?.video?.durationMs, config.dubbing.maxSourceMs, p.dubbing, doc) == null) p to doc else null
+        val limit = DubRules.limitMs(p.dubbing, p.subtitles?.video, config.dubbing)
+        return if (DubRules.canSpeak(p.subtitles?.video?.durationMs, limit, p.dubbing, doc) == null) p to doc else null
     }
 
     /** What Speak would send now: the lines without a current take, or exactly [only] (↻ one line). Null when blocked. */

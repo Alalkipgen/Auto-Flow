@@ -87,6 +87,13 @@ class JobErrorsTest {
         assertEquals(2, row.resumeCount, "Resume runs the two lines left")
     }
 
+    /** Android's 6-hour background limit paused the job: the Jobs card says it continues when the app opens. */
+    @Test fun aJobPausedAtTheSixHourLimitSaysSo() = UiLanguage.entries.forEach { l ->
+        assertEquals(UiText.FGS_LIMIT_PAUSED.text(l), jobErrorText(AiJobExecutor.FGS_LIMIT, l))
+        assertTrue(AiJobExecutor.waitsForTheApp(AiJob("j", AiJobKind.DUB_TTS, "/p", state = AiJobState.PAUSED, error = AiJobExecutor.FGS_LIMIT)))
+        assertFalse(AiJobExecutor.waitsForTheApp(AiJob("j", AiJobKind.DUB_TTS, "/p", state = AiJobState.FAILED, error = AiJobExecutor.FGS_LIMIT)))
+    }
+
     /** Movie Recap's voice errors read in the UI language on the voice card and the Jobs card. */
     @Test fun recapVoiceErrorsAreSaidInTheUiLanguage() = UiLanguage.entries.forEach { l ->
         assertEquals(UiText.TTS_UNAVAILABLE.text(l), jobErrorText(io.github.alalkipgen.autoflow.ui.recap.RecapModel.TTS_OFF, l))

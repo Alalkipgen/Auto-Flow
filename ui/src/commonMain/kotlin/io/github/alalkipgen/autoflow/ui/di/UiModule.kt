@@ -119,11 +119,14 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.quality.AudioChecks(get(), getOrNull<MediaTools>(),
         io.github.alalkipgen.autoflow.core.config.AudioCheckConfig.parse(getOrNull<BundledConfig>()?.configJson("audio-check.json"))) }
     single {
+        val koin = getKoin()
         io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel(get(), get(), get(), picker = getOrNull(), scope = MainScope(),
             probe = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.probeWith(get()),
             extract = io.github.alalkipgen.autoflow.ui.subtitles.SubtitlesModel.extractWith(get()),
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
-            dubMaxMs = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().dubbing.maxSourceMs)
+            dubbingConfig = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().dubbing,
+            budget = { koin.getOrNull<SettingsStore>()?.state?.value?.budget() ?: io.github.alalkipgen.autoflow.core.recap.RunBudget() },
+            rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates())
     }
     // ✨ Read back (every run asks first) with the transcription provider and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.quality.ReadBacks(get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
@@ -132,7 +135,9 @@ val uiModule = module {
     // config/tools.json: tool project tunables; the defaults when the app does not ship the file.
     single { io.github.alalkipgen.autoflow.core.config.ToolsConfig.parse(get<BundledConfig>().toolsJson()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleEditorModel(get(), get(), MainScope(), config = get()) }
-    single { io.github.alalkipgen.autoflow.ui.dubbing.DubScriptModel(get(), get(), config = get()) }
+    single { val koin = getKoin(); io.github.alalkipgen.autoflow.ui.dubbing.DubScriptModel(get(), get(), config = get(),
+        budget = { koin.getOrNull<SettingsStore>()?.state?.value?.budget() ?: io.github.alalkipgen.autoflow.core.recap.RunBudget() },
+        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), MainScope()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get(),

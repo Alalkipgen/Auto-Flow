@@ -1,10 +1,12 @@
 package io.github.alalkipgen.autoflow.core.dubbing
 
+import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.model.DubApproval
 import io.github.alalkipgen.autoflow.core.model.DubSpeaker
 import io.github.alalkipgen.autoflow.core.model.DubTake
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
+import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
@@ -40,8 +42,29 @@ object DubRules {
         maxOf(end, c.endMs) - c.startMs
     }
 
-    /** Over the limit (`dubbing.maxSourceMs`): refused at Video with `DUB_LIMIT`. */
+    /** Over the limit ([limitMs]; 0 = none): refused at Video with `DUB_LIMIT`. */
     fun tooLong(durationMs: Long, maxSourceMs: Long): Boolean = maxSourceMs in 1 until durationMs
+
+    /** What the owner's length consent is bound to: the video's file, size and length (a replaced video asks again). */
+    fun videoKey(video: SourceVideo): String =
+        Sha256.hex("${video.file}\t${video.sizeBytes}\t${video.durationMs}".encodeToByteArray()).take(16)
+
+    /**
+     * The length limit of [video] in a project with [tool]: `dubbing.maxSourceMs`, or — once the owner agreed for this
+     * video ([consent]) — `customMaxMs` (0 = none; never below `maxSourceMs`).
+     */
+    fun limitMs(tool: DubbingTool?, video: SourceVideo?, config: ToolsConfig.Dubbing): Long {
+        val agreed = video != null && tool?.lengthOk != null && tool.lengthOk == videoKey(video)
+        val max = config.maxSourceMs
+        return when {
+            !agreed || max <= 0 -> max
+            config.customMaxMs <= 0 -> 0
+            else -> maxOf(config.customMaxMs, max)
+        }
+    }
+
+    /** [tool] with the owner's consent to dub [video] past `maxSourceMs`. */
+    fun consent(tool: DubbingTool, video: SourceVideo): DubbingTool = tool.copy(lengthOk = videoKey(video))
 
     /** Dub script opens when the video is within the limit and every line has Burmese subtitle text. */
     fun canOpenScript(durationMs: Long?, maxSourceMs: Long, doc: SubtitleDoc?): DubBlock? = when {

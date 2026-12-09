@@ -335,6 +335,10 @@ private fun StudioV2App(
                 val store = koinInject<io.github.alalkipgen.autoflow.core.store.ProjectStore>()
                 val homeThumbSource: suspend (String) -> io.github.alalkipgen.autoflow.ui.media.MediaThumbnails.Source? =
                     remember(store) { { dir -> store.thumbSource(dir) } }
+                // A dub past the length limit: the length card before anything is copied or made.
+                subtitlesState.length?.takeIf { subtitlesState.dir == null }?.let {
+                    io.github.alalkipgen.autoflow.ui.dubbing.DubLengthDialog(it, subtitlesModel::continueLength, subtitlesModel::cancelLength)
+                }
                 HomeScreen(
                     onNewRecap = { nav = V2Nav(StudioV2Dest.PROJECTS, createMode = io.github.alalkipgen.autoflow.core.model.Mode.MOVIE_RECAP) },
                     onNewMusicVideo = { nav = V2Nav(StudioV2Dest.PROJECTS, createMode = io.github.alalkipgen.autoflow.core.model.Mode.MUSIC_VIDEO) },

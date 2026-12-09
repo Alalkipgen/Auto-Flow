@@ -67,8 +67,6 @@ Not planned for a release yet. Each would need its gate run again.
 - **On-device speech for English, Japanese and Korean.** They failed accuracy by about 6 points; a
   stronger model per language on the same engine is the next try.
 - **On-device OCR for English.** Failed on precision after its fix round.
-- **Dubbing longer than 10 minutes.** Needs Dubbing at ≤ 30 % of the measured tokens; only turning
-  Read back all off by default reaches it.
 - **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
 - **A smaller Read back all.** The pick of takes worth a request caught 53 % of bad takes (gate
   95 %) and was deleted.
