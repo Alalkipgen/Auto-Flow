@@ -166,8 +166,8 @@ private fun Thumb(image: ImageBitmap?, description: String, modifier: Modifier, 
  */
 @Composable
 internal fun SheetHandoff(row: HandoffRow, model: FlowHandoffModel, importVideo: () -> Unit, fast: Int, quality: Int, noPromptText: String) {
-    var showCredits by remember(row.number) { mutableStateOf(false) }
-    var creditInput by remember(row.number) { mutableStateOf("") }
+    var showCredits by remember(model.openDir, row.number) { mutableStateOf(false) }
+    var creditInput by remember(model.openDir, row.number) { mutableStateOf("") }
     val language = LocalUiLanguage.current
 
     val pills = handoffBadges(row.state, row.accepted)

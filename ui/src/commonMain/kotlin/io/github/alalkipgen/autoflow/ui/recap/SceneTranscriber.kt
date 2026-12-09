@@ -70,10 +70,13 @@ class SceneTranscriber(
         return Plan(SceneAudioChunks.movieKey(movie), scenes, SceneAudioChunks.plan(scenes.map { TranscriptRange(it.startMs, it.endMs) }))
     }
 
-    /** `.srt` lines of project [dir] (`recap.sources.subtitles`); none when there is no such file. */
+    /**
+     * `.srt` lines of project [dir] when `recap.sources.subtitles` is set; none when there is no such file. Only the
+     * file subtitle import writes (`source/subtitles.srt`) is read, never another path a damaged project names.
+     */
     fun cuesOf(dir: String, recap: RecapV2): List<SrtCue> {
-        val rel = recap.sources.subtitles ?: return emptyList()
-        return runCatching { Srt.parse(fs.read(joinPath(dir, rel)).decodeToString().removePrefix("\uFEFF")) }.getOrDefault(emptyList())
+        recap.sources.subtitles ?: return emptyList()
+        return runCatching { Srt.parse(fs.read(subtitlesFile(dir)).decodeToString().removePrefix("\uFEFF")) }.getOrDefault(emptyList())
     }
 
     /** The `tx` artifact of project [dir]; null when there is none or it cannot be read. */
@@ -164,6 +167,9 @@ class SceneTranscriber(
     }
 
     companion object {
+        /** The one `.srt` a Movie Recap reads: what subtitle import writes, whatever path `recap.sources.subtitles` names. */
+        fun subtitlesFile(dir: String): String = joinPath(joinPath(dir, ProjectSession.SOURCE_DIR), RecapModel.SUBTITLES_FILE)
+
         const val UNAVAILABLE = "Transcription is not available here"
         const val MOVIE_CHANGED = "The movie changed since these scenes were picked. Transcribe them again."
         const val NO_SOUND = "This movie has no sound to transcribe."

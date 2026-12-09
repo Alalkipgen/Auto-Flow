@@ -107,8 +107,8 @@ internal fun HandoffCard(
     /** False on the shot sheet, whose sticky bar owns the one Copy prompt action (same model call and gate). */
     showCopy: Boolean = true,
 ) {
-    var showCredits by remember(row.number) { mutableStateOf(false) }
-    var creditInput by remember(row.number) { mutableStateOf("") }
+    var showCredits by remember(model.openDir, row.number) { mutableStateOf(false) }
+    var creditInput by remember(model.openDir, row.number) { mutableStateOf("") }
 
     Column(
         Modifier

@@ -106,10 +106,17 @@ class RecapModelTest {
         val calls = ffmpegArgs.size
         m.thumbnail(RecapScene(10_000, 20_000))
         assertEquals(calls, ffmpegArgs.size, "cached")
-        assertTrue(fs.exists("/p/R.autoflow/.cache/thumbs/2048-10000.jpg"))
+        assertTrue(fs.list("/p/R.autoflow/.cache/thumbs").single().endsWith("-10000-20000.jpg"))
 
         m.clearPicks()
         assertTrue(current.state.value!!.project.recap!!.picked.isEmpty())
+
+        // Another movie of the same size in its place: its frame is made again, the old one is not shown.
+        val open = current.state.value!!
+        current.set(open.copy(project = open.project.copy(recap = open.project.recap!!.copy(movie = movie.copy(durationMs = 61_000)))))
+        m.thumbnail(RecapScene(10_000, 20_000))
+        assertEquals(calls + 1, ffmpegArgs.size, "not the old movie's frame")
+        assertEquals(2, fs.list("/p/R.autoflow/.cache/thumbs").size)
     }
 
     @Test

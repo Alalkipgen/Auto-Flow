@@ -199,7 +199,7 @@ fun GlassMenuRow(icon: ImageVector, tone: Color, title: String, onClick: () -> U
 @Composable
 fun GlassPathBox(path: String, modifier: Modifier = Modifier) {
     val shape = GlassShapes.PathBox
-    val cut = path.trimEnd('/', '\\').indexOfLast { it == '/' || it == '\\' }
+    val (name, parent) = pathParts(path)
     Row(
         modifier.fillMaxWidth().clip(shape).background(GlassColors.PathFill).border(1.dp, GlassColors.PathBorder, shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -207,10 +207,20 @@ fun GlassPathBox(path: String, modifier: Modifier = Modifier) {
     ) {
         AfIcon(AfIcons.Regular.Folder, Modifier.padding(top = 2.dp), tint = AutoFlowColors.Muted, size = 16.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            MonoText(path.substring(cut + 1), 13.sp, AutoFlowColors.Text, bold = true, modifier = Modifier.testTag("glass-path-name"))
-            if (cut >= 0) MonoText(path.substring(0, cut + 1), 11.sp, AutoFlowColors.Muted, modifier = Modifier.testTag("glass-path-parent"))
+            MonoText(name, 13.sp, AutoFlowColors.Text, bold = true, modifier = Modifier.testTag("glass-path-name"))
+            parent?.let { MonoText(it, 11.sp, AutoFlowColors.Muted, modifier = Modifier.testTag("glass-path-parent")) }
         }
     }
+}
+
+/**
+ * [GlassPathBox]'s two lines, both from the path without its trailing separators: `…/Movies/Clip.autoflow/` →
+ * `Clip.autoflow` and `…/Movies/`; a path with no folder (or only `/`) → itself and no folder line.
+ */
+internal fun pathParts(path: String): Pair<String, String?> {
+    val shown = path.trimEnd('/', '\\').ifEmpty { path }
+    val cut = shown.indexOfLast { it == '/' || it == '\\' }.takeIf { it < shown.length - 1 } ?: -1
+    return shown.substring(cut + 1) to shown.substring(0, cut + 1).takeIf { cut >= 0 }
 }
 
 /** A fact line: 17 dp [iconColour] icon (Muted, Regular) + 13 sp text in [colour] ([caption] = 12 sp); [textModifier] on the text. */

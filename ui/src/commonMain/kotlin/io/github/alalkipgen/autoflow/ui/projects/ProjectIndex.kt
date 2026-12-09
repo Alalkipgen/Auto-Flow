@@ -37,8 +37,8 @@ private data class ProjectIndexFile(
     val projects: List<ProjectEntry> = emptyList(),
     val removedPaths: Set<String> = emptySet(),
     val deletedProjects: Map<String, String> = emptyMap(),
-    /** Unreadable rows, written back after [projects] unchanged; never decoded from the file directly. */
-    @kotlinx.serialization.Transient val newer: List<JsonObject> = emptyList(),
+    /** Unreadable rows (any JSON, not only objects), written back after [projects] unchanged; never decoded from the file directly. */
+    @kotlinx.serialization.Transient val newer: List<JsonElement> = emptyList(),
 )
 
 /** Same shape as [ProjectIndexFile] on disk, with rows kept as JSON so one unknown row cannot fail the file. */
@@ -78,13 +78,14 @@ class ProjectIndex(private val fs: FileSystem, private val path: String, private
     val entries: StateFlow<List<ProjectEntry>> = _entries.asStateFlow()
 
     /** Rows written by a newer Auto Flow; this build keeps them and cannot open them. */
-    fun newerEntries(): List<NewerProjectEntry> = disk.newer.mapNotNull { row ->
+    fun newerEntries(): List<NewerProjectEntry> = disk.newer.mapNotNull { element ->
+        val row = element as? JsonObject ?: return@mapNotNull null
         val path = (row["path"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapNotNull null
         NewerProjectEntry(path, (row["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: path)
     }
 
     private fun ProjectIndexFile.withoutNewer(key: String) =
-        copy(newer = newer.filterNot { row -> (row["path"] as? JsonPrimitive)?.content?.let(::canonical) == key })
+        copy(newer = newer.filterNot { row -> ((row as? JsonObject)?.get("path") as? JsonPrimitive)?.content?.let(::canonical) == key })
 
     /** Adds or refreshes the row for [dir]; [opened] also moves it to the top. */
     fun record(dir: String, project: Project, opened: Boolean = true): PlatformResult<Unit> = change { data ->
@@ -146,14 +147,11 @@ class ProjectIndex(private val fs: FileSystem, private val path: String, private
         fun decode(text: String): ProjectIndexFile {
             val raw = json.decodeFromString(RawIndexFile.serializer(), text)
             val known = mutableListOf<ProjectEntry>()
-            val newer = mutableListOf<JsonObject>()
+            val newer = mutableListOf<JsonElement>()
             for (row in raw.projects) {
+                // A row that is not even an object (a number, a string) is kept the same way: never the whole list lost.
                 val entry = runCatching { json.decodeFromJsonElement(ProjectEntry.serializer(), row) }.getOrNull()
-                when {
-                    entry != null -> known += entry
-                    row is JsonObject -> newer += row
-                    else -> throw IllegalArgumentException("a project row is not an object")
-                }
+                if (entry != null) known += entry else newer += row
             }
             return ProjectIndexFile(raw.schemaVersion, known, raw.removedPaths, raw.deletedProjects, newer)
         }

@@ -33,6 +33,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.shell.DUBBING_SCREEN
 import io.github.alalkipgen.autoflow.ui.shell.RECAP_SCREEN
 import io.github.alalkipgen.autoflow.ui.shell.SUBTITLES_SCREEN
+import io.github.alalkipgen.autoflow.ui.recap.SceneTranscriber
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -159,8 +160,8 @@ class ShortsModel(
         val transcript = recap.sources.transcript?.let { (session.readJson(it, Transcript.serializer()) as? CoreResult.Ok)?.value }
             ?.lines?.map { SrtCue(it.startMs, it.endMs, it.text) }.orEmpty()
         val cues = transcript.ifEmpty {
-            recap.sources.subtitles?.let { rel ->
-                runCatching { Srt.parse(fs.read(joinPath(open.dir, rel)).decodeToString().removePrefix("\uFEFF")) }.getOrNull()
+            recap.sources.subtitles?.let {
+                runCatching { Srt.parse(fs.read(SceneTranscriber.subtitlesFile(open.dir)).decodeToString().removePrefix("\uFEFF")) }.getOrNull()
             }.orEmpty()
         }
         val ideas = recap.watch?.takeIf { it.approved && WorkflowRules.canUseLedger(recap).allowed }?.ledger

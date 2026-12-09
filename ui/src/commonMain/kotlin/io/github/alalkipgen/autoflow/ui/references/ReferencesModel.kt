@@ -141,21 +141,25 @@ class ReferencesModel(
     }
 
     /** Approve / un-approve the chosen reference for shot [number]. */
+    /** Approves (or undoes) shot [number]'s reference; a refusal or a failed save is shown and returned (English). */
     fun approveRef(number: Int, approved: Boolean = true): String? {
-        val project = session.open?.project ?: return "No project open"
-        val shot = project.shots.firstOrNull { it.number == number } ?: return "Shot $number not found"
-        if (shot.chosenRef == null && approved) return "Import a reference image first"
+        val project = session.open?.project ?: return refused(UiNotice(UiText.NO_PROJECT_OPEN))
+        val shot = project.shots.firstOrNull { it.number == number } ?: return refused(UiNotice(UiText.SHOT_NOT_FOUND, "n" to number))
+        if (shot.chosenRef == null && approved) return refused(UiNotice(UiText.BLOCKER_NO_CHOSEN_REF))
         val shots = project.shots.map { if (it.number == number) it.copy(approvals = it.approvals.copy(ref = approved)) else it }
         return when (val r = session.save(project.copy(shots = shots))) {
             is CoreResult.Ok -> null
-            is CoreResult.Err -> r.error.message
+            is CoreResult.Err -> refused(UiNotice(UiText.SAVE_FAILED, "detail" to r.error.message))
         }
     }
 
-    /** Approve all shots with a chosen ref. */
+    private fun refused(notice: UiNotice): String { reportNotice(notice); return notice.text(UiLanguage.ENGLISH) }
+
+    /** Approve all shots with a chosen ref; a failed save is shown. */
     fun approveAll() {
         val project = session.open?.project ?: return
-        session.save(WorkflowRules.approveAll(project, ApprovalStep.REF, session.lookup()))
+        (session.save(WorkflowRules.approveAll(project, ApprovalStep.REF, session.lookup())) as? CoreResult.Err)
+            ?.let { refused(UiNotice(UiText.SAVE_FAILED, "detail" to it.error.message)) }
     }
 
     /**
