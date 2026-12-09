@@ -520,7 +520,9 @@ private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProj
 
 /**
  * Shorten: offered for TOO_LONG lines in a Purple sparkle tile card; Gemini's lines next to the current
- * ones (old struck through), chosen per line with a glass Use chip, then Use n lines. While Gemini works: the job-card look.
+ * ones (old struck through), chosen per line with a glass Use chip, then Use n lines. While Gemini works: the job-card look,
+ * then the answered batches with the working line above them (Use and Back wait for the last batch); a failed batch's
+ * notice stays above the rows it kept.
  */
 @Composable
 private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String, rows: List<DubVoiceRow>, doc: SubtitleDoc, idle: Boolean,
@@ -530,7 +532,7 @@ private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String,
     val lines = remember(rows, doc) { model.lines(rows, doc) }
     val long = lines.size
     if (long == 0 && s.rows.isEmpty() && s.notice == null && !s.busy) return
-    if (s.busy) {
+    if (s.busy && s.rows.isEmpty()) {
         ToolAiRequestCard(My.breakSyllables(tr(UiText.DUB_SHORTEN, "ai" to LocalAiNames.current.text)), Modifier.testTag("dub-shorten-card")) {
             AfText(My.breakSyllables(tr(UiText.DUB_SHORTEN_WORKING, "ai" to LocalAiNames.current.text)), Modifier.testTag("dub-shorten-working"), muted = true)
         }
@@ -539,6 +541,9 @@ private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String,
     TileCard(My.breakSyllables(tr(UiText.DUB_SHORTEN, "ai" to LocalAiNames.current.text)), CardTile(AfIcons.Regular.Spark, AutoFlowColors.Purple), Modifier.testTag("dub-shorten-card")) {
         when {
             s.rows.isNotEmpty() -> {
+                s.notice?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
+                    textModifier = Modifier.testTag("dub-shorten-notice")) }
+                if (s.busy) AfText(My.breakSyllables(tr(UiText.DUB_SHORTEN_WORKING, "ai" to LocalAiNames.current.text)), Modifier.testTag("dub-shorten-working"), muted = true)
                 AfText(My.breakSyllables(tr(UiText.DUB_SHORTEN_TITLE)), bold = true, size = 14.sp)
                 val box = RoundedCornerShape(12.dp)
                 s.rows.forEach { r ->
@@ -559,8 +564,9 @@ private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String,
                 val n = s.rows.count { it.use }
                 WrapRow {
                     GlassButton(My.breakSyllables(tr(UiText.DUB_USE_LINES, "n" to n)), { if (model.use(script)) toScript() },
-                        Modifier.testTag("dub-shorten-apply"), kind = ButtonKind.Primary, enabled = n > 0 && idle, icon = AfIcons.Regular.Check)
-                    GlassButton(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, Modifier.testTag("dub-shorten-back"), icon = AfIcons.Regular.Back)
+                        Modifier.testTag("dub-shorten-apply"), kind = ButtonKind.Primary, enabled = n > 0 && idle && !s.busy, icon = AfIcons.Regular.Check)
+                    GlassButton(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, Modifier.testTag("dub-shorten-back"), icon = AfIcons.Regular.Back,
+                        enabled = !s.busy)
                 }
             }
             else -> {
@@ -568,7 +574,7 @@ private fun Shorten(model: DubShortenModel, script: DubScriptModel, dir: String,
                     textModifier = Modifier.testTag("dub-shorten-notice")) }
                 if (long > 0) {
                     AfText(My.breakSyllables(tr(UiText.DUB_SHORTEN_N, "n" to long)), size = 14.sp)
-                    // One request: the long lines sent and about as much back.
+                    // The long lines sent (in batches of 30) and about as much back.
                     if (model.available) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.text(
                         lines.sumOf { it.spokenMy.length }, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current), "dub-shorten-cost")
                     GlassButton(My.breakSyllables(tr(UiText.DUB_SHORTEN, "ai" to LocalAiNames.current.text)), { model.ask(dir, rows, doc) }, Modifier.testTag("dub-shorten"),

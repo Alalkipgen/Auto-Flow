@@ -69,47 +69,60 @@ class ReadBacks(
     fun pending(projectDir: String, clips: List<Clip>): List<Clip> =
         clips.distinctBy { it.hash }.filter { Key(projectDir, it.hash) !in _heard.value && it.intended.isNotBlank() }
 
-    /** The cost range of reading back [clips] that are [pending] (durations from the WAV header, else ~128 kb/s). */
+    /** The cost range of reading back [clips] that are [pending] (durations from the WAV header, else ~128 kb/s; only the header is read). */
     suspend fun estimate(projectDir: String, clips: List<Clip>): CostEstimate = withContext(Dispatchers.Default) {
         val sizes = pending(projectDir, clips).mapNotNull { c ->
-            runCatching { if (!fs.exists(c.file)) null else fs.read(c.file).let { b -> durationMs(b) to b.size.toLong() } }.getOrNull()
+            runCatching { if (!fs.exists(c.file)) null else fs.size(c.file).let { n -> durationMs(fs.readRange(c.file, 0, 44), n) to n } }.getOrNull()
         }
         CostEstimate.readBack(sizes, config.clipsPerRequest, rates)
     }
 
-    /** Starts reading back the [pending] [clips] of [projectDir] unless a run is active; false when nothing starts. */
+    /**
+     * Starts reading back the [pending] [clips] of [projectDir] unless a run is active; false when nothing starts. The
+     * clips go [ToolsConfig.ReadBack.clipsPerRequest] at a time: only those files are read, and what was heard is kept at
+     * once, so a long dub's earlier answers survive a later failure or a stop. A failed batch ends the run with its reason.
+     */
     fun start(projectDir: String, clips: List<Clip>): Boolean {
         val provider = transcribe ?: return false
         val todo = pending(projectDir, clips)
         if (todo.isEmpty() || _run.value?.active == true) return false
         val reader = ReadBackReader(provider, config.clipsPerRequest)
         val per = config.clipsPerRequest.coerceAtLeast(1)
-        _run.value = Run(projectDir, (todo.size + per - 1) / per)
+        val chunks = todo.withIndex().chunked(per)
+        _run.value = Run(projectDir, chunks.size)
         scope.launch {
-            val audio = todo.mapIndexedNotNull { i, c ->
-                runCatching { fs.read(c.file) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { ReadClip(i + 1, it, mime(c.file)) }
-            }
-            val r = try {
-                reader.read(audio, "my") { done, total -> _run.update { it?.copy(done = done, total = total) } }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                AiResult.Failed("read_back", e.message ?: "read back failed")
-            }
-            when (r) {
-                is AiResult.Ok -> {
-                    val cache = ReadBackCache(fs, projectDir)
-                    val heard = r.value.texts.map { (n, text) -> Key(projectDir, todo[n - 1].hash) to text }
-                    heard.forEach { (k, text) -> runCatching { cache.put(ReadBackHeard(k.hash, text, r.usage?.model)) } }
-                    _heard.update { it + heard }
-                    val unread = todo.size - heard.size
-                    _run.update { it?.copy(active = false, read = heard.size, unread = unread,
-                        error = r.value.unresolved.values.firstOrNull() ?: if (unread > 0) "audio file missing" else null) }
+            val cache = ReadBackCache(fs, projectDir)
+            var read = 0
+            var error: String? = null
+            for ((i, chunk) in chunks.withIndex()) {
+                val audio = chunk.mapNotNull { (k, c) ->
+                    runCatching { fs.read(c.file) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { ReadClip(k + 1, it, mime(c.file)) }
                 }
-                is AiResult.Failed -> _run.update { it?.copy(active = false, unread = todo.size, error = r.msg.ifBlank { r.code }) }
-                is AiResult.RateLimited -> _run.update { it?.copy(active = false, unread = todo.size, error = r.message.ifBlank { "rate limited" }) }
-                is AiResult.Deferred -> _run.update { it?.copy(active = false, unread = todo.size, error = r.instruction) }
+                val r: AiResult<ReadBackReader.Outcome> = if (audio.isEmpty()) AiResult.Ok(ReadBackReader.Outcome(emptyMap(), emptyMap(), null, 0)) else try {
+                    reader.read(audio, "my")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    AiResult.Failed("read_back", e.message ?: "read back failed")
+                }
+                when (r) {
+                    is AiResult.Ok -> {
+                        val heard = r.value.texts.map { (n, text) -> Key(projectDir, todo[n - 1].hash) to text }
+                        heard.forEach { (k, text) -> runCatching { cache.put(ReadBackHeard(k.hash, text, r.usage?.model)) } }
+                        _heard.update { it + heard }
+                        read += heard.size
+                        if (error == null) error = r.value.unresolved.values.firstOrNull()
+                    }
+                    is AiResult.Failed -> error = r.msg.ifBlank { r.code }
+                    is AiResult.RateLimited -> error = r.message.ifBlank { "rate limited" }
+                    is AiResult.Deferred -> error = r.instruction
+                }
+                if (r !is AiResult.Ok) break
+                _run.update { it?.copy(done = i + 1) }
             }
+            val unread = todo.size - read
+            _run.update { it?.copy(active = false, read = read, unread = unread,
+                error = error ?: if (unread > 0) "audio file missing" else null) }
         }
         return true
     }
@@ -118,12 +131,12 @@ class ReadBacks(
     fun dismiss() = _run.update { if (it?.active == true) it else null }
 
     companion object {
-        /** A plain WAV's length from its header byte rate; anything else as ~128 kb/s. */
-        private fun durationMs(bytes: ByteArray): Long {
-            fun le32(at: Int) = (0..3).fold(0L) { acc, k -> acc or ((bytes[at + k].toLong() and 0xFF) shl (8 * k)) }
-            val wav = bytes.size > 44 && bytes.decodeToString(0, 4) == "RIFF" && bytes.decodeToString(8, 12) == "WAVE"
+        /** A plain WAV's length from its [header] byte rate and its [size]; anything else as ~128 kb/s. */
+        private fun durationMs(header: ByteArray, size: Long): Long {
+            fun le32(at: Int) = (0..3).fold(0L) { acc, k -> acc or ((header[at + k].toLong() and 0xFF) shl (8 * k)) }
+            val wav = header.size >= 44 && size > 44 && header.decodeToString(0, 4) == "RIFF" && header.decodeToString(8, 12) == "WAVE"
             val rate = if (wav) le32(28) else 0L
-            return if (rate > 0) (bytes.size - 44) * 1000L / rate else bytes.size / 16L
+            return if (rate > 0) (size - 44) * 1000L / rate else size / 16L
         }
 
         fun mime(file: String): String = when (file.substringAfterLast('.', "").lowercase()) {
