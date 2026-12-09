@@ -130,6 +130,13 @@ class VoiceSplitModel(
         val music = MediaTaskJob.absolute(open.dir, task.output)
         val voices = voicesOf(open.dir, task) ?: return null
         tasks.forOutput(music)?.takeIf { !it.state.finished }?.let { return it }
+        // Both files already there: nothing runs again — no task, no Jobs row, no Android notification. A run of them
+        // that did not finish in this session falls through, and the queue finds the files done at once.
+        val last = tasks.forOutput(music)
+        if (fs.exists(music) && fs.exists(voices) && (last == null || last.state is RenderState.Done)) {
+            _state.value = VoiceSplitUi(open.dir, music = music, voices = voices)
+            return last
+        }
         // A music file without its voices (the voices deleted by hand) is made again, not reused alone.
         if (fs.exists(music) && !fs.exists(voices)) runCatching {
             fs.createDirectories(joinPath(open.dir, ".cache/replaced"))

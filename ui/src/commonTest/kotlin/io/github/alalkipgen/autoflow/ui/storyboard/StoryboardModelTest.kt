@@ -116,6 +116,16 @@ class StoryboardModelTest {
     }
 
     @Test
+    fun noShotsMeansNoSnapSummary() = runTest {
+        val dir = "/p/Empty.autoflow"
+        val p = (store.create(dir, "Empty", Mode.MUSIC_VIDEO, ProjectSettings(durationMs = 30_000, clipMs = 8_000)) as CoreResult.Ok).value
+        current.set(OpenProject(dir, p))
+        assertTrue(session.open!!.project.shots.isEmpty())
+        val m = StoryboardModel(session, service, StoryboardJobs(service, backgroundScope))
+        assertNull(m.snapSummary(emptyList()), "never \"0 of -1\"")
+    }
+
+    @Test
     fun snapToBeatMovesCutsOntoTheBeatsAndOffRestoresThem() = runTest {
         val (m, jobs) = model()
         fs.createDirectories("/c")
