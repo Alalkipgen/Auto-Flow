@@ -137,7 +137,7 @@ class ProviderRegistryTest {
 
     @Test
     fun theEdgeModelLockSpeaksWithEdgeWithoutAKeyOrGemini() = runTest {
-        val edge = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig(model = "edge-tts", endpoint = "wss://edge.test", trustedClientToken = "T",
+        val edge = io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig(model = "edge-tts", endpoint = "wss://edge.test", trustedClientToken = "T", secMsGecVersion = "1-1", origin = "o", userAgent = "UA", outputFormat = "mp3",
             voices = listOf(io.github.alalkipgen.autoflow.ai.config.EdgeVoice("my-MM-ThihaNeural", "Thiha", lang = "my")))
         val withEdge = config.copy(tts = config.tts.copy(edge = edge))
         val urls = mutableListOf<String>()

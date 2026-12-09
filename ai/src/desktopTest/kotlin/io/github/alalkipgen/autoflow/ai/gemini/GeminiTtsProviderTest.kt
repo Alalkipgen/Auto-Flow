@@ -85,6 +85,17 @@ class GeminiTtsProviderTest {
     }
 
     @Test
+    fun aPcmRateNoVoiceHasIsReadAs24kHz() {
+        val data = Base64.encode(ByteArray(4800))
+        for (rate in listOf("0", "2000000000", "99999999999")) {
+            val wav = assertNotNull(GeminiTtsProvider.wav(Json.parseToJsonElement("""{"mimeType":"audio/L16;codec=pcm;rate=$rate","data":"$data"}""")))
+            assertEquals(24_000, assertNotNull(Wav.parse(wav)).sampleRate, rate)
+        }
+        val wav = assertNotNull(GeminiTtsProvider.wav(Json.parseToJsonElement("""{"mimeType":"audio/L16;codec=pcm;rate=16000","data":"$data"}""")))
+        assertEquals(16_000, assertNotNull(Wav.parse(wav)).sampleRate, "a real rate stays")
+    }
+
+    @Test
     fun unreadableAudioIsNull() {
         assertNull(GeminiTtsProvider.wav(Json.parseToJsonElement("""{"mimeType":"audio/mp3","data":"AAAA"}""")))
         assertNull(GeminiTtsProvider.wav(Json.parseToJsonElement("""{"mimeType":"audio/wav","data":"!!"}""")))
