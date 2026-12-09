@@ -153,7 +153,7 @@ class DubShortenModelTest {
         val script = DubScriptModel(session, fs).also { it.open() }
         assertNotNull(m.ask(dir, rows, long))
         advanceUntilIdle()
-        assertEquals(listOf(30), sent.map { it.size })
+        assertEquals(listOf(30, 30), sent.map { it.size }, "the second batch is being asked")
         assertTrue(m.state.value.busy)
         assertEquals((1..30).map { "c$it" }, m.state.value.rows.map { it.id }, "the first answer is shown while the next is asked")
         m.toggle("c1")
