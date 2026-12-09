@@ -17,9 +17,18 @@ object DubSpeakers {
     /** True for speaker ids `S1` … `S999`. */
     fun isId(id: String): Boolean = ID.matches(id)
 
-    /** The next free id after every `S<n>` in [speakers] (`S1` for none); other ids are skipped. */
-    fun nextId(speakers: List<DubSpeaker>): String =
-        "S" + ((speakers.mapNotNull { ID.matchEntire(it.id)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0) + 1)
+    /**
+     * The next free id after every `S<n>` in [speakers] (`S1` for none); other ids are skipped. After `S999` the lowest
+     * free one; null when all 999 are taken (an id stays [isId]).
+     */
+    fun nextId(speakers: List<DubSpeaker>): String? {
+        val taken = speakers.mapNotNull { ID.matchEntire(it.id)?.groupValues?.get(1)?.toIntOrNull() }.toSet()
+        val next = (taken.maxOrNull() ?: 0) + 1
+        return "S" + (if (next <= MAX_SPEAKERS) next else (1..MAX_SPEAKERS).firstOrNull { it !in taken } ?: return null)
+    }
+
+    /** The most speakers a dub has (`S1` … `S999`). */
+    const val MAX_SPEAKERS = 999
 
     /** [speakers] in id order (S2 before S10); other ids last, by name. */
     fun sorted(speakers: List<DubSpeaker>): List<DubSpeaker> =
@@ -48,8 +57,8 @@ object DubSpeakers {
         }
     }
 
-    /** A speaker the user adds (splitting a voice off): the next id, confirmed, nothing else known yet. */
-    fun added(speakers: List<DubSpeaker>): DubSpeaker = DubSpeaker(nextId(speakers), confirmed = true)
+    /** A speaker the user adds (splitting a voice off): the next id, confirmed, nothing else known yet; null when there is no free id. */
+    fun added(speakers: List<DubSpeaker>): DubSpeaker? = nextId(speakers)?.let { DubSpeaker(it, confirmed = true) }
 
     /**
      * [cue]'s speaker as the user sees it now: a suggested speaker becomes confirmed; "unsure" becomes "nobody" (no

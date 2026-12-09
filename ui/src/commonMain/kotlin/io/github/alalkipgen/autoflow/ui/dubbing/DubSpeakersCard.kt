@@ -126,7 +126,7 @@ class DubSpeakersModel(
     /** Splits line [cue] off to a new speaker (the user's, confirmed); its id, or null when nothing was saved. */
     fun newSpeakerFor(cue: String): String? {
         var id: String? = null
-        val ok = edit { d, s -> DubSpeakers.added(s).let { n -> id = n.id; d.line(cue) { DubSpeakers.assign(it, n.id) } to s + n } }
+        val ok = edit { d, s -> DubSpeakers.added(s)?.let { n -> id = n.id; d.line(cue) { DubSpeakers.assign(it, n.id) } to s + n } }
         return id.takeIf { ok }
     }
 

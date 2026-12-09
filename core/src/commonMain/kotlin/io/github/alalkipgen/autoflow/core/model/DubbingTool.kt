@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.core.model
 
+import io.github.alalkipgen.autoflow.core.recap.BoxRectSerializer
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.MaskStrength
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
@@ -70,7 +71,7 @@ enum class DubMaskKind(val rect: List<Float>) {
 /** A box over the video: [rect] = `[x, y, w, h]` in 0–1 of the picture; [fill] null = blurred, else `#RRGGBB`. */
 @Serializable
 @SerialName("DubMask")
-data class DubMask(val kind: DubMaskKind, val rect: List<Float>, val fill: String? = null) {
+data class DubMask(val kind: DubMaskKind, @Serializable(with = BoxRectSerializer::class) val rect: List<Float>, val fill: String? = null) {
     val centerY: Float get() = rect.getOrElse(1) { 0f } + rect.getOrElse(3) { 0f } / 2
 }
 

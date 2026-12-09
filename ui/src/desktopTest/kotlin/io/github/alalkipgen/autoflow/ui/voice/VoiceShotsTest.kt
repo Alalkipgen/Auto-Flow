@@ -89,7 +89,7 @@ class VoiceShotsTest(val language: UiLanguage, val font: Float) {
             "ရွှေလမင်း — အရသာရှိတဲ့ မနက်ခင်းတိုင်းအတွက်။",
         )
         val TEXT = PARTS.joinToString(" ")
-        val EDGE = EdgeTtsConfig(model = "edge-tts", endpoint = "wss://e", trustedClientToken = "T", voices = listOf(
+        val EDGE = EdgeTtsConfig(model = "edge-tts", endpoint = "wss://e", trustedClientToken = "T", secMsGecVersion = "1-1", origin = "o", userAgent = "UA", outputFormat = "mp3", voices = listOf(
             EdgeVoice("my-MM-ThihaNeural", "Thiha", "male", "my"), EdgeVoice("my-MM-NilarNeural", "Nilar", "female", "my")))
         val NILAR = VoiceLock("edge", "edge-tts", "my-MM-NilarNeural", "my")
         val KORE = VoiceLock("gemini", MODEL, "Kore", "my")

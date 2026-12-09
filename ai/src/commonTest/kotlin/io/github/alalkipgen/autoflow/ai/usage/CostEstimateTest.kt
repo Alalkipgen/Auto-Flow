@@ -14,6 +14,19 @@ class CostEstimateTest {
         assertEquals(CostEstimate(2_752, 4_472, 1, 0, 20), CostEstimate.transcribe(60_000, 1, textChars = 500))
     }
 
+    @Test fun aDownloadedFilesRatesStillMakeARange() {
+        val safe = CostRates(audioTokensPerSecond = -32, textTokensPerChar = -1.0, speechCharsPerSecond = Double.POSITIVE_INFINITY,
+            ocrSheetsSent = 3.0, low = 1.3, high = 0.8).safe()
+        assertEquals(0, safe.audioTokensPerSecond)
+        assertEquals(0.0, safe.textTokensPerChar)
+        assertEquals(CostRates().speechCharsPerSecond, safe.speechCharsPerSecond, "a number too large to be one is the default")
+        assertEquals(1.0, safe.ocrSheetsSent)
+        assertEquals(0.8 to 1.3, safe.low to safe.high, "low … high in that order")
+        assertEquals(CostRates(), CostRates().safe(), "the shipped rates stay as they are")
+        val range = CostEstimate.transcribe(60_000, 1, rates = CostRates(promptTokensPerRequest = -10_000, low = 1.3, high = 0.8).safe())
+        kotlin.test.assertTrue(range.lowTokens in 0..range.highTokens, range.toString())
+    }
+
     @Test fun ocrIsTheMeasuredRateAndTheShareOfSheetsSent() {
         // the dedupe live run: 570 s, 114 sheets → 60 990 tokens (60 852 measured) and 43 requests (42 measured)
         assertEquals(CostEstimate(48_792, 79_287, 43, 0, 860), CostEstimate.ocr(570_000, 114))

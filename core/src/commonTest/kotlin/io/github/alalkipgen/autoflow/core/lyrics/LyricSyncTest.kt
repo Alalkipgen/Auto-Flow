@@ -66,6 +66,11 @@ class LyricSyncTest {
             "starts increase; a line ends by the next start; no end → next start; 10 s cap; last line 6 s cut at the song end",
         )
         assertNull(LyricSync.suggested(lines, times.drop(1)))
+        assertEquals(
+            listOf(LyricLine("x", 3_999, 4_000), LyricLine("y", 3_999, 4_000)),
+            LyricSync.suggested(listOf("x", "y"), listOf(5_000L to 6_000L, 7_000L to 0L), songMs = 4_000),
+            "a start after the song end moves inside it: every line ends after it starts",
+        )
     }
 
     @Test
