@@ -267,6 +267,17 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
     wide: Boolean = false, columns: Boolean = false, voice: DubVoiceModel? = null, keys: DubLineKeys = remember(open?.dir) { DubLineKeys() },
     edit: (String) -> Unit = {}, next: () -> Unit = {}, preview: @Composable () -> Unit = {}) {
     val all = remember(open?.project?.subtitles?.video, doc) { model.rows(open, doc) }
+    // After Transcribe: Approve shows the length card again when the real lines make the dub much dearer.
+    var again by remember(open?.dir) { mutableStateOf<DubLengthAsk?>(null) }
+    val approve: () -> Unit = {
+        val ask = model.linesAsk()
+        if (ask != null) { again = ask } else { model.approve() }
+        Unit
+    }
+    again?.let { a ->
+        DubLengthDialog(a, { if (model.agreeLines()) { again = null; model.approve() } }, { again = null },
+            note = tr(UiText.DUB_LENGTH_AGAIN, "lines" to doc.cues.size))
+    }
     // Lint on the subtitle text and the spoken line (after the Lexicon); "Only lines with warnings" filters the list.
     val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
     val lexicon = lintChecks?.lexicon?.collectAsState()?.value
@@ -366,7 +377,7 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
         // Once approved, the button is the way on (Next: Voice) instead of a disabled Approve.
         StickyActionBar(if (approved) StudioAction(My.breakSyllables(tr(UiText.NEXT_STEP, "step" to tr(UiText.DUB_STEP_VOICE))), next,
                 tag = "dub-next-VOICE", trailingIcon = AfIcons.Regular.ArrowRight)
-            else StudioAction(My.breakSyllables(tr(UiText.DUB_APPROVE)), { model.approve() }, tag = "dub-approve", icon = AfIcons.Regular.Check),
+            else StudioAction(My.breakSyllables(tr(UiText.DUB_APPROVE)), approve, tag = "dub-approve", icon = AfIcons.Regular.Check),
             caption = My.breakSyllables(tr(if (approved) UiText.DUB_APPROVED else UiText.DUB_NOT_APPROVED)), glass = true,
             captionIcon = if (approved) AfIcons.Regular.CheckCircle else AfIcons.Regular.Info,
             captionColour = if (approved) AutoFlowColors.Green else null, keys = if (wide) ({ DubShortcutsHint() }) else null)

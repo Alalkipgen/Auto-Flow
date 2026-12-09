@@ -44,8 +44,8 @@ data class DubLengthAsk(
     companion object {
         /** The card for a video of [durationMs] and [sourceBytes] with [freeBytes] free where the project is (null = unknown). */
         fun of(durationMs: Long, sourceBytes: Long, freeBytes: Long?, phone: Boolean, quick: Boolean, budget: RunBudget,
-            rates: CostRates = CostRates(), removeVoices: Boolean = false, copied: Boolean = false): DubLengthAsk {
-            val input = DubLengthEstimate.Input(durationMs, voice = DubLengthEstimate.Voice.EDGE, removeVoices = removeVoices, phone = phone,
+            rates: CostRates = CostRates(), removeVoices: Boolean = false, copied: Boolean = false, lines: Int? = null): DubLengthAsk {
+            val input = DubLengthEstimate.Input(durationMs, lines, voice = DubLengthEstimate.Voice.EDGE, removeVoices = removeVoices, phone = phone,
                 sourceBytes = sourceBytes.coerceAtLeast(0), freeBytes = freeBytes)
             return DubLengthAsk(durationMs, DubLengthEstimate.of(input, rates),
                 DubLengthEstimate.of(input.copy(voice = DubLengthEstimate.Voice.GEMINI), rates), sourceBytes, phone, quick, budget, copied)

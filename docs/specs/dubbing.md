@@ -30,7 +30,10 @@ editor ([subtitles.md](subtitles.md)) and the voices of [voice-audio.md](voice-a
   Edge 2.4 s a line), disk (the copy, voice windows 0.69 GB/h, the dub sound, voice-removal scratch,
   picture pieces, the output, 0.5 GB margin) against free space, how often a phone run needs the app
   opened (6 hours a day in the background), an Edge suggestion past an hour of Gemini voices, and the
-  run budget's verdict. After Transcribe a second card is due only when the dub is over 25 % dearer.
+  run budget's verdict. After Transcribe, Approve shows the card again only when the real lines make
+  the agreed dub over 25 % dearer (with Gemini voices unless an Edge voice is chosen) and waits for it;
+  Continue saves that line count (`dubbing.lengthLines`, cleared by a new consent), so it is not asked
+  again until the lines grow past it by the same share.
 - **Subtitle text and spoken line are different fields.** `spokenMy` defaults to the subtitle text,
   may be shortened, and any change needs approval of the dub script again before speaking.
 - Only audio is sent to Gemini, never video. Voice removal runs on the device and sends nothing.

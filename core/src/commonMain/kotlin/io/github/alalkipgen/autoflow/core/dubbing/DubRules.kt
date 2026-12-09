@@ -64,7 +64,7 @@ object DubRules {
     }
 
     /** [tool] with the owner's consent to dub [video] past `maxSourceMs`. */
-    fun consent(tool: DubbingTool, video: SourceVideo): DubbingTool = tool.copy(lengthOk = videoKey(video))
+    fun consent(tool: DubbingTool, video: SourceVideo): DubbingTool = tool.copy(lengthOk = videoKey(video), lengthLines = null)
 
     /** Dub script opens when the video is within the limit and every line has Burmese subtitle text. */
     fun canOpenScript(durationMs: Long?, maxSourceMs: Long, doc: SubtitleDoc?): DubBlock? = when {

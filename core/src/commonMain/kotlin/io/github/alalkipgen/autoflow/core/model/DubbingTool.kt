@@ -162,6 +162,10 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val lengthOk: String? = null,
+    /** The line count the owner agreed to on the length card after Transcribe; null = the first card, which counts by length. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val lengthLines: Int? = null,
     val lock: VoiceLock? = null,
     val tone: String? = null,
     val takes: Map<String, DubTake> = emptyMap(),
