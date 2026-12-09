@@ -249,6 +249,24 @@ class DubExportModelTest {
         assertNotNull(f.model.state.value.srt)
     }
 
+    /** Stems left behind by a stop after their window's voice was made are deleted at the next export. */
+    @Test fun stemsOfAMadeWindowAreDeletedAtTheNextExport() {
+        val f = Fixture()
+        val first = assertNotNull(f.model.start(f.doc))
+        val stem = f.queue.task(0).output
+        f.fs.writeDurably("${f.dir}/$stem", byteArrayOf(2)); f.queue.done(0)
+        val voice = f.queue.task(1).output
+        assertEquals(DubMixer.VOICE, f.queue.task(1).kind)
+        f.fs.writeDurably("${f.dir}/$voice", byteArrayOf(3))
+        // Stopped once the voice was written, before its stems were deleted: the next export finds both.
+        first.cancel()
+        assertFalse(f.model.state.value.busy)
+        assertTrue(f.fs.exists("${f.dir}/$stem"))
+        f.model.start(f.doc)
+        assertFalse(f.fs.exists("${f.dir}/$stem"), "the made window's stems are deleted")
+        assertTrue(f.fs.exists("${f.dir}/$voice"), "its voice stays")
+    }
+
     /** A window whose voice is made is not made again, its stems go once it is, and parts of earlier lines are deleted. */
     @Test fun madeWindowsAreReusedAndOldPartsAreDeleted() {
         val f = Fixture()

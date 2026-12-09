@@ -590,10 +590,13 @@ class DubExportModel(
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
         if (!writeList(open, plan.list, plan.listText)) return null
         if (pictures != null && !writeList(open, pictures.list, pictures.listText)) return null
-        // The pieces go once the video is made; the voice and the sound stay for another look.
-        val parts = plan.files + audio.output
-        cleanParts(open.dir, parts + pictures?.files.orEmpty(), unfinished = false)
-        val voice = plan.windows.filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.voice.output)) }.flatMap { it.tasks }
+        // The pieces go once the video is made; the voice and the sound stay for another look. A window's stems stay
+        // only while its voice is not made (a stop between the two left them behind before).
+        val stems = plan.windows.flatMap { w -> w.stems.map { it.output } }.toSet()
+        val toMake = plan.windows.filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.voice.output)) }
+        val parts = plan.files - stems + audio.output
+        cleanParts(open.dir, parts + toMake.flatMap { w -> w.stems.map { it.output } } + pictures?.files.orEmpty(), unfinished = false)
+        val voice = toMake.flatMap { it.tasks }
         val pieces = if (fs.exists(MediaTaskJob.absolute(open.dir, export.output))) emptyList()
             else pictures?.pieces.orEmpty().filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.output)) }
         // The disk the stages still to make need, against the space free where the project is.
