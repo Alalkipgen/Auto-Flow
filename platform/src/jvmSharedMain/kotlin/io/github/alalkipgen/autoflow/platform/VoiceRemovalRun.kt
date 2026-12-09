@@ -55,6 +55,9 @@ class VoiceRemovalRun(
             work.mkdirs()
             voiceOut.parentFile?.mkdirs()
             removeVoices(task, job, workDir, source, voiceOut, File(part), work, onProgress)
+        } catch (e: java.io.IOException) {
+            // A scratch file that cannot be written or ends early (a full disk, a stem shorter than the sound).
+            RenderState.Failed("the voice removal work files could not be read or written (${e.message ?: e::class.simpleName})")
         } finally {
             withContext(kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
         }
@@ -129,7 +132,7 @@ class VoiceRemovalRun(
 
         fun read(from: Long, count: Int): Pair<FloatArray, FloatArray> {
             val b = ByteBuffer.allocate(count * 8).order(ByteOrder.LITTLE_ENDIAN)
-            while (b.hasRemaining()) check(ch.read(b, from * 8 + b.position()) > 0) { "short read at frame $from" }
+            while (b.hasRemaining()) if (ch.read(b, from * 8 + b.position()) <= 0) throw java.io.EOFException("a work file ends before frame ${from + count}")
             b.flip()
             val l = FloatArray(count)
             val r = FloatArray(count)

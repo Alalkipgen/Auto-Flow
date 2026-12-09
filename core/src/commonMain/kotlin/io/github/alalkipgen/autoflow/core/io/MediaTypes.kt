@@ -46,8 +46,11 @@ object MediaTypes {
     /** The extension for a [mime] type (parameters ignored), or null when the app has none for it. */
     fun extensionOf(mime: String?): String? = mime?.substringBefore(';')?.trim()?.lowercase()?.let(FROM_MIME::get)
 
-    fun isAudio(ext: String): Boolean = mime(ext).startsWith("audio/")
-    fun isVideo(ext: String): Boolean = mime(ext).startsWith("video/")
+    /** Whether [ext] is a sound file, also under the same format's other name (`m4b`, `oga`, `wave`, `mpga`). */
+    fun isAudio(ext: String): Boolean = kind(ext).startsWith("audio/")
+    fun isVideo(ext: String): Boolean = kind(ext).startsWith("video/")
+
+    private fun kind(ext: String): String = ext.lowercase().let { e -> MIME[e] ?: ALIASES[e]?.let(MIME::get) ?: UNKNOWN }
 
     /**
      * The extension a picked file is copied under when [allowed] are the wanted ones (empty = any): its own

@@ -19,7 +19,9 @@ class PcmScanner(private val sampleRate: Int = 48_000, private val level: Double
     private val frame = IntArray((sampleRate * frameMs / 1000).coerceAtLeast(1))
     private var framePos = 0
 
+    /** [bytes] from [from] until [to]: 16-bit little-endian samples (a sample may span two feeds). */
     fun feed(bytes: ByteArray, from: Int = 0, to: Int = bytes.size) {
+        require(from in 0..to && to <= bytes.size) { "bad range $from until $to of ${bytes.size} bytes" }
         var i = from
         odd?.let { low -> if (i < to) { sample(low or (bytes[i].toInt() shl 8)); i++; odd = null } }
         while (i + 1 < to) {
