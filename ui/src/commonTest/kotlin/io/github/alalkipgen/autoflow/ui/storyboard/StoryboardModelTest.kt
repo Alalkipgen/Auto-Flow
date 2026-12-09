@@ -64,7 +64,9 @@ class StoryboardModelTest {
         assertFalse(edited.approved, "a changed spec needs approval again")
         assertNull(m.message.value)
         assertFalse(m.edit(9) { it }, "unknown shot")
-        assertEquals("Shot 9 has no storyboard yet", m.message.value)
+        // Said in the UI language when it is shown, not kept as English text.
+        assertEquals(UiText.STORYBOARD_NO_SCENE.text(UiLanguage.ENGLISH), m.message.value?.message(UiLanguage.ENGLISH))
+        assertEquals(UiText.STORYBOARD_NO_SCENE.text(UiLanguage.BURMESE), m.message.value?.message(UiLanguage.BURMESE))
     }
 
     @Test
@@ -91,14 +93,20 @@ class StoryboardModelTest {
         assertTrue(m.current().versions[0].current)
         assertEquals(4, m.current().cards.size)
         assertTrue(m.current().cards.all { it.tag == "v1" })
+        // A refusal from the service is said in the UI language too.
+        assertFalse(m.switchVersion(io.github.alalkipgen.autoflow.core.model.ArtifactId("sb-gone")))
+        assertEquals(UiText.STORYBOARD_VERSION_UNKNOWN.text(UiLanguage.BURMESE), m.message.value?.message(UiLanguage.BURMESE))
     }
 
     @Test
     fun quickActionsWaitForARunningJob() = runTest {
         val (m, jobs) = model()
-        jobs.run("Regenerating shot #02") { awaitCancellation() }
+        jobs.run("Regenerating shot #02", notice = UiNotice(UiText.REGENERATING_SHOT, "n" to 2)) { awaitCancellation() }
         assertFalse(m.approveAll())
-        assertEquals("Wait for “Regenerating shot #02” to finish.", m.message.value)
+        for (language in UiLanguage.entries) assertEquals(
+            UiText.STORYBOARD_WAIT_FOR_JOB.text(language, "job" to UiText.REGENERATING_SHOT.text(language, "n" to 2)),
+            m.message.value?.message(language), language.code)
+        assertEquals("ဒါ အရင် ပြီးအောင် စောင့်ပါ: Shot 2 ပြန်ထုတ်နေသည်", m.message.value?.message(UiLanguage.BURMESE))
         assertEquals(0, m.current().approvedCount)
         assertFalse(m.regenerate(1, keepScene = true), "one job at a time")
         jobs.cancel()

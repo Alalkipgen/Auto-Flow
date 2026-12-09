@@ -140,7 +140,6 @@ class ReferencesModel(
         session.save(project.copy(shots = shots))
     }
 
-    /** Approve / un-approve the chosen reference for shot [number]. */
     /** Approves (or undoes) shot [number]'s reference; a refusal or a failed save is shown and returned (English). */
     fun approveRef(number: Int, approved: Boolean = true): String? {
         val project = session.open?.project ?: return refused(UiNotice(UiText.NO_PROJECT_OPEN))

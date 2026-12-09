@@ -907,7 +907,6 @@ class RecapModel(
         return io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(beats, back, 1, rates) + script
     }
 
-    /** Who writes this run's script, as "… is writing the script" names it: Manual AI on a pasted run, else the text service. */
     /**
      * A script part got no answer in time. The request may already be billed, so nothing was asked again: the run pauses
      * with its finished scenes kept, and the next ✨ Write script asks the part that timed out in halves.
@@ -917,6 +916,7 @@ class RecapModel(
         doneNotice(UiNotice(UiText.SCRIPT_TIMED_OUT, "detail" to aiDetail(r.msg), "done" to kept, "total" to total))
     }
 
+    /** Who writes this run's script, as "… is writing the script" names it: Manual AI on a pasted run, else the text service. */
     private fun writer(gen: RecapScriptGenerator, manual: Boolean): String =
         if (manual) io.github.alalkipgen.autoflow.ai.registry.Engine.MANUAL.label else gen.service
 

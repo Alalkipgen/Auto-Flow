@@ -57,6 +57,24 @@ class DubVoiceCardsTest {
     private fun ComposeUiTest.tap(tag: String) { onNodeWithTag(tag).performScrollTo(); onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick); waitForIdle() }
     private fun ComposeUiTest.selected(tag: String) = onNodeWithTag(tag).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected"))
 
+    /** A Library file that cannot be read: Save as voice card says how to fix the Library, not the file error. */
+    @Test fun aDamagedLibrarySaysHowToFixItWhenACardIsSaved() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val f = SubtitlesFixture(DubSpeakerEditsTest.lines, 60_000, "Dub", scope, dub = true).also { DubSpeakerEditsTest.seed(it) }
+            val open = f.session.open!!
+            f.session.update(open.dir, open.project.id) { p ->
+                p.copy(dubbing = p.dubbing!!.copy(speakers = p.dubbing!!.speakers.map { if (it.id == "S2") it.copy(voice = nilar) else it }))
+            }
+            LibraryStore(f.fs, "/lib").save(Library())
+            f.fs.writeDurably("/lib/library.json", "not json".encodeToByteArray())
+            val model = DubSpeakersModel(f.session, null, null, scope, fs = f.fs, library = LibraryStore(f.fs, "/lib"))
+            kotlin.test.assertFalse(model.saveCard("S2", "Nilar"))
+            assertEquals(io.github.alalkipgen.autoflow.ui.i18n.UiNotice(UiText.LIBRARY_DAMAGED_NOT_SAVED), model.state.value.notice)
+            assertEquals("not json", f.fs.read("/lib/library.json").decodeToString(), "the damaged file is left as it is")
+        } finally { scope.cancel() }
+    }
+
     @Test fun aSpeakerIsSavedAsAVoiceCardAndAnotherOneUsesIt() {
         for ((width, font) in listOf(360 to 2f, 1024 to 1f)) for (language in UiLanguage.entries)
             runDesktopComposeUiTest(width = width, height = 2400) {

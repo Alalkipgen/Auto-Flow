@@ -72,7 +72,7 @@ fun StoryboardScreen(model: StoryboardModel, jobs: StoryboardJobs, onGoToInput: 
             else -> {
                 Header(state, model, busy)
                 job.lastFor(model.openProject)?.takeIf { it != StoryboardResult.Done }?.message(LocalUiLanguage.current)?.let { AfText(it, color = AutoFlowColors.Amber) }
-                message?.let { AfText(it, color = AutoFlowColors.Amber) }
+                message?.message(LocalUiLanguage.current)?.let { AfText(it, color = AutoFlowColors.Amber) }
                 snapped?.let { AfText(it.text(LocalUiLanguage.current), color = AutoFlowColors.Amber) }
                 state.cards.forEach { card -> ShotCard(card, model, busy) }
             }
