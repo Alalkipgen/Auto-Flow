@@ -89,7 +89,8 @@ class DubExportModelTest {
         language: io.github.alalkipgen.autoflow.ui.i18n.UiLanguage = io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH, tasks: Boolean = true,
         removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
         background: kotlin.coroutines.CoroutineContext = Dispatchers.Unconfined,
-        config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig()) {
+        config: io.github.alalkipgen.autoflow.core.config.ToolsConfig = io.github.alalkipgen.autoflow.core.config.ToolsConfig(),
+        free: Long? = null) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val dir = "/p/Dub film.autoflow"
         val session = ProjectSession(fs, store, ProjectIndex(fs, "/app/projects.json"), current)
@@ -115,7 +116,10 @@ class DubExportModelTest {
         val libraryStore = io.github.alalkipgen.autoflow.core.library.LibraryStore(fs, "/app/library")
         val library = io.github.alalkipgen.autoflow.ui.library.LibraryModel(libraryStore, session, MainScope(), fs)
         val picker = io.github.alalkipgen.autoflow.ui.settings.FakePicker()
-        val model = DubExportModel(session, fs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
+        private val modelFs = if (free == null) fs else object : io.github.alalkipgen.autoflow.core.io.FileSystem by fs {
+            override fun freeBytes(path: String): Long? = free
+        }
+        val model = DubExportModel(session, modelFs, MediaTasks(queue.takeIf { tasks }, MainScope()), MainScope(), RecapFrames(session, settings, fs), share = share,
             uiLanguage = { language }, library = library, picker = picker, removals = removals, background = background, config = config)
         fun args(i: Int) = queue.task(i).args
         fun graph(i: Int) = args(i)[args(i).indexOf("-filter_complex") + 1]
@@ -213,6 +217,20 @@ class DubExportModelTest {
         assertNull(f.model.start(f.doc))
         assertTrue(f.queue.jobs.isEmpty())
         assertEquals(UiText.DUB_EXPORT_NOT_READY, f.model.state.value.notice?.key)
+    }
+
+    /** Too little disk for the stages still to make: Export says both sizes in GB and queues nothing; enough disk starts. */
+    @Test fun tooLittleDiskForTheStagesLeftStartsNothing() {
+        val low = Fixture(free = 100_000_000)
+        low.model.start(low.doc)
+        assertTrue(low.queue.jobs.isEmpty())
+        val notice = assertNotNull(low.model.state.value.notice)
+        assertEquals(UiText.DUB_DISK_LOW, notice.key)
+        assertTrue("0.1 GB" in notice.text(io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.ENGLISH), notice.toString())
+        assertFalse(low.model.state.value.busy)
+        val plenty = Fixture(free = 10_000_000_000)
+        plenty.model.start(plenty.doc)
+        assertEquals(listOf(DubMixer.STEM), plenty.queue.jobs.map { it.mediaTask!!.kind })
     }
 
     /** Export reads the takes and writes its files on the background context: start returns before any of it runs. */

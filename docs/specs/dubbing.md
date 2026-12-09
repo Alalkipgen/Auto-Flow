@@ -24,6 +24,9 @@ editor ([subtitles.md](subtitles.md)) and the voices of [voice-audio.md](voice-a
   Android, where the length is known only after the copy, the card comes after it and a cancel, the
   ceiling or a full disk delete the copy again. Quick Dub shows the same card; on a phone it adds that
   Quick Dub runs each step by itself, so the phone stays charging and the app is opened now and then.
+  Export checks again for the stages still to make (`DubExportDisk`: voice windows not made yet and the
+  largest one's stems, the dub sound, picture pieces, the video, voice removal's scratch, 0.5 GB margin)
+  and starts nothing when they do not fit, with both sizes in GB.
 - **Whole-dub estimate.** `DubLengthEstimate` (pure, linear in the length, from the 10-minute cost
   bench): lines (57–81 per 10 min before Transcribe, the real count after), tokens and a USD hint,
   requests, time per stage paced by each provider's requests a minute (Gemini voices 3 a minute;

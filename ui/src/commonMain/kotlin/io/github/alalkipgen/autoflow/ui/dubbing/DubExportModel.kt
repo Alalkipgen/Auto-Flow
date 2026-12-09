@@ -596,6 +596,12 @@ class DubExportModel(
         val voice = plan.windows.filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.voice.output)) }.flatMap { it.tasks }
         val pieces = if (fs.exists(MediaTaskJob.absolute(open.dir, export.output))) emptyList()
             else pictures?.pieces.orEmpty().filterNot { fs.exists(MediaTaskJob.absolute(open.dir, it.output)) }
+        // The disk the stages still to make need, against the space free where the project is.
+        fun made(t: MediaTaskJob) = fs.exists(MediaTaskJob.absolute(open.dir, t.output))
+        val left = (listOfNotNull(removal) + voice + listOfNotNull(keep) + audio + pieces + export).filterNot(::made)
+        val stemsMs = plan.windows.filterNot { made(it.voice) }.maxOfOrNull { w -> w.stems.sumOf { it.durationMs } } ?: 0L
+        DubExportDisk.refusal(DubExportDisk.need(left, stemsMs, video.sizeBytes, video.durationMs), runCatching { fs.freeBytes(open.dir) }.getOrNull())
+            ?.let { return say(open.dir, it).let { null } }
         return Prepared(listOfNotNull(removal) + voice + listOfNotNull(keep) + audio + pieces + export, plan, parts, srt,
             keep?.let { MediaTaskJob.absolute(open.dir, it.output) }, fallback)
     }
