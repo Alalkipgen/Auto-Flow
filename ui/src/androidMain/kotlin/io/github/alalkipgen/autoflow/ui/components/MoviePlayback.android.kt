@@ -38,8 +38,10 @@ actual fun MoviePlayback(path: String, request: MovieRequest, modifier: Modifier
                 val snapshot = player.snapshot()
                 callback(snapshot)
                 if (snapshot.phase.stopped) break // a failed or closed player never changes again
-                // TextureView is the SAME ExoPlayer surface. Copy a bounded source-aspect frame on the UI thread, only
-                // when a new frame arrived; immutable bitmap processing happens in the common painter.
+                // TextureView is the SAME ExoPlayer surface. Copy a bounded source-aspect frame (640 px at most) on the UI
+                // thread, only when a frame callback is set and a new frame arrived (PreviewFrameCopy); immutable bitmap
+                // processing happens in the common painter. TextureView.getBitmap must run on the UI thread, and each
+                // copy is a new bitmap, as the common painter may still hold and draw the previous one.
                 val view = texture
                 if (view != null) {
                     val fw = frameSize?.width?.coerceAtLeast(1) ?: view.width.coerceAtLeast(1)

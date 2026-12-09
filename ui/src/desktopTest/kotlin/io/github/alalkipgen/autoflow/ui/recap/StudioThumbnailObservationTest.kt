@@ -100,14 +100,12 @@ class StudioThumbnailObservationTest {
                 snapshot("both-actual-thumbnail-tags-visible"); capture("04-eventual-thumbnails")
                 val savedCache = File(evidence, "cache").apply { mkdirs() }
                 cache.listFiles().orEmpty().filter { it.isFile && it.extension == "bin" }.forEach { record ->
-                    val bytes = record.readBytes(); val prefix = "autoflow-scene-thumb-v1\n"
-                    assertTrue(bytes.copyOfRange(0, prefix.length).decodeToString() == prefix)
-                    val jpeg = bytes.copyOfRange(prefix.length + 65, bytes.size)
+                    val jpeg = assertNotNull(RecapThumbnails.jpegIn(record.readBytes()), "${record.name} is a thumbnail cache record")
                     val file = File(savedCache, record.nameWithoutExtension + ".jpg").apply { writeBytes(jpeg) }
-                    val image = assertNotNull(ImageIO.read(file)); assertEquals(240, image.width); assertTrue(image.height > 0)
+                    val image = assertNotNull(ImageIO.read(file)); assertEquals(RecapThumbnails.WIDTH, image.width); assertTrue(image.height > 0)
                     record.copyTo(File(savedCache, record.name))
                 }
-                assertTrue(savedCache.listFiles().orEmpty().any { it.extension == "jpg" }, "retain real cache payload, allowing documented64-slot key collisions")
+                assertTrue(savedCache.listFiles().orEmpty().any { it.extension == "jpg" }, "retain real cache payload, allowing documented ${RecapThumbnails.SLOTS}-slot key collisions")
                 assertEquals(before, TakeWaveformFixture.bytes(f.dir), "all project/artifact bytes remain unchanged")
                 println("THUMBNAIL_OBSERVATION: first and eventual captures retained separately; two actual displayed thumbnail tags; no production/readiness changes or cause claim; trace=${trace.path}")
             } catch (failure: Throwable) {

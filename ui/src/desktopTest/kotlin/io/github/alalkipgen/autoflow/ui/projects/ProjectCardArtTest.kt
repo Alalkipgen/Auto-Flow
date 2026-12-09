@@ -61,10 +61,12 @@ class ProjectCardArtTest {
         override fun findVlc(): String? = null
         override fun isVlcDir(dir: String) = false
     }
-    // The fake ffmpeg writes one plain JPEG per source (its colour from the source folder).
+    // The fake ffmpeg writes one plain JPEG per source (its colour from the source folder). Anything else (another
+    // tool, a folder that is not one of the projects) fails, so a frame can only come from its own project's source.
     private val runner = ToolRunner { cmd, _, _, _, _ ->
         val i = projects.indexOfFirst { (dir, _) -> cmd.any { it.startsWith(dir) } }
-        File(cmd.last()).writeBytes(jpeg(colours[i.coerceAtLeast(0)]))
+        if (cmd.firstOrNull() != "/fake/ffmpeg" || i < 0) return@ToolRunner ToolExec.Done(1, "", listOf("unexpected: $cmd"), 1, false)
+        File(cmd.last()).writeBytes(jpeg(colours[i]))
         ToolExec.Done(0, "", emptyList(), 1, false)
     }
     private val thumbs = MediaThumbnails(fs, MediaTools(SettingsStore(fs, File(root, "settings.json").path), locator, runner),

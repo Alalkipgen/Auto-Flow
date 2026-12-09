@@ -313,7 +313,10 @@ class SubShotsTest(val language: UiLanguage, val font: Float) {
                     write(name, image.getSubimage(0, 0, image.width, bottom))
                 } else write(name, image)
                 val problems = textFitProblems((w * scale).toInt(), font, strict = true, minNodes = 3)
+                // "Before" pictures (AUTOFLOW_SHOTS_BEFORE) show a screen as it was before a change, text that did not fit
+                // included: its text-fit problems are listed in the test output, not failed.
                 if (System.getenv("AUTOFLOW_SHOTS_BEFORE") == null) assertEquals(emptyList(), problems, "$name ${language.code()} $font")
+                else if (problems.isNotEmpty()) println("TEXT_FIT_BEFORE (not checked) $name ${language.code()} $font: $problems")
             }
         }
     }

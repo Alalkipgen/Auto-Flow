@@ -64,8 +64,11 @@ class HomeScreenTest(val width: Int, val font: Float, val language: UiLanguage, 
         onNodeWithTag("recent-${fixture.project.name}").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(fixture.dir.path, opened)
         onNodeWithTag("home-mode-MOVIE_RECAP").performScrollTo().assertIsDisplayed()
-        // The thumbnail placeholder (no cache in tests) carries the recorded duration of the fixture movie (10 s).
-        onNode(hasText("0:10") and hasAnyAncestor(hasTestTag("home-continue"))).performScrollTo().assertIsDisplayed()
+        // The thumbnail placeholder (no cache in tests) carries the recorded duration of the fixture movie (10 s). The
+        // project is read off the UI thread, so the duration shows once that read is done (a slow runner takes a while).
+        val duration = hasText("0:10") and hasAnyAncestor(hasTestTag("home-continue"))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(duration).fetchSemanticsNodes().isNotEmpty() }
+        onNode(duration).performScrollTo().assertIsDisplayed()
         onNodeWithTag("home-all-projects").performScrollTo().assertIsDisplayed().performMouseInput { click() }
         assertEquals(1, projects)
         onNodeWithTag("home-step-by-step").performScrollTo().assertIsDisplayed().performMouseInput { click() }

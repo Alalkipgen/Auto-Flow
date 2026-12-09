@@ -226,7 +226,8 @@ class QuickRunTest {
         onNodeWithTag("quick-banner-step").assertTextEquals("Quick Subtitles · step 3 of 3")
         onNodeWithTag("quick-banner-stage").assertTextEquals("Check the lines. When they look right, open Export.")
         tap("quick-review-export")
-        waitFor(what = "the run ends") { f.tool().quick == null }
+        // The project's run is cleared first, then the model says it finished: wait for both.
+        waitFor(what = "the run ends") { f.tool().quick == null && f.quick.state.value.finished != null }
         assertEquals(QuickTool.SUBTITLES, f.quick.state.value.finished)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("quick-banner").fetchSemanticsNodes().isEmpty() }
         f.runScope.cancel()
@@ -311,7 +312,8 @@ class QuickRunTest {
         var done = 0
         waitFor(what = "the dubbed video is made") {
             if (f.queue.jobs.size > done) f.queue.done(done++)
-            f.project().subtitles?.quick == null
+            // The project's run is cleared first, then the model says it finished: wait for both.
+            f.project().subtitles?.quick == null && f.quick.state.value.finished != null
         }
         assertEquals(QuickTool.DUB, f.quick.state.value.finished)
         assertNotNull(f.export.done(), "the dubbed video is the export draft")
