@@ -136,7 +136,7 @@ class InProcessRenderQueue(
         val runner = tools.runner ?: return RenderState.Failed(NO_RUNNER)
         val ffmpeg = tools.ffmpeg() ?: return RenderState.Failed(NO_FFMPEG)
         val ffprobe = tools.ffprobe() ?: return RenderState.Failed(NO_FFMPEG)
-        val ff = FfmpegRunner(runner, ffmpeg)
+        val ff = FfmpegRunner(runner, ffmpeg, fs)
         return RenderJobRunner(fs, ff, MediaProbe(runner, ffprobe), inProcess(ff)).run(job, onProgress)
     }
 

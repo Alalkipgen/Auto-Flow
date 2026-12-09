@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.media.render
 
+import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.media.FfmpegBenchmark
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
@@ -8,9 +9,10 @@ import kotlinx.coroutines.CancellationException
 /**
  * Runs one compiled render ([RenderCompiler.Compiled.Ok.args]) with progress: adds
  * `-progress pipe:1 -nostats -benchmark`, turns the output into [FfmpegProgress.Progress] and the end into an
- * [Outcome] value. Cancelling the caller stops ffmpeg (the [ToolRunner] contract).
+ * [Outcome] value. Cancelling the caller stops ffmpeg (the [ToolRunner] contract). With [files], a filter graph too long
+ * for the command line is passed in a file ([FilterGraphFile]).
  */
-class FfmpegRunner(private val tools: ToolRunner, private val ffmpeg: String) {
+class FfmpegRunner(private val tools: ToolRunner, private val ffmpeg: String, private val files: FileSystem? = null) {
     sealed interface Outcome {
         data class Rendered(val wallMs: Long, val maxRssKb: Long?) : Outcome
 
@@ -26,6 +28,25 @@ class FfmpegRunner(private val tools: ToolRunner, private val ffmpeg: String) {
         durationMs: Long,
         timeoutMs: Long = timeoutFor(durationMs),
         onProgress: (FfmpegProgress.Progress) -> Unit = {},
+    ): Outcome = try {
+        FilterGraphFile.withFiles(files, workDir, args) { graphs ->
+            val first = run(FilterGraphFile.use(args, graphs), workDir, durationMs, timeoutMs, onProgress)
+            if (graphs.isNotEmpty() && first is Outcome.Failed && FilterGraphFile.unknownForm(first.tail)) {
+                run(FilterGraphFile.use(args, graphs, old = true), workDir, durationMs, timeoutMs, onProgress)
+            } else {
+                first
+            }
+        }
+    } catch (e: FilterGraphFile.CannotWrite) {
+        Outcome.CannotStart(e.message ?: "cannot write the filter graph")
+    }
+
+    private suspend fun run(
+        args: List<String>,
+        workDir: String,
+        durationMs: Long,
+        timeoutMs: Long,
+        onProgress: (FfmpegProgress.Progress) -> Unit,
     ): Outcome {
         val progress = FfmpegProgress(durationMs)
         val log = ArrayDeque<String>()
@@ -55,7 +76,20 @@ class FfmpegRunner(private val tools: ToolRunner, private val ffmpeg: String) {
      * can extract the JSON block. Silently returns an empty string on error (the caller falls back to single-pass);
      * a cancel is not an error and stops the caller too.
      */
-    suspend fun measure(args: List<String>, workDir: String, durationMs: Long): String {
+    suspend fun measure(args: List<String>, workDir: String, durationMs: Long): String = try {
+        FilterGraphFile.withFiles(files, workDir, args) { graphs ->
+            val first = measureOnce(FilterGraphFile.use(args, graphs), workDir, durationMs)
+            if (graphs.isNotEmpty() && FilterGraphFile.unknownForm(first.lines())) {
+                measureOnce(FilterGraphFile.use(args, graphs, old = true), workDir, durationMs)
+            } else {
+                first
+            }
+        }
+    } catch (_: FilterGraphFile.CannotWrite) {
+        "" // the caller falls back to single-pass
+    }
+
+    private suspend fun measureOnce(args: List<String>, workDir: String, durationMs: Long): String {
         val buf = StringBuilder()
         val command = listOf(ffmpeg, "-nostats") + args
         try {

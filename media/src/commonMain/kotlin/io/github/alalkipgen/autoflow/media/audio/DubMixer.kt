@@ -137,18 +137,45 @@ object DubMixer {
     /**
      * The level over time as an FFmpeg expression of `t` (seconds), the same curve as `DubDuck.level`: [between] minus
      * (between − [under]) × the depth, where each span adds `clip(min((t−(start−ramp))/ramp, ((end+ramp)−t)/ramp), 0, 1)`
-     * (the spans are merged, so their ramps never overlap; the sum is capped at 1). No spans = [between].
+     * (the sum is capped at 1). No spans = [between]. The spans are sorted and grouped where their ramps touch, and the
+     * groups are picked by a balanced tree of `if(lt(t,…),…,…)`, so each audio frame works out about log₂(groups) tests
+     * and one group instead of every span (a two-hour dub has thousands).
      */
     fun envelope(spans: List<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>, under: Double, between: Double, rampMs: Long): String {
         if (spans.isEmpty()) return num(between)
         val ramp = io.github.alalkipgen.autoflow.core.dubbing.DubDuck.ramp(rampMs)
         val r = sec(ramp)
-        val terms = spans.joinToString("+") { s ->
+        fun term(s: io.github.alalkipgen.autoflow.core.dubbing.DubSpan): String {
             val a = s.startMs - ramp
             val from = if (a < 0) "t+${sec(-a)}" else "t-${sec(a)}"
-            "clip(min(($from)/$r,(${sec(s.endMs + ramp)}-t)/$r),0,1)"
+            return "clip(min(($from)/$r,(${sec(s.endMs + ramp)}-t)/$r),0,1)"
         }
-        return "${num(between)}-${num(between - under)}*min(1,$terms)"
+        // Each group: where its first ramp starts, where its last ramp ends, and its spans.
+        val groups = mutableListOf<Triple<Long, Long, MutableList<io.github.alalkipgen.autoflow.core.dubbing.DubSpan>>>()
+        for (s in spans.sortedBy { it.startMs }) {
+            val last = groups.lastOrNull()
+            if (last != null && s.startMs - ramp < last.second) {
+                last.third += s
+                groups[groups.lastIndex] = Triple(last.first, maxOf(last.second, s.endMs + ramp), last.third)
+            } else {
+                groups += Triple(s.startMs - ramp, s.endMs + ramp, mutableListOf(s))
+            }
+        }
+        val out = StringBuilder()
+        fun tree(from: Int, to: Int) {
+            if (from == to) {
+                groups[from].third.forEachIndexed { i, s -> if (i > 0) out.append('+'); out.append(term(s)) }
+                return
+            }
+            val mid = (from + to) / 2
+            out.append("if(lt(t,").append(sec(groups[mid + 1].first)).append("),")
+            tree(from, mid)
+            out.append(',')
+            tree(mid + 1, to)
+            out.append(')')
+        }
+        tree(0, groups.lastIndex)
+        return "${num(between)}-${num(between - under)}*min(1,$out)"
     }
 
     /** A short name for [args] (16 hex of their SHA-256): the same task, the same name. */

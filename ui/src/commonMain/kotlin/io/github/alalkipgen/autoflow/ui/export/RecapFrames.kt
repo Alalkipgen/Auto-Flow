@@ -300,7 +300,7 @@ class RecapFrames(
                 if (session.projectAt(open.dir)?.id != open.project.id) return@withLock Result.Failed("Project unavailable")
                 installFont(open, font, job.graph.overlays.joinToString("\n") { it.text })?.let { return@withLock Result.Failed(it) }
                 val ffprobe = tools.ffprobe() ?: ffmpeg
-                when (val r = RenderJobRunner(fs, FfmpegRunner(runner, ffmpeg), MediaProbe(runner, ffprobe)).frame(job, atMs, image)) {
+                when (val r = RenderJobRunner(fs, FfmpegRunner(runner, ffmpeg, fs), MediaProbe(runner, ffprobe)).frame(job, atMs, image)) {
                     is RenderState.Done -> runCatching { fs.read(r.output) }.getOrNull()?.let { Result.Ok(Frame(atMs, r.output, it)) }
                         ?: Result.Failed("The frame was made but cannot be read.")
                     is RenderState.Failed -> Result.Failed(listOf(r.reason, r.tail.lastOrNull { it.isNotBlank() }.orEmpty()).filter { it.isNotBlank() }.joinToString(": "))

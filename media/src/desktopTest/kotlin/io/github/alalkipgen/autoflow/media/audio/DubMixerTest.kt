@@ -68,8 +68,12 @@ class DubMixerTest {
         assertEquals(DubMixer.exportArgs("v.mp4", "v.wav", 6_000, 0.15, true, "mp4", "192k", DubPicture()),
             DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.15), true, "mp4", "192k", DubPicture()))
         val spans = listOf(DubSpan(1_000, 2_000), DubSpan(200, 900))
-        assertEquals("1-0.85*min(1,clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1)+clip(min((t+0.100)/0.300,(1.200-t)/0.300),0,1))",
-            DubMixer.envelope(spans, 0.15, 1.0, 300), "a line near 0 starts its fade before the video")
+        assertEquals("1-0.85*min(1,clip(min((t+0.100)/0.300,(1.200-t)/0.300),0,1)+clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1))",
+            DubMixer.envelope(spans, 0.15, 1.0, 300), "a line near 0 starts its fade before the video; ramps that touch stay together")
+        assertEquals("1-0.85*min(1,if(lt(t,4.700),if(lt(t,2.700),clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1)," +
+            "clip(min((t-2.700)/0.300,(4.300-t)/0.300),0,1)),clip(min((t-4.700)/0.300,(6.300-t)/0.300),0,1)))",
+            DubMixer.envelope(listOf(DubSpan(5_000, 6_000), DubSpan(1_000, 2_000), DubSpan(3_000, 4_000)), 0.15, 1.0, 300),
+            "spans apart are picked by time, not all added up")
         assertEquals("0.4", DubMixer.envelope(emptyList(), 0.1, 0.4, 300))
 
         val ducked = DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(0.15, 1.0, spans.take(1), 300), true, "mp4", "192k", DubPicture())

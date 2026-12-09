@@ -52,7 +52,7 @@ internal object RealFfmpeg {
 
     /** The production runner over real processes and files. */
     fun runner(ffmpeg: String, ffprobe: String): RenderJobRunner =
-        RenderJobRunner(LocalFs(), FfmpegRunner(ProcessTools(), ffmpeg), MediaProbe(ProcessTools(), ffprobe))
+        LocalFs().let { fs -> RenderJobRunner(fs, FfmpegRunner(ProcessTools(), ffmpeg, fs), MediaProbe(ProcessTools(), ffprobe)) }
 
     /** Output length in ms (container duration). */
     fun durationMs(ffprobe: String, file: File): Long {
@@ -172,6 +172,7 @@ internal class LocalFs : FileSystem {
     override fun list(path: String): List<String> = File(path).list()?.sorted().orEmpty()
     override fun read(path: String): ByteArray = File(path).readBytes()
     override fun writeDurably(path: String, bytes: ByteArray) { File(path).parentFile?.mkdirs(); File(path).writeBytes(bytes) }
+    override fun deleteFile(path: String): Boolean = File(path).delete()
     override fun atomicMove(from: String, to: String) {
         Files.move(File(from).toPath(), File(to).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
