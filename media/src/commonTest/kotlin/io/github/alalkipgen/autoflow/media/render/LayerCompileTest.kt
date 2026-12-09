@@ -154,6 +154,16 @@ class LayerCompileTest {
         assertContains(fc, "[vlayer]")
     }
 
+    /** A saved border colour that is not #RRGGBB (a damaged project) is black, never pasted into the filter graph. */
+    @Test fun aBrokenBorderColourIsBlack() {
+        for (bad in listOf("red", "#FF0000,x", "#12:34'")) {
+            val fc = filterComplex(compile(Ratio.R16_9, Layer("l1", LayerType.BORDER, params = LayerParams(px = 8, colour = bad))))
+            assertContains(fc, "c=0x000000@1.0")
+            assertTrue("red" !in fc && "0x12:34" !in fc && ",x" !in fc.substringAfter("drawbox"), fc)
+        }
+        assertContains(filterComplex(compile(Ratio.R16_9, Layer("l1", LayerType.BORDER, params = LayerParams(px = 8, colour = "#ff0000")))), "c=0xFF0000@1.0")
+    }
+
     // ── BACKGROUND ────────────────────────────────────────────────────────────
     // A BACKGROUND is composed inside each clip's own chain, behind the fitted picture (the pixels
     // are checked with a real ffmpeg in LayerMatrixFfmpegTest); it is not painted over the finished strip.

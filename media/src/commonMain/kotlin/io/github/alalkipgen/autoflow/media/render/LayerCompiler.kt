@@ -102,7 +102,8 @@ object LayerCompiler {
                 LayerType.BORDER -> {
                     // drawbox × 4: top, bottom, left, right
                     val px = p.px.coerceAtLeast(1)
-                    val c = p.colour.removePrefix("#").padEnd(6, '0').let { "0x$it@1.0" }
+                    // Only #RRGGBB reaches the filter (else black): `red` or a `,` / `:` would break the filter graph.
+                    val c = "${RenderCompiler.hexColour(p.colour)}@1.0"
                     val enableExpr = enableExpr(from, to)
                     val boxes = listOf(
                         "drawbox=0:0:iw:$px:c=$c:t=fill",

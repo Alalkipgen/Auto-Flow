@@ -97,6 +97,13 @@ class DubMixerTest {
         assertTrue("afade" !in graph(DubMixer.exportArgs("v.mp4", "v.wav", 0, DubSound(0.0, music = DubBgm("m.m4a", 0.3)), true, "mp4", "192k", DubPicture())))
     }
 
+    /** A saved volume that is not a number (a damaged project) plays at 1, never `volume=NaN`. */
+    @Test fun aVolumeThatIsNotANumberPlaysAsItIs() {
+        val g = graph(DubMixer.exportArgs("v.mp4", "v.wav", 6_000, DubSound(Double.NaN, Double.POSITIVE_INFINITY, listOf(DubSpan(1_000, 2_000)), 300,
+            DubBgm("m.m4a", Double.NaN, Double.NaN)), true, "mp4", "192k", DubPicture()))
+        assertTrue("NaN" !in g && "Infinity" !in g, g)
+    }
+
     /** Remove the original voices — the original's sound read from the separated music & effects. */
     @Test fun theOriginalCanBeTheSeparatedMusicAndEffects() {
         val mark = DubPicture(mark = DubMark("library/w.png", 64, WatermarkAnchor.BOTTOM_RIGHT))

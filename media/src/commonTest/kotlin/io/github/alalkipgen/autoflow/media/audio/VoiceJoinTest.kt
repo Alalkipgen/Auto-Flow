@@ -24,6 +24,12 @@ class VoiceJoinTest {
         assertContentEquals(PcmWav.parse(wav(1000, 7))!!.samples, PcmWav.parse(VoiceJoin.join(listOf(wav(1000, 7)), 300)!!)!!.samples, "no gap after the last take")
     }
 
+    /** A gap of hours (a damaged config) is cut to the longest gap; it no longer wraps to a negative size. */
+    @Test fun aHugeGapIsCutNotWrapped() {
+        val joined = assertNotNull(VoiceJoin.join(listOf(wav(1000, 1), wav(1000, 2)), gapMs = 50_000_000))
+        assertEquals(2 + VoiceJoin.MAX_GAP_MS.toInt(), PcmWav.parse(joined)!!.samples.size)
+    }
+
     @Test fun m4aArgsAndFileNames() {
         assertEquals(listOf("-y", "-nostdin", "-i", "artifacts/au_x.wav", "-vn", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "ipod",
             MediaTaskJob.PART), VoiceJoin.m4aArgs("artifacts/au_x.wav", "160k"))
