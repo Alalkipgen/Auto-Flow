@@ -78,21 +78,15 @@ class SourceSoundFfmpegTest {
         }
     }
 
-    /** Why ffprobe could not read [file] on this machine: its build, the kernel, and the same probe in other ways. */
+    /** Why ffprobe could not read [file] on this machine: its build, its answer and the last lines of its debug log. */
     private fun diagnose(ffprobe: String, file: File, dir: File): String {
         fun tried(label: String, cmd: List<String>, tail: Int = 12) = RealFfmpeg.run(cmd, dir).let { (code, out) ->
             "--- $label: exit $code\n" + out.lines().takeLast(tail).joinToString("\n") }
-        val args = MediaProbe.args(file.path)
         return listOf(
             tried("version", listOf(ffprobe, "-hide_banner", "-version"), 3),
-            tried("uname", listOf("uname", "-a"), 2),
             "--- ${file.name}: ${file.length()} bytes",
-            tried("the probe", listOf(ffprobe) + args),
-            tried("one thread", listOf(ffprobe, "-threads", "1") + args),
-            tried("as mpegts", listOf(ffprobe, "-f", "mpegts") + args),
-            tried("no -show_entries", listOf(ffprobe, "-v", "error", "-show_format", "-show_streams", file.path)),
-            tried("no cpu flags", listOf(ffprobe, "-cpuflags", "0") + args),
-            tried("debug", listOf(ffprobe, "-v", "debug", "-hide_banner", file.path), 40),
+            tried("the probe", listOf(ffprobe) + MediaProbe.args(file.path)),
+            tried("debug", listOf(ffprobe, "-v", "debug", "-hide_banner", file.path), 20),
         ).joinToString("\n")
     }
 
