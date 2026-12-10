@@ -219,7 +219,7 @@ class RecapVoiceTargetTest {
     @Test
     fun speakingAgainMustPreserveTakeHistory() = runTest {
         val a = RecapBlock("A_block", listOf(RecapClip(0, 4200)), "A written")
-        val old = BlockTake(a.id, ArtifactId("au_111111111111"), TakeSource.RECORDED, durationMs = 1000, spokenHash = SpokenText.hash(a))
+        val old = BlockTake(a.id, ArtifactId("au_111111111111"), TakeSource.RECORDED, durationMs = 1000, spokenHash = SpokenText.hash(a), speechMs = 1000)
         create("/a", "A", takes = listOf(old))
         var length = 900
         val m = model(this, tts { AiResult.Ok(wav(length)) })

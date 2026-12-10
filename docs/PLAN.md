@@ -57,7 +57,8 @@ clips sit on whole output frames, the preview is the export, and old projects op
   re-runs the fit check.
 - **Voice offset:** −1000…+2000 ms, clamped to the previous line's voice end + the minimum gap.
 - **Recap block lead:** 0–1000 ms per block, default 200 ms.
-- **Onset of old Recap takes:** scanned on first open or render, then saved; no re-speak.
+- **Onset of old Recap takes:** measured in memory when the project is shown, so the preview matches the export;
+  written with the next save or the first render (opening never writes); no re-speak.
 - **Word karaoke style:** `\k` step highlight per syllable, not a sweep.
 - **Word karaoke scope:** off by default (a project switch); Recap, Dubbing, Music Video lyrics and
   same-language Subtitles; hidden for translations.

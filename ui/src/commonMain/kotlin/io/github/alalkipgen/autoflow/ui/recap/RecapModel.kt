@@ -297,6 +297,9 @@ class RecapModel(
      */
     private var recordingInto: Pair<VoiceTarget, String>? = null
 
+    /** The folder and project whose takes saved without an onset are being measured now ([measureOnsets]). */
+    private var measuring: Pair<String, String>? = null
+
     init {
         refresh()
         jobs?.let { runner -> scope.launch {
@@ -342,6 +345,29 @@ class RecapModel(
             scriptRunId = keep?.scriptRunId,
             voiceRun = voiceRuns.value.firstOrNull { it.belongsTo(open) },
         )
+        measureOnsets(open)
+    }
+
+    /**
+     * Take onset of takes saved without it: measured off the main thread when the project is shown and kept in memory
+     * ([ProjectSession.rememberOnsets]), so the preview, the fit and the captions cut each lead as the export does; the
+     * next save or the first render writes them. Showing a project never writes it.
+     */
+    private fun measureOnsets(open: OpenProject?) {
+        val takes = open?.project?.recap?.takes?.filter { it.speechMs == null }.orEmpty()
+        if (open == null || takes.isEmpty()) return
+        val key = open.dir to open.project.id
+        if (measuring == key) return
+        measuring = key
+        scope.launch {
+            try {
+                val measured = withContext(Dispatchers.Default) { TakeOnsets.measure(fs, open.dir, takes) }
+                session.rememberOnsets(open.dir, open.project.id, measured)
+            } finally {
+                if (measuring == key) measuring = null
+            }
+            if (session.open?.let { it.dir to it.project.id } == key) refresh()
+        }
     }
 
     /** Picks a movie file and streams it into `source/`; clears scenes, script and takes. */

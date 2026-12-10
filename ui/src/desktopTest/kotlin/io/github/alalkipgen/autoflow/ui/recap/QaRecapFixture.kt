@@ -51,7 +51,8 @@ internal object QaRecapFixture {
         val takes = story.blocks.mapIndexed { i, block ->
             val wav = PcmWav.encode(16_000, FloatArray(16_000) { n -> (0.15 * sin(2 * PI * (440 + i * 220) * n / 16_000)).toFloat() })
             val audio = (artifacts.put(wav, ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value
-            BlockTake(block.id, audio.id, TakeSource.RECORDED, durationMs = 1_000, spokenHash = SpokenText.hash(block))
+            // Saved as the app saves a take now: with its onset (an old project without one is TakeOnsetsTest's case).
+            TakeOnsets.measured(BlockTake(block.id, audio.id, TakeSource.RECORDED, durationMs = 1_000, spokenHash = SpokenText.hash(block)), wav)
         }
         val png = java.io.ByteArrayOutputStream().also { out ->
             val bitmap = BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB)

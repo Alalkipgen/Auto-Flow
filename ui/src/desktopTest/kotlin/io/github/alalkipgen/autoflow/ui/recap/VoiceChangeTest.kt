@@ -67,7 +67,7 @@ class VoiceChangeTest {
         val sid = (arts.put(CoreJson.encodeToString(RecapStory.serializer(), story).encodeToByteArray(), ArtifactKind.RECAP_SCRIPT, "json") as CoreResult.Ok).value.id
         val aid = (arts.put("old-audio".encodeToByteArray(), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id
         val recap = RecapV2(rightsConfirmed = true, movie = RecapMovie("source/movie.mp4", 10, 8_000), story = sid, storyApproved = true,
-            voiceLock = old, takes = listOf(BlockTake(block.id, aid, TakeSource.TTS, old.provider, old.model, old.voice, 1_000, SpokenText.hash(block))),
+            voiceLock = old, takes = listOf(BlockTake(block.id, aid, TakeSource.TTS, old.provider, old.model, old.voice, 1_000, SpokenText.hash(block), speechMs = 1_000)),
             chosenTakes = mapOf(block.id to aid))
         val saved = (store.save(dir, p.copy(recap = recap)) as CoreResult.Ok).value
         current.set(OpenProject(dir, saved))

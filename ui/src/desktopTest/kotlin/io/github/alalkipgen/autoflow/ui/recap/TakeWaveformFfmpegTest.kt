@@ -29,7 +29,7 @@ internal object TakeWaveformFixture {
     fun addSelected(f: QaRecapFixture.Built, bytes: ByteArray, extension: String, durationMs: Long): QaRecapFixture.Built {
         val fs = JvmFs(); val r = f.project.recap!!; val block = f.story.blocks.first()
         val audio = (ArtifactStore(fs, f.dir.path).put(bytes, ArtifactKind.AUDIO, extension) as CoreResult.Ok).value
-        val take = BlockTake(block.id, audio.id, TakeSource.RECORDED, durationMs = durationMs, spokenHash = SpokenText.hash(block))
+        val take = TakeOnsets.measured(BlockTake(block.id, audio.id, TakeSource.RECORDED, durationMs = durationMs, spokenHash = SpokenText.hash(block)), bytes)
         val project = (ProjectStore(fs).save(f.dir.path, f.project.copy(recap = r.copy(takes = r.takes + take,
             chosenTakes = r.chosenTakes + (block.id to take.audio)))) as CoreResult.Ok).value
         return f.copy(project = project)

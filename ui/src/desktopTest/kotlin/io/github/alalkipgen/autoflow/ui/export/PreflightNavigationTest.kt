@@ -16,7 +16,7 @@ internal fun ExportHarness.preflightFixture(reason: PreflightCheck.Reason) {
                 PreflightCheck.Reason.UNVOICED -> original.takes.filter { it.block != first }
                 PreflightCheck.Reason.STALE -> original.takes.map { if (it.block == first) it.copy(spokenHash = "preflight-old-text") else it }
                 // Synthetic metadata fixture for the data-only report, not an audio-playback claim.
-                PreflightCheck.Reason.RUNS_ON -> original.takes.map { if (it.block == first) it.copy(durationMs = 15_000) else it }
+                PreflightCheck.Reason.RUNS_ON -> original.takes.map { if (it.block == first) it.copy(durationMs = 15_000, speechMs = 15_000) else it }
                 else -> original.takes
             },
             chosenTakes = original.chosenTakes.filterKeys { reason != PreflightCheck.Reason.UNVOICED || it != first },

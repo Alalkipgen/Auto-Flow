@@ -83,8 +83,9 @@ internal object InterstellarFixture {
         val lock = VoiceLock("gemini", "gemini-2.5-flash-preview-tts", "Kore", "my")
         val older = if (!history) emptyList() else story.blocks[2].let { block ->
             listOf(block.durationMs - 3_200 to "Puck", block.durationMs - 1_300 to lock.voice).map { (ms, voice) ->
-                val audio = (artifacts.put(PcmWav.encode(8_000, FloatArray((ms * 8).toInt())), ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value
-                BlockTake(block.id, audio.id, TakeSource.TTS, lock.provider, lock.model, voice, durationMs = ms, spokenHash = SpokenText.hash(block))
+                val wav = PcmWav.encode(8_000, FloatArray((ms * 8).toInt()))
+                val audio = (artifacts.put(wav, ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value
+                TakeOnsets.measured(BlockTake(block.id, audio.id, TakeSource.TTS, lock.provider, lock.model, voice, durationMs = ms, spokenHash = SpokenText.hash(block)), wav)
             }
         }
         val takes = older + story.blocks.zip(BLOCKS).mapNotNull { (block, demo) ->
@@ -93,8 +94,8 @@ internal object InterstellarFixture {
             val wav = PcmWav.encode(8_000, FloatArray((ms * 8).toInt()))
             val audio = (artifacts.put(wav, ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value
             val spoken = if (demo.status == "SCRIPT_CHANGED") SpokenText.hash(block.copy(textMy = block.textMy + " (old)")) else SpokenText.hash(block)
-            BlockTake(block.id, audio.id, TakeSource.TTS, lock.provider, lock.model, if (demo.status == "OTHER_VOICE") "Puck" else lock.voice,
-                durationMs = ms, spokenHash = spoken)
+            TakeOnsets.measured(BlockTake(block.id, audio.id, TakeSource.TTS, lock.provider, lock.model, if (demo.status == "OTHER_VOICE") "Puck" else lock.voice,
+                durationMs = ms, spokenHash = spoken), wav)
         }
         val logo = (artifacts.put(logo(), ArtifactKind.IMAGE, "png") as CoreResult.Ok).value
         val layers = listOf(
