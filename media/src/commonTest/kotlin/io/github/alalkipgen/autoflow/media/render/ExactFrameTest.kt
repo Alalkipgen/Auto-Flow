@@ -57,7 +57,7 @@ class ExactFrameTest {
         assertEquals(1, ExactFrame.window(graph, 3_000).clipIndex, "a cut belongs to the next clip")
         val end = ExactFrame.window(graph, 60_000)
         assertEquals(2, end.clipIndex)
-        assertEquals(1_999, end.seekMs, "past the end → the last frame")
+        assertEquals(1_958, end.seekMs, "past the end → the last frame (frame 47 of 48 at 24 fps)")
         assertEquals(listOf(Overlay("three", 200, 1_800, "Noto Sans Myanmar", 40)), end.graph.overlays)
         assertEquals(listOf(Layer("late", LayerType.BORDER, fromMs = 1_000, toMs = 2_000)), end.graph.layers.drop(1))
     }

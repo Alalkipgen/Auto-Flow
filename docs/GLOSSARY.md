@@ -48,6 +48,7 @@ feature gets its name here first.
 | Live preview | Plays the picture with layers, captions, voice and music before any render | `RecapTimeline`, `VideoPreview` |
 | Preview before render | Every tool can be watched before its render, placed exactly as the export | `PreviewGeometry`, `DubExport` |
 | Exact Frame | One frame rendered by the real export path, to check placement | `ExactFrame` |
+| Frame-exact cuts | Every clip covers whole output frames from `round(start × fps)`, so the picture never drifts from the voice, captions and song | `RenderCompiler.frameAt`, `RenderCompiler.clipFrames` |
 | Output frame painter | Paints the paused output frame natively (Looks, fit, background, layers, captions) for the preview | `RecapFrames` |
 | Pre-flight check | What would make an export wrong (no voice, stale take, captions over a logo, quality warnings) | `PreflightCheck` |
 | Publish Kit | Title, description, hashtags, chapters and thumbnail next to the export | `PublishKit` |

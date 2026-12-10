@@ -157,6 +157,10 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   and padded to the output, `xfade` crossfades, Looks before scaling, layers in order, `amix` /
   `adelay` for voice, music and the original sound. Generated pictures and silence are source filters
   inside the graph.
+- **Frame-exact cuts.** Timeline zero is the source's first video frame. Clip *k* covers output frames
+  `round(start × fps)` until `round(end × fps)` (`RenderCompiler.frameAt`): `tpad` holds the last frame, `fps`
+  puts the picture on the output grid and `trim=end_frame` cuts the exact count; a crossfade's `xfade` offset is
+  its first frame. Sound is placed in ms, so it never drifts from the picture by more than half a frame.
 - **Burmese text** goes through libass (`.ass` with the app's fonts, sizes matched to the Compose
   preview); a Skia PNG overlay when the ffmpeg build lacks libass; never `drawtext`.
 - **Presets.** Preview: short side 540 px, `ultrafast`. Export: 1080 px, `libx264 -crf 18 -preset

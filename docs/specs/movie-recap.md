@@ -169,6 +169,8 @@ frame. Limits live in `config/tools.json` `smartFit`.
   AudioCheck, read back — see [burmese-quality.md](burmese-quality.md)). Each row has Fix →.
 - **Quality:** Auto = the movie's height up to 1080; 720, 1080, or 1440 when picked. Preview 540p or
   Export, Save to Gallery, Share, Render package.
+- **Frame-exact cuts:** every clip covers whole output frames from `round(start × fps)`, so after any number of
+  cuts the picture stays within a frame of the voice and captions; Exact Frame shows the same frame as the export.
 - A render needs an approved, current story and at least one current take. Cancel removes only the
   render's own `.part.mp4`.
 - **Publish Kit:** Burmese title, description, hashtags and chapters (times from blocks), a thumbnail

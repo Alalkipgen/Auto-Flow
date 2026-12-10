@@ -18,26 +18,33 @@ object ExactFrame {
         val total = graph.durationMs
         val t = atMs.coerceIn(0, maxOf(0, total - 1))
         val silent = VoiceTrack(emptyList(), clipsVolume = 0.0)
-        if (graph.clips.isEmpty() || graph.clips.any { it.crossfadeMs > 0 }) {
-            return Window(graph.copy(audio = null, voice = silent), t, null)
+        val fps = graph.output.fps
+        if (graph.clips.isEmpty() || fps <= 0) return Window(graph.copy(audio = null, voice = silent), t, null)
+        // The frame on screen at t: the export puts frame n at n / fps s (frame-exact cuts).
+        val frame = minOf(t * fps / 1000, maxOf(0, RenderCompiler.frameAt(total, fps) - 1))
+        if (graph.clips.any { it.crossfadeMs > 0 }) {
+            return Window(graph.copy(audio = null, voice = silent), frameMs(frame, fps), null)
         }
-        var start = 0L
+        val starts = RenderCompiler.starts(graph)
         graph.clips.forEachIndexed { k, clip ->
-            val end = start + clip.durationMs
-            if (t < end || k == graph.clips.lastIndex) {
-                val shift = start
-                val length = clip.durationMs
+            val shift = starts[k]
+            val length = clip.durationMs
+            if (frame < RenderCompiler.frameAt(shift + length, fps) || k == graph.clips.lastIndex) {
                 val overlays = graph.overlays.filter { it.endMs > shift && it.startMs < shift + length }
                     .map { it.copy(startMs = maxOf(0, it.startMs - shift), endMs = it.endMs - shift) }
                 val layers = graph.layers.filter { l -> (l.toMs ?: Long.MAX_VALUE) > shift && l.fromMs < shift + length }
                     .map { l -> l.copy(fromMs = maxOf(0, l.fromMs - shift), toMs = l.toMs?.let { it - shift }) }
                 val one = graph.copy(clips = listOf(clip), overlays = overlays, layers = layers, audio = null, voice = silent)
-                return Window(one, t - shift, k)
+                // The same frame of the clip that the export shows: counted from the clip's first output frame.
+                val local = (frame - RenderCompiler.frameAt(shift, fps)).coerceIn(0, RenderCompiler.clipFrames(0, length, fps) - 1)
+                return Window(one, frameMs(local, fps), k)
             }
-            start = end
         }
         error("unreachable")
     }
+
+    /** Frame [n]'s start in whole ms, rounded down: an output `-ss` there lands on frame [n] itself. */
+    private fun frameMs(n: Long, fps: Int): Long = n * 1000 / fps
 
     /**
      * Compiled export args → still-image args: the same inputs and filtergraph, only the video out, `-ss` [seekMs]

@@ -47,8 +47,8 @@ class RenderCompilerTest {
                 "-ss", "1.500", "-i", "audio/song.mp3",
                 "-filter_complex",
                 listOf(
-                    "[0:v]$fit,tpad=stop_mode=clone:stop_duration=8.000,trim=duration=8.000,setpts=PTS-STARTPTS,fps=24[v0]",
-                    "[1:v]$fit,tpad=stop_mode=clone:stop_duration=8.000,trim=duration=8.000,setpts=PTS-STARTPTS,fps=24[v1]",
+                    "[0:v]$fit,tpad=stop_mode=clone:stop_duration=8.000,setpts=PTS-STARTPTS,fps=24,trim=end_frame=192[v0]",
+                    "[1:v]$fit,tpad=stop_mode=clone:stop_duration=8.000,setpts=PTS-STARTPTS,fps=24,trim=end_frame=192[v1]",
                     "[v0][v1]concat=n=2:v=1:a=0[vseq]",
                     "[vseq]ass=filename=exports/mv.ass:fontsdir=fonts[vout]",
                     "[2:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,afade=t=in:st=0.000:d=0.500," +
@@ -79,7 +79,7 @@ class RenderCompilerTest {
         assertEquals(8_000L + 3_500 + 8_000 + 3_000, r.durationMs)
         val chains = graphOf(r.args)
         // The pending card and the silence are source filters in the graph, not `-f lavfi` inputs (no input devices on Android).
-        assertEquals("color=c=0x1A1A1A:s=540x960:r=24:d=4.000,scale=540:960:force_original_aspect_ratio=decrease,pad=540:960:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=4.000,trim=duration=4.000,setpts=PTS-STARTPTS,fps=24[v1]", chains[2])
+        assertEquals("color=c=0x1A1A1A:s=540x960:r=24:d=4.000,scale=540:960:force_original_aspect_ratio=decrease,pad=540:960:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=4.000,setpts=PTS-STARTPTS,fps=24,trim=end_frame=96[v1]", chains[2])
         assertEquals("anullsrc=r=48000:cl=stereo:d=4.000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,apad=whole_dur=4.000,atrim=duration=4.000,asetpts=PTS-STARTPTS[a1]", chains[3])
         assertEquals("[1:v]", chains[4].take(5))
         assertEquals("anullsrc=r=48000:cl=stereo:d=8.000,aformat", chains[5].substringBefore("=sample_fmts"))
@@ -123,7 +123,7 @@ class RenderCompilerTest {
         assertNull(r.ass)
         assertEquals(
             listOf(
-                "[0:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=6.000,trim=duration=6.000,setpts=PTS-STARTPTS,fps=24[v0]",
+                "[0:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=6.000,setpts=PTS-STARTPTS,fps=24,trim=end_frame=144[v0]",
                 "[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,apad=whole_dur=6.000,atrim=duration=6.000,asetpts=PTS-STARTPTS[a0]",
                 "[v0]null[vseq]",
                 "[a0]anull[aseq]",

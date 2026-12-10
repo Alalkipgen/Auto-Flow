@@ -109,4 +109,5 @@ Nothing talks to Flow automatically — no page scripting, cookie reuse or priva
   is the anchor of Caption Place, with 1 % nudges, Reset and drag on the preview; lines are spaced by
   the font's real line height, so the karaoke's next line never overlaps the sung one.
 - **Export:** the render graph with the song, accepted clips (placeholder cards for missing ones),
-  lyrics via libass, Preview / Export, Save, Share and Render package.
+  lyrics via libass, Preview / Export, Save, Share and Render package. Cuts and section dissolves sit on whole
+  output frames (Frame-exact cuts), so the shots stay on the beat to the end of the song.

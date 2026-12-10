@@ -85,8 +85,7 @@ object RenderCompiler {
         fun input(vararg args: String): Int { inputs += args; return index++ }
 
         // Output start of every clip (a crossfade overlaps the previous one).
-        val starts = mutableListOf<Long>()
-        graph.clips.forEachIndexed { k, clip -> starts += if (k == 0) 0 else starts.last() + graph.clips[k - 1].durationMs - clip.crossfadeMs }
+        val starts = starts(graph)
         // BACKGROUND layers fill what the fitted picture leaves free, so they are composed per clip, behind
         // the picture — never painted over the finished frame, where the opaque bars would hide them.
         val backdrops = graph.layers.filter { it.type == LayerType.BACKGROUND }
@@ -161,9 +160,12 @@ object RenderCompiler {
             // SmartFit SLOW_VIDEO: setpts slows the picture (factor < 1 → PTS multiplied by 1/factor).
             // Locale.ROOT: ffmpeg needs `2.0000`, never the system language's `2,0000` or `၂.၀၀၀၀`.
             val slowPts = if (clip.slowFactor in 0.01f..0.999f) "setpts=${String.format(Locale.ROOT, "%.4f", 1f / clip.slowFactor)}*PTS," else ""
+            // Frame-exact cuts: the clip covers output frames frameAt(start) until frameAt(end), so the picture never
+            // drifts from the sound, which is placed in ms. tpad holds the last frame for long enough, fps puts the
+            // picture on the output grid (and gives xfade its constant frame rate), trim cuts the exact frame count.
+            val frames = clipFrames(starts[k], clip.durationMs, out.fps)
             val tail = "setsar=1,format=yuv420p,$warm$slowPts" +
-                // fps last: setpts clears the constant frame rate that xfade requires.
-                "tpad=stop_mode=clone:stop_duration=$d,trim=duration=$d,setpts=PTS-STARTPTS,fps=${out.fps}"
+                "tpad=stop_mode=clone:stop_duration=$d,setpts=PTS-STARTPTS,fps=${out.fps},trim=end_frame=$frames"
             if (fits.size == 1) {
                 val (layer, tag) = fits.single()
                 chains += "$masked$pre${layer?.let { layerFit(it, tag) } ?: legacyFit(tag)}$tail[v$k]"
@@ -197,7 +199,7 @@ object RenderCompiler {
                 sound += "$audioSource$AUDIO_FORMAT,apad=whole_dur=$d,atrim=duration=$d,asetpts=PTS-STARTPTS[a$k]".also { chains += it }
             }
         }
-        chains += join(graph, "v", "vseq") { x, off -> "xfade=transition=fade:duration=${sec(x)}:offset=${sec(off)}" }
+        chains += join(graph, "v", "vseq") { x, off -> "xfade=transition=fade:duration=${sec(x)}:offset=$off" }
         if (useClipAudio) sound += join(graph, "a", "aseq") { x, _ -> "acrossfade=d=${sec(x)}" }.also { chains += it }
 
         val labels = env.placeholderFont?.let { font ->
@@ -300,25 +302,53 @@ object RenderCompiler {
         return Compiled.Ok(args, ass, total, measure, layerAssFiles)
     }
 
-    /** `[p0][p1]concat…` for cuts only, else a pairwise chain (`xfade` / `acrossfade` at crossfades, `concat` at cuts). */
-    private fun join(graph: RenderGraph, p: String, outLabel: String, fade: (Long, Long) -> String): String {
+    /**
+     * `[p0][p1]concat…` for cuts only, else a pairwise chain (`xfade` / `acrossfade` at crossfades, `concat` at cuts).
+     * [fade] gets the crossfade length and the next clip's start on the output frame grid, in ffmpeg seconds.
+     */
+    private fun join(graph: RenderGraph, p: String, outLabel: String, fade: (Long, String) -> String): String {
         val clips = graph.clips
         val av = if (p == "v") "v=1:a=0" else "v=0:a=1"
         if (clips.size == 1) return "[${p}0]${if (p == "v") "null" else "anull"}[$outLabel]"
         if (clips.all { it.crossfadeMs == 0L }) return clips.indices.joinToString("") { "[$p$it]" } + "concat=n=${clips.size}:$av[$outLabel]"
+        val starts = starts(graph)
+        val fps = graph.output.fps
         val steps = mutableListOf<String>()
         var acc = "${p}0"
-        var accMs = clips[0].durationMs
         for (k in 1 until clips.size) {
             val next = if (k == clips.lastIndex) outLabel else "${p}j$k"
             val x = clips[k].crossfadeMs
             // concat drops the constant frame rate that a following xfade requires, so video cuts re-state it.
-            val cut = if (p == "v") "concat=n=2:$av,fps=${graph.output.fps}" else "concat=n=2:$av"
-            steps += "[$acc][$p$k]" + (if (x > 0) fade(x, accMs - x) else cut) + "[$next]"
-            accMs += clips[k].durationMs - x
+            val cut = if (p == "v") "concat=n=2:$av,fps=$fps" else "concat=n=2:$av"
+            // The crossfade starts on the frame where the clip starts, the same grid as the cuts.
+            steps += "[$acc][$p$k]" + (if (x > 0) fade(x, frameSec(frameAt(starts[k], fps), fps)) else cut) + "[$next]"
             acc = next
         }
         return steps.joinToString(";")
+    }
+
+    /** Output start of every clip in ms: a crossfade overlaps the previous clip. */
+    fun starts(graph: RenderGraph): List<Long> {
+        val starts = ArrayList<Long>(graph.clips.size)
+        graph.clips.forEachIndexed { k, clip -> starts += if (k == 0) 0 else starts.last() + graph.clips[k - 1].durationMs - clip.crossfadeMs }
+        return starts
+    }
+
+    /** The output frame at [ms], rounded to the nearest frame: frame n starts at n / [fps] s. */
+    fun frameAt(ms: Long, fps: Int): Long = (ms * fps + 500) / 1000
+
+    /** How many output frames a clip from [startMs] for [durationMs] covers (at least one). */
+    fun clipFrames(startMs: Long, durationMs: Long, fps: Int): Long =
+        maxOf(1L, frameAt(startMs + durationMs, fps) - frameAt(startMs, fps))
+
+    /**
+     * Frame [n]'s start as ffmpeg seconds, rounded down to the microsecond so the frame itself is at or after it:
+     * `7.500`, `1.541666`.
+     */
+    fun frameSec(n: Long, fps: Int): String {
+        val us = n * 1_000_000 / fps
+        val frac = (us % 1_000_000).toString().padStart(6, '0').trimEnd('0').padEnd(3, '0')
+        return "${us / 1_000_000}.$frac"
     }
 
     private fun invalid(graph: RenderGraph, env: Env): String? {
