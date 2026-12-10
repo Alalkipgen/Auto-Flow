@@ -10,7 +10,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 
 /**
  * Take onset: where a Recap take's voice starts and how long it speaks, measured with the Dubbing measure
- * (`PcmWav.voicedMs`) — a new take when it is saved, a take saved without it once, on the first open or render of its
+ * (`PcmWav.voicedMs`) — a new take when it is saved, a take saved without it once, on the first render of its
  * project, then saved. No take is spoken again. A take that is not a WAV (or is silent) keeps its whole file.
  */
 internal object TakeOnsets {
