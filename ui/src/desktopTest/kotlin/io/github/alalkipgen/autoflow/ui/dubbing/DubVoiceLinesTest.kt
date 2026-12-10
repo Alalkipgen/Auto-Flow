@@ -63,7 +63,8 @@ class DubVoiceLinesTest {
         val f = SubtitlesFixture(lines, 60_000, "Dub", scope, dub = true)
         val script = DubScriptModel(f.session, f.fs)
         val voice = DubVoiceModel(f.session, DubSpeakJob(f.session, f.fs, FakeTtsProvider()), Runner(), scope, models = listOf("tts-a"),
-            config = ToolsConfig(dubbing = ToolsConfig.Dubbing(maxVoiceSpeed = 1.2)))
+            // Kore as a voice without its own speed limit: every line may speed up to 1.2×.
+            config = ToolsConfig(dubbing = ToolsConfig.Dubbing(maxVoiceSpeed = 1.2), voiceSpeedLimits = emptyMap()))
         init {
             script.open(); check(script.approve())
             val open = f.session.open!!

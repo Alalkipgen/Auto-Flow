@@ -30,9 +30,9 @@ data class ToolsConfig(
     val watch: Watch = Watch(),
     /**
      * Voice speed limits by voice ([VoiceSpeedLimits]): Dubbing reads them through `DubRules.speedLimit`, and Smart
-     * Fit gets a copy when the file is read. Only the file sets them; without it every voice gets `maxVoiceSpeed`.
+     * Fit gets a copy when the file is read. A voice not in the map gets the tool's `maxVoiceSpeed`.
      */
-    val voiceSpeedLimits: Map<String, Double> = emptyMap(),
+    val voiceSpeedLimits: Map<String, Double> = VoiceSpeedLimits.SHIPPED,
 ) {
     @Serializable
     data class Transcribe(

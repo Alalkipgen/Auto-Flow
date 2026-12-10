@@ -52,7 +52,7 @@ data class SmartFitConfig(
     val silenceGapMs: Int = 350,
     val recommend: Recommend = Recommend(),
     @kotlinx.serialization.Transient
-    val voiceSpeedLimits: Map<String, Double> = emptyMap(),
+    val voiceSpeedLimits: Map<String, Double> = io.github.alalkipgen.autoflow.core.config.VoiceSpeedLimits.SHIPPED,
 ) {
     /** How far a take spoken by [voice] may be sped up: its voice speed limit, else [maxVoiceSpeed]. */
     fun limitFor(voice: String?): Float =
