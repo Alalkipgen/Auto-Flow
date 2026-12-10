@@ -101,8 +101,14 @@ class ProjectSession(
             fs.atomicMove("$path.tmp", path)
             CoreResult.Ok(path)
         } catch (e: Exception) {
+            dropTemp(path)
             CoreResult.Err(CoreError.Io(path, e.message ?: e.toString()))
         }
+    }
+
+    /** Removes a half-written copy of [path] after a failed import, so a full disk is not left fuller; best effort. */
+    private fun dropTemp(path: String) {
+        runCatching { fs.deleteFile("$path.tmp") }
     }
 
     /** The imported movie (`source/movie.<ext>`, Movie Recap), or null. */
@@ -139,6 +145,7 @@ class ProjectSession(
             fs.atomicMove("$path.tmp", path)
             CoreResult.Ok(path)
         } catch (e: Exception) {
+            dropTemp(path)
             CoreResult.Err(CoreError.Io(path, e.message ?: e.toString()))
         }
     }

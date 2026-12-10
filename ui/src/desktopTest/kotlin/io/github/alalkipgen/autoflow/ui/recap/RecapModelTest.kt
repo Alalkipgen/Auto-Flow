@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.recap
 
 import io.github.alalkipgen.autoflow.ui.i18n.*
+import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.recap.Recap
@@ -20,6 +21,7 @@ import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -27,7 +29,11 @@ import kotlinx.coroutines.test.runTest
 
 /** Movie Recap slice (a): movie import, scenes, picks, thumbnails, shell locks. */
 class RecapModelTest {
-    private val fs = InMemoryFileSystem()
+    private class FreeFs(val inner: InMemoryFileSystem = InMemoryFileSystem(), var free: Long? = null) : FileSystem by inner {
+        override fun freeBytes(path: String): Long? = free
+    }
+
+    private val fs = FreeFs()
     private val store = ProjectStore(fs)
     private val current = CurrentProject()
     private val session = ProjectSession(fs, store, ProjectIndex(fs, "/h/projects.json"), current)
@@ -117,6 +123,19 @@ class RecapModelTest {
         m.thumbnail(RecapScene(10_000, 20_000))
         assertEquals(calls + 1, ffmpegArgs.size, "not the old movie's frame")
         assertEquals(2, fs.list("/p/R.autoflow/.cache/thumbs").size)
+    }
+
+    @Test
+    fun aMovieTooLargeForTheDiskIsRefusedBeforeTheCopy() = runTest {
+        openRecap()
+        fs.free = 300_000_000
+        val m = model(this)
+        m.importMovie()!!.join()
+        assertEquals(UiText.MOVIE_DISK_LOW, m.state.value.notice?.key)
+        assertEquals("0.6", m.state.value.notice?.arguments?.get("need"), "the movie and the margin")
+        assertEquals("0.3", m.state.value.notice?.arguments?.get("free"))
+        assertTrue(fs.list("/p/R.autoflow/source").none { it.startsWith("movie.") }, "nothing is copied")
+        assertNull(current.state.value?.project?.recap?.movie)
     }
 
     @Test

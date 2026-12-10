@@ -34,6 +34,9 @@ always end, Android double taps, input guards) go into v1.0.2 too (CHANGELOG).
 Caption Fit and Caption Place (GLOSSARY) are in v1.0.2 too: captions in every tool are measured in pixels,
 placed as one block inside the frame, and drawn the same in the preview and the export (V1-QA 4.5–4.7).
 
+A movie or video is copied into a project only when the disk there holds it and 0.5 GB more, and a copy
+that stops part-way leaves nothing behind (CHANGELOG, Disk check before a movie copy).
+
 ## Timing work
 
 Owner decisions (2026-12-10), all taken as recommended. Timeline zero is the source's first video frame,

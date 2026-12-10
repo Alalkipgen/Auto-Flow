@@ -23,6 +23,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
+import io.github.alalkipgen.autoflow.ui.projects.MovieDisk
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
@@ -116,6 +117,8 @@ class SubtitlesModel(
             if (before != null && !isVideo(before)) return@launch fail(UiNotice(UiText.MOVIE_NO_PICTURE))
             if (dubbing && before != null && over(before.durationMs, ceiling())) return@launch fail(limit())
             val parent = dashboard.lastParent ?: dashboard.pickParent() ?: return@launch
+            // A dub whose length is known checks its whole run below; every other video checks the copy here.
+            if (!dubbing || before == null) MovieDisk.refusal(fs, from, parent)?.let { return@launch fail(it) }
             var agreed = false
             if (dubbing && before != null) {
                 val card = card(before.durationMs, runCatching { fs.size(from) }.getOrDefault(0L), parent, quick != null, copied = false)

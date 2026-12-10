@@ -15,7 +15,9 @@ Projects with a mode chip and opened at their last step:
   writing), `.cache/` (chunks, job scratch, the editor draft; never backed up).
 
 Subtitles opens the system picker at once; Cancel creates nothing. The project is made only for a
-readable video and named `<file name> · <yyyy-MM-dd HH:mm>` (Rename from ⋮). An index entry or job of
+readable video and named `<file name> · <yyyy-MM-dd HH:mm>` (Rename from ⋮). A video whose copy does
+not fit where the project would be (its size and 0.5 GB more, `MovieDisk`) is refused with both sizes
+in GB before anything is made; a dub of known length checks its whole run instead (docs/specs/dubbing.md). An index entry or job of
 an unknown mode is kept as it is and shows "Needs a newer app".
 
 ## Subtitle document (`st`)

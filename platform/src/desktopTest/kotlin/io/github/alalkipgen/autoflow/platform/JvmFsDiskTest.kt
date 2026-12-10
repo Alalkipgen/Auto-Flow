@@ -36,6 +36,16 @@ class JvmFsDiskTest {
         assertTrue(free != null && free > 0, "free = $free")
     }
 
+    /** A full disk reads 0 (so the import refuses), not unknown; only `File.usableSpace`'s 0 stays unknown. */
+    @Test
+    fun aFullDiskReadsZeroFreeBytesNotUnknown() {
+        assertEquals(0L, knownFreeBytes(store = { 0L }, file = { 0L }))
+        assertEquals(7L, knownFreeBytes(store = { 7L }, file = { 0L }))
+        assertEquals(5L, knownFreeBytes(store = { throw java.io.IOException("no store") }, file = { 5L }))
+        assertEquals(null, knownFreeBytes(store = { throw java.io.IOException("no store") }, file = { 0L }))
+        assertEquals(null, knownFreeBytes(store = { throw java.io.IOException("no store") }, file = { throw SecurityException("denied") }))
+    }
+
     @Test
     fun projectRoundTripsOnDiskWithBurmeseFolderName() {
         val dir = tmp.resolve("မိုးညသီချင်း.autoflow").toString().toPortablePath()
