@@ -468,15 +468,17 @@ class ExportModel(
         fun install(job: RenderJob): String? = frames.installFont(open, font, job.graph.overlays.joinToString("\n") { it.text })
         val name = if (quality == Quality.PREVIEW) PREVIEW_NAME else EXPORT_NAME
         if (isRecap(open.project)) {
+            // Takes saved without their onset are measured (and saved) before the render.
+            val measured = frames.withOnsets(open)
             // The movie's music & effects (a `voice-removal` task first, reused when made before);
             // where it cannot run now, the movie's own sound, and the step says why.
-            val (removal, fallback) = movieRemoval(open)
-            val job = frames.job(open, quality, font?.family, joinPath(EXPORTS_DIR, name), "${open.project.name} · ${label(quality)}",
+            val (removal, fallback) = movieRemoval(measured)
+            val job = frames.job(measured, quality, font?.family, joinPath(EXPORTS_DIR, name), "${measured.project.name} · ${label(quality)}",
                 movieSound = removal?.output)
                 ?: return say("The recap script cannot be read.", UiNotice(UiText.EXPORT_SCRIPT_UNREADABLE))
             install(job)?.let { return say(it) }
-            if (removal == null) return start(q, job, open, quality, name, fallback)
-            return removeThenStart(q, removal, job, open, quality, name)
+            if (removal == null) return start(q, job, measured, quality, name, fallback)
+            return removeThenStart(q, removal, job, measured, quality, name)
         }
         val song = session.songPath()?.let { relative(open.dir, it) }
         val job = ProjectRender.job(
