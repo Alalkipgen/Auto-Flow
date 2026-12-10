@@ -328,7 +328,8 @@ class DubbingScreenTest {
                 }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-voice-rows").fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithTag("dub-voice-rows").performScrollToKey("c1")
-                onNodeWithTag("dub-fit-c1").assertTextEquals(My.breakSyllables(UiText.V3_TOO_LONG.text(language, "seconds" to 1.6)))
+                // Kore speeds up to 1.05× at most: the 3 s take is still 2.86 s, 1.46 s past c1's 1.4 s slot.
+                onNodeWithTag("dub-fit-c1").assertTextEquals(My.breakSyllables(UiText.V3_TOO_LONG.text(language, "seconds" to 1.5)))
                 onNodeWithTag("dub-voice-rows").performScrollToKey("shorten")
                 onNodeWithTag("dub-shorten-cost").assertExists() // ≈ tokens and requests before it sends
                 onNodeWithTag("dub-shorten").performScrollTo().assertIsEnabled().performMouseInput { click() }

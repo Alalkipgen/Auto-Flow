@@ -59,7 +59,7 @@ class SmartFitTest {
         // An unmeasured or recorded voice gets maxVoiceSpeed; the measured voices their own limit.
         assertFalse(cfg.canSpeedUp(null)); assertFalse(cfg.canSpeedUp("Zephyr")); assertFalse(cfg.canSpeedUp("Charon"))
         assertTrue(SmartFitConfig(maxVoiceSpeed = 1.05f).canSpeedUp("Zephyr"))
-        assertEquals(1.0f, cfg.limitFor("Kore"), "only the file sets the limits")
+        assertEquals(1.0f, cfg.copy(voiceSpeedLimits = emptyMap()).limitFor("Kore"), "a voice not in the map gets maxVoiceSpeed")
         val shipped = SmartFitConfig(voiceSpeedLimits = io.github.alalkipgen.autoflow.core.config.VoiceSpeedLimits.SHIPPED)
         assertEquals(listOf(1.05f, 1.05f, 1.05f, 1.15f, 1.0f), listOf("Kore", "Puck", "my-MM-ThihaNeural", "my-MM-NilarNeural", "Charon").map(shipped::limitFor))
     }
