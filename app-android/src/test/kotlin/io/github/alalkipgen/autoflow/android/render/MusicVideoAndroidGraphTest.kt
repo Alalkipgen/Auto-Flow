@@ -160,7 +160,8 @@ class MusicVideoAndroidGraphTest {
         val tools = Tools()
         val state = RenderJobRunner(JvmFs(), FfmpegRunner(tools, "ffmpeg"), MediaProbe(tools, "ffprobe")).run(job)
         val done = assertIs<RenderState.Done>(state, state.toString())
-        val render = tools.ffmpeg.last()
+        // The render into its part file (the drift probes after it write only their own scratch files).
+        val render = tools.ffmpeg.last { it.last().endsWith(".part.mp4") }
         val inputs = render.zipWithNext().filter { it.first == "-i" }.map { File(it.second).let { f -> if (f.isAbsolute) f else File(dir, it.second) }.canonicalPath }
         assertTrue(clipFiles.all { it in inputs } && File(dir, "source/song.wav").canonicalPath in inputs, "the clips and the song: $inputs")
         val graph = render[render.indexOf("-filter_complex") + 1]

@@ -155,7 +155,8 @@ class RecapAndroidGraphTest {
         val tools = Tools()
         val state = RenderJobRunner(JvmFs(), FfmpegRunner(tools, "ffmpeg"), MediaProbe(tools, "ffprobe")).run(job)
         val done = assertIs<RenderState.Done>(state, state.toString())
-        val render = tools.ffmpeg.last()
+        // The render into its part file (the drift probes after it write only their own scratch files).
+        val render = tools.ffmpeg.last { it.last().endsWith(".part.mp4") }
         val inputs = render.zipWithNext().filter { it.first == "-i" }.map { File(it.second).canonicalPath }
         assertTrue(File(dir, "source/movie.mp4").canonicalPath in inputs, inputs.toString())
         assertTrue(cues.all { File(dir, it.file).canonicalPath in inputs }, "every take is an input: $inputs")
