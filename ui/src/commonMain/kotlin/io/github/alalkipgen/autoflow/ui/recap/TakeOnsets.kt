@@ -28,11 +28,17 @@ internal object TakeOnsets {
         }
     }
 
-    /** Measures the takes of [projectId] in [dir] saved without an onset and saves them; true when any was measured. */
-    fun scan(session: ProjectSession, fs: FileSystem, dir: String, projectId: String): Boolean {
+    /**
+     * Measures the takes of [projectId] in [dir] saved without an onset and saves them; true when any was saved. A take
+     * already measured in memory ([known] with its onset) is saved as it is, not measured again.
+     */
+    fun scan(session: ProjectSession, fs: FileSystem, dir: String, projectId: String, known: List<BlockTake> = emptyList()): Boolean {
         val takes = session.projectAt(dir)?.takeIf { it.id == projectId }?.recap?.takes ?: return false
         if (takes.none { it.speechMs == null }) return false
-        val measured = measure(fs, dir, takes.filter { it.speechMs == null }).associateBy { it.block to it.audio }
+        val shown = known.filter { it.speechMs != null }.associateBy { it.block to it.audio }
+        val missing = takes.filter { it.speechMs == null }
+        val measured = (missing.mapNotNull { t -> shown[t.block to t.audio]?.let { t.copy(leadMs = it.leadMs, speechMs = it.speechMs) } } +
+            measure(fs, dir, missing.filter { (it.block to it.audio) !in shown })).associateBy { it.block to it.audio }
         val r = session.update(dir, projectId) { p ->
             val recap = p.recap ?: return@update p
             p.copy(recap = recap.copy(takes = recap.takes.map { t -> if (t.speechMs == null) measured[t.block to t.audio] ?: t else t }))

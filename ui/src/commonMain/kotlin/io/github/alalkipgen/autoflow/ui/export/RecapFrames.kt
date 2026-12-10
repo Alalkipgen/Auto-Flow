@@ -234,10 +234,11 @@ class RecapFrames(
      */
     /**
      * Take onset before a render: the takes of [open] saved without it are measured and saved, so the render cuts each
-     * take's lead; the project as it is now. The preview uses the same onsets measured in memory, so browsing changes no file.
+     * take's lead; the project as it is now. The saved file decides, not [open]: the preview may already show onsets
+     * measured in memory ([ProjectSession.rememberOnsets]), which the first render saves as they are. Browsing changes no file.
      */
     fun withOnsets(open: OpenProject): OpenProject =
-        if (open.project.recap?.takes?.any { it.speechMs == null } == true && TakeOnsets.scan(session, fs, open.dir, open.project.id))
+        if (TakeOnsets.scan(session, fs, open.dir, open.project.id, known = open.project.recap?.takes.orEmpty()))
             session.projectAt(open.dir)?.let { open.copy(project = it) } ?: open
         else open
 

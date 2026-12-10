@@ -81,6 +81,20 @@ class TakeOnsetsTest {
         assertEquals(preview, shownTake())
     }
 
+    @Test fun theFirstRenderSavesTheOnsetsTheEditorShowsAndTheSecondWritesNothing() {
+        val p = openOld()
+        session.rememberOnsets(dir, p.id, TakeOnsets.measure(fs, dir, p.recap!!.takes))
+        val preview = shownTake()
+        val frames = io.github.alalkipgen.autoflow.ui.export.RecapFrames(session,
+            io.github.alalkipgen.autoflow.ui.settings.SettingsStore(fs, "/h/settings.json"), fs)
+        // The shown project already has the onset; the saved file has none, so the render saves it.
+        assertEquals(preview, frames.withOnsets(current.state.value!!).project.recap!!.takes.single())
+        assertEquals(preview, savedTake(), "the first render saves what the preview showed")
+        val file = fs.read("$dir/project.json")
+        frames.withOnsets(current.state.value!!)
+        assertContentEquals(file, fs.read("$dir/project.json"), "a second render writes nothing")
+    }
+
     @Test fun theRecapEditorMeasuresOffTheMainThreadWithoutWriting() = kotlinx.coroutines.test.runTest {
         openOld()
         val file = fs.read("$dir/project.json")
