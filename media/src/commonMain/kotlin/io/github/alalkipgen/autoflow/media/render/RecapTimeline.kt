@@ -11,12 +11,23 @@ data class RecapTimelineClip(
     val sourceFromMs: Long,
     val sourceRate: Float,
     val movieDurationMs: Long,
+    /** Freeze frame: only this much of the movie plays, then its last frame holds (null = the whole interval plays). */
+    val sourceDurationMs: Long? = null,
 ) {
     val key: String get() = "$blockId:$clipOrdinal"
     val durationMs: Long get() = outputToMs - outputFromMs
-    /** The export holds the last movie frame when a fitted interval runs beyond EOF. */
-    fun sourceAt(outputMs: Long): Long = (sourceFromMs + ((outputMs - outputFromMs).coerceIn(0, durationMs) * sourceRate).toLong())
-        .coerceIn(0, (movieDurationMs - 1).coerceAtLeast(0))
+    /**
+     * The export holds the last movie frame when a fitted interval runs beyond EOF, and after a held clip's played
+     * length (the frame on screen just before it ends, as the export's last read frame).
+     */
+    fun sourceAt(outputMs: Long): Long {
+        val held = sourceDurationMs?.let { sourceFromMs + it - 1 } ?: Long.MAX_VALUE
+        return (sourceFromMs + ((outputMs - outputFromMs).coerceIn(0, durationMs) * sourceRate).toLong())
+            .coerceAtMost(held).coerceIn(0, (movieDurationMs - 1).coerceAtLeast(0))
+    }
+    /** Freeze frame: the output time from which the last played frame holds; null when the whole interval plays. */
+    val holdFromMs: Long? get() = sourceDurationMs?.let { outputFromMs + (it / sourceRate).toLong() }?.takeIf { it < outputToMs }
+
     /** Only invert within THIS interval: repeated/disjoint source ranges are not globally invertible. */
     fun outputAt(sourceMs: Long): Long = (outputFromMs + ((sourceMs - sourceFromMs).coerceAtLeast(0) / sourceRate).toLong())
         .coerceIn(outputFromMs, outputToMs)

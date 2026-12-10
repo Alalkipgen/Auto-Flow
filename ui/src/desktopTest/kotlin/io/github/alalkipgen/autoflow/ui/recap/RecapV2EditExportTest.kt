@@ -30,6 +30,15 @@ import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,6 +50,7 @@ import kotlinx.coroutines.test.runTest
  * Captions and movie clips through the app's own models: caption timing never rewrites the movie clips, and the export job
  * (the one Export renders, [RecapFrames.job]) keeps every clip and layer and plays the chosen take.
  */
+@OptIn(ExperimentalTestApi::class)
 class RecapV2EditExportTest {
     private val fs = InMemoryFileSystem()
     private val store = ProjectStore(fs)
@@ -151,5 +161,23 @@ class RecapV2EditExportTest {
         m.setFitChoice("b_unknown", FitChoice.SPEED)
         assertEquals(setOf(a.id, b.id), recap().fit.keys, "a block that is not in the story gets nothing")
         assertEquals(FitChoice.FREEZE, recap().fitChoice(a.id))
+    }
+
+    /** The Fit choices: no "next range" (it was Extend); Slow video held at its limit says what still runs on. */
+    @Test fun slowAtItsLimitSaysWhatRunsOnInBothLanguages() {
+        val m = open { r -> r.copy(fit = mapOf(b.id to FitChoice.SLOW_VIDEO.name)) }
+        // 2.4 s + 0.4 s on the 2 s scene: 0.71× is needed, 0.8× is the limit, so 2.5 s of picture and 0.3 s more.
+        val bt = take(b, audio("b"), 2_400)
+        session.update(dir, current.state.value!!.project.id) { p -> p.copy(recap = p.recap!!.copy(takes = listOf(bt))) }
+        val row = RecapFit.rows(recap(), story).single { it.block == b.id }
+        assertEquals(300, row.slowRunsOnMs)
+        for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 600, height = 400) {
+            setContent { CompositionLocalProvider(LocalUiLanguage provides language) { SmartFitChoices(m, recap(), b.id, row) } }
+            val text = UiText.FIT_SLOW_CLAMPED.text(language, "slow" to "0.8", "seconds" to RecapModel.seconds(300))
+            assertEquals(text, onNodeWithTag("fit-slow-clamped").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString(""))
+            onAllNodesWithText(if (language == UiLanguage.ENGLISH) "Use next range" else "နောက်အပိုင်း ယူမယ်").assertCountEquals(0)
+        }
+        assertEquals("0.8", slowLabel(0.8f))
+        assertEquals("0.75", slowLabel(0.75f))
     }
 }

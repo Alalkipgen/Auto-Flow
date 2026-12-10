@@ -43,6 +43,26 @@ class RecapPlaybackClockTest {
         c.setPlaying(true); c.observe(MovieSnapshot(phase = MoviePhase.FAILED, problem = "unavailable"), 40)
         assertEquals("unavailable", c.problem); assertFalse(c.playing)
     }
+    /** Freeze frame: past the played length the movie pauses on the held frame and the clock runs on, as the export. */
+    @Test fun aHeldClipPausesTheMovieOnItsLastFrameWhileTheClockRunsOn() {
+        val c = RecapPlaybackClock(RecapTimeline(listOf(
+            RecapTimelineClip("held", 0, 0, 3_000, 10_000, 1f, 30_000, sourceDurationMs = 2_000),
+            RecapTimelineClip("next", 0, 3_000, 4_000, 20_000, 1f, 30_000),
+        ), emptyList()))
+        c.setPlaying(true); c.observe(playing(11_900), 40)
+        assertEquals(1_900, c.positionMs); assertTrue(c.request.playing)
+        // The movie plays past 12 s: the clock holds from 2 s, the movie is asked to wait on 11.999 s.
+        val revision = c.request.seekRevision
+        c.observe(playing(12_100), 40)
+        assertEquals(2_040, c.positionMs)
+        assertEquals(11_999, c.request.sourceMs); assertFalse(c.request.playing); assertTrue(c.request.seekRevision > revision)
+        c.observe(MovieSnapshot(11_999, 30_000, MoviePhase.PAUSED), 200)
+        assertEquals(2_240, c.positionMs, "wall time while held")
+        repeat(4) { c.observe(MovieSnapshot(11_999, 30_000, MoviePhase.PAUSED), 200) }
+        assertEquals("next:0", c.clip!!.key); assertTrue(c.request.playing); assertEquals(20_000, c.request.sourceMs)
+        // A seek into the hold shows the held frame, paused.
+        c.seek(2_500); assertEquals(11_999, c.request.sourceMs); assertFalse(c.request.playing)
+    }
     @Test fun failedSeekCannotMasqueradeAsProgress() {
         val c = clock(); c.seek(2_500); c.setPlaying(true)
         repeat(126) { c.observe(playing(10_100), 40) }

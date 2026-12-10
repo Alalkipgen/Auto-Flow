@@ -39,6 +39,7 @@ feature gets its name here first.
 | Run budget | The token budget check before every AI request; a run stops before the one that would pass it | `RunBudget` |
 | Smart Fit | When a take is longer than its block: cut pauses, speed the voice, slow the picture, or shorten | `RecapFit`, `RecapFitCard` |
 | Cut long pauses | Shortens long silences in a new take once, before Smart Fit | `SilenceTrim` |
+| Freeze frame | Smart Fit choice: the block's movie plays as it is, then its last frame holds under the rest of the voice while the movie's sound fades out | `Clip.sourceDurationMs`, `FitRow.freezeMs` |
 | Layers | Blur boxes, logo, watermark, title text, border and background over the picture, in order | `Layer`, `LayerCompiler` |
 | Looks | Mirror, Zoom and Fill of the movie picture, and the 16:9 → 9:16 background (blur, image, colour) | `Look`, `BackgroundMode` |
 | Caption style | Caption font, size, colours, stroke, box and place, shared by Recap, Dubbing and Music Video | `CaptionStyle` |

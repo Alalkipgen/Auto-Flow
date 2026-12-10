@@ -30,6 +30,26 @@ class SmartFitTest {
     }
 
     @Test
+    fun freezeHoldsTheRestAndSlowSaysWhatStillRunsOn() {
+        val b = RecapBlock("b", listOf(RecapClip(0, 3_000)), "a")
+        val story = RecapStory(source = RecapStory.SOURCE_MANUAL, blocks = listOf(b))
+        val take = BlockTake(b.id, io.github.alalkipgen.autoflow.core.model.ArtifactId("va_aaaaaaaaaaaa"), TakeSource.TTS, durationMs = 4_100,
+            spokenHash = SpokenText.hash(b))
+        val r = RecapV2(takes = listOf(take))
+        fun row(choice: FitChoice) = RecapFit.rows(r.copy(fit = mapOf(b.id to choice.name)), story).single()
+        // 4.1 s + 0.4 s on a 3 s scene: Freeze plays the 3 s and holds 1.5 s.
+        assertEquals(1_500, row(FitChoice.FREEZE).freezeMs)
+        assertEquals(4_500, row(FitChoice.FREEZE).clipMs)
+        assertEquals(0, row(FitChoice.EXTEND).freezeMs)
+        // Slow needs 3 / 4.5 = 0.67×; held at 0.8× the slowed scene is 3.75 s, so 0.75 s still runs on.
+        assertEquals(0.8f, row(FitChoice.SLOW_VIDEO).videoSlow)
+        assertEquals(750, row(FitChoice.SLOW_VIDEO).slowRunsOnMs)
+        assertEquals(0, row(FitChoice.FREEZE).slowRunsOnMs)
+        // A saved "next range" (no longer offered) reads as Extend.
+        assertEquals(FitChoice.EXTEND, r.copy(fit = mapOf(b.id to "NEXT_RANGE")).fitChoice(b.id))
+    }
+
+    @Test
     fun smartFitConfig_defaults() {
         val cfg = SmartFitConfig()
         // The Voice Bench limits: no voice speed-up, the picture down to 0.8×.

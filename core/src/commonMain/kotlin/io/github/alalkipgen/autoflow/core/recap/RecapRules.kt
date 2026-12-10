@@ -68,10 +68,14 @@ object RecapRules {
  * One fit-check row. [clipMs] is the output clip length; [overMs] > 0 when the scene runs on.
  * [voiceSpeed] > 1.0 when FitChoice.SPEED is selected: the voice is atempo-filtered to fit the scene.
  * [videoSlow] < 1.0 when FitChoice.SLOW_VIDEO: setpts slows the picture to match the take.
+ * [freezeMs] > 0 when FitChoice.FREEZE: the scene plays as it is, then its last frame holds for that long.
  */
 data class FitRow(val segment: Int, val sceneMs: Long, val takeMs: Long?, val clipMs: Long, val status: FitStatus,
-                  val voiceSpeed: Float = 1f, val videoSlow: Float = 1f, val block: String? = null) {
+                  val voiceSpeed: Float = 1f, val videoSlow: Float = 1f, val block: String? = null, val freezeMs: Long = 0) {
     val overMs: Long get() = if (takeMs == null) 0 else maxOf(0, clipMs - sceneMs)
+
+    /** SLOW_VIDEO held at its limit: how long the movie still runs on after the slowed scene. */
+    val slowRunsOnMs: Long get() = if (videoSlow in 0.01f..0.999f) maxOf(0, clipMs - kotlin.math.ceil(sceneMs / videoSlow.toDouble()).toLong()) else 0
 }
 
 enum class FitStatus { FITS, RUNS_ON, NO_VOICE, STALE }
@@ -118,6 +122,9 @@ object RecapFit {
                         val newClip = takeMs + TAIL_MS
                         FitRow(i, scene, takeMs, newClip, FitStatus.RUNS_ON, videoSlow = slow)
                     }
+                    // SmartFit FREEZE: the scene as it is, then its last frame under the rest of the voice.
+                    runsOn && choice == FitChoice.FREEZE && scene > 0 ->
+                        FitRow(i, scene, takeMs, want, FitStatus.RUNS_ON, freezeMs = want - scene)
                     else -> FitRow(i, scene, takeMs, want, if (runsOn) FitStatus.RUNS_ON else FitStatus.FITS)
                 }
             }

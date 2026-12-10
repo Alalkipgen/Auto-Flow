@@ -14,7 +14,7 @@ enum class FitChoice {
     /** Movie clip runs on past the cut point. */
     @SerialName("EXTEND") EXTEND,
 
-    /** Add the following movie scene's clip to this block. */
+    /** No longer offered (it was the same as [EXTEND]); kept so older files open, and read as [EXTEND]. */
     @SerialName("NEXT_RANGE") NEXT_RANGE,
 
     /** Speed up the voice (atempo, ≤ maxVoiceSpeed). */
@@ -23,7 +23,7 @@ enum class FitChoice {
     /** Slow down the picture (setpts, ≥ maxVideoSlow). */
     @SerialName("SLOW_VIDEO") SLOW_VIDEO,
 
-    /** Hold the last frame of the movie clip. */
+    /** Hold the block's last movie frame under the rest of the voice; the movie's own sound fades out. */
     @SerialName("FREEZE") FREEZE,
 }
 
