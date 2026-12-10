@@ -57,7 +57,8 @@ class RecapV2RulesTest {
             takes = listOf(take(b, "va_b00000000000", 2_500)),
             fit = mapOf(b.id to FitChoice.SPEED.name),
         )
-        val speedUp = SmartFitConfig(maxVoiceSpeed = 1.5f, maxVideoSlow = 0.7f)
+        // 2.5 s into the 2 s block's 1.6 s budget needs 1.5625×.
+        val speedUp = SmartFitConfig(maxVoiceSpeed = 1.6f, maxVideoSlow = 0.7f)
         val rows = RecapFit.rows(r, story, fit = speedUp)
         assertEquals(listOf("b_a", "b_b"), rows.map { it.block })
         assertEquals(3_000, rows[0].sceneMs, "both clips of the block: 1 s + 2 s")
@@ -77,14 +78,14 @@ class RecapV2RulesTest {
     /** SPEED never goes past the configured limit; what is still too long runs on. */
     @Test fun speedIsCappedByTheConfigAndTheRestRunsOn() {
         val r = recap.copy(takes = listOf(take(b, "va_b00000000000", 2_500)), fit = mapOf(b.id to FitChoice.SPEED.name))
-        // 2.5 s + 0.4 s tail into a 2 s block needs 1.45×.
+        // 2.5 s into the 2 s block's 1.6 s budget needs 1.56×; only the voice is sped up, not its lead and tail.
         val capped = RecapFit.rows(r, story, fit = SmartFitConfig(maxVoiceSpeed = 1.25f))[1]
         assertEquals(FitStatus.RUNS_ON, capped.status)
         assertEquals(1.25f, capped.voiceSpeed)
-        assertEquals(2_320, capped.clipMs, "2.9 s at 1.25× = 2.32 s")
+        assertEquals(2_400, capped.clipMs, "2.5 s at 1.25× = 2 s, and the 0.4 s lead and tail")
         // The default (Voice Bench: 1.0×) has no speed-up: the saved SPEED plays exactly like no choice.
         val plain = RecapFit.rows(r, story)[1]
-        assertEquals(RecapFit.rows(r.copy(fit = emptyMap()), story)[1], plain)
+        assertEquals(RecapFit.rows(r.copy(fit = emptyMap()), story)[1], plain.copy(choice = null))
         assertEquals(FitStatus.RUNS_ON, plain.status)
         assertEquals(1f, plain.voiceSpeed)
         assertEquals(2_900, plain.clipMs)

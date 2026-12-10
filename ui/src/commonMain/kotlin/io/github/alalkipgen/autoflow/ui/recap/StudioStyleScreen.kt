@@ -147,11 +147,14 @@ private fun StyleTimingControls(model: RecapModel, state: RecapUiState, recap: R
                 AfIcon(icon, tint = tint, size = 16.dp)
                 AfText("${row.segment + 1} · ${row.label(LocalUiLanguage.current)}", Modifier.weight(1f), color = ink)
             }
-            if (row.status == FitStatus.RUNS_ON && row.overMs > 400)
+            if (row.showsChoices)
                 InsetGlassBox(Modifier.padding(start = 24.dp), fill = AutoFlowColors.Amber.copy(alpha = .06f),
                     line = AutoFlowColors.Amber.copy(alpha = .25f)) {
                     SmartFitChoices(model, recap, row.block ?: story.blocks[row.segment].id, row, idle, glass = true)
                 }
+        }
+        if (rows.any { it.differsFromRecommended }) WrapRow {
+            GlassButton(tr(UiText.FIT_APPLY_RECOMMENDED), { if (idle) model.applyRecommendedFit() }, Modifier.testTag("fit-apply-recommended"), small = true)
         } }
     }
 }

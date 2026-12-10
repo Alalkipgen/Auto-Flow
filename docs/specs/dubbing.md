@@ -110,11 +110,14 @@ lineMs = end − start
 slotMs = (next.start − minGapMs) − start          // last line: video end − start
 d ≤ lineMs                       → Fits          speed 1.0
 d ≤ slotMs                       → Uses the pause speed 1.0
-d / slotMs ≤ maxVoiceSpeed       → Faster ×N     speed = ceil2(d / slotMs)
+d / slotMs ≤ limit               → Faster ×N     speed = ceil2(d / slotMs)
 otherwise                        → +N s too long
 ```
 
-`dubbing.maxVoiceSpeed` is 1.0, so Faster does not appear. A line never starts before its time,
+`limit` is the voice speed limit of the line's voice (`DubRules.speedLimit`: its speaker's voice, else the
+project voice) from `config/tools.json` `voiceSpeedLimits`: Kore, Puck and Thiha 1.05×, Nilar 1.15×, Charon
+1.00×; any other voice `dubbing.maxVoiceSpeed` (1.0). So Faster appears only for those four voices, at most
+5 % (15 % for Nilar) faster, played with `atempo`. A line never starts before its time,
 never ends after `next.start − minGapMs` (100 ms) and never cuts words; unchanged lines are never
 re-spoken.
 

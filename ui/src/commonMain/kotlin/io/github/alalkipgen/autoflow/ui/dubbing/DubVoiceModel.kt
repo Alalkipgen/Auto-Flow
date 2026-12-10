@@ -81,7 +81,7 @@ class DubVoiceModel(
         return doc.cues.mapIndexed { i, c ->
             val take = DubRules.currentTake(tool, c, lex)
             DubVoiceRow(i + 1, c.id, c.startMs, c.endMs, slots[i], DubRules.sayText(c, lex), take, take == null && tool?.takes?.containsKey(c.id) == true,
-                take?.let { DubFit.of(it.ms, c.endMs - c.startMs, slots[i], config.dubbing.maxVoiceSpeed) }, c.text)
+                take?.let { DubFit.of(it.ms, c.endMs - c.startMs, slots[i], DubRules.speedLimit(tool, c, config.dubbing.maxVoiceSpeed, config.voiceSpeedLimits)) }, c.text)
         }
     }
 

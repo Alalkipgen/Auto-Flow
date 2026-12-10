@@ -101,12 +101,13 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
                     muted = row.status == FitStatus.NO_VOICE,
                 )
             }
-            // Smart Fit choices: shown when the take runs over by > 400 ms
-            if (row.status == FitStatus.RUNS_ON && row.overMs > 400) {
+            if (row.showsChoices) {
                 val block = row.block ?: story.blocks[row.segment].id
                 SmartFitChoices(model, recap, block, row)
             }
         }
+        if (rows.any { it.differsFromRecommended }) AfButton(tr(UiText.FIT_APPLY_RECOMMENDED), { model.applyRecommendedFit() },
+            Modifier.testTag("fit-apply-recommended"), enabled = !state.busy)
         AfText(fitFooter(recap, rows, LocalUiLanguage.current), bold = true)
         val idle = !state.busy && state.recording == null
         AfText(tr(UiText.MOVIE_SOUND_UNDER_VOICE), muted = true, size = 12.sp)
@@ -130,25 +131,49 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
     }
 }
 
+/**
+ * Smart Fit choices show when the take runs over by > 400 ms, or while a choice is in effect for a take past its
+ * budget (a sped-up voice that now fits keeps its choices).
+ */
+internal val FitRow.showsChoices: Boolean get() = status == FitStatus.RUNS_ON && overMs > 400 || recommended != null && choice != null
+
+/** The block has a Recommended fit that is not the choice in effect (Apply recommended would change it). */
+internal val FitRow.differsFromRecommended: Boolean get() = recommended != null && showsChoices &&
+    recommended != (choice ?: FitChoice.EXTEND).let { if (it == FitChoice.SPEED && speedLimit <= 1f) FitChoice.EXTEND else it }
+
+private val FIT_CHOICES = listOf(FitChoice.EXTEND to UiText.FIT_EXTEND, FitChoice.SPEED to UiText.FIT_SPEED,
+    FitChoice.SLOW_VIDEO to UiText.FIT_SLOW_VIDEO, FitChoice.FREEZE to UiText.FIT_FREEZE)
+
 /** The existing Smart Fit choices, also reached from a Voice block; policy remains in the engine. */
 @Composable
 internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, row: FitRow, enabled: Boolean = true, showOverrunHint: Boolean = true,
     glass: Boolean = false) {
-    // A saved SPEED without a speed-up allowed plays as run-on (RecapFit.rows), so it shows as "Extend".
-    val current = (recap.fitChoice(block) ?: FitChoice.EXTEND).let { if (it == FitChoice.SPEED && !model.smartFit.canSpeedUp) FitChoice.EXTEND else it }
+    // A saved SPEED without a speed-up allowed for its voice plays as run-on (RecapFit.rows), so it shows as "Extend".
+    val canSpeedUp = row.speedLimit > 1f
+    val current = (row.choice ?: FitChoice.EXTEND).let { if (it == FitChoice.SPEED && !canSpeedUp) FitChoice.EXTEND else it }
     if (showOverrunHint) {
         if (glass) AfText(tr(UiText.FIT_ACTIONS, "overMs" to seconds(row.overMs)), muted = true, type = AfType.Caption)
         else AfText(tr(UiText.FIT_ACTIONS, "overMs" to seconds(row.overMs)), muted = true, size = 11.sp)
     }
     WrapRow {
-        listOf(FitChoice.EXTEND to UiText.FIT_EXTEND,
-            FitChoice.SPEED to UiText.FIT_SPEED, FitChoice.SLOW_VIDEO to UiText.FIT_SLOW_VIDEO,
-            FitChoice.FREEZE to UiText.FIT_FREEZE).filter { it.first != FitChoice.SPEED || model.smartFit.canSpeedUp }.forEach { (choice, text) ->
-            // "Speed up voice" only while config/tools.json allows a speed-up (the Voice Bench: 1.0 = none).
+        FIT_CHOICES.filter { it.first != FitChoice.SPEED || canSpeedUp }.forEach { (choice, text) ->
+            // "Speed up voice" only for a voice with a speed limit above 1.0× (config/tools.json, the Voice Bench).
             // [glass] (block detail): glass filter chips.
             if (glass) RecapChip(tr(text), current == choice, { model.setFitChoice(block, choice) }, enabled = enabled)
             else AfChip(tr(text), current == choice, onClick = { model.setFitChoice(block, choice) }, enabled = enabled)
         }
+        // Recommended fit: a chip that saves the recommendation when it is not the choice in effect.
+        val recommended = row.recommended
+        if (recommended != null && recommended != current) {
+            val label = tr(UiText.FIT_RECOMMENDED, "choice" to tr(FIT_CHOICES.first { it.first == recommended }.second))
+            if (glass) RecapChip(label, false, { model.setFitChoice(block, recommended) }, Modifier.testTag("fit-recommended"), enabled = enabled)
+            else AfChip(label, false, { model.setFitChoice(block, recommended) }, Modifier.testTag("fit-recommended"), enabled = enabled)
+        }
+    }
+    // Nothing fits but running on: the text wants shortening.
+    if (row.recommended == FitChoice.EXTEND) {
+        if (glass) AfText(tr(UiText.FIT_SHORTEN_HINT), Modifier.testTag("fit-shorten-hint"), muted = true, type = AfType.Caption)
+        else AfText(tr(UiText.FIT_SHORTEN_HINT), Modifier.testTag("fit-shorten-hint"), muted = true, size = 11.sp)
     }
     // Slow video at its limit: how far it slowed and what still runs on.
     if (current == FitChoice.SLOW_VIDEO && row.slowRunsOnMs > 50) {

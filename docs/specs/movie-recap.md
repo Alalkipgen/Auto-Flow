@@ -126,10 +126,24 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
 
 ## Smart Fit
 
-When take + 0.4 s is longer than its block, the block offers in order: **Trim silences** (pauses over
-350 ms cut to 200 ms), **Speed the voice** (up to `smartFit.maxVoiceSpeed`, now 1.0 = off), **Slow
-the picture** (down to 0.8×), **Extend** (the movie runs on), **Freeze frame** and **Shorten text** (a
-Gemini rewrite shown as a diff, applied only on approval). Limits live in `config/tools.json` `smartFit`.
+A block's **budget** is the voice its scene holds: `RecapFit.budgetMs(scene, lead)` = scene − lead −
+(`TAIL_MS` − `LEAD_MS`), with the default 200 ms lead scene − 0.4 s. The script prompt's syllables (budget s ×
+`lint.maxSyllablesPerSecond`), lint's Too long and the Voice fit chip all count against it. When the take is
+longer than its budget, the block offers in order: **Trim silences** (pauses over 350 ms cut to 200 ms),
+**Speed the voice** (up to its voice speed limit), **Slow the picture** (down to 0.8×), **Extend** (the movie
+runs on), **Freeze frame** and **Shorten text** (a Gemini rewrite shown as a diff, applied only on approval).
+Limits live in `config/tools.json` `smartFit`.
+
+- **Voice speed limits** (`voiceSpeedLimits`, from the Voice Bench): Kore, Puck and Thiha 1.05×, Nilar
+  1.15×, Charon 1.00×; any other voice `smartFit.maxVoiceSpeed` (1.00×). Speed the voice shows only for a take
+  whose voice may go above 1.00×; a saved speed-up for another voice plays as Extend. The speed-up stays
+  `atempo` (instant, offline, no new take).
+- **Recommended fit**, for each block past its budget, checked in this order (`smartFit.recommend`): the needed
+  speed is within the voice's limit → Speed the voice; the picture needs to slow no further than 0.8× → Slow the
+  picture; the voice runs over by at most 1.5 s → Freeze frame; else Extend, with "Too long for every fit:
+  shorten the text". A new project uses it for every block without a saved choice (`recap.fitDefaults =
+  RECOMMENDED`). An older project never changes by itself: each block shows a **Recommended: …** chip that saves
+  that choice, and **Apply recommended** saves the recommendation of every block.
 
 - **Freeze frame** holds the last frame: the block's last clip plays its own range (`Clip.sourceDurationMs`;
   the render reads only that much, `tpad` clones the last frame to the clip's frame count), the movie's sound

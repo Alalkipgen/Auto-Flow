@@ -200,7 +200,7 @@ class RecapScriptTest {
         m.setSummary("A long day.")
         m.writeScript()!!.join()
         assertEquals(PromptsV2.RECAP_SYSTEM, parts.systems.first())
-        assertTrue("(100 s, at most 400 syllables)" in parts.prompts.first(), parts.prompts.first())
+        assertTrue("(100 s, at most 398 syllables)" in parts.prompts.first(), parts.prompts.first())
         // Lint's rate changes: every scene is asked again instead of resuming the draft written for the other rate.
         v2 = PromptsV2(3.5)
         parts.fail = { null }

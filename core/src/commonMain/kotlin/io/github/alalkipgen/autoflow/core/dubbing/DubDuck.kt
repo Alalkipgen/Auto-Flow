@@ -22,12 +22,13 @@ object DubDuck {
      * The voice spans of every line that has a current take (as [DubExport.voiced] places it): the line's start to its
      * voice's end at its speed, cut at its slot.
      */
-    fun voiceSpans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon): List<DubSpan> {
+    fun voiceSpans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon,
+        limits: Map<String, Double> = emptyMap()): List<DubSpan> {
         val slots = DubRules.slots(doc, videoMs, minGapMs)
         return doc.cues.mapIndexedNotNull { i, c ->
             if (DubRules.sayText(c, lexicon).isEmpty()) return@mapIndexedNotNull null
             val take = DubRules.currentTake(tool, c, lexicon) ?: return@mapIndexedNotNull null
-            val speed = DubFit.of(take.ms, c.endMs - c.startMs, slots[i], maxVoiceSpeed).speed.coerceAtLeast(1.0)
+            val speed = DubFit.of(take.ms, c.endMs - c.startMs, slots[i], DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed.coerceAtLeast(1.0)
             val heard = minOf(kotlin.math.ceil(take.ms / speed).toLong(), slots[i]).coerceAtLeast(1)
             DubSpan(c.startMs, c.startMs + heard)
         }
@@ -37,8 +38,9 @@ object DubDuck {
      * The spans the original and the music go down in: [voiceSpans], padded (dub coverage; every project now
      * ) by `dubbing.duckPadStartMs` before each voice and `duckPadEndMs` after it, then [merge]d.
      */
-    fun spans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, c: ToolsConfig.Dubbing, lexicon: Lexicon): List<DubSpan> {
-        val voice = voiceSpans(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon)
+    fun spans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, c: ToolsConfig.Dubbing, lexicon: Lexicon,
+        limits: Map<String, Double> = emptyMap()): List<DubSpan> {
+        val voice = voiceSpans(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon, limits)
         return merge(pad(voice, c.duckPadStartMs, c.duckPadEndMs), c.duckHoldMs, c.duckRampMs)
     }
 

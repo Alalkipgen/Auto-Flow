@@ -35,6 +35,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
@@ -179,5 +180,35 @@ class RecapV2EditExportTest {
         }
         assertEquals("0.8", slowLabel(0.8f))
         assertEquals("0.75", slowLabel(0.75f))
+    }
+
+    @Test fun anOlderProjectShowsTheRecommendationAndSavesItOnlyWhenAsked() {
+        val m = open { r -> r.copy(fit = emptyMap()) }
+        // 2.4 s on b's 2 s scene is 0.8 s past its 1.6 s budget: the voice may not speed up and the picture would need
+        // 0.71×, so Freeze frame is recommended. Block a's 1 s take fits its 5.8 s budget.
+        session.update(dir, current.state.value!!.project.id) { p -> p.copy(recap = p.recap!!.copy(takes = listOf(take(a, audio("a"), 1_000), take(b, audio("b"), 2_400)))) }
+        m.refresh()
+        val rows = RecapFit.rows(recap(), story)
+        val row = rows.single { it.block == b.id }
+        assertEquals(listOf(null, FitChoice.FREEZE), rows.map { it.recommended })
+        assertEquals(null, row.choice, "an older project never changes by itself")
+        assertTrue(row.showsChoices && row.differsFromRecommended)
+        for (language in UiLanguage.entries) runDesktopComposeUiTest(width = 600, height = 400) {
+            setContent { CompositionLocalProvider(LocalUiLanguage provides language) { SmartFitChoices(m, recap(), b.id, row) } }
+            onNodeWithTag("fit-recommended").assertExists()
+            onAllNodesWithText(UiText.FIT_RECOMMENDED.text(language, "choice" to UiText.FIT_FREEZE.text(language))).assertCountEquals(1)
+            onAllNodesWithText(UiText.FIT_SHORTEN_HINT.text(language)).assertCountEquals(0)
+        }
+        assertTrue(recap().fit.isEmpty(), "showing the recommendation saves nothing")
+        runDesktopComposeUiTest(width = 600, height = 400) {
+            setContent { SmartFitChoices(m, recap(), b.id, row) }
+            onNodeWithTag("fit-recommended").performClick()
+        }
+        assertEquals(mapOf(b.id to FitChoice.FREEZE.name), recap().fit)
+        m.setFitChoice(b.id, FitChoice.EXTEND)
+        m.applyRecommendedFit()
+        assertEquals(mapOf(b.id to FitChoice.FREEZE.name), recap().fit, "Apply recommended saves each block's recommendation")
+        assertEquals(800L, RecapFit.rows(recap(), story).single { it.block == b.id }.freezeMs)
+        assertFalse(RecapFit.rows(recap(), story).single { it.block == b.id }.differsFromRecommended)
     }
 }

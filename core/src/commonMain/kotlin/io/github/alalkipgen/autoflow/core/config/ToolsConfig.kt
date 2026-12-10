@@ -28,6 +28,11 @@ data class ToolsConfig(
     val silence: Silence = Silence(),
     /** Watch Mode: the low-resolution copy that is uploaded instead of the movie. */
     val watch: Watch = Watch(),
+    /**
+     * Voice speed limits by voice ([VoiceSpeedLimits]): Dubbing reads them through `DubRules.speedLimit`, and Smart
+     * Fit gets a copy when the file is read. A voice not in the map gets the tool's `maxVoiceSpeed`.
+     */
+    val voiceSpeedLimits: Map<String, Double> = VoiceSpeedLimits.SHIPPED,
 ) {
     @Serializable
     data class Transcribe(
@@ -149,7 +154,7 @@ data class ToolsConfig(
         fun parse(text: String?): ToolsConfig =
             if (text.isNullOrBlank()) ToolsConfig()
             else try {
-                json.decodeFromString(serializer(), text)
+                json.decodeFromString(serializer(), text).let { it.copy(smartFit = it.smartFit.copy(voiceSpeedLimits = it.voiceSpeedLimits)) }
             } catch (e: IllegalArgumentException) { // includes SerializationException
                 ToolsConfig()
             }

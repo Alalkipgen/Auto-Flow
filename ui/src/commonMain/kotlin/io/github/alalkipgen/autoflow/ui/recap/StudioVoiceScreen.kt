@@ -35,8 +35,8 @@ internal fun voiceBlockViews(state: RecapUiState, fit: io.github.alalkipgen.auto
     return RecapFit.rows(recap, story, state.lexicon, fit).map { row ->
         val block = story.blocks[row.segment]
         val take = state.currentTake(row.segment)
-        // Include the renderer's existing 400 ms tail and selected Fit speed, not a guessed source duration.
-        val delta = take?.let { ((it.spokenMs + RecapFit.TAIL_MS) / row.voiceSpeed).toLong() - row.sceneMs }
+        // The spoken voice at its Fit speed against the scene's budget (RecapFit.budgetMs: less the lead and the tail).
+        val delta = take?.let { (it.spokenMs / row.voiceSpeed).toLong() - RecapFit.budgetMs(row.sceneMs) }
         val status = when {
             state.isStale(row.segment) -> StudioStatus.SCRIPT_CHANGED
             take == null -> StudioStatus.NO_VOICE

@@ -134,7 +134,7 @@ class DubExportModel(
     private fun mixTool(open: OpenProject?): DubbingTool? = open?.project?.dubbing
 
     fun check(open: OpenProject?, doc: SubtitleDoc): DubExportCheck? = open?.project?.subtitles?.video?.let {
-        DubExport.check(mixTool(open), doc, it.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
+        DubExport.check(mixTool(open), doc, it.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon(), config.voiceSpeedLimits)
     }
 
     /** The lines that have something to say (as [check] counts them): "All 40 lines have a voice" on the checklist. */
@@ -323,7 +323,7 @@ class DubExportModel(
     private fun spans(tool: DubbingTool, doc: SubtitleDoc, videoMs: Long): List<DubSpan> {
         val ducks = tool.original.ducked || tool.music?.duck == true
         if (!ducks) return emptyList()
-        return DubDuck.spans(tool, doc, videoMs, config.dubbing, lexicon())
+        return DubDuck.spans(tool, doc, videoMs, config.dubbing, lexicon(), config.voiceSpeedLimits)
     }
 
     /**
@@ -334,7 +334,7 @@ class DubExportModel(
     fun coverage(open: OpenProject?, doc: SubtitleDoc): io.github.alalkipgen.autoflow.core.dubbing.DubCoverageReport? {
         val video = open?.project?.subtitles?.video ?: return null
         val cache = io.github.alalkipgen.autoflow.core.audio.AudioCheckCache(fs, open.dir)
-        return io.github.alalkipgen.autoflow.core.dubbing.DubCoverage.check(mixTool(open), doc, video.durationMs, config.dubbing, lexicon()) {
+        return io.github.alalkipgen.autoflow.core.dubbing.DubCoverage.check(mixTool(open), doc, video.durationMs, config.dubbing, lexicon(), config.voiceSpeedLimits) {
             cache.get(it)?.metrics
         }
     }
@@ -405,7 +405,7 @@ class DubExportModel(
         val video = open?.project?.subtitles?.video ?: return emptyList()
         val store = session.artifacts()?.takeIf { session.open?.dir == open.dir } ?: return emptyList()
         val dir = joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR)
-        return DubExport.voiced(mixTool(open), doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
+        return DubExport.voiced(mixTool(open), doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon(), config.voiceSpeedLimits)
             .mapNotNull { l -> store.get(l.au).getOrNull()?.let { DubCue(joinPath(dir, it.file), l.atMs, l.leadMs, l.slotMs, l.speed) } }
             .filter { fs.exists(it.file) }
     }
@@ -421,7 +421,8 @@ class DubExportModel(
         val lex = lexicon()
         return doc.cues.mapIndexed { i, c ->
             val take = io.github.alalkipgen.autoflow.core.dubbing.DubRules.currentTake(tool, c, lex)
-            val fit = take?.let { io.github.alalkipgen.autoflow.core.dubbing.DubFit.of(it.ms, c.endMs - c.startMs, slots[i], config.dubbing.maxVoiceSpeed) }
+            val fit = take?.let { io.github.alalkipgen.autoflow.core.dubbing.DubFit.of(it.ms, c.endMs - c.startMs, slots[i],
+                io.github.alalkipgen.autoflow.core.dubbing.DubRules.speedLimit(tool, c, config.dubbing.maxVoiceSpeed, config.voiceSpeedLimits)) }
             val kind = when {
                 take == null || fit == null -> DubTickKind.NO_VOICE
                 fit.kind == io.github.alalkipgen.autoflow.core.dubbing.DubFitKind.TOO_LONG -> DubTickKind.TOO_LONG
@@ -501,7 +502,7 @@ class DubExportModel(
         val video = open.project.subtitles?.video ?: return null
         val tool = mixTool(open) ?: return null
         if (!tasks.available) return say(open.dir, UiNotice(UiText.V3_DUB_CANNOT_MAKE)) // In the owner's language
-        val lines = DubExport.lines(tool, doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon())
+        val lines = DubExport.lines(tool, doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lexicon(), config.voiceSpeedLimits)
             ?: return say(open.dir, UiNotice(UiText.DUB_EXPORT_NOT_READY))
         val store = session.artifacts() ?: return null
         val font = if (tool.burnSubtitles) frames?.font() ?: return say(open.dir, UiNotice(UiText.DUB_BURN_NO_FONT)) else null
