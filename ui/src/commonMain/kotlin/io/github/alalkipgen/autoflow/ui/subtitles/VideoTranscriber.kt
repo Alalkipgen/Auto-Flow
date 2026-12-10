@@ -180,7 +180,12 @@ class VideoTranscriber(
         val lang = request.lang.takeUnless { it == AUTO }
         val heard = engine.transcribe(samples.samples, samples.rate, lang)
         timedAiStage(AiTimingStage.SAVE) {
-            val lines = heard.map { TranscriptLine(chunk.startMs + it.startMs, chunk.startMs + it.endMs, it.text) }
+            // Word timing (tokens): kept in the transcript, in movie time.
+            val lines = heard.map { h ->
+                val tokens = h.tokens.map { it.copy(startMs = chunk.startMs + it.startMs) }
+                TranscriptLine(chunk.startMs + h.startMs, chunk.startMs + h.endMs, h.text,
+                    io.github.alalkipgen.autoflow.core.text.WordTiming.fromTokens(h.text, tokens, chunk.startMs + h.endMs))
+            }
             val part = Transcript(source = Transcript.SOURCE_ON_DEVICE, lang = lang ?: Transcript.LANG_UNKNOWN, lines = lines,
                 scenes = listOf(TranscriptRange(chunk.startMs, chunk.endMs)))
             val path = joinPath(folder, chunk.file)

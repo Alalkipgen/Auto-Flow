@@ -85,7 +85,8 @@ object MediaChunks {
             val inside = lines.mapNotNull { l ->
                 val s = l.startMs.coerceIn(chunk.startMs, chunk.endMs)
                 val e = l.endMs.coerceIn(chunk.startMs, chunk.endMs)
-                if (e <= s || l.text.isBlank()) null else TranscriptLine(s, e, l.text.trim())
+                // Word timing stays only while the text is as it was timed.
+                if (e <= s || l.text.isBlank()) null else TranscriptLine(s, e, l.text.trim(), if (l.text == l.text.trim()) l.words else emptyList())
             }.sortedWith(compareBy({ it.startMs }, { it.endMs }))
             val earlier = out.filter { it.endMs > chunk.startMs }
             for (l in inside) {

@@ -72,6 +72,36 @@ and another source's work folder goes when a new run starts.
 - A busy service (429 / 5xx after retries) pauses the job with Resume; a 429 retry delay wins over the
   pacing.
 
+### Word timing
+
+When each syllable of a take (or of a transcribed line) is heard, in the take's own time (`WordTiming`,
+`TakeWords`). The units are Burmese syllables as `BurmeseSyllables` cuts them (stacked consonants, kinzi and
+medials stay with their syllable), runs of digits, words of other letters and single Chinese or Japanese
+characters; spaces and punctuation are not units. The best source there is wins:
+
+1. **Edge word boundaries** — Edge is asked for them (`wordBoundaryEnabled`); each `Path:audio.metadata`
+   `WordBoundary` (Offset and Duration in 100 ns ticks) is kept inside the take's WAV, in an `afwd`
+   chunk before its sound (`WavWords`). Thiha and Nilar send them (live check 2026-12-10). The first word
+   starts where the voice is first heard (the mp3 decoder's delay, at most 150 ms); a word's syllables
+   share its time by weight. A take changed after TTS (Elder, a speaker's speed, Cut long pauses) is
+   written again without the chunk and falls to 2.
+2. **Pauses** (Gemini TTS, a changed Edge take, any recording) — 10 ms frames at least 15 dB below the
+   voice's median loudness for at least 60 ms, between the voice's start and end, are matched in order to
+   the phrase breaks (`။ ၊ , . ! ?`) nearest the time the weights give them (none further than a sixth of
+   the voice or 0.4 s); the text between matched breaks spreads over the voice between them. On the Voice
+   Bench sentences this is within 67 ms (Thiha) and 90 ms (Nilar) of Edge's own times, median
+   (`WordTimingLiveTest`).
+3. **Transcriber tokens** — on-device transcription (SenseVoice, Chinese) keeps each line's tokens as
+   `TranscriptLine.words`, in movie time, while the line's text is as it was heard.
+4. **Syllables** — anything else: the line's units spread over its time by weight (a stacked consonant or
+   kinzi adds most of a syllable; medials, a final, vowel signs and the high tone a little; the creaky dot
+   takes a little off).
+
+A take says the speech text (pronunciations and numbers as words); its times are mapped back onto the
+written text through `SpokenMap` (`Lexicon.applyMapped`): a replaced stretch lights as one, and times made
+for another text are never used. A take's word timing is kept next to it as `<take>.words.json` (made
+on first use; made again when the take says another text), so project files stay small.
+
 ## Media commands
 
 | Use | Shape |

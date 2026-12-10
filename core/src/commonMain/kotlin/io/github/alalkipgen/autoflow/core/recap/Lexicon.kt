@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.core.recap
 
 import io.github.alalkipgen.autoflow.core.text.BurmeseSyllables
 import io.github.alalkipgen.autoflow.core.text.NumberSpeech
+import io.github.alalkipgen.autoflow.core.text.SpokenMap
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -28,22 +29,27 @@ data class Lexicon(
      * matches anywhere, as before Lexicon matching. Case handling is unchanged (exact). A [LexiconEntry.suggested] entry is never
      * used until the user confirms it.
      */
-    fun apply(text: String): String = entries(text).let { numbers?.speak(it) ?: it }
+    fun apply(text: String): String = applyMapped(text).spoken
 
-    private fun entries(text: String): String {
+    /** [apply], with where each replaced stretch came from (Word timing maps spoken times back onto [text]). */
+    fun applyMapped(text: String): SpokenMap = entries(text).let { e -> numbers?.let { e.then(it.speakMapped(e.spoken)) } ?: e }
+
+    private fun entries(text: String): SpokenMap {
         val usable = entries.filter { it.written.isNotEmpty() && it.suggested != true }.sortedByDescending { it.written.length }
-        if (usable.isEmpty() || text.isEmpty()) return text
+        if (usable.isEmpty() || text.isEmpty()) return SpokenMap.same(text)
         val out = StringBuilder(text.length)
+        val pieces = mutableListOf<SpokenMap.Piece>()
         var i = 0
         while (i < text.length) {
             val hit = usable.firstOrNull { text.startsWith(it.written, i) && LexiconMatch.fits(it, text, i) }
             if (hit == null) {
                 out.append(text[i]); i++
             } else {
+                pieces += SpokenMap.Piece(i, i + hit.written.length, out.length, out.length + hit.spoken.length)
                 out.append(hit.spoken); i += hit.written.length
             }
         }
-        return out.toString()
+        return SpokenMap(text, out.toString(), pieces)
     }
 
     /**

@@ -42,6 +42,20 @@ any new one) gets `maxVoiceSpeed`, 1.00×, until a run measures it. The speed-up
 Next runs, spread over days for the free tier's ≈10 TTS requests a day per key: Zephyr, Fenrir and Aoede at
 every speed, and Edge's SSML `rate` against `atempo` for Thiha and Nilar.
 
+## Word timing
+
+Live check 2026-12-10 (`WordTimingLiveTest`, the five sentences above): Edge's Thiha and Nilar send a
+`WordBoundary` for every space-separated word (37 words). Each syllable's start from pause anchoring
+(the same takes without Edge's words) against its start from Edge's words:
+
+| Voice | Sentences | Edge words | Median error | 90th percentile |
+|---|---|---|---|---|
+| Thiha | 5 | 37 | 67 ms | 295 ms |
+| Nilar | 5 | 37 | 90 ms | 250 ms |
+
+Within the ≤ 100 ms median target, so takes without Edge's words (Gemini voices, styled Edge takes) are
+timed by their pauses.
+
 ## Coverage and use
 
 - Free tier: about 10 Gemini TTS requests a day per key, so Zephyr, Fenrir and Aoede (and three Puck sentences) have no takes. With the lowest voice limit already 1.00×, more voices cannot raise `maxVoiceSpeed`; they could only change the default voice if one reads back below 0.008.

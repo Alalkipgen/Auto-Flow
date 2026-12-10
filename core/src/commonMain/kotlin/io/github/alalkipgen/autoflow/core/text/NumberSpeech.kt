@@ -44,16 +44,25 @@ class NumberSpeech(private val config: SpeechConfig.Numbers = SpeechConfig.Numbe
     }
 
     /** [text] with every SAFE number read as words; everything else unchanged. */
-    fun speak(text: String): String {
+    fun speak(text: String): String = speakMapped(text).spoken
+
+    /** [speak], with where each number's words came from (Word timing maps their times back onto the digits). */
+    fun speakMapped(text: String): SpokenMap {
         val safe = analyze(text).filter { it.kind == Kind.SAFE }
-        if (safe.isEmpty()) return text
+        if (safe.isEmpty()) return SpokenMap.same(text)
         val out = StringBuilder(text.length + 16)
+        val pieces = mutableListOf<SpokenMap.Piece>()
         var at = 0
         for (t in safe) {
-            out.append(text, at, t.start).append(t.spoken)
+            out.append(text, at, t.start)
+            val from = out.length
+            out.append(t.spoken)
+            pieces += SpokenMap.Piece(t.start, t.end, from, out.length)
+            // The spaces before a unit word are dropped.
+            if (t.joinEnd > t.end) pieces += SpokenMap.Piece(t.end, t.joinEnd, out.length, out.length)
             at = t.joinEnd
         }
-        return out.append(text, at, text.length).toString()
+        return SpokenMap(text, out.append(text, at, text.length).toString(), pieces)
     }
 
     private fun classify(text: String, start: Int, end: Int): Token {
