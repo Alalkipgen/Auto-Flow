@@ -165,6 +165,7 @@ class RenderJobRunner(
                     // How this render ended, beside the mp4 for the Export screen after a restart. Best effort:
                     // the video is already saved, and a missing or stale record is simply not shown (RenderResult.read).
                     val sync = syncCheck(done.output, job.workDir, compiled.durationMs, graph.output.fps.toDouble())
+                        ?.let { it.withDrift(pictureDrift(job, done.output, r.wallMs)) }
                     runCatching { fs.writeDurably(RenderResult.path(done.output), RenderResult.of(done, fs.size(done.output), sync).encode()) }
                 }
             } catch (e: Exception) {
@@ -196,6 +197,7 @@ class RenderJobRunner(
                     // A finished dub or burned video: its sync check beside it, as for a render (best effort).
                     if (task.kind in SYNC_CHECKED) {
                         val sync = syncCheck(out, workDir, task.durationMs, null)
+                            ?.let { s -> task.syncSource?.let { s.withDrift(soundDrift(workDir, task, out, r.wallMs)) } ?: s }
                         runCatching { fs.writeDurably(RenderResult.path(out), RenderResult.of(done, fs.size(out), sync).encode()) }
                     }
                 }
@@ -241,8 +243,86 @@ class RenderJobRunner(
     private suspend fun syncCheck(file: String, workDir: String, totalMs: Long, fps: Double?): SyncCheck? =
         runCatching { probe.streams(file, workDir) }.getOrNull()?.let { SyncCheck.of(it, totalMs, fps) }
 
+    /**
+     * Drift probes ([DriftProbe]) of a finished render [video]: the largest drift in ms at the probed cuts, null when
+     * none could tell (a graph with crossfades is not probed: its frames need the whole graph). Never a failure. The
+     * last cut is always probed; each other only while the probes have taken under 5 % of the render's [wallMs].
+     */
+    internal suspend fun pictureDrift(job: RenderJob, video: String, wallMs: Long = Long.MAX_VALUE): Long? {
+        val graph = job.graph
+        val fps = graph.output.fps
+        if (fps <= 0 || graph.clips.any { it.crossfadeMs > 0 }) return null
+        val dir = joinPath(job.workDir, PROBE_DIR)
+        val drifts = budgeted(DriftProbe.clips(graph).reversed(), wallMs) { k ->
+            val n = DriftProbe.frame(graph, k)
+            probing(dir, "$k") { planned, strip ->
+                val window = ExactFrame.window(graph, DriftProbe.frameMs(n, fps))
+                val compiled = (prepare(job, window.graph, assPath = "$planned.ass", outputPath = planned) as? Prepared.Ready)?.compiled
+                    ?: return@probing null
+                try {
+                    compiled.ass?.let { fs.writeDurably("$planned.ass", it.encodeToByteArray()) }
+                    compiled.layerAssFiles.forEach { (path, text) -> fs.writeDurably(path, text.encodeToByteArray()) }
+                    val from = DriftProbe.stripFrom(n)
+                    if (!probeRun(DriftProbe.plannedArgs(compiled.args, window.seekMs, planned), job.workDir)) return@probing null
+                    if (!probeRun(DriftProbe.stripArgs(video, from, 2 * DriftProbe.REACH + 1, fps, strip), job.workDir)) return@probing null
+                    val i = DriftProbe.match(fs.read(planned), fs.read(strip)) ?: return@probing null
+                    kotlin.math.abs(i - (n - from)) * 1000 / fps
+                } finally {
+                    compiled.layerAssFiles.keys.forEach { runCatching { fs.deleteFile(it) } }
+                }
+            }
+        }
+        return drifts.maxOrNull()
+    }
+
+    /** Drift probes of a finished dub [video]: its sound against the source's own at each point; null = none could tell. */
+    internal suspend fun soundDrift(workDir: String, task: MediaTaskJob, video: String, wallMs: Long = Long.MAX_VALUE): Long? {
+        val source = MediaTaskJob.absolute(workDir, task.syncSource ?: return null)
+        val dir = joinPath(workDir, PROBE_DIR)
+        return budgeted(DriftProbe.windows(task.durationMs).reversed(), wallMs) { from ->
+            probing(dir, "s$from") { src, out ->
+                if (!probeRun(DriftProbe.soundArgs(source, from, src, task.syncLeadMs), workDir)) return@probing null
+                if (!probeRun(DriftProbe.soundArgs(video, from, out), workDir)) return@probing null
+                DriftProbe.lagMs(DriftProbe.samples(fs.read(src)), DriftProbe.samples(fs.read(out)))?.let { kotlin.math.abs(it) }
+            }
+        }.maxOrNull()
+    }
+
+    /** [probe] of each point from the last, the first always and the rest while under 5 % of [wallMs]; the results. */
+    private suspend fun <T> budgeted(points: List<T>, wallMs: Long, probe: suspend (T) -> Long?): List<Long> {
+        val started = kotlin.time.TimeSource.Monotonic.markNow()
+        val out = mutableListOf<Long>()
+        for ((i, p) in points.withIndex()) {
+            if (i > 0 && started.elapsedNow().inWholeMilliseconds * 20 >= wallMs) break
+            probe(p)?.let(out::add)
+        }
+        return out
+    }
+
+    /** One probe with two scratch files in [dir], deleted after; any error is "cannot tell" (a stop still stops). */
+    private suspend fun probing(dir: String, name: String, block: suspend (String, String) -> Long?): Long? {
+        val a = joinPath(dir, "$name-a.raw")
+        val b = joinPath(dir, "$name-b.raw")
+        return try {
+            fs.createDirectories(dir)
+            block(a, b)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } finally {
+            listOf(a, b, "$a.ass").forEach { runCatching { fs.deleteFile(it) } }
+        }
+    }
+
+    private suspend fun probeRun(args: List<String>, workDir: String): Boolean =
+        ffmpeg.render(args, workDir, DriftProbe.WINDOW_MS, timeoutMs = PROBE_TIMEOUT_MS) is FfmpegRunner.Outcome.Rendered &&
+            fs.exists(args.last())
+
     companion object {
         private val FONT_TYPES = listOf(".ttf", ".otf", ".ttc")
+        private const val PROBE_DIR = ".cache/sync-probe"
+        private const val PROBE_TIMEOUT_MS = 120_000L
 
         /** Media tasks whose output is a finished video: the dub export and the burned subtitles. */
         val SYNC_CHECKED = setOf(io.github.alalkipgen.autoflow.media.audio.DubMixer.EXPORT, MediaTaskJob.SUBTITLE_BURN)

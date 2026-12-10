@@ -19,6 +19,8 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 internal object SyncWarnings {
     /** The warning for [check]; null when it passed or there was none. */
     fun notice(check: SyncCheck?): UiNotice? = check?.takeIf { it.warns }?.let { c ->
+        // The ends right and only a drift probe off: say how far inside, not the (right) counts.
+        if (c.endsOk) return@let UiNotice(UiText.SYNC_CHECK_DRIFT, "driftMs" to (c.maxDriftMs ?: 0L))
         UiNotice(UiText.SYNC_CHECK_WARN, "frames" to c.frames, "expected" to c.expectedFrames, "audio" to sec(c.audioMs ?: c.totalMs),
             "total" to sec(c.totalMs), "diffMs" to (c.startDiffMs ?: 0L))
     }

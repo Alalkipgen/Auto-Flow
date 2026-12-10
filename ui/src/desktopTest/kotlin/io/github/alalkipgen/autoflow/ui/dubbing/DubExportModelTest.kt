@@ -357,6 +357,7 @@ class DubExportModelTest {
         assertEquals(DubMixer.EXPORT, export.kind)
         assertEquals(listOf("source/movie.mp4", sound.output), export.args.filterIndexed { i, _ -> i > 0 && export.args[i - 1] == "-i" })
         assertTrue("copy" in f.args(3) && "-filter_complex" !in f.args(3), "the picture and the sound copied")
+        assertEquals("source/movie.mp4", export.syncSource, "the drift probes hear the original under the dub")
         assertTrue(export.output.startsWith("exports/Dub-film-my-") && "-dub-" in export.output && export.output.endsWith(".mp4"), export.output)
         assertNull(f.model.done())
         f.queue.done(3)
@@ -458,6 +459,7 @@ class DubExportModelTest {
         f.queue.done(5)
         val g = f.graph(6)
         assertTrue(g.startsWith("[0:v]ass=") && "libx264" in f.args(6), "burned")
+        assertNull(f.queue.task(6).syncSource, "a muted original has nothing to compare")
         assertTrue(f.fs.exists("${f.dir}/.cache/burn/" + g.substringAfter("filename=.cache/burn/").substringBefore(":")))
     }
 

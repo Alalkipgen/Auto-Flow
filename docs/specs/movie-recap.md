@@ -176,7 +176,9 @@ frame. Limits live in `config/tools.json` `smartFit`.
 - **Source sound alignment:** the movie's own sound, its music & effects and the scenes' transcription are on the
   picture's timeline, also when the movie's sound starts before or after its first frame.
 - **Sync check:** the finished video is read back (frames, sound length, sound start; ±1–2 frames) and the result
-  kept in `exports/<name>.result.json`; a video out of step shows an amber warning and is still saved.
+  kept in `exports/<name>.result.json`; a video out of step shows an amber warning and is still saved. Drift
+  probes find the frame after the cuts nearest 25 / 50 / 75 / 100 % among the output's frames; a picture more
+  than 2 frames from its plan warns too.
 - A render needs an approved, current story and at least one current take. Cancel removes only the
   render's own `.part.mp4`.
 - **Publish Kit:** Burmese title, description, hashtags and chapters (times from blocks), a thumbnail
