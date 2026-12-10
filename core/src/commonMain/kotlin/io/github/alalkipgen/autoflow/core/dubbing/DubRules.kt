@@ -13,6 +13,9 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.voice.VoiceTakes
 
+/** Where a line's voice goes in the mix: from [startMs] (`DubRules.effectiveStartMs`), with [slotMs] of room. */
+data class DubPlace(val startMs: Long, val slotMs: Long)
+
 /** Why a Dubbing step is closed; the UI says it, never decides it. */
 enum class DubBlock { NO_VIDEO, TOO_LONG, NO_LINES, NOT_TRANSLATED, NOT_APPROVED }
 
@@ -44,9 +47,64 @@ object DubRules {
      * Each line's slot: from its start to `next.start − minGapMs`, the last one to [videoMs]; never below the
      * line itself, so a line whose next one starts too soon still keeps its own time.
      */
-    fun slots(doc: SubtitleDoc, videoMs: Long, minGapMs: Long): List<Long> = doc.cues.mapIndexed { i, c ->
-        val end = doc.cues.getOrNull(i + 1)?.let { it.startMs - minGapMs } ?: videoMs
-        maxOf(end, c.endMs) - c.startMs
+    fun slots(doc: SubtitleDoc, videoMs: Long, minGapMs: Long): List<Long> = places(null, doc, videoMs, minGapMs).map { it.slotMs }
+
+    /** The voice offset range (ms): a line's voice may start up to 1 s before its time and 2 s after it. */
+    const val MIN_VOICE_OFFSET_MS = -1_000L
+    const val MAX_VOICE_OFFSET_MS = 2_000L
+    /** One − / + step of the voice offset. */
+    const val VOICE_OFFSET_STEP_MS = 50L
+
+    /** [cue]'s voice offset ([DubbingTool.voiceOffsets]), held to [MIN_VOICE_OFFSET_MS]…[MAX_VOICE_OFFSET_MS]; 0 = none. */
+    fun voiceOffset(tool: DubbingTool?, cue: SubtitleCue): Long =
+        tool?.voiceOffsets?.get(cue.id)?.coerceIn(MIN_VOICE_OFFSET_MS, MAX_VOICE_OFFSET_MS) ?: 0
+
+    /** [tool] with line [id]'s voice offset set to [ms] (held to the range; 0 = Reset, which removes it). */
+    fun withVoiceOffset(tool: DubbingTool, id: String, ms: Long): DubbingTool {
+        val held = ms.coerceIn(MIN_VOICE_OFFSET_MS, MAX_VOICE_OFFSET_MS)
+        return tool.copy(voiceOffsets = if (held == 0L) tool.voiceOffsets - id else tool.voiceOffsets + (id to held))
+    }
+
+    /**
+     * Where [cue]'s voice starts: its time plus its voice offset, never before 0 and — once this line or the one
+     * before it ([previousMoved]) is off its time — never before the previous voice's end ([previousEndMs]) +
+     * [minGapMs], so it does not overlap it. With no voice offsets every line starts at its time, as before.
+     */
+    fun effectiveStartMs(tool: DubbingTool?, cue: SubtitleCue, previousEndMs: Long?, previousMoved: Boolean, minGapMs: Long): Long {
+        val offset = voiceOffset(tool, cue)
+        val wanted = maxOf(cue.startMs + offset, 0)
+        return if (previousEndMs == null || offset == 0L && !previousMoved) wanted else maxOf(wanted, previousEndMs + minGapMs)
+    }
+
+    /**
+     * Every line's voice place, in order: its start is [effectiveStartMs]; its slot runs to the next line's start
+     * with its offset, less [minGapMs] (the last line's to [videoMs]), and is never shorter than the line. [heardMs]
+     * (line index, slot → ms, null = no voice) is how long a line's voice is heard: that is where it ends for the next.
+     */
+    fun places(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, heardMs: (Int, Long) -> Long? = { _, _ -> null }): List<DubPlace> {
+        var end: Long? = null
+        var moved = false
+        return doc.cues.mapIndexed { i, c ->
+            val start = effectiveStartMs(tool, c, end, moved, minGapMs)
+            val next = doc.cues.getOrNull(i + 1)?.let { maxOf(it.startMs + voiceOffset(tool, it), 0) - minGapMs } ?: videoMs
+            val slot = maxOf(next, start + (c.endMs - c.startMs)) - start
+            heardMs(i, slot)?.let { end = start + minOf(it, slot).coerceAtLeast(1) }
+            moved = start != c.startMs
+            DubPlace(start, slot)
+        }
+    }
+
+    /**
+     * [places] with each line's current take heard at its fit's speed ([speedLimit]): what the mix, the ducking, the
+     * coverage check, the preview and the fit chips all place a voice by.
+     */
+    fun places(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, lexicon: Lexicon, maxVoiceSpeed: Double,
+        limits: Map<String, Double>): List<DubPlace> = places(tool, doc, videoMs, minGapMs) { i, slot ->
+        val c = doc.cues[i]
+        currentTake(tool, c, lexicon)?.takeIf { sayText(c, lexicon).isNotEmpty() }?.let { t ->
+            val speed = DubFit.of(t.ms, c.endMs - c.startMs, slot, speedLimit(tool, c, maxVoiceSpeed, limits)).speed.coerceAtLeast(1.0)
+            kotlin.math.ceil(t.ms / speed).toLong()
+        }
     }
 
     /** Over the limit ([limitMs]; 0 = none): refused at Video with `DUB_LIMIT`. */

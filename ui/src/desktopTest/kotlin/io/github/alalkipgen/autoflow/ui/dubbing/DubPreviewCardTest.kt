@@ -75,6 +75,21 @@ class DubPreviewCardTest {
         }
     }
 
+    /** A voice offset moves the line's voice in the preview just as in the mix; the line, its tick and the other voices stay. */
+    @Test fun aVoiceOffsetMovesThePreviewVoiceAsTheMix() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val h = Harness(lines, scope); h.voices()
+            val doc = h.script.state.value.doc!!
+            assertEquals(listOf(1_000L, 10_000L), h.export.previewVoice(h.f.session.open, doc).map { it.atMs })
+            assertEquals(true, h.script.setVoiceOffset(doc.cues[0].id, 650))
+            val open = h.f.session.open
+            assertEquals(listOf(1_650L, 10_000L), h.export.previewVoice(open, doc).map { it.atMs })
+            assertEquals(listOf(650L, 0L, 0L), h.script.rows(open, doc).map { it.voiceOffsetMs })
+            assertEquals(listOf(1_000L, 10_000L, 20_000L), h.export.previewTicks(open, doc).map { it.startMs }, "the ticks stay at the lines")
+        } finally { scope.cancel() }
+    }
+
     private fun ComposeUiTest.time() = onNodeWithTag("dub-playhead").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
 
     @Test fun ticksChipSkipsAndFullscreenShareOnePlayhead() {

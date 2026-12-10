@@ -6,7 +6,7 @@ import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 
 /**
- * A line in the dub mix (docs/specs/dubbing.md): take [au] from the line's start [atMs] with its first [leadMs] of
+ * A line in the dub mix (docs/specs/dubbing.md): take [au] from the line's voice start [atMs] (`DubRules.places`) with its first [leadMs] of
  * silence skipped, at [speed] (1.0 unless FASTER), cut at [slotMs] so it never reaches the next line.
  */
 data class DubMixLine(val id: String, val au: ArtifactId, val atMs: Long, val leadMs: Long, val slotMs: Long, val speed: Double)
@@ -21,7 +21,7 @@ object DubExport {
     /** Lines with nothing to say (blank) are neither spoken nor blocking. */
     fun check(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon,
         limits: Map<String, Double> = emptyMap()): DubExportCheck {
-        val slots = DubRules.slots(doc, videoMs, minGapMs)
+        val slots = DubRules.places(tool, doc, videoMs, minGapMs, lexicon, maxVoiceSpeed, limits).map { it.slotMs }
         val noVoice = mutableListOf<String>(); val tooLong = mutableListOf<String>()
         doc.cues.forEachIndexed { i, c ->
             if (DubRules.sayText(c, lexicon).isEmpty()) return@forEachIndexed
@@ -47,10 +47,11 @@ object DubExport {
      */
     fun voiced(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon,
         limits: Map<String, Double> = emptyMap()): List<DubMixLine> {
-        val slots = DubRules.slots(doc, videoMs, minGapMs)
+        val places = DubRules.places(tool, doc, videoMs, minGapMs, lexicon, maxVoiceSpeed, limits)
         return doc.cues.mapIndexedNotNull { i, c ->
             val take = DubRules.currentTake(tool, c, lexicon)?.takeIf { DubRules.sayText(c, lexicon).isNotEmpty() } ?: return@mapIndexedNotNull null
-            DubMixLine(c.id, take.au, c.startMs, take.leadMs, slots[i], DubFit.of(take.ms, c.endMs - c.startMs, slots[i], DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed)
+            val at = places[i]
+            DubMixLine(c.id, take.au, at.startMs, take.leadMs, at.slotMs, DubFit.of(take.ms, c.endMs - c.startMs, at.slotMs, DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed)
         }
     }
 }

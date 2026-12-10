@@ -266,7 +266,7 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
     playhead: Playhead? = null, export: DubExportModel? = null, focus: String? = null, focused: () -> Unit = {},
     wide: Boolean = false, columns: Boolean = false, voice: DubVoiceModel? = null, keys: DubLineKeys = remember(open?.dir) { DubLineKeys() },
     edit: (String) -> Unit = {}, next: () -> Unit = {}, preview: @Composable () -> Unit = {}) {
-    val all = remember(open?.project?.subtitles?.video, doc) { model.rows(open, doc) }
+    val all = remember(open?.project?.subtitles?.video, open?.project?.dubbing?.voiceOffsets, doc) { model.rows(open, doc) }
     // After Transcribe: Approve shows the length card again when the real lines make the dub much dearer.
     var again by remember(open?.dir) { mutableStateOf<DubLengthAsk?>(null) }
     val approve: () -> Unit = {

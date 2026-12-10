@@ -201,6 +201,13 @@ data class DubbingTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val burnLength: String = "",
+    /**
+     * Voice offset per line (cue id → ms, −1000…+2000): where the line's voice starts against its time
+     * (`DubRules.effectiveStartMs`). Not part of the line, so the approval and the takes stay.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val voiceOffsets: Map<String, Long> = emptyMap(),
 ) {
     companion object {
         /** The burned subtitles before caption styles: white, Medium, on the see-through dark box. */

@@ -63,7 +63,7 @@ object RecapRender {
             p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow, sourceDurationMs = c.playMs) }
         }
         val cues = layout.mapNotNull { p ->
-            p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
+            p.voiced?.let { VoiceCue(it.file, p.startMs + p.row.leadMs, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
         }
         val overlays = if (font == null || !recap.burnCaptions) emptyList() else captions(layout, recap, story, output, subtitles, font).map { c ->
             captionOverlay(recap, output, c, font)
@@ -126,7 +126,7 @@ object RecapRender {
             }
         }
         val voice = placed.mapNotNull { p ->
-            p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
+            p.voiced?.let { VoiceCue(it.file, p.startMs + p.row.leadMs, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
         }
         return RecapTimeline(clips, if (recap.burnCaptions) captions(placed, recap, story, output, subtitles, font) else emptyList(), voice)
     }
@@ -298,7 +298,7 @@ object RecapRender {
             val block = story.blocks[p.row.segment]
             val text = block.textMy.trim()
             if (text.isEmpty()) return@flatMap emptyList()
-            val at = p.startMs + RecapFit.LEAD_MS
+            val at = p.startMs + p.row.leadMs
             // Take onset: the voice starts at `at` (its lead is cut) and speaks for its spoken length; the owner's chunk
             // edges are in the take file's time, so they move back by the lead. Edges past the spoken length stay invalid
             // and fall back to automatic timing.

@@ -76,8 +76,10 @@ class DubVoiceModel(
 
     fun rows(open: OpenProject?, doc: SubtitleDoc): List<DubVoiceRow> {
         val tool = open?.project?.dubbing
-        val slots = DubRules.slots(doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs)
         val lex = lexicon()
+        val places = DubRules.places(tool, doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs, lex,
+            config.dubbing.maxVoiceSpeed, config.voiceSpeedLimits)
+        val slots = places.map { it.slotMs }
         return doc.cues.mapIndexed { i, c ->
             val take = DubRules.currentTake(tool, c, lex)
             DubVoiceRow(i + 1, c.id, c.startMs, c.endMs, slots[i], DubRules.sayText(c, lex), take, take == null && tool?.takes?.containsKey(c.id) == true,

@@ -1729,6 +1729,13 @@ class RecapModel(
         update { it.copy(fit = it.fit + (blockId to choice.name)) }
     }
 
+    /** Block lead: how far into story block [blockId]'s clip its voice starts, 0–1000 ms (200 ms = the default, no entry). */
+    fun setBlockLead(blockId: String, ms: Long) {
+        if (_state.value.busy) return
+        if (currentStory()?.blocks?.any { it.id == blockId } != true) return
+        update { it.withBlockLead(blockId, ms) }
+    }
+
     /** Apply recommended: each block's Recommended fit is saved as its choice; an older project changes only here. */
     fun applyRecommendedFit() {
         if (_state.value.busy) return

@@ -50,7 +50,7 @@ class PreflightQuality(
         val rows = RecapFit.rows(recap, story, lexicon, fit).associateBy { it.block }
         val spoken = story.blocks.associate { it.id to SpokenText.of(it, lexicon) }
         val takes = story.blocks.mapNotNull { b -> RecapRulesV2.currentTake(recap, b, lexicon)?.let { b.id to it.audio.value } }.toMap()
-        val lintCounts = lint()?.check(story.blocks.map { b -> LintLine(b.id, b.textMy, spoken.getValue(b.id), RecapFit.budgetMs(rows[b.id]?.sceneMs ?: b.durationMs) / 1000.0) },
+        val lintCounts = lint()?.check(story.blocks.map { b -> LintLine(b.id, b.textMy, spoken.getValue(b.id), RecapFit.budgetMs(rows[b.id]?.sceneMs ?: b.durationMs, recap.blockLead(b.id)) / 1000.0) },
             LintOptions(numbersAsWords = lexicon.numbers != null, reportedSpeech = story.prompts == PromptsV2.VERSION))
             ?.mapValues { (_, found) -> found.count { it.rule != LintRule.NUMBER } }
         val numbers = lexicon.numbers?.let { n -> spoken.mapValues { (_, text) -> n.analyze(text).count { it.kind == NumberSpeech.Kind.AMBIGUOUS } } }

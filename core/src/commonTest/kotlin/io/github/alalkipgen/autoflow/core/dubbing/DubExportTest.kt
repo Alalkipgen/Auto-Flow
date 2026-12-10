@@ -65,6 +65,18 @@ class DubExportTest {
         assertNull(DubExport.lines(tool(all - "c1"), doc, 10_000, 100, 1.0, lex))
     }
 
+    /** A voice offset moves the line in the mix, the ducking and the coverage alike; the approval stays. */
+    @Test fun aVoiceOffsetMovesTheLineInEveryConsumer() {
+        val moved = DubRules.withVoiceOffset(DubRules.withVoiceOffset(tool(all), "c2", 500), "c3", -500)
+        assertTrue(DubRules.isApproved(moved, doc), "the approval stays")
+        val lines = assertNotNull(DubExport.lines(moved, doc, 10_000, 100, 1.0, lex))
+        // c2 at 3 500, its slot to c3's 5 500 less the gap (1 900 holds its 1 800 ms take); c1's to c2's 3 500.
+        assertEquals(listOf(1_000L, 3_500L, 5_500L), lines.map { it.atMs })
+        assertEquals(listOf(2_400L, 1_900L, 4_500L), lines.map { it.slotMs })
+        assertEquals(lines.map { it.atMs }, DubDuck.voiceSpans(moved, doc, 10_000, 100, 1.0, lex).map { it.startMs })
+        assertEquals(lines.map { it.atMs }, DubCoverage.voices(moved, doc, 10_000, 100, 1.0, lex).map { it.startMs })
+    }
+
     @Test fun thePreviewPlacesEveryCurrentTakeBeforeApprovalOrTheLastTake() {
         // Not approved and c1 not spoken yet — Export is blocked, the preview still plays c2 and c3 where the mix would.
         val partial = tool(all - "c1", approved = false)

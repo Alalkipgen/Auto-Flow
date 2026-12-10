@@ -19,18 +19,19 @@ object DubDuck {
     const val MUSIC_UNDER_VOICE = 0.35
 
     /**
-     * The voice spans of every line that has a current take (as [DubExport.voiced] places it): the line's start to its
-     * voice's end at its speed, cut at its slot.
+     * The voice spans of every line that has a current take (as [DubExport.voiced] places it): the line's voice start
+     * (`DubRules.places`) to its voice's end at its speed, cut at its slot.
      */
     fun voiceSpans(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon,
         limits: Map<String, Double> = emptyMap()): List<DubSpan> {
-        val slots = DubRules.slots(doc, videoMs, minGapMs)
+        val places = DubRules.places(tool, doc, videoMs, minGapMs, lexicon, maxVoiceSpeed, limits)
         return doc.cues.mapIndexedNotNull { i, c ->
             if (DubRules.sayText(c, lexicon).isEmpty()) return@mapIndexedNotNull null
             val take = DubRules.currentTake(tool, c, lexicon) ?: return@mapIndexedNotNull null
-            val speed = DubFit.of(take.ms, c.endMs - c.startMs, slots[i], DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed.coerceAtLeast(1.0)
-            val heard = minOf(kotlin.math.ceil(take.ms / speed).toLong(), slots[i]).coerceAtLeast(1)
-            DubSpan(c.startMs, c.startMs + heard)
+            val at = places[i]
+            val speed = DubFit.of(take.ms, c.endMs - c.startMs, at.slotMs, DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed.coerceAtLeast(1.0)
+            val heard = minOf(kotlin.math.ceil(take.ms / speed).toLong(), at.slotMs).coerceAtLeast(1)
+            DubSpan(at.startMs, at.startMs + heard)
         }
     }
 

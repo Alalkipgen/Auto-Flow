@@ -41,6 +41,7 @@ feature gets its name here first.
 | Cut long pauses | Shortens long silences in a new take once, before Smart Fit | `SilenceTrim` |
 | Freeze frame | Smart Fit choice: the block's movie plays as it is, then its last frame holds under the rest of the voice while the movie's sound fades out | `Clip.sourceDurationMs`, `FitRow.freezeMs` |
 | Recommended fit | Smart Fit's choice for a block past its budget: Speed the voice within its limit, else Slow the picture to 0.8×, else Freeze frame for up to 1.5 s over, else Extend and shorten the text; the default of new projects, Apply recommended in older ones | `RecapFit.recommend`, `RecapV2.fitDefaults`, `FitRow.recommended` |
+| Block lead | Where a Recap block's voice starts in its clip, 0–1 s (0.2 s by default), on the Fit card; the block's budget and fit follow it | `RecapV2.blockLeads`, `RecapV2.blockLead`, `FitRow.leadMs` |
 | Budget (Smart Fit) | The voice a Recap block's scene holds: the scene less the voice's lead and the pause after it (0.4 s); the prompt, lint's Too long and the fit chip count against it | `RecapFit.budgetMs` |
 | Voice speed limit | How far a voice may be sped up to fit (Voice Bench): Kore, Puck, Thiha 1.05×, Nilar 1.15×, any other voice 1.00×; Dubbing and Smart Fit both use it | `VoiceSpeedLimits`, `DubRules.speedLimit`, `SmartFitConfig.limitFor` |
 | Layers | Blur boxes, logo, watermark, title text, border and background over the picture, in order | `Layer`, `LayerCompiler` |
@@ -124,6 +125,7 @@ feature gets its name here first.
 | Voice cards | A Library card per character: voice, style, speed; reused across projects and speakers | `SavedVoice` |
 | Dub script | The video's lines translated into what the dub says, approved before Voice | `DubScriptModel` |
 | Dub line timing | A Dub script line's ⋯ menu: Start / End, Move line, Shift times, Undo; keeps the approval and the takes | `DubLineTiming`, `DubRules.timingHash` |
+| Voice offset | Where a Dub line's voice starts against its time, −1 s to +2 s, never into the voice before it; in the line's ⋯ menu, kept out of the approval | `DubbingTool.voiceOffsets`, `DubRules.effectiveStartMs`, `DubRules.places` |
 | Shorten | ✨ Shortens dub lines that are too long for their time, with approval | `DubShortener` |
 | Dub mix | Mixes the takes over the original sound, in stems of 50 cues | `DubMixer` |
 | Original sound | Under the dub: Lower, Mute or Remove voices | `DubOriginal` |

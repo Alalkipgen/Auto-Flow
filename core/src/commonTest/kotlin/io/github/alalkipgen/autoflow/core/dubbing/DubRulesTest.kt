@@ -106,6 +106,26 @@ class DubRulesTest {
         assertEquals(listOf(1_500L, 2_450L), DubRules.slots(tight, 4_000, 100)) // never shorter than the line; video end below the line end
     }
 
+    /** Voice offset: held to −1 s…+2 s, never before 0 or into the voice before it; no offsets = every line at its time. */
+    @Test fun aVoiceOffsetMovesOnlyThatVoiceAndNeverIntoThePreviousOne() {
+        assertEquals(listOf(0L, 2_000L, 4_500L), DubRules.places(null, doc, 8_500, 100).map { it.startMs })
+        val t = DubRules.withVoiceOffset(DubRules.withVoiceOffset(DubbingTool(), "c2", -5_000), "c3", 9_000)
+        assertEquals(mapOf("c2" to -1_000L, "c3" to 2_000L), t.voiceOffsets, "held to the range")
+        assertEquals(emptyMap<String, Long>(), DubRules.withVoiceOffset(t, "c2", 0).voiceOffsets - "c3", "0 = Reset removes it")
+        // c1's voice is heard for 1 400 ms: c2 wants 1 000 but starts after it plus the gap; c3 at 4 500 + 2 000.
+        val heard = DubRules.places(t, doc, 8_500, 100) { i, _ -> if (i == 0) 1_400L else 1_000L }
+        assertEquals(listOf(0L, 1_500L, 6_500L), heard.map { it.startMs })
+        // c2's slot runs to c3's moved start less the gap; c1 keeps its own length (c2 wants 1 000).
+        assertEquals(listOf(1_500L, 4_900L, 2_000L), heard.map { it.slotMs })
+        assertEquals(0L, DubRules.effectiveStartMs(DubRules.withVoiceOffset(DubbingTool(), "c1", -800), doc.cues[0], null, false, 100), "never before 0")
+        // A later line with no offset after a moved one still waits for its voice.
+        assertEquals(2_100L, DubRules.effectiveStartMs(null, doc.cues[1], 2_000, previousMoved = true, minGapMs = 100))
+        assertEquals(2_000L, DubRules.effectiveStartMs(null, doc.cues[1], 2_000, previousMoved = false, minGapMs = 100), "as before")
+        val json = CoreJson.encodeToString(DubbingTool.serializer(), DubbingTool())
+        assertFalse("voiceOffsets" in json, "not written until set: $json")
+        assertEquals(t, CoreJson.decodeFromString(DubbingTool.serializer(), CoreJson.encodeToString(DubbingTool.serializer(), t)))
+    }
+
     /** Past 10 minutes only with the owner's consent, and only for that video: a replaced video asks again. */
     @Test fun theLengthConsentIsBoundToTheVideo() {
         val config = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Dubbing()
