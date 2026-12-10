@@ -68,6 +68,7 @@ class DashboardScreenTest {
         val p = current.state.value!!.project
         assertEquals(Mode.MOVIE_RECAP, p.mode)
         assertEquals(true, p.recap?.rightsConfirmed)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.FitDefaults.RECOMMENDED, p.recap?.fitDefaults, "a new recap uses Recommended fit")
         assertEquals(false, model.createMovieRecap("/videos", "Other", rightsConfirmed = false))
         assertEquals(UiText.PROJECT_RIGHTS_REQUIRED.en, model.state.value.message)
     }

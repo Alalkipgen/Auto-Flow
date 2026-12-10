@@ -46,6 +46,17 @@ class ToolsConfigFileTest {
     }
 
     @Test
+    fun voiceSpeedLimitsShipPerVoiceAndSmartFitReadsTheSameMap() {
+        val shipped = ToolsConfig.parse(File("../config/tools.json").readText())
+        assertEquals(mapOf("Kore" to 1.05, "Puck" to 1.05, "Thiha" to 1.05, "Nilar" to 1.15, "Charon" to 1.0), shipped.voiceSpeedLimits)
+        assertEquals(shipped.voiceSpeedLimits, shipped.smartFit.voiceSpeedLimits)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.SmartFitConfig.Recommend(minVideoSlow = 0.8f, maxFreezeMs = 1_500), shipped.smartFit.recommend)
+        val edited = ToolsConfig.parse("""{ "voiceSpeedLimits": { "Kore": 1.1 } }""")
+        assertEquals(1.1f, edited.smartFit.limitFor("Kore"))
+        assertEquals(1.0f, edited.smartFit.limitFor("Nilar"), "a voice left out of the file gets maxVoiceSpeed")
+    }
+
+    @Test
     fun watchModeShipsTheSpecProxy() {
         val watch = ToolsConfig.parse(File("../config/tools.json").readText()).watch
         assertEquals(ToolsConfig.Watch(proxyShortSide = 360, fps = 1.0, slowFps = 0.5, audioRate = 16_000), watch,

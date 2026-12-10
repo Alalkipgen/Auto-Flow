@@ -32,6 +32,16 @@ Next-level §6.6 (P11-4). Mean read-back CER per voice and speed (lower is bette
 - Aoede sentence 4: no take (RateLimited).
 - Aoede sentence 5: no take (RateLimited).
 
+## Voice speed limits
+
+Written into `config/tools.json` `voiceSpeedLimits` (owner decision 2026-12-10), used by Dubbing's Faster and
+Smart Fit's Speed the voice: Kore, Puck and Thiha **1.05×**, Nilar **1.15×** (one step below 1.20×, where its
+read-back error rises from 0.018 to 0.028), Charon **1.00×**. A voice not in the map (Zephyr, Fenrir, Aoede and
+any new one) gets `maxVoiceSpeed`, 1.00×, until a run measures it. The speed-up stays `atempo`.
+
+Next runs, spread over days for the free tier's ≈10 TTS requests a day per key: Zephyr, Fenrir and Aoede at
+every speed, and Edge's SSML `rate` against `atempo` for Thiha and Nilar.
+
 ## Coverage and use
 
 - Free tier: about 10 Gemini TTS requests a day per key, so Zephyr, Fenrir and Aoede (and three Puck sentences) have no takes. With the lowest voice limit already 1.00×, more voices cannot raise `maxVoiceSpeed`; they could only change the default voice if one reads back below 0.008.

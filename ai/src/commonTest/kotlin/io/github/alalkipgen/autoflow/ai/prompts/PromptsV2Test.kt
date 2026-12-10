@@ -36,6 +36,7 @@ class PromptsV2Test {
         speech = true, slotsMs = mapOf("c3" to 2_600L, "c4" to 900L))
     private val answer = """{"lines":[{"id":"c3","textMy":"၉ နာရီ ထွက်မယ်။"},{"id":"c4","textMy":"မီရာ၊ အခု!"}]}"""
 
+    // The syllables of each scene's budget (RecapFit.budgetMs, the scene less 0.4 s): 3.8 s × 3.5 = 13, 9.6 s × 4 = 38.
     @Test fun theRecapRequestSendsTheRulePackAndTheLintSyllableBudget() = runTest {
         val plain = Recorder { segments }
         RecapScriptGenerator(plain).write(recap)
@@ -46,13 +47,13 @@ class PromptsV2Test {
         assertEquals(PromptsV2.RECAP_SYSTEM, text.systems.single())
         val p = text.prompts.single()
         assertEquals(RecapPrompts.prompt(recap, PromptsV2(3.5)), p)
-        assertTrue("scene 1: 0:00:12-0:00:16 (4 s, at most 14 syllables) — dialogue: Where are you?\n" in p, p)
-        assertTrue("scene 2: 0:01:00-0:01:10 (10 s, at most 35 syllables)\n" in p, p)
+        assertTrue("scene 1: 0:00:12-0:00:16 (4 s, at most 13 syllables) — dialogue: Where are you?\n" in p, p)
+        assertTrue("scene 2: 0:01:00-0:01:10 (10 s, at most 33 syllables)\n" in p, p)
         assertTrue("at most 3.5 Burmese syllables per second" in p)
         assertFalse("viewer" in p, "rule 3: never about the viewer")
         assertTrue("retold as reported speech" in p)
         val part = RecapPrompts.partPrompt(recap, 1..1, listOf("က"), v2 = PromptsV2())
-        assertTrue("scene 2: 0:01:00-0:01:10 (10 s, at most 40 syllables)\n" in part, part)
+        assertTrue("scene 2: 0:01:00-0:01:10 (10 s, at most 38 syllables)\n" in part, part)
         assertEquals(listOf("4", "3.5"), listOf(PromptsV2().rate, PromptsV2(3.5).rate))
         listOf("X က … လို့ ပြောတယ်", "ပြီးတော့, ဒါပေမဲ့, အဲဒီနောက်, ဒါကြောင့်", "digits", "Latin").forEach { assertTrue(it in PromptsV2.RECAP_SYSTEM, it) }
     }

@@ -114,6 +114,8 @@ class DashboardModel(
             project.copy(
                 recap = RecapV2(
                     rightsConfirmed = true,
+                    // A new project uses Recommended fit for every block without a saved choice.
+                    fitDefaults = io.github.alalkipgen.autoflow.core.recap.FitDefaults.RECOMMENDED,
                     // The chosen length is the recap's own target (what the Scenes header, the fit check
                     // and the target chips read), not only a copy inside the Quick Recap state.
                     targetMs = targetMs,
@@ -145,7 +147,9 @@ class DashboardModel(
 
     fun createMovieRecap(parent: String, name: String, rightsConfirmed: Boolean): Boolean {
         if (!rightsConfirmed) return fail(UiText.PROJECT_RIGHTS_REQUIRED)
-        return create(parent, name, Mode.MOVIE_RECAP) { it.copy(recap = RecapV2(rightsConfirmed = true)) }
+        return create(parent, name, Mode.MOVIE_RECAP) {
+            it.copy(recap = RecapV2(rightsConfirmed = true, fitDefaults = io.github.alalkipgen.autoflow.core.recap.FitDefaults.RECOMMENDED))
+        }
     }
 
     private fun create(parent: String, name: String, mode: Mode, init: (Project) -> Project = { it }): Boolean {

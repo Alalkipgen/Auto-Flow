@@ -15,7 +15,9 @@
                   "duckPadStartMs": 150, "duckPadEndMs": 250, "maxOverlapMs": 50, "minLeakMs": 300,
                   "pictureSegmentMs": 600000 },
   "readBack":   { "clipsPerRequest": 10, "diffCer": 0.10, "badCer": 0.25 },
-  "smartFit":   { "maxVoiceSpeed": 1.0, "maxVideoSlow": 0.8, "silenceGapMs": 350 },
+  "smartFit":   { "maxVoiceSpeed": 1.0, "maxVideoSlow": 0.8, "silenceGapMs": 350,
+                  "recommend": { "minVideoSlow": 0.8, "maxFreezeMs": 1500 } },
+  "voiceSpeedLimits": { "Kore": 1.05, "Puck": 1.05, "Thiha": 1.05, "Nilar": 1.15, "Charon": 1.0 },
   "silence":    { "mode": "fixed", "percentile": 20, "marginDb": 2.5, "floorMinDb": -37.0, "floorMaxDb": -27.0,
                   "minPauseMs": 650, "minSpeechMs": 450, "frameMs": 50 },
   "watch":      { "proxyShortSide": 360, "fps": 1.0, "slowFps": 0.5, "videoKbps": 100, "audioKbps": 24, "audioRate": 16000 } }

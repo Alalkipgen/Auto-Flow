@@ -404,7 +404,9 @@ object RecapPrompts {
 
     private fun StringBuilder.scene(i: Int, s: SceneBrief, v2: PromptsV2) {
         val sec = seconds(s)
-        append("scene ${i + 1}: ${clock(s.startMs)}-${clock(s.endMs)} ($sec s, at most ${v2.syllables(s.endMs - s.startMs)} syllables)")
+        // The syllables the scene's budget holds (RecapFit.budgetMs), what lint's Too long and the fit chip count.
+        val budget = io.github.alalkipgen.autoflow.core.recap.RecapFit.budgetMs(s.endMs - s.startMs).coerceAtLeast(0)
+        append("scene ${i + 1}: ${clock(s.startMs)}-${clock(s.endMs)} ($sec s, at most ${v2.syllables(budget)} syllables)")
         if (s.seen.isNotBlank()) append(" — seen: ${s.seen}")
         if (s.note.isNotBlank()) append(" — must tell: ${s.note}")
         appendLine(if (s.dialogue.isBlank()) "" else " — dialogue: ${s.dialogue}")

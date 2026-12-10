@@ -45,12 +45,12 @@ object DubCoverage {
      * take's speech — from its lead silence to where its tail silence starts — else the take's voiced length.
      */
     fun voices(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon,
-        metrics: (hash: String) -> AudioMetrics? = { null }): List<DubVoice> {
+        limits: Map<String, Double> = emptyMap(), metrics: (hash: String) -> AudioMetrics? = { null }): List<DubVoice> {
         val slots = DubRules.slots(doc, videoMs, minGapMs)
         return doc.cues.mapIndexedNotNull { i, c ->
             if (DubRules.sayText(c, lexicon).isEmpty()) return@mapIndexedNotNull null
             val take = DubRules.currentTake(tool, c, lexicon) ?: return@mapIndexedNotNull null
-            val speed = DubFit.of(take.ms, c.endMs - c.startMs, slots[i], maxVoiceSpeed).speed.coerceAtLeast(1.0)
+            val speed = DubFit.of(take.ms, c.endMs - c.startMs, slots[i], DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed.coerceAtLeast(1.0)
             val m = metrics(take.au.value)?.takeIf { it.durationSec > 0 }
             val from = m?.let { (it.leadSec * 1000).roundToLong() - take.leadMs }?.coerceAtLeast(0) ?: 0
             val to = m?.let { ((it.durationSec - it.tailSec) * 1000).roundToLong() - take.leadMs } ?: take.ms
@@ -61,8 +61,8 @@ object DubCoverage {
     }
 
     fun check(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, c: ToolsConfig.Dubbing, lexicon: Lexicon,
-        metrics: (hash: String) -> AudioMetrics? = { null }): DubCoverageReport {
-        val voices = voices(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon, metrics)
+        limits: Map<String, Double> = emptyMap(), metrics: (hash: String) -> AudioMetrics? = { null }): DubCoverageReport {
+        val voices = voices(tool, doc, videoMs, c.minGapMs, c.maxVoiceSpeed, lexicon, limits, metrics)
         val voiced = voices.map { it.id }.toSet()
         val notDubbed = doc.cues.mapIndexedNotNull { i, cue ->
             DubCoverageFinding(DubCoverageKind.NOT_DUBBED, cue.id, i + 1).takeIf { isSpeech(cue.text) && cue.id !in voiced }
@@ -74,7 +74,7 @@ object DubCoverage {
         }.sortedBy { it.n }
         val original = tool?.original ?: DubOriginal()
         val leaks = if (!original.ducked) null else {
-            val down = DubDuck.spans(tool, doc, videoMs, c, lexicon)
+            val down = DubDuck.spans(tool, doc, videoMs, c, lexicon, limits)
             doc.cues.mapIndexedNotNull { i, cue ->
                 // A line without a voice is NOT_DUBBED already: it is not counted again here.
                 if (!isSpeech(cue.text) || cue.endMs <= cue.startMs || cue.id !in voiced) return@mapIndexedNotNull null

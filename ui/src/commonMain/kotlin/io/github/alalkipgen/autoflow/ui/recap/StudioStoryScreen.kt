@@ -44,11 +44,12 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
         next = (if (detail == null) rows.firstOrNull() else rows.getOrNull(detail.index + 1))?.takeIf { state.recording == null }
             ?.let { n -> { selectedId = n.block.id } },
     )
-    // Lint on each block's text and its speech (after the Lexicon), with its scene as the time it has.
+    // Lint on each block's text and its speech (after the Lexicon), with its scene's budget as the time it has.
     val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
     val lint = remember(rows, state.lexicon, lintChecks, state.story?.prompts) {
         lintChecks?.check(rows.map { r -> io.github.alalkipgen.autoflow.core.text.LintLine(r.block.id, r.block.textMy,
-            io.github.alalkipgen.autoflow.core.recap.SpokenText.of(r.block, state.lexicon), r.fit.sceneMs / 1000.0) },
+            io.github.alalkipgen.autoflow.core.recap.SpokenText.of(r.block, state.lexicon),
+            io.github.alalkipgen.autoflow.core.recap.RecapFit.budgetMs(r.fit.sceneMs) / 1000.0) },
             // A story written with the v2 rules is reported speech, so L9 checks its quote marks.
             io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = state.lexicon.numbers != null,
                 reportedSpeech = state.story?.prompts == io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION)).orEmpty()

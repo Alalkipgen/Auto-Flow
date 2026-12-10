@@ -189,6 +189,10 @@ data class RecapV2(
     val chosenTakes: Map<String, ArtifactId> = emptyMap(),
     /** Block id → Smart Fit choice. */
     val fit: Map<String, String> = emptyMap(),
+    /** What a block with no [fit] choice uses: EXTEND (older projects), RECOMMENDED for new ones. Never written while EXTEND. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val fitDefaults: FitDefaults = FitDefaults.EXTEND,
     /** Composited layers. */
     val layers: List<Layer> = emptyList(),
     val audio: RecapAudio = RecapAudio(),
@@ -252,7 +256,7 @@ data class RecapV2(
     val style: RecapStyle get() = RecapStyle.PLAIN
     /** Script register — not stored in RecapV2 directly. */
     val register: RecapRegister get() = RecapRegister.SPOKEN
-    /** The Smart Fit choice saved for block [blockId] (`fit` is keyed by block id), null = default (EXTEND). */
+    /** The Smart Fit choice saved for block [blockId] (`fit` is keyed by block id), null = none ([fitDefaults] decides). */
     fun fitChoice(blockId: String): FitChoice? =
         fit[blockId]?.let { runCatching { FitChoice.valueOf(it) }.getOrNull() }?.let { if (it == FitChoice.NEXT_RANGE) FitChoice.EXTEND else it }
     /** The chosen take of [blockId], else its newest. */

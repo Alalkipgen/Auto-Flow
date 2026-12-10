@@ -1729,6 +1729,16 @@ class RecapModel(
         update { it.copy(fit = it.fit + (blockId to choice.name)) }
     }
 
+    /** Apply recommended: each block's Recommended fit is saved as its choice; an older project changes only here. */
+    fun applyRecommendedFit() {
+        if (_state.value.busy) return
+        val story = currentStory() ?: return
+        val recap = recap() ?: return
+        val chosen = io.github.alalkipgen.autoflow.core.recap.RecapFit.rows(recap, story, pronunciation, smartFit)
+            .mapNotNull { r -> r.block?.let { b -> r.recommended?.let { b to it.name } } }.toMap()
+        if (chosen.isNotEmpty()) update { it.copy(fit = it.fit + chosen) }
+    }
+
     // --- Brand Kit -------------------------------------------------------------------------
 
     /**

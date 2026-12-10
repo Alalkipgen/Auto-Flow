@@ -39,6 +39,22 @@ class DubExportTest {
         assertTrue(DubExport.check(tool(long), doc, 10_000, 100, 1.1, lex).ok)
     }
 
+    @Test fun eachLineSpeedsUpOnlyAsFarAsItsVoiceMay() {
+        val limits = io.github.alalkipgen.autoflow.core.config.VoiceSpeedLimits.SHIPPED
+        // 3 000 ms in c2's 2 900 ms slot needs 1.04×: Kore may go to 1.05×, Charon and an unmeasured voice not at all.
+        val long = all + ("c2" to take("c2", 3_000))
+        assertTrue(DubExport.check(tool(long), doc, 10_000, 100, 1.0, lex, limits).ok)
+        assertEquals(1.04, DubExport.lines(tool(long), doc, 10_000, 100, 1.0, lex, limits)!!.first { it.id == "c2" }.speed)
+        fun spokenBy(voice: String): DubbingTool {
+            val other = lock.copy(voice = voice)
+            val t = DubbingTool(lock = other, takes = long.mapValues { (id, tk) -> tk.copy(key = DubRules.takeKey(doc.cues.first { it.id == id }, lex, other, null)) })
+            return DubRules.approve(t, 10_000, 600_000, doc, 1)!!
+        }
+        assertEquals(listOf("c2"), DubExport.check(spokenBy("Charon"), doc, 10_000, 100, 1.0, lex, limits).tooLong)
+        assertEquals(listOf("c2"), DubExport.check(spokenBy("Zephyr"), doc, 10_000, 100, 1.0, lex, limits).tooLong)
+        assertTrue(DubExport.check(spokenBy("my-MM-NilarNeural"), doc, 10_000, 100, 1.0, lex, limits).ok)
+    }
+
     @Test fun linesStartAtTheirLineAndKeepTheirSlotLeadAndSpeed() {
         val lines = assertNotNull(DubExport.lines(tool(all + ("c2" to take("c2", 3_000))), doc, 10_000, 100, 1.1, lex))
         assertEquals(listOf(

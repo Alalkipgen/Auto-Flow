@@ -129,6 +129,13 @@ object DubRules {
     fun lockFor(tool: DubbingTool?, cue: SubtitleCue): VoiceLock? =
         cue.speaker?.let { s -> tool?.speakers?.firstOrNull { it.id == s }?.voice } ?: tool?.lock
 
+    /**
+     * How far [cue]'s voice ([lockFor]) may be sped up to fit: its voice speed limit in [limits]
+     * (`config/tools.json` `voiceSpeedLimits`), else [maxVoiceSpeed].
+     */
+    fun speedLimit(tool: DubbingTool?, cue: SubtitleCue, maxVoiceSpeed: Double, limits: Map<String, Double>): Double =
+        io.github.alalkipgen.autoflow.core.config.VoiceSpeedLimits.limitFor(limits, lockFor(tool, cue)?.voice, maxVoiceSpeed)
+
     /** The different voices [doc]'s spoken lines use under [tool] ([lockFor]), the project voice first when it is used. */
     fun voices(tool: DubbingTool?, doc: SubtitleDoc, lexicon: Lexicon): List<VoiceLock> =
         doc.cues.filter { sayText(it, lexicon).isNotEmpty() }.mapNotNull { lockFor(tool, it) }.distinct()
