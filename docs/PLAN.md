@@ -34,6 +34,31 @@ always end, Android double taps, input guards) go into v1.0.2 too (CHANGELOG).
 Caption Fit and Caption Place (GLOSSARY) are in v1.0.2 too: captions in every tool are measured in pixels,
 placed as one block inside the frame, and drawn the same in the preview and the export (V1-QA 4.5–4.7).
 
+## Timing work
+
+Owner decisions (2026-12-10), all taken as recommended. Timeline zero is the source's first video frame,
+clips sit on whole output frames, the preview is the export, and old projects open and render the same.
+
+- **Frame-exact cuts:** every clip covers whole output frames; 60 cuts drift by at most one frame.
+- **Sync check past its tolerance:** warn and record in `result.json`; the export is never blocked.
+- **Sync check tolerance:** ±2 frames (≈83 ms at 24 fps).
+- **Audio that starts before the video:** trimmed to the first video frame; the picture never moves.
+- **Next range (Smart Fit):** removed from the Fit card; a saved value loads as Extend.
+- **Movie sound during Freeze:** an 80 ms fade, then silence.
+- **Recommended fit:** the default for new projects; old projects get a Recommended chip and Apply
+  recommended, and never change by themselves.
+- **Voice speed limits:** per voice from the Voice Bench: Kore, Puck and Thiha 1.05×, Nilar 1.15×,
+  Charon and unmeasured voices 1.00×.
+- **Speed method for Edge voices:** `atempo` stays; SSML rate is measured in the Voice Bench.
+- **Dub timing edits and approval:** approval covers the line id and spoken text; a timing change only
+  re-runs the fit check.
+- **Voice offset:** −1000…+2000 ms, clamped to the previous line's voice end + the minimum gap.
+- **Recap block lead:** 0–1000 ms per block, default 200 ms.
+- **Onset of old Recap takes:** scanned on first open or render, then saved; no re-speak.
+- **Word karaoke style:** `\k` step highlight per syllable, not a sweep.
+- **Word karaoke scope:** off by default (a project switch); Recap, Dubbing, Music Video lyrics and
+  same-language Subtitles; hidden for translations.
+
 ## Open owner decisions
 
 Each has a default in force until the owner decides.
