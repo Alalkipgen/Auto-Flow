@@ -42,6 +42,13 @@ class JobErrorsTest {
         assertLimitText("tts-a is busy (All keys at their daily limit; they reset at midnight Pacific, in 1 h 0 min). Resume to go on.", kore)
         val switch = io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob.keySwitch(1, 2, 38)
         assertEquals(UiText.WATCH_KEY_SWITCH.text(l, "from" to 1, "to" to 2, "mb" to 38L), jobErrorText(switch, l))
+        val refused = io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob.keySwitch(1, 3, 38, io.github.alalkipgen.autoflow.ui.recap.KeySwitchReason.REFUSED)
+        assertEquals("Gemini did not accept key 1. Resume uploads the video again with key 3 (38 MB) and goes on there.", refused)
+        assertEquals(UiText.WATCH_KEY_SWITCH_REFUSED.text(l, "from" to 1, "to" to 3, "mb" to 38L), jobErrorText(refused, l))
+        val denied = io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob.keySwitch(2, 1, 5, io.github.alalkipgen.autoflow.ui.recap.KeySwitchReason.DENIED)
+        assertEquals("Gemini key 2 may not do this work. Resume uploads the video again with key 1 (5 MB) and goes on there.", denied)
+        assertEquals(UiText.WATCH_KEY_SWITCH_DENIED.text(l, "from" to 2, "to" to 1, "mb" to 5L), jobErrorText(denied, l))
+        assertEquals(UiText.WATCH_KEY_SWITCH.text(l, "from" to 1, "to" to 2, "mb" to 38L), jobErrorText(switch, l), "the daily limit text is unchanged")
     }
 
     /** The network failed: the job pauses with the service's name, the card says to reconnect, in the UI language. */

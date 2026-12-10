@@ -19,6 +19,13 @@ data class RetryPolicy(
     val baseDelayMs: Long = 1_000,
     val maxRetryAfterMs: Long = 60_000,
     val attemptTimeoutMs: Long = 180_000,
+    /**
+     * A per-minute 429 that asks to wait longer than this hands an unpinned call to the next key still free for the
+     * model at once (a 429 is not billed); the last free key, or a pinned one, waits as before.
+     */
+    val moveOnAfterMs: Long = 10_000,
+    /** A per-minute 429 ends the call at once ([AiResult.RateLimited]): the key test, where a 429 already says the key was accepted. */
+    val limitEndsCall: Boolean = false,
 ) {
     /** Wait after the [failedTries]-th failed try of one model: base, 2·base, 4·base … */
     fun backoffMs(failedTries: Int): Long = baseDelayMs shl (failedTries - 1).coerceIn(0, 20)
@@ -67,8 +74,9 @@ class ModelChain(
     /**
      * [run] with the API key: without [keys] every request goes with [key]. With them, every saved key (in
      * [GeminiKeys.order], or only the [PinnedKey]) asks a model before any key asks the next one, each key inside its
-     * own limits: a per-minute 429 is waited for on the same key, up to a full minute, then the work moves to the next
-     * key; a daily one, `limit: 0`, a refused key or a 403 (the key may not do this work: skipped for the rest of the
+     * own limits: a per-minute 429 is waited for on the same key, up to a minute in all, then the work moves to the next
+     * key — at once when the wait would be longer than [RetryPolicy.moveOnAfterMs] and a later key is still free for the
+     * model (not with a [PinnedKey]); a daily one, `limit: 0`, a refused key or a 403 (the key may not do this work: skipped for the rest of the
      * call, the next calls start on the next key; a [PinnedKey] stops) goes to the next key at once; a missing model (404)
      * or a server error that stays goes to the next model; a timeout or a lost connection ends the call. Every key at its
      * daily limit: [AiResult.RateLimited] until
@@ -149,8 +157,13 @@ class ModelChain(
                                 daily = true
                                 continue@keys
                             }
+                            if (policy.limitEndsCall) return AiResult.RateLimited(outcome.retryAfterMs, outcome.msg)
                             val wait = (outcome.retryAfterMs ?: policy.backoffMs(tries)).coerceAtLeast(0)
-                            if (waited >= policy.maxRetryAfterMs || wait > policy.maxRetryAfterMs || tries >= MINUTE_TRIES) {
+                            // The minute is the whole wait on one key (a 59 s delay after a 59 s wait moves on); a long
+                            // wait goes to a later key that is still free for this model first, so no key idles meanwhile.
+                            val later = pinned == null && wait > policy.moveOnAfterMs &&
+                                slots.drop(slots.indexOf(k) + 1).any { it.slot !in denied && !ring.skips(it, model) }
+                            if (waited + wait > policy.maxRetryAfterMs || tries >= MINUTE_TRIES || later) {
                                 limited = listOfNotNull(limited, outcome).minBy { it.retryAfterMs ?: Long.MAX_VALUE }
                                 if (pinned == null) ring.moveOn(k, saved)
                                 continue@keys
@@ -220,6 +233,7 @@ class ModelChain(
                         if (tries < policy.maxTries) timedAiStage(AiTimingStage.RETRY_WAIT) { delay(policy.backoffMs(tries)) }
                     }
                     is Attempt.Limited -> {
+                        if (policy.limitEndsCall) return AiResult.RateLimited(outcome.retryAfterMs, outcome.msg)
                         val wait = outcome.retryAfterMs?.coerceAtLeast(0)
                         if (wait != null && wait <= policy.maxRetryAfterMs && tries < policy.maxTries) {
                             timedAiStage(AiTimingStage.RETRY_WAIT, status = 429, retryDelayMs = wait) { delay(wait) }

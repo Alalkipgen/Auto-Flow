@@ -17,6 +17,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +27,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -162,6 +164,38 @@ class ProviderRegistryTest {
         val registry = ProviderRegistry(Host(service = AiService.MANUAL), config, http = http())
         assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<Unit>>(registry.testGeminiKey()).usage!!.model)
         assertEquals(1, httpCalls)
+        registry.close()
+    }
+
+    /**
+     * A busy key: the key test ends at the first per-minute 429 at once (the key was accepted), with no wait and no
+     * second model, while a normal text call on the same registry still waits for it.
+     */
+    @Test
+    fun keyTestEndsAtAPerMinuteLimitWithoutWaiting() = runTest {
+        var calls = 0
+        val limited = """{"error":{"code":429,"message":"Quota exceeded for requests per minute","status":"RESOURCE_EXHAUSTED",""" +
+            """"details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"59s"}]}}"""
+        val http = lazy {
+            HttpClient(MockEngine) {
+                engine {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler {
+                        calls++
+                        if (calls <= 1) respond(limited, HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.ContentType, "application/json"))
+                        else respond("""{"candidates":[{"content":{"parts":[{"text":"{\"themeMy\":\"x\"}"}]}}]}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    }
+                }
+            }
+        }
+        val two = ModelConfig(text = TextModels(candidates = listOf("gemini-3.5-flash", "gemini-flash-latest")))
+        val registry = ProviderRegistry(Host(), two, http = http)
+        assertEquals(AiResult.RateLimited(59_000, "Quota exceeded for requests per minute"), registry.testGeminiKey())
+        assertEquals(1, calls, "the second model is not asked")
+        assertEquals(0L, currentTime, "nothing is waited for")
+        calls = 0
+        assertEquals("gemini-3.5-flash", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        assertEquals(59_000L, currentTime, "a normal call waits on the same key and model")
         registry.close()
     }
 

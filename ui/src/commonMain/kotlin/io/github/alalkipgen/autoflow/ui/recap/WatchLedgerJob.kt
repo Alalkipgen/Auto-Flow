@@ -43,6 +43,8 @@ import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -78,6 +80,27 @@ data class WatchBudget(val limitTokens: Long? = null, val stop: BudgetStop? = nu
 /** The job's end (`result.json`): the ledger written, its beats and gaps, and whether the upload was deleted. */
 @Serializable
 data class WatchLedgerResult(val ledger: String, val beats: Int, val gaps: Int, val released: Boolean)
+
+/** Why a Watch job's key cannot go on, as its pause says it ([WatchLedgerJob.keySwitch]). */
+enum class KeySwitchReason(private val before: String, private val after: String) {
+    /** Every model the key may ask is at its daily limit. */
+    DAILY_LIMIT("Gemini key ", " is at its daily limit."),
+    /** Gemini did not accept the key (401). */
+    REFUSED("Gemini did not accept key ", "."),
+    /** The key is valid but may not do this work (403). */
+    DENIED("Gemini key ", " may not do this work."),
+    ;
+
+    /** The pause's first sentence for key [from]. */
+    fun text(from: Int): String = "$before$from$after"
+
+    /** The key of [sentence] when it is this reason's ([text]), else null. */
+    fun from(sentence: String): Int? =
+        sentence.takeIf { it.length >= before.length + after.length && it.startsWith(before) && it.endsWith(after) }?.substring(before.length, sentence.length - after.length)?.toIntOrNull()
+}
+
+/** A Watch job's pause at a key switch: from key [from] to key [to], uploading [mb] MB again, because of [why]. */
+data class KeySwitch(val from: Int, val to: Int, val mb: Long, val why: KeySwitchReason)
 
 /** Makes (or finds cached) the low-resolution copy of the movie that is uploaded. */
 fun interface WatchProxyMaker {
@@ -116,6 +139,12 @@ class WatchLedgerJob(
     private val keys: GeminiKeys? = null,
 ) {
     val available: Boolean get() = provider != null && files != null
+
+    /**
+     * Keys Gemini answered 403 for a Watch job this session (the key is valid but may not do this work): slot → that
+     * key's hash, so the next run picks another key, and a key saved again in that slot is asked again.
+     */
+    private val denied = MutableStateFlow(emptyMap<Int, Int>())
 
     enum class Blocker { NO_PROJECT, NO_RIGHTS, NO_MOVIE }
 
@@ -291,22 +320,41 @@ class WatchLedgerJob(
     private suspend fun keySlot(store: FileStore, folder: String): Int? {
         val ring = keys ?: return null
         val saved = ring.saved().ifEmpty { return null }
-        val free = { k: KeySlot -> !ring.refused(k) && !ring.spent(k) }
+        val free = { k: KeySlot -> free(ring, k) }
         val uploaded = saved.firstOrNull { it.slot == FileUploader(store, fs, models).keySlot(joinPath(folder, UPLOAD)) }
         return (uploaded?.takeIf(free) ?: ring.order(saved).firstOrNull(free) ?: uploaded ?: ring.order(saved).first()).slot
     }
 
     private suspend fun <T> pinned(slot: Int?, block: suspend () -> T): T = if (slot == null) block() else withContext(PinnedKey(slot)) { block() }
 
+    /** [k] can take this job's upload and windows: not refused, not spent for the day, not denied for Watch this session. */
+    private fun free(ring: GeminiKeys, k: KeySlot): Boolean = !ring.refused(k) && !ring.spent(k) && denied.value[k.slot] != k.key.hashCode()
+
     /**
-     * The key [slot] has no daily request left for any model while another key still has: the job pauses and says
-     * Resume uploads the video ([copy]) again with that key, and how big it is.
+     * The key [slot] cannot go on with this job while another key can: it has no daily request left for any model,
+     * Gemini did not accept it (401; it is marked refused, as a text call marks it) or answered 403 (marked for Watch
+     * this session). The job pauses and says why, that Resume uploads the video ([copy]) again with the next key, and
+     * how big it is. With no other key it fails or pauses as before ([failed]).
      */
     private suspend fun failed(r: AiResult<*>, slot: Int?, copy: String): Nothing {
         val ring = keys
-        if (ring != null && slot != null && r is AiResult.RateLimited && r.message.startsWith(GeminiKeys.ALL_AT_LIMIT)) {
-            ring.order(ring.saved()).firstOrNull { it.slot != slot && !ring.refused(it) && !ring.spent(it) }?.let { next ->
-                throw AiItemPaused(keySwitch(slot, next.slot, (fs.size(copy) + 999_999) / 1_000_000))
+        val why = when {
+            r is AiResult.RateLimited && r.message.startsWith(GeminiKeys.ALL_AT_LIMIT) -> KeySwitchReason.DAILY_LIMIT
+            r is AiResult.Failed && r.code == INVALID_KEY -> KeySwitchReason.REFUSED
+            r is AiResult.Failed && r.code == PERMISSION_DENIED -> KeySwitchReason.DENIED
+            else -> null
+        }
+        if (ring != null && slot != null && why != null) {
+            val saved = ring.saved()
+            saved.firstOrNull { it.slot == slot }?.let { k ->
+                when (why) {
+                    KeySwitchReason.REFUSED -> ring.refuse(k)
+                    KeySwitchReason.DENIED -> denied.update { it + (k.slot to k.key.hashCode()) }
+                    KeySwitchReason.DAILY_LIMIT -> Unit
+                }
+            }
+            ring.order(saved).firstOrNull { it.slot != slot && free(ring, it) }?.let { next ->
+                throw AiItemPaused(keySwitch(slot, next.slot, (fs.size(copy) + 999_999) / 1_000_000, why))
             }
         }
         failed(r)
@@ -336,7 +384,7 @@ class WatchLedgerJob(
         when (val r = FileUploader(store, fs, models).ensure(path, "${request.movieKey}-${request.fps}", WatchProxy.MIME, joinPath(folder, UPLOAD),
             keySlot = slot)) {
             is AiResult.Ok -> r.value
-            else -> failed(r)
+            else -> failed(r, slot, path)
         }
 
     private fun movie(dir: String, request: WatchLedgerRequest): String {
@@ -384,16 +432,20 @@ class WatchLedgerJob(
         const val NO_MOVIE = "The project has no movie."
         const val MOVIE_CHANGED = "The movie changed since Watch the video started; start it again."
 
-        /** The pause when the job's key has no daily request left and key [to] has: Resume uploads [mb] MB again with it. */
-        fun keySwitch(from: Int, to: Int, mb: Long): String =
-            "Gemini key $from is at its daily limit. Resume uploads the video again with key $to ($mb MB) and goes on there."
+        /** The pause when the job's key [from] cannot go on ([why]) and key [to] can: Resume uploads [mb] MB again with it. */
+        fun keySwitch(from: Int, to: Int, mb: Long, why: KeySwitchReason = KeySwitchReason.DAILY_LIMIT): String =
+            "${why.text(from)} Resume uploads the video again with key $to ($mb MB) and goes on there."
 
-        /** Reads [keySwitch]'s pause back: from, to and MB; null for any other text. */
-        fun keySwitchOf(text: String): Triple<Int, Int, Long>? = KEY_SWITCH.matchEntire(text)?.groupValues?.let {
-            Triple(it[1].toInt(), it[2].toInt(), it[3].toLong())
+        /** Reads [keySwitch]'s pause back; null for any other text. */
+        fun keySwitchOf(text: String): KeySwitch? {
+            val (lead, to, mb) = KEY_SWITCH.matchEntire(text)?.destructured ?: return null
+            return KeySwitchReason.entries.firstNotNullOfOrNull { why -> why.from(lead)?.let { KeySwitch(it, to.toInt(), mb.toLong(), why) } }
         }
 
-        private val KEY_SWITCH = Regex("""^Gemini key (\d+) is at its daily limit\. Resume uploads the video again with key (\d+) \((\d+) MB\) and goes on there\.$""")
+        private val KEY_SWITCH = Regex("""^(.+?) Resume uploads the video again with key (\d+) \((\d+) MB\) and goes on there\.$""")
+
+        private const val INVALID_KEY = "invalid_api_key"
+        private const val PERMISSION_DENIED = "permission_denied"
 
         /** The item of [window]: `w1`, `w2`… */
         fun item(window: BeatWindow): String = "w${window.index + 1}"

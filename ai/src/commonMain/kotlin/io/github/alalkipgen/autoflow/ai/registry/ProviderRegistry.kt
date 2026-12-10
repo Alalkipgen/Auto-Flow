@@ -39,6 +39,7 @@ import io.github.alalkipgen.autoflow.ai.manual.ManualTextProvider
 import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
 import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
+import io.github.alalkipgen.autoflow.ai.retry.RetryPolicy
 import io.github.alalkipgen.autoflow.ai.retry.RetiredModels
 import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
@@ -140,6 +141,14 @@ class ProviderRegistry(
     private val gemini by lazy {
         GeminiTextProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys),
             thinking = config.text.thinkingByModel)
+    }
+    /**
+     * Settings → Test and Check everything's key rows: [gemini] with a chain that ends at a per-minute 429 instead of
+     * waiting (a 429 already says the key was accepted), so a busy key is a Look row at once, not minutes of waiting.
+     */
+    private val geminiKeyTest by lazy {
+        GeminiTextProvider(http.value, ::geminiKey, config.text.candidates,
+            ModelChain(RetryPolicy(limitEndsCall = true), usage = usage, retired = retired, keys = geminiKeys), thinking = config.text.thinkingByModel)
     }
     private val geminiTranscribe by lazy {
         GeminiTranscribeProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys))
@@ -271,7 +280,7 @@ class ProviderRegistry(
     /**
      * Settings → "Test": one tiny Gemini request with the key in [slot] (only that key, whatever its marks said), whatever
      * text service Settings picks. It counts toward today's usage like any other call. `RateLimited` still means the key
-     * itself was accepted.
+     * itself was accepted: a per-minute 429 ends the test at once, never waited for ([geminiKeyTest]).
      */
     suspend fun testGeminiKey(slot: Int = 1): AiResult<Unit> = when (val r = keyTest(slot)) {
         is AiResult.Ok -> AiResult.Ok(Unit, r.usage)
@@ -282,7 +291,7 @@ class ProviderRegistry(
 
     private suspend fun keyTest(slot: Int): AiResult<JsonElement> {
         geminiKeys.forget(slot)
-        return withContext(PinnedKey(slot)) { gemini.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA) }
+        return withContext(PinnedKey(slot)) { geminiKeyTest.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA) }
     }
 
     /**
