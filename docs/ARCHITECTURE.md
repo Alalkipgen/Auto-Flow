@@ -142,7 +142,9 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   on-device models and Watch settings. The app reads the repository's copy at most once a day and
   uses it only when it passes its checks (`RemoteModelConfig`: known hosts only, no key, and the
   Chatbox AI and Edge endpoints only on their own hosts, since a key or token goes with them); a
-  model that answers "not available" goes last for the session.
+  link is read the way the HTTP client reads it, so one with a user name, password, `@`, `\`, a
+  space or another port is refused rather than matched on its text. A model that answers "not
+  available" goes last for the session.
 - **Prompts.** System texts live in `:ai` and word for word in `docs/prompts/` (one file per prompt,
   checked by tests).
 
@@ -273,6 +275,12 @@ CI job.
 - Keys: Windows DPAPI (`~/.autoflow/secrets.bin`), Android Keystore. Never serialized, logged or
   sent anywhere but their service. Saving or removing a key holds the app folder's lock, so two keys
   saved at once (also from two open apps) both stay.
+- A project folder may come from anyone, so nothing in it decides where a key goes: Watch's
+  `upload.json` address is used only when it is the File API's own (https, its host and port, under
+  `/upload/`; `FileStore.isUploadUrl`) and its file only when the name is `files/<id>`
+  (`isFileName`), else that upload starts again. The AI client (`defaultAiHttpClient`) does not
+  follow redirects, since Ktor keeps `x-goog-api-key` on a redirect to another host; only the
+  public `models.json` download does.
 
 ## Not built on purpose
 

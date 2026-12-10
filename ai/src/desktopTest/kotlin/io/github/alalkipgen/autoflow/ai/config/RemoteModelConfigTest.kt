@@ -44,6 +44,34 @@ class RemoteModelConfigTest {
             problem(repo.replace("wss://speech.platform.bing.com/consumer", "wss://ai.chatboxai.app/consumer")))
     }
 
+    /**
+     * The host is read the way the HTTP client reads it: `https://ai.chatboxai.app:443@evil.example/v1` goes to
+     * `evil.example` with `ai.chatboxai.app` as a user name, so it, and every link that is not one plain address, is refused.
+     */
+    @Test
+    fun aLinkThatHidesItsRealHostIsRefused() {
+        val chatbox = "https://ai.chatboxai.app/v1"
+        for (bad in listOf("https://ai.chatboxai.app:443@evil.example/v1", "https://ai.chatboxai.app@evil.example/v1",
+            "https://ai.chatboxai.app\\@evil.example/v1", "https://ai.chatboxai.app%40evil.example/v1", "https://ai.chatboxai.app./v1",
+            "https://ai.chatboxai.app.evil.example/v1", "https://ai.chatboxai.app:8443/v1", "https://ai.chatboxai.app /v1",
+            "https://user:pass@ai.chatboxai.app/v1", "https://ai.chatboxai.app\t/v1")) {
+            assertTrue(problem(repo.replace(chatbox, bad)) != null, bad)
+        }
+        val edge = "wss://speech.platform.bing.com/consumer"
+        for (bad in listOf("wss://speech.platform.bing.com:443@evil.example/consumer", "wss://speech.platform.bing.com@evil.example/consumer",
+            "wss://speech.platform.bing.com:444/consumer")) {
+            assertTrue(problem(repo.replace(edge, bad)) != null, bad)
+        }
+        // A link elsewhere in the file is read the same way.
+        assertTrue(problem(repo.replace("https://labs.google/fx", "https://labs.google:443@evil.example/fx")) != null)
+        // The same host in capitals is the same host; the default port written out is the same address.
+        assertNull(problem(repo.replace(chatbox, "https://AI.ChatboxAI.app/v1")))
+        assertNull(problem(repo.replace(chatbox, "https://ai.chatboxai.app:443/v1")))
+        assertEquals("ai.chatboxai.app", RemoteModelConfig.host(chatbox))
+        assertEquals("speech.platform.bing.com", RemoteModelConfig.host("wss://speech.platform.bing.com/consumer/speech"))
+        assertNull(RemoteModelConfig.host("https://ai.chatboxai.app:443@evil.example/v1"))
+    }
+
     @Test
     fun aFileWithAKeyIsRefused() {
         assertTrue(problem(repo.replaceFirst("\"text\":", "\"apiKey\": \"x\", \"text\":"))!!.contains("key field (apiKey)"))

@@ -18,6 +18,8 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import io.ktor.http.contentType
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
@@ -42,6 +44,23 @@ class GeminiFiles(
 ) : FileStore {
     private val base = baseUrl.trimEnd('/')
     private val uploadUrl = base.replace("/v1beta", "/upload/v1beta") + "/files"
+    private val uploadHost = runCatching { Url(uploadUrl).host.lowercase() }.getOrDefault("")
+
+    /**
+     * An upload address Gemini gives: https to the API's own host on its default port, under `/upload/`, with no user
+     * name, password, backslash, space or control character. The key goes with every call to it, so an address read
+     * from a project folder (`upload.json`) that is anything else is never called; that upload starts again.
+     */
+    override fun isUploadUrl(url: String): Boolean {
+        if (url.any { it == '@' || it == '\\' || it.isWhitespace() || it.isISOControl() }) return false
+        val u = try { Url(url) } catch (e: Exception) { return false }
+        return u.protocol == URLProtocol.HTTPS && u.user == null && u.password == null && u.port == URLProtocol.HTTPS.defaultPort &&
+            u.host.lowercase() == uploadHost && uploadHost.isNotEmpty() && u.encodedPath.startsWith("/upload/") &&
+            url.substringAfter("://").startsWith(u.host, ignoreCase = true)
+    }
+
+    /** A Gemini file name: `files/` and a short id. It goes after the API's own address, never anywhere else. */
+    override fun isFileName(name: String): Boolean = FILE_NAME.matches(name)
 
     override suspend fun start(sizeBytes: Long, mime: String, displayName: String): AiResult<String> = call { key ->
         val r = http.post(uploadUrl) {
@@ -53,13 +72,19 @@ class GeminiFiles(
         }
         val text = r.bodyAsText()
         if (r.status.value != 200) return@call failure(r.status.value, text)
-        r.headers["X-Goog-Upload-URL"]?.let { AiResult.Ok(it) } ?: AiResult.Failed("invalid_response", "Gemini gave no upload address")
+        r.headers["X-Goog-Upload-URL"]?.let { if (isUploadUrl(it)) AiResult.Ok(it) else null }
+            ?: AiResult.Failed("invalid_response", "Gemini gave no upload address")
     }
 
-    override suspend fun query(url: String): AiResult<UploadStatus> = call { key ->
+    override suspend fun query(url: String): AiResult<UploadStatus> {
+        if (!isUploadUrl(url)) return AiResult.Ok(UploadStatus.Gone)
+        return call { key -> queryOn(url, key) }
+    }
+
+    private suspend fun queryOn(url: String, key: String): AiResult<UploadStatus> {
         val r = http.post(url) { auth(key, "query") }
         val text = r.bodyAsText()
-        when {
+        return when {
             r.status.value == 404 || r.status.value == 410 -> AiResult.Ok(UploadStatus.Gone)
             r.status.value != 200 -> failure(r.status.value, text)
             else -> when (r.uploadStatus()) {
@@ -70,7 +95,9 @@ class GeminiFiles(
         }
     }
 
-    override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> = call { key ->
+    override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> = if (!isUploadUrl(url))
+        AiResult.Failed("invalid_upload_url", "The saved upload address is not Gemini's; the upload starts again")
+    else call { key ->
         val r = http.post(url) {
             auth(key, if (last) "upload, finalize" else "upload")
             header("X-Goog-Upload-Offset", offset.toString())
@@ -84,7 +111,7 @@ class GeminiFiles(
         }
     }
 
-    override suspend fun get(name: String): AiResult<RemoteFile?> = call { key ->
+    override suspend fun get(name: String): AiResult<RemoteFile?> = if (!isFileName(name)) AiResult.Ok(null) else call { key ->
         val r = http.get("$base/$name") { header("x-goog-api-key", key) }
         val text = r.bodyAsText()
         when {
@@ -94,7 +121,7 @@ class GeminiFiles(
         }
     }
 
-    override suspend fun delete(name: String): AiResult<Unit> = call { key ->
+    override suspend fun delete(name: String): AiResult<Unit> = if (!isFileName(name)) AiResult.Ok(Unit) else call { key ->
         val r = http.delete("$base/$name") { header("x-goog-api-key", key) }
         val text = r.bodyAsText()
         if (r.status.value == 200 || gone(r.status.value, text)) AiResult.Ok(Unit) else failure(r.status.value, text)
@@ -141,6 +168,9 @@ class GeminiFiles(
 
     internal companion object {
         private val LENIENT = Json { ignoreUnknownKeys = true }
+
+        /** `files/` and Gemini's short id (letters, digits, `.`, `_`, `-`; never `..` alone). */
+        private val FILE_NAME = Regex("files/[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
         fun parse(text: String): JsonObject? = runCatching { LENIENT.parseToJsonElement(text) as? JsonObject }.getOrNull()
 

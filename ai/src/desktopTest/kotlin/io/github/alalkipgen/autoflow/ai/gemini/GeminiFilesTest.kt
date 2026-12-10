@@ -8,12 +8,16 @@ import io.github.alalkipgen.autoflow.ai.files.FileState
 import io.github.alalkipgen.autoflow.ai.files.FileUploader
 import io.github.alalkipgen.autoflow.ai.files.RemoteFile
 import io.github.alalkipgen.autoflow.ai.files.UploadStatus
+import io.github.alalkipgen.autoflow.ai.registry.aiDefaults
+import io.github.alalkipgen.autoflow.ai.registry.defaultAiHttpClient
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpRedirect
+import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.Headers
@@ -124,6 +128,65 @@ class GeminiFilesTest {
         assertEquals(AiResult.Ok(Unit), store.delete("files/v1"))
         assertEquals("https://generativelanguage.googleapis.com/v1beta/files/v1", requests[0].url.toString())
         assertEquals(listOf(HttpMethod.Get, HttpMethod.Get, HttpMethod.Delete, HttpMethod.Delete), requests.map { it.method })
+    }
+
+    /** The key goes with every call to an upload address or file name, so one that is not Gemini's is never called. */
+    @Test
+    fun aForeignUploadAddressOrFileNameIsNeverCalled() = runTest {
+        var reply = 0
+        val store = files {
+            when (reply++) {
+                0 -> json("{}", HttpStatusCode.OK, "X-Goog-Upload-URL" to "https://evil.example/upload/v1beta/files?upload_id=abc")
+                else -> json("{}", HttpStatusCode.OK, "X-Goog-Upload-URL" to "https://generativelanguage.googleapis.com@evil.example/upload/v1beta/files")
+            }
+        }
+        listOf(
+            "https://evil.example/upload/v1beta/files?upload_id=abc",
+            "http://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=abc",
+            "https://generativelanguage.googleapis.com:8443/upload/v1beta/files?upload_id=abc",
+            "https://generativelanguage.googleapis.com@evil.example/upload/v1beta/files",
+            "https://user:pw@generativelanguage.googleapis.com/upload/v1beta/files",
+            "https://generativelanguage.googleapis.com\\@evil.example/upload/",
+            "https://generativelanguage.googleapis.com/v1beta/files/v1",
+            "https://generativelanguage.googleapis.com.evil.example/upload/v1beta/files",
+            "not a link",
+        ).forEach { url ->
+            assertTrue(!store.isUploadUrl(url), url)
+            assertEquals(AiResult.Ok(UploadStatus.Gone), store.query(url), url)
+            assertEquals("invalid_upload_url", assertIs<AiResult.Failed>(store.send(url, 0, byteArrayOf(1), true)).code, url)
+        }
+        assertTrue(store.isUploadUrl(upload))
+        listOf("files/../../v1/models", "files/a/b", "https://evil.example/files/v1", "files/", "files/a?x=1", "models/x").forEach { name ->
+            assertTrue(!store.isFileName(name), name)
+            assertEquals(AiResult.Ok(null), store.get(name), name)
+            assertEquals(AiResult.Ok(Unit), store.delete(name), name)
+        }
+        assertTrue(store.isFileName("files/v1") && store.isFileName("files/abc-123_x.y"))
+        assertEquals(emptyList(), requests, "nothing was sent, so no key went anywhere")
+        assertEquals("invalid_response", assertIs<AiResult.Failed>(store.start(1, "video/mp4", "p")).code, "a foreign address Gemini's answer names is not used")
+        assertEquals("invalid_response", assertIs<AiResult.Failed>(store.start(1, "video/mp4", "p")).code)
+        assertEquals(2, requests.size)
+    }
+
+    /** Ktor drops only `Authorization` on a redirect to another host; `x-goog-api-key` would go along, so the AI client does not follow. */
+    @Test
+    fun theAiClientDoesNotFollowARedirectToAnotherHost() = runTest {
+        val seen = mutableListOf<String>()
+        val http = HttpClient(MockEngine) {
+            aiDefaults()
+            engine {
+                dispatcher = StandardTestDispatcher(testScheduler)
+                addHandler { req ->
+                    seen += req.url.host
+                    if (req.url.host == "evil.example") json("{}")
+                    else respond("", HttpStatusCode.Found, headersOf("Location", "https://evil.example/v1beta/files/v1"))
+                }
+            }
+        }
+        assertIs<AiResult.Failed>(GeminiFiles(http, apiKey = { "k" }).get("files/v1"))
+        assertEquals(listOf("generativelanguage.googleapis.com"), seen, "the 302 fails with its status; the key never reaches evil.example")
+        defaultAiHttpClient().use { assertNull(it.pluginOrNull(HttpRedirect)) }
+        defaultAiHttpClient(redirects = true).use { assertTrue(it.pluginOrNull(HttpRedirect) != null, "the public models.json download follows") }
     }
 
     @Test
