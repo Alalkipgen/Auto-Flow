@@ -73,6 +73,29 @@ class SmartFitTest {
     }
 
     @Test
+    fun aBlockLeadMovesTheVoiceAndTheBudget() {
+        val b = RecapBlock("b", listOf(RecapClip(0, 5_000)), "a")
+        val story = RecapStory(source = RecapStory.SOURCE_MANUAL, blocks = listOf(b))
+        val take = BlockTake(b.id, io.github.alalkipgen.autoflow.core.model.ArtifactId("va_aaaaaaaaaaaa"), TakeSource.TTS, durationMs = 4_700,
+            spokenHash = SpokenText.hash(b))
+        val r = RecapV2(takes = listOf(take))
+        assertEquals(RecapFit.LEAD_MS, r.blockLead(b.id))
+        // 4.7 s runs on 0.1 s with the 0.2 s lead; with the voice right at the start it fits.
+        assertEquals(FitStatus.RUNS_ON, RecapFit.rows(r, story).single().status)
+        val early = r.withBlockLead(b.id, 0)
+        assertEquals(mapOf(b.id to 0L), early.blockLeads)
+        val row = RecapFit.rows(early, story).single()
+        assertEquals(FitStatus.FITS, row.status)
+        assertEquals(0L, row.leadMs)
+        assertEquals(1_000L, r.withBlockLead(b.id, 5_000).blockLead(b.id), "held to 1 s")
+        assertEquals(1_000L, r.copy(blockLeads = mapOf(b.id to 9_000)).blockLead(b.id), "a hand-edited file too")
+        assertEquals(emptyMap<String, Long>(), early.withBlockLead(b.id, RecapFit.LEAD_MS).blockLeads, "the default removes it")
+        assertEquals(5_900L, RecapFit.rows(r.withBlockLead(b.id, 1_000), story).single().clipMs, "4.7 + 1 + 0.2 s")
+        val json = io.github.alalkipgen.autoflow.core.model.CoreJson.encodeToString(RecapV2.serializer(), RecapV2())
+        assertFalse("blockLeads" in json, "not written until set")
+    }
+
+    @Test
     fun theRecommendationGoesSpeedSlowFreezeThenExtend() {
         val fit = SmartFitConfig()
         // A 5 s scene holds 4.6 s of voice.

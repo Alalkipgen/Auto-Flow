@@ -46,16 +46,17 @@ object DubCoverage {
      */
     fun voices(tool: DubbingTool?, doc: SubtitleDoc, videoMs: Long, minGapMs: Long, maxVoiceSpeed: Double, lexicon: Lexicon,
         limits: Map<String, Double> = emptyMap(), metrics: (hash: String) -> AudioMetrics? = { null }): List<DubVoice> {
-        val slots = DubRules.slots(doc, videoMs, minGapMs)
+        val places = DubRules.places(tool, doc, videoMs, minGapMs, lexicon, maxVoiceSpeed, limits)
         return doc.cues.mapIndexedNotNull { i, c ->
             if (DubRules.sayText(c, lexicon).isEmpty()) return@mapIndexedNotNull null
             val take = DubRules.currentTake(tool, c, lexicon) ?: return@mapIndexedNotNull null
-            val speed = DubFit.of(take.ms, c.endMs - c.startMs, slots[i], DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed.coerceAtLeast(1.0)
+            val at = places[i]
+            val speed = DubFit.of(take.ms, c.endMs - c.startMs, at.slotMs, DubRules.speedLimit(tool, c, maxVoiceSpeed, limits)).speed.coerceAtLeast(1.0)
             val m = metrics(take.au.value)?.takeIf { it.durationSec > 0 }
             val from = m?.let { (it.leadSec * 1000).roundToLong() - take.leadMs }?.coerceAtLeast(0) ?: 0
             val to = m?.let { ((it.durationSec - it.tailSec) * 1000).roundToLong() - take.leadMs } ?: take.ms
-            val start = c.startMs + ceil(from / speed).toLong()
-            val end = c.startMs + minOf(ceil(to / speed).toLong(), slots[i])
+            val start = at.startMs + ceil(from / speed).toLong()
+            val end = at.startMs + minOf(ceil(to / speed).toLong(), at.slotMs)
             DubVoice(c.id, i + 1, start, maxOf(end, start + 1), m != null)
         }
     }

@@ -181,7 +181,30 @@ internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, r
         if (glass) AfText(text, Modifier.testTag("fit-slow-clamped"), muted = true, type = AfType.Caption)
         else AfText(text, Modifier.testTag("fit-slow-clamped"), muted = true, size = 11.sp)
     }
+    // Block lead: where the voice starts in the block, 0–1 s in 0.05 s steps (0.2 s by default); the fit follows it.
+    WrapRow {
+        val lead = tr(UiText.FIT_BLOCK_LEAD, "seconds" to leadLabel(row.leadMs))
+        if (glass) AfText(lead, Modifier.testTag("fit-lead"), muted = true, type = AfType.Caption)
+        else AfText(lead, Modifier.testTag("fit-lead"), muted = true, size = 11.sp)
+        val steps = listOf(Triple("−${leadLabel(LEAD_STEP_MS)}", "fit-lead-minus", row.leadMs - LEAD_STEP_MS),
+            Triple("+${leadLabel(LEAD_STEP_MS)}", "fit-lead-plus", row.leadMs + LEAD_STEP_MS))
+        steps.forEach { (label, tag, ms) ->
+            val can = enabled && ms in 0..RecapFit.MAX_LEAD_MS
+            if (glass) RecapChip(label, false, { model.setBlockLead(block, ms) }, Modifier.testTag(tag), enabled = can)
+            else AfChip(label, false, { model.setBlockLead(block, ms) }, Modifier.testTag(tag), enabled = can)
+        }
+        if (row.leadMs != RecapFit.LEAD_MS) {
+            if (glass) RecapChip(tr(UiText.VOICE_OFFSET_RESET), false, { model.setBlockLead(block, RecapFit.LEAD_MS) }, Modifier.testTag("fit-lead-reset"), enabled = enabled)
+            else AfChip(tr(UiText.VOICE_OFFSET_RESET), false, { model.setBlockLead(block, RecapFit.LEAD_MS) }, Modifier.testTag("fit-lead-reset"), enabled = enabled)
+        }
+    }
 }
+
+/** One step of the block lead. */
+private const val LEAD_STEP_MS = 50L
+
+/** A lead such as `0.25 s` (two decimals at most, never a trailing 0). */
+internal fun leadLabel(ms: Long): String = (kotlin.math.round(ms / 10.0) / 100.0).toString().removeSuffix(".0") + " s"
 
 /** A slow-down such as 0.8 (two decimals at most, never a trailing 0). */
 internal fun slowLabel(slow: Float): String = (kotlin.math.round(slow * 100) / 100.0).toString().removeSuffix(".0")

@@ -65,6 +65,18 @@ class RecapTimelineTest {
         assertEquals(1f, plain.voice.first().speedFactor)
     }
 
+    /** A block lead moves that block's voice (and its captions) in the preview and the export alike. */
+    @Test fun aBlockLeadMovesTheVoiceInThePreviewAndTheExport() {
+        val r = RecapV2(movie = movie, takes = listOf(take(a, 1_500), take(b, 1_500, "abcdef012345")), captions = RecapCaptions(burn = true))
+            .withBlockLead(b.id, 650)
+        val t = timeline(r)
+        val graph = RecapRender.graph(r, story, Ratio.R16_9, Quality.PREVIEW, { "artifacts/${it.audio}.wav" }, "Pyidaungsu")
+        assertEquals(graph.voice!!.cues, t.voice)
+        val bFrom = t.clips.first { it.blockId == b.id }.outputFromMs
+        assertEquals(listOf(RecapFit.LEAD_MS, bFrom + 650), t.voice.map { it.startMs })
+        assertEquals(bFrom + 650, t.captions.first { it.startMs >= bFrom }.startMs, "the caption starts with its voice")
+    }
+
     @Test fun speedMapsPersistedCaptionEdgesIntoTheOutputWithoutChangingSourceClips() {
         val take = take(a, 6_000)
         val r = RecapV2(movie = movie, takes = listOf(take), fit = mapOf(a.id to FitChoice.SPEED.name),

@@ -473,7 +473,7 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
 
 /** One small muted label above a field (11.5 sp). */
 @Composable
-private fun FieldLabel(text: UiText) = AfText(My.breakSyllables(tr(text)), color = AutoFlowColors.Muted, size = 11.5.sp)
+internal fun FieldLabel(text: UiText) = AfText(My.breakSyllables(tr(text)), color = AutoFlowColors.Muted, size = 11.5.sp)
 
 /**
  * Start or End: a small label, then one glass pill [ − | typed `m:ss.t` (mono) | + ] (± one nudge at once,
@@ -496,7 +496,7 @@ internal fun LineTimeRow(label: UiText, value: String, onChange: (String) -> Uni
 
 /** [ − | field | + ]: one glass pill (radius 12, 48 dp), 40 dp icon cells and hairlines between; the field mono, centred, cyan ring on focus. */
 @Composable
-private fun TimeStepper(value: String, onChange: (String) -> Unit, description: String, key: String, minus: String, plus: String,
+internal fun TimeStepper(value: String, onChange: (String) -> Unit, description: String, key: String, minus: String, plus: String,
     onMinus: () -> Unit, onPlus: () -> Unit) {
     val shape = GlassShapes.Field
     var focused by remember { mutableStateOf(false) }

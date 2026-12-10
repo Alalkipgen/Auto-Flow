@@ -399,7 +399,7 @@ class DubExportModel(
 
     /**
      * The dub's voice before Export — every line that has a current take, where the mix puts it
-     * ([DubExport.voiced]: from the line's start, lead skipped, at its speed, cut at its slot), as absolute paths.
+     * ([DubExport.voiced]: from the line's voice start, lead skipped, at its speed, cut at its slot), as absolute paths.
      */
     fun previewVoice(open: OpenProject?, doc: SubtitleDoc): List<DubCue> {
         val video = open?.project?.subtitles?.video ?: return emptyList()
@@ -417,8 +417,10 @@ class DubExportModel(
      */
     fun previewTicks(open: OpenProject?, doc: SubtitleDoc): List<DubTick> {
         val tool = mixTool(open)
-        val slots = io.github.alalkipgen.autoflow.core.dubbing.DubRules.slots(doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs)
         val lex = lexicon()
+        val places = io.github.alalkipgen.autoflow.core.dubbing.DubRules.places(tool, doc, open?.project?.subtitles?.video?.durationMs ?: 0,
+            config.dubbing.minGapMs, lex, config.dubbing.maxVoiceSpeed, config.voiceSpeedLimits)
+        val slots = places.map { it.slotMs }
         return doc.cues.mapIndexed { i, c ->
             val take = io.github.alalkipgen.autoflow.core.dubbing.DubRules.currentTake(tool, c, lex)
             val fit = take?.let { io.github.alalkipgen.autoflow.core.dubbing.DubFit.of(it.ms, c.endMs - c.startMs, slots[i],
@@ -429,7 +431,7 @@ class DubExportModel(
                 else -> DubTickKind.VOICED
             }
             // Where the voice stops in the mix: its length at its speed, cut at the line's slot (as the mixer cuts it).
-            val voiceEnd = if (take == null || fit == null) c.startMs else c.startMs + minOf((take.ms / fit.speed).toLong(), slots[i])
+            val voiceEnd = if (take == null || fit == null) c.startMs else places[i].startMs + minOf((take.ms / fit.speed).toLong(), slots[i])
             DubTick(i + 1, c.startMs, c.endMs, kind, voiceEnd)
         }
     }

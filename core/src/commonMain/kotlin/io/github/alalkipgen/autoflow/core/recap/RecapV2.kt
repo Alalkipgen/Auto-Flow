@@ -193,6 +193,10 @@ data class RecapV2(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val fitDefaults: FitDefaults = FitDefaults.EXTEND,
+    /** Block lead per block (block id → ms, 0–1000): how far into its clip the voice starts ([blockLead]). Never written while empty. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val blockLeads: Map<String, Long> = emptyMap(),
     /** Composited layers. */
     val layers: List<Layer> = emptyList(),
     val audio: RecapAudio = RecapAudio(),
@@ -259,6 +263,12 @@ data class RecapV2(
     /** The Smart Fit choice saved for block [blockId] (`fit` is keyed by block id), null = none ([fitDefaults] decides). */
     fun fitChoice(blockId: String): FitChoice? =
         fit[blockId]?.let { runCatching { FitChoice.valueOf(it) }.getOrNull() }?.let { if (it == FitChoice.NEXT_RANGE) FitChoice.EXTEND else it }
+    /** Block [blockId]'s lead: its [blockLeads] entry held to 0…`RecapFit.MAX_LEAD_MS`, else `RecapFit.LEAD_MS` (200 ms). */
+    fun blockLead(blockId: String): Long = blockLeads[blockId]?.coerceIn(0, RecapFit.MAX_LEAD_MS) ?: RecapFit.LEAD_MS
+    /** This recap with block [blockId]'s lead set to [ms] (held to 0…1000; the default 200 ms removes the entry). */
+    fun withBlockLead(blockId: String, ms: Long): RecapV2 = ms.coerceIn(0, RecapFit.MAX_LEAD_MS).let { held ->
+        copy(blockLeads = if (held == RecapFit.LEAD_MS) blockLeads - blockId else blockLeads + (blockId to held))
+    }
     /** The chosen take of [blockId], else its newest. */
     fun takeFor(blockId: String): BlockTake? {
         val mine = takes.filter { it.block == blockId }

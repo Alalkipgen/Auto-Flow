@@ -127,7 +127,10 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
 ## Smart Fit
 
 A block's **budget** is the voice its scene holds: `RecapFit.budgetMs(scene, lead)` = scene − lead −
-(`TAIL_MS` − `LEAD_MS`), with the default 200 ms lead scene − 0.4 s. The script prompt's syllables (budget s ×
+(`TAIL_MS` − `LEAD_MS`), with the default 200 ms lead scene − 0.4 s. The **block lead** is where the block's
+voice starts in its clip, 0–1000 ms per block in ± 50 ms steps on the Fit card (200 ms by default, with Reset;
+`recap.blockLeads`, `RecapV2.blockLead`); the budget, the fit, the render's voice cue and its captions and the
+preview all follow it. The script prompt's syllables (budget s ×
 `lint.maxSyllablesPerSecond`), lint's Too long and the Voice fit chip all count against it. When the take is
 longer than its budget, the block offers in order: **Trim silences** (pauses over 350 ms cut to 200 ms),
 **Speed the voice** (up to its voice speed limit), **Slow the picture** (down to 0.8×), **Extend** (the movie

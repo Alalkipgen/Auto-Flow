@@ -75,7 +75,9 @@ object RecapRules {
  */
 data class FitRow(val segment: Int, val sceneMs: Long, val takeMs: Long?, val clipMs: Long, val status: FitStatus,
                   val voiceSpeed: Float = 1f, val videoSlow: Float = 1f, val block: String? = null, val freezeMs: Long = 0,
-                  val choice: FitChoice? = null, val recommended: FitChoice? = null, val speedLimit: Float = 1f) {
+                  val choice: FitChoice? = null, val recommended: FitChoice? = null, val speedLimit: Float = 1f,
+                  /** How far into the clip the voice starts (the block lead). */
+                  val leadMs: Long = RecapFit.LEAD_MS) {
     val overMs: Long get() = if (takeMs == null) 0 else maxOf(0, clipMs - sceneMs)
 
     /** SLOW_VIDEO held at its limit: how long the movie still runs on after the slowed scene. */
@@ -91,6 +93,8 @@ enum class FitStatus { FITS, RUNS_ON, NO_VOICE, STALE }
 object RecapFit {
     const val LEAD_MS = 200L
     const val TAIL_MS = 400L
+    /** Block lead: a block's voice may start 0…[MAX_LEAD_MS] into its clip ([RecapV2.blockLead]; [LEAD_MS] by default). */
+    const val MAX_LEAD_MS = 1_000L
 
     /**
      * The voice a scene of [sceneMs] holds with the voice [leadMs] in: `scene − lead − (TAIL_MS − LEAD_MS)` (the
@@ -142,30 +146,32 @@ object RecapFit {
             val take = RecapRulesV2.currentTake(recap, b, lexicon)
             // The take's own voice, else the project's: its speed limit.
             val limit = fit.limitFor(take?.voice ?: recap.voiceLock?.voice)
-            val recommended = take?.let { recommend(b.durationMs, it.spokenMs, limit, fit) }
+            val lead = recap.blockLead(b.id)
+            val recommended = take?.let { recommend(b.durationMs, it.spokenMs, limit, fit, lead) }
             val choice = recap.fitChoice(b.id) ?: recommended?.takeIf { recap.fitDefaults == FitDefaults.RECOMMENDED }
-            row(i, b.durationMs, take?.spokenMs, choice, RecapRulesV2.isStale(recap, b, lexicon), limit, fit.maxVideoSlow)
-                .copy(block = b.id, choice = choice, recommended = recommended, speedLimit = limit)
+            row(i, b.durationMs, take?.spokenMs, choice, RecapRulesV2.isStale(recap, b, lexicon), limit, fit.maxVideoSlow, lead)
+                .copy(block = b.id, choice = choice, recommended = recommended, speedLimit = limit, leadMs = lead)
         }
 
-    private fun row(i: Int, scene: Long, takeMs: Long?, choice: FitChoice?, stale: Boolean, maxVoiceSpeed: Float, maxVideoSlow: Float): FitRow =
+    private fun row(i: Int, scene: Long, takeMs: Long?, choice: FitChoice?, stale: Boolean, maxVoiceSpeed: Float, maxVideoSlow: Float,
+        lead: Long = LEAD_MS): FitRow =
         when {
             takeMs != null -> {
-                val want = maxOf(scene, needMs(takeMs))
+                val want = maxOf(scene, needMs(takeMs, lead))
                 val runsOn = want > scene
-                val budget = budgetMs(scene)
+                val budget = budgetMs(scene, lead)
                 when {
                     // SmartFit SPEED: speed up the voice to fit its budget, at most [maxVoiceSpeed] (the voice's
                     // limit); what is still too long runs on. At 1.0× there is no speed-up, so the choice acts as EXTEND.
                     runsOn && choice == FitChoice.SPEED && takeMs > 0 && hundredths(maxVoiceSpeed) > 100 && budget > 0 -> {
                         val rawSpeed = takeMs.toFloat() / budget.toFloat()
                         if (withinSpeed(takeMs, budget, maxVoiceSpeed)) FitRow(i, scene, takeMs, scene, FitStatus.FITS, voiceSpeed = rawSpeed.coerceAtLeast(1.0f))
-                        else FitRow(i, scene, takeMs, needMs(kotlin.math.ceil(takeMs / maxVoiceSpeed.toDouble()).toLong()), FitStatus.RUNS_ON,
+                        else FitRow(i, scene, takeMs, needMs(kotlin.math.ceil(takeMs / maxVoiceSpeed.toDouble()).toLong(), lead), FitStatus.RUNS_ON,
                             voiceSpeed = maxVoiceSpeed)
                     }
                     // SmartFit SLOW_VIDEO: slow down the picture so it fills the take duration.
                     runsOn && choice == FitChoice.SLOW_VIDEO && scene > 0 -> {
-                        val newClip = needMs(takeMs)
+                        val newClip = needMs(takeMs, lead)
                         val rawSlow = scene.toFloat() / newClip.toFloat()
                         val slow = rawSlow.coerceIn(maxVideoSlow.coerceAtMost(0.99f), 1.0f)
                         FitRow(i, scene, takeMs, newClip, FitStatus.RUNS_ON, videoSlow = slow)

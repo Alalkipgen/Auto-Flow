@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /** One Dub script row: number, times, slot, subtitle text and the spoken line. */
 data class DubScriptRow(val n: Int, val id: String, val startMs: Long, val endMs: Long, val slotMs: Long,
     val textMy: String, val spoken: String, val own: Boolean, val speaker: String? = null,
-    val speakerConfidence: io.github.alalkipgen.autoflow.core.subtitles.SpeakerConfidence? = null)
+    val speakerConfidence: io.github.alalkipgen.autoflow.core.subtitles.SpeakerConfidence? = null,
+    /** The line's voice offset (ms; 0 = at its time). */
+    val voiceOffsetMs: Long = 0)
 
 /**
  * [dir]'s current `st` as Dub script rows; [notice] is the last result line. [undo] / [redo]: the times of each line
@@ -148,10 +150,10 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
     }
 
     fun rows(open: OpenProject?, doc: SubtitleDoc): List<DubScriptRow> {
-        val slots = DubRules.slots(doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs)
+        val slots = DubRules.places(open?.project?.dubbing, doc, open?.project?.subtitles?.video?.durationMs ?: 0, config.dubbing.minGapMs).map { it.slotMs }
         return doc.cues.mapIndexed { i, c ->
             DubScriptRow(i + 1, c.id, c.startMs, c.endMs, slots[i], c.textMy?.trim().orEmpty(), DubRules.spoken(c), c.spokenMy != null,
-                c.speaker, io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers.confidence(c))
+                c.speaker, io.github.alalkipgen.autoflow.core.dubbing.DubSpeakers.confidence(c), DubRules.voiceOffset(open?.project?.dubbing, c))
         }
     }
 
@@ -211,6 +213,19 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
     }
 
     /** Undo the last timing edit made here: the lines get their times back (their text stays as it is now). */
+    /**
+     * Line [id]'s voice offset ([DubRules.withVoiceOffset]: held to −1000…+2000 ms, 0 = Reset), saved in `project.json`.
+     * The line, its approval and its takes stay; the mix, the preview and the fit chips follow it.
+     */
+    fun setVoiceOffset(id: String, ms: Long): Boolean {
+        val open = session.open ?: return false
+        if (_state.value.doc?.cues?.any { it.id == id } != true) return false
+        return when (val r = session.update(open.dir, open.project.id) { it.copy(dubbing = DubRules.withVoiceOffset(it.dubbing ?: DubbingTool(), id, ms)) }) {
+            is CoreResult.Ok -> true.also { say(UiNotice(UiText.DUB_VOICE_OFFSET_SAVED), ok = true) }
+            is CoreResult.Err -> false.also { say(UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message)) }
+        }
+    }
+
     fun undoTiming(): Boolean = step(back = true)
 
     fun redoTiming(): Boolean = step(back = false)

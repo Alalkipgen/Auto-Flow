@@ -200,6 +200,9 @@ class DubbingScreenTest {
                             player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) })
                     }
                 }
+                // Approved: the screen opens on Voice; the lines are on Dub script.
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-step-SCRIPT").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithTag("dub-step-SCRIPT").performMouseInput { click() }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-row-c1").fetchSemanticsNodes().isNotEmpty() }
                 fun slot(s: Double) = onNodeWithTag("dub-slot-c1").assertTextEquals(My.breakSyllables(UiText.DUB_SLOT.text(language, "s" to s)))
                 slot(2.9)
@@ -216,6 +219,23 @@ class DubbingScreenTest {
                 onNodeWithTag("dub-rows").performScrollToKey("c2")
                 onNodeWithTag("dub-timing-undo").performScrollTo().assertIsEnabled().performMouseInput { click() }
                 onNodeWithTag("dub-timing-redo").assertIsEnabled()
+                onNodeWithTag("dub-rows").performScrollToKey("c1")
+                slot(2.9)
+                // Voice offset: a typed +500 ms moves only c2's voice (c1's room grows), + adds 50 ms, Reset puts it back.
+                fun offset() = current.state.value!!.project.dubbing!!.voiceOffsets["c2"]
+                onNodeWithTag("dub-rows").performScrollToKey("c2")
+                onNodeWithTag("dub-c2-offset-time").performScrollTo().performTextReplacement("+500")
+                onNodeWithTag("dub-offset-save-c2").performScrollTo().performMouseInput { click() }
+                waitUntil(timeoutMillis = 5_000) { offset() == 500L }
+                onNodeWithTag("dub-notice").assertTextEquals(My.breakSyllables(UiText.DUB_VOICE_OFFSET_SAVED.text(language)))
+                assertEquals(tool.scriptApproved, current.state.value!!.project.dubbing!!.scriptApproved, "the approval stays")
+                onNodeWithTag("dub-rows").performScrollToKey("c1")
+                slot(3.4)
+                onNodeWithTag("dub-rows").performScrollToKey("c2")
+                onNodeWithTag("dub-c2-offset-plus").performScrollTo().performMouseInput { click() }
+                waitUntil(timeoutMillis = 5_000) { offset() == 550L }
+                onNodeWithTag("dub-offset-reset-c2").performScrollTo().performMouseInput { click() }
+                waitUntil(timeoutMillis = 5_000) { offset() == null }
                 onNodeWithTag("dub-rows").performScrollToKey("c1")
                 slot(2.9)
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "02-line-timing-$width-${language.name.lowercase()}.png"))

@@ -61,6 +61,11 @@ is done and says why it is locked; a finished step's sticky bar names the next o
     it), and only each line's slot and fit are checked again.
   - A project approved before this (`DubRules.legacyHash`: ids, times and spoken text) opens approved
     while its lines are as they were; the next save of the lines keeps the approval with the new hash.
+  - **Voice offset** (also in the ⋯ menu): where the line's voice starts against its time, −1000 to
+    +2000 ms, in ± 50 ms steps or a typed value, with Reset. Stored per line in
+    `DubbingTool.voiceOffsets` (not in the `st`), so the approval and the takes stay. One function,
+    `DubRules.effectiveStartMs` (through `DubRules.places`), places every voice for the slots and fit
+    chips, the export mix and its ducking, the coverage check and the preview.
 - **Voice:** voice lock and tone (one voice, or one per speaker), Original sound, and line rows with
   slot, take length, fit chip, ▶, ↻ and ⋯ (Edit spoken line · Shorten). Speak n lines (confirm card)
   → Next: Style. A line that changed after Start (or a script no longer approved) gets no voice; the
@@ -118,7 +123,8 @@ default. `spokenMy` and `speaker` live on the `st` cues.
 ```
 d      = take length after trimming leading and trailing silence
 lineMs = end − start
-slotMs = (next.start − minGapMs) − start          // last line: video end − start
+start  = line start + its voice offset            // DubRules.effectiveStartMs
+slotMs = (next start − minGapMs) − start          // next start with its offset; last line: video end − start
 d ≤ lineMs                       → Fits          speed 1.0
 d ≤ slotMs                       → Uses the pause speed 1.0
 d / slotMs ≤ limit               → Faster ×N     speed = ceil2(d / slotMs)
@@ -128,9 +134,10 @@ otherwise                        → +N s too long
 `limit` is the voice speed limit of the line's voice (`DubRules.speedLimit`: its speaker's voice, else the
 project voice) from `config/tools.json` `voiceSpeedLimits`: Kore, Puck and Thiha 1.05×, Nilar 1.15×, Charon
 1.00×; any other voice `dubbing.maxVoiceSpeed` (1.0). So Faster appears only for those four voices, at most
-5 % (15 % for Nilar) faster, played with `atempo`. A line never starts before its time,
-never ends after `next.start − minGapMs` (100 ms) and never cuts words; unchanged lines are never
-re-spoken.
+5 % (15 % for Nilar) faster, played with `atempo`. A line's voice starts at its time plus its voice
+offset and never overlaps the previous line's voice (with an offset on this line or the one before, it
+waits for that voice's end + `minGapMs`, and never starts before 0:00); it never ends after the next
+line's start − `minGapMs` (100 ms) and never cuts words; unchanged lines are never re-spoken.
 
 ## Speakers
 
