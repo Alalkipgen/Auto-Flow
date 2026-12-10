@@ -133,6 +133,8 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   to the next model, too long for the context window stops (`too_big`), a rate limit is waited for,
   used-up points stop (`no_points`); the Chatbox AI text and Transcribe chains each keep their own
   `RetiredModels`, and "does not support audio" (`no_audio`) moves a model last in the Transcribe chain only.
+  An effort or JSON mode a model refuses (HTTP 400 or 422) is left out of that model's requests for the rest of
+  the session, so it costs one extra request per session, not one per call.
 - **Edge voices.** `EdgeTtsProvider` over Microsoft's read-aloud WebSocket with a rotating token, no
   key, 20 requests a minute.
 - **Manual AI.** `ManualTextProvider` / `ManualRun`: the exact request is shown to copy, the pasted

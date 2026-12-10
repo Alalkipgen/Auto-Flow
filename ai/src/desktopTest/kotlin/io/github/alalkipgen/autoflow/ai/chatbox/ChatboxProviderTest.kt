@@ -309,6 +309,25 @@ class ChatboxProviderTest {
         assertFalse("reasoning_effort" in Json.parseToJsonElement(sent.first().second).jsonObject, "only low / medium / high are sent")
     }
 
+    /** A refused extra is asked once per session and model: the next calls leave it out from the first request. 422 = 400. */
+    @Test fun refusedExtrasAreAskedOncePerSessionAndModel() = runTest {
+        val client = http(
+            422 to """{"error":{"message":"Unprocessable: reasoning_effort is not supported for this model"}}""",
+            400 to """{"error":{"message":"Unsupported parameter: response_format"}}""",
+            200 to answer("""{"themeMy":"a"}"""),
+        )
+        val wire = ChatCompletionsWire(client, "https://ai.chatboxai.app/v1", effort = { "medium" })
+        val provider = GeminiTextProvider(client, { "LIC" }, listOf("gemini-3.8-flash"), wire = wire)
+        assertIs<AiResult.Ok<*>>(provider.json("p", schema))
+        assertEquals(3, sent.size)
+        assertEquals(setOf(ChatCompletionsWire.EXTRA_EFFORT, ChatCompletionsWire.EXTRA_JSON), wire.refusedExtras("gemini-3.8-flash"))
+        assertEquals("a", ((assertIs<AiResult.Ok<*>>(provider.json("q", schema)).value) as JsonObject)["themeMy"]!!.jsonPrimitive.content)
+        val body = Json.parseToJsonElement(sent.drop(3).single().second).jsonObject
+        assertFalse("reasoning_effort" in body || "response_format" in body, "refused extras are not asked again")
+        // Another model has refused nothing yet.
+        assertEquals(emptySet(), wire.refusedExtras("gpt-5-mini"))
+    }
+
     /** The model picked in Settings goes first, then models.json's chain, each once. */
     @Test fun thePickedModelGoesFirstThenTheConfigChain() = runTest {
         val client = http(404 to """{"error":{"message":"Not found"}}""")

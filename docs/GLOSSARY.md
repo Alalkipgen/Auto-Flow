@@ -173,6 +173,7 @@ feature gets its name here first.
 | Remote model config | Reads the repository's `config/models.json` once a day, checked by schema and host list (each link read as the HTTP client reads it) | `RemoteModelConfig` |
 | Chatbox AI | A Chatbox AI key as a second service for text and transcription; model and effort in Settings | `ChatCompletionsWire` |
 | Cannot hear audio | A Chatbox AI model that answers "does not support audio": the next model transcribes, and it goes last in the Transcribe chain for the session — never in the text chain | `RetiredModels.NO_AUDIO` |
+| Refused extras | The effort or JSON mode a Chatbox AI model refused this session: left out of its next requests, so it is asked once | `ChatCompletionsWire.refusedExtras` |
 | Manual AI | Copy the request, paste the answer: any text step without an API call | `ManualRun`, `ManualTextProvider` |
 | Prompt set | The one prompt set (v2) for Recap script, Dubbing and Subtitles translation, in our own words | `PromptsV2` |
 | Prompt cache order | Prompts keep what a run shares first; every run logs the tokens read from cache | `AiResult.cachedTokens` |
