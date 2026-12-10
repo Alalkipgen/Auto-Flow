@@ -48,7 +48,14 @@ class SourceSoundFfmpegTest {
                 "aevalsrc='if(between(t,$clickAt,${clickAt + 0.02}),0.9*sin(2*PI*1000*t),0)':s=48000:d=2", "snd.wav"), dir)
             RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-i", "pic.mp4", "-itsoffset", "0.278", "-i", "snd.wav",
                 "-map", "0:v", "-map", "1:a", "-c:v", "copy") + sound + listOf("-t", "2", "-f", "mpegts", "ts.mp4"), dir)
-            fun probe(file: String) = runBlocking { assertIs<MediaProbe.Result.Ok>(MediaProbe(ProcessTools(), ffprobe).probe(File(dir, file).path, dir.path)).info }
+            fun probe(file: String) = runBlocking {
+                when (val r = MediaProbe(ProcessTools(), ffprobe).probe(File(dir, file).path, dir.path)) {
+                    is MediaProbe.Result.Ok -> r.info
+                    // The whole ffprobe answer, so a failure on another machine says why.
+                    is MediaProbe.Result.Failed -> fail("probe $file: ${r.reason}\n" +
+                        RealFfmpeg.run(listOf(ffprobe) + MediaProbe.args(File(dir, file).path), dir).let { (code, out) -> "exit $code\n$out" })
+                }
+            }
             val ts = probe("ts.mp4")
             assertEquals("mpegts", ts.container)
             assertTrue(SourceSound.needsRewrap(ts.container))
