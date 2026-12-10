@@ -52,8 +52,7 @@ class SourceSoundFfmpegTest {
                 when (val r = MediaProbe(ProcessTools(), ffprobe).probe(File(dir, file).path, dir.path)) {
                     is MediaProbe.Result.Ok -> r.info
                     // The whole ffprobe answer, so a failure on another machine says why.
-                    is MediaProbe.Result.Failed -> fail("probe $file: ${r.reason}\n" +
-                        RealFfmpeg.run(listOf(ffprobe) + MediaProbe.args(File(dir, file).path), dir).let { (code, out) -> "exit $code\n$out" })
+                    is MediaProbe.Result.Failed -> fail("probe $file: ${r.reason}\n" + diagnose(ffprobe, File(dir, file), dir))
                 }
             }
             val ts = probe("ts.mp4")
@@ -77,6 +76,24 @@ class SourceSoundFfmpegTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    /** Why ffprobe could not read [file] on this machine: its build, the kernel, and the same probe in other ways. */
+    private fun diagnose(ffprobe: String, file: File, dir: File): String {
+        fun tried(label: String, cmd: List<String>, tail: Int = 12) = RealFfmpeg.run(cmd, dir).let { (code, out) ->
+            "--- $label: exit $code\n" + out.lines().takeLast(tail).joinToString("\n") }
+        val args = MediaProbe.args(file.path)
+        return listOf(
+            tried("version", listOf(ffprobe, "-hide_banner", "-version"), 3),
+            tried("uname", listOf("uname", "-a"), 2),
+            "--- ${file.name}: ${file.length()} bytes",
+            tried("the probe", listOf(ffprobe) + args),
+            tried("one thread", listOf(ffprobe, "-threads", "1") + args),
+            tried("as mpegts", listOf(ffprobe, "-f", "mpegts") + args),
+            tried("no -show_entries", listOf(ffprobe, "-v", "error", "-show_format", "-show_streams", file.path)),
+            tried("no cpu flags", listOf(ffprobe, "-cpuflags", "0") + args),
+            tried("debug", listOf(ffprobe, "-v", "debug", "-hide_banner", file.path), 40),
+        ).joinToString("\n")
     }
 
     private fun check(name: String, soundAfterPictureMs: Long) {
