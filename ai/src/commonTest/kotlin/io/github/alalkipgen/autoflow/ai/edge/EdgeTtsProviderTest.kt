@@ -104,6 +104,32 @@ class EdgeTtsProviderTest {
     }
 
     @Test
+    fun aBlipIsAskedOnceMoreOnANewConnectionAndARefusalIsNot() = runTest {
+        for (blip in listOf("timeout", "network", "http_503")) {
+            val answers = ArrayDeque(listOf<AiResult<List<EdgeFrame>>>(AiResult.Failed(blip, "blip"), AiResult.Ok(recorded)))
+            val urls = mutableListOf<String>()
+            val waits = mutableListOf<Long>()
+            val socket = EdgeSocket { url, _, _ -> urls += url; answers.removeFirst() }
+            val r = EdgeTtsProvider(config, socket, { wav }, nowMs = { now }, random = Random(1), pause = { waits += it }).speak("x", VoiceRef("my-MM-ThihaNeural"), "my")
+            assertIs<AiResult.Ok<ByteArray>>(r, blip)
+            assertEquals(2, urls.size, blip)
+            assertTrue(urls[0] != urls[1], "a new connection id: ${urls}")
+            assertTrue(waits.single() in EdgeTtsProvider.RETRY_MIN_MS until EdgeTtsProvider.RETRY_MIN_MS + EdgeTtsProvider.RETRY_SPREAD_MS, "$waits")
+        }
+        val twice = Socket(AiResult.Failed("timeout", "still"))
+        assertEquals("timeout", assertIs<AiResult.Failed>(provider(twice).speak("x", VoiceRef("my-MM-ThihaNeural"), "my")).code)
+        assertEquals(2, twice.calls.size, "asked once more, then the job pauses")
+        for (code in listOf("http_403", "http_400")) {
+            val refused = Socket(AiResult.Failed(code, "refused"))
+            provider(refused).speak("x", VoiceRef("my-MM-ThihaNeural"), "my")
+            assertEquals(1, refused.calls.size, "$code is not asked again")
+        }
+        val busy = Socket(AiResult.RateLimited(60_000, "busy"))
+        provider(busy).speak("x", VoiceRef("my-MM-ThihaNeural"), "my")
+        assertEquals(1, busy.calls.size, "a busy service pauses the job at once")
+    }
+
+    @Test
     fun handshakeErrorsMapToCodes() {
         assertEquals("http_403", (KtorEdgeSocket.failure("Handshake exception, expected status code 101 but was 403") as AiResult.Failed).code)
         assertEquals("http_503", (KtorEdgeSocket.failure("expected status code 101 but was 503") as AiResult.Failed).code)

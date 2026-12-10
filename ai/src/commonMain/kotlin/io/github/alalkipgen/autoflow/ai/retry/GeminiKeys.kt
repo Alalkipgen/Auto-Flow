@@ -5,10 +5,12 @@ import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 
 /** One saved Gemini key and its place in Settings (1 = the Gemini key card, 2–5 = More Gemini keys). Never printed. */
 class KeySlot(val slot: Int, val key: String) {
@@ -31,7 +33,8 @@ class PinnedKey(val slot: Int) : AbstractCoroutineContextElement(PinnedKey) {
  * - a daily limit, or the same key still limited after a minute's wait in all — or at once, when the wait would be
  *   long and a later key is still free for the model ([RetryPolicy.moveOnAfterMs]) — hands the work to the next key
  *   ([moveOn]), and the work stays there until that key reaches its own daily limit.
- * The marks live in memory; the keys themselves are read from secure storage on every call and never kept here.
+ * The marks live in memory; the keys themselves are read from secure storage on every call and never kept here: one
+ * read a request ([reading]), shared by the provider's key check and its [ModelChain], and dropped when it ends.
  */
 class GeminiKeys(
     /** Slot 1 first; null or blank = nothing saved there. */
@@ -51,9 +54,24 @@ class GeminiKeys(
     private val _marks = MutableStateFlow(Marks())
     val marks: StateFlow<Marks> = _marks.asStateFlow()
 
-    /** The saved keys in slot order, at most [MAX]. */
-    suspend fun saved(): List<KeySlot> = read().take(MAX).mapIndexedNotNull { i, k ->
+    /** The saved keys in slot order, at most [MAX]: inside [reading] the keys it read, else read now. */
+    suspend fun saved(): List<KeySlot> = currentCoroutineContext()[Read]?.takeIf { it.ring === this }?.keys ?: readNow()
+
+    private suspend fun readNow(): List<KeySlot> = read().take(MAX).mapIndexedNotNull { i, k ->
         k?.trim()?.takeIf { it.isNotEmpty() }?.let { KeySlot(i + 1, it) }
+    }
+
+    /**
+     * [block] (one request: the provider's key check and its chain) with the saved keys read once for all of it; the
+     * keys live in [block]'s coroutine context only, so the next request reads them again (a key saved meanwhile counts).
+     */
+    suspend fun <T> reading(block: suspend () -> T): T =
+        if (currentCoroutineContext()[Read]?.ring === this) block() else withContext(Read(this, readNow())) { block() }
+
+    /** The keys [reading] read for its block (never printed). */
+    private class Read(val ring: GeminiKeys, val keys: List<KeySlot>) : AbstractCoroutineContextElement(Read) {
+        companion object Key : CoroutineContext.Key<Read>
+        override fun toString(): String = "Gemini keys read"
     }
 
     /** [saved] from the key the work is on now, then the ones after it, then the ones before it. */

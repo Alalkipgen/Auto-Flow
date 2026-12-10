@@ -24,7 +24,9 @@ class GeminiOcrProvider(
     private val wire: JsonWire = GeminiJsonWire(http),
     private val thinking: ((String) -> WatchThinking)? = null,
 ) : OcrProvider {
-    override suspend fun readStrips(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?): AiResult<JsonElement> {
+    override suspend fun readStrips(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?): AiResult<JsonElement> = chain.reading { readStripsOnce(sheet, mime, rows, ask, note) }
+
+    private suspend fun readStripsOnce(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (sheet.isEmpty()) return AiResult.Failed("empty_image", "The picture is empty")
@@ -33,7 +35,12 @@ class GeminiOcrProvider(
             val body = wire.partsBody(parts, SheetOcr.SCHEMA, null, TEMPERATURE, mediaResolution)
             return chain.run(candidates, key) { model, k -> wire.post(model, k, body) }
         }
-        val r = chain.run(candidates, key) { model, k -> wire.post(model, k, wire.partsBody(parts, SheetOcr.SCHEMA, null, TEMPERATURE, mediaResolution, pick(model))) }
+        // The sheet is base64-encoded once for each distinct thinking level, not again on every attempt.
+        val bodies = mutableMapOf<WatchThinking, String>()
+        val r = chain.run(candidates, key) { model, k ->
+            val t = pick(model)
+            wire.post(model, k, bodies.getOrPut(t) { wire.partsBody(parts, SheetOcr.SCHEMA, null, TEMPERATURE, mediaResolution, t) })
+        }
         return if (r is AiResult.Ok) r.copy(usage = r.usage?.let { it.copy(thinking = pick(it.model).label) }) else r
     }
 

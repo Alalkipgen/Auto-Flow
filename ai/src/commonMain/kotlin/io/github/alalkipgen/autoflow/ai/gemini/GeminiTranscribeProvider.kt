@@ -47,7 +47,9 @@ class GeminiTranscribeProvider(
      */
     private val thinking: (String) -> WatchThinking = { WatchThinking.Default },
 ) : TranscribeProvider {
-    override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> {
+    override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> = chain.reading { transcribeOnce(audio, lang, mime, lines) }
+
+    private suspend fun transcribeOnce(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (audio.isEmpty()) return AiResult.Failed("empty_audio", "Audio is empty")
@@ -80,7 +82,9 @@ class GeminiTranscribeProvider(
      * its scene (more than [SCENE_TOLERANCE_MS], also read as clock times) for over [MAX_OUTSIDE_SHARE] of the
      * lines, is asked once more, then fails ("invalid_scenes", not a busy model); fewer such lines are dropped.
      */
-    override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> {
+    override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> = chain.reading { transcribeScenesOnce(audio, mime, scenes, lang) }
+
+    private suspend fun transcribeScenesOnce(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (audio.isEmpty()) return AiResult.Failed("empty_audio", "Audio is empty")
@@ -127,7 +131,9 @@ class GeminiTranscribeProvider(
      * Read back: each clip inline between its marker texts, then the prompt; the raw answer is checked by
      * `ai/readback` (every n once, repairs ask only the invalid clips). All clips together stay under [MAX_AUDIO_BYTES].
      */
-    override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> {
+    override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> = chain.reading { readClipsOnce(clips, lang, note) }
+
+    private suspend fun readClipsOnce(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (clips.isEmpty() || clips.any { it.audio.isEmpty() }) return AiResult.Failed("empty_audio", "Audio is empty")
@@ -142,7 +148,9 @@ class GeminiTranscribeProvider(
     }
 
     /** Speaker pass (the speaker bench and Find speakers): [SpeakerPrompt.parts] (samples, then each line's sound between markers, then the text). */
-    override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> {
+    override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> = chain.reading { speakerLinesOnce(request) }
+
+    private suspend fun speakerLinesOnce(request: SpeakerRequest): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (request.lines.isEmpty() || request.lines.any { it.audio.isEmpty() }) return AiResult.Failed("empty_audio", "Audio is empty")

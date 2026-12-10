@@ -34,6 +34,26 @@ class FileSecureStorageTest {
     }
 
     @Test
+    fun getAllReadsTheFileOnceForEveryName() {
+        var opens = 0
+        val counting = object : SecretCipher {
+            override fun seal(plain: ByteArray) = XorCipher.seal(plain)
+            override fun open(sealed: ByteArray): ByteArray { opens++; return XorCipher.open(sealed) }
+        }
+        val s = FileSecureStorage(fs, path, counting)
+        s.put(SecretNames.geminiKey(1), "a1")
+        s.put(SecretNames.geminiKey(3), "c3")
+        opens = 0
+        val names = (1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey)
+        val want = names.associateWith { mapOf(SecretNames.geminiKey(1) to "a1", SecretNames.geminiKey(3) to "c3")[it] }
+        assertEquals(PlatformResult.Ok(want), s.getAll(names))
+        assertEquals(1, opens, "five names, one decryption")
+        fs.writeDurably(path, "AFS1".encodeToByteArray() + XorCipher.seal("{".encodeToByteArray()))
+        assertIs<PlatformResult.Failed>(s.getAll(names), "an unreadable file fails the whole read")
+        assertIs<PlatformResult.Unsupported>(FileSecureStorage(fs, path, null).getAll(names))
+    }
+
+    @Test
     fun removeKeepsOtherSecrets() {
         storage.put(SecretNames.GEMINI_API_KEY, key)
         storage.put("other", "x")

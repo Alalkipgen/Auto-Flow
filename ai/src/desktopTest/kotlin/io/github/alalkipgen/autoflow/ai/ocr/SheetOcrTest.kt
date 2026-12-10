@@ -98,4 +98,28 @@ class SheetOcrTest {
         assertIs<AiResult.Failed>(provider.readStrips(ByteArray(0), "image/jpeg", 10, listOf(1), null))
         assertEquals(1, requests.size, "an empty picture is not sent")
     }
+
+    /** A busy model asked again gets the same body: the sheet is base64-encoded once a thinking level, not once an attempt. */
+    @Test
+    fun theSheetIsEncodedOnceForEachThinkingLevel() = runTest {
+        var built = 0
+        var posts = 0
+        val wire = object : io.github.alalkipgen.autoflow.ai.retry.JsonWire {
+            override val noKey = "no key"
+            override fun body(prompt: String, schema: io.github.alalkipgen.autoflow.ai.JsonSchema, system: String?, temperature: Double?,
+                media: Pair<String, ByteArray>?) = error("not used")
+            override fun partsBody(parts: List<io.github.alalkipgen.autoflow.ai.retry.WirePart>, schema: io.github.alalkipgen.autoflow.ai.JsonSchema,
+                system: String?, temperature: Double?, mediaResolution: String?) = error("not used")
+            override fun partsBody(parts: List<io.github.alalkipgen.autoflow.ai.retry.WirePart>, schema: io.github.alalkipgen.autoflow.ai.JsonSchema,
+                system: String?, temperature: Double?, mediaResolution: String?, thinking: WatchThinking?): String { built++; return "body $thinking" }
+            override suspend fun post(model: String, key: String, body: String): io.github.alalkipgen.autoflow.ai.retry.Attempt<JsonElement> =
+                if (++posts < 3) io.github.alalkipgen.autoflow.ai.retry.Attempt.Transient("http_503", "busy")
+                else io.github.alalkipgen.autoflow.ai.retry.Attempt.Success(Json.parseToJsonElement("""{"strips":[]}"""))
+        }
+        val provider = GeminiOcrProvider(HttpClient(MockEngine) { engine { addHandler { error("no HTTP here") } } }, apiKey = { "k" },
+            candidates = listOf("gemini-3.5-flash"), wire = wire, thinking = { WatchThinking.Level("minimal") })
+        assertIs<AiResult.Ok<JsonElement>>(provider.readStrips(byteArrayOf(9, 8), "image/jpeg", 10, listOf(2), null))
+        assertEquals(3, posts)
+        assertEquals(1, built, "three attempts, one body")
+    }
 }

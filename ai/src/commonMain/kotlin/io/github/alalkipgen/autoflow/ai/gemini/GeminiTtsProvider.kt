@@ -38,7 +38,9 @@ class GeminiTtsProvider(
      */
     val lockedModel: String? = null,
 ) : TtsProvider {
-    override suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String?, lockedModel: String?): AiResult<ByteArray> {
+    override suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String?, lockedModel: String?): AiResult<ByteArray> = chain.reading { speakOnce(text, voice, lang, style, lockedModel) }
+
+    private suspend fun speakOnce(text: String, voice: VoiceRef, lang: String, style: String?, lockedModel: String?): AiResult<ByteArray> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", "Add a Gemini API key in Settings")
         if (text.isBlank()) return AiResult.Failed("empty_text", "There is no text to speak")

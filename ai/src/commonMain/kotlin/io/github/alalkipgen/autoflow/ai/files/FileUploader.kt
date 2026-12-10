@@ -141,12 +141,21 @@ class FileUploader(
                     failures = 0
                 }
                 is AiResult.Failed -> {
+                    // A refused key or a key without the right stays refused: no wait, no asking again.
+                    if (r.code in NEVER_AGAIN) return r
                     if (++failures > CHUNK_RETRIES) return r
-                    delay(RETRY_DELAY_MS * failures)
+                    val refused = r.code == BAD_REQUEST
+                    if (!refused) delay(RETRY_DELAY_MS * failures)
                     // The chunk may have arrived before the connection broke: ask before sending again.
                     when (val q = store.query(url)) {
                         is AiResult.Ok -> when (val st = q.value) {
-                            is UploadStatus.Open -> offset = st.receivedBytes.coerceIn(0, state.sizeBytes)
+                            is UploadStatus.Open -> {
+                                val at = st.receivedBytes.coerceIn(0, state.sizeBytes)
+                                // A 400 at the offset the service has is the request itself: sending it again changes nothing.
+                                // At another offset (a chunk that arrived after all) the upload goes on from there.
+                                if (refused && at == offset) return r
+                                offset = at
+                            }
                             is UploadStatus.Done -> return AiResult.Ok(st.file)
                             UploadStatus.Gone -> {
                                 save(statePath, state.copy(sessionUrl = null, sentBytes = 0))
@@ -206,11 +215,14 @@ class FileUploader(
         else state.copy(sessionUrl = url, sentBytes = if (url == null) 0 else state.sentBytes, file = file)
     }
 
+    /** Writes [state] durably, unless the file already says exactly that (every Watch window finds the same file). */
     private fun save(path: String, state: UploadState) {
+        val bytes = JSON.encodeToString(UploadState.serializer(), state).encodeToByteArray()
+        if (fs.exists(path) && runCatching { fs.read(path) }.getOrNull()?.contentEquals(bytes) == true) return
         val dir = path.substringBeforeLast('/', "")
         if (dir.isNotEmpty()) fs.createDirectories(dir)
         val tmp = "$path.tmp"
-        fs.writeDurably(tmp, JSON.encodeToString(UploadState.serializer(), state).encodeToByteArray())
+        fs.writeDurably(tmp, bytes)
         fs.atomicMove(tmp, path)
     }
 
@@ -218,6 +230,9 @@ class FileUploader(
         /** A chunk is sent again at most this many times in a row (after asking the service what it has). */
         const val CHUNK_RETRIES = 3
         const val RETRY_DELAY_MS = 2_000L
+        /** A chunk failure that sending again cannot change. */
+        val NEVER_AGAIN = setOf("invalid_api_key", "permission_denied", "no_api_key", "invalid_upload_url")
+        const val BAD_REQUEST = "bad_request"
         val JSON = Json { ignoreUnknownKeys = true }
 
         /** A result that is not Ok, as any result type. */

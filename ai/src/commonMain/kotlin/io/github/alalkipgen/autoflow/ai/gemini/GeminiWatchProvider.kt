@@ -29,7 +29,9 @@ class GeminiWatchProvider(
     private val wire: JsonWire = GeminiJsonWire(http),
     private val thinking: ((String) -> WatchThinking)? = null,
 ) : WatchProvider {
-    override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+    override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> = chain.reading { watchOnce(video, prompt, schema, system) }
+
+    private suspend fun watchOnce(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         if (!wire.readsFiles) return AiResult.Failed("unsupported", "This AI service cannot watch an uploaded video")

@@ -25,8 +25,12 @@ class AppAiHost(
 ) : AiHost {
     override suspend fun apiKey(): String? = secrets.get(SecretNames.GEMINI_API_KEY).getOrNull()?.takeIf { it.isNotBlank() }
 
-    override suspend fun apiKeys(): List<String?> =
-        (1..SecretNames.GEMINI_KEY_SLOTS).map { secrets.get(SecretNames.geminiKey(it)).getOrNull()?.takeIf { k -> k.isNotBlank() } }
+    /** Every Gemini key slot from one read of secure storage (one decryption a request); unreadable = none. */
+    override suspend fun apiKeys(): List<String?> {
+        val names = (1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey)
+        val read = secrets.getAll(names).getOrNull().orEmpty()
+        return names.map { read[it]?.takeIf { k -> k.isNotBlank() } }
+    }
 
     override fun copyToClipboard(text: String) {
         clipboard.copyText(text)

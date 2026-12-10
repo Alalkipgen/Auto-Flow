@@ -92,6 +92,16 @@ class DiagnosticReportTest {
     }
 
     @Test
+    fun headerAndJsonFormsOfAKeyNoLongerSavedAreMasked() {
+        val m = DiagnosticReport.MASK
+        assertEquals("x-goog-api-key: $m | X-Api-Key:$m | \"apiKey\": \"$m\", 'license_key':'$m' | Authorization: $m end",
+            report().mask("x-goog-api-key: oldkey-1234 | X-Api-Key:abc123 | \"apiKey\": \"cb-old-license\", 'license_key':'L-99' | Authorization: Basic dXNlcjpwYXNz end"))
+        assertEquals("{\"token\":\"$m\",\"password\": \"$m\"}", report().mask("{\"token\":\"t0k3n\",\"password\": \"hunter2\"}"))
+        val plain = "prompt tokens: 1200, keys: 2 saved, Gemini key 2: busy, model: gemini-3.5-flash"
+        assertEquals(plain, report().mask(plain), "counts and names stay readable")
+    }
+
+    @Test
     fun aSavedKeyNotShapedLikeAGoogleKeyIsMaskedToo() = runTest {
         val saved = "plainSavedKey-7788"
         secrets.put(SecretNames.geminiKey(3), saved)
