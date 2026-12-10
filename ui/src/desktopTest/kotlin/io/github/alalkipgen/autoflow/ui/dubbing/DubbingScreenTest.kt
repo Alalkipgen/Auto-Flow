@@ -200,6 +200,9 @@ class DubbingScreenTest {
                             player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) })
                     }
                 }
+                // Approved: the screen opens on Voice; the lines are on Dub script.
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-step-SCRIPT").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithTag("dub-step-SCRIPT").performMouseInput { click() }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-row-c1").fetchSemanticsNodes().isNotEmpty() }
                 fun slot(s: Double) = onNodeWithTag("dub-slot-c1").assertTextEquals(My.breakSyllables(UiText.DUB_SLOT.text(language, "s" to s)))
                 slot(2.9)
