@@ -23,8 +23,9 @@ internal class SubtitleVersions(private val session: ProjectSession, private val
 
     /**
      * Saves [doc] after the current version (`derivedFrom`) and points `project.subtitles.current` at it. In a Dubbing
-     * project the same write clears the Dub script approval when the spoken lines changed (`DubRules.afterEdit`); [also]
-     * changes the rest of that same write (the dub's speakers with their lines).
+     * project the same write clears the Dub script approval when the spoken lines changed, and keeps it for a timing
+     * edit (`DubRules.afterEdit` with the version before); [also] changes the rest of that same write (the dub's
+     * speakers with their lines).
      */
     fun save(dir: String, doc: SubtitleDoc, also: (io.github.alalkipgen.autoflow.core.model.Project) -> io.github.alalkipgen.autoflow.core.model.Project = { it }):
         CoreResult<Pair<ArtifactId, SubtitleDoc>> {
@@ -33,12 +34,14 @@ internal class SubtitleVersions(private val session: ProjectSession, private val
         val bytes = CoreJson.encodeToString(SubtitleDoc.serializer(), next).encodeToByteArray()
         val store = ArtifactStore(fs, dir, clock)
         val existed = store.exists(ArtifactId.of(ArtifactKind.SUBTITLES, Sha256.hex(bytes)))
+        // The version before, only when there is an approval to keep.
+        val before = open.project.dubbing?.scriptApproved?.let { open.project.subtitles?.current }?.let { read(dir, it) }
         val id = when (val r = store.put(bytes, ArtifactKind.SUBTITLES, "json")) {
             is CoreResult.Ok -> r.value.id
             is CoreResult.Err -> return r
         }
         return when (val r = session.update(dir, open.project.id) {
-            also(it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).copy(current = id), dubbing = it.dubbing?.let { d -> DubRules.afterEdit(d, next) }))
+            also(it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).copy(current = id), dubbing = it.dubbing?.let { d -> DubRules.afterEdit(d, next, before) }))
         }) {
             is CoreResult.Ok -> CoreResult.Ok(id to next)
             is CoreResult.Err -> {

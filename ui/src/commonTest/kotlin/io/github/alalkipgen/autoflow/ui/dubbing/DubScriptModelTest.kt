@@ -75,6 +75,49 @@ class DubScriptModelTest {
         assertNull(project().dubbing!!.scriptApproved)
     }
 
+    @Test fun timingEditsKeepTheApprovalAndTheTakesAndUndoGivesTheTimesBack() {
+        val m = open()
+        assertTrue(m.approve())
+        val lock = io.github.alalkipgen.autoflow.core.recap.VoiceLock("gemini", "tts-a", "Kore", "my")
+        val take = io.github.alalkipgen.autoflow.core.model.DubTake(io.github.alalkipgen.autoflow.core.model.ArtifactId("au_000000000001"),
+            DubRules.takeKey(doc.cues[1], io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY, lock, null), 1_800)
+        assertTrue(session.update(dir, project().id) { it.copy(dubbing = it.dubbing!!.copy(lock = lock, takes = mapOf("c2" to take))) } is CoreResult.Ok)
+        val approval = project().dubbing!!.scriptApproved
+        assertTrue(m.nudge("c2", 100))
+        assertEquals(2_100L to 4_100L, currentDoc().cues[1].let { it.startMs to it.endMs })
+        assertEquals(approval, project().dubbing!!.scriptApproved, "a nudge keeps the approval")
+        assertEquals(take, DubRules.currentTake(project().dubbing, currentDoc().cues[1], io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY),
+            "and the take, whose key has no time in it")
+        // The fit is checked again: c1's slot now runs to 2.0 s.
+        assertEquals(2_000L, m.rows(current.state.value, m.state.value.doc!!)[0].slotMs)
+        assertTrue(m.setTimes("c1", "0:00.2", "0:01.4"))
+        assertTrue(m.shift(-100, "c2"))
+        assertEquals(listOf(200L to 1_400L, 2_000L to 4_000L), currentDoc().cues.map { it.startMs to it.endMs })
+        assertTrue(DubRules.isApproved(project().dubbing, currentDoc()))
+        assertFalse(m.setTimes("c1", 900, 900), "an end not after its start is refused")
+        assertFalse(m.setTimes("c1", "soon", "0:01.4"))
+        assertTrue(m.undoTiming()); assertTrue(m.undoTiming())
+        assertEquals(listOf(0L to 1_500L, 2_100L to 4_100L), currentDoc().cues.map { it.startMs to it.endMs })
+        assertTrue(m.redoTiming())
+        assertEquals(200L to 1_400L, currentDoc().cues[0].let { it.startMs to it.endMs })
+        assertTrue(m.setSpoken("c1", "ဟယ်လို"))
+        assertTrue(m.undoTiming(), "Undo gives the times back and keeps the newer spoken line")
+        assertEquals(listOf(0L to 1_500L, "ဟယ်လို"), currentDoc().cues[0].let { listOf(it.startMs to it.endMs, it.spokenMy) })
+        assertNull(project().dubbing!!.scriptApproved, "the spoken change still needs a new approval")
+    }
+
+    @Test fun anOlderProjectApprovedWithTimesOpensApprovedAndANudgeKeepsIt() {
+        val m = open()
+        assertTrue(session.update(dir, project().id) {
+            it.copy(dubbing = DubbingTool(scriptApproved = io.github.alalkipgen.autoflow.core.model.DubApproval(DubRules.legacyHash(doc), 5)))
+        } is CoreResult.Ok)
+        m.open()
+        assertTrue(m.gates(current.state.value, m.state.value.doc).approved)
+        assertTrue(m.nudge("c1", -100).not(), "before 0:00 is refused")
+        assertTrue(m.nudge("c2", -100))
+        assertEquals(io.github.alalkipgen.autoflow.core.model.DubApproval(DubRules.hash(currentDoc()), 5), project().dubbing!!.scriptApproved)
+    }
+
     @Test fun unchangedTextSavesNothingAndKeepsTheApproval() {
         val m = open()
         assertTrue(m.approve())

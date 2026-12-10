@@ -38,7 +38,8 @@ editor ([subtitles.md](subtitles.md)) and the voices of [voice-audio.md](voice-a
   Continue saves that line count (`dubbing.lengthLines`, cleared by a new consent), so it is not asked
   again until the lines grow past it by the same share.
 - **Subtitle text and spoken line are different fields.** `spokenMy` defaults to the subtitle text,
-  may be shortened, and any change needs approval of the dub script again before speaking.
+  may be shortened, and any change to it needs approval of the dub script again before speaking (a
+  change of a line's times does not).
 - Only audio is sent to Gemini, never video. Voice removal runs on the device and sends nothing.
 
 ## Steps
@@ -50,6 +51,16 @@ is done and says why it is locked; a finished step's sticky bar names the next o
   needs Burmese text before Dub script opens ("Not translated" count with a jump button).
 - **Dub script:** per line number, times, slot, subtitle text and the spoken field ("Use the subtitle
   text"). **Approve the dub script**; any later change to a spoken line clears the approval.
+  - **Dub line timing** (the line's ⋯ button): Start and End (− / + one `subtitles.nudgeMs` step, a
+    typed `m:ss.t`, or Use playhead), **Move line** (start and end together, ± that step) and **Shift
+    times** (all lines, or from this line to the end; `SubtitleOps.shift`, never before 0:00), with
+    Undo / Redo of these edits (each line gets its times back; its text stays as it is now). Each edit
+    is a new `st` version at once.
+  - The approval covers each line's id and spoken text only (`DubRules.hash`); the times have their own
+    `DubRules.timingHash`. A timing edit keeps the approval and the takes (a take's key has no time in
+    it), and only each line's slot and fit are checked again.
+  - A project approved before this (`DubRules.legacyHash`: ids, times and spoken text) opens approved
+    while its lines are as they were; the next save of the lines keeps the approval with the new hash.
 - **Voice:** voice lock and tone (one voice, or one per speaker), Original sound, and line rows with
   slot, take length, fit chip, ▶, ↻ and ⋯ (Edit spoken line · Shorten). Speak n lines (confirm card)
   → Next: Style. A line that changed after Start (or a script no longer approved) gets no voice; the

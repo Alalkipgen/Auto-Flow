@@ -174,7 +174,9 @@ internal fun SubtitleEditor(editor: SubtitleEditorModel, path: String, video: So
                         GlassButton(My.breakSyllables(tr(UiText.SUB_SHIFT)), { shifting = !shifting }, Modifier.testTag("subtitles-shift"), enabled = idle,
                             icon = AfIcons.Regular.Clock, small = true, accent = AutoFlowColors.Purple.takeIf { shifting && idle })
                     }
-                    if (shifting && idle) ShiftCard(editor, cues.indexOfFirst { it.id == s.selected }.takeIf { it >= 0 })
+                    if (shifting && idle) cues.indexOfFirst { it.id == s.selected }.takeIf { it >= 0 }.let { at ->
+                        ShiftTimesCard({ d, from -> editor.shift(d, if (from) at?.let { cues[it].id } else null) }, at)
+                    }
                 }
             }
             items(shown, key = { it.value.id }) { (i, c) ->
@@ -291,26 +293,26 @@ private fun EditedCaption(text: String) =
 private fun windowWidthDp(): Float = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp().value }
 
 /**
- * Shift times: All lines, or From the selected line to the end; each amount moves at once (Undo undoes it).
- * A shift before 0:00 is refused by `SubtitleOps.shift` with the largest allowed amount.
+ * Shift times: All lines, or From the [selected] line (index) to the end; each amount moves at once (Undo undoes it):
+ * [shift] gets the amount and whether it is from that line. A shift before 0:00 is refused by `SubtitleOps.shift` with
+ * the largest allowed amount. Subtitles and the Dub script's line menu ([tag] = the tags' start) both use it.
  */
 @Composable
-private fun ShiftCard(editor: SubtitleEditorModel, selected: Int?) {
+internal fun ShiftTimesCard(shift: (Long, Boolean) -> Unit, selected: Int?, tag: String = "subtitles") {
     var fromLine by remember { mutableStateOf(false) }
     val from = fromLine && selected != null
     // A glass card with the cyan `clock` tile, the All / From line N filter chips and the four amounts.
-    GlassCard(Modifier.testTag("subtitles-shift-card"), tint = AutoFlowColors.Cyan, tintAlpha = .10f, gap = 10.dp) {
+    GlassCard(Modifier.testTag("$tag-shift-card"), tint = AutoFlowColors.Cyan, tintAlpha = .10f, gap = 10.dp) {
         GlassCardHeader(My.breakSyllables(tr(UiText.SUB_SHIFT)), { SoftTile(AfIcons.Fill.Clock, AutoFlowColors.Cyan, size = 30.dp) })
         WrapRow(spacing = 8.dp) {
-            GlassFilterChip(My.breakSyllables(tr(UiText.SUB_SHIFT_ALL)), !from, { fromLine = false }, Modifier.testTag("subtitles-shift-all"))
+            GlassFilterChip(My.breakSyllables(tr(UiText.SUB_SHIFT_ALL)), !from, { fromLine = false }, Modifier.testTag("$tag-shift-all"))
             GlassFilterChip(My.breakSyllables(tr(UiText.SUB_SHIFT_FROM, "n" to (selected ?: 0) + 1)), from, { fromLine = true },
-                Modifier.testTag("subtitles-shift-from"), enabled = selected != null)
+                Modifier.testTag("$tag-shift-from"), enabled = selected != null)
         }
         WrapRow(spacing = 8.dp) {
             SHIFT_STEPS_MS.forEach { d ->
                 val label = (if (d < 0) "−" else "+") + kotlin.math.abs(d) / 1000.0 + " s"
-                GlassButton(label, { editor.shift(d, if (from) editor.state.value.draft?.doc?.cues?.getOrNull(selected!!)?.id else null) },
-                    Modifier.testTag("subtitles-shift-${if (d < 0) "m" else "p"}${kotlin.math.abs(d)}"), small = true)
+                GlassButton(label, { shift(d, from) }, Modifier.testTag("$tag-shift-${if (d < 0) "m" else "p"}${kotlin.math.abs(d)}"), small = true)
             }
         }
     }
@@ -422,13 +424,13 @@ private fun EditPanel(n: Int, c: SubtitleCue, editor: SubtitleEditorModel, playh
         AfTextField(my, { my = it }, tr(UiText.SUB_VIEW_BURMESE), Modifier.fillMaxWidth().testTag("subtitles-edit-my"),
             lines = if (wide) 1 else 2, mono = false, glass = true, showPlaceholder = false, multiline = true)
         val startRow: @Composable (Modifier) -> Unit = { m ->
-            TimeRow(UiText.SUB_START, start, { start = it }, "start", nudge, m,
+            LineTimeRow(UiText.SUB_START, start, { start = it }, "start", nudge, m,
                 usePlayhead = { editor.edit { SubtitleOps.setTimes(it, c.id, playhead.positionMs, typedEnd()) } }) { d ->
                 editor.edit { SubtitleOps.setTimes(it, c.id, typedStart() + d, typedEnd()) }
             }
         }
         val endRow: @Composable (Modifier) -> Unit = { m ->
-            TimeRow(UiText.SUB_END, end, { end = it }, "end", nudge, m,
+            LineTimeRow(UiText.SUB_END, end, { end = it }, "end", nudge, m,
                 usePlayhead = { editor.edit { SubtitleOps.setTimes(it, c.id, typedStart(), playhead.positionMs) } }) { d ->
                 editor.edit { SubtitleOps.setTimes(it, c.id, typedStart(), typedEnd() + d) }
             }
@@ -475,18 +477,19 @@ private fun FieldLabel(text: UiText) = AfText(My.breakSyllables(tr(text)), color
 
 /**
  * Start or End: a small label, then one glass pill [ − | typed `m:ss.t` (mono) | + ] (± one nudge at once,
- * `subtitles.nudgeMs` in `config/tools.json`; the − / + descriptions say the amount) and the small Use playhead button.
+ * `subtitles.nudgeMs` in `config/tools.json`; the − / + descriptions say the amount) and the small Use playhead button
+ * (none without [usePlayhead]). The tags are `$tag-$key-…`; the Dub script's line menu uses it too.
  */
 @Composable
-private fun TimeRow(label: UiText, value: String, onChange: (String) -> Unit, key: String, step: Long, modifier: Modifier, usePlayhead: () -> Unit,
-    nudge: (Long) -> Unit) {
+internal fun LineTimeRow(label: UiText, value: String, onChange: (String) -> Unit, key: String, step: Long, modifier: Modifier, usePlayhead: (() -> Unit)?,
+    tag: String = "subtitles", nudge: (Long) -> Unit) {
     val s = step / 1000.0
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(label)
         WrapRow(spacing = 8.dp) {
-            TimeStepper(value, onChange, tr(label), key, "−$s s", "+$s s", { nudge(-step) }, { nudge(step) })
-            GlassButton(My.breakSyllables(tr(UiText.SUB_USE_PLAYHEAD)), usePlayhead, Modifier.testTag("subtitles-$key-playhead"),
-                icon = AfIcons.Regular.Crosshair, small = true)
+            TimeStepper(value, onChange, tr(label), "$tag-$key", "−$s s", "+$s s", { nudge(-step) }, { nudge(step) })
+            usePlayhead?.let { GlassButton(My.breakSyllables(tr(UiText.SUB_USE_PLAYHEAD)), it, Modifier.testTag("$tag-$key-playhead"),
+                icon = AfIcons.Regular.Crosshair, small = true) }
         }
     }
 }
@@ -500,16 +503,16 @@ private fun TimeStepper(value: String, onChange: (String) -> Unit, description: 
     val fieldW = stepFieldWidth()
     Row(Modifier.height(AfSize.Touch).clip(shape).background(GlassColors.FieldFill).border(1.dp, GlassColors.FieldBorder, shape),
         verticalAlignment = Alignment.CenterVertically) {
-        StepCell(AfIcons.Regular.Minus, minus, onMinus, Modifier.testTag("subtitles-$key-minus"))
+        StepCell(AfIcons.Regular.Minus, minus, onMinus, Modifier.testTag("$key-minus"))
         Box(Modifier.width(1.dp).fillMaxHeight().background(GlassColors.FieldBorder))
         Box(Modifier.width(fieldW).fillMaxHeight().then(if (focused) Modifier.border(1.5.dp, AutoFlowColors.Cyan, RoundedCornerShape(8.dp)) else Modifier)
             .onFocusChanged { focused = it.hasFocus }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag("subtitles-$key-time").semantics { contentDescription = description },
+            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag("$key-time").semantics { contentDescription = description },
                 singleLine = true, textStyle = afTextStyle(AutoFlowColors.Text, 14.sp, FontWeight.Normal, FontFamily.Monospace).copy(textAlign = TextAlign.Center),
                 cursorBrush = SolidColor(AutoFlowColors.Cyan))
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(GlassColors.FieldBorder))
-        StepCell(AfIcons.Regular.Plus, plus, onPlus, Modifier.testTag("subtitles-$key-plus"))
+        StepCell(AfIcons.Regular.Plus, plus, onPlus, Modifier.testTag("$key-plus"))
     }
 }
 

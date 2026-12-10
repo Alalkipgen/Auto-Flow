@@ -303,6 +303,8 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
             .map { it.id }.toSet()
     }
     val rows = all.filter { (!onlyLint || it.id in lint) && (!onlySpeaker || !speakersOn || it.id in check) }
+    // The one line whose timing menu (⋯) is open.
+    var timing by remember(open?.dir) { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
     // Scroll the line asked for into view (item 0 is the preview on a phone); its row then focuses the field.
     LaunchedEffect(focus) { rows.indexOfFirst { it.id == focus }.takeIf { it >= 0 }?.let { list.scrollToItem(if (wide) it else it + 1) } }
@@ -358,7 +360,8 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
                 ScriptRow(r, { model.setSpoken(r.id, it) }, { model.useSubtitle(r.id) }, playing = r.n == playingN,
                     seek = playhead?.let { p -> { selected = r.id; p.seek(r.startMs) } } ?: if (wide) ({ selected = r.id }) else null,
                     focus = r.id == focus, focused = focused, columns = columns, selected = r.id == chosen?.id,
-                    speaker = { SpeakerPill(r, open, doc) }) {
+                    speaker = { SpeakerPill(r, open, doc) }, timing = timing == r.id, toggleTiming = { timing = r.id.takeIf { it != timing } },
+                    timingMenu = { DubLineTiming(model, r, model.nudgeMs, playhead) }) {
                     // A fix here changes the spoken line only (the subtitle is edited in Subtitles).
                     io.github.alalkipgen.autoflow.ui.quality.LintPill(lint[r.id], "dub-lint-${r.id}", fix = { f ->
                         if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.SPEECH) io.github.alalkipgen.autoflow.ui.quality.lintFixIn(r.spoken, said[r.id] ?: r.spoken, f) else null
@@ -392,7 +395,8 @@ private fun Script(model: DubScriptModel, open: io.github.alalkipgen.autoflow.ui
 @Composable
 private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -> Unit, playing: Boolean = false, seek: (() -> Unit)? = null,
     focus: Boolean = false, focused: () -> Unit = {}, columns: Boolean = false, selected: Boolean = false,
-    speaker: @Composable () -> Unit = {}, lint: @Composable () -> Unit = {}) {
+    speaker: @Composable () -> Unit = {}, timing: Boolean = false, toggleTiming: (() -> Unit)? = null, timingMenu: @Composable () -> Unit = {},
+    lint: @Composable () -> Unit = {}) {
     var text by remember(r.id, r.spoken) { mutableStateOf(r.spoken) }
     val field = remember { FocusRequester() }
     LaunchedEffect(focus) { if (focus) { runCatching { field.requestFocus() }; focused() } }
@@ -407,11 +411,15 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
             .semantics { role = Role.Button; onClick { seek(); true } })
         // Head + room with no gap between them when the head is the 48 dp target: it already leaves the sample's space.
         Column(verticalArrangement = Arrangement.spacedBy(if (seek == null) 8.dp else 0.dp)) {
-            Box(head, contentAlignment = Alignment.CenterStart) {
-                WrapRow {
-                    AfText("#${r.n}", size = 14.sp, bold = true)
-                    AfText("${TimeText.show(r.startMs)} → ${TimeText.show(r.endMs)}", muted = true, mono = true, size = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(head.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    WrapRow {
+                        AfText("#${r.n}", size = 14.sp, bold = true)
+                        AfText("${TimeText.show(r.startMs)} → ${TimeText.show(r.endMs)}", muted = true, mono = true, size = 13.sp)
+                    }
                 }
+                // ⋯ Line timing: the line's times, Move line, Shift times and their Undo / Redo.
+                toggleTiming?.let { GlassIconButton(AfIcons.Regular.More, tr(UiText.DUB_LINE_TIMING), it, Modifier.testTag("dub-timing-menu-${r.id}")) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AfIcon(AfIcons.Regular.Timer, tint = AutoFlowColors.Muted, size = 15.dp)
@@ -421,6 +429,7 @@ private fun ScriptRow(r: DubScriptRow, save: (String) -> Unit, useSubtitle: () -
             }
         }
         speaker() // Who says it
+        if (timing) timingMenu()
         val subtitle = @Composable {
             AfText(My.breakSyllables(tr(UiText.DUB_SUBTITLE)), muted = true, size = 12.sp)
             val box = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)

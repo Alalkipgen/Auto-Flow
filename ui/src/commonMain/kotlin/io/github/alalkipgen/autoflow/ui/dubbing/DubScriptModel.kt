@@ -7,11 +7,15 @@ import io.github.alalkipgen.autoflow.core.dubbing.DubBlock
 import io.github.alalkipgen.autoflow.core.dubbing.DubRules
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
+import io.github.alalkipgen.autoflow.core.subtitles.Edit
+import io.github.alalkipgen.autoflow.core.subtitles.EditRefusal
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
+import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleEditorModel
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleVersions
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,9 +27,12 @@ data class DubScriptRow(val n: Int, val id: String, val startMs: Long, val endMs
     val textMy: String, val spoken: String, val own: Boolean, val speaker: String? = null,
     val speakerConfidence: io.github.alalkipgen.autoflow.core.subtitles.SpeakerConfidence? = null)
 
-/** [dir]'s current `st` as Dub script rows; [notice] is the last result line. */
+/**
+ * [dir]'s current `st` as Dub script rows; [notice] is the last result line. [undo] / [redo]: the times of each line
+ * before / after the timing edits made here (newest last), for Undo and Redo.
+ */
 data class DubScriptUi(val dir: String? = null, val base: io.github.alalkipgen.autoflow.core.model.ArtifactId? = null, val doc: SubtitleDoc? = null,
-    val notice: UiNotice? = null, val ok: Boolean = false)
+    val notice: UiNotice? = null, val ok: Boolean = false, val undo: List<SubtitleDoc> = emptyList(), val redo: List<SubtitleDoc> = emptyList())
 
 /** What the five steps show for the open project; the gates are `DubRules` (`:core`), the UI only says them. */
 data class DubGates(val video: DubBlock?, val script: DubBlock?, val voice: DubBlock?, val notTranslated: Int, val approved: Boolean)
@@ -41,6 +48,8 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
     private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
     private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates()) {
     private val versions = SubtitleVersions(session, fs, clock)
+    /** One step of Dub line timing's − / + and Move line (`subtitles.nudgeMs`, as in Subtitles). */
+    val nudgeMs: Long get() = config.subtitles.nudgeMs
     private val _state = MutableStateFlow(DubScriptUi())
     val state: StateFlow<DubScriptUi> = _state.asStateFlow()
     /**
@@ -153,7 +162,7 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
     fun adopt(dir: String, base: io.github.alalkipgen.autoflow.core.model.ArtifactId, doc: SubtitleDoc) {
         if (session.open?.dir != dir || session.open?.project?.subtitles?.current != base) return
         val known = _state.value.takeIf { it.dir == dir }
-        _state.value = DubScriptUi(dir, base, doc, known?.notice, known?.ok ?: false)
+        _state.value = DubScriptUi(dir, base, doc, known?.notice, known?.ok ?: false, known?.undo.orEmpty(), known?.redo.orEmpty())
     }
 
     /** Sets line [id]'s spoken line (blank or equal to the subtitle text = follow it); unchanged text saves nothing. */
@@ -166,7 +175,75 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         if (next == doc) return true
         return when (val r = versions.save(open.dir, next)) {
             is CoreResult.Ok -> true.also {
-                _state.value = DubScriptUi(open.dir, session.open?.project?.subtitles?.current, r.value.second, notice, ok = true)
+                val known = _state.value
+                _state.value = DubScriptUi(open.dir, session.open?.project?.subtitles?.current, r.value.second, notice, ok = true, known.undo, known.redo)
+            }
+            is CoreResult.Err -> false.also { say(UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message)) }
+        }
+    }
+
+    /**
+     * Line [id]'s start and end (the ⋯ menu's times): a new `st` version that keeps the approval and the takes; a time
+     * before 0:00 or an end not after the start is refused and says why.
+     */
+    fun setTimes(id: String, startMs: Long, endMs: Long): Boolean =
+        retime(UiNotice(UiText.DUB_TIMES_SAVED)) { SubtitleOps.setTimes(it, id, startMs, endMs) }
+
+    /** The typed Start and End of line [id] (`m:ss.t`); a text that is not a time says so and changes nothing. */
+    fun setTimes(id: String, start: String, end: String): Boolean {
+        val a = io.github.alalkipgen.autoflow.core.subtitles.TimeText.parse(start)
+        val b = io.github.alalkipgen.autoflow.core.subtitles.TimeText.parse(end)
+        if (a == null || b == null) return false.also { say(UiNotice(UiText.SUB_TIME_FORMAT)) }
+        return setTimes(id, a, b)
+    }
+
+    /** Line [id] earlier ([deltaMs] < 0) or later, start and end together. */
+    fun nudge(id: String, deltaMs: Long): Boolean = retime(UiNotice(UiText.DUB_TIMES_SAVED)) { doc ->
+        doc.cues.firstOrNull { it.id == id }?.let { SubtitleOps.setTimes(doc, id, it.startMs + deltaMs, it.endMs + deltaMs) }
+            ?: Edit.Refused(EditRefusal.NoSuchLine)
+    }
+
+    /** Every line, or [fromId] and the lines after it, by [deltaMs] (`SubtitleOps.shift`). */
+    fun shift(deltaMs: Long, fromId: String? = null): Boolean {
+        val doc = current()?.second ?: return false
+        val moved = doc.cues.size - (fromId?.let { id -> doc.cues.indexOfFirst { it.id == id } } ?: 0)
+        return retime(UiNotice(UiText.SUB_SHIFTED, "lines" to moved, "s" to deltaMs / 1000.0)) { SubtitleOps.shift(it, deltaMs, fromId) }
+    }
+
+    /** Undo the last timing edit made here: the lines get their times back (their text stays as it is now). */
+    fun undoTiming(): Boolean = step(back = true)
+
+    fun redoTiming(): Boolean = step(back = false)
+
+    private fun step(back: Boolean): Boolean {
+        val (_, doc) = current() ?: return false
+        val s = _state.value
+        val to = (if (back) s.undo else s.redo).lastOrNull() ?: return false
+        val next = timesOf(doc, to)
+        val (undo, redo) = if (back) s.undo.dropLast(1) to s.redo + doc else s.undo + doc to s.redo.dropLast(1)
+        return save(next, null, undo, redo)
+    }
+
+    /** [doc] with each line's times from [from] (lines only in one of them as they are), in time order. */
+    private fun timesOf(doc: SubtitleDoc, from: SubtitleDoc): SubtitleDoc {
+        val times = from.cues.associate { it.id to (it.startMs to it.endMs) }
+        return SubtitleOps.sort(doc.copy(cues = doc.cues.map { c -> times[c.id]?.let { (a, b) -> c.copy(startMs = a, endMs = b) } ?: c }))
+    }
+
+    private fun retime(notice: UiNotice, op: (SubtitleDoc) -> Edit): Boolean {
+        val (_, doc) = current() ?: return false
+        return when (val e = op(doc)) {
+            is Edit.Refused -> false.also { say(SubtitleEditorModel.explain(e.reason)) }
+            is Edit.Done -> e.doc == doc || save(e.doc, notice, _state.value.undo + doc, emptyList())
+        }
+    }
+
+    private fun save(next: SubtitleDoc, notice: UiNotice?, undo: List<SubtitleDoc>, redo: List<SubtitleDoc>): Boolean {
+        val open = session.open ?: return false
+        return when (val r = versions.save(open.dir, next)) {
+            is CoreResult.Ok -> true.also {
+                _state.value = DubScriptUi(open.dir, session.open?.project?.subtitles?.current, r.value.second, notice, ok = notice != null,
+                    undo.takeLast(UNDO_STEPS), redo)
             }
             is CoreResult.Err -> false.also { say(UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message)) }
         }
@@ -202,4 +279,9 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
     }
 
     private fun say(notice: UiNotice, ok: Boolean = false) { _state.value = _state.value.copy(notice = notice, ok = ok) }
+
+    private companion object {
+        /** Timing edits Undo can go back. */
+        const val UNDO_STEPS = 50
+    }
 }
