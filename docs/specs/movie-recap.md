@@ -202,7 +202,9 @@ Limits live in `config/tools.json` `smartFit`.
 - **Take onset:** each take's silence before its voice is cut in the export and the preview, so the voice starts
   on its caption 0.2 s into the block; captions and the fit use the spoken length (`BlockTake.speechMs`).
 - **Source sound alignment:** the movie's own sound, its music & effects and the scenes' transcription are on the
-  picture's timeline, also when the movie's sound starts before or after its first frame.
+  picture's timeline, also when the movie's sound starts before or after its first frame. An MPEG-TS/PS movie is
+  rewrapped as `source/movie.mkv` right after its copy (docs/ARCHITECTURE.md › Source sound alignment); its text
+  tracks are not kept.
 - **Sync check:** the finished video is read back (frames, sound length, sound start; ±1–2 frames) and the result
   kept in `exports/<name>.result.json`; a video out of step shows an amber warning and is still saved. Drift
   probes find the frame after the cuts nearest 25 / 50 / 75 / 100 % among the output's frames; a picture more

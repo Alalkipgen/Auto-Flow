@@ -25,6 +25,24 @@ object SourceSound {
      */
     fun readMs(ms: Long, leadMs: Long): Long = ms + maxOf(0L, -leadMs)
 
+    /**
+     * MPEG-TS and MPEG-PS ([MediaInfo.container][io.github.alalkipgen.autoflow.media.probe.MediaInfo.container]
+     * `mpegts`, `mpeg`): a command that reads only such a file's sound starts the file at its first sound, so a sound
+     * that starts after the picture loses its lead there. A video in one is rewrapped once as Matroska ([rewrapArgs]).
+     */
+    fun needsRewrap(container: String?): Boolean = container?.split(',')?.any { it.trim() in REWRAP_CONTAINERS } == true
+
+    /**
+     * ffmpeg arguments (after the binary) that rewrap [from] as Matroska [to]: the first picture and every sound copied
+     * as they are, or the sound as FLAC when [flac] (Blu-ray PCM cannot go into Matroska as it is). Each stream keeps
+     * its start, so the lead stays.
+     */
+    fun rewrapArgs(from: String, to: String, flac: Boolean): List<String> =
+        listOf("-hide_banner", "-y", "-nostdin", "-i", from, "-map", "0:v:0", "-map", "0:a?", "-c:v", "copy") +
+            (if (flac) listOf("-c:a", "flac") else listOf("-c:a", "copy")) + listOf("-f", "matroska", to)
+
+    private val REWRAP_CONTAINERS = setOf("mpegts", "mpeg")
+
     /** Audio start − video start in ms (ffprobe `start_time` of each stream), 0 when either is unknown. */
     fun leadMs(audioStartSec: Double?, videoStartSec: Double?): Long =
         if (audioStartSec == null || videoStartSec == null || !audioStartSec.isFinite() || !videoStartSec.isFinite()) 0
