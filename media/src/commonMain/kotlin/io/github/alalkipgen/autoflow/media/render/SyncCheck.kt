@@ -36,6 +36,22 @@ data class SyncCheck(
 
     val warns: Boolean get() = status == Status.WARN
 
+    /** One output frame in ms, from the planned length and frame count. */
+    private val frameMs: Double get() = if (expectedFrames > 0) totalMs.toDouble() / expectedFrames else 0.0
+
+    /** The checks at the video's ends: frame count, the sound's length and where it starts. */
+    val endsOk: Boolean get() = abs(frames - expectedFrames) <= 1 &&
+        (audioMs == null || abs(audioMs - totalMs) <= frameMs + 1) &&
+        (startDiffMs == null || abs(startDiffMs) <= 2 * frameMs + 1)
+
+    /** A drift probe inside the video found the picture more than 2 frames from where it was planned. */
+    val drifted: Boolean get() = (maxDriftMs ?: 0) > 2 * frameMs + 1
+
+    /** This check with the drift probes' largest drift [ms] (null = none could tell). */
+    fun withDrift(ms: Long?): SyncCheck = copy(maxDriftMs = ms).judged()
+
+    private fun judged(): SyncCheck = copy(status = if (endsOk && !drifted) Status.PASS else Status.WARN)
+
     companion object {
         /**
          * [s] against [totalMs] at [fps] (the output's rate; null = the file's own). Null when the file has no
@@ -43,14 +59,10 @@ data class SyncCheck(
          */
         fun of(s: StreamTimes, totalMs: Long, fps: Double?): SyncCheck? {
             val rate = fps?.takeIf { it > 0 } ?: s.fps?.takeIf { it > 0 } ?: return null
-            val frameMs = 1000.0 / rate
             val expected = (totalMs * rate / 1000).roundToLong()
             val frames = s.frames ?: s.videoMs?.let { (it * rate / 1000).roundToLong() } ?: return null
             val diff = if (s.audioStartMs != null && s.videoStartMs != null) s.audioStartMs - s.videoStartMs else null
-            val ok = abs(frames - expected) <= 1 &&
-                (s.audioMs == null || abs(s.audioMs - totalMs) <= frameMs + 1) &&
-                (diff == null || abs(diff) <= 2 * frameMs + 1)
-            return SyncCheck(if (ok) Status.PASS else Status.WARN, expected, frames, totalMs, s.audioMs, diff)
+            return SyncCheck(Status.PASS, expected, frames, totalMs, s.audioMs, diff).judged()
         }
     }
 }

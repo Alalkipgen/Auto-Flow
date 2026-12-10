@@ -158,6 +158,8 @@ re-spoken.
   reuses it; the sound file is kept with the voice windows until its plan changes. Once the video has its
   name, the Sync check reads it back against the video's length (frames, the sound's length and start) and
   keeps the result beside it (`<name>.result.json`); a video out of step shows an amber warning on Export.
+  While the original is heard (not Mute, not Remove), Drift probes compare 2 s of the dub's sound with the
+  source's own at 25 / 50 / 75 / 100 %; a lag over 2 frames warns the same way.
 - **Picture pieces.** A drawn picture of 20 minutes or more is made in pieces of 10 minutes
   (`dubbing.pictureSegmentMs`; the last piece up to 20 minutes), cut at 10, 20, 30… minutes of the
   video's own times, so each frame is in exactly one piece (`dub-picture`, `picture-<hash>.mp4` in

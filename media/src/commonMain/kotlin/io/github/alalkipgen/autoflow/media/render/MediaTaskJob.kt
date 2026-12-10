@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.media.render
 
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.core.io.joinPath
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,12 +14,16 @@ import kotlinx.serialization.Serializable
  * relative to the project folder or absolute; an [output] that is already there is the finished result (the app
  * names outputs so the same task gives the same name, and never overwrites one). [kind] names the task in Jobs.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class MediaTaskJob(
     val kind: String,
     val args: List<String>,
     val output: String,
     val durationMs: Long,
+    /** Drift probes: the source video whose own sound the finished video's is compared with (a dub), and its alignment. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val syncSource: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val syncLeadMs: Long = 0,
 ) {
     /** Where ffmpeg writes before the rename. */
     fun partPath(workDir: String): String {

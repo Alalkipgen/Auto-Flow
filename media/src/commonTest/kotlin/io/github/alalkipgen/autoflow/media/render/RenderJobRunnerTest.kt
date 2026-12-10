@@ -72,7 +72,8 @@ class RenderJobRunnerTest {
         assertEquals(RenderState.Done("/p/exports/mv-tiktok1080.mp4", 900, 16_000, 1000), r)
         assertEquals(listOf(0.25), progress)
         assertEquals(emptyList(), probed) // muted clips: no probe needed
-        val ffmpeg = t.commands.single { it[0] == "ffmpeg" }
+        // The render (the drift probes after it write only into their own scratch files).
+        val ffmpeg = t.commands.single { it[0] == "ffmpeg" && "/p/exports/" in it.last() }
         assertEquals("/p/exports/mv-tiktok1080.part.mp4", ffmpeg.last())
         check("/p/artifacts/vd_aaaaaaaaaaaa.mp4" in ffmpeg && "/p/audio/song.mp3" in ffmpeg) { ffmpeg }
         check("ass=filename=/p/exports/mv-tiktok1080.ass:fontsdir=/p/fonts[vout]" in ffmpeg[ffmpeg.indexOf("-filter_complex") + 1])
@@ -90,7 +91,7 @@ class RenderJobRunnerTest {
         val r = runner(t).run(job(null).let { it.copy(graph = it.graph.copy(clips = it.graph.clips + Clip(a, trimOutMs = 2_000))) })
         assertIs<RenderState.Done>(r)
         assertEquals(listOf("/p/artifacts/vd_aaaaaaaaaaaa.mp4", "/p/artifacts/vd_bbbbbbbbbbbb.mp4"), probed)
-        val render = t.commands.last { it[0] == "ffmpeg" }
+        val render = t.commands.last { it[0] == "ffmpeg" && it.last().endsWith(".part.mp4") }
         val graph = render.let { it[it.indexOf("-filter_complex") + 1] }
         check("[0:a]aformat" in graph && "anullsrc" in render.joinToString(" ")) { graph }
     }
@@ -144,6 +145,20 @@ class RenderJobRunnerTest {
         // ffprobe that cannot read the video: no check, the record as before.
         output = "not json"
         assertNull(RenderResult.read(fs, assertIs<RenderState.Done>(runner(tools()).run(job(AudioTrack("audio/song.mp3")))).output)?.syncCheck)
+    }
+
+    @Test
+    fun theDriftProbesRunAfterTheRenderAndLeaveNothing() = runTest {
+        val t = tools()
+        val done = assertIs<RenderState.Done>(runner(t).run(job(AudioTrack("audio/song.mp3"))))
+        val probes = t.commands.filter { it[0] == "ffmpeg" && "/p/.cache/sync-probe/" in it.last() }
+        // The cut into clip 2: its planned frame from the export graph, then the output's frames around it.
+        assertEquals(2, probes.size)
+        assertTrue("-filter_complex" in probes[0] && done.output in probes[1], probes.toString())
+        assertEquals(emptyList(), fs.list("/p/.cache/sync-probe"))
+        // Frames that tell nothing: no drift recorded and the check as it was.
+        val sync = assertNotNull(RenderResult.read(fs, done.output)?.syncCheck)
+        assertEquals(SyncCheck.Status.PASS to null, sync.status to sync.maxDriftMs)
     }
 
     @Test

@@ -52,6 +52,7 @@ feature gets its name here first.
 | Source sound alignment | A source video's sound placed on the picture's timeline: sound that starts after the first video frame is padded with silence, sound that starts before it is cut back to it | `SourceSound`, `MediaInfo.audioLeadMs` |
 | Take onset | Where a Recap take's voice starts in its file (the silence before it) and how long it speaks; the export cuts the lead so the voice starts on its caption, and the fit counts the spoken length | `BlockTake.leadMs`, `BlockTake.speechMs`, `TakeOnsets` |
 | Sync check | A finished video read back against the length it was made for: frame count, sound length and where the sound starts; a failure is recorded and shown as a warning, never a block | `SyncCheck`, `RenderResult.syncCheck`, `MediaProbe.streams` |
+| Drift probes | The Sync check inside a video: the frames after the cuts nearest 25 / 50 / 75 / 100 % found among the output's own (a dub: its original sound against the source's); the largest drift is recorded and more than 2 frames warns | `DriftProbe`, `SyncCheck.maxDriftMs`, `MediaTaskJob.syncSource` |
 | Output frame painter | Paints the paused output frame natively (Looks, fit, background, layers, captions) for the preview | `RecapFrames` |
 | Pre-flight check | What would make an export wrong (no voice, stale take, captions over a logo, quality warnings) | `PreflightCheck` |
 | Publish Kit | Title, description, hashtags, chapters and thumbnail next to the export | `PublishKit` |

@@ -71,6 +71,10 @@ class ExportSyncWarningTest {
         assertTrue("1464" in SyncWarnings.notice(late)!!.text(UiLanguage.BURMESE))
         assertNull(SyncWarnings.notice(late.copy(status = SyncCheck.Status.PASS)))
         assertNull(SyncWarnings.notice(null))
+        // The ends right and a drift probe off: how far inside, in both languages.
+        val drifted = SyncCheck(SyncCheck.Status.PASS, 1464, 1464, 61_000, 61_000, 0).withDrift(250)
+        assertTrue("250 ms" in SyncWarnings.notice(drifted)!!.text(UiLanguage.ENGLISH))
+        assertTrue("250 ms" in SyncWarnings.notice(drifted)!!.text(UiLanguage.BURMESE))
     }
 
     @Test fun aRecordOutOfStepWarnsAfterARestartAndLive() = runDesktopComposeUiTest(width = 900, height = 1600) {

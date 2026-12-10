@@ -590,7 +590,10 @@ class DubExportModel(
         val args = pictures?.let { DubMixer.joinArgs(it.list, audio.output, video.durationMs) }
             ?: DubMixer.pictureArgs(video.file, audio.output, video.durationMs, ext, picture, config.burn.x264Preset, config.burn.crf,
                 video.audioLeadMs)
-        val export = MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
+        // Drift probes compare the dub's sound with the original's own, so only while the original is heard as it is.
+        val heard = video.hasAudio && volume > 0 && removal == null
+        val export = MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs,
+            syncSource = video.file.takeIf { heard }, syncLeadMs = if (heard) video.audioLeadMs else 0)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
         if (!writeList(open, plan.list, plan.listText)) return null
         if (pictures != null && !writeList(open, pictures.list, pictures.listText)) return null

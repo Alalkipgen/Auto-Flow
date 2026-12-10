@@ -171,6 +171,13 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   the total ±1 frame and start within 2 frames of the picture. The result goes into `<name>.result.json`
   (`RenderResult.syncCheck`); a failed check is an amber notice under the finished video, and the export is never
   blocked.
+- **Drift probes** (`DriftProbe`, run by `RenderJobRunner` after the Sync check) look inside the video: for a
+  render, the cuts nearest 25 / 50 / 75 / 100 % — the frame one after each cut is made by the export compiler
+  (as Exact Frame), shrunk to 64×36 gray and found among the output's frames ±6 around it (the cut itself, else the
+  one clearly nearest frame); for a dub, 2 s of the output's sound is cross-correlated with the source's own
+  (`MediaTaskJob.syncSource`, only while the original is heard). The largest drift is `syncCheck.maxDriftMs`;
+  more than 2 frames warns. A weak match is "cannot tell", never a failure; the last point is always probed and the
+  others only while the probes have taken under 5 % of the render's time; scratch files in `.cache/sync-probe`.
 - **Burmese text** goes through libass (`.ass` with the app's fonts, sizes matched to the Compose
   preview); a Skia PNG overlay when the ffmpeg build lacks libass; never `drawtext`.
 - **Presets.** Preview: short side 540 px, `ultrafast`. Export: 1080 px, `libx264 -crf 18 -preset
