@@ -93,7 +93,7 @@ object RecapFit {
      */
     fun rows(recap: RecapV2, story: RecapStory, lexicon: Lexicon = Lexicon.EMPTY, fit: SmartFitConfig = SmartFitConfig()): List<FitRow> =
         story.blocks.mapIndexed { i, b ->
-            row(i, b.durationMs, RecapRulesV2.currentTake(recap, b, lexicon)?.durationMs, recap.fitChoice(b.id),
+            row(i, b.durationMs, RecapRulesV2.currentTake(recap, b, lexicon)?.spokenMs, recap.fitChoice(b.id),
                 RecapRulesV2.isStale(recap, b, lexicon), fit.maxVoiceSpeed, fit.maxVideoSlow).copy(block = b.id)
         }
 

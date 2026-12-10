@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.export
 
+import io.github.alalkipgen.autoflow.ui.recap.TakeOnsets
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.io.FileSystem
@@ -230,6 +231,15 @@ class RecapFrames(
      * The recap render: movie clips, takes, looks, captions (burned in when wanted and a font is set) + `.srt`;
      * [movieSound] = the movie's music & effects from voice removal, played as the movie's sound.
      */
+    /**
+     * Take onset before a render: the takes of [open] saved without it are measured and saved, so the render cuts each
+     * take's lead; the project as it is now. Previews and frames never measure, so browsing changes no file.
+     */
+    fun withOnsets(open: OpenProject): OpenProject =
+        if (open.project.recap?.takes?.any { it.speechMs == null } == true && TakeOnsets.scan(session, fs, open.dir, open.project.id))
+            session.projectAt(open.dir)?.let { open.copy(project = it) } ?: open
+        else open
+
     fun job(open: OpenProject, quality: Quality, font: String?, name: String, title: String, movieSound: String? = null): RenderJob? {
         val recap = open.project.recap ?: return null
         val story = story(open) ?: return null

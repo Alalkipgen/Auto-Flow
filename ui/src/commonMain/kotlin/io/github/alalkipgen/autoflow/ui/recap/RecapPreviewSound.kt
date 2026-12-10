@@ -20,7 +20,8 @@ import kotlin.math.abs
 internal fun RecapPreviewSound(timeline: RecapTimeline, music: RecapPreviewSource.Music?, outputMs: Long, playing: Boolean) {
     val cue = timeline.voiceAt(outputMs)
     if (cue != null) key(cue.file, cue.startMs) {
-        PreviewTrack(cue.file, PreviewSync.offset(outputMs, cue.startMs, cue.speedFactor), playing, cue.speedFactor, 1f, loop = false)
+        // Take onset: the take's lead is skipped as the export cuts it.
+        PreviewTrack(cue.file, cue.trimStartMs + PreviewSync.offset(outputMs, cue.startMs, cue.speedFactor), playing, cue.speedFactor, 1f, loop = false)
     }
     if (music != null) key(music.file) { PreviewTrack(music.file, outputMs, playing, 1f, music.volume, loop = true) }
 }

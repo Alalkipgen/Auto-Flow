@@ -110,4 +110,31 @@ class RecapV2FfmpegRenderTest {
             dir.deleteRecursively()
         }
     }
+
+    /** Take onset: a take with 250 ms of silence before its voice — the voice starts on its caption (±1 frame), not 250 ms late. */
+    @Test fun aTakesLeadIsCutSoTheVoiceStartsOnItsCaption() {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("RecapV2FfmpegRenderTest") ?: return
+        val dir = RealFfmpeg.tempDir("recap-take-onset")
+        try {
+            fixture(ffmpeg, dir)
+            val wav = File(dir, "artifacts/au_000000000003.wav")
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i",
+                "aevalsrc='if(gte(t,0.25),0.5*sin(2*PI*1000*t),0)':s=48000:d=1.25", "-ac", "1", "-c:a", "pcm_s16le", wav.path), dir)
+            val raw = BlockTake(block.id, ArtifactId("au_000000000003"), TakeSource.TTS, durationMs = 1_250, spokenHash = SpokenText.hash(block))
+            val take = raw.withOnset(io.github.alalkipgen.autoflow.media.audio.PcmWav.parse(wav.readBytes())?.voicedMs())
+            assertTrue(abs(take.leadMs - 250) <= 2 && abs(take.spokenMs - 1_000) <= 2, "measured $take")
+            val recap = recap().copy(takes = listOf(take), chosenTakes = mapOf(block.id to take.audio))
+            val job = RecapRender.job(recap, story, Ratio.R16_9, dir.path, Quality.PREVIEW, { "artifacts/${it.audio.value}.wav" }, null, ".cache/fonts",
+                "exports/onset", "t")
+            assertIs<RenderState.Done>(runBlocking { RealFfmpeg.runner(ffmpeg, ffprobe).run(job) })
+            val caption = Srt.parse(File(dir, "exports/onset.srt").readText()).first()
+            val s = RealFfmpeg.samples(ffmpeg, File(dir, "exports/onset.mp4"), dir)
+            val onset = s.indexOfFirst { abs(it) > 0.1f } * 1000L / 48_000
+            val frame = 1000L / job.graph.output.fps
+            assertTrue(abs(onset - caption.startMs) <= frame, "the voice at $onset ms, its caption at ${caption.startMs} ms")
+            assertEquals(1_200L, caption.endMs, "the caption lasts the spoken 1 s")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

@@ -1569,10 +1569,10 @@ class RecapModel(
             is CoreResult.Ok -> r.value.id
             is CoreResult.Err -> return r.error.message
         }
-        val take = BlockTake(
+        val take = TakeOnsets.measured(BlockTake(
             block = t.blockId, audio = audio, source = source, provider = made.provider, model = made.model,
             voice = made.voice, durationMs = durationMs, spokenHash = t.hash, createdAt = clock.now(),
-        )
+        ), bytes.takeIf { ext == "wav" })
         var gone = false
         val r = session.update(t.dir, t.projectId) { p ->
             val recap = p.recap

@@ -62,7 +62,7 @@ object RecapRender {
         // the voice (SPEED).
         val clips = layout.flatMap { p -> p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow) } }
         val cues = layout.mapNotNull { p ->
-            p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed) }
+            p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
         }
         val overlays = if (font == null || !recap.burnCaptions) emptyList() else captions(layout, recap, story, output, subtitles, font).map { c ->
             captionOverlay(recap, output, c, font)
@@ -124,7 +124,9 @@ object RecapRender {
                     c.inMs, p.row.videoSlow, duration).also { at += c.durationMs }
             }
         }
-        val voice = placed.mapNotNull { p -> p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed) } }
+        val voice = placed.mapNotNull { p ->
+            p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
+        }
         return RecapTimeline(clips, if (recap.burnCaptions) captions(placed, recap, story, output, subtitles, font) else emptyList(), voice)
     }
 
@@ -296,7 +298,12 @@ object RecapRender {
             val text = block.textMy.trim()
             if (text.isEmpty()) return@flatMap emptyList()
             val at = p.startMs + RecapFit.LEAD_MS
-            CaptionChunks.timed(text, voiced.take.durationMs, recap.captions.chunkEdits[block.id], lines, captionFit.lines, subtitles.minCueMs)
+            // Take onset: the voice starts at `at` (its lead is cut) and speaks for its spoken length; the owner's chunk
+            // edges are in the take file's time, so they move back by the lead. Edges past the spoken length stay invalid
+            // and fall back to automatic timing.
+            val take = voiced.take
+            val edges = recap.captions.chunkEdits[block.id]?.map { (it - take.leadMs).coerceAtLeast(0) }
+            CaptionChunks.timed(text, take.spokenMs, edges, lines, captionFit.lines, subtitles.minCueMs)
                 // SPEED changes the take's output time, not its persisted chunk edges. Match VoiceCue.atempo.
                 .map { it.copy(startMs = at + (it.startMs / p.row.voiceSpeed).toLong(), endMs = at + (it.endMs / p.row.voiceSpeed).toLong()) }
         }
