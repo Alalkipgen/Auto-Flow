@@ -212,7 +212,6 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         return retime(UiNotice(UiText.SUB_SHIFTED, "lines" to moved, "s" to deltaMs / 1000.0)) { SubtitleOps.shift(it, deltaMs, fromId) }
     }
 
-    /** Undo the last timing edit made here: the lines get their times back (their text stays as it is now). */
     /**
      * Line [id]'s voice offset ([DubRules.withVoiceOffset]: held to −1000…+2000 ms, 0 = Reset), saved in `project.json`.
      * The line, its approval and its takes stay; the mix, the preview and the fit chips follow it.
@@ -226,6 +225,7 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         }
     }
 
+    /** Undo the last timing edit made here: the lines get their times back (their text stays as it is now). */
     fun undoTiming(): Boolean = step(back = true)
 
     fun redoTiming(): Boolean = step(back = false)
