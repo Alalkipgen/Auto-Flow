@@ -71,10 +71,9 @@ class CheckEverything(
         chatboxKey?.let { add(key("chatbox", UiText.CHECK_CHATBOX_KEY, SecretNames.CHATBOX_LICENSE_KEY, it, chatboxText)) }
         chatboxTranscribe?.takeIf { s.transcribeService == AiService.CHATBOX }?.let {
             val hears = s.chatboxTranscribeModel.takeIf(String::isNotBlank) ?: models.config.chatbox.transcribeModels.firstOrNull()
-            // The same model as text was just asked with the key: no second request.
-            add(if (chatboxKey != null && hears != null && hears == chatboxText)
-                CheckRow("chatbox-transcribe", UiText.CHECK_CHATBOX_TRANSCRIBE, CheckStatus.SKIPPED, UiNotice(UiText.CHECK_SAME_MODEL_AS_TEXT, "model" to hears))
-            else key("chatbox-transcribe", UiText.CHECK_CHATBOX_TRANSCRIBE, SecretNames.CHATBOX_LICENSE_KEY, it, hears, UiText.CHECK_TRANSCRIBE_WORKS))
+            // Always asked, also when it is the text model: the key row sent text, this one sends sound. A model that
+            // cannot hear goes last in the Transcribe chain only, so the text model stays first.
+            add(key("chatbox-transcribe", UiText.CHECK_CHATBOX_TRANSCRIBE, SecretNames.CHATBOX_LICENSE_KEY, it, hears, UiText.CHECK_TRANSCRIBE_WORKS))
         }
         edgeVoice?.let { add(edge(it)) }
         add(modelConfig())

@@ -163,12 +163,14 @@ class CheckEverythingTest {
         heard = AiResult.Failed("model_refused", "hear-a does not take audio")
         assertEquals(CheckStatus.FAIL, check(voice = true).run().status("chatbox-transcribe"))
 
+        // The text model is asked again with sound: the key row sent only text.
         calls.clear()
+        heard = AiResult.Ok(Unit, Usage("talk-a", 1, 10))
         settings.update { it.copy(chatboxTranscribeModel = "talk-a") }
         val same = check(voice = true).run()
-        assertEquals(CheckStatus.SKIPPED, same.status("chatbox-transcribe"))
-        assertEquals("Same model as text (talk-a): the key row asked it", same.detail("chatbox-transcribe"))
-        assertEquals(listOf("chatbox", "edge"), calls, "the text model already answered: no second request")
+        assertEquals(CheckStatus.OK, same.status("chatbox-transcribe"))
+        assertEquals("Transcribe works (talk-a)", same.detail("chatbox-transcribe"))
+        assertEquals(listOf("chatbox", "chatbox-transcribe", "edge"), calls, "the audio path is checked, not only the key")
 
         secrets.remove(SecretNames.CHATBOX_LICENSE_KEY)
         calls.clear()
