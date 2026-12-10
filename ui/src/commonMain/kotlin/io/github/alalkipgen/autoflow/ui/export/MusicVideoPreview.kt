@@ -287,6 +287,9 @@ private fun MvCards(model: ExportModel, look: Int, projectKey: String?, synced: 
         }
         GlassSwitchRow(My.breakSyllables(tr(UiText.MV_KARAOKE)), s.karaoke && synced, { model.setKaraoke(it) },
             Modifier.testTag("mv-karaoke"), enabled = synced)
+        // Word karaoke: the sung lyrics only (hidden while a translation shows).
+        if (s.captionLangs == io.github.alalkipgen.autoflow.core.lyrics.CaptionLangs.ORIGINAL)
+            io.github.alalkipgen.autoflow.ui.dubbing.WordKaraokeSwitch(s.wordKaraoke && synced, { model.setWordKaraoke(it) }, "mv", enabled = synced)
         if (!synced) AfText(My.breakSyllables(tr(UiText.MV_KARAOKE_NEEDS_TIMING)), muted = true, size = 12.sp)
     }
 }

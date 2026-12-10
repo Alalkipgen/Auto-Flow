@@ -1092,6 +1092,8 @@ enum class UiText(val en: String, val my: String?) {
         "ပုံရဲ့အလယ်မှာ သီချင်းစာသားပုံစံနဲ့ ကြီးကြီး ပြမယ် (စာသားက အလယ်မှာဆိုရင် အပေါ်မှာ)။ မလိုရင် အလွတ်ထားပါ။"),
     MV_KARAOKE("Line karaoke", "စာကြောင်း karaoke"),
     MV_KARAOKE_HINT("The next line waits, dimmed, under the line being sung.", "ဆိုနေတဲ့ စာကြောင်းအောက်မှာ နောက်စာကြောင်းကို မှိန်မှိန်လေး ကြိုပြမယ်။"),
+    WORD_KARAOKE("Word karaoke", "စကားလုံး karaoke"),
+    WORD_KARAOKE_HINT("Each syllable lights up as it is heard.", "ကြားရတဲ့အချိန်မှာ ဝဏ္ဏတစ်လုံးချင်း လင်းလာမယ်။"),
     MV_KARAOKE_NEEDS_TIMING("Karaoke needs synced line timings (Lyrics → Sync timing).", "Karaoke အတွက် စာကြောင်းအချိန် ညှိထားဖို့ လိုပါတယ် (Lyrics → Sync timing)။"),
     MV_SONG_SOUND("Song & transitions", "သီချင်းနှင့် ပြကွက်ကူးပုံ"),
     MV_FADE_IN("Fade in", "အသံ တဖြည်းဖြည်း ဝင်"),

@@ -160,6 +160,10 @@ data class ProjectSettings(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val karaoke: Boolean = false,
+    /** Word karaoke — each syllable of the captions or lyrics lights up as it is heard (docs/specs/subtitles.md). */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val wordKaraoke: Boolean = false,
 )
 
 /** The Music Video lyrics' place in the frame. */

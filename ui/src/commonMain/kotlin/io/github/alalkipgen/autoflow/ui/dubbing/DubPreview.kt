@@ -71,9 +71,9 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
     val ex by export.state.collectAsState()
     val voice = remember(open.dir, open.project, doc) { export.previewVoice(open, doc) }
     val ticks = remember(open.dir, open.project, doc) { export.previewTicks(open, doc) }
-    val burned = remember(open.dir, open.project, doc, captions) {
-        if (captions) export.previewCaptions(open, doc) else emptyList()
-    }
+    val burned = io.github.alalkipgen.autoflow.ui.subtitles.rememberBurned(open.dir, open.project, doc, captions,
+        karaoke = captions && open.project.settings.wordKaraoke,
+        plain = { if (captions) export.previewCaptions(open, doc, karaoke = false) else emptyList() }, lit = { export.previewCaptions(open, doc) })
     // The blur / colour boxes where the export puts them; on Style ([edit]) picked, dragged and pinched there.
     val masks = export.masks(open)
     val picked = if (edit) ex.box?.takeIf { ex.dir == open.dir } else null

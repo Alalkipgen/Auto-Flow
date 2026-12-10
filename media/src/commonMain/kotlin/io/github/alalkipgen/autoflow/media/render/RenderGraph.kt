@@ -185,6 +185,10 @@ data class Overlay(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val nudgeY: Float = 0f,
+    /** Word karaoke steps ([WordKaraoke]), by text offset; empty = the whole text in [color]. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val karaoke: List<KaraokeStep> = emptyList(),
 )
 
 @Serializable

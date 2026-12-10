@@ -80,7 +80,8 @@ is done and says why it is locked; a finished step's sticky bar names the next o
     frame: 16:9 one Short line, 9:16 and 1:1 two Long lines; saved as `burnLines` / `burnLength`),
     measured in pixels and kept clear of a bottom watermark (Caption Fit), and Caption Place: Bottom /
     Middle / Top, 1 % nudges, Reset, drag on the preview (in the caption style, so presets and Brand
-    Kits carry it).
+    Kits carry it). **Word karaoke** (a project switch, off by default) lights each syllable as its take
+    says it ([subtitles.md, Word karaoke](subtitles.md#word-karaoke)).
   - **Hide things on the video** — bottom or top strip (the video's own subtitles), the four logo
     corners and any number of extra boxes; each Blur or Colour (black, grey, white), moved and
     resized with buttons or on the preview; blur Light / Strong; "Put my captions on the bottom box".

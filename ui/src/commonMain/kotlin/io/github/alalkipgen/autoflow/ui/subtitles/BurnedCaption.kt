@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -19,12 +21,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.alalkipgen.autoflow.media.render.CaptionLayout
 import io.github.alalkipgen.autoflow.media.render.Overlay
+import io.github.alalkipgen.autoflow.media.render.WordKaraoke
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
@@ -37,22 +42,24 @@ import kotlin.math.roundToInt
  * the `.ass` uses ([CaptionLayout.block]: its Caption Place, kept inside the frame): the colour, one see-through box
  * (≈ 62 % black, padding em / 6) or the outline (em / 24 black, or the style's width and colour), the font's real line
  * height. The `.ass` never wraps by itself, so neither does this. The text is as wide as the block, so each line is
- * centred in the block and the laid-out text matches the drawn one. [onNudge] (drag edit mode): a 48 dp handle on the
- * block moves it; on release the move is given in whole percent of the frame.
+ * centred in the block and the laid-out text matches the drawn one. Word karaoke ([Overlay.karaoke]): the syllables
+ * not heard yet at [positionMs] are dimmed, as the `.ass` steps draw them ([karaokeText]). [onNudge] (drag edit mode): a
+ * 48 dp handle on the block moves it; on release the move is given in whole percent of the frame.
  */
 @Composable
 internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, videoWidth: Int, videoHeight: Int, tag: String,
     all: Boolean = false, onNudge: ((Int, Int) -> Unit)? = null) {
     val active = overlays.filter { positionMs >= it.startMs && positionMs < it.endMs }
     // [all] draws every overlay shown at once (the karaoke's next line, a title card), as the render does.
-    if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoWidth, videoHeight, if (i == 0) tag else "$tag-$i", onNudge.takeIf { i == 0 }) }
-    else active.lastOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, onNudge) }
+    if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoWidth, videoHeight, if (i == 0) tag else "$tag-$i", onNudge.takeIf { i == 0 }, positionMs = positionMs) }
+    else active.lastOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, onNudge, positionMs = positionMs) }
         // Drag edit mode with no caption on screen now: the handle still shows where the next one goes.
         ?: onNudge?.let { nudge -> overlays.firstOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, nudge, ghost = true) } }
 }
 
 @Composable
-private fun BoxScope.BurnedOverlay(o: Overlay, videoWidth: Int, videoHeight: Int, tag: String, onNudge: ((Int, Int) -> Unit)?, ghost: Boolean = false) {
+private fun BoxScope.BurnedOverlay(o: Overlay, videoWidth: Int, videoHeight: Int, tag: String, onNudge: ((Int, Int) -> Unit)?, ghost: Boolean = false,
+    positionMs: Long = 0) {
     BoxWithConstraints(Modifier.matchParentSize()) {
         val density = LocalDensity.current
         val fw = videoWidth.takeIf { it > 0 } ?: 1920
@@ -77,7 +84,7 @@ private fun BoxScope.BurnedOverlay(o: Overlay, videoWidth: Int, videoHeight: Int
                     BasicText(o.text, Modifier.fillMaxWidth().clearAndSetSemantics {}, softWrap = false,
                         style = style.copy(color = edge, drawStyle = Stroke(width = outline * 2, join = StrokeJoin.Round)))
                 }
-                BasicText(o.text, Modifier.fillMaxWidth(), style = style, softWrap = false)
+                BasicText(karaokeText(o, positionMs), Modifier.fillMaxWidth().testTag("$tag-text"), style = style, softWrap = false)
             }
         }
         if (onNudge != null) CaptionDragHandle(o, block, scale, tag, drag, { drag = it }, onNudge)
@@ -119,6 +126,25 @@ internal fun BoxScope.CaptionDragHandle(o: Overlay, block: CaptionLayout.Block, 
             drawLine(Color.White, c - Offset(0f, 8.dp.toPx()), c + Offset(0f, 8.dp.toPx()), 2.dp.toPx())
         }
     }
+}
+
+/**
+ * A preview's burned overlays: [plain] at once and, when [karaoke], the Word karaoke ones from [lit] once made off the
+ * main thread (they read the takes' word timing or the transcript); a change of [keys] makes both again.
+ */
+@Composable
+internal fun rememberBurned(vararg keys: Any?, karaoke: Boolean, plain: () -> List<Overlay>, lit: () -> List<Overlay>): List<Overlay> {
+    val first = remember(*keys, karaoke) { plain() }
+    var made by remember(*keys, karaoke) { mutableStateOf<List<Overlay>?>(null) }
+    LaunchedEffect(*keys, karaoke) { if (karaoke) made = withContext(Dispatchers.Default) { runCatching(lit).getOrNull() } }
+    return made ?: first
+}
+
+/** [o]'s text at [positionMs] with Word karaoke: the text from [WordKaraoke.litTo] on in [WordKaraoke.dim]; plain without steps. */
+internal fun karaokeText(o: Overlay, positionMs: Long): AnnotatedString {
+    val lit = WordKaraoke.litTo(o, positionMs)
+    if (lit >= o.text.length) return AnnotatedString(o.text)
+    return AnnotatedString(o.text, listOf(AnnotatedString.Range(SpanStyle(color = overlayColour(WordKaraoke.dim(o.color))), lit, o.text.length)))
 }
 
 /** An overlay's `#RRGGBB` / `#AARRGGBB` as libass reads it ([io.github.alalkipgen.autoflow.media.render.AssWriter.assColor]); anything else is white. */

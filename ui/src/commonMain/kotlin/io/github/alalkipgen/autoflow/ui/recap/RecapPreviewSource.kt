@@ -4,6 +4,9 @@ import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
+import io.github.alalkipgen.autoflow.media.audio.TakeWords
+import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.media.render.KaraokeStep
 import io.github.alalkipgen.autoflow.media.render.RecapRender
 import io.github.alalkipgen.autoflow.media.render.RecapTimeline
 import io.github.alalkipgen.autoflow.media.render.RecapTimelineClip
@@ -40,18 +43,37 @@ class RecapPreviewSource(private val session: ProjectSession, private val fs: Fi
         if (open.dir != state.projectDir || open.project.recap != state.recap) return null
         val recap = open.project.recap ?: return null
         val movie = recap.movie ?: return null
-        val story = state.story ?: return null
         val artifacts = ArtifactStore(fs, open.dir)
-        val output = RenderPresets.preview(recap.visual.outputRatio ?: open.project.settings.ratio)
-        val timeline = RecapRender.timeline(recap, story, { take ->
-            val item = (artifacts.get(take.audio) as? CoreResult.Ok)?.value
-            item?.let { joinPath(joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR), it.file) }?.takeIf(fs::exists)
-        }, output, state.lexicon, smartFit, subtitles)
+        val timeline = timeline(state, words = false) ?: return null
         if (timeline.clips.isEmpty()) return null
         val music = recap.audio.bgm?.let { id -> (artifacts.get(id) as? CoreResult.Ok)?.value }
             ?.let { joinPath(joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR), it.file) }?.takeIf(fs::exists)
             ?.let { Music(it, recap.audio.bgmVolume.toFloat()) }
         return Source("${open.dir}:${open.project.id}:${open.project.updatedAt}", joinPath(open.dir, movie.file), timeline, media?.vlcDir(), open.dir, music)
+    }
+
+    /**
+     * [source]'s Word karaoke steps — the timeline's captions lit by each take's word timing ([TakeWords], read or made
+     * next to the take) — empty when the project has it off or [source] is no longer current. Reads take files: call it
+     * off the main thread.
+     */
+    fun karaoke(source: Source, state: RecapUiState): Map<SrtCue, List<KaraokeStep>> {
+        if (source.key != projectKey() || session.open?.project?.settings?.wordKaraoke != true) return emptyMap()
+        return timeline(state, words = true)?.karaoke?.takeIf { source.key == projectKey() }.orEmpty()
+    }
+
+    private fun timeline(state: RecapUiState, words: Boolean): RecapTimeline? {
+        val open = session.open ?: return null
+        if (open.dir != state.projectDir || open.project.recap != state.recap) return null
+        val recap = open.project.recap ?: return null
+        val story = state.story ?: return null
+        val artifacts = ArtifactStore(fs, open.dir)
+        val output = RenderPresets.preview(recap.visual.outputRatio ?: open.project.settings.ratio)
+        return RecapRender.timeline(recap, story, { take ->
+            val item = (artifacts.get(take.audio) as? CoreResult.Ok)?.value
+            item?.let { joinPath(joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR), it.file) }?.takeIf(fs::exists)
+        }, output, state.lexicon, smartFit, subtitles,
+            takeWords = { file: String, text: String -> TakeWords.load(fs, file, text) }.takeIf { words && open.project.settings.wordKaraoke })
     }
 
     /**

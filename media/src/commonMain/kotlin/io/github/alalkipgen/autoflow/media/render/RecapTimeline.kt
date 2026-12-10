@@ -38,7 +38,9 @@ data class RecapTimelineClip(
  * render's voice cues: each voiced block's take at its output start + its block lead (`FitRow.leadMs`), at its SmartFit speed,
  * its own lead cut (take onset).
  */
-data class RecapTimeline(val clips: List<RecapTimelineClip>, val captions: List<SrtCue>, val voice: List<VoiceCue> = emptyList()) {
+data class RecapTimeline(val clips: List<RecapTimelineClip>, val captions: List<SrtCue>, val voice: List<VoiceCue> = emptyList(),
+    /** Word karaoke steps of the [captions] that have them. */
+    val karaoke: Map<SrtCue, List<KaraokeStep>> = emptyMap()) {
     val durationMs: Long get() = clips.lastOrNull()?.outputToMs ?: 0
     fun clipAt(outputMs: Long): RecapTimelineClip? = clips.firstOrNull { outputMs >= it.outputFromMs && outputMs < it.outputToMs }
     fun captionsAt(outputMs: Long): List<SrtCue> = captions.filter { outputMs >= it.startMs && outputMs < it.endMs }

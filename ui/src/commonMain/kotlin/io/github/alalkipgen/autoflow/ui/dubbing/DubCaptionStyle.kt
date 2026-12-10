@@ -109,6 +109,13 @@ internal fun DubCaptionLook(model: CaptionStyleEditor, style: CaptionStyle, idle
     }
 }
 
+/** The project's Word karaoke switch (default off; Recap, Dubbing, Music Video and Subtitles share it), with what it does. */
+@Composable
+internal fun WordKaraokeSwitch(on: Boolean, onChange: (Boolean) -> Unit, tag: String, enabled: Boolean = true) {
+    GlassSwitchRow(My.breakSyllables(tr(UiText.WORD_KARAOKE)), on, onChange, Modifier.testTag("$tag-word-karaoke"), enabled = enabled)
+    AfText(My.breakSyllables(tr(UiText.WORD_KARAOKE_HINT)), muted = true, size = 12.sp)
+}
+
 /** The size of the burned subtitles: Small / Medium / Large as before, XL, and a free factor (0.5–3.0 × Medium). */
 @Composable
 internal fun DubCaptionSize(model: CaptionStyleEditor, style: CaptionStyle, idle: Boolean, projectKey: String?, tag: String = "dub") {

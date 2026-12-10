@@ -8,7 +8,8 @@ import io.github.alalkipgen.autoflow.core.text.CaptionWidths
  * on its Caption Place block ([CaptionLayout.block]: anchor, nudges, kept inside the frame — the preview places the
  * same block) and `\fad` for [Anim.FADE]. A boxed caption gets one see-through box drawn under the whole block
  * (an ASS drawing on layer 0), not libass's box per line, so it matches the preview's one box with the same padding.
- * No auto-wrap (`WrapStyle: 2`): line breaks come only from `\n` in the text.
+ * No auto-wrap (`WrapStyle: 2`): line breaks come only from `\n` in the text. Word karaoke ([Overlay.karaoke]): a `\k`
+ * step before each step's text, with the caption colour as PrimaryColour (lit) and [WordKaraoke.dim] as SecondaryColour.
  */
 object AssWriter {
     const val FADE_MS = 300
@@ -34,7 +35,7 @@ object AssWriter {
                 // The outline is measured on the em (as the preview), not on the larger libass Fontsize.
                 val outline = if (s.box) 0 else CaptionLayout.edge(s.em, false, s.strokeWidth)
                 val outlineColour = if (s.strokeWidth > 0) s.strokeColour else "&H00000000"
-                append("Style: s${i + 1},${s.font.replace(',', ' ')},${s.size},${s.color},${s.color},$outlineColour,&H80000000,0,0,0,0,100,100,0,0,1,$outline,0,2,0,0,0,1\n")
+                append("Style: s${i + 1},${s.font.replace(',', ' ')},${s.size},${s.color},${s.dim ?: s.color},$outlineColour,&H80000000,0,0,0,0,100,100,0,0,1,$outline,0,2,0,0,0,1\n")
             }
             append("\n[Events]\n")
             append("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
@@ -54,7 +55,7 @@ object AssWriter {
                     append("Dialogue: 0,$times,{\\an7\\pos(${block.left},${block.top})\\bord0\\shad0\\1c&H000000&\\1a&H$BOX_ALPHA&$fade\\p1}")
                     append("m 0 0 l $bw 0 $bw $bh 0 $bh\n")
                 }
-                append("Dialogue: ${if (o.box) 1 else 0},$times,{\\an5\\pos(${block.centerX},${block.centerY})$fade}${withFallback(o, fallback, assScale)}\n")
+                append("Dialogue: ${if (o.box) 1 else 0},$times,{\\an5\\pos(${block.centerX},${block.centerY})$fade}${withFallback(o, fallback, assScale, steps(o))}\n")
             }
         }
     }
@@ -68,17 +69,22 @@ object AssWriter {
      * ([FontFallback.forChar], at that font's own size), its marks, joiners and variation selectors with it; with none,
      * it stays in the caption font for the system's fonts to draw.
      */
-    internal fun withFallback(o: Overlay, fonts: FontFallback? = null, assScale: (String) -> Double?): String {
+    internal fun withFallback(o: Overlay, fonts: FontFallback? = null, assScale: (String) -> Double?): String = withFallback(o, fonts, assScale, emptyMap())
+
+    /** As above, with [tags] (Word karaoke's `\k`, by text index) written before their characters (and before a font switch there). */
+    internal fun withFallback(o: Overlay, fonts: FontFallback?, assScale: (String) -> Double?, tags: Map<Int, String>): String {
         val own = CaptionWidths.of(o.font)
         val fallback = CaptionWidths.PYIDAUNGSU
         val pyidaungsu = own !== fallback
-        if (!pyidaungsu && fonts == null) return escape(o.text)
+        if (!pyidaungsu && fonts == null) return if (tags.isEmpty()) escape(o.text)
+            else o.text.mapIndexed { i, c -> tags[i].orEmpty() + escape(c.toString()) }.joinToString("")
         val size = fontSize(o, assScale)
         val fbSize = maxOf(1, kotlin.math.round(o.sizePx * (assScale(CaptionWidths.FALLBACK_FAMILY) ?: fallback.lineEm.toDouble())).toInt())
         val out = StringBuilder()
         var i = 0
         var current: Run = Run.Own
         while (i < o.text.length) {
+            tags[i]?.let(out::append)
             val cp = CaptionWidths.codePointAt(o.text, i)
             val n = if (cp > 0xFFFF) 2 else 1
             val c = o.text.substring(i, i + n)
@@ -106,6 +112,22 @@ object AssWriter {
             i += n
         }
         return out.toString()
+    }
+
+    /**
+     * [o]'s Word karaoke as `\k` tags by text offset, in centiseconds from the Dialogue's start (as its times are
+     * written): an empty step for the time before the first one, then each step lasts until the next (the last one
+     * until the end).
+     */
+    private fun steps(o: Overlay): Map<Int, String> {
+        if (o.karaoke.isEmpty()) return emptyMap()
+        val base = o.startMs / 10
+        val at = o.karaoke.map { (it.atMs / 10 - base).coerceAtLeast(0) }
+        val end = maxOf(o.endMs / 10 - base, at.last())
+        return o.karaoke.mapIndexed { k, s ->
+            val lead = if (k == 0 && at[0] > 0) "{\\k${at[0]}}" else ""
+            s.textFrom to "$lead{\\k${(at.getOrNull(k + 1) ?: end) - at[k]}}"
+        }.toMap()
     }
 
     /** The font a run of [withFallback] is drawn in. */
@@ -155,10 +177,11 @@ object AssWriter {
 
     /** The style an overlay uses; the Style lines and each Dialogue's `sN` come from this one key. */
     private fun key(o: Overlay, assScale: (String) -> Double?) =
-        StyleKey(o.font, fontSize(o, assScale), o.sizePx, assColor(o.color), o.box, o.strokeWidth, assColor(o.strokeColour))
+        StyleKey(o.font, fontSize(o, assScale), o.sizePx, assColor(o.color), o.box, o.strokeWidth, assColor(o.strokeColour),
+            if (o.karaoke.isEmpty()) null else assColor(WordKaraoke.dim(o.color)))
 
     private data class StyleKey(val font: String, val size: Int, val em: Int, val color: String, val box: Boolean = false, val strokeWidth: Int = 0,
-        val strokeColour: String = "&H00000000")
+        val strokeColour: String = "&H00000000", val dim: String? = null)
 
     private fun pad(v: Long) = v.toString().padStart(2, '0')
 

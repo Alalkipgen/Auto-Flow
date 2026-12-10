@@ -36,6 +36,11 @@ import io.github.alalkipgen.autoflow.media.render.BatteryReader
 import io.github.alalkipgen.autoflow.media.render.BatteryReading
 import io.github.alalkipgen.autoflow.media.render.Clip
 import io.github.alalkipgen.autoflow.media.render.Overlay
+import io.github.alalkipgen.autoflow.media.render.WordKaraoke
+import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.text.WordTiming
+import io.github.alalkipgen.autoflow.ui.subtitles.overlayColour
+import androidx.compose.ui.semantics.SemanticsProperties
 import io.github.alalkipgen.autoflow.media.render.ProjectRender
 import io.github.alalkipgen.autoflow.ui.BurmeseTestFont
 import io.github.alalkipgen.autoflow.ui.components.AfText
@@ -105,6 +110,35 @@ class ToolPreviewTest {
         volumeState.value = 0f
         waitForIdle()
         assertTrue(requests.last().muted, "Mute on Voice mutes the preview's movie sound")
+    }
+
+    @Test fun wordKaraokeDimsTheSyllablesNotHeardYetAsTheBurnSteps() = runDesktopComposeUiTest(width = 412, height = 760) {
+        val playhead = Playhead()
+        val text = "ဒီည ထွက်သွားရမယ်။"
+        val cue = SrtCue(1_000, 3_000, text)
+        val steps = WordKaraoke.steps(cue, listOf(cue), WordTiming.interpolate(text, 1_200, 2_800))!!.single()
+        val burned = listOf(Overlay(text, 1_000, 3_000, "", 54, color = "#FFE14D", karaoke = steps))
+        setContent {
+            CompositionLocalProvider(LocalUiFontFamily provides BurmeseTestFont.family) {
+                SubtitlePreview("/m.mp4", SourceVideo("source/m.mp4", 9, 8_000, 1920, 1080, 25.0), emptyList(), TextChoice.BURMESE, playhead,
+                    { _, _, m, _ -> Box(m) }, tag = "burn", burned = burned)
+            }
+        }
+        fun dimFrom(ms: Long): Int? {
+            playhead.seek(ms)
+            waitForIdle()
+            val shown = onNodeWithTag("burn-burned-line-text", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+            assertEquals(text, shown.text)
+            return shown.spanStyles.singleOrNull()?.also {
+                assertEquals(overlayColour(WordKaraoke.dim("#FFE14D")), it.item.color)
+                assertEquals(text.length, it.end)
+            }?.start
+        }
+        assertTrue(steps.size > 3)
+        assertEquals(0, dimFrom(1_100), "Nothing is lit before the first syllable is heard")
+        assertEquals(steps[2].textFrom, dimFrom(steps[2].atMs - 1))
+        assertEquals(steps[3].textFrom, dimFrom(steps[2].atMs))
+        assertNull(dimFrom(2_900), "Every syllable heard: the line is all lit")
     }
 
     @Test fun phonesOpenThePreviewAsASecondPageFromTheTopBar() = runDesktopComposeUiTest(width = 412, height = 700) {

@@ -100,7 +100,8 @@ characters; spaces and punctuation are not units. The best source there is wins:
 A take says the speech text (pronunciations and numbers as words); its times are mapped back onto the
 written text through `SpokenMap` (`Lexicon.applyMapped`): a replaced stretch lights as one, and times made
 for another text are never used. A take's word timing is kept next to it as `<take>.words.json` (made
-on first use; made again when the take says another text), so project files stay small.
+on first use — a Word karaoke preview, off the main thread, or render; made again when the take says another
+text), so project files stay small.
 
 ## Media commands
 

@@ -100,7 +100,8 @@ it runs.
   when the cue allows. Both = each line's original and Burmese stacked (two lines per language). The burn keeps the exact size and
   frame rate and copies the sound:
   `-vf "ass=<st>.ass:fontsdir=<fonts>" -c:v libx264 -preset veryfast -crf 20 -c:a copy`. Check one
-  frame renders a single frame at a line. The preview shows the burned subtitles before Burn. The burned
+  frame renders a single frame at a line. The preview shows the burned subtitles before Burn. Word karaoke
+  (below) lights each syllable as it is heard. The burned
   video is read back by the Sync check (frames, the sound's length and start) and warns when it is out of step.
 - Export blocks only on no lines, an end before its start, or no Burmese font for a Burmese burn. Latin
   and digits in Noto Sans Myanmar are drawn in Pyidaungsu; a character neither has (♪, Chinese,
@@ -108,6 +109,33 @@ it runs.
   phone's own on Android — copied into the project's fonts and named in the `.ass`; one no font has is
   left to the system and never blocks the burn. libass draws no colour emoji (the phone's emoji font is
   bitmaps), so emoji need an outline emoji font such as Noto Emoji in Settings.
+
+## Word karaoke
+
+A project switch, **Word karaoke** (`settings.wordKaraoke`, off by default, so older renders stay as they
+were): each syllable of a burned caption lights up when it is heard. Lit text is the caption colour; text
+not heard yet is the caption colour at Line karaoke's dim (`#8C` alpha, `WordKaraoke.dim`).
+
+- **Steps, not a sweep.** One step per Word timing unit (`WordTiming.units`), so a step never falls inside
+  a Burmese syllable (stacked consonants, kinzi and medials stay with their syllable); spaces and marks
+  light with the unit before them. The `.ass` writes `{\kN}` (centiseconds) before each unit, with the
+  highlight as PrimaryColour and the dim as SecondaryColour, in front of a fallback font's switch
+  (`AssWriter`); a sweep (`\kf`) would colour `ေ` and `ြ` (drawn left of their consonant) at the wrong time.
+  A fully lit line has the plain line's glyphs (`RealSubtitleBurnTest`).
+- **Times:** Word timing in output time (`WordKaraoke.steps`): a unit lights at the first syllable time that
+  reaches it, never before the unit before it, and inside its timed part (a cue shown in parts: never before
+  the part shows, at the latest when it ends). Steps are whole centiseconds, as the `.ass` holds them. A cue with no times, or
+  whose parts do not hold its text's units in order, is shown plain.
+- **Preview = export:** the preview and Exact Frame draw the same steps (`Overlay.karaoke`, an
+  `AnnotatedString` with the dim from the first step not reached yet).
+- **Where** (the switch sits with each tool's caption style): Subtitles Export (Original, or Burmese when the
+  source is Burmese; the transcribed line's tokens while it is as it was heard, else its syllables over the
+  cue), Dubbing Style (the take's Word timing while it says the line's text, else its syllables over the
+  voice), Movie Recap's picture card (each block's take, after its lead and at its voice speed; not with a
+  speak-as text) and Music Video's karaoke card (synced timings and the sung lyrics only, each line's
+  syllables over its time; with Line karaoke the next line still waits dimmed). Hidden for translated
+  subtitles, whose text is not what is heard. A Subtitles or Dubbing burn's files get `-karaoke` in their
+  name while it is on.
 
 ## Quick Subtitles
 

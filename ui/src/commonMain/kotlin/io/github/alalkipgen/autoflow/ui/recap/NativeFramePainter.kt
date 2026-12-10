@@ -11,6 +11,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import io.github.alalkipgen.autoflow.core.recap.*
 import io.github.alalkipgen.autoflow.media.render.*
+import io.github.alalkipgen.autoflow.ui.subtitles.karaokeText
 import kotlin.math.*
 
 /** Output-frame CPU/Compose proxy. Decoder, timeline and persistence stay outside this painter.
@@ -26,7 +27,8 @@ internal class NativeFramePainter(private val measurer: TextMeasurer, private va
         return required.firstOrNull { it !in images }?.let { UiNotice(UiText.NATIVE_IMAGE_UNAVAILABLE, "file" to it) }
     }
 
-    fun paint(source: ImageBitmap, recap: RecapV2, output: Output, timeMs: Long, cues: List<SrtCue>, images: Map<String, ImageBitmap>, maxEdge: Int = 640): ImageBitmap {
+    fun paint(source: ImageBitmap, recap: RecapV2, output: Output, timeMs: Long, cues: List<SrtCue>, images: Map<String, ImageBitmap>, maxEdge: Int = 640,
+        karaoke: Map<SrtCue, List<KaraokeStep>> = emptyMap()): ImageBitmap {
         require(problem(recap, images) == null) { problem(recap, images).orEmpty() }
         val factor = minOf(1f, maxEdge.toFloat() / maxOf(output.width, output.height))
         val w = (output.width * factor).roundToInt().coerceAtLeast(1)
@@ -137,13 +139,16 @@ internal class NativeFramePainter(private val measurer: TextMeasurer, private va
         }
         // Actual captions are always the last pass, including over native TEXT and borders.
         cues.filter { recap.burnCaptions && timeMs >= it.startMs && timeMs < it.endMs }.forEach { cue ->
-            draw { scale(factor, factor, Offset.Zero) { text(RecapRender.captionOverlay(recap, output, cue, ""), output) } }
+            draw { scale(factor, factor, Offset.Zero) { text(RecapRender.captionOverlay(recap, output, cue, "", karaoke[cue].orEmpty()), output, timeMs) } }
         }
         return result
     }
 
-    /** [event] in the block the `.ass` uses ([CaptionLayout.block]): its place, one box, the real line height. */
-    private fun DrawScope.text(event: Overlay, output: Output) {
+    /**
+     * [event] in the block the `.ass` uses ([CaptionLayout.block]): its place, one box, the real line height; with Word
+     * karaoke its syllables not heard yet at [timeMs] dimmed (the outline stays whole).
+     */
+    private fun DrawScope.text(event: Overlay, output: Output, timeMs: Long = 0) {
         val block = CaptionLayout.block(event, output.width, output.height)
         val style = TextStyle(fontFamily = family, fontSize = event.sizePx.sp, textAlign = TextAlign.Center, lineHeight = block.lineHeightPx.toFloat().sp)
         val layout = measurer.measure(event.text, style, softWrap = false, density = Density(1f))
@@ -153,7 +158,8 @@ internal class NativeFramePainter(private val measurer: TextMeasurer, private va
         } else {
             drawText(layout, colour(event.strokeColour), at, drawStyle = Stroke(width = block.edge * 2f, join = StrokeJoin.Round))
         }
-        drawText(layout, colour(event.color), at)
+        val lit = karaokeText(event, timeMs)
+        drawText(if (lit.spanStyles.isEmpty()) layout else measurer.measure(lit, style, softWrap = false, density = Density(1f)), colour(event.color), at)
     }
 
     private fun active(l: Layer, t: Long) = t >= l.fromMs && (l.toMs?.let { t <= it } != false)

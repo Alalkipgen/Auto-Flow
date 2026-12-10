@@ -406,6 +406,7 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
         }
         // Dark box toggle
         switch(tr(UiText.DARK_CAPTION_BOX), recap.captionStyle.box, { on -> manualChange { model.update { it.copy(captionStyle = it.captionStyle.copy(box = on)) } } })
+        io.github.alalkipgen.autoflow.ui.dubbing.WordKaraokeSwitch(model.project()?.settings?.wordKaraoke == true, { model.setWordKaraoke(it) }, "recap", enabled = idle)
         }
         // The Captions card = a glass card with the blue subtitles tile.
         if (glass) TileCard(tr(UiText.CAPTIONS_CARD), RecapTiles.Captions, Modifier.testTag("caption-controls"), content = body)

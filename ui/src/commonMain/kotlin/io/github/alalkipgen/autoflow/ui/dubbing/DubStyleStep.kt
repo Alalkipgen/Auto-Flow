@@ -47,6 +47,7 @@ internal fun StyleStep(model: DubExportModel, open: OpenProject?, go: (DubStep) 
                         BurnFitChips(model.fit(open), model::setFit, "dub-burn", enabled = idle, glass = true)
                     }
                     CaptionPlaceControls(style.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT, model::setPlace, idle, "dub")
+                    WordKaraokeSwitch(open.project.settings.wordKaraoke, model::setWordKaraoke, "dub", enabled = idle)
                     DubSaveCaptionStyle(model, style, idle, open.dir, s.styleNotice, s.styleOk)
                 }
                 GlassFact(AfIcons.Regular.FileText, My.breakSyllables(tr(UiText.CAPTIONS_SRT_ALWAYS)), colour = AutoFlowColors.Muted, caption = true)

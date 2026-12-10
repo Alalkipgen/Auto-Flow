@@ -14,6 +14,7 @@ import io.github.alalkipgen.autoflow.core.recap.LayerParams
 import io.github.alalkipgen.autoflow.core.recap.LayerType
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import io.github.alalkipgen.autoflow.core.text.CaptionWidths
+import io.github.alalkipgen.autoflow.core.text.WordTiming
 
 /**
  * Project → [RenderGraph] / [RenderJob] for the Export screen: one clip per shot in number order (the
@@ -82,19 +83,25 @@ object ProjectRender {
         val stroke = SubtitleBurn.strokePx(style, output.width, output.height)
         val lineEm = CaptionWidths.of(font).lineEm
         val logo = project.settings.mvWatermark?.let { m -> SafeArea.markRect(m.anchor, m.widthPercent, output, markAspect) }
-        fun overlay(c: SrtCue, px: Int, centerY: Float?, colour: String = style.effectiveColour) = Overlay(c.text, c.startMs, c.endMs,
-            font!!, px, color = colour, position = CaptionLayout.pos(place), anim = Anim.FADE, centerY = centerY, box = style.box,
-            strokeWidth = stroke, strokeColour = style.strokeColour, nudgeX = place.dx / 100f, nudgeY = if (centerY == null) place.dy / 100f else 0f)
+        fun overlay(c: SrtCue, px: Int, centerY: Float?, colour: String = style.effectiveColour, steps: List<KaraokeStep> = emptyList()) = Overlay(c.text,
+            c.startMs, c.endMs, font!!, px, color = colour, position = CaptionLayout.pos(place), anim = Anim.FADE, centerY = centerY, box = style.box,
+            strokeWidth = stroke, strokeColour = style.strokeColour, nudgeX = place.dx / 100f, nudgeY = if (centerY == null) place.dy / 100f else 0f,
+            karaoke = steps)
         val fitLines = CaptionLayout.lines(output.width, output.height, size, font.orEmpty(), chosen.length, style.box, stroke,
             listOfNotNull(logo), lines, place)
-        val parts = if (font == null) emptyList() else SubtitleBurn.parts(cues, fitLines, lines, minCueMs)
+        // Word karaoke (synced timings, the sung lyrics only): each line's syllables spread over its time by their shape.
+        val words = { c: SrtCue -> WordTiming.interpolate(c.text, c.startMs, c.endMs) }
+            .takeIf { project.settings.wordKaraoke && !timings.isNullOrEmpty() && langs == CaptionLangs.ORIGINAL }
+        val timed = if (font == null) emptyList() else SubtitleBurn.karaoke(cues, fitLines, lines, minCueMs, words)
+        val parts = timed.map { it.first }
         // Line karaoke (synced timings only) — the next part, dimmed, waits under the part being sung.
         val karaoke = project.settings.karaoke && !timings.isNullOrEmpty()
         val edge = CaptionLayout.edge(size, style.box, stroke)
         val lyricOverlays = parts.flatMapIndexed { i, c ->
             val next = parts.getOrNull(i + 1)?.takeIf { karaoke && it.startMs - c.endMs <= KARAOKE_GAP_MS }
             val n = c.text.lines().size
-            if (next == null) return@flatMapIndexed listOf(overlay(c, size, null))
+            val steps = timed[i].second
+            if (next == null) return@flatMapIndexed listOf(overlay(c, size, null, steps = steps))
             val m = next.text.lines().size
             // The two blocks stacked, each with its own padding or outline, placed as one at the lyric position.
             val own = SafeArea.blockHeight(output, n, size, lineEm, edge)
@@ -104,7 +111,7 @@ object ProjectRender {
                 LyricPosition.MIDDLE -> 0.5f - both / 2f
                 LyricPosition.TOP -> SafeArea.of(output).top
             } + place.dy / 100f
-            listOf(overlay(c, size, top + own / 2f),
+            listOf(overlay(c, size, top + own / 2f, steps = steps),
                 overlay(c.copy(text = next.text), size, top + own + (both - own) / 2f, KARAOKE_DIM + style.effectiveColour.removePrefix("#")))
         }
         // The title card over the first seconds, the end card over the last, 1.4× the lyrics, centred
