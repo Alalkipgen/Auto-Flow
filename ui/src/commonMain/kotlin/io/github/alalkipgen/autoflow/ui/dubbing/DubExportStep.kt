@@ -289,6 +289,7 @@ private fun Progress(model: DubExportModel, s: DubExportUi, kind: String, state:
             s.srt?.let { FileFact(AfIcons.Regular.Subtitles, tr(UiText.DUB_EXPORT_SRT, "path" to it.substringAfterLast('/')), "dub-export-srt") }
             s.voice?.let { FileFact(AfIcons.Regular.FileAudio, tr(UiText.DUB_EXPORT_WAV, "path" to it.substringAfterLast('/')), "dub-export-wav") }
             io.github.alalkipgen.autoflow.ui.quality.MixCheck(s.dir, state.output, "${state.durationMs}|${state.wallMs}", state.loudness?.targetLufs, "dub-export-audio")
+            io.github.alalkipgen.autoflow.ui.export.SyncWarning(remember(state.output, state.wallMs) { model.syncWarning(state.output) }, "dub-export-sync")
             val title = tr(UiText.DUB_STEP_EXPORT)
             WrapRow {
                 GlassButton(My.breakSyllables(tr(UiText.PLAY)), { model.open() }, Modifier.testTag("dub-export-play"), kind = ButtonKind.Primary,

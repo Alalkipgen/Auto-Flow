@@ -113,6 +113,8 @@ class SubtitlesAndroidGraphTest {
     private class Tools : ToolRunner {
         val ffmpeg = mutableListOf<List<String>>()
         override suspend fun run(command: List<String>, workDir: String, timeoutMs: Long, keepOutput: Boolean, onLine: (String) -> Unit): ToolExec {
+            // The Sync check's read-back of the finished video: nothing to say here.
+            if (command[0] == "ffprobe") return ToolExec.Done(0, "", emptyList(), 5, false)
             ffmpeg += command
             val out = command.last()
             if (out != "-") File(out).let { if (it.isAbsolute) it else File(workDir, out) }.apply { parentFile?.mkdirs(); writeBytes(ByteArray(1_000)) }

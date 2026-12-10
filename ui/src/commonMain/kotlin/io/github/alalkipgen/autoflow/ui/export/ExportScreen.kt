@@ -395,6 +395,7 @@ private fun LastRenderStatus(last: LastRender, model: ExportModel, glass: Boolea
         MonoFact(AfIcons.Regular.FileVideo, "exports/${r.output}")
         r.loudness?.let { AfText(loudnessLine(it, LocalUiLanguage.current), Modifier.testTag("export-last-loudness"), muted = true, type = AfType.Caption) }
         io.github.alalkipgen.autoflow.ui.quality.MixCheck(last.projectDir, last.output, "${r.durationMs}|${r.wallMs}", r.loudness?.targetLufs, "export-last-audio")
+        SyncWarning(SyncWarnings.notice(r.syncCheck), "export-last-sync")
         WrapRow {
             GlassButton(tr(UiText.OPEN), { model.openLast(last) }, icon = AfIcons.Regular.ArrowSquareOut, small = true)
             GlassButton(tr(UiText.SHARE), { model.shareLast(last) }, icon = AfIcons.Regular.Share, small = true)
@@ -405,6 +406,7 @@ private fun LastRenderStatus(last: LastRender, model: ExportModel, glass: Boolea
     AfText("exports/${r.output}", muted = true, mono = true)
     r.loudness?.let { AfText(loudnessLine(it, LocalUiLanguage.current), Modifier.testTag("export-last-loudness"), muted = true, size = 11.sp) }
     io.github.alalkipgen.autoflow.ui.quality.MixCheck(last.projectDir, last.output, "${r.durationMs}|${r.wallMs}", r.loudness?.targetLufs, "export-last-audio")
+    SyncWarning(SyncWarnings.notice(r.syncCheck), "export-last-sync", glass = false)
     WrapRow {
         AfButton(tr(UiText.OPEN), { model.openLast(last) })
         AfButton(tr(UiText.SHARE), { model.shareLast(last) })
@@ -460,6 +462,8 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
             }
             val done = tr(UiText.RENDER_DONE, "what" to (what), "durationMs" to (InputModel.formatDuration(s.durationMs)), "wallMs1000" to (s.wallMs / 1000))
             val file = s.output.substringAfterLast('/').let { "exports/$it" }
+            // Sync check: recorded beside the video when the render ended.
+            val sync = remember(s.output, s.wallMs) { model.syncWarning(s.output) }
             if (glass) {
                 GlassFact(AfIcons.Fill.CheckCircle, done, colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green,
                     textModifier = Modifier.testTag("export-status"))
@@ -467,6 +471,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
                 // Say how the loudness target was met — never claim two-pass when it fell back.
                 s.loudness?.let { GlassFact(AfIcons.Regular.Wave, loudnessLine(it, LocalUiLanguage.current), colour = AutoFlowColors.Muted,
                     caption = true, textModifier = Modifier.testTag("export-loudness")) }
+                SyncWarning(sync, "export-sync")
                 WrapRow {
                     GlassButton(tr(UiText.OPEN), model::open, kind = ButtonKind.Primary, icon = AfIcons.Regular.ArrowSquareOut)
                     GlassButton(tr(UiText.SHARE), model::share, icon = AfIcons.Regular.Share)
@@ -479,6 +484,7 @@ private fun RunStatus(run: ExportRun, model: ExportModel, saving: Boolean, glass
             AfText(file, muted = true, mono = true)
             // Say how the loudness target was met — never claim two-pass when it fell back.
             s.loudness?.let { AfText(loudnessLine(it, LocalUiLanguage.current), Modifier.testTag("export-loudness"), muted = true, size = 11.sp) }
+            SyncWarning(sync, "export-sync", glass = false)
             WrapRow {
                 AfButton(tr(UiText.OPEN), model::open, kind = ButtonKind.Primary)
                 AfButton(tr(UiText.SHARE), model::share)

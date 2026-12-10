@@ -12,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 class RenderJobRunnerTest {
@@ -25,11 +26,17 @@ class RenderJobRunnerTest {
     }
     private val probed = mutableListOf<String>()
 
+    /** Sync check: what ffprobe reads of the finished 16 s video (24 fps, the sound as long and starting with it). */
+    private var output = """{"streams":[{"codec_type":"video","avg_frame_rate":"24/1","nb_frames":"384","duration":"16.000","start_time":"0.000"},
+        {"codec_type":"audio","duration":"16.010","start_time":"0.000"}],"format":{"duration":"16.010"}}"""
+
     /** ffprobe: clip a has sound, b not; ffmpeg: writes the output file it was given (the last argument). */
     private fun tools(ffmpegExit: Int = 0) = FakeToolRunner(
         listOf("out_time_us=4000000", "progress=continue") + if (ffmpegExit == 0) listOf("bench: maxrss=1000KiB") else listOf("Error while filtering"),
     ) { cmd ->
-        if (cmd[0] == "ffprobe") {
+        if (cmd[0] == "ffprobe" && "exports/" in cmd.last()) {
+            ToolExec.Done(0, output, emptyList(), 1, false)
+        } else if (cmd[0] == "ffprobe") {
             probed += cmd.last()
             val audio = if ("aaaa" in cmd.last()) """,{"codec_type":"audio","codec_name":"aac"}""" else ""
             ToolExec.Done(0, """{"streams":[{"codec_type":"video","codec_name":"h264","width":1080,"height":1920}$audio],"format":{"duration":"8"}}""", emptyList(), 1, false)
@@ -65,7 +72,7 @@ class RenderJobRunnerTest {
         assertEquals(RenderState.Done("/p/exports/mv-tiktok1080.mp4", 900, 16_000, 1000), r)
         assertEquals(listOf(0.25), progress)
         assertEquals(emptyList(), probed) // muted clips: no probe needed
-        val ffmpeg = t.commands.single()
+        val ffmpeg = t.commands.single { it[0] == "ffmpeg" }
         assertEquals("/p/exports/mv-tiktok1080.part.mp4", ffmpeg.last())
         check("/p/artifacts/vd_aaaaaaaaaaaa.mp4" in ffmpeg && "/p/audio/song.mp3" in ffmpeg) { ffmpeg }
         check("ass=filename=/p/exports/mv-tiktok1080.ass:fontsdir=/p/fonts[vout]" in ffmpeg[ffmpeg.indexOf("-filter_complex") + 1])
@@ -83,8 +90,9 @@ class RenderJobRunnerTest {
         val r = runner(t).run(job(null).let { it.copy(graph = it.graph.copy(clips = it.graph.clips + Clip(a, trimOutMs = 2_000))) })
         assertIs<RenderState.Done>(r)
         assertEquals(listOf("/p/artifacts/vd_aaaaaaaaaaaa.mp4", "/p/artifacts/vd_bbbbbbbbbbbb.mp4"), probed)
-        val graph = t.commands.last().let { it[it.indexOf("-filter_complex") + 1] }
-        check("[0:a]aformat" in graph && "anullsrc" in t.commands.last().joinToString(" ")) { graph }
+        val render = t.commands.last { it[0] == "ffmpeg" }
+        val graph = render.let { it[it.indexOf("-filter_complex") + 1] }
+        check("[0:a]aformat" in graph && "anullsrc" in render.joinToString(" ")) { graph }
     }
 
     @Test
@@ -114,7 +122,7 @@ class RenderJobRunnerTest {
         // `<name>.result.json` lets the Export screen show the render again after a restart.
         val done = assertIs<RenderState.Done>(runner(tools()).run(job(AudioTrack("audio/song.mp3"))))
         val saved = assertNotNull(RenderResult.read(fs, done.output))
-        assertEquals(RenderResult("mv-tiktok1080.mp4", 16_000, 900, 3, null), saved)
+        assertEquals(RenderResult("mv-tiktok1080.mp4", 16_000, 900, 3, null, SyncCheck(SyncCheck.Status.PASS, 384, 384, 16_000, 16_010, 0)), saved)
         assertEquals(true, fs.exists("/p/exports/mv-tiktok1080.result.json"))
         // A later failed render keeps the video and its record.
         assertIs<RenderState.Failed>(runner(tools(ffmpegExit = 1)).run(job(AudioTrack("audio/song.mp3"))))
@@ -122,6 +130,20 @@ class RenderJobRunnerTest {
         // The video replaced without a new record (the app stopped between the rename and the record): not shown.
         fs.writeDurably(done.output, "another video".encodeToByteArray())
         assertNull(RenderResult.read(fs, done.output))
+    }
+
+    @Test
+    fun aVideoOutOfStepIsRecordedAsAWarningAndStillSaved() = runTest {
+        // The sound starts 0.3 s after the picture and the picture is 12 frames short.
+        output = output.replace("\"nb_frames\":\"384\"", "\"nb_frames\":\"372\"").replace("\"duration\":\"16.010\",\"start_time\":\"0.000\"",
+            "\"duration\":\"16.010\",\"start_time\":\"0.300\"")
+        val done = assertIs<RenderState.Done>(runner(tools()).run(job(AudioTrack("audio/song.mp3"))))
+        val sync = assertNotNull(RenderResult.read(fs, done.output)?.syncCheck)
+        assertEquals(SyncCheck(SyncCheck.Status.WARN, 384, 372, 16_000, 16_010, 300), sync)
+        assertTrue(fs.exists(done.output))
+        // ffprobe that cannot read the video: no check, the record as before.
+        output = "not json"
+        assertNull(RenderResult.read(fs, assertIs<RenderState.Done>(runner(tools()).run(job(AudioTrack("audio/song.mp3")))).output)?.syncCheck)
     }
 
     @Test

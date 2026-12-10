@@ -155,7 +155,9 @@ re-spoken.
   (`audio-<hash>.m4a` in `exports/dub-parts/`), exactly the video's length. The video is then made
   with that sound copied in (`-c:a copy`): the picture copied when nothing is drawn, else drawn and
   encoded. A stop during the picture keeps the sound, and another look (subtitles, watermark, size)
-  reuses it; the sound file is kept with the voice windows until its plan changes.
+  reuses it; the sound file is kept with the voice windows until its plan changes. Once the video has its
+  name, the Sync check reads it back against the video's length (frames, the sound's length and start) and
+  keeps the result beside it (`<name>.result.json`); a video out of step shows an amber warning on Export.
 - **Picture pieces.** A drawn picture of 20 minutes or more is made in pieces of 10 minutes
   (`dubbing.pictureSegmentMs`; the last piece up to 20 minutes), cut at 10, 20, 30… minutes of the
   video's own times, so each frame is in exactly one piece (`dub-picture`, `picture-<hash>.mp4` in

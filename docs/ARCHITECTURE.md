@@ -166,6 +166,11 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   `-itsoffset` before the input when the sound starts first (the input's times become the picture's) and
   `aresample=async=1:first_pts=0` first on the sound (a late start padded with silence, anything before zero
   dropped); lengths are cut on the output side, because an input's `-t` counts each stream from its own start.
+- **Sync check.** Each finished render, dub export and burned-subtitle video is read back with ffprobe
+  (`MediaProbe.streams`, `SyncCheck`): the picture must have `round(total × fps)` ±1 frames, the sound must last
+  the total ±1 frame and start within 2 frames of the picture. The result goes into `<name>.result.json`
+  (`RenderResult.syncCheck`); a failed check is an amber notice under the finished video, and the export is never
+  blocked.
 - **Burmese text** goes through libass (`.ass` with the app's fonts, sizes matched to the Compose
   preview); a Skia PNG overlay when the ffmpeg build lacks libass; never `drawtext`.
 - **Presets.** Preview: short side 540 px, `ultrafast`. Export: 1080 px, `libx264 -crf 18 -preset
