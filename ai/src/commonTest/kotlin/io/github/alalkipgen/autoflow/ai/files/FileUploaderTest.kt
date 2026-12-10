@@ -110,6 +110,27 @@ class FileUploaderTest {
         assertContentEquals(video, files.contents.getValue(file.name))
     }
 
+    /** `upload.json` comes from the project folder: an address or name the store would not hand out is never called. */
+    @Test
+    fun aSavedAddressOrNameTheStoreWouldNotGiveIsNeverCalled() = runTest {
+        val files = FakeFiles(now = { clock }, failSends = 4, failAfterChunks = 2)
+        uploader(files).ensure()
+        assertTrue(saved().sessionUrl != null)
+        val strict = object : FileStore by files {
+            override fun isUploadUrl(url: String) = false
+            override fun isFileName(name: String) = false
+        }
+        files.calls.clear()
+        assertIs<AiResult.Ok<RemoteFile>>(FileUploader(strict, fs, settings) { clock }.ensure())
+        assertEquals(listOf("start", "send@0"), files.calls.take(2), "no query to a foreign address; the upload starts again")
+        files.calls.clear()
+        assertIs<AiResult.Ok<RemoteFile>>(FileUploader(strict, fs, settings) { clock }.ensure())
+        assertEquals("start", files.calls.first(), "no get of a foreign name")
+        files.calls.clear()
+        assertEquals(AiResult.Ok(Unit), FileUploader(strict, fs, settings) { clock }.release(state))
+        assertEquals(emptyList(), files.calls, "no delete of a foreign name")
+    }
+
     @Test
     fun aBrokenChunkIsSentAgainAfterAskingWhatArrived() = runTest {
         val files = FakeFiles(now = { clock }, failSends = 1, failAfterChunks = 1)

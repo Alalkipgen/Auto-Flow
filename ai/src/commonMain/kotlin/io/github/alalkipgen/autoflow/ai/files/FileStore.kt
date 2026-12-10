@@ -55,4 +55,13 @@ interface FileStore {
 
     /** Deletes the file; one that is already gone counts as deleted. */
     suspend fun delete(name: String): AiResult<Unit>
+
+    /**
+     * Whether [url] is an upload address this service hands out. A saved upload ([UploadState.sessionUrl], read back
+     * from a project folder that may come from anyone) is used only when it is: the key goes with every call to it.
+     */
+    fun isUploadUrl(url: String): Boolean = true
+
+    /** Whether [name] is a file name this service hands out (a saved [RemoteFile.name] is used only when it is). */
+    fun isFileName(name: String): Boolean = true
 }

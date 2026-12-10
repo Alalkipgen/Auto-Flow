@@ -31,7 +31,7 @@ feature gets its name here first.
 | Custom length | A recap target length with no practical limit | `TargetLengthPicker` |
 | Watch the video | Opt-in: Gemini watches a small copy of the film and writes a beat ledger the script is built on | `WatchProxy`, `BeatLedgerPass` |
 | Watch proxy | One ffmpeg pass that makes the small copy Watch sends (low resolution, low frame rate, mono) | `WatchProxy` |
-| Video upload | Resumable upload of the watch proxy to the Gemini File API, saved per chunk, sent again near expiry | `FileStore` |
+| Video upload | Resumable upload of the watch proxy to the Gemini File API, saved per chunk, sent again near expiry; a saved address or file name that is not the File API's own is never called | `FileStore` |
 | Beat ledger | The film's beats, window by window, behind an approval gate; one resumable job per film | `BeatLedgerPass`, `BeatRules` |
 | Beats card | Shows and edits the beat ledger; every edit is a new ledger that needs approval again | `BeatEdits`, `BeatLedger` |
 | Watch script | One outline request over the approved beats, then Write script's parts; blocks keep their beats | `StoryOutlinePass` |
@@ -170,7 +170,7 @@ feature gets its name here first.
 | Model config | Model names, candidates, limits and costs in `config/models.json`, never in code | `ModelConfig` |
 | Model fallback | A text model that fails or is retired falls to the next candidate; voices never change silently | `GeminiTextProvider` |
 | Gemini keys | Up to five Gemini API keys used in order, each kept inside its own limits | `GeminiKeys` |
-| Remote model config | Reads the repository's `config/models.json` once a day, checked by schema and host list | `RemoteModelConfig` |
+| Remote model config | Reads the repository's `config/models.json` once a day, checked by schema and host list (each link read as the HTTP client reads it) | `RemoteModelConfig` |
 | Chatbox AI | A Chatbox AI key as a second service for text and transcription; model and effort in Settings | `ChatCompletionsWire` |
 | Manual AI | Copy the request, paste the answer: any text step without an API call | `ManualRun`, `ManualTextProvider` |
 | Prompt set | The one prompt set (v2) for Recap script, Dubbing and Subtitles translation, in our own words | `PromptsV2` |

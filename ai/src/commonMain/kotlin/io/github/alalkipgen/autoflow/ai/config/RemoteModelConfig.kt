@@ -5,6 +5,8 @@ import io.github.alalkipgen.autoflow.ai.registry.defaultAiHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
@@ -66,8 +68,20 @@ object RemoteModelConfig {
     private fun pinned(field: String, url: String, host: String): String? =
         if (url.isBlank() || host(url) == host) null else "$field must point to $host"
 
-    private fun host(s: String): String =
-        s.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':').lowercase()
+    /**
+     * The host a request to [s] really goes to, read by the HTTP client's own parser (`io.ktor.http.Url`), or null when
+     * the link is not one plain https / wss address: a user name or password before the host (`host:443@evil`), another
+     * port, a backslash, a space or a control character. A cut-at-the-first-`/` reading said `ai.chatboxai.app` for
+     * `https://ai.chatboxai.app:443@evil.example/`, where the client sends to `evil.example`.
+     */
+    internal fun host(s: String): String? {
+        if (s.any { it == '@' || it == '\\' || it.isWhitespace() || it.isISOControl() }) return null
+        val url = try { Url(s) } catch (e: Exception) { return null }
+        if (url.protocol != URLProtocol.HTTPS && url.protocol != URLProtocol.WSS) return null
+        if (url.user != null || url.password != null || url.port != url.protocol.defaultPort) return null
+        if (!s.substringAfter("://").startsWith(url.host, ignoreCase = true)) return null
+        return url.host.lowercase().takeIf { it.isNotEmpty() && !it.endsWith('.') && it.all { c -> c.isLetterOrDigit() || c == '.' || c == '-' } }
+    }
 
     private fun walk(e: JsonElement): String? = when (e) {
         is JsonObject -> e.entries.firstNotNullOfOrNull { (k, v) ->
@@ -82,7 +96,7 @@ object RemoteModelConfig {
         val scheme = s.substringBefore("://", "").lowercase()
         if (scheme !in setOf("http", "https", "ws", "wss")) return null
         if (scheme == "http" || scheme == "ws") return "insecure link $s"
-        val host = host(s)
+        val host = host(s) ?: return "link that is not one plain address ($s)"
         return if (host in HOSTS) null else "link to an unknown host ($host)"
     }
 }
@@ -93,7 +107,7 @@ fun interface WebGet {
 }
 
 /** [WebGet] on the app's HTTP client (CIO on desktop, OkHttp on Android). */
-class KtorWebGet(private val http: Lazy<HttpClient> = lazy { defaultAiHttpClient() }) : WebGet {
+class KtorWebGet(private val http: Lazy<HttpClient> = lazy { defaultAiHttpClient(redirects = true) }) : WebGet {
     override suspend fun text(url: String, maxBytes: Int): String? = try {
         http.value.prepareGet(url).execute { r ->
             if (r.status.value != 200 || (r.contentLength() ?: 0L) > maxBytes) return@execute null

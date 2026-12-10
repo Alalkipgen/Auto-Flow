@@ -193,8 +193,18 @@ class FileUploader(
 
     private fun usable(f: RemoteFile) = f.expiresAtMs == null || now() < f.expiresAtMs - settings.expiryMarginMinutes * 60_000L
 
-    private fun load(path: String): UploadState? =
-        if (!fs.exists(path)) null else runCatching { JSON.decodeFromString(UploadState.serializer(), fs.read(path).decodeToString()) }.getOrNull()
+    /**
+     * The saved state, with what the store would not hand out dropped ([FileStore.isUploadUrl], [FileStore.isFileName]):
+     * the file comes from the project folder, which may come from anyone, and the key goes with every call to its address.
+     */
+    private fun load(path: String): UploadState? {
+        if (!fs.exists(path)) return null
+        val state = runCatching { JSON.decodeFromString(UploadState.serializer(), fs.read(path).decodeToString()) }.getOrNull() ?: return null
+        val url = state.sessionUrl?.takeIf(store::isUploadUrl)
+        val file = state.file?.takeIf { store.isFileName(it.name) }
+        return if (url == state.sessionUrl && file == state.file) state
+        else state.copy(sessionUrl = url, sentBytes = if (url == null) 0 else state.sentBytes, file = file)
+    }
 
     private fun save(path: String, state: UploadState) {
         val dir = path.substringBeforeLast('/', "")

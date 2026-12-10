@@ -44,6 +44,7 @@ import io.github.alalkipgen.autoflow.ai.speakers.SpeakerRequest
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
@@ -351,9 +352,18 @@ private val KEY_TEST_SCHEMA = JsonSchema(
     },
 )
 
-/** Engine from the classpath (CIO on desktop, OkHttp on Android). [HttpTimeout] replaces the engines' short defaults. */
-fun defaultAiHttpClient(): HttpClient = HttpClient {
+/**
+ * Engine from the classpath (CIO on desktop, OkHttp on Android). [HttpTimeout] replaces the engines' short defaults.
+ * Redirects are not followed ([redirects] = false, the AI calls): Ktor drops only `Authorization` when a redirect goes to
+ * another host and keeps `x-goog-api-key`, and no Gemini, File API or Chatbox AI call is ever redirected, so a 3xx fails
+ * with its status. A plain public download that sends nothing of ours ([KtorWebGet][io.github.alalkipgen.autoflow.ai.config.KtorWebGet]) follows them.
+ */
+fun defaultAiHttpClient(redirects: Boolean = false): HttpClient = HttpClient { aiDefaults(redirects) }
+
+/** The settings of [defaultAiHttpClient], kept apart so a test engine gets exactly them. */
+internal fun HttpClientConfig<*>.aiDefaults(redirects: Boolean = false) {
     expectSuccess = false
+    followRedirects = redirects
     install(HttpTimeout) {
         requestTimeoutMillis = 180_000
         socketTimeoutMillis = 180_000
