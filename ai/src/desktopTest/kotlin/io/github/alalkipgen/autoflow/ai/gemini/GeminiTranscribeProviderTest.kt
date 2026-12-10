@@ -47,7 +47,8 @@ class GeminiTranscribeProviderTest {
         put("usageMetadata", buildJsonObject { put("promptTokenCount", 7_000); put("candidatesTokenCount", 90) })
     }.toString()
 
-    private fun TestScope.provider(vararg replies: String, key: String? = "k") = GeminiTranscribeProvider(
+    private fun TestScope.provider(vararg replies: String, key: String? = "k",
+        thinking: (String) -> io.github.alalkipgen.autoflow.ai.config.WatchThinking = { io.github.alalkipgen.autoflow.ai.config.WatchThinking.Default }) = GeminiTranscribeProvider(
         http = HttpClient(MockEngine) {
             engine {
                 dispatcher = StandardTestDispatcher(testScheduler)
@@ -59,7 +60,57 @@ class GeminiTranscribeProviderTest {
         },
         apiKey = { key },
         candidates = listOf("gemini-3.5-flash", "gemini-flash-latest"),
+        thinking = thinking,
     )
+
+    /** Every token count of a transcription reaches its usage, thinking and the cached part too. */
+    @Test
+    fun aTranscriptionKeepsItsThinkingAndCachedTokens() = runTest {
+        val reply = buildJsonObject {
+            put("candidates", buildJsonArray {
+                add(buildJsonObject {
+                    put("content", buildJsonObject { put("parts", buildJsonArray { add(buildJsonObject {
+                        put("text", """{"scenes":[{"scene":1,"lines":[{"start":1,"end":2,"text":"a"}]},{"scene":2,"lines":[]}]}""") }) }) })
+                    put("finishReason", "STOP")
+                })
+            })
+            put("usageMetadata", buildJsonObject {
+                put("promptTokenCount", 7_000); put("candidatesTokenCount", 90); put("thoughtsTokenCount", 1_200); put("cachedContentTokenCount", 4_000)
+                put("promptTokensDetails", buildJsonArray { add(buildJsonObject { put("modality", "AUDIO"); put("tokenCount", 6_500) }) })
+            })
+        }.toString()
+        val usage = assertNotNull(assertIs<AiResult.Ok<List<List<TranscriptSegment>>>>(provider(reply).transcribeScenes(byteArrayOf(1), "audio/mp4", spans, "my")).usage)
+        assertEquals(listOf(7_000, 90, 1_200, 4_000), listOf(usage.promptTokens, usage.outputTokens, usage.thoughtTokens, usage.cachedTokens))
+        assertEquals(mapOf("AUDIO" to 6_500), usage.promptByModality)
+        val lyric = answer("""{"lines":[{"line":1,"start":1,"end":2},{"line":2,"start":2,"end":3},{"line":3,"start":3,"end":4}]}""")
+            .replace("\"candidatesTokenCount\":90", "\"candidatesTokenCount\":90,\"thoughtsTokenCount\":300")
+        assertEquals(300, assertIs<AiResult.Ok<Transcript>>(provider(lyric).transcribe(byteArrayOf(1), "my", "audio/wav", lines)).usage?.thoughtTokens)
+    }
+
+    /** Nothing is asked by default (the request as before); a set thinking goes as `thinkingConfig`, per model. */
+    @Test
+    fun aThinkingSettingGoesWithEachModelsRequest() = runTest {
+        val good = answer("""{"scenes":[{"scene":1,"lines":[]},{"scene":2,"lines":[]}]}""")
+        provider(good).transcribeScenes(byteArrayOf(1), "audio/mp4", spans, "my")
+        val plain = Json.parseToJsonElement((requests.single().body as TextContent).text).jsonObject.getValue("generationConfig").jsonObject
+        assertTrue("thinkingConfig" !in plain, "no setting = no thinkingConfig: $plain")
+        requests.clear()
+        val levels = mapOf("gemini-3.5-flash" to "minimal", "gemini-flash-latest" to "low")
+        val partial = answer("""{"lines":[{"line":1,"start":1,"end":2},{"line":2,"start":3,"end":4}]}""")
+        val full = answer("""{"lines":[{"line":1,"start":1,"end":2},{"line":2,"start":3,"end":4},{"line":3,"start":5,"end":6}]}""")
+        val r = provider(partial, partial, partial, full, thinking = { io.github.alalkipgen.autoflow.ai.config.WatchThinking.Level(levels.getValue(it)) })
+            .transcribe(byteArrayOf(1), "my", "audio/wav", lines)
+        assertIs<AiResult.Ok<Transcript>>(r)
+        val sent = requests.map { req ->
+            val body = Json.parseToJsonElement((req.body as TextContent).text).jsonObject
+            req.url.encodedPath.substringAfterLast('/').substringBefore(':') to
+                body.getValue("generationConfig").jsonObject.getValue("thinkingConfig").jsonObject.getValue("thinkingLevel").jsonPrimitive.content
+        }
+        assertEquals(listOf("minimal", "low"), sent.map { it.second }.distinct(), "both models asked, each with its own")
+        assertTrue(sent.all { (model, level) -> levels[model] == level }, "$sent")
+        val parts = Json.parseToJsonElement((requests.first().body as TextContent).text).jsonObject.getValue("contents").jsonArray[0].jsonObject.getValue("parts").jsonArray
+        assertTrue("inlineData" in parts[0].jsonObject && "text" in parts[1].jsonObject, "the audio first, then the prompt, as without a setting")
+    }
 
     @Test
     fun readBackSendsEachClipInlineBetweenItsMarkersAndReturnsTheRawAnswer() = runTest {

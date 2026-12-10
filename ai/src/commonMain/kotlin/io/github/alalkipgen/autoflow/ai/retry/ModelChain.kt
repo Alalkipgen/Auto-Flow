@@ -10,7 +10,9 @@ import io.github.alalkipgen.autoflow.core.recap.AiTokens
 import kotlin.coroutines.coroutineContext
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
 import kotlin.time.TimeSource
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Model fallback knobs. Defaults are the decision values; tests may shrink them. */
@@ -34,7 +36,10 @@ data class RetryPolicy(
 /** One request to one model, classified for [ModelChain]. Providers map HTTP results onto these. */
 sealed interface Attempt<out T> {
     data class Success<out T>(val value: T, val promptTokens: Int? = null, val outputTokens: Int? = null, val thoughtTokens: Int? = null,
-        val promptByModality: Map<String, Int>? = null, val cachedTokens: Int? = null) : Attempt<T>
+        val promptByModality: Map<String, Int>? = null, val cachedTokens: Int? = null) : Attempt<T> {
+        /** The same answer's token counts (prompt, output, thinking, cache, modality) with the provider's own [value]. */
+        fun <R> carrying(value: R): Success<R> = Success(value, promptTokens, outputTokens, thoughtTokens, promptByModality, cachedTokens)
+    }
 
     /** 500/503 or an unusable answer: retry the same model with backoff. */
     data class Transient(val code: String, val msg: String) : Attempt<Nothing>
@@ -60,7 +65,7 @@ sealed interface Attempt<out T> {
  * errors, short 429 waits, next candidate on long 429 / unavailable. A timeout or a lost connection ends the call
  * (`timeout` / `network`, the job pauses): the request may already have reached the model and been billed, so another
  * model is not asked to do the same work again. A request that never left the device is asked again on the same model
- * and key, with backoff, before the call ends with `network`. Each request is counted in [usage]. Cancellation
+ * and key, with backoff, before the call ends with `network`. Each request that left the device is counted in [usage]. Cancellation
  * propagates unchanged, so a cancelled call never yields a partial result.
  */
 class ModelChain(
@@ -109,10 +114,8 @@ class ModelChain(
                 while (true) {
                     tries++
                     attempts++
-                    usage?.record(model, k.slot)
                     val mark = TimeSource.Monotonic.markNow()
-                    val outcome = withTimeoutOrNull(policy.attemptTimeoutMs) { attempt(model, k.key) }
-                        ?: Attempt.Unavailable(AiCodes.TIMEOUT, "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
+                    val outcome = ask(model, k.slot) { attempt(model, k.key) }
                     when (outcome) {
                         // A pinned key has no other to hand the work to.
                         is Attempt.Fatal if outcome.code == PERMISSION_DENIED && pinned == null -> {
@@ -200,6 +203,23 @@ class ModelChain(
         )
     }
 
+    /**
+     * One request within [RetryPolicy.attemptTimeoutMs], counted in [usage] for [model] (and key [slot]) once it is over.
+     * A request that never left the device ([NetworkFailure.NOT_CONNECTED]) is not counted; a timed-out, failed or
+     * cancelled one is, since it may have reached the model (the count errs high).
+     */
+    private suspend fun <T> ask(model: String, slot: Int?, attempt: suspend () -> Attempt<T>): Attempt<T> {
+        var outcome: Attempt<T>? = null
+        try {
+            return (withTimeoutOrNull(policy.attemptTimeoutMs) { attempt() }
+                ?: Attempt.Unavailable(AiCodes.TIMEOUT, "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s"))
+                .also { outcome = it }
+        } finally {
+            val left = (outcome as? Attempt.Fatal)?.code != NetworkFailure.NOT_CONNECTED
+            if (left && usage != null) withContext(NonCancellable) { usage.record(model, slot) }
+        }
+    }
+
     suspend fun <T> run(candidates: List<String>, attempt: suspend (model: String) -> Attempt<T>): AiResult<T> {
         if (candidates.isEmpty()) return AiResult.Failed("no_model", "No candidate models configured")
         var attempts = 0
@@ -210,10 +230,8 @@ class ModelChain(
             while (tries < policy.maxTries) {
                 tries++
                 attempts++
-                usage?.record(model)
                 val mark = TimeSource.Monotonic.markNow()
-                val outcome = withTimeoutOrNull(policy.attemptTimeoutMs) { attempt(model) }
-                    ?: Attempt.Unavailable(AiCodes.TIMEOUT, "$model gave no answer within ${policy.attemptTimeoutMs / 1000} s")
+                val outcome = ask(model, null) { attempt(model) }
                 if (outcome is Attempt.Success) retired?.answered(model)
                 when (outcome) {
                     is Attempt.Success -> return answered(outcome, model, attempts, mark)
