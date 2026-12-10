@@ -200,4 +200,39 @@ class VoiceRemovalRunTest {
         assertEquals(2_048L * 1024, DeviceMemory.parseMeminfo("MemTotal:  8000 kB\nMemFree:  10 kB\nMemAvailable:    2048 kB\n"))
         assertEquals(null, DeviceMemory.parseMeminfo("MemTotal: 1 kB"))
     }
+
+    /**
+     * Source sound alignment: a film whose sound starts 0.278 s after its picture, or 0.2 s before it, with a click at
+     * 0.30 s of the picture — the music & effects keep the click at 0.30 s ±10 ms.
+     */
+    @Test
+    fun theMusicStartsAtTheFirstVideoFrame() = runBlocking {
+        if (!hasFfmpeg) { println("VoiceRemovalRunTest skipped (no ffmpeg)"); return@runBlocking }
+        for (leadMs in listOf(278L, -200L)) {
+            File(dir, "source").mkdirs()
+            val clickAt = (300 - leadMs) / 1000.0
+            fun ff(vararg a: String) = check(ProcessBuilder(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin") + a).directory(dir)
+                .redirectErrorStream(true).start().let { p -> p.inputStream.readBytes(); p.waitFor() } == 0) { a.joinToString(" ") }
+            ff("-f", "lavfi", "-i", "color=c=black:s=64x36:r=24:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "source/pic.mp4")
+            ff("-f", "lavfi", "-i", "aevalsrc='if(between(t,$clickAt,${clickAt + 0.02}),0.9*sin(2*PI*1000*t),0)':s=44100:d=4", "-ac", "2", "source/snd.wav")
+            val shift = arrayOf("-itsoffset", "%.3f".format(java.util.Locale.ROOT, kotlin.math.abs(leadMs) / 1000.0))
+            val pic = arrayOf("-i", "source/pic.mp4"); val snd = arrayOf("-i", "source/snd.wav")
+            ff(*(if (leadMs > 0) pic + shift + snd else shift + pic + snd), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                "-t", "4", "source/film-$leadMs.mp4")
+            val film = File(dir, "source/film-$leadMs.mp4")
+            val t = VoiceRemovalJob.task("source/film-$leadMs.mp4", film.length(), 4_000, models, "test", VoiceRemoval.OFFERED_DB, leadMs)
+            assertEquals(leadMs, VoiceRemovalJob.parse(t.args)!!.leadMs)
+            val part = t.partPath(dir.path)
+            val state = VoiceRemovalRun(FfmpegRunner(Tools, ffmpeg), memory = { null }, freeBytes = { null }, spleeter = { Half() }, uvr = { Half() },
+                stretches = { _, _ -> emptyList() }).run(t, dir.path, part) {}
+            assertIs<RenderState.Done>(state, "$state")
+            val p = ProcessBuilder(ffmpeg, "-hide_banner", "-nostdin", "-i", part, "-ac", "1", "-ar", "48000", "-f", "f32le", "-")
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val b = ByteBuffer.wrap(p.inputStream.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            p.waitFor()
+            val samples = FloatArray(b.remaining()).also { b.get(it) }
+            val at = samples.indexOfFirst { kotlin.math.abs(it) > 0.2f } * 1000.0 / 48_000
+            assertTrue(kotlin.math.abs(at - 300) <= 10, "sound $leadMs ms after the picture: the click at $at ms, not 300 ms")
+        }
+    }
 }

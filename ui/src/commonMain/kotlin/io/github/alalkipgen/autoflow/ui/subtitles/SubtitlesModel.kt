@@ -163,6 +163,7 @@ class SubtitlesModel(
                 height = info.height ?: 0,
                 fps = info.fps,
                 hasAudio = info.hasAudio,
+                audioLeadMs = info.audioLeadMs,
             )
             val saved = session.update(folder, session.open?.project?.id ?: return@launch fail(null)) {
                 // Quick Subtitles / Quick Dub start on their one Quick card once the video is in.

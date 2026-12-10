@@ -114,7 +114,7 @@ class SceneTranscriber(
         // Dispatchers.Default.
         val audio = timedAiStage(AiTimingStage.MEDIA_PREP) {
             cutter?.let { soundOf(it, dir, movie.file, item, chunk) }
-                ?: withContext(Dispatchers.Default) { soundOf(ffmpegCutter() ?: error(RecapModel.NO_FFMPEG), dir, movie.file, item, chunk) }
+                ?: withContext(Dispatchers.Default) { soundOf(ffmpegCutter(movie.audioLeadMs) ?: error(RecapModel.NO_FFMPEG), dir, movie.file, item, chunk) }
         }
         val spans = chunk.scenes.map { SceneSpan(it.offsetMs, it.endOffsetMs) }
         when (val r = p.transcribeScenes(audio, SceneAudio.MIME, spans, lang = null)) {
@@ -160,10 +160,10 @@ class SceneTranscriber(
         (r as? CoreResult.Err)?.let { error(it.error.message) }
     }
 
-    private fun ffmpegCutter(): SceneAudioCutter? {
+    private fun ffmpegCutter(leadMs: Long): SceneAudioCutter? {
         val runner = media?.runner ?: return null
         val ffmpeg = media.ffmpeg() ?: return null
-        return SceneAudioCutter { movie, chunk, out, workDir -> SceneAudio(runner, ffmpeg).cut(movie, chunk, out, workDir) }
+        return SceneAudioCutter { movie, chunk, out, workDir -> SceneAudio(runner, ffmpeg).cut(movie, chunk, out, workDir, leadMs) }
     }
 
     companion object {

@@ -15,9 +15,9 @@ class CleanAudioTest {
 
     @Test fun analysisAsksOnlyWhatIsChosen() {
         assertEquals(listOf("-hide_banner", "-nostdin", "-nostats", "-i", "source/song.wav", "-vn", "-af",
-            "silencedetect=n=-40dB:d=0.700000,${AudioFilters.voicePolish()},${AudioFilters.loudnormMeasure()}", "-f", "null", "-"),
+            "${SourceSound.ALIGN},silencedetect=n=-40dB:d=0.700000,${AudioFilters.voicePolish()},${AudioFilters.loudnormMeasure()}", "-f", "null", "-"),
             CleanAudio.analyzeArgs("source/song.wav", all, c.pauseMs))
-        assertEquals("silencedetect=n=-40dB:d=0.700000", CleanAudio.analyzeArgs("a.wav", CleanChoice(true, true, false), 700)!![7])
+        assertEquals("${SourceSound.ALIGN},silencedetect=n=-40dB:d=0.700000", CleanAudio.analyzeArgs("a.wav", CleanChoice(true, true, false), 700)!![7])
         assertNull(CleanAudio.analyzeArgs("a.wav", CleanChoice(false, true, false), 700), "noise alone needs no analysis")
     }
 
@@ -26,18 +26,19 @@ class CleanAudioTest {
         val kept = listOf(0.0 to 3.175, 4.825 to null)
         val chain = "${AudioFilters.voicePolish()},${AudioFilters.loudnormApply(m)},aresample=48000"
         assertEquals(listOf("-hide_banner", "-y", "-nostdin", "-i", "in.mp4", "-vn", "-filter_complex",
-            "[0:a]asplit=2[k0][k1];[k0]atrim=start=0.000000:end=3.175000,asetpts=PTS-STARTPTS[c0];" +
+            "[0:a]${SourceSound.ALIGN},asplit=2[k0][k1];[k0]atrim=start=0.000000:end=3.175000,asetpts=PTS-STARTPTS[c0];" +
                 "[k1]atrim=start=4.825000,asetpts=PTS-STARTPTS[c1];[c0][c1]concat=n=2:v=0:a=1,$chain[out]",
             "-map", "[out]", "-c:a", "pcm_s16le", "-f", "wav", "{part}"),
             CleanAudio.args("in.mp4", all, kept, m, "wav", "160k", "{part}"))
         val preview = CleanAudio.args("in.mp4", CleanChoice(true, false, true), kept, null, "m4a", "160k", "after.m4a", limitMs = 6_000)
         assertEquals(listOf("-t", "6.000000", "-i", "in.mp4"), preview.subList(3, 7))
         val graph = preview[preview.indexOf("-filter_complex") + 1]
+        assertTrue(graph.startsWith("[0:a]${SourceSound.ALIGN},atrim=duration=6.000000,asplit=2"), graph)
         assertTrue("atrim=start=4.825000,asetpts" in graph && "concat=n=2" in graph && "end=6" !in graph, graph)
         assertTrue(graph.endsWith("${AudioFilters.loudnormSinglePass()},aresample=48000[out]"), graph)
         assertEquals(listOf("-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "ipod", "after.m4a"), preview.takeLast(9))
         val none = CleanAudio.args("a.wav", CleanChoice(true, true, false), listOf(0.0 to null), null, "wav", "160k", "o.wav")
-        assertEquals("[0:a]${AudioFilters.voicePolish()},aresample=48000[out]", none[none.indexOf("-filter_complex") + 1], "nothing to cut")
+        assertEquals("[0:a]${SourceSound.ALIGN},${AudioFilters.voicePolish()},aresample=48000[out]", none[none.indexOf("-filter_complex") + 1], "nothing to cut")
         assertFailsWith<IllegalArgumentException> { CleanAudio.args("a.wav", CleanChoice(false, false, false), null, null, "wav", "160k", "o.wav") }
         assertEquals("My-talk-clean-pnl${1234L.toString(36)}.m4a", CleanAudio.fileName("/x/My talk!.mp3", all, 1234, "m4a"))
     }
@@ -48,10 +49,10 @@ class CleanAudioTest {
         val polish = CleanAudio.speechPolish(model)
         assertEquals("highpass=f=80,${Denoise.filter(model)},acompressor=threshold=-18dB:ratio=3:attack=5:release=80:makeup=2", polish)
         val speech = CleanChoice(speech = true)
-        assertEquals("silencedetect=n=-40dB:d=0.700000,$polish,${AudioFilters.loudnormMeasure()}", CleanAudio.analyzeArgs("a.wav", speech, 700, model)!![7])
+        assertEquals("${SourceSound.ALIGN},silencedetect=n=-40dB:d=0.700000,$polish,${AudioFilters.loudnormMeasure()}", CleanAudio.analyzeArgs("a.wav", speech, 700, model)!![7])
         assertEquals(CleanAudio.analyzeArgs("a.wav", all, 700), CleanAudio.analyzeArgs("a.wav", speech, 700), "no model → today's filter")
         val only = CleanAudio.args("a.wav", CleanChoice(false, true, false, speech = true), null, null, "wav", "160k", "o.wav", denoiseModel = model)
-        assertEquals("[0:a]$polish,aresample=48000[out]", only[only.indexOf("-filter_complex") + 1])
+        assertEquals("[0:a]${SourceSound.ALIGN},$polish,aresample=48000[out]", only[only.indexOf("-filter_complex") + 1])
         assertEquals("My-talk-clean-pnsl${1234L.toString(36)}.m4a", CleanAudio.fileName("/x/My talk!.mp3", speech, 1234, "m4a"))
         assertEquals("a-clean-pl${1L.toString(36)}.wav", CleanAudio.fileName("a.wav", CleanChoice(true, false, true, speech = true), 1, "wav"),
             "Speech only counts with Reduce noise")

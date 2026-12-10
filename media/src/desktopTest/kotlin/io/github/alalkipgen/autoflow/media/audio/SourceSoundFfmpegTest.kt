@@ -1,0 +1,110 @@
+package io.github.alalkipgen.autoflow.media.audio
+
+import io.github.alalkipgen.autoflow.core.recap.AudioChunk
+import io.github.alalkipgen.autoflow.core.recap.ChunkScene
+import io.github.alalkipgen.autoflow.media.probe.MediaProbe
+import io.github.alalkipgen.autoflow.media.render.DubPicture
+import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
+import io.github.alalkipgen.autoflow.media.render.ProcessTools
+import io.github.alalkipgen.autoflow.media.render.RealFfmpeg
+import io.github.alalkipgen.autoflow.media.render.RenderCompiler
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlinx.coroutines.runBlocking
+
+/**
+ * Source sound alignment with a real ffmpeg: two 2-second videos whose sound has a click at 0.30 s of the picture's
+ * timeline — one whose sound starts 0.278 s after its picture, one whose sound starts 0.2 s before it. The probe
+ * finds the lead, and the Dub mix and its export, Add on top, Save the sound only, the cleaning's Before, and the
+ * transcription PCM and scene sound all put the click at 0.30 s ±10 ms (a seek moves it by exactly the seek).
+ */
+class SourceSoundFfmpegTest {
+    @Test fun soundThatStartsLateIsPaddedToThePicture() = check("late", soundAfterPictureMs = 278)
+
+    @Test fun soundThatStartsEarlyIsCutBackToThePicture() = check("early", soundAfterPictureMs = -200)
+
+    private fun check(name: String, soundAfterPictureMs: Long) {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("SourceSoundFfmpegTest") ?: return
+        val dir = RealFfmpeg.tempDir("source-sound-$name")
+        try {
+            val late = soundAfterPictureMs > 0
+            // The click at 0.30 s of the picture is at 0.30 − lead in the sound's own time.
+            val clickAt = (CLICK_MS - soundAfterPictureMs) / 1000.0
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "color=c=black:s=64x36:r=24:d=2",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "pic.mp4"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i",
+                "aevalsrc='if(between(t,$clickAt,${clickAt + 0.02}),0.9*sin(2*PI*1000*t),0)':s=48000:d=2", "snd.wav"), dir)
+            // The later stream's file is moved by the lead when the two are put together (the picture copied as it is).
+            val shift = listOf("-itsoffset", RenderCompiler.sec(abs(soundAfterPictureMs)))
+            val picture = listOf("-i", "pic.mp4")
+            val sound = listOf("-i", "snd.wav")
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin") + (if (late) picture + shift + sound else shift + picture + sound) +
+                listOf("-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-t", "2", "v.mp4"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "2",
+                "-c:a", "pcm_s16le", "silence.wav"), dir)
+
+            val info = runBlocking { assertIs<MediaProbe.Result.Ok>(MediaProbe(ProcessTools(), ffprobe).probe(File(dir, "v.mp4").path, dir.path)).info }
+            // The encoder's own start (AAC priming) makes the read lead a few ms shorter than the real one.
+            assertTrue(abs(info.audioLeadMs - soundAfterPictureMs) <= 30, "the probe's lead ${info.audioLeadMs} ≈ $soundAfterPictureMs")
+            val lead = info.audioLeadMs
+
+            fun run(args: List<String>, out: String): File = File(dir, out).also { f ->
+                RealFfmpeg.ok(listOf(ffmpeg) + args.map { if (it == MediaTaskJob.PART) f.path else it }, dir)
+            }
+
+            val mix = run(DubMixer.audioArgs("v.mp4", "silence.wav", 2_000, DubSound(1.0), true, "128k", lead), "mix.m4a")
+            click(RealFfmpeg.samples(ffmpeg, mix, dir), 48_000, CLICK_MS, "the Dub mix")
+            val dub = run(DubMixer.pictureArgs("v.mp4", "mix.m4a", 2_000, "mp4", DubPicture(), leadMs = lead), "dub.mp4")
+            assertTrue(abs(startMs(ffprobe, dub, "v:0") - startMs(ffprobe, dub, "a:0")) <= 10, "the Dub export's picture and sound start together")
+            click(RealFfmpeg.samples(ffmpeg, dub, dir), 48_000, CLICK_MS, "the Dub export")
+
+            val add = run(VideoSound.addArgs("v.mp4", "silence.wav", 2_000, 0, 1.0, false, true, "mp4", "128k", lead), "add.mp4")
+            assertTrue(abs(startMs(ffprobe, add, "v:0") - startMs(ffprobe, add, "a:0")) <= 10, "Add on top: the picture and sound start together")
+            click(RealFfmpeg.samples(ffmpeg, add, dir), 48_000, CLICK_MS, "Add on top")
+            click(RealFfmpeg.samples(ffmpeg, run(VideoSound.soundOnlyArgs("v.mp4", "aac", "m4a", "128k", lead), "only.m4a"), dir), 48_000,
+                CLICK_MS, "Save the sound only")
+            click(RealFfmpeg.samples(ffmpeg, run(CleanAudio.beforeArgs("v.mp4", 2_000, "before.wav", lead), "before.wav"), dir), 48_000,
+                CLICK_MS, "the cleaning's Before")
+
+            for (from in listOf(0L, 100L)) {
+                RealFfmpeg.ok(listOf(ffmpeg) + SpanPcm.args("v.mp4", "span.pcm", from, 1_500, SpanPcm.RATE, lead), dir)
+                val pcm = File(dir, "span.pcm").readBytes()
+                assertEquals((1_500 - from) * SpanPcm.RATE / 1000 * 2, pcm.size.toLong(), "the PCM from $from ms is exactly its length")
+                click(s16(pcm), SpanPcm.RATE, CLICK_MS - from, "the transcription PCM from $from ms")
+            }
+            RealFfmpeg.ok(listOf(ffmpeg) + SceneAudio.args("v.mp4", AudioChunk(listOf(ChunkScene(100, 600, 0), ChunkScene(1_000, 1_500, 500))),
+                "scenes.m4a", lead), dir)
+            click(RealFfmpeg.samples(ffmpeg, File(dir, "scenes.m4a"), dir), 48_000, CLICK_MS - 100, "the scene sound")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** The click (the first sample above half scale) is at [wantMs] ±10 ms of [samples] at [rate] Hz. */
+    private fun click(samples: FloatArray, rate: Int, wantMs: Long, what: String) {
+        val i = samples.indexOfFirst { abs(it) > 0.5f }
+        if (i < 0) fail("$what: no click")
+        val ms = i * 1000.0 / rate
+        assertTrue(abs(ms - wantMs) <= 10, "$what: the click at ${"%.1f".format(ms)} ms, not $wantMs ms")
+    }
+
+    private fun s16(bytes: ByteArray): FloatArray {
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return FloatArray(b.remaining()) { b.get() / 32768f }
+    }
+
+    private fun startMs(ffprobe: String, file: File, stream: String): Double =
+        RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-select_streams", stream, "-show_entries", "stream=start_time", "-of", "csv=p=0", file.path))
+            .second.trim().toDouble() * 1000
+
+    private companion object {
+        const val CLICK_MS = 300L
+    }
+}

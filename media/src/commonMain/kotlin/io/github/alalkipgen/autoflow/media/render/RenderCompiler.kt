@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.media.render
 
 import io.github.alalkipgen.autoflow.media.audio.AudioFilters
 import io.github.alalkipgen.autoflow.media.audio.LoudnessMeasurement
+import io.github.alalkipgen.autoflow.media.audio.SourceSound
 
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.recap.BackgroundMode
@@ -21,8 +22,11 @@ import java.util.Locale
  * The caller writes [Compiled.Ok.ass] and [Compiled.Ok.layerAssFiles] before running ffmpeg and adds progress flags.
  */
 object RenderCompiler {
-    /** A resolved video artifact: the file to read and whether it has an audio stream (from the probe). */
-    data class ClipMedia(val path: String, val hasAudio: Boolean)
+    /**
+     * A resolved video artifact: the file to read, whether it has an audio stream and when that sound starts against
+     * the first video frame (from the probe; Source sound alignment).
+     */
+    data class ClipMedia(val path: String, val hasAudio: Boolean, val audioLeadMs: Long = 0)
 
     /**
      * Where things are: [resolve] maps a video artifact to its file, [songPath] is the song file ([AudioTrack.file]
@@ -95,7 +99,11 @@ object RenderCompiler {
             val media = clip.artifact?.let(env.resolve) ?: clip.source?.takeIf { fromSource }?.let(env.resolveSource)
             // A long movie is opened once per clip: fewer decoder threads keep the memory down on the phone.
             val threads = if (fromSource) arrayOf("-threads", "2") else emptyArray()
-            val v = media?.let { input(*threads, *(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", d, "-i", it.path) }
+            // A movie whose sound starts before its picture is moved back, so its times are the picture's own.
+            // An input's `-t` counts each stream from its own first frame, so that sound is read for longer.
+            val shift = if (fromSource && media != null) SourceSound.input(media.audioLeadMs).toTypedArray() else emptyArray()
+            val read = if (fromSource && media != null) sec(SourceSound.readMs(clip.durationMs, media.audioLeadMs)) else d
+            val v = media?.let { input(*threads, *shift, *(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", read, "-i", it.path) }
             // Generated sources are filters inside the graph, never `-f lavfi` inputs: the Android build has no input devices.
             val videoSource = if (v != null) "[$v:v]" else "color=c=$PLACEHOLDER_COLOR:s=${out.width}x${out.height}:r=${out.fps}:d=$d,"
             val looks = if (fromSource) graph.looks.toSet() else emptySet()
@@ -193,6 +201,7 @@ object RenderCompiler {
                 }
                 val audioSource = when {
                     bed != null -> "[$bed:a]"
+                    media?.hasAudio == true && fromSource -> "[$v:a]${SourceSound.ALIGN},"
                     media?.hasAudio == true -> "[$v:a]"
                     else -> "anullsrc=r=48000:cl=stereo:d=$d,"
                 }

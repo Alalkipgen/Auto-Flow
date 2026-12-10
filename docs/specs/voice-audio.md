@@ -81,6 +81,7 @@ and another source's work folder goes when a new run starts.
 | Add on top | the mix / duck chain on `[0:a]` + the new input; `-c:v copy` |
 | Pauses | `silencedetect`, then `atrim` + `concat` |
 | Loudness | two-pass `loudnorm` (measure, then encode with the measured values) |
+| Every read of the video's sound | source sound alignment: `-itsoffset` when the sound starts first, then `aresample=async=1:first_pts=0` (a sound that does not start with the picture is encoded, never copied) |
 
 Audio formats are m4a (AAC) and wav; a saved `.m4a` is always a sound file (phones list it as music,
 and it can be picked again as a song). There is no mp3 export. Audio goes to Music/AutoFlow on

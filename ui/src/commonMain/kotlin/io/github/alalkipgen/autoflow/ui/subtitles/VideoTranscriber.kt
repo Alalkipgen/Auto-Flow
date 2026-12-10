@@ -140,7 +140,7 @@ class VideoTranscriber(
             val video = video(dir, request)
             val audio = timedAiStage(AiTimingStage.MEDIA_PREP) {
                 cutter?.let { sound(it, dir, video.file, chunk) }
-                    ?: withContext(Dispatchers.Default) { sound(ffmpegCutter() ?: error(NO_FFMPEG), dir, video.file, chunk) }
+                    ?: withContext(Dispatchers.Default) { sound(ffmpegCutter(video.audioLeadMs) ?: error(NO_FFMPEG), dir, video.file, chunk) }
             }
             val lang = request.lang.takeUnless { it == AUTO }
             when (val r = p.transcribeScenes(audio, SceneAudio.MIME, listOf(SceneSpan(0, chunk.durationMs)), lang)) {
@@ -170,7 +170,7 @@ class VideoTranscriber(
             pcm?.invoke(movie, chunk.startMs, chunk.endMs, folder) ?: withContext(Dispatchers.Default) {
                 val runner = media?.runner ?: error(NO_FFMPEG)
                 val ffmpeg = media.ffmpeg() ?: error(NO_FFMPEG)
-                SpanPcm(runner, ffmpeg, fs).read(movie, chunk.startMs, chunk.endMs, folder)
+                SpanPcm(runner, ffmpeg, fs).read(movie, chunk.startMs, chunk.endMs, folder, leadMs = video.audioLeadMs)
             }
         }
         val samples = when (read) {
@@ -243,10 +243,10 @@ class VideoTranscriber(
         return runCatching { fs.read(out) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: error("Cannot cut the sound: no audio was written")
     }
 
-    private fun ffmpegCutter(): SceneAudioCutter? {
+    private fun ffmpegCutter(leadMs: Long): SceneAudioCutter? {
         val runner = media?.runner ?: return null
         val ffmpeg = media.ffmpeg() ?: return null
-        return SceneAudioCutter { movie, chunk, out, workDir -> SceneAudio(runner, ffmpeg).cut(movie, chunk, out, workDir) }
+        return SceneAudioCutter { movie, chunk, out, workDir -> SceneAudio(runner, ffmpeg).cut(movie, chunk, out, workDir, leadMs) }
     }
 
     /**

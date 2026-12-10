@@ -5,7 +5,10 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The copied source video of a tool project: `RecapMovie` plus [fps]. */
+/**
+ * The copied source video of a tool project: `RecapMovie` plus [fps]. [audioLeadMs] is when its sound starts against
+ * its picture (audio `start_time` − video `start_time`; source sound alignment puts the sound on the picture's timeline).
+ */
 @Serializable
 @SerialName("SourceVideo")
 data class SourceVideo(
@@ -16,6 +19,9 @@ data class SourceVideo(
     val height: Int = 0,
     val fps: Double? = null,
     val hasAudio: Boolean = true,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val audioLeadMs: Long = 0,
 )
 
 /** `project.subtitles` of a [Mode.SUBTITLES] project. */

@@ -102,7 +102,7 @@ class VoiceSplitModel(
             val info = first ?: probe(path) ?: return@launch fail(UiNotice(UiText.VA_UNREADABLE))
             if (!info.hasAudio) return@launch fail(UiNotice(UiText.VA_NO_SOUND))
             val source = SourceVideo(path.removePrefix(open.dir.trimEnd('/') + "/"), runCatching { fs.size(path) }.getOrDefault(0L),
-                info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, hasAudio = true)
+                info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, hasAudio = true, audioLeadMs = info.audioLeadMs)
             when (val saved = session.update(open.dir, open.project.id) { it.copy(voice = (it.voice ?: VoiceTool(task = VoiceTool.TASK_SPLIT)).copy(source = source)) }) {
                 is CoreResult.Ok -> { _state.value = VoiceSplitUi(dir); show() }
                 is CoreResult.Err -> fail(UiNotice(UiText.RESULT_DETAIL, "detail" to saved.error.message))
@@ -180,7 +180,7 @@ class VoiceSplitModel(
 
     private fun task(): MediaTaskJob? {
         val source = session.open?.project?.voice?.source ?: return null
-        return removals.task(source.file, source.sizeBytes, source.durationMs)
+        return removals.task(source.file, source.sizeBytes, source.durationMs, source.audioLeadMs)
     }
 
     private fun voicesOf(dir: String, task: MediaTaskJob): String? = VoiceRemovalJob.parse(task.args)?.let { MediaTaskJob.absolute(dir, it.voice) }

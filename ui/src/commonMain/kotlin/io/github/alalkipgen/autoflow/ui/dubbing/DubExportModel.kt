@@ -568,7 +568,7 @@ class DubExportModel(
         // at full under the dub; where it cannot run now, Lower at `dubbing.originalVolume`, and the step says why.
         val removing = tool.original.mode == DubOriginal.REMOVE && video.hasAudio
         val status = if (removing) removals?.refresh() ?: VoiceRemovalStatus.Unavailable else null
-        val removal = if (status == VoiceRemovalStatus.Ready) removals?.task(video.file, video.sizeBytes, video.durationMs) else null
+        val removal = if (status == VoiceRemovalStatus.Ready) removals?.task(video.file, video.sizeBytes, video.durationMs, video.audioLeadMs) else null
         val fallback = if (removing && removal == null) removeFallback(status) else null
         val volume = when {
             mute -> 0.0
@@ -578,14 +578,15 @@ class DubExportModel(
         val sound = DubSound(volume, if (tool.original.ducked) config.dubbing.betweenVolume else null,
             spans(tool, doc, video.durationMs), config.dubbing.duckRampMs, music, originalFile = removal?.output)
         // The sound mixed once into its own .m4a, kept with the voice windows (another look reuses it), then the picture.
-        val mix = DubMixer.audioArgs(video.file, plan.list, video.durationMs, sound, video.hasAudio, config.tts.m4aBitrate)
+        val mix = DubMixer.audioArgs(video.file, plan.list, video.durationMs, sound, video.hasAudio, config.tts.m4aBitrate, video.audioLeadMs)
         val audio = MediaTaskJob(DubMixer.AUDIO, mix, "${DubMixer.PARTS_DIR}/audio-${DubMixer.key(mix)}.m4a", video.durationMs)
         // A long drawn picture in 10-minute pieces (a stop loses one at most), joined without encoding again.
         val assKey = ass?.let { DubMixer.key(listOf(fs.read(joinPath(open.dir, it)).decodeToString())) }.orEmpty()
         val pictures = DubMixer.picturePlan(video.file, video.durationMs, picture, config.burn.x264Preset, config.burn.crf, assKey,
-            config.dubbing.pictureSegmentMs)
+            config.dubbing.pictureSegmentMs, video.audioLeadMs)
         val args = pictures?.let { DubMixer.joinArgs(it.list, audio.output, video.durationMs) }
-            ?: DubMixer.pictureArgs(video.file, audio.output, video.durationMs, ext, picture, config.burn.x264Preset, config.burn.crf)
+            ?: DubMixer.pictureArgs(video.file, audio.output, video.durationMs, ext, picture, config.burn.x264Preset, config.burn.crf,
+                video.audioLeadMs)
         val export = MediaTaskJob(DubMixer.EXPORT, args, "${SubtitleExport.EXPORTS_DIR}/$base-dub-${DubMixer.key(args).take(8)}.$ext", video.durationMs)
         val srt = writeSrt(open, doc, "$base.srt") ?: return null
         if (!writeList(open, plan.list, plan.listText)) return null
