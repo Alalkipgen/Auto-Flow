@@ -1,7 +1,11 @@
 package io.github.alalkipgen.autoflow.core.ondevice
 
-/** One stretch of speech heard on the device: times in ms of the sound given, its text, the language heard (ISO, or null). */
-data class HeardLine(val startMs: Long, val endMs: Long, val text: String, val lang: String?)
+/**
+ * One stretch of speech heard on the device: times in ms of the sound given, its text, the language heard (ISO, or
+ * null), and its [tokens] with their starts in the same time (empty when the engine gives none).
+ */
+data class HeardLine(val startMs: Long, val endMs: Long, val text: String, val lang: String?,
+    val tokens: List<io.github.alalkipgen.autoflow.core.text.TimedWord> = emptyList())
 
 /**
  * How on-device speech is cut (Silero VAD; tuned on FLEURS dev, `docs/perf/on-device-asr.md`): a frame is

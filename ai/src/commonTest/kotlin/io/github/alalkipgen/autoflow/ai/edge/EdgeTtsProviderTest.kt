@@ -44,6 +44,28 @@ class EdgeTtsProviderTest {
     private fun provider(socket: EdgeSocket, decode: suspend (ByteArray) -> ByteArray? = { wav }) =
         EdgeTtsProvider(config, socket, decode, nowMs = { now }, random = Random(1))
 
+    /** A `Path:audio.metadata` frame as the live service sent it for Thiha on 2026-12-10. */
+    private fun boundary(offset: Long, duration: Long, word: String) = EdgeFrame.Text(
+        "X-RequestId:1c211c8f866a47672e4383682bf435cb\r\nContent-Type:application/json; charset=utf-8\r\nPath:audio.metadata\r\n\r\n" +
+            "{\n  \"Metadata\": [\n    {\n      \"Type\": \"WordBoundary\",\n      \"Data\": {\n        \"Offset\": $offset,\n" +
+            "        \"Duration\": $duration,\n        \"text\": {\n          \"Text\": \"$word\",\n          \"Length\": ${word.length},\n" +
+            "          \"BoundaryType\": \"WordBoundary\"\n        }\n      }\n    }\n  ]\n}")
+
+    @Test
+    fun keepsTheWordBoundariesInTheWav() = runTest {
+        val sentence = EdgeFrame.Text("X-RequestId:1\r\nPath:audio.metadata\r\n\r\n{\"Metadata\":[{\"Type\":\"SentenceBoundary\",\"Data\":{\"Offset\":1000000,\"Duration\":1,\"text\":{\"Text\":\"x\"}}}]}")
+        val frames = listOf(text("turn.start"), audioFrame(1, 2), boundary(1_625_000, 4_625_000, "မင်္ဂလာပါ။"), sentence,
+            boundary(7_125_000, 2_375_000, "ဒါက"), text("audio.metadata"), text("turn.end"))
+        val words = listOf(io.github.alalkipgen.autoflow.core.text.TimedWord(162, 462, "မင်္ဂလာပါ။"), io.github.alalkipgen.autoflow.core.text.TimedWord(712, 237, "ဒါက"))
+        assertEquals(words, EdgeTtsProvider.words(frames), "word boundaries only, ticks of 100 ns in ms")
+        val socket = Socket(AiResult.Ok(frames))
+        val r = assertIs<AiResult.Ok<ByteArray>>(provider(socket).speak("မင်္ဂလာပါ။ ဒါက", VoiceRef("my-MM-ThihaNeural"), "my"))
+        assertEquals(words, io.github.alalkipgen.autoflow.core.audio.WavWords.read(r.value))
+        assertEquals(Wav.parse(wav), Wav.parse(r.value), "the sound is as it was")
+        assertTrue("\"wordBoundaryEnabled\":\"true\"" in socket.calls.single().third.first(), "word boundaries are asked for")
+        assertEquals(emptyList(), EdgeTtsProvider.words(recorded), "an empty metadata frame has none")
+    }
+
     @Test
     fun speaksTheTextAndJoinsTheAudioFramesIntoOneWav() = runTest {
         val socket = Socket(AiResult.Ok(recorded))

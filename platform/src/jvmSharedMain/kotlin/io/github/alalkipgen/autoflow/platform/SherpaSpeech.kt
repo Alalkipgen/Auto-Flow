@@ -58,7 +58,8 @@ class SherpaSpeech(
                     rec.decode(stream)
                     val r = rec.getResult(stream)
                     val text = r.text.trim()
-                    if (text.isNotEmpty()) out += HeardLine(ms(cut.lineStart, rate), ms(cut.vadEnd, rate), text, heardLanguage(r.lang))
+                    if (text.isNotEmpty()) out += HeardLine(ms(cut.lineStart, rate), ms(cut.vadEnd, rate), text, heardLanguage(r.lang),
+                        tokens(r.tokens, r.timestamps, ms(cut.readStart, rate)))
                 } finally {
                     stream.release()
                 }
@@ -147,6 +148,12 @@ class SherpaSpeech(
 
         /** SenseVoice's own language names; anything else (Burmese, `auto`, null) lets the model detect. */
         val LANGUAGES = setOf("zh", "en", "ja", "ko", "yue")
+
+        /** SenseVoice's tokens with their starts ([seconds] from the read sound's start at [fromMs]); none when they do not pair up. */
+        fun tokens(tokens: Array<String>?, seconds: FloatArray?, fromMs: Long): List<io.github.alalkipgen.autoflow.core.text.TimedWord> {
+            if (tokens == null || seconds == null || tokens.size != seconds.size) return emptyList()
+            return tokens.indices.map { io.github.alalkipgen.autoflow.core.text.TimedWord(fromMs + (seconds[it] * 1000).toLong(), 0, tokens[it]) }
+        }
 
         fun senseVoiceLanguage(lang: String?): String = lang?.lowercase()?.takeIf { it in LANGUAGES } ?: "auto"
 

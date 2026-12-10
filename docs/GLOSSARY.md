@@ -122,6 +122,7 @@ feature gets its name here first.
 | Teleprompter | Recording with the current line big and the next one small | `RecapVoiceCard`, `VoiceRecorder` |
 | Gemini voices | Gemini TTS with its candidate models from `config/models.json` | `GeminiTtsProvider` |
 | Edge voices | Microsoft Edge's "Read aloud" voices (Thiha, Nilar) with no key, at their own pace | `EdgeTtsProvider`, `EdgeToken` |
+| Word timing | When each syllable of a take or a transcribed line is heard: Edge's word boundaries, else the take's pauses matched to `။ ၊ ,`, else the on-device transcriber's tokens, else syllables spread by their shape; mapped back onto the written text; kept next to the take as `<take>.words.json` | `WordTiming`, `WordSpan`, `TakeWords`, `WavWords`, `SpokenMap` |
 | Voice cards | A Library card per character: voice, style, speed; reused across projects and speakers | `SavedVoice` |
 | Dub script | The video's lines translated into what the dub says, approved before Voice | `DubScriptModel` |
 | Dub line timing | A Dub script line's ⋯ menu: Start / End, Move line, Shift times, Undo; keeps the approval and the takes | `DubLineTiming`, `DubRules.timingHash` |

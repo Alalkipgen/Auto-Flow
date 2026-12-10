@@ -36,6 +36,10 @@ data class TranscriptLine(
     val startMs: Long,
     val endMs: Long,
     val text: String,
+    /** Word timing from the on-device transcriber's tokens (movie time, over [text]); empty from any other source. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val words: List<io.github.alalkipgen.autoflow.core.text.WordSpan> = emptyList(),
 )
 
 /** A movie range `[inMs, outMs)` that was transcribed: its lines, if any, are in [Transcript.lines]. */

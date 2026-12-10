@@ -8,6 +8,14 @@ import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.codec.Wav
 import io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig
+import io.github.alalkipgen.autoflow.core.audio.WavWords
+import io.github.alalkipgen.autoflow.core.text.TimedWord
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlin.random.Random
 import kotlin.time.Clock
 
@@ -29,7 +37,8 @@ fun interface EdgeSocket {
 /**
  * Microsoft Edge "Read aloud" voices: free, no API key, only the text is sent. The service
  * answers mp3 only, so [mp3ToWav] (ffmpeg, from the host) turns it into the PCM WAV every [TtsProvider] returns.
- * Unofficial: any refusal is a normal provider error; the voice lock never switches to Gemini by itself.
+ * Unofficial: any refusal is a normal provider error; the voice lock never switches to Gemini by itself. Word boundaries
+ * are asked for and kept in the WAV ([words], `WavWords`).
  * [style] (the tone sentence) is not used: Edge voices have no style prompt.
  */
 class EdgeTtsProvider(
@@ -58,7 +67,8 @@ class EdgeTtsProvider(
         if (mp3.isEmpty()) return AiResult.Failed("empty_response", "Edge sent no audio")
         val wav = mp3ToWav(mp3) ?: return AiResult.Failed("no_mp3_decoder", "Edge voices need ffmpeg to read their audio")
         if (Wav.parse(wav) == null) return AiResult.Failed("invalid_audio", "Edge audio cannot be read")
-        return AiResult.Ok(wav, Usage(config.model, latencyMs = nowMs() - started))
+        // Word timing: the voice's own word boundaries travel inside the take (WavWords).
+        return AiResult.Ok(WavWords.embed(wav, words(frames)), Usage(config.model, latencyMs = nowMs() - started))
     }
 
     internal fun url(nowMs: Long): String =
@@ -76,7 +86,7 @@ class EdgeTtsProvider(
 
     private fun configFrame(nowMs: Long): String =
         "X-Timestamp:${timestamp(nowMs)}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
-            "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{\"sentenceBoundaryEnabled\":\"true\",\"wordBoundaryEnabled\":\"false\"}," +
+            "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{\"sentenceBoundaryEnabled\":\"true\",\"wordBoundaryEnabled\":\"true\"}," +
             "\"outputFormat\":\"${config.outputFormat}\"}}}}\r\n"
 
     private fun ssmlFrame(nowMs: Long, voice: String, escaped: String): String =
@@ -101,6 +111,26 @@ class EdgeTtsProvider(
             }
             return out
         }
+
+        /**
+         * The `WordBoundary` entries of every `Path:audio.metadata` frame, in order: Offset and Duration are in 100 ns
+         * ticks from the start of the audio. Anything else (sentence boundaries, unreadable JSON) is left out.
+         */
+        fun words(frames: List<EdgeFrame>): List<TimedWord> = frames.filterIsInstance<EdgeFrame.Text>()
+            .filter { it.text.contains("Path:audio.metadata") }
+            .flatMap { f ->
+                val json = f.text.substringAfter("\r\n\r\n", "")
+                val root = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull() ?: return@flatMap emptyList()
+                (root["Metadata"] as? JsonArray).orEmpty().mapNotNull { m ->
+                    val o = m as? JsonObject ?: return@mapNotNull null
+                    if ((o["Type"] as? JsonPrimitive)?.content != "WordBoundary") return@mapNotNull null
+                    val data = o["Data"] as? JsonObject ?: return@mapNotNull null
+                    val offset = (data["Offset"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
+                    val duration = (data["Duration"] as? JsonPrimitive)?.longOrNull ?: 0
+                    val text = ((data["text"] as? JsonObject)?.get("Text") as? JsonPrimitive)?.content ?: return@mapNotNull null
+                    TimedWord(offset / 10_000, duration / 10_000, text)
+                }
+            }
 
         /** XML-escaped, with the control characters Edge rejects turned into spaces. */
         fun escape(text: String): String = buildString {
