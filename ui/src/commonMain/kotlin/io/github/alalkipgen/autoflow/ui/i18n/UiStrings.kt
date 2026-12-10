@@ -1233,6 +1233,8 @@ enum class UiText(val en: String, val my: String?) {
     SHARE_OPEN_FAILED("Could not open the inbox: {detail}", "ဝင်စာကို မဖွင့်နိုင်ပါ: {detail}"),
     CHOOSE_FILES_UNAVAILABLE("Choosing files is not available here", "ဒီနေရာတွင် ဖိုင်ရွေးစနစ် မရနိုင်ပါ"),
     MOVIE_COPYING("Copying the movie into the project…", "ရုပ်ရှင်ကို Project ထဲ ကူးနေသည်…"),
+    MOVIE_DISK_LOW("Not enough space: copying this movie needs about {need} GB and {free} GB is free. Free up space, or keep the project on a drive with more room.",
+        "နေရာ မလောက်ပါ: ဒီရုပ်ရှင်ကို ကူးဖို့ {need} GB ခန့် လိုပြီး {free} GB ပဲ လွတ်ပါတယ်။ နေရာ ရှင်းပါ၊ ဒါမှမဟုတ် နေရာပိုရှိတဲ့ drive ပေါ်မှာ Project ကို ထားပါ။"),
     MOVIE_UNREADABLE("The movie was copied, but it cannot be read (ffprobe). Is it a video file?", "ရုပ်ရှင်ကို ကူးပြီးသော်လည်း ဖတ်မရပါ (ffprobe)။ ဗွီဒီယိုဖိုင် ဟုတ်ပါသလား?"),
     MOVIE_NO_PICTURE("This file has no video picture.", "ဒီဖိုင်တွင် ဗွီဒီယိုရုပ်ပုံ မပါပါ။"),
     SCENES_FINDING("Finding scenes…", "ဇာတ်ကွက်များ ရှာနေသည်…"),

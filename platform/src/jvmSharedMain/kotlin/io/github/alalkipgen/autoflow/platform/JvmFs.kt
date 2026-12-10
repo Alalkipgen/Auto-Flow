@@ -57,8 +57,11 @@ class JvmFs internal constructor(
 
     override fun size(path: String): Long = Files.size(p(path))
 
+    /** The file store's answer, so a full disk reads 0 rather than unknown; `File.usableSpace` only when the store cannot tell. */
     override fun freeBytes(path: String): Long? = runCatching {
-        generateSequence(p(path).toAbsolutePath().toFile()) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace?.takeIf { it > 0 }
+        val there = generateSequence(p(path).toAbsolutePath().toFile()) { it.parentFile }.firstOrNull { it.exists() }
+            ?: return@runCatching null
+        knownFreeBytes(store = { Files.getFileStore(there.toPath()).usableSpace }, file = { there.usableSpace })
     }.getOrNull()
 
     /** Reads only the asked part (Watch Mode's chunked upload never holds the whole proxy in memory). */
@@ -193,3 +196,10 @@ private fun syncDirectory(dir: Path?) {
         // Best effort: Windows cannot open a directory as a channel, and the data file itself is already forced.
     }
 }
+
+/**
+ * Free bytes from [store] (`FileStore.usableSpace`: it throws when it cannot tell, so its 0 is a full disk), else from
+ * [file] (`File.usableSpace`, whose 0 also means "cannot tell", so 0 there is unknown); null = unknown.
+ */
+internal fun knownFreeBytes(store: () -> Long, file: () -> Long): Long? =
+    runCatching(store).getOrNull()?.takeIf { it >= 0 } ?: runCatching(file).getOrNull()?.takeIf { it > 0 }

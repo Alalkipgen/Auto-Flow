@@ -40,7 +40,10 @@ The movie itself is never uploaded unless the user turns on Watch the video.
 
 - The movie is streamed into `source/movie.<ext>` (mp4, mkv, mov, webm, m4v); it is not an artifact
   (too large to hash). A new movie moves the old one to `.cache/replaced/` and clears scenes, story
-  and takes. The import needs about twice the movie's size free.
+  and takes. Before the copy, the free space where the project is must hold the movie and 0.5 GB more
+  (`MovieDisk`), else the import is refused with both sizes in GB and nothing is copied; a copy that
+  stops part-way (a full disk) deletes its temp file. A disk the system reports full reads 0 free,
+  not unknown.
 - **Story** (`rs` artifact; every change writes a new one and clears `storyApproved`):
   `{ "schemaVersion": 2, "source": "gemini" | "manual" | "quick", "style", "register",
   "blocks": [ { "id", "clips": [ { "inMs", "outMs" } ], "textMy", "speakMy" } ] }`. A block plays its

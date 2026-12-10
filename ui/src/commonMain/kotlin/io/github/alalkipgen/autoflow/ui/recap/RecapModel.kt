@@ -60,6 +60,7 @@ import io.github.alalkipgen.autoflow.media.scene.SceneDetect
 import io.github.alalkipgen.autoflow.platform.FilePicker
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
+import io.github.alalkipgen.autoflow.ui.projects.MovieDisk
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.storyboard.text
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
@@ -355,6 +356,7 @@ class RecapModel(
                 is PlatformResult.Failed -> return@launch say(r.reason)
                 is PlatformResult.Unsupported -> return@launch say(r.reason)
             }
+            MovieDisk.refusal(fs, from, session.open?.dir)?.let { return@launch sayNotice(it) }
             busyNotice(UiNotice(UiText.MOVIE_COPYING))
             val path = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
                 is CoreResult.Ok -> r.value

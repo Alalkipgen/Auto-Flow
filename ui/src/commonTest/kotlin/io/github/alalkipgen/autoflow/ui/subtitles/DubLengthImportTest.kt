@@ -28,7 +28,8 @@ import kotlin.test.assertTrue
 /**
  * A dub past `dubbing.maxSourceMs` (docs/specs/dubbing.md, Rules): the length card instead of a refusal, Cancel makes
  * and copies nothing, too little disk is refused with both sizes before anything is made, a length read only after the
- * copy asks then and Cancel deletes the copy, and a set `customMaxMs` still refuses.
+ * copy asks then and Cancel deletes the copy, and a set `customMaxMs` still refuses. A Subtitles video, or a dub whose
+ * length is read only after the copy, checks the copy's disk before anything is made.
  */
 class DubLengthImportTest {
     private class FreeFs(val inner: InMemoryFileSystem = InMemoryFileSystem(), var free: Long? = null) : FileSystem by inner {
@@ -134,6 +135,21 @@ class DubLengthImportTest {
         assertFalse(fs.exists("$dir/source/movie.mp4"), "the copy is deleted")
         assertEquals(UiText.DUB_LENGTH_NOT_ADDED, m.state.value.notice?.key)
         assertNull(current.state.value!!.project.subtitles?.video)
+    }
+
+    @Test fun tooLittleDiskForTheCopyIsRefusedBeforeASubtitlesProjectIsMade() = runTest {
+        fs.free = 400_000_000
+        model(this) { twoHours }.let { m ->
+            m.start(dubbing = false) {}!!.join()
+            assertEquals(UiText.MOVIE_DISK_LOW, m.state.value.notice?.key)
+            assertEquals("0.6 GB, 0.4 GB", "${m.state.value.notice?.arguments?.get("need")} GB, ${m.state.value.notice?.arguments?.get("free")} GB")
+        }
+        model(this) { path -> if (path == from) null else twoHours }.let { m ->
+            m.start(dubbing = true) {}!!.join()
+            assertEquals(UiText.MOVIE_DISK_LOW, m.state.value.notice?.key, "a dub of unknown length checks the copy too")
+        }
+        assertTrue(index.entries.value.isEmpty())
+        assertFalse(fs.exists(home), "no project folder, no copy")
     }
 
     @Test fun aSetCeilingStillRefusesWithItsMinutes() = runTest {
