@@ -6,9 +6,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Text models that answered "model not found / not allowed" ([MODEL_UNAVAILABLE]) in this app session.
- * [ModelChain] tries them after the other `models.json` candidates, so a retired model costs one request per session,
- * not one per call; a model that answers again is taken back. Timeouts and busy answers never count.
+ * Models that answered "model not found / not allowed" ([MODEL_UNAVAILABLE]) — or, in a Transcribe chain, "cannot hear
+ * audio" ([NO_AUDIO]) — in this app session, one set per chain's capability (text, transcribe). [ModelChain] tries
+ * them after the other `models.json` candidates, so a retired model costs one request per session, not one per call;
+ * a model that answers again is taken back. Timeouts and busy answers never count.
  */
 class RetiredModels {
     private val _ids = MutableStateFlow(emptySet<String>())
@@ -26,5 +27,14 @@ class RetiredModels {
     companion object {
         /** The [Attempt.Unavailable] code of a 404 / "model not in your plan" answer (Gemini and Chatbox AI wires). */
         const val MODEL_UNAVAILABLE = "model_unavailable"
+
+        /**
+         * The [Attempt.Unavailable] code of "this model does not support audio input" (Chatbox AI): the next model is
+         * asked, and it goes last in that Transcribe chain only — it can still write text.
+         */
+        const val NO_AUDIO = "no_audio"
+
+        /** The codes that put a model last in its chain for the session. */
+        val RETIRES = setOf(MODEL_UNAVAILABLE, NO_AUDIO)
     }
 }

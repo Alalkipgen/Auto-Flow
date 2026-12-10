@@ -131,7 +131,8 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   Watch and Gemini voices always use the Gemini key; Settings says so behind the Chatbox AI card's ⓘ
   and warns while Chatbox AI is chosen without a Gemini key. Errors: a missing or refused model goes
   to the next model, too long for the context window stops (`too_big`), a rate limit is waited for,
-  used-up points stop (`no_points`); the Chatbox AI chains keep their own `RetiredModels`.
+  used-up points stop (`no_points`); the Chatbox AI text and Transcribe chains each keep their own
+  `RetiredModels`, and "does not support audio" (`no_audio`) moves a model last in the Transcribe chain only.
 - **Edge voices.** `EdgeTtsProvider` over Microsoft's read-aloud WebSocket with a rotating token, no
   key, 20 requests a minute.
 - **Manual AI.** `ManualTextProvider` / `ManualRun`: the exact request is shown to copy, the pasted
