@@ -33,6 +33,9 @@ python3 tools/check-comment-only.py <base>                                      
   folder>` it fails when any file differs from that run's.
 - "Before" pictures: with `AUTOFLOW_SHOTS_BEFORE` set, the subtitle and voice screenshot suites only print their
   text-fit problems (`TEXT_FIT_BEFORE (not checked)`) instead of failing, so a screen can be pictured as it was.
+- The models `uiModule` makes get their coroutine scopes from `UiScopes`, which the app graph closes: a test that
+  starts the graph with `startKoin` ends every model's coroutines with `stopKoin()`, before `Dispatchers.resetMain()`.
+  Models a test makes itself take their scopes from `TestScopes` (close it before `resetMain()`).
 - Each test task runs in its module folder and keeps its temp folders in `<module>/build/test-tmp/<task>`, emptied
   at the start of every run; tests never leave folders in the system temp directory.
 - README pictures (`docs/readme/`): `xvfb-run -a bash tools/readme-shots.sh` remakes them from
