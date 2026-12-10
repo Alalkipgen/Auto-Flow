@@ -164,7 +164,8 @@ class RenderJobRunner(
                 RenderState.Done("$out.mp4", r.wallMs, compiled.durationMs, r.maxRssKb, loudness).also { done ->
                     // How this render ended, beside the mp4 for the Export screen after a restart. Best effort:
                     // the video is already saved, and a missing or stale record is simply not shown (RenderResult.read).
-                    runCatching { fs.writeDurably(RenderResult.path(done.output), RenderResult.of(done, fs.size(done.output)).encode()) }
+                    val sync = syncCheck(done.output, job.workDir, compiled.durationMs, graph.output.fps.toDouble())
+                    runCatching { fs.writeDurably(RenderResult.path(done.output), RenderResult.of(done, fs.size(done.output), sync).encode()) }
                 }
             } catch (e: Exception) {
                 RenderState.Failed("cannot save $out.mp4: ${e.message}")
@@ -191,7 +192,13 @@ class RenderJobRunner(
             is FfmpegRunner.Outcome.Rendered -> try {
                 if (!fs.exists(part)) return RenderState.Failed("ffmpeg wrote nothing to ${part.substringAfterLast('/')}")
                 fs.atomicMove(part, out)
-                RenderState.Done(out, r.wallMs, task.durationMs, r.maxRssKb)
+                RenderState.Done(out, r.wallMs, task.durationMs, r.maxRssKb).also { done ->
+                    // A finished dub or burned video: its sync check beside it, as for a render (best effort).
+                    if (task.kind in SYNC_CHECKED) {
+                        val sync = syncCheck(out, workDir, task.durationMs, null)
+                        runCatching { fs.writeDurably(RenderResult.path(out), RenderResult.of(done, fs.size(out), sync).encode()) }
+                    }
+                }
             } catch (e: Exception) {
                 RenderState.Failed("cannot save $out: ${e.message}")
             }
@@ -230,8 +237,15 @@ class RenderJobRunner(
             .takeIf { it.isNotEmpty() }?.let(::FontFallback)
     }.getOrNull()
 
+    /** Sync check of the finished [file] made for [totalMs] at [fps]; null when it cannot be read (never a failure). */
+    private suspend fun syncCheck(file: String, workDir: String, totalMs: Long, fps: Double?): SyncCheck? =
+        runCatching { probe.streams(file, workDir) }.getOrNull()?.let { SyncCheck.of(it, totalMs, fps) }
+
     companion object {
         private val FONT_TYPES = listOf(".ttf", ".otf", ".ttc")
+
+        /** Media tasks whose output is a finished video: the dub export and the burned subtitles. */
+        val SYNC_CHECKED = setOf(io.github.alalkipgen.autoflow.media.audio.DubMixer.EXPORT, MediaTaskJob.SUBTITLE_BURN)
 
         /**
          * Where [run] writes [job]'s video before the rename: `<workDir>/<outputName>.part.mp4` (a media task: its

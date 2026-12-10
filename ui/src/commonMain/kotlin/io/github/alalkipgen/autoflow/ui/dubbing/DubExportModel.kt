@@ -480,6 +480,9 @@ class DubExportModel(
         }, tool.lock)
     }
 
+    /** Sync check: the warning recorded beside the finished video at [output], or null. */
+    fun syncWarning(output: String): UiNotice? = io.github.alalkipgen.autoflow.ui.export.SyncWarnings.read(fs, output)
+
     /** The finished video of the last start for the open project, else null. */
     fun done(): String? = _state.value.takeIf { it.dir == session.open?.dir && it.runs.size == it.total }?.let { (current()?.state as? RenderState.Done)?.output }
 

@@ -744,6 +744,8 @@ enum class UiText(val en: String, val my: String?) {
     RENDER_BACKGROUND_HINT("Preview is quick and small; Export produces full-quality video. Rendering continues with the screen off.", "နမူနာက မြန်ပြီး သေးတယ်၊ ထုတ်ယူက အရည်အသွေး အပြည့်နဲ့ ဗွီဒီယို ဖြစ်တယ်။ ဖန်သားပြင် ပိတ်ထားလည်း render ဆက်လုပ်မယ်။"),
     EXPORT_QUALITY("Export quality", "ထုတ်ယူမည့် အရည်အသွေး"),
     LAST_RENDER("Last {quality} · {durationMs} · took {wallMs1000} s", "နောက်ဆုံး {quality} · {durationMs} · {wallMs1000} s ကြာ"),
+    SYNC_CHECK_WARN("Sync check: the picture has {frames} frames where {expected} were planned, and the sound lasts {audio} s of {total} s and starts {diffMs} ms from the picture. The video is saved; watch it through before you share it.",
+        "အချိန်ကိုက် စစ်ချက်: ရုပ်မှာ ဖရိမ် {expected} ခု ရှိရမှာ {frames} ခု ရှိနေတယ်၊ အသံက {total} s မှာ {audio} s ရှည်ပြီး ရုပ်နဲ့ {diffMs} ms ကွာပြီး စတယ်။ ဗီဒီယိုကို သိမ်းပြီးပါပြီ၊ မမျှဝေခင် အစအဆုံး ကြည့်ပါ။"),
     RENDER_QUEUED("{what}: waiting to start…", "{what}: စတင်ရန် စောင့်နေတယ်…"),
     RENDER_PROGRESS("{what}: rendering… {coerceIn0100} %", "{what}: render လုပ်နေတယ်… {coerceIn0100} %"),
     RENDER_DONE("{what} done · {durationMs} · took {wallMs1000} s", "{what} ပြီးပြီ · {durationMs} · {wallMs1000} s ကြာ"),

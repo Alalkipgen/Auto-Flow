@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.media.render
 
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.model.CoreJson
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,8 +12,9 @@ import kotlinx.serialization.Serializable
  * why). The Export screen shows it again after the app restarts or after WorkManager has forgotten the render (render queue:
  * finished work is pruned after a day). [bytes] is the mp4 size when the record was written: another size means the
  * mp4 is no longer this render's (e.g. the app stopped between the rename and this file), so the record is ignored
- * rather than shown for the wrong video.
+ * rather than shown for the wrong video. [syncCheck] is the video read back against its planned length ([SyncCheck]).
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RenderResult(
     /** File name of the mp4, e.g. `export.mp4`. */
@@ -20,6 +23,7 @@ data class RenderResult(
     val wallMs: Long,
     val bytes: Long,
     val loudness: RenderState.Loudness? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val syncCheck: SyncCheck? = null,
 ) {
     fun encode(): ByteArray = CoreJson.encodeToString(serializer(), this).encodeToByteArray()
 
@@ -29,8 +33,8 @@ data class RenderResult(
         /** `exports/export.mp4` → `exports/export.result.json`. */
         fun path(mp4: String): String = mp4.removeSuffix(".mp4") + SUFFIX
 
-        fun of(done: RenderState.Done, bytes: Long) =
-            RenderResult(done.output.substringAfterLast('/'), done.durationMs, done.wallMs, bytes, done.loudness)
+        fun of(done: RenderState.Done, bytes: Long, syncCheck: SyncCheck? = null) =
+            RenderResult(done.output.substringAfterLast('/'), done.durationMs, done.wallMs, bytes, done.loudness, syncCheck)
 
         /**
          * The record of the render that wrote [mp4], or null: no mp4 or no record, unreadable JSON, a record of

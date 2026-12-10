@@ -165,6 +165,9 @@ class SubtitleBurnModel(
         }
     }
 
+    /** Sync check: the warning recorded beside the finished video at [output], or null. */
+    fun syncWarning(output: String): UiNotice? = io.github.alalkipgen.autoflow.ui.export.SyncWarnings.read(fs, output)
+
     private fun done(): String? = (run()?.state as? RenderState.Done)?.output
     private fun unsupported(path: String) = PlatformResult.Unsupported("The file is in $path")
     private fun result(r: PlatformResult<Unit>) = when (r) {

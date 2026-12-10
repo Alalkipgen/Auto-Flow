@@ -239,6 +239,7 @@ private fun BurnOutcome(burner: SubtitleBurnModel) {
                 AfText(My.breakSyllables(tr(UiText.SUB_BURN_DONE, "path" to state.output)), Modifier.weight(1f).padding(top = 4.dp)
                     .testTag("subtitles-burn-done"), weight = FontWeight.Bold)
             }
+            io.github.alalkipgen.autoflow.ui.export.SyncWarning(remember(state.output, state.wallMs) { burner.syncWarning(state.output) }, "subtitles-burn-sync")
             WrapRow {
                 GlassButton(My.breakSyllables(tr(UiText.PLAY)), { burner.open() }, Modifier.testTag("subtitles-burn-play"), kind = ButtonKind.Primary,
                     icon = AfIcons.Fill.Play, small = true)

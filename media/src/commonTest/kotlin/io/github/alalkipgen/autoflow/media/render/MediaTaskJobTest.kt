@@ -31,7 +31,11 @@ class MediaTaskJobTest {
         val done = runner(t).run(task.toRenderJob("Burn", "/p")) { progress += it.fraction }
         assertEquals(RenderState.Done("/p/exports/clip-burned.mp4", 500, 8_000, null), done)
         assertEquals(listOf("ffmpeg", "-progress", "pipe:1", "-nostats", "-benchmark", "-i", "source/movie.mp4", "-c:v", "libx264",
-            "/p/exports/clip-burned.part.mp4"), t.commands.single())
+            "/p/exports/clip-burned.part.mp4"), t.commands.first())
+        // Sync check: the burned video read back once it has its name, its record beside it.
+        assertEquals(listOf("ffprobe") + MediaProbe.streamArgs("/p/exports/clip-burned.mp4"), t.commands[1])
+        assertEquals(2, t.commands.size)
+        assertTrue(fs.exists("/p/exports/clip-burned.result.json"))
         assertEquals(listOf(0.5), progress)
         assertFalse(fs.exists("/p/exports/clip-burned.part.mp4"))
         assertEquals("/p/exports/clip-burned.part.mp4", RenderJobRunner.partPath(task.toRenderJob("Burn", "/p")))

@@ -110,4 +110,5 @@ Nothing talks to Flow automatically — no page scripting, cookie reuse or priva
   the font's real line height, so the karaoke's next line never overlaps the sung one.
 - **Export:** the render graph with the song, accepted clips (placeholder cards for missing ones),
   lyrics via libass, Preview / Export, Save, Share and Render package. Cuts and section dissolves sit on whole
-  output frames (Frame-exact cuts), so the shots stay on the beat to the end of the song.
+  output frames (Frame-exact cuts), so the shots stay on the beat to the end of the song. The Sync check reads
+  the finished video back (frames, the song's length and start) and warns, never blocks, when it is out of step.

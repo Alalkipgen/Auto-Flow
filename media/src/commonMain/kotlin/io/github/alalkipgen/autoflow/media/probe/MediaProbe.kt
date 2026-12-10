@@ -33,7 +33,26 @@ data class MediaInfo(
     val hasAudio: Boolean get() = audioCodec != null
 }
 
+/**
+ * Sync check: what ffprobe reads of a finished video — the picture's frame count, rate, length and first time, and the
+ * sound's length and first time (ms). Null = not in the file.
+ */
+data class StreamTimes(
+    val fps: Double?,
+    val frames: Long?,
+    val videoMs: Long?,
+    val videoStartMs: Long?,
+    val audioMs: Long?,
+    val audioStartMs: Long?,
+)
+
 class MediaProbe(private val tools: ToolRunner, private val ffprobe: String) {
+    /** Sync check: [file]'s [StreamTimes]; null when ffprobe cannot read it or it has no picture. */
+    suspend fun streams(file: String, workDir: String): StreamTimes? {
+        val r = tools.run(listOf(ffprobe) + streamArgs(file), workDir, TIMEOUT_MS, keepOutput = true) {}
+        return (r as? ToolExec.Done)?.takeIf { it.exitCode == 0 }?.let { parseStreams(it.output) }
+    }
+
     sealed interface Result {
         data class Ok(val info: MediaInfo) : Result
 
@@ -66,6 +85,32 @@ class MediaProbe(private val tools: ToolRunner, private val ffprobe: String) {
                 ":stream_tags=rotate,language,title:stream_side_data=rotation",
             file,
         )
+
+        fun streamArgs(file: String): List<String> = listOf(
+            "-v", "error", "-print_format", "json",
+            "-show_entries", "format=duration:stream=codec_type,avg_frame_rate,r_frame_rate,nb_frames,duration,start_time", file,
+        )
+
+        /** [streamArgs] JSON → [StreamTimes]; null without a video stream. A stream without its own length has the file's. */
+        fun parseStreams(output: String): StreamTimes? = runCatching {
+            val start = output.indexOf('{')
+            val end = output.lastIndexOf('}')
+            if (start < 0 || end < start) return null
+            val root = Lenient.parseToJsonElement(output.substring(start, end + 1)).jsonObject
+            val streams = (root["streams"] as? JsonArray).orEmpty().map { it.jsonObject }
+            val video = streams.firstOrNull { it.str("codec_type") == "video" } ?: return null
+            val audio = streams.firstOrNull { it.str("codec_type") == "audio" }
+            val file = (root["format"] as? JsonObject)?.str("duration")?.toDoubleOrNull()
+            fun ms(s: JsonObject, key: String) = s.str(key)?.toDoubleOrNull()?.let { kotlin.math.round(it * 1000).toLong() }
+            StreamTimes(
+                fps = rate(video.str("avg_frame_rate")) ?: rate(video.str("r_frame_rate")),
+                frames = video.str("nb_frames")?.toLongOrNull()?.takeIf { it > 0 },
+                videoMs = ms(video, "duration") ?: file?.let { kotlin.math.round(it * 1000).toLong() },
+                videoStartMs = ms(video, "start_time"),
+                audioMs = audio?.let { ms(it, "duration") ?: file?.let { f -> kotlin.math.round(f * 1000).toLong() } },
+                audioStartMs = audio?.let { ms(it, "start_time") },
+            )
+        }.getOrNull()
 
         /** ffprobe JSON (stderr lines around it are ignored) → [MediaInfo]; null when there is no usable stream. */
         fun parse(output: String): MediaInfo? = runCatching {

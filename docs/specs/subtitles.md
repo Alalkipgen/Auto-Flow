@@ -100,7 +100,8 @@ it runs.
   when the cue allows. Both = each line's original and Burmese stacked (two lines per language). The burn keeps the exact size and
   frame rate and copies the sound:
   `-vf "ass=<st>.ass:fontsdir=<fonts>" -c:v libx264 -preset veryfast -crf 20 -c:a copy`. Check one
-  frame renders a single frame at a line. The preview shows the burned subtitles before Burn.
+  frame renders a single frame at a line. The preview shows the burned subtitles before Burn. The burned
+  video is read back by the Sync check (frames, the sound's length and start) and warns when it is out of step.
 - Export blocks only on no lines, an end before its start, or no Burmese font for a Burmese burn. Latin
   and digits in Noto Sans Myanmar are drawn in Pyidaungsu; a character neither has (♪, Chinese,
   Japanese, emoji) is drawn from the first font that has it as outlines — Settings, built in, then the

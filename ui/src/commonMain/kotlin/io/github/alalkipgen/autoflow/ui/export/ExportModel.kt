@@ -304,6 +304,9 @@ class ExportModel(
     }
 
     /** Share sheet for [last]; only while its project is open. */
+    /** Sync check: the warning recorded beside the finished video at [output], or null. */
+    fun syncWarning(output: String): UiNotice? = SyncWarnings.read(fs, output)
+
     fun shareLast(last: LastRender) {
         if (session.open?.dir != last.projectDir) return
         result(share?.share(last.output, MP4, shareTitle(UiText.EXPORT_SHARE_VIDEO)) ?: PlatformResult.Unsupported(NO_SHARE))
