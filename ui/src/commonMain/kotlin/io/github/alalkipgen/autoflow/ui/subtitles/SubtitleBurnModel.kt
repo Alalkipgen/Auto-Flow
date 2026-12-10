@@ -11,6 +11,11 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.core.subtitles.TextChoice
+import io.github.alalkipgen.autoflow.core.getOrNull
+import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.recap.Transcript
+import io.github.alalkipgen.autoflow.core.text.WordSpan
+import io.github.alalkipgen.autoflow.core.text.WordTiming
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
 import io.github.alalkipgen.autoflow.core.recap.CaptionPlace
@@ -84,6 +89,34 @@ class SubtitleBurnModel(
     /** A new caption style, saved in the project; the checked frame is dropped (it showed the old look). */
     override fun setCaptionStyle(f: (CaptionStyle) -> CaptionStyle) = setTool { it.copy(burnStyle = f(it.burnStyle ?: CaptionStyle())) }
 
+    /** The open project's settings (Word karaoke). */
+    fun projectSettings(): io.github.alalkipgen.autoflow.core.model.ProjectSettings =
+        session.open?.project?.settings ?: io.github.alalkipgen.autoflow.core.model.ProjectSettings()
+
+    /** Word karaoke on or off (the project's switch, shared with the other tools). */
+    fun setWordKaraoke(on: Boolean) {
+        val open = session.open ?: return
+        if (run()?.state?.finished == false || open.project.settings.wordKaraoke == on) return
+        session.update(open.dir, open.project.id) { p -> p.copy(settings = p.settings.copy(wordKaraoke = on)) }
+        _state.value = _state.value.copy(notice = null, frame = null, revision = _state.value.revision + 1)
+    }
+
+    /**
+     * Word karaoke, when the project has it on and the subtitles are what is said ([wordKaraokeShown]): a line's
+     * syllables over its time — the on-device transcriber's word timing while the line is as it was heard, else spread
+     * by their shape. Null = off.
+     */
+    private fun words(doc: SubtitleDoc, choice: TextChoice): ((SrtCue) -> List<WordSpan>?)? {
+        if (session.open?.project?.settings?.wordKaraoke != true || !wordKaraokeShown(doc, choice)) return null
+        val heard = doc.source.takeIf { it.startsWith("tx:") }?.let { session.readJson(ArtifactId(it.removePrefix("tx:")), Transcript.serializer()).getOrNull() }
+            ?.lines.orEmpty().filter { it.words.isNotEmpty() }.associate { SrtCue(it.startMs, it.endMs, it.text) to it.words }
+        return { c -> heard[c] ?: WordTiming.interpolate(c.text, c.startMs, c.endMs) }
+    }
+
+    /** Word karaoke is offered only for the language that is spoken: the original text (Burmese when the video is Burmese); never for a translation. */
+    fun wordKaraokeShown(doc: SubtitleDoc, choice: TextChoice): Boolean =
+        choice == TextChoice.ORIGINAL || choice == TextChoice.BURMESE && doc.lang?.startsWith("my") == true
+
     /** Clean / Boxed / Outline (the look presets); the size and place stay. */
     fun setLook(look: BurnLook) {
         val preset = when (look) { BurnLook.CLEAN -> CaptionLookPreset.CLEAN; BurnLook.BOXED -> CaptionLookPreset.BOXED; BurnLook.OUTLINE -> CaptionLookPreset.OUTLINE }
@@ -131,14 +164,15 @@ class SubtitleBurnModel(
 
     /**
      * The subtitles of [choice] exactly as Make video will burn them now (look, size, lines, line length;
-     * [SubtitleBurn.overlays], the same call as the `.ass`), for the live preview before the render.
+     * [SubtitleBurn.overlays], the same call as the `.ass`), for the live preview before the render; with Word karaoke
+     * when it is on and shown and [karaoke] (it reads the transcript: off the main thread).
      */
-    fun previewOverlays(doc: SubtitleDoc, choice: TextChoice): List<Overlay> {
+    fun previewOverlays(doc: SubtitleDoc, choice: TextChoice, karaoke: Boolean = true): List<Overlay> {
         val video = session.open?.project?.subtitles?.video
         val fit = fit()
         return SubtitleBurn.overlays(SubtitleOps.toSrt(doc, choice), video?.width?.takeIf { it > 0 } ?: 1920,
             video?.height?.takeIf { it > 0 } ?: 1080, frames?.fontFamily().orEmpty(), style(), fit.length, maxLines = lines(choice, fit),
-            minCueMs = config.subtitles.minCueMs)
+            minCueMs = config.subtitles.minCueMs, words = if (karaoke) words(doc, choice) else null)
     }
 
     val runs: StateFlow<List<MediaTaskRun>> get() = tasks.runs
@@ -249,15 +283,16 @@ class SubtitleBurnModel(
         val look = matchingCaptionPreset(style.copy(size = CaptionSize.M, customSizeFactor = null, place = null))?.name?.lowercase()
             ?: CaptionStyles.lookSuffix(style.copy(place = null)).removePrefix("-")
         val place = style.place?.takeIf { it != CaptionPlace.DEFAULT }?.let { "-${it.anchor.name.lowercase()}${it.dx}x${it.dy}" }.orEmpty()
+        val words = words(doc, choice)
         val name = SubtitleExport.fileName(open.project.name, choice, version?.value.orEmpty(), "mp4").removeSuffix(".mp4") +
-            "-$look-${CaptionStyles.sizeName(style)}-${fit.nameSuffix()}$place"
+            "-$look-${CaptionStyles.sizeName(style)}-${fit.nameSuffix()}$place${if (words != null) "-karaoke" else ""}"
         val ass = ".cache/burn/$name.ass"
         return try {
             fs.createDirectories(joinPath(open.dir, ".cache/burn"))
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
                 video.height.takeIf { it > 0 } ?: 1080, font?.family ?: "Sans", style, fit.length,
                 font?.let { FontInfo.parse(it.bytes)?.assScale }, maxLines = lines(choice, fit), minCueMs = config.subtitles.minCueMs,
-                fallback = frames?.fallback(open)).encodeToByteArray())
+                fallback = frames?.fallback(open), words = words).encodeToByteArray())
             Prepared(open.dir, open.project.name, video, name, ass)
         } catch (e: Exception) {
             say(UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null

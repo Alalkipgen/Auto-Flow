@@ -107,7 +107,9 @@ Nothing talks to Flow automatically — no page scripting, cookie reuse or priva
   cards are measured in pixels (Caption Fit: lines 1 / 2, Short / Long, by default 16:9 one Short line,
   9:16 and 1:1 two Long lines, clear of a bottom watermark); the lyric position (Bottom / Middle / Top)
   is the anchor of Caption Place, with 1 % nudges, Reset and drag on the preview; lines are spaced by
-  the font's real line height, so the karaoke's next line never overlaps the sung one.
+  the font's real line height, so the karaoke's next line never overlaps the sung one. **Word karaoke**
+  (synced timings, the sung lyrics only) lights each line's syllables over its time, with or without
+  Line karaoke ([subtitles.md, Word karaoke](subtitles.md#word-karaoke)).
 - **Export:** the render graph with the song, accepted clips (placeholder cards for missing ones),
   lyrics via libass, Preview / Export, Save, Share and Render package. Cuts and section dissolves sit on whole
   output frames (Frame-exact cuts), so the shots stay on the beat to the end of the song. The Sync check reads

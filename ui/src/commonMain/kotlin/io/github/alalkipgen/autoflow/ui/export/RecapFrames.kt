@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.export
 
+import io.github.alalkipgen.autoflow.media.audio.TakeWords
 import io.github.alalkipgen.autoflow.ui.recap.TakeOnsets
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.hash.Sha256
@@ -258,6 +259,7 @@ class RecapFrames(
             fit = smartFit,
             movieSound = movieSound,
             subtitles = subtitles,
+            takeWords = { file: String, text: String -> TakeWords.load(fs, joinPath(open.dir, file), text) }.takeIf { open.project.settings.wordKaraoke },
         )
     }
 

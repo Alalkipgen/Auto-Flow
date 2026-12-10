@@ -2008,6 +2008,16 @@ class RecapModel(
 
     internal fun project(): Project? = session.open?.project
 
+    /** Word karaoke on or off (the project's switch, shared with the other tools). */
+    internal fun setWordKaraoke(on: Boolean) {
+        val project = session.open?.project ?: return
+        if (project.settings.wordKaraoke == on) return
+        when (val r = session.save(project.copy(settings = project.settings.copy(wordKaraoke = on)))) {
+            is CoreResult.Ok -> refresh()
+            is CoreResult.Err -> say(r.error.message)
+        }
+    }
+
     private suspend fun probe(path: String) = withContext(Dispatchers.Default) {
         val runner = media?.runner ?: return@withContext null
         val ffprobe = media.ffprobe() ?: return@withContext null

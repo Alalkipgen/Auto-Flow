@@ -19,10 +19,14 @@ import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.core.recap.RecapV2
 import io.github.alalkipgen.autoflow.core.recap.RecapVisuals
 import io.github.alalkipgen.autoflow.core.recap.SmartFitConfig
+import io.github.alalkipgen.autoflow.core.recap.SpokenText
 import io.github.alalkipgen.autoflow.core.recap.Srt
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import io.github.alalkipgen.autoflow.core.recap.VoiceTake
 import io.github.alalkipgen.autoflow.core.recap.toV2
+import io.github.alalkipgen.autoflow.core.text.WordSpan
+import io.github.alalkipgen.autoflow.core.text.WordTimes
+import io.github.alalkipgen.autoflow.core.text.WordTiming
 
 /**
  * Movie Recap → [RenderGraph] / [RenderJob], from the v2 project data
@@ -53,6 +57,8 @@ object RecapRender {
         movieSound: String? = null,
         /** `config/tools.json` subtitles: the Short / Long ratio of the Recap caption fit. */
         subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles(),
+        /** Word karaoke: a take file's word timing for the text it says ([captionKaraoke]); null = off. */
+        takeWords: ((String, String) -> WordTimes?)? = null,
     ): RenderGraph {
         val movie = requireNotNull(recap.movie) { "no movie" }
         val output = outputFor(recap, ratio, quality)
@@ -65,9 +71,8 @@ object RecapRender {
         val cues = layout.mapNotNull { p ->
             p.voiced?.let { VoiceCue(it.file, p.startMs + p.row.leadMs, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
         }
-        val overlays = if (font == null || !recap.burnCaptions) emptyList() else captions(layout, recap, story, output, subtitles, font).map { c ->
-            captionOverlay(recap, output, c, font)
-        }
+        val overlays = if (font == null || !recap.burnCaptions) emptyList()
+            else captions(layout, recap, story, output, subtitles, font, lexicon, takeWords).map { (c, steps) -> captionOverlay(recap, output, c, font, steps) }
         // Brand Kit watermark layer: position driven by watermarkAnchor.
         val watermarkLayers = recap.visual.watermarkFile?.let { wf ->
             listOf(
@@ -115,6 +120,7 @@ object RecapRender {
         subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles(),
         /** The caption font's family: the lines are measured with its widths (null = Pyidaungsu's). */
         font: String? = null,
+        takeWords: ((String, String) -> WordTimes?)? = null,
     ): RecapTimeline {
         val placed = layout(recap, story, takeFile, lexicon, fit)
         val duration = recap.movie?.durationMs ?: 0
@@ -128,7 +134,8 @@ object RecapRender {
         val voice = placed.mapNotNull { p ->
             p.voiced?.let { VoiceCue(it.file, p.startMs + p.row.leadMs, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
         }
-        return RecapTimeline(clips, if (recap.burnCaptions) captions(placed, recap, story, output, subtitles, font) else emptyList(), voice)
+        val captions = if (recap.burnCaptions) captions(placed, recap, story, output, subtitles, font, lexicon, takeWords) else emptyList()
+        return RecapTimeline(clips, captions.map { it.first }, voice, captions.filter { it.second.isNotEmpty() }.toMap())
     }
 
     /** v1 shape: [graph] of [Recap.toV2]. */
@@ -181,7 +188,7 @@ object RecapRender {
      * box, at its Caption Place — Bottom = on the caption box when there is one, else the safe area's bottom — moved by
      * the nudges; the block is kept inside the frame ([CaptionLayout.block]).
      */
-    fun captionOverlay(recap: RecapV2, output: Output, cue: SrtCue, font: String): Overlay {
+    fun captionOverlay(recap: RecapV2, output: Output, cue: SrtCue, font: String, steps: List<KaraokeStep> = emptyList()): Overlay {
         val style = recap.captionStyle
         val place = style.place
         val bottom = (place?.anchor ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM) ==
@@ -191,7 +198,7 @@ object RecapRender {
             color = style.effectiveColour, position = CaptionLayout.pos(place),
             centerY = if (bottom) captionY(recap, output) else null, centerX = if (bottom) captionX(recap, output) else null,
             box = style.box, strokeWidth = SubtitleBurn.strokePx(style, output.width, output.height), strokeColour = style.strokeColour,
-            nudgeX = (place?.dx ?: 0) / 100f, nudgeY = (place?.dy ?: 0) / 100f,
+            nudgeX = (place?.dx ?: 0) / 100f, nudgeY = (place?.dy ?: 0) / 100f, karaoke = steps,
         )
     }
 
@@ -246,8 +253,9 @@ object RecapRender {
         fit: SmartFitConfig = SmartFitConfig(),
         movieSound: String? = null,
         subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles(),
+        takeWords: ((String, String) -> WordTimes?)? = null,
     ): RenderJob {
-        val graph = graph(recap, story, ratio, quality, takeFile, font, bgmFile, lexicon, fit, movieSound, subtitles)
+        val graph = graph(recap, story, ratio, quality, takeFile, font, bgmFile, lexicon, fit, movieSound, subtitles, takeWords)
         return RenderJob(
             title = title,
             graph = graph,
@@ -287,10 +295,10 @@ object RecapRender {
      */
     fun captions(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, output: Output, lexicon: Lexicon = Lexicon.EMPTY,
         fit: SmartFitConfig = SmartFitConfig(), subtitles: ToolsConfig.Subtitles = ToolsConfig.Subtitles(), font: String? = null): List<SrtCue> =
-        captions(layout(recap, story, takeFile, lexicon, fit), recap, story, output, subtitles, font)
+        captions(layout(recap, story, takeFile, lexicon, fit), recap, story, output, subtitles, font, lexicon, null).map { it.first }
 
     private fun captions(layout: List<Placed>, recap: RecapV2, story: RecapStory, output: Output, subtitles: ToolsConfig.Subtitles,
-        font: String?): List<SrtCue> {
+        font: String?, lexicon: Lexicon, takeWords: ((String, String) -> WordTimes?)?): List<Pair<SrtCue, List<KaraokeStep>>> {
         val captionFit = captionFit(recap, output)
         val lines = CaptionChunks.Fit.of(captionLines(recap, output, font))
         return layout.flatMap { p ->
@@ -304,10 +312,28 @@ object RecapRender {
             // and fall back to automatic timing.
             val take = voiced.take
             val edges = recap.captions.chunkEdits[block.id]?.map { (it - take.leadMs).coerceAtLeast(0) }
-            CaptionChunks.timed(text, take.spokenMs, edges, lines, captionFit.lines, subtitles.minCueMs)
+            val chunks = CaptionChunks.timed(text, take.spokenMs, edges, lines, captionFit.lines, subtitles.minCueMs)
                 // SPEED changes the take's output time, not its persisted chunk edges. Match VoiceCue.atempo.
                 .map { it.copy(startMs = at + (it.startMs / p.row.voiceSpeed).toLong(), endMs = at + (it.endMs / p.row.voiceSpeed).toLong()) }
+            val steps = takeWords?.let { words ->
+                val out = { t: Long -> at + (t / p.row.voiceSpeed).toLong() }
+                val spans = captionKaraoke(text, lexicon, take, words.takeIf { block.speakMy.isNullOrBlank() }?.invoke(voiced.file, SpokenText.of(block, lexicon)))
+                    .map { it.copy(startMs = out(it.startMs), endMs = out(it.endMs)) }
+                WordKaraoke.steps(SrtCue(at, out(take.spokenMs), text), chunks, spans)
+            }
+            chunks.mapIndexed { i, c -> c to steps?.get(i).orEmpty() }
         }
+    }
+
+    /**
+     * Word karaoke of a block's caption [text] in its take's time with the lead cut: the take's word timing ([times],
+     * over the text it says) moved onto the caption; the syllables spread over the take when there is none, or when
+     * the block speaks other words than it shows (`speakMy`).
+     */
+    private fun captionKaraoke(text: String, lexicon: Lexicon, take: BlockTake, times: WordTimes?): List<WordSpan> {
+        val spans = times?.let { WordTiming.written(it, lexicon.applyMapped(text).trimmed()) }
+            ?.map { it.copy(startMs = it.startMs - take.leadMs, endMs = it.endMs - take.leadMs) }
+        return spans?.takeIf { it.isNotEmpty() } ?: WordTiming.interpolate(text, 0, take.spokenMs)
     }
 
     /**

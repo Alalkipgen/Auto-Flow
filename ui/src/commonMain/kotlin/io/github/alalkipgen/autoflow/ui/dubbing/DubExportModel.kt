@@ -23,17 +23,21 @@ import io.github.alalkipgen.autoflow.core.recap.CaptionSize
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.MaskStrength
+import io.github.alalkipgen.autoflow.core.recap.SrtCue
 import io.github.alalkipgen.autoflow.core.recap.WatermarkAnchor
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.core.subtitles.TextChoice
+import io.github.alalkipgen.autoflow.core.text.WordSpan
+import io.github.alalkipgen.autoflow.core.text.WordTiming
 import io.github.alalkipgen.autoflow.media.audio.DubBgm
 import io.github.alalkipgen.autoflow.media.audio.DubCue
 import io.github.alalkipgen.autoflow.media.audio.DubMixer
 import io.github.alalkipgen.autoflow.media.audio.DubSound
 import io.github.alalkipgen.autoflow.media.audio.DubVoicePlan
+import io.github.alalkipgen.autoflow.media.audio.TakeWords
 import io.github.alalkipgen.autoflow.media.audio.VideoSound
 import io.github.alalkipgen.autoflow.media.render.BurnSize
 import io.github.alalkipgen.autoflow.media.render.BurnFit
@@ -148,6 +152,13 @@ class DubExportModel(
     }
 
     fun setWav(on: Boolean) = edit { it.copy(wav = on) }
+
+    /** Word karaoke on or off (the project's switch, shared with the other tools). */
+    fun setWordKaraoke(on: Boolean) {
+        val open = session.open ?: return
+        if (_state.value.busy) return
+        session.update(open.dir, open.project.id) { p -> p.copy(settings = p.settings.copy(wordKaraoke = on)) }
+    }
 
     /** How the burned subtitles look: saved in the project (`captionStyle`); the default = boxed white Medium. */
     fun style(open: OpenProject? = session.open): CaptionStyle = open?.project?.dubbing?.captionStyle ?: DubbingTool.DEFAULT_CAPTIONS
@@ -436,13 +447,44 @@ class DubExportModel(
         }
     }
 
-    /** The Burmese subtitles exactly as the burn draws them now (the caption style, lines and line length). */
-    fun previewCaptions(open: OpenProject?, doc: SubtitleDoc): List<Overlay> {
+    /**
+     * The Burmese subtitles exactly as the burn draws them now (the caption style, lines and line length); with Word
+     * karaoke when the project has it on and [karaoke] (it reads the takes: off the main thread).
+     */
+    fun previewCaptions(open: OpenProject?, doc: SubtitleDoc, karaoke: Boolean = true): List<Overlay> {
         val video = open?.project?.subtitles?.video ?: return emptyList()
         val fit = fit(open)
         return SubtitleBurn.overlays(SubtitleOps.toSrt(doc, TextChoice.BURMESE), video.width.takeIf { it > 0 } ?: 1920,
             video.height.takeIf { it > 0 } ?: 1080, frames?.fontFamily(open.dir).orEmpty(), style(open), fit.length, maxLines = fit.lines,
-            centerY = DubMasks.captionY(open.project.dubbing), minCueMs = config.subtitles.minCueMs, logos = logos(open))
+            centerY = DubMasks.captionY(open.project.dubbing), minCueMs = config.subtitles.minCueMs, logos = logos(open), words = if (karaoke) words(open, doc) else null)
+    }
+
+    /**
+     * Word karaoke, when the project has it on: each voiced line's subtitle syllables in video time — its take's word
+     * timing ([TakeWords]) moved onto the subtitle while the line says its subtitle, else spread over its voice; where
+     * the mix plays it (from its voice start, lead cut, at its speed, cut at its slot). Null = off.
+     */
+    private fun words(open: OpenProject, doc: SubtitleDoc): ((SrtCue) -> List<WordSpan>?)? {
+        if (!open.project.settings.wordKaraoke) return null
+        val video = open.project.subtitles?.video ?: return null
+        val store = session.artifacts()?.takeIf { session.open?.dir == open.dir } ?: return null
+        val tool = mixTool(open)
+        val lex = lexicon()
+        val cues = doc.cues.associateBy { it.id }
+        val spans = DubExport.voiced(tool, doc, video.durationMs, config.dubbing.minGapMs, config.dubbing.maxVoiceSpeed, lex, config.voiceSpeedLimits)
+            .mapNotNull { l ->
+                val c = cues[l.id] ?: return@mapNotNull null
+                val text = c.textMy?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val take = DubRules.currentTake(tool, c, lex) ?: return@mapNotNull null
+                val out = { t: Long -> l.atMs + (t / l.speed).toLong() }
+                val end = minOf(out(take.ms), l.atMs + l.slotMs)
+                val file = store.get(l.au).getOrNull()?.file?.let { joinPath(joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR), it) }
+                val heard = file?.takeIf { DubRules.spoken(c) == text.trim() }?.let { TakeWords.load(fs, it, DubRules.sayText(c, lex)) }
+                    ?.let { WordTiming.written(it, lex.applyMapped(text).trimmed()) }.orEmpty()
+                    .map { it.copy(startMs = out(it.startMs - take.leadMs).coerceAtMost(end), endMs = out(it.endMs - take.leadMs).coerceAtMost(end)) }
+                SrtCue(c.startMs, c.endMs, text) to heard.ifEmpty { WordTiming.interpolate(text, l.atMs, end) }
+            }.toMap()
+        return { spans[it] }
     }
 
     /**
@@ -681,14 +723,15 @@ class DubExportModel(
         val style = style(open)
         val fit = fit(open)
         val centerY = DubMasks.captionY(open.project.dubbing)
+        val words = words(open, doc)
         val ass = ".cache/burn/$base-dub-${CaptionStyles.sizeName(style)}-${fit.nameSuffix()}${CaptionStyles.lookSuffix(style)}" +
-            "${centerY?.let { "-y${(it * 1000).roundToInt()}" }.orEmpty()}.ass"
+            "${centerY?.let { "-y${(it * 1000).roundToInt()}" }.orEmpty()}${if (words != null) "-karaoke" else ""}.ass"
         return try {
             fs.createDirectories(joinPath(open.dir, ".cache/burn"))
             fs.writeDurably(joinPath(open.dir, ass), SubtitleBurn.ass(cues, video.width.takeIf { it > 0 } ?: 1920,
                 video.height.takeIf { it > 0 } ?: 1080, font.family, style, fit.length,
                 FontInfo.parse(font.bytes)?.assScale, maxLines = fit.lines, centerY = centerY, minCueMs = config.subtitles.minCueMs,
-                logos = logos(open), fallback = frames.fallback(open)).encodeToByteArray())
+                logos = logos(open), fallback = frames.fallback(open), words = words).encodeToByteArray())
             ass
         } catch (e: Exception) {
             say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty()))); null

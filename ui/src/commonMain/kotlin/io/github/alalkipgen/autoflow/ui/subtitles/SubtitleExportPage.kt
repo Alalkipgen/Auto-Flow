@@ -114,7 +114,7 @@ internal fun SubtitleExportPage(exporter: SubtitleExportModel, doc: SubtitleDoc,
                     srt()
                     if (burner != null) {
                         TileCard(My.breakSyllables(tr(UiText.V3_STYLE_LOOK)), CardTile(AfIcons.Fill.SlidersHorizontal, AutoFlowColors.Purple),
-                            Modifier.testTag("subtitles-export-look")) { BurnChoices(burner) }
+                            Modifier.testTag("subtitles-export-look")) { BurnChoices(burner, doc, choice) }
                         BurnOutcome(burner)
                     }
                     pack()
@@ -178,7 +178,8 @@ private fun BurnVideoCard(burner: SubtitleBurnModel, doc: SubtitleDoc, version: 
         if (preview != null) {
             if (hintOpen) AfText(My.breakSyllables(tr(UiText.BURN_PREVIEW_HINT)), Modifier.testTag("burn-preview-hint"), muted = true, size = 12.sp)
             val playhead = remember(doc) { Playhead().apply { seek(doc.cues.getOrNull(startLine ?: 0)?.startMs ?: 0) } }
-            val burned = remember(doc, choice, s.revision) { burner.previewOverlays(doc, choice) }
+            val burned = rememberBurned(doc, choice, s.revision, karaoke = burner.projectSettings().wordKaraoke && burner.wordKaraokeShown(doc, choice),
+                plain = { burner.previewOverlays(doc, choice, karaoke = false) }, lit = { burner.previewOverlays(doc, choice) })
             SubtitlePreview(preview.path, preview.video, doc.cues, choice, playhead, preview.player, heightShare = if (desktop) 0.45f else 0.3f,
                 tag = "burn", burned = burned, card = false,
                 onNudge = if (io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool == "subtitles-burn") { dx, dy -> burner.nudge(dx, dy) } else null)
@@ -186,7 +187,7 @@ private fun BurnVideoCard(burner: SubtitleBurnModel, doc: SubtitleDoc, version: 
         }
         // On the desktop the choices sit in the Look card and the job / done card in the right pane (H 3).
         if (!desktop) {
-            BurnChoices(burner)
+            BurnChoices(burner, doc, choice)
             GlassHairline()
         }
         CheckFrame(burner, doc, version, choice, startLine)
@@ -199,7 +200,7 @@ private fun BurnVideoCard(burner: SubtitleBurnModel, doc: SubtitleDoc, version: 
  * Caption Place, the fit hint and what the video keeps — all saved in the project.
  */
 @Composable
-private fun BurnChoices(burner: SubtitleBurnModel) {
+private fun BurnChoices(burner: SubtitleBurnModel, doc: SubtitleDoc, choice: TextChoice) {
     val s by burner.state.collectAsState()
     val style = remember(s.revision, burner.projectKey()) { burner.style() }
     val idle = burner.idle()
@@ -210,6 +211,9 @@ private fun BurnChoices(burner: SubtitleBurnModel) {
     }
     io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceControls(style.place ?: io.github.alalkipgen.autoflow.core.recap.CaptionPlace.DEFAULT,
         { burner.setPlace(it) }, idle, "subtitles-burn")
+    // Word karaoke only where the subtitles are what is said (never on a translation).
+    if (burner.wordKaraokeShown(doc, choice)) io.github.alalkipgen.autoflow.ui.dubbing.WordKaraokeSwitch(
+        burner.projectSettings().wordKaraoke, burner::setWordKaraoke, "subtitles-burn", enabled = idle)
     GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_BURN_KEEPS)), colour = AutoFlowColors.Muted, caption = true)
 }
 

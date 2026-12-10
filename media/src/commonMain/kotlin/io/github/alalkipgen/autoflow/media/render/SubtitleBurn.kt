@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.core.recap.CaptionSize
 import io.github.alalkipgen.autoflow.core.recap.CaptionStyle
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.text.WordSpan
 import kotlin.math.roundToInt
 
 /** How burned subtitles look (docs/specs/subtitles.md, Export): a thin outline, a see-through box, or a thick outline. */
@@ -71,21 +72,32 @@ object SubtitleBurn {
      * automatic outline), its size ([share]) and its Caption Place. Cues are broken and split as in the [BurnLook]
      * overlays; [centerY] (0–1 of the frame) = centred there instead of the usual bottom place (on a blur band) while
      * the place is Bottom. [logos] (x, y, w, h in 0–1) narrow bottom captions so they never run under a logo.
+     * [words] (Word karaoke): a cue's syllable times over its text, output time; null = not lit by syllable.
      */
     fun overlays(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, length: BurnLength,
-        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList()): List<Overlay> {
+        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList(),
+        words: ((SrtCue) -> List<WordSpan>?)? = null): List<Overlay> {
         val px = px(width, height, share(style))
         val stroke = strokePx(style, width, height)
         val place = style.place
         val lines = CaptionLayout.lines(width, height, px, font, length, style.box, stroke, logos, maxLines.coerceAtLeast(1), place)
         val onBand = centerY?.takeIf { (place?.anchor ?: io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM) ==
             io.github.alalkipgen.autoflow.core.model.LyricPosition.BOTTOM }
-        return parts(cues, lines, maxLines, minCueMs).map { c ->
+        return karaoke(cues, lines, maxLines, minCueMs, words).map { (c, steps) ->
             Overlay(c.text, c.startMs, c.endMs, font, px, color = style.effectiveColour, position = CaptionLayout.pos(place), centerY = onBand,
                 box = style.box, strokeWidth = stroke, strokeColour = style.strokeColour,
-                nudgeX = (place?.dx ?: 0) / 100f, nudgeY = (place?.dy ?: 0) / 100f)
+                nudgeX = (place?.dx ?: 0) / 100f, nudgeY = (place?.dy ?: 0) / 100f, karaoke = steps)
         }
     }
+
+    /** [parts], each with its Word karaoke steps ([WordKaraoke.steps]) when [words] times its cue; else none. */
+    fun karaoke(cues: List<SrtCue>, lines: CaptionLayout.Lines, maxLines: Int, minCueMs: Long, words: ((SrtCue) -> List<WordSpan>?)?): List<Pair<SrtCue, List<KaraokeStep>>> =
+        if (words == null) parts(cues, lines, maxLines, minCueMs).map { it to emptyList() }
+        else cues.flatMap { cue ->
+            val parts = parts(listOf(cue), lines, maxLines, minCueMs)
+            val steps = words(cue)?.let { WordKaraoke.steps(cue, parts, it) }
+            parts.mapIndexed { i, p -> p to steps?.get(i).orEmpty() }
+        }
 
     /** A caption style's outline in output pixels: 0 with the box or the automatic outline, else its 1080p width scaled to the short side. */
     fun strokePx(style: CaptionStyle, width: Int, height: Int): Int = if (style.box || style.strokeWidth <= 0) 0
@@ -135,8 +147,9 @@ object SubtitleBurn {
 
     /** The `.ass` of a caption style, as the styled [overlays]. */
     fun ass(cues: List<SrtCue>, width: Int, height: Int, font: String, style: CaptionStyle, length: BurnLength, assScale: Double?,
-        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList(), fallback: FontFallback? = null): String =
-        AssWriter.write(overlays(cues, width, height, font, style, length, maxLines, centerY, minCueMs, logos),
+        maxLines: Int = 0, centerY: Float? = null, minCueMs: Long = 0, logos: List<List<Float>> = emptyList(), fallback: FontFallback? = null,
+        words: ((SrtCue) -> List<WordSpan>?)? = null): String =
+        AssWriter.write(overlays(cues, width, height, font, style, length, maxLines, centerY, minCueMs, logos, words),
             Output(Ratio.R16_9, width, height, 0, Quality.EXPORT, ""), fallback) { assScale }
 
     internal fun filter(ass: String, fontsDir: String) = "ass=filename=${RenderCompiler.filterPath(ass)}:fontsdir=${RenderCompiler.filterPath(fontsDir)}"

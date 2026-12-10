@@ -178,7 +178,10 @@ Limits live in `config/tools.json` `smartFit`.
   times are kept in `captions.chunkEdits` while the block has as many chunks as before; another count
   (fit, size or text) goes back to automatic timing. Caption Place (Bottom = on the lowest blur box,
   else the safe bottom; Middle; Top; 1 % nudges; drag) is in the caption style. The same cues are burned in and written to
-  `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm).
+  `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm). **Word karaoke**
+  (a project switch on the picture card, off by default) lights each syllable as the block's take says it,
+  after its lead and at its voice speed, not with a speak-as text ([subtitles.md, Word
+  karaoke](subtitles.md#word-karaoke)).
 - **Sound:** movie volume Off / Low 0.2 / Full 1.0, background music (Quiet / Medium / Loud) ducked
   under the voice, voice polish and two-pass loudness to −14 LUFS. **Remove the movie's voices**
   (off by default, where on-device voice removal runs) keeps only the film's music and effects under

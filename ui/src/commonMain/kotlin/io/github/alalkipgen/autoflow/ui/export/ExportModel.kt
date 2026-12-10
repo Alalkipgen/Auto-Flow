@@ -669,6 +669,7 @@ class ExportModel(
     /** The title / end card's text (trimmed; "" = none) and line karaoke, saved in the project. */
     fun setCards(title: String, end: String) = saveSettings { it.copy(titleCard = title.trim(), endCard = end.trim()) }
     fun setKaraoke(on: Boolean) = saveSettings { it.copy(karaoke = on) }
+    fun setWordKaraoke(on: Boolean) = saveSettings { it.copy(wordKaraoke = on) }
 
     private fun saveSettings(f: (io.github.alalkipgen.autoflow.core.model.ProjectSettings) -> io.github.alalkipgen.autoflow.core.model.ProjectSettings) {
         val open = session.open ?: return

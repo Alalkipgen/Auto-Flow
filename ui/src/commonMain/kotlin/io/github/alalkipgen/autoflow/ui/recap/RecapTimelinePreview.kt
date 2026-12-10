@@ -34,6 +34,11 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
     val state by model.state.collectAsState()
     val open by model.previewSource.projects.collectAsState()
     val source = remember(state, open) { model.previewSource.resolve(state) } ?: return
+    // Word karaoke: the takes' word timing is read (or made once) off the main thread; the captions are plain until then.
+    val wordKaraoke = open?.project?.settings?.wordKaraoke == true
+    var karaoke by remember(source.key, wordKaraoke) { mutableStateOf(emptyMap<io.github.alalkipgen.autoflow.core.recap.SrtCue,
+        List<io.github.alalkipgen.autoflow.media.render.KaraokeStep>>()) }
+    LaunchedEffect(source.key, wordKaraoke) { if (wordKaraoke) karaoke = withContext(Dispatchers.Default) { model.previewSource.karaoke(source, state) } }
     val recap = state.recap ?: return
     val movie = recap.movie ?: return
     val edit by model.layerEditor.state.collectAsState()
@@ -155,7 +160,7 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                     if (editFramePrime == null && raw != null && assets != null) {
                         if (editLayers) NativeLayerPreview(raw, recap, output, outputMs, captions, assets, model.layerEditor,
                             !playing && !state.busy && state.recording == null, Modifier.fillMaxSize())
-                        else NativeOutputPicture(raw, recap, output, outputMs, captions, assets, Modifier.fillMaxSize())
+                        else NativeOutputPicture(raw, recap, output, outputMs, captions, assets, Modifier.fillMaxSize(), karaoke = karaoke)
                         // Drag edit mode of the Caption Place: the handle on the caption shown now (paused only).
                         if (!editLayers && !playing && io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool == "recap") RecapCaptionDrag(model, recap, output, outputMs, captions)
                     }
