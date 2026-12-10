@@ -17,7 +17,9 @@ class RecapPlaybackClock(val timeline: RecapTimeline) {
     private var waitMs = 0L
     val clip get() = timeline.clipAt(positionMs)
     val captions get() = timeline.captionsAt(positionMs)
-    val request: MovieRequest get() = MovieRequest(clip?.sourceAt(positionMs) ?: 0, revision, clip?.sourceRate ?: 1f, playing)
+    /** A held clip (Freeze frame) past its played length: the movie waits on the held frame, the clock runs on. */
+    private val holding: Boolean get() = clip?.holdFromMs?.let { positionMs >= it } == true
+    val request: MovieRequest get() = MovieRequest(clip?.sourceAt(positionMs) ?: 0, revision, clip?.sourceRate ?: 1f, playing && !holding)
 
     fun setPlaying(value: Boolean) {
         if (value && timeline.durationMs > 0 && positionMs >= timeline.durationMs) seek(0)
@@ -45,8 +47,13 @@ class RecapPlaybackClock(val timeline: RecapTimeline) {
         if (!playing) return
         val atEof = snapshot.phase == MoviePhase.ENDED
         val mapped = c.outputAt(snapshot.positionMs)
-        // Export tpad holds the last frame during a fitted run-on past EOF. Only this frozen tail uses wall time.
-        val next = if (atEof && c.sourceAt(c.outputToMs - 1) >= c.movieDurationMs - 1) {
+        val hold = c.holdFromMs
+        // Export tpad holds the last frame during a fitted run-on past EOF and after a held clip's played length.
+        // Only these frozen tails use wall time; reaching a hold pauses the movie on its frame (a new request).
+        val next = if (hold != null && (positionMs >= hold || mapped >= hold)) {
+            if (positionMs < hold) { positionMs = hold; revision++ }
+            positionMs + elapsedMs.coerceIn(0, 200)
+        } else if (atEof && c.sourceAt(c.outputToMs - 1) >= c.movieDurationMs - 1) {
             maxOf(positionMs, mapped) + elapsedMs.coerceIn(0, 200)
         } else if (snapshot.phase == MoviePhase.PLAYING) mapped else positionMs
         if (next >= c.outputToMs - 20) {

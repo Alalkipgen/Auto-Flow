@@ -12,7 +12,6 @@ import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.Look
 import io.github.alalkipgen.autoflow.core.recap.Recap
 import io.github.alalkipgen.autoflow.core.recap.RecapBlock
-import io.github.alalkipgen.autoflow.core.recap.RecapClip
 import io.github.alalkipgen.autoflow.core.recap.RecapFit
 import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
 import io.github.alalkipgen.autoflow.core.recap.RecapScript
@@ -59,8 +58,10 @@ object RecapRender {
         val output = outputFor(recap, ratio, quality)
         val layout = layout(recap, story, takeFile, lexicon, fit)
         // Every clip of every block in order; Smart Fit: slowFactor on the clips (SLOW_VIDEO), speedFactor on
-        // the voice (SPEED).
-        val clips = layout.flatMap { p -> p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow) } }
+        // the voice (SPEED), the played length of a held last clip (FREEZE).
+        val clips = layout.flatMap { p ->
+            p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow, sourceDurationMs = c.playMs) }
+        }
         val cues = layout.mapNotNull { p ->
             p.voiced?.let { VoiceCue(it.file, p.startMs + RecapFit.LEAD_MS, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
         }
@@ -121,7 +122,7 @@ object RecapRender {
             var at = p.startMs
             p.clips.mapIndexed { ordinal, c ->
                 RecapTimelineClip(story.blocks[p.row.segment].id, ordinal, at, at + c.durationMs,
-                    c.inMs, p.row.videoSlow, duration).also { at += c.durationMs }
+                    c.inMs, p.row.videoSlow, duration, c.playMs).also { at += c.durationMs }
             }
         }
         val voice = placed.mapNotNull { p ->
@@ -348,12 +349,18 @@ object RecapRender {
     fun captionSizePx(output: Output, style: CaptionStyle): Int = kotlin.math.round(captionSizePx(output) * style.effectiveSizeFactor).toInt()
 
     /** [startMs] in the output; [clips] = the movie ranges that play for the block (already fitted to [row]). */
-    private data class Placed(val row: FitRow, val startMs: Long, val clips: List<RecapClip>, val voiced: Voiced?)
+    private data class Placed(val row: FitRow, val startMs: Long, val clips: List<Fitted>, val voiced: Voiced?)
+
+    /** One movie range of the output, [inMs] until [outMs] of output time; [playMs]: a held clip plays only that much. */
+    private data class Fitted(val inMs: Long, val outMs: Long, val playMs: Long? = null) {
+        val durationMs: Long get() = outMs - inMs
+    }
 
     /**
      * Fit rows with their output start, current take (a take whose file is missing counts as no voice) and the movie
      * ranges that fill [FitRow.clipMs]: every clip of the block in order; a run-on extends the last clip past its end
-     * (the movie runs on; past the movie end the last frame holds); SLOW_VIDEO stretches each clip by 1 / slow.
+     * (the movie runs on; past the movie end the last frame holds); SLOW_VIDEO stretches each clip by 1 / slow; FREEZE
+     * plays the last clip as it is and holds its last frame for the rest.
      */
     private fun layout(recap: RecapV2, story: RecapStory, takeFile: (BlockTake) -> String?, lexicon: Lexicon, fit: SmartFitConfig): List<Placed> {
         var at = 0L
@@ -367,18 +374,19 @@ object RecapRender {
     }
 
     /** The block's clips as output ranges summing to [FitRow.clipMs] (see [layout]). */
-    private fun fitted(block: RecapBlock, row: FitRow): List<RecapClip> {
-        val clips = block.clips
+    private fun fitted(block: RecapBlock, row: FitRow): List<Fitted> {
+        val clips = block.clips.map { Fitted(it.inMs, it.outMs) }
         if (clips.isEmpty()) return emptyList()
         if (row.videoSlow in 0.01f..0.999f) {
             // Each clip's output is its length / slow; the rounding rest goes to the last one so the sum is exact.
             val outs = clips.map { (it.durationMs / row.videoSlow).toLong() }.toMutableList()
             outs[outs.lastIndex] += row.clipMs - outs.sum()
-            return clips.mapIndexed { i, c -> RecapClip(c.inMs, c.inMs + outs[i]) }
+            return clips.mapIndexed { i, c -> Fitted(c.inMs, c.inMs + outs[i]) }
         }
         val extra = row.clipMs - block.durationMs
         if (extra <= 0) return clips
-        return clips.dropLast(1) + clips.last().let { it.copy(outMs = it.outMs + extra) }
+        val hold = row.freezeMs > 0
+        return clips.dropLast(1) + clips.last().let { it.copy(outMs = it.outMs + extra, playMs = if (hold) it.durationMs else null) }
     }
 
     /** v1 takes are found by their audio id ([toV2] keeps it). */

@@ -66,8 +66,21 @@ data class Clip(
     val source: String? = null,
     /** < 1.0 slows the clip with `setpts` (Smart Fit SLOW_VIDEO). 1.0 = no change. */
     val slowFactor: Float = 1f,
+    /**
+     * Freeze frame: how much of the source plays from [trimInMs]; the picture then holds its last frame and the clip's
+     * own sound fades out (80 ms) and is silent until [durationMs], the output length. Null = the whole clip plays.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val sourceDurationMs: Long? = null,
 ) {
     val durationMs: Long get() = trimOutMs - trimInMs
+
+    /** How much of the source plays: [sourceDurationMs] within the clip, else the whole clip. */
+    val playMs: Long get() = sourceDurationMs?.coerceIn(1, maxOf(1, durationMs)) ?: durationMs
+
+    /** The last frame holds after [playMs] (Freeze frame). */
+    val holds: Boolean get() = playMs < durationMs
     val crossfadeMs: Long get() = if (transition == Transition.CROSSFADE) transitionMs.toLong() else 0
 }
 

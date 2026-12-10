@@ -7,6 +7,7 @@ import io.github.alalkipgen.autoflow.media.render.RenderCompiler.Compiled
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 /** Golden commands: the exact ffmpeg arguments for three timeline shapes, plus validation. */
@@ -193,5 +194,26 @@ class RenderCompilerTest {
         assertEquals(false, chains.any { it.startsWith("[0:a]") || it.startsWith("[2:a]") }, "the movie's own sound is not used")
         val missing = withFiles.copy(voicePath = { f -> "/p/$f".takeIf { f != bed } })
         assertEquals("the movie's music & effects file $bed is missing", assertIs<Compiled.Invalid>(RenderCompiler.compile(g, missing)).reason)
+    }
+
+    /** Freeze frame: only the played length is read; the picture holds its last frame and the sound fades to silence. */
+    @Test
+    fun aHeldClipReadsOnlyWhatPlaysAndFadesItsSound() {
+        val held = Clip(null, trimInMs = 3_000, trimOutMs = 5_500, source = "source/movie.mp4", sourceDurationMs = 2_000)
+        val g = RenderGraph(clips = listOf(held), output = RenderPresets.preview(Ratio.R16_9), voice = VoiceTrack(emptyList(), clipsVolume = 0.2))
+        val args = assertIs<Compiled.Ok>(RenderCompiler.compile(g, env.copy(resolveSource = { ClipMedia("/p/$it", hasAudio = true) }))).args
+        val movie = args.indexOf("/p/source/movie.mp4")
+        assertEquals(listOf("-ss", "3.000", "-t", "2.000", "-i"), args.subList(movie - 5, movie))
+        val chains = graphOf(args)
+        val picture = chains.single { it.endsWith("[v0]") }
+        assertTrue("trim=duration=2.000,tpad=stop_mode=clone:stop_duration=2.500" in picture, picture)
+        val sound = chains.single { it.endsWith("[a0]") }
+        assertTrue("atrim=duration=2.000,afade=t=out:st=1.920:d=0.080,apad=whole_dur=2.500" in sound, sound)
+        // Not held: the whole clip, no fade.
+        val whole = assertIs<Compiled.Ok>(RenderCompiler.compile(g.copy(clips = listOf(held.copy(sourceDurationMs = null))),
+            env.copy(resolveSource = { ClipMedia("/p/$it", hasAudio = true) }))).args
+        assertTrue("afade" !in graphOf(whole).joinToString(";") && "2.500" == whole[whole.indexOf("-t") + 1])
+        // Saved graphs without it read as before.
+        assertTrue("sourceDurationMs" !in io.github.alalkipgen.autoflow.core.model.CoreJson.encodeToString(Clip.serializer(), held.copy(sourceDurationMs = null)))
     }
 }

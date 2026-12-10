@@ -73,6 +73,9 @@ object RenderCompiler {
     const val PLACEHOLDER_COLOR = "0x1A1A1A"
     private const val AUDIO_FORMAT = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo"
 
+    /** Freeze frame: the clip's own sound fades out over this much before the picture holds. */
+    const val FREEZE_FADE_MS = 80L
+
     /** [loudness] = the pass-1 numbers for the graph's loudness target (two-pass); null = one-pass `loudnorm`. */
     fun compile(graph: RenderGraph, env: Env, loudness: LoudnessMeasurement? = null): Compiled {
         invalid(graph, env)?.let { return Compiled.Invalid(it) }
@@ -102,7 +105,9 @@ object RenderCompiler {
             // A movie whose sound starts before its picture is moved back, so its times are the picture's own.
             // An input's `-t` counts each stream from its own first frame, so that sound is read for longer.
             val shift = if (fromSource && media != null) SourceSound.input(media.audioLeadMs).toTypedArray() else emptyArray()
-            val read = if (fromSource && media != null) sec(SourceSound.readMs(clip.durationMs, media.audioLeadMs)) else d
+            // Freeze frame: only [Clip.playMs] of the source is read; tpad below holds its last frame.
+            val play = sec(clip.playMs)
+            val read = if (fromSource && media != null) sec(SourceSound.readMs(clip.playMs, media.audioLeadMs)) else play
             val v = media?.let { input(*threads, *shift, *(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", read, "-i", it.path) }
             // Generated sources are filters inside the graph, never `-f lavfi` inputs: the Android build has no input devices.
             val videoSource = if (v != null) "[$v:v]" else "color=c=$PLACEHOLDER_COLOR:s=${out.width}x${out.height}:r=${out.fps}:d=$d,"
@@ -172,7 +177,9 @@ object RenderCompiler {
             // drifts from the sound, which is placed in ms. tpad holds the last frame for long enough, fps puts the
             // picture on the output grid (and gives xfade its constant frame rate), trim cuts the exact frame count.
             val frames = clipFrames(starts[k], clip.durationMs, out.fps)
-            val tail = "setsar=1,format=yuv420p,$warm$slowPts" +
+            // A held clip's picture ends exactly at its played length (a sound read for longer never adds picture).
+            val held = if (clip.holds) "trim=duration=$play," else ""
+            val tail = "setsar=1,format=yuv420p,$warm$slowPts$held" +
                 "tpad=stop_mode=clone:stop_duration=$d,setpts=PTS-STARTPTS,fps=${out.fps},trim=end_frame=$frames"
             if (fits.size == 1) {
                 val (layer, tag) = fits.single()
@@ -197,7 +204,7 @@ object RenderCompiler {
             if (useClipAudio) {
                 // A movie clip's sound from the movie's music & effects (voice removal) at the clip's own times.
                 val bed = voice?.clipsSound?.takeIf { fromSource && media != null }?.let { f ->
-                    input(*(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", d, "-i", env.voicePath(f) ?: "")
+                    input(*(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", play, "-i", env.voicePath(f) ?: "")
                 }
                 val audioSource = when {
                     bed != null -> "[$bed:a]"
@@ -205,7 +212,12 @@ object RenderCompiler {
                     media?.hasAudio == true -> "[$v:a]"
                     else -> "anullsrc=r=48000:cl=stereo:d=$d,"
                 }
-                sound += "$audioSource$AUDIO_FORMAT,apad=whole_dur=$d,atrim=duration=$d,asetpts=PTS-STARTPTS[a$k]".also { chains += it }
+                // A held clip's sound fades out over its last 80 ms and is silent while the picture holds.
+                val fade = if (clip.holds && (bed != null || media?.hasAudio == true)) {
+                    val f = minOf(FREEZE_FADE_MS, clip.playMs)
+                    "atrim=duration=$play,afade=t=out:st=${sec(clip.playMs - f)}:d=${sec(f)},"
+                } else ""
+                sound += "$audioSource$AUDIO_FORMAT,${fade}apad=whole_dur=$d,atrim=duration=$d,asetpts=PTS-STARTPTS[a$k]".also { chains += it }
             }
         }
         chains += join(graph, "v", "vseq") { x, off -> "xfade=transition=fade:duration=${sec(x)}:offset=$off" }

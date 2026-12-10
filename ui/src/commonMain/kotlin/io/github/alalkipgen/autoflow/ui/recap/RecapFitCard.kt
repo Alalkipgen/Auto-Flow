@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.alalkipgen.autoflow.core.recap.FitChoice
@@ -140,7 +141,7 @@ internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, r
         else AfText(tr(UiText.FIT_ACTIONS, "overMs" to seconds(row.overMs)), muted = true, size = 11.sp)
     }
     WrapRow {
-        listOf(FitChoice.EXTEND to UiText.FIT_EXTEND, FitChoice.NEXT_RANGE to UiText.FIT_NEXT_RANGE,
+        listOf(FitChoice.EXTEND to UiText.FIT_EXTEND,
             FitChoice.SPEED to UiText.FIT_SPEED, FitChoice.SLOW_VIDEO to UiText.FIT_SLOW_VIDEO,
             FitChoice.FREEZE to UiText.FIT_FREEZE).filter { it.first != FitChoice.SPEED || model.smartFit.canSpeedUp }.forEach { (choice, text) ->
             // "Speed up voice" only while config/tools.json allows a speed-up (the Voice Bench: 1.0 = none).
@@ -149,7 +150,16 @@ internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, r
             else AfChip(tr(text), current == choice, onClick = { model.setFitChoice(block, choice) }, enabled = enabled)
         }
     }
+    // Slow video at its limit: how far it slowed and what still runs on.
+    if (current == FitChoice.SLOW_VIDEO && row.slowRunsOnMs > 50) {
+        val text = tr(UiText.FIT_SLOW_CLAMPED, "slow" to slowLabel(row.videoSlow), "seconds" to seconds(row.slowRunsOnMs))
+        if (glass) AfText(text, Modifier.testTag("fit-slow-clamped"), muted = true, type = AfType.Caption)
+        else AfText(text, Modifier.testTag("fit-slow-clamped"), muted = true, size = 11.sp)
+    }
 }
+
+/** A slow-down such as 0.8 (two decimals at most, never a trailing 0). */
+internal fun slowLabel(slow: Float): String = (kotlin.math.round(slow * 100) / 100.0).toString().removeSuffix(".0")
 
 /** Sound: voice polish, background music with ducking, even loudness. Applied when the video is rendered. */
 @Composable

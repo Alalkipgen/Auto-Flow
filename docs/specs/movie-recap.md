@@ -128,9 +128,17 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
 
 When take + 0.4 s is longer than its block, the block offers in order: **Trim silences** (pauses over
 350 ms cut to 200 ms), **Speed the voice** (up to `smartFit.maxVoiceSpeed`, now 1.0 = off), **Slow
-the picture** (down to 0.8×), **Extend** (the movie runs on, or the next range is added) and
-**Shorten text** (a Gemini rewrite shown as a diff, applied only on approval). Freeze holds the last
-frame. Limits live in `config/tools.json` `smartFit`.
+the picture** (down to 0.8×), **Extend** (the movie runs on), **Freeze frame** and **Shorten text** (a
+Gemini rewrite shown as a diff, applied only on approval). Limits live in `config/tools.json` `smartFit`.
+
+- **Freeze frame** holds the last frame: the block's last clip plays its own range (`Clip.sourceDurationMs`;
+  the render reads only that much, `tpad` clones the last frame to the clip's frame count), the movie's sound
+  fades out over 80 ms at the range's end and is silent while the picture holds; only the voice and the music
+  carry on. The preview's timeline holds the same frame (the one on screen just before the range ends) and
+  its clock runs on while the movie waits on that frame.
+- **Slow the picture** held at its 0.8× limit says so: "Slowed to 0.8×; *n* s runs on" — the rest runs on as
+  Extend.
+- The old **Use next range** did the same as Extend and is no longer offered; a saved choice opens as Extend.
 
 ## Style
 

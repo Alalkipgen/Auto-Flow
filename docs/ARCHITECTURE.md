@@ -161,6 +161,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   `round(start × fps)` until `round(end × fps)` (`RenderCompiler.frameAt`): `tpad` holds the last frame, `fps`
   puts the picture on the output grid and `trim=end_frame` cuts the exact count; a crossfade's `xfade` offset is
   its first frame. Sound is placed in ms, so it never drifts from the picture by more than half a frame.
+  A held clip (Freeze frame, `Clip.sourceDurationMs`) reads only its played length (`-t`, then
+  `trim=duration` on the picture so a longer sound read never adds picture), `tpad` clones its last frame to the
+  clip's frame count, and its own sound ends with an 80 ms `afade` and `apad` silence.
 - **Source sound alignment.** The probe reads each stream's `start_time`; `audioLeadMs` = audio start − video
   start is saved with the source. Every command that decodes a source video's sound (`SourceSound`) puts
   `-itsoffset` before the input when the sound starts first (the input's times become the picture's) and

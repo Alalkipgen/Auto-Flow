@@ -88,6 +88,24 @@ class RecapRenderV2Test {
         assertEquals(listOf(0L, 3_000L), firstBlock.map { it.trimInMs })
     }
 
+    /** Freeze: the block's last clip plays as it is, then holds; the preview's timeline holds the same frame. */
+    @Test fun freezeHoldsTheLastFrameInThePreviewAsInTheExport() {
+        val r = recap.copy(takes = listOf(take(block, "va_aaaaaaaaaaaa", 3_500)), fit = mapOf(block.id to FitChoice.FREEZE.name))
+        val g = RecapRender.graph(r, story, Ratio.R16_9, Quality.PREVIEW, files, null)
+        assertEquals(listOf(0L to 1_000L, 3_000L to 5_900L, 6_000L to 8_000L), g.clips.map { it.trimInMs to it.trimOutMs })
+        assertEquals(listOf(null, 2_000L, null), g.clips.map { it.sourceDurationMs })
+        val t = RecapRender.timeline(r, story, files, g.output)
+        val held = t.clips[1]
+        assertEquals(1_000L + 2_000, held.holdFromMs)
+        // During the hold the preview shows the frame just before the played length ends, as the export reads last.
+        assertEquals(listOf(4_000L, 4_999, 4_999, 4_999), listOf(2_000L, 2_999, 3_000, 3_899).map(held::sourceAt))
+        assertEquals(null, t.clips[0].holdFromMs)
+        // A saved "next range" (no longer offered) plays as Extend.
+        val next = RecapRender.graph(r.copy(fit = mapOf(block.id to FitChoice.NEXT_RANGE.name)), story, Ratio.R16_9, Quality.PREVIEW, files, null)
+        assertEquals(listOf(null, null, null), next.clips.map { it.sourceDurationMs })
+        assertEquals(g.clips.map { it.trimOutMs }, next.clips.map { it.trimOutMs })
+    }
+
     @Test fun chunkEditsGiveTheSameCuesInTheSrtAndBurnedIn() {
         val r = recap.copy(
             takes = listOf(take(block, "va_aaaaaaaaaaaa", 2_400), take(second, "va_bbbbbbbbbbbb", 1_500)),

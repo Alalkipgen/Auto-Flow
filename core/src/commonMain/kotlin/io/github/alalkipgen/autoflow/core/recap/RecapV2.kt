@@ -254,7 +254,7 @@ data class RecapV2(
     val register: RecapRegister get() = RecapRegister.SPOKEN
     /** The Smart Fit choice saved for block [blockId] (`fit` is keyed by block id), null = default (EXTEND). */
     fun fitChoice(blockId: String): FitChoice? =
-        fit[blockId]?.let { runCatching { FitChoice.valueOf(it) }.getOrNull() }
+        fit[blockId]?.let { runCatching { FitChoice.valueOf(it) }.getOrNull() }?.let { if (it == FitChoice.NEXT_RANGE) FitChoice.EXTEND else it }
     /** The chosen take of [blockId], else its newest. */
     fun takeFor(blockId: String): BlockTake? {
         val mine = takes.filter { it.block == blockId }
