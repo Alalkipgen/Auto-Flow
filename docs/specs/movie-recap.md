@@ -171,6 +171,8 @@ frame. Limits live in `config/tools.json` `smartFit`.
   Export, Save to Gallery, Share, Render package.
 - **Frame-exact cuts:** every clip covers whole output frames from `round(start × fps)`, so after any number of
   cuts the picture stays within a frame of the voice and captions; Exact Frame shows the same frame as the export.
+- **Take onset:** each take's silence before its voice is cut in the export and the preview, so the voice starts
+  on its caption 0.2 s into the block; captions and the fit use the spoken length (`BlockTake.speechMs`).
 - **Source sound alignment:** the movie's own sound, its music & effects and the scenes' transcription are on the
   picture's timeline, also when the movie's sound starts before or after its first frame.
 - A render needs an approved, current story and at least one current take. Cancel removes only the

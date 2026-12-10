@@ -126,10 +126,18 @@ data class MusicBed(val file: String, val volume: Double = 0.18, val duck: Boole
  * [file] is relative to the project folder (an `au` artifact) or absolute.
  * [speedFactor] > 1.0 applies `atempo` to fit the voice in a shorter scene (Smart Fit SPEED).
  * [slowFactor] < 1.0 applies `setpts` to slow down the companion video clip (Smart Fit SLOW_VIDEO).
+ * [trimStartMs] is cut from the file's start (a take's lead, take onset), so the voice itself starts at [startMs].
  */
 @Serializable
 @SerialName("VoiceCue")
-data class VoiceCue(val file: String, val startMs: Long, val speedFactor: Float = 1f)
+data class VoiceCue(
+    val file: String,
+    val startMs: Long,
+    val speedFactor: Float = 1f,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val trimStartMs: Long = 0,
+)
 
 /**
  * A text overlay (lyrics, title card), drawn by libass from the fonts dir. [font] is the family name inside a

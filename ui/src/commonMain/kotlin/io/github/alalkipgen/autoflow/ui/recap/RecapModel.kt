@@ -308,9 +308,17 @@ class RecapModel(
         lexicons?.let { changes -> scope.launch { changes.collect { refresh() } } }
     }
 
+    private var onsetScan: kotlinx.coroutines.Job? = null
+
     /** Re-reads the open project (the screen calls it when it opens). A running job of the same project stays. */
     fun refresh() {
         val open = session.open
+        // Take onset: takes saved without it are measured once, off the main thread, and saved.
+        if (open != null && open.project.recap?.takes?.any { it.speechMs == null } == true && onsetScan?.isActive != true) {
+            onsetScan = scope.launch {
+                if (withContext(Dispatchers.Default) { TakeOnsets.scan(session, fs, open.dir, open.project.id) } && session.open?.dir == open.dir) refresh()
+            }
+        }
         val keep = _state.value.takeIf { it.projectDir == open?.dir }
         val recap = open?.project?.recap
         val story = recap?.story?.let { id -> session.readJson(id, RecapStory.serializer()) }
@@ -1569,10 +1577,10 @@ class RecapModel(
             is CoreResult.Ok -> r.value.id
             is CoreResult.Err -> return r.error.message
         }
-        val take = BlockTake(
+        val take = TakeOnsets.measured(BlockTake(
             block = t.blockId, audio = audio, source = source, provider = made.provider, model = made.model,
             voice = made.voice, durationMs = durationMs, spokenHash = t.hash, createdAt = clock.now(),
-        )
+        ), bytes.takeIf { ext == "wav" })
         var gone = false
         val r = session.update(t.dir, t.projectId) { p ->
             val recap = p.recap

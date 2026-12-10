@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.export
 
+import io.github.alalkipgen.autoflow.ui.recap.TakeOnsets
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.io.FileSystem
@@ -231,7 +232,10 @@ class RecapFrames(
      * [movieSound] = the movie's music & effects from voice removal, played as the movie's sound.
      */
     fun job(open: OpenProject, quality: Quality, font: String?, name: String, title: String, movieSound: String? = null): RenderJob? {
-        val recap = open.project.recap ?: return null
+        // Take onset: takes saved without it are measured (and saved) first, so the render cuts each take's lead.
+        val project = if (open.project.recap?.takes?.any { it.speechMs == null } == true && TakeOnsets.scan(session, fs, open.dir, open.project.id))
+            session.projectAt(open.dir) ?: open.project else open.project
+        val recap = project.recap ?: return null
         val story = story(open) ?: return null
         if (recap.movie == null) return null
         // Use per-recap output ratio when set; fall back to project-level ratio.

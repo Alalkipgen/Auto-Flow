@@ -254,15 +254,17 @@ object RenderCompiler {
         }
         // SmartFit SPEED: atempo filter — chain multiple atempos if factor > 2 (ffmpeg limit per filter).
         fun atempoChain(speed: Float): String = Atempo.chain(speed).let { if (it.isEmpty()) "" else "$it," }
-        data class CueTuple(val inputIdx: Int, val startMs: Long, val speed: Float)
-        val cues = voice?.cues.orEmpty().map { c -> CueTuple(input("-i", env.voicePath(c.file) ?: ""), c.startMs, c.speedFactor) }
+        data class CueTuple(val inputIdx: Int, val startMs: Long, val speed: Float, val trimMs: Long)
+        val cues = voice?.cues.orEmpty().map { c -> CueTuple(input("-i", env.voicePath(c.file) ?: ""), c.startMs, c.speedFactor, c.trimStartMs) }
+        // Take onset: the take's lead is cut before the speed-up, so the voice itself starts at the cue.
+        fun lead(ms: Long): String = if (ms > 0) "atrim=start=${sec(ms)},asetpts=PTS-STARTPTS," else ""
         val musicInput = voice?.music?.let { m -> input("-i", env.voicePath(m.file) ?: "") }
         /** The narrated mix ending in `[aout]`, with [loud] (`,loudnorm…` or nothing) as its last filters. */
         fun narrated(voice: VoiceTrack, loud: String): String {
             // Polished takes are mixed on their own ([vo]) so the music can duck under the voice only.
             val base = if (useClipAudio) "[aseq]volume=${gain(voice.clipsVolume)}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
             val polish = if (voice.polish) "," + AudioFilters.voicePolish() else ""
-            val delayed = cues.mapIndexed { k, (i, at, spd) -> "[${i}:a]$AUDIO_FORMAT,${atempoChain(spd)}$polish,adelay=$at|$at[c$k]".replace(",,", ",") }
+            val delayed = cues.mapIndexed { k, (i, at, spd, trim) -> "[${i}:a]$AUDIO_FORMAT,${lead(trim)}${atempoChain(spd)}$polish,adelay=$at|$at[c$k]".replace(",,", ",") }
             val bed = "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[vbed]"
             val vo = "[vbed]" + cues.indices.joinToString("") { "[c$it]" } + "amix=inputs=${cues.size + 1}:duration=first:normalize=0[vo]"
             val music = voice.music?.let { m ->
@@ -278,7 +280,7 @@ object RenderCompiler {
         val finalSound = when {
             voice != null && voice.music == null && lufs == null && !voice.polish -> {
                 val base = if (useClipAudio) "[aseq]volume=${gain(voice.clipsVolume)}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
-                val delayed = cues.mapIndexed { k, (i, at, spd) -> "[${i}:a]$AUDIO_FORMAT,${atempoChain(spd)}adelay=$at|$at[c$k]" }
+                val delayed = cues.mapIndexed { k, (i, at, spd, trim) -> "[${i}:a]$AUDIO_FORMAT,${lead(trim)}${atempoChain(spd)}adelay=$at|$at[c$k]" }
                 (listOf(base) + delayed).joinToString(";") + ";[base]" + cues.indices.joinToString("") { "[c$it]" } +
                     "amix=inputs=${cues.size + 1}:duration=first:normalize=0,atrim=duration=${sec(total)}[aout]"
             }

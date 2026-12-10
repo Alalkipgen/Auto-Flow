@@ -109,6 +109,10 @@ enum class TakeSource {
 /**
  * A narration take of block [block]. Stale when [spokenHash] ≠ [SpokenText.hash] of the block; provider / model /
  * voice are null for takes made before the voice lock (voice unknown).
+ *
+ * Take onset: [leadMs] is the silence before the voice starts and [speechMs] the voice from there to its last sound
+ * (the Dubbing measure, `PcmWav.voicedMs`); null = not measured yet (older takes are measured once and saved). The
+ * export cuts the lead, so the voice starts on its caption; the fit uses [spokenMs].
  */
 @Serializable
 @SerialName("BlockTake")
@@ -122,7 +126,20 @@ data class BlockTake(
     val durationMs: Long,
     val spokenHash: String,
     val createdAt: Instant? = null,
-)
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val leadMs: Long = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val speechMs: Long? = null,
+) {
+    /** How long the voice speaks once its lead is cut: [speechMs], else the whole file. */
+    val spokenMs: Long get() = speechMs ?: durationMs
+
+    /** This take with its onset measured from [voiced] (lead, speech; null = silent or not a WAV: the whole file). */
+    fun withOnset(voiced: Pair<Long, Long>?): BlockTake =
+        if (voiced == null) copy(leadMs = 0, speechMs = durationMs) else copy(leadMs = voiced.first, speechMs = voiced.second)
+}
 
 @Serializable
 @SerialName("RecapAudio")
