@@ -94,7 +94,7 @@ class ProjectSession(
         val path = joinPath(src, "$SONG_NAME.$ext")
         try {
             val bytes = fs.read(from)
-            if (bytes.isEmpty()) return@withSourceWriter CoreResult.Err(CoreError.InvalidInput("The song file is empty"))
+            if (bytes.isEmpty()) return@withSourceWriter CoreResult.Err(CoreError.InvalidInput(EMPTY_SONG))
             fs.createDirectories(src)
             fs.writeDurably("$path.tmp", bytes)
             val others = fs.list(src).filter { isSongName(it) && it != "$SONG_NAME.$ext" }
@@ -326,6 +326,7 @@ class ProjectSession(
 
     companion object {
         const val OTHER_PROJECT = "This change belongs to another project; it was not saved"
+        const val EMPTY_SONG = "The song file is empty"
         const val SOURCE_DIR = "source"
         const val CACHE_DIR = ".cache"
         const val SONG_NAME = "song"
