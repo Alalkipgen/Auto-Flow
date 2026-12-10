@@ -45,10 +45,11 @@ data class DubGates(val video: DubBlock?, val script: DubBlock?, val voice: DubB
  */
 class DubScriptModel(private val session: ProjectSession, private val fs: FileSystem, private val config: ToolsConfig = ToolsConfig(),
     private val clock: Clock = Clock.System,
-    /** The length card's phone notes and budget line (Settings → AI), and the cost rates of its tokens. */
+    /** The length card's phone notes and budget line (Settings → AI), the cost rates of its tokens and the Gemini voices' price. */
     private val phone: Boolean = !io.github.alalkipgen.autoflow.ui.components.PointerFirst,
     private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
-    private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates()) {
+    private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+    private val voiceRate: io.github.alalkipgen.autoflow.ai.usage.PriceRate? = null) {
     private val versions = SubtitleVersions(session, fs, clock)
     /** One step of Dub line timing's − / + and Move line (`subtitles.nudgeMs`, as in Subtitles). */
     val nudgeMs: Long get() = config.subtitles.nudgeMs
@@ -83,7 +84,7 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         if (!asks(open.project)) return null
         val free = runCatching { fs.freeBytes(open.dir) }.getOrNull()
         return DubLengthAsk.of(video.durationMs, video.sizeBytes, free, phone, open.project.subtitles?.quick != null, budget(), rates,
-            removeVoices = tool.original.mode == io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, copied = true)
+            removeVoices = tool.original.mode == io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, copied = true, voiceRate = voiceRate)
     }
 
     /** The length card's Continue: the owner's consent for this video is saved and the steps open. */
@@ -109,9 +110,10 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         val quick = open.project.subtitles?.quick != null
         val removeVoices = tool.original.mode == io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE
         val agreed = DubLengthAsk.of(video.durationMs, video.sizeBytes, null, phone, quick, budget(), rates, removeVoices, copied = true,
-            lines = tool.lengthLines)
+            lines = tool.lengthLines, voiceRate = voiceRate)
         val free = runCatching { fs.freeBytes(open.dir) }.getOrNull()
-        val now = DubLengthAsk.of(video.durationMs, video.sizeBytes, free, phone, quick, budget(), rates, removeVoices, copied = true, lines = lines)
+        val now = DubLengthAsk.of(video.durationMs, video.sizeBytes, free, phone, quick, budget(), rates, removeVoices, copied = true, lines = lines,
+            voiceRate = voiceRate)
         val edge = tool.lock?.provider == "edge"
         val dearer = if (edge) DubLengthEstimate.asksAgain(agreed.edge, now.edge) else DubLengthEstimate.asksAgain(agreed.gemini, now.gemini)
         return now.takeIf { dearer }

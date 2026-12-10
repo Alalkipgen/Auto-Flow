@@ -40,7 +40,7 @@ internal fun DubLengthDialog(ask: DubLengthAsk, onContinue: () -> Unit, onCancel
         GlassFact(AfIcons.Regular.Timer, My.breakSyllables(tr(UiText.DUB_LENGTH_TIME, "ai" to time(ai), "voice" to time(e.times.voice))),
             textModifier = Modifier.testTag("dub-length-time"))
         GlassFact(AfIcons.Regular.Dub, My.breakSyllables(tr(UiText.DUB_LENGTH_GEMINI, "time" to time(g.times.voice),
-            "rpm" to DubLengthEstimate.GEMINI_TTS_RPM, "tokens" to grouped(g.cost.highTokens - e.cost.highTokens))),
+            "rpm" to DubLengthEstimate.GEMINI_TTS_RPM, "tokens" to grouped(g.cost.highTokens - e.cost.highTokens), "usd" to usd(g.usd.voice.high))),
             textModifier = Modifier.testTag("dub-length-gemini"))
         if (g.suggestEdge) AfText(My.breakSyllables(tr(UiText.DUB_LENGTH_EDGE)), Modifier.testTag("dub-length-edge"), muted = true)
         val free = ask.freeBytes

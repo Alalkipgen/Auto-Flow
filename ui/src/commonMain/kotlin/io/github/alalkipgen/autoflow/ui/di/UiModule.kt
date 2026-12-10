@@ -131,7 +131,8 @@ val uiModule = module {
             uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },
             dubbingConfig = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().dubbing,
             budget = { koin.getOrNull<SettingsStore>()?.state?.value?.budget() ?: io.github.alalkipgen.autoflow.core.recap.RunBudget() },
-            rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates())
+            rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+            voiceRate = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.voiceRate)
     }
     // ✨ Read back (every run asks first) with the transcription provider and the cost rates.
     single { io.github.alalkipgen.autoflow.ui.quality.ReadBacks(get(), getOrNull<io.github.alalkipgen.autoflow.ai.TranscribeProvider>(),
@@ -142,7 +143,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleEditorModel(get(), get(), get<UiScopes>().main(), config = get()) }
     single { val koin = getKoin(); io.github.alalkipgen.autoflow.ui.dubbing.DubScriptModel(get(), get(), config = get(),
         budget = { koin.getOrNull<SettingsStore>()?.state?.value?.budget() ?: io.github.alalkipgen.autoflow.core.recap.RunBudget() },
-        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()) }
+        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+        voiceRate = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.voiceRate) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), get<UiScopes>().main()) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), get<UiScopes>().main()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get(),

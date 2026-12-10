@@ -57,6 +57,32 @@ class DubLengthEstimateTest {
             ttsRpm = 15)).times.voice, "a higher limit, a shorter wait")
     }
 
+    @Test fun eachStageIsPricedOnItsOwnAndGeminiVoicesAtTheirModelsRate() {
+        val tts = PriceRate(input = 0.5, output = 9.0)
+        val input = Input(tenMin * 12, lines = 1_000, voice = Voice.GEMINI, readBack = true)
+        val priced = DubLengthEstimate.of(input, voiceRate = tts)
+        // A line: 40 characters + a 300-token prompt in, 4 s of speech at 32 tokens a second out; ×1.3 for the high end.
+        assertEquals(1_000 * (340 * 0.5 + 128 * 9.0) / 1_000_000 * 1.3, priced.usd.voice.high, 1e-9)
+        assertEquals(1_000 * (340 * 0.5 + 128 * 9.0) / 1_000_000 * 0.8, priced.usd.voice.low, 1e-9)
+        val u = priced.usd
+        assertEquals(u.transcribe.high + u.translate.high + u.voice.high + u.readBack.high, priced.usdHigh, 1e-12)
+        assertEquals(u.transcribe.low + u.translate.low + u.voice.low + u.readBack.low, priced.usdLow, 1e-12)
+        val blended = DubLengthEstimate.of(input)
+        assertTrue(priced.usd.voice.high > blended.usd.voice.high * 2, "audio out is dearer than the bench's text rate")
+        assertEquals(blended.usd.transcribe, priced.usd.transcribe, "the text stages keep the bench's rate")
+        assertEquals(priced.cost, blended.cost, "tokens and the budget do not change with the price")
+        val edge = DubLengthEstimate.of(input.copy(voice = Voice.EDGE), voiceRate = tts)
+        assertEquals(DubLengthEstimate.Dollars(0.0, 0.0), edge.usd.voice, "Edge voices are free")
+        assertEquals(DubLengthEstimate.Dollars(0.0, 0.0), DubLengthEstimate.of(input.copy(readBack = false)).usd.readBack)
+    }
+
+    @Test fun aPriceBelowZeroOrNotANumberIsNoPrice() {
+        val p = ModelPrices(usdPerMillion = mapOf("a" to PriceRate(0.5, 9.0), "b" to PriceRate(-1.0, 9.0),
+            "c" to PriceRate(0.5, Double.POSITIVE_INFINITY), "d" to PriceRate(Double.NaN, 1.0)))
+        assertEquals(PriceRate(0.5, 9.0), p.rate("a"))
+        assertEquals(listOf(null, null, null, null), listOf("b", "c", "d", "missing").map { p.rate(it) })
+    }
+
     @Test fun theDiskCountsTheCopyTheWorkFilesAndTheOutputAgainstWhatIsFree() {
         val hour = 6 * tenMin
         val e = DubLengthEstimate.of(Input(hour, sourceBytes = 2_000_000_000, freeBytes = 6_000_000_000))

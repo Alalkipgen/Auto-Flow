@@ -83,6 +83,8 @@ class SubtitlesModel(
     /** Settings → AI: the length card's budget line. */
     private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
     private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+    /** The Gemini voices' price for the card's US dollars (`ModelConfig.voiceRate`). */
+    private val voiceRate: io.github.alalkipgen.autoflow.ai.usage.PriceRate? = null,
 ) {
     private val dubMaxMs: Long get() = dubbingConfig.maxSourceMs
     private val versions = SubtitleVersions(session, fs, clock)
@@ -192,7 +194,7 @@ class SubtitlesModel(
 
     private fun card(durationMs: Long, sourceBytes: Long, folder: String, quick: Boolean, copied: Boolean) =
         io.github.alalkipgen.autoflow.ui.dubbing.DubLengthAsk.of(durationMs, sourceBytes, runCatching { fs.freeBytes(folder) }.getOrNull(),
-            phone, quick, budget(), rates, copied = copied)
+            phone, quick, budget(), rates, copied = copied, voiceRate = voiceRate)
 
     /** Shows [card] for the project at [dir] (null = none made yet) and waits for Continue (true) or Cancel. */
     private suspend fun ask(dir: String?, card: io.github.alalkipgen.autoflow.ui.dubbing.DubLengthAsk): Boolean {

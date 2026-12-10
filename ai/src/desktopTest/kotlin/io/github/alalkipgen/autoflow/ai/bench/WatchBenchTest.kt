@@ -72,6 +72,9 @@ class WatchBenchTest {
         val p = WatchBench.Prices.parse(json)
         assertEquals(emptyList(), config.text.candidates - p.usdPerMillion.keys)
         assertTrue(p.asOf.isNotEmpty() && p.source.startsWith("https://"))
+        assertEquals(emptyList(), config.tts.candidates.map { it.id }.filter { config.prices.rate(it) == null }, "every Gemini voice model has a rate")
+        assertEquals(config.prices.rate(config.tts.candidates.first().id), config.voiceRate)
+        assertTrue(config.voiceRate!!.output > config.prices.rate(config.text.candidates.first())!!.output, "audio out costs more than text out")
     }
 
     @Test

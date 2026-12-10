@@ -3,6 +3,8 @@ package io.github.alalkipgen.autoflow.ai.config
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Availability
 import io.github.alalkipgen.autoflow.ai.usage.CostRates
+import io.github.alalkipgen.autoflow.ai.usage.ModelPrices
+import io.github.alalkipgen.autoflow.ai.usage.PriceRate
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
 import kotlinx.serialization.SerialName
@@ -28,7 +30,12 @@ data class ModelConfig(
     val watch: WatchModels = WatchModels(),
     /** The pinned on-device engine and its models (downloaded on demand, SHA-256 checked). */
     val onDevice: OnDeviceCatalog = OnDeviceCatalog(),
+    /** Published paid-tier rates per model, for the US dollar hints. */
+    val prices: ModelPrices = ModelPrices(),
 ) {
+    /** The rate a dub with Gemini voices is priced at: the first `tts.candidates` model with one (the default voice); null = none. */
+    val voiceRate: PriceRate? get() = tts.candidates.firstNotNullOfOrNull { prices.rate(it.id) }
+
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
