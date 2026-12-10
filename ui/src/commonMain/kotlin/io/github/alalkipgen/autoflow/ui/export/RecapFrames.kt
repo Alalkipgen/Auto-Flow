@@ -234,7 +234,7 @@ class RecapFrames(
      */
     /**
      * Take onset before a render: the takes of [open] saved without it are measured and saved, so the render cuts each
-     * take's lead; the project as it is now. Previews and frames never measure, so browsing changes no file.
+     * take's lead; the project as it is now. The preview uses the same onsets measured in memory, so browsing changes no file.
      */
     fun withOnsets(open: OpenProject): OpenProject =
         if (open.project.recap?.takes?.any { it.speechMs == null } == true && TakeOnsets.scan(session, fs, open.dir, open.project.id))

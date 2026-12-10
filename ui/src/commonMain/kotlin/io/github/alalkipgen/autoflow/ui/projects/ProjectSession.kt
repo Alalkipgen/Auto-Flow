@@ -12,6 +12,7 @@ import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.Project
+import io.github.alalkipgen.autoflow.core.recap.BlockTake
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.core.workflow.ArtifactLookup
@@ -32,6 +33,10 @@ class ProjectSession(
     private val clock: Clock = Clock.System,
 ) {
     val open: OpenProject? get() = current.state.value
+
+    /** [rememberOnsets]: folder → (block, take audio) → (lead, speech) in ms. */
+    @kotlin.concurrent.Volatile
+    private var onsets: Map<String, Map<Pair<String, ArtifactId>, Pair<Long, Long>>> = emptyMap()
 
     /** The open project; screens rebuild from it after every save. */
     val state: StateFlow<OpenProject?> get() = current.state
@@ -183,7 +188,7 @@ class ProjectSession(
     fun save(project: Project): CoreResult<Project> {
         val open = open ?: return noProject()
         if (project.id != open.project.id) return CoreResult.Err(CoreError.InvalidInput(OTHER_PROJECT))
-        return published(open.dir, store.save(open.dir, project))
+        return published(open.dir, store.save(open.dir, withOnsets(open.dir, project)))
     }
 
     /**
@@ -194,7 +199,7 @@ class ProjectSession(
      */
     fun update(dir: String, projectId: String, change: (Project) -> Project): CoreResult<Project> {
         var other = false
-        val r = store.update(dir) { p -> if (p.id != projectId) p.also { other = true } else change(p) }
+        val r = store.update(dir) { p -> if (p.id != projectId) p.also { other = true } else change(withOnsets(dir, p)) }
         if (other) return CoreResult.Err(CoreError.InvalidInput(OTHER_PROJECT))
         return published(dir, r)
     }
@@ -202,9 +207,32 @@ class ProjectSession(
     /** [ProjectStore.open] of [dir] without making it current (a project the user may have switched away from). */
     fun projectAt(dir: String): Project? = store.open(dir).getOrNull()
 
+    /**
+     * Take onset of Recap takes saved without it, measured in memory while their project is shown: [measured] (each
+     * take's lead and speech) is laid over the open project at once, so its preview, fit and captions cut each lead as
+     * the export will, and goes into the next save of [dir]. Nothing is written now.
+     */
+    fun rememberOnsets(dir: String, projectId: String, measured: List<BlockTake>) {
+        if (measured.isEmpty()) return
+        onsets = onsets + (dir to onsets[dir].orEmpty() + measured.associate { (it.block to it.audio) to (it.leadMs to it.spokenMs) })
+        val shown = open?.takeIf { it.dir == dir && it.project.id == projectId } ?: return
+        current.set(shown.copy(project = withOnsets(dir, shown.project)))
+    }
+
+    /** [project] of [dir] with the onsets remembered for its takes saved without one. */
+    private fun withOnsets(dir: String, project: Project): Project {
+        val known = onsets[dir] ?: return project
+        val recap = project.recap ?: return project
+        if (recap.takes.none { it.speechMs == null && (it.block to it.audio) in known }) return project
+        return project.copy(recap = recap.copy(takes = recap.takes.map { t ->
+            val m = known[t.block to t.audio]
+            if (t.speechMs == null && m != null) t.copy(leadMs = m.first, speechMs = m.second) else t
+        }))
+    }
+
     private fun published(dir: String, r: CoreResult<Project>): CoreResult<Project> {
         if (r is CoreResult.Ok) {
-            if (open?.dir == dir) current.set(OpenProject(dir, r.value))
+            if (open?.dir == dir) current.set(OpenProject(dir, withOnsets(dir, r.value)))
             index.record(dir, r.value, opened = false)
         }
         return r
