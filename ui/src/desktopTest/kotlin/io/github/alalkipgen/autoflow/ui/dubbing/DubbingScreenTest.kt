@@ -301,7 +301,8 @@ class DubbingScreenTest {
     /** Style's Sound card — the original louder between lines, background music added, its volume, ducked; Export lists both. */
     @Test fun styleSoundCardDucksTheOriginalAndAddsMusicAtBothSizesAndLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
-            runDesktopComposeUiTest(width = width, height = 760) {
+            // A long screen walk: the default 1 min test timeout was hit on a busy CI runner (UncompletedCoroutinesError).
+            runLongDesktopComposeUiTest(width = width, height = 760, timeout = 3.minutes) {
                 val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
                 val index = ProjectIndex(fs, "/app/projects.json")
                 val dir = "/p/Dub.autoflow"
