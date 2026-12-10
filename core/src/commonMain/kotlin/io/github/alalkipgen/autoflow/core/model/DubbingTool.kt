@@ -11,7 +11,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The owner approved the dub script whose spoken lines hash to [hash] (`DubRules.hash`), at [at] (epoch ms). */
+/** The owner approved the dub script whose spoken lines hash to [hash] (`DubRules.hash`: ids and spoken text), at [at] (epoch ms). */
 @Serializable
 @SerialName("DubApproval")
 data class DubApproval(val hash: String, val at: Long)

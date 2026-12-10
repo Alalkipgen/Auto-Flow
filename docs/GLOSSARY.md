@@ -123,6 +123,7 @@ feature gets its name here first.
 | Edge voices | Microsoft Edge's "Read aloud" voices (Thiha, Nilar) with no key, at their own pace | `EdgeTtsProvider`, `EdgeToken` |
 | Voice cards | A Library card per character: voice, style, speed; reused across projects and speakers | `SavedVoice` |
 | Dub script | The video's lines translated into what the dub says, approved before Voice | `DubScriptModel` |
+| Dub line timing | A Dub script line's ⋯ menu: Start / End, Move line, Shift times, Undo; keeps the approval and the takes | `DubLineTiming`, `DubRules.timingHash` |
 | Shorten | ✨ Shortens dub lines that are too long for their time, with approval | `DubShortener` |
 | Dub mix | Mixes the takes over the original sound, in stems of 50 cues | `DubMixer` |
 | Original sound | Under the dub: Lower, Mute or Remove voices | `DubOriginal` |

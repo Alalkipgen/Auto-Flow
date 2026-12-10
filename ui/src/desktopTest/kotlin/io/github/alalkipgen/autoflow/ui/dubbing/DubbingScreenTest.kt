@@ -173,6 +173,56 @@ class DubbingScreenTest {
         }
     }
 
+    /** Dub line timing: the ⋯ menu moves a line; the approval stays, the slot (the fit) follows at once, Undo moves it back. */
+    @Test fun lineTimingMovesALineKeepsTheApprovalAndTheSlotFollowsAtBothSizesAndLanguages() {
+        for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
+            runDesktopComposeUiTest(width = width, height = 760) {
+                val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
+                val index = ProjectIndex(fs, "/app/projects.json")
+                val dir = "/p/Dub.autoflow"
+                val doc = SubtitleDoc(source = "srt", nextId = 3, cues = listOf(
+                    SubtitleCue("c1", 1_000, 3_000, "We have to leave tonight.", textMy = "ဒီည ထွက်သွားရမယ်။"),
+                    SubtitleCue("c2", 4_000, 6_000, "Before the rain starts.", textMy = "မိုးမရွာခင် သွားရမယ်။")))
+                val created = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
+                val st = (ArtifactStore(fs, dir).put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(),
+                    ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
+                val tool = io.github.alalkipgen.autoflow.core.dubbing.DubRules.approve(DubbingTool(), 65_000, 600_000, doc, 1)!!
+                val p = (store.save(dir, created.copy(dubbing = tool, subtitles = SubtitlesTool(
+                    video = SourceVideo("source/movie.mp4", 9, 65_000, 1920, 1080, 25.0), current = st))) as CoreResult.Ok).value
+                current.set(OpenProject(dir, p))
+                val session = ProjectSession(fs, store, index, current)
+                val subtitles = SubtitlesModel(session, fs, DashboardModel(fs, store, index, SettingsStore(fs, "/app/s.json"), FakePicker(), current),
+                    null, scopes.main(), probe = { null })
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language,
+                        LocalUiFontFamily provides BurmeseTestFont.family) {
+                        DubbingScreen(DubScriptModel(session, fs), subtitles, session, SubtitleEditorModel(session, fs, scopes.main()), onBack = {},
+                            player = { _, _, m, _ -> androidx.compose.foundation.layout.Box(m) })
+                    }
+                }
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("dub-row-c1").fetchSemanticsNodes().isNotEmpty() }
+                fun slot(s: Double) = onNodeWithTag("dub-slot-c1").assertTextEquals(My.breakSyllables(UiText.DUB_SLOT.text(language, "s" to s)))
+                slot(2.9)
+                onNodeWithTag("dub-rows").performScrollToKey("c2")
+                onNodeWithTag("dub-timing-menu-c2").assertContentDescriptionEquals(UiText.DUB_LINE_TIMING.text(language)).performMouseInput { click() }
+                onNodeWithTag("dub-nudge-p-c2").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+                waitUntil(timeoutMillis = 5_000) { current.state.value!!.project.subtitles!!.current != st }
+                assertEquals(tool.scriptApproved, current.state.value!!.project.dubbing!!.scriptApproved, "the approval stays")
+                onAllNodesWithText(My.breakSyllables(UiText.DUB_APPROVED.text(language)), useUnmergedTree = true).assertCountEquals(1)
+                onNodeWithTag("dub-notice").assertTextEquals(My.breakSyllables(UiText.DUB_TIMES_SAVED.text(language)))
+                assertEquals(emptyList(), textFitProblems(width, font, strict = true))
+                onNodeWithTag("dub-rows").performScrollToKey("c1")
+                slot(3.0) // c2 now starts at 4.1 s
+                onNodeWithTag("dub-rows").performScrollToKey("c2")
+                onNodeWithTag("dub-timing-undo").performScrollTo().assertIsEnabled().performMouseInput { click() }
+                onNodeWithTag("dub-timing-redo").assertIsEnabled()
+                onNodeWithTag("dub-rows").performScrollToKey("c1")
+                slot(2.9)
+                ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(shots(), "02-line-timing-$width-${language.name.lowercase()}.png"))
+            }
+        }
+    }
+
     @Test fun voiceStepSpeaksEveryLineAndShowsTheFitAtSmallAndWideSizesInBothLanguages() {
         for ((width, font) in listOf(360 to 2f, 1440 to 1f)) for (language in UiLanguage.entries) {
             runDesktopComposeUiTest(width = width, height = 760) {

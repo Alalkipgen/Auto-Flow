@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.core.dubbing
 
 import io.github.alalkipgen.autoflow.core.model.CoreJson
 import io.github.alalkipgen.autoflow.core.model.DubOriginal
+import io.github.alalkipgen.autoflow.core.model.DubApproval
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.model.Project
@@ -64,9 +65,27 @@ class DubRulesTest {
         val subtitleChanged = doc.copy(cues = doc.cues.map { if (it.id == "c1") it.copy(textMy = "ဟယ်လို။") else it })
         assertFalse(DubRules.isApproved(approved, subtitleChanged), "a line following its subtitle text changed too")
         val retimed = doc.copy(cues = doc.cues.map { if (it.id == "c1") it.copy(endMs = 1_400) else it })
-        assertFalse(DubRules.isApproved(approved, retimed))
+        assertTrue(DubRules.isApproved(approved, retimed), "a line's times are not what is approved")
+        assertEquals(approved, DubRules.afterEdit(approved, retimed, doc))
+        assertNotEquals(DubRules.timingHash(doc), DubRules.timingHash(retimed), "the fit is checked again")
+        assertEquals(DubRules.hash(doc), DubRules.hash(retimed))
         val originalChanged = doc.copy(cues = doc.cues.map { if (it.id == "c1") it.copy(text = "Hi.") else it })
         assertTrue(DubRules.isApproved(approved, originalChanged), "the original text is not spoken")
+    }
+
+    @Test fun anOlderApprovalWithTimesStaysAndMovesToTheNewHashOnSave() {
+        // Approved before timing edits: the hash had the times in it.
+        val old = DubbingTool(scriptApproved = DubApproval(DubRules.legacyHash(doc), 7))
+        assertTrue(DubRules.isApproved(old, doc), "an older project opens approved")
+        assertNull(DubRules.canSpeak(60_000, max, old, doc))
+        val retimed = doc.copy(cues = doc.cues.map { if (it.id == "c2") it.copy(startMs = it.startMs + 100, endMs = it.endMs + 100) else it })
+        assertFalse(DubRules.isApproved(old, retimed), "the older hash fits only the doc it was given for")
+        val moved = DubRules.afterEdit(old, retimed, doc)
+        assertEquals(DubApproval(DubRules.hash(retimed), 7), moved.scriptApproved, "a nudge keeps it, saved with the new hash")
+        assertTrue(DubRules.isApproved(moved, retimed))
+        assertEquals(DubApproval(DubRules.hash(doc), 7), DubRules.afterEdit(old, doc).scriptApproved, "any save moves it")
+        assertNull(DubRules.afterEdit(old, DubRules.setSpoken(retimed, "c1", "ဟယ်လို"), doc).scriptApproved, "a spoken change still clears it")
+        assertNull(DubRules.afterEdit(old, retimed).scriptApproved, "without the version before, a changed older doc is not known")
     }
 
     @Test fun dubbingProjectRoundTripsAndOtherProjectsNeverWriteTheKey() {

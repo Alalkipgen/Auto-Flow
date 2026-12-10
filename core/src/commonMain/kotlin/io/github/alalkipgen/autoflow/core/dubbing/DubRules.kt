@@ -20,7 +20,8 @@ enum class DubBlock { NO_VIDEO, TOO_LONG, NO_LINES, NOT_TRANSLATED, NOT_APPROVED
  * Dubbing gates (docs/specs/dubbing.md). The subtitle text (`textMy`) and the spoken line (`spokenMy`) are
  * different fields; the spoken line follows the subtitle text until the owner changes it, and the approval is bound to
  * the spoken lines by [hash] — any change (a spoken line, or a subtitle text a line follows) needs a new approval
- * before any voice is made.
+ * before any voice is made. A line's times are not part of it ([timingHash]): moving a line keeps the approval and
+ * its takes, and only its fit is checked again.
  */
 object DubRules {
     /** What the dub voice says for [cue]: its own spoken line, else the subtitle text. */
@@ -29,8 +30,14 @@ object DubRules {
     /** Ids of the lines without Burmese subtitle text, in order. */
     fun notTranslated(doc: SubtitleDoc): List<String> = doc.cues.filter { it.textMy.isNullOrBlank() }.map { it.id }
 
-    /** Hash of every line's id, times and spoken text — what the approval is for. */
-    fun hash(doc: SubtitleDoc): String = Sha256.hex(doc.cues.joinToString("\n") { "${it.id}\t${it.startMs}\t${it.endMs}\t${spoken(it)}" }
+    /** Hash of every line's id and spoken text — what the approval is for. */
+    fun hash(doc: SubtitleDoc): String = Sha256.hex(doc.cues.joinToString("\n") { "${it.id}\t${spoken(it)}" }.encodeToByteArray()).take(16)
+
+    /** Hash of every line's id and times: what the fit of each line depends on besides its take. */
+    fun timingHash(doc: SubtitleDoc): String = Sha256.hex(doc.cues.joinToString("\n") { "${it.id}\t${it.startMs}\t${it.endMs}" }.encodeToByteArray()).take(16)
+
+    /** The approval hash of projects made before timing edits: ids, times and spoken text. */
+    fun legacyHash(doc: SubtitleDoc): String = Sha256.hex(doc.cues.joinToString("\n") { "${it.id}\t${it.startMs}\t${it.endMs}\t${spoken(it)}" }
         .encodeToByteArray()).take(16)
 
     /**
@@ -75,8 +82,9 @@ object DubRules {
         else -> null
     }
 
+    /** The approval holds for [doc]'s spoken lines; an older project's approval ([legacyHash]) holds for the doc it was given for. */
     fun isApproved(tool: DubbingTool?, doc: SubtitleDoc?): Boolean =
-        tool?.scriptApproved != null && doc != null && tool.scriptApproved.hash == hash(doc)
+        tool?.scriptApproved != null && doc != null && tool.scriptApproved.hash.let { it == hash(doc) || it == legacyHash(doc) }
 
     /** Voice opens only for an approved, unchanged script. */
     fun canSpeak(durationMs: Long?, maxSourceMs: Long, tool: DubbingTool?, doc: SubtitleDoc?): DubBlock? =
@@ -97,8 +105,20 @@ object DubRules {
         })
     }
 
-    /** The spoken lines changed: the approval no longer holds, so it is cleared. */
-    fun afterEdit(tool: DubbingTool, doc: SubtitleDoc): DubbingTool = if (isApproved(tool, doc)) tool else tool.copy(scriptApproved = null)
+    /**
+     * [doc] replaces [before]: the approval stays while the spoken lines are the same (a timing edit), saved with the
+     * current [hash] (an older project's approval moves to it here); when they changed it is cleared.
+     */
+    fun afterEdit(tool: DubbingTool, doc: SubtitleDoc, before: SubtitleDoc? = null): DubbingTool {
+        val approval = tool.scriptApproved ?: return tool
+        val now = hash(doc)
+        val held = isApproved(tool, doc) || before != null && isApproved(tool, before) && hash(before) == now
+        return when {
+            !held -> tool.copy(scriptApproved = null)
+            approval.hash == now -> tool
+            else -> tool.copy(scriptApproved = approval.copy(hash = now))
+        }
+    }
 
     /** The exact text the voice is asked to say for [cue]: its [spoken] line after the Lexicon. */
     fun sayText(cue: SubtitleCue, lexicon: Lexicon): String = VoiceTakes.spoken(spoken(cue), lexicon)

@@ -245,7 +245,7 @@ class DubSpeakerJob(
             val next = doc.copy(derivedFrom = tool.current, cues = cues)
             when (val put = ArtifactStore(fs, dir, clock).put(CoreJson.encodeToString(SubtitleDoc.serializer(), next).encodeToByteArray(), ArtifactKind.SUBTITLES, "json")) {
                 is CoreResult.Ok -> p.copy(subtitles = tool.copy(current = put.value.id),
-                    dubbing = p.dubbing?.let { d -> DubRules.afterEdit(d, next).copy(speakers = speakers) })
+                    dubbing = p.dubbing?.let { d -> DubRules.afterEdit(d, next, doc).copy(speakers = speakers) })
                 is CoreResult.Err -> { problem = put.error.message; p }
             }
         }
