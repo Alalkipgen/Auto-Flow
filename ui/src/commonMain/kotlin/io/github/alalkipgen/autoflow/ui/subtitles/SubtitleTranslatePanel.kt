@@ -115,7 +115,8 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
             Modifier.testTag("subtitles-translate-replace").semantics { stateDescription = if (c.replaceEdited) "on" else "off" })
         io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(c.manual, { model.setManual(it) }, "subtitles-translate-manual")
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-translate-back"),
-            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = c.lines > 0,
+            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play,
+                enabled = c.lines > 0 && !(!manual && io.github.alalkipgen.autoflow.ui.jobs.overBudget(model.cost(c))),
                 tag = "subtitles-translate-start"))
     }
 }

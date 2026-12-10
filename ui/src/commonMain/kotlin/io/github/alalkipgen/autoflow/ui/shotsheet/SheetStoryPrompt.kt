@@ -252,7 +252,7 @@ private fun NewTakeDialog(card: StoryCard, cost: io.github.alalkipgen.autoflow.a
         cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "new-take-cost") }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), onBack, tag = "confirm-new-take-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.REGENERATE)), onConfirm, ButtonKind.Primary, AfIcons.Regular.Redo,
-                tag = "confirm-new-take-ok"))
+                enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost), tag = "confirm-new-take-ok"))
     }
 }
 

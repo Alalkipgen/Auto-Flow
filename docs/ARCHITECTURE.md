@@ -215,12 +215,24 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   items; finished items are kept and never sent again. When Android will not start a queued job in the
   background, or stops one at its 6-hour background limit, `AiWorker` pauses it with the reason (and a
   notification for the limit); it continues by itself when the app opens (`ContinueOnOpen`), or with Resume.
-- **Run budget.** A confirm card shows requests and ≈ tokens before every paid run; the budget is
-  checked in `:core` before each request. Text runs (Write script, Translate, Storyboard) count the
-  prompts they would send (`RecapScriptGenerator.estimate`, `StoryboardGenerator.estimate`) and Gemini
-  voices the speech of each line (`CostEstimate.speech`); the rates are the `cost` block of
-  `config/models.json` (`LocalCostRates` in the UI). Edge voices and Manual AI show none: nothing is sent
-  to Gemini.
+- **Run budget.** A confirm card shows requests and ≈ tokens before every paid run. Text runs (Write
+  script, Translate, Storyboard) count the prompts they would send (`RecapScriptGenerator.estimate`,
+  `StoryboardGenerator.estimate`) and Gemini voices the speech of each line (`CostEstimate.speech`); the
+  rates are the `cost` block of `config/models.json` (`LocalCostRates` in the UI). Edge voices and Manual
+  AI show none: nothing is sent to Gemini. Settings → AI's cap (`aiBudgetTokensPerRun`, off by default) is
+  checked twice, the same way on every platform (`BudgetCheck` in `:core`):
+  - **At Start**, on the whole run's high end (`BudgetCheck.start`): every paid confirm card
+    (`LocalRunBudget`, `RunBudgetOver`) says when the run passes the cap and keeps Start off, and the
+    step's model refuses it too (`RunBudget.refuses`), so a Start that skips the card (Quick runs,
+    Re-voice) sends nothing either.
+  - **Before each job item**, in `AiJobExecutor`: a job started under a cap carries it
+    (`AiJob.limitTokens`) with one item's high end (`itemHighTokens`, the run's share rounded up, or
+    the longest line for voices). Before each item it checks the tokens used so far
+    (`budgetUsedTokens`: each answered item's reported tokens, or its high end when none were reported)
+    plus that item against the cap (`BudgetCheck.next`); past it the job pauses with `BudgetStop`
+    before sending anything. Resume goes on past the cap (the owner saw it and chose to go on).
+  - Watch keeps its own per-request check with a key switch (`WatchLedgerJob`), and Dub its start
+    card (`DubLengthEstimate`).
 
 ## On-device engines
 

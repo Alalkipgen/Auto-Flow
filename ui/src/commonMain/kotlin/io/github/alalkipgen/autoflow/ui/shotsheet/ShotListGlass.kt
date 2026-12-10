@@ -330,10 +330,11 @@ private fun LyricsChangedCard(stale: io.github.alalkipgen.autoflow.ui.storyboard
                     { picked = if (it) picked + n else picked - n }, Modifier.testTag("lyrics-rewrite-shot-$n"))
             }
             val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
-            remember(stale, rewrite) { model.cost(rewrite = rewrite, rates = rates) }?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "lyrics-rewrite-cost") }
+            val cost = remember(stale, rewrite) { model.cost(rewrite = rewrite, rates = rates) }
+            cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "lyrics-rewrite-cost") }
             GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), back, tag = "confirm-lyrics-rewrite-back"),
                 GlassDialogAction(My.breakSyllables(tr(UiText.LYRICS_REWRITE)), { asking = false; model.applyLyrics(rewrite) },
-                    ButtonKind.Primary, AfIcons.Regular.MagicWand, tag = "confirm-lyrics-rewrite-ok"))
+                    ButtonKind.Primary, AfIcons.Regular.MagicWand, !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost), "confirm-lyrics-rewrite-ok"))
         }
     }
 }
@@ -374,7 +375,7 @@ internal fun RegenerateAllDialog(text: String, cost: io.github.alalkipgen.autofl
         cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "regenerate-all-cost") }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK_PLAIN)), onBack, tag = "confirm-regenerate-all-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.REGENERATE_ALL)), onConfirm, ButtonKind.Primary, AfIcons.Regular.Redo,
-                tag = "confirm-regenerate-all-ok"))
+                enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost), tag = "confirm-regenerate-all-ok"))
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.core.recap.withBudget
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.retry.isBusy
@@ -146,7 +147,7 @@ class DubSpeakerJob(
         return CostEstimate.speakerPass(parts, bytes, rates)
     }
 
-    suspend fun enqueue(runner: AiJobRunner, dir: String, request: DubSpeakerRequest): String {
+    suspend fun enqueue(runner: AiJobRunner, dir: String, request: DubSpeakerRequest, limitTokens: Long? = null, highTokens: Long = 0): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "ds-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
@@ -154,7 +155,7 @@ class DubSpeakerJob(
             CoreJson.encodeToString(DubSpeakerRequest.serializer(), request).encodeToByteArray())
         val key = Sha256.hex((listOf(project.id, request.videoKey) + request.parts.flatMap { p -> p.lines.map { "${it.cue}:${it.startMs}-${it.endMs}" } })
             .joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.DUB_SPEAKERS, dir, request.parts.map { it.id }, rpm = RPM, inputKey = key))
+        return runner.enqueue(AiJob(id, AiJobKind.DUB_SPEAKERS, dir, request.parts.map { it.id }, rpm = RPM, inputKey = key).withBudget(limitTokens, highTokens))
     }
 
     /** True when part [item] of job [jobId] is saved. */

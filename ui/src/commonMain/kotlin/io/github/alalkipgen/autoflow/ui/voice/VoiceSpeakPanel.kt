@@ -99,9 +99,9 @@ private fun SpeakDialog(model: VoiceSpeakModel, c: VoiceSpeakRequest, s: VoiceAu
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Microphone, GlassColors.RecapPink, My.breakSyllables(title), Modifier.testTag("voice-speak-confirm")) {
         AfText(My.breakSyllables(facts), Modifier.testTag("voice-speak-facts"), size = 15.sp, bold = true)
         // Gemini voices: ≈ tokens for the text and the speech back (Edge is free and says so above).
-        if (c.lock.provider != EdgeVoices.PROVIDER) io.github.alalkipgen.autoflow.ui.jobs.RunCost(
-            io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(c.parts.map { it.spoken }, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current),
-            "voice-speak-cost")
+        val cost = if (c.lock.provider == EdgeVoices.PROVIDER) null
+            else io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(c.parts.map { it.spoken }, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current)
+        if (cost != null) io.github.alalkipgen.autoflow.ui.jobs.RunCost(cost, "voice-speak-cost")
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = .04f)).border(1.dp, Color.White.copy(alpha = .08f), shape)
             .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,7 +114,8 @@ private fun SpeakDialog(model: VoiceSpeakModel, c: VoiceSpeakRequest, s: VoiceAu
             FactRow(AfIcons.Regular.ListNumbers, c.parts.joinToString(" · ") { "#" + it.id.removePrefix("p") })
         }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "voice-speak-back"),
-            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, tag = "voice-speak-start"))
+            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play,
+                enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost), tag = "voice-speak-start"))
     }
 }
 

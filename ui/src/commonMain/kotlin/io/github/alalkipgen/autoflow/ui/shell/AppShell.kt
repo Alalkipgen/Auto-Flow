@@ -180,6 +180,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions,
             // The cost rates of config/models.json for the confirm cards' ≈ tokens.
             io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates provides costRates,
+            // Settings → AI's run budget: a confirm card whose run passes its cap says so and does not start.
+            io.github.alalkipgen.autoflow.ui.jobs.LocalRunBudget provides settings.budget(),
             // Text confirm cards offer Manual AI for one run wherever the Manual AI dialog is mounted.
             io.github.alalkipgen.autoflow.ui.manual.LocalManualAi provides manualDesk?.let {
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiOffer(always = settings.textService == io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL)

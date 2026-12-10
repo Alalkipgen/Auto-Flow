@@ -8,6 +8,9 @@ import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
+import io.github.alalkipgen.autoflow.ui.jobs.overNotice
+import io.github.alalkipgen.autoflow.ui.jobs.refuses
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
@@ -44,6 +47,8 @@ class SubtitleOcrModel(
     private val rates: CostRates = CostRates(),
     /** On-device reading (Chinese); null = not in this build. */
     val onDevice: io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice? = null,
+    /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before an item that would pass it. */
+    private val budget: () -> RunBudget = { RunBudget() },
 ) {
     private val _state = MutableStateFlow(SubtitleOcrUi())
     val state: StateFlow<SubtitleOcrUi> = _state.asStateFlow()
@@ -59,6 +64,12 @@ class SubtitleOcrModel(
         val p = ocr?.takeIf { it.available }?.plan(video) ?: return null
         return CostEstimate.ocr(p.videoMs, p.requests, rates).takeIf { it.requests > 0 }
     }
+
+    /** What the confirm card's run sends: Gemini's ≈ range, nothing on the device. */
+    fun cost(p: VideoOcr.Plan, c: SubtitleOcrConfirm): CostEstimate? = if (c.onDevice) null else CostEstimate.ocr(p.videoMs, p.requests, rates)
+
+    /** The open confirm card's run, for its budget line; null on the device or without a card. */
+    val confirmCost: CostEstimate? get() { val c = _state.value.confirm ?: return null; return cost(plan ?: return null, c) }
 
     /** Gemini can read here (a key is set). */
     val aiAvailable: Boolean get() = ocr?.available == true
@@ -107,9 +118,12 @@ class SubtitleOcrModel(
         val o = ocr ?: return null
         val r = runner ?: return null
         if (if (c.onDevice) onDevice?.ready != true else !aiAvailable) return null
+        val cost = cost(p, c)
+        val b = budget()
+        if (b.refuses(cost)) return say(dir, b.overNotice(cost!!))
         plan = null
         _state.value = SubtitleOcrUi(dir)
-        return scope.launch { follow(r, o, dir, o.enqueue(r, dir, p, c.engine)) }
+        return scope.launch { follow(r, o, dir, o.enqueue(r, dir, p, c.engine, b.limitTokens, cost?.highTokens ?: 0)) }
     }
 
     /** The sheet being read finishes and is kept; the job then pauses. */
