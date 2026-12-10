@@ -57,7 +57,7 @@ class DubMixerTest {
             DubMixer.wavArgs(plan.list).drop(3), "Keep .wav: the windows in one file, RF64 past 4 GiB")
 
         val sound = DubMixer.audioArgs("source/v.mp4", "v.wav", 6_000, DubSound(0.15), hasSound = true, bitrate = "192k")
-        assertTrue("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.15[orig]" in graph(sound))
+        assertTrue("[0:a]${SourceSound.ALIGN},aformat=sample_rates=48000:channel_layouts=stereo,volume=0.15[orig]" in graph(sound))
         assertEquals(listOf("-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-t", "6.000", "-f", "mp4", MediaTaskJob.PART), sound.takeLast(11),
             "the sound is encoded once, the video's length")
         val mute = DubMixer.audioArgs("source/v.mp4", "v.wav", 6_000, DubSound(0.0), hasSound = true, bitrate = "192k")
@@ -97,14 +97,14 @@ class DubMixerTest {
         assertEquals("0.4", DubMixer.envelope(emptyList(), 0.1, 0.4, 300))
 
         val ducked = DubMixer.audioArgs("v.mp4", "v.wav", 6_000, DubSound(0.15, 1.0, spans.take(1), 300), true, "192k")
-        assertEquals("[0:a]$fmt,volume='1-0.85*min(1,clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1))':eval=frame[orig];[1:a]$fmt[dub];" +
+        assertEquals("[0:a]${SourceSound.ALIGN},$fmt,volume='1-0.85*min(1,clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1))':eval=frame[orig];[1:a]$fmt[dub];" +
             "[orig][dub]amix=inputs=2:duration=longest:normalize=0[aout]", graph(ducked))
 
         val bgm = DubBgm("library/music-0123456789ab.mp3", 0.18, 0.063)
         val music = DubMixer.audioArgs("v.mp4", "v.wav", 6_000, DubSound(0.15, spans = spans.take(1), music = bgm), true, "192k")
         assertEquals(listOf("-i", "v.mp4", "-i", "v.wav", "-stream_loop", "-1", "-i", bgm.file, "-filter_complex"),
             music.subList(music.indexOf("-i"), music.indexOf("-filter_complex") + 1), "the music loops by the demuxer, as input 2")
-        assertEquals("[0:a]$fmt,volume=0.15[orig];[1:a]$fmt[dub];[2:a]$fmt,atrim=duration=6.000,asetpts=PTS-STARTPTS," +
+        assertEquals("[0:a]${SourceSound.ALIGN},$fmt,volume=0.15[orig];[1:a]$fmt[dub];[2:a]$fmt,atrim=duration=6.000,asetpts=PTS-STARTPTS," +
             "volume='0.18-0.117*min(1,clip(min((t-0.700)/0.300,(2.300-t)/0.300),0,1))':eval=frame,afade=t=in:st=0:d=1.500,afade=t=out:st=4.500:d=1.500[bgm];" +
             "[orig][dub][bgm]amix=inputs=3:duration=longest:normalize=0[aout]", graph(music))
 

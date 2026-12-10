@@ -536,7 +536,7 @@ class ExportModel(
         if (!recap.audio.removeVoices || recap.movieVolume <= 0 || !movie.hasAudio) return null to null
         val status = removals?.refresh() ?: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.Unavailable
         val task = if (status == io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus.Ready)
-            removals?.task(movie.file, movie.sizeBytes, movie.durationMs) else null
+            removals?.task(movie.file, movie.sizeBytes, movie.durationMs, movie.audioLeadMs) else null
         return task to (if (task == null) removeFallback(status) else null)
     }
 

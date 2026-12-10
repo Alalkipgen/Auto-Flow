@@ -156,11 +156,11 @@ object DubMixer {
      * faded in and out) — mixed without normalising and encoded once into AAC `.m4a` of [totalMs]. The video is an
      * input only when its own sound plays. A stop restarts only this stage, which takes minutes.
      */
-    fun audioArgs(video: String, voice: String, totalMs: Long, sound: DubSound, hasSound: Boolean, bitrate: String): List<String> {
+    fun audioArgs(video: String, voice: String, totalMs: Long, sound: DubSound, hasSound: Boolean, bitrate: String, leadMs: Long = 0): List<String> {
         val inputs = mutableListOf<String>()
         fun input(vararg args: String): Int = inputs.count { it == "-i" }.also { inputs += args }
         val original = (hasSound || sound.originalFile != null) && (sound.originalVolume > 0 || (sound.betweenVolume ?: 0.0) > 0)
-        val videoIn = if (original && sound.originalFile == null) input("-i", video) else -1
+        val videoIn = if (original && sound.originalFile == null) input(*SourceSound.input(leadMs).toTypedArray(), "-i", video) else -1
         val voiceIn = if (voice.endsWith(".ffconcat")) input("-f", "concat", "-i", voice) else input("-i", voice)
         val fileIn = if (original) sound.originalFile?.let { input("-i", it) } else null
         val musicIn = sound.music?.let { input("-stream_loop", "-1", "-i", it.file) }
@@ -168,7 +168,7 @@ object DubMixer {
         val mixed = mutableListOf<String>()
         if (original) {
             val level = sound.betweenVolume?.let { envelope(sound.spans, gain(sound.originalVolume), gain(it), sound.rampMs) }
-            val src = if (fileIn != null) "[$fileIn:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS" else "[$videoIn:a]$FORMAT"
+            val src = if (fileIn != null) "[$fileIn:a]$FORMAT,atrim=duration=${sec(totalMs)},asetpts=PTS-STARTPTS" else "[$videoIn:a]${SourceSound.ALIGN},$FORMAT"
             chains += "$src,${level?.let { "volume='$it':eval=frame" } ?: "volume=${num(gain(sound.originalVolume))}"}[orig]"
             mixed += "[orig]"
         }
@@ -196,13 +196,14 @@ object DubMixer {
      * picture copied (`-c:v copy`) into [outExt] (`VideoSound.videoExt`).
      */
     fun pictureArgs(video: String, audio: String, totalMs: Long, outExt: String, picture: DubPicture,
-        x264Preset: String = "veryfast", crf: Int = 20): List<String> {
+        x264Preset: String = "veryfast", crf: Int = 20, leadMs: Long = 0): List<String> {
         val drawn = picture.drawn
         val pictureArgs = if (!drawn) listOf("-map", "0:v:0", "-c:v", "copy")
             else listOf("-filter_complex", picture.chain(), "-map", "[vout]", "-c:v", "libx264", "-preset", x264Preset, "-crf", crf.toString(), "-pix_fmt", "yuv420p")
         val container = if (!drawn && outExt == "mkv") listOf("-f", "matroska") else listOf("-movflags", "+faststart", "-f", "mp4")
         val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty()
-        return listOf("-hide_banner", "-y", "-nostdin", "-i", video, "-i", audio) + mark + pictureArgs +
+        // The picture on the sound's timeline: a video whose sound starts first is moved back (Source sound alignment).
+        return listOf("-hide_banner", "-y", "-nostdin") + SourceSound.input(leadMs) + listOf("-i", video, "-i", audio) + mark + pictureArgs +
             listOf("-map", "1:a:0", "-c:a", "copy", "-t", sec(totalMs)) + container + MediaTaskJob.PART
     }
 
@@ -212,13 +213,13 @@ object DubMixer {
      * A piece's name comes from its arguments and [assKey] (the subtitles' text), so a finished one is reused (Resume).
      */
     fun picturePlan(video: String, totalMs: Long, picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20,
-        assKey: String = "", segmentMs: Long = SEGMENT_MS): DubPicturePlan? {
+        assKey: String = "", segmentMs: Long = SEGMENT_MS, leadMs: Long = 0): DubPicturePlan? {
         val count = if (segmentMs > 0) totalMs / segmentMs else 0
         if (!picture.drawn || count < 2) return null
         val pieces = (0 until count).map { k ->
             val from = k * segmentMs
             val to = if (k == count - 1) totalMs else from + segmentMs
-            val args = pieceArgs(video, from, to, picture, x264Preset, crf)
+            val args = pieceArgs(video, from, to, picture, x264Preset, crf, leadMs)
             MediaTaskJob(PICTURE, args, "$PARTS_DIR/picture-${key(args + assKey)}.mp4", to - from)
         }
         val text = "ffconcat version 1.0\n" + pieces.joinToString("") {
@@ -232,10 +233,11 @@ object DubMixer {
      * frame falls in exactly one piece), drawn as [pictureArgs] does and encoded without sound. The frames keep their
      * own times (`-fps_mode passthrough` on a 1/90000 clock), so a variable frame rate comes back as it was.
      */
-    fun pieceArgs(video: String, fromMs: Long, toMs: Long, picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20): List<String> {
+    fun pieceArgs(video: String, fromMs: Long, toMs: Long, picture: DubPicture, x264Preset: String = "veryfast", crf: Int = 20,
+        leadMs: Long = 0): List<String> {
         val seek = if (fromMs > 0) listOf("-ss", sec(fromMs)) else emptyList()
         val mark = picture.mark?.let { listOf("-i", it.file) }.orEmpty()
-        return listOf("-hide_banner", "-y", "-nostdin") + seek + listOf("-i", video) + mark + listOf("-t", sec(toMs - fromMs),
+        return listOf("-hide_banner", "-y", "-nostdin") + SourceSound.input(leadMs) + seek + listOf("-i", video) + mark + listOf("-t", sec(toMs - fromMs),
             "-filter_complex", picture.chain(markInput = 1, fromMs = fromMs), "-map", "[vout]", "-c:v", "libx264", "-preset", x264Preset,
             "-crf", crf.toString(), "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-enc_time_base", "1/90000", "-an", "-f", "mp4", MediaTaskJob.PART)
     }

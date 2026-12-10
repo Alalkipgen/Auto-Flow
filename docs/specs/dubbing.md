@@ -89,6 +89,10 @@ is done and says why it is locked; a finished step's sticky bar names the next o
 
 The preview plays the original lowered; voices are removed only in the export.
 
+The original sound is on the picture's timeline (source sound alignment): a video whose sound starts after its
+first frame gets silence first, one whose sound starts before it is cut back to it, in the mix, the voice removal
+and the transcription alike (the lead is read when the video is added and saved with it).
+
 ## Data
 
 `project.dubbing` (`DubbingTool`): the source video and `st` pointer, `scriptApproved {hash, at}`,

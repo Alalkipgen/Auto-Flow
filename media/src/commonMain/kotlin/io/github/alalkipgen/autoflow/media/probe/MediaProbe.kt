@@ -26,6 +26,8 @@ data class MediaInfo(
     val audioCodec: String?,
     /** Subtitle streams found in the file. Empty when none or not yet probed. */
     val subtitleTracks: List<io.github.alalkipgen.autoflow.core.recap.SubtitleTrack> = emptyList(),
+    /** Source sound alignment: when the sound starts after (> 0) or before (< 0) the first video frame, in ms. */
+    val audioLeadMs: Long = 0,
 ) {
     val hasVideo: Boolean get() = videoCodec != null
     val hasAudio: Boolean get() = audioCodec != null
@@ -60,7 +62,7 @@ class MediaProbe(private val tools: ToolRunner, private val ffprobe: String) {
         fun args(file: String): List<String> = listOf(
             "-v", "error", "-print_format", "json",
             // `index` + `language` / `title` tags: subtitle tracks are extracted by their real stream index.
-            "-show_entries", "format=duration:stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration" +
+            "-show_entries", "format=duration:stream=index,codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,duration,start_time" +
                 ":stream_tags=rotate,language,title:stream_side_data=rotation",
             file,
         )
@@ -100,6 +102,9 @@ class MediaProbe(private val tools: ToolRunner, private val ffprobe: String) {
                 videoCodec = video?.str("codec_name"),
                 audioCodec = audio?.str("codec_name"),
                 subtitleTracks = subtitleTracks,
+                audioLeadMs = if (video != null && audio != null)
+                    io.github.alalkipgen.autoflow.media.audio.SourceSound.leadMs(audio.str("start_time")?.toDoubleOrNull(), video.str("start_time")?.toDoubleOrNull())
+                else 0,
             )
         }.getOrNull()
 

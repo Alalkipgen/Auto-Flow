@@ -370,6 +370,7 @@ class RecapModel(
                 width = info.width ?: 0,
                 height = info.height ?: 0,
                 hasAudio = info.hasAudio,
+                audioLeadMs = info.audioLeadMs,
             )
             val saved = update { it.copy(movie = movie, scenes = emptyList(), story = null, storyApproved = false, takes = emptyList()) }
             if (saved) _state.value = _state.value.copy(movieSubtitleTracks = info.subtitleTracks, movieSubtitleTracksRead = true)

@@ -16,16 +16,19 @@ object CleanAudio {
     data class Analysis(val silences: List<AudioFilters.Silence>, val loudness: LoudnessMeasurement?, val durationSec: Double?)
 
     /** ffmpeg arguments (after the binary) of the analysis; nothing is written. Null when [choice] needs none. */
-    fun analyzeArgs(input: String, choice: CleanChoice, pauseMs: Long, denoiseModel: String? = null): List<String>? {
+    fun analyzeArgs(input: String, choice: CleanChoice, pauseMs: Long, denoiseModel: String? = null, leadMs: Long = 0): List<String>? {
         val filters = buildList {
+            // A video's sound on its picture's timeline (Source sound alignment), the same as the cleaning reads it.
+            add(SourceSound.ALIGN)
             if (choice.pauses) add("silencedetect=n=${AudioFilters.SILENCE_THRESHOLD_DB}dB:d=${secs(pauseMs / 1000.0)}")
             if (choice.loudness) {
                 if (choice.noise) add(noise(choice, denoiseModel))
                 add(AudioFilters.loudnormMeasure())
             }
         }
-        if (filters.isEmpty()) return null
-        return listOf("-hide_banner", "-nostdin", "-nostats", "-i", input, "-vn", "-af", filters.joinToString(","), "-f", "null", "-")
+        if (filters.size == 1) return null
+        return listOf("-hide_banner", "-nostdin", "-nostats") + SourceSound.input(leadMs) +
+            listOf("-i", input, "-vn", "-af", filters.joinToString(","), "-f", "null", "-")
     }
 
     fun parseAnalysis(log: String): Analysis =
@@ -36,8 +39,9 @@ object CleanAudio {
         AudioFilters.keptRanges(analysis.silences, analysis.durationSec, pauseMs, keepMs)
 
     /** "Before": the first [limitMs] of [input] as it is, 48 kHz 16-bit wav at [output]. */
-    fun beforeArgs(input: String, limitMs: Long, output: String): List<String> =
-        listOf("-hide_banner", "-y", "-nostdin", "-t", secs(limitMs / 1000.0), "-i", input, "-vn", "-ar", "48000", "-c:a", "pcm_s16le", "-f", "wav", output)
+    fun beforeArgs(input: String, limitMs: Long, output: String, leadMs: Long = 0): List<String> =
+        listOf("-hide_banner", "-y", "-nostdin") + SourceSound.input(leadMs) + listOf("-i", input, "-vn", "-af", SourceSound.ALIGN,
+            "-t", secs(limitMs / 1000.0), "-ar", "48000", "-c:a", "pcm_s16le", "-f", "wav", output)
 
     /**
      * The cleaned sound at [output] ([format] `wav` = 16-bit PCM, `m4a` = AAC at [bitrate]), 48 kHz, channels kept.
@@ -54,6 +58,7 @@ object CleanAudio {
         output: String,
         limitMs: Long? = null,
         denoiseModel: String? = null,
+        leadMs: Long = 0,
     ): List<String> {
         require(choice.any) { "nothing to clean" }
         val limit = limitMs?.let { it / 1000.0 }
@@ -64,16 +69,19 @@ object CleanAudio {
         }.joinToString(",")
         val ranges = kept?.takeIf { choice.pauses }?.let { clip(it, limit) }?.takeIf { !(it.size == 1 && it[0].first <= 0.0 && it[0].second == null) }
         fun trim(r: Pair<Double, Double?>) = "atrim=start=${secs(r.first)}" + (r.second?.let { ":end=${secs(it)}" } ?: "") + ",asetpts=PTS-STARTPTS"
+        // The first [limitMs] of the picture's timeline: read a little longer and cut exactly (an input's `-t` is per stream).
+        val src = "[0:a]${SourceSound.ALIGN}," + (limit?.let { "atrim=duration=${secs(it)}," } ?: "")
         val graph = when {
-            ranges == null -> "[0:a]$chain[out]"
-            ranges.size == 1 -> "[0:a]${trim(ranges[0])},$chain[out]"
-            else -> "[0:a]asplit=${ranges.size}" + ranges.indices.joinToString("") { "[k$it]" } + ";" +
+            ranges == null -> "$src$chain[out]"
+            ranges.size == 1 -> "$src${trim(ranges[0])},$chain[out]"
+            else -> "${src}asplit=${ranges.size}" + ranges.indices.joinToString("") { "[k$it]" } + ";" +
                 ranges.indices.joinToString(";") { "[k$it]${trim(ranges[it])}[c$it]" } + ";" +
                 ranges.indices.joinToString("") { "[c$it]" } + "concat=n=${ranges.size}:v=0:a=1,$chain[out]"
         }
         val encode = if (format == "m4a") listOf("-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-f", M4A_MUXER)
             else listOf("-c:a", "pcm_s16le", "-f", "wav")
-        return listOf("-hide_banner", "-y", "-nostdin") + (limit?.let { listOf("-t", secs(it)) } ?: emptyList()) +
+        val read = limitMs?.let { listOf("-t", secs(SourceSound.readMs(it, leadMs) / 1000.0)) } ?: emptyList()
+        return listOf("-hide_banner", "-y", "-nostdin") + SourceSound.input(leadMs) + read +
             listOf("-i", input, "-vn", "-filter_complex", graph, "-map", "[out]") + encode + output
     }
 

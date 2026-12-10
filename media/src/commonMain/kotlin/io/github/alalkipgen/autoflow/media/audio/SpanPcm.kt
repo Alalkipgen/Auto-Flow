@@ -15,12 +15,12 @@ class SpanPcm(private val tools: ToolRunner, private val ffmpeg: String, private
         data class Failed(val reason: String) : Result
     }
 
-    suspend fun read(movie: String, fromMs: Long, toMs: Long, workDir: String, rate: Int = RATE): Result {
+    suspend fun read(movie: String, fromMs: Long, toMs: Long, workDir: String, rate: Int = RATE, leadMs: Long = 0): Result {
         if (toMs <= fromMs) return Result.Failed("empty span")
         fs.createDirectories(workDir)
         val out = joinPath(workDir, SCRATCH)
         val timeout = 60_000L + (toMs - fromMs)
-        return when (val r = tools.run(listOf(ffmpeg) + args(movie, out, fromMs, toMs, rate), workDir, timeout, keepOutput = false) {}) {
+        return when (val r = tools.run(listOf(ffmpeg) + args(movie, out, fromMs, toMs, rate, leadMs), workDir, timeout, keepOutput = false) {}) {
             is ToolExec.CannotStart -> Result.Failed("ffmpeg cannot start: ${r.message}")
             is ToolExec.Done -> when {
                 r.timedOut -> Result.Failed("ffmpeg took longer than ${timeout / 1000} s")
@@ -38,9 +38,16 @@ class SpanPcm(private val tools: ToolRunner, private val ffmpeg: String, private
         const val RATE = 16_000
         const val SCRATCH = "span.pcm"
 
-        /** [fromMs]–[toMs] of [movie]'s first audio stream as raw mono s16le at [rate] Hz at [out]. */
-        fun args(movie: String, out: String, fromMs: Long, toMs: Long, rate: Int = RATE): List<String> =
-            listOf("-hide_banner", "-y", "-nostdin", "-ss", SceneAudio.secs(fromMs.coerceAtLeast(0)), "-t", SceneAudio.secs(toMs - fromMs.coerceAtLeast(0)),
-                "-i", movie, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", rate.toString(), "-c:a", "pcm_s16le", "-f", "s16le", out)
+        /**
+         * [fromMs]–[toMs] of [movie]'s first audio stream, on the picture's timeline (Source sound alignment: [leadMs]
+         * from the probe), as raw mono s16le at [rate] Hz at [out].
+         */
+        fun args(movie: String, out: String, fromMs: Long, toMs: Long, rate: Int = RATE, leadMs: Long = 0): List<String> {
+            val length = toMs - fromMs.coerceAtLeast(0)
+            return listOf("-hide_banner", "-y", "-nostdin") + SourceSound.input(leadMs) +
+                listOf("-ss", SceneAudio.secs(fromMs.coerceAtLeast(0)), "-t", SceneAudio.secs(SourceSound.readMs(length, leadMs)),
+                    "-i", movie, "-map", "0:a:0", "-vn", "-af", SourceSound.ALIGN, "-t", SceneAudio.secs(length),
+                    "-ac", "1", "-ar", rate.toString(), "-c:a", "pcm_s16le", "-f", "s16le", out)
+        }
     }
 }

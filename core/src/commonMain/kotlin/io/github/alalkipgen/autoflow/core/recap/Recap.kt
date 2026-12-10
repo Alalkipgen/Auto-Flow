@@ -1,6 +1,8 @@
 package io.github.alalkipgen.autoflow.core.recap
 
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -85,7 +87,10 @@ data class Recap(
     }
 }
 
-/** The imported movie, `source/movie.<ext>` relative to the project folder (not an artifact: too large to hash). */
+/**
+ * The imported movie, `source/movie.<ext>` relative to the project folder (not an artifact: too large to hash).
+ * [audioLeadMs] is when its sound starts against its picture (source sound alignment).
+ */
 @Serializable
 @SerialName("RecapMovie")
 data class RecapMovie(
@@ -95,6 +100,9 @@ data class RecapMovie(
     val width: Int = 0,
     val height: Int = 0,
     val hasAudio: Boolean = true,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val audioLeadMs: Long = 0,
 )
 
 /** A scene in movie time, `[startMs, endMs)`. */

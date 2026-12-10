@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.media.audio.DubMixer
+import io.github.alalkipgen.autoflow.media.audio.SourceSound
 import io.github.alalkipgen.autoflow.media.render.BurnFit
 import io.github.alalkipgen.autoflow.media.render.BurnLength
 import io.github.alalkipgen.autoflow.media.render.BurnSize
@@ -398,7 +399,7 @@ class DubExportModelTest {
         assertEquals(4, f.model.state.value.total)
         assertEquals(UiText.DUB_REMOVE_NO_MODELS, f.model.state.value.removeFallback?.key)
         f.queue.done(0); f.queue.done(1)
-        assertTrue("[0:a]$FMT,volume=0.15[orig]" in f.graph(2), f.graph(2))
+        assertTrue("[0:a]${SourceSound.ALIGN},$FMT,volume=0.15[orig]" in f.graph(2), f.graph(2))
         f.queue.done(2); f.queue.done(3)
 
         removals.download()!!.join()
@@ -637,7 +638,7 @@ class DubExportModelTest {
         assertEquals(emptyList(), f.model.previewSpans(open(), f.doc))
         assertEquals(0.3f, f.model.previewMusicAt(open(), emptyList(), 1_500), 1e-6f)
         f.model.start(f.doc); f.queue.done(8); f.queue.done(9)
-        assertTrue("[0:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.15[orig]" in f.graph(10) && ",volume=0.3,afade=t=in:st=0:d=1.500," in f.graph(10), f.graph(10))
+        assertTrue("[0:a]${SourceSound.ALIGN},aformat=sample_rates=48000:channel_layouts=stereo,volume=0.15[orig]" in f.graph(10) && ",volume=0.3,afade=t=in:st=0:d=1.500," in f.graph(10), f.graph(10))
         f.queue.done(10); f.queue.done(11)
 
         // From the Library: its file is copied in (the name it has there), keeping the volume and ducking chosen.

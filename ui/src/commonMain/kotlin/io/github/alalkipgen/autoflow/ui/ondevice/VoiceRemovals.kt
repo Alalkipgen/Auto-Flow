@@ -114,7 +114,7 @@ class VoiceRemovals(
      * the depth that passed the voice removal gate ([VoiceRemoval.OFFERED_DB]); null unless the models are ready. Free memory is checked again
      * when the task runs.
      */
-    fun task(source: String, sourceBytes: Long, durationMs: Long): MediaTaskJob? {
+    fun task(source: String, sourceBytes: Long, durationMs: Long, leadMs: Long = 0): MediaTaskJob? {
         val s = store ?: return null
         val set = models.takeIf { it.size == 3 && s.ready(it) } ?: return null
         val (spleeter, uvr, vad) = set
@@ -126,7 +126,7 @@ class VoiceRemovals(
             file(vad) { it.endsWith(".onnx") } ?: return null,
         )
         val key = Sha256.hex(set.flatMap { m -> m.files.map { it.sha256.lowercase() } }.joinToString(",").encodeToByteArray()).take(16)
-        return VoiceRemovalJob.task(source, sourceBytes, durationMs, paths, key, VoiceRemoval.OFFERED_DB)
+        return VoiceRemovalJob.task(source, sourceBytes, durationMs, paths, key, VoiceRemoval.OFFERED_DB, leadMs)
     }
 
     private fun reason(r: ModelFetch): String = when (r) {

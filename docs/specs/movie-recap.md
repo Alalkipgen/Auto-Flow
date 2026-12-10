@@ -171,6 +171,8 @@ frame. Limits live in `config/tools.json` `smartFit`.
   Export, Save to Gallery, Share, Render package.
 - **Frame-exact cuts:** every clip covers whole output frames from `round(start × fps)`, so after any number of
   cuts the picture stays within a frame of the voice and captions; Exact Frame shows the same frame as the export.
+- **Source sound alignment:** the movie's own sound, its music & effects and the scenes' transcription are on the
+  picture's timeline, also when the movie's sound starts before or after its first frame.
 - A render needs an approved, current story and at least one current take. Cancel removes only the
   render's own `.part.mp4`.
 - **Publish Kit:** Burmese title, description, hashtags and chapters (times from blocks), a thumbnail

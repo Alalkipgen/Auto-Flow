@@ -19,7 +19,7 @@ class VideoSoundTest {
             VideoSound.replaceArgs("v.mp4", "a.m4a", 65_250, "mp4", "160k"))
         assertEquals(listOf("-f", "matroska", "{part}"), VideoSound.replaceArgs("v.webm", "a.wav", 1_000, VideoSound.videoExt("webm"), "160k").takeLast(3))
         val add = VideoSound.addArgs("v.mp4", "a.wav", 4_000, 1_500, 0.8, lower = true, hasSound = true, outExt = "mp4", bitrate = "160k")
-        assertEquals("[1:a]adelay=1500:all=1,volume=0.8,apad[add];[0:a]anull[orig];" + AudioFilters.mixWithMusic("add", "orig", "out", true).joinToString(";"),
+        assertEquals("[1:a]adelay=1500:all=1,volume=0.8,apad[add];[0:a]${SourceSound.ALIGN}[orig];" + AudioFilters.mixWithMusic("add", "orig", "out", true).joinToString(";"),
             add[add.indexOf("-filter_complex") + 1])
         assertEquals(listOf("-map", "0:v:0", "-map", "[out]", "-c:v", "copy"), add.subList(add.indexOf("-filter_complex") + 2, add.indexOf("-filter_complex") + 8))
         assertEquals("[1:a]adelay=0:all=1,volume=1,apad[add];[add]anull[out]",

@@ -161,6 +161,11 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   `round(start × fps)` until `round(end × fps)` (`RenderCompiler.frameAt`): `tpad` holds the last frame, `fps`
   puts the picture on the output grid and `trim=end_frame` cuts the exact count; a crossfade's `xfade` offset is
   its first frame. Sound is placed in ms, so it never drifts from the picture by more than half a frame.
+- **Source sound alignment.** The probe reads each stream's `start_time`; `audioLeadMs` = audio start − video
+  start is saved with the source. Every command that decodes a source video's sound (`SourceSound`) puts
+  `-itsoffset` before the input when the sound starts first (the input's times become the picture's) and
+  `aresample=async=1:first_pts=0` first on the sound (a late start padded with silence, anything before zero
+  dropped); lengths are cut on the output side, because an input's `-t` counts each stream from its own start.
 - **Burmese text** goes through libass (`.ass` with the app's fonts, sizes matched to the Compose
   preview); a Skia PNG overlay when the ffmpeg build lacks libass; never `drawtext`.
 - **Presets.** Preview: short side 540 px, `ultrafast`. Export: 1080 px, `libx264 -crf 18 -preset

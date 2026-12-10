@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
 import io.github.alalkipgen.autoflow.core.ondevice.RemovalWindow
 import io.github.alalkipgen.autoflow.core.ondevice.RemovalWindows
 import io.github.alalkipgen.autoflow.core.ondevice.VoiceRemoval
+import io.github.alalkipgen.autoflow.media.audio.SourceSound
 import io.github.alalkipgen.autoflow.media.audio.VoiceRemovalJob
 import io.github.alalkipgen.autoflow.media.render.FfmpegRunner
 import io.github.alalkipgen.autoflow.media.render.InProcessTask
@@ -109,7 +110,7 @@ class VoiceRemovalRun(
         val original = File(scratch, "original.f32")
         val seek = if (w.readFrom > 0) listOf("-ss", seconds(w.readFrom)) else emptyList()
         val length = if (w.last) emptyList() else listOf("-t", seconds(w.readTo - w.readFrom))
-        ff(listOf("-hide_banner", "-y", "-nostdin") + seek + listOf("-i", source, "-vn") + length +
+        ff(listOf("-hide_banner", "-y", "-nostdin") + SourceSound.input(job.leadMs) + seek + listOf("-i", source, "-vn", "-af", SourceSound.ALIGN) + length +
             listOf("-ac", "2", "-ar", "$RATE", "-f", "f32le", original.path), workDir, task.durationMs)?.let { return it }
         progress(DECODE)
         val frames = original.length() / 8

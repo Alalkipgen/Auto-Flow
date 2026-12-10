@@ -89,7 +89,7 @@ class VideoSoundModel(
             val info = first ?: probe(path) ?: return@launch fail(UiNotice(UiText.VA_UNREADABLE))
             if (!info.hasVideo) return@launch fail(UiNotice(UiText.VA_NOT_VIDEO))
             val source = SourceVideo(path.removePrefix(open.dir.trimEnd('/') + "/"), runCatching { fs.size(path) }.getOrDefault(0L),
-                info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, info.hasAudio)
+                info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, info.hasAudio, info.audioLeadMs)
             when (val saved = session.update(open.dir, open.project.id) { it.copy(voice = (it.voice ?: VoiceTool(task = VoiceTool.TASK_VIDEO_SOUND)).copy(source = source)) }) {
                 is CoreResult.Ok -> _state.value = VideoSoundUi(dir)
                 is CoreResult.Err -> fail(UiNotice(UiText.RESULT_DETAIL, "detail" to saved.error.message))
@@ -132,13 +132,14 @@ class VideoSoundModel(
                 SOUND_ONLY -> {
                     val codec = probe(joinPath(open.dir, source.file))?.audioCodec
                     if (!source.hasAudio) return@launch say(open.dir, UiNotice(UiText.VA_NO_ORIGINAL_SOUND))
-                    Triple(VideoSound.SOUND_ONLY, VideoSound.soundOnlyArgs(source.file, codec, format, br), "$base-sound.$format")
+                    Triple(VideoSound.SOUND_ONLY, VideoSound.soundOnlyArgs(source.file, codec, format, br, source.audioLeadMs), "$base-sound.$format")
                 }
                 else -> {
                     val sound = s.sound ?: return@launch say(open.dir, UiNotice(UiText.VA_PICK_SOUND_FILE))
                     val key = runCatching { fs.size(joinPath(open.dir, sound)) }.getOrDefault(0L).toString(36) + sound.substringAfterLast('.')
-                    if (s.action == REPLACE) Triple(VideoSound.REPLACE, VideoSound.replaceArgs(source.file, sound, source.durationMs, ext, br), "$base-replaced-$key.$ext")
-                    else Triple(VideoSound.ADD, VideoSound.addArgs(source.file, sound, source.durationMs, s.startMs, s.volume, s.lower, source.hasAudio, ext, br),
+                    if (s.action == REPLACE) Triple(VideoSound.REPLACE, VideoSound.replaceArgs(source.file, sound, source.durationMs, ext, br, source.audioLeadMs), "$base-replaced-$key.$ext")
+                    else Triple(VideoSound.ADD, VideoSound.addArgs(source.file, sound, source.durationMs, s.startMs, s.volume, s.lower, source.hasAudio, ext, br,
+                        source.audioLeadMs),
                         "$base-added-$key-${s.startMs}-${(s.volume * 100).toInt()}${if (s.lower) "l" else ""}.$ext")
                 }
             }

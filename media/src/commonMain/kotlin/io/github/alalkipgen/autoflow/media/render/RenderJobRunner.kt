@@ -84,15 +84,15 @@ class RenderJobRunner(
         for (src in graph.clips.filter { it.artifact == null }.mapNotNull { it.source }.distinct()) {
             val path = abs(src)
             if (!fs.exists(path)) continue
-            val hasAudio = if (clipSound) {
+            val info = if (clipSound) {
                 when (val r = probe.probe(path, job.workDir)) {
-                    is MediaProbe.Result.Ok -> r.info.hasAudio
+                    is MediaProbe.Result.Ok -> r.info
                     is MediaProbe.Result.Failed -> return Prepared.Failed(RenderState.Failed("cannot read $src: ${r.reason}"))
                 }
             } else {
-                false
+                null
             }
-            sources[src] = RenderCompiler.ClipMedia(path, hasAudio)
+            sources[src] = RenderCompiler.ClipMedia(path, info?.hasAudio == true, info?.audioLeadMs ?: 0)
         }
         val fontsDir = abs(job.fontsDir)
         val scales = fontScales(fontsDir)

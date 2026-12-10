@@ -122,7 +122,7 @@ class VoiceCleanModel(
             val info = first ?: probe(path) ?: return@launch fail(UiNotice(UiText.VA_UNREADABLE))
             if (!info.hasAudio) return@launch fail(UiNotice(UiText.VA_NO_SOUND))
             val source = SourceVideo(path.removePrefix(open.dir.trimEnd('/') + "/"), runCatching { fs.size(path) }.getOrDefault(0L),
-                info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, hasAudio = true)
+                info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, hasAudio = true, audioLeadMs = info.audioLeadMs)
             when (val saved = session.update(open.dir, open.project.id) { it.copy(voice = (it.voice ?: VoiceTool(task = VoiceTool.TASK_CLEAN)).copy(source = source)) }) {
                 is CoreResult.Ok -> _state.value = VoiceCleanUi(dir)
                 is CoreResult.Err -> fail(UiNotice(UiText.RESULT_DETAIL, "detail" to saved.error.message))
@@ -146,8 +146,9 @@ class VoiceCleanModel(
         val before = "$folder/before-${source.sizeBytes.toString(36)}.wav"
         val after = "$folder/after-${CleanAudio.fileName(source.file, choice, source.sizeBytes, "wav")}"
         val limit = config.clean.previewMs
-        if (!ok(dir, CleanAudio.beforeArgs(source.file, limit, before), limit)) return@withSource
-        if (!ok(dir, CleanAudio.args(source.file, choice, kept(a, choice), a.loudness, "wav", config.tts.m4aBitrate, after, limit, model),
+        if (!ok(dir, CleanAudio.beforeArgs(source.file, limit, before, source.audioLeadMs), limit)) return@withSource
+        if (!ok(dir, CleanAudio.args(source.file, choice, kept(a, choice), a.loudness, "wav", config.tts.m4aBitrate, after, limit, model,
+                source.audioLeadMs),
                 limit)) return@withSource
         _state.value = VoiceCleanUi(dir, before = joinPath(dir, before), after = joinPath(dir, after))
     }
@@ -160,7 +161,7 @@ class VoiceCleanModel(
         val ms = kept?.sumOf { (from, to) -> ((to ?: (source.durationMs / 1000.0)) - from).coerceAtLeast(0.0) }?.times(1000)?.toLong() ?: source.durationMs
         val output = "${SubtitleExport.EXPORTS_DIR}/${CleanAudio.fileName(source.file, choice, source.sizeBytes, format)}"
         val task = MediaTaskJob(CleanAudio.CLEAN_AUDIO, CleanAudio.args(source.file, choice, kept, a.loudness, format, config.tts.m4aBitrate,
-            MediaTaskJob.PART, denoiseModel = model), output, ms)
+            MediaTaskJob.PART, denoiseModel = model, leadMs = source.audioLeadMs), output, ms)
         val name = session.open?.project?.name.orEmpty()
         val run = tasks.start(task, dir, "$name · ${UiText.VA_CLEAN.en}", VOICE_SCREEN) ?: return@withSource
         export.follow(dir, run.output)
@@ -174,7 +175,7 @@ class VoiceCleanModel(
     private suspend fun analyze(dir: String, source: SourceVideo, choice: CleanChoice, model: String?): CleanAudio.Analysis? {
         val key = "$dir|${source.file}|${source.sizeBytes}|$choice"
         analysis?.takeIf { it.first == key }?.let { return it.second }
-        val args = CleanAudio.analyzeArgs(source.file, choice, config.clean.pauseMs, model)
+        val args = CleanAudio.analyzeArgs(source.file, choice, config.clean.pauseMs, model, source.audioLeadMs)
             ?: return CleanAudio.Analysis(emptyList(), null, source.durationMs / 1000.0)
         _state.value = VoiceCleanUi(dir, busy = UiNotice(UiText.VA_LISTENING))
         val r = ffmpeg(args, dir, 120_000 + source.durationMs) ?: return say(dir, UiNotice(UiText.VA_NO_FFMPEG))
