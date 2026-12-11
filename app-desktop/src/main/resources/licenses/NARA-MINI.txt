@@ -1,0 +1,23 @@
+Nara Mini v1 — Burmese frontend rules, ported to Kotlin in Auto Flow (core/voice/nara)
+Source: https://huggingface.co/YeeNyunn/nara-mini-v1 (revision 3bb67349a64aa700c48964687f02c69635d4eeb9)
+Licence: Apache License, Version 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+Changes: the Python frontend (g2p_my.py, my_numbers.py, nara_names.py, char_map.py, nara_frontend.py, split_speech of
+synthesize.py) rewritten in Kotlin with the same output; its tables and .tsv data copied unchanged; Latin words go
+through Auto Flow's own path instead of eSpeak.
+
+NOTICE of Nara Mini v1:
+
+Nara Mini v1
+Copyright 2026 Nara contributors
+https://naraaudio.app
+
+Nara Mini v1 is adapted from Kokoro for Burmese and English speech synthesis.
+Kokoro is published by hexgrad under the Apache License, Version 2.0.
+https://huggingface.co/hexgrad/Kokoro-82M
+
+The four preset voices were developed using synthetic speech generated with
+VoxCPM2, published by OpenBMB under the Apache License, Version 2.0.
+https://huggingface.co/openbmb/VoxCPM2
+
+Nara adaptations include Burmese pronunciation processing, number verbalization,
+voice adaptation, and mobile ONNX export with selective decoder quantization.
