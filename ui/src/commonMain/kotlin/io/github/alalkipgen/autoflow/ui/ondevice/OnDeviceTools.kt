@@ -1,5 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.ondevice
 
+import io.github.alalkipgen.autoflow.core.ondevice.DeviceCheck
+import io.github.alalkipgen.autoflow.core.ondevice.DeviceFit
+import io.github.alalkipgen.autoflow.core.ondevice.DeviceInfo
+import io.github.alalkipgen.autoflow.core.ondevice.DeviceReader
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
 import io.github.alalkipgen.autoflow.core.ondevice.ModelState
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
@@ -38,12 +42,13 @@ sealed interface ModelSetStatus {
 /**
  * A set of on-device models fetched only when the user asks ([download], with progress; a failed fetch keeps what was
  * fetched), the same on Android, Windows and Linux. [status] says what can be offered now; null [store] = this build
- * cannot run on-device models.
+ * cannot run on-device models. [device] reads this device for [deviceCheck] (null = not judged).
  */
 open class OnDeviceModelSet(
     private val store: OnDeviceModelStore?,
     private val list: () -> List<OnDeviceModel>,
     private val scope: CoroutineScope,
+    private val device: DeviceReader? = null,
 ) {
     private val _status = MutableStateFlow<ModelSetStatus>(ModelSetStatus.Unavailable)
     val status: StateFlow<ModelSetStatus> = _status.asStateFlow()
@@ -78,11 +83,29 @@ open class OnDeviceModelSet(
         return ModelSetStatus.NeedsDownload(left, set.sumOf { it.bytes }, states.any { it == ModelState.PARTIAL })
     }
 
+    /**
+     * How the set fits this device (RAM against its measured peak, cores, free space for what is left), while it still
+     * needs a download; null when it is here, downloading, or this build cannot tell. A check with
+     * [io.github.alalkipgen.autoflow.core.ondevice.Fit.downloadOff] keeps [download] from starting.
+     */
+    fun deviceCheck(): DeviceCheck? {
+        val s = store ?: return null
+        val d = device ?: return null
+        val set = models.takeIf { it.isNotEmpty() } ?: return null
+        val left = when (val st = _status.value) {
+            is ModelSetStatus.NeedsDownload -> st.bytes
+            is ModelSetStatus.DownloadFailed -> set.filter { s.state(it) != ModelState.READY }.sumOf { it.bytes }
+            else -> return null
+        }
+        return DeviceFit.check(runCatching { d.read(s.root) }.getOrDefault(DeviceInfo()), set, left)
+    }
+
     /** Fetches what is missing, one model after another; a second call while one runs does nothing. */
     fun download(): Job? {
         val s = store ?: return null
         val set = models.takeIf { it.isNotEmpty() } ?: return null
         if (job?.isActive == true) return null
+        if (deviceCheck()?.fit?.downloadOff == true) return null
         val total = set.sumOf { it.bytes }
         _status.value = ModelSetStatus.Downloading(0, total)
         return scope.launch {
@@ -125,9 +148,10 @@ class SpeechOnDevice private constructor(
     private val engines: OnDeviceEngines?,
     scope: CoroutineScope,
     private val picked: Picked,
-) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPairFor(picked.lang) }, scope) {
-    constructor(store: OnDeviceModelStore?, catalog: () -> OnDeviceCatalog, engines: OnDeviceEngines?, scope: CoroutineScope) :
-        this(store, catalog, engines, scope, Picked())
+    device: DeviceReader?,
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPairFor(picked.lang) }, scope, device) {
+    constructor(store: OnDeviceModelStore?, catalog: () -> OnDeviceCatalog, engines: OnDeviceEngines?, scope: CoroutineScope,
+        device: DeviceReader? = null) : this(store, catalog, engines, scope, Picked(), device)
 
     private class Picked { var lang: String? = null }
 
@@ -160,7 +184,8 @@ class OcrOnDevice(
     private val catalog: () -> OnDeviceCatalog,
     private val engines: OnDeviceEngines?,
     scope: CoroutineScope,
-) : OnDeviceModelSet(store?.takeIf { engines != null }, { listOfNotNull(catalog().forTask(OnDeviceModel.OCR)) }, scope) {
+    device: DeviceReader? = null,
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { listOfNotNull(catalog().forTask(OnDeviceModel.OCR)) }, scope, device) {
     fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().forTask(OnDeviceModel.OCR), lang) else null
     fun gateLanguages(): List<String> = catalog().forTask(OnDeviceModel.OCR)?.gate?.keys?.toList().orEmpty()
     fun offers(lang: String?): Boolean = verdict(lang) != null

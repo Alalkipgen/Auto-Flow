@@ -69,13 +69,15 @@ fun SettingsScreen(model: SettingsModel, modifier: Modifier = Modifier, info: Ap
     runner: AiJobRunner? = null,
     onBack: (() -> Unit)? = null,
     backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
+    onDeviceModels: io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsManager? = null,
 ) {
-    AppLanguage(model.appSettings) { SettingsContent(model, modifier, info, backup, onOpenLexicon, runner, onBack, backHandler) }
+    AppLanguage(model.appSettings) { SettingsContent(model, modifier, info, backup, onOpenLexicon, runner, onBack, backHandler, onDeviceModels) }
 }
 
 @Composable
 private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppInfo?, backup: BackupModel?, onOpenLexicon: (() -> Unit)?,
-    runner: AiJobRunner?, onBack: (() -> Unit)?, backHandler: @Composable (Boolean, () -> Unit) -> Unit) {
+    runner: AiJobRunner?, onBack: (() -> Unit)?, backHandler: @Composable (Boolean, () -> Unit) -> Unit,
+    onDeviceModels: io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsManager?) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.refresh(); model.refreshUsage() }
@@ -104,7 +106,7 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
                         SettingsPage.MAIN -> MainPage(state, model, info, backup, onOpenLexicon, open = { pageName = it.name })
                         SettingsPage.LANGUAGE -> LanguagePage(model)
                         SettingsPage.AI -> AiPage(state, model, scope)
-                        SettingsPage.MODELS -> ModelsPage(state, model, scope)
+                        SettingsPage.MODELS -> ModelsPage(state, model, scope, onDeviceModels)
                         SettingsPage.DEFAULTS -> DefaultsPage(state.settings, model)
                         SettingsPage.FONTS -> FontsPage(state.settings.fontPaths, model.builtInFontPaths, model, scope)
                         SettingsPage.TOOLS -> ToolsPage(state, model, scope)

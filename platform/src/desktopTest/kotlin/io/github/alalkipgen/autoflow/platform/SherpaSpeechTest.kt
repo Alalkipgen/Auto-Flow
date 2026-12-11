@@ -36,7 +36,8 @@ class SherpaSpeechTest {
         assertEquals("ja", SherpaSpeech.senseVoiceLanguage("JA"))
         assertEquals("en", SherpaSpeech.heardLanguage("<|en|>"))
         assertNull(SherpaSpeech.heardLanguage("<|nospeech|>"))
-        assertTrue(SherpaSpeech.defaultThreads() in 1..4)
+        assertTrue(SherpaSpeech.defaultThreads() in 2..4)
+        assertEquals(listOf(2, 2, 2, 4, 4, 4), listOf(1, 2, 4, 6, 8, 16).map { SherpaSpeech.defaultThreads(it) })
     }
 
     @Test

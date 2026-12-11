@@ -182,8 +182,11 @@ class SherpaSpeech(
         /** The engine's own version (the native library is loaded for it): `2.0.1` for the pinned engine. */
         fun engineVersion(): String = VersionInfo.getVersion()
 
-        /** Half the cores, 1 … 4: the phone stays usable and a desktop is not slower for more (RTF ≈ 0.04 on 2 cores). */
-        fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        /**
+         * Two cores left to the app, 2 … 4 threads (Final Plan G6): the phone stays usable and a desktop is not faster
+         * for more; a 2-core machine uses both.
+         */
+        fun defaultThreads(cores: Int = Runtime.getRuntime().availableProcessors()): Int = (cores - 2).coerceIn(2, 4)
 
         /** The on-device pair of [catalog] for [lang] from [store], or null until both are downloaded and checked. */
         fun from(store: OnDeviceModelStore, catalog: OnDeviceCatalog, tuning: VadTuning = VadTuning(), lang: String? = null): SherpaSpeech? {
