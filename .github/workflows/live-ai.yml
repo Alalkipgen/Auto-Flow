@@ -109,10 +109,11 @@ jobs:
         if: steps.suite.outputs.suite == 'asr-bench'
         timeout-minutes: 20
         run: |
-          bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm"
+          # A failed fetch shows its last lines as errors on the run, readable without the log.
+          bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm" > "$RUNNER_TEMP/odm.log" 2>&1 || { tail -3 "$RUNNER_TEMP/odm.log" | sed 's/^/::error::/'; exit 1; }
           # `part = my` (or `en,my`): those languages only; `model = <id>`: that speech model from config/models.json.
           langs=en,zh,ja,ko; [ "$AUTOFLOW_BENCH_PART" = all ] || langs="$AUTOFLOW_BENCH_PART"
-          python3 tools/asr-bench-clips.py "$RUNNER_TEMP/asr-clips" 25 test "$langs"
+          python3 tools/asr-bench-clips.py "$RUNNER_TEMP/asr-clips" 25 test "$langs" > "$RUNNER_TEMP/clips.log" 2>&1 || { tail -3 "$RUNNER_TEMP/clips.log" | sed 's/^/::error::/'; exit 1; }
           m="$RUNNER_TEMP/music.mp3"
           curl -sfL --retry 3 -o "$m" "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Elevator.mp3" && echo "AUTOFLOW_ASR_MUSIC=$m" >> "$GITHUB_ENV" || echo "::warning::no music for the silence + music check"
           echo "AUTOFLOW_ASR_LANGS=$langs" >> "$GITHUB_ENV"
