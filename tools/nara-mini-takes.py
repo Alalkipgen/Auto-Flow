@@ -8,7 +8,8 @@ factor), any failed line; and, right after the first voice's lines, a 10-minute 
 peak memory (one voice loaded).
 Threads: the app's rule, two cores left, 2 ... 4.
 Fix round (host side, no retraining), off unless set: NARA_LEAD_FRAMES caps the frames the encoder gives the start pad
-(its silence before the first sound; 8 frames = 0.2 s), NARA_SPEED is a JSON map voice -> speed (durations / speed).
+(its silence before the first sound; 8 frames = 0.2 s), NARA_SPEED is a JSON map voice -> speed (durations / speed,
+through their running total: a phoneme lasts 1-4 frames, so rounding each one alone would leave most as they were).
 Usage: nara-mini-takes.py <model folder (synthesize.py, frontend/, onnx/<voice>/)> <out>"""
 import json, os, resource, sys, time, wave
 
@@ -60,7 +61,13 @@ class Voice:
             if d.min() < 1 or not 1 <= d.sum() <= 20000:
                 raise ValueError("invalid durations")
             if self.speed != 1.0:
-                d = np.maximum(1, np.round(d / self.speed)).astype(np.int64)
+                total, done, scaled = 0, 0, []
+                for f in d[0].tolist():
+                    total += f
+                    end = max(done + 1, round(total / self.speed))
+                    scaled.append(end - done)
+                    done = end
+                d = np.asarray([scaled], dtype=np.int64)
             if LEAD_FRAMES:
                 d[0][0] = min(d[0][0], LEAD_FRAMES)
             s = self.decoder.run(None, {"prosody": np.repeat(prosody, d[0], axis=2), "text": np.repeat(enc, d[0], axis=2),
