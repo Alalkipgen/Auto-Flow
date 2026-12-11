@@ -3,7 +3,7 @@ Projects, the Library and settings stay in `~/.autoflow` (Windows `%USERPROFILE%
 
 ## Auto Flow v1.0.2
 
-Fixes and small improvements for v1.0.1.
+Picture and sound that stay in step, long dubs, Word karaoke, safer AI keys and runs, and many fixes since v1.0.1.
 
 ### Packages
 
@@ -18,6 +18,30 @@ Diagnostics → **Check everything** says what is missing. Still frames and Exac
 
 ### What is new
 
+- **Picture and sound in step** — Movie Recap and Music Video cut on exact frames (60 cuts no longer leave the picture a
+  second behind); a video whose sound starts before or after its picture (phone and screen recordings, MPEG-TS
+  captures) stays in step; a voice take's leading silence is no longer played or counted as speech.
+- **Sync check** — every Movie Recap, Music Video, dub and burned-subtitle export is read back (frames, sound length,
+  where the sound starts); a video out of step shows a warning, in Burmese too, and is still saved.
+- **Word karaoke** — a project switch (off by default) lights each syllable of a burned caption as it is heard, never
+  inside a Burmese syllable; the preview and Exact frame show what the export burns.
+- **Dub line timing and voice offset** — each Dub script line's ⋯ menu has Start and End, Move line ±0.1 s, Shift times
+  with Undo and Redo, and a voice offset from −1 s to +2 s; a timing edit keeps the approval and the takes. In Movie
+  Recap each block's voice lead can be set from 0 to 1 s.
+- **Dubbing past 10 minutes** — a longer video opens a card with the whole dub's estimate (lines, tokens, a US dollar
+  hint, the time with Edge and with Gemini voices, the disk it needs, the run budget) and Continue saves the consent.
+  Long work no longer starts again from zero: the dub voice is made in windows of about 10 minutes (an edited line
+  makes only its window again), the sound is mixed once and reused by a new look or a resumed export, voice removal
+  goes on from the first window not made, and a burned picture of 20 minutes or more is made in 10-minute pieces that
+  a new Export keeps.
+- **Run budget on every paid run** — every paid confirm card says when its run passes Settings → AI's token budget, and
+  long jobs check it before each part; a part that paused counts what it used.
+- **Freeze frame and Recommended fit** — Freeze frame holds the block's last frame and fades the movie sound; the script
+  prompt, Too long and the fit chip count one budget, so scripts fit their scenes.
+- **Android's 6-hour background limit** — an AI job or render that reaches it pauses and goes on by itself when Auto
+  Flow is opened.
+- **Check everything** — asks every saved Gemini key, speaks one line with the Gemini voice, and checks the Chatbox AI
+  Transcribe model; the Gemini and Chatbox AI keys open from one **API keys** row.
 - **Multiple Gemini keys** — Settings → AI & keys holds up to five Gemini keys, used in order. A key at its daily limit
   hands the work to the next one, a key Google refuses is skipped, and each key's requests today are shown. When every
   key is at its daily limit the job pauses until midnight Pacific with Resume.
@@ -41,6 +65,21 @@ Diagnostics → **Check everything** says what is missing. Still frames and Exac
 
 ### What is fixed
 
+- **AI keys and requests** — a key goes only to its own service (a crafted `models.json` or `upload.json` can no longer
+  send it elsewhere); a busy Gemini key hands work to a free key after at most a minute; a key Google answers with 403
+  hands work on instead of stopping; daily limits reset at midnight Pacific in summer too; Movie Recap's Edge voices go
+  at Edge's own pace (about 6.7× faster); an Edge line is asked once more after a blip; a lost connection pauses with
+  Resume and a timed-out request is not paid twice; Chatbox AI asks about a refused extra only once.
+- **Counts and prices** — Usage counts every token of Transcribe and Gemini voices (thinking and cached too), a request
+  that never left is not counted, and the dub card prices Gemini voices at their own published rate.
+- **Your files are safe** — a damaged `library.json` is never wiped; a Library file, render package or AI job cannot
+  name a file outside Auto Flow's folders; a damaged number no longer stops a render; a movie copy that would not fit
+  is refused before it starts.
+- **Work that always ends** — buttons and busy states come back after a failure or a stop, and a render stays with its
+  project when another project is opened.
+- **Diagnostic report** — masks more secrets and keys no longer saved (headers, JSON fields, `Bearer` values).
+- **Android in your language** — the crash screen, notifications and their channel names follow the app's language;
+  sharing works from the app's internal folder; two quick taps no longer lose a pick.
 - **Smart Fit on any system language** — on a phone or computer set to Burmese, a render that sped up a voice or slowed
   a clip failed; it now works.
 - **Renders in the background** — when Android stopped a render it started the whole render again; it now ends and says
@@ -63,8 +102,9 @@ Everything in this release is listed in
 
 - On-device speech and burned-in subtitles are offered for **Chinese only**; English, Japanese, Korean and Burmese use
   Gemini (they did not pass the on-device accuracy gate).
-- Dubbing takes a video of up to **10 min**. A longer limit (45 min) needed the token-cost gate, and Dubbing did not
-  pass it (with on-device speech it still costs 46 % of today's tokens, the gate asks 30 % or less).
+- A dub past **10 min** asks for consent on its estimate card; the token, US dollar and time figures are estimates
+  (Gemini voices at their published rate), and on a phone Android's 6-hour background limit pauses a long dub until
+  Auto Flow is opened again.
 - The Windows installer is not code-signed.
 - The `.deb` adds a menu entry; on a Linux system without a desktop menu the install stops with "No writable system
   menu directory found" — `sudo mkdir -p /usr/share/desktop-directories` and install again.

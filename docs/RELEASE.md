@@ -1,7 +1,7 @@
 # Release
 
-How a version of Auto Flow is built, checked and published. The last release is **v1.0.1**
-(2026-12-04). Why it works this way: [DECISIONS.md](DECISIONS.md#release-and-ci).
+How a version of Auto Flow is built, checked and published. The last release is **v1.0.2**
+(2026-12-11). Why it works this way: [DECISIONS.md](DECISIONS.md#release-and-ci).
 
 ## Versions
 
