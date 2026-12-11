@@ -22,8 +22,11 @@ if wait_for 'HELD\|FAIL: ' 90; then
   wait_for 'PASS: \|FAIL: ' 900 || echo "no result in 15 min"
 fi
 gate_log | tee quick-run-gate.txt
-# Whether the steps' jobs reached the foreground themselves or ran under the Quick run's (AiWorker logs a refusal).
-echo "AiWorker foreground refusals: $(adb logcat -d -s AiWorker:W | grep -c 'foreground refused' || true)"
+# Whether the steps' jobs reached the foreground themselves or ran under the Quick run's (AiWorker logs a refusal; the
+# control's one is expected). Both as notes on the run.
+refused=$(adb logcat -d -s AiWorker:W | grep -c 'foreground refused' || true)
+echo "::notice title=Quick run gate::$(grep -m1 -o 'PASS: .*\|FAIL: .*' quick-run-gate.txt | cut -c1-300 || echo 'no result')"
+echo "::notice title=AiWorker foreground refusals::$refused (the control's one expected)"
 adb logcat -d -s AiWorker:W QuickRunService:W AndroidQuickPresence:W WM-WorkerWrapper:I | tail -30 || true
 adb shell input keyevent KEYCODE_WAKEUP || true
 grep -q 'PASS: Quick run gate' quick-run-gate.txt
