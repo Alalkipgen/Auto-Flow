@@ -33,6 +33,9 @@ class RemoteModelConfigTest {
         assertTrue(problem(repo.replace("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/silero-vad.onnx",
             "https://github.com/someone-else/x/releases/download/models-1/silero-vad.onnx"))!!.contains("outside this repository's releases"))
         assertTrue(problem(repo.replace("Auto-Flow/releases/download/models-1/silero-vad.onnx", "Auto-Flow/releases/download/../../x/silero-vad.onnx"))!!.contains("outside"))
+        // Hugging Face is allowed for a model's source page, never for the file the app downloads.
+        assertTrue(problem(repo.replace("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/silero-vad.onnx",
+            "https://huggingface.co/x/y/resolve/main/silero-vad.onnx"))!!.contains("outside this repository's releases"))
     }
 
     /** The license key and the Edge token go only to their own service, not to another host the file may link to. */
