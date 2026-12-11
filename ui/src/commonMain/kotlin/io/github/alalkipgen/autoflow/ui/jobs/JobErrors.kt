@@ -9,6 +9,7 @@ import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import io.github.alalkipgen.autoflow.ui.quality.grouped
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob
@@ -34,7 +35,8 @@ internal fun emptyJobText(state: AiJobState, error: String?, language: UiLanguag
  * "Gemini is busy (…)" / "Chatbox AI is busy (…)" drop the raw API detail, "No connection to … (…)" says to reconnect, a TTS model's "… is busy (…). Resume to go on." names the TTS
  * ([EdgeVoices.ttsName] of [lock] when known), no Gemini / no TTS / no sound / no ffmpeg / video changed and a job Android
  * would not start in the background get their own strings, every key at its daily limit says when they reset (from now) and
- * a Watch job that moves to another key says which and how big the upload is; anything else stays as it is (the detail).
+ * a Watch job that moves to another key says which and how big the upload is, a job paused at its run budget
+ * ([AiJobExecutor.budgetPaused]) says where; anything else stays as it is (the detail).
  */
 internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGLISH, lock: VoiceLock? = null): String? = when {
     error == null || error == VideoTranscriber.PAUSED || error == VideoOcr.PAUSED -> null
@@ -45,6 +47,9 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     error.startsWith(NO_CONNECTION) -> UiText.AI_NO_CONNECTION_RESUME.text(language)
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
     error.startsWith(CHATBOX_BUSY) -> UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to Engine.CHATBOX.label)
+    BUDGET_PAUSED.matchEntire(error) != null -> BUDGET_PAUSED.matchEntire(error)!!.groupValues.let { (_, limit, used, next) ->
+        UiText.RUN_BUDGET_PAUSED.text(language, "limit" to grouped(limit.toLong()), "used" to grouped(used.toLong()), "next" to grouped(next.toLong()))
+    }
     error == AiJobExecutor.BACKGROUND_REFUSED -> UiText.AI_JOB_BACKGROUND_REFUSED.text(language)
     error == AiJobExecutor.FGS_LIMIT -> UiText.FGS_LIMIT_PAUSED.text(language)
     error == VideoTranscriber.NO_GEMINI || error == SubtitleTranslateJob.NO_GEMINI || error == VideoOcr.NO_GEMINI -> UiText.V3_SUB_NO_GEMINI.text(language)
@@ -104,3 +109,6 @@ private val TTS_BUSY = Regex("""^(.+?) is busy \(.*\)\. Resume to go on\.$""", R
 private fun ttsNameOf(name: String): String = if (name.startsWith("Edge", ignoreCase = true)) "Edge TTS" else "Gemini TTS"
 
 private fun nowMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
+
+/** [AiJobExecutor.budgetPaused]: the cap, the tokens counted so far and the next item's high end. */
+private val BUDGET_PAUSED = Regex(Regex.escape(AiJobExecutor.BUDGET_PAUSED) + """ (\d+) tokens: (\d+) used, up to (\d+) more\. .*""")

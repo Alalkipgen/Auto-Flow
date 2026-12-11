@@ -168,6 +168,7 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
                     confirming = null
                     if (gemini) model.writeScript(manual) else model.writeManually()
                 }, Modifier.testTag("script-confirm-start"), kind = ButtonKind.Primary,
+                    enabled = !(gemini && !manual && io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost)),
                     icon = if (!glass) null else if (manual) AfIcons.Regular.Copy else if (gemini) AfIcons.Regular.Spark else AfIcons.Regular.Edit)
                 SourceButton(glass, tr(UiText.BACK), { confirming = null }, icon = AfIcons.Regular.Back)
             }
@@ -179,7 +180,8 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
             }
             WrapRow {
                 SourceButton(glass, tr(UiText.WRITE_SCRIPT, "ai" to LocalAiNames.current.text), { if (script == null && !studioOptions) model.writeScript() else confirming = WRITE_SCRIPT },
-                    kind = ButtonKind.Primary, enabled = gate.allowed && !state.busy, icon = AfIcons.Regular.Spark)
+                    kind = ButtonKind.Primary, icon = AfIcons.Regular.Spark, enabled = gate.allowed && !state.busy &&
+                        !(script == null && !studioOptions && io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost)))
                 if (io.github.alalkipgen.autoflow.ui.manual.manualRunOffered())
                     SourceButton(glass, tr(UiText.MANUAL_RUN_BUTTON), { if (script == null && !studioOptions) model.writeScript(manual = true) else confirming = WRITE_MANUAL_AI },
                         Modifier.testTag("script-manual"), enabled = gate.allowed && !state.busy, icon = AfIcons.Regular.Copy)
@@ -304,7 +306,8 @@ internal fun TranscribeSection(model: RecapModel, state: RecapUiState, recap: Re
             else AfText(text, Modifier.testTag("transcribe-confirm"), color = AutoFlowColors.Amber)
             WrapRow {
                 SourceButton(glass, tr(UiText.START), { model.transcribeScenes(confirmed = true) }, Modifier.testTag("transcribe-confirm-start"),
-                    kind = ButtonKind.Primary, icon = if (glass) AfIcons.Fill.Play else null)
+                    kind = ButtonKind.Primary, enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(t.estimate),
+                    icon = if (glass) AfIcons.Fill.Play else null)
                 SourceButton(glass, tr(UiText.BACK), { model.dismissTranscribe() }, Modifier.testTag("transcribe-confirm-back"), icon = AfIcons.Regular.Back)
             }
         }
@@ -326,8 +329,8 @@ internal fun TranscribeSection(model: RecapModel, state: RecapUiState, recap: Re
         job != null -> if (!pinnedRun) RecapTranscribeRun(model, job, glass = glass)
         t.todoScenes > 0 -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AfText(tr(UiText.TRANSCRIBE_OFFER, "todoScenes" to (t.todoScenes)), muted = true, size = 12.sp)
-            SourceButton(glass, tr(UiText.TRANSCRIBE_SCENES), { model.transcribeScenes() }, Modifier.testTag("transcribe-start"), enabled = !state.busy,
-                icon = AfIcons.Regular.Wave)
+            SourceButton(glass, tr(UiText.TRANSCRIBE_SCENES), { model.transcribeScenes() }, Modifier.testTag("transcribe-start"),
+                enabled = !state.busy && !io.github.alalkipgen.autoflow.ui.jobs.overBudget(t.estimate), icon = AfIcons.Regular.Wave)
             t.estimate?.let { SourceCost(it, "transcribe-cost") }
         }
     }

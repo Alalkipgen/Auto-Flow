@@ -74,7 +74,7 @@ class SubtitleOcrTest {
     @AfterTest fun resetDispatcher() { Dispatchers.resetMain() }
 
     private inner class Fixture(withDoc: Boolean = false, gemini: Boolean = true, val burned: Boolean = true, val everySecond: Boolean = false,
-        onDevice: Boolean = false) {
+        onDevice: Boolean = false, budget: io.github.alalkipgen.autoflow.core.recap.RunBudget = io.github.alalkipgen.autoflow.core.recap.RunBudget()) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -116,7 +116,7 @@ class SubtitleOcrTest {
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { null }, ocr = { videoOcr }), pacer = { RpmPacer(6_000) })
         val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, uiScope, probe = { null })
         val editor = SubtitleEditorModel(session, fs, uiScope)
-        val ocr = SubtitleOcrModel(session, videoOcr, runner, usage, uiScope, onDevice = device)
+        val ocr = SubtitleOcrModel(session, videoOcr, runner, usage, uiScope, onDevice = device, budget = { budget })
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
         fun doc(id: ArtifactId): SubtitleDoc =
             CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(id) as CoreResult.Ok).value.decodeToString())
@@ -214,6 +214,30 @@ class SubtitleOcrTest {
         waitUntil(timeoutMillis = 5_000) { f.jobs.loadAll().single().state == AiJobState.CANCELLED }
         assertEquals(f.old, f.tool().current)
         f.runScope.cancel()
+    }
+
+    @Test fun aReadPastTheRunBudgetIsRefusedAtStartAndOneUnderItTakesTheCapIntoItsJob() {
+        // The confirm card's run is ≈ 1,053–1,711 tokens (see above): a 1,000-token cap refuses it before anything is queued.
+        val f = Fixture(budget = io.github.alalkipgen.autoflow.core.recap.RunBudget(limitTokens = 1_000))
+        f.ocr.ask()
+        assertEquals(1_711L, f.ocr.confirmCost?.highTokens)
+        assertNull(f.ocr.start())
+        val notice = f.ocr.state.value.notice
+        assertEquals(UiText.RUN_BUDGET_OVER, notice?.key)
+        assertEquals("Up to 1,711 tokens is more than your budget of 1,000 a run (Settings → AI). Raise the budget to start this run.",
+            notice?.text(UiLanguage.ENGLISH))
+        assertTrue(f.sent.isEmpty() && f.jobs.loadAll().isEmpty(), "nothing is sent or queued past the cap")
+        f.runScope.cancel()
+        // Under the cap the job carries it, and each sheet's share of the high end, for the per-item check.
+        val g = Fixture(budget = io.github.alalkipgen.autoflow.core.recap.RunBudget(limitTokens = 5_000))
+        g.ocr.ask()
+        runBlocking { g.ocr.start()?.join() }
+        val job = g.jobs.loadAll().single()
+        assertEquals(AiJobState.DONE, job.state)
+        assertEquals(5_000L, job.limitTokens)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.BudgetCheck.perItem(1_711, g.videoOcr.plan(g.tool().video!!).starts.size), job.itemHighTokens)
+        assertNull(job.budgetStop)
+        g.runScope.cancel()
     }
 
     @Test fun flagOffHasNoButtonAndNothingFoundOrNoGeminiSaysSo() {

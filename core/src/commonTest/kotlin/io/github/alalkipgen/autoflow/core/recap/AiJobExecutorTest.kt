@@ -47,6 +47,58 @@ class AiJobExecutorTest {
         assertEquals(listOf("a", "b", "c"), store.load("j")!!.items, "nothing is checked off")
     }
 
+    /**
+     * A job with a run budget: each answered item counts the tokens it reported (or its high end when it reported none);
+     * the item that would pass the cap is not sent, the job pauses with where it stopped, and Resume goes on past the cap.
+     */
+    @Test fun aJobThatWouldPassItsBudgetPausesBeforeTheItemAndResumeGoesOnPastIt() = runTest {
+        // a reports 300 tokens, b is answered without counts (its high end, 400), c would need up to 400 more: 700 + 400 > 1000.
+        store.save(job().withBudget(limitTokens = 1_000, highTokens = 1_200))
+        assertEquals(400, store.load("j")!!.itemHighTokens)
+        val p = object : AiItemProcessor {
+            val calls = mutableListOf<String>()
+            override suspend fun process(job: AiJob, item: String) {
+                calls += item
+                val timing = kotlin.coroutines.coroutineContext[AiRunTiming]!!
+                if (item == "a") timing.addTokens(AiTokens(1, prompt = 200, output = 100))
+                if (item == "b") timing.addTokens(AiTokens(1))
+            }
+        }
+        val out = executor(p).run("j")
+        val paused = store.load("j")!!
+        assertEquals(AiJobExecutor.Outcome.Paused(AiJobExecutor.budgetPaused(BudgetStop(700, 400, 1_000))), out)
+        assertEquals(listOf("a", "b"), p.calls, "c was not sent")
+        assertEquals(AiJobState.PAUSED, paused.state)
+        assertEquals(listOf("c"), paused.items)
+        assertEquals(700, paused.budgetUsedTokens)
+        assertEquals(BudgetStop(700, 400, 1_000), paused.budgetStop)
+        assertEquals("Paused at this run's budget of 1000 tokens: 700 used, up to 400 more. Nothing was sent; Resume goes on past it.", paused.error)
+
+        // Resume is the go-ahead: the cap is lifted for this run and c is sent.
+        assertEquals(AiJobStore.Enqueue("j", true), store.prepareEnqueue(paused))
+        val resumed = store.load("j")!!
+        assertEquals(null, resumed.limitTokens)
+        assertEquals(null, resumed.budgetStop)
+        assertEquals(AiJobExecutor.Outcome.Done, executor(p).run("j"))
+        assertEquals(listOf("a", "b", "c"), p.calls)
+    }
+
+    @Test fun aJobWithoutABudgetOrWithinItNeverPauses() = runTest {
+        store.save(job())
+        assertEquals(AiJobExecutor.Outcome.Done, executor(Project()).run("j"))
+        assertEquals(0, store.load("j")!!.budgetUsedTokens, "no cap, nothing counted")
+        store.save(job("k").withBudget(limitTokens = 1_200, highTokens = 1_200))
+        val answered = object : AiItemProcessor {
+            override suspend fun process(job: AiJob, item: String) { kotlin.coroutines.coroutineContext[AiRunTiming]!!.addTokens(AiTokens(1)) }
+        }
+        assertEquals(AiJobExecutor.Outcome.Done, executor(answered).run("k"))
+        assertEquals(1_200, store.load("k")!!.budgetUsedTokens, "three items at their high end, exactly the cap")
+        store.save(job("n").withBudget(limitTokens = 100, highTokens = 300))
+        assertEquals(AiJobExecutor.Outcome.Done, executor(Project()).run("n"), "items that send no request cost nothing")
+        assertEquals(0, store.load("n")!!.budgetUsedTokens)
+        assertEquals(job("x"), job("x").withBudget(limitTokens = null, highTokens = 5_000), "no cap set: the job is unchanged")
+    }
+
     @Test fun everyItemIsCheckpointedThenTheJobIsDone() = runTest {
         store.save(job())
         val p = Project()

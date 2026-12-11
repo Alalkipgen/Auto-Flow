@@ -9,6 +9,9 @@ import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
+import io.github.alalkipgen.autoflow.ui.jobs.overNotice
+import io.github.alalkipgen.autoflow.ui.jobs.refuses
 import io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest
 import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
@@ -49,6 +52,8 @@ class SubtitleTranscribeModel(
     private val rates: CostRates = CostRates(),
     /** On-device speech (Chinese); null = not in this build. */
     val speech: SpeechOnDevice? = null,
+    /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before a chunk that would pass it. */
+    private val budget: () -> RunBudget = { RunBudget() },
 ) {
     private val _state = MutableStateFlow(SubtitleTranscribeUi())
     val state: StateFlow<SubtitleTranscribeUi> = _state.asStateFlow()
@@ -69,6 +74,13 @@ class SubtitleTranscribeModel(
         val requests = ((video.durationMs + config.transcribe.chunkMaxMs - 1) / config.transcribe.chunkMaxMs.coerceAtLeast(1)).toInt()
         return CostEstimate.transcribe(video.durationMs, requests, rates = rates)
     }
+
+    /** What a planned run sends: Gemini's ≈ range over its sound and chunks, nothing on the device. */
+    fun cost(p: VideoTranscriber.Plan, c: SubtitleTranscribeConfirm): CostEstimate? =
+        if (c.onDevice) null else CostEstimate.transcribe(p.audioMs, p.requests, rates = rates)
+
+    /** The open confirm card's run, for its budget line; null on the device or without a card. */
+    val confirmCost: CostEstimate? get() { val c = _state.value.confirm ?: return null; return cost(plan ?: return null, c) }
 
     /** Gemini can transcribe here (a key is set). */
     val aiAvailable: Boolean get() = transcriber?.available == true
@@ -133,9 +145,12 @@ class SubtitleTranscribeModel(
         val t = transcriber ?: return null
         val r = runner ?: return null
         if (!canStart(c)) return null
+        val cost = cost(p, c)
+        val b = budget()
+        if (b.refuses(cost)) return say(dir, b.overNotice(cost!!))
         plan = null
         _state.value = SubtitleTranscribeUi(dir)
-        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang, c.engine)) }
+        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang, c.engine, b.limitTokens, cost?.highTokens ?: 0)) }
     }
 
     /**
@@ -158,8 +173,11 @@ class SubtitleTranscribeModel(
             val p = t.plan(open.dir, video)
             val c = SubtitleTranscribeConfirm(p.audioMs, p.requests, null, l, again = false, engine = how)
             if (!canStart(c)) { say(open.dir, UiNotice(if (c.onDevice) UiText.OD_MODELS_MISSING else UiText.TRANSCRIPTION_UNAVAILABLE)); return@launch }
+            val cost = cost(p, c)
+            val b = budget()
+            if (b.refuses(cost)) { say(open.dir, b.overNotice(cost!!)); return@launch }
             _state.value = SubtitleTranscribeUi(open.dir)
-            follow(r, t, open.dir, t.enqueue(r, open.dir, p, l, how))
+            follow(r, t, open.dir, t.enqueue(r, open.dir, p, l, how, b.limitTokens, cost?.highTokens ?: 0))
         }
     }
 

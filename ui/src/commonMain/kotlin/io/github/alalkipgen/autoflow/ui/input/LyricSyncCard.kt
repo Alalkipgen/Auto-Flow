@@ -206,7 +206,7 @@ internal fun SuggestTimingsDialog(cost: io.github.alalkipgen.autoflow.ai.usage.C
         cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "suggest-timings-cost") }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), onBack, tag = "confirm-suggest-timings-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.SEND)), onSend, ButtonKind.Primary, AfIcons.Regular.PaperPlaneRight,
-                tag = "confirm-suggest-timings-send"))
+                !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost), "confirm-suggest-timings-send"))
     }
 }
 
