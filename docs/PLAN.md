@@ -126,8 +126,9 @@ Each has a default in force until the owner decides.
 Not planned for a release yet. Each would need its gate run again.
 
 - **On-device speech for English, Japanese and Korean.** Below the bar (WER / CER 7.6 / 8.8 / 9.2 %
-  against 5.3 / 6.2 / 5.9 %), so a labeled choice after Gemini (On-device choices); a stronger model per
-  language of at most 500 MB is the next try for the default.
+  against 5.3 / 6.2 / 5.9 %), so a labeled choice after Gemini (On-device choices). The candidate screen
+  ([perf/on-device-asr-candidates.md](perf/on-device-asr-candidates.md)): Parakeet TDT 0.6B v2 (460 MB) scores
+  4.2 % WER for English — next is a per-language speech model and the full gate; ja and ko have no passing model.
 - **On-device OCR for English.** Failed on recall (73 of 76 lines, 96.1 % against 97.0 %); offered as a
   labeled choice (On-device choices) until a model passes.
 - **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
