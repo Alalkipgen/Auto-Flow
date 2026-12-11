@@ -199,6 +199,7 @@ jobs:
         run: |
           f=ai/build/tts-my/report.md; [ -f "$f" ] || exit 0
           grep -E '^- Nara Mini ' "$f" | while IFS= read -r l; do echo "::notice::$l"; done
+          echo "::notice::$(grep -E '^- |^\| ' "$f" | grep -v '^- Nara Mini ' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           cp "$AUTOFLOW_TTS_TAKES/nara-mini.json" ai/build/tts-my/ 2>/dev/null || true
           cp -r "$AUTOFLOW_TTS_TAKES/takes" ai/build/tts-my/nara-takes 2>/dev/null || true
       - name: On-device OCR verdict (no AI calls)

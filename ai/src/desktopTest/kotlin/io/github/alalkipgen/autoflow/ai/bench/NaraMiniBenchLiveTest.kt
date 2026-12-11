@@ -97,10 +97,11 @@ class NaraMiniBenchLiveTest {
         notes += "Gemini tokens (upper estimate where the answer gave no usage): $spent of the $cap cap."
         val compare = ReadBackCompare()
         val medians = takes.groupBy { it.voice }.mapValues { (_, ts) -> AudioCheck.median(ts.mapNotNull { it.metrics?.lufs }) }
-        val scored = takes.map { t ->
+        val found = takes.map { t -> t.metrics?.let { AudioCheck.findings(it, medianLufs = medians[t.voice]) } }
+        val scored = takes.mapIndexed { i, t ->
             val m = t.metrics
             TtsTake(t.voice, t.n, t.heard?.let { compare.compare(texts[t.n - 1], it).cer },
-                m?.let { AudioCheck.findings(it, medianLufs = medians[t.voice]).size } ?: 1, t.f0,
+                found[i]?.size ?: 1, t.f0,
                 m?.durationSec?.takeIf { it > 0 }?.let { AudioCheck.syllables(texts[t.n - 1]) / it })
         }
         val stability = run["stability"] as? JsonObject
@@ -130,6 +131,12 @@ class NaraMiniBenchLiveTest {
             appendLine("- Engine: onnxruntime ${run["onnxruntime"]?.jsonPrimitive?.content}, ${run["threads"]} threads on ${run["cores"]} cores")
             appendLine("- 10 minutes: ${stability ?: "not run"}")
             for (v in voices.keys) appendLine("- $v: ${voices[v]}")
+            for ((voice, idx) in takes.indices.groupBy { takes[it].voice }) {
+                val list = idx.filter { found[it] == null || found[it]!!.isNotEmpty() }.map { i ->
+                    "line ${takes[i].n} " + (found[i]?.joinToString(" ") { "${it.kind}${it.value?.let { v -> " $v" }.orEmpty()}" } ?: "not measured")
+                }
+                if (list.isNotEmpty()) appendLine("- AudioCheck $voice: " + list.joinToString("; "))
+            }
             for (n in notes) appendLine("- $n")
         }
         File(out, "report.md").writeText(report)
