@@ -72,6 +72,9 @@ class NaraFrontend(private val latin: (String) -> String? = { null }) {
 }
 
 /** Python's whitespace and word characters, so the port splits and matches where the reference does. */
+/** [Py.WS] without braces, for regex literals (RegexPortabilityTest reads `${` as a bare brace). */
+private const val PWS = Py.WS
+
 internal object Py {
     /** `str.isspace()`. */
     fun isSpace(c: Char): Boolean = c in " \t\n\r\u000B\u000C\u001C\u001D\u001E\u001F\u0085\u00A0\u1680\u2028\u2029\u202F\u205F\u3000" ||
@@ -101,8 +104,8 @@ internal object Py {
 
 /** Passages and names, as the reference's `synthesize.split_speech` and `nara_names.replace_names`. */
 internal object NaraText {
-    private val SENTENCE = Regex("(?<=[\u104B!?\u2026\n])${Py.WS}*")
-    private val CLAUSE = Regex("(?<=\u104A)${Py.WS}*")
+    private val SENTENCE = Regex("(?<=[\u104B!?\u2026\n])$PWS*")
+    private val CLAUSE = Regex("(?<=\u104A)$PWS*")
 
     fun splitSpeech(text: String, limit: Int = 200): List<String> {
         val units = mutableListOf<String>()
@@ -169,7 +172,7 @@ internal object NaraNumbers {
     private val ANY_DIGIT = Regex(D)
     private val WA_RUN = Regex("(?:[\u1040-\u1049]|\u101D(?![\u102B-\u103E]))+")
     private val MY_DIGIT = Regex("[\u1040-\u1049]")
-    private val NUM = Regex("($D{1,3}(?:,$D{3})+|$D+)(?:\\.($D+))?([kK](?![A-Za-z]))?(${Py.WS}?%)?(${Py.WS}?(?:Ks|KS|ks|MMK|mmk|Kyats?|kyats?)(?![\\p{L}\\p{N}_]))?")
+    private val NUM = Regex("($D{1,3}(?:,$D{3})+|$D+)(?:\\.($D+))?([kK](?![A-Za-z]))?($PWS?%)?($PWS?(?:Ks|KS|ks|MMK|mmk|Kyats?|kyats?)(?![\\p{L}\\p{N}_]))?")
     private val SPACES = Regex("[ \t]{2,}")
     private val SPACE_BEFORE_MARK = Regex(" (?=[!?.,\u104B\u104A])")
 
