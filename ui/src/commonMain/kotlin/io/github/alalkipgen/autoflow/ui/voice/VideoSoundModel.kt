@@ -82,11 +82,15 @@ class VideoSoundModel(
             dir = open.dir
             onOpened()
             _state.value = VideoSoundUi(dir, busy = UiNotice(UiText.VA_COPYING))
-            val path = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
+            val copy = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
                 is CoreResult.Ok -> r.value
                 is CoreResult.Err -> return@launch fail(UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message))
             }
-            val info = first ?: probe(path) ?: return@launch fail(UiNotice(UiText.VA_UNREADABLE))
+            val path = when (val s = session.settleMovie(copy)) {
+                is ProjectSession.Settled.Ready -> s.path
+                is ProjectSession.Settled.Refused -> return@launch fail(s.notice)
+            }
+            val info = first?.takeIf { path == copy } ?: probe(path) ?: return@launch fail(UiNotice(UiText.VA_UNREADABLE))
             if (!info.hasVideo) return@launch fail(UiNotice(UiText.VA_NOT_VIDEO))
             val source = SourceVideo(path.removePrefix(open.dir.trimEnd('/') + "/"), runCatching { fs.size(path) }.getOrDefault(0L),
                 info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, info.hasAudio, info.audioLeadMs)

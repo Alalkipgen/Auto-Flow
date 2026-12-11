@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.voice
 
+import io.github.alalkipgen.autoflow.ui.jobs.overNotice
+import io.github.alalkipgen.autoflow.ui.jobs.refuses
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
@@ -27,6 +29,9 @@ class VoiceSpeakModel(
     private val speak: VoiceSpeakJob?,
     private val runner: AiJobRunner?,
     private val scope: CoroutineScope,
+    private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+    /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before a part that would pass it. */
+    private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
 ) {
     private val _state = MutableStateFlow(VoiceSpeakUi())
 
@@ -57,8 +62,12 @@ class VoiceSpeakModel(
         val dir = _state.value.dir ?: return null
         val t = speak ?: return null
         val r = runner ?: return null
+        val cost = if (c.lock.provider == EdgeVoices.PROVIDER) null
+            else io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(c.parts.map { it.spoken }, rates)
+        val b = budget()
+        if (b.refuses(cost)) { _state.value = VoiceSpeakUi(dir, notice = b.overNotice(cost!!)); return null }
         _state.value = VoiceSpeakUi(dir)
-        return scope.launch { follow(r, dir, t.enqueue(r, dir, c)) }
+        return scope.launch { follow(r, dir, t.enqueue(r, dir, c, b.limitTokens, rates)) }
     }
 
     /** Speaks only the parts not saved yet. */

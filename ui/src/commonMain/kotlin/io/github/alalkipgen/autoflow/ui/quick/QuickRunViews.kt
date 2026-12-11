@@ -58,6 +58,7 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
     val lang = model.language(run)
     val onDevice = model.engine(run) == MediaTranscribeRequest.ON_DEVICE
     val blocker = model.blocker(open, run)
+    val estimate = remember(t, video) { t?.estimate(video) }
     GlassCard(modifier.fillMaxWidth().testTag("quick-card"), tint = AutoFlowColors.Purple, tintAlpha = .14f, gap = 12.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilledTile(AfIcons.Fill.Spark, AutoFlowColors.PrimaryFill, size = 36.dp)
@@ -80,7 +81,7 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
             if (onDevice) {
                 SourceCost(null, "quick-cost-transcribe")
                 t.speech?.let { io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(it, tr(UiText.OD_SPEECH_TITLE), tag = "quick-models") }
-            } else remember(video) { t.estimate(video) }?.let { SourceCost(it, "quick-cost-transcribe") }
+            } else estimate?.let { SourceCost(it, "quick-cost-transcribe") }
         }
         // 2 · Translate to Burmese (the text service; its requests are counted on the job card).
         Step(2, AfIcons.Regular.Translate, tr(UiText.QUICK_STEP_TRANSLATE, "ai" to LocalAiNames.current.text))
@@ -114,7 +115,7 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassButton(My.breakSyllables(tr(UiText.V3_STEP_BY_STEP)), { model.stepByStep() }, Modifier.testTag("quick-step-by-step"))
             GlassButton(My.breakSyllables(tr(UiText.START)), { model.start() }, Modifier.weight(1f).testTag("quick-run-start"), kind = ButtonKind.Primary,
-                enabled = blocker == null, icon = AfIcons.Fill.Spark)
+                enabled = blocker == null && !(t != null && !onDevice && io.github.alalkipgen.autoflow.ui.jobs.overBudget(estimate)), icon = AfIcons.Fill.Spark)
         }
     }
 }

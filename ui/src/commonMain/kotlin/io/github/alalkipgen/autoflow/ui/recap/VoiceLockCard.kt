@@ -79,7 +79,7 @@ internal fun VoiceLockControls(model: RecapModel, state: RecapUiState, recap: Re
                     if (regenerate) model.speakAll(confirmed = true, includeDifferentVoice = true)
                 }
             }
-            val seconds = requests * 60L / RecapModel.TTS_RPM
+            val seconds = requests * 60L / io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(next, model.edgeRpm)
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { draft = null }),
                 GlassDialogAction(tr(UiText.KEEP_OLD_TAKES), { commit(false) }, icon = AfIcons.Regular.ClockCounterClockwise,
                     enabled = selectedModel.isNotBlank(), tag = "voice-keep"),

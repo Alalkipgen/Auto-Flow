@@ -3,7 +3,11 @@ package io.github.alalkipgen.autoflow.ui.recap
 import io.github.alalkipgen.autoflow.ui.jobs.SPEECH_UNREADABLE
 import io.github.alalkipgen.autoflow.ui.jobs.aiDetail
 import io.github.alalkipgen.autoflow.ui.jobs.jobErrorText
+import io.github.alalkipgen.autoflow.ui.jobs.overNotice
 import io.github.alalkipgen.autoflow.ui.jobs.pauseText
+import io.github.alalkipgen.autoflow.ui.jobs.refuses
+import io.github.alalkipgen.autoflow.ui.jobs.withSpeechBudget
+import io.github.alalkipgen.autoflow.core.recap.withBudget
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ui.jobs.foregroundRunId
 import io.github.alalkipgen.autoflow.ui.jobs.withGeminiProgress
@@ -242,6 +246,8 @@ class RecapModel(
     private val outliner: io.github.alalkipgen.autoflow.ai.watch.StoryOutlinePass? = null,
     /** On-device voice removal — the movie's music & effects as the sound under the narration. */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
+    /** Settings → AI's run budget: Speak all refuses a run past its cap, and its job pauses before a scene that would pass it. */
+    private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
 ) {
     /** Remove the movie's voices: offered where this build lists the voice-removal models. */
     val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
@@ -274,6 +280,8 @@ class RecapModel(
         if (job != null && job.items.isNotEmpty() && job.state in setOf(AiJobState.PAUSED, AiJobState.FAILED)) jobs?.enqueue(job)
     }
     private val costRates = modelConfig?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()
+    /** Edge's own pace (`tts.edge.rpm`): Speak All and the voice card's time with an Edge lock ([io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm]). */
+    val edgeRpm: Int = modelConfig?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm
     val voiceSettings = RecapVoiceSettings(session, modelConfig, jobs, ::refresh)
     val layerEditor = RecapLayerEditor(session, fs, picker, scope, uiLanguage = uiLanguage, changed = ::refresh)
     val blockEditor = RecapBlockEditor(session, fs, changed = ::refresh)
@@ -384,9 +392,13 @@ class RecapModel(
             }
             MovieDisk.refusal(fs, from, session.open?.dir)?.let { return@launch sayNotice(it) }
             busyNotice(UiNotice(UiText.MOVIE_COPYING))
-            val path = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
+            val copy = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
                 is CoreResult.Ok -> r.value
                 is CoreResult.Err -> return@launch done(r.error.message)
+            }
+            val path = when (val s = session.settleMovie(copy)) {
+                is ProjectSession.Settled.Ready -> s.path
+                is ProjectSession.Settled.Refused -> return@launch doneNotice(s.notice)
             }
             val info = probe(path) ?: return@launch doneNotice(UiNotice(UiText.MOVIE_UNREADABLE))
             if (!info.hasVideo || info.durationMs <= 0) return@launch doneNotice(UiNotice(UiText.MOVIE_NO_PICTURE))
@@ -640,6 +652,9 @@ class RecapModel(
             }
         }
         setTranscribe { it.copy(confirm = null) }
+        val cost = plan.requests.takeIf { it > 0 }?.let { io.github.alalkipgen.autoflow.ai.usage.CostEstimate.transcribe(plan.audioMs, it, rates = costRates) }
+        val cap = budget()
+        if (cap.refuses(cost)) { sayNotice(cap.overNotice(cost!!)); return null }
         val runner = jobs
         busyNotice(UiNotice(UiText.TRANSCRIBING_PICKED), runnerJobId = runner?.let { PENDING_RUNNER_JOB })
         val items = plan.items
@@ -650,7 +665,7 @@ class RecapModel(
                         id = "tx-${open.project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}",
                         kind = AiJobKind.TRANSCRIBE, project = open.dir, items = items, rpm = TRANSCRIBE_RPM,
                         inputKey = jobInputKey(open.project.id, items),
-                    )
+                    ).withBudget(cap.limitTokens.takeIf { cost != null }, cost?.highTokens ?: 0)
                     return@launch followTranscribeJob(runner, open.dir, open.project.name, job)
                 }
                 for ((n, item) in items.withIndex()) {
@@ -803,6 +818,8 @@ class RecapModel(
         gate.blockers.firstOrNull()?.let { sayNotice(it.notice()); return null }
         val gen = generator ?: run { sayNotice(UiNotice(UiText.GEMINI_UNAVAILABLE)); return null }
         if (_state.value.busy) return null
+        // Settings → AI's run budget: a script past the cap does not start (a manual run sends nothing).
+        if (!manual) scriptCost(costRates)?.let { cost -> budget().takeIf { it.refuses(cost) }?.let { sayNotice(it.overNotice(cost)); return null } }
         // In Watch Mode the approved ledger is the source, not the picked scenes.
         if (recap.watch != null) return writeWatchScript(origin, recap, summary, gen, manual)
         val picked = RecapRulesV2.pickedScenes(recap)
@@ -1414,12 +1431,18 @@ class RecapModel(
             return null
         }
         _state.value = _state.value.copy(speakAllEta = null)
+        // Gemini lines only: an Edge lock sends nothing to Gemini.
+        val spoken = if (recap.voiceLock?.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER) emptyList()
+            else todo.map { SpokenText.of(story.blocks[it], lexicon) }
+        val cost = spoken.takeIf { it.isNotEmpty() }?.let { io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(it, costRates) }
+        val cap = budget()
+        if (cap.refuses(cost)) { sayNotice(cap.overNotice(cost!!)); return null }
         val runner = jobs
         busyNotice(UiNotice(UiText.VOICE_SPEAKING), runnerJobId = runner?.let { PENDING_RUNNER_JOB })
         val blocks = todo.map { story.blocks[it].id }
         return scope.launch {
             try {
-                if (runner != null) return@launch followSpeakAllJob(runner, open.dir, open.project, blocks)
+                if (runner != null) return@launch followSpeakAllJob(runner, open.dir, open.project, blocks, cap.limitTokens, spoken)
                 for ((n, id) in blocks.withIndex()) {
                     if (session.open?.dir != open.dir) return@launch doneNotice(UiNotice(UiText.VOICE_PROJECT_CHANGED, "n" to n, "total" to blocks.size))
                     _state.value = _state.value.copy(job = "Speaking #${todo[n] + 1} (${n + 1} of ${blocks.size})…", jobNotice = UiNotice(UiText.VOICE_PROGRESS, "scene" to todo[n] + 1, "n" to n + 1, "total" to blocks.size), progress = n.toDouble() / blocks.size)
@@ -1439,14 +1462,15 @@ class RecapModel(
     }
 
     /** Enqueues Speak All as a TTS_ALL job and shows its progress here until it ends (see [speakAll]). */
-    private suspend fun followSpeakAllJob(runner: AiJobRunner, dir: String, project: Project, blocks: List<String>) {
+    private suspend fun followSpeakAllJob(runner: AiJobRunner, dir: String, project: Project, blocks: List<String>,
+                                          limitTokens: Long? = null, spoken: List<String> = emptyList()) {
         val job = AiJob(
             id = "tts-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}",
             kind = AiJobKind.TTS_ALL, project = dir,
-            items = blocks, rpm = TTS_RPM,
+            items = blocks, rpm = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(project.recap?.voiceLock, edgeRpm),
             inputKey = jobInputKey(project.id, blocks + listOf(project.recap?.story.toString(),
                 project.recap?.voiceLock.toString(), project.recap?.audio?.trimSilence.toString(), pronunciation.toString())),
-        )
+        ).withSpeechBudget(limitTokens, spoken, costRates)
         val id = runner.enqueue(job)
         if (session.open?.dir != dir) return
         _state.value = _state.value.copy(runnerJobId = id)
@@ -2091,8 +2115,8 @@ class RecapModel(
         /** The provider of every TTS take and voice lock this app makes (Gemini TTS). */
         const val TTS_PROVIDER = "gemini"
         const val BLOCK_GONE = "This scene was removed or replaced while its voice was made; the take was not saved"
-        /** TTS requests per minute per model (`tts.rpm`): the Speak All job's pacing and its ETA. */
-        const val TTS_RPM = 3
+        /** Gemini TTS requests per minute per model: Speak All's pace with a Gemini lock; an Edge lock goes at [edgeRpm]. */
+        const val TTS_RPM = io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob.RPM
         private const val PENDING_RUNNER_JOB = ""
         private val ACTIVE_JOB_STATES = setOf(AiJobState.QUEUED, AiJobState.RUNNING)
         private fun jobInputKey(projectId: String, inputs: List<String>) = Sha256.hex(

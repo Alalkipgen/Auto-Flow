@@ -84,7 +84,10 @@ class AiJobStore(
                 is Read.Ok -> when (found.job.state) {
                     AiJobState.DONE, AiJobState.CANCELLED -> return@withFolderLock Enqueue(request.id, false)
                     AiJobState.QUEUED, AiJobState.RUNNING -> return@withFolderLock Enqueue(request.id, true)
-                    AiJobState.PAUSED, AiJobState.FAILED -> found.job.copy(state = AiJobState.QUEUED, error = null)
+                    // Resume of a job paused at its budget is the user's go-ahead past it: this run has no cap any more.
+                    AiJobState.PAUSED, AiJobState.FAILED -> found.job.copy(state = AiJobState.QUEUED, error = null).let {
+                        if (it.budgetStop != null) it.copy(limitTokens = null, budgetStop = null) else it
+                    }
                 }
             }
             AiRunTiming.queued(queued.id)

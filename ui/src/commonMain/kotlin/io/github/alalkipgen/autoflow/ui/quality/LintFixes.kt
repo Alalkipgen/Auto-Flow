@@ -108,16 +108,20 @@ internal fun LintFixButton(fixes: LintFixes, key: String, asks: List<LintFixAsk>
     val title = My.breakSyllables(tr(UiText.FIX_AI))
     if (mine?.busy == true) AfText(My.breakSyllables(tr(UiText.LINT_FIX_RUNNING)), Modifier.testTag("$tag-running"), color = AutoFlowColors.Cyan)
     else if (asks.isNotEmpty()) GlassButton(title, { fixes.dismiss(); asking = true }, Modifier.testTag(tag), enabled = enabled && run?.busy != true, small = true)
-    if (asking) GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-dialog"), footer = {
-        GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
-            GlassDialogAction(tr(UiText.SEND), { fixes.start(key, asks, manual); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
-    }) {
+    if (asking) {
         val e = remember(asks) { fixes.estimate(asks) }
+        val over = !manual && io.github.alalkipgen.autoflow.ui.jobs.overBudget(e)
+        GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-dialog"), footer = {
+            GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
+                GlassDialogAction(tr(UiText.SEND), { fixes.start(key, asks, manual); asking = false }, ButtonKind.Primary, enabled = !over, tag = "$tag-go"))
+        }) {
         GlassFact(AfIcons.Regular.ListNumbers, tr(UiText.LINT_FIX_LINES, "n" to asks.size), textModifier = Modifier.testTag("$tag-lines"))
         GlassFact(AfIcons.Regular.Coins, tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens), "n" to e.requests),
             textModifier = Modifier.testTag("$tag-cost"))
+        if (over) io.github.alalkipgen.autoflow.ui.jobs.RunBudgetOver(e, "$tag-cost-over")
         GlassFact(AfIcons.Regular.Info, tr(UiText.LINT_FIX_INFO), caption = true, colour = AutoFlowColors.Muted)
         io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(manual, { manual = it }, "$tag-manual")
+        }
     }
     if (mine == null || mine.busy) return
     GlassDialog({ fixes.dismiss() }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-result"), footer = {

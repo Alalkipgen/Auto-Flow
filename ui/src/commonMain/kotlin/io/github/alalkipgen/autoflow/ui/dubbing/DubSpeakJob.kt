@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.ui.jobs.withSpeechBudget
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
@@ -67,6 +68,9 @@ data class DubSpeakLine(
 data class DubSpeakRequest(val lock: VoiceLock, val tone: String? = null, val style: String? = null, val lines: List<DubSpeakLine>) {
     /** The voice that says [line]: its own, else the request's. */
     fun lockOf(line: DubSpeakLine): VoiceLock = line.lock ?: lock
+
+    /** What the lines a Gemini voice says say (each speaker's own voice counts; Edge lines send nothing to Gemini). */
+    fun geminiSpoken(): List<String> = lines.filter { lockOf(it).provider != io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER }.map { it.spoken }
 
     /** The style [line] is said in: its own, else the request's. */
     fun toneOf(line: DubSpeakLine): String? = if (line.tone == null) tone else line.tone.ifEmpty { null }
@@ -141,7 +145,8 @@ class DubSpeakJob(
         return DubSpeakRequest(lock, d.tone, config.tts.style(d.tone), lines)
     }
 
-    suspend fun enqueue(runner: AiJobRunner, dir: String, request: DubSpeakRequest): String {
+    suspend fun enqueue(runner: AiJobRunner, dir: String, request: DubSpeakRequest, limitTokens: Long? = null,
+        rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates()): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "dv-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
@@ -149,7 +154,8 @@ class DubSpeakJob(
             CoreJson.encodeToString(DubSpeakRequest.serializer(), request).encodeToByteArray())
         val key = Sha256.hex((listOf(project.id, request.lock.toString(), request.tone.orEmpty()) +
             request.lines.map { l -> "${l.id}:${l.key}" + (l.lock?.let { ":$it" } ?: "") }).joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.DUB_TTS, dir, request.lines.map { it.id }, rpm = rpm(request), inputKey = key))
+        return runner.enqueue(AiJob(id, AiJobKind.DUB_TTS, dir, request.lines.map { it.id }, rpm = rpm(request), inputKey = key)
+            .withSpeechBudget(limitTokens, request.geminiSpoken(), rates))
     }
 
     /** One line of job [jobId]: [AiItemPaused] when the model is busy, an exception when the request failed (Resume retries it). */

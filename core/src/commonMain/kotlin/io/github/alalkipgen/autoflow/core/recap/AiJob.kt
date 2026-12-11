@@ -31,7 +31,26 @@ data class AiJob(
     val timingsUpdatedAt: Long? = null,
     /** Tokens the run's answered requests reported, with the cached part; null = none yet. */
     val tokens: AiTokens? = null,
+    /**
+     * The run's budget (Settings → AI) when it was asked for; null = no cap (the default, and Watch, which keeps its
+     * own). Before each item [AiJobExecutor] checks [budgetUsedTokens] plus [itemHighTokens] against it ([BudgetCheck.next]).
+     */
+    val limitTokens: Long? = null,
+    /** The high end of one item's estimate (the run's high end shared over its items, or its largest item). */
+    val itemHighTokens: Long? = null,
+    /** Counted against [limitTokens] so far: each item's reported tokens, [itemHighTokens] when answered without counts, 0 when it sent nothing. */
+    val budgetUsedTokens: Long = 0,
+    /** Where the budget paused the job (nothing was sent); Resume goes on past it with no cap ([AiJobStore.prepareEnqueue]). */
+    val budgetStop: BudgetStop? = null,
 )
+
+/**
+ * This job with the run's budget [limitTokens] (null = none: unchanged) and one item's high end: [itemHighTokens] when
+ * known, else the run's [highTokens] shared over its items ([BudgetCheck.perItem]).
+ */
+fun AiJob.withBudget(limitTokens: Long?, highTokens: Long, itemHighTokens: Long? = null): AiJob =
+    if (limitTokens == null) this
+    else copy(limitTokens = limitTokens, itemHighTokens = itemHighTokens ?: BudgetCheck.perItem(highTokens, items.size))
 
 @Serializable
 @SerialName("AiJobKind")
