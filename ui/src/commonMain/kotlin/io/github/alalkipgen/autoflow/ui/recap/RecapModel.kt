@@ -274,6 +274,8 @@ class RecapModel(
         if (job != null && job.items.isNotEmpty() && job.state in setOf(AiJobState.PAUSED, AiJobState.FAILED)) jobs?.enqueue(job)
     }
     private val costRates = modelConfig?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()
+    /** Edge's own pace (`tts.edge.rpm`): Speak All and the voice card's time with an Edge lock ([io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm]). */
+    val edgeRpm: Int = modelConfig?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm
     val voiceSettings = RecapVoiceSettings(session, modelConfig, jobs, ::refresh)
     val layerEditor = RecapLayerEditor(session, fs, picker, scope, uiLanguage = uiLanguage, changed = ::refresh)
     val blockEditor = RecapBlockEditor(session, fs, changed = ::refresh)
@@ -1447,7 +1449,7 @@ class RecapModel(
         val job = AiJob(
             id = "tts-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}",
             kind = AiJobKind.TTS_ALL, project = dir,
-            items = blocks, rpm = TTS_RPM,
+            items = blocks, rpm = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm(project.recap?.voiceLock, edgeRpm),
             inputKey = jobInputKey(project.id, blocks + listOf(project.recap?.story.toString(),
                 project.recap?.voiceLock.toString(), project.recap?.audio?.trimSilence.toString(), pronunciation.toString())),
         )
@@ -2095,8 +2097,8 @@ class RecapModel(
         /** The provider of every TTS take and voice lock this app makes (Gemini TTS). */
         const val TTS_PROVIDER = "gemini"
         const val BLOCK_GONE = "This scene was removed or replaced while its voice was made; the take was not saved"
-        /** TTS requests per minute per model (`tts.rpm`): the Speak All job's pacing and its ETA. */
-        const val TTS_RPM = 3
+        /** Gemini TTS requests per minute per model: Speak All's pace with a Gemini lock; an Edge lock goes at [edgeRpm]. */
+        const val TTS_RPM = io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob.RPM
         private const val PENDING_RUNNER_JOB = ""
         private val ACTIVE_JOB_STATES = setOf(AiJobState.QUEUED, AiJobState.RUNNING)
         private fun jobInputKey(projectId: String, inputs: List<String>) = Sha256.hex(

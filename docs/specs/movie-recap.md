@@ -124,7 +124,8 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
   lock. A busy model (429 / 5xx after retries) pauses the job ("<model> is busy · Resume"); an
   unknown model fails it. The app never changes model or voice by itself. Change voice… lists the
   takes that would become Different voice and offers to re-speak them or keep them.
-- **Speak all** is one resumable job; a block with a current take counts as done.
+- **Speak all** is one resumable job; a block with a current take counts as done. It goes at the voice
+  lock's pace: an Edge lock at `tts.edge.rpm` (20 a minute), a Gemini lock at 3 a minute.
 - Polish trims long pauses from an existing take (`POLISHED` take).
 
 ## Smart Fit
