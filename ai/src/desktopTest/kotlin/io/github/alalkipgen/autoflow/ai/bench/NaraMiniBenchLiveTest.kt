@@ -38,7 +38,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * `GEMINI_API_KEY` and AUTOFLOW_TTS_TAKES (the folder `tools/nara-mini-takes.py` wrote: `takes/<voice>-<n>.wav` and
  * `nara-mini.json`); needs ffmpeg. Edge Thiha and Nilar speak the same 25 lines at 1.00×; every take gets AudioCheck,
  * its median pitch and pace, and Gemini's Read back the app's way (10 clips a request); [TtsGate] gives each Nara Mini
- * voice its verdict. Output: `ai/build/tts-my/` (report.md, takes.csv, the Edge takes).
+ * voice its verdict. Output: `ai/build/tts-my/` (report.md, takes.csv, the Edge takes). Takes whose JSON says
+ * `gate: clone` (`tools/voice-clone-takes.py`, `docs/perf/voice-clone.md`) get [CloneGate]'s verdicts instead.
  */
 class NaraMiniBenchLiveTest {
     private class Take(val voice: String, val n: Int, val file: File, var metrics: AudioMetrics? = null, var f0: Double? = null, var heard: String? = null)
@@ -107,14 +108,20 @@ class NaraMiniBenchLiveTest {
         val stability = run["stability"] as? JsonObject
         val stable = stability?.get("ok")?.jsonPrimitive?.booleanOrNull == true &&
             (stability["audioSec"]?.jsonPrimitive?.doubleOrNull ?: 0.0) >= TtsGate.STABILITY_SEC
-        val verdicts = voices.keys.map { v ->
-            TtsGate.verdict(scored, v, edgeVoices.map { it.name }, (voices[v] as? JsonObject)?.get("rtf")?.jsonPrimitive?.doubleOrNull, stable)
-        }
         File(out, "takes.csv").writeText(buildString {
             appendLine("voice,line,cer,findings,f0,rate,heard")
             for ((t, s) in takes.zip(scored)) appendLine(listOf(t.voice, t.n, s.cer?.let { f3(it) }.orEmpty(), s.findings, s.f0?.let { f3(it) }.orEmpty(),
                 s.rate?.let { f3(it) }.orEmpty(), "\"" + (t.heard ?: "").replace("\"", "'") + "\"").joinToString(","))
         })
+        if (run["gate"]?.jsonPrimitive?.content == "clone") {
+            cloneReport(run, scored, edgeVoices.map { it.name }, stable, takes.indices.filter { found[it]?.isNotEmpty() != false }.map { i -> takes[i].voice to "line ${takes[i].n} " +
+                (found[i]?.joinToString(" ") { "${it.kind}${it.value?.let { v -> " $v" }.orEmpty()}" } ?: "not measured") }, notes, out)
+            assertTrue(scored.any { it.cer != null }, "nothing was read back: " + notes.joinToString(" "))
+            return
+        }
+        val verdicts = voices.keys.map { v ->
+            TtsGate.verdict(scored, v, edgeVoices.map { it.name }, (voices[v] as? JsonObject)?.get("rtf")?.jsonPrimitive?.doubleOrNull, stable)
+        }
         val report = buildString {
             appendLine("# On-device Burmese voice gate — ${LocalDate.now()}")
             appendLine()
@@ -142,6 +149,44 @@ class NaraMiniBenchLiveTest {
         File(out, "report.md").writeText(report)
         println(report)
         assertTrue(scored.any { it.cer != null }, "nothing was read back: " + notes.joinToString(" "))
+    }
+
+    /**
+     * The voice clone gate's report ([CloneGate]): the takes' JSON (`tools/voice-clone-takes.py`) says `gate: clone` and
+     * holds each reference voice's voice match and peak memory, and the 10 minutes of every CPU build.
+     */
+    private fun cloneReport(run: JsonObject, scored: List<TtsTake>, edge: List<String>, stable: Boolean,
+                            warned: List<Pair<String, String>>, notes: List<String>, out: File) {
+        fun num(o: JsonObject?, key: String) = o?.get(key)?.jsonPrimitive?.doubleOrNull
+        val voices = run.getValue("voices").jsonObject
+        val match = run["match"] as? JsonObject
+        val verdicts = voices.keys.map { v ->
+            val m = match?.get(v) as? JsonObject
+            val info = voices[v] as? JsonObject
+            CloneGate.verdict(scored, v, edge, CloneGate.Match(num(m, "take"), num(m, "same"), num(m, "different")),
+                num(info, "peakRssMb")?.toInt(), num(info, "rtf"), stable)
+        }
+        val report = buildString {
+            appendLine("# Voice clone gate — ${LocalDate.now()}: ${CloneGate.overall(verdicts)}")
+            appendLine()
+            appendLine("| Voice | Voice Bench (bar) | Numbers | Latin | AudioCheck (bar) | Voice match (bar) | Peak MB | RTF | Verdict |")
+            appendLine("|---|---|---|---|---|---|---|---|---|")
+            for (v in verdicts) appendLine("| ${v.voice} | ${TtsGate.pct(v.words.cer)} (${TtsGate.pct(v.words.bar)}) | ${TtsGate.pct(v.numbers)} | " +
+                "${TtsGate.pct(v.latin)} | ${v.findings} (${v.findingsBar}) | ${v.match.take?.let { f3(it) } ?: "—"} (${v.match.bar?.let { f3(it) } ?: "—"}) | " +
+                "${v.peakRamMb ?: "—"} | ${v.rtf ?: "—"} | **${v.result}** |")
+            for (e in edge) appendLine("| Edge $e | ${TtsGate.pct(TtsGate.meanCer(scored, e, TtsGate.VOICE_BENCH))} | ${TtsGate.pct(TtsGate.meanCer(scored, e, TtsGate.NUMBERS))} | " +
+                "${TtsGate.pct(TtsGate.meanCer(scored, e, TtsGate.LATIN))} | ${scored.filter { it.voice == e }.sumOf { it.findings }} | | | | |")
+            appendLine()
+            for (v in verdicts) appendLine(CloneGate.line(v))
+            appendLine()
+            appendLine("- Engine: ${run["engine"]?.jsonPrimitive?.content}, ${run["threads"]} threads on ${run["cores"]} cores; model ${run["model"]?.jsonPrimitive?.content}")
+            appendLine("- 10 minutes: ${run["stability"] ?: "not run"}")
+            for (v in voices.keys) appendLine("- $v: ${voices[v]}")
+            for ((voice, list) in warned.groupBy({ it.first }, { it.second })) appendLine("- AudioCheck $voice: " + list.joinToString("; "))
+            for (n in notes) appendLine("- $n")
+        }
+        File(out, "report.md").writeText(report)
+        println(report)
     }
 
     /** [file] as 16 kHz mono floats (ffmpeg), null when it cannot be read. */

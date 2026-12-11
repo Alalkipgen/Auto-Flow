@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""The voice clone gate's takes (docs/perf/voice-clone.md), no AI calls; the live test scores them
+(NaraMiniBenchLiveTest with `gate: clone`). Run from the repository root; ffmpeg on the PATH.
+
+  refs <wav-dir> <line-index.tsv> <out> <speaker>...   reference voices from OpenSLR 80 (CC BY-SA 4.0): per speaker
+                                                       <speaker>.wav (20-30 s of its first lines) and other single
+                                                       lines same-<speaker>-<k>.wav (the same speaker's real clips)
+  takes <llama-tts> <model> <mmproj> <refs> <out>      the 25 gate lines in each reference voice: <out>/takes/clone-
+                                                       <speaker>-<n>.wav and <out>/nara-mini.json (seconds of sound,
+                                                       seconds taken, peak memory)
+  stability <llama-tts> <model> <mmproj> <ref> <json> <build>
+                                                       the lines again and again until 10 minutes of sound, one
+                                                       program run per line as in the app; crashes and peak memory
+  match <out> <refs> <speaker-model.onnx> <edge-dir>   speaker-embedding cosines to each reference: its takes, the same
+                                                       speaker's real clips, the Edge voices (<edge-dir>/<name>-<n>.mp3)
+  merge <out> <stability.json>...                      the CPU builds' 10 minutes into nara-mini.json
+"""
+import glob, json, os, resource, subprocess, sys, time, wave
+
+STABILITY_SEC = 600
+SEED = "42"
+CONTEXT = "2048"
+
+
+def lines(path):
+    return [l.strip() for l in open(path, encoding="utf-8") if l.strip() and not l.startswith("#")]
+
+
+TEXTS = lines("docs/perf/voice-bench/sentences.my.txt") + lines("docs/perf/voice-bench/tts-lines.my.txt")
+
+
+def ff(*args):
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *args], check=True)
+
+
+def seconds(path):
+    with wave.open(path) as w:
+        return w.getnframes() / w.getframerate()
+
+
+def threads():
+    return str(os.cpu_count() or 2)
+
+
+def speak(tts, model, mmproj, ref, text, out):
+    """One program run, as the app runs it; the take as 24 kHz 16-bit mono. Returns (seconds taken, error)."""
+    raw = out + ".raw.wav"
+    t0 = time.time()
+    p = subprocess.run([tts, "-m", model, "-mm", mmproj, "--tts-speaker-file", ref, "-p", text, "-o", raw,
+                        "-c", CONTEXT, "-t", threads(), "--seed", SEED], capture_output=True, text=True)
+    took = time.time() - t0
+    if p.returncode != 0 or not os.path.isfile(raw):
+        return took, f"exit {p.returncode}: {(p.stderr or '')[-300:]}"
+    ff("-i", raw, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out)
+    os.remove(raw)
+    return took, None
+
+
+def peak_mb():
+    return round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024)
+
+
+def refs(wavs, index, out, speakers):
+    os.makedirs(out, exist_ok=True)
+    ids = [l.split("\t")[0] for l in open(index, encoding="utf-8") if l.strip()]
+    for spk in speakers:
+        mine = [i for i in ids if i.split("_")[1] == spk]
+        parts, total, k = [], 0.0, 0
+        for i in mine:
+            f = os.path.join(wavs, i + ".wav")
+            if not os.path.isfile(f):
+                continue
+            d = seconds(f)
+            if total + d <= 30 or total < 20:
+                parts.append(f); total += d
+                if total >= 20:
+                    break
+        listing = os.path.join(out, spk + ".txt")
+        with open(listing, "w") as w:
+            w.writelines(f"file '{os.path.abspath(f)}'\n" for f in parts)
+        ff("-f", "concat", "-safe", "0", "-i", listing, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", os.path.join(out, spk + ".wav"))
+        os.remove(listing)
+        rest = [i for i in mine if os.path.join(wavs, i + ".wav") not in parts and os.path.isfile(os.path.join(wavs, i + ".wav"))]
+        for i in rest[:5]:
+            k += 1
+            ff("-i", os.path.join(wavs, i + ".wav"), "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", os.path.join(out, f"same-{spk}-{k}.wav"))
+        print(spk, f"reference {total:.1f} s from {len(parts)} lines, {k} other lines", flush=True)
+
+
+def takes(tts, model, mmproj, ref_dir, out):
+    os.makedirs(os.path.join(out, "takes"), exist_ok=True)
+    report = {"gate": "clone", "engine": os.environ.get("CLONE_ENGINE", "llama.cpp"), "model": os.environ.get("CLONE_MODEL", os.path.basename(model)),
+              "threads": int(threads()), "cores": os.cpu_count(), "lines": len(TEXTS), "voices": {}}
+    for ref in sorted(glob.glob(os.path.join(ref_dir, "[0-9]*.wav"))):
+        v = "clone-" + os.path.basename(ref)[:-4]
+        r = {"refSec": round(seconds(ref), 1), "audioSec": 0.0, "synthSec": 0.0, "failed": []}
+        for n, text in enumerate(TEXTS, 1):
+            f = os.path.join(out, "takes", f"{v}-{n}.wav")
+            took, error = speak(tts, model, mmproj, ref, text, f)
+            r["synthSec"] += took
+            if error:
+                r["failed"].append(n); print(v, n, error, flush=True); continue
+            r["audioSec"] += seconds(f)
+            print(v, n, f"{seconds(f):.1f} s in {took:.1f} s", flush=True)
+        r["audioSec"], r["synthSec"] = round(r["audioSec"], 1), round(r["synthSec"], 1)
+        r["rtf"] = round(r["synthSec"] / r["audioSec"], 2) if r["audioSec"] else None
+        r["peakRssMb"] = peak_mb()
+        report["voices"][v] = r
+    json.dump(report, open(os.path.join(out, "nara-mini.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(json.dumps(report["voices"]), flush=True)
+
+
+def stability(tts, model, mmproj, ref, out_json, build):
+    made, took, runs, failed, t0 = 0.0, 0.0, 0, [], time.time()
+    tmp = out_json + ".take.wav"
+    while made < STABILITY_SEC and len(failed) < 3:
+        for text in TEXTS:
+            t, error = speak(tts, model, mmproj, ref, text, tmp)
+            runs += 1; took += t
+            if error:
+                failed.append(error); print(build, "failed:", error, flush=True)
+            else:
+                made += seconds(tmp)
+            if made >= STABILITY_SEC or len(failed) >= 3:
+                break
+    r = {"build": build, "ok": not failed, "audioSec": round(made, 1), "runs": runs, "wallSec": round(time.time() - t0, 1),
+         "rtf": round(took / made, 2) if made else None, "peakRssMb": peak_mb(), "failed": failed[:3]}
+    json.dump(r, open(out_json, "w"), indent=1)
+    print(json.dumps(r), flush=True)
+
+
+def match(out, ref_dir, model, edge_dir):
+    import numpy as np
+    import sherpa_onnx
+    ex = sherpa_onnx.SpeakerEmbeddingExtractor(sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=model, num_threads=int(threads())))
+
+    def emb(path):
+        tmp = path + ".16k.wav"
+        ff("-i", path, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", tmp)
+        with wave.open(tmp) as w:
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768
+        os.remove(tmp)
+        s = ex.create_stream(); s.accept_waveform(16000, x); s.input_finished()
+        e = np.array(ex.compute(s)); return e / np.linalg.norm(e)
+
+    def mean(xs):
+        return round(float(sum(xs) / len(xs)), 4) if xs else None
+
+    report = json.load(open(os.path.join(out, "nara-mini.json"), encoding="utf-8"))
+    edge = [emb(f) for f in sorted(glob.glob(os.path.join(edge_dir, "*.mp3")))]
+    report["match"] = {}
+    for v in report["voices"]:
+        spk = v[len("clone-"):]
+        ref = emb(os.path.join(ref_dir, spk + ".wav"))
+        mine = [emb(f) for f in sorted(glob.glob(os.path.join(out, "takes", f"{v}-*.wav")))]
+        same = [emb(f) for f in sorted(glob.glob(os.path.join(ref_dir, f"same-{spk}-*.wav")))]
+        report["match"][v] = {"take": mean([float(ref @ e) for e in mine]), "same": mean([float(ref @ e) for e in same]),
+                              "different": mean([float(ref @ e) for e in edge]), "takes": len(mine), "sameClips": len(same), "edgeTakes": len(edge)}
+    json.dump(report, open(os.path.join(out, "nara-mini.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(json.dumps(report["match"]), flush=True)
+
+
+def merge(out, files):
+    report = json.load(open(os.path.join(out, "nara-mini.json"), encoding="utf-8"))
+    builds = [json.load(open(f)) for f in files]
+    report["stability"] = {"ok": bool(builds) and all(b["ok"] for b in builds), "audioSec": min((b["audioSec"] for b in builds), default=0.0),
+                           "builds": builds}
+    json.dump(report, open(os.path.join(out, "nara-mini.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(json.dumps(report["stability"]), flush=True)
+
+
+if __name__ == "__main__":
+    cmd, a = sys.argv[1], sys.argv[2:]
+    if cmd == "refs": refs(a[0], a[1], a[2], a[3:])
+    elif cmd == "takes": takes(*a[:5])
+    elif cmd == "stability": stability(*a[:6])
+    elif cmd == "match": match(*a[:4])
+    elif cmd == "merge": merge(a[0], a[1:])
+    else: sys.exit(__doc__)
