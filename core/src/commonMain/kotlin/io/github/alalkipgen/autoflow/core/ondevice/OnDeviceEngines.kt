@@ -6,8 +6,8 @@ package io.github.alalkipgen.autoflow.core.ondevice
  * and checked ([OnDeviceModelStore.ready]).
  */
 interface OnDeviceEngines {
-    /** SenseVoice + Silero VAD ([OnDeviceCatalog.asrPair]); kept loaded between calls. */
-    fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech?
+    /** [lang]'s speech model + Silero VAD ([OnDeviceCatalog.asrPairFor]); kept loaded between calls. */
+    fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String? = null): OnDeviceSpeech?
 
     /** PP-OCRv5 mobile ([OnDeviceModel.OCR]); kept loaded between calls. */
     fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr?

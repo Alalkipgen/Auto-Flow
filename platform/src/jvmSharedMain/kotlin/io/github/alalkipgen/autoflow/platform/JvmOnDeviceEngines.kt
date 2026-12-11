@@ -17,12 +17,12 @@ class JvmOnDeviceEngines : OnDeviceEngines {
     private var ocr: Pair<String, PaddleOcr>? = null
 
     @Synchronized
-    override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? {
-        val pair = catalog.asrPair.takeIf { store.ready(it) } ?: return null
+    override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? {
+        val pair = catalog.asrPairFor(lang).takeIf { store.ready(it) } ?: return null
         val key = pair.joinToString("|") { m -> m.id + m.files.joinToString(",") { it.sha256 } }
         speech?.takeIf { it.first == key }?.let { return it.second }
         speech?.second?.close()
-        return SherpaSpeech.from(store, catalog)?.also { speech = key to it }
+        return SherpaSpeech.from(store, catalog, lang = lang)?.also { speech = key to it }
     }
 
     @Synchronized

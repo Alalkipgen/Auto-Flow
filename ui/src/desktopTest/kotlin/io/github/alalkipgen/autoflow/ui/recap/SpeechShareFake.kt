@@ -37,7 +37,7 @@ internal class SpeechShareFake(private val fs: InMemoryFileSystem = InMemoryFile
     init { if (vadReady) runBlocking { store.fetch(vad) }; downloads = 0 }
 
     val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? = null
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? = null
         override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr? = null
         override fun vad(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceVad? =
             if (vadFails) throw IllegalStateException("model file damaged") else catalog.forTask(OnDeviceModel.VAD)?.takeIf { store.ready(listOf(it)) }?.let {

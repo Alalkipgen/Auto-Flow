@@ -41,7 +41,7 @@ internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val tru
         override fun deleteDir(dir: String) = true
     })
     val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? = if (!store.ready(catalog.asrPair)) null else object : OnDeviceSpeech {
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? = if (!store.ready(catalog.asrPair)) null else object : OnDeviceSpeech {
             override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> {
                 heard += samples.first().toLong() * 1_000
                 return listOf(HeardLine(500, 1_500, "第${heard.size}段", lang))

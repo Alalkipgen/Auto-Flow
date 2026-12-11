@@ -1,6 +1,10 @@
 package io.github.alalkipgen.autoflow.platform
 
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineOmnilingualAsrCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
@@ -36,6 +40,10 @@ class SherpaSpeech(
     private val vadModel: String,
     private val tuning: VadTuning = VadTuning(),
     private val threads: Int = defaultThreads(),
+    /** The model family ([OnDeviceModel.kind]); a transducer's [model] is its encoder, with [decoder] and [joiner]. */
+    private val kind: String = OnDeviceModel.SENSE_VOICE,
+    private val decoder: String = "",
+    private val joiner: String = "",
 ) : OnDeviceSpeech {
     private val gate = EngineGate("The on-device speech engine was closed") { release() }
     private var recognizer: OfflineRecognizer? = null
@@ -45,7 +53,9 @@ class SherpaSpeech(
     override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> = gate.run {
         require(rate == OnDeviceSpeech.RATE) { "On-device speech needs ${OnDeviceSpeech.RATE} Hz sound, not $rate" }
         withContext(Dispatchers.Default) {
-            check(listOf(model, tokens, vadModel).all { File(it).isFile }) { "The on-device model files are missing" }
+            check((listOf(model, tokens, vadModel) + listOf(decoder, joiner).filter { it.isNotEmpty() }).all { File(it).isFile }) {
+                "The on-device model files are missing"
+            }
             val rec = recognizer(senseVoiceLanguage(lang))
             val stretches = stretches(samples)
             val out = ArrayList<HeardLine>()
@@ -122,12 +132,16 @@ class SherpaSpeech(
     private fun recognizer(lang: String): OfflineRecognizer {
         recognizer?.takeIf { recognizerLang == lang }?.let { return it }
         closeRecognizer()
+        val family = OfflineModelConfig.builder().setTokens(tokens).setNumThreads(threads).setDebug(false)
+        when (kind) {
+            OnDeviceModel.NEMO_TRANSDUCER -> family.setModelType("nemo_transducer")
+                .setTransducer(OfflineTransducerModelConfig.builder().setEncoder(model).setDecoder(decoder).setJoiner(joiner).build())
+            OnDeviceModel.NEMO_CTC -> family.setNemo(OfflineNemoEncDecCtcModelConfig.builder().setModel(model).build())
+            OnDeviceModel.OMNILINGUAL_CTC -> family.setOmnilingual(OfflineOmnilingualAsrCtcModelConfig.builder().setModel(model).build())
+            else -> family.setSenseVoice(OfflineSenseVoiceModelConfig.builder().setModel(model).setLanguage(lang).setInverseTextNormalization(true).build())
+        }
         val config = OfflineRecognizerConfig.builder()
-            .setOfflineModelConfig(
-                OfflineModelConfig.builder()
-                    .setSenseVoice(OfflineSenseVoiceModelConfig.builder().setModel(model).setLanguage(lang).setInverseTextNormalization(true).build())
-                    .setTokens(tokens).setNumThreads(threads).setDebug(false).build(),
-            )
+            .setOfflineModelConfig(family.build())
             .setDecodingMethod("greedy_search").build()
         return OfflineRecognizer(config).also { recognizer = it; recognizerLang = lang }
     }
@@ -166,14 +180,27 @@ class SherpaSpeech(
         /** Half the cores, 1 … 4: the phone stays usable and a desktop is not slower for more (RTF ≈ 0.04 on 2 cores). */
         fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 
-        /** The on-device pair of [catalog] from [store], or null until both are downloaded and checked. */
-        fun from(store: OnDeviceModelStore, catalog: OnDeviceCatalog, tuning: VadTuning = VadTuning()): SherpaSpeech? {
-            val pair = catalog.asrPair.takeIf { store.ready(it) } ?: return null
+        /** The on-device pair of [catalog] for [lang] from [store], or null until both are downloaded and checked. */
+        fun from(store: OnDeviceModelStore, catalog: OnDeviceCatalog, tuning: VadTuning = VadTuning(), lang: String? = null): SherpaSpeech? {
+            val pair = catalog.asrPairFor(lang).takeIf { store.ready(it) } ?: return null
             val (asr, vad) = pair
-            val model = asr.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
-            val tokens = asr.files.firstOrNull { it.name.endsWith(".txt") } ?: return null
             val vadFile = vad.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
-            return SherpaSpeech(store.path(asr, model), store.path(asr, tokens), store.path(vad, vadFile), tuning)
+            val files = modelFiles(asr.kind, asr.files.map { it.name }) ?: return null
+            val path = { name: String -> if (name.isEmpty()) "" else store.path(asr, asr.files.first { it.name == name }) }
+            return SherpaSpeech(path(files[0]), path(files[1]), store.path(vad, vadFile), tuning, kind = asr.kind, decoder = path(files[2]), joiner = path(files[3]))
+        }
+
+        /**
+         * [kind]'s files among [names]: model (a transducer's encoder), tokens, decoder and joiner ("" where the family
+         * has none); null when one is missing.
+         */
+        fun modelFiles(kind: String, names: List<String>): List<String>? {
+            val tokens = names.firstOrNull { it.endsWith(".txt") } ?: return null
+            if (kind == OnDeviceModel.NEMO_TRANSDUCER) {
+                val part = { p: String -> names.firstOrNull { it.startsWith(p) && it.endsWith(".onnx") } }
+                return listOf(part("encoder") ?: return null, tokens, part("decoder") ?: return null, part("joiner") ?: return null)
+            }
+            return listOf(names.firstOrNull { it.endsWith(".onnx") } ?: return null, tokens, "", "")
         }
     }
 }

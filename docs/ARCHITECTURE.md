@@ -261,8 +261,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 
 ## On-device engines
 
-- **sherpa-onnx 2.0.1** (Apache-2.0) on Android arm64, Windows and Linux: speech (SenseVoice + Silero
-  VAD) through its Java API; voice separation and the OCR runtime through its C API with JNA.
+- **sherpa-onnx 2.0.1** (Apache-2.0) on Android arm64, Windows and Linux: speech (SenseVoice, NeMo
+  transducer/CTC or omnilingual CTC per language, + Silero VAD) through its Java API; voice separation and the OCR runtime through its C API with JNA.
 - **OCR:** PP-OCRv5 mobile on sherpa-onnx's own ONNX Runtime, then `SubtitleLines` keeps the film's
   subtitle lines.
 - **Voice removal:** two separation models, the quieter music per frequency bin, 3 dB lower music
