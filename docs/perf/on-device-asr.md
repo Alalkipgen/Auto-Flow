@@ -127,22 +127,3 @@ The report below is unchanged (also in [`on-device-asr/run-47064104099.md`](on-d
 - Gemini: 4 requests, 41724 tokens
 
 Languages that pass G-ASR on the runner: zh. On-device is offered for them once the phone checks pass (R-1).
-
-### Default try per language (500 MB or less, same engine) — 2026-12-11
-
-One candidate per language that could be the default on sherpa-onnx 2.0.1, judged by this page's method; a default
-downloads 500 MB or less. Sizes are what the app downloads — the model files, not the compressed archives upstream
-(about 480 / 490 / 330 MB).
-
-| Language | Candidate | Download | Result |
-|---|---|---|---|
-| en | Parakeet TDT 0.6B v2 int8 | 661 MB | Too large for the default; it passed this gate (4.7 % WER) and stays a choice after Gemini |
-| ja | Parakeet TDT-CTC 0.6B ja int8 | 656 MB (one file) | Too large; not run, closed |
-| ko | Zipformer Korean 2024-06-24 int8 | 76 MB | **FAIL** — CER 12.4 % number-free (12.2 % raw) on the 25 test clips against the bar 5.9 % (Gemini 2.9 %; SenseVoice 9.2 %); timing 25 / 25 |
-
-Korean was run on a 2-core machine (2 threads) with the test split's fixed clips; the Gemini side is the run above.
-The model hears nothing in a quiet recording as it is (6 of 10 dev clips at −52 to −56 dB RMS came back empty), so it
-was given the level-matched copy the VAD reads (dev: 60 % → 21.5 % CER) before the test clips were read once. Its own
-sample clips read at 1.3 % CER: the gap is FLEURS's read news against the conversational speech it learnt from. The
-candidate is deleted; Korean stays on Gemini with SenseVoice as the below-the-bar choice, and English, Japanese and
-Korean wait for the larger choices (Qwen3-ASR).

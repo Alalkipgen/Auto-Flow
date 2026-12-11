@@ -29,6 +29,7 @@ each file listed here. Versions are the pinned ones (`gradle/libs.versions.toml`
 | VLCJ, vlcj-natives | 4.8.3 | GPL-3.0 | Windows, Linux (`licenses/DESKTOP-PLAYBACK.txt`, `licenses/GPL-3.0.txt`) |
 | Phosphor Icons | 2.1 | MIT | all (`licenses/PHOSPHOR-ICONS.txt`) |
 | RNNoise model `rnnoise-std.rnnn` | original | BSD-3-Clause | all (`config/denoise/LICENSE-rnnoise.txt`) |
+| Nara Mini v1 frontend (Burmese letter-to-sound rules, mined rules, exceptions lexicon, number reading, names), ported to Kotlin | revision `3bb67349` | Apache-2.0 | all (`licenses/NARA-MINI.txt`); its parity test uses FLEURS Burmese transcripts (CC-BY-4.0, Google), tests only |
 
 On a PC, ffmpeg and VLC are the user's own installs (Settings → Diagnostics → **Check everything** finds them); they are not in the EXE or the
 `.deb`.
