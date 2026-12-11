@@ -116,10 +116,16 @@ class ProviderRegistry(
     val retired = RetiredModels()
 
     /**
-     * The same for the Chatbox AI chains: a model id Chatbox AI does not offer (or not in the plan) says nothing about
+     * The same for the Chatbox AI text chain: a model id Chatbox AI does not offer (or not in the plan) says nothing about
      * Gemini's model of that name, and the other way round.
      */
-    val chatboxRetired = RetiredModels()
+    val chatboxTextRetired = RetiredModels()
+
+    /**
+     * The Chatbox AI Transcribe chain's own set: a model that "does not support audio" goes last here only, so a
+     * Transcribe call (or Check everything's audio check) never moves the user's text model.
+     */
+    val chatboxTranscribeRetired = RetiredModels()
 
     /** The Gemini keys every Gemini chain and the File API use, each inside its own limits (never Chatbox AI). */
     val geminiKeys = GeminiKeys({ host.apiKeys() })
@@ -148,11 +154,11 @@ class ProviderRegistry(
     }
     private val chatboxWire by lazy { ChatCompletionsWire(http.value, config.chatbox.baseUrl, effort = { host.chatboxEffort() }) }
     private val chatboxText by lazy {
-        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(retired = chatboxRetired), wire = chatboxWire,
+        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(retired = chatboxTextRetired), wire = chatboxWire,
             picked = { host.chatboxTextModel() })
     }
     private val chatboxTranscribe by lazy {
-        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(retired = chatboxRetired), wire = chatboxWire,
+        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(retired = chatboxTranscribeRetired), wire = chatboxWire,
             picked = { host.chatboxTranscribeModel() })
     }
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }

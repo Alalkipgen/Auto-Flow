@@ -116,7 +116,13 @@ class ChatboxProviderTest {
         assertEquals("bad_request", assertIs<Attempt.Fatal>(c(400, "messages is required")).code)
         // Only a missing or refused model goes to the next one; an error that merely names "model" does not.
         assertEquals("bad_request", assertIs<Attempt.Fatal>(c(400, "Invalid value for temperature: this model takes 0 to 2")).code)
-        assertEquals("model_unavailable", assertIs<Attempt.Unavailable>(c(400, "This model does not support audio input")).code)
+        // A text model that cannot hear audio is not missing: no_audio puts it last in the Transcribe chain only.
+        assertEquals("no_audio", assertIs<Attempt.Unavailable>(c(400, "This model does not support audio input")).code)
+        assertEquals("no_audio", assertIs<Attempt.Unavailable>(c(422, "Invalid content type: input_audio is not supported by this model")).code)
+        assertEquals("no_audio", assertIs<Attempt.Unavailable>(c(400, "This model doesn't accept the audio modality")).code)
+        assertEquals("model_unavailable", assertIs<Attempt.Unavailable>(c(400, "The model gpt-9 is not supported")).code)
+        // A bare "does not support" (an extra, a value) is not a missing model.
+        assertEquals("bad_request", assertIs<Attempt.Fatal>(c(400, "This endpoint does not support streaming here")).code)
         // Too long for the context window: every model gets the same request, so it is not passed on.
         assertEquals("too_big", assertIs<Attempt.Fatal>(c(400, "This model's maximum context length is 128000 tokens")).code)
         assertEquals("too_big", assertIs<Attempt.Fatal>(wire.classifyNow(400, """{"error":{"code":"context_length_exceeded","message":"x"}}""", null, "m")).code)
@@ -213,9 +219,10 @@ class ChatboxProviderTest {
         assertEquals("gpt-6-luna", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
         assertEquals("gpt-6-luna", assertIs<AiResult.Ok<Unit>>(registry.testChatboxKey()).usage!!.model)
         // A model Chatbox AI does not offer goes last only in the Chatbox AI chains, never in Gemini's.
-        registry.chatboxRetired.retire("gemini-3.5-flash")
+        registry.chatboxTextRetired.retire("gemini-3.5-flash")
         assertEquals(emptySet(), registry.retired.ids.value)
-        assertTrue(registry.retired !== registry.chatboxRetired)
+        assertEquals(emptySet(), registry.chatboxTranscribeRetired.ids.value)
+        assertTrue(registry.retired !== registry.chatboxTextRetired)
         registry.close()
     }
 
@@ -234,6 +241,30 @@ class ChatboxProviderTest {
             .first { it.jsonObject["type"]!!.jsonPrimitive.content == "input_audio" }.jsonObject["input_audio"]!!.jsonObject
         assertEquals("wav", audio["format"]!!.jsonPrimitive.content)
         assertEquals(44 + 2 * ProviderRegistry.TRANSCRIBE_TEST_RATE, kotlin.io.encoding.Base64.decode(audio["data"]!!.jsonPrimitive.content).size)
+        registry.close()
+    }
+
+    /** "Does not support audio" moves a model last in the Transcribe chain only: the user's text model stays first. */
+    @Test fun anAudioRefusalNeverReordersTheTextChain() = runTest {
+        val segments = answer("""{"segments":[]}""")
+        val client = http(
+            400 to """{"error":{"message":"This model does not support audio input"}}""",
+            200 to segments,
+            200 to answer("""{"themeMy":"t"}"""),
+            200 to segments,
+        )
+        val config = ModelConfig(text = TextModels(listOf("gemini-3.5-flash")),
+            chatbox = ChatboxConfig("https://ai.chatboxai.app/v1", listOf("gpt-6-luna"), listOf("gpt-6-luna", "gemini-2.5-flash")))
+        val registry = ProviderRegistry(Host(AiService.CHATBOX, AiService.CHATBOX), config, http = lazy { client })
+        fun model(i: Int) = Json.parseToJsonElement(sent[i].second).jsonObject["model"]!!.jsonPrimitive.content
+        assertEquals("gemini-2.5-flash", assertIs<AiResult.Ok<Unit>>(registry.testChatboxTranscribe()).usage!!.model)
+        assertEquals(setOf("gpt-6-luna"), registry.chatboxTranscribeRetired.ids.value)
+        assertEquals(emptySet(), registry.chatboxTextRetired.ids.value)
+        assertEquals("gpt-6-luna", assertIs<AiResult.Ok<*>>(registry.text.json("p", schema)).usage!!.model)
+        assertEquals("gpt-6-luna", model(2))
+        // The next Transcribe call starts with the model that can hear.
+        assertIs<AiResult.Ok<Unit>>(registry.testChatboxTranscribe())
+        assertEquals("gemini-2.5-flash", model(3))
         registry.close()
     }
 
@@ -276,6 +307,25 @@ class ChatboxProviderTest {
         effort = "max"
         provider.json("p", schema)
         assertFalse("reasoning_effort" in Json.parseToJsonElement(sent.first().second).jsonObject, "only low / medium / high are sent")
+    }
+
+    /** A refused extra is asked once per session and model: the next calls leave it out from the first request. 422 = 400. */
+    @Test fun refusedExtrasAreAskedOncePerSessionAndModel() = runTest {
+        val client = http(
+            422 to """{"error":{"message":"Unprocessable: reasoning_effort is not supported for this model"}}""",
+            400 to """{"error":{"message":"Unsupported parameter: response_format"}}""",
+            200 to answer("""{"themeMy":"a"}"""),
+        )
+        val wire = ChatCompletionsWire(client, "https://ai.chatboxai.app/v1", effort = { "medium" })
+        val provider = GeminiTextProvider(client, { "LIC" }, listOf("gemini-3.8-flash"), wire = wire)
+        assertIs<AiResult.Ok<*>>(provider.json("p", schema))
+        assertEquals(3, sent.size)
+        assertEquals(setOf(ChatCompletionsWire.EXTRA_EFFORT, ChatCompletionsWire.EXTRA_JSON), wire.refusedExtras("gemini-3.8-flash"))
+        assertEquals("a", ((assertIs<AiResult.Ok<*>>(provider.json("q", schema)).value) as JsonObject)["themeMy"]!!.jsonPrimitive.content)
+        val body = Json.parseToJsonElement(sent.drop(3).single().second).jsonObject
+        assertFalse("reasoning_effort" in body || "response_format" in body, "refused extras are not asked again")
+        // Another model has refused nothing yet.
+        assertEquals(emptySet(), wire.refusedExtras("gpt-5-mini"))
     }
 
     /** The model picked in Settings goes first, then models.json's chain, each once. */

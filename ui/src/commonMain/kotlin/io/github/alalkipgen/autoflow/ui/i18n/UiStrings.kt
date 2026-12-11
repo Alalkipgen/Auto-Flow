@@ -283,7 +283,6 @@ enum class UiText(val en: String, val my: String?) {
     CHECK_GEMINI_TTS("Gemini voice", "Gemini အသံ"),
     CHECK_CHATBOX_TRANSCRIBE("Chatbox AI Transcribe", "Chatbox AI စာသားပြောင်း"),
     CHECK_TRANSCRIBE_WORKS("Transcribe works{model}", "စာသားပြောင်း အလုပ်လုပ်သည်{model}"),
-    CHECK_SAME_MODEL_AS_TEXT("Same model as text ({model}): the key row asked it", "စာအတွက် model နှင့် တူသည် ({model}): key အတန်းက စစ်ပြီး"),
     CHECK_NO_KEY("No key saved", "Key မသိမ်းရသေးပါ"),
     CHECK_KEY_SLOT("Key {slot} · {detail}", "Key {slot} · {detail}"),
     CHECK_MODEL_FELL_BACK("Key works, but {first} did not answer; {model} did. Check models.json.", "Key အလုပ်လုပ်သည်၊ သို့သော် {first} မဖြေပါ; {model} ဖြေသည်။ models.json ကို စစ်ပါ။"),

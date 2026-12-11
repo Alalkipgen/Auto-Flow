@@ -172,6 +172,8 @@ feature gets its name here first.
 | Gemini keys | Up to five Gemini API keys used in order, each kept inside its own limits | `GeminiKeys` |
 | Remote model config | Reads the repository's `config/models.json` once a day, checked by schema and host list (each link read as the HTTP client reads it) | `RemoteModelConfig` |
 | Chatbox AI | A Chatbox AI key as a second service for text and transcription; model and effort in Settings | `ChatCompletionsWire` |
+| Cannot hear audio | A Chatbox AI model that answers "does not support audio": the next model transcribes, and it goes last in the Transcribe chain for the session — never in the text chain | `RetiredModels.NO_AUDIO` |
+| Refused extras | The effort or JSON mode a Chatbox AI model refused this session: left out of its next requests, so it is asked once | `ChatCompletionsWire.refusedExtras` |
 | Manual AI | Copy the request, paste the answer: any text step without an API call | `ManualRun`, `ManualTextProvider` |
 | Prompt set | The one prompt set (v2) for Recap script, Dubbing and Subtitles translation, in our own words | `PromptsV2` |
 | Prompt cache order | Prompts keep what a run shares first; every run logs the tokens read from cache | `AiResult.cachedTokens` |
@@ -196,7 +198,7 @@ feature gets its name here first.
 | Job cards | Each AI job also shows on its own project page | `JobRunCard` |
 | Settings | Keys, voices, models, language and Diagnostics | `SettingsScreen` |
 | Self-test | Settings → Self-test: runs the bundled ffmpeg (or Media3) on the phone and writes a report | `SelfTestRunner`, `SelfTestReport` |
-| Check everything | One button that checks every saved key, the Gemini voice, Chatbox AI Transcribe (when picked), Edge token, models, model files and storage | `CheckEverything` |
+| Check everything | One button that checks every saved key, the Gemini voice, Chatbox AI Transcribe with sound (when picked, also when it is the text model), Edge token, models, model files and storage | `CheckEverything` |
 | Diagnostic report | A report without keys, to find a problem quickly | `DiagnosticReport` |
 | Crash log | On the computer, an error nothing caught is saved to `logs/crash-<time>.txt` in the app folder (newest 10 kept) | `CrashLog` |
 | Update notice | Checks the latest GitHub release and shows a notice; never installs | `UpdateCheck` |

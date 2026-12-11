@@ -5,6 +5,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
+import io.github.alalkipgen.autoflow.ai.retry.RetiredModels
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
 import io.github.alalkipgen.autoflow.ai.retry.WirePart
 import io.github.alalkipgen.autoflow.core.recap.AiRunTiming
@@ -29,6 +30,7 @@ import kotlin.coroutines.coroutineContext
 import kotlin.io.encoding.Base64
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -66,18 +68,33 @@ class ChatCompletionsWire(
     override fun partsBody(parts: List<WirePart>, schema: JsonSchema, system: String?, temperature: Double?, mediaResolution: String?): String =
         request(parts, schema, system).toString()
 
+    /**
+     * The extras ([EXTRA_EFFORT], [EXTRA_JSON]) each model refused in this app session: they are left out from its
+     * next request on, so a refusal costs one extra request per session, not one per call.
+     */
+    private val refusedExtras = MutableStateFlow(emptyMap<String, Set<String>>())
+
+    /** The extras [model] refused this session. */
+    fun refusedExtras(model: String): Set<String> = refusedExtras.value[model].orEmpty()
+
     override suspend fun post(model: String, key: String, body: String): Attempt<JsonElement> {
         if (baseUrl.isBlank()) return Attempt.Fatal("not_set_up", "$service is not set up in config/models.json (chatbox.baseUrl)")
-        var reasoning = effort()?.trim()?.lowercase()?.takeIf { it in EFFORTS }
-        var sent = body
+        val refused = refusedExtras(model)
+        var reasoning = effort()?.trim()?.lowercase()?.takeIf { it in EFFORTS && EXTRA_EFFORT !in refused }
+        var sent = if (EXTRA_JSON in refused) withoutJsonMode(body) else body
         var reply = send(model, key, sent, reasoning)
-        // At most one retry per refused extra: first the effort, then JSON mode.
-        while (reply is Reply.Answer && reply.status == 400) {
-            val refused = reply.text
+        // At most one retry per refused extra: first the effort, then JSON mode. 422 (unprocessable) is read like 400.
+        while (reply is Reply.Answer && (reply.status == 400 || reply.status == 422)) {
+            val why = reply.text
             reply = when {
-                reasoning != null && EFFORT_REFUSED.containsMatchIn(refused) -> { reasoning = null; send(model, key, sent, null) }
-                FORMAT_REFUSED.containsMatchIn(refused) && sent.endsWith("$JSON_MODE}") -> {
-                    sent = sent.removeSuffix("$JSON_MODE}") + "}"
+                reasoning != null && EFFORT_REFUSED.containsMatchIn(why) -> {
+                    reasoning = null
+                    refuse(model, EXTRA_EFFORT)
+                    send(model, key, sent, null)
+                }
+                FORMAT_REFUSED.containsMatchIn(why) && sent.endsWith("$JSON_MODE}") -> {
+                    sent = withoutJsonMode(sent)
+                    refuse(model, EXTRA_JSON)
                     send(model, key, sent, reasoning)
                 }
                 else -> break
@@ -85,6 +102,10 @@ class ChatCompletionsWire(
         }
         return finish(reply, model)
     }
+
+    private fun refuse(model: String, extra: String) = refusedExtras.update { it + (model to (it[model].orEmpty() + extra)) }
+
+    private fun withoutJsonMode(body: String) = if (body.endsWith("$JSON_MODE}")) body.removeSuffix("$JSON_MODE}") + "}" else body
 
     /**
      * The chat models the service offers now (`GET {baseUrl}/models`, the key sent when there is one), without
@@ -180,8 +201,10 @@ class ChatCompletionsWire(
             // A per-minute limit is waited for, even when it says "quota"; a used-up plan is not.
             status == 429 && RATE_LIMITED.containsMatchIn(message) -> Attempt.Limited(retryAfterMs, text)
             (status == 403 || status == 429) && NO_POINTS.containsMatchIn(message) -> Attempt.Fatal("no_points", text)
-            status == 404 -> Attempt.Unavailable("model_unavailable", text)
-            (status == 400 || status == 403 || status == 422) && MODEL_REFUSED.containsMatchIn(message) -> Attempt.Unavailable("model_unavailable", text)
+            status == 404 -> Attempt.Unavailable(RetiredModels.MODEL_UNAVAILABLE, text)
+            // Cannot hear audio: the next model is asked, and only the Transcribe chain puts this one last.
+            (status == 400 || status == 403 || status == 422) && NO_AUDIO.containsMatchIn(message) -> Attempt.Unavailable(RetiredModels.NO_AUDIO, text)
+            (status == 400 || status == 403 || status == 422) && MODEL_REFUSED.containsMatchIn(message) -> Attempt.Unavailable(RetiredModels.MODEL_UNAVAILABLE, text)
             status == 403 -> Attempt.Fatal("permission_denied", text)
             status == 413 -> Attempt.Fatal("too_big", "$service: the request is too big")
             status == 429 -> Attempt.Limited(retryAfterMs, text)
@@ -235,6 +258,12 @@ class ChatCompletionsWire(
 
         /** The `reasoning_effort` values Settings offers; anything else (or none) sends no effort. */
         val EFFORTS = listOf("low", "medium", "high")
+
+        /** A refused `reasoning_effort` ([refusedExtras]). */
+        const val EXTRA_EFFORT = "effort"
+
+        /** A refused JSON mode, `response_format` ([refusedExtras]). */
+        const val EXTRA_JSON = "json"
 
         /** The chat models in [ids]: no embedding, image, speech or moderation models; blank and repeated ids dropped. */
         fun chatModels(ids: List<String>): List<String> =
@@ -324,11 +353,20 @@ class ChatCompletionsWire(
         private val FENCE = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
         private val FORMAT_REFUSED = Regex("response_format|json_object|json mode", RegexOption.IGNORE_CASE)
         private val EFFORT_REFUSED = Regex("reasoning|effort", RegexOption.IGNORE_CASE)
-        /** The model itself is missing or not in the plan (not every error that names "model"): the next model asks. */
+        /**
+         * The model itself is missing or not in the plan (not every error that names "model"): the next model asks.
+         * Not a bare "does not support": a text model that cannot hear audio ([NO_AUDIO]) or take an extra is not missing.
+         */
         private val MODEL_REFUSED = Regex(
-            "model_not_found|no such model|(unknown|invalid|unsupported) model|does not support|" +
+            "model_not_found|no such model|(unknown|invalid|unsupported) model|" +
                 "model\\b.{0,80}?\\b(not found|not available|unavailable|not supported|does not exist|doesn't exist|not accessible|" +
                 "not in your plan|not included|not allowed|not permitted|no access|deprecated|retired|disabled)",
+            RegexOption.IGNORE_CASE,
+        )
+        /** "This model does not support audio input" (or `input_audio`, or the audio modality) in any wording seen. */
+        private val NO_AUDIO = Regex(
+            "(does not|doesn't|do not|don't|cannot|can't) (support|accept|handle|process)[^.]{0,60}?(audio|input_audio|modalit)|" +
+                "(audio|input_audio)[^.]{0,60}?(not supported|unsupported|not allowed)",
             RegexOption.IGNORE_CASE,
         )
         private val NO_POINTS = Regex(

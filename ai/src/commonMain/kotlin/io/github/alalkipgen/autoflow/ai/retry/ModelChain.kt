@@ -135,7 +135,7 @@ class ModelChain(
                                 ring.noFree(k, model)
                                 continue@keys
                             }
-                            if (outcome.code == RetiredModels.MODEL_UNAVAILABLE) retired?.retire(model)
+                            if (outcome.code in RetiredModels.RETIRES) retired?.retire(model)
                             continue@models
                         }
                         is Attempt.Transient -> {
@@ -211,7 +211,7 @@ class ModelChain(
                     }
                     is Attempt.Unavailable -> {
                         if (outcome.code == AiCodes.TIMEOUT) return AiResult.Failed(outcome.code, outcome.msg)
-                        if (outcome.code == RetiredModels.MODEL_UNAVAILABLE) retired?.retire(model)
+                        if (outcome.code in RetiredModels.RETIRES) retired?.retire(model)
                         last = outcome
                         break
                     }
