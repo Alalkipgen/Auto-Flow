@@ -1,15 +1,21 @@
 package io.github.alalkipgen.autoflow.core.voice.nara
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+
 /**
  * Latin words for Nara Mini without eSpeak: the word's sounds from an English lexicon in the model's phoneme set
- * ([lexicon], keys lower case), else spelled letter by letter. The Pronunciation entries are applied before (to the
+ * ([lexicon]: the word as written, else in lower case, else capitalized — [NaraLexicon]), else spelled letter by letter. The Pronunciation entries are applied before (to the
  * text, for every voice).
  */
 class NaraLatin(private val lexicon: Map<String, String> = emptyMap()) : (String) -> String? {
     override fun invoke(run: String): String? {
         val words = run.split(' ', '-', '.').map { it.trim('\'') }.filter { it.isNotEmpty() }
         if (words.isEmpty()) return null
-        return words.joinToString(" ") { w -> lexicon[w.lowercase()] ?: spell(w) }
+        return words.joinToString(" ") { w -> lexicon[w] ?: w.lowercase().let { l -> lexicon[l] ?: lexicon[l.replaceFirstChar(Char::uppercaseChar)] } ?: spell(w) }
     }
 
     companion object {
@@ -24,5 +30,25 @@ class NaraLatin(private val lexicon: Map<String, String> = emptyMap()) : (String
 
         /** [word] letter by letter (other characters are left out). */
         fun spell(word: String): String = word.lowercase().mapNotNull { LETTERS[it] }.joinToString(" ")
+    }
+}
+
+/**
+ * The English lexicon Nara Mini reads Latin words with: misaki's `us_gold.json` (Apache-2.0, the phoneme set of
+ * Kokoro, which the voices are built on), word → phonemes; a word with readings by part of speech keeps its default.
+ */
+object NaraLexicon {
+    fun parse(json: String): Map<String, String> {
+        val words = Json.parseToJsonElement(json).jsonObject
+        val out = HashMap<String, String>(words.size * 2)
+        for ((word, v) in words) {
+            val phonemes = when (v) {
+                is JsonPrimitive -> v.contentOrNull
+                is JsonObject -> (v["DEFAULT"] as? JsonPrimitive)?.contentOrNull
+                else -> null
+            }
+            if (!phonemes.isNullOrBlank()) out[word] = phonemes
+        }
+        return out
     }
 }

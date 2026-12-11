@@ -238,6 +238,14 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Voice removal.** On-device separation (two models, min-spec, 3 dB lower music under speech) is a
   render-queue task with its models downloaded on request after memory and storage checks. Why: it
   passed its gate after one fix round. (2026-12-03)
+- **On-device Burmese voices.** Nara Mini v1's four voices (Apache-2.0) speak Burmese on the device: one voice
+  (190 MB) downloaded at a time from the voice picker, removed in Settings; Shoon is the default free offline Burmese
+  voice, Thazin, Ko Banyar and Htet Myat are choices. Latin words go through Pronunciation entries, then misaki's US
+  lexicon (Apache-2.0; its symbols are already in the model's phoneme set, where CMUdict's ARPAbet would need a
+  mapping), then letter spelling — never eSpeak (GPL-3.0). The host caps the encoder's lead silence at 8 frames and
+  applies each voice's pace from `config/models.json` (Ko Banyar 0.85, Htet Myat 0.95) through the running total of
+  the durations. Why: Gemini TTS doubles in price on 2027-01-01 and Edge voices need a network; all four passed their
+  gate, two after one fix round (docs/perf/nara-mini.md). (2026-12-11)
 - **Voice cards.** A Library card keeps a character's voice, tone and speed for the next project.
   (2026-12-03)
 
@@ -317,6 +325,8 @@ A change to a decision is a new line here, in the same pull request as the code.
   `models-1` prerelease and checked by SHA-256; nothing is bundled. (2026-12-02) New files reach the mirror through
   `.github/models-mirror.txt` and the Models mirror workflow, which checks each file's size and SHA-256 before the
   upload. (2026-12-11)
+- **One ONNX Runtime.** Models run outside sherpa-onnx (PP-OCRv5, the Nara Mini voices) share one
+  ONNX Runtime environment in the app (`SharedOrt`), loaded once. (2026-12-11)
 - **Offered only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
   every language. (2026-12-03)
 

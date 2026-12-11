@@ -124,11 +124,12 @@ private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: Voi
                 GlassFilterChip(My.breakSyllables(tr(UiText.SPEAKER_VOICE_PROJECT)), s.voice == null, { model.setVoice(s.id, null) },
                     Modifier.testTag("$tag-project"))
                 RecapModel.TTS_VOICES.forEach { (name, _) ->
-                    GlassFilterChip(My.breakSyllables("$name · ${ttsVoiceKind(name)}"), s.voice?.provider != EdgeVoices.PROVIDER && s.voice?.voice == name,
+                    GlassFilterChip(My.breakSyllables("$name · ${ttsVoiceKind(name)}"), !io.github.alalkipgen.autoflow.ui.voice.freeVoice(s.voice) && s.voice?.voice == name,
                         { gemini?.let { model.setVoice(s.id, VoiceLock("gemini", it, name, "my")) } }, Modifier.testTag("$tag-$name"), enabled = gemini != null)
                 }
             }
             edge?.let { EdgeVoiceChips(it, s.voice, true, tag, glass = true) { l -> model.setVoice(s.id, l) } }
+            io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoiceChips(s.voice, true, tag) { l -> model.setVoice(s.id, l) }
             // This speaker's own style (none chosen = the project's) and speed.
             AfText(My.breakSyllables(tr(UiText.VA_TONE)), muted = true, size = 12.sp)
             WrapRow(Modifier.testTag("$tag-tones")) {

@@ -83,11 +83,14 @@ class QuickRunModel(
     fun setEngine(engine: String) = edit { it.copy(engine = engine) }
 
     /**
-     * The voice Quick Dub starts on when the project has none: the first Burmese Edge voice (free) where Edge is set up,
-     * else the first Gemini voice (as the Voice step's default).
+     * The voice Quick Dub starts on when the project has none: the best Burmese voice on this device once it is downloaded
+     * (free, offline), else the first Burmese Edge voice (free) where Edge is set up, else the first Gemini voice (as the
+     * Voice step's default).
      */
     fun quickLock(): VoiceLock? {
         val v = voice ?: return null
+        io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices.installed()?.let { d -> d.choices().firstOrNull { d.readyFor(it.id) } }
+            ?.let { return io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices.lock(it) }
         val edge = EdgeVoices.offered(v.edgeVoices())
         return edge?.voicesFor("my")?.firstOrNull()?.let { VoiceLock(EdgeVoices.PROVIDER, edge.model, it.id, "my") } ?: v.defaultLock()
     }

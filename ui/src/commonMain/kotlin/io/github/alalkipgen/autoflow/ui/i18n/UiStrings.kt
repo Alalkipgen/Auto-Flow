@@ -1754,6 +1754,13 @@ enum class UiText(val en: String, val my: String?) {
     OD_ON_DEVICE_FREE("On this device · Free", "ဒီစက်မှာ · အခမဲ့"),
     OD_AI_GEMINI("AI (Gemini)", "AI (Gemini)"),
     OD_ON_DEVICE_CHOICE("On this device · Free · Less accurate", "ဒီစက်မှာ · အခမဲ့ · တိကျမှု နည်း"),
+    // Burmese voices on this device (Nara Mini) in the voice pickers.
+    OD_VOICES_SHORT("Voices on this device · free, offline", "ဒီစက်မှာ အသံများ · အခမဲ့၊ အင်တာနက် မလို"),
+    OD_VOICES_INFO("Nara Mini voices speak Burmese on this device: free, nothing is sent, no internet once a voice is downloaded. Each voice downloads once (about 190 MB); Settings → On-device models removes it.",
+        "Nara Mini အသံများက ဒီစက်မှာပဲ မြန်မာလို ပြောပါတယ်: အခမဲ့၊ ဘာမှ မပို့ပါ၊ အသံကို ဒေါင်းပြီးရင် အင်တာနက် မလိုပါ။ အသံတစ်ခုကို တစ်ခါပဲ ဒေါင်းရတယ် (190 MB ခန့်); Settings → ဒီစက်သုံး model များ မှာ ဖျက်နိုင်တယ်။"),
+    OD_VOICE_TITLE("{name} — voice on this device", "{name} — ဒီစက်သုံး အသံ"),
+    OD_VOICE_LESS_CLEAR("less clear", "ပီသမှု နည်း"),
+    V3_DUB_DEVICE_CONFIRM("{n} parts with {voice} on this device · about {minutes} min · free", "{voice} နဲ့ ဒီစက်မှာ {n} ပိုင်း · {minutes} မိနစ်ခန့် · အခမဲ့"),
     OD_CHOICE_SCORE("Measured {metric}: {error} % on this device, {bar} % allowed.", "တိုင်းထားတဲ့ {metric}: ဒီစက်မှာ {error} %၊ ခွင့်ပြုတာ {bar} %။"),
     OD_CHOICE_GEMINI("Gemini: {gemini} %.", "Gemini: {gemini} %။"),
     OD_CHOICE_BELOW("Less accurate than Gemini for this language. Check the text after.",

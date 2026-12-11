@@ -70,7 +70,7 @@ data class DubSpeakRequest(val lock: VoiceLock, val tone: String? = null, val st
     fun lockOf(line: DubSpeakLine): VoiceLock = line.lock ?: lock
 
     /** What the lines a Gemini voice says say (each speaker's own voice counts; Edge lines send nothing to Gemini). */
-    fun geminiSpoken(): List<String> = lines.filter { lockOf(it).provider != io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER }.map { it.spoken }
+    fun geminiSpoken(): List<String> = lines.filter { !io.github.alalkipgen.autoflow.ui.voice.freeVoice(lockOf(it)) }.map { it.spoken }
 
     /** The style [line] is said in: its own, else the request's. */
     fun toneOf(line: DubSpeakLine): String? = if (line.tone == null) tone else line.tone.ifEmpty { null }

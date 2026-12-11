@@ -196,3 +196,39 @@ class OcrOnDevice(
     /** The engine, null until its model is ready. */
     fun engine(): OnDeviceOcr? = store?.let { s -> engines?.ocr(s, catalog()) }
 }
+
+/**
+ * Burmese voices on the device (Nara Mini, ≈ 190 MB a voice): the voices a gate lists for Burmese ([choices], best
+ * verdict first), one downloaded at a time — the picked one ([use]) with the English lexicon its Latin words use.
+ */
+class VoicesOnDevice private constructor(
+    private val store: OnDeviceModelStore?,
+    private val catalog: () -> OnDeviceCatalog,
+    private val engines: OnDeviceEngines?,
+    scope: CoroutineScope,
+    private val picked: Picked,
+    device: DeviceReader?,
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { picked.id?.let { catalog().voicePair(it) }.orEmpty() }, scope, device) {
+    constructor(store: OnDeviceModelStore?, catalog: () -> OnDeviceCatalog, engines: OnDeviceEngines?, scope: CoroutineScope,
+        device: DeviceReader? = null) : this(store, catalog, engines, scope, Picked(), device)
+
+    private class Picked { var id: String? = null }
+
+    /** The voice the picker is about now (an on-device lock's model); the status is read again when it changes. */
+    fun use(id: String?) {
+        if (picked.id == id) return
+        picked.id = id
+        refresh()
+    }
+
+    /** The voices offered for [lang] in this build, best verdict first (list order on a tie). */
+    fun choices(lang: String = "my"): List<OnDeviceModel> =
+        if (store == null || engines == null) emptyList()
+        else catalog().voices.filter { OnDeviceOffer.verdict(it, lang) != null }.sortedBy { OnDeviceOffer.VERDICTS.indexOf(it.gate[lang]) }
+
+    /** Voice [id], loaded; null until its files are downloaded. */
+    fun voice(id: String): io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice? = store?.let { s -> engines?.voice(s, catalog(), id) }
+
+    /** Voice [id] and its lexicon are downloaded (nothing is loaded to answer). */
+    fun readyFor(id: String): Boolean = engines != null && store?.ready(catalog().voicePair(id)) == true
+}

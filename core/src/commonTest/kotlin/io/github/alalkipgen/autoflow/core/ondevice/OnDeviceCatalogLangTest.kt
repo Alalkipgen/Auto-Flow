@@ -25,4 +25,20 @@ class OnDeviceCatalogLangTest {
         assertEquals(listOf("parakeet", "vad"), OnDeviceCatalog(models = listOf(parakeet, sense, vad)).asrPairFor("en").map { it.id })
         assertEquals(c.asrPair, c.asrPairFor(null))
     }
+
+    @Test
+    fun voicesByVerdictAndTheLexiconWithEach() {
+        fun voice(id: String, verdict: String) = OnDeviceModel(id, OnDeviceModel.TTS, kind = OnDeviceModel.NARA_MINI, gate = mapOf("my" to verdict),
+            files = listOf("encoder.onnx", "decoder.onnx", "voice.json").map { ModelFile(it, "https://x/$id-$it", 1, sha) })
+        val lexicon = OnDeviceModel("lexicon", OnDeviceModel.LEXICON, files = listOf(ModelFile("us_gold.json", "https://x/l", 1, sha)))
+        val c = OnDeviceCatalog(models = listOf(sense, voice("thazin", "pass"), voice("shoon", "default"), voice("old", "deleted"), lexicon))
+        assertEquals(listOf("thazin", "shoon", "old"), c.voices.map { it.id })
+        assertEquals("shoon", c.voiceFor("my")?.id)
+        assertEquals(null, c.voiceFor("en"))
+        assertEquals(listOf("thazin", "lexicon"), c.voicePair("thazin").map { it.id })
+        assertEquals(emptyList(), c.voicePair("sense").map { it.id }, "not a voice")
+        assertEquals(listOf("thazin"), OnDeviceCatalog(models = listOf(voice("thazin", "pass"))).voicePair("thazin").map { it.id }, "no lexicon: letters")
+        val paced = OnDeviceCatalog(models = listOf(voice("slow", "pass").copy(speed = 0.85), voice("odd", "pass").copy(speed = 0.1))).safe()
+        assertEquals(listOf("slow"), paced.voices.map { it.id }, "a speed outside 0.5 … 2.0 drops the voice")
+    }
 }

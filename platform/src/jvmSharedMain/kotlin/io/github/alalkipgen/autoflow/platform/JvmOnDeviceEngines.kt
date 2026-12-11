@@ -6,15 +6,17 @@ import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVad
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice
 
 /**
- * The on-device engines on sherpa-onnx — one class for Android, Windows and Linux: [SherpaSpeech] and
- * [PaddleOcr] once their models are ready, each kept (and its models loaded) for the next job while the files stay the
+ * The on-device engines on sherpa-onnx — one class for Android, Windows and Linux: [SherpaSpeech], [PaddleOcr] and
+ * [NaraMiniVoice] once their models are ready, each kept (and its models loaded) for the next job while the files stay the
  * same; a new model list gives a new engine and frees the old one.
  */
 class JvmOnDeviceEngines : OnDeviceEngines {
     private var speech: Pair<String, SherpaSpeech>? = null
     private var ocr: Pair<String, PaddleOcr>? = null
+    private var voice: Pair<String, NaraMiniVoice>? = null
 
     @Synchronized
     override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? {
@@ -43,5 +45,16 @@ class JvmOnDeviceEngines : OnDeviceEngines {
             override suspend fun stretches(samples: ShortArray): List<Pair<Int, Int>> = speech.stretchesOf(samples)
             override fun close() = speech.close()
         }
+    }
+
+    /** One voice loaded at a time (≈ 600 MB while it speaks): another voice frees the one before. */
+    @Synchronized
+    override fun voice(store: OnDeviceModelStore, catalog: OnDeviceCatalog, id: String): OnDeviceVoice? {
+        val pair = catalog.voicePair(id).takeIf { store.ready(it) } ?: return null
+        val key = pair.joinToString("|") { m -> m.id + m.files.joinToString(",") { it.sha256 } }
+        voice?.takeIf { it.first == key }?.let { return it.second }
+        voice?.second?.close()
+        voice = null
+        return NaraMiniVoice.from(store, pair)?.also { voice = key to it }
     }
 }

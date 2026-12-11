@@ -91,15 +91,18 @@ private fun SpeakDialog(model: VoiceSpeakModel, c: VoiceSpeakRequest, s: VoiceAu
     val n = c.parts.size
     val label = voiceLabel(c.lock, edge)
     val minutes = model.minutes(n, c.lock)
-    val facts = if (c.lock.provider == EdgeVoices.PROVIDER) tr(UiText.V3_DUB_EDGE_CONFIRM, "n" to n, "voice" to label, "minutes" to minutes)
-        else tr(UiText.VA_SPEAK_CONFIRM, "n" to n, "voice" to label, "minutes" to minutes)
+    val facts = when (c.lock.provider) {
+        EdgeVoices.PROVIDER -> tr(UiText.V3_DUB_EDGE_CONFIRM, "n" to n, "voice" to label, "minutes" to minutes)
+        OnDeviceVoices.PROVIDER -> tr(UiText.V3_DUB_DEVICE_CONFIRM, "n" to n, "voice" to label, "minutes" to minutes)
+        else -> tr(UiText.VA_SPEAK_CONFIRM, "n" to n, "voice" to label, "minutes" to minutes)
+    }
     val redo = n == 1 && s?.rows?.firstOrNull { it.id == c.parts[0].id }?.voiced == true
     val title = if (redo) tr(UiText.VA_REDO_PART) else tr(UiText.VA_SPEAK_TITLE, "n" to n)
     val tone = TONES.firstOrNull { it.first == (c.tone ?: s?.tone) }?.second?.let { tr(it) }
     GlassDialog({ model.dismiss() }, AfIcons.Fill.Microphone, GlassColors.RecapPink, My.breakSyllables(title), Modifier.testTag("voice-speak-confirm")) {
         AfText(My.breakSyllables(facts), Modifier.testTag("voice-speak-facts"), size = 15.sp, bold = true)
-        // Gemini voices: ≈ tokens for the text and the speech back (Edge is free and says so above).
-        val cost = if (c.lock.provider == EdgeVoices.PROVIDER) null
+        // Gemini voices: ≈ tokens for the text and the speech back (Edge and on-device voices are free and say so above).
+        val cost = if (freeVoice(c.lock)) null
             else io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(c.parts.map { it.spoken }, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current)
         if (cost != null) io.github.alalkipgen.autoflow.ui.jobs.RunCost(cost, "voice-speak-cost")
         val shape = RoundedCornerShape(12.dp)

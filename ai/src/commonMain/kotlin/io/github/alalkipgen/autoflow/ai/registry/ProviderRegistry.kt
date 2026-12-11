@@ -66,6 +66,9 @@ interface AiHost {
     /** Edge voices: an mp3 as 16-bit PCM WAV (ffmpeg); null when it cannot be decoded here. */
     suspend fun mp3ToWav(mp3: ByteArray): ByteArray? = null
 
+    /** The on-device voice [id] (a `tts` model of `onDevice`), loaded; null until its files are downloaded or in a build without them. */
+    fun onDeviceVoice(id: String): io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice? = null
+
     /**
      * The service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI],
      * [AiService.CHATBOX] or [AiService.MANUAL] (always offered).
@@ -99,7 +102,8 @@ object AiService {
 /**
  * The providers behind each [Engine]; [router] picks the engine per call, so switching a setting takes effect without
  * restarting. Real = [GeminiTextProvider] + [ManualImageProvider] + [GeminiTranscribeProvider] (audio input on the
- * text models) + [GeminiTtsProvider], or [EdgeTtsProvider] when the voice lock names the Edge model.
+ * text models) + [GeminiTtsProvider], or [EdgeTtsProvider] when the voice lock names the Edge model, or
+ * [io.github.alalkipgen.autoflow.ai.ondevice.OnDeviceTtsProvider] when it names an on-device voice.
  * Text and Transcribe go to Chatbox AI instead when Settings chooses it: the same prompts as OpenAI-compatible
  * chat completions. The HTTP client is created on first real call.
  */
@@ -111,7 +115,7 @@ class ProviderRegistry(
     private val edgeSocket: Lazy<EdgeSocket> = lazy { KtorEdgeSocket() },
 ) {
     /** Who answers each task. */
-    val router = CapabilityRouter(host, config.tts.edge.model)
+    val router = CapabilityRouter(host, config.tts.edge.model) { id -> config.onDevice.voices.any { it.id == id } }
 
     /** Text models that answered "not found" this session go last in every Gemini text chain. */
     val retired = RetiredModels()
@@ -172,6 +176,7 @@ class ProviderRegistry(
             picked = { host.chatboxTranscribeModel() })
     }
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }
+    private val onDeviceTts by lazy { io.github.alalkipgen.autoflow.ai.ondevice.OnDeviceTtsProvider(host::onDeviceVoice) }
     private val manualImage = ManualImageProvider(host::copyToClipboard, host::openUrl, config.image.manualUrl)
 
     /** The requests waiting for a pasted answer and the answers pasted so far (one per app session). */
@@ -212,12 +217,16 @@ class ProviderRegistry(
         override suspend fun speak(text: String, voice: VoiceRef, lang: String, style: String?, lockedModel: String?): AiResult<ByteArray> =
             when (router.engine(AiTask.TTS, lockedModel)) {
                 Engine.EDGE -> edgeTts
+                Engine.ON_DEVICE -> onDeviceTts
                 else -> geminiTts
             }.speak(text, voice, lang, style, lockedModel)
     }
 
     /** True when [lockedModel] is the Edge voices' model id (`tts.edge.model`): no API key, no Gemini fallback. */
     fun isEdge(lockedModel: String?): Boolean = router.isEdge(lockedModel)
+
+    /** True when [lockedModel] is an on-device voice: no API key, nothing sent. */
+    fun isOnDevice(lockedModel: String?): Boolean = router.isOnDevice(lockedModel)
 
     val transcribe: TranscribeProvider = object : TranscribeProvider {
         override val service: String get() = router.engine(AiTask.TRANSCRIBE).label

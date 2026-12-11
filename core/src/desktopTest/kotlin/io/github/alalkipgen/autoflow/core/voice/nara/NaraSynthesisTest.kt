@@ -92,4 +92,13 @@ class NaraSynthesisTest {
         assertEquals(null, latin("'"))
         assertEquals("\u02C8A b\u02C8i", NaraLatin.spell("a.b"))
     }
+
+    @Test
+    fun theLexiconKeepsDefaultReadingsAndCase() {
+        val lexicon = NaraLexicon.parse("""{"hello":"h\u0259l\u02C8O","Paris":"p\u02C8\u00E6\u0279\u0259s","US":"j\u02C8u\u02C8\u025Bs",
+            "abs":{"DEFAULT":"\u02C8\u00E6bz","NOUN":null},"odd":{"NOUN":"x"},"blank":""}""")
+        assertEquals(setOf("hello", "Paris", "US", "abs"), lexicon.keys)
+        val latin = NaraLatin(lexicon)
+        assertEquals("p\u02C8\u00E6\u0279\u0259s j\u02C8u\u02C8\u025Bs \u02C8\u00E6bz", latin("paris US ABS"))
+    }
 }

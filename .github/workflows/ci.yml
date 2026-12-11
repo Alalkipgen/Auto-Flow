@@ -101,7 +101,7 @@ jobs:
   on-device:
     # The on-device engine with the real SenseVoice + Silero VAD models on Linux (Windows: the
     # windows job); PP-OCRv5 on the same runtime; separation and voice
-    # removal. The models come from the models-1 mirror, checked against config/models.json, and are cached.
+    # removal; the Burmese voices (Nara Mini). The models come from the models-1 mirror, checked against config/models.json, and are cached.
     needs: preflight
     if: needs.preflight.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -122,12 +122,14 @@ jobs:
         env: { AUTOFLOW_ON_DEVICE_MODELS: "${{ runner.temp }}/on-device-models" }
         run: |
           chmod +x gradlew
-          ./gradlew :platform:desktopTest --tests '*SherpaSpeechTest*' --tests '*PaddleOcrTest*' --tests '*SherpaSeparationTest*' --tests '*VoiceRemovalRealTest*' --rerun-tasks
+          ./gradlew :platform:desktopTest --tests '*SherpaSpeechTest*' --tests '*PaddleOcrTest*' --tests '*SherpaSeparationTest*' --tests '*VoiceRemovalRealTest*' --tests '*NaraMiniVoiceTest*' --rerun-tasks
           grep -h "on-device " platform/build/test-results/desktopTest/*SherpaSpeechTest*.xml platform/build/test-results/desktopTest/*PaddleOcrTest*.xml
           ! grep -q "SherpaSeparationTest skipped" platform/build/test-results/desktopTest/*SherpaSeparationTest*.xml
           grep -h "SherpaSeparationTest:" platform/build/test-results/desktopTest/*SherpaSeparationTest*.xml
           ! grep -q "VoiceRemovalRealTest skipped" platform/build/test-results/desktopTest/*VoiceRemovalRealTest*.xml
           grep -h "VoiceRemovalRealTest:" platform/build/test-results/desktopTest/*VoiceRemovalRealTest*.xml
+          ! grep -q "NaraMiniVoiceTest skipped" platform/build/test-results/desktopTest/*NaraMiniVoiceTest*.xml
+          grep -h "on-device voice " platform/build/test-results/desktopTest/*NaraMiniVoiceTest*.xml
 
   desktop-smoke:
     # Build the packaged desktop app (jpackage app image) and launch it under Xvfb; fail on an error dialog,

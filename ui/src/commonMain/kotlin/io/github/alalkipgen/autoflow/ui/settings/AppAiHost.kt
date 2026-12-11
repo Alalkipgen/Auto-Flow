@@ -22,6 +22,8 @@ class AppAiHost(
     private val urls: UrlOpener,
     /** Edge voices: mp3 → WAV with ffmpeg; null = cannot decode here. */
     private val mp3Decoder: (suspend (ByteArray) -> ByteArray?)? = null,
+    /** On-device voices: a voice id → the loaded voice; null until it is downloaded. */
+    private val voices: ((String) -> io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice?)? = null,
 ) : AiHost {
     override suspend fun apiKey(): String? = secrets.get(SecretNames.GEMINI_API_KEY).getOrNull()?.takeIf { it.isNotBlank() }
 
@@ -41,6 +43,8 @@ class AppAiHost(
     }
 
     override suspend fun mp3ToWav(mp3: ByteArray): ByteArray? = mp3Decoder?.invoke(mp3)
+
+    override fun onDeviceVoice(id: String): io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice? = voices?.invoke(id)
 
     override fun textService(): String = settings.state.value.textService
 

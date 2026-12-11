@@ -32,6 +32,9 @@ enum class Engine(val label: String) {
     /** Edge voices: no key and no published quota. */
     EDGE("Edge TTS"),
 
+    /** A voice on the device (Nara Mini): nothing is sent. */
+    ON_DEVICE("On-device voice"),
+
     /** Nothing is sent: copy and paste with any chatbot, pictures by hand in Flow. */
     MANUAL("Manual AI"),
 }
@@ -40,15 +43,19 @@ enum class Engine(val label: String) {
  * The one place that decides which [Engine] answers each [AiTask] (one code path), read on every call so a
  * Settings change applies to the next one. Text goes where Settings sends it (Gemini,
  * Chatbox AI or Manual), Transcribe to Gemini or Chatbox AI (never Manual: the audio cannot be pasted), voices to Edge
- * when the voice lock names [edgeModel] and to Gemini otherwise, pictures by hand, and OCR / Watch always to Gemini — a
+ * when the voice lock names [edgeModel], to the device when it names an on-device voice ([isVoice]) and to Gemini
+ * otherwise, pictures by hand, and OCR / Watch always to Gemini — a
  * picture or uploaded-file request on the bench-tuned Gemini models, whatever the text service.
- * On-device engines join here once one passes its gate.
  */
-class CapabilityRouter(private val host: AiHost, private val edgeModel: String) {
+class CapabilityRouter(private val host: AiHost, private val edgeModel: String, private val isVoice: (String) -> Boolean = { false }) {
     fun engine(task: AiTask, lockedModel: String? = null): Engine = when (task) {
         AiTask.TEXT -> textEngine(host.textService())
         AiTask.TRANSCRIBE -> transcribeEngine(host.transcribeService())
-        AiTask.TTS -> if (isEdge(lockedModel)) Engine.EDGE else Engine.GEMINI
+        AiTask.TTS -> when {
+            isEdge(lockedModel) -> Engine.EDGE
+            isOnDevice(lockedModel) -> Engine.ON_DEVICE
+            else -> Engine.GEMINI
+        }
         AiTask.IMAGE -> Engine.MANUAL
         AiTask.OCR, AiTask.WATCH -> Engine.GEMINI
     }
@@ -67,4 +74,7 @@ class CapabilityRouter(private val host: AiHost, private val edgeModel: String) 
 
     /** True when [lockedModel] is the Edge voices' model id (`tts.edge.model`): no API key, no Gemini fallback. */
     fun isEdge(lockedModel: String?): Boolean = edgeModel.isNotBlank() && lockedModel == edgeModel
+
+    /** True when [lockedModel] is an on-device voice's id in the model list: nothing is sent, no Gemini fallback. */
+    fun isOnDevice(lockedModel: String?): Boolean = lockedModel != null && isVoice(lockedModel)
 }

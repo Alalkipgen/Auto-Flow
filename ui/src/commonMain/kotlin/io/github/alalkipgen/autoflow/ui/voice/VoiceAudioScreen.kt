@@ -344,6 +344,7 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
                 when {
                     lock == null -> AfText(My.breakSyllables(tr(UiText.VA_NO_VOICE)), color = AutoFlowColors.Amber, size = 12.sp)
                     lock.provider == EdgeVoices.PROVIDER -> AfText(My.breakSyllables(tr(UiText.V3_EDGE_VOICES_SHORT)), muted = true, size = 12.sp)
+                    lock.provider == OnDeviceVoices.PROVIDER -> AfText(My.breakSyllables(tr(UiText.OD_VOICES_SHORT)), muted = true, size = 12.sp)
                     else -> AfText(lock.model, muted = true, size = 12.sp, mono = true)
                 }
             }
@@ -381,6 +382,7 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
                 }
             }
             edge?.let { EdgeVoiceChips(it, lock, idle, "voice", glass = true, infoTag = "voice-info-edge") { l -> model.setLock(l) } }
+            OnDeviceVoiceChips(lock, idle, "voice") { l -> model.setLock(l) }
         }
     }
 }

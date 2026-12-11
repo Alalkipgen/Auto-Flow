@@ -1428,14 +1428,14 @@ class RecapModel(
         if (todo.isEmpty()) { sayNotice(UiNotice(UiText.VOICE_ALL_READY)); return null }
         // Confirm only the real request count; a configured pacing ceiling is not a runtime ETA.
         if (!confirmed) {
-            val free = recap.voiceLock?.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER
+            val free = io.github.alalkipgen.autoflow.ui.voice.freeVoice(recap.voiceLock)
             _state.value = _state.value.copy(speakAllEta = SpeakAllEta(todo.size, null,
                 if (free) emptyList() else todo.map { SpokenText.of(story.blocks[it], lexicon) }))
             return null
         }
         _state.value = _state.value.copy(speakAllEta = null)
         // Gemini lines only: an Edge lock sends nothing to Gemini.
-        val spoken = if (recap.voiceLock?.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER) emptyList()
+        val spoken = if (io.github.alalkipgen.autoflow.ui.voice.freeVoice(recap.voiceLock)) emptyList()
             else todo.map { SpokenText.of(story.blocks[it], lexicon) }
         val cost = spoken.takeIf { it.isNotEmpty() }?.let { io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(it, costRates) }
         val cap = budget()
