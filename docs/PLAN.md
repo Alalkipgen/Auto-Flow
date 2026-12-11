@@ -92,7 +92,8 @@ The AI and API audit of 2026-12-10 is merged in its planned order (DECISIONS.md 
 Where the work differs from the audit's plan, by decision: text keeps its 180 s timeout (a Write
 script part may take 150 s); a Watch 400 at another offset goes on from the File API's count; Edge
 retries a lost connection as well as a timeout or 5xx; Watch keeps its `files.get` before each window
-as the check that the video is still there.
+as the check that the video is still there; the dub card's Gemini voice rate is the published price,
+not measured again live (the cost bench's dub used the free Edge voices).
 
 ## Open owner decisions
 

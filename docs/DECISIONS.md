@@ -357,6 +357,10 @@ A change to a decision is a new line here, in the same pull request as the code.
   ([actions/runner-images#15501](https://github.com/actions/runner-images/issues/15501)), CI writes them
   again before installing (`tools/ci-apt-sources.sh`). Why: retrying the install cannot find a package
   apt has no source for; two `main` runs failed that way. (2026-12-11)
+- **Source bundle mirror.** The desktop source bundle fetches its pinned VLCJ/JNA source jars from
+  Maven Central, then from Google's Maven Central mirror; the pinned SHA-256 decides either way
+  (`tools/desktop-source-bundle.sh`). Why: Maven Central answered a runner with HTTP 429 four times
+  and failed `linux-deb` on `main`. (2026-12-11)
 - **Crash log.** On Windows and Linux an error nothing caught is written to
   `~/.autoflow/logs/crash-<time>.txt` (the newest 10 kept) before Compose's error box. Why: a crash
   on Windows left no stack trace to read. (2026-12-04)
