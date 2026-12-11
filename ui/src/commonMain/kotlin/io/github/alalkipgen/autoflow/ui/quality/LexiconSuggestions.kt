@@ -138,21 +138,25 @@ internal fun LexiconSuggestButton(suggestions: LexiconSuggestions, plan: Lexicon
         else if (r.error != null) GlassFact(AfIcons.Fill.Warn, tr(UiText.AI_DETAIL, "detail" to aiDetail(r.error)), iconColour = AutoFlowColors.Amber,
             textModifier = Modifier.testTag("$tag-error"))
     }
-    if (asking) GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-dialog"), footer = {
-        GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
-            GlassDialogAction(tr(UiText.SEND), { suggestions.start(plan, saved, manual); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
-    }) {
-        if (plan.ask.isNotEmpty()) {
-            val e = remember(plan) { suggestions.estimate(plan) }
+    if (asking) {
+        val e = remember(plan) { plan.ask.takeIf { it.isNotEmpty() }?.let { suggestions.estimate(plan) } }
+        val over = !manual && io.github.alalkipgen.autoflow.ui.jobs.overBudget(e)
+        GlassDialog({ asking = false }, AfIcons.Fill.MagicWand, AutoFlowColors.Cyan, title, Modifier.testTag("$tag-dialog"), footer = {
+            GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
+                GlassDialogAction(tr(UiText.SEND), { suggestions.start(plan, saved, manual); asking = false }, ButtonKind.Primary, enabled = !over, tag = "$tag-go"))
+        }) {
+        if (e != null) {
             GlassFact(AfIcons.Regular.ListNumbers, tr(UiText.LEX_SUGGEST_WORDS, "n" to plan.ask.size), textModifier = Modifier.testTag("$tag-words"))
             GlassFact(AfIcons.Regular.TextAa, plan.ask.joinToString(", ") { it.word }, caption = true, colour = AutoFlowColors.Muted)
             GlassFact(AfIcons.Regular.Coins, tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens), "n" to e.requests),
                 textModifier = Modifier.testTag("$tag-cost"))
+            if (over) io.github.alalkipgen.autoflow.ui.jobs.RunBudgetOver(e, "$tag-cost-over")
         }
         if (plan.starter.isNotEmpty()) GlassFact(AfIcons.Regular.Check, tr(UiText.LEX_SUGGEST_STARTER, "n" to plan.starter.size),
             textModifier = Modifier.testTag("$tag-starter"))
         GlassFact(AfIcons.Regular.Info, tr(UiText.LEX_SUGGEST_INFO), caption = true, colour = AutoFlowColors.Muted)
         if (plan.ask.isNotEmpty()) io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(manual, { manual = it }, "$tag-manual")
+        }
     }
 }
 

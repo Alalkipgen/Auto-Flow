@@ -34,7 +34,8 @@ Lyrics (any language, kept exactly as written; optional `[Verse]` / `[Chorus]` m
 (read from the song when attached), song style, video style, mood, ratio **16:9 / 9:16 / 1:1 / 4:5 /
 21:9**, clip length **8 / 10 / 5 s**, storyboard mode **Narrative / Performance / Abstract / Mixed**,
 scene language **Burmese / English / Both**, and characters (`{{HERO}}` tokens with an English
-description).
+description). A song that cannot be attached (not a song file, an empty file, a failed copy) says why
+in the app's language.
 
 **Lyric timing.** Line times are tapped (the song plays; the current line big, the next one muted) or
 suggested by Gemini. When the timing matches the current lyrics, shots are cut on the synced lines

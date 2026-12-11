@@ -14,6 +14,10 @@ import kotlinx.coroutines.withContext
  *   does not make it again (a request already sent to the provider may have been sent twice: no exactly-once
  *   promise for remote calls);
  * - [AiItemPaused] → PAUSED, anything else → FAILED, both keeping the remaining items;
+ * - a job with a budget ([AiJob.limitTokens]): before an item is sent, the tokens counted so far plus one item's high
+ *   end ([AiJob.itemHighTokens]) are checked ([BudgetCheck.next]); an item that would pass the cap is not sent and the
+ *   job is PAUSED with [AiJob.budgetStop] and [budgetPaused]. Each item counts the tokens its answered requests
+ *   reported ([AiRunTiming.tokens]), its high end when they reported none, nothing when it sent none;
  * - a coroutine cancel is rethrown and leaves the state as it is (CANCELLED when the user cancelled; RUNNING when the
  *   app closed — a restart resumes it);
  * - CANCELLED on disk always wins: no checkpoint or end state overwrites it ([AiJobStore.update]).
@@ -65,12 +69,21 @@ class AiJobExecutor(
             if (job.state == AiJobState.CANCELLED) return Outcome.Cancelled
             if (item !in job.items) continue
             var measured: Long? = null
+            var spent = 0L
             try {
                 if (!processor.alreadyDone(job, item)) {
+                    job.limitTokens?.let { limit ->
+                        BudgetCheck.next(job.budgetUsedTokens, job.itemHighTokens ?: 0, limit)?.let { stop ->
+                            save(id, trace) { it.copy(budgetStop = stop) }
+                            return end(id, AiJobState.PAUSED, budgetPaused(stop), trace)
+                        }
+                    }
                     withContext(trace) { timedAiStage(AiTimingStage.PACER) { pacer(job).pace() } }
                     val t0 = now()
+                    val before = trace.tokens ?: AiTokens()
                     withContext(trace) { processor.process(job, item) }
                     measured = (now() - t0).coerceAtLeast(0)
+                    if (job.limitTokens != null) spent = spent(before, trace.tokens ?: AiTokens(), job.itemHighTokens ?: 0)
                 }
             } catch (e: CancellationException) {
                 save(id, trace) { it }
@@ -82,10 +95,25 @@ class AiJobExecutor(
             }
             val saved = job.savedClips != null && job.kind in AiJobKind.SPEAKS && processor.hasSavedClip(job, item)
             job = save(id, trace) { it.copy(items = it.items - item, msPerItem = measured ?: it.msPerItem,
-                savedClips = it.savedClips?.let { n -> n + if (saved && item in it.items) 1 else 0 }) } ?: return Outcome.Missing
+                savedClips = it.savedClips?.let { n -> n + if (saved && item in it.items) 1 else 0 },
+                budgetUsedTokens = it.budgetUsedTokens + spent, budgetStop = null) } ?: return Outcome.Missing
             if (job.state == AiJobState.CANCELLED) return Outcome.Cancelled
         }
         return end(id, AiJobState.DONE, null, trace)
+    }
+
+    /**
+     * What one item counts against the budget: the tokens its answered requests reported; its high end when it was
+     * answered but reported none (never less than was likely billed); nothing when it sent no request (a sheet with no
+     * new text, a free voice).
+     */
+    private fun spent(before: AiTokens, after: AiTokens, high: Long): Long {
+        val tokens = after.total - before.total
+        return when {
+            tokens > 0 -> tokens
+            after.requests > before.requests -> high.coerceAtLeast(0)
+            else -> 0
+        }
     }
 
     /** Ends the job in [state] unless it was cancelled meanwhile; DONE also clears the items (a cancelled job keeps them). */
@@ -121,6 +149,13 @@ class AiJobExecutor(
 
         /** Android 15 stopped the job's foreground work after its 6 hours a day in the background; PAUSED, continues when the app opens. */
         const val FGS_LIMIT = "Paused by Android's 6-hour background limit. Open Auto Flow to continue."
+
+        /** The pause of a job at its run budget ([AiJob.budgetStop]): nothing was sent; Resume goes on past the cap. */
+        fun budgetPaused(stop: BudgetStop): String = "$BUDGET_PAUSED ${stop.limitTokens} tokens: ${stop.usedTokens} used, " +
+            "up to ${stop.nextTokens} more. Nothing was sent; Resume goes on past it."
+
+        /** The start of [budgetPaused]. */
+        const val BUDGET_PAUSED = "Paused at this run's budget of"
 
         /** Paused only because Android would not let it run in the background: it continues by itself when the app opens. */
         fun waitsForTheApp(job: AiJob): Boolean = job.state == AiJobState.PAUSED && (job.error == BACKGROUND_REFUSED || job.error == FGS_LIMIT)

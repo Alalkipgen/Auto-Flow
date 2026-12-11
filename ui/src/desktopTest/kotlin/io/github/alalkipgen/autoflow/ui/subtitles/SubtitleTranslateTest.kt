@@ -84,7 +84,8 @@ class SubtitleTranslateTest {
     @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
 
     /** [onlyEdited]: the film's only line has a Burmese text the user wrote. */
-    private inner class Fixture(lang: String? = "en", onlyEdited: Boolean = false) {
+    private inner class Fixture(lang: String? = "en", onlyEdited: Boolean = false,
+        budget: io.github.alalkipgen.autoflow.core.recap.RunBudget = io.github.alalkipgen.autoflow.core.recap.RunBudget()) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -126,7 +127,7 @@ class SubtitleTranslateTest {
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { null }, { job }), pacer = { RpmPacer(6_000) })
         val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, scopes.main(), probe = { null })
         val editor = SubtitleEditorModel(session, fs, scopes.main())
-        val translate = SubtitleTranslateModel(session, job, runner, config, scopes.main())
+        val translate = SubtitleTranslateModel(session, job, runner, config, scopes.main(), budget = { budget })
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
         fun doc() = CoreJson.decodeFromString(SubtitleDoc.serializer(), (ArtifactStore(fs, dir).readBytes(tool().current!!) as CoreResult.Ok).value.decodeToString())
     }
@@ -267,6 +268,35 @@ class SubtitleTranslateTest {
             assertEquals(1, f.jobs.loadAll().size, "Skip sends nothing")
             f.runScope.cancel()
         }
+    }
+
+    /** Settings → AI's run budget: a translation past it is refused at Start; Manual AI sends nothing, so it has no cap. */
+    @Test fun aRunPastTheRunBudgetIsRefusedAtStartButAManualRunIsNot() {
+        val f = Fixture(budget = io.github.alalkipgen.autoflow.core.recap.RunBudget(limitTokens = 10))
+        f.translate.ask()
+        assertTrue(f.translate.cost(f.translate.state.value.confirm!!)!!.highTokens > 10)
+        assertNull(f.translate.start())
+        assertEquals(UiText.RUN_BUDGET_OVER, f.translate.state.value.notice?.key)
+        assertTrue(f.sent.isEmpty() && f.jobs.loadAll().isEmpty(), "nothing is sent or queued past the cap")
+        f.translate.ask()
+        f.translate.setManual(true)
+        assertNull(f.translate.cost(f.translate.state.value.confirm!!))
+        kotlinx.coroutines.runBlocking { f.translate.start()?.join() }
+        val manual = f.jobs.loadAll().single()
+        assertEquals(AiJobState.DONE, manual.state)
+        assertNull(manual.limitTokens, "a manual run sends nothing to a paid service")
+        f.runScope.cancel()
+        // Under the cap the job takes it, and each batch's share of the run's high end, for the per-item check.
+        val g = Fixture(budget = io.github.alalkipgen.autoflow.core.recap.RunBudget(limitTokens = 1_000_000))
+        g.translate.ask()
+        val c = g.translate.state.value.confirm!!
+        val high = g.translate.cost(c)!!.highTokens
+        kotlinx.coroutines.runBlocking { g.translate.start()?.join() }
+        val job = g.jobs.loadAll().single()
+        assertEquals(AiJobState.DONE, job.state)
+        assertEquals(1_000_000L, job.limitTokens)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.BudgetCheck.perItem(high, c.requests), job.itemHighTokens)
+        g.runScope.cancel()
     }
 
     /** Manual AI on the confirm card is for this run only; the facts say what will happen; Gemini stays otherwise. */

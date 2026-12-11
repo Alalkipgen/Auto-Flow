@@ -2,6 +2,9 @@ package io.github.alalkipgen.autoflow.ui.subtitles
 
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.recap.AiJob
+import io.github.alalkipgen.autoflow.core.recap.RunBudget
+import io.github.alalkipgen.autoflow.ui.jobs.overNotice
+import io.github.alalkipgen.autoflow.ui.jobs.refuses
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
@@ -39,6 +42,9 @@ class SubtitleTranslateModel(
     private val runner: AiJobRunner?,
     private val config: ToolsConfig,
     private val scope: CoroutineScope,
+    private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+    /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before a batch that would pass it. */
+    private val budget: () -> RunBudget = { RunBudget() },
 ) {
     private val _state = MutableStateFlow(SubtitleTranslateUi())
     val state: StateFlow<SubtitleTranslateUi> = _state.asStateFlow()
@@ -94,11 +100,19 @@ class SubtitleTranslateModel(
         val t = translate ?: return null
         val r = runner ?: return null
         val kept = c.names.map { TranslateName(it.from.trim(), it.my.trim()) }.filter { it.from.isNotEmpty() && it.my.isNotEmpty() }
+        val cost = cost(c)
+        val b = budget()
+        if (b.refuses(cost)) return say(dir, b.overNotice(cost!!))
         names[dir] = kept
         plan = null
         _state.value = SubtitleTranslateUi(dir)
-        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.style, kept, c.replaceEdited, c.manual)) }
+        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.style, kept, c.replaceEdited, c.manual, b.limitTokens, cost?.highTokens ?: 0)) }
     }
+
+    /** What the confirm card's run sends: the lines and about as much Burmese back; Manual AI sends nothing. */
+    fun cost(c: SubtitleTranslateConfirm): io.github.alalkipgen.autoflow.ai.usage.CostEstimate? =
+        if (c.manual || c.lines == 0 || service == io.github.alalkipgen.autoflow.ai.registry.Engine.MANUAL.label) null
+        else io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(c.chars, c.chars, c.requests, rates)
 
     /** Translate can run here (a text service is set up). */
     val available: Boolean get() = translate?.available == true && runner != null
@@ -118,9 +132,13 @@ class SubtitleTranslateModel(
         if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
         val p = t.plan(open.dir, replaceEdited = false) ?: return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING), ok = true)
         if (p.lines == 0) return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING), ok = true)
+        val cost = cost(SubtitleTranslateConfirm(p.lines, p.requests, config.translate.style, emptyList(), false, chars = p.chars))
+        val b = budget()
+        if (b.refuses(cost)) return say(open.dir, b.overNotice(cost!!))
         plan = null
         _state.value = SubtitleTranslateUi(open.dir)
-        return scope.launch { follow(r, t, open.dir, t.enqueue(r, open.dir, p, config.translate.style, names[open.dir] ?: emptyList(), false, false)) }
+        return scope.launch { follow(r, t, open.dir, t.enqueue(r, open.dir, p, config.translate.style, names[open.dir] ?: emptyList(), false, false,
+            b.limitTokens, cost?.highTokens ?: 0)) }
     }
 
     /** Sends only the batches not saved yet. */

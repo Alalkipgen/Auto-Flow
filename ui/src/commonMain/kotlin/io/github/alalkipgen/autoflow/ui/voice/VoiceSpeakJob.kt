@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.voice
 
+import io.github.alalkipgen.autoflow.ui.jobs.withSpeechBudget
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
@@ -90,7 +91,8 @@ class VoiceSpeakJob(
         return VoiceSpeakRequest(lock, voice.tone, config.tts.style(voice.tone), parts, VoiceTakes.speedOrNull(voice.speed))
     }
 
-    suspend fun enqueue(runner: AiJobRunner, dir: String, request: VoiceSpeakRequest): String {
+    suspend fun enqueue(runner: AiJobRunner, dir: String, request: VoiceSpeakRequest, limitTokens: Long? = null,
+        rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates()): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "va-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         fs.createDirectories(VideoTranscriber.jobDir(dir, id))
@@ -98,7 +100,8 @@ class VoiceSpeakJob(
             CoreJson.encodeToString(VoiceSpeakRequest.serializer(), request).encodeToByteArray())
         val key = Sha256.hex((listOf(project.id, request.lock.toString(), request.tone.orEmpty()) + request.parts.map { "${it.id}:${it.hash}" })
             .joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.TEXT_TTS, dir, request.parts.map { it.id }, rpm = rpm(request.lock), inputKey = key))
+        return runner.enqueue(AiJob(id, AiJobKind.TEXT_TTS, dir, request.parts.map { it.id }, rpm = rpm(request.lock), inputKey = key)
+            .withSpeechBudget(limitTokens, if (request.lock.provider == EdgeVoices.PROVIDER) emptyList() else request.parts.map { it.spoken }, rates))
     }
 
     /** One part of job [jobId]: [AiItemPaused] when the model is busy, an exception when the request failed (Resume retries it). */

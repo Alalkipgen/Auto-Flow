@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.ui.jobs.overNotice
+import io.github.alalkipgen.autoflow.ui.jobs.refuses
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.getOrNull
 import io.github.alalkipgen.autoflow.core.dubbing.DubFit
@@ -55,6 +57,9 @@ class DubVoiceModel(
     val edgeVoices: () -> io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig? = { null },
     /** On-device voice removal — Remove the original voices is offered where it can run. */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
+    private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates(),
+    /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before a line that would pass it. */
+    private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
 ) {
     private val _state = MutableStateFlow(DubVoiceUi())
 
@@ -141,8 +146,11 @@ class DubVoiceModel(
         val dir = _state.value.dir ?: return null
         val t = speak ?: return null
         val r = runner ?: return null
+        val cost = c.geminiSpoken().takeIf { it.isNotEmpty() }?.let { io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(it, rates) }
+        val b = budget()
+        if (b.refuses(cost)) return say(dir, b.overNotice(cost!!))
         _state.value = DubVoiceUi(dir)
-        return scope.launch { follow(r, dir, t.enqueue(r, dir, c)) }
+        return scope.launch { follow(r, dir, t.enqueue(r, dir, c, b.limitTokens, rates)) }
     }
 
     /** Speaks only the lines not saved yet. */

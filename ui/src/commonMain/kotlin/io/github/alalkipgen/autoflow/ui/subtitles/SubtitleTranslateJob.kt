@@ -22,6 +22,7 @@ import io.github.alalkipgen.autoflow.core.prompt.StoryMemory
 import io.github.alalkipgen.autoflow.core.recap.AiItemPaused
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.withBudget
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
@@ -82,7 +83,7 @@ class SubtitleTranslateJob(
     }
 
     suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, style: String, names: List<TranslateName>, replaceEdited: Boolean,
-        manual: Boolean = false): String {
+        manual: Boolean = false, limitTokens: Long? = null, highTokens: Long = 0): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val id = "st-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
         // A Dubbing project's lines are spoken over the picture, a Subtitles project's are read on screen.
@@ -100,7 +101,7 @@ class SubtitleTranslateJob(
         val items = plan.batches.map(SubtitleTranslate::item)
         val key = Sha256.hex((listOf(project.id, plan.base.value, style, replaceEdited.toString()) + names.map { "${it.from}=${it.my}" } + items + listOfNotNull(prompts, memory?.toString(), cast?.toString(), "manual".takeIf { manual }))
             .joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.SUB_TRANSLATE, dir, items, rpm = RPM, inputKey = key))
+        return runner.enqueue(AiJob(id, AiJobKind.SUB_TRANSLATE, dir, items, rpm = RPM, inputKey = key).withBudget(limitTokens.takeIf { !manual }, highTokens))
     }
 
     fun isItemDone(dir: String, jobId: String, item: String): Boolean = fs.exists(joinPath(VideoTranscriber.jobDir(dir, jobId), "$item.json"))

@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
 import io.github.alalkipgen.autoflow.core.recap.AiItemPaused
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.withBudget
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.AudioChunk
@@ -106,7 +107,8 @@ class VideoTranscriber(
      * Queues the job of [plan] for project [dir] ([lang] = a `transcribe.languages` entry, `auto` = not given; [engine]
      * = [MediaTranscribeRequest.GEMINI] or [MediaTranscribeRequest.ON_DEVICE]).
      */
-    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, lang: String, engine: String = MediaTranscribeRequest.GEMINI): String {
+    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, lang: String, engine: String = MediaTranscribeRequest.GEMINI,
+        limitTokens: Long? = null, highTokens: Long = 0): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val video = project.subtitles?.video ?: error("${project.name} has no video")
         val id = "mt-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
@@ -117,7 +119,8 @@ class VideoTranscriber(
         val onDevice = engine == MediaTranscribeRequest.ON_DEVICE
         val key = Sha256.hex((listOf(project.id, videoKey(video), lang) + (if (onDevice) listOf(engine) else emptyList()) + items)
             .joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.MEDIA_TRANSCRIBE, dir, items, rpm = if (onDevice) ON_DEVICE_RPM else RecapModel.TRANSCRIBE_RPM, inputKey = key))
+        return runner.enqueue(AiJob(id, AiJobKind.MEDIA_TRANSCRIBE, dir, items, rpm = if (onDevice) ON_DEVICE_RPM else RecapModel.TRANSCRIBE_RPM, inputKey = key)
+            .withBudget(limitTokens.takeIf { !onDevice }, highTokens))
     }
 
     /** The chunk's lines are saved (found from the project folder, not only from the job file). */

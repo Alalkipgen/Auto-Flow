@@ -25,7 +25,7 @@ enum class BudgetVerdict { SEND, CONFIRM, OVER }
 @Serializable
 data class BudgetStop(val usedTokens: Long, val nextTokens: Long, val limitTokens: Long)
 
-/** The run budget check, the same for every run that has a budget (Watch the video). */
+/** The run budget check, the same for every run: before Start on each paid confirm card, and before each request or job item. */
 object BudgetCheck {
     /** Before Start, on the whole run's estimate: [BudgetVerdict.OVER] past a set cap, [BudgetVerdict.CONFIRM] past the confirm line. */
     fun start(highTokens: Long, budget: RunBudget): BudgetVerdict {
@@ -53,4 +53,10 @@ object BudgetCheck {
      * its estimate): the real count, or the high end when the provider reported none — never less than was likely billed.
      */
     fun used(requests: List<Pair<Long?, Long>>): Long = requests.sumOf { (real, high) -> (real ?: high).coerceAtLeast(0) }
+
+    /** One item's share of a run of [items] items whose estimate tops out at [highTokens], rounded up. */
+    fun perItem(highTokens: Long, items: Int): Long {
+        val high = highTokens.coerceAtLeast(0)
+        return if (items <= 1) high else high / items + if (high % items == 0L) 0 else 1
+    }
 }
