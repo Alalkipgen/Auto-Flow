@@ -115,11 +115,15 @@ class VoiceCleanModel(
             _state.value = VoiceCleanUi(dir, busy = UiNotice(UiText.VA_COPYING))
             val ext = from.substringAfterLast('.', "").lowercase()
             val copied = withContext(Dispatchers.Default) { if (ext in ProjectSession.SONG_EXTENSIONS) session.importSong(from) else session.importMovie(from) }
-            val path = when (copied) {
+            val copy = when (copied) {
                 is CoreResult.Ok -> copied.value
                 is CoreResult.Err -> return@launch fail(UiNotice(UiText.RESULT_DETAIL, "detail" to copied.error.message))
             }
-            val info = first ?: probe(path) ?: return@launch fail(UiNotice(UiText.VA_UNREADABLE))
+            val path = when (val s = session.settleMovie(copy)) {
+                is ProjectSession.Settled.Ready -> s.path
+                is ProjectSession.Settled.Refused -> return@launch fail(s.notice)
+            }
+            val info = first?.takeIf { path == copy } ?: probe(path) ?: return@launch fail(UiNotice(UiText.VA_UNREADABLE))
             if (!info.hasAudio) return@launch fail(UiNotice(UiText.VA_NO_SOUND))
             val source = SourceVideo(path.removePrefix(open.dir.trimEnd('/') + "/"), runCatching { fs.size(path) }.getOrDefault(0L),
                 info.durationMs, info.width ?: 0, info.height ?: 0, info.fps, hasAudio = true, audioLeadMs = info.audioLeadMs)

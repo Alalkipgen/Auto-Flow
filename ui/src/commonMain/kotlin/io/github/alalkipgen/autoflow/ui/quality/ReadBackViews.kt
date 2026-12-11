@@ -35,10 +35,11 @@ internal fun ReadBackSection(projectDir: String, clip: ReadBacks.Clip, tag: Stri
         result != null -> ReadBackResultView(result, tag)
         mine?.active == true -> RunningLine(mine, tag)
         asking -> Column(Modifier.fillMaxWidth().testTag("$tag-read-back-approval"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CostLine(rb, projectDir, listOf(clip), tag)
+            val e = readBackEstimate(rb, projectDir, listOf(clip))
+            CostLine(e, tag)
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-read-back-cancel"),
                 GlassDialogAction(tr(UiText.READ_BACK), { rb.start(projectDir, listOf(clip)); asking = false }, ButtonKind.Primary,
-                    tag = "$tag-read-back-go"))
+                    enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(e), tag = "$tag-read-back-go"))
         }
         else -> GlassButton(My.breakSyllables(tr(UiText.READ_BACK)), { rb.dismiss(); asking = true }, Modifier.testTag("$tag-read-back"),
             icon = AfIcons.Regular.Ear, small = true)
@@ -71,23 +72,32 @@ internal fun ReadBackAll(projectDir: String?, clips: List<ReadBacks.Clip>, tag: 
     }
     if (mine?.active == false && mine.unread > 0) FailedLine(mine, tag)
     if (!asking) return
+    val e = readBackEstimate(rb, projectDir, clips)
     GlassDialog({ asking = false }, AfIcons.Fill.Ear, AutoFlowColors.Cyan, My.breakSyllables(tr(UiText.READ_BACK_ALL)), Modifier.testTag("$tag-dialog"),
         footer = {
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { asking = false }, tag = "$tag-cancel"),
-                GlassDialogAction(tr(UiText.READ_BACK), { rb.start(projectDir, clips); asking = false }, ButtonKind.Primary, tag = "$tag-go"))
+                GlassDialogAction(tr(UiText.READ_BACK), { rb.start(projectDir, clips); asking = false }, ButtonKind.Primary,
+                    enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(e), tag = "$tag-go"))
         }) {
-        CostLine(rb, projectDir, clips, tag)
+        CostLine(e, tag)
         InfoLine(tag)
     }
 }
 
+/** The cost range of reading back [clips] (null while the WAV headers are read). */
 @Composable
-private fun CostLine(rb: ReadBacks, projectDir: String, clips: List<ReadBacks.Clip>, tag: String) {
+private fun readBackEstimate(rb: ReadBacks, projectDir: String, clips: List<ReadBacks.Clip>): CostEstimate? {
     var estimate by remember(projectDir, clips) { mutableStateOf<CostEstimate?>(null) }
     LaunchedEffect(rb, projectDir, clips) { estimate = rb.estimate(projectDir, clips) }
-    val e = estimate
+    return estimate
+}
+
+/** [e] as the approval's cost line; past the run budget (Settings → AI) it says so, and Read back stays off. */
+@Composable
+private fun CostLine(e: CostEstimate?, tag: String) {
     GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens), "n" to e.requests),
         textModifier = Modifier.testTag("$tag-cost"))
+    if (e != null && io.github.alalkipgen.autoflow.ui.jobs.overBudget(e)) io.github.alalkipgen.autoflow.ui.jobs.RunBudgetOver(e, "$tag-cost-over")
 }
 
 @Composable

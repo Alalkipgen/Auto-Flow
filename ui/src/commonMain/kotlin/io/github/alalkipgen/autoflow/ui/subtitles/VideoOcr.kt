@@ -20,6 +20,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.SubtitleLines
 import io.github.alalkipgen.autoflow.core.recap.AiItemPaused
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.withBudget
 import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
 import io.github.alalkipgen.autoflow.core.recap.AiTimingStage
 import io.github.alalkipgen.autoflow.core.recap.timedAiStage
@@ -143,7 +144,8 @@ class VideoOcr(
     }
 
     /** Queues the job of [plan]; [engine] = [Request.GEMINI] or [Request.ON_DEVICE]. */
-    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, engine: String = Request.GEMINI): String {
+    suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, engine: String = Request.GEMINI,
+        limitTokens: Long? = null, highTokens: Long = 0): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val video = project.subtitles?.video ?: error("${project.name} has no video")
         val id = "oc-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
@@ -157,7 +159,8 @@ class VideoOcr(
         val items = plan.starts.indices.map(::item)
         val key = Sha256.hex((listOf(project.id, request.videoKey, s.filter()) + (if (request.onDevice) listOf(engine) else emptyList()) + items)
             .joinToString("|").encodeToByteArray())
-        return runner.enqueue(AiJob(id, AiJobKind.OCR_SUBTITLES, dir, items, rpm = if (request.onDevice) ON_DEVICE_RPM else RPM, inputKey = key))
+        return runner.enqueue(AiJob(id, AiJobKind.OCR_SUBTITLES, dir, items, rpm = if (request.onDevice) ON_DEVICE_RPM else RPM, inputKey = key)
+            .withBudget(limitTokens.takeIf { !request.onDevice }, highTokens))
     }
 
     /** Slot [item] is done: its sheet is read, or the scan left nothing to read for it. */

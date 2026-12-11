@@ -69,6 +69,18 @@ class MediaProbeTest {
     }
 
     @Test
+    fun theContainerIsReadAndOnlyMpegTsAndPsAreRewrapped() {
+        val ts = MediaProbe.parse("""{ "streams": [ { "codec_type": "video", "codec_name": "h264" } ], "format": { "duration": "2.0", "format_name": "mpegts" } }""")!!
+        assertEquals("mpegts", ts.container)
+        assertTrue(MediaProbe.args("a.mp4").any { "format=duration,format_name:" in it })
+        assertTrue(io.github.alalkipgen.autoflow.media.audio.SourceSound.needsRewrap(ts.container))
+        assertTrue(io.github.alalkipgen.autoflow.media.audio.SourceSound.needsRewrap("mpeg"), "MPEG-PS (.mpg, .vob)")
+        for (kept in listOf("mov,mp4,m4a,3gp,3g2,mj2", "matroska,webm", "flv", null)) {
+            assertTrue(!io.github.alalkipgen.autoflow.media.audio.SourceSound.needsRewrap(kept), "$kept stays as it is")
+        }
+    }
+
+    @Test
     fun probeRunsFfprobeAndReportsFailures() = runTest {
         val ok = FakeToolRunner { ToolExec.Done(0, clip, emptyList(), 5, false) }
         assertEquals(MediaProbe.Result.Ok(MediaProbe.parse(clip)!!), MediaProbe(ok, "ffprobe").probe("a.mp4", "/w"))

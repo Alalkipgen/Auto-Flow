@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
+import io.github.alalkipgen.autoflow.ui.jobs.overNotice
+import io.github.alalkipgen.autoflow.ui.jobs.refuses
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -58,6 +60,8 @@ class DubSpeakersModel(
     private val script: DubScriptModel? = null,
     /** The Library's voice cards; null = no cards offered. */
     private val library: io.github.alalkipgen.autoflow.core.library.LibraryStore? = null,
+    /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before a part that would pass it. */
+    private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
 ) {
     private val _state = MutableStateFlow(DubSpeakersUi())
     val state: StateFlow<DubSpeakersUi> = _state.asStateFlow()
@@ -97,8 +101,11 @@ class DubSpeakersModel(
         val dir = s.dir ?: return null
         val t = job ?: return null
         val r = runner ?: return null
+        val cost = s.estimate ?: t.estimate(c)
+        val b = budget()
+        if (b.refuses(cost)) { _state.value = DubSpeakersUi(dir, notice = b.overNotice(cost)); return null }
         _state.value = DubSpeakersUi(dir)
-        return scope.launch { follow(r, dir, t.enqueue(r, dir, c)) }
+        return scope.launch { follow(r, dir, t.enqueue(r, dir, c, b.limitTokens, cost.highTokens)) }
     }
 
     /** Sends only the parts not saved yet. */
@@ -312,12 +319,14 @@ private fun FindDialog(model: DubSpeakersModel, c: DubSpeakerRequest, e: CostEst
     GlassDialog({ model.dismiss() }, AfIcons.Regular.UsersThree, AutoFlowColors.Purple, My.breakSyllables(tr(UiText.DUB_SPEAKERS_FIND)),
         Modifier.testTag("dub-speakers-dialog"), footer = {
             GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { model.dismiss() }, tag = "dub-speakers-dialog-cancel"),
-                GlassDialogAction(tr(UiText.START), { model.start() }, ButtonKind.Primary, tag = "dub-speakers-start"))
+                GlassDialogAction(tr(UiText.START), { model.start() }, ButtonKind.Primary,
+                    enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(e), tag = "dub-speakers-start"))
         }) {
         GlassFact(AfIcons.Regular.UsersThree, tr(UiText.DUB_SPEAKERS_ASK, "n" to c.parts.sumOf { it.lines.size }, "known" to c.known.size),
             textModifier = Modifier.testTag("dub-speakers-lines"))
         GlassFact(AfIcons.Regular.Coins, if (e == null) "…" else tr(UiText.COST_RANGE, "lo" to grouped(e.lowTokens), "hi" to grouped(e.highTokens),
             "n" to e.requests), textModifier = Modifier.testTag("dub-speakers-cost"))
+        if (e != null && io.github.alalkipgen.autoflow.ui.jobs.overBudget(e)) io.github.alalkipgen.autoflow.ui.jobs.RunBudgetOver(e, "dub-speakers-cost-over")
         io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
             io.github.alalkipgen.autoflow.core.recap.AiJobKind.DUB_SPEAKERS, "dub-speakers-last")
         GlassFact(AfIcons.Regular.Info, tr(UiText.DUB_SPEAKERS_INFO), caption = true, colour = AutoFlowColors.Muted,

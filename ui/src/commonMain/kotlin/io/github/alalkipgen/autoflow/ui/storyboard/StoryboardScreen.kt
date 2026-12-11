@@ -241,7 +241,7 @@ private fun Confirm(
         extra()
         cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "storyboard-confirm-cost") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AfButton(action, onConfirm, kind = ButtonKind.Primary)
+            AfButton(action, onConfirm, kind = ButtonKind.Primary, enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost))
             AfButton(tr(UiText.BACK_PLAIN), onBack)
         }
     }

@@ -23,12 +23,72 @@ import kotlinx.coroutines.runBlocking
  * Source sound alignment with a real ffmpeg: two 2-second videos whose sound has a click at 0.30 s of the picture's
  * timeline — one whose sound starts 0.278 s after its picture, one whose sound starts 0.2 s before it. The probe
  * finds the lead, and the Dub mix and its export, Add on top, Save the sound only, the cleaning's Before, and the
- * transcription PCM and scene sound all put the click at 0.30 s ±10 ms (a seek moves it by exactly the seek).
+ * transcription PCM and scene sound all put the click at 0.30 s ±10 ms (a seek moves it by exactly the seek). An
+ * MPEG-TS video with late sound, rewrapped as Matroska (its sound copied, or Blu-ray PCM as FLAC), keeps the same lead.
  */
 class SourceSoundFfmpegTest {
     @Test fun soundThatStartsLateIsPaddedToThePicture() = check("late", soundAfterPictureMs = 278)
 
     @Test fun soundThatStartsEarlyIsCutBackToThePicture() = check("early", soundAfterPictureMs = -200)
+
+    @Test fun anMpegTsVideoRewrappedAsMatroskaKeepsItsLead() = rewrap("aac", listOf("-c:a", "aac", "-b:a", "128k"), copies = true)
+
+    @Test fun bluRayPcmInMpegTsIsRewrappedWithFlac() =
+        rewrap("bluray", listOf("-c:a", "pcm_bluray", "-ac", "2", "-mpegts_m2ts_mode", "1"), copies = false)
+
+    /** A TS (named `.mp4`, as phones and recorders save them) whose sound starts 0.278 s after its picture. */
+    private fun rewrap(name: String, sound: List<String>, copies: Boolean) {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("SourceSoundFfmpegTest") ?: return
+        val dir = RealFfmpeg.tempDir("source-rewrap-$name")
+        try {
+            val clickAt = (CLICK_MS - 278) / 1000.0
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "color=c=black:s=64x36:r=24:d=2",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "pic.mp4"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i",
+                "aevalsrc='if(between(t,$clickAt,${clickAt + 0.02}),0.9*sin(2*PI*1000*t),0)':s=48000:d=2", "snd.wav"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-i", "pic.mp4", "-itsoffset", "0.278", "-i", "snd.wav",
+                "-map", "0:v", "-map", "1:a", "-c:v", "copy") + sound + listOf("-t", "2", "-f", "mpegts", "ts.mp4"), dir)
+            fun probe(file: String) = runBlocking {
+                when (val r = MediaProbe(ProcessTools(), ffprobe).probe(File(dir, file).path, dir.path)) {
+                    is MediaProbe.Result.Ok -> r.info
+                    // The whole ffprobe answer, so a failure on another machine says why.
+                    is MediaProbe.Result.Failed -> fail("probe $file: ${r.reason}\n" + diagnose(ffprobe, File(dir, file), dir))
+                }
+            }
+            val ts = probe("ts.mp4")
+            assertEquals("mpegts", ts.container)
+            assertTrue(SourceSound.needsRewrap(ts.container))
+
+            val copied = RealFfmpeg.run(listOf(ffmpeg) + SourceSound.rewrapArgs("ts.mp4", "movie.mkv.tmp", flac = false), dir).first == 0
+            assertEquals(copies, copied, "the sound copied as it is")
+            if (!copied) RealFfmpeg.ok(listOf(ffmpeg) + SourceSound.rewrapArgs("ts.mp4", "movie.mkv.tmp", flac = true), dir)
+            assertTrue(File(dir, "movie.mkv.tmp").renameTo(File(dir, "movie.mkv")))
+            val mkv = probe("movie.mkv")
+            assertTrue(!SourceSound.needsRewrap(mkv.container), "Matroska: ${mkv.container}")
+            assertTrue(abs(mkv.audioLeadMs - 278) <= 30, "the rewrap's lead ${mkv.audioLeadMs} ≈ 278")
+            assertTrue(abs(mkv.audioLeadMs - ts.audioLeadMs) <= 2, "the same lead as the TS (${ts.audioLeadMs})")
+            val before = File(dir, "before.wav")
+            RealFfmpeg.ok(listOf(ffmpeg) + CleanAudio.beforeArgs("movie.mkv", 2_000, "before.wav", mkv.audioLeadMs).map {
+                if (it == MediaTaskJob.PART) before.path else it }, dir)
+            click(RealFfmpeg.samples(ffmpeg, before, dir), 48_000, CLICK_MS, "the cleaning's Before")
+            RealFfmpeg.ok(listOf(ffmpeg) + SpanPcm.args("movie.mkv", "span.pcm", 0, 1_500, SpanPcm.RATE, mkv.audioLeadMs), dir)
+            click(s16(File(dir, "span.pcm").readBytes()), SpanPcm.RATE, CLICK_MS, "the transcription PCM")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Why ffprobe could not read [file] on this machine: its build, its answer and the last lines of its debug log. */
+    private fun diagnose(ffprobe: String, file: File, dir: File): String {
+        fun tried(label: String, cmd: List<String>, tail: Int = 12) = RealFfmpeg.run(cmd, dir).let { (code, out) ->
+            "--- $label: exit $code\n" + out.lines().takeLast(tail).joinToString("\n") }
+        return listOf(
+            tried("version", listOf(ffprobe, "-hide_banner", "-version"), 3),
+            "--- ${file.name}: ${file.length()} bytes",
+            tried("the probe", listOf(ffprobe) + MediaProbe.args(file.path)),
+            tried("debug", listOf(ffprobe, "-v", "debug", "-hide_banner", file.path), 20),
+        ).joinToString("\n")
+    }
 
     private fun check(name: String, soundAfterPictureMs: Long) {
         val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("SourceSoundFfmpegTest") ?: return
