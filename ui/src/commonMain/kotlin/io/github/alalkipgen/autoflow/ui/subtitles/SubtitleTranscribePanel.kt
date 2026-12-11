@@ -117,6 +117,7 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
         if (model.onDeviceOffers(c.lang)) EngineChoice(c.onDevice, model.aiAvailable, "subtitles-transcribe-engine",
             choice = !model.onDeviceDefault(c.lang), score = model.speech?.score(c.lang)) { model.setEngine(it) }
         val speech = model.speech
+        androidx.compose.runtime.LaunchedEffect(speech, c.lang) { speech?.use(c.lang) }
         val status = speech?.status?.collectAsState()?.value
         if (c.onDevice && speech != null) io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(speech, tr(UiText.OD_SPEECH_TITLE),
             tag = "subtitles-transcribe-models")

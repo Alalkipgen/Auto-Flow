@@ -3,7 +3,7 @@ package io.github.alalkipgen.autoflow.core.ondevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Each language hears with the speech model whose gate lists it; any other language, the first speech model. */
+/** Each language hears with the best-rated speech model whose gate lists it; any other language, the first speech model. */
 class OnDeviceCatalogLangTest {
     private val sha = "a".repeat(64)
     private fun asr(id: String, gate: Map<String, String>, kind: String = "") =
@@ -16,8 +16,10 @@ class OnDeviceCatalogLangTest {
     fun theModelWhoseGateListsTheLanguage() {
         val c = OnDeviceCatalog(models = listOf(sense, vad, parakeet))
         assertEquals("sense", c.asrFor("zh")?.id)
-        assertEquals("sense", c.asrFor("en")?.id, "the first model that lists it")
+        assertEquals("parakeet", c.asrFor("en")?.id, "default beats below, wherever it is listed")
         assertEquals("parakeet", OnDeviceCatalog(models = listOf(parakeet, sense, vad)).asrFor("en")?.id)
+        val other = asr("other", mapOf("en" to "below"))
+        assertEquals("sense", OnDeviceCatalog(models = listOf(sense, other, vad)).asrFor("en")?.id, "a tie keeps the first")
         assertEquals("sense", c.asrFor("my")?.id)
         assertEquals("sense", c.asrFor(null)?.id)
         assertEquals(listOf("parakeet", "vad"), OnDeviceCatalog(models = listOf(parakeet, sense, vad)).asrPairFor("en").map { it.id })

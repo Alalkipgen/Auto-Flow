@@ -13,6 +13,7 @@ data class HeardLine(val startMs: Long, val endMs: Long, val text: String, val l
  * stretch; a stretch is cut at [maxSpeechMs] (a subtitle line is never longer). The VAD hears the sound with its loud
  * frames at [levelDb] (at most [maxGainDb] louder — quiet recordings lost their first word); SenseVoice reads each
  * stretch with [padMs] of the original sound around it; a line starts [leadMs] before the VAD's start ([SpeechCuts]).
+ * A stretch read whole may be up to [readMaxMs] long; a longer line is then split at its token times ([SpeechCuts.split]).
  */
 data class VadTuning(
     val threshold: Float = 0.5f,
@@ -23,7 +24,14 @@ data class VadTuning(
     val maxGainDb: Float = 40f,
     val padMs: Int = 300,
     val leadMs: Int = 200,
-)
+    val readMaxMs: Int = maxSpeechMs,
+) {
+    /**
+     * The tuning for a speech model family ([OnDeviceModel.kind]): a NeMo transducer reads up to 20 s at once — cut at
+     * 8 s it lost the words at the cut (`docs/perf/on-device-asr-candidates.md`); the others as given.
+     */
+    fun forKind(kind: String): VadTuning = if (kind == OnDeviceModel.NEMO_TRANSDUCER) copy(readMaxMs = maxOf(readMaxMs, 20_000)) else this
+}
 
 /**
  * Speech to text on the device: no request, no token. The JVM implementation (`:platform`

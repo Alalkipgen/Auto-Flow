@@ -169,7 +169,7 @@ class VideoTranscriber(
 
     /** [chunk] heard on the device — its sound as 16 kHz PCM, SenseVoice + VAD, the lines in source time saved like Gemini's. */
     private suspend fun hear(dir: String, jobId: String, chunk: MediaChunk, request: MediaTranscribeRequest) {
-        val engine = speech?.engine() ?: error(NO_ON_DEVICE)
+        val engine = speech?.engine(request.lang) ?: error(NO_ON_DEVICE)
         val video = video(dir, request)
         val folder = jobDir(dir, jobId)
         val movie = joinPath(dir, video.file)

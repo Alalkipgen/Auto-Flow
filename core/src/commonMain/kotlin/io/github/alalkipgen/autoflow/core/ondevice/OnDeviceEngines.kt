@@ -26,7 +26,8 @@ object OnDeviceOffer {
     const val DEFAULT = "default"
     const val PASS = "pass"
     const val BELOW = "below"
-    private val VERDICTS = setOf(DEFAULT, PASS, BELOW)
+    /** The verdicts, best first. */
+    val VERDICTS = listOf(DEFAULT, PASS, BELOW)
 
     /** [model]'s verdict for [lang], or null where it is not offered. */
     fun verdict(model: OnDeviceModel?, lang: String?): String? = lang?.let { model?.gate?.get(it) }?.takeIf { it in VERDICTS }

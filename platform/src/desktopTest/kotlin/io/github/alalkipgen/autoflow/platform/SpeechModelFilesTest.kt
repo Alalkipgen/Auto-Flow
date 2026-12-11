@@ -12,6 +12,9 @@ class SpeechModelFilesTest {
         assertEquals(listOf("model.int8.onnx", "tokens.txt", "", ""), SherpaSpeech.modelFiles(OnDeviceModel.SENSE_VOICE, listOf("model.int8.onnx", "tokens.txt")))
         assertEquals(listOf("encoder.int8.onnx", "tokens.txt", "decoder.int8.onnx", "joiner.int8.onnx"),
             SherpaSpeech.modelFiles(OnDeviceModel.NEMO_TRANSDUCER, listOf("decoder.int8.onnx", "encoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")))
+        assertEquals(listOf("parakeet-encoder.int8.onnx", "parakeet-tokens.txt", "parakeet-decoder.int8.onnx", "parakeet-joiner.int8.onnx"),
+            SherpaSpeech.modelFiles(OnDeviceModel.NEMO_TRANSDUCER, listOf("parakeet-encoder.int8.onnx", "parakeet-decoder.int8.onnx", "parakeet-joiner.int8.onnx", "parakeet-tokens.txt")),
+            "names are unique across models, so each carries the model's name")
         assertNull(SherpaSpeech.modelFiles(OnDeviceModel.NEMO_TRANSDUCER, listOf("encoder.int8.onnx", "tokens.txt")))
         assertNull(SherpaSpeech.modelFiles(OnDeviceModel.OMNILINGUAL_CTC, listOf("acoustic.onnx")), "no tokens")
     }

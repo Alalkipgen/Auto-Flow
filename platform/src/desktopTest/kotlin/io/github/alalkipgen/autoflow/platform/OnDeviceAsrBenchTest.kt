@@ -28,7 +28,8 @@ import kotlinx.serialization.json.putJsonObject
  * the live workflow's `asr-bench` suite sets them, then `:ai` `AsrBenchLiveTest` adds Gemini and judges. Per clip:
  * the text and whether a line starts within ±300 ms of the clip's speech start (`onsetMs`, by loudness). With
  * AUTOFLOW_WATCH_FILM + AUTOFLOW_WATCH_SRT (Tears of Steel): the 10-min speed, six passes (60 min of sound) with one
- * engine for the crash / memory check, and — information only — the film's 0.5 s-timed cues. Output:
+ * engine for the crash / memory check, and — information only — the film's 0.5 s-timed cues. With AUTOFLOW_ASR_MUSIC
+ * (a music file without singing): 2 min of silence then 2 min of it (looped when shorter); any text heard is a fault. Output:
  * `platform/build/asr-bench/`.
  */
 class OnDeviceAsrBenchTest {
@@ -38,19 +39,26 @@ class OnDeviceAsrBenchTest {
         val models = System.getenv("AUTOFLOW_ON_DEVICE_MODELS")?.let(::File)?.takeIf { it.isDirectory }
         if (clips == null || models == null) { println("OnDeviceAsrBench skipped (set AUTOFLOW_ASR_CLIPS and AUTOFLOW_ON_DEVICE_MODELS)"); return }
         val out = File("build/asr-bench").absoluteFile.apply { deleteRecursively(); mkdirs() }
-        // AUTOFLOW_ASR_KIND picks the model family (SenseVoice when unset); AUTOFLOW_ASR_LANGS (e.g. "en") the languages run.
-        val kind = System.getenv("AUTOFLOW_ASR_KIND").orEmpty()
-        val names = models.list().orEmpty().filter { it != "silero_vad.onnx" }.sorted()
-        val f = SherpaSpeech.modelFiles(kind, if (kind.isEmpty()) listOf("model.int8.onnx", "tokens.txt") else names)!!.map { if (it.isEmpty()) "" else File(models, it).path }
-        val speech = SherpaSpeech(f[0], f[1], File(models, "silero_vad.onnx").path, kind = kind, decoder = f[2], joiner = f[3])
+        // AUTOFLOW_ASR_MODEL (an id in config/models.json) picks the speech model and its file names; else
+        // AUTOFLOW_ASR_KIND the family of the folder's one model (SenseVoice when unset). AUTOFLOW_ASR_LANGS (e.g. "en"): the languages run.
+        val pinned = System.getenv("AUTOFLOW_ASR_MODEL")?.let { id ->
+            (Json.parseToJsonElement(File("../config/models.json").readText()).jsonObject.getValue("onDevice").jsonObject.getValue("models") as kotlinx.serialization.json.JsonArray)
+                .map { it.jsonObject }.first { it.str("id") == id }
+        }
+        val kind = pinned?.get("kind")?.jsonPrimitive?.content ?: System.getenv("AUTOFLOW_ASR_KIND").orEmpty()
+        val names = pinned?.let { m -> (m.getValue("files") as kotlinx.serialization.json.JsonArray).map { it.jsonObject.str("name") } }
+            ?: if (kind.isEmpty()) listOf("model.int8.onnx", "tokens.txt") else models.list().orEmpty().filter { it != "silero_vad.onnx" }.sorted()
+        val f = SherpaSpeech.modelFiles(kind, names)!!.map { if (it.isEmpty()) "" else File(models, it).path }
+        val speech = SherpaSpeech(f[0], f[1], File(models, "silero_vad.onnx").path, VadTuning().forKind(kind), kind = kind, decoder = f[2], joiner = f[3])
         val only = System.getenv("AUTOFLOW_ASR_LANGS")?.split(',')?.map(String::trim)?.toSet()
         val refs = Json.parseToJsonElement(File(clips, "refs.json").readText()).let { it as kotlinx.serialization.json.JsonArray }.map { it.jsonObject }
             .filter { only == null || it.str("lang") in only }
         val report = buildJsonObject {
             put("engine", "sherpa-onnx ${SherpaSpeech.engineVersion()}")
+            put("model", pinned?.str("id") ?: kind.ifEmpty { "sense-voice" })
             put("threads", SherpaSpeech.defaultThreads())
             put("cores", Runtime.getRuntime().availableProcessors())
-            put("tuning", VadTuning().toString())
+            put("tuning", VadTuning().forKind(kind).toString())
             val counts = linkedMapOf<String, Pair<AsrScore.Count, AsrScore.Count>>()
             val timed = linkedMapOf<String, Pair<Int, Int>>() // lang → (hits, clips with a speech start)
             putJsonArray("clips") {
@@ -84,6 +92,16 @@ class OnDeviceAsrBenchTest {
                     }
                     println("on-device $lang: ${pct(c.first)} raw, ${pct(c.second)} number-free; timing $h / $n within ±$TOLERANCE_MS ms")
                 }
+            }
+            System.getenv("AUTOFLOW_ASR_MUSIC")?.let(::File)?.takeIf { it.isFile }?.let { music ->
+                val tune = pcm16k(music, out, QUIET_MS).let { m -> if (m.isEmpty()) m else ShortArray(QUIET_MS.toInt() * 16) { m[it % m.size] } }
+                val sound = ShortArray(QUIET_MS.toInt() * 16) + tune
+                val lines = runBlocking { speech.transcribe(sound, OnDeviceSpeech.RATE, only?.singleOrNull()) }
+                putJsonObject("quiet") {
+                    put("audioMs", sound.size / 16L); put("lines", lines.size)
+                    putJsonArray("heard") { lines.forEach { add("${it.startMs}: ${it.text}") } }
+                }
+                println("on-device silence + music: ${lines.size} lines${lines.joinToString("") { "\n  ${it.startMs}: ${it.text}" }}")
             }
             val film = System.getenv("AUTOFLOW_WATCH_FILM")?.let(::File)?.takeIf { it.isFile }
             val srt = System.getenv("AUTOFLOW_WATCH_SRT")?.let(::File)?.takeIf { it.isFile }
@@ -122,6 +140,7 @@ class OnDeviceAsrBenchTest {
         const val TIMING_MS = 600_000L
         const val TOLERANCE_MS = 300L
         const val PASSES = 6
+        const val QUIET_MS = 120_000L
 
         fun JsonObject.str(k: String) = getValue(k).jsonPrimitive.content
         fun pct(c: AsrScore.Count) = "%.1f %%".format(c.rate * 100)

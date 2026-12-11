@@ -30,8 +30,8 @@ object RemoteModelConfig {
     val HOSTS = setOf(
         "generativelanguage.googleapis.com", "aistudio.google.com", "ai.google.dev", "labs.google",
         "ai.chatboxai.app", "chatboxai.app", "speech.platform.bing.com",
-        // On-device models: their source pages, and the files from this repository's releases only.
-        "github.com",
+        // On-device models: their source pages (GitHub, Hugging Face), and the files from this repository's releases only.
+        "github.com", "huggingface.co",
     )
 
     /** The only host the Chatbox AI license key is sent to (`chatbox.baseUrl`). */

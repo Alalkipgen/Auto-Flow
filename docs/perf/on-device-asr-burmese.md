@@ -1,4 +1,4 @@
-# On-device Burmese speech — load check
+# On-device Burmese speech — load check and gate
 
 Nara SAR (Apache-2.0, https://huggingface.co/YeeNyunn/nara-sar): a fine-tune of omniASR-CTC-300M,
 `onnx/acoustic.onnx` INT8 365,906,429 bytes (SHA-256 `f16c6e4b…cdab058`, as in its `SHA256SUMS`), one
@@ -37,3 +37,45 @@ and the differences go both ways. Loading through the shared ONNX runtime is not
   the same clips (error ≤ Gemini + 3 points, timing ±300 ms ≥ 90 %, silence and music give no text, a 60-minute
   file with no crash).
 - Phone speed and memory.
+
+## Gate run, on-device half
+
+The own clips are replaced by 25 clips of OpenSLR 80 (Google's crowd-sourced Burmese, CC BY-SA 4.0, one speaker
+after another), next to the first 25 FLEURS `my_mm` test sentences (`asr-bench-clips.py <dir> 25 test my`).
+Scored by syllable after Read back's normaliser (`AsrScore`, unit SER). `OnDeviceAsrBenchTest` with Nara SAR
+through the app pipeline on this VM (2 vCPU, 4 GB):
+
+| Check | Bar | Result |
+|---|---|---|
+| Accuracy (syllable error, 50 clips, 1 781 syllables) | ≤ Gemini + 3 points | 6.9 % (Gemini 14.6 %, below) |
+| Timing ±300 ms | ≥ 90 % | 49 / 50 PASS |
+| 2 min silence + 2 min music | no text | 0 lines PASS |
+| 60 min (six passes of 10 min) | no crash or out-of-memory | 6 / 6, peak RSS 1.3 GB PASS |
+| Speed | recorded | 10 min in 52 s (real-time factor 0.09) |
+
+Timing first read 36 / 50: the loudness onset put speech at 10–40 ms in clips whose first seconds are near-silent
+(floor near -110 dB), where the model's first token (and the sound) start 2–3 s in. The onset now also needs
+the level within 30 dB of the clip's peak; with it 49 / 50 starts match. The other languages' gate clips keep
+their checked starts.
+
+## Gate run, Gemini half (2026-12-11)
+
+The live `asr-bench` suite (`part = my`, `model = nara-sar`) on the GitHub runner: the same 50 clips through
+Nara SAR on the runner and through Gemini (gemini-3.5-flash, one request, 26 356 tokens).
+
+| Check | Bar | Result |
+|---|---|---|
+| Accuracy (syllable error, 50 clips) | ≤ Gemini + 3 points (17.6 %) | **6.9 %**, Gemini 14.6 % — PASS |
+| Timing ±300 ms | ≥ 90 % | 49 / 50 PASS (Gemini's own line starts: 1 / 50, information) |
+| 2 min silence + 2 min music | no text | 0 lines PASS |
+| 60 min (six passes of 10 min) | no crash or out-of-memory | 6 / 6, peak RSS 1 419 MB PASS |
+| Speed | recorded | 10 min in 14.1 s on the runner |
+| Film (information; English film, cues timed to 0.5 s) | — | 17 / 76 cue starts within ±300 ms |
+
+**Verdict: `my: default`.** The gate passed and the download is 366 MB (≤ 500 MB), so Burmese speech is heard
+on the device by default, free; Gemini stays a choice. Its gate lists Burmese only; English is not gated.
+FLEURS may be in the model's training data (above); half the clips are OpenSLR 80, and a held-out own set
+would be the next check.
+
+Left for a phone: speed and memory (the desktop and runner numbers are above).
+

@@ -53,6 +53,32 @@ object SpeechCuts {
         }
     }
 
+    /**
+     * [line] when it lasts at most [maxMs] or has fewer than two tokens; else cut before a token that starts a word (any
+     * token when none is marked with a leading space or `▁`) and starts within [maxMs] of the line: the last one after
+     * a sentence end, else after a comma, else the one after the longest silence between tokens. The rest is split the
+     * same way. Each part's text is its tokens joined; a part starts at its first token and ends where the next starts.
+     */
+    fun split(line: HeardLine, maxMs: Long): List<HeardLine> {
+        val t = line.tokens
+        if (line.endMs - line.startMs <= maxMs || t.size < 2) return listOf(line)
+        val marked = t.any { it.text.startsWith(' ') || it.text.startsWith('\u2581') }
+        val choices = (1 until t.size).filter { i ->
+            (!marked || t[i].text.startsWith(' ') || t[i].text.startsWith('\u2581')) && t[i].startMs > line.startMs && t[i].startMs <= line.startMs + maxMs
+        }
+        if (choices.isEmpty()) return listOf(line)
+        fun after(i: Int, marks: String) = t[i - 1].text.trimEnd().lastOrNull()?.let { it in marks } == true
+        val k = choices.lastOrNull { after(it, SENTENCE_END) } ?: choices.lastOrNull { after(it, COMMA) }
+            ?: choices.maxWith(compareBy<Int> { t[it].startMs - t[it - 1].startMs }.thenBy { it })
+        fun text(from: Int, to: Int) = t.subList(from, to).joinToString("") { it.text }.replace('\u2581', ' ').trim()
+        val head = HeardLine(line.startMs, t[k].startMs, text(0, k), line.lang, t.subList(0, k))
+        val rest = HeardLine(t[k].startMs, line.endMs, text(k, t.size), line.lang, t.subList(k, t.size))
+        return listOf(head) + split(rest, maxMs)
+    }
+
+    private const val SENTENCE_END = ".?!。？！။"
+    private const val COMMA = ",;:、，；၊"
+
     /** [stretches] clipped to `0..total`, empty ones dropped, sorted, and overlapping or touching ones joined. */
     private fun tidy(stretches: List<Pair<Int, Int>>, total: Int): List<Pair<Int, Int>> {
         val out = mutableListOf<Pair<Int, Int>>()

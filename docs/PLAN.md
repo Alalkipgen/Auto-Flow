@@ -125,10 +125,11 @@ Each has a default in force until the owner decides.
 
 Not planned for a release yet. Each would need its gate run again.
 
-- **On-device speech for English, Japanese and Korean.** Below the bar (WER / CER 7.6 / 8.8 / 9.2 %
-  against 5.3 / 6.2 / 5.9 %), so a labeled choice after Gemini (On-device choices). The candidate screen
-  ([perf/on-device-asr-candidates.md](perf/on-device-asr-candidates.md)): Parakeet TDT 0.6B v2 (460 MB) scores
-  4.2 % WER for English — next is a per-language speech model and the full gate; ja and ko have no passing model.
+- **On-device speech for Japanese and Korean.** Below the bar (CER 8.8 / 9.2 % against 6.2 / 5.9 %), so a
+  labeled choice after Gemini (On-device choices); the candidate screen
+  ([perf/on-device-asr-candidates.md](perf/on-device-asr-candidates.md)) found no passing model. English now
+  passes with Parakeet TDT 0.6B v2 (4.7 % WER, timing 24 / 25, no text on silence or music, 60 min without a
+  crash): a choice after Gemini, not the default, as its download is 661 MB.
 - **On-device OCR for English.** Failed on recall (73 of 76 lines, 96.1 % against 97.0 %); offered as a
   labeled choice (On-device choices) until a model passes.
 - **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
@@ -140,7 +141,8 @@ Not planned for a release yet. Each would need its gate run again.
   name).
 - **On-device Burmese speech (Nara SAR).** Runs on the pinned sherpa-onnx 2.0.1 with no new code, 1.26 % CER
   on 60 FLEURS dev clips, real-time factor 0.14 ([perf/on-device-asr-burmese.md](perf/on-device-asr-burmese.md)).
-  Next: the gate on FLEURS test + 25 own clips against Gemini; the own clips are needed from the owner.
+  Its gate passed (6.9 % syllable error, Gemini 14.6 %), so it is the Burmese default; left: phone speed and
+  memory.
 - **Voice clone (VoxCPM2).** Mainline llama.cpp builds and clones a Burmese voice that reads back as the same
   words; Q4 peaks at 3.85 GB and runs at ≈ 15× real time on 2 vCPU, so Desktop only for now
   ([perf/voice-clone-load-check.md](perf/voice-clone-load-check.md)).

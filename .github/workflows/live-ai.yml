@@ -1,7 +1,8 @@
 # Opt-in live AI tests and benches, no PC needed. Needs the repository secret GEMINI_API_KEY
 # (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
 # or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini); for the
-# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the numbers-as-words gate). `key = second`
+# Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the numbers-as-words gate); for asr-bench
+# `part = my` (the languages, comma-separated) and `model = <id>` (the speech model in config/models.json). `key = second`
 # uses the optional secret GEMINI_API_KEY_2 instead (a second free key has its own daily limits).
 # Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens.
 name: Live AI test
@@ -56,6 +57,8 @@ jobs:
             p=$(sed -n 's/^part *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
             v=$(sed -n 's/^numbers_voice *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
             k=$(sed -n 's/^key *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
+            m=$(sed -n 's/^model *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
+            if [ -n "$m" ]; then echo "AUTOFLOW_ASR_MODEL=$m" >> "$GITHUB_ENV"; fi
           fi
           s="${s:-gemini}"
           # Require the secret (otherwise the test would skip and look green).
@@ -107,7 +110,12 @@ jobs:
         timeout-minutes: 20
         run: |
           bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm"
-          python3 tools/asr-bench-clips.py "$RUNNER_TEMP/asr-clips" 25
+          # `part = my` (or `en,my`): those languages only; `model = <id>`: that speech model from config/models.json.
+          langs=en,zh,ja,ko; [ "$AUTOFLOW_BENCH_PART" = all ] || langs="$AUTOFLOW_BENCH_PART"
+          python3 tools/asr-bench-clips.py "$RUNNER_TEMP/asr-clips" 25 test "$langs"
+          m="$RUNNER_TEMP/music.mp3"
+          curl -sfL --retry 3 -o "$m" "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Elevator.mp3" && echo "AUTOFLOW_ASR_MUSIC=$m" >> "$GITHUB_ENV" || echo "::warning::no music for the silence + music check"
+          echo "AUTOFLOW_ASR_LANGS=$langs" >> "$GITHUB_ENV"
           echo "AUTOFLOW_ON_DEVICE_MODELS=$RUNNER_TEMP/odm" >> "$GITHUB_ENV"; echo "AUTOFLOW_ASR_CLIPS=$RUNNER_TEMP/asr-clips" >> "$GITHUB_ENV"
       - name: On-device side of the bench (no AI calls)
         if: steps.suite.outputs.suite == 'asr-bench'
@@ -146,6 +154,11 @@ jobs:
       - name: Fail if the live test was skipped
         if: steps.suite.outputs.tests != ''
         run: '! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/'
+      - name: The transcription gate's table as notes on the run
+        if: always() && steps.suite.outputs.suite == 'asr-bench'
+        run: |
+          f=ai/build/asr-bench/report.md; [ -f "$f" ] || exit 0
+          grep -E '^\| [a-z]{2,3} \||^- ' "$f" | head -10 | while IFS= read -r l; do echo "::notice::$l"; done
       - name: On-device OCR verdict (no AI calls)
         if: steps.suite.outputs.suite == 'ocr-bench'
         run: |
