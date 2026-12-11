@@ -37,6 +37,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.media.audio.PauseFinder
 import io.github.alalkipgen.autoflow.media.audio.SceneAudio
 import io.github.alalkipgen.autoflow.media.audio.SpanPcm
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
 import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
@@ -83,6 +84,9 @@ class VideoTranscriber(
 
     /** On-device speech is a choice for [lang] here (downloaded or not). */
     fun onDeviceOffers(lang: String): Boolean = speech?.offers(lang) == true
+
+    /** On-device speech passed its gate for [lang] and is free first (not only a choice after Gemini). */
+    fun onDeviceDefault(lang: String): Boolean = speech?.verdict(lang) == OnDeviceOffer.DEFAULT
 
     /** Something can transcribe here: Gemini, or on-device for one of [languages]. */
     fun canTranscribe(languages: List<String>): Boolean = available || languages.any(::onDeviceOffers)

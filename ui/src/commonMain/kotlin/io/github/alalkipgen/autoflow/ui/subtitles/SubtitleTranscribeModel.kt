@@ -85,18 +85,21 @@ class SubtitleTranscribeModel(
     /** Gemini can transcribe here (a key is set). */
     val aiAvailable: Boolean get() = transcriber?.available == true
 
-    /** On-device speech is a choice for [lang] (Chinese only). */
+    /** On-device speech is offered for [lang], as the default or as a choice. */
     fun onDeviceOffers(lang: String): Boolean = transcriber?.onDeviceOffers(lang) == true
 
-    /** The languages on-device speech is offered for here (the source card's "free" line). */
-    val onDeviceLanguages: List<String> get() = languages.filter(::onDeviceOffers)
+    /** On-device speech is the default for [lang]; elsewhere it is a labeled choice after Gemini. */
+    fun onDeviceDefault(lang: String): Boolean = transcriber?.onDeviceDefault(lang) == true
+
+    /** The languages on-device speech is the default for here (the source card's "free" line). */
+    val onDeviceLanguages: List<String> get() = languages.filter(::onDeviceDefault)
 
     /**
-     * Free first: for a language on-device can hear, the device when its models are here (or Gemini is not set up),
-     * else Gemini with the device offered beside it; any other language, Gemini.
+     * Free first: for a language on-device is the default for, the device when its models are here (or Gemini is not
+     * set up), else Gemini with the device offered beside it; any other language, Gemini (a choice is never picked by itself).
      */
     private fun engineFor(lang: String): String = when {
-        !onDeviceOffers(lang) -> MediaTranscribeRequest.GEMINI
+        !onDeviceDefault(lang) -> MediaTranscribeRequest.GEMINI
         speech?.ready == true || !aiAvailable -> MediaTranscribeRequest.ON_DEVICE
         else -> MediaTranscribeRequest.GEMINI
     }

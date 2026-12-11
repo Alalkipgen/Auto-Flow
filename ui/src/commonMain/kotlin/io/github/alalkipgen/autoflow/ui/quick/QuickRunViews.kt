@@ -77,7 +77,7 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
                     GlassFilterChip(label, lang == l, { model.setLanguage(l) }, Modifier.testTag("quick-lang-$l"))
                 }
             }
-            if (t.onDeviceOffers(lang)) EngineChoice(onDevice, t.aiAvailable, "quick-engine") { model.setEngine(it) }
+            if (t.onDeviceOffers(lang)) EngineChoice(onDevice, t.aiAvailable, "quick-engine", choice = !t.onDeviceDefault(lang)) { model.setEngine(it) }
             if (onDevice) {
                 SourceCost(null, "quick-cost-transcribe")
                 t.speech?.let { io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(it, tr(UiText.OD_SPEECH_TITLE), tag = "quick-models") }

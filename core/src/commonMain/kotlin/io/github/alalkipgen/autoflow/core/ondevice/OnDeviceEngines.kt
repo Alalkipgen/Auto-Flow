@@ -17,14 +17,17 @@ interface OnDeviceEngines {
 }
 
 /**
- * Where on-device is offered (only what passed its gate, no bar moved after a run): speech for Chinese only
- * (en, ja and ko stay on Gemini), burned-in subtitles for Chinese only (the on-device OCR gate — English and
- * the rest stay on Gemini with the changed-strips dedupe). The codes are `transcribe.languages` entries.
+ * Where on-device is offered, read from each model's `gate` in `config/models.json` (a `transcribe.languages`
+ * code → its verdict; no entry, not shown). [DEFAULT]: passed its gate, free first. [PASS]: passed, a choice
+ * after Gemini. [BELOW]: under the bar but within twice the allowed error, a labeled choice after Gemini. A
+ * choice is never picked by itself.
  */
 object OnDeviceOffer {
-    val SPEECH_LANGS: Set<String> = setOf("zh")
-    val OCR_LANGS: Set<String> = setOf("zh")
+    const val DEFAULT = "default"
+    const val PASS = "pass"
+    const val BELOW = "below"
+    private val VERDICTS = setOf(DEFAULT, PASS, BELOW)
 
-    fun speech(lang: String?): Boolean = lang in SPEECH_LANGS
-    fun ocr(lang: String?): Boolean = lang in OCR_LANGS
+    /** [model]'s verdict for [lang], or null where it is not offered. */
+    fun verdict(model: OnDeviceModel?, lang: String?): String? = lang?.let { model?.gate?.get(it) }?.takeIf { it in VERDICTS }
 }

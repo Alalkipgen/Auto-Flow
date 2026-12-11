@@ -217,7 +217,7 @@ class VideoOcrTest {
     }
     private val readAt = mutableListOf<Long>()
     private val sha = "e".repeat(64)
-    private val catalog = OnDeviceCatalog(models = listOf(OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)))))
+    private val catalog = OnDeviceCatalog(models = listOf(OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)), gate = mapOf("zh" to "default"))))
     private val modelStore = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
         override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
             fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done

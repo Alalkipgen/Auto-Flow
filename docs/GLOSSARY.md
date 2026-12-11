@@ -104,6 +104,7 @@ feature gets its name here first.
 | Check one frame | Renders one line's middle frame with the burned subtitle | `SubtitleBurnModel` |
 | Subtitle fit | Burned subtitles fit the frame: lines and line length from the frame by default | `BurnFitChips` |
 | Read burned-in subtitles | Reads subtitles drawn into the picture: stacked bottom strips, only where the subtitle changes | `GeminiOcrProvider`, `SheetOcr` |
+| On-device choices | A model's verdict per language from `config/models.json`: the default, or a choice after Gemini (labeled when below the bar) | `OnDeviceOffer` |
 | On-device OCR | Reads burned-in subtitles on the device (PP-OCRv5 mobile), offered only where its gate passed | `OnDeviceOcr` |
 
 ### Voice & Audio, voices and Dubbing
@@ -182,7 +183,7 @@ feature gets its name here first.
 | Model prices | Published paid-tier US dollars per 1 M tokens of each model, in and out, for the dollar hints | `ModelPrices`, `PriceRate` |
 | On-device engine | sherpa-onnx with one Java API on Android, Windows and Linux | `OnDeviceEngines` |
 | On-device models | Pinned in `models.json`, mirrored on a release, downloaded on request, checked by SHA-256 | `core/ondevice/OnDeviceModels.kt` |
-| On-device transcription | SenseVoice + VAD on the device, offered only for languages whose gate passed | `OnDeviceSpeech`, `OnDeviceVad` |
+| On-device transcription | SenseVoice + VAD on the device, offered per its gate verdicts (On-device choices) | `OnDeviceSpeech`, `OnDeviceVad` |
 | Shared ONNX runtime | On-device OCR and separation run on sherpa-onnx's own ONNX Runtime through its C API | `SharedOrt` |
 | Quality gates | Fixed pass / fail rules a feature must meet before it ships (transcription, OCR, separation, model, prompt, watch, cost) | `OcrGate`, `docs/perf/` |
 

@@ -9,6 +9,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.OcrLine
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOcr
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
@@ -24,15 +25,16 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 /**
- * On-device speech and OCR are offered only in a build with the engines, only for Chinese (the on-device speech and
- * OCR gates), and run only once their models are downloaded — on request, with progress; a failed fetch says
+ * On-device speech and OCR are offered only in a build with the engines, only for the languages their gate lists
+ * (the default where it passed, a labeled choice where it is below the bar), and run only once their models are downloaded — on request, with progress; a failed fetch says
  * why and keeps what it fetched.
  */
 class OnDeviceToolsTest {
     private val sha = "c".repeat(64)
-    private val asr = OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 8, sha), ModelFile("tokens.txt", "https://x/tok", 2, sha)))
+    private val asr = OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 8, sha), ModelFile("tokens.txt", "https://x/tok", 2, sha)),
+        gate = mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below", "xx" to "unknown"))
     private val vad = OnDeviceModel("silero-vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha)))
-    private val ocr = OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)))
+    private val ocr = OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)), gate = mapOf("zh" to "default"))
     private val catalog = OnDeviceCatalog(models = listOf(asr, vad, ocr))
 
     private class Files(val fs: InMemoryFileSystem) : ModelFiles {
@@ -79,10 +81,11 @@ class OnDeviceToolsTest {
     }
 
     @Test
-    fun onlyChineseIsOfferedAndTheModelsComeOnRequest() = runTest {
+    fun theGateSaysWhereItIsOfferedAndTheModelsComeOnRequest() = runTest {
         val speech = SpeechOnDevice(store, { catalog }, engines, this)
-        assertTrue(speech.offers("zh"))
-        listOf("en", "ja", "ko", "my", null).forEach { assertFalse(speech.offers(it), "$it stays on Gemini") }
+        assertEquals(OnDeviceOffer.DEFAULT, speech.verdict("zh"))
+        listOf("en", "ja", "ko").forEach { assertEquals(OnDeviceOffer.BELOW, speech.verdict(it), "$it is a labeled choice") }
+        listOf("my", "xx", "auto", null).forEach { assertFalse(speech.offers(it), "$it is not offered (no verdict)") }
         assertEquals(ModelSetStatus.NeedsDownload(12, 12, started = false), speech.status.value)
         assertFalse(speech.ready)
         assertNull(speech.engine(), "no engine before the models are here")

@@ -113,8 +113,9 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
                 }
             }
         }
-        // How — the device first (free), then Gemini — for a language the device can hear.
-        if (model.onDeviceOffers(c.lang)) EngineChoice(c.onDevice, model.aiAvailable, "subtitles-transcribe-engine") { model.setEngine(it) }
+        // How — the device first (free), then Gemini; or Gemini first with the device as a labeled choice.
+        if (model.onDeviceOffers(c.lang)) EngineChoice(c.onDevice, model.aiAvailable, "subtitles-transcribe-engine",
+            choice = !model.onDeviceDefault(c.lang)) { model.setEngine(it) }
         val speech = model.speech
         val status = speech?.status?.collectAsState()?.value
         if (c.onDevice && speech != null) io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(speech, tr(UiText.OD_SPEECH_TITLE),
@@ -179,16 +180,25 @@ private fun JobCard(model: SubtitleTranscribeModel, job: AiJob) {
  * `[tag]-gemini`; Gemini's chip is off when it is not set up. Shared by Transcribe and Read burned-in subtitles.
  */
 @Composable
-internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, choose: (String) -> Unit) {
+internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, choice: Boolean = false, choose: (String) -> Unit) {
     Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AfText(My.breakSyllables(tr(UiText.OD_HOW)), muted = true, type = AfType.Caption)
         WrapRow {
             val device = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.ON_DEVICE
             val gemini = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.GEMINI
-            GlassFilterChip(My.breakSyllables(tr(UiText.OD_ON_DEVICE_FREE)), onDevice, { choose(device) }, Modifier.testTag("$tag-on-device"),
-                leading = if (onDevice) ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) }) else null)
+            val deviceChip = @Composable {
+                GlassFilterChip(My.breakSyllables(tr(if (choice) UiText.OD_ON_DEVICE_CHOICE else UiText.OD_ON_DEVICE_FREE)), onDevice, { choose(device) },
+                    Modifier.testTag("$tag-on-device"), leading = when {
+                        onDevice -> ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) })
+                        choice -> ({ _ -> AfIcon(AfIcons.Fill.Warn, tint = AutoFlowColors.Amber, size = 16.dp) })
+                        else -> null
+                    })
+            }
+            if (!choice) deviceChip()
             GlassFilterChip(My.breakSyllables(tr(UiText.OD_AI_GEMINI)), !onDevice, { choose(gemini) }, Modifier.testTag("$tag-gemini"),
                 enabled = aiAvailable, leading = if (!onDevice) ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) }) else null)
+            if (choice) deviceChip()
         }
+        if (choice && onDevice) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_BELOW)), Modifier.testTag("$tag-below"), muted = true, size = 12.sp)
     }
 }
