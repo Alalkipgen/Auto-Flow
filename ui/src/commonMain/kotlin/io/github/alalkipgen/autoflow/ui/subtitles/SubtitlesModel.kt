@@ -136,11 +136,15 @@ class SubtitlesModel(
             dir = session.open?.dir
             onOpened()
             _state.value = SubtitlesUiState(dir, busy = UiNotice(UiText.MOVIE_COPYING))
-            val path = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
+            val copy = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
                 is CoreResult.Ok -> r.value
                 is CoreResult.Err -> return@launch fail(UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message))
             }
-            val info = before ?: probe(path) ?: return@launch fail(UiNotice(UiText.MOVIE_UNREADABLE))
+            val path = when (val s = session.settleMovie(copy)) {
+                is ProjectSession.Settled.Ready -> s.path
+                is ProjectSession.Settled.Refused -> return@launch fail(s.notice)
+            }
+            val info = before?.takeIf { path == copy } ?: probe(path) ?: return@launch fail(UiNotice(UiText.MOVIE_UNREADABLE))
             if (!isVideo(info)) return@launch fail(UiNotice(UiText.MOVIE_NO_PICTURE))
             val folder = dir ?: return@launch fail(null)
             if (dubbing && before == null && DubRules.tooLong(info.durationMs, dubMaxMs)) {

@@ -17,6 +17,8 @@ import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.core.workflow.ArtifactLookup
 import io.github.alalkipgen.autoflow.core.workflow.SongBeats
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.KSerializer
@@ -31,6 +33,8 @@ class ProjectSession(
     private val index: ProjectIndex,
     private val current: CurrentProject,
     private val clock: Clock = Clock.System,
+    /** Rewraps an MPEG-TS/PS movie after its copy ([settleMovie]); null = every movie stays as copied. */
+    private val rewrap: MovieRewrap? = null,
 ) {
     val open: OpenProject? get() = current.state.value
 
@@ -153,6 +157,44 @@ class ProjectSession(
             dropTemp(path)
             CoreResult.Err(CoreError.Io(path, e.message ?: e.toString()))
         }
+    }
+
+    /** What [settleMovie] answers: the movie's path in `source/`, or why it was taken out again. */
+    sealed interface Settled {
+        data class Ready(val path: String) : Settled
+
+        data class Refused(val notice: UiNotice) : Settled
+    }
+
+    /**
+     * After [importMovie]: an MPEG-TS/PS movie at [path] is rewrapped as `source/movie.mkv` and the copy deleted, so its
+     * sound keeps its lead. Refused, the copy deleted and nothing left in `source/`, when the disk cannot hold the rewrap
+     * ([MovieDisk]) or ffmpeg cannot write it. Any other movie, or no [rewrap], stays as it is.
+     */
+    suspend fun settleMovie(path: String): Settled {
+        val rewrap = rewrap ?: return Settled.Ready(path)
+        if (!rewrap.needed(path)) return Settled.Ready(path)
+        val src = path.substringBeforeLast('/')
+        val to = joinPath(src, "$MOVIE_NAME.mkv")
+        val tmp = "$to.tmp"
+        MovieDisk.refusal(fs, path, src)?.let { runCatching { fs.deleteFile(path) }; return Settled.Refused(it) }
+        var moved = false
+        try {
+            moved = rewrap.write(path, tmp) && withSourceWriter { _ ->
+                try {
+                    fs.atomicMove(tmp, to)
+                    if (path != to) fs.deleteFile(path)
+                    CoreResult.Ok(Unit)
+                } catch (e: Exception) {
+                    CoreResult.Err(CoreError.Io(to, e.message ?: e.toString()))
+                }
+            } is CoreResult.Ok
+        } finally {
+            if (!moved) runCatching { fs.deleteFile(tmp) }
+        }
+        if (moved) return Settled.Ready(to)
+        runCatching { fs.deleteFile(path) }
+        return Settled.Refused(UiNotice(UiText.MOVIE_REWRAP_FAILED))
     }
 
     /** A text file in `source/` (e.g. `summary.txt`), or "" when missing or unreadable. */

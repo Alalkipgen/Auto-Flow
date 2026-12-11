@@ -384,9 +384,13 @@ class RecapModel(
             }
             MovieDisk.refusal(fs, from, session.open?.dir)?.let { return@launch sayNotice(it) }
             busyNotice(UiNotice(UiText.MOVIE_COPYING))
-            val path = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
+            val copy = when (val r = withContext(Dispatchers.Default) { session.importMovie(from) }) {
                 is CoreResult.Ok -> r.value
                 is CoreResult.Err -> return@launch done(r.error.message)
+            }
+            val path = when (val s = session.settleMovie(copy)) {
+                is ProjectSession.Settled.Ready -> s.path
+                is ProjectSession.Settled.Refused -> return@launch doneNotice(s.notice)
             }
             val info = probe(path) ?: return@launch doneNotice(UiNotice(UiText.MOVIE_UNREADABLE))
             if (!info.hasVideo || info.durationMs <= 0) return@launch doneNotice(UiNotice(UiText.MOVIE_NO_PICTURE))

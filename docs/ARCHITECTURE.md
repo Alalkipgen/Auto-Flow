@@ -171,6 +171,11 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   `-itsoffset` before the input when the sound starts first (the input's times become the picture's) and
   `aresample=async=1:first_pts=0` first on the sound (a late start padded with silence, anything before zero
   dropped); lengths are cut on the output side, because an input's `-t` counts each stream from its own start.
+  An MPEG-TS/PS source (`format_name` `mpegts` / `mpeg`, often saved as `.mp4`) loses a late sound's lead in any
+  command that reads only its sound, so `ProjectSession.settleMovie` rewraps it right after the copy as
+  `source/movie.mkv` (`SourceSound.rewrapArgs`: the first picture and every sound copied, else the sound as FLAC,
+  which Blu-ray PCM needs); when neither works, or the disk cannot hold the rewrap, the import is refused and
+  nothing stays in `source/`.
 - **Sync check.** Each finished render, dub export and burned-subtitle video is read back with ffprobe
   (`MediaProbe.streams`, `SyncCheck`): the picture must have `round(total × fps)` ±1 frames, the sound must last
   the total ±1 frame and start within 2 frames of the picture. The result goes into `<name>.result.json`

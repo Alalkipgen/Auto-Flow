@@ -97,7 +97,7 @@ val uiModule = module {
     }
     single { BackupModel(getOrNull(), get(), get(), get<UiScopes>().main(), filePicker = getOrNull(), appDirs = getOrNull(),
         language = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
-    single { ProjectSession(get(), get(), get(), get()) }
+    single { ProjectSession(get(), get(), get(), get(), rewrap = io.github.alalkipgen.autoflow.ui.projects.MovieRewrap.with(get())) }
     single { StoryboardService(get(), get()) }
     single { StoryboardJobs(get(), get<UiScopes>().main()) }
     single { MediaTools(get(), get(), getOrNull()) }
