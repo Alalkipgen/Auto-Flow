@@ -1,0 +1,12 @@
+# On-device model files for the models-1 prerelease: <asset name> <bytes> <sha256> <source>. A change here runs
+# .github/workflows/models-mirror.yml (tools/models-mirror.sh); config/models.json links the mirrored copies.
+# Parakeet TDT 0.6B v2 int8 (NVIDIA, CC BY 4.0), sherpa-onnx export
+parakeet-tdt-0.6b-v2.encoder.int8.onnx 652282309 92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/encoder.int8.onnx
+parakeet-tdt-0.6b-v2.decoder.int8.onnx 7257753 4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41 https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/decoder.int8.onnx
+parakeet-tdt-0.6b-v2.joiner.int8.onnx 1739080 77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428 https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/joiner.int8.onnx
+parakeet-tdt-0.6b-v2.tokens.txt 9384 ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/tokens.txt
+# Nara SAR (Apache-2.0), a Burmese/English fine-tune of omniASR-CTC-300M; tokens made from its SentencePiece model
+nara-sar.acoustic.int8.onnx 365906429 f16c6e4bc3274699004bef99af18bb4be08add6ec7d8b0a036fa48210cdab058 https://huggingface.co/YeeNyunn/nara-sar/resolve/d3c838894d9be4f4e8195a7abccaf00ebeb407ef/onnx/acoustic.onnx
+nara-sar.tokens.txt 86820 a245e53cf3f019600f8fbf22b682b8af53b8a82b143cf63bee8cf80eafdab223 spm-tokens:https://huggingface.co/YeeNyunn/nara-sar/resolve/d3c838894d9be4f4e8195a7abccaf00ebeb407ef/tokenizer.model
+nara-sar-LICENSE.txt 11358 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 https://huggingface.co/YeeNyunn/nara-sar/resolve/d3c838894d9be4f4e8195a7abccaf00ebeb407ef/LICENSE
+nara-sar-NOTICE.txt 1236 5608e30fea7207e29fdf6f5b8c9d071f74593fe8410af85df19af67597a12fb6 https://huggingface.co/YeeNyunn/nara-sar/resolve/d3c838894d9be4f4e8195a7abccaf00ebeb407ef/NOTICE

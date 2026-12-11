@@ -314,7 +314,9 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **sherpa-onnx 2.0.1.** The on-device engine (Apache-2.0) for speech, OCR runtime and separation on
   Android arm64, Windows and Linux; separation and OCR through its C API with JNA. (2026-12-03)
 - **Models on demand.** On-device models are pinned in `config/models.json`, mirrored on the
-  `models-1` prerelease and checked by SHA-256; nothing is bundled. (2026-12-02)
+  `models-1` prerelease and checked by SHA-256; nothing is bundled. (2026-12-02) New files reach the mirror through
+  `.github/models-mirror.txt` and the Models mirror workflow, which checks each file's size and SHA-256 before the
+  upload. (2026-12-11)
 - **Offered only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
   every language. (2026-12-03)
 
