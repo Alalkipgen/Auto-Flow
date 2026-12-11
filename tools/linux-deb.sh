@@ -29,6 +29,7 @@ grep -q '\./opt/autoflow/bin/AutoFlow$' "$out/deb-contents.txt" || { echo "::err
 # is a server image, so it gets the empty directory a desktop has (release notes: the same line for a desktop-less
 # system). Every apt line goes to the evidence, and to the log when the install fails.
 [ -d /usr/share/desktop-directories ] || { echo "::notice title=Linux .deb::runner has no /usr/share/desktop-directories (server image) - created as on a desktop"; sudo mkdir -p /usr/share/desktop-directories; }
+bash "$(dirname "$0")/ci-apt-sources.sh"
 sudo timeout 240 apt-get -o Acquire::Retries=3 update -qq || true
 if ! sudo timeout 600 apt-get -o Acquire::Retries=3 install -y --no-install-recommends "./${built[0]}" > "$out/apt-install.log" 2>&1; then
     cat "$out/apt-install.log"; echo "::error title=Linux .deb::apt could not install the package (apt-install.log)"; exit 1
