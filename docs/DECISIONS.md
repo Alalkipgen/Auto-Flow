@@ -393,3 +393,7 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Burmese speech gate clips.** FLEURS `my_mm` test (25) and OpenSLR 80 (25, crowd-sourced Burmese, CC BY-SA
   4.0) stand in for own clips; Burmese is scored by syllable after Read back's normaliser. Nara SAR is pinned with
   no verdict, so it is not offered until its gate passes. (2026-12-11)
+- **Burmese speech: Nara SAR by default.** Nara SAR passed the Burmese gate (6.9 % syllable error against
+  Gemini's 14.6 %, timing 49 / 50, no text on silence or music, 60 min without a crash) and downloads 366 MB, so
+  it is the default for Burmese speech; Gemini stays a choice. Its gate lists Burmese only; English is not
+  gated. (2026-12-11)

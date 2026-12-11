@@ -56,7 +56,9 @@ class RepoModelConfigTest {
         // English speech: Parakeet passed its gate (a choice: its download is over 500 MB), so it hears English.
         assertEquals("parakeet-tdt-0.6b-v2", config.onDevice.asrFor("en")?.id)
         assertEquals("sense-voice-small-2024-07-17", config.onDevice.asrFor("zh")?.id)
-        // Nara SAR (Burmese) is pinned for its bench run but has no verdict yet, so it is not offered.
-        assertTrue(config.onDevice.models.first { it.id == "nara-sar" }.gate.isEmpty())
+        // Burmese speech: Nara SAR passed its gate under 500 MB, so it is the default for Burmese only.
+        assertEquals(mapOf("my" to "default"), config.onDevice.models.first { it.id == "nara-sar" }.gate)
+        assertEquals("nara-sar", config.onDevice.asrFor("my")?.id)
+        assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
     }
 }

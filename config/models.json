@@ -56,6 +56,8 @@
                                { "name": "parakeet-tokens.txt", "url": "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/parakeet-tdt-0.6b-v2.tokens.txt", "bytes": 9384, "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d" } ] },
                   { "id": "nara-sar", "task": "asr", "kind": "omnilingual-ctc", "name": "Nara SAR (int8)", "languages": ["my", "en"],
                     "license": "Apache-2.0", "source": "https://huggingface.co/YeeNyunn/nara-sar",
+                    "gate": { "my": "default" },
+                    "bench": { "my": { "metric": "SER", "error": 6.9, "bar": 17.6, "gemini": 14.6 } },
                     "files": [ { "name": "nara-sar.int8.onnx", "url": "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/nara-sar.acoustic.int8.onnx", "bytes": 365906429, "sha256": "f16c6e4bc3274699004bef99af18bb4be08add6ec7d8b0a036fa48210cdab058" },
                                { "name": "nara-sar-tokens.txt", "url": "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/nara-sar.tokens.txt", "bytes": 86820, "sha256": "a245e53cf3f019600f8fbf22b682b8af53b8a82b143cf63bee8cf80eafdab223" } ] },
                   { "id": "silero-vad", "task": "vad", "name": "Silero VAD", "license": "MIT", "source": "https://github.com/snakers4/silero-vad",
