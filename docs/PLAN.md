@@ -141,6 +141,9 @@ Not planned for a release yet. Each would need its gate run again.
 - **On-device Burmese speech (Nara SAR).** Runs on the pinned sherpa-onnx 2.0.1 with no new code, 1.26 % CER
   on 60 FLEURS dev clips, real-time factor 0.14 ([perf/on-device-asr-burmese.md](perf/on-device-asr-burmese.md)).
   Next: the gate on FLEURS test + 25 own clips against Gemini; the own clips are needed from the owner.
+- **Voice clone (VoxCPM2).** Mainline llama.cpp builds and clones a Burmese voice that reads back as the same
+  words; Q4 peaks at 3.85 GB and runs at ≈ 15× real time on 2 vCPU, so Desktop only for now
+  ([perf/voice-clone-load-check.md](perf/voice-clone-load-check.md)).
 - **Phone figures.** Speed and memory of the on-device steps on a phone (QA rows 3.3–3.5).
 
 ## Risks
