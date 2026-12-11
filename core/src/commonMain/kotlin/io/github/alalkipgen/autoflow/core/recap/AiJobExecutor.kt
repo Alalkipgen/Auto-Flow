@@ -70,6 +70,9 @@ class AiJobExecutor(
             if (item !in job.items) continue
             var measured: Long? = null
             var spent = 0L
+            var before: AiTokens? = null
+            // An item that pauses, fails or is cut off after some of its requests were answered still used those tokens.
+            fun partial(): Long = before?.takeIf { job.limitTokens != null }?.let { spent(it, trace.tokens ?: AiTokens(), job.itemHighTokens ?: 0) } ?: 0
             try {
                 if (!processor.alreadyDone(job, item)) {
                     job.limitTokens?.let { limit ->
@@ -80,18 +83,19 @@ class AiJobExecutor(
                     }
                     withContext(trace) { timedAiStage(AiTimingStage.PACER) { pacer(job).pace() } }
                     val t0 = now()
-                    val before = trace.tokens ?: AiTokens()
+                    before = trace.tokens ?: AiTokens()
                     withContext(trace) { processor.process(job, item) }
                     measured = (now() - t0).coerceAtLeast(0)
-                    if (job.limitTokens != null) spent = spent(before, trace.tokens ?: AiTokens(), job.itemHighTokens ?: 0)
+                    spent = partial()
                 }
             } catch (e: CancellationException) {
-                save(id, trace) { it }
+                val used = partial()
+                save(id, trace) { it.copy(budgetUsedTokens = it.budgetUsedTokens + used) }
                 throw e
             } catch (e: AiItemPaused) {
-                return end(id, AiJobState.PAUSED, e.message, trace)
+                return end(id, AiJobState.PAUSED, e.message, trace, used = partial())
             } catch (e: Throwable) {
-                return end(id, AiJobState.FAILED, e.message ?: e::class.simpleName, trace)
+                return end(id, AiJobState.FAILED, e.message ?: e::class.simpleName, trace, used = partial())
             }
             val saved = job.savedClips != null && job.kind in AiJobKind.SPEAKS && processor.hasSavedClip(job, item)
             job = save(id, trace) { it.copy(items = it.items - item, msPerItem = measured ?: it.msPerItem,
@@ -116,13 +120,17 @@ class AiJobExecutor(
         }
     }
 
-    /** Ends the job in [state] unless it was cancelled meanwhile; DONE also clears the items (a cancelled job keeps them). */
-    private fun end(id: String, state: AiJobState, error: String?, trace: AiRunTiming): Outcome {
+    /**
+     * Ends the job in [state] unless it was cancelled meanwhile; DONE also clears the items (a cancelled job keeps them).
+     * [used]: tokens the unfinished item already used, added to [AiJob.budgetUsedTokens] so a Resume under the cap counts them.
+     */
+    private fun end(id: String, state: AiJobState, error: String?, trace: AiRunTiming, used: Long = 0): Outcome {
         val saved = save(id, trace) {
+            val counted = if (used > 0) it.copy(budgetUsedTokens = it.budgetUsedTokens + used) else it
             when {
-                it.state == AiJobState.CANCELLED -> it
-                state == AiJobState.DONE -> it.copy(state = state, items = emptyList(), error = null)
-                else -> it.copy(state = state, error = error)
+                it.state == AiJobState.CANCELLED -> counted
+                state == AiJobState.DONE -> counted.copy(state = state, items = emptyList(), error = null)
+                else -> counted.copy(state = state, error = error)
             }
         } ?: return Outcome.Missing
         return when {
