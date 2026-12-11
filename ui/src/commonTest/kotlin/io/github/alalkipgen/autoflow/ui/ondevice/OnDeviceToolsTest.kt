@@ -132,4 +132,22 @@ class OnDeviceToolsTest {
         assertNotEquals(ModelSetStatus.Ready, speech.refresh())
         assertFalse(speech.ready)
     }
+
+    @Test
+    fun theCardsLanguagePicksItsSpeechModel() = runTest {
+        val parakeet = OnDeviceModel("parakeet", OnDeviceModel.ASR, files = listOf(ModelFile("parakeet-encoder.onnx", "https://x/enc", 30, sha)),
+            gate = mapOf("en" to "pass"), bench = mapOf("en" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("WER", 4.7, 5.3, 2.3)),
+            kind = OnDeviceModel.NEMO_TRANSDUCER)
+        val two = OnDeviceCatalog(models = listOf(asr, vad, parakeet))
+        val speech = SpeechOnDevice(store, { two }, engines, this)
+        assertEquals(OnDeviceOffer.PASS, speech.verdict("en"), "the better model's verdict")
+        assertEquals(4.7, speech.score("en")?.error)
+        assertEquals(OnDeviceOffer.DEFAULT, speech.verdict("zh"))
+        assertEquals(ModelSetStatus.NeedsDownload(12, 12, started = false), speech.status.value)
+        speech.use("en")
+        assertEquals(listOf("parakeet", "silero-vad"), speech.models.map { it.id })
+        assertEquals(ModelSetStatus.NeedsDownload(32, 32, started = false), speech.status.value)
+        speech.use("zh")
+        assertEquals(listOf("sense-voice", "silero-vad"), speech.models.map { it.id })
+    }
 }

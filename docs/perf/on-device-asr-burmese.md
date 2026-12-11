@@ -37,3 +37,27 @@ and the differences go both ways. Loading through the shared ONNX runtime is not
   the same clips (error ≤ Gemini + 3 points, timing ±300 ms ≥ 90 %, silence and music give no text, a 60-minute
   file with no crash).
 - Phone speed and memory.
+
+## Gate run, on-device half
+
+The own clips are replaced by 25 clips of OpenSLR 80 (Google's crowd-sourced Burmese, CC BY-SA 4.0, one speaker
+after another), next to the first 25 FLEURS `my_mm` test sentences (`asr-bench-clips.py <dir> 25 test my`).
+Scored by syllable after Read back's normaliser (`AsrScore`, unit SER). `OnDeviceAsrBenchTest` with Nara SAR
+through the app pipeline on this VM (2 vCPU, 4 GB):
+
+| Check | Bar | Result |
+|---|---|---|
+| Accuracy (syllable error, 50 clips, 1 781 syllables) | ≤ Gemini + 3 points | 6.9 %; Gemini half pending |
+| Timing ±300 ms | ≥ 90 % | 49 / 50 PASS |
+| 2 min silence + 2 min music | no text | 0 lines PASS |
+| 60 min (six passes of 10 min) | no crash or out-of-memory | 6 / 6, peak RSS 1.3 GB PASS |
+| Speed | recorded | 10 min in 52 s (real-time factor 0.09) |
+
+Timing first read 36 / 50: the loudness onset put speech at 10–40 ms in clips whose first seconds are near-silent
+(floor near -110 dB), where the model's first token (and the sound) start 2–3 s in. The onset now also needs
+the level within 30 dB of the clip's peak; with it 49 / 50 starts match. The other languages' gate clips keep
+their checked starts.
+
+Next: the live `asr-bench` suite with `part = my` and `model = nara-sar` sends the same 50 clips to Gemini; the
+verdict follows from that table.
+

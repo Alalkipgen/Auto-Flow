@@ -68,8 +68,13 @@ class SherpaSpeech(
                     rec.decode(stream)
                     val r = rec.getResult(stream)
                     val text = r.text.trim()
-                    if (text.isNotEmpty()) out += HeardLine(ms(cut.lineStart, rate), ms(cut.vadEnd, rate), text, heardLanguage(r.lang),
-                        tokens(r.tokens, r.timestamps, ms(cut.readStart, rate)))
+                    if (text.isNotEmpty()) {
+                        val words = tokens(r.tokens, r.timestamps, ms(cut.readStart, rate))
+                        val end = ms(cut.vadEnd, rate)
+                        // The line starts no earlier than its first token: the padded VAD edge alone started lines early.
+                        val start = maxOf(ms(cut.lineStart, rate), minOf(words.firstOrNull()?.startMs ?: 0L, end))
+                        out += SpeechCuts.split(HeardLine(start, end, text, heardLanguage(r.lang), words), tuning.maxSpeechMs.toLong())
+                    }
                 } finally {
                     stream.release()
                 }
@@ -150,7 +155,7 @@ class SherpaSpeech(
         .setSileroVadModelConfig(
             SileroVadModelConfig.builder().setModel(vadModel).setThreshold(tuning.threshold)
                 .setMinSilenceDuration(tuning.minSilenceMs / 1000f).setMinSpeechDuration(tuning.minSpeechMs / 1000f)
-                .setMaxSpeechDuration(tuning.maxSpeechMs / 1000f).setWindowSize(WINDOW).build(),
+                .setMaxSpeechDuration(tuning.readMaxMs / 1000f).setWindowSize(WINDOW).build(),
         )
         .setSampleRate(OnDeviceSpeech.RATE).setNumThreads(1).setDebug(false).build()
 
@@ -187,7 +192,7 @@ class SherpaSpeech(
             val vadFile = vad.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
             val files = modelFiles(asr.kind, asr.files.map { it.name }) ?: return null
             val path = { name: String -> if (name.isEmpty()) "" else store.path(asr, asr.files.first { it.name == name }) }
-            return SherpaSpeech(path(files[0]), path(files[1]), store.path(vad, vadFile), tuning, kind = asr.kind, decoder = path(files[2]), joiner = path(files[3]))
+            return SherpaSpeech(path(files[0]), path(files[1]), store.path(vad, vadFile), tuning.forKind(asr.kind), kind = asr.kind, decoder = path(files[2]), joiner = path(files[3]))
         }
 
         /**
@@ -197,7 +202,7 @@ class SherpaSpeech(
         fun modelFiles(kind: String, names: List<String>): List<String>? {
             val tokens = names.firstOrNull { it.endsWith(".txt") } ?: return null
             if (kind == OnDeviceModel.NEMO_TRANSDUCER) {
-                val part = { p: String -> names.firstOrNull { it.startsWith(p) && it.endsWith(".onnx") } }
+                val part = { p: String -> names.firstOrNull { p in it && it.endsWith(".onnx") } }
                 return listOf(part("encoder") ?: return null, tokens, part("decoder") ?: return null, part("joiner") ?: return null)
             }
             return listOf(names.firstOrNull { it.endsWith(".onnx") } ?: return null, tokens, "", "")

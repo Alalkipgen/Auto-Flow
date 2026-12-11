@@ -77,6 +77,7 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
                     GlassFilterChip(label, lang == l, { model.setLanguage(l) }, Modifier.testTag("quick-lang-$l"))
                 }
             }
+            androidx.compose.runtime.LaunchedEffect(t, lang) { t.speech?.use(lang) }
             if (t.onDeviceOffers(lang)) EngineChoice(onDevice, t.aiAvailable, "quick-engine", choice = !t.onDeviceDefault(lang),
                 score = t.speech?.score(lang)) { model.setEngine(it) }
             if (onDevice) {

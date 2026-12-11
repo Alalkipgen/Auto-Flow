@@ -42,13 +42,14 @@ object AsrBenchReport {
         engine: String,
         tokens: Long,
         requests: Int,
+        quietLines: Long? = null,
     ): String = buildString {
         appendLine("# On-device transcription gate ($engine)")
         appendLine()
         appendLine("| Language | Clips | Unit | On-device (number-free) | Gemini (number-free) | On-device raw | Gemini raw | Gemini model | Accuracy | Timing ±300 ms (on-device) | Timing (Gemini, info) | Gate |")
         appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|")
         for (r in rows) {
-            val unit = if (r.lang in AsrScore.CHARACTER_LANGS) "CER" else "WER"
+            val unit = if (r.lang in AsrScore.SYLLABLE_LANGS) "SER" else if (r.lang in AsrScore.CHARACTER_LANGS) "CER" else "WER"
             val accuracy = when { !r.baseline -> "no baseline"; r.accuracyPasses -> "PASS"; else -> "FAIL" }
             val timing = "${share(r.timing)} ${if (r.timingPasses) "PASS" else "FAIL"}"
             val verdict = when { !r.baseline -> "not judged"; r.passes -> "**PASS**"; else -> "FAIL" }
@@ -57,6 +58,7 @@ object AsrBenchReport {
         appendLine()
         appendLine("- Speed: 10 min of sound in " + (tenMinWallMs?.let { "%.1f s on the runner".format(it / 1000.0) } ?: "—") + "; phone ≤ 5 min: PHONE_PENDING")
         appendLine("- 60 min: " + (passes?.let { (done, want) -> "$done / $want passes of 10 min with one engine, no crash" + (peakRssKb?.let { ", peak RSS ${it.toLong() / 1024} MB" } ?: "") } ?: "not measured") + "; on a phone: PHONE_PENDING")
+        appendLine("- 2 min of silence + 2 min of music: " + (quietLines?.let { if (it == 0L) "no text, PASS" else "$it lines, FAIL" } ?: "not measured"))
         appendLine("- Film (information — its cues are timed to 0.5 s): " + (film?.let { (h, n) -> "$h / $n Tears of Steel cue starts with an on-device line within ±300 ms" } ?: "not measured"))
         appendLine("- Gemini: $requests requests, $tokens tokens")
         appendLine()

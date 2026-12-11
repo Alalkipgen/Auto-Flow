@@ -115,26 +115,40 @@ open class OnDeviceModelSet(
 }
 
 /**
- * Speech to text on the device: SenseVoice + Silero VAD ([OnDeviceCatalog.asrPair], ≈ 230 MB), offered for
- * the languages its gate lists ([OnDeviceOffer]).
+ * Speech to text on the device: the language's speech model + Silero VAD ([OnDeviceCatalog.asrPairFor] — SenseVoice,
+ * ≈ 230 MB, where no better model is listed), offered for the languages a gate lists ([OnDeviceOffer]). The card's
+ * language ([use]) decides which pair the status and the download are about.
  */
-class SpeechOnDevice(
+class SpeechOnDevice private constructor(
     private val store: OnDeviceModelStore?,
     private val catalog: () -> OnDeviceCatalog,
     private val engines: OnDeviceEngines?,
     scope: CoroutineScope,
-) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPair }, scope) {
+    private val picked: Picked,
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPairFor(picked.lang) }, scope) {
+    constructor(store: OnDeviceModelStore?, catalog: () -> OnDeviceCatalog, engines: OnDeviceEngines?, scope: CoroutineScope) :
+        this(store, catalog, engines, scope, Picked())
+
+    private class Picked { var lang: String? = null }
+
+    /** The language the card is about now; the status is read again when it changes. */
+    fun use(lang: String?) {
+        if (picked.lang == lang) return
+        picked.lang = lang
+        refresh()
+    }
+
     /** [lang]'s verdict (a `transcribe.languages` code) in this build, or null where it is not offered. */
-    fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().forTask(OnDeviceModel.ASR), lang) else null
+    fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().asrFor(lang), lang) else null
 
     /** The bench score behind [lang]'s verdict, or null where none is pinned. */
-    fun score(lang: String?): io.github.alalkipgen.autoflow.core.ondevice.GateScore? = lang?.let { catalog().forTask(OnDeviceModel.ASR)?.bench?.get(it) }
+    fun score(lang: String?): io.github.alalkipgen.autoflow.core.ondevice.GateScore? = lang?.let { catalog().asrFor(it)?.bench?.get(it) }
 
     /** On-device is offered for [lang], as the default or as a choice. */
     fun offers(lang: String?): Boolean = verdict(lang) != null
 
-    /** The engine, null until both models are ready. */
-    fun engine(): OnDeviceSpeech? = store?.let { s -> engines?.speech(s, catalog()) }
+    /** The engine for [lang], null until its pair is ready. */
+    fun engine(lang: String? = picked.lang): OnDeviceSpeech? = store?.let { s -> engines?.speech(s, catalog(), lang) }
 }
 
 /**

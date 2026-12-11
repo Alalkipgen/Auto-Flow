@@ -44,4 +44,12 @@ class AsrScoreTest {
         assertEquals(2, AsrScore.cueHits(listOf(1_000, 5_000, 9_000), listOf(9_250, 1_300, 4_500)))
         assertEquals(0, AsrScore.cueHits(listOf(1_000), emptyList()))
     }
+
+    @Test
+    fun burmeseIsCountedBySyllableAfterReadBacksNormaliser() {
+        assertEquals(listOf("မြန်", "မာ", "စာ"), AsrScore.units("မြန်မာ  စာ။", "my"))
+        assertEquals(AsrScore.Count(0, 3), AsrScore.count("မြန်မာ စာ", "မြန်မာစာ ။", "my"), "spaces and punctuation do not count")
+        assertEquals(AsrScore.Count(1, 3), AsrScore.count("မြန်မာစာ", "မြန်မာ", "my"))
+        assertEquals(AsrScore.count("၅ နှစ်", "5 နှစ်", "my"), AsrScore.Count(0, AsrScore.units("၅ နှစ်", "my").size), "Myanmar and ASCII digits read alike")
+    }
 }

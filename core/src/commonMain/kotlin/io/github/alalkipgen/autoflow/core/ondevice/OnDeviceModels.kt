@@ -63,9 +63,13 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
     /** On-device transcription needs both — the recognizer and the voice-activity model that cuts speech out — or neither (empty). */
     val asrPair: List<OnDeviceModel> get() = asrPairFor(null)
 
-    /** The speech model for [lang]: the first whose gate lists it, else the first speech model. */
+    /**
+     * The speech model for [lang]: of those whose gate lists it, the best verdict (default, then pass, then below; the
+     * first on a tie), else the first speech model.
+     */
     fun asrFor(lang: String?): OnDeviceModel? =
-        models.firstOrNull { it.task == OnDeviceModel.ASR && it.files.isNotEmpty() && lang != null && lang in it.gate } ?: forTask(OnDeviceModel.ASR)
+        models.filter { it.task == OnDeviceModel.ASR && it.files.isNotEmpty() && lang != null && lang in it.gate }
+            .minByOrNull { OnDeviceOffer.VERDICTS.indexOf(it.gate[lang]).let { i -> if (i < 0) Int.MAX_VALUE else i } } ?: forTask(OnDeviceModel.ASR)
 
     /** [asrPair] with [asrFor]'s model. */
     fun asrPairFor(lang: String?): List<OnDeviceModel> {

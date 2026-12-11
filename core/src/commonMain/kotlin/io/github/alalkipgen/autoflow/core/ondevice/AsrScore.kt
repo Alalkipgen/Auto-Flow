@@ -4,10 +4,14 @@ package io.github.alalkipgen.autoflow.core.ondevice
  * On-device speech gate scoring (`docs/perf/on-device-asr.md`): the same rules for the on-device engine and for Gemini.
  * Text is lower-cased, full-width ASCII made plain, and everything that is not a letter or digit becomes a space.
  * zh / yue / ja / ko are scored by character with spaces dropped (CER); other languages by word (WER). With
- * [numberFree] the numbers are left out on both sides — FLEURS spells them, both engines write digits.
+ * [numberFree] the numbers are left out on both sides — FLEURS spells them, both engines write digits. Burmese is
+ * scored by syllable after Read back's normaliser ([ReadBackCompare]): numbers are read as words on both sides, so
+ * its number-free count is the same.
  */
 object AsrScore {
     val CHARACTER_LANGS = setOf("zh", "yue", "ja", "ko")
+    val SYLLABLE_LANGS = setOf("my")
+    private val readBack by lazy { io.github.alalkipgen.autoflow.core.quality.ReadBackCompare() }
 
     /** Edits and reference length; [rate] = edits / length (0 for an empty reference). */
     data class Count(val edits: Int, val length: Int) {
@@ -28,8 +32,9 @@ object AsrScore {
         }
     }
 
-    /** What is counted: characters (no spaces) for [CHARACTER_LANGS], else words. */
+    /** What is counted: Burmese syllables for [SYLLABLE_LANGS], characters (no spaces) for [CHARACTER_LANGS], else words. */
     fun units(text: String, lang: String, numberFree: Boolean = false): List<String> {
+        if (lang in SYLLABLE_LANGS) return readBack.units(readBack.normalize(text))
         val plain = normalize(text)
         return if (lang in CHARACTER_LANGS) {
             plain.filter { !it.isWhitespace() && !(numberFree && (it.isDigit() || it in NUMERALS)) }.map { it.toString() }

@@ -35,8 +35,8 @@ class RepoModelConfigTest {
         assertTrue(config.onDevice.models.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
         // The OCR model too, the separation models (Spleeter, then UVR); every file name is unique across
         // models (the CI script fetches them into one folder).
-        assertEquals(listOf("asr", "vad", "ocr", "separation", "separation"), config.onDevice.models.map { it.task })
-        assertEquals(9, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
+        assertEquals(listOf("asr", "asr", "asr", "vad", "ocr", "separation", "separation"), config.onDevice.models.map { it.task })
+        assertEquals(15, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
         assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
         // Each gate verdict is a known one, for a language its model reads; Chinese speech and subtitles are the
         // default, English, Japanese and Korean speech and English subtitles are labeled choices.
@@ -53,5 +53,10 @@ class RepoModelConfigTest {
         config.onDevice.models.forEach { m -> m.gate.filterValues { it == "below" }.keys.forEach { assertTrue(it in m.bench, "${m.id}: $it below with no score") } }
         assertEquals(mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below"), config.onDevice.forTask("asr")?.gate)
         assertEquals(mapOf("zh" to "default", "en" to "below"), config.onDevice.forTask("ocr")?.gate)
+        // English speech: Parakeet passed its gate (a choice: its download is over 500 MB), so it hears English.
+        assertEquals("parakeet-tdt-0.6b-v2", config.onDevice.asrFor("en")?.id)
+        assertEquals("sense-voice-small-2024-07-17", config.onDevice.asrFor("zh")?.id)
+        // Nara SAR (Burmese) is pinned for its bench run but has no verdict yet, so it is not offered.
+        assertTrue(config.onDevice.models.first { it.id == "nara-sar" }.gate.isEmpty())
     }
 }

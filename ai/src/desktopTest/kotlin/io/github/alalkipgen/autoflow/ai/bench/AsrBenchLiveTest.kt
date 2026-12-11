@@ -104,7 +104,8 @@ class AsrBenchLiveTest {
         val stability = onDevice["stability"]?.jsonObject
         val report = AsrBenchReport.markdown(rows, film?.let { it.long("hits") to it.long("refCues") }, film?.long("wallMs"),
             stability?.let { (it["wallMs"] as JsonArray).size to it.long("passes") }, stability?.get("peakRssKb")?.jsonPrimitive?.content,
-            onDevice.str("engine"), meter.use.values.sumOf { it.tokens }, meter.use.values.sumOf { it.requests })
+            onDevice.str("engine"), meter.use.values.sumOf { it.tokens }, meter.use.values.sumOf { it.requests },
+            quietLines = onDevice["quiet"]?.jsonObject?.long("lines"))
         File(out, "report.md").writeText(report)
         File(out, "gemini.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), JsonObject(
             heard.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) } + answered.mapKeys { "model:${it.key}" }.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) } +

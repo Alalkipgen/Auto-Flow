@@ -41,7 +41,9 @@ fetched.
 
 | Model | Task | Licence | Upstream |
 |---|---|---|---|
-| SenseVoice Small (int8) | speech to text, zh / yue / en / ja / ko (default for Chinese; a labeled choice for en / ja / ko) | FunASR Model License 1.1 | https://github.com/FunAudioLLM/SenseVoice |
+| SenseVoice Small (int8) | speech to text, zh / yue / en / ja / ko (default for Chinese; a labeled choice for ja / ko) | FunASR Model License 1.1 | https://github.com/FunAudioLLM/SenseVoice |
+| Parakeet TDT 0.6B v2 (int8, sherpa-onnx's export) | speech to text, English (a choice after Gemini) | CC BY 4.0 (credit: NVIDIA) | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2 |
+| Nara SAR (int8), a fine-tune of Meta's omniASR-CTC-300M | speech to text, Burmese (pinned for its gate, not offered yet) | Apache-2.0 (NOTICE kept on the mirror) | https://huggingface.co/YeeNyunn/nara-sar |
 | Silero VAD | voice activity | MIT | https://github.com/snakers4/silero-vad |
 | PP-OCRv5 mobile (RapidOCR's ONNX export) + `ppocrv5_dict.txt` | burned-in subtitles (default for Chinese; a labeled choice for English) | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR |
 | Spleeter 2-stem (int8, sherpa-onnx's export) | voice removal | MIT | https://github.com/deezer/spleeter |
