@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.font.FontFamily
@@ -98,8 +99,27 @@ class StudioStyleLayoutTest(val width: Int, val font: Float, val language: UiLan
                 } }
                 assertProjectPanesAndStickyActions(width, "recap-next")
                 fun click(tag: String) = reachStyle(tag).assertIsEnabled().performMouseInput { click() }
-                fun expand(tag: String) = onNode(hasContentDescription(UiText.V3_MORE_OPTIONS.text(language)) and
-                    hasAnyAncestor(hasTestTag(tag))).performScrollTo().assertIsDisplayed().performMouseInput { click() }
+                // A More options card opens with a mouse click on its fold button, uncovered by the sticky bar like [click].
+                // windows-latest twice (main 2026-12-08, #635) left "layer-exact-options" collapsed after the click with the
+                // same pixels before it as a green run; the cause is not known. So a click that leaves the card collapsed is
+                // printed with the bounds and a screenshot, and clicked once more; a second miss fails here, not at a field.
+                fun expand(tag: String) {
+                    val fold = onNode(hasContentDescription(UiText.V3_MORE_OPTIONS.text(language)) and hasAnyAncestor(hasTestTag(tag)))
+                    for (attempt in 1..2) {
+                        val bounds = fold.performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+                        val bar = onNodeWithTag("sticky-action-bar").getUnclippedBoundsInRoot()
+                        assertTrue(bounds.top.value >= 0 && bounds.bottom <= bar.top, "$tag fold button must be fully uncovered: $bounds, bar=$bar")
+                        fold.performMouseInput { click() }
+                        waitForIdle()
+                        if (fold.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription) ==
+                            UiText.V3_EXPANDED.text(language)) return
+                        println("expand($tag) click $attempt left the card collapsed: fold=$bounds bar=$bar")
+                        val dir = File(System.getenv("AUTOFLOW_SCREENSHOTS_DIR") ?: "build/reports/ui-v3", "style").apply { mkdirs() }
+                        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png",
+                            File(dir, "expand-miss-$tag-$attempt-$width-${language.code}-$font-$bundled.png"))
+                    }
+                    fail("$tag stayed collapsed after two mouse clicks on its uncovered fold button")
+                }
                 val selected = bundled && width == 412 && font in listOf(1f, 2f) || width in listOf(360, 1440) ||
                     !bundled && language == UiLanguage.BURMESE && font == 2f && width in listOf(412, 840)
                 fun capture(state: String) { if (selected) styleCapture("05-style-$state-$width-${language.code}-$font-$bundled", width, font) }
