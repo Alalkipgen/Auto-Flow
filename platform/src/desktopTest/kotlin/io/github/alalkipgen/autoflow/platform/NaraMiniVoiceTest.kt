@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.platform
 
+import io.github.alalkipgen.autoflow.core.voice.nara.NaraLatin
+import io.github.alalkipgen.autoflow.core.voice.nara.NaraLexicon
 import io.github.alalkipgen.autoflow.core.voice.nara.NaraSynthesis
 import java.io.File
 import java.nio.ByteBuffer
@@ -48,6 +50,37 @@ class NaraMiniVoiceTest {
                 assertTrue(r > 0.99, "line ${i + 1} correlation $r")
                 assertTrue(got.words.isNotEmpty() && got.words.zipWithNext().all { (a, b) -> b.startMs >= a.startMs }, "line ${i + 1} word times")
                 assertTrue(got.words.last().startMs + got.words.last().durationMs <= got.samples.size * 1000L / NaraSynthesis.RATE + 1)
+            }
+        }
+    }
+
+    /**
+     * Every Nara Mini voice in AUTOFLOW_ON_DEVICE_MODELS (CI's on-device job: `nara-mini-<voice>.encoder.onnx`,
+     * `.decoder.onnx`, `.voice.json` and `misaki-us-gold.json` in one folder) speaks the Voice Bench sentences and a line
+     * with English words: sound of a plausible length, finite, with word times in order. Skipped when no voice is there.
+     */
+    @Test
+    fun mirroredVoicesSpeak() = runBlocking {
+        val dir = System.getenv("AUTOFLOW_ON_DEVICE_MODELS")?.let(::File)
+        val voices = dir?.listFiles { f -> f.name.startsWith("nara-mini-") && f.name.endsWith(".encoder.onnx") }?.map { it.name.removeSuffix(".encoder.onnx") }?.sorted().orEmpty()
+        if (voices.isEmpty()) { println("NaraMiniVoiceTest skipped (no nara-mini-<voice>.encoder.onnx in AUTOFLOW_ON_DEVICE_MODELS)"); return@runBlocking }
+        val lexicon = File(dir, "misaki-us-gold.json").takeIf { it.isFile }?.let { NaraLexicon.parse(it.readText()) }.orEmpty()
+        val lines = File("../docs/perf/voice-bench/sentences.my.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") } +
+            "Google Maps နဲ့ YouTube ကို ဖွင့်ပါ။"
+        for (id in voices) {
+            NaraMiniVoice.open(File(dir, "$id.encoder.onnx"), File(dir, "$id.decoder.onnx"), File(dir, "$id.voice.json"), SherpaSpeech.defaultThreads(), NaraLatin(lexicon)).use { voice ->
+                var audio = 0.0
+                val t0 = System.nanoTime()
+                lines.forEachIndexed { i, line ->
+                    val got = voice.speak(line)
+                    val sec = got.samples.size.toDouble() / got.rate
+                    audio += sec
+                    assertTrue(sec in 0.5..30.0, "$id line ${i + 1}: $sec s")
+                    assertTrue(got.samples.all { it.isFinite() }, "$id line ${i + 1}: not finite")
+                    assertTrue(got.words.isNotEmpty() && got.words.zipWithNext().all { (a, b) -> b.startMs >= a.startMs }, "$id line ${i + 1}: word times")
+                }
+                val wall = (System.nanoTime() - t0) / 1e9
+                println("on-device voice $id: ${"%.1f".format(audio)} s of sound in ${"%.1f".format(wall)} s (real-time factor ${"%.3f".format(wall / audio)}), lexicon ${lexicon.size} words")
             }
         }
     }

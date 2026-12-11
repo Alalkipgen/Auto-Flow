@@ -101,7 +101,7 @@ class VoiceSpeakJob(
         val key = Sha256.hex((listOf(project.id, request.lock.toString(), request.tone.orEmpty()) + request.parts.map { "${it.id}:${it.hash}" })
             .joinToString("|").encodeToByteArray())
         return runner.enqueue(AiJob(id, AiJobKind.TEXT_TTS, dir, request.parts.map { it.id }, rpm = rpm(request.lock), inputKey = key)
-            .withSpeechBudget(limitTokens, if (request.lock.provider == EdgeVoices.PROVIDER) emptyList() else request.parts.map { it.spoken }, rates))
+            .withSpeechBudget(limitTokens, if (freeVoice(request.lock)) emptyList() else request.parts.map { it.spoken }, rates))
     }
 
     /** One part of job [jobId]: [AiItemPaused] when the model is busy, an exception when the request failed (Resume retries it). */

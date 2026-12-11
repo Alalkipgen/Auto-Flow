@@ -62,7 +62,7 @@ class VoiceSpeakModel(
         val dir = _state.value.dir ?: return null
         val t = speak ?: return null
         val r = runner ?: return null
-        val cost = if (c.lock.provider == EdgeVoices.PROVIDER) null
+        val cost = if (freeVoice(c.lock)) null
             else io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(c.parts.map { it.spoken }, rates)
         val b = budget()
         if (b.refuses(cost)) { _state.value = VoiceSpeakUi(dir, notice = b.overNotice(cost!!)); return null }

@@ -146,6 +146,11 @@ Not planned for a release yet. Each would need its gate run again.
   Its gate passed (6.9 % syllable error, Gemini 14.6 %), so it is the Burmese default. It also times Burmese
   takes without Edge's words (30 / 36 ms against the pauses' 67 / 90 ms) and reads back takes without a number
   on the device, free (0 of 48 good takes flagged, Gemini 4); left: phone speed and memory.
+- **On-device Burmese voices (Nara Mini).** Four voices passed their gate ([perf/nara-mini.md](perf/nara-mini.md)):
+  Shoon is the default free offline Burmese voice, Thazin, Ko Banyar and Htet Myat are choices (the last two at 0.85× /
+  0.95× after one fix round). The Kotlin frontend matches the Python reference on every parity line and the Kotlin
+  synthesis matches its sound (same length, r ≈ 0.999); one voice (190 MB) is downloaded at a time from the voice
+  picker and removed in Settings. Left: phone speed and memory (runner: real-time factor 0.1–0.3, peak 628 MB).
 - **Voice clone (VoxCPM2).** Mainline llama.cpp builds and clones a Burmese voice that reads back as the same
   words; Q4 peaks at 3.85 GB and runs at ≈ 15× real time on 2 vCPU, so Desktop only for now
   ([perf/voice-clone-load-check.md](perf/voice-clone-load-check.md)).

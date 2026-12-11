@@ -18,9 +18,9 @@ class CapabilityRouterTest {
     private val edge = "edge-tts"
 
     @Test
-    fun theAppHasNoOfflineEngine() {
-        assertEquals(listOf("GEMINI", "CHATBOX", "EDGE", "MANUAL"), Engine.entries.map { it.name })
-        assertEquals(listOf("Gemini", "Chatbox AI", "Edge TTS", "Manual AI"), Engine.entries.map { it.label })
+    fun theOnlyOfflineEngineIsTheOnDeviceVoice() {
+        assertEquals(listOf("GEMINI", "CHATBOX", "EDGE", "ON_DEVICE", "MANUAL"), Engine.entries.map { it.name })
+        assertEquals(listOf("Gemini", "Chatbox AI", "Edge TTS", "On-device voice", "Manual AI"), Engine.entries.map { it.label })
     }
 
     @Test
@@ -57,5 +57,14 @@ class CapabilityRouterTest {
         assertEquals(Engine.GEMINI, router.engine(AiTask.TTS))
         assertTrue(router.isEdge(edge))
         assertFalse(CapabilityRouter(Host(), "").isEdge(""), "no Edge model configured")
+    }
+
+    @Test
+    fun voicesGoToTheDeviceWhenTheLockNamesAnOnDeviceVoice() {
+        val router = CapabilityRouter(Host(), edge) { it == "nara-mini-shoon" }
+        assertEquals(Engine.ON_DEVICE, router.engine(AiTask.TTS, lockedModel = "nara-mini-shoon"))
+        assertEquals(Engine.EDGE, router.engine(AiTask.TTS, lockedModel = edge))
+        assertEquals(Engine.GEMINI, router.engine(AiTask.TTS, lockedModel = "nara-mini-gone"), "a voice no longer listed")
+        assertFalse(router.isOnDevice(null))
     }
 }
