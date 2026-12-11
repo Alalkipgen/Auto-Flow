@@ -1735,6 +1735,8 @@ enum class UiText(val en: String, val my: String?) {
     OD_ON_DEVICE_FREE("On this device · Free", "ဒီစက်မှာ · အခမဲ့"),
     OD_AI_GEMINI("AI (Gemini)", "AI (Gemini)"),
     OD_ON_DEVICE_CHOICE("On this device · Free · Less accurate", "ဒီစက်မှာ · အခမဲ့ · တိကျမှု နည်း"),
+    OD_CHOICE_SCORE("Measured {metric}: {error} % on this device, {bar} % allowed.", "တိုင်းထားတဲ့ {metric}: ဒီစက်မှာ {error} %၊ ခွင့်ပြုတာ {bar} %။"),
+    OD_CHOICE_GEMINI("Gemini: {gemini} %.", "Gemini: {gemini} %။"),
     OD_CHOICE_BELOW("Less accurate than Gemini for this language. Check the text after.",
         "ဒီဘာသာအတွက် Gemini ထက် တိကျမှု နည်းတယ်။ ပြီးရင် စာကို ပြန်စစ်ပါ။"),
     OD_SPEECH_FREE("{langs}: free on this device, nothing is sent", "{langs}: ဒီစက်မှာ အခမဲ့၊ ဘာမှ မပို့ပါ"),

@@ -51,7 +51,8 @@ an unknown mode is kept as it is and shows "Needs a newer app".
   card shows the sound length, requests, "only the sound is sent", today's usage and the spoken
   language (`transcribe.languages`). Pause / Cancel keep finished parts; Resume sends only the rest.
   Chinese runs on the device (sherpa-onnx) by default. English, Japanese and Korean offer the device
-  as a choice after Gemini, labeled less accurate, never picked by itself; other languages use Gemini.
+  as a choice after Gemini, labeled less accurate with its measured error, the allowed error and
+  Gemini's, never picked by itself; other languages use Gemini.
 - **Read burned-in subtitles:** one ffmpeg command samples the bottom 32 % of the frame at 2 fps,
   scaled to 768 px, ten strips to a sheet (5 s of video). A scan with no request keeps only the sheets
   where the text changes; Gemini reads each strip exactly as shown (never translated or corrected),

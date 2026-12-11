@@ -104,7 +104,7 @@ feature gets its name here first.
 | Check one frame | Renders one line's middle frame with the burned subtitle | `SubtitleBurnModel` |
 | Subtitle fit | Burned subtitles fit the frame: lines and line length from the frame by default | `BurnFitChips` |
 | Read burned-in subtitles | Reads subtitles drawn into the picture: stacked bottom strips, only where the subtitle changes | `GeminiOcrProvider`, `SheetOcr` |
-| On-device choices | A model's verdict per language from `config/models.json`: the default, or a choice after Gemini (labeled when below the bar) | `OnDeviceOffer` |
+| On-device choices | A model's verdict per language from `config/models.json`: the default, or a choice after Gemini (labeled when below the bar, with its bench score) | `OnDeviceOffer`, `GateScore` |
 | On-device OCR | Reads burned-in subtitles on the device (PP-OCRv5 mobile), offered only where its gate passed | `OnDeviceOcr` |
 
 ### Voice & Audio, voices and Dubbing

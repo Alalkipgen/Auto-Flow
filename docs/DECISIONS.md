@@ -212,7 +212,8 @@ A change to a decision is a new line here, in the same pull request as the code.
   language: `default`, `pass` or `below`; no verdict, not shown. Only a passed gate with a download of at
   most 500 MB is the default. A choice comes after Gemini, a `below` one labeled less accurate, and is
   never picked by itself (Quick runs included). A choice needs error within twice the allowed error,
-  timing at least 75 %, no crash, a clean licence and a bench run. At most three on-device options per
+  timing at least 75 %, no crash, a clean licence and a bench run; its score (`bench` in
+  `models.json`) is shown beside the label, and a test holds every pinned score to its verdict. At most three on-device options per
   use and language. Why: the owner wants every useful model reachable without lowering the default.
   (2026-12-11)
 - **Burned subtitles fit the frame.** One or two lines and short or long lines, by default from the

@@ -32,7 +32,8 @@ import kotlinx.coroutines.test.runTest
 class OnDeviceToolsTest {
     private val sha = "c".repeat(64)
     private val asr = OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 8, sha), ModelFile("tokens.txt", "https://x/tok", 2, sha)),
-        gate = mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below", "xx" to "unknown"))
+        gate = mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below", "xx" to "unknown"),
+        bench = mapOf("en" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("WER", 7.6, 5.3, 2.3)))
     private val vad = OnDeviceModel("silero-vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha)))
     private val ocr = OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)), gate = mapOf("zh" to "default", "en" to "below"))
     private val catalog = OnDeviceCatalog(models = listOf(asr, vad, ocr))
@@ -86,6 +87,8 @@ class OnDeviceToolsTest {
         assertEquals(OnDeviceOffer.DEFAULT, speech.verdict("zh"))
         listOf("en", "ja", "ko").forEach { assertEquals(OnDeviceOffer.BELOW, speech.verdict(it), "$it is a labeled choice") }
         listOf("my", "xx", "auto", null).forEach { assertFalse(speech.offers(it), "$it is not offered (no verdict)") }
+        assertEquals(7.6, speech.score("en")?.error)
+        assertNull(speech.score("zh"), "no score pinned, none shown")
         assertEquals(ModelSetStatus.NeedsDownload(12, 12, started = false), speech.status.value)
         assertFalse(speech.ready)
         assertNull(speech.engine(), "no engine before the models are here")

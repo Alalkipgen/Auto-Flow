@@ -376,8 +376,10 @@ class SubtitleTranscribeTest {
         assertTrue(g.top < d.top || g.left < d.left, "Gemini first")
         onNodeWithTag("subtitles-transcribe-engine-on-device").assertTextContains("Less accurate", substring = true)
         onNodeWithTag("subtitles-transcribe-engine-below").assertDoesNotExist()
+        onNodeWithTag("subtitles-transcribe-engine-score").assertDoesNotExist()
         tap("subtitles-transcribe-engine-on-device")
         waitTag("subtitles-transcribe-engine-below")
+        onNodeWithTag("subtitles-transcribe-engine-score").assertTextEquals("Measured CER: 8.8 % on this device, 6.2 % allowed. Gemini: 3.2 %.")
         f.runScope.cancel()
     }
 }

@@ -115,7 +115,7 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
         }
         // How — the device first (free), then Gemini; or Gemini first with the device as a labeled choice.
         if (model.onDeviceOffers(c.lang)) EngineChoice(c.onDevice, model.aiAvailable, "subtitles-transcribe-engine",
-            choice = !model.onDeviceDefault(c.lang)) { model.setEngine(it) }
+            choice = !model.onDeviceDefault(c.lang), score = model.speech?.score(c.lang)) { model.setEngine(it) }
         val speech = model.speech
         val status = speech?.status?.collectAsState()?.value
         if (c.onDevice && speech != null) io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(speech, tr(UiText.OD_SPEECH_TITLE),
@@ -180,7 +180,8 @@ private fun JobCard(model: SubtitleTranscribeModel, job: AiJob) {
  * `[tag]-gemini`; Gemini's chip is off when it is not set up. Shared by Transcribe and Read burned-in subtitles.
  */
 @Composable
-internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, choice: Boolean = false, choose: (String) -> Unit) {
+internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, choice: Boolean = false,
+    score: io.github.alalkipgen.autoflow.core.ondevice.GateScore? = null, choose: (String) -> Unit) {
     Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AfText(My.breakSyllables(tr(UiText.OD_HOW)), muted = true, type = AfType.Caption)
         WrapRow {
@@ -200,5 +201,9 @@ internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, 
             if (choice) deviceChip()
         }
         if (choice && onDevice) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_BELOW)), Modifier.testTag("$tag-below"), muted = true, size = 12.sp)
+        // The bench behind the label: this model's error against the allowed error, and Gemini's.
+        if (choice && onDevice && score != null) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_SCORE, "metric" to score.metric,
+            "error" to score.error.toString(), "bar" to score.bar.toString()) + (score.gemini?.let { " " + tr(UiText.OD_CHOICE_GEMINI, "gemini" to it.toString()) } ?: "")),
+            Modifier.testTag("$tag-score"), muted = true, size = 12.sp)
     }
 }

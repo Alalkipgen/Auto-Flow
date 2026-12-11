@@ -43,6 +43,14 @@ class RepoModelConfigTest {
         config.onDevice.models.forEach { m -> m.gate.forEach { (lang, v) ->
             assertTrue(v in setOf("default", "pass", "below") && lang in m.languages, "${m.id}: $lang → $v")
         } }
+        // The floor: a verdict below the bar has a bench score within twice the allowed error; a passed one is
+        // within the bar; a score is only pinned for a language with a verdict.
+        config.onDevice.models.forEach { m -> m.bench.forEach { (lang, s) ->
+            val v = m.gate[lang]
+            assertTrue(v != null && s.error >= 0 && s.bar > 0, "${m.id}: $lang has a score but no verdict")
+            assertTrue(if (v == "below") s.error <= 2 * s.bar else s.error <= s.bar, "${m.id}: $lang $v at ${s.error} % (bar ${s.bar} %)")
+        } }
+        config.onDevice.models.forEach { m -> m.gate.filterValues { it == "below" }.keys.forEach { assertTrue(it in m.bench, "${m.id}: $it below with no score") } }
         assertEquals(mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below"), config.onDevice.forTask("asr")?.gate)
         assertEquals(mapOf("zh" to "default", "en" to "below"), config.onDevice.forTask("ocr")?.gate)
     }
