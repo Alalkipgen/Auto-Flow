@@ -200,7 +200,15 @@ class StudioStyleWorkflowTest {
                 click("layer-edit-qa-blur")
                 reachStyle("layer-percent-0").performMouseInput { click(androidx.compose.ui.geometry.Offset(width * .4f, height / 2f)) }
                 reachStyle("layer-percent-2").performMouseInput { click(androidx.compose.ui.geometry.Offset(width * .5f, height / 2f)) }
-                click("layer-earlier"); click("layer-save"); waitForIdle()
+                // windows-latest (#652) once kept qa-blur second after this click, like the fold click above; a miss is
+                // printed and clicked once more, and a second miss fails here rather than at the saved order.
+                for (attempt in 1..2) {
+                    click("layer-earlier"); waitForIdle()
+                    if (h.recap.layerEditor.state.value.draft?.index == 0) break
+                    println("layer-earlier click $attempt left the draft at index ${h.recap.layerEditor.state.value.draft?.index}")
+                    if (attempt == 2) fail("qa-blur stayed second after two mouse clicks on Earlier")
+                }
+                click("layer-save"); waitForIdle()
                 val reopened = (h.store.open(h.fixture.dir.path) as CoreResult.Ok).value
                 val after = reopened.recap!!; val blur = after.layers.first()
                 assertEquals("qa-blur", blur.id); assertNotEquals(before.layers[1].rect, blur.rect); assertNull(LayerEdits.problem(blur))

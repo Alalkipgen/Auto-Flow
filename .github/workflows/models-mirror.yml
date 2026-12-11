@@ -1,0 +1,22 @@
+# Copies the on-device model files listed in .github/models-mirror.txt onto the models-1 prerelease
+# (tools/models-mirror.sh): runs when that list changes, or from the Actions tab. config/models.json links only
+# mirrored files, so a pinned model cannot move or change upstream.
+name: Models mirror
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/models-mirror.txt"]
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Copy the listed files
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash tools/models-mirror.sh .github/models-mirror.txt
