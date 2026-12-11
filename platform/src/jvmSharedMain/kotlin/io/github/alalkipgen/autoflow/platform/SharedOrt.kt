@@ -11,6 +11,7 @@ import com.sun.jna.WString
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.LongByReference
 import com.sun.jna.ptr.PointerByReference
+import java.io.File
 
 /**
  * ONNX Runtime's C API on the one runtime sherpa-onnx has already loaded — the same Kotlin on
@@ -40,18 +41,42 @@ class SharedOrt private constructor(private val api: Pointer, val version: Strin
         allocator = a.value
     }
 
-    /** A session on [model] (the `.onnx` bytes: no path encoding to get wrong on any OS). */
-    fun open(model: ByteArray, threads: Int = 1): OrtModel {
+    /** A session on [model] (the `.onnx` bytes, copied to native memory for the load). */
+    fun open(model: ByteArray, threads: Int = 1): OrtModel = session(threads) { options, session ->
+        Memory(model.size.toLong()).use { bytes ->
+            bytes.write(0, model, 0, model.size)
+            check(call(CREATE_SESSION_FROM_ARRAY, env, bytes, model.size.toLong(), options, session))
+        }
+    }
+
+    /**
+     * A session on the `.onnx` file [model], read by the runtime itself — no copy on the Java heap, which matters for
+     * models of 100 MB and more. The path goes as UTF-16 on Windows and UTF-8 elsewhere (`ORTCHAR_T`).
+     */
+    fun open(model: File, threads: Int = 1): OrtModel {
+        if (!model.isFile) throw OrtException("no model file at ${model.path}")
+        return session(threads) { options, session ->
+            if (Platform.isWindows()) {
+                check(call(CREATE_SESSION, env, WString(model.absolutePath), options, session))
+            } else {
+                val path = model.absolutePath.toByteArray(Charsets.UTF_8)
+                Memory(path.size + 1L).use { p ->
+                    p.write(0, path, 0, path.size)
+                    p.setByte(path.size.toLong(), 0)
+                    check(call(CREATE_SESSION, env, p, options, session))
+                }
+            }
+        }
+    }
+
+    private fun session(threads: Int, create: (Pointer, PointerByReference) -> Unit): OrtModel {
         val options = PointerByReference()
         check(call(CREATE_SESSION_OPTIONS, options))
         try {
             check(call(SET_INTRA_OP_NUM_THREADS, options.value, threads.coerceAtLeast(1)))
             check(call(SET_INTER_OP_NUM_THREADS, options.value, 1))
             val session = PointerByReference()
-            Memory(model.size.toLong()).use { bytes ->
-                bytes.write(0, model, 0, model.size)
-                check(call(CREATE_SESSION_FROM_ARRAY, env, bytes, model.size.toLong(), options.value, session))
-            }
+            create(options.value, session)
             return runCatching { OrtModel(this, session.value) }.getOrElse { release(session.value); throw it }
         } finally {
             fn(RELEASE_SESSION_OPTIONS).invokeVoid(arrayOf<Any?>(options.value))
@@ -68,31 +93,37 @@ class SharedOrt private constructor(private val api: Pointer, val version: Strin
         }
     }
 
-    internal fun run(session: Pointer, input: String, output: String, data: FloatArray, shape: LongArray): OrtOutput {
-        Memory(data.size * 4L).use { values ->
-            Memory(shape.size * 8L).use { dims ->
-                values.write(0, data, 0, data.size)
-                dims.write(0, shape, 0, shape.size)
-                val tensor = PointerByReference()
-                check(call(CREATE_TENSOR_WITH_DATA_AS_ORT_VALUE, cpu, values, data.size * 4L, dims, shape.size.toLong(), FLOAT, tensor))
-                try {
-                    Memory(Native.POINTER_SIZE.toLong()).use { ins ->
-                        Memory(Native.POINTER_SIZE.toLong()).use { outs ->
-                            ins.setPointer(0, tensor.value)
-                            outs.setPointer(0, null)
-                            check(call(RUN, session, null, StringArray(arrayOf(input), "UTF-8"), ins, 1L, StringArray(arrayOf(output), "UTF-8"), 1L, outs))
-                            val result = outs.getPointer(0)
-                            try {
-                                return read(result)
-                            } finally {
-                                fn(RELEASE_VALUE).invokeVoid(arrayOf<Any?>(result))
-                            }
-                        }
-                    }
-                } finally {
-                    fn(RELEASE_VALUE).invokeVoid(arrayOf<Any?>(tensor.value))
-                }
+    internal fun run(session: Pointer, inputs: Map<String, OrtTensor>, outputs: List<String>): Map<String, OrtOutput> {
+        val memory = mutableListOf<Memory>()
+        val values = mutableListOf<Pointer>()
+        try {
+            for (t in inputs.values) {
+                val bytes = Memory(maxOf(1L, t.size * 8L)).also { memory += it }
+                val dims = Memory(maxOf(1L, t.shape.size * 8L)).also { memory += it }
+                t.floats?.let { bytes.write(0, it, 0, it.size) }
+                t.longs?.let { bytes.write(0, it, 0, it.size) }
+                if (t.shape.isNotEmpty()) dims.write(0, t.shape, 0, t.shape.size)
+                val value = PointerByReference()
+                val byteCount = if (t.floats != null) t.size * 4L else t.size * 8L
+                check(call(CREATE_TENSOR_WITH_DATA_AS_ORT_VALUE, cpu, bytes, byteCount, dims, t.shape.size.toLong(),
+                    if (t.floats != null) FLOAT else INT64, value))
+                values += value.value
             }
+            val ins = Memory(maxOf(1, values.size) * Native.POINTER_SIZE.toLong()).also { memory += it }
+            values.forEachIndexed { i, v -> ins.setPointer(i * Native.POINTER_SIZE.toLong(), v) }
+            val outs = Memory(maxOf(1, outputs.size) * Native.POINTER_SIZE.toLong()).also { memory += it }
+            outputs.indices.forEach { outs.setPointer(it * Native.POINTER_SIZE.toLong(), null) }
+            check(call(RUN, session, null, StringArray(inputs.keys.toTypedArray(), "UTF-8"), ins, inputs.size.toLong(),
+                StringArray(outputs.toTypedArray(), "UTF-8"), outputs.size.toLong(), outs))
+            val results = outputs.indices.map { outs.getPointer(it * Native.POINTER_SIZE.toLong()) }
+            try {
+                return outputs.zip(results).associate { (name, value) -> name to read(value) }
+            } finally {
+                results.forEach { if (it != null) fn(RELEASE_VALUE).invokeVoid(arrayOf<Any?>(it)) }
+            }
+        } finally {
+            values.forEach { fn(RELEASE_VALUE).invokeVoid(arrayOf<Any?>(it)) }
+            memory.forEach { it.close() }
         }
     }
 
@@ -104,7 +135,7 @@ class SharedOrt private constructor(private val api: Pointer, val version: Strin
         try {
             val type = IntByReference()
             check(call(GET_TENSOR_ELEMENT_TYPE, info.value, type))
-            if (type.value != FLOAT) throw OrtException("output is not float (ONNX element type ${type.value})")
+            if (type.value != FLOAT && type.value != INT64) throw OrtException("output is neither float nor int64 (ONNX element type ${type.value})")
             val n = LongByReference()
             check(call(GET_DIMENSIONS_COUNT, info.value, n))
             val shape = Memory(maxOf(1L, n.value) * 8).use { dims ->
@@ -115,7 +146,9 @@ class SharedOrt private constructor(private val api: Pointer, val version: Strin
             check(call(GET_TENSOR_SHAPE_ELEMENT_COUNT, info.value, count))
             val data = PointerByReference()
             check(call(GET_TENSOR_MUTABLE_DATA, value, data))
-            return OrtOutput(shape, data.value.getFloatArray(0, count.value.toInt()))
+            val n0 = count.value.toInt()
+            return if (type.value == FLOAT) OrtOutput(shape, data.value.getFloatArray(0, n0))
+            else OrtOutput(shape, FloatArray(0), data.value.getLongArray(0, n0))
         } finally {
             fn(RELEASE_TENSOR_TYPE_AND_SHAPE_INFO).invokeVoid(arrayOf<Any?>(info.value))
         }
@@ -140,6 +173,7 @@ class SharedOrt private constructor(private val api: Pointer, val version: Strin
         // OrtApi function indices (onnxruntime_c_api.h, API 28).
         private const val GET_ERROR_MESSAGE = 2
         private const val CREATE_ENV = 3
+        private const val CREATE_SESSION = 7
         private const val CREATE_SESSION_FROM_ARRAY = 8
         private const val RUN = 9
         private const val CREATE_SESSION_OPTIONS = 10
@@ -174,6 +208,7 @@ class SharedOrt private constructor(private val api: Pointer, val version: Strin
         private const val ARENA_ALLOCATOR = 1
         private const val MEM_TYPE_DEFAULT = 0
         private const val FLOAT = 1
+        private const val INT64 = 7
         private const val RTLD_NOW = 2
         private const val RTLD_NOLOAD = 4
 
@@ -210,17 +245,20 @@ class SharedOrt private constructor(private val api: Pointer, val version: Strin
     }
 }
 
-/** One ONNX model: a float tensor in, the first output out (enough for PP-OCR's detector and recogniser). */
+/** One ONNX model: tensors in and out by name (float or int64). */
 class OrtModel internal constructor(private val ort: SharedOrt, private var session: Pointer?) : AutoCloseable {
     val inputs: List<String> = ort.names(session!!, SharedOrt.INPUT_COUNT, SharedOrt.INPUT_NAME)
     val outputs: List<String> = ort.names(session!!, SharedOrt.OUTPUT_COUNT, SharedOrt.OUTPUT_NAME)
 
     /** [data] in row-major order with [shape] as the first input; the first output. */
+    fun run(data: FloatArray, shape: LongArray): OrtOutput =
+        run(mapOf(inputs.first() to OrtTensor(data, shape)), listOf(outputs.first())).getValue(outputs.first())
+
+    /** The [names] outputs (all by default) for the named [tensors]. */
     @Synchronized
-    fun run(data: FloatArray, shape: LongArray): OrtOutput {
+    fun run(tensors: Map<String, OrtTensor>, names: List<String> = outputs): Map<String, OrtOutput> {
         val s = session ?: throw OrtException("model closed")
-        require(shape.fold(1L) { a, d -> a * d } == data.size.toLong()) { "shape ${shape.toList()} needs ${shape.fold(1L) { a, d -> a * d }} values, got ${data.size}" }
-        return ort.run(s, inputs.first(), outputs.first(), data, shape)
+        return ort.run(s, tensors, names)
     }
 
     @Synchronized
@@ -230,6 +268,20 @@ class OrtModel internal constructor(private val ort: SharedOrt, private var sess
     }
 }
 
-class OrtOutput(val shape: LongArray, val data: FloatArray)
+/** An input tensor: float or int64 values in row-major order with their [shape]. */
+class OrtTensor private constructor(val shape: LongArray, val floats: FloatArray?, val longs: LongArray?) {
+    constructor(data: FloatArray, shape: LongArray) : this(shape, data, null)
+    constructor(data: LongArray, shape: LongArray) : this(shape, null, data)
+
+    val size: Int get() = floats?.size ?: longs!!.size
+
+    init {
+        val need = shape.fold(1L) { a, d -> a * d }
+        require(need == size.toLong()) { "shape ${shape.toList()} needs $need values, got $size" }
+    }
+}
+
+/** An output tensor: [data] for float outputs, [longs] for int64 ones. */
+class OrtOutput(val shape: LongArray, val data: FloatArray, val longs: LongArray = LongArray(0))
 
 class OrtException(message: String) : RuntimeException(message)

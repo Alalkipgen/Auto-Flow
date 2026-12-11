@@ -54,6 +54,44 @@ class SharedOrtTest {
         }
     }
 
+    @Test
+    fun aFileLoadsByPathEvenWithANonAsciiName() {
+        val dir = kotlin.io.path.createTempDirectory("ort").toFile()
+        try {
+            val file = File(File(dir, "မော်ဒယ် é").apply { mkdirs() }, "relu.onnx").apply { writeBytes(reluTimesTwo()) }
+            SharedOrt.get().open(file, threads = 2).use { model ->
+                assertContentEquals(floatArrayOf(2f, 0f), model.run(floatArrayOf(1f, -1f), longArrayOf(1, 2, 1)).data)
+            }
+            assertFailsWith<OrtException> { SharedOrt.get().open(File(dir, "missing.onnx")) }
+            val junk = File(dir, "junk.onnx").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            assertFailsWith<OrtException> { SharedOrt.get().open(junk) }
+        } finally {
+            dir.deleteRecursively()
+        }
+        assertEquals(1, loadedRuntimes().size)
+    }
+
+    @Test
+    fun int64AndFloatTensorsGoInAndComeOutByName() {
+        SharedOrt.get().open(twoInTwoOut()).use { model ->
+            assertEquals(listOf("tokens", "scale"), model.inputs)
+            assertEquals(listOf("twice", "scaled"), model.outputs)
+            val out = model.run(mapOf(
+                "scale" to OrtTensor(floatArrayOf(0.5f, 1f, 2f), longArrayOf(1, 3)),
+                "tokens" to OrtTensor(longArrayOf(3, 5_000_000_000L, -7), longArrayOf(1, 3)),
+            ))
+            assertContentEquals(longArrayOf(6, 10_000_000_000L, -14), out.getValue("twice").longs)
+            assertContentEquals(longArrayOf(1, 3), out.getValue("twice").shape)
+            assertContentEquals(floatArrayOf(1.5f, 5e9f, -14f), out.getValue("scaled").data)
+            val one = model.run(mapOf("tokens" to OrtTensor(longArrayOf(1), longArrayOf(1, 1)), "scale" to OrtTensor(floatArrayOf(3f), longArrayOf(1, 1))),
+                listOf("scaled"))
+            assertEquals(setOf("scaled"), one.keys)
+            assertContentEquals(floatArrayOf(3f), one.getValue("scaled").data)
+            assertFailsWith<OrtException> { model.run(mapOf("tokens" to OrtTensor(longArrayOf(1), longArrayOf(1, 1)))) } // scale missing
+            assertFailsWith<IllegalArgumentException> { OrtTensor(longArrayOf(1, 2), longArrayOf(1, 3)) }
+        }
+    }
+
     /** Distinct ONNX Runtime library files loaded into this process. */
     private fun loadedRuntimes(): Set<String> = if (Platform.isWindows()) {
         Kernel32Util.getModules(Kernel32.INSTANCE.GetCurrentProcessId())
@@ -72,6 +110,23 @@ class SharedOrtTest {
                 .msg(1, Proto().str(1, "x").str(2, "r").str(3, "relu").str(4, "Relu"))
                 .msg(1, Proto().str(1, "r").str(1, "two").str(2, "y").str(3, "mul").str(4, "Mul"))
                 .str(2, "g").msg(5, two).msg(11, valueInfo("x")).msg(12, valueInfo("y"))
+            return Proto().int(1, 8).msg(7, graph).msg(8, Proto().str(1, "").int(2, 13)).toByteArray()
+        }
+
+        /**
+         * `twice = tokens + tokens` (int64) and `scaled = Cast(tokens) * scale` (float) for `tokens` int64 [1, n] and
+         * `scale` float [1, n] — the shapes and types of a TTS encoder's inputs.
+         */
+        fun twoInTwoOut(): ByteArray {
+            fun valueInfo(name: String, type: Long) = Proto().str(1, name).msg(2, Proto().msg(1, Proto().int(1, type).msg(2, Proto()
+                .msg(1, Proto().int(1, 1)).msg(1, Proto().str(2, "n")))))
+            val toFloat = Proto().str(1, "to").int(3, 1).int(20, 2)
+            val graph = Proto()
+                .msg(1, Proto().str(1, "tokens").str(1, "tokens").str(2, "twice").str(3, "add").str(4, "Add"))
+                .msg(1, Proto().str(1, "tokens").str(2, "f").str(3, "cast").str(4, "Cast").msg(5, toFloat))
+                .msg(1, Proto().str(1, "f").str(1, "scale").str(2, "scaled").str(3, "mul").str(4, "Mul"))
+                .str(2, "g").msg(11, valueInfo("tokens", 7)).msg(11, valueInfo("scale", 1))
+                .msg(12, valueInfo("twice", 7)).msg(12, valueInfo("scaled", 1))
             return Proto().int(1, 8).msg(7, graph).msg(8, Proto().str(1, "").int(2, 13)).toByteArray()
         }
     }

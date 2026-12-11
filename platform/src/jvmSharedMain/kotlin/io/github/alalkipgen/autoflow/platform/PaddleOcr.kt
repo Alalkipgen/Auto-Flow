@@ -50,8 +50,8 @@ class PaddleOcr(
     private fun load(): Loaded {
         check(listOf(det, rec, keys).all { File(it).isFile }) { "The on-device OCR model files are missing" }
         val ort = SharedOrt.get()
-        val d = ort.open(File(det).readBytes(), threads)
-        return runCatching { Loaded(d, ort.open(File(rec).readBytes(), threads), PpOcr.keys(File(keys).readText())) }
+        val d = ort.open(File(det), threads)
+        return runCatching { Loaded(d, ort.open(File(rec), threads), PpOcr.keys(File(keys).readText())) }
             .getOrElse { d.close(); throw it }
     }
 
