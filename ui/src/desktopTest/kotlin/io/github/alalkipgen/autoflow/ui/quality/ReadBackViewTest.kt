@@ -100,6 +100,22 @@ class ReadBackViewTest {
         }
     }
 
+    @Test fun aTakeHeardOnTheDeviceStartsAtOnceWithNoCard() = runDesktopComposeUiTest(width = 360, height = 1000) {
+        val fake = FakeTranscribeProvider(readBack = { "unused" })
+        val device = object : ReadBacks.Listener {
+            override fun ready() = true
+            override suspend fun hear(file: String, workDir: String) = "ကျွန်တော် သွားမယ်"
+        }
+        show(ReadBacks(fs, fake, scope = unconfined, device = device))
+        openPill()
+        onNodeWithTag("pill-read-back").assertDoesNotExist()
+        onNodeWithTag("pill-read-back-device").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("pill-read-back-result").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("pill-read-back-go").assertDoesNotExist()
+        onNodeWithTag("pill-read-back-result").assertTextEquals(UiText.READ_BACK_SAME.text(UiLanguage.ENGLISH))
+        assertEquals(0, fake.calls)
+    }
+
     @Test fun withTheFlagOffThereIsNoReadBack() = runDesktopComposeUiTest(width = 360, height = 800) {
         show(null)
         openPill()

@@ -94,6 +94,14 @@ the request being sent are read, so a long dub's earlier answers survive a faile
 it never runs by itself. Read back is evidence of what a recogniser hears, not proof — the UI
 says so in one ⓘ line.
 
+With the Burmese on-device speech model downloaded, a take whose text has no number (Burmese or ASCII
+digits) is read back on the device instead: no cost card ("Read back on this device"; Read back all
+starts at once when every take is heard there, else its card says how many are), one take at a time, kept
+in the same cache with model `on-device`. What the device heard is compared by sound — initials of the
+same place (က ခ ဂ ဃ; စ ဆ ဇ ဈ; the dental and retroflex stops; ပ ဖ ဗ ဘ; ဏ န; ယ ရ; လ ဠ; ဉ ည), ြ as ျ,
+and the finals ‑မ် ‑ံ as ‑န်, ‑ပ် as ‑တ် count as the same — because it writes what it hears, not the
+spelling (`docs/perf/on-device-asr-burmese.md`, Uses).
+
 ## Voice bench
 
 Five fixed Burmese sentences (`docs/perf/voice-bench/sentences.my.txt`: a name, numbers, a long

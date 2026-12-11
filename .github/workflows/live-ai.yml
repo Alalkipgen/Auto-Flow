@@ -2,7 +2,8 @@
 # (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
 # or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini); for the
 # Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the numbers-as-words gate); for asr-bench
-# `part = my` (the languages, comma-separated) and `model = <id>` (the speech model in config/models.json). `key = second`
+# `part = my` (the languages, comma-separated) and `model = <id>` (the speech model in config/models.json); asr-uses (the
+# uses after the Burmese speech gate: offline Read back, word timing) takes `model = <id>` too. `key = second`
 # uses the optional secret GEMINI_API_KEY_2 instead (a second free key has its own daily limits).
 # Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens.
 name: Live AI test
@@ -11,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice bench · lyric-timing = Lyric timing · prompt-eval = Model per task · speaker-bench = Speaker bench · watch-bench = Watch bench · elder-voice = Elder voice bench · ocr-subtitles = Burned-in subtitle OCR bench · cost-bench = Cost bench · asr-bench = On-device transcription gate · ocr-bench = On-device OCR gate · ocr-fix = the OCR gate's fix round (on-device only) · sep-bench = Voice removal gate (on-device only)"
+        description: "gemini = one request · voice-bench = Voice bench · lyric-timing = Lyric timing · prompt-eval = Model per task · speaker-bench = Speaker bench · watch-bench = Watch bench · elder-voice = Elder voice bench · ocr-subtitles = Burned-in subtitle OCR bench · cost-bench = Cost bench · asr-bench = On-device transcription gate · asr-uses = Uses after the Burmese speech gate · ocr-bench = On-device OCR gate · ocr-fix = the OCR gate's fix round (on-device only) · sep-bench = Voice removal gate (on-device only)"
         type: choice
-        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, ocr-bench, ocr-fix, sep-bench]
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, asr-uses, ocr-bench, ocr-fix, sep-bench]
         default: gemini
       part:
         description: "voice-bench only: all · voices (the voice bench) · numbers (the numbers gate)"
@@ -77,6 +78,7 @@ jobs:
             ocr-subtitles) t='*OcrSubtitlesLiveTest*' ;;
             cost-bench) t='*CostBenchLiveTest*' ;;
             asr-bench) t='*AsrBenchLiveTest*' ;;
+            asr-uses) t='*AsrUsesLiveTest*' ;;
             ocr-bench) t='*OcrSubtitlesLiveTest*' ;;
             ocr-fix) t='*OcrGateLiveTest*' ;; # no request: Gemini zh's recall from run 47072783133 is reused
             sep-bench) t='' ;; # no request: :platform SeparationBenchTest only
@@ -122,6 +124,12 @@ jobs:
         run: |
           chmod +x gradlew && ./gradlew :platform:desktopTest --tests '*OnDeviceAsrBenchTest*'
           ! grep -rq "OnDeviceAsrBench skipped" platform/build/test-results/desktopTest/
+      - name: The on-device speech models for the uses (docs/perf/on-device-asr-burmese.md)
+        if: steps.suite.outputs.suite == 'asr-uses'
+        timeout-minutes: 20
+        run: |
+          bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm" > "$RUNNER_TEMP/odm.log" 2>&1 || { tail -3 "$RUNNER_TEMP/odm.log" | sed 's/^/::error::/'; exit 1; }
+          echo "AUTOFLOW_ON_DEVICE_MODELS=$RUNNER_TEMP/odm" >> "$GITHUB_ENV"
       - name: The OCR model and a Chinese font (docs/perf/ocr-on-device.md)
         if: steps.suite.outputs.suite == 'ocr-bench' || steps.suite.outputs.suite == 'ocr-fix'
         timeout-minutes: 15
@@ -154,6 +162,12 @@ jobs:
       - name: Fail if the live test was skipped
         if: steps.suite.outputs.tests != ''
         run: '! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/'
+      - name: On-device side of the uses and the verdict (no AI calls)
+        if: steps.suite.outputs.suite == 'asr-uses'
+        run: |
+          ./gradlew :platform:desktopTest --tests '*OnDeviceAsrUsesBenchTest*'
+          ! grep -rq "OnDeviceAsrUsesBench skipped" platform/build/test-results/desktopTest/
+          grep -E '^- ' platform/build/asr-uses/report.md | while IFS= read -r l; do echo "::notice::$l"; done
       - name: The transcription gate's table as notes on the run
         if: always() && steps.suite.outputs.suite == 'asr-bench'
         run: |
@@ -181,6 +195,8 @@ jobs:
             ai/build/cost-bench/
             ai/build/asr-bench/
             platform/build/asr-bench/
+            ai/build/asr-uses/
+            platform/build/asr-uses/
             ai/build/ocr-gate/
             platform/build/ocr-bench/
             !platform/build/ocr-bench/**/*.mp4

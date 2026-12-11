@@ -406,3 +406,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   Gemini's 14.6 %, timing 49 / 50, no text on silence or music, 60 min without a crash) and downloads 366 MB, so
   it is the default for Burmese speech; Gemini stays a choice. Its gate lists Burmese only; English is not
   gated. (2026-12-11)
+- **Burmese word timing from Nara SAR.** A Burmese take without Edge's word boundaries is timed by the tokens Nara
+  SAR hears in it when the model is downloaded, before the pauses: 30 / 36 ms from Edge's own times against the
+  pauses' 67 / 90 ms (Thiha / Nilar, Voice Bench). Heard once and kept as `<take>.words.json`. (2026-12-11)
+- **Offline Read back with Nara SAR.** With the model downloaded, a Burmese take whose text has no number is read
+  back on the device, free and without the cost card, and compared by sound (sound-alike initials and finals count
+  as the same); a take with a number goes to Gemini. On the Voice Bench takes it flagged 0 of 48 good takes against
+  Gemini's 4 and every mismatched pair; the spelling compare flagged 16, so it is not used for what the device
+  heard. (2026-12-11)

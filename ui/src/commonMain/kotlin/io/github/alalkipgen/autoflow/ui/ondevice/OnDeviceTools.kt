@@ -173,6 +173,9 @@ class SpeechOnDevice private constructor(
 
     /** The engine for [lang], null until its pair is ready. */
     fun engine(lang: String? = picked.lang): OnDeviceSpeech? = store?.let { s -> engines?.speech(s, catalog(), lang) }
+
+    /** [lang]'s pair is downloaded (nothing is loaded to answer). */
+    fun readyFor(lang: String?): Boolean = engines != null && store?.ready(catalog().asrPairFor(lang)) == true
 }
 
 /**

@@ -19,7 +19,8 @@ import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 /**
  * The take dialog's read-back part: what was heard against the text (✓ or "{p} % different" with the
  * syllable diff — missing struck through, extra underlined), else ✨ Read back, which first shows the approval card with
- * the cost range. One ⓘ line says it is evidence, not proof. Nothing shows while [LocalReadBacks] is null.
+ * the cost range — or, for a take heard on the device ([ReadBacks.onDevice]), Read back on this device at once, free.
+ * One ⓘ line says it is evidence, not proof. Nothing shows while [LocalReadBacks] is null.
  */
 @Composable
 internal fun ReadBackSection(projectDir: String, clip: ReadBacks.Clip, tag: String) {
@@ -41,6 +42,8 @@ internal fun ReadBackSection(projectDir: String, clip: ReadBacks.Clip, tag: Stri
                 GlassDialogAction(tr(UiText.READ_BACK), { rb.start(projectDir, listOf(clip)); asking = false }, ButtonKind.Primary,
                     enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(e), tag = "$tag-read-back-go"))
         }
+        rb.onDevice(clip) -> GlassButton(My.breakSyllables(tr(UiText.READ_BACK_ON_DEVICE)), { rb.dismiss(); rb.start(projectDir, listOf(clip)) },
+            Modifier.testTag("$tag-read-back-device"), icon = AfIcons.Regular.Ear, small = true)
         else -> GlassButton(My.breakSyllables(tr(UiText.READ_BACK)), { rb.dismiss(); asking = true }, Modifier.testTag("$tag-read-back"),
             icon = AfIcons.Regular.Ear, small = true)
     }
@@ -49,8 +52,9 @@ internal fun ReadBackSection(projectDir: String, clip: ReadBacks.Clip, tag: Stri
 }
 
 /**
- * "✨ Read back all" on a Voice step: the approval card lists the cost range of every take not read back yet;
- * afterwards the step shows how many differ from their text (each take's dialog has the diff).
+ * "✨ Read back all" on a Voice step: the approval card lists the cost range of every take not read back yet that Gemini
+ * reads, and how many are heard on the device for free (none need Gemini: they start at once, no card); afterwards the
+ * step shows how many differ from their text (each take's dialog has the diff).
  */
 @Composable
 internal fun ReadBackAll(projectDir: String?, clips: List<ReadBacks.Clip>, tag: String) {
@@ -65,8 +69,10 @@ internal fun ReadBackAll(projectDir: String?, clips: List<ReadBacks.Clip>, tag: 
     val mine = run?.takeIf { it.projectDir == projectDir }
     if (pending.isEmpty() && differ == 0 && mine == null) return
     WrapRow(Modifier.fillMaxWidth()) {
-        if (pending.isNotEmpty() && mine?.active != true) GlassButton(My.breakSyllables(tr(UiText.READ_BACK_ALL)), { rb.dismiss(); asking = true },
-            Modifier.testTag(tag), icon = AfIcons.Regular.Ear, small = true)
+        if (pending.isNotEmpty() && mine?.active != true) GlassButton(My.breakSyllables(tr(UiText.READ_BACK_ALL)), {
+            rb.dismiss()
+            if (rb.paid(projectDir, clips).isEmpty()) rb.start(projectDir, clips) else asking = true
+        }, Modifier.testTag(tag), icon = AfIcons.Regular.Ear, small = true)
         if (mine?.active == true) RunningLine(mine, tag)
         if (differ > 0) AfText(My.breakSyllables(tr(UiText.READ_BACK_DIFFER, "n" to differ)), Modifier.testTag("$tag-differ"), color = AutoFlowColors.Amber)
     }
@@ -79,6 +85,8 @@ internal fun ReadBackAll(projectDir: String?, clips: List<ReadBacks.Clip>, tag: 
                 GlassDialogAction(tr(UiText.READ_BACK), { rb.start(projectDir, clips); asking = false }, ButtonKind.Primary,
                     enabled = !io.github.alalkipgen.autoflow.ui.jobs.overBudget(e), tag = "$tag-go"))
         }) {
+        val here = pending.count(rb::onDevice)
+        if (here > 0) GlassFact(AfIcons.Regular.Ear, tr(UiText.READ_BACK_HERE, "n" to here), textModifier = Modifier.testTag("$tag-here"))
         CostLine(e, tag)
         InfoLine(tag)
     }

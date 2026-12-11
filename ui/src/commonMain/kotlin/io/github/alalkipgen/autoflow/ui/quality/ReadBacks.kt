@@ -23,6 +23,10 @@ import kotlinx.coroutines.flow.update
  * confirmed [start] sends audio. What was heard is kept by artifact hash in the project's `.cache/read-back/`, so a take
  * is paid for once; [result] compares it with the take's text each time it is shown. The app shell provides it as
  * [LocalReadBacks].
+ *
+ * With Burmese speech on the device ([device], `docs/perf/on-device-asr-burmese.md`, Uses) a take is heard there, free and
+ * without the approval card, unless its text has a number — numbers are left to Gemini, which reads them reliably; what
+ * the device heard is compared sound for sound ([ReadBackCompare] `soundAlike`: it writes what it hears, not the spelling).
  */
 class ReadBacks(
     private val fs: FileSystem,
@@ -30,7 +34,17 @@ class ReadBacks(
     val config: ToolsConfig.ReadBack = ToolsConfig.ReadBack(),
     private val rates: CostRates = CostRates(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val device: Listener? = null,
 ) {
+    /** Burmese speech on the device, for Read back. */
+    interface Listener {
+        /** The model is downloaded (nothing is loaded to answer). */
+        fun ready(): Boolean
+
+        /** What is said in the audio [file] (null when it cannot be heard now); [workDir] holds the scratch sound. */
+        suspend fun hear(file: String, workDir: String): String?
+    }
+
     data class Key(val projectDir: String, val hash: String)
 
     /** One take or dub line: its artifact hash, audio file and the text the voice was given (Lexicon applied). */
@@ -41,6 +55,9 @@ class ReadBacks(
         val unread: Int = 0, val error: String? = null)
 
     private val compare = ReadBackCompare(config)
+    private val byEar = ReadBackCompare(config, soundAlike = true)
+    /** The clips whose heard text came from the device (compared sound for sound). */
+    private val heardHere = MutableStateFlow<Set<Key>>(emptySet())
     private val _heard = MutableStateFlow<Map<Key, String>>(emptyMap())
     val heard: StateFlow<Map<Key, String>> = _heard
     private val _run = MutableStateFlow<Run?>(null)
@@ -54,8 +71,9 @@ class ReadBacks(
         loaded.update { it + keys }
         scope.launch {
             val cache = ReadBackCache(fs, projectDir)
-            val found = keys.mapNotNull { k -> runCatching { cache.get(k.hash) }.getOrNull()?.let { k to it.heard } }
-            if (found.isNotEmpty()) _heard.update { it + found }
+            val found = keys.mapNotNull { k -> runCatching { cache.get(k.hash) }.getOrNull()?.let { k to it } }
+            heardHere.update { it + found.filter { (_, h) -> h.model == ON_DEVICE }.map { it.first } }
+            if (found.isNotEmpty()) _heard.update { it + found.map { (k, h) -> k to h.heard } }
             // [loaded] only stops a second read while this one runs: a clip not found (not read back yet, or its cache
             // file could not be read just now) is looked up again next time, so it is not paid for twice.
             loaded.update { it - keys.toSet() }
@@ -63,7 +81,15 @@ class ReadBacks(
     }
 
     /** The text compared with what was heard, or null when [clip] was not read back yet. */
-    fun result(projectDir: String, clip: Clip): ReadBackResult? = _heard.value[Key(projectDir, clip.hash)]?.let { compare.compare(clip.intended, it) }
+    fun result(projectDir: String, clip: Clip): ReadBackResult? = Key(projectDir, clip.hash).let { k ->
+        _heard.value[k]?.let { (if (k in heardHere.value) byEar else compare).compare(clip.intended, it) }
+    }
+
+    /** [clip] is heard on the device: the model is there and its text has no number. */
+    fun onDevice(clip: Clip): Boolean = device?.ready() == true && clip.intended.none(Char::isDigit)
+
+    /** The [pending] clips that need Gemini (a request and the approval card). */
+    fun paid(projectDir: String, clips: List<Clip>): List<Clip> = pending(projectDir, clips).filterNot(::onDevice)
 
     /** The clips of [clips] that still need a request (not heard yet, file present). */
     fun pending(projectDir: String, clips: List<Clip>): List<Clip> =
@@ -71,7 +97,7 @@ class ReadBacks(
 
     /** The cost range of reading back [clips] that are [pending] (durations from the WAV header, else ~128 kb/s; only the header is read). */
     suspend fun estimate(projectDir: String, clips: List<Clip>): CostEstimate = withContext(Dispatchers.Default) {
-        val sizes = pending(projectDir, clips).mapNotNull { c ->
+        val sizes = paid(projectDir, clips).mapNotNull { c ->
             runCatching { if (!fs.exists(c.file)) null else fs.size(c.file).let { n -> durationMs(fs.readRange(c.file, 0, 44), n) to n } }.getOrNull()
         }
         CostEstimate.readBack(sizes, config.clipsPerRequest, rates)
@@ -81,20 +107,41 @@ class ReadBacks(
      * Starts reading back the [pending] [clips] of [projectDir] unless a run is active; false when nothing starts. The
      * clips go [ToolsConfig.ReadBack.clipsPerRequest] at a time: only those files are read, and what was heard is kept at
      * once, so a long dub's earlier answers survive a later failure or a stop. A failed batch ends the run with its reason.
+     * The clips heard on the device ([onDevice]) go first, one at a time, with no request; [withGemini] false leaves the rest.
      */
-    fun start(projectDir: String, clips: List<Clip>): Boolean {
-        val provider = transcribe ?: return false
-        val todo = pending(projectDir, clips)
-        if (todo.isEmpty() || _run.value?.active == true) return false
-        val reader = ReadBackReader(provider, config.clipsPerRequest)
+    fun start(projectDir: String, clips: List<Clip>, withGemini: Boolean = true): Boolean {
+        val all = pending(projectDir, clips)
+        val here = all.filter(::onDevice)
+        val provider = transcribe?.takeIf { withGemini }
+        val todo = if (provider == null) emptyList() else all.filterNot(::onDevice)
+        if (here.isEmpty() && todo.isEmpty() || _run.value?.active == true) return false
         val per = config.clipsPerRequest.coerceAtLeast(1)
         val chunks = todo.withIndex().chunked(per)
-        _run.value = Run(projectDir, chunks.size)
+        _run.value = Run(projectDir, here.size + chunks.size)
         scope.launch {
             val cache = ReadBackCache(fs, projectDir)
             var read = 0
             var error: String? = null
+            val work = io.github.alalkipgen.autoflow.core.io.joinPath(projectDir, WORK_DIR)
+            for ((i, c) in here.withIndex()) {
+                val text = try {
+                    device?.hear(c.file, work)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    null
+                }
+                if (text == null) { if (error == null) error = "not heard on this device"; continue }
+                val k = Key(projectDir, c.hash)
+                runCatching { cache.put(ReadBackHeard(c.hash, text, ON_DEVICE)) }
+                heardHere.update { it + k }
+                _heard.update { it + (k to text) }
+                read++
+                _run.update { it?.copy(done = i + 1) }
+            }
+            val reader = provider?.let { ReadBackReader(it, config.clipsPerRequest) }
             for ((i, chunk) in chunks.withIndex()) {
+                reader ?: break
                 val audio = chunk.mapNotNull { (k, c) ->
                     runCatching { fs.read(c.file) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { ReadClip(k + 1, it, mime(c.file)) }
                 }
@@ -118,9 +165,9 @@ class ReadBacks(
                     is AiResult.Deferred -> error = r.instruction
                 }
                 if (r !is AiResult.Ok) break
-                _run.update { it?.copy(done = i + 1) }
+                _run.update { it?.copy(done = here.size + i + 1) }
             }
-            val unread = todo.size - read
+            val unread = here.size + todo.size - read
             _run.update { it?.copy(active = false, read = read, unread = unread,
                 error = error ?: if (unread > 0) "audio file missing" else null) }
         }
@@ -131,6 +178,12 @@ class ReadBacks(
     fun dismiss() = _run.update { if (it?.active == true) it else null }
 
     companion object {
+        /** The model named in the cache for what the device heard. */
+        const val ON_DEVICE = "on-device"
+
+        /** The project folder's scratch for the sound a take is heard from. */
+        const val WORK_DIR = ".cache/read-back-hearing"
+
         /** A plain WAV's length from its [header] byte rate and its [size]; anything else as ~128 kb/s. */
         private fun durationMs(header: ByteArray, size: Long): Long {
             fun le32(at: Int) = (0..3).fold(0L) { acc, k -> acc or ((header[at + k].toLong() and 0xFF) shl (8 * k)) }

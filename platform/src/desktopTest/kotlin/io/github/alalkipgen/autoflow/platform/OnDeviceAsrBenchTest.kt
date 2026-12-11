@@ -39,23 +39,14 @@ class OnDeviceAsrBenchTest {
         val models = System.getenv("AUTOFLOW_ON_DEVICE_MODELS")?.let(::File)?.takeIf { it.isDirectory }
         if (clips == null || models == null) { println("OnDeviceAsrBench skipped (set AUTOFLOW_ASR_CLIPS and AUTOFLOW_ON_DEVICE_MODELS)"); return }
         val out = File("build/asr-bench").absoluteFile.apply { deleteRecursively(); mkdirs() }
-        // AUTOFLOW_ASR_MODEL (an id in config/models.json) picks the speech model and its file names; else
-        // AUTOFLOW_ASR_KIND the family of the folder's one model (SenseVoice when unset). AUTOFLOW_ASR_LANGS (e.g. "en"): the languages run.
-        val pinned = System.getenv("AUTOFLOW_ASR_MODEL")?.let { id ->
-            (Json.parseToJsonElement(File("../config/models.json").readText()).jsonObject.getValue("onDevice").jsonObject.getValue("models") as kotlinx.serialization.json.JsonArray)
-                .map { it.jsonObject }.first { it.str("id") == id }
-        }
-        val kind = pinned?.get("kind")?.jsonPrimitive?.content ?: System.getenv("AUTOFLOW_ASR_KIND").orEmpty()
-        val names = pinned?.let { m -> (m.getValue("files") as kotlinx.serialization.json.JsonArray).map { it.jsonObject.str("name") } }
-            ?: if (kind.isEmpty()) listOf("model.int8.onnx", "tokens.txt") else models.list().orEmpty().filter { it != "silero_vad.onnx" }.sorted()
-        val f = SherpaSpeech.modelFiles(kind, names)!!.map { if (it.isEmpty()) "" else File(models, it).path }
-        val speech = SherpaSpeech(f[0], f[1], File(models, "silero_vad.onnx").path, VadTuning().forKind(kind), kind = kind, decoder = f[2], joiner = f[3])
+        val (speech, kind, id) = benchSpeech(models)
+        // AUTOFLOW_ASR_LANGS (e.g. "en"): the languages run.
         val only = System.getenv("AUTOFLOW_ASR_LANGS")?.split(',')?.map(String::trim)?.toSet()
         val refs = Json.parseToJsonElement(File(clips, "refs.json").readText()).let { it as kotlinx.serialization.json.JsonArray }.map { it.jsonObject }
             .filter { only == null || it.str("lang") in only }
         val report = buildJsonObject {
             put("engine", "sherpa-onnx ${SherpaSpeech.engineVersion()}")
-            put("model", pinned?.str("id") ?: kind.ifEmpty { "sense-voice" })
+            put("model", id)
             put("threads", SherpaSpeech.defaultThreads())
             put("cores", Runtime.getRuntime().availableProcessors())
             put("tuning", VadTuning().forKind(kind).toString())
@@ -143,6 +134,26 @@ class OnDeviceAsrBenchTest {
         const val QUIET_MS = 120_000L
 
         fun JsonObject.str(k: String) = getValue(k).jsonPrimitive.content
+
+        /** A bench's speech engine from [models]: its family (kind) and model id. */
+        data class BenchSpeech(val speech: SherpaSpeech, val kind: String, val id: String)
+
+        /**
+         * AUTOFLOW_ASR_MODEL (an id in config/models.json) picks the speech model and its file names; else AUTOFLOW_ASR_KIND
+         * the family of the folder's one model (SenseVoice when unset).
+         */
+        fun benchSpeech(models: File): BenchSpeech {
+            val pinned = System.getenv("AUTOFLOW_ASR_MODEL")?.let { id ->
+                (Json.parseToJsonElement(File("../config/models.json").readText()).jsonObject.getValue("onDevice").jsonObject.getValue("models") as kotlinx.serialization.json.JsonArray)
+                    .map { it.jsonObject }.first { it.str("id") == id }
+            }
+            val kind = pinned?.get("kind")?.jsonPrimitive?.content ?: System.getenv("AUTOFLOW_ASR_KIND").orEmpty()
+            val names = pinned?.let { m -> (m.getValue("files") as kotlinx.serialization.json.JsonArray).map { it.jsonObject.str("name") } }
+                ?: if (kind.isEmpty()) listOf("model.int8.onnx", "tokens.txt") else models.list().orEmpty().filter { it != "silero_vad.onnx" }.sorted()
+            val f = SherpaSpeech.modelFiles(kind, names)!!.map { if (it.isEmpty()) "" else File(models, it).path }
+            val speech = SherpaSpeech(f[0], f[1], File(models, "silero_vad.onnx").path, VadTuning().forKind(kind), kind = kind, decoder = f[2], joiner = f[3])
+            return BenchSpeech(speech, kind, pinned?.str("id") ?: kind.ifEmpty { "sense-voice" })
+        }
         fun pct(c: AsrScore.Count) = "%.1f %%".format(c.rate * 100)
 
         /** The first [ms] of [film]'s sound as 16 kHz mono PCM (ffmpeg on PATH or AUTOFLOW_FFMPEG). */
