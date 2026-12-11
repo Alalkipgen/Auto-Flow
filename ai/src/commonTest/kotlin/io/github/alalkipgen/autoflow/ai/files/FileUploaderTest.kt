@@ -140,6 +140,72 @@ class FileUploaderTest {
     }
 
     @Test
+    fun aLiveFileFoundAgainIsNotWrittenAgain() = runTest {
+        val files = FakeFiles(now = { clock })
+        assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure())
+        val before = fs.read(state)
+        var writes = 0
+        fs.failWhen = { op, path -> if (op == "move" && path == "$state.tmp") writes++; false }
+        repeat(3) { assertIs<AiResult.Ok<RemoteFile>>(uploader(files).ensure()) }
+        assertEquals(0, writes, "each Watch window finds the same file: nothing to save")
+        assertContentEquals(before, fs.read(state))
+        fs.failWhen = { _, _ -> false }
+    }
+
+    @Test
+    fun aRefusedKeyOrAKeyWithoutTheRightEndsTheUploadAtOnce() = runTest {
+        for (code in listOf("invalid_api_key", "permission_denied")) {
+            val files = FakeFiles(now = { clock })
+            val store = object : FileStore by files {
+                override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> {
+                    files.calls += "send@$offset"
+                    return AiResult.Failed(code, "no")
+                }
+            }
+            val started = testScheduler.currentTime
+            assertEquals(code, assertIs<AiResult.Failed>(FileUploader(store, fs, settings) { clock }.ensure()).code)
+            assertEquals(listOf("start", "send@0"), files.calls, "$code: no asking again")
+            assertEquals(started, testScheduler.currentTime, "$code: no wait")
+            fs.deleteFile(state)
+        }
+    }
+
+    @Test
+    fun aBadRequestAtTheServicesOffsetIsNotSentAgainButAWrongOffsetResumes() = runTest {
+        val files = FakeFiles(now = { clock })
+        val bad = object : FileStore by files {
+            override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> {
+                files.calls += "send@$offset"
+                return AiResult.Failed("bad_request", "Request contains an invalid argument")
+            }
+        }
+        assertEquals("bad_request", assertIs<AiResult.Failed>(FileUploader(bad, fs, settings) { clock }.ensure()).code)
+        assertEquals(listOf("start", "send@0", "query"), files.calls, "the service has what we had: the request itself is wrong")
+        fs.deleteFile(state)
+        // A 400 while the service holds more than we sent (the chunk arrived after all) goes on from the service's count.
+        val fake = FakeFiles(now = { clock })
+        var once = true
+        var failedAt = -1L
+        var resumedAt = -1L
+        val ahead = object : FileStore by fake {
+            override suspend fun send(url: String, offset: Long, bytes: ByteArray, last: Boolean): AiResult<RemoteFile?> {
+                val r = fake.send(url, offset, bytes, last)
+                if (offset == chunk && once) {
+                    once = false
+                    failedAt = testScheduler.currentTime
+                    return AiResult.Failed("bad_request", "Offset")
+                }
+                if (failedAt >= 0 && resumedAt < 0) resumedAt = testScheduler.currentTime
+                return r
+            }
+        }
+        val file = assertIs<AiResult.Ok<RemoteFile>>(FileUploader(ahead, fs, settings) { clock }.ensure()).value
+        assertContentEquals(video, fake.contents.getValue(file.name))
+        assertEquals(listOf("start", "send@0", "send@$chunk", "query", "send@${2 * chunk}"), fake.calls.take(5))
+        assertEquals(failedAt, resumedAt, "a 400 is asked about at once, without the 2 s wait")
+    }
+
+    @Test
     fun aGoneSessionStartsAgain() = runTest {
         val files = FakeFiles(now = { clock }, failSends = 4, failAfterChunks = 1)
         uploader(files).ensure()

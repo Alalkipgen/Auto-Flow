@@ -148,7 +148,8 @@ class ProviderRegistry(
      */
     private val geminiKeyTest by lazy {
         GeminiTextProvider(http.value, ::geminiKey, config.text.candidates,
-            ModelChain(RetryPolicy(limitEndsCall = true), usage = usage, retired = retired, keys = geminiKeys), thinking = config.text.thinkingByModel)
+            ModelChain(RetryPolicy(attemptTimeoutMs = RetryPolicy.SMALL_ATTEMPT_MS, limitEndsCall = true), usage = usage, retired = retired, keys = geminiKeys),
+            thinking = config.text.thinkingByModel)
     }
     private val geminiTranscribe by lazy {
         GeminiTranscribeProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys))
@@ -250,7 +251,8 @@ class ProviderRegistry(
     }
 
     private val geminiOcr by lazy {
-        GeminiOcrProvider(http.value, ::geminiKey, config.text.candidates, ModelChain(usage = usage, retired = retired, keys = geminiKeys),
+        GeminiOcrProvider(http.value, ::geminiKey, config.text.candidates,
+            ModelChain(RetryPolicy(attemptTimeoutMs = RetryPolicy.SMALL_ATTEMPT_MS), usage = usage, retired = retired, keys = geminiKeys),
             thinking = config.watch.thinkingByModel)
     }
 

@@ -78,6 +78,51 @@ class ProviderRegistryTest {
         registry.close()
     }
 
+    /** Every saved key is read from secure storage once a request (the key check and the key order share it), never kept. */
+    @Test
+    fun aGeminiRequestReadsTheSavedKeysOnce() = runTest {
+        var reads = 0
+        var saved = listOf<String?>("k1", "k2")
+        val host = object : AiHost by Host() {
+            override suspend fun apiKeys(): List<String?> { reads++; return saved }
+        }
+        val registry = ProviderRegistry(host, config, http = http())
+        assertIs<AiResult.Ok<*>>(registry.text.json("p", schema))
+        assertEquals(1, reads, "one read for the provider's key check and the chain's key order")
+        saved = listOf(null, "k3")
+        assertIs<AiResult.Ok<*>>(registry.text.json("p", schema))
+        assertEquals(2, reads, "the next request reads again, so a key saved meanwhile counts")
+        assertEquals(listOf(2), registry.geminiKeys.saved().map { it.slot }, "outside a request the keys are read now")
+        registry.close()
+    }
+
+    /** A subtitle sheet that has no answer in 90 s pauses the job; a text answer may take up to 180 s (a Write script part). */
+    @Test
+    fun aSheetWaitsNinetySecondsAndTextKeepsItsLongerWait() = runTest {
+        var answerAfterMs = 100_000L
+        val slow = lazy {
+            HttpClient(MockEngine) {
+                engine {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler {
+                        kotlinx.coroutines.delay(answerAfterMs)
+                        respond("""{"candidates":[{"content":{"parts":[{"text":"{\"themeMy\":\"x\",\"strips\":[]}"}]}}]}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    }
+                }
+            }
+        }
+        val registry = ProviderRegistry(Host(), config, http = slow)
+        val started = currentTime
+        val sheet = assertIs<AiResult.Failed>(registry.ocr.readStrips(byteArrayOf(1, 2), "image/jpeg", 4, listOf(1), null))
+        assertEquals("timeout", sheet.code, sheet.toString())
+        assertEquals(io.github.alalkipgen.autoflow.ai.retry.RetryPolicy.SMALL_ATTEMPT_MS, currentTime - started)
+        assertIs<AiResult.Ok<*>>(registry.text.json("p", schema), "100 s is inside the text wait")
+        answerAfterMs = 200_000
+        assertEquals("timeout", assertIs<AiResult.Failed>(registry.text.json("p", schema)).code)
+        registry.close()
+    }
+
     /** A Gemini text request asks the model's `text.thinking`; a model not listed gets nothing. */
     @Test
     fun geminiTextAsksTheModelsThinking() = runTest {

@@ -6,10 +6,12 @@ import io.github.alalkipgen.autoflow.ai.TtsCapabilities
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.VoiceRef
+import io.github.alalkipgen.autoflow.ai.codec.ByteSink
 import io.github.alalkipgen.autoflow.ai.codec.Wav
 import io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig
 import io.github.alalkipgen.autoflow.core.audio.WavWords
 import io.github.alalkipgen.autoflow.core.text.TimedWord
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -39,7 +41,9 @@ fun interface EdgeSocket {
  * answers mp3 only, so [mp3ToWav] (ffmpeg, from the host) turns it into the PCM WAV every [TtsProvider] returns.
  * Unofficial: any refusal is a normal provider error; the voice lock never switches to Gemini by itself. Word boundaries
  * are asked for and kept in the WAV ([words], `WavWords`).
- * [style] (the tone sentence) is not used: Edge voices have no style prompt.
+ * [style] (the tone sentence) is not used: Edge voices have no style prompt. A turn that timed out, lost its connection
+ * or met a server error (5xx) is asked once more, on a new connection after 0.5–1.5 s ([pause]), before the job pauses;
+ * a refusal (403) is not. One connection a line, as Edge's own client: a socket is never kept for the next line.
  */
 class EdgeTtsProvider(
     private val config: EdgeTtsConfig,
@@ -47,6 +51,7 @@ class EdgeTtsProvider(
     private val mp3ToWav: suspend (ByteArray) -> ByteArray?,
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val random: Random = Random.Default,
+    private val pause: suspend (Long) -> Unit = { delay(it) },
 ) : TtsProvider {
     override val capabilities = TtsCapabilities(replication = Availability.UNAVAILABLE, burmese = true)
 
@@ -57,7 +62,7 @@ class EdgeTtsProvider(
         val escaped = escape(text.trim())
         if (escaped.encodeToByteArray().size > config.maxTextBytes) return AiResult.Failed("text_too_long", "This text is too long for one Edge request")
         val started = nowMs()
-        val frames = when (val r = socket.turn(url(started), headers(), listOf(configFrame(started), ssmlFrame(started, voice.id, escaped)))) {
+        val frames = when (val r = turn(voice.id, escaped)) {
             is AiResult.Ok -> r.value
             is AiResult.Failed -> return r
             is AiResult.RateLimited -> return r
@@ -69,6 +74,18 @@ class EdgeTtsProvider(
         if (Wav.parse(wav) == null) return AiResult.Failed("invalid_audio", "Edge audio cannot be read")
         // Word timing: the voice's own word boundaries travel inside the take (WavWords).
         return AiResult.Ok(WavWords.embed(wav, words(frames)), Usage(config.model, latencyMs = nowMs() - started))
+    }
+
+    /** One turn on a new connection; a blip ([blip]) is asked once more after a short random wait. */
+    private suspend fun turn(voice: String, escaped: String): AiResult<List<EdgeFrame>> {
+        suspend fun once(): AiResult<List<EdgeFrame>> {
+            val now = nowMs()
+            return socket.turn(url(now), headers(), listOf(configFrame(now), ssmlFrame(now, voice, escaped)))
+        }
+        val first = once()
+        if (first !is AiResult.Failed || !blip(first.code)) return first
+        pause(RETRY_MIN_MS + random.nextLong(RETRY_SPREAD_MS))
+        return once()
     }
 
     internal fun url(nowMs: Long): String =
@@ -98,18 +115,25 @@ class EdgeTtsProvider(
     private fun hex(): String = (0 until 16).joinToString("") { random.nextInt(256).toString(16).padStart(2, '0') }
 
     companion object {
+        /** The wait before the one more ask: 0.5 s plus up to 1 s at random, so many voices do not ask again at once. */
+        const val RETRY_MIN_MS = 500L
+        const val RETRY_SPREAD_MS = 1_000L
+
+        /** A failure that may be gone a second later: a timeout, a lost connection, a server error. */
+        fun blip(code: String): Boolean = code == "timeout" || code == "network" || code.startsWith("http_5")
+
         /** The mp3 bytes of every `Path:audio` binary frame, in order (2-byte big-endian header length, header, data). */
         fun audio(frames: List<EdgeFrame>): ByteArray {
-            var out = ByteArray(0)
+            val out = ByteSink(frames.sumOf { (it as? EdgeFrame.Binary)?.bytes?.size ?: 0 })
             frames.filterIsInstance<EdgeFrame.Binary>().forEach { f ->
                 val b = f.bytes
                 if (b.size < 2) return@forEach
                 val headerLength = ((b[0].toInt() and 0xFF) shl 8) or (b[1].toInt() and 0xFF)
                 if (2 + headerLength > b.size) return@forEach
                 if (!b.copyOfRange(2, 2 + headerLength).decodeToString().contains("Path:audio\r\n")) return@forEach
-                out += b.copyOfRange(2 + headerLength, b.size)
+                out.bytes(b, 2 + headerLength, b.size)
             }
-            return out
+            return out.toByteArray()
         }
 
         /**

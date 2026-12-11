@@ -1,6 +1,6 @@
 package io.github.alalkipgen.autoflow.ai.codec
 
-/** Growable byte buffer for the tiny encoders in this package (common code has no ByteArrayOutputStream). */
+/** Growable byte buffer for the small encoders and joins of this module (common code has no ByteArrayOutputStream). */
 internal class ByteSink(initial: Int = 256) {
     private var buf = ByteArray(maxOf(16, initial))
     var size: Int = 0

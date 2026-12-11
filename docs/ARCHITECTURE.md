@@ -109,14 +109,15 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   every call. `ProviderRegistry` asks it.
 - **Gemini.** REST through Ktor with the key from secure storage and structured JSON output. Each task
   tries the `candidates` of `config/models.json` in order: backoff on 500 / 503, on 429 only with a
-  short retry delay, 180 s per attempt, Cancel on every running call. A cut-off answer is never
+  short retry delay, 180 s per attempt (90 s for a subtitle sheet's OCR and the key test), Cancel on every running call. A cut-off answer is never
   retried; the caller splits the work. A timeout or a connection lost half way ends the call with
   `timeout` / `network` and the job pauses, without the next model; a request that never left the
   device (`NetworkFailure`: no name lookup, refused, no route) is asked again on the same model and
   key twice, with backoff, first. The job card then says to reconnect and Resume. Usage is counted per model per day in `~/.autoflow/usage.json`:
   every request that left the device, with its prompt, answer, thinking and cached tokens (Transcribe and Gemini voices
   too); a request refused before it was sent (no connection) is not counted.
-- **Gemini keys.** Up to five keys (`gemini.apiKey`, `gemini.apiKey.2` … `.5` in secure storage).
+- **Gemini keys.** Up to five keys (`gemini.apiKey`, `gemini.apiKey.2` … `.5` in secure storage), read in one go
+  (`SecureStorage.getAll`) once per request, not once per key and attempt.
   `GeminiKeys` keeps, in memory for the session, which key is at its daily limit, refused (a failed
   authentication, until that key is saved again) or without free quota for a model. `ModelChain`
   tries every key on the first model before the next model: a 429 whose `QuotaFailure` names a
@@ -127,7 +128,9 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   for the rest of the call; a 404 moves to the next model at once. A job's work stays on one key
   (`PinnedKey`); `RpmPacers` pace per
   key, usage is counted per key and model, and Watch's `upload.json` keeps the key's slot (never the
-  key), so another key uploads the video again. A Watch job whose key is at its daily limit, not
+  key), so another key uploads the video again. An upload chunk refused for its key ends the upload at once; a 400 at
+  the offset the File API already has ends it without the wait, and one at another offset goes on from the API's
+  count. `upload.json` is written only when what it says changed. A Watch job whose key is at its daily limit, not
   accepted (401) or not allowed (403, remembered for Watch for the session) pauses and says Resume
   uploads the video again with the next free key (`WatchLedgerJob.keySwitch`). The key test
   (Settings → Test, Check everything) ends at a per-minute 429 instead of waiting
@@ -144,7 +147,8 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   An effort or JSON mode a model refuses (HTTP 400 or 422) is left out of that model's requests for the rest of
   the session, so it costs one extra request per session, not one per call.
 - **Edge voices.** `EdgeTtsProvider` over Microsoft's read-aloud WebSocket with a rotating token, no
-  key, 20 requests a minute.
+  key, 20 requests a minute. A turn lost to a timeout, a dropped connection or a 5xx is asked once more on a new
+  connection after 0.5–1.5 s; a refusal is not.
 - **Manual AI.** `ManualTextProvider` / `ManualRun`: the exact request is shown to copy, the pasted
   answer goes through the same checks. `ManualImageProvider` does the same for reference images.
 - **Validate and repair.** Every ID-keyed answer is checked (each asked ID once, nothing unknown) and
@@ -303,7 +307,8 @@ CI job.
 - Sync is the user's (Syncthing or a folder copy). Artifacts never conflict; a `project.json`
   conflict keeps both and asks.
 - Keys: Windows DPAPI (`~/.autoflow/secrets.bin`), Android Keystore. Never serialized, logged or
-  sent anywhere but their service. Saving or removing a key holds the app folder's lock, so two keys
+  sent anywhere but their service. The diagnostic report masks every saved key and anything shaped like one
+  (`key=…`, `x-goog-api-key: …`, `"apiKey": "…"`, `Authorization: Bearer …`), also a key no longer saved. Saving or removing a key holds the app folder's lock, so two keys
   saved at once (also from two open apps) both stay.
 - A project folder may come from anyone, so nothing in it decides where a key goes: Watch's
   `upload.json` address is used only when it is the File API's own (https, its host and port, under

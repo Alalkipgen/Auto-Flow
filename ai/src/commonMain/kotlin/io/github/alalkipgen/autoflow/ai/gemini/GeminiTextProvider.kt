@@ -31,7 +31,9 @@ class GeminiTextProvider(
     private val picked: () -> String? = { null },
     private val thinking: ((String) -> WatchThinking)? = null,
 ) : TextProvider {
-    override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+    override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> = chain.reading { jsonOnce(prompt, schema, system) }
+
+    private suspend fun jsonOnce(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
         val models = (listOfNotNull(picked()?.trim()?.takeIf { it.isNotEmpty() }) + candidates).distinct()

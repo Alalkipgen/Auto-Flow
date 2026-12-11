@@ -126,10 +126,13 @@ class DiagnosticReport(
      */
     internal fun mask(text: String): String {
         var out = text
-        ((1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey) + SecretNames.CHATBOX_LICENSE_KEY).mapNotNull { secrets.get(it).getOrNull()?.trim()?.takeIf { k -> k.length >= 4 } }
+        val names = (1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey) + SecretNames.CHATBOX_LICENSE_KEY
+        secrets.getAll(names).getOrNull().orEmpty().values.mapNotNull { it?.trim()?.takeIf { k -> k.length >= 4 } }
             .forEach { out = out.replace(it, MASK) }
         out = GOOGLE_KEY.replace(out, MASK)
         out = BEARER.replace(out) { "${it.groupValues[1]} $MASK" }
+        // `x-goog-api-key: …`, `"apiKey": "…"`: a key no longer saved and not shaped like a Google key (an old license).
+        out = COLON_SECRET.replace(out) { m -> "${m.groupValues[1]}${m.groupValues[2]}${m.groupValues[1]}${m.groupValues[3]}${m.groupValues[4]}$MASK" }
         return QUERY_SECRET.replace(out) { "${it.groupValues[1]}=$MASK" }
     }
 
@@ -144,6 +147,12 @@ class DiagnosticReport(
                 "trustedclienttoken|authorization)=([^&\\s\"']+)",
         )
         private val BEARER = Regex("(?i)\\b(Bearer)\\s+[A-Za-z0-9._~+/\\-]+=*")
+        /** A header or JSON field named like a secret, then `:` and its value (an auth scheme word goes with it). */
+        private val COLON_SECRET = Regex(
+            "(?i)([\"']?)\\b(x-goog-api-key|x-api-key|api[_-]?key|license[_-]?key|licen[cs]e|access[_-]?token|refresh[_-]?token|" +
+                "id[_-]?token|client[_-]?secret|secret|password|passwd|authorization|token)\\1(\\s*:\\s*)([\"']?)" +
+                "(?!(?:(?:Basic|Bearer|Token)\\s+)?$MASK)(?:(?:Basic|Bearer|Token)\\s+)?[^\\s\"',;}&]+",
+        )
 
         private fun stamp(t: Instant): String = t.toString().take(19).replace(":", "").replace("-", "").replace("T", "-")
     }

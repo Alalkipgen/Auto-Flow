@@ -14,6 +14,20 @@ interface SecureStorage {
     /** `Ok(null)` = not set. */
     fun get(name: String): PlatformResult<String?>
 
+    /**
+     * [names] → value (null = not set) from one read of the store, so the five Gemini keys cost one decryption, not
+     * five; the first failure fails the whole read. By default each is read with [get].
+     */
+    fun getAll(names: List<String>): PlatformResult<Map<String, String?>> {
+        val out = LinkedHashMap<String, String?>()
+        for (name in names) when (val r = get(name)) {
+            is PlatformResult.Ok -> out[name] = r.value
+            is PlatformResult.Unsupported -> return r
+            is PlatformResult.Failed -> return r
+        }
+        return PlatformResult.Ok(out)
+    }
+
     fun put(name: String, value: String): PlatformResult<Unit>
 
     fun remove(name: String): PlatformResult<Unit>
@@ -57,6 +71,12 @@ class FileSecureStorage(
 ) : SecureStorage {
     override fun get(name: String): PlatformResult<String?> = when (val r = load()) {
         is Loaded.Ok -> PlatformResult.Ok(r.secrets[name])
+        is Loaded.Unreadable -> PlatformResult.Failed(UNREADABLE)
+        is Loaded.Error -> r.result
+    }
+
+    override fun getAll(names: List<String>): PlatformResult<Map<String, String?>> = when (val r = load()) {
+        is Loaded.Ok -> PlatformResult.Ok(names.associateWith { r.secrets[it] })
         is Loaded.Unreadable -> PlatformResult.Failed(UNREADABLE)
         is Loaded.Error -> r.result
     }

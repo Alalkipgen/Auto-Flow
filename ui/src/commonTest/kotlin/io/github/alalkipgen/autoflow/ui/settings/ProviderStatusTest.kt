@@ -118,4 +118,27 @@ class ProviderStatusTest {
         assertEquals(listOf("prompt"), copied)
         assertEquals(listOf("https://aistudio.google.com/"), opened)
     }
+
+    /** The five Gemini key slots come from one read of secure storage, not five. */
+    @Test
+    fun theGeminiKeysAreReadInOneGo() = runTest {
+        val settings = SettingsStore(fs, "/c/settings.json")
+        val memory = MemorySecureStorage()
+        memory.put(SecretNames.geminiKey(1), "k1")
+        memory.put(SecretNames.geminiKey(4), " ")
+        memory.put(SecretNames.geminiKey(5), "k5")
+        var singles = 0
+        var batches = 0
+        val counting = object : SecureStorage by memory {
+            override fun get(name: String): PlatformResult<String?> { singles++; return memory.get(name) }
+            override fun getAll(names: List<String>): PlatformResult<Map<String, String?>> { batches++; return memory.getAll(names) }
+        }
+        val host = AppAiHost(settings, counting, { PlatformResult.Ok(Unit) }, { PlatformResult.Ok(Unit) })
+        assertEquals(listOf("k1", null, null, null, "k5"), host.apiKeys(), "a blank slot is no key")
+        assertEquals(1 to 0, batches to singles)
+        val unreadable = object : SecureStorage by memory {
+            override fun getAll(names: List<String>): PlatformResult<Map<String, String?>> = PlatformResult.Failed("cannot decrypt")
+        }
+        assertEquals(List(5) { null }, AppAiHost(settings, unreadable, { PlatformResult.Ok(Unit) }, { PlatformResult.Ok(Unit) }).apiKeys())
+    }
 }

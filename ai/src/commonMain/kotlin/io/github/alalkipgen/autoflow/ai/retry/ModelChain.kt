@@ -31,6 +31,15 @@ data class RetryPolicy(
 ) {
     /** Wait after the [failedTries]-th failed try of one model: base, 2·base, 4·base … */
     fun backoffMs(failedTries: Int): Long = baseDelayMs shl (failedTries - 1).coerceIn(0, 20)
+
+    companion object {
+        /**
+         * [attemptTimeoutMs] of a small request with a small answer (a subtitle sheet, the key test): an answer that
+         * has not come in 90 s is not coming, and the job pauses sooner. Text (Write script parts are sized for up to
+         * 1.5 × 100 s), audio and Watch keep 180 s, so a slow answer is not paid for twice.
+         */
+        const val SMALL_ATTEMPT_MS = 90_000L
+    }
 }
 
 /** One request to one model, classified for [ModelChain]. Providers map HTTP results onto these. */
@@ -76,6 +85,15 @@ class ModelChain(
     /** The Gemini keys of one registry; null = every request goes with the one key the provider passes. */
     private val keys: GeminiKeys? = null,
 ) {
+    /**
+     * [block] — one request of a provider: its key check and its [run]s — with the saved Gemini keys read once for all
+     * of it ([GeminiKeys.reading]); without [keys] just [block].
+     */
+    suspend fun <T> reading(block: suspend () -> T): T {
+        val ring = keys ?: return block()
+        return ring.reading(block)
+    }
+
     /**
      * [run] with the API key: without [keys] every request goes with [key]. With them, every saved key (in
      * [GeminiKeys.order], or only the [PinnedKey]) asks a model before any key asks the next one, each key inside its
