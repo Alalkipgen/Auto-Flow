@@ -7,14 +7,14 @@ import kotlin.math.log10
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
-/** How a span's time was found, best first (docs/specs/voice-audio.md, Word timing). */
+/** How a span's time was found (docs/specs/voice-audio.md, Word timing: a take tries Edge, then heard tokens, then pauses). */
 @Serializable
 enum class WordTier {
     /** The Edge voice's own word boundaries. */
     EDGE,
     /** The pauses in the voice matched to the text's phrase breaks. */
     PAUSES,
-    /** The on-device transcriber's tokens (SenseVoice). */
+    /** On-device speech tokens: a transcribed line's, or what the Burmese model heard in a take ([WordTiming.fromHeard]). */
     TOKENS,
     /** Syllables spread over the line by their shape. */
     SYLLABLES,
@@ -153,6 +153,72 @@ object WordTiming {
             val next = tokens.getOrNull(i + 1)?.startMs ?: endMs
             TimedWord(t.startMs, (next - t.startMs).coerceAtLeast(0), t.text.replace("\u2581", ""))
         }, 0, endMs, WordTier.TOKENS)
+
+    /**
+     * Tier 2 when what was heard may differ from [text] (on-device Burmese speech): the [tokens] (pieces with their starts,
+     * `▁` a word start) are cut into the same [units] as [text], a heard unit starting at its share of its token's time
+     * (a token lasts until the next one, the last until [endMs]; its letters share it evenly). The two unit lists are
+     * aligned (Levenshtein; a changed unit pairs where no gap fits as well) and each paired text unit starts at its heard
+     * unit; the units between paired ones spread by [weight], from [startMs] before the first pair and until [endMs] after
+     * the last. Empty when no unit pairs.
+     */
+    fun fromHeard(text: String, tokens: List<TimedWord>, startMs: Long, endMs: Long): List<WordSpan> {
+        val heard = StringBuilder()
+        val at = mutableListOf<Long>()
+        tokens.forEachIndexed { i, t ->
+            val piece = t.text.replace('\u2581', ' ')
+            val next = maxOf(tokens.getOrNull(i + 1)?.startMs ?: endMs, t.startMs)
+            val letters = piece.count { it != ' ' }.coerceAtLeast(1)
+            var k = 0
+            for (c in piece) {
+                heard.append(c)
+                at += t.startMs + (next - t.startMs) * k / letters
+                if (c != ' ') k++
+            }
+        }
+        val h = heard.toString()
+        val mine = units(text)
+        val theirs = units(h)
+        if (mine.isEmpty() || theirs.isEmpty()) return emptyList()
+        val a = mine.map { unitKey(text, it) }
+        val b = theirs.map { unitKey(h, it) }
+        val d = Array(a.size + 1) { IntArray(b.size + 1) }
+        for (i in 0..a.size) d[i][0] = i
+        for (j in 0..b.size) d[0][j] = j
+        for (i in 1..a.size) for (j in 1..b.size)
+            d[i][j] = minOf(d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1, d[i - 1][j] + 1, d[i][j - 1] + 1)
+        val paired = arrayOfNulls<Long>(a.size)
+        var i = a.size
+        var j = b.size
+        while (i > 0 && j > 0) {
+            // A same unit pairs first; on a tie a gap beats a change, so a changed unit pairs only where nothing better fits.
+            when {
+                a[i - 1] == b[j - 1] && d[i][j] == d[i - 1][j - 1] -> { paired[i - 1] = at[theirs[j - 1].first]; i--; j-- }
+                d[i][j] == d[i - 1][j] + 1 -> i--
+                d[i][j] == d[i][j - 1] + 1 -> j--
+                else -> { paired[i - 1] = at[theirs[j - 1].first]; i--; j-- }
+            }
+        }
+        val out = mutableListOf<WordSpan>()
+        var from = -1
+        var fromMs = startMs
+        for (k in mine.indices) {
+            val t = paired[k]?.takeIf { it >= fromMs || from < 0 } ?: continue
+            val upto = if (from < 0) 0 else from
+            if (k > upto) out += interpolate(text, minOf(fromMs, t), t, mine[upto].first, mine[k].first, WordTier.TOKENS)
+            from = k
+            fromMs = t
+        }
+        if (from < 0) return emptyList()
+        out += interpolate(text, fromMs, maxOf(fromMs, endMs), mine[from].first, text.length, WordTier.TOKENS)
+        return out
+    }
+
+    /** [unit] of [text] compared by its first letter and, regardless of their order, the rest; Myanmar digits as ASCII. */
+    private fun unitKey(text: String, unit: IntRange): String {
+        val k = text.substring(unit.first, unit.last + 1).map { if (it in '\u1040'..'\u1049') '0' + (it - '\u1040') else it }
+        return k.first() + k.drop(1).sorted().joinToString("")
+    }
 
     /**
      * The pauses of a take's [samples] (mono, [rate] Hz) between its voice's start [fromMs] and end [toMs]: 10 ms frames

@@ -9,6 +9,8 @@ import io.github.alalkipgen.autoflow.ai.usage.CostEstimate
 import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.quality.ReadBackCache
+import io.github.alalkipgen.autoflow.core.quality.ReadBackCompare
 import io.github.alalkipgen.autoflow.core.quality.ReadBackFinding
 import io.github.alalkipgen.autoflow.core.quality.ReadBackOp
 import io.github.alalkipgen.autoflow.core.quality.ReadBackOp.Kind
@@ -112,6 +114,46 @@ class ReadBacksTest {
         assertTrue((1..4).all { fs.exists("/P/.cache/read-back/au_c$it.json") }, "each answered batch is kept at once")
         assertFalse(fs.exists("/P/.cache/read-back/au_c5.json"))
         assertEquals(listOf(clips[4]), rb.pending("/P", clips), "a new run asks only the failed batch")
+    }
+
+    /** Burmese speech on the device that hears [said] in every file. */
+    private class Device(val isReady: Boolean = true, val said: (String) -> String?) : ReadBacks.Listener {
+        val files = mutableListOf<String>()
+        override fun ready() = isReady
+        override suspend fun hear(file: String, workDir: String): String? { files += file; return said(file) }
+    }
+
+    /** A take without a number is heard on the device, free and with no card, and compared sound for sound; numbers go to Gemini. */
+    @Test fun takesWithoutNumbersAreHeardOnTheDeviceAndNumbersGoToGemini() = runTest {
+        val teacher = ReadBacks.Clip("au_t", "/P/artifacts/b.wav", "ဆရာ သွားမယ်")
+        val year = ReadBacks.Clip("au_y", "/P/artifacts/a.wav", "၂၀၂၅ ခုနှစ်")
+        val device = Device { "စရာ သွားမယ်" }
+        val rb = ReadBacks(fs, fake, scope = CoroutineScope(Dispatchers.Unconfined), device = device)
+        assertTrue(rb.onDevice(teacher))
+        assertFalse(rb.onDevice(year), "numbers are left to Gemini")
+        assertEquals(listOf(year), rb.paid("/P", listOf(teacher, year)))
+        assertEquals(0, rb.estimate("/P", listOf(teacher)).requests, "nothing to pay for")
+        assertTrue(rb.start("/P", listOf(teacher, year), withGemini = false))
+        assertEquals(0, fake.calls)
+        assertEquals(listOf("/P/artifacts/b.wav"), device.files)
+        assertEquals(ReadBacks.Run("/P", total = 1, done = 1, active = false, read = 1), rb.run.value)
+        assertEquals(ReadBackFinding.SAME, rb.result("/P", teacher)?.finding, "ဆ and စ sound alike")
+        assertTrue(ReadBackCompare(ToolsConfig.ReadBack()).compare(teacher.intended, "စရာ သွားမယ်").finding != ReadBackFinding.SAME, "by spelling they differ")
+        assertEquals(ReadBacks.ON_DEVICE, ReadBackCache(fs, "/P").get("au_t")?.model)
+        val shown = ReadBacks(fs, fake, scope = CoroutineScope(Dispatchers.Unconfined))
+        shown.load("/P", listOf("au_t"))
+        assertEquals(ReadBackFinding.SAME, shown.result("/P", teacher)?.finding, "the cache says it was heard on the device")
+        assertTrue(rb.start("/P", listOf(teacher, year)))
+        assertEquals(1, fake.calls, "only the number line is sent")
+        assertEquals(1, device.files.size)
+        assertFalse(ReadBacks(fs, fake, device = Device(isReady = false) { null }).onDevice(teacher), "no model, no device")
+    }
+
+    @Test fun aTakeTheDeviceCannotHearStaysUnread() {
+        val rb = ReadBacks(fs, null, scope = CoroutineScope(Dispatchers.Unconfined), device = Device { null })
+        assertTrue(rb.start("/P", listOf(a)))
+        assertEquals(ReadBacks.Run("/P", total = 1, done = 0, active = false, read = 0, unread = 1, error = "not heard on this device"), rb.run.value)
+        assertNull(rb.result("/P", a))
     }
 
     @Test fun theEstimateReadsOnlyTheWavHeader() = runTest {

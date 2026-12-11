@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 class TakeWordsTest {
     private val rate = 16_000
@@ -51,5 +52,25 @@ class TakeWordsTest {
         fs.writeDurably("/p/a.wav", PcmWav.encode(rate, FloatArray(rate)))
         assertEquals(first, TakeWords.load(fs, "/p/a.wav", text), "read from the sidecar, not the take")
         assertNull(TakeWords.load(fs, "/p/a.wav", "$text။"), "another text is timed again (this take is silent now)")
+    }
+    @Test
+    fun heardTokensTimeATakeWithoutEdgeWordsBeforeItsPauses() = runTest {
+        val fs = InMemoryFileSystem()
+        fs.createDirectories("/p")
+        fs.writeDurably("/p/a.wav", wav)
+        assertTrue(assertNotNull(TakeWords.load(fs, "/p/a.wav", text)).spans.all { it.tier == WordTier.PAUSES }, "timed by its pauses first")
+        val tokens = listOf(TimedWord(260, 0, "\u2581တစ်ခု"), TimedWord(700, 0, "\u2581နှစ်ခု"), TimedWord(1_520, 0, "\u2581သုံးခု"))
+        var heard = 0
+        val times = assertNotNull(TakeWords.hear(fs, "/p/a.wav", text) { _, ms -> heard++; assertEquals(2_400L, ms); tokens })
+        assertTrue(times.spans.all { it.tier == WordTier.TOKENS })
+        assertEquals(listOf(260L, 524L, 700L, 1_246L, 1_520L, 1_906L), times.spans.map { it.startMs }, "each syllable at its share of its token")
+        assertEquals(times, TakeWords.load(fs, "/p/a.wav", text), "saved next to the take")
+        assertEquals(times, TakeWords.hear(fs, "/p/a.wav", text) { _, _ -> heard++; tokens }, "heard once")
+        assertEquals(1, heard)
+        fs.writeDurably("/p/b.wav", WavWords.embed(wav, listOf(TimedWord(200, 600, "တစ်ခု"), TimedWord(800, 400, "နှစ်ခု။"), TimedWord(1_440, 600, "သုံးခု"))))
+        assertTrue(assertNotNull(TakeWords.hear(fs, "/p/b.wav", text) { _, _ -> heard++; tokens }).spans.all { it.tier == WordTier.EDGE }, "Edge's words come first")
+        fs.writeDurably("/p/c.wav", wav)
+        assertTrue(assertNotNull(TakeWords.hear(fs, "/p/c.wav", text) { _, _ -> heard++; null }).spans.all { it.tier == WordTier.PAUSES }, "not heard: its pauses")
+        assertEquals(2, heard)
     }
 }

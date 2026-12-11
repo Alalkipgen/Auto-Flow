@@ -248,6 +248,8 @@ class RecapModel(
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
     /** Settings → AI's run budget: Speak all refuses a run past its cap, and its job pauses before a scene that would pass it. */
     private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
+    /** On-device speech: Word karaoke times Burmese takes without Edge's words by what it hears ([TakeHearing]). */
+    speech: io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice? = null,
 ) {
     /** Remove the movie's voices: offered where this build lists the voice-removal models. */
     val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
@@ -286,7 +288,8 @@ class RecapModel(
     val layerEditor = RecapLayerEditor(session, fs, picker, scope, uiLanguage = uiLanguage, changed = ::refresh)
     val blockEditor = RecapBlockEditor(session, fs, changed = ::refresh)
     val voiceInspector = RecapVoiceInspector(session, fs, { pronunciation }) { speak(it) }
-    val previewSource = RecapPreviewSource(session, fs, media, smartFit, subtitles)
+    val previewSource = RecapPreviewSource(session, fs, media, smartFit, subtitles,
+        speech?.let { sp -> TakeHearing({ sp.engine(TakeHearing.LANG) }, media, fs) })
     internal val sceneThumbnails = RecapThumbnails(fs, media, thumbnailCacheDir)
     internal val takeWaveforms = RecapTakeWaveforms(fs, media, thumbnailCacheDir?.let { joinPath(it, "take-waveforms-v1") })
     internal fun thumbnailSource(state: RecapUiState): RecapThumbnails.Source? = session.open?.takeIf {

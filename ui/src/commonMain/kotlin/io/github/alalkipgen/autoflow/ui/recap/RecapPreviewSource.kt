@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Resolves only the captured open project's native-v2 references. No v1 adapter, writes or asynchronous attachment. */
 class RecapPreviewSource(private val session: ProjectSession, private val fs: FileSystem, private val media: MediaTools?,
     private val smartFit: io.github.alalkipgen.autoflow.core.recap.SmartFitConfig = io.github.alalkipgen.autoflow.core.recap.SmartFitConfig(),
-    private val subtitles: io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles()) {
+    private val subtitles: io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles = io.github.alalkipgen.autoflow.core.config.ToolsConfig.Subtitles(),
+    /** Times Burmese takes without Edge's words by what on-device speech hears in them (null = their pauses). */
+    private val hearing: TakeHearing? = null) {
     val projects get() = session.state
     data class Cursor(val projectKey: String, val outputMs: Long)
     private val mutableCursor = kotlinx.coroutines.flow.MutableStateFlow<Cursor?>(null)
@@ -54,15 +56,26 @@ class RecapPreviewSource(private val session: ProjectSession, private val fs: Fi
 
     /**
      * [source]'s Word karaoke steps — the timeline's captions lit by each take's word timing ([TakeWords], read or made
-     * next to the take) — empty when the project has it off or [source] is no longer current. Reads take files: call it
-     * off the main thread.
+     * next to the take; a Burmese take without Edge's words is first heard on the device when [hearing] can) — empty when
+     * the project has it off or [source] is no longer current. Reads take files: call it off the main thread.
      */
-    fun karaoke(source: Source, state: RecapUiState): Map<SrtCue, List<KaraokeStep>> {
+    suspend fun karaoke(source: Source, state: RecapUiState): Map<SrtCue, List<KaraokeStep>> {
         if (source.key != projectKey() || session.open?.project?.settings?.wordKaraoke != true) return emptyMap()
+        val open = session.open
+        if (hearing != null && open != null) {
+            val asked = mutableListOf<Pair<String, String>>()
+            timeline(state, words = true) { file, text -> asked += file to text; null }
+            val work = joinPath(open.dir, TakeHearing.WORK_DIR)
+            for ((file, text) in asked.distinct()) {
+                if (source.key != projectKey()) return emptyMap()
+                hearing.hear(file, text, work)
+            }
+        }
         return timeline(state, words = true)?.karaoke?.takeIf { source.key == projectKey() }.orEmpty()
     }
 
-    private fun timeline(state: RecapUiState, words: Boolean): RecapTimeline? {
+    private fun timeline(state: RecapUiState, words: Boolean,
+        takeWords: (String, String) -> io.github.alalkipgen.autoflow.core.text.WordTimes? = { file, text -> TakeWords.load(fs, file, text) }): RecapTimeline? {
         val open = session.open ?: return null
         if (open.dir != state.projectDir || open.project.recap != state.recap) return null
         val recap = open.project.recap ?: return null
@@ -73,7 +86,7 @@ class RecapPreviewSource(private val session: ProjectSession, private val fs: Fi
             val item = (artifacts.get(take.audio) as? CoreResult.Ok)?.value
             item?.let { joinPath(joinPath(open.dir, ArtifactStore.ARTIFACTS_DIR), it.file) }?.takeIf(fs::exists)
         }, output, state.lexicon, smartFit, subtitles,
-            takeWords = { file: String, text: String -> TakeWords.load(fs, file, text) }.takeIf { words && open.project.settings.wordKaraoke })
+            takeWords = takeWords.takeIf { words && open.project.settings.wordKaraoke })
     }
 
     /**

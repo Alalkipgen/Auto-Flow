@@ -114,4 +114,23 @@ class WordTimingTest {
         assertEquals(listOf("hello", "world"), WordTiming.fromTokens("hello world", listOf(TimedWord(0, 0, "\u2581hello"), TimedWord(400, 0, "\u2581world")), 900)
             .map { "hello world".substring(it.textFrom, it.textTo) })
     }
+    @Test
+    fun heardTokensTimeTheTextTheyPairWith() {
+        val text = "ကျွန်တော် ရန်ကုန် သွားမယ်။"
+        val tokens = listOf(TimedWord(1_000, 0, "\u2581ကျွန်တော်"), TimedWord(1_500, 0, "\u2581ရန်ကုန်"), TimedWord(2_100, 0, "\u2581သွား"), TimedWord(2_400, 0, "မှာ"))
+        val spans = WordTiming.fromHeard(text, tokens, 900, 2_800)
+        assertEquals(listOf("ကျွန်", "တော်", "ရန်", "ကုန်", "သွား", "မယ်"), spans.map { text.substring(it.textFrom, it.textTo) })
+        // တော် starts 5 of the token's 9 letters in; the changed last syllable (မှာ heard for မယ်) still pairs.
+        assertEquals(listOf(1_000L, 1_277L, 1_500L, 1_757L, 2_100L, 2_400L), spans.map { it.startMs })
+        assertEquals(2_800L, spans.last().endMs)
+        assertTrue(spans.all { it.tier == WordTier.TOKENS })
+    }
+
+    @Test
+    fun anExtraOrAMissingHeardUnitDoesNotShiftTheRest() {
+        val spans = WordTiming.fromHeard("a b c d", listOf(TimedWord(0, 0, "\u2581a"), TimedWord(100, 0, "\u2581x"), TimedWord(200, 0, "\u2581b"), TimedWord(600, 0, "\u2581d")), 0, 800)
+        assertEquals(listOf(0L, 200L, 400L, 600L), spans.map { it.startMs }, "x is left out; c spreads between b and d")
+        assertEquals(emptyList(), WordTiming.fromHeard("a b", emptyList(), 0, 500))
+        assertEquals(emptyList(), WordTiming.fromHeard("", listOf(TimedWord(0, 0, "a")), 0, 500))
+    }
 }
