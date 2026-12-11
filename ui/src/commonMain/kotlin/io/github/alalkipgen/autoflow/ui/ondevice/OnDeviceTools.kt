@@ -115,8 +115,8 @@ open class OnDeviceModelSet(
 }
 
 /**
- * Speech to text on the device: SenseVoice + Silero VAD ([OnDeviceCatalog.asrPair], ≈ 230 MB), offered only
- * for a language that passed the on-device speech gate ([OnDeviceOffer.speech]: Chinese).
+ * Speech to text on the device: SenseVoice + Silero VAD ([OnDeviceCatalog.asrPair], ≈ 230 MB), offered for
+ * the languages its gate lists ([OnDeviceOffer]).
  */
 class SpeechOnDevice(
     private val store: OnDeviceModelStore?,
@@ -124,16 +124,19 @@ class SpeechOnDevice(
     private val engines: OnDeviceEngines?,
     scope: CoroutineScope,
 ) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPair }, scope) {
-    /** On-device is a choice for [lang] (a `transcribe.languages` code) in this build. */
-    fun offers(lang: String?): Boolean = offered && OnDeviceOffer.speech(lang)
+    /** [lang]'s verdict (a `transcribe.languages` code) in this build, or null where it is not offered. */
+    fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().forTask(OnDeviceModel.ASR), lang) else null
+
+    /** On-device is offered for [lang], as the default or as a choice. */
+    fun offers(lang: String?): Boolean = verdict(lang) != null
 
     /** The engine, null until both models are ready. */
     fun engine(): OnDeviceSpeech? = store?.let { s -> engines?.speech(s, catalog()) }
 }
 
 /**
- * Burned-in subtitles read on the device: PP-OCRv5 mobile (≈ 21 MB), offered only for subtitles whose on-device OCR gate
- * passed ([OnDeviceOffer.ocr]: Chinese).
+ * Burned-in subtitles read on the device: PP-OCRv5 mobile (≈ 21 MB), offered for the languages its gate lists
+ * ([OnDeviceOffer]).
  */
 class OcrOnDevice(
     private val store: OnDeviceModelStore?,
@@ -141,7 +144,8 @@ class OcrOnDevice(
     private val engines: OnDeviceEngines?,
     scope: CoroutineScope,
 ) : OnDeviceModelSet(store?.takeIf { engines != null }, { listOfNotNull(catalog().forTask(OnDeviceModel.OCR)) }, scope) {
-    fun offers(lang: String?): Boolean = offered && OnDeviceOffer.ocr(lang)
+    fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().forTask(OnDeviceModel.OCR), lang) else null
+    fun offers(lang: String?): Boolean = verdict(lang) != null
 
     /** The engine, null until its model is ready. */
     fun engine(): OnDeviceOcr? = store?.let { s -> engines?.ocr(s, catalog()) }

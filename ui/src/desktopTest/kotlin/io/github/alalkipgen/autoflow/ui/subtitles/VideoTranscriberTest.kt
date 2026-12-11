@@ -206,7 +206,8 @@ class VideoTranscriberTest {
     private val pcmRead = mutableListOf<String>()
     private val sha = "d".repeat(64)
     private val catalog = OnDeviceCatalog(models = listOf(
-        OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 4, sha))),
+        OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 4, sha)),
+            gate = mapOf("zh" to "default", "ja" to "below")),
         OnDeviceModel("silero-vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha)))))
     private val modelStore = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
         override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
@@ -240,7 +241,8 @@ class VideoTranscriberTest {
         val (t, speech) = onDevice(gemini = null)
         assertFalse(t.available, "no Gemini key")
         assertTrue(t.onDeviceOffers("zh"))
-        assertFalse(t.onDeviceOffers("en"), "English stays on Gemini (the on-device transcription gate)")
+        assertFalse(t.onDeviceOffers("en"), "no verdict, not offered")
+        assertTrue(t.onDeviceOffers("ja") && !t.onDeviceDefault("ja"), "a verdict below the bar is a choice, not the default")
         assertTrue(t.canTranscribe(listOf("auto", "zh", "en")))
         assertFalse(t.canTranscribe(listOf("auto", "en")))
         speech.download()!!.join()

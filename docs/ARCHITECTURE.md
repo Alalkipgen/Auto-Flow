@@ -271,7 +271,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   prerelease and downloaded on first use after a card with size and licences. A stopped download
   goes on from its part file; a part the server will not resume (HTTP 416) is dropped, so the next
   try starts again.
-- `OnDeviceOffer` holds the languages each engine is offered for (Chinese for speech and OCR).
+- `OnDeviceOffer` reads each model's `gate` (language → `default`, `pass` or `below`) from
+  `config/models.json`; no verdict, not offered.
 - An engine runs one call at a time. Closing it (a new model list) never waits: a call that runs keeps
   its models and frees them when it ends; a call after that fails at once.
 

@@ -15,7 +15,7 @@ data class ModelFile(val name: String, val url: String, val bytes: Long, val sha
  * A model the on-device engine runs: downloaded on demand, never in the APK. [task] is
  * [OnDeviceModel.ASR], [OnDeviceModel.VAD], [OnDeviceModel.OCR] or [OnDeviceModel.SEPARATION]; [languages]
  * are the sources it may transcribe or read (ISO codes, `yue` for Cantonese); [license] and [source] are shown beside it
- * (the SenseVoice terms ask for the source and the model name).
+ * (the SenseVoice terms ask for the source and the model name); [gate] is each language's verdict ([OnDeviceOffer]).
  */
 @Serializable
 @SerialName("OnDeviceModel")
@@ -27,6 +27,7 @@ data class OnDeviceModel(
     val license: String = "",
     val source: String = "",
     val files: List<ModelFile> = emptyList(),
+    val gate: Map<String, String> = emptyMap(),
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 

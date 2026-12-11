@@ -361,4 +361,23 @@ class SubtitleTranscribeTest {
         assertTrue(f.od.heard.isEmpty())
         f.runScope.cancel()
     }
+
+    /** A language below the bar: Gemini stays chosen, the device comes after it, labeled, and says so once picked. */
+    @Test fun belowTheBarTheDeviceIsALabeledChoiceAfterGemini() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onDevice = true)
+        show(f)
+        tap("subtitles-transcribe")
+        waitTag("subtitles-transcribe-confirm")
+        tap("subtitles-transcribe-lang-ja")
+        waitTag("subtitles-transcribe-engine")
+        onNodeWithTag("subtitles-transcribe-engine-gemini").assert(selected)
+        val box = { tag: String -> onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot }
+        val (g, d) = box("subtitles-transcribe-engine-gemini") to box("subtitles-transcribe-engine-on-device")
+        assertTrue(g.top < d.top || g.left < d.left, "Gemini first")
+        onNodeWithTag("subtitles-transcribe-engine-on-device").assertTextContains("Less accurate", substring = true)
+        onNodeWithTag("subtitles-transcribe-engine-below").assertDoesNotExist()
+        tap("subtitles-transcribe-engine-on-device")
+        waitTag("subtitles-transcribe-engine-below")
+        f.runScope.cancel()
+    }
 }
