@@ -124,8 +124,12 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
         if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-transcribe-again"))
         val ready = if (c.onDevice) status == io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus.Ready else model.aiAvailable
+        // Past the run budget's cap: say so and do not start (as a dub).
+        val cost = androidx.compose.runtime.remember(c) { model.confirmCost }
+        val over = io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost)
+        if (over) io.github.alalkipgen.autoflow.ui.jobs.RunBudgetOver(cost!!, "subtitles-transcribe-over")
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-transcribe-back"),
-            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = ready,
+            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = ready && !over,
                 tag = "subtitles-transcribe-start"))
     }
 }

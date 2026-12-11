@@ -43,6 +43,14 @@ class RunBudgetTest {
         assertEquals(5_600 + 9_000 + 5_000, BudgetCheck.used(listOf(5_600L to 8_000L, null to 9_000L, 5_000L to 4_000L)))
     }
 
+    @Test fun oneItemIsItsShareOfTheRunRoundedUp() {
+        assertEquals(400, BudgetCheck.perItem(1_200, 3))
+        assertEquals(401, BudgetCheck.perItem(1_201, 3))
+        assertEquals(1_200, BudgetCheck.perItem(1_200, 1))
+        assertEquals(1_200, BudgetCheck.perItem(1_200, 0), "no items: the whole run")
+        assertEquals(0, BudgetCheck.perItem(-5, 3))
+    }
+
     @Test fun aRunStopsAtTheFirstRequestThatWouldPassTheCap() {
         // Property: walking any run request by request, the sent total never passes the cap, and it stops exactly once.
         val random = kotlin.random.Random(13)

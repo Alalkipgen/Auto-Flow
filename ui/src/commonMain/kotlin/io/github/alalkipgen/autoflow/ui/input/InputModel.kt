@@ -166,7 +166,7 @@ class InputModel(
         try {
             val saved = when (val r = withContext(Dispatchers.Default) { session.importSong(path) }) {
                 is CoreResult.Ok -> r.value
-                is CoreResult.Err -> return say(r.error.message)
+                is CoreResult.Err -> return say(importNotice(path, r.error))
             }
             val ms = media?.audioDurationMs(saved)
             sync.clear(LyricSyncModel.CLEARED_NEW_SONG, UiNotice(UiText.TIMINGS_NEW_SONG))
@@ -179,7 +179,7 @@ class InputModel(
         } catch (e: Exception) {
             // The copy may already be in source/: show the song that is there and why the rest did not finish.
             _state.value = _state.value.copy(songFile = session.songPath()?.substringAfterLast('/'))
-            say(e.message ?: "the song could not be imported")
+            say(UiNotice(UiText.SONG_IMPORT_FAILED, "detail" to (e.message ?: e::class.simpleName ?: "error")))
         } finally {
             // Whatever ended the import (an error, or the screen closing mid-copy), Import song works again.
             if (_state.value.importingSong) _state.value = _state.value.copy(importingSong = false)
@@ -234,7 +234,13 @@ class InputModel(
         _state.value = withGate(edit(_state.value)).copy(message = null, notice = null)
     }
 
-    private fun say(message: String, ok: Boolean = false) = say(UiNotice(UiText.RESULT_DETAIL, "detail" to message), ok)
+    /** Why [path] was not imported, in the UI language: not a song file, an empty file, or the copy's own reason. */
+    private fun importNotice(path: String, error: io.github.alalkipgen.autoflow.core.CoreError): UiNotice = when {
+        path.substringAfterLast('.', "").lowercase() !in ProjectSession.SONG_EXTENSIONS ->
+            UiNotice(UiText.SONG_NOT_AUDIO, "types" to ProjectSession.SONG_EXTENSIONS.joinToString(", "))
+        error == io.github.alalkipgen.autoflow.core.CoreError.InvalidInput(ProjectSession.EMPTY_SONG) -> UiNotice(UiText.SONG_EMPTY)
+        else -> UiNotice(UiText.SONG_IMPORT_FAILED, "detail" to error.message)
+    }
 
     private fun say(notice: UiNotice, ok: Boolean = false) {
         _state.value = _state.value.copy(songMessage = notice.text(UiLanguage.ENGLISH), songNotice = notice, songMessageOk = ok)

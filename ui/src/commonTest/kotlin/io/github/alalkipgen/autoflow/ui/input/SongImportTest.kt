@@ -138,7 +138,8 @@ class SongImportTest {
         val s = m.state.value
         assertFalse(s.importingSong, "Import song is not stuck")
         assertEquals("song.mp3", s.songFile, "the copied song is shown")
-        assertEquals("ffprobe crashed", s.songMessage)
+        assertEquals(io.github.alalkipgen.autoflow.ui.i18n.UiText.SONG_IMPORT_FAILED, s.songNotice?.key)
+        assertEquals("The song could not be imported: ffprobe crashed", s.songMessage)
         assertFalse(s.songMessageOk)
 
         crash = false
@@ -146,6 +147,22 @@ class SongImportTest {
         assertEquals("song.m4a", m.state.value.songFile)
         assertEquals(205_432, m.state.value.settings.durationMs)
         assertTrue(m.state.value.songMessageOk)
+    }
+
+    @Test
+    fun aRefusedSongSaysWhyInTheUiLanguage() = runTest {
+        open()
+        val m = model()
+        m.importSongFile(file("/cache/notes.txt", byteArrayOf(1)))
+        val notSong = m.state.value.songNotice!!
+        assertEquals(io.github.alalkipgen.autoflow.ui.i18n.UiText.SONG_NOT_AUDIO, notSong.key)
+        assertTrue(notSong.text(UiLanguage.BURMESE).startsWith("သီချင်းဖိုင် မဟုတ်ပါ") && "mp3" in notSong.text(UiLanguage.BURMESE))
+        m.importSongFile(file("/cache/empty.mp3", byteArrayOf()))
+        assertEquals(io.github.alalkipgen.autoflow.ui.i18n.UiText.SONG_EMPTY, m.state.value.songNotice?.key)
+        assertEquals("The song file is empty.", m.state.value.songMessage)
+        assertFalse(m.state.value.importingSong)
+        assertNull(m.state.value.songFile)
+        assertTrue(probed.isEmpty())
     }
 
     @Test

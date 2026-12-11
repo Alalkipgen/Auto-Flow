@@ -393,10 +393,11 @@ internal fun GenerateCard(state: InputUiState, job: JobState, jobs: StoryboardJo
             Modifier.testTag("confirm-generate")) {
             AfText(My.breakSyllables(confirmText(state, language)))
             val rates = io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current
-            remember(state) { generateCost(state, rates) }?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "generate-cost") }
+            val cost = remember(state) { generateCost(state, rates) }
+            cost?.let { io.github.alalkipgen.autoflow.ui.jobs.RunCost(it, "generate-cost") }
             GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), back, tag = "confirm-generate-back"),
                 GlassDialogAction(My.breakSyllables(tr(UiText.GENERATE)), { confirming = false; onStart() }, ButtonKind.Primary,
-                    AfIcons.Regular.Spark, tag = "confirm-generate-ok"))
+                    AfIcons.Regular.Spark, !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost), "confirm-generate-ok"))
         }
     }
 }

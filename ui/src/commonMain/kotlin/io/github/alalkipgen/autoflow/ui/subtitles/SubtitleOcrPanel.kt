@@ -93,8 +93,12 @@ private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
             textModifier = Modifier.testTag("subtitles-ocr-no-gemini"))
         if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-ocr-again"))
+        // Past the run budget's cap: say so and do not start (as a dub).
+        val cost = remember(c) { model.confirmCost }
+        val over = io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost)
+        if (over) io.github.alalkipgen.autoflow.ui.jobs.RunBudgetOver(cost!!, "subtitles-ocr-over")
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-ocr-back"),
-            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = ready,
+            GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play, enabled = ready && !over,
                 tag = "subtitles-ocr-start"))
     }
 }

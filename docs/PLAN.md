@@ -41,6 +41,7 @@ that stops part-way leaves nothing behind (CHANGELOG, Disk check before a movie 
 
 Owner decisions (2026-12-10), all taken as recommended. Timeline zero is the source's first video frame,
 clips sit on whole output frames, the preview is the export, and old projects open and render the same.
+The timing work is merged (#615–#626).
 
 - **Frame-exact cuts:** every clip covers whole output frames; 60 cuts drift by at most one frame.
 - **Sync check past its tolerance:** warn and record in `result.json`; the export is never blocked.
@@ -62,6 +63,11 @@ clips sit on whole output frames, the preview is the export, and old projects op
 - **Word karaoke style:** `\k` step highlight per syllable, not a sweep.
 - **Word karaoke scope:** off by default (a project switch); Recap, Dubbing, Music Video lyrics and
   same-language Subtitles; hidden for translations.
+- **MPEG-TS/PS sources** (also when named `.mp4`): rewrapped as MKV on import with the streams
+  copied, the sound as FLAC when it cannot be copied; refused only when neither works (#629).
+- **`.ts`, `.m2ts` and `.mts` in the picker:** not offered for now; revisited after one release of
+  the rewrap with no failures and a real-sample run (AVCHD `.mts`, OBS `.ts`, an HLS capture, a
+  Blu-ray `.m2ts`).
 
 ## Open owner decisions
 

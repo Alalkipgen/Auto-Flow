@@ -5,6 +5,9 @@ import io.github.alalkipgen.autoflow.ai.TtsCapabilities
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.VoiceRef
+import io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig
+import io.github.alalkipgen.autoflow.ai.config.ModelConfig
+import io.github.alalkipgen.autoflow.ai.config.TtsModels
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.model.ArtifactId
@@ -22,6 +25,7 @@ import io.github.alalkipgen.autoflow.core.recap.RecapScene
 import io.github.alalkipgen.autoflow.core.recap.RecapStory
 import io.github.alalkipgen.autoflow.core.recap.RecapV2
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
+import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.ui.jobs.DesktopAiJobRunner
@@ -30,6 +34,8 @@ import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
+import io.github.alalkipgen.autoflow.ui.voice.VoiceSpeakJob
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -85,11 +91,11 @@ class SpeakAllJobTest {
     /** One run of the app: its scope, runner (project-bound processor) and Recap model. */
     private class App(val scope: CoroutineScope, val runner: DesktopAiJobRunner, val model: RecapModel)
 
-    private fun TestScope.app(): App {
+    private fun TestScope.app(config: ModelConfig? = null): App {
         val scope = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
         var model: RecapModel? = null
         val runner = DesktopAiJobRunner(jobs, scope, RecapJobProcessor { model }, pacer = { RpmPacer(1_000) })
-        model = RecapModel(session, fs, null, null, scope, tts = tts, jobs = runner)
+        model = RecapModel(session, fs, null, null, scope, tts = tts, jobs = runner, modelConfig = config)
         return App(scope, runner, model)
     }
 
@@ -139,6 +145,28 @@ class SpeakAllJobTest {
         assertEquals(listOf("A1", "A2", "A3"), disk("/a").takes.map { it.block })
         assertEquals("🔊 Spoken 3 scenes.", app.model.state.value.message)
         app.scope.cancel()
+    }
+
+    /** An Edge lock goes at Edge's own pace (`tts.edge.rpm`), not Gemini's 3 a minute; a Gemini lock stays at 3. */
+    @Test fun anEdgeLockSpeaksAtEdgesPaceAndAGeminiLockAtThree() = runTest {
+        val config = ModelConfig(tts = TtsModels(edge = EdgeTtsConfig(rpm = 18)))
+        for ((lock, rpm) in listOf(VoiceLock(EdgeVoices.PROVIDER, "edge-read-aloud", "my-MM-NilarNeural", "my") to 18,
+            VoiceLock("gemini", "gemini-3.8-flash-tts", "Kore", "my") to VoiceSpeakJob.RPM)) {
+            val dir = "/${lock.provider}"
+            create(dir, lock.provider, "B1", "B2")
+            store.save(dir, (store.open(dir) as CoreResult.Ok).value.let { it.copy(recap = it.recap!!.copy(voiceLock = lock)) })
+            val app = app(config)
+            open(dir, app.model)
+            gate = "B1 text" to CompletableDeferred()
+            app.model.speakAll()
+            assertNotNull(app.model.speakAll(confirmed = true))
+            runCurrent()
+            assertEquals(rpm, jobs.loadAll().single { it.project == dir }.rpm, lock.provider)
+            assertEquals(18, app.model.edgeRpm)
+            app.scope.cancel()
+            gate = null
+        }
+        assertEquals(20, RecapModel(session, fs, null, null, backgroundScope, tts = tts).edgeRpm, "without a config, EdgeTtsConfig's default")
     }
 
     @Test fun speakAllGoesOnInItsOwnProjectWhenAnotherIsOpened() = runTest {

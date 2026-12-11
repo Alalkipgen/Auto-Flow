@@ -74,7 +74,8 @@ class SubtitleTranscribeTest {
     private val scopes = TestScopes()
     @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
 
-    private inner class Fixture(hasAudio: Boolean = true, withDoc: Boolean = false, onDevice: Boolean = false, withGemini: Boolean = true) {
+    private inner class Fixture(hasAudio: Boolean = true, withDoc: Boolean = false, onDevice: Boolean = false, withGemini: Boolean = true,
+        val budget: io.github.alalkipgen.autoflow.core.recap.RunBudget = io.github.alalkipgen.autoflow.core.recap.RunBudget()) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
         val dir = "/p/Film.autoflow"
@@ -112,7 +113,7 @@ class SubtitleTranscribeTest {
         val runner = DesktopAiJobRunner(jobs, runScope, RecapJobProcessor({ null }, { transcriber }), pacer = { RpmPacer(6_000) })
         val model = SubtitlesModel(session, fs, DashboardModel(fs, store, index, settings, FakePicker(), current), null, scopes.main(), probe = { null })
         val editor = SubtitleEditorModel(session, fs, scopes.main())
-        val transcribe = SubtitleTranscribeModel(session, transcriber, runner, usage, ToolsConfig(), scopes.main(), speech = speech)
+        val transcribe = SubtitleTranscribeModel(session, transcriber, runner, usage, ToolsConfig(), scopes.main(), speech = speech, budget = { budget })
         fun tool() = (store.open(dir) as CoreResult.Ok).value.subtitles!!
     }
 
@@ -123,7 +124,9 @@ class SubtitleTranscribeTest {
 
     private fun ComposeUiTest.show(f: Fixture, language: UiLanguage = UiLanguage.ENGLISH, font: Float = 1f) = setContent {
         CompositionLocalProvider(LocalDensity provides Density(1f, font), LocalUiLanguage provides language, LocalUiFontFamily provides BurmeseTestFont.family) {
-            SubtitlesScreen(f.model, f.session, f.editor, player = noDecoder, transcribe = f.transcribe)
+            CompositionLocalProvider(io.github.alalkipgen.autoflow.ui.jobs.LocalRunBudget provides f.budget) {
+                SubtitlesScreen(f.model, f.session, f.editor, player = noDecoder, transcribe = f.transcribe)
+            }
         }
     }
 
@@ -200,6 +203,43 @@ class SubtitleTranscribeTest {
         f.gate!!.second.complete(Unit)
         waitUntil(timeoutMillis = 5_000) { f.jobs.loadAll().single().state == AiJobState.CANCELLED }
         assertEquals(f.old, f.tool().current)
+        f.runScope.cancel()
+    }
+
+    /** Settings → AI's run budget: a transcription past it says so on its card, Start stays off, and the model refuses it too. */
+    @Test fun aRunPastTheRunBudgetSaysSoAndNothingStarts() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(budget = io.github.alalkipgen.autoflow.core.recap.RunBudget(limitTokens = 50_000))
+        show(f)
+        waitTag("subtitles-cost-transcribe")
+        // The source card's ≈ range (up to 86,970 tokens, see below) already says it passes the cap.
+        onNodeWithTag("subtitles-cost-transcribe-over")
+            .assertTextEquals("Up to 86,970 tokens is more than your budget of 50,000 a run (Settings → AI). Raise the budget to start this run.")
+        tap("subtitles-transcribe")
+        waitTag("subtitles-transcribe-start")
+        onNodeWithTag("subtitles-transcribe-over").assertExists()
+        onNodeWithTag("subtitles-transcribe-start").assertIsNotEnabled()
+        assertNull(f.transcribe.start())
+        assertEquals(UiText.RUN_BUDGET_OVER, f.transcribe.state.value.notice?.key)
+        assertTrue(f.sent.isEmpty() && f.jobs.loadAll().isEmpty(), "nothing is sent or queued past the cap")
+        f.runScope.cancel()
+    }
+
+    /** Under the cap the transcription job takes it, and each chunk's share of the run's high end, for the per-item check. */
+    @Test fun aRunUnderTheRunBudgetTakesItsCapIntoTheJob() {
+        val f = Fixture(budget = io.github.alalkipgen.autoflow.core.recap.RunBudget(limitTokens = 100_000))
+        val high = runBlocking {
+            f.transcribe.ask()?.join()
+            // The planned chunks' sound (a little more than the video: each chunk ends at a pause).
+            val high = f.transcribe.confirmCost!!.highTokens
+            assertTrue(high in 86_970L..90_000L, "$high")
+            f.transcribe.start()?.join()
+            high
+        }
+        val job = f.jobs.loadAll().single()
+        assertEquals(AiJobState.DONE, job.state)
+        assertEquals(100_000L, job.limitTokens)
+        assertEquals(io.github.alalkipgen.autoflow.core.recap.BudgetCheck.perItem(high, 3), job.itemHighTokens)
+        assertEquals(3, f.sent.size)
         f.runScope.cancel()
     }
 

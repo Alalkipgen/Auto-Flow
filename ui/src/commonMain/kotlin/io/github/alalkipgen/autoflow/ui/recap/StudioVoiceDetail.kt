@@ -181,12 +181,14 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
         it.spoken == SpokenText.of(row.block, state.lexicon) } ?: return
     // The glass dialog (the action's icon), the spoken text as an inner glass quote, info / history rows.
     // The long spoken text scrolls; Cancel | Start stay pinned under it (the footer).
+    val cost = if (state.recap?.voiceLock?.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER) null
+        else io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(listOf(request.spoken), io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current)
     GlassDialog({ pending = null }, if (revoice) AfIcons.Fill.Redo else AfIcons.Fill.Microphone, AutoFlowColors.Purple, label, footer = {
         GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), { pending = null }, tag = "voice-block-cancel"),
             GlassDialogAction(tr(UiText.START_PLAY), {
                 rejected = !model.voiceInspector.confirm(request); pending = null
                 if (rejected) model.refresh()
-            }, ButtonKind.Primary, AfIcons.Fill.Play, allowed, "voice-block-confirm"))
+            }, ButtonKind.Primary, AfIcons.Fill.Play, allowed && !io.github.alalkipgen.autoflow.ui.jobs.overBudget(cost), "voice-block-confirm"))
     }) {
         AfText(tr(UiText.V3_ONLY_BLOCK, "n" to row.index + 1), weight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth().clip(GlassShapes.MenuRow).background(GlassColors.OptionFill)
@@ -194,8 +196,6 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
             AfText(request.spoken, Modifier.testTag("voice-block-confirm-text"))
         }
         GlassFact(AfIcons.Regular.Info, tr(UiText.V3_ONE_VOICE_REQUEST), colour = AutoFlowColors.Muted, caption = true)
-        if (state.recap?.voiceLock?.provider != io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER) io.github.alalkipgen.autoflow.ui.jobs.RunCost(
-            io.github.alalkipgen.autoflow.ai.usage.CostEstimate.speech(listOf(request.spoken), io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current),
-            "voice-block-cost")
+        if (cost != null) io.github.alalkipgen.autoflow.ui.jobs.RunCost(cost, "voice-block-cost")
     }
 }
