@@ -26,9 +26,9 @@ Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks a
 
 Owner decision (2026-12-05): v1.0.2 is released once, when the fixes (CHANGELOG, Unreleased) and
 everything here are done. Everything planned here is done, the new app icon included (DESIGN.md ›
-App icon, `docs/brand/`). The versions are raised to 1.0.2 and the release notes written; what is
-left are the on-device rows in [V1-QA.md](V1-QA.md), then `.github/release-tag.txt` → `v1.0.2`
-([RELEASE.md](RELEASE.md)). The fixes from the code audit of 2026-12-06 (release safety, busy states that
+App icon, `docs/brand/`). **v1.0.2 is released** (2026-12-11) on the owner's go, by
+`.github/release-tag.txt` → `v1.0.2` ([RELEASE.md](RELEASE.md)); like v1.0.0 and v1.0.1, the on-device rows
+in [V1-QA.md](V1-QA.md) stay open and ship beside the packages. The fixes from the code audit of 2026-12-06 (release safety, busy states that
 always end, Android double taps, input guards) go into v1.0.2 too (CHANGELOG).
 
 Caption Fit and Caption Place (GLOSSARY) are in v1.0.2 too: captions in every tool are measured in pixels,
