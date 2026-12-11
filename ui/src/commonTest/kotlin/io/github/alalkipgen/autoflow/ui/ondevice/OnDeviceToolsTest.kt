@@ -64,7 +64,7 @@ class OnDeviceToolsTest {
         override fun close() {}
     }
     private val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog) = speechEngine.takeIf { store.ready(catalog.asrPair) }
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?) = speechEngine.takeIf { store.ready(catalog.asrPair) }
         override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog) = ocrEngine.takeIf { store.ready(listOfNotNull(catalog.forTask(OnDeviceModel.OCR))) }
     }
 

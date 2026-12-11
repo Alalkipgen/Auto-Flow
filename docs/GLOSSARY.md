@@ -106,6 +106,7 @@ feature gets its name here first.
 | Read burned-in subtitles | Reads subtitles drawn into the picture: stacked bottom strips, only where the subtitle changes | `GeminiOcrProvider`, `SheetOcr` |
 | On-device choices | A model's verdict per language from `config/models.json`: the default, or a choice after Gemini (labeled when below the bar, with its bench score) | `OnDeviceOffer`, `GateScore` |
 | On-device OCR | Reads burned-in subtitles on the device (PP-OCRv5 mobile), offered only where its gate passed | `OnDeviceOcr` |
+| Speech model per language | The on-device transcriber picked per language: the first speech model whose gate lists the language (SenseVoice, Parakeet, omnilingual CTC by `kind`) | `OnDeviceCatalog.asrFor`, `SherpaSpeech` |
 
 ### Voice & Audio, voices and Dubbing
 

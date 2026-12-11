@@ -38,8 +38,14 @@ class OnDeviceAsrBenchTest {
         val models = System.getenv("AUTOFLOW_ON_DEVICE_MODELS")?.let(::File)?.takeIf { it.isDirectory }
         if (clips == null || models == null) { println("OnDeviceAsrBench skipped (set AUTOFLOW_ASR_CLIPS and AUTOFLOW_ON_DEVICE_MODELS)"); return }
         val out = File("build/asr-bench").absoluteFile.apply { deleteRecursively(); mkdirs() }
-        val speech = SherpaSpeech(File(models, "model.int8.onnx").path, File(models, "tokens.txt").path, File(models, "silero_vad.onnx").path)
+        // AUTOFLOW_ASR_KIND picks the model family (SenseVoice when unset); AUTOFLOW_ASR_LANGS (e.g. "en") the languages run.
+        val kind = System.getenv("AUTOFLOW_ASR_KIND").orEmpty()
+        val names = models.list().orEmpty().filter { it != "silero_vad.onnx" }.sorted()
+        val f = SherpaSpeech.modelFiles(kind, if (kind.isEmpty()) listOf("model.int8.onnx", "tokens.txt") else names)!!.map { if (it.isEmpty()) "" else File(models, it).path }
+        val speech = SherpaSpeech(f[0], f[1], File(models, "silero_vad.onnx").path, kind = kind, decoder = f[2], joiner = f[3])
+        val only = System.getenv("AUTOFLOW_ASR_LANGS")?.split(',')?.map(String::trim)?.toSet()
         val refs = Json.parseToJsonElement(File(clips, "refs.json").readText()).let { it as kotlinx.serialization.json.JsonArray }.map { it.jsonObject }
+            .filter { only == null || it.str("lang") in only }
         val report = buildJsonObject {
             put("engine", "sherpa-onnx ${SherpaSpeech.engineVersion()}")
             put("threads", SherpaSpeech.defaultThreads())

@@ -216,7 +216,7 @@ class VideoTranscriberTest {
         override fun deleteDir(dir: String) = true
     })
     private val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceSpeech? = if (!store.ready(catalog.asrPair)) null else object : OnDeviceSpeech {
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? = if (!store.ready(catalog.asrPair)) null else object : OnDeviceSpeech {
             override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> {
                 val at = samples.first().toLong() * 1_000
                 heard += Triple(at, samples.size, lang)

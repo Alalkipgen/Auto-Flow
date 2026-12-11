@@ -37,6 +37,8 @@ data class OnDeviceModel(
     val files: List<ModelFile> = emptyList(),
     val gate: Map<String, String> = emptyMap(),
     val bench: Map<String, GateScore> = emptyMap(),
+    /** The speech model family: [SENSE_VOICE] (also when empty), [NEMO_TRANSDUCER], [NEMO_CTC] or [OMNILINGUAL_CTC]. */
+    val kind: String = "",
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 
@@ -45,6 +47,10 @@ data class OnDeviceModel(
         const val VAD = "vad"
         const val OCR = "ocr"
         const val SEPARATION = "separation"
+        const val SENSE_VOICE = ""
+        const val NEMO_TRANSDUCER = "nemo-transducer"
+        const val NEMO_CTC = "nemo-ctc"
+        const val OMNILINGUAL_CTC = "omnilingual-ctc"
     }
 }
 
@@ -55,8 +61,15 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
     fun forTask(task: String): OnDeviceModel? = models.firstOrNull { it.task == task && it.files.isNotEmpty() }
 
     /** On-device transcription needs both — the recognizer and the voice-activity model that cuts speech out — or neither (empty). */
-    val asrPair: List<OnDeviceModel> get() {
-        val asr = forTask(OnDeviceModel.ASR) ?: return emptyList()
+    val asrPair: List<OnDeviceModel> get() = asrPairFor(null)
+
+    /** The speech model for [lang]: the first whose gate lists it, else the first speech model. */
+    fun asrFor(lang: String?): OnDeviceModel? =
+        models.firstOrNull { it.task == OnDeviceModel.ASR && it.files.isNotEmpty() && lang != null && lang in it.gate } ?: forTask(OnDeviceModel.ASR)
+
+    /** [asrPair] with [asrFor]'s model. */
+    fun asrPairFor(lang: String?): List<OnDeviceModel> {
+        val asr = asrFor(lang) ?: return emptyList()
         val vad = forTask(OnDeviceModel.VAD) ?: return emptyList()
         return listOf(asr, vad)
     }

@@ -377,3 +377,7 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **v1.0.2 scope.** The fixes and the items under "Also in v1.0.2" in PLAN.md, released together
   as v1.0.2 when all are done. Voice cloning, on-device Burmese TTS and link import stay out.
   (2026-12-05)
+- **Speech model per language.** A speech model's `kind` in `config/models.json` names its sherpa-onnx
+  family (blank = SenseVoice, `nemo-transducer`, `nemo-ctc`, `omnilingual-ctc`). The transcriber for a
+  language is the first speech model whose gate lists it, else the first speech model, so English can
+  use Parakeet and Burmese an omnilingual CTC model while the rest keep SenseVoice. (2026-12-11)
