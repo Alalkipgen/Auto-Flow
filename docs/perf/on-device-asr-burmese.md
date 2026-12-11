@@ -1,0 +1,39 @@
+# On-device Burmese speech — load check
+
+Nara SAR (Apache-2.0, https://huggingface.co/YeeNyunn/nara-sar): a fine-tune of omniASR-CTC-300M,
+`onnx/acoustic.onnx` INT8 365,906,429 bytes (SHA-256 `f16c6e4b…cdab058`, as in its `SHA256SUMS`), one
+waveform input → logits over 9,865 tokens, blank 0. This page answers one question before any gate: does it run
+on the engine Auto Flow already ships, with no new native code?
+
+## How it was checked (2026-12-11)
+
+- Engine: sherpa-onnx **2.0.1** (the pinned version), `OfflineRecognizer.from_omnilingual_asr_ctc`; the Java API
+  of the same version has `OfflineOmnilingualAsrCtcModelConfig`. `tokens.txt` is written from `tokenizer.model`.
+- Reference: the model's own recipe (`transcribe.py`: chunks of at most 10 s cut at the quietest 0.2 s, zero-mean
+  unit-variance waveform, greedy CTC) on Python onnxruntime 1.32.
+- Clips: FLEURS `my_mm` **dev** (the gate's test split is not touched), in the archive's order, no picking.
+- Machine: 2 vCPU, 4 GB RAM Linux VM, 2 threads. Script: `tools/burmese-asr-load-check.py`.
+- Score: character error rate after NFC, Myanmar digits → ASCII, spaces, punctuation and zero-width characters
+  removed (the Read back normaliser).
+
+## Result
+
+| Check | Result |
+|---|---|
+| Loads on sherpa-onnx 2.0.1 (no new code) | ✅ yes; the engine normalises the waveform itself (feeding it normalised audio is worse) |
+| Token times returned (for word timing) | ✅ yes, one per token |
+| Same text as the reference, first 20 clips | 13 of 20 identical; the 7 others differ by one character or a space |
+| CER vs FLEURS text, 60 clips (14.1 min) | engine **1.26 %**, reference 1.27 %; engine vs reference 0.25 % |
+| Speed | real-time factor **0.14** (2 threads, desktop VM) |
+| Peak memory | 1.85 GB for the whole check process (both runtimes loaded) |
+
+The 7 differing clips come from INT8 kernels in two onnxruntime builds, not from wiring: accuracy is the same
+and the differences go both ways. Loading through the shared ONNX runtime is not needed.
+
+## What this does not decide
+
+- FLEURS may be in the model's training data (its card claims no held-out score), so 1.26 % is not the gate.
+  The gate runs on FLEURS `my_mm` **test** plus 25 of our own Burmese clips with checked text, against Gemini on
+  the same clips (error ≤ Gemini + 3 points, timing ±300 ms ≥ 90 %, silence and music give no text, a 60-minute
+  file with no crash).
+- Phone speed and memory.
