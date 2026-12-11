@@ -137,8 +137,6 @@ Not planned for a release yet. Each would need its gate run again.
 - **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
 - **A smaller Read back all.** The pick of takes worth a request caught 53 % of bad takes (gate
   95 %) and was deleted.
-- **Quick runs as one background job.** Quick Subtitles and Quick Dub start a job per step, so on
-  Android 12+ a run in the background stops between steps; one job for the whole run would go on.
 - **R8 shrinking.** The app was never tested shrunk (Koin, JNA and sherpa-onnx find classes by
   name).
 - **On-device Burmese speech (Nara SAR).** Runs on the pinned sherpa-onnx 2.0.1 with no new code, 1.26 % CER

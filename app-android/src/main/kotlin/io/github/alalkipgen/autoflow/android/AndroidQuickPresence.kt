@@ -58,6 +58,17 @@ class AndroidQuickPresence(private val app: Application, private val sdk: Int = 
         app.getSystemService(NotificationManager::class.java)?.cancel(dir, ID)
     }
 
+    /** [QuickRunService]: one foreground job for the run's steps; false where Android refuses it now (the run then waits). */
+    override fun hold(dir: String, title: String, text: String): Boolean = try {
+        QuickRunService.hold(app, dir, title, text)
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("AndroidQuickPresence", "no foreground for the Quick run: ${e::class.simpleName}: ${e.message}")
+        false
+    }
+
+    override fun release(dir: String) = QuickRunService.release(app, dir)
+
     companion object {
         const val EXTRA_OPEN_PROJECT = "io.github.alalkipgen.autoflow.OPEN_PROJECT"
         private const val CHANNEL = "quick"

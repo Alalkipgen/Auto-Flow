@@ -44,17 +44,22 @@ val thirdPartyNotice = tasks.register<Copy>("thirdPartyNotice") {
 // ABIs stay out of the APK.
 // JNA's arm64-v8a libjnidispatch.so from its AAR the same way (the classes come from the JNA jar in :platform;
 // the jar's desktop libraries are left out of the APK below), for ONNX Runtime's C API on that one libonnxruntime.so.
+// The Quick run's emulator gate builds with -Pautoflow.emulatorAbi=x86_64: that ABI's engine and JNA libraries join the
+// debug APK so it installs on an x86_64 emulator (the bundled ffmpeg stays arm64-v8a only).
+val emulatorAbi: String? = providers.gradleProperty("autoflow.emulatorAbi").orNull
 val sherpaAar: Configuration by configurations.creating { isTransitive = false }
 val jnaAar: Configuration by configurations.creating { isTransitive = false }
 val sherpaJniLibs = tasks.register<Sync>("sherpaJniLibs") {
     from({ zipTree(sherpaAar.singleFile) }) {
         // + sherpa-onnx's C API (vocal separation), linked to the same libonnxruntime.so.
         include("jni/arm64-v8a/libsherpa-onnx-jni.so", "jni/arm64-v8a/libonnxruntime.so", "jni/arm64-v8a/libsherpa-onnx-c-api.so")
+        emulatorAbi?.let { include("jni/$it/libsherpa-onnx-jni.so", "jni/$it/libonnxruntime.so", "jni/$it/libsherpa-onnx-c-api.so") }
         eachFile { path = path.removePrefix("jni/") }
         includeEmptyDirs = false
     }
     from({ zipTree(jnaAar.singleFile) }) {
         include("jni/arm64-v8a/libjnidispatch.so")
+        emulatorAbi?.let { include("jni/$it/libjnidispatch.so") }
         eachFile { path = path.removePrefix("jni/") }
         includeEmptyDirs = false
     }
@@ -75,7 +80,7 @@ android {
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "SIGNING", "\"${if (keystoreFile != null) "stable" else "runner-debug"}\"")
         // The bundled ffmpeg exists for arm64-v8a only.
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += listOfNotNull("arm64-v8a", emulatorAbi) }
     }
 
     // Extract native libs to nativeLibraryDir, the only place Android 10+ lets the app exec libffmpeg.so.

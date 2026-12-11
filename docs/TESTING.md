@@ -77,6 +77,7 @@ clipping, loudness target, coverage) as the artifact `reference-renders-linux`; 
 | `windows-installer` | the EXE installs, launches and uninstalls; SHA-256 and manifest; matching sources |
 | `linux-deb` | the `.deb` installs, launches and is removed |
 | `android` | unit tests; ffmpeg for Android (cached or built from pinned sources); the release APK — not debuggable, its version, the stable key, one ONNX Runtime; lint; the restore build |
+| `android-emulator` | an API 31 emulator: a Quick run's five jobs in a row with the app in the background and the screen off |
 | `desktop-playback` | real libVLC decoder frames, pause, seek, resume and disposal |
 | `release` | publishes the APK, EXE and `.deb` — only on the owner's go ([RELEASE.md](RELEASE.md)) |
 

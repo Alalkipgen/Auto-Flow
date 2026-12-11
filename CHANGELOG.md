@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Quick runs in the background**: on Android 12+ a Quick Subtitles or Quick Dub run with the app in the background stopped before each step until the app was opened again; the run now holds one foreground job while it goes by itself, with a quiet notification that shows its step ("Step 2 of 5: Translate") and opens the project, so every step runs with the screen off. It ends when the run waits for you (the Dub script's review), stops or ends, and a run cut off mid-step goes on from that step when its project is opened.
+- **On-device Burmese voices (Nara Mini)**: four free offline Burmese voices — Shoon (the default), Thazin, Ko Banyar and Htet Myat — read Burmese on the phone or the PC with no key and no internet once downloaded; one voice (190 MB) is downloaded at a time from the voice picker and removed in Settings → On-device models.
+
 ## v1.0.2
 
 - **Frame-exact cuts**: in Movie Recap and Music Video every cut made the picture about a frame longer than planned, while the voice, captions and song kept their times, so after 60 cuts the picture was a second or more behind; each clip now covers exactly its frames on the output frame grid, crossfades start on that grid too, and Exact Frame shows the frame the export shows.
