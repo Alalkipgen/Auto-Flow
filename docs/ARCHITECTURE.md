@@ -235,7 +235,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   - **Before each job item**, in `AiJobExecutor`: a job started under a cap carries it
     (`AiJob.limitTokens`) with one item's high end (`itemHighTokens`, the run's share rounded up, or
     the longest line for voices). Before each item it checks the tokens used so far
-    (`budgetUsedTokens`: each answered item's reported tokens, or its high end when none were reported)
+    (`budgetUsedTokens`: each answered item's reported tokens, or its high end when none were reported;
+    an item that paused, failed or was cut off counts what its answered requests used)
     plus that item against the cap (`BudgetCheck.next`); past it the job pauses with `BudgetStop`
     before sending anything. Resume goes on past the cap (the owner saw it and chose to go on).
   - Watch keeps its own per-request check with a key switch (`WatchLedgerJob`), and Dub its start

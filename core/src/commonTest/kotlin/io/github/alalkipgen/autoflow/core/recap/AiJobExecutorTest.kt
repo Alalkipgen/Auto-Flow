@@ -99,6 +99,36 @@ class AiJobExecutorTest {
         assertEquals(job("x"), job("x").withBudget(limitTokens = null, highTokens = 5_000), "no cap set: the job is unchanged")
     }
 
+    /** An item that pauses or fails after some of its requests were answered still counts them, so a Resume under the cap does not pass it. */
+    @Test fun anItemThatStopsAfterAnAnswerStillCountsItsTokens() = runTest {
+        store.save(job().withBudget(limitTokens = 1_000, highTokens = 900)) // 300 an item
+        var busy = true
+        val p = object : AiItemProcessor {
+            val calls = mutableListOf<String>()
+            override suspend fun process(job: AiJob, item: String) {
+                calls += item
+                kotlin.coroutines.coroutineContext[AiRunTiming]!!.addTokens(AiTokens(1, prompt = 250, output = 100))
+                if (item == "b" && busy) { busy = false; throw AiItemPaused("Gemini is busy") }
+            }
+        }
+        assertEquals(AiJobExecutor.Outcome.Paused("Gemini is busy"), executor(p).run("j"))
+        assertEquals(700, store.load("j")!!.budgetUsedTokens, "a's 350 and the 350 b used before it paused")
+        store.prepareEnqueue(store.load("j")!!)
+        // b again: 700 + 300 fits the cap; c would then need 300 more on top of 1050.
+        assertEquals(AiJobExecutor.Outcome.Paused(AiJobExecutor.budgetPaused(BudgetStop(1_050, 300, 1_000))), executor(p).run("j"))
+        assertEquals(listOf("a", "b", "b"), p.calls)
+
+        store.save(job("f").withBudget(limitTokens = 1_000, highTokens = 900))
+        val failing = object : AiItemProcessor {
+            override suspend fun process(job: AiJob, item: String) {
+                kotlin.coroutines.coroutineContext[AiRunTiming]!!.addTokens(AiTokens(1, prompt = 100, output = 20))
+                error("bad answer")
+            }
+        }
+        assertEquals(AiJobExecutor.Outcome.Failed("bad answer"), executor(failing).run("f"))
+        assertEquals(120, store.load("f")!!.budgetUsedTokens, "a failed item's answered request counts too")
+    }
+
     @Test fun everyItemIsCheckpointedThenTheJobIsDone() = runTest {
         store.save(job())
         val p = Project()
