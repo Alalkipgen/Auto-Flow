@@ -60,4 +60,13 @@ class JvmOnDeviceEnginesTest {
         assertNotNull(engines.vad(store, catalog)).close()
         assertNull(engines.vad(store, OnDeviceCatalog("sherpa-onnx 2.0.1", listOf(asr, ocr))), "no VAD in the model list")
     }
+
+    @Test
+    fun noVoiceUntilItsFilesAreHere() {
+        val engines = JvmOnDeviceEngines()
+        val voice = OnDeviceModel("nara-mini-thazin", OnDeviceModel.TTS, files = listOf("encoder.onnx", "decoder.onnx", "voice.json").map { ModelFile(it, "https://x/$it", 1, sha) })
+        val withVoice = OnDeviceCatalog("sherpa-onnx 2.0.1", listOf(asr, vad, voice))
+        assertNull(engines.voice(store, withVoice, "nara-mini-thazin"))
+        assertNull(engines.voice(store, withVoice, "asr"), "not a voice")
+    }
 }

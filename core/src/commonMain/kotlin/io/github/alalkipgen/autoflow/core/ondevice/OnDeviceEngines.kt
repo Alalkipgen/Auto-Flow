@@ -14,6 +14,9 @@ interface OnDeviceEngines {
 
     /** Silero VAD alone ([OnDeviceModel.VAD], how much of a film is speech); null until it is ready. */
     fun vad(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceVad? = null
+
+    /** Voice [id] with its lexicon ([OnDeviceCatalog.voicePair]); one voice kept loaded between calls. */
+    fun voice(store: OnDeviceModelStore, catalog: OnDeviceCatalog, id: String): OnDeviceVoice? = null
 }
 
 /**

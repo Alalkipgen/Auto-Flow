@@ -74,7 +74,8 @@ val uiModule = module {
     single<AiHost> {
         val edge = io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder(get(),
             getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder.DIR) }, { getOrNull<MediaTools>() })
-        AppAiHost(get(), get(), get(), get(), edge::wav)
+        val koin = getKoin()
+        AppAiHost(get(), get(), get(), get(), edge::wav) { id -> koin.getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoicesOnDevice>()?.voice(id) }
     }
     single { ProviderStatusModel(get(), get()) }
     single { ProjectStore(get()) }
@@ -323,6 +324,12 @@ val uiModule = module {
         { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), get<UiScopes>().main(),
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.DeviceReader>()) }
+    // Burmese voices on this device (Nara Mini) — one voice downloaded at a time, from the voice pickers.
+    single { io.github.alalkipgen.autoflow.ui.ondevice.VoicesOnDevice(
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
+        { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), get<UiScopes>().main(),
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.DeviceReader>()) }
     // Settings → Models → On-device models: size and Remove per model; the cards that use one read their files again.
     single { io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsManager(
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
@@ -330,6 +337,7 @@ val uiModule = module {
         getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice>()?.refresh()
         getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice>()?.refresh()
         getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals>()?.refresh()
+        getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoicesOnDevice>()?.refresh()
     } }
     // Settings → Diagnostics → Check everything; one report per app session.
     single {

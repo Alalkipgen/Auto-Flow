@@ -41,6 +41,8 @@ data class OnDeviceModel(
     val kind: String = "",
     /** Peak memory of the app while this model works, measured by its gate (the 60-minute run); null = not measured. */
     val peakRamMb: Int? = null,
+    /** A voice's own pace, as its gate measured it (the durations divided by it; 1.0 = the voice as trained). */
+    val speed: Double = 1.0,
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 
@@ -49,6 +51,11 @@ data class OnDeviceModel(
         const val VAD = "vad"
         const val OCR = "ocr"
         const val SEPARATION = "separation"
+        /** A voice (text to speech); its [kind] is [NARA_MINI]. */
+        const val TTS = "tts"
+        /** The English lexicon the voices read Latin words with (one file, `<word>` → the voice's phonemes). */
+        const val LEXICON = "lexicon"
+        const val NARA_MINI = "nara-mini"
         const val SENSE_VOICE = ""
         const val NEMO_TRANSDUCER = "nemo-transducer"
         const val NEMO_CTC = "nemo-ctc"
@@ -80,6 +87,20 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
         return listOf(asr, vad)
     }
 
+    /** The voices (text to speech), in list order. */
+    val voices: List<OnDeviceModel> get() = models.filter { it.task == OnDeviceModel.TTS && it.files.isNotEmpty() }
+
+    /**
+     * The voice for [lang]: of those whose gate lists it, the best verdict (default, then pass, then below; the first
+     * on a tie); null when no voice is offered for [lang].
+     */
+    fun voiceFor(lang: String): OnDeviceModel? =
+        voices.filter { OnDeviceOffer.verdict(it, lang) != null }.minByOrNull { OnDeviceOffer.VERDICTS.indexOf(it.gate[lang]) }
+
+    /** Voice [id] and the English lexicon (when listed) — what speaking with it needs; empty when there is no such voice. */
+    fun voicePair(id: String): List<OnDeviceModel> =
+        voices.firstOrNull { it.id == id }?.let { listOfNotNull(it, forTask(OnDeviceModel.LEXICON)) }.orEmpty()
+
     /**
      * On-device voice removal needs all three — Spleeter (the separation model with `vocals` and
      * `accompaniment` files), UVR-MDX-Net (the other separation model, one `.onnx`) and the VAD — or none (empty).
@@ -94,11 +115,11 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
 
     /**
      * Only what can be fetched and stored safely: an https link, a size, a full SHA-256 and a plain file name (no folder,
-     * no `..`) for every file, and a plain, unique id (the model's folder). A model with one bad file is dropped whole —
+     * no `..`) for every file, a plain, unique id (the model's folder) and a speed of 0.5 … 2.0. A model with one bad file is dropped whole —
      * half a model cannot run.
      */
     fun safe(): OnDeviceCatalog = copy(
-        models = models.filter { m -> SAFE_ID.matches(m.id) && m.files.isNotEmpty() && m.files.all(::safeFile) }
+        models = models.filter { m -> SAFE_ID.matches(m.id) && m.files.isNotEmpty() && m.files.all(::safeFile) && m.speed in 0.5..2.0 }
             .distinctBy { it.id },
     )
 }

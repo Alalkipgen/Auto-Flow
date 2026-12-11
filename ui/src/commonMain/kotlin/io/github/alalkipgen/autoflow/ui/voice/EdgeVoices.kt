@@ -27,18 +27,26 @@ object EdgeVoices {
     /** [VoiceLock.provider] of an Edge lock; its model is `tts.edge.model`. */
     const val PROVIDER = "edge"
 
-    /** A voice job's pace: Edge's own `tts.edge.rpm` for an Edge lock, else Gemini's [VoiceSpeakJob.RPM]. */
-    fun rpm(lock: VoiceLock?, edgeRpm: Int): Int = if (lock?.provider == PROVIDER) edgeRpm.coerceAtLeast(1) else VoiceSpeakJob.RPM
+    /** A voice job's pace: Edge's own `tts.edge.rpm` for an Edge lock, [OnDeviceVoices.RPM] on the device, else Gemini's [VoiceSpeakJob.RPM]. */
+    fun rpm(lock: VoiceLock?, edgeRpm: Int): Int = when (lock?.provider) {
+        PROVIDER -> edgeRpm.coerceAtLeast(1)
+        OnDeviceVoices.PROVIDER -> OnDeviceVoices.RPM
+        else -> VoiceSpeakJob.RPM
+    }
 
     /** Whole minutes [n] requests take at [rpm] (at least 1). */
     fun minutes(n: Int, rpm: Int): Int = maxOf(1, (n + rpm - 1) / rpm.coerceAtLeast(1))
 
-    /** "Edge TTS" for an Edge lock, else "Gemini TTS" — the name a Speak error starts with. */
-    fun ttsName(lock: VoiceLock): String = if (lock.provider == PROVIDER) "Edge TTS" else "Gemini TTS"
+    /** "Edge TTS" for an Edge lock, "Nara Mini" on the device, else "Gemini TTS" — the name a Speak error starts with. */
+    fun ttsName(lock: VoiceLock): String = when (lock.provider) {
+        PROVIDER -> "Edge TTS"
+        OnDeviceVoices.PROVIDER -> "Nara Mini"
+        else -> "Gemini TTS"
+    }
 
-    /** The Gemini model a Gemini voice chip locks to: the current one, unless the lock is an Edge voice. */
+    /** The Gemini model a Gemini voice chip locks to: the current one, unless the lock is a free voice (Edge, on the device). */
     fun geminiModel(lock: VoiceLock?, models: List<String>): String? =
-        lock?.takeIf { it.provider != PROVIDER }?.model?.takeIf { it.isNotBlank() } ?: models.firstOrNull()
+        lock?.takeIf { !freeVoice(it) }?.model?.takeIf { it.isNotBlank() } ?: models.firstOrNull()
 
     /** The Edge settings to offer: null unless `tts.edge` is set up in `config/models.json`. */
     fun offered(edge: EdgeTtsConfig?): EdgeTtsConfig? = edge?.takeIf { it.available }
@@ -67,10 +75,12 @@ fun EdgeVoiceChips(edge: EdgeTtsConfig, lock: VoiceLock?, enabled: Boolean, tag:
     }
 }
 
-/** "Nilar · Edge" / "Charon · Gemini": a voice lock as people say it (not the raw id and model). */
-fun voiceLabel(lock: VoiceLock, edge: EdgeTtsConfig?): String =
-    if (lock.provider == EdgeVoices.PROVIDER) "${edge?.voicesFor(lock.lang.ifBlank { "my" })?.firstOrNull { it.id == lock.voice }?.name ?: lock.voice} · Edge"
-    else "${lock.voice} · Gemini"
+/** "Nilar · Edge" / "Shoon · Nara Mini" / "Charon · Gemini": a voice lock as people say it (not the raw id and model). */
+fun voiceLabel(lock: VoiceLock, edge: EdgeTtsConfig?): String = when (lock.provider) {
+    EdgeVoices.PROVIDER -> "${edge?.voicesFor(lock.lang.ifBlank { "my" })?.firstOrNull { it.id == lock.voice }?.name ?: lock.voice} · Edge"
+    OnDeviceVoices.PROVIDER -> "${lock.voice} · Nara Mini"
+    else -> "${lock.voice} · Gemini"
+}
 
 /**
  * Edge sends mp3; takes and joins need PCM WAV. ffmpeg decodes it through two fixed files in [dir] (one decode

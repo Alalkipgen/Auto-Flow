@@ -33,10 +33,10 @@ class RepoModelConfigTest {
         assertEquals(raw.onDevice, config.onDevice)
         assertEquals(listOf("asr", "vad"), config.onDevice.asrPair.map { it.task })
         assertTrue(config.onDevice.models.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
-        // The OCR model too, the separation models (Spleeter, then UVR); every file name is unique across
-        // models (the CI script fetches them into one folder).
-        assertEquals(listOf("asr", "asr", "asr", "vad", "ocr", "separation", "separation"), config.onDevice.models.map { it.task })
-        assertEquals(15, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
+        // The OCR model too, the separation models (Spleeter, then UVR), the four Nara Mini voices and their English
+        // lexicon; every file name is unique across models (the CI script fetches them into one folder).
+        assertEquals(listOf("asr", "asr", "asr", "vad", "ocr", "separation", "separation", "tts", "tts", "tts", "tts", "lexicon"), config.onDevice.models.map { it.task })
+        assertEquals(28, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
         assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
         // Each gate verdict is a known one, for a language its model reads; Chinese speech and subtitles are the
         // default, English, Japanese and Korean speech and English subtitles are labeled choices.
@@ -60,5 +60,14 @@ class RepoModelConfigTest {
         assertEquals(mapOf("my" to "default"), config.onDevice.models.first { it.id == "nara-sar" }.gate)
         assertEquals("nara-sar", config.onDevice.asrFor("my")?.id)
         assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
+        // Burmese voices: all four Nara Mini voices passed their gate; Shoon is the default, the others choices, two
+        // at the pace their fix round set; each comes with the misaki lexicon for English words.
+        assertEquals(listOf("nara-mini-shoon", "nara-mini-thazin", "nara-mini-ko-banyar", "nara-mini-htet-myat"), config.onDevice.voices.map { it.id })
+        assertTrue(config.onDevice.voices.all { it.kind == "nara-mini" && it.languages == listOf("my") && it.files.size == 3 })
+        assertEquals("nara-mini-shoon", config.onDevice.voiceFor("my")?.id)
+        assertEquals(mapOf("nara-mini-shoon" to "default", "nara-mini-thazin" to "pass", "nara-mini-ko-banyar" to "pass", "nara-mini-htet-myat" to "pass"), config.onDevice.voices.associate { it.id to it.gate.getValue("my") })
+        assertEquals(mapOf("nara-mini-shoon" to 1.0, "nara-mini-thazin" to 1.0, "nara-mini-ko-banyar" to 0.85, "nara-mini-htet-myat" to 0.95), config.onDevice.voices.associate { it.id to it.speed })
+        assertEquals(listOf("nara-mini-shoon", "misaki-us-gold"), config.onDevice.voicePair("nara-mini-shoon").map { it.id })
+        assertEquals(null, config.onDevice.voiceFor("en"))
     }
 }

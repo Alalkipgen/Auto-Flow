@@ -388,12 +388,13 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
                 RecapModel.TTS_VOICES.forEach { (name, _) ->
                     val modelId = io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.geminiModel(lock, model.models)
                     GlassFilterChip(My.breakSyllables("$name · ${ttsVoiceKind(name)}"),
-                        lock?.voice == name && lock.provider != io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER,
+                        lock?.voice == name && !io.github.alalkipgen.autoflow.ui.voice.freeVoice(lock),
                         { modelId?.let { model.setLock(VoiceLock("gemini", it, name, "my")) } },
                         Modifier.testTag("dub-voice-$name"), enabled = idle && modelId != null)
                 }
             }
             edge?.let { io.github.alalkipgen.autoflow.ui.voice.EdgeVoiceChips(it, lock, idle, "dub", glass = true) { l -> model.setLock(l) } }
+            io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoiceChips(lock, idle, "dub") { l -> model.setLock(l) }
             Label(tr(UiText.VA_TONE))
             WrapRow {
                 // Elder only with an Edge voice (lines a speaker says with a Gemini voice stay plain).
@@ -486,10 +487,12 @@ private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProj
     val edge = model.edgeVoices()
     val label = voiceLabel(c.lock, edge)
     val minutes = model.minutes(c)
-    // Edge says Edge (and free); both name the voice as people say it, not the raw id and model.
-    val facts = if (c.lock.provider == io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER)
-        tr(UiText.V3_DUB_EDGE_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
-    else tr(UiText.VA_SPEAK_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
+    // Edge says Edge (and free), an on-device voice says this device (and free); all name the voice as people say it.
+    val facts = when (c.lock.provider) {
+        io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.PROVIDER -> tr(UiText.V3_DUB_EDGE_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
+        io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices.PROVIDER -> tr(UiText.V3_DUB_DEVICE_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
+        else -> tr(UiText.VA_SPEAK_CONFIRM, "n" to c.lines.size, "voice" to label, "minutes" to minutes)
+    }
     val d = open?.project?.dubbing
     val mode = d?.original?.mode ?: DubOriginal.LOWER
     val original = originalLabel(mode, kotlin.math.round((d?.original?.volume ?: 0.15) * 100).toInt())
