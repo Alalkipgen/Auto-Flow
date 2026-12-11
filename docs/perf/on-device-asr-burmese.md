@@ -79,3 +79,19 @@ would be the next check.
 
 Left for a phone: speed and memory (the desktop and runner numbers are above).
 
+
+## Uses after the gate (bars fixed before the run)
+
+Two more uses of the same model, each checked on the Voice Bench sentences (`docs/perf/voice-bench/sentences.my.txt`)
+spoken by Edge Thiha and Nilar, before any app code uses them. Live suite `asr-uses` (`model = nara-sar`):
+`AsrUsesLiveTest` makes the takes (each sentence at the Voice Bench speeds 1.00–1.25×) and reads every take back
+through Gemini the app's way (10 clips a request, 6 requests); `OnDeviceAsrUsesBenchTest` hears the same takes on the
+runner and gives the verdict.
+
+| Use | Check | Bar |
+|---|---|---|
+| Offline Read back (no cost card) | Each take against its own text (a good take; flagged = not SAME with the shipped thresholds) and against each other sentence's text (a mismatched pair) | No more good takes flagged than Gemini Read back on the same takes; ≥ 90 % of mismatched pairs flagged |
+| Word timing (a tier between Edge's word boundaries and the pauses) | On the 1.00× takes, each syllable's start from the heard tokens (`WordTiming.fromHeard`: the heard syllables aligned to the text's, the rest spread between them) and from the pauses, against Edge's own word times | Tokens' median distance below the pauses' on both voices (the pauses measured 67 ms Thiha, 90 ms Nilar before) |
+
+Pass → the use is built (Read back without Gemini; the tier in `TakeWords`). Fail → one fix round, then left out;
+Gemini Read back and the pauses stay as they are either way.

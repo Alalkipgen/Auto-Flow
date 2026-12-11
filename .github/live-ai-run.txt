@@ -1,0 +1,2 @@
+suite = asr-uses
+model = nara-sar
