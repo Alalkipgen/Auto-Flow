@@ -1,2 +1,3 @@
 suite = tts-my
-# second run: AudioCheck details
+nara-lead-frames = 8
+nara-speed = {"ko-banyar": 0.9}

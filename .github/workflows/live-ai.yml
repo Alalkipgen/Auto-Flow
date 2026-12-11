@@ -175,6 +175,9 @@ jobs:
           done; done
           (cd "$d" && grep -E ' onnx/' SHA256SUMS | sha256sum -c --quiet)
           python -m pip install -q "numpy>=1.26,<3" "onnxruntime==1.23.2" "misaki==0.9.4" "phonemizer-fork==3.3.2" "espeakng-loader==0.2.4"
+          # the fix round's host-side settings, when the run file names them (`nara-lead-frames = 8`, `nara-speed = {...}`)
+          export NARA_LEAD_FRAMES="$(sed -n 's/^nara-lead-frames *= *//p' .github/live-ai-run.txt 2>/dev/null | head -1)"
+          export NARA_SPEED="$(sed -n 's/^nara-speed *= *//p' .github/live-ai-run.txt 2>/dev/null | head -1)"
           python tools/nara-mini-takes.py "$d" "$RUNNER_TEMP/tts-my"
           echo "AUTOFLOW_TTS_TAKES=$RUNNER_TEMP/tts-my" >> "$GITHUB_ENV"
       - name: Live test (${{ steps.suite.outputs.suite }})

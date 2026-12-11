@@ -7,6 +7,8 @@ its synthesize.py does but with the two sessions loaded once per voice. Writes <
 factor), any failed line; and, right after the first voice's lines, a 10-minute script through its sessions with the
 peak memory (one voice loaded).
 Threads: the app's rule, two cores left, 2 ... 4.
+Fix round (host side, no retraining), off unless set: NARA_LEAD_FRAMES caps the frames the encoder gives the start pad
+(its silence before the first sound; 8 frames = 0.2 s), NARA_SPEED is a JSON map voice -> speed (durations / speed).
 Usage: nara-mini-takes.py <model folder (synthesize.py, frontend/, onnx/<voice>/)> <out>"""
 import json, os, resource, sys, time, wave
 
@@ -29,10 +31,13 @@ def lines(path):
 
 texts = lines("docs/perf/voice-bench/sentences.my.txt") + lines("docs/perf/voice-bench/tts-lines.my.txt")
 threads = max(2, min(4, (os.cpu_count() or 2) - 2))
+LEAD_FRAMES = int(os.environ.get("NARA_LEAD_FRAMES") or 0)
+SPEED = json.loads(os.environ.get("NARA_SPEED") or "{}")
 
 
 class Voice:
-    def __init__(self, folder):
+    def __init__(self, folder, speed=1.0):
+        self.speed = speed
         self.meta = json.load(open(os.path.join(folder, "voice.json"), encoding="utf-8"))
         o = ort.SessionOptions()
         o.intra_op_num_threads = threads
@@ -54,6 +59,10 @@ class Voice:
                                                {"tokens": np.asarray([[0, *tokens, 0]], dtype=np.int64), "style": style})
             if d.min() < 1 or not 1 <= d.sum() <= 20000:
                 raise ValueError("invalid durations")
+            if self.speed != 1.0:
+                d = np.maximum(1, np.round(d / self.speed)).astype(np.int64)
+            if LEAD_FRAMES:
+                d[0][0] = min(d[0][0], LEAD_FRAMES)
             s = self.decoder.run(None, {"prosody": np.repeat(prosody, d[0], axis=2), "text": np.repeat(enc, d[0], axis=2),
                                         "style": style})[0].reshape(-1)
             if s.size < 2400 or not np.isfinite(s).all():
@@ -87,14 +96,15 @@ def stability(name, voice, spoken):
 
 
 os.makedirs(os.path.join(out, "takes"), exist_ok=True)
-report = {"threads": threads, "cores": os.cpu_count(), "onnxruntime": ort.__version__, "lines": len(texts), "voices": {}}
+report = {"threads": threads, "cores": os.cpu_count(), "onnxruntime": ort.__version__, "lines": len(texts), "voices": {},
+          "leadFrames": LEAD_FRAMES, "speed": SPEED}
 for v in VOICES:
     folder = os.path.join(model, "onnx", v)
     if not os.path.isdir(folder):
         report["voices"][v] = {"error": "not downloaded"}
         continue
     t0 = time.time()
-    voice = Voice(folder)
+    voice = Voice(folder, float(SPEED.get(v, 1.0)))
     r = {"loadSec": round(time.time() - t0, 2), "audioSec": 0.0, "synthSec": 0.0, "failed": []}
     spoken = []
     for n, text in enumerate(texts, 1):
