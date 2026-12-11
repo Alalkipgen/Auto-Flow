@@ -118,12 +118,18 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   `GeminiKeys` keeps, in memory for the session, which key is at its daily limit, refused (a failed
   authentication, until that key is saved again) or without free quota for a model. `ModelChain`
   tries every key on the first model before the next model: a 429 whose `QuotaFailure` names a
-  PerDay quota, or one that comes again after a full minute's wait, moves to the next key; a 403
+  PerDay quota, or one that is still there after a minute's wait in all, moves to the next key; a
+  per-minute 429 that asks for more than 10 s (`RetryPolicy.moveOnAfterMs`) moves at once when a
+  later key is still free for that model (a 429 is not billed; the last free key waits); a 403
   that is not a key error (the key may not do this work) moves to the next key and skips that key
   for the rest of the call; a 404 moves to the next model at once. A job's work stays on one key
   (`PinnedKey`); `RpmPacers` pace per
   key, usage is counted per key and model, and Watch's `upload.json` keeps the key's slot (never the
-  key), so another key uploads the video again. Every key at its daily limit pauses the job until
+  key), so another key uploads the video again. A Watch job whose key is at its daily limit, not
+  accepted (401) or not allowed (403, remembered for Watch for the session) pauses and says Resume
+  uploads the video again with the next free key (`WatchLedgerJob.keySwitch`). The key test
+  (Settings → Test, Check everything) ends at a per-minute 429 instead of waiting
+  (`RetryPolicy.limitEndsCall`): the key was accepted, the row says it is busy. Every key at its daily limit pauses the job until
   midnight Pacific (`PacificTime`: UTC−8, UTC−7 in US daylight saving time), which is also when the
   usage day turns.
 - **Chatbox AI.** The same providers over an OpenAI-compatible wire (`ChatCompletionsWire`) for text

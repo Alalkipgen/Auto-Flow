@@ -169,7 +169,7 @@ feature gets its name here first.
 | Capability router | The one place that picks who answers each kind of AI work | `CapabilityRouter` |
 | Model config | Model names, candidates, limits and costs in `config/models.json`, never in code | `ModelConfig` |
 | Model fallback | A text model that fails or is retired falls to the next candidate; voices never change silently | `GeminiTextProvider` |
-| Gemini keys | Up to five Gemini API keys used in order, each kept inside its own limits | `GeminiKeys` |
+| Gemini keys | Up to five Gemini API keys used in order, each kept inside its own limits; a long per-minute wait goes to the next free key | `GeminiKeys` |
 | Remote model config | Reads the repository's `config/models.json` once a day, checked by schema and host list (each link read as the HTTP client reads it) | `RemoteModelConfig` |
 | Chatbox AI | A Chatbox AI key as a second service for text and transcription; model and effort in Settings | `ChatCompletionsWire` |
 | Cannot hear audio | A Chatbox AI model that answers "does not support audio": the next model transcribes, and it goes last in the Transcribe chain for the session — never in the text chain | `RetiredModels.NO_AUDIO` |

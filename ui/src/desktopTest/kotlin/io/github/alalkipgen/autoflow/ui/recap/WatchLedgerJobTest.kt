@@ -216,7 +216,7 @@ class WatchLedgerJobTest {
         advanceUntilIdle()
         val paused = jobs.load(id)!!
         assertEquals(AiJobState.PAUSED, paused.state, paused.error)
-        assertEquals(Triple(1, 2, 1L), WatchLedgerJob.keySwitchOf(paused.error.orEmpty()), paused.error)
+        assertEquals(KeySwitch(1, 2, 1L, KeySwitchReason.DAILY_LIMIT), WatchLedgerJob.keySwitchOf(paused.error.orEmpty()), paused.error)
         assertEquals(1, files.calls.count { it == "start" })
 
         r.enqueue(jobs.load(id)!!)
@@ -226,6 +226,64 @@ class WatchLedgerJobTest {
         assertEquals(2, files.calls.count { it == "start" }, "key 2 uploaded the video again")
         assertEquals(1, asked.map { it.uri }.distinct().size)
         assertNotNull(recap().watch?.ledger)
+        scope.cancel()
+    }
+
+    /** Key 1 not allowed this work (403) on a pinned Watch call while key 2 can: a key switch, not a failure. */
+    @Test fun aDeniedKeyPausesAndResumeGoesOnWithTheNextKey() = runTest { switchesKey("permission_denied", KeySwitchReason.DENIED) }
+
+    /** Key 1 not accepted (401): it is marked refused, as a text call marks it, and the job switches key. */
+    @Test fun aRefusedKeyPausesAndResumeGoesOnWithTheNextKey() = runTest { switchesKey("invalid_api_key", KeySwitchReason.REFUSED) }
+
+    /**
+     * Key 1 answers [code] while key 2 can: the job pauses with a key switch instead of failing, and Resume uploads again
+     * with key 2 — the key is not picked again this session.
+     */
+    private suspend fun TestScope.switchesKey(code: String, why: KeySwitchReason) {
+        setUp()
+        val keys = GeminiKeys({ listOf("key-one", "key-two") })
+        val slots = mutableListOf<Int?>()
+        val p = object : WatchProvider {
+            override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
+                val slot = currentCoroutineContext()[PinnedKey]?.slot
+                slots += slot
+                if (slot == 1) return AiResult.Failed(code, "Gemini says no ($code)")
+                asked += video
+                return fake.watch(video, prompt, schema, system)
+            }
+        }
+        val j = WatchLedgerJob(session, fs, p, files, proxy = proxy, keys = keys)
+        val (scope, r) = runner(j)
+        val id = j.enqueue(r, dir, j.plan(dir)!!)
+        advanceUntilIdle()
+        val paused = jobs.load(id)!!
+        assertEquals(AiJobState.PAUSED, paused.state, paused.error)
+        assertEquals(KeySwitch(1, 2, 1L, why), WatchLedgerJob.keySwitchOf(paused.error.orEmpty()), paused.error)
+        assertEquals(why == KeySwitchReason.REFUSED, keys.refused(KeySlot(1, "key-one")))
+
+        r.enqueue(jobs.load(id)!!)
+        advanceUntilIdle()
+        assertEquals(AiJobState.DONE, jobs.load(id)!!.state, jobs.load(id)!!.error)
+        assertEquals(listOf<Int?>(1, 2, 2, 2), slots, "every window after the switch goes with key 2")
+        assertEquals(2, files.calls.count { it == "start" }, "key 2 uploaded the video again")
+        scope.cancel()
+    }
+
+    /** Only key 1 is saved: a 403 still fails the job (nothing to switch to), as before. */
+    @Test fun aDeniedKeyWithNoOtherKeyFails() = runTest {
+        setUp()
+        val keys = GeminiKeys({ listOf("key-one") })
+        val p = object : WatchProvider {
+            override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
+                AiResult.Failed("permission_denied", "The caller does not have permission")
+        }
+        val j = WatchLedgerJob(session, fs, p, files, proxy = proxy, keys = keys)
+        val (scope, r) = runner(j)
+        val id = j.enqueue(r, dir, j.plan(dir)!!)
+        advanceUntilIdle()
+        val failed = jobs.load(id)!!
+        assertEquals(AiJobState.FAILED, failed.state, failed.error)
+        assertNull(WatchLedgerJob.keySwitchOf(failed.error.orEmpty()))
         scope.cancel()
     }
 

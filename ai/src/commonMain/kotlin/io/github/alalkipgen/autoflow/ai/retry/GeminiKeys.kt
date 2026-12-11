@@ -28,8 +28,9 @@ class PinnedKey(val slot: Int) : AbstractCoroutineContextElement(PinnedKey) {
  * - a daily limit ([dailyLimit]) skips that model on that key until midnight Pacific, when Gemini's daily quotas reset;
  * - `limit: 0` ([noFreeQuota]) skips that model on that key for this session;
  * - a key Gemini refused ([refuse]) is skipped and marked in Settings until it is saved again ([forget]);
- * - a daily limit, or the same key still limited after a full minute's wait ([moveOn]), hands the work to the next key,
- *   and the work stays there until that key reaches its own daily limit.
+ * - a daily limit, or the same key still limited after a minute's wait in all — or at once, when the wait would be
+ *   long and a later key is still free for the model ([RetryPolicy.moveOnAfterMs]) — hands the work to the next key
+ *   ([moveOn]), and the work stays there until that key reaches its own daily limit.
  * The marks live in memory; the keys themselves are read from secure storage on every call and never kept here.
  */
 class GeminiKeys(

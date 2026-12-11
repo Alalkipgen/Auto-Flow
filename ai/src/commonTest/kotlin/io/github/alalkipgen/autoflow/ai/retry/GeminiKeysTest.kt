@@ -59,19 +59,83 @@ class GeminiKeysTest {
     @Test
     fun aPerMinuteLimitWaitsOnTheSameKeyThenMovesOnAfterAFullMinute() = runTest {
         val ring = keys("k1", "k2")
-        val s = Script("k1/m1" to listOf(minute, minute, minute))
+        val short = Attempt.Limited(10_000, "per-minute quota")
+        val s = Script("k1/m1" to List(7) { short })
         val r = assertIs<AiResult.Ok<String>>(ModelChain(keys = ring).run(models, "k1", s.attempt))
         assertEquals("ok-k2-m1", r.value)
-        assertEquals(listOf("k1/m1", "k1/m1", "k1/m1", "k2/m1"), s.calls)
-        assertEquals(60_000L, currentTime, "two waits of the retry delay, a full minute, then the next key")
+        assertEquals(List(7) { "k1/m1" } + "k2/m1", s.calls)
+        assertEquals(60_000L, currentTime, "six waits of the retry delay, a full minute in all, then the next key")
         assertEquals(2, ring.current())
+    }
+
+    /** The minute is the whole wait on one key: a 59 s delay after a 59 s wait is not waited for again (was 118 s). */
+    @Test
+    fun aKeyWaitsAtMostAMinuteInAll() = runTest {
+        val long = Attempt.Limited(59_000, "per-minute quota")
+        val s = Script("k1/m1" to listOf(long, long))
+        assertEquals("ok-k1-m2", assertIs<AiResult.Ok<String>>(ModelChain(keys = keys("k1")).run(models, "k1", s.attempt)).value)
+        assertEquals(listOf("k1/m1", "k1/m1", "k1/m2"), s.calls)
+        assertEquals(59_000L, currentTime, "one wait, not two")
+    }
+
+    /**
+     * A per-minute wait over 10 s goes to a later key that is still free for the model at once (a 429 is not billed);
+     * the last free key, a pinned key or a short wait waits as before.
+     */
+    @Test
+    fun aLongPerMinuteWaitGoesToTheNextFreeKeyAtOnce() = runTest {
+        val long = Attempt.Limited(59_000, "per-minute quota")
+        val ring = keys("k1", "k2")
+        val s = Script("k1/m1" to listOf(long))
+        assertEquals("ok-k2-m1", assertIs<AiResult.Ok<String>>(ModelChain(keys = ring).run(models, "k1", s.attempt)).value)
+        assertEquals(listOf("k1/m1", "k2/m1"), s.calls)
+        assertEquals(0L, currentTime, "nothing waited for while key 2 was free")
+        assertEquals(2, ring.current(), "the work stays on key 2")
+
+        val both = Script("k1/m1" to listOf(long), "k2/m1" to listOf(long))
+        assertEquals("ok-k2-m1", assertIs<AiResult.Ok<String>>(ModelChain(keys = keys("k1", "k2")).run(models, "k1", both.attempt)).value)
+        assertEquals(listOf("k1/m1", "k2/m1", "k2/m1"), both.calls, "the last free key waits")
+        assertEquals(59_000L, currentTime)
+
+        val spent = keys("k1", "k2").also { it.dailyLimit(KeySlot(2, "k2"), "m1", emptyList()) }
+        val alone = Script("k1/m1" to listOf(long))
+        assertEquals("ok-k1-m1", assertIs<AiResult.Ok<String>>(ModelChain(keys = spent).run(models, "k1", alone.attempt)).value)
+        assertEquals(listOf("k1/m1", "k1/m1"), alone.calls, "key 2 is at its daily limit for m1: key 1 waits")
+
+        val pinned = Script("k1/m1" to listOf(long))
+        assertEquals("ok-k1-m1", assertIs<AiResult.Ok<String>>(withContext(PinnedKey(1)) {
+            ModelChain(keys = keys("k1", "k2")).run(models, "k1", pinned.attempt) }).value)
+        assertEquals(listOf("k1/m1", "k1/m1"), pinned.calls, "a pinned key has no other to hand the work to")
     }
 
     @Test
     fun aShortPerMinuteWaitAnswersOnTheSameKey() = runTest {
-        val s = Script("k1/m1" to listOf(minute))
+        val s = Script("k1/m1" to listOf(Attempt.Limited(5_000, "per-minute quota")))
         assertEquals("ok-k1-m1", assertIs<AiResult.Ok<String>>(ModelChain(keys = keys("k1", "k2")).run(models, "k1", s.attempt)).value)
-        assertEquals(30_000L, currentTime)
+        assertEquals(5_000L, currentTime)
+    }
+
+    /** The key test's chain: a per-minute 429 ends the call at once (the key was accepted); a daily one still moves on. */
+    @Test
+    fun aChainThatEndsAtALimitNeverWaits() = runTest {
+        val chain = ModelChain(RetryPolicy(limitEndsCall = true), keys = keys("k1", "k2"))
+        val s = Script("k1/m1" to listOf(Attempt.Limited(59_000, "per-minute quota")))
+        assertEquals(AiResult.RateLimited(59_000, "per-minute quota"), withContext(PinnedKey(1)) { chain.run(models, "k1", s.attempt) })
+        assertEquals(listOf("k1/m1"), s.calls, "no other model is asked: the key was accepted")
+        assertEquals(0L, currentTime)
+
+        val d = Script("k1/m1" to listOf(day))
+        assertEquals("ok-k1-m2", assertIs<AiResult.Ok<String>>(withContext(PinnedKey(1)) {
+            ModelChain(RetryPolicy(limitEndsCall = true), keys = keys("k1", "k2")).run(models, "k1", d.attempt) }).value)
+
+        val plain = Script()
+        var first = true
+        val r = ModelChain(RetryPolicy(limitEndsCall = true)).run(models) { model ->
+            plain.calls += model
+            if (first) { first = false; Attempt.Limited(30_000, "per-minute quota") } else Attempt.Success("ok")
+        }
+        assertEquals(AiResult.RateLimited(30_000, "per-minute quota"), r)
+        assertEquals(listOf("m1"), plain.calls)
     }
 
     @Test

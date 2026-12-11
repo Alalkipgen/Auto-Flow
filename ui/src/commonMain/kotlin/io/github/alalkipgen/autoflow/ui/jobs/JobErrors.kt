@@ -10,6 +10,7 @@ import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.quality.grouped
+import io.github.alalkipgen.autoflow.ui.recap.KeySwitchReason
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.recap.WatchLedgerJob
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob
@@ -35,14 +36,18 @@ internal fun emptyJobText(state: AiJobState, error: String?, language: UiLanguag
  * "Gemini is busy (…)" / "Chatbox AI is busy (…)" drop the raw API detail, "No connection to … (…)" says to reconnect, a TTS model's "… is busy (…). Resume to go on." names the TTS
  * ([EdgeVoices.ttsName] of [lock] when known), no Gemini / no TTS / no sound / no ffmpeg / video changed and a job Android
  * would not start in the background get their own strings, every key at its daily limit says when they reset (from now) and
- * a Watch job that moves to another key says which and how big the upload is, a job paused at its run budget
- * ([AiJobExecutor.budgetPaused]) says where; anything else stays as it is (the detail).
+ * a Watch job that moves to another key says why (daily limit, key not accepted, not allowed), which and how big the upload is,
+ * a job paused at its run budget ([AiJobExecutor.budgetPaused]) says where; anything else stays as it is (the detail).
  */
 internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGLISH, lock: VoiceLock? = null): String? = when {
     error == null || error == VideoTranscriber.PAUSED || error == VideoOcr.PAUSED -> null
     GeminiKeys.ALL_AT_LIMIT in error -> UiText.GEMINI_KEYS_ALL_AT_LIMIT.text(language, "left" to GeminiKeys.left(GeminiKeys.msToReset(nowMs())))
-    WatchLedgerJob.keySwitchOf(error) != null -> WatchLedgerJob.keySwitchOf(error)!!.let { (from, to, mb) ->
-        UiText.WATCH_KEY_SWITCH.text(language, "from" to from, "to" to to, "mb" to mb)
+    WatchLedgerJob.keySwitchOf(error) != null -> WatchLedgerJob.keySwitchOf(error)!!.let { (from, to, mb, why) ->
+        when (why) {
+            KeySwitchReason.DAILY_LIMIT -> UiText.WATCH_KEY_SWITCH
+            KeySwitchReason.REFUSED -> UiText.WATCH_KEY_SWITCH_REFUSED
+            KeySwitchReason.DENIED -> UiText.WATCH_KEY_SWITCH_DENIED
+        }.text(language, "from" to from, "to" to to, "mb" to mb)
     }
     error.startsWith(NO_CONNECTION) -> UiText.AI_NO_CONNECTION_RESUME.text(language)
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
