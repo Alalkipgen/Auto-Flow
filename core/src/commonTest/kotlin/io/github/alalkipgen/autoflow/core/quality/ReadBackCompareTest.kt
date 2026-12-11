@@ -73,4 +73,16 @@ class ReadBackCompareTest {
         assertEquals(0.0, compare.compare("", "").cer)
         assertEquals(ReadBackFinding.BAD, compare.compare("။", "ဟုတ်").finding, "nothing to say, something heard")
     }
+    @Test
+    fun soundAlikeSyllablesCountAsTheSameWhenAsked() {
+        val heard = ReadBackCompare(soundAlike = true)
+        assertEquals(0.0, heard.compare("လက်မှတ်တစ်စောင်", "လက်မှတ်တစ်ဆောင်").cer, "စ and ဆ")
+        assertEquals(0.0, heard.compare("အဘွားနဲ့အတူ", "အဖွားနဲ့အတူ").cer, "ဘ and ဖ")
+        assertEquals(0.0, heard.compare("ကြင်နာ", "ကျင်နာ").cer, "ြ and ျ")
+        assertEquals(0.0, heard.compare("ကမ်း ကပ်", "ကန်း ကတ်").cer, "-မ် and -န်, -ပ် and -တ်")
+        assertEquals(ReadBackFinding.BAD, heard.compare("တန်", "နတ်").finding, "a syllable's first letter stays first")
+        assertEquals(ReadBackFinding.BAD, heard.compare("ကျပ်", "ကျက်").finding, "-က် does not rhyme with -ပ်")
+        assertEquals(ReadBackFinding.BAD, ReadBackCompare().compare("အဘွား", "အဖွား").finding, "the spelling counts by default")
+        assertEquals(listOf("ဘွား"), heard.compare("အဘွား", "အဖွား").ops.mapNotNull { it.intended }.drop(1), "the steps keep the written syllables")
+    }
 }

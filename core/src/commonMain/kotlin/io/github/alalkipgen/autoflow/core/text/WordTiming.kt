@@ -214,9 +214,11 @@ object WordTiming {
         return out
     }
 
-    /** [unit] of [text] compared regardless of its marks' order, Myanmar digits as ASCII. */
-    private fun unitKey(text: String, unit: IntRange): String =
-        text.substring(unit.first, unit.last + 1).map { if (it in '\u1040'..'\u1049') '0' + (it - '\u1040') else it }.sorted().joinToString("")
+    /** [unit] of [text] compared by its first letter and, regardless of their order, the rest; Myanmar digits as ASCII. */
+    private fun unitKey(text: String, unit: IntRange): String {
+        val k = text.substring(unit.first, unit.last + 1).map { if (it in '\u1040'..'\u1049') '0' + (it - '\u1040') else it }
+        return k.first() + k.drop(1).sorted().joinToString("")
+    }
 
     /**
      * The pauses of a take's [samples] (mono, [rate] Hz) between its voice's start [fromMs] and end [toMs]: 10 ms frames
