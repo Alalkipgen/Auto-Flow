@@ -129,7 +129,9 @@ Not planned for a release yet. Each would need its gate run again.
   labeled choice after Gemini (On-device choices); the candidate screen
   ([perf/on-device-asr-candidates.md](perf/on-device-asr-candidates.md)) found no passing model. English now
   passes with Parakeet TDT 0.6B v2 (4.7 % WER, timing 24 / 25, no text on silence or music, 60 min without a
-  crash): a choice after Gemini, not the default, as its download is 661 MB.
+  crash): a choice after Gemini, not the default, as its download is 661 MB. A default of 500 MB or less found
+  none: Japanese's candidate downloads 656 MB, and Korean's (Zipformer, 76 MB) read 12.4 % CER against the bar
+  5.9 %.
 - **On-device OCR for English.** Failed on recall (73 of 76 lines, 96.1 % against 97.0 %); offered as a
   labeled choice (On-device choices) until a model passes.
 - **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
