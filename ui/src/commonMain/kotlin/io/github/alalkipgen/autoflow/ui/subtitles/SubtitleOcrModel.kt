@@ -77,6 +77,9 @@ class SubtitleOcrModel(
     /** On-device reading (Chinese subtitles) is offered here. */
     val onDeviceOffered: Boolean get() = ocr?.onDeviceOffered == true
 
+    /** Subtitle languages read on the device as a labeled choice (less accurate than Gemini). */
+    val onDeviceBelow: List<String> get() = ocr?.onDeviceBelow.orEmpty()
+
     /** Free first: the device when its model is here (or Gemini is not set up), else Gemini with the device beside it. */
     private fun engine(): String =
         if (onDeviceOffered && (onDevice?.ready == true || !aiAvailable)) VideoOcr.Request.ON_DEVICE else VideoOcr.Request.GEMINI

@@ -39,11 +39,11 @@ class RepoModelConfigTest {
         assertEquals(9, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
         assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
         // Each gate verdict is a known one, for a language its model reads; Chinese speech and subtitles are the
-        // default, English, Japanese and Korean speech are labeled choices.
+        // default, English, Japanese and Korean speech and English subtitles are labeled choices.
         config.onDevice.models.forEach { m -> m.gate.forEach { (lang, v) ->
             assertTrue(v in setOf("default", "pass", "below") && lang in m.languages, "${m.id}: $lang → $v")
         } }
         assertEquals(mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below"), config.onDevice.forTask("asr")?.gate)
-        assertEquals(mapOf("zh" to "default"), config.onDevice.forTask("ocr")?.gate)
+        assertEquals(mapOf("zh" to "default", "en" to "below"), config.onDevice.forTask("ocr")?.gate)
     }
 }

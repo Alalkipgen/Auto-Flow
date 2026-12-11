@@ -145,6 +145,7 @@ class OcrOnDevice(
     scope: CoroutineScope,
 ) : OnDeviceModelSet(store?.takeIf { engines != null }, { listOfNotNull(catalog().forTask(OnDeviceModel.OCR)) }, scope) {
     fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().forTask(OnDeviceModel.OCR), lang) else null
+    fun gateLanguages(): List<String> = catalog().forTask(OnDeviceModel.OCR)?.gate?.keys?.toList().orEmpty()
     fun offers(lang: String?): Boolean = verdict(lang) != null
 
     /** The engine, null until its model is ready. */

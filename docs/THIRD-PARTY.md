@@ -43,7 +43,7 @@ fetched.
 |---|---|---|---|
 | SenseVoice Small (int8) | speech to text, zh / yue / en / ja / ko (default for Chinese; a labeled choice for en / ja / ko) | FunASR Model License 1.1 | https://github.com/FunAudioLLM/SenseVoice |
 | Silero VAD | voice activity | MIT | https://github.com/snakers4/silero-vad |
-| PP-OCRv5 mobile (RapidOCR's ONNX export) + `ppocrv5_dict.txt` | burned-in subtitles (offered for Chinese only) | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR |
+| PP-OCRv5 mobile (RapidOCR's ONNX export) + `ppocrv5_dict.txt` | burned-in subtitles (default for Chinese; a labeled choice for English) | Apache-2.0 | https://github.com/PaddlePaddle/PaddleOCR |
 | Spleeter 2-stem (int8, sherpa-onnx's export) | voice removal | MIT | https://github.com/deezer/spleeter |
 | UVR-MDX-Net 9482 | voice removal (with Spleeter) | MIT (credit: Ultimate Vocal Remover) | https://github.com/Anjok07/ultimatevocalremovergui |
 

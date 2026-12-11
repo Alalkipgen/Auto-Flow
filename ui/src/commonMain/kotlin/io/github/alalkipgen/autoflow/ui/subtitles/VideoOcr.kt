@@ -33,6 +33,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.media.ocr.OcrSheets
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
 import io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import kotlinx.coroutines.Dispatchers
@@ -128,6 +129,9 @@ class VideoOcr(
 
     /** On-device reading is offered here (Chinese subtitles; downloaded or not). */
     val onDeviceOffered: Boolean get() = onDevice?.offers("zh") == true
+
+    /** Subtitle languages the device also reads as a labeled choice (below the bar), from the OCR model's gate. */
+    val onDeviceBelow: List<String> get() = onDevice?.let { d -> d.gateLanguages().filter { d.verdict(it) == OnDeviceOffer.BELOW } }.orEmpty()
 
     private val pausing = MutableStateFlow(emptySet<String>())
     fun pause(jobId: String) = pausing.update { it + jobId }

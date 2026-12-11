@@ -1742,6 +1742,8 @@ enum class UiText(val en: String, val my: String?) {
     OD_MODELS_MISSING("The on-device models are not downloaded. Download them, then Resume.", "ဒီစက်သုံး model တွေ မဒေါင်းရသေးပါ။ ဒေါင်းပြီးမှ Resume လုပ်ပါ။"),
     SUB_TRANSCRIBE_ON_DEVICE("{minutes} min of sound · heard on this device · free, nothing is sent", "အသံ {minutes} မိနစ် · ဒီစက်မှာ နားထောင်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
     SUB_OCR_ON_DEVICE("{minutes} min of video · read on this device · free, nothing is sent", "ဗီဒီယို {minutes} မိနစ် · ဒီစက်မှာ ဖတ်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
+    SUB_OCR_BELOW("On this device reads Chinese subtitles; {langs} too, less accurate than AI (check the text after). For other languages choose AI.",
+        "ဒီစက်မှာ တရုတ် စာတန်း ဖတ်တယ်၊ {langs} လည်း ဖတ်တယ် ဒါပေမဲ့ AI ထက် တိကျမှု နည်းတယ် (ပြီးရင် စာကို ပြန်စစ်ပါ)။ တခြား ဘာသာဆို AI ကို ရွေးပါ။"),
     SUB_OCR_CHINESE_ONLY("On this device reads Chinese subtitles only. For other languages choose AI.", "ဒီစက်မှာ ဖတ်တာက တရုတ် စာတန်း အတွက်ပဲ။ တခြား ဘာသာဆို AI ကို ရွေးပါ။"),
     // Recap's music bed — the movie's voices removed on the device, the movie's own sound where it cannot run.
     RECAP_REMOVE_VOICES("Remove the movie's voices", "ရုပ်ရှင်ထဲက လူသံ ဖယ်မယ်"),

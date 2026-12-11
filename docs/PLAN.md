@@ -128,8 +128,8 @@ Not planned for a release yet. Each would need its gate run again.
 - **On-device speech for English, Japanese and Korean.** Below the bar (WER / CER 7.6 / 8.8 / 9.2 %
   against 5.3 / 6.2 / 5.9 %), so a labeled choice after Gemini (On-device choices); a stronger model per
   language of at most 500 MB is the next try for the default.
-- **On-device OCR for English.** Failed on recall (73 of 76 lines, 96.1 % against 97.0 %); a labeled
-  choice is next.
+- **On-device OCR for English.** Failed on recall (73 of 76 lines, 96.1 % against 97.0 %); offered as a
+  labeled choice (On-device choices) until a model passes.
 - **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
 - **A smaller Read back all.** The pick of takes worth a request caught 53 % of bad takes (gate
   95 %) and was deleted.
