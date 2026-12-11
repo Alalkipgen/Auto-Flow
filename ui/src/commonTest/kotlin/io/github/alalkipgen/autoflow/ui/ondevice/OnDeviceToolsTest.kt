@@ -34,7 +34,7 @@ class OnDeviceToolsTest {
     private val asr = OnDeviceModel("sense-voice", OnDeviceModel.ASR, files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 8, sha), ModelFile("tokens.txt", "https://x/tok", 2, sha)),
         gate = mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below", "xx" to "unknown"))
     private val vad = OnDeviceModel("silero-vad", OnDeviceModel.VAD, files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha)))
-    private val ocr = OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)), gate = mapOf("zh" to "default"))
+    private val ocr = OnDeviceModel("pp-ocr", OnDeviceModel.OCR, files = listOf(ModelFile("det.onnx", "https://x/det", 4, sha)), gate = mapOf("zh" to "default", "en" to "below"))
     private val catalog = OnDeviceCatalog(models = listOf(asr, vad, ocr))
 
     private class Files(val fs: InMemoryFileSystem) : ModelFiles {
@@ -99,7 +99,8 @@ class OnDeviceToolsTest {
 
         val read = OcrOnDevice(store, { catalog }, engines, this)
         assertTrue(read.offers("zh"))
-        assertFalse(read.offers("en"), "English burned-in subtitles stay on Gemini (the on-device OCR gate failed)")
+        assertEquals(OnDeviceOffer.BELOW, read.verdict("en"), "English burned-in subtitles are a labeled choice")
+        assertEquals(listOf("zh", "en"), read.gateLanguages())
         assertEquals(ModelSetStatus.NeedsDownload(4, 4, started = false), read.status.value)
         assertNotNull(read.download()).join()
         assertSame(ocrEngine, read.engine())

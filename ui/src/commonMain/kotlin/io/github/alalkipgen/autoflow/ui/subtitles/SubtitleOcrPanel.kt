@@ -82,8 +82,11 @@ private fun OcrDialog(model: SubtitleOcrModel, c: SubtitleOcrConfirm) {
         if (model.onDeviceOffered && device != null) {
             EngineChoice(c.onDevice, model.aiAvailable, "subtitles-ocr-engine") { model.setEngine(it) }
             if (c.onDevice) {
-                GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_OCR_CHINESE_ONLY)), colour = AutoFlowColors.Muted,
+                val below = model.onDeviceBelow
+                if (below.isEmpty()) GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(UiText.SUB_OCR_CHINESE_ONLY)), colour = AutoFlowColors.Muted,
                     textModifier = Modifier.testTag("subtitles-ocr-chinese-only"))
+                else GlassFact(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_OCR_BELOW, "langs" to below.joinToString(", ") { it.uppercase() })),
+                    colour = AutoFlowColors.Muted, iconColour = AutoFlowColors.Amber, textModifier = Modifier.testTag("subtitles-ocr-below"))
                 io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(device, tr(UiText.OD_OCR_TITLE), tag = "subtitles-ocr-models")
             }
         }

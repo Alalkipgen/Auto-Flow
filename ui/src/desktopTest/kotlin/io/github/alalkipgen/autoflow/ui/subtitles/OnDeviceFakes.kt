@@ -31,7 +31,8 @@ internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val tru
         OnDeviceModel("sense-voice", OnDeviceModel.ASR, "SenseVoice Small", license = "FunASR Model License 1.1", files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 4, sha)),
             gate = mapOf("zh" to "default", "ja" to "below")),
         OnDeviceModel("silero-vad", OnDeviceModel.VAD, "Silero VAD", license = "MIT", files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha))),
-        OnDeviceModel("pp-ocr", OnDeviceModel.OCR, "PP-OCRv5 mobile", license = "Apache-2.0", files = listOf(ModelFile("det.onnx", "https://x/det", 3, sha)), gate = mapOf("zh" to "default"))))
+        OnDeviceModel("pp-ocr", OnDeviceModel.OCR, "PP-OCRv5 mobile", license = "Apache-2.0", files = listOf(ModelFile("det.onnx", "https://x/det", 3, sha)),
+            gate = mapOf("zh" to "default", "en" to "below"))))
     val store = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
         override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
             fs.writeDurably(to, ByteArray(bytes.toInt())); progress(bytes); return ModelFetch.Done

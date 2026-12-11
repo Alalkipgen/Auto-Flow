@@ -57,7 +57,7 @@ an unknown mode is kept as it is and shows "Needs a newer app".
   where the text changes; Gemini reads each strip exactly as shown (never translated or corrected),
   answering every strip once. The same line on consecutive strips becomes one cue (edges ± 0.25 s);
   one stray blank or misread strip inside a line is absorbed. Chinese is read on the device
-  (PP-OCRv5). See [docs/perf/ocr-subtitles.md](../perf/ocr-subtitles.md).
+  (PP-OCRv5); with the device chosen, English is also read there, labeled less accurate than AI. See [docs/perf/ocr-subtitles.md](../perf/ocr-subtitles.md).
 
 ## Editor
 
