@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.SceneSpan
 import io.github.alalkipgen.autoflow.ai.chatbox.ChatCompletionsWire
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
+import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
 import io.github.alalkipgen.autoflow.core.ondevice.AsrScore
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
@@ -17,6 +18,8 @@ import java.nio.ByteOrder
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import org.junit.FixMethodOrder
+import org.junit.runners.MethodSorters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -36,6 +39,7 @@ import kotlinx.serialization.json.longOrNull
  * (AUTOFLOW_ASR_ON_DEVICE). Gemini's line starts are measured against the same speech starts, for comparison only.
  * Skipped unless `-PliveAi=true` and GEMINI_API_KEY. ≈ 4 requests, ≈ 60 000 tokens. Output: `ai/build/asr-bench/`.
  */
+@FixMethodOrder(MethodSorters.NAME_ASCENDING) // asrBench empties build/asr-bench first, then thinkingAb adds its report
 class AsrBenchLiveTest {
     @Test
     fun asrBench() {
@@ -108,6 +112,98 @@ class AsrBenchLiveTest {
         )))
         println(report)
         assertTrue(rows.all { it.baseline }, "Gemini did not answer every language with a Flash model: $answered")
+    }
+
+    /**
+     * Whether Transcribe may ask the first text model to think less (`docs/perf/transcribe-thinking.md`, criteria fixed
+     * before the run): each language's clips go to the app's scene transcription three times — with nothing sent (the
+     * model's default, today), with `text.thinking` for the model and with `low` — and each answer is scored like the
+     * Gemini column of [asrBench] (number-free error rate, line starts within ±300 ms) with its prompt, output and
+     * thinking tokens. An arm holds when in every language its rate is at most 1 point above the default's and it
+     * times at most 1 clip fewer; the cheapest arm that holds is adopted, none = Transcribe keeps sending nothing.
+     * ≈ 12 requests. Output: `ai/build/asr-bench/thinking.md`.
+     */
+    @Test
+    fun thinkingAb() {
+        val key = System.getenv("GEMINI_API_KEY")
+        if (System.getProperty("autoflow.liveAi") != "true" || key.isNullOrBlank()) {
+            println("AsrBenchLiveTest skipped (run with -PliveAi=true and GEMINI_API_KEY)")
+            return
+        }
+        val clips = File(System.getenv("AUTOFLOW_ASR_CLIPS") ?: error("Set AUTOFLOW_ASR_CLIPS"))
+        val modelsJson = File("../config/models.json").readText()
+        val config = assertIs<AiResult.Ok<ModelConfig>>(ModelConfig.parse(modelsJson)).value
+        val prices = WatchBench.Prices.parse(modelsJson)
+        val out = File("build/asr-bench").absoluteFile.apply { mkdirs() }
+        val cap = System.getenv("AUTOFLOW_BENCH_MAX_TOKENS")?.toLongOrNull()?.coerceAtMost(300_000) ?: 250_000
+        val pacer = RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 10)
+        val meter = CostMeter(cap, price = { prices.usd(it) }, pace = { pacer.pace() })
+        val model = config.text.candidates.first()
+        val arms = listOf(WatchThinking.Default, config.text.thinkingByModel(model), WatchThinking.Level("low")).distinct()
+        val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 300_000 } }
+        val refs = (Json.parseToJsonElement(File(clips, "refs.json").readText()) as JsonArray).map { it.jsonObject }
+        val runs = mutableListOf<ThinkingRun>()
+        try {
+            runBlocking(Dispatchers.IO) {
+                for ((lang, group) in refs.groupBy { it.str("lang") }) {
+                    val (audio, scenes) = joined(group.map { File(clips, it.str("file")) }, File(out, "$lang-thinking.m4a"))
+                    for (arm in arms) {
+                        meter.step = "$lang ${arm.label}"
+                        val provider = GeminiTranscribeProvider(http, { key }, listOf(model), thinking = { arm })
+                        val r = meter.send { provider.transcribeScenes(audio, SceneAudio.MIME, scenes, lang) }
+                        val ok = r as? AiResult.Ok
+                        val heard = group.mapIndexed { i, _ -> ok?.value?.getOrNull(i).orEmpty() }
+                        val score = group.foldIndexed(AsrScore.Count(0, 0)) { i, a, c -> a + AsrScore.count(c.str("text"), heard[i].joinToString(" ") { it.text }, lang, true) }
+                        val timed = group.withIndex().filter { it.value["onsetMs"]?.jsonPrimitive?.longOrNull != null }
+                        val hits = timed.count { (i, c) -> AsrScore.cueHits(listOf(c.long("onsetMs")), heard[i].map { it.startMs - scenes[i].startMs }, 300) == 1 }
+                        val u = ok?.usage
+                        runs += ThinkingRun(lang, arm.label, ok != null, score, hits, timed.size, (u?.promptTokens ?: 0).toLong(), (u?.outputTokens ?: 0).toLong(),
+                            (u?.thoughtTokens ?: 0).toLong(), u?.latencyMs ?: 0, u?.let { prices.usd(it) }, if (ok == null) "$r".take(160) else null)
+                    }
+                }
+            }
+        } finally {
+            http.close()
+        }
+        val report = ThinkingRun.markdown(model, arms.map { it.label }, runs)
+        File(out, "thinking.md").writeText(report)
+        println(report)
+        assertTrue(runs.all { it.answered }, "every arm must answer every language for the decision: ${runs.filter { !it.answered }}")
+    }
+
+    /** One language transcribed with one thinking setting. */
+    data class ThinkingRun(val lang: String, val arm: String, val answered: Boolean, val score: AsrScore.Count, val hits: Int, val timed: Int,
+        val prompt: Long, val output: Long, val thought: Long, val ms: Long, val usd: Double?, val error: String?) {
+        companion object {
+            /** The table per language and arm, and the verdict by the rule fixed before the run (see [thinkingAb]). */
+            fun markdown(model: String, arms: List<String>, runs: List<ThinkingRun>): String = buildString {
+                appendLine("# Transcribe thinking A/B ($model)")
+                appendLine()
+                appendLine("| Language | Arm | Error rate (number-free) | Starts ±300 ms | Prompt | Output | Thinking | Time | USD |")
+                appendLine("|---|---|---|---|---|---|---|---|---|")
+                for (r in runs) appendLine("| ${r.lang} | ${r.arm} | ${pct(r.score.rate)} | ${r.hits} / ${r.timed} | ${r.prompt} | ${r.output} | ${r.thought} | ${r.ms / 1000} s | " +
+                    "${r.usd?.let { "%.4f".format(it) } ?: "?"} |" + (r.error?.let { " $it" } ?: ""))
+                appendLine()
+                val base = arms.first()
+                val holds = arms.drop(1).filter { arm ->
+                    runs.groupBy { it.lang }.values.all { lang ->
+                        val d = lang.firstOrNull { it.arm == base }
+                        val a = lang.firstOrNull { it.arm == arm }
+                        d != null && a != null && d.answered && a.answered && a.score.rate * 100 <= d.score.rate * 100 + 1.0 && a.hits >= d.hits - 1
+                    }
+                }
+                for (arm in arms) {
+                    val mine = runs.filter { it.arm == arm }
+                    appendLine("- $arm: ${mine.sumOf { it.prompt + it.output + it.thought }} tokens (thinking ${mine.sumOf { it.thought }}), " +
+                        "${mine.sumOf { it.ms } / 1000} s" + (if (arm == base) " — the default" else if (arm in holds) " — holds" else " — does not hold"))
+                }
+                val cheapest = holds.minByOrNull { arm -> runs.filter { it.arm == arm }.sumOf { it.output + it.thought } }
+                appendLine()
+                appendLine("**Verdict:** " + (cheapest?.let { "adopt `$it` for Transcribe" } ?: "keep sending nothing (no arm holds)"))
+            }
+
+            private fun pct(rate: Double) = "%.1f %%".format(rate * 100)
+        }
     }
 
     private fun JsonObject.str(k: String) = getValue(k).jsonPrimitive.content

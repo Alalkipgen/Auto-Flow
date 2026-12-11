@@ -113,7 +113,9 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   retried; the caller splits the work. A timeout or a connection lost half way ends the call with
   `timeout` / `network` and the job pauses, without the next model; a request that never left the
   device (`NetworkFailure`: no name lookup, refused, no route) is asked again on the same model and
-  key twice, with backoff, first. The job card then says to reconnect and Resume. Usage is counted per model per day in `~/.autoflow/usage.json`.
+  key twice, with backoff, first. The job card then says to reconnect and Resume. Usage is counted per model per day in `~/.autoflow/usage.json`:
+  every request that left the device, with its prompt, answer, thinking and cached tokens (Transcribe and Gemini voices
+  too); a request refused before it was sent (no connection) is not counted.
 - **Gemini keys.** Up to five keys (`gemini.apiKey`, `gemini.apiKey.2` … `.5` in secure storage).
   `GeminiKeys` keeps, in memory for the session, which key is at its daily limit, refused (a failed
   authentication, until that key is saved again) or without free quota for a model. `ModelChain`
@@ -235,7 +237,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   script, Translate, Storyboard) count the prompts they would send (`RecapScriptGenerator.estimate`,
   `StoryboardGenerator.estimate`) and Gemini voices the speech of each line (`CostEstimate.speech`); the
   rates are the `cost` block of `config/models.json` (`LocalCostRates` in the UI). Edge voices and Manual
-  AI show none: nothing is sent to Gemini. Settings → AI's cap (`aiBudgetTokensPerRun`, off by default) is
+  AI show none: nothing is sent to Gemini. US dollar hints use the `prices` block (published paid-tier
+  rates per model, `ModelPrices`): the dub length card prices each stage on its own, Gemini voices at their
+  voice model's rate (text in, audio out), which is several times a text model's. Settings → AI's cap (`aiBudgetTokensPerRun`, off by default) is
   checked twice, the same way on every platform (`BudgetCheck` in `:core`):
   - **At Start**, on the whole run's high end (`BudgetCheck.start`): every paid confirm card
     (`LocalRunBudget`, `RunBudgetOver`) says when the run passes the cap and keeps Start off, and the

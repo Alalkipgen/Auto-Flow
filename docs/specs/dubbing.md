@@ -28,8 +28,9 @@ editor ([subtitles.md](subtitles.md)) and the voices of [voice-audio.md](voice-a
   largest one's stems, the dub sound, picture pieces, the video, voice removal's scratch, 0.5 GB margin)
   and starts nothing when they do not fit, with both sizes in GB.
 - **Whole-dub estimate.** `DubLengthEstimate` (pure, linear in the length, from the 10-minute cost
-  bench): lines (57–81 per 10 min before Transcribe, the real count after), tokens and a USD hint,
-  requests, time per stage paced by each provider's requests a minute (Gemini voices 3 a minute;
+  bench): lines (57–81 per 10 min before Transcribe, the real count after), tokens and a USD hint
+  priced per stage (text stages at the bench's rate a token; Gemini voices at their own `prices` rate,
+  text in and audio out, shown on the card's Gemini line as the extra they cost), requests, time per stage paced by each provider's requests a minute (Gemini voices 3 a minute;
   Edge 2.4 s a line), disk (the copy, voice windows 0.69 GB/h, the dub sound, voice-removal scratch,
   picture pieces, the output, 0.5 GB margin) against free space, how often a phone run needs the app
   opened (6 hours a day in the background), an Edge suggestion past an hour of Gemini voices, and the

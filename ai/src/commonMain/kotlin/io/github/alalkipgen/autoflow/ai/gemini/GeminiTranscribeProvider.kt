@@ -7,6 +7,7 @@ import io.github.alalkipgen.autoflow.ai.SceneSpan
 import io.github.alalkipgen.autoflow.ai.TranscribeProvider
 import io.github.alalkipgen.autoflow.ai.Transcript
 import io.github.alalkipgen.autoflow.ai.TranscriptSegment
+import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.retry.Attempt
 import io.github.alalkipgen.autoflow.ai.retry.JsonWire
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
@@ -40,6 +41,11 @@ class GeminiTranscribeProvider(
     private val wire: JsonWire = GeminiJsonWire(http, baseUrl),
     /** The model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
     private val picked: () -> String? = { null },
+    /**
+     * What a lyric or scene transcription asks each model to think (Gemini `thinkingConfig`, the same forms as
+     * `text.thinking`); [WatchThinking.Default] (the default) sends nothing, so the model thinks as it does by default.
+     */
+    private val thinking: (String) -> WatchThinking = { WatchThinking.Default },
 ) : TranscribeProvider {
     override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> {
         val key = apiKey()?.trim().orEmpty()
@@ -49,15 +55,15 @@ class GeminiTranscribeProvider(
             return AiResult.Failed("audio_too_big", "The song is too big to send (${audio.size / 1_000_000} MB, at most ${MAX_AUDIO_BYTES / 1_000_000} MB)")
         }
         val (prompt, schema) = if (lines.isEmpty()) transcribePrompt(lang) to SEGMENTS_SCHEMA else alignPrompt(lang, lines) to LINES_SCHEMA
-        val body = wire.body(prompt, schema, system = null, temperature = null, media = mime to audio)
+        val body = bodies(prompt, schema, mime to audio)
         return chain.run<Transcript>(models(), key) { model, k ->
-            when (val a: Attempt<JsonElement> = wire.post(model, k, body)) {
+            when (val a: Attempt<JsonElement> = wire.post(model, k, body(model))) {
                 is Attempt.Success -> {
                     val segments = if (lines.isEmpty()) segments(a.value) else aligned(a.value, lines)
                     if (segments == null) {
                         Attempt.Transient("invalid_timings", "$model did not time every lyric line")
                     } else {
-                        Attempt.Success(Transcript(lang, segments), a.promptTokens, a.outputTokens)
+                        a.carrying(Transcript(lang, segments))
                     }
                 }
                 is Attempt.Transient -> a
@@ -82,14 +88,14 @@ class GeminiTranscribeProvider(
         if (audio.size > MAX_AUDIO_BYTES) {
             return AiResult.Failed("audio_too_big", "The scenes' sound is too big to send (${audio.size / 1_000_000} MB, at most ${MAX_AUDIO_BYTES / 1_000_000} MB)")
         }
-        val body = wire.body(scenesPrompt(scenes, lang), SCENES_SCHEMA, system = null, temperature = null, media = mime to audio)
+        val body = bodies(scenesPrompt(scenes, lang), SCENES_SCHEMA, mime to audio)
         var invalid = 0
         return chain.run<List<List<TranscriptSegment>>>(models(), key) { model, k ->
-            when (val a: Attempt<JsonElement> = wire.post(model, k, body)) {
+            when (val a: Attempt<JsonElement> = wire.post(model, k, body(model))) {
                 is Attempt.Success -> {
                     val lines = sceneLines(a.value, scenes)
                     when {
-                        lines != null -> Attempt.Success(lines, a.promptTokens, a.outputTokens)
+                        lines != null -> a.carrying(lines)
                         ++invalid < 2 -> Attempt.Transient("invalid_scenes", "$model did not give every scene's lines inside its time")
                         else -> Attempt.Fatal("invalid_scenes", "$model did not give every scene's lines inside its time (asked twice)")
                     }
@@ -98,6 +104,21 @@ class GeminiTranscribeProvider(
                 is Attempt.Limited -> a
                 is Attempt.Unavailable -> a
                 is Attempt.Fatal -> a
+            }
+        }
+    }
+
+    /**
+     * One call's request body per model: built once for each distinct [thinking] (the audio base64-encoded once per
+     * setting). Without a setting it is [JsonWire.body] as it is, byte for byte.
+     */
+    private fun bodies(prompt: String, schema: JsonSchema, media: Pair<String, ByteArray>): (String) -> String {
+        val built = mutableMapOf<WatchThinking, String>()
+        return { model ->
+            val t = thinking(model)
+            built.getOrPut(t) {
+                if (t == WatchThinking.Default) wire.body(prompt, schema, system = null, temperature = null, media = media)
+                else wire.partsBody(listOf(WirePart.Media(media.first, media.second), WirePart.Text(prompt)), schema, null, null, null, t)
             }
         }
     }

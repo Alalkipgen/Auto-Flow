@@ -74,6 +74,15 @@ class DubLengthAskTest {
         assertEquals("5.0", low.diskNotice().arguments["free"])
     }
 
+    @Test fun geminiVoicesArePricedAtTheVoiceModelsRateAndEdgeVoicesAreFree() {
+        val rate = io.github.alalkipgen.autoflow.ai.usage.PriceRate(0.5, 9.0)
+        val ask = DubLengthAsk.of(7_200_000, 0, null, phone = false, quick = false, budget = RunBudget(), voiceRate = rate)
+        val blended = DubLengthAsk.of(7_200_000, 0, null, phone = false, quick = false, budget = RunBudget())
+        assertEquals(0.0, ask.edge.usd.voice.high)
+        assertTrue(ask.gemini.usd.voice.high > blended.gemini.usd.voice.high, "${ask.gemini.usd.voice} vs ${blended.gemini.usd.voice}")
+        assertEquals(blended.edge.usdHigh, ask.edge.usdHigh, 1e-12, "the card's own line (Edge voices) is the same")
+    }
+
     @Test fun theBudgetLineAndTheCapAreTheRunBudgets() {
         val ask = DubLengthAsk.of(36_000_000, 0, null, phone = false, quick = false, budget = RunBudget(confirmTokens = 300_000))
         assertEquals(BudgetVerdict.CONFIRM, ask.verdict, "ten hours pass the confirm line")

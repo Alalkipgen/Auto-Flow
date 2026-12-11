@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
 import io.github.alalkipgen.autoflow.ai.usage.CostRates
+import io.github.alalkipgen.autoflow.ai.usage.PriceRate
 import io.github.alalkipgen.autoflow.ai.usage.DubLengthEstimate
 import io.github.alalkipgen.autoflow.core.recap.BudgetVerdict
 import io.github.alalkipgen.autoflow.core.recap.RunBudget
@@ -44,11 +45,12 @@ data class DubLengthAsk(
     companion object {
         /** The card for a video of [durationMs] and [sourceBytes] with [freeBytes] free where the project is (null = unknown). */
         fun of(durationMs: Long, sourceBytes: Long, freeBytes: Long?, phone: Boolean, quick: Boolean, budget: RunBudget,
-            rates: CostRates = CostRates(), removeVoices: Boolean = false, copied: Boolean = false, lines: Int? = null): DubLengthAsk {
+            rates: CostRates = CostRates(), removeVoices: Boolean = false, copied: Boolean = false, lines: Int? = null,
+            voiceRate: PriceRate? = null): DubLengthAsk {
             val input = DubLengthEstimate.Input(durationMs, lines, voice = DubLengthEstimate.Voice.EDGE, removeVoices = removeVoices, phone = phone,
                 sourceBytes = sourceBytes.coerceAtLeast(0), freeBytes = freeBytes)
-            return DubLengthAsk(durationMs, DubLengthEstimate.of(input, rates),
-                DubLengthEstimate.of(input.copy(voice = DubLengthEstimate.Voice.GEMINI), rates), sourceBytes, phone, quick, budget, copied)
+            return DubLengthAsk(durationMs, DubLengthEstimate.of(input, rates, voiceRate),
+                DubLengthEstimate.of(input.copy(voice = DubLengthEstimate.Voice.GEMINI), rates, voiceRate), sourceBytes, phone, quick, budget, copied)
         }
 
         /** Bytes in GB with one decimal, at least 0.1 (the card never says 0 GB for a need). */

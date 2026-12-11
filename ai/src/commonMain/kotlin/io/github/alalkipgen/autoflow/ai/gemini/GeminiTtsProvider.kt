@@ -60,7 +60,7 @@ class GeminiTtsProvider(
     private suspend fun speakOnce(model: String, key: String, text: String, voice: VoiceRef, style: String?): Attempt<ByteArray> {
         val body = GeminiWire.speechRequest(model, text.trim(), voice.id, style).toString()
         return when (val a: Attempt<JsonElement> = GeminiWire.post(http, baseUrl, model, key, body, audio = true)) {
-            is Attempt.Success -> wav(a.value)?.let { Attempt.Success(it, a.promptTokens, a.outputTokens) }
+            is Attempt.Success -> wav(a.value)?.let { a.carrying(it) }
                 ?: Attempt.Transient("invalid_audio", "$model returned audio that cannot be read")
             is Attempt.Transient -> a
             is Attempt.Limited -> a

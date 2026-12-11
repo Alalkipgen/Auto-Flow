@@ -175,6 +175,22 @@ class ModelChainTest {
         run(Script("m1" to listOf(e503, Attempt.Unavailable("http_404", "gone"))), ModelChain(usage = usage))
         assertEquals(mapOf("m1" to 2, "m2" to 1), usage.today())
     }
+
+    /** A request that never left the device is not counted; one that timed out or was stopped half-way is (it may be billed). */
+    @Test
+    fun onlyRequestsThatLeftTheDeviceAreCounted() = runTest {
+        val usage = UsageCounter(InMemoryFileSystem(), "/home/.autoflow/usage.json", nowMs = { 0 })
+        val down = Attempt.Fatal(NetworkFailure.NOT_CONNECTED, "Cannot reach the Gemini API: Connection refused")
+        run(Script("m1" to listOf(down, down)), ModelChain(usage = usage))
+        assertEquals(mapOf("m1" to 1), usage.today(), "two tries never left, the third answered")
+        ModelChain(usage = usage).run(models) { delay(300_000); Attempt.Success("late") }
+        assertEquals(mapOf("m1" to 2), usage.today(), "a timed-out request counts")
+        val job = launch { ModelChain(usage = usage).run(models) { delay(10_000); Attempt.Success("stopped") } }
+        advanceTimeBy(1_000)
+        job.cancel()
+        job.join()
+        assertEquals(mapOf("m1" to 3), usage.today(), "a request stopped half-way counts")
+    }
     /** A retired text model costs one request per session; the next candidate answers at once. */
     @Test
     fun aRetiredModelGoesLastUntilItAnswersAgain() = runTest {

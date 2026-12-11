@@ -218,8 +218,7 @@ internal object GeminiWire {
             return if (finish in BLOCKING_FINISH) Attempt.Fatal(AiCodes.BLOCKED, "Answer blocked: $finish")
             else Attempt.Transient("empty_response", "Gemini returned no audio (finishReason=$finish)")
         }
-        val usage = root.obj("usageMetadata")
-        return Attempt.Success(data, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), cachedTokens = usage?.int("cachedContentTokenCount"))
+        return answer(data, root)
     }
 
     private fun success(body: String): Attempt<JsonElement> {
@@ -246,12 +245,20 @@ internal object GeminiWire {
         val value = parseElement(text) ?: return if (truncated) {
             Attempt.Fatal(AiCodes.OUTPUT_TRUNCATED, "Gemini's answer was cut off at its output limit (finishReason=MAX_TOKENS)")
         } else Attempt.Transient("invalid_json", "Model output is not valid JSON (finishReason=$finish)")
+        return answer(value, root)
+    }
+
+    /**
+     * [value] with every token count of the answer's `usageMetadata`: prompt, output, thinking, the part of the prompt
+     * Gemini read from its implicit cache (same prefix as an earlier request) and the prompt by modality when reported
+     * (the watch bench splits frames, sound and text with it). Text and audio answers alike, so a voice or a
+     * transcription that thinks is counted in full.
+     */
+    private fun <T> answer(value: T, root: JsonObject): Attempt.Success<T> {
         val usage = root.obj("usageMetadata")
-        // The prompt by modality, when reported (the watch bench splits frames, sound and text with it).
         val modalities = (usage?.get("promptTokensDetails") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
             .mapNotNull { d -> d.str("modality")?.let { m -> d.int("tokenCount")?.let { m to it } } }
             .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.ifEmpty { null }
-        // The part of the prompt Gemini read from its implicit cache (same prefix as an earlier request).
         return Attempt.Success(value, usage?.int("promptTokenCount"), usage?.int("candidatesTokenCount"), usage?.int("thoughtsTokenCount"), modalities,
             usage?.int("cachedContentTokenCount"))
     }
