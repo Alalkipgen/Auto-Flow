@@ -6,11 +6,23 @@ sha="$(git rev-parse HEAD)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/AutoFlow-$sha/dependency-sources"
 git archive "$sha" | tar -x -C "$tmp/AutoFlow-$sha"
+# Maven Central rate-limits shared CI addresses (HTTP 429), so Google's mirror of Maven Central is the
+# second source; the pinned SHA-256 decides either way, so a mirror cannot swap the file.
+mirrors=(https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2)
 fetch() {
   local group="$1" artifact="$2" version="$3" expected="$4"
   local name="$artifact-$version-sources.jar"
-  curl -fLsS --retry 3 --connect-timeout 20 --max-time 300 "https://repo.maven.apache.org/maven2/${group//.//}/$artifact/$version/$name" -o "$tmp/AutoFlow-$sha/dependency-sources/$name"
-  echo "$expected  $tmp/AutoFlow-$sha/dependency-sources/$name" | sha256sum -c -
+  local file="$tmp/AutoFlow-$sha/dependency-sources/$name" base
+  for base in "${mirrors[@]}"; do
+    rm -f "$file"
+    if curl -fLsS --retry 3 --connect-timeout 20 --max-time 300 "$base/${group//.//}/$artifact/$version/$name" -o "$file" \
+      && echo "$expected  $file" | sha256sum -c -; then
+      return 0
+    fi
+    echo "::warning::$name: $base did not give the pinned file; trying the next source" >&2
+  done
+  echo "::error::$name: no source gave the file with SHA-256 $expected" >&2
+  return 1
 }
 fetch uk.co.caprica vlcj 4.8.3 c282af7e07d512048ab04f10eb7e4220a93f4f7965a4cee55a0103c613757680
 fetch uk.co.caprica vlcj-natives 4.8.3 fc15a665094ffd09bcc5055d6edcf4ac2e5db7c10cb79b07b05424546a7349e7
