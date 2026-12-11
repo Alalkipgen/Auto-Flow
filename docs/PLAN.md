@@ -69,6 +69,31 @@ The timing work is merged (#615–#626).
   the rewrap with no failures and a real-sample run (AVCHD `.mts`, OBS `.ts`, an HLS capture, a
   Blu-ray `.m2ts`).
 
+## AI and API work
+
+The AI and API audit of 2026-12-10 is merged in its planned order (DECISIONS.md › AI services):
+
+- **Keys go only to their service** (#632): `models.json`, `upload.json` and redirects can no longer
+  send a key to another host.
+- **Movie Recap Edge voices at their own pace** (#633): Speak all with an Edge lock at 20 a minute.
+- **Run budget on every paid run** (#634, #640): every paid card at Start and every long job before
+  each part; a part that paused counts what it used.
+- **Chatbox AI routing** (#635): an audio refusal moves a model last in Transcribe only, a refused
+  extra is asked once a session, 422 is read like 400.
+- **Busy Gemini keys hand work on sooner** (#636): at most a minute on one key, a long wait goes to a
+  free key, a Watch job switches off a refused or not-allowed key, the key test ends at a rate limit.
+- **Token counts and Gemini voice prices** (#637): every token of Transcribe and Gemini voices is
+  counted, a request that never left is not, and the dub card prices Gemini voices at their own rate.
+  Transcribe keeps its default thinking (the A/B bench, `docs/perf/transcribe-thinking.md`).
+- **AI polish** (#638): the saved keys read once a request, Watch uploads stop resending a refused
+  chunk, Edge voices ask once more after a blip, a subtitle sheet waits 90 s, the diagnostic report
+  masks old keys in headers.
+
+Where the work differs from the audit's plan, by decision: text keeps its 180 s timeout (a Write
+script part may take 150 s); a Watch 400 at another offset goes on from the File API's count; Edge
+retries a lost connection as well as a timeout or 5xx; Watch keeps its `files.get` before each window
+as the check that the video is still there.
+
 ## Open owner decisions
 
 Each has a default in force until the owner decides.
