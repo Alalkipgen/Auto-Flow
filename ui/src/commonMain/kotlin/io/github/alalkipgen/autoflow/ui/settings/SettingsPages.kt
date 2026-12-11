@@ -454,7 +454,9 @@ private fun GeminiDiagnosticCard(run: GeminiDiagnosticRun, model: SettingsModel)
 // Model config
 
 @Composable
-internal fun ModelsPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
+internal fun ModelsPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope,
+    onDevice: io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsManager? = null) {
+    if (onDevice?.offered == true) io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsSettingsCard(onDevice)
     var more by rememberSaveable { mutableStateOf(false) }
     GlassCard(Modifier.testTag("settings-models"), gap = 12.dp) {
         GlassCardHeader(tr(UiText.MODEL_IN_USE, "source" to state.models.source), { GlassRowTile(AfIcons.Regular.Cpu, null) })

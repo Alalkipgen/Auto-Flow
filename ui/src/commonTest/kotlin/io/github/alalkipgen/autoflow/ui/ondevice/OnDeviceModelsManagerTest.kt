@@ -1,0 +1,59 @@
+package io.github.alalkipgen.autoflow.ui.ondevice
+
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
+import io.github.alalkipgen.autoflow.core.ondevice.ModelState
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Settings → On-device models: sizes and states as on disk; Remove frees one model and the cards read again. */
+class OnDeviceModelsManagerTest {
+    private val sha = "c".repeat(64)
+    private val fs = InMemoryFileSystem()
+    private var keep = false
+    private val files = object : ModelFiles {
+        override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
+            fs.writeDurably(to, ByteArray(bytes.toInt())); return ModelFetch.Done
+        }
+        override fun deleteDir(dir: String): Boolean = if (keep) false else { fs.list(dir).forEach { fs.deleteFile("$dir/$it") }; true }
+    }
+    private val store = OnDeviceModelStore(fs, "/app/models", files)
+    private val asr = OnDeviceModel("asr", OnDeviceModel.ASR, "Speech", files = listOf(ModelFile("m.onnx", "https://x/m", 8, sha)))
+    private val vad = OnDeviceModel("vad", OnDeviceModel.VAD, "VAD", files = listOf(ModelFile("v.onnx", "https://x/v", 2, sha)))
+    private val catalog = OnDeviceCatalog(models = listOf(asr, vad))
+
+    @Test fun rowsShowEachModelAsOnDiskAndRemoveFreesIt() = runTest {
+        var changed = 0
+        val manager = OnDeviceModelsManager(store, { catalog }) { changed++ }
+        assertEquals(listOf(ModelState.MISSING, ModelState.MISSING), manager.refresh().map { it.state })
+        store.fetch(asr) { _, _ -> }
+        assertEquals(listOf(ModelState.READY, ModelState.MISSING), manager.refresh().map { it.state })
+        assertEquals(8, manager.usedBytes)
+
+        assertTrue(manager.remove(asr))
+        assertEquals(listOf(ModelState.MISSING, ModelState.MISSING), manager.rows.value.map { it.state })
+        assertEquals(0, manager.usedBytes)
+        assertEquals(1, changed, "the cards that use it read their files again")
+    }
+
+    @Test fun aFolderThatStaysIsReported() = runTest {
+        val manager = OnDeviceModelsManager(store, { catalog })
+        store.fetch(vad) { _, _ -> }
+        keep = true
+        assertFalse(manager.remove(vad))
+        assertEquals(ModelState.READY, manager.rows.value.first { it.model.id == "vad" }.state)
+    }
+
+    @Test fun aBuildWithoutModelsOffersNothing() {
+        val manager = OnDeviceModelsManager(null, { catalog })
+        assertFalse(manager.offered); assertTrue(manager.refresh().isEmpty())
+    }
+}

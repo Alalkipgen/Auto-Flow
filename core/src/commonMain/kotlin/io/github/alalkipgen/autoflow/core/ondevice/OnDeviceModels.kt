@@ -39,6 +39,8 @@ data class OnDeviceModel(
     val bench: Map<String, GateScore> = emptyMap(),
     /** The speech model family: [SENSE_VOICE] (also when empty), [NEMO_TRANSDUCER], [NEMO_CTC] or [OMNILINGUAL_CTC]. */
     val kind: String = "",
+    /** Peak memory of the app while this model works, measured by its gate (the 60-minute run); null = not measured. */
+    val peakRamMb: Int? = null,
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 

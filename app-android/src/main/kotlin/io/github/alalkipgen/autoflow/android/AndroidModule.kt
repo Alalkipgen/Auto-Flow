@@ -48,6 +48,7 @@ fun androidModule(app: Application) = module {
     single { androidAppDirs(app.filesDir, app.getExternalFilesDir(null)) }
     single<FileSystem> { JvmFs() }
     single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
+    single<io.github.alalkipgen.autoflow.core.ondevice.DeviceReader> { io.github.alalkipgen.autoflow.platform.JvmDeviceReader { io.github.alalkipgen.autoflow.android.render.totalMemory(app) } }
     // On-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
     single<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines> { io.github.alalkipgen.autoflow.platform.JvmOnDeviceEngines() }
     // Secrets.bin sealed with an AES-256-GCM key in the Android Keystore.

@@ -313,6 +313,7 @@ private fun StudioV2App(
         if (nav.settings) {
             // Settings draws its own Panel bar (back + title) and steps back from its pages first.
             SettingsScreen(koinInject(), info = appInfo, backup = backup, runner = getKoin().getOrNull<AiJobRunner>(),
+                onDeviceModels = getKoin().getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsManager>(),
                 onOpenLexicon = { nav = nav.copy(settings = false, dest = StudioV2Dest.LIBRARY, libraryLexicon = true) },
                 onBack = { nav = nav.copy(settings = false) }, backHandler = backHandler)
         } else when (nav.dest) {

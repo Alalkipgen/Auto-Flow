@@ -1,6 +1,9 @@
 package io.github.alalkipgen.autoflow.ui.ondevice
 
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.ondevice.DeviceInfo
+import io.github.alalkipgen.autoflow.core.ondevice.DeviceReader
+import io.github.alalkipgen.autoflow.core.ondevice.Fit
 import io.github.alalkipgen.autoflow.core.ondevice.HeardLine
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
@@ -79,6 +82,31 @@ class OnDeviceToolsTest {
         assertEquals(ModelSetStatus.Unavailable, noVad.status.value, "SenseVoice needs the VAD beside it")
         assertFalse(noVad.offers("zh"))
         assertFalse(OcrOnDevice(null, { catalog }, engines, this).offers("zh"))
+    }
+
+    @Test
+    fun theDeviceCheckJudgesRamAgainstThePeakAndTurnsTheDownloadOffWhenShort() = runTest {
+        val heavy = OnDeviceCatalog(models = listOf(asr.copy(peakRamMb = 1400), vad))
+        val mb = 1024L * 1024
+        var device = DeviceInfo(ramBytes = 1024 * mb, cores = 8, freeBytes = 1_000 * mb)
+        val dirs = mutableListOf<String>()
+        val speech = SpeechOnDevice(store, { heavy }, engines, this, DeviceReader { dirs += it; device })
+        val off = assertNotNull(speech.deviceCheck())
+        assertEquals(Fit.NO_MEMORY, off.fit); assertEquals(1400 * mb, off.needRamBytes); assertEquals(12, off.left)
+        assertEquals(listOf("/app/models"), dirs, "free space is read where the models go")
+        assertNull(speech.download(), "a device below the peak cannot start the download")
+        assertTrue(files.asked.isEmpty())
+
+        device = DeviceInfo(ramBytes = 4096 * mb, cores = 2, freeBytes = 1_000 * mb)
+        assertEquals(Fit.SLOW, speech.deviceCheck()?.fit, "fewer than 4 cores runs, slowly")
+        device = DeviceInfo(ramBytes = 4096 * mb, cores = 8, freeBytes = 10)
+        assertEquals(Fit.NO_STORAGE, speech.deviceCheck()?.fit)
+        device = DeviceInfo(ramBytes = 4096 * mb, cores = 8, freeBytes = 1_000 * mb)
+        assertEquals(Fit.FITS, speech.deviceCheck()?.fit)
+        assertNotNull(speech.download()).join()
+        assertEquals(ModelSetStatus.Ready, speech.status.value)
+        assertNull(speech.deviceCheck(), "nothing to judge once the models are here")
+        assertNull(SpeechOnDevice(store, { heavy }, engines, this).deviceCheck(), "no reader, no judgement")
     }
 
     @Test

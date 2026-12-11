@@ -184,7 +184,8 @@ feature gets its name here first.
 | Cost estimate | What a run will cost, shown on its confirm card and under each source option | `CostEstimate`, `SourceCost`, `RunCost` |
 | Model prices | Published paid-tier US dollars per 1 M tokens of each model, in and out, for the dollar hints | `ModelPrices`, `PriceRate` |
 | On-device engine | sherpa-onnx with one Java API on Android, Windows and Linux | `OnDeviceEngines` |
-| On-device models | Pinned in `models.json`, mirrored on a release, downloaded on request, checked by SHA-256 | `core/ondevice/OnDeviceModels.kt` |
+| On-device models | Pinned in `models.json`, mirrored on a release, downloaded on request, checked by SHA-256; Settings → Models lists each with its size and Remove | `core/ondevice/OnDeviceModels.kt`, `OnDeviceModelsManager` |
+| Device fit | Before an on-device download: RAM against the models' measured peak, cores and free space → fits, may be slow, or not enough memory or space (download off) | `DeviceFit` |
 | On-device transcription | SenseVoice + VAD on the device, offered per its gate verdicts (On-device choices) | `OnDeviceSpeech`, `OnDeviceVad` |
 | Shared ONNX runtime | On-device OCR and separation run on sherpa-onnx's own ONNX Runtime through its C API | `SharedOrt` |
 | Quality gates | Fixed pass / fail rules a feature must meet before it ships (transcription, OCR, separation, model, prompt, watch, cost) | `OcrGate`, `docs/perf/` |

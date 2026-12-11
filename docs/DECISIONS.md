@@ -392,6 +392,13 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **English speech: Parakeet.** Parakeet TDT 0.6B v2 passed the English gate (4.7 % WER against 5.3 %, timing 24 /
   25, no text on silence or music, 60 min without a crash), so English hears with it; at 661 MB it is a choice
   after Gemini, not the default. Where two speech models list a language, the better verdict wins. (2026-12-11)
+- **Device fit before a download.** An on-device download card says how its models fit this device: RAM
+  against the highest peak its models measured in their gate (`peakRamMb` in `config/models.json`) — fits at
+  1.5 × or more, may be slow between 1 and 1.5 × or below 4 cores, not enough memory below 1 × — and free space
+  for the files + 20 %. Not enough memory or space turns Download off; an unmeasured peak is not judged.
+  Settings → Models → On-device models lists each model with its size and Remove (asked once more with the
+  size); the card that uses a removed model offers its download again. The engines use two cores fewer than the
+  device has, 2 … 4 threads. (2026-12-11)
 - **Burmese speech gate clips.** FLEURS `my_mm` test (25) and OpenSLR 80 (25, crowd-sourced Burmese, CC BY-SA
   4.0) stand in for own clips; Burmese is scored by syllable after Read back's normaliser. Nara SAR is pinned with
   no verdict, so it is not offered until its gate passes. (2026-12-11)
