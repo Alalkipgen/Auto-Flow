@@ -90,10 +90,12 @@ A change to a decision is a new line here, in the same pull request as the code.
   a short retry delay; a model that answers "not available" goes last for the session. A Gemini 400
   that says the model does not take a setting sent to it (thinking, media resolution) counts as "not
   available" (it is refused before the model runs, so nothing is billed); any other 400 stops the job.
-  Voices never change silently. A timeout (180 s) or a lost connection pauses the job instead: the
+  Voices never change silently. A timeout (180 s; 90 s for a subtitle sheet and the key test, whose
+  answers are small) or a lost connection pauses the job instead: the
   request may already be billed, so no other model is paid to do the same work; only a request that
   never left the device is asked again by itself. Write script asks a part that timed out again only
-  when the user goes on, in halves. (2026-11-10, 2026-12-02, 2026-12-07)
+  when the user goes on, in halves. Text keeps 180 s because a Write script part may take 150 s.
+  (2026-11-10, 2026-12-02, 2026-12-07, 2026-12-10)
 - **Capability router.** One place picks who answers each kind of AI work (Gemini, Chatbox AI, Edge,
   Manual), read from Settings on every call. (2026-12-02, 2026-12-04)
 - **No offline AI mode.** The Fake AI switch is gone: the app always uses the real services, and a
@@ -110,13 +112,22 @@ A change to a decision is a new line here, in the same pull request as the code.
   is deleted. Why: lint score 54.7 → 91.9 with no regressions on the fixed eval set. (2026-12-02)
 - **Flash for every text task.** `gemini-3.5-flash` stays first for every text task, with thinking set
   per task (`text.thinking`). Why: Flash-Lite scored far lower. (2026-12-02)
+- **Transcribe thinking.** Transcribe sends no thinking setting, so the model thinks as it does by
+  default. Why: in the A/B bench (`docs/perf/transcribe-thinking.md`, run 48671648546) `minimal` and `low`
+  saved about 10 % of the tokens but lost line timing (Japanese and Korean starts, English error +1.7 and
+  +9.9 points). Run the bench again before changing it, for example with a new Transcribe model. (2026-12-10)
 - **Cache order.** The requests of one run start with the same text so Gemini's implicit cache bills
   that part lower; every run logs the cached tokens. (2026-12-02)
 - **ID-locked answers.** Every answer keyed by IDs is checked (each ID once, nothing unknown) and
   repaired once; a part that still fails fails alone. (2026-11-30)
 - **Run budget.** A confirm card shows requests and tokens before any paid run; above 300 000 tokens
-  it asks again, and a run stops before the request that would pass its budget. (2026-11-30,
-  2026-12-01)
+  it asks again, and a run stops before the request that would pass its budget. Every paid run keeps
+  the cap: its card at Start, and a long job before each part, counting what each part used (also one
+  that paused); Resume after a budget stop goes on past it. (2026-11-30, 2026-12-01, 2026-12-10)
+- **No retry that cannot help.** A Watch upload chunk refused for its key ends the upload at once, and
+  a 400 at the offset the File API already has ends it without the wait. An Edge voice line that timed
+  out, lost its connection or met a 5xx is asked once more on a new connection; a socket is never kept for
+  the next line, as Edge's own client does, since the service is unofficial. (2026-12-10)
 - **Reference images by hand.** Copy the image prompt, make the picture in AI Studio or Flow, import
   it. (2026-11-10)
 - **Gemini keys from several accounts.** Up to five Gemini keys, which may come from different
@@ -342,6 +353,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   three in `check` (`--max-workers=4`) and two on Windows; local runs keep one. Why: `:ui:desktopTest` took 84
   of the 88 minutes of `check` one class at a time and 45 in two JVMs; on Windows two JVMs made each class ~34%
   slower and saved only ~5 minutes. (2026-11-11, 2026-11-30, 2026-12-05, 2026-12-06)
+- **Runner apt sources.** When a runner comes up with empty Ubuntu apt sources
+  ([actions/runner-images#15501](https://github.com/actions/runner-images/issues/15501)), CI writes them
+  again before installing (`tools/ci-apt-sources.sh`). Why: retrying the install cannot find a package
+  apt has no source for; two `main` runs failed that way. (2026-12-11)
+- **Source bundle mirror.** The desktop source bundle fetches its pinned VLCJ/JNA source jars from
+  Maven Central, then from Google's Maven Central mirror; the pinned SHA-256 decides either way
+  (`tools/desktop-source-bundle.sh`). Why: Maven Central answered a runner with HTTP 429 four times
+  and failed `linux-deb` on `main`. (2026-12-11)
 - **Crash log.** On Windows and Linux an error nothing caught is written to
   `~/.autoflow/logs/crash-<time>.txt` (the newest 10 kept) before Compose's error box. Why: a crash
   on Windows left no stack trace to read. (2026-12-04)
