@@ -29,7 +29,8 @@ internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val tru
     private val sha = "f".repeat(64)
     val catalog = OnDeviceCatalog(models = listOf(
         OnDeviceModel("sense-voice", OnDeviceModel.ASR, "SenseVoice Small", license = "FunASR Model License 1.1", files = listOf(ModelFile("model.int8.onnx", "https://x/asr", 4, sha)),
-            gate = mapOf("zh" to "default", "ja" to "below")),
+            gate = mapOf("zh" to "default", "ja" to "below"),
+            bench = mapOf("ja" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("CER", 8.8, 6.2, 3.2))),
         OnDeviceModel("silero-vad", OnDeviceModel.VAD, "Silero VAD", license = "MIT", files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha))),
         OnDeviceModel("pp-ocr", OnDeviceModel.OCR, "PP-OCRv5 mobile", license = "Apache-2.0", files = listOf(ModelFile("det.onnx", "https://x/det", 3, sha)),
             gate = mapOf("zh" to "default", "en" to "below"))))

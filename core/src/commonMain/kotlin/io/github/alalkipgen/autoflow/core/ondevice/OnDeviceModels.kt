@@ -12,10 +12,18 @@ import kotlinx.serialization.Serializable
 data class ModelFile(val name: String, val url: String, val bytes: Long, val sha256: String)
 
 /**
+ * One language's bench result behind a gate verdict: [error] (per cent, [metric] such as `WER`, `CER` or
+ * `missed lines`) against the [bar] the gate allows, and Gemini's own error on the same set where measured.
+ */
+@Serializable
+@SerialName("GateScore")
+data class GateScore(val metric: String, val error: Double, val bar: Double, val gemini: Double? = null)
+
+/**
  * A model the on-device engine runs: downloaded on demand, never in the APK. [task] is
  * [OnDeviceModel.ASR], [OnDeviceModel.VAD], [OnDeviceModel.OCR] or [OnDeviceModel.SEPARATION]; [languages]
  * are the sources it may transcribe or read (ISO codes, `yue` for Cantonese); [license] and [source] are shown beside it
- * (the SenseVoice terms ask for the source and the model name); [gate] is each language's verdict ([OnDeviceOffer]).
+ * (the SenseVoice terms ask for the source and the model name); [gate] is each language's verdict ([OnDeviceOffer]) and [bench] the score behind it.
  */
 @Serializable
 @SerialName("OnDeviceModel")
@@ -28,6 +36,7 @@ data class OnDeviceModel(
     val source: String = "",
     val files: List<ModelFile> = emptyList(),
     val gate: Map<String, String> = emptyMap(),
+    val bench: Map<String, GateScore> = emptyMap(),
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 

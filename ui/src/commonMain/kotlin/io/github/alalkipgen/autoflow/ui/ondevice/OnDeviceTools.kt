@@ -127,6 +127,9 @@ class SpeechOnDevice(
     /** [lang]'s verdict (a `transcribe.languages` code) in this build, or null where it is not offered. */
     fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().forTask(OnDeviceModel.ASR), lang) else null
 
+    /** The bench score behind [lang]'s verdict, or null where none is pinned. */
+    fun score(lang: String?): io.github.alalkipgen.autoflow.core.ondevice.GateScore? = lang?.let { catalog().forTask(OnDeviceModel.ASR)?.bench?.get(it) }
+
     /** On-device is offered for [lang], as the default or as a choice. */
     fun offers(lang: String?): Boolean = verdict(lang) != null
 
