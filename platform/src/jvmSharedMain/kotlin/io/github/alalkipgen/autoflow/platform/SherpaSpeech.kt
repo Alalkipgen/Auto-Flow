@@ -9,6 +9,7 @@ import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
@@ -62,7 +63,7 @@ class SherpaSpeech(
             check((listOf(model, vadModel) + tokenFiles + listOf(decoder, joiner, frontend).filter { it.isNotEmpty() }).all { File(it).isFile }) {
                 "The on-device model files are missing"
             }
-            val rec = recognizer(senseVoiceLanguage(lang))
+            val rec = recognizer(if (kind == OnDeviceModel.WHISPER) whisperLanguage(lang) else senseVoiceLanguage(lang))
             val stretches = stretches(samples)
             val out = ArrayList<HeardLine>()
             for (cut in SpeechCuts.cuts(stretches, samples.size, rate, tuning)) {
@@ -149,6 +150,9 @@ class SherpaSpeech(
                 .setTransducer(OfflineTransducerModelConfig.builder().setEncoder(model).setDecoder(decoder).setJoiner(joiner).build())
             OnDeviceModel.NEMO_CTC -> family.setNemo(OfflineNemoEncDecCtcModelConfig.builder().setModel(model).build())
             OnDeviceModel.OMNILINGUAL_CTC -> family.setOmnilingual(OfflineOmnilingualAsrCtcModelConfig.builder().setModel(model).build())
+            OnDeviceModel.WHISPER -> family.setWhisper(
+                OfflineWhisperModelConfig.builder().setEncoder(model).setDecoder(decoder).setLanguage(lang).setTask("transcribe").build(),
+            )
             OnDeviceModel.QWEN3_ASR -> family.setQwen3Asr(
                 OfflineQwen3AsrModelConfig.builder().setConvFrontend(frontend).setEncoder(model).setDecoder(decoder).setTokenizer(tokens).build(),
             )
@@ -187,6 +191,12 @@ class SherpaSpeech(
         }
 
         fun senseVoiceLanguage(lang: String?): String = lang?.lowercase()?.takeIf { it in LANGUAGES } ?: "auto"
+
+        /** Whisper is told the language it hears (it writes that language instead of guessing); `auto`, null or one it does not know → "" (it detects). */
+        fun whisperLanguage(lang: String?): String = lang?.lowercase()?.takeIf { it in WHISPER_LANGUAGES } ?: ""
+
+        /** The transcript languages Whisper knows (Burmese it reads poorly, so it detects there too). */
+        val WHISPER_LANGUAGES = setOf("en", "zh", "yue", "ja", "ko", "th", "hi")
 
         /** `<|en|>` → `en`; empty or unknown → null. */
         fun heardLanguage(tag: String?): String? = tag?.trim()?.removePrefix("<|")?.removeSuffix("|>")?.lowercase()?.takeIf { it in LANGUAGES }
@@ -240,6 +250,10 @@ class SherpaSpeech(
             if (kind == OnDeviceModel.NEMO_TRANSDUCER) {
                 val part = { p: String -> names.firstOrNull { p in it && it.endsWith(".onnx") } }
                 return listOf(part("encoder") ?: return null, tokens, part("decoder") ?: return null, part("joiner") ?: return null)
+            }
+            if (kind == OnDeviceModel.WHISPER) {
+                val part = { p: String -> names.firstOrNull { p in it && it.endsWith(".onnx") } }
+                return listOf(part("encoder") ?: return null, tokens, part("decoder") ?: return null, "")
             }
             return listOf(names.firstOrNull { it.endsWith(".onnx") } ?: return null, tokens, "", "")
         }
