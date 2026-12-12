@@ -383,6 +383,23 @@ class SubtitleTranscribeTest {
         f.runScope.cancel()
     }
 
+    /** A passed choice (English with a larger model): after Gemini, "Bigger / slower", with its score and no warning. */
+    @Test fun aPassedChoiceIsBiggerOrSlowerNotLessAccurate() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onDevice = true, qwen = true)
+        show(f)
+        tap("subtitles-transcribe")
+        waitTag("subtitles-transcribe-confirm")
+        tap("subtitles-transcribe-lang-en")
+        waitTag("subtitles-transcribe-engine")
+        onNodeWithTag("subtitles-transcribe-engine-gemini").assert(selected)
+        onNodeWithTag("subtitles-transcribe-engine-on-device").assertTextEquals("On this device · Free · Bigger / slower")
+        tap("subtitles-transcribe-engine-on-device")
+        waitTag("subtitles-transcribe-engine-score")
+        onNodeWithTag("subtitles-transcribe-engine-score").assertTextEquals("Measured WER: 4.7 % on this device, 5.3 % allowed. Gemini: 2.3 %.")
+        onNodeWithTag("subtitles-transcribe-engine-below").assertDoesNotExist()
+        f.runScope.cancel()
+    }
+
     /**
      * Two speech models for Chinese: one chip each with its size — the default before Gemini, the larger choice after it;
      * the picked choice is what the card downloads and what the job hears with.

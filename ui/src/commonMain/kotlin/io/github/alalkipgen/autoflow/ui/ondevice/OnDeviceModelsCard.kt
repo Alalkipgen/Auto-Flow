@@ -29,9 +29,10 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
 
 /**
- * The on-device models card of a Source card choice: [title], what is downloaded and how big (each model with
- * its licence), Download / the rest / Try again with real progress, and "Ready on this device". Before a download it
- * says how the set fits this device ([OnDeviceModelSet.deviceCheck]); not enough memory or space turns Download off.
+ * The on-device models card of a Source card choice: [title]; behind the ⓘ what is downloaded and how big (each model
+ * with its licence) and each gated model's Detail sheet ([ModelDetail]); Download / the rest / Try again with real
+ * progress, and "Ready on this device". Before a download it says how the set fits this device
+ * ([OnDeviceModelSet.deviceCheck]); not enough memory or space turns Download off.
  * Nothing when this build cannot offer the set. Opening it reads the files again.
  */
 @Composable
@@ -44,7 +45,10 @@ fun OnDeviceModelsCard(set: OnDeviceModelSet, title: String, modifier: Modifier 
     GlassCard(modifier.fillMaxWidth().testTag(tag), gap = 10.dp) {
         // What is downloaded (each model with its licence) sits behind the header's ⓘ, in every state; the card shows the state.
         GlassCardHeader(My.breakSyllables(title), { SoftTile(AfIcons.Fill.Cpu, AutoFlowColors.Purple, size = 30.dp) },
-            end = { GlassInfoButton(title, Modifier.testTag("$tag-models-info")) { Models(set, tag) } })
+            end = { GlassInfoButton(title, Modifier.testTag("$tag-models-info")) {
+                Models(set, tag)
+                set.models.filter { it.bench.isNotEmpty() || it.minutesPer10Min != null }.forEach { ModelDetail(it, check, tag) }
+            } })
         when (val s = status) {
             ModelSetStatus.Ready -> GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_READY)), Modifier.testTag("$tag-ready"),
                 colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green)
@@ -81,7 +85,7 @@ private fun Models(set: OnDeviceModelSet, tag: String) {
 
 /** "This device — 4 GB RAM, 2 cores: may be slow"; a fit with nothing known says nothing. */
 @Composable
-private fun DeviceLine(c: DeviceCheck, tag: String) {
+internal fun DeviceLine(c: DeviceCheck, tag: String) {
     val facts = listOfNotNull(c.device.ramBytes?.let { tr(UiText.OD_DEVICE_RAM, "size" to sizeText(it)) },
         c.device.cores?.let { tr(UiText.OD_DEVICE_CORES, "n" to it.toString()) }).joinToString(", ")
     if (c.fit == Fit.FITS && facts.isEmpty()) return

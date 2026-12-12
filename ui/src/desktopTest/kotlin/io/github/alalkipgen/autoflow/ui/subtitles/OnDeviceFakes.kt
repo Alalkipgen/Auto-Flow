@@ -36,10 +36,14 @@ internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val tru
         OnDeviceModel("silero-vad", OnDeviceModel.VAD, "Silero VAD", license = "MIT", files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha))),
         OnDeviceModel("pp-ocr", OnDeviceModel.OCR, "PP-OCRv5 mobile", license = "Apache-2.0", files = listOf(ModelFile("det.onnx", "https://x/det", 3, sha)),
             gate = mapOf("zh" to "default", "en" to "below"))) +
-        // A larger Chinese speech model beside SenseVoice (`qwen = true`): a choice after Gemini.
+        // Larger speech models (`qwen = true`): Qwen3-ASR beside SenseVoice for Chinese and Parakeet alone for English, both
+        // passed choices after Gemini.
         listOfNotNull(OnDeviceModel("qwen3-asr", OnDeviceModel.ASR, "Qwen3-ASR 0.6B", license = "Apache-2.0", kind = OnDeviceModel.QWEN3_ASR,
             files = listOf(ModelFile("qwen3-asr-encoder.onnx", "https://x/qwen", 9, sha)), gate = mapOf("zh" to "pass"),
-            bench = mapOf("zh" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("CER", 7.2, 39.1, 36.1))).takeIf { qwen }))
+            bench = mapOf("zh" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("CER", 7.2, 39.1, 36.1))).takeIf { qwen },
+            OnDeviceModel("parakeet", OnDeviceModel.ASR, "Parakeet TDT 0.6B v2", license = "CC-BY-4.0", kind = OnDeviceModel.NEMO_TRANSDUCER,
+                files = listOf(ModelFile("parakeet-encoder.int8.onnx", "https://x/parakeet", 7, sha)), gate = mapOf("en" to "pass"),
+                bench = mapOf("en" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("WER", 4.7, 5.3, 2.3))).takeIf { qwen }))
     val store = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
         override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
             fs.writeDurably(to, ByteArray(bytes.toInt())); progress(bytes); return ModelFetch.Done
