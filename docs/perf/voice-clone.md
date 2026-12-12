@@ -39,4 +39,28 @@ of its reference voices: pass → a choice; floor → a ⚠ choice; fail → the
 
 ## Results
 
-Not run yet.
+### First run (2026-12-12, run 48894938400; scored again in 48903552816)
+
+| Voice | Voice Bench lines 1–5 (bar) | Numbers / Latin (information) | AudioCheck (bar) | Voice match (bar) | Peak | RTF | Verdict |
+|---|---|---|---|---|---|---|---|
+| clone-5903 | 0.4 % (5.2 %) | 3.2 % / 19.5 % | 22 (1) | 0.781 (0.490) | 4945 MB | 10.55 | FAIL |
+| clone-7712 | 2.9 % (5.2 %) | 7.6 % / 0.0 % | 6 (1) | 0.752 (0.524) | 5139 MB | 10.19 | FAIL |
+| Edge Thiha | 1.6 % | 8.3 % / 20.7 % | 1 | | | | |
+| Edge Nilar | 2.2 % | 20.0 % / 0.0 % | 0 | | | | |
+
+- **Says the words right and sounds like the reference:** both voices pass with room (the same speaker's real lines
+  score 0.850 / 0.849 against the reference, the Edge takes 0.129 / 0.199).
+- **AudioCheck fails:** clone-5903's takes peak at −1.0 to −0.2 dBTP (21 PEAK, one CUT_OFF: the take ends on its last
+  sample); clone-7712's vary in loudness by up to 4.4 LU (LOUDER / QUIETER). The model writes its takes at the level
+  of the reference, with no headroom and no tail.
+- **10 minutes, one program run per line:** no crash on any build — x64 601 s of sound at real-time factor 13.2, peak
+  4945 MB; arm64 with dot-product 601 s at 9.9, peak 5198 MB; arm64 without 600 s at 17.2, peak 4333 MB. Above 3 GB
+  on every build, so the clone is Desktop only.
+
+### Fix round
+
+The one fix round levels every take as the app will level a clone take, before AudioCheck: to its voice's median
+loudness (kept within −20 … −14 LUFS), a limiter at −2.5 dBFS and 0.15 s of silence at the end
+(`tools/voice-clone-takes.py`, `level`). The takes themselves are the first run's (`reuse = 48894938400`): the model,
+the engine and the lines are unchanged. On the first run's takes the levelled peaks are −2.0 / −2.3 dBTP at most and
+every take is within 0.5 LU of its voice's median.
