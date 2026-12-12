@@ -1,4 +1,3 @@
 suite = asr-bench
-part = yue
-model = sense-voice-small-2024-07-17
-clips = 50
+part = en
+model = nara-sar
