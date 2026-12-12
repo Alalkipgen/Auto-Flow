@@ -1,0 +1,84 @@
+# Voice clone (VoxCPM2) — gate
+
+A creator's own voice instead of the Edge voices every recap app uses: VoxCPM2 clones a voice from a short reference
+clip, with no transcript. The load check ([voice-clone-load-check.md](voice-clone-load-check.md)) found that mainline
+llama.cpp builds it and clones a Burmese voice that reads back as the same words, at 3.85 GB peak with the BF16
+mmproj. This page is the gate, its bars fixed before the run.
+
+## The model and the engine
+
+- [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (revision `7936080b`), Apache-2.0, about 2B; 48 kHz.
+- Mainline llama.cpp `e43fe3ba` (2026-12-11), `llama-tts`, CPU only, static (`tools/llama-tts-build.sh`); one program
+  run per line, as the app would run it (`-c 2048`, every core, seed 42).
+- The backbone in **Q4_K_M**, quantized from ggml-org's BF16 GGUF (revision `7ea3060b`). The mmproj (LocEnc, LocDiT,
+  the residual LM) in **Q8_0**, converted from the original weights with llama.cpp's converter (the AudioVAE stays
+  F32), the one try left to bring the peak under 3 GB for phones; if the converter cannot make it, ggml-org's BF16
+  mmproj (2.01 GB) runs instead and the run says so. Both files go onto `models-1` with their SHA-256.
+
+## Gate (bars fixed before the run)
+
+Workflow `voice-clone.yml` (push a change to `.github/voice-clone-run.txt`): `tools/voice-clone-takes.py` makes the
+takes and the measures, no AI calls; `NaraMiniBenchLiveTest` (the takes' JSON says `gate: clone`) has Edge Thiha and
+Nilar speak the same lines, measures every take, reads all of them back through Gemini the app's way (10 clips a
+request), and `CloneGate` gives each reference voice its verdict.
+
+| Check | Bar |
+|---|---|
+| Reference voices | Two speakers of OpenSLR 80 (Burmese, CC BY-SA 4.0, bench only): 7712 and 5903, 20–30 s of each speaker's first lines. The owner's voice joins when a clip is given; FLEURS names no speakers, so it cannot give the same speaker's other clips |
+| Text | The 25 lines of the voice gate: the five Voice Bench sentences (1–5), numbers, dates and money (6–19), Latin names (20–25) |
+| Says the words right | Mean read-back syllable error on lines 1–5 **≤ the worse Edge voice's + 3 points** in the same run. Lines 6–25 are reported for information: the clone gets the text as written, with no numbers-as-words frontend |
+| Sounds like the reference | Voice match: the mean speaker-embedding cosine (WeSpeaker ResNet34, sherpa-onnx, bench only) between the reference and each take; bar = the midpoint between the same speaker's other real lines (up to five) and the Edge Voice Bench takes, each against the same reference |
+| AudioCheck | No more warnings over the 25 takes than the Edge voice with more |
+| Memory | Peak memory recorded; **≤ 3 GB** keeps it on Android, above it the clone is Desktop only |
+| Speed | Real-time factor recorded (4-core runner); phone figure non-blocking |
+| Stability | 10 minutes of sound, one program run per line, with no crash or out-of-memory, on each CPU build: x64 (Desktop) and arm64 with and without dot-product instructions (the flags of the two Android builds; run on an arm64 Linux runner) |
+
+Verdict per reference voice: every bar → **pass**; within 6 points on lines 1–5, closer to the reference than Edge,
+at most 3 warnings more than Edge and stable → **floor** (a ⚠ choice); else **fail**. The gate's verdict is the worst
+of its reference voices: pass → a choice; floor → a ⚠ choice; fail → the Howard fallback, one trial.
+
+## Results
+
+### First run (2026-12-12, run 48894938400; scored again in 48903552816)
+
+| Voice | Voice Bench lines 1–5 (bar) | Numbers / Latin (information) | AudioCheck (bar) | Voice match (bar) | Peak | RTF | Verdict |
+|---|---|---|---|---|---|---|---|
+| clone-5903 | 0.4 % (5.2 %) | 3.2 % / 19.5 % | 22 (1) | 0.781 (0.490) | 4945 MB | 10.55 | FAIL |
+| clone-7712 | 2.9 % (5.2 %) | 7.6 % / 0.0 % | 6 (1) | 0.752 (0.524) | 5139 MB | 10.19 | FAIL |
+| Edge Thiha | 1.6 % | 8.3 % / 20.7 % | 1 | | | | |
+| Edge Nilar | 2.2 % | 20.0 % / 0.0 % | 0 | | | | |
+
+- **Says the words right and sounds like the reference:** both voices pass with room (the same speaker's real lines
+  score 0.850 / 0.849 against the reference, the Edge takes 0.129 / 0.199).
+- **AudioCheck fails:** clone-5903's takes peak at −1.0 to −0.2 dBTP (21 PEAK, one CUT_OFF: the take ends on its last
+  sample); clone-7712's vary in loudness by up to 4.4 LU (LOUDER / QUIETER). The model writes its takes at the level
+  of the reference, with no headroom and no tail.
+- **10 minutes, one program run per line:** no crash on any build — x64 601 s of sound at real-time factor 13.2, peak
+  4945 MB; arm64 with dot-product 601 s at 9.9, peak 5198 MB; arm64 without 600 s at 17.2, peak 4333 MB. Above 3 GB
+  on every build, so the clone is Desktop only.
+
+### Fix round
+
+The one fix round levels every take as the app will level a clone take, before AudioCheck: to its voice's median
+loudness (kept within −20 … −14 LUFS), a limiter at −2.5 dBFS and 0.15 s of silence at the end
+(`tools/voice-clone-takes.py`, `level`). The takes themselves are the first run's (`reuse = 48894938400`): the model,
+the engine and the lines are unchanged. On the first run's takes the levelled peaks are −2.0 / −2.3 dBTP at most and
+every take is within 0.5 LU of its voice's median.
+
+### Fix round result (2026-12-12, run 48923638849): floor — a ⚠ choice, Desktop only
+
+| Voice | Voice Bench lines 1–5 (bar) | Numbers / Latin (information) | AudioCheck (bar) | Voice match (bar) | Peak | RTF | Verdict |
+|---|---|---|---|---|---|---|---|
+| clone-5903 | 5.7 % (4.6 %) | 12.9 % / 10.7 % | 0 (1) | 0.781 (0.490) | 4945 MB | 10.55 | **FLOOR** |
+| clone-7712 | 2.4 % (4.6 %) | 6.5 % / 0.0 % | 0 (1) | 0.752 (0.524) | 5139 MB | 10.19 | **PASS** |
+| Edge Thiha | 1.6 % | 16.9 % / 0.0 % | 1 | | | | |
+| Edge Nilar | 0.4 % | 16.7 % / 4.7 % | 0 | | | | |
+
+- **AudioCheck passes:** no warning on either voice's 25 levelled takes (Edge Thiha has one, line 21 LOUDER 3.8 LU).
+- **Says the words right:** the same takes, only levelled, were read back again: clone-7712 passes (2.4 %);
+  clone-5903 reads 5.7 % against a bar of 4.6 % (the better Edge read back this time, so the bar fell from 5.2 %) —
+  within 6 points, so the floor. Over five lines one misheard word moves the mean by several points, so the read
+  back's own spread is about as large as the miss.
+- **Sounds like the reference** and **stable**: unchanged from the first run (the same takes and 10 minutes).
+- Verdict: the worst of the two voices, **floor**. Voice cloning is offered as a ⚠ choice after the other voices,
+  never a default, and Desktop only (peak 4.3–5.2 GB on every build, above 3 GB).
