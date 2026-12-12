@@ -98,7 +98,7 @@ See [TESTING.md](docs/TESTING.md) for the full CI command and live AI runs.
 | Read | For |
 |---|---|
 | [AGENTS.md](AGENTS.md) | rules for anyone (or any agent) changing the code |
-| [docs/PLAN.md](docs/PLAN.md) | where things stand, open decisions, backlog |
+| [docs/PLAN.md](docs/PLAN.md) | where things stand, open decisions, the on-device models, what was closed |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | modules, project format, AI layer, rendering |
 | [docs/DESIGN.md](docs/DESIGN.md) | the Glass UI, layout, screens, app language |
 | [docs/specs/](docs/specs/) | one spec per tool, plus Burmese quality |

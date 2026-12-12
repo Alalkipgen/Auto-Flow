@@ -262,7 +262,12 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 ## On-device engines
 
 - **sherpa-onnx 2.0.1** (Apache-2.0) on Android arm64, Windows and Linux: speech (SenseVoice, NeMo
-  transducer/CTC or omnilingual CTC per language, + Silero VAD) through its Java API; voice separation and the OCR runtime through its C API with JNA.
+  transducer/CTC, omnilingual CTC or Qwen3-ASR per language, + Silero VAD) through its Java API; voice separation and the OCR runtime through its C API with JNA.
+- **Voices:** the Nara Mini voices (an encoder and a decoder each) on the same ONNX Runtime (`SharedOrt`), with the
+  Burmese frontend in Kotlin; one voice loaded at a time.
+- **My voice** (Desktop only): llama.cpp's `llama-tts` (release b13171, one zip per system on `models-1`, unpacked
+  into its model folder) runs VoxCPM2 as its own process once per take, like ffmpeg, one take at a time across the
+  app; `CloneLevel` levels each take to the reference clip.
 - **OCR:** PP-OCRv5 mobile on sherpa-onnx's own ONNX Runtime, then `SubtitleLines` keeps the film's
   subtitle lines.
 - **Voice removal:** two separation models, the quieter music per frequency bin, 3 dB lower music
@@ -272,7 +277,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   goes on from its part file; a part the server will not resume (HTTP 416) is dropped, so the next
   try starts again.
 - `OnDeviceOffer` reads each model's `gate` (language → `default`, `pass` or `below`) from
-  `config/models.json`; no verdict, not offered.
+  `config/models.json`; no verdict, not offered. The list is split once when the config loads: Android drops models
+  over 3 GB peak memory, and a program is kept only for its own system (`OnDeviceOs`). `DeviceFit` checks memory,
+  cores and free space before a download.
 - An engine runs one call at a time. Closing it (a new model list) never waits: a call that runs keeps
   its models and frees them when it ends; a call after that fails at once.
 
