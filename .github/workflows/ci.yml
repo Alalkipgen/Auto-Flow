@@ -21,8 +21,9 @@ jobs:
         run: python3 tools/check-labels.py
 
   preflight:
-    # Whether the push changes more than docs (tools/ci-docs-only.py). A push of docs only skips every job below
-    # (labels still runs) and is green in seconds; a tag, a force push or a new branch with no common commit with
+    # Whether the push changes more than docs (tools/ci-docs-only.py): on main the push itself, on a branch all it
+    # adds to main, so a docs push never hides a code push whose run it cancelled. Docs only skips every job below
+    # (labels still runs) and is green in seconds; a tag, a force push or a branch with no common commit with
     # main runs them all. `[skip ci]` is no longer needed for docs.
     runs-on: ubuntu-latest
     timeout-minutes: 5

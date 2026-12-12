@@ -3,9 +3,11 @@
 
 python3 tools/ci-docs-only.py [--base <commit>]
 
-Docs only (code=false, the other CI jobs skip): every changed file passes is_docs. Anything else runs the whole CI,
-and so does every case the diff cannot be trusted in: a tag, a new branch with no common commit with main, a
-base commit that is not in the history (a force push) or a git error. A file a build or test reads (the
+Docs only (code=false, the other CI jobs skip): every changed file passes is_docs. On main the diff is the push
+(from the commit before it); on a branch it is everything the branch adds to main, so a code change whose run a
+later push cancelled (CI cancels a branch's run in progress) is still checked when that later push is docs only.
+Anything else runs the whole CI, and so does every case the diff cannot be trusted in: a tag, a branch with no
+common commit with main, a base commit that is not in the history (a force push) or a git error. A file a build or test reads (the
 licences in the packages, the QA sheet next to them, prompts and bench inputs under docs/) is never docs here.
 """
 import os, subprocess, sys
@@ -31,12 +33,15 @@ def is_docs(path):
 def base_commit(argv):
     if "--base" in argv:
         return argv[argv.index("--base") + 1]
-    if os.environ.get("GITHUB_REF", "").startswith("refs/tags/"):
+    ref = os.environ.get("GITHUB_REF", "")
+    if ref.startswith("refs/tags/"):
         return None
+    if ref.startswith("refs/heads/") and ref != "refs/heads/main":
+        return git("merge-base", "origin/main", "HEAD")    # a branch: all it adds to main, not only this push
     before = os.environ.get("BEFORE", "")
     if before and before != NO_COMMIT:
         return before if git("merge-base", "--is-ancestor", before, "HEAD") is not None else None
-    return git("merge-base", "origin/main", "HEAD")        # a new branch: what it adds to main
+    return git("merge-base", "origin/main", "HEAD")        # no commit before: what it adds to main
 
 
 def decide(argv):

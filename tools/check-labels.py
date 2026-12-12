@@ -24,9 +24,9 @@ LABEL = re.compile(
     r"|\b[1-9][A-C]-\d+\b"                               # 5A-8, 5B-12
     r"|\bG-[A-Z]{2,}\b"                                  # G-ASR, G-OCR
     r"|\b[Pp]hase\s?\d+[a-z]?\b"                         # Phase 15
-    r"|(?<![\w.#/\-])(?:F\d{1,2}[a-z]?|S\d{1,2}|R\d{1,2}|D[0-4]|T\d[a-z]?|A[0-2]|B[12])(?![\w\-])"  # F5, F3d, S6, R7, D3, T4b
+    r"|(?<![\w.#/\-])(?:F\d{1,2}[a-z]?|S\d{1,2}|R\d{1,2}|D[0-4]|T\d[a-z]?|A[0-2]|B[12]|G\d{1,2}[a-z]?)(?![\w\-])"  # F5, F3d, S6, R7, D3, T4b, G4b
     r"|\bGroup\s\d+\b|🆕|\bTrack\s[A-Z]\b|\bMilestone\s[A-Z]\b"   # Phase 9 group plans, tracks, milestones
-    r"|§\s?\d|\bPLAN\s\d")
+    r"|§\s?\d|\bPLAN\s\d|\b[Ff]inal [Pp]lan\b")
 # Tokens that look like labels but are values in code (docs/GLOSSARY.md "Tokens that look like labels").
 NOT_LABELS = [
     (r"\bS\d{1,2}\b", r"[Ss]peaker|DubSpeaker|\bid\b|ids|S1…|\"S\d"),   # speaker ids S1, S2 …

@@ -69,7 +69,7 @@ clipping, loudness target, coverage) as the artifact `reference-renders-linux`; 
 | Job | What it proves |
 |---|---|
 | `labels` | no work labels in code comments or docs; every push |
-| `preflight` | whether the push changes more than docs (`tools/ci-docs-only.py`); docs only skips every job below |
+| `preflight` | whether the push changes more than docs (`tools/ci-docs-only.py`; on a branch, all it adds to main); docs only skips every job below |
 | `check` | `./gradlew check` on Linux with a real ffmpeg, Xvfb and a Myanmar system font (Android lint and unit tests: `android`); UI v3 contact sheets; reference renders; the slowest Gradle tasks |
 | `on-device` | speech, OCR, separation and voice removal with the real on-device models |
 | `desktop-smoke` | the packaged desktop app starts headless; the command-line render's exit codes; the Linux app download |
@@ -77,7 +77,7 @@ clipping, loudness target, coverage) as the artifact `reference-renders-linux`; 
 | `windows-installer` | the EXE installs, launches and uninstalls; SHA-256 and manifest; matching sources |
 | `linux-deb` | the `.deb` installs, launches and is removed |
 | `android` | unit tests; ffmpeg for Android (cached or built from pinned sources); the release APK — not debuggable, its version, the stable key, one ONNX Runtime; lint; the restore build |
-| `android-emulator` | an API 31 emulator: a Quick run's five jobs in a row with the app in the background and the screen off |
+| `android-emulator` | an API 31 emulator: a Quick run's five jobs in a row with the app in the background and the screen off, then the control: without the foreground job the next job waits for the app (tried once more a minute later when Android lets the first start through) |
 | `desktop-playback` | real libVLC decoder frames, pause, seek, resume and disposal |
 | `release` | publishes the APK, EXE and `.deb` — only on the owner's go ([RELEASE.md](RELEASE.md)) |
 

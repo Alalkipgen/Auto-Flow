@@ -1,6 +1,6 @@
 # Plan
 
-What is open now: where things stand, the owner's open decisions, the backlog and the risks.
+What is open now: where things stand, the owner's open decisions, the on-device models, what was closed and the risks.
 Decisions already made are in [DECISIONS.md](DECISIONS.md). Tests and runbooks are in
 [TESTING.md](TESTING.md); release steps in [RELEASE.md](RELEASE.md). Feature names follow
 [GLOSSARY.md](GLOSSARY.md).
@@ -121,43 +121,51 @@ Each has a default in force until the owner decides.
 - **Windows signing.** Unsigned for v1.0.0; a free open-source certificate (SignPath Foundation, one
   manual approval per release) after it.
 
-## Backlog
+## On-device models after v1.0.2
 
-Not planned for a release yet. Each would need its gate run again.
+Every on-device model below ran its gate; the verdicts are in `config/models.json` and each card's Detail sheet
+(On-device choices, Platform split by memory).
 
-- **On-device speech for Japanese and Korean.** Below the bar (CER 8.8 / 9.2 % against 6.2 / 5.9 %), so a
-  labeled choice after Gemini (On-device choices); the candidate screen
-  ([perf/on-device-asr-candidates.md](perf/on-device-asr-candidates.md)) found no passing model. English now
-  passes with Parakeet TDT 0.6B v2 (4.7 % WER, timing 24 / 25, no text on silence or music, 60 min without a
-  crash): a choice after Gemini, not the default, as its download is 661 MB. A default of 500 MB or less found
-  none: Japanese's candidate downloads 656 MB, and Korean's (Zipformer, 76 MB) read 12.4 % CER against the bar
+- **Speech for English, Japanese and Korean.** Choices after Gemini; no default of 500 MB or less passed
+  ([perf/on-device-asr-candidates.md](perf/on-device-asr-candidates.md)). SenseVoice reads Japanese and Korean
+  below the bar (CER 8.8 / 9.2 % against 6.2 / 5.9 %), a labeled choice. English passes with Parakeet TDT 0.6B v2
+  (4.7 % WER, timing 24 / 25, no text on silence or music, 60 min without a crash), a choice as its download is
+  661 MB; Japanese's candidate downloads 656 MB, and Korean's (Zipformer, 76 MB) read 12.4 % CER against the bar
   5.9 %. Qwen3-ASR 0.6B (987 MB) is a choice for Chinese (7.2 % CER, Gemini 7.9 %) and a "Less accurate" one for
   Korean (5.9 % against 5.8 %); for English and Japanese a smaller model reads better. Qwen3-ASR 1.7B (our int8
   export, 2.35 GB) passed for Chinese, Japanese and Korean (6.9 / 5.8 / 5.1 % CER) and is a labeled choice for English
-  (3.2 % WER, timing 20 / 25); its 4.75 GB peak makes it Desktop only (Platform split by memory)
+  (3.2 % WER, timing 20 / 25); its 4.75 GB peak makes it Desktop only
   ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)).
-- **On-device OCR for English.** Failed on recall (73 of 76 lines, 96.1 % against 97.0 %); offered as a
-  labeled choice (On-device choices) until a model passes.
-- **Speaker gender.** Find speakers' gender scored 65 % (gate 90 %); today the user sets it.
-- **A smaller Read back all.** The pick of takes worth a request caught 53 % of bad takes (gate
-  95 %) and was deleted.
-- **R8 shrinking.** The app was never tested shrunk (Koin, JNA and sherpa-onnx find classes by
-  name).
-- **On-device Burmese speech (Nara SAR).** Runs on the pinned sherpa-onnx 2.0.1 with no new code, 1.26 % CER
+- **OCR for English.** Failed on recall after its fix round (73 of 76 lines, 96.1 % against 97.0 %; precision rose
+  to 97.3 %), so a labeled choice ([perf/ocr-on-device.md](perf/ocr-on-device.md)).
+- **Burmese speech (Nara SAR).** Runs on the pinned sherpa-onnx 2.0.1 with no new code, 1.26 % CER
   on 60 FLEURS dev clips, real-time factor 0.14 ([perf/on-device-asr-burmese.md](perf/on-device-asr-burmese.md)).
   Its gate passed (6.9 % syllable error, Gemini 14.6 %), so it is the Burmese default. It also times Burmese
   takes without Edge's words (30 / 36 ms against the pauses' 67 / 90 ms) and reads back takes without a number
-  on the device, free (0 of 48 good takes flagged, Gemini 4); left: phone speed and memory.
-- **On-device Burmese voices (Nara Mini).** Four voices passed their gate ([perf/nara-mini.md](perf/nara-mini.md)):
+  on the device, free (0 of 48 good takes flagged, Gemini 4).
+- **Burmese voices (Nara Mini).** Four voices passed their gate ([perf/nara-mini.md](perf/nara-mini.md)):
   Shoon is the default free offline Burmese voice, Thazin, Ko Banyar and Htet Myat are choices (the last two at 0.85× /
   0.95× after one fix round). The Kotlin frontend matches the Python reference on every parity line and the Kotlin
   synthesis matches its sound (same length, r ≈ 0.999); one voice (190 MB) is downloaded at a time from the voice
-  picker and removed in Settings. Left: phone speed and memory (runner: real-time factor 0.1–0.3, peak 628 MB).
+  picker and removed in Settings (runner: real-time factor 0.1–0.3, peak 628 MB).
 - **Voice clone (VoxCPM2).** Its gate reached the floor ([perf/voice-clone.md](perf/voice-clone.md)): it sounds like
   the reference voice and passes AudioCheck once levelled, but one reference voice read back at 5.7 % against the bar
   4.6 %. It is **My voice**, a ⚠ choice after the other Burmese voices, with the user's consent and their clip kept on
-  the device; Desktop only (peak 4.3–5.2 GB). Left: a Windows take with the packed program.
-- **Phone figures.** Speed and memory of the on-device steps on a phone (QA rows 3.3–3.5).
+  the device; Desktop only (peak 4.3–5.2 GB).
+- **Left:** phone speed and memory of the on-device steps (QA rows 3.3–3.8; a Detail sheet shows a phone line once
+  measured, and it never blocks), and a Windows take with My voice's packed program (QA row 3.9).
+
+## Closed
+
+The former backlog: each item ended shipped, a choice or deleted (DECISIONS › Ship, choice, or delete).
+
+- **On-device speech for English, Japanese and Korean; on-device OCR for English.** Labeled choices (above).
+- **Speaker gender.** Deleted: Find speakers' gender scored 65 % against the gate's 90 %; the user sets it.
+- **A smaller Read back all.** Deleted: the pick of takes worth a request caught 53 % of bad takes against 95 %.
+- **R8 shrinking.** Dropped: the app was never tested shrunk, and Koin, JNA and sherpa-onnx find classes by name,
+  so keep rules would need upkeep the owner has no time for.
+- **Quick runs as one background job.** Shipped (DECISIONS › Quick runs as one background job).
+- **Phone figures.** Folded into the Detail sheet's phone line, shown when measured (above).
 
 ## Risks
 

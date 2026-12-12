@@ -55,7 +55,8 @@ class QuickRunGateActivity : Activity() {
  * screen off, a five-step run starts each step's own AI job only after the one before has finished — the case Android
  * refuses without a foreground job. Held by the run's one foreground job ([QuickRunService], through
  * [AndroidQuickPresence.hold] as the Quick run does) every step finishes; let go, the next step's job is refused and waits
- * for the app (the control: the gate really ran in the background). The steps' work is a stand-in (a short wait per item)
+ * for the app (the control: the gate really ran in the background; tried once more a minute later when Android let the
+ * first start through). The steps' work is a stand-in (a short wait per item)
  * through the real WorkManager chain, AiWorker and job store. The script sends Home and the screen off after "HELD".
  */
 internal class QuickRunGate(private val app: Application, private val presence: AndroidQuickPresence) {
@@ -93,14 +94,20 @@ internal class QuickRunGate(private val app: Application, private val presence: 
             presence.release(dir)
             await("no foreground job left", 60_000) { !foreground(null) }
             delay(15_000)
-            val control = run(runner, "quick-gate-control", dir)
+            var control = run(runner, "quick-gate-control", dir)
+            if (!AiJobExecutor.waitsForTheApp(control)) {
+                // Android may still let one start through shortly after a foreground job or the screen; a minute later it may not.
+                Log.i(QuickRunGateActivity.TAG, "control: started anyway (${control.state}); once more in 60 s")
+                delay(60_000)
+                control = run(runner, "quick-gate-control-2", dir)
+            }
             check(AiJobExecutor.waitsForTheApp(control)) { "control: without the hold a background step should wait for the app; it ended ${control.state}: ${control.error}" }
             return "PASS: Quick run gate (API ${Build.VERSION.SDK_INT}): 5 steps, each job started after the last, all done with the app in " +
                 "the background and the screen off under the Quick run's foreground job; without it the next step waits for the app"
         } finally {
             presence.release(dir)
             AiWorkerRegistry.processor = previous
-            listOf(1, 2, 3, 4, 5).map { "quick-gate-$it" }.plus("quick-gate-control").forEach { runner.cancel(it) }
+            listOf(1, 2, 3, 4, 5).map { "quick-gate-$it" }.plus(listOf("quick-gate-control", "quick-gate-control-2")).forEach { runner.cancel(it) }
         }
     }
 

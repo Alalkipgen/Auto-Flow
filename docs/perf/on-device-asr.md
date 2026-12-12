@@ -160,3 +160,26 @@ judged by this page's method with Gemini on the same clips in the same run.
 | ko | Qwen3-ASR 0.6B int8 | 988 MB | 5.9 % CER | 2.8 % | 25 / 25 | **⚠ choice** (bar 5.8 %) beside SenseVoice |
 
 Peak RSS 2513 MB over 60 min (Android and Desktop); 10 min of sound in 52 s on the runner.
+
+Qwen3-ASR 1.7B (our int8 export, the same engine; [on-device-asr-qwen3.md](on-device-asr-qwen3.md)):
+
+| Language | Model | Download | Error (number-free) | Gemini | Timing | Result |
+|---|---|---|---|---|---|---|
+| en | Qwen3-ASR 1.7B int8 | 2.36 GB | 3.2 % WER | 3.8 % | 20 / 25 | **⚠ choice** (timing under 90 %) — the fewest wrong words of the three English models |
+| zh | Qwen3-ASR 1.7B int8 | 2.36 GB | 6.9 % CER | 9.8 % | 25 / 25 | **✅ choice** |
+| ja | Qwen3-ASR 1.7B int8 | 2.36 GB | 5.8 % CER | 3.3 % | 23 / 25 | **✅ choice** beside SenseVoice (⚠) |
+| ko | Qwen3-ASR 1.7B int8 | 2.36 GB | 5.1 % CER | 2.7 % | 25 / 25 | **✅ choice** |
+
+Peak RSS 4750 MB over 60 min, so Desktop only (Platform split by memory); 10 min of sound in about 3 min on the
+runner. Whisper Large-v3, its fallback, was not needed.
+
+### Burmese (Nara SAR, same engine) — 2026-12-12
+
+Nara SAR ([on-device-asr-burmese.md](on-device-asr-burmese.md)), judged by syllables on 50 FLEURS test clips with Gemini on
+the same clips in the same run.
+
+| Language | Model | Download | Error (syllables) | Gemini | Timing | Result |
+|---|---|---|---|---|---|---|
+| my | Nara SAR int8 | 366 MB | 6.9 % | 14.6 % | 49 / 50 | **Default** (passed, ≤ 500 MB) |
+
+Peak RSS 1419 MB over 60 min (Android and Desktop); 10 min of sound in 14.1 s on the runner.

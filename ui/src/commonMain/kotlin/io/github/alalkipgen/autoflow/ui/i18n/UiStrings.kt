@@ -1729,14 +1729,14 @@ enum class UiText(val en: String, val my: String?) {
         "ဒီစက်မှာ အခု memory {free} ပဲ လွတ်တယ်၊ လူသံဖယ်ဖို့ {need} လိုတယ်။ တခြား app တွေ ပိတ်ပြီး ပြန်စစ်ပါ။"),
     OD_CHECK_AGAIN("Check again", "ပြန်စစ်မယ်"),
     OD_READY("Ready on this device", "ဒီစက်မှာ အသင့်ဖြစ်ပြီ"),
-    // Device fit before an on-device download (Final Plan G6): RAM against the model's measured peak, cores, free space.
+    // Device fit before an on-device download: RAM against the model's measured peak, cores, free space.
     OD_DEVICE_RAM("{size} RAM", "RAM {size}"),
     OD_DEVICE_CORES("{n} cores", "core {n} ခု"),
     OD_DEVICE_FITS("This device — {facts}: fits", "ဒီစက် — {facts}: အဆင်ပြေတယ်"),
     OD_DEVICE_SLOW("This device — {facts}: may be slow", "ဒီစက် — {facts}: နှေးနိုင်တယ်"),
     OD_DEVICE_NO_MEMORY("This device — {facts}: not enough memory (needs {need}), so the download is off",
         "ဒီစက် — {facts}: memory မလောက်ဘူး ({need} လိုတယ်)၊ ဒါကြောင့် ဒေါင်းလို့ မရဘူး"),
-    // Settings → Models → On-device models (Final Plan G6).
+    // Settings → Models → On-device models.
     OD_MANAGE_TITLE("On-device models", "ဒီစက်သုံး model များ"),
     OD_MANAGE_HINT("Downloaded models use {size} on this device. Remove frees the space; the card that uses a model offers its download again.",
         "ဒေါင်းထားတဲ့ model တွေက ဒီစက်မှာ {size} နေရာယူထားတယ်။ ဖယ်ရင် နေရာ ပြန်လွတ်မယ်၊ အဲဒီ model သုံးတဲ့ card က ပြန်ဒေါင်းဖို့ ပေးမယ်။"),
@@ -1774,6 +1774,7 @@ enum class UiText(val en: String, val my: String?) {
     OD_UNIT_SYLLABLES("syllables", "ဝဏ္ဏ"),
     OD_DETAIL_BAR("bar {bar}", "စံ {bar}"),
     OD_DETAIL_GEMINI("Gemini {gemini}", "Gemini {gemini}"),
+    OD_DETAIL_MATCH("Sounds like the voice it was given: voice match {match} (bar {bar}).", "ပေးထားတဲ့ အသံနဲ့ တူမှု: {match} (စံ {bar})။"),
     OD_DETAIL_TIMING("Timing: {timed} / {lines} lines start within 0.3 s.", "အချိန်: စာကြောင်း {lines} ကြောင်းမှာ {timed} ကြောင်း 0.3 စက္ကန့်အတွင်း စတယ်။"),
     OD_DETAIL_TIMING_GEMINI("Gemini: {timed} / {lines}.", "Gemini: {timed} / {lines}။"),
     OD_DETAIL_MAY_BE_WRONG("Results may be wrong — check before you use it.", "ရလဒ် မှားနိုင်တယ် — မသုံးခင် စစ်ပါ။"),
@@ -1795,6 +1796,9 @@ enum class UiText(val en: String, val my: String?) {
     OD_DETAIL_SPEED_VOICE_FAST("10 minutes of speech take under a minute on our test PC (a 4-core GitHub runner).",
         "အသံ ၁၀ မိနစ်ကို တစ်မိနစ်အောက်နဲ့ ပြီး (ကျွန်ုပ်တို့ စမ်းသပ်စက်၊ 4-core GitHub runner)။"),
     OD_DETAIL_NO_PHONE("Not tested on a phone yet.", "ဖုန်းမှာ မစမ်းရသေးပါ။"),
+    OD_DETAIL_SOURCE("Powered by {name}: {source} ({license}).", "{name} ဖြင့် အလုပ်လုပ်သည်: {source} ({license})။"),
+    OD_DETAIL_PHONE("On a phone ({device}): {figures}.", "ဖုန်းမှာ ({device}): {figures}။"),
+    OD_DETAIL_PHONE_SPEED("10 minutes ≈ {min} min", "၁၀ မိနစ် ≈ {min} မိနစ်"),
     OD_DETAIL_HOW("How we measured: {report}", "ဘယ်လို တိုင်းလဲ: {report}"),
     // Burmese voices on this device (Nara Mini) in the voice pickers.
     OD_VOICES_SHORT("Voices on this device · free, offline", "ဒီစက်မှာ အသံများ · အခမဲ့၊ အင်တာနက် မလို"),
@@ -1809,8 +1813,8 @@ enum class UiText(val en: String, val my: String?) {
         "သင်ပေးတဲ့ ကလစ်ထဲက အသံနဲ့ မြန်မာလို ပြောပေးမယ်: လူတစ်ယောက်တည်း ပီပီသသ ပြောတဲ့ 10–30 စက္ကန့်။ ကလစ်နဲ့ အသံက ဒီစက်ထဲမှာပဲ ရှိမယ်၊ ဘာမှ မပို့ပါ။ တခြားအသံတွေထက် ပီသမှု နည်းပြီး အများကြီး ပိုကြီး၊ ပိုနှေးတယ်။"),
     MY_VOICE_WARNING("Only clone your own voice, or one you have permission to use.", "ကိုယ့်အသံ ဒါမှမဟုတ် သုံးခွင့်ရထားတဲ့ အသံကိုပဲ အသံတု လုပ်ပါ။"),
     MY_VOICE_CONSENT("This is my voice, or I have permission to use it.", "ဒါ ကျွန်ုပ်ရဲ့ အသံပါ၊ ဒါမှမဟုတ် သုံးခွင့် ရထားပါတယ်။"),
-    MY_VOICE_HEAVY("Big and slow: downloads {size}, needs about {memory} of memory while it speaks; 10 minutes of speech take about {min} min on our test PC.",
-        "ကြီးပြီး နှေးတယ်: {size} ဒေါင်းရမယ်၊ ပြောနေစဉ် memory {memory} ခန့် လိုတယ်; အသံ ၁၀ မိနစ်ကို ကျွန်ုပ်တို့ စမ်းသပ်စက်မှာ {min} မိနစ်ခန့် ကြာတယ်။"),
+    MY_VOICE_HEAVY("Big and slow: downloads {size}, needs about {memory} of memory while it speaks; 10 minutes of speech take about {min} min on our test PC with every core busy, so keep a laptop plugged in.",
+        "ကြီးပြီး နှေးတယ်: {size} ဒေါင်းရမယ်၊ ပြောနေစဉ် memory {memory} ခန့် လိုတယ်; အသံ ၁၀ မိနစ်ကို ကျွန်ုပ်တို့ စမ်းသပ်စက်မှာ CPU အကုန်သုံးပြီး {min} မိနစ်ခန့် ကြာတယ်၊ ကွန်ပျူတာကို အားသွင်းကြိုး တပ်ထားပါ။"),
     MY_VOICE_PICK("Choose a clip of the voice (10–30 seconds of one person speaking)", "အသံ ကလစ် ရွေးပါ (လူတစ်ယောက်တည်း ပြောတဲ့ 10–30 စက္ကန့်)"),
     MY_VOICE_CHOOSE("Choose a clip (10–30 s)", "ကလစ် ရွေးမယ် (10–30 စက္ကန့်)"),
     MY_VOICE_CHOOSE_AGAIN("Choose another clip", "တခြား ကလစ် ရွေးမယ်"),

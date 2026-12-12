@@ -15,7 +15,9 @@ data class ModelFile(val name: String, val url: String, val bytes: Long, val sha
  * One language's bench result behind a gate verdict: [error] (per cent, [metric] such as `WER`, `CER` or
  * `missed lines`) against the [bar] the gate allows, and Gemini's own error on the same set where measured. [test]
  * names the test set and [clips] its size (Gemini read the same clips); [timed] of [lines] started within 0.3 s of the
- * reference, [geminiTimed] of Gemini's on the same lines. A missing figure is left out of the Detail sheet.
+ * reference, [geminiTimed] of Gemini's on the same lines. A cloned voice adds its voice [match] (the speaker-embedding
+ * cosine of its takes against the reference clip) and the [matchBar] its gate set. A missing figure is left out of the
+ * Detail sheet.
  */
 @Serializable
 @SerialName("GateScore")
@@ -29,7 +31,14 @@ data class GateScore(
     val timed: Int? = null,
     val lines: Int? = null,
     val geminiTimed: Int? = null,
+    val match: Double? = null,
+    val matchBar: Double? = null,
 )
+
+/** A model's speed and memory measured on a phone ([device]), shown on its Detail sheet; never a condition to offer it. */
+@Serializable
+@SerialName("PhoneFigures")
+data class PhoneFigures(val device: String = "", val minutesPer10Min: Double? = null, val peakRamMb: Int? = null)
 
 /**
  * A model the on-device engine runs: downloaded on demand, never in the APK. [task] is
@@ -61,6 +70,8 @@ data class OnDeviceModel(
     val report: String = "",
     /** The system a [PROGRAM]'s files run on ([OS_LINUX_X64], [OS_WINDOWS_X64]); empty = every system. */
     val os: String = "",
+    /** Its figures on a phone once measured; null = not tested on a phone yet. */
+    val phone: PhoneFigures? = null,
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 
