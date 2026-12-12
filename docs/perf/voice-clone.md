@@ -127,9 +127,14 @@ minutes on x64 and both arm64 builds.
 - **10 minutes, one program run per line:** no crash on any build — x64 601 s of sound at real-time factor 8.37
   (84 min per 10 min), peak 3766 MB; arm64 with dot-product 601 s at 7.57 (76 min), peak 4018 MB; arm64 without
   604 s at 13.45 (135 min), peak 3151 MB.
-- **Verdict:** above 3 GB on every build, so the first row is out. The read back was not scored (the live test's job
-  stopped on a Gradle download error) since no score could change that; the program prints no load time, so the
-  load share was not measured.
+- **Read back, scored later on the same takes (run 49035835400, `reuse = 48996601906`):** two scorings gave
+  clone-5903 0.4 % then 5.7 % and clone-7712 3.8 % then 1.8 % syllable error on the Voice Bench lines — Gemini's read
+  back moves by a few points between scorings of the same takes. The Edge bar was not computed: Edge Thiha's batch was
+  blocked as SAFETY in the first scoring and the daily quota ran out in the second (Edge Nilar read 3.4 % in the
+  first); the full settings' gate bar was 4.6 %. AudioCheck 0 / 1 against a bar of 1 (one lead silence of 0.6 s).
+- **Verdict:** above 3 GB on every build, so the first row is out. Quality stays at the full settings' level — voice
+  match and AudioCheck pass, the read back is around the full settings' 5.7 % against 4.6 % — so the Android opt-in
+  keeps the same ⚠ less clear label. The program prints no load time, so the load share was not measured.
 
 ### Howard results
 
@@ -176,9 +181,9 @@ peak 2.0 GB instead of 2.7 GB, the same sound, 2.5 % slower).
 VoxCPM2 with the short settings (`-c 1024`, reference cut to 6–10 s at its last pause), only on a phone with at least
 8 GB of memory (twice the 4018 MB peak) and a CPU with dot-product instructions (the one arm64 build within the speed
 guard, 76 min per 10 min); every other phone does not see it. The program is the arm64 dot-product build, packed into
-the APK like ffmpeg. Before Android uses these settings their takes are read back and checked again (`reuse =
-48996601906`), and the choice ships in a release only after the 10-minute script completes on a real phone without
-being killed; until then only a debug build shows it.
+the APK like ffmpeg. The short settings' takes were read back and checked again (Short settings result above), and a
+phone lists the voice only after the 10-minute run completes on a real phone without being killed and its figures
+are in `config/models.json`.
 
 ## In the app
 
