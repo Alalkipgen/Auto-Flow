@@ -1811,6 +1811,9 @@ enum class UiText(val en: String, val my: String?) {
         "Nara Mini အသံများက ဒီစက်မှာပဲ မြန်မာလို ပြောပါတယ်: အခမဲ့၊ ဘာမှ မပို့ပါ၊ အသံကို ဒေါင်းပြီးရင် အင်တာနက် မလိုပါ။ အသံတစ်ခုကို တစ်ခါပဲ ဒေါင်းရတယ် (190 MB ခန့်); Settings → ဒီစက်သုံး model များ မှာ ဖျက်နိုင်တယ်။"),
     OD_VOICE_TITLE("{name} — voice on this device", "{name} — ဒီစက်သုံး အသံ"),
     OD_VOICE_LESS_CLEAR("less clear", "ပီသမှု နည်း"),
+    OD_VOICE_SAMPLE("Hear {name} before you download: a short sample ({size}).", "မဒေါင်းခင် {name} ရဲ့ အသံကို နားထောင်ကြည့်ပါ: နမူနာ အတို ({size})။"),
+    OD_VOICE_SAMPLE_PLAY("Play the sample", "နမူနာ ဖွင့်မယ်"),
+    OD_VOICE_SAMPLE_FAILED("The sample could not be fetched — check the internet and try again.", "နမူနာကို မယူနိုင်ပါ — အင်တာနက် စစ်ပြီး ထပ်ကြိုးစားပါ။"),
     // My voice: a Burmese voice cloned from the user's own clip on this device (VoxCPM2), a ⚠ choice on computers only.
     OD_MY_VOICE("My voice", "ကိုယ့်အသံ"),
     MY_VOICE_TITLE("My voice — cloned on this device", "ကိုယ့်အသံ — ဒီစက်မှာ အသံတု လုပ်မယ်"),

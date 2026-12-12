@@ -249,6 +249,12 @@ A change to a decision is a new line here, in the same pull request as the code.
   applies each voice's pace from `config/models.json` (Ko Banyar 0.85, Htet Myat 0.95) through the running total of
   the durations. Why: Gemini TTS doubles in price on 2027-01-01 and Edge voices need a network; all four passed their
   gate, two after one fix round (docs/perf/nara-mini.md). (2026-12-11)
+- **Hear a voice before its download.** A picked Nara Mini voice that is not downloaded shows "Hear {name} before
+  you download: a short sample" with Play: Voice Bench lines 1 and 5 from that voice's last gate takes, 0.4 s apart
+  (≈ 8 s, ≈ 400 KB WAV, `tools/voice-sample.py`), mirrored on `models-1` and pinned by size and SHA-256 in the voice's
+  `sample`. The first tap fetches it into `<models>/samples/` (kept; a voice's Remove keeps it), then it plays —
+  ExoPlayer on Android, Java Sound on a computer. Why: 190 MB is a lot to download to learn whether a voice suits a
+  video, and the gate's own takes are what the voice really sounds like. (2026-12-12)
 - **Voice cards.** A Library card keeps a character's voice, tone and speed for the next project.
   (2026-12-03)
 

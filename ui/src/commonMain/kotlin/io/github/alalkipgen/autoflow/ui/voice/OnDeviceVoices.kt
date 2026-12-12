@@ -1,5 +1,16 @@
 package io.github.alalkipgen.autoflow.ui.voice
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import io.github.alalkipgen.autoflow.ui.components.AfIconButton
+import io.github.alalkipgen.autoflow.ui.components.AfText
+import io.github.alalkipgen.autoflow.ui.components.playToEnd
+import io.github.alalkipgen.autoflow.ui.components.rememberClipPlayer
+import io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus
+import io.github.alalkipgen.autoflow.ui.theme.AfType
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,8 +123,57 @@ fun OnDeviceVoiceChips(lock: VoiceLock?, enabled: Boolean, tag: String, voices: 
     when {
         picked == null -> {}
         clone != null && picked.model == clone.id && myVoice != null -> MyVoiceCard(set, clone, myVoice, "$tag-my-voice")
-        else -> OnDeviceModelsCard(set, tr(UiText.OD_VOICE_TITLE, "name" to picked.voice), tag = "$tag-device-models")
+        else -> {
+            choices.firstOrNull { it.id == picked.model }?.let { m -> VoiceSampleRow(set, m, "$tag-sample") }
+            OnDeviceModelsCard(set, tr(UiText.OD_VOICE_TITLE, "name" to picked.voice), tag = "$tag-device-models")
+        }
     }
+}
+
+/**
+ * "▶ Hear Shoon before you download: a short sample (404 KB)" while the picked voice is not here: the first tap fetches
+ * the sample (checked like a model file, kept), then it plays; a failed fetch says so and the next tap tries again.
+ */
+@Composable
+internal fun VoiceSampleRow(set: VoicesOnDevice, m: OnDeviceModel, tag: String) {
+    val sample = m.sample ?: return
+    val status by set.status.collectAsState()
+    if (status == ModelSetStatus.Ready || status == ModelSetStatus.Unavailable) return
+    val scope = rememberCoroutineScope()
+    var path by remember(m.id) { mutableStateOf<String?>(null) }
+    var playing by remember(m.id) { mutableStateOf(false) }
+    var busy by remember(m.id) { mutableStateOf(false) }
+    var failed by remember(m.id) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val p = path
+        if (playing && p != null) SamplePlaying(p, "$tag-stop") { playing = false }
+        else AfIconButton(AfIcons.Fill.Play, tr(UiText.OD_VOICE_SAMPLE_PLAY), {
+            failed = false
+            if (p != null) playing = true
+            else scope.launch {
+                busy = true
+                val got = set.sample(m)
+                busy = false
+                if (got == null) failed = true else { path = got; playing = true }
+            }
+        }, Modifier.testTag("$tag-play"), enabled = !busy)
+        val text = if (failed) tr(UiText.OD_VOICE_SAMPLE_FAILED) else tr(UiText.OD_VOICE_SAMPLE, "name" to OnDeviceVoices.name(m), "size" to sizeText(sample.bytes))
+        AfText(My.breakSyllables(text), Modifier.weight(1f).testTag("$tag-text"), muted = !failed, color = if (failed) AutoFlowColors.Amber else null,
+            type = AfType.Caption)
+    }
+}
+
+/** The sample playing, with Stop; "Playback is not available here" for two seconds where nothing can play it. */
+@Composable
+private fun SamplePlaying(path: String, tag: String, done: () -> Unit) {
+    val player = rememberClipPlayer(path)
+    if (player == null) {
+        AfText(tr(UiText.PLAYBACK_UNAVAILABLE), Modifier.testTag("$tag-unavailable"), muted = true, type = AfType.Caption)
+        LaunchedEffect(path) { kotlinx.coroutines.delay(2_000); done() }
+        return
+    }
+    LaunchedEffect(player) { playToEnd(player); done() }
+    AfIconButton(AfIcons.Fill.Square, tr(UiText.AUDIO_STOP), { player.pause(); done() }, Modifier.testTag(tag), selected = true)
 }
 
 /**
