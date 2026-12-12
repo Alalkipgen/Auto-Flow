@@ -50,6 +50,10 @@ Auto Flow က Movie Recap၊ စာတန်းထိုး၊ အသံ အစ�
 | **Dubbing** | Burmese voices over a video of up to 10 minutes: translate, approve the lines, a voice per speaker, captions, boxes, watermark and music. |
 | **Voice & Audio** | text to Burmese speech, clean up a recording, change a video's sound, separate voices from music. |
 
+Free and offline once its model is downloaded: Burmese and Chinese speech to text, four Burmese voices, Chinese
+burned-in subtitles and voice removal; English, Japanese and Korean speech as choices; on a PC, a Burmese voice
+cloned from your own clip (My voice). Each model's card shows its accuracy against Gemini before you download it.
+
 <p align="center">
   <img src="docs/readme/phone.svg" width="720" alt="On a phone, in Burmese: Home with every tool, the Subtitles editor and Dubbing's lines to approve">
 </p>
