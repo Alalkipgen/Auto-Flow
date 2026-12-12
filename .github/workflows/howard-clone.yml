@@ -21,11 +21,14 @@ env:
   SPEAKERS: "7712 5903"
   CLONE_PROGRAM: qwen-tts
   # Howard's way to clone: a short recording (whole lines, up to 11 s, 24 kHz) and its exact words, through the model
-  # card's patch to qwentts.cpp; the talker's context cut to 2048 positions (a gate line and the reference fit easily).
+  # card's patch to qwentts.cpp. Fix round: the lines as the app speaks them (numbers as words), a frame cap per take
+  # with one more try, the talker's context cut to 1024 positions (the reference, its words and a capped line fit) and
+  # the mapped model files released once copied.
   CLONE_MODE: icl
   CLONE_REF_SEC: "4-11"
+  CLONE_SPOKEN: docs/perf/voice-bench/clone-spoken.my.txt
   QWENTTS_ICL_NONSTREAMING: "1"
-  QWENTTS_CTX: "2048"
+  QWENTTS_CTX: "1024"
 
 jobs:
   models:
@@ -71,7 +74,7 @@ jobs:
       - uses: actions/cache/restore@v6
         with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}", fail-on-cache-miss: true }
       - name: ffmpeg and qwentts.cpp (this runner's CPU)
-        run: bash tools/ci-ffmpeg.sh && QWENTTS_PATCH="$MODELS/nonstreaming-icl.patch" bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp"
+        run: bash tools/ci-ffmpeg.sh && QWENTTS_PATCH="$MODELS/nonstreaming-icl.patch tools/qwen-tts-release-pages.patch" bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp"
       - name: The 25 lines in each reference voice
         run: |
           CLONE_ENGINE="qwentts.cpp 2edb35f8 (x64 native, recording and words)" CLONE_MODEL="Howard-0.6B-Q4_K_M + Howard-12Hz-codec-Q8_0" \
@@ -113,7 +116,7 @@ jobs:
       - name: ffmpeg and qwentts.cpp (${{ matrix.build }})
         run: |
           if [ "$(uname -m)" = x86_64 ]; then bash tools/ci-ffmpeg.sh; else sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null; fi
-          QWENTTS_PATCH="$MODELS/nonstreaming-icl.patch" bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp" ${{ matrix.cmake }}
+          QWENTTS_PATCH="$MODELS/nonstreaming-icl.patch tools/qwen-tts-release-pages.patch" bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp" ${{ matrix.cmake }}
       - name: 10 minutes of sound, one program run per line
         run: |
           ref=$(ls "$MODELS"/refs/[0-9]*.wav | head -1)
