@@ -37,7 +37,7 @@ import io.github.alalkipgen.autoflow.ui.icons.AfIcons
 import io.github.alalkipgen.autoflow.ui.jobs.SourceCost
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
-import io.github.alalkipgen.autoflow.ui.subtitles.EngineChoice
+import io.github.alalkipgen.autoflow.ui.subtitles.SpeechEngineChoice
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import io.github.alalkipgen.autoflow.ui.theme.*
 import io.github.alalkipgen.autoflow.ui.voice.EdgeVoiceChips
@@ -78,9 +78,10 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
                     GlassFilterChip(label, lang == l, { model.setLanguage(l) }, Modifier.testTag("quick-lang-$l"))
                 }
             }
-            androidx.compose.runtime.LaunchedEffect(t, lang) { t.speech?.use(lang) }
-            if (t.onDeviceOffers(lang)) EngineChoice(onDevice, t.aiAvailable, "quick-engine", choice = !t.onDeviceDefault(lang),
-                score = t.speech?.score(lang)) { model.setEngine(it) }
+            val picked = model.model(run)
+            androidx.compose.runtime.LaunchedEffect(t, lang, picked) { t.speech?.use(lang, picked.ifEmpty { null }) }
+            if (t.onDeviceOffers(lang)) SpeechEngineChoice(onDevice, picked, t.aiAvailable, "quick-engine",
+                lang, t.onDeviceOptions(lang), t.speech) { e, m -> model.setEngine(e, m) }
             if (onDevice) {
                 SourceCost(null, "quick-cost-transcribe")
                 t.speech?.let { io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(it, tr(UiText.OD_SPEECH_TITLE), tag = "quick-models") }

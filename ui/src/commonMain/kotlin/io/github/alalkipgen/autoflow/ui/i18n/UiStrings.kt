@@ -1755,6 +1755,12 @@ enum class UiText(val en: String, val my: String?) {
     OD_ON_DEVICE_FREE("On this device · Free", "ဒီစက်မှာ · အခမဲ့"),
     OD_AI_GEMINI("AI (Gemini)", "AI (Gemini)"),
     OD_ON_DEVICE_CHOICE("On this device · Free · Less accurate", "ဒီစက်မှာ · အခမဲ့ · တိကျမှု နည်း"),
+    // More than one speech model for a language on this device: smallest first (Light, Balanced, Best), each with its download.
+    OD_ON_DEVICE_TIER("On this device · {tier} · {size}", "ဒီစက်မှာ · {tier} · {size}"),
+    OD_TIER_LIGHT("Light", "ပေါ့ပါး"),
+    OD_TIER_BALANCED("Balanced", "မျှတ"),
+    OD_TIER_BEST("Best", "အကောင်းဆုံး"),
+    OD_LESS_ACCURATE("Less accurate", "တိကျမှု နည်း"),
     // Burmese voices on this device (Nara Mini) in the voice pickers.
     OD_VOICES_SHORT("Voices on this device · free, offline", "ဒီစက်မှာ အသံများ · အခမဲ့၊ အင်တာနက် မလို"),
     OD_VOICES_INFO("Nara Mini voices speak Burmese on this device: free, nothing is sent, no internet once a voice is downloaded. Each voice downloads once (about 190 MB); Settings → On-device models removes it.",

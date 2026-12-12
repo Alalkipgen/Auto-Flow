@@ -59,9 +59,15 @@ class RepoModelConfigTest {
         // Burmese speech: Nara SAR passed its gate under 500 MB, so it is the default for Burmese only.
         assertEquals(mapOf("my" to "default"), config.onDevice.models.first { it.id == "nara-sar" }.gate)
         assertEquals("nara-sar", config.onDevice.asrFor("my")?.id)
-        // Qwen3-ASR 0.6B is pinned for its gate run with no verdict, so no language hears with it yet.
-        assertEquals(emptyMap(), config.onDevice.models.first { it.id == "qwen3-asr-0.6b" }.gate)
+        // Qwen3-ASR 0.6B: a choice beside SenseVoice for Chinese (passed) and Korean (below the bar); English and
+        // Japanese are not offered (Parakeet and SenseVoice beat it there on accuracy, size and speed). A choice is
+        // never the language's own model: the user picks it on the card.
+        assertEquals(mapOf("zh" to "pass", "ko" to "below"), config.onDevice.models.first { it.id == "qwen3-asr-0.6b" }.gate)
         assertTrue(listOf("zh", "en", "ja", "ko", "my").none { config.onDevice.asrFor(it)?.id == "qwen3-asr-0.6b" })
+        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b"), config.onDevice.asrOptions("zh").map { it.id })
+        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b"), config.onDevice.asrOptions("ko").map { it.id })
+        assertEquals(listOf("sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v2"), config.onDevice.asrOptions("en").map { it.id })
+        assertEquals(listOf("sense-voice-small-2024-07-17"), config.onDevice.asrOptions("ja").map { it.id })
         assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
         // Burmese voices: all four Nara Mini voices passed their gate; Shoon is the default, the others choices, two
         // at the pace their fix round set; each comes with the misaki lexicon for English words.

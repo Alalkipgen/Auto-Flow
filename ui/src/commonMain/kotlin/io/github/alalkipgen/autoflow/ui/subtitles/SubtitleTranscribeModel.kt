@@ -27,10 +27,11 @@ import kotlinx.coroutines.launch
 
 /**
  * What Transcribe will send (nothing is sent before Start): sound length, requests, today's usage, spoken language, and
- * how ([engine], [MediaTranscribeRequest.ON_DEVICE] — free, nothing sent — or [MediaTranscribeRequest.GEMINI]).
+ * how ([engine], [MediaTranscribeRequest.ON_DEVICE] — free, nothing sent — or [MediaTranscribeRequest.GEMINI]; [model] =
+ * the on-device speech model picked, empty = the language's own).
  */
 data class SubtitleTranscribeConfirm(val audioMs: Long, val requests: Int, val usedToday: Int?, val lang: String, val again: Boolean,
-    val engine: String = MediaTranscribeRequest.GEMINI) {
+    val engine: String = MediaTranscribeRequest.GEMINI, val model: String = "") {
     val onDevice: Boolean get() = engine == MediaTranscribeRequest.ON_DEVICE
 }
 
@@ -50,7 +51,7 @@ class SubtitleTranscribeModel(
     private val config: ToolsConfig,
     private val scope: CoroutineScope,
     private val rates: CostRates = CostRates(),
-    /** On-device speech (Chinese); null = not in this build. */
+    /** On-device speech; null = not in this build. */
     val speech: SpeechOnDevice? = null,
     /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before a chunk that would pass it. */
     private val budget: () -> RunBudget = { RunBudget() },
@@ -91,6 +92,12 @@ class SubtitleTranscribeModel(
     /** On-device speech is the default for [lang]; elsewhere it is a labeled choice after Gemini. */
     fun onDeviceDefault(lang: String): Boolean = transcriber?.onDeviceDefault(lang) == true
 
+    /** The on-device speech models offered for [lang], smallest first (Light, Balanced, Best). */
+    fun onDeviceOptions(lang: String): List<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel> = transcriber?.onDeviceOptions(lang).orEmpty()
+
+    /** [model] when it is offered on the device for [lang], else empty (the language's own). */
+    fun offeredModel(lang: String, model: String?): String = model?.takeIf { m -> onDeviceOptions(lang).any { it.id == m } }.orEmpty()
+
     /** The languages on-device speech is the default for here (the source card's "free" line). */
     val onDeviceLanguages: List<String> get() = languages.filter(::onDeviceDefault)
 
@@ -124,14 +131,18 @@ class SubtitleTranscribeModel(
     }
 
     fun setLanguage(lang: String) {
-        _state.value.confirm?.let { _state.value = _state.value.copy(confirm = it.copy(lang = lang, engine = engineFor(lang))) }
+        _state.value.confirm?.let { _state.value = _state.value.copy(confirm = it.copy(lang = lang, engine = engineFor(lang), model = "")) }
     }
 
-    /** The device or Gemini, for a language the device can hear; Gemini only otherwise. */
-    fun setEngine(engine: String) {
+    /**
+     * The device or Gemini, for a language the device can hear; Gemini only otherwise. [model]: the on-device speech
+     * model picked on the card (empty = the language's own).
+     */
+    fun setEngine(engine: String, model: String = "") {
         val c = _state.value.confirm ?: return
         if (engine == MediaTranscribeRequest.ON_DEVICE && !onDeviceOffers(c.lang)) return
-        _state.value = _state.value.copy(confirm = c.copy(engine = engine))
+        val m = if (engine == MediaTranscribeRequest.ON_DEVICE) offeredModel(c.lang, model) else ""
+        _state.value = _state.value.copy(confirm = c.copy(engine = engine, model = m))
     }
 
     /** Start can run now: the device's models are here, or Gemini is set up. */
@@ -153,15 +164,15 @@ class SubtitleTranscribeModel(
         if (b.refuses(cost)) return say(dir, b.overNotice(cost!!))
         plan = null
         _state.value = SubtitleTranscribeUi(dir)
-        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang, c.engine, b.limitTokens, cost?.highTokens ?: 0)) }
+        return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang, c.engine, b.limitTokens, cost?.highTokens ?: 0, c.model)) }
     }
 
     /**
-     * Quick Subtitles / Quick Dub — the Quick card already said what is sent and how ([lang], [engine]),
-     * so this finds the pauses and starts at once (no second card). The returned job ends when the transcription job
+     * Quick Subtitles / Quick Dub — the Quick card already said what is sent and how ([lang], [engine], the on-device
+     * [model] picked there), so this finds the pauses and starts at once (no second card). The returned job ends when the transcription job
      * ends; done = [SubtitleTranscribeUi.ok]. Null = it could not start (the notice says why).
      */
-    fun startQuick(lang: String?, engine: String?): Job? {
+    fun startQuick(lang: String?, engine: String?, model: String? = null): Job? {
         val open = session.open ?: return null
         val video = open.project.subtitles?.video ?: return null
         val t = transcriber?.takeIf { it.canTranscribe(languages) && runner != null } ?: return say(open.dir, UiNotice(UiText.TRANSCRIPTION_UNAVAILABLE))
@@ -170,17 +181,19 @@ class SubtitleTranscribeModel(
         if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
         val l = lang?.takeIf { it in languages } ?: languages.first()
         val how = engine?.takeIf { it != MediaTranscribeRequest.ON_DEVICE || onDeviceOffers(l) } ?: engineFor(l)
+        val m = if (how == MediaTranscribeRequest.ON_DEVICE) offeredModel(l, model) else ""
         plan = null
         _state.value = SubtitleTranscribeUi(open.dir, planning = true)
         return scope.launch {
             val p = t.plan(open.dir, video)
-            val c = SubtitleTranscribeConfirm(p.audioMs, p.requests, null, l, again = false, engine = how)
+            val c = SubtitleTranscribeConfirm(p.audioMs, p.requests, null, l, again = false, engine = how, model = m)
+            if (c.onDevice) speech?.use(l, m.ifEmpty { null })
             if (!canStart(c)) { say(open.dir, UiNotice(if (c.onDevice) UiText.OD_MODELS_MISSING else UiText.TRANSCRIPTION_UNAVAILABLE)); return@launch }
             val cost = cost(p, c)
             val b = budget()
             if (b.refuses(cost)) { say(open.dir, b.overNotice(cost!!)); return@launch }
             _state.value = SubtitleTranscribeUi(open.dir)
-            follow(r, t, open.dir, t.enqueue(r, open.dir, p, l, how, b.limitTokens, cost?.highTokens ?: 0))
+            follow(r, t, open.dir, t.enqueue(r, open.dir, p, l, how, b.limitTokens, cost?.highTokens ?: 0, m))
         }
     }
 

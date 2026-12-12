@@ -3,7 +3,10 @@ package io.github.alalkipgen.autoflow.core.ondevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Each language hears with the best-rated speech model whose gate lists it; any other language, the first speech model. */
+/**
+ * Each language hears with the best-rated speech model whose gate lists it, or the one picked among its options; any other
+ * language, the first speech model.
+ */
 class OnDeviceCatalogLangTest {
     private val sha = "a".repeat(64)
     private fun asr(id: String, gate: Map<String, String>, kind: String = "") =
@@ -24,6 +27,31 @@ class OnDeviceCatalogLangTest {
         assertEquals("sense", c.asrFor(null)?.id)
         assertEquals(listOf("parakeet", "vad"), OnDeviceCatalog(models = listOf(parakeet, sense, vad)).asrPairFor("en").map { it.id })
         assertEquals(c.asrPair, c.asrPairFor(null))
+    }
+
+    @Test
+    fun upToThreeSpeechModelsPerLanguageSmallestFirstAndThePickedOne() {
+        fun sized(id: String, bytes: Long, gate: Map<String, String>) =
+            OnDeviceModel(id, OnDeviceModel.ASR, files = listOf(ModelFile("$id.onnx", "https://x/$id", bytes, sha)), gate = gate)
+        val light = sized("light", 230, mapOf("zh" to "default", "ko" to "below"))
+        val best = sized("best", 2_400, mapOf("zh" to "pass", "ko" to "pass"))
+        val balanced = sized("balanced", 980, mapOf("zh" to "pass"))
+        val gateOnly = sized("gate-only", 500, emptyMap())
+        val c = OnDeviceCatalog(models = listOf(best, light, vad, gateOnly, balanced))
+        assertEquals(listOf("light", "balanced", "best"), c.asrOptions("zh").map { it.id })
+        assertEquals(listOf("light", "best"), c.asrOptions("ko").map { it.id })
+        assertEquals(emptyList(), c.asrOptions("my"), "no gate lists it")
+        assertEquals(emptyList(), c.asrOptions(null))
+        val four = OnDeviceCatalog(models = c.models + sized("fourth", 3_000, mapOf("zh" to "below")))
+        assertEquals(OnDeviceCatalog.MAX_OPTIONS, four.asrOptions("zh").size, "at most three")
+        assertEquals("light", c.asrFor("zh")?.id, "the default, as before")
+        assertEquals("best", c.asrFor("zh", "best")?.id, "the picked one")
+        assertEquals("light", c.asrFor("zh", "")?.id, "empty = the language's own")
+        assertEquals("light", c.asrFor("zh", "gate-only")?.id, "a model not offered for the language is never picked")
+        assertEquals("best", c.asrFor("ko")?.id, "pass beats below")
+        assertEquals("best", c.asrFor("ko", "balanced")?.id, "balanced is not offered for ko")
+        assertEquals(listOf("balanced", "vad"), c.asrPairFor("zh", "balanced").map { it.id })
+        assertEquals(listOf("light", "vad"), c.asrPairFor("zh").map { it.id })
     }
 
     @Test

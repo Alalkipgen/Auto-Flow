@@ -107,6 +107,7 @@ feature gets its name here first.
 | On-device choices | A model's verdict per language from `config/models.json`: the default, or a choice after Gemini (labeled when below the bar, with its bench score) | `OnDeviceOffer`, `GateScore` |
 | On-device OCR | Reads burned-in subtitles on the device (PP-OCRv5 mobile), offered only where its gate passed | `OnDeviceOcr` |
 | Speech model per language | The on-device transcriber picked per language: of the speech models whose gate lists it, the best verdict (SenseVoice, Parakeet, omnilingual CTC by `kind`); the Transcribe card's language picks which pair is downloaded | `OnDeviceCatalog.asrFor`, `SpeechOnDevice.use`, `SherpaSpeech` |
+| Speech choices | The speech models offered for one language, smallest first (at most three: Light, Balanced, Best), each a chip beside Gemini; the picked one is downloaded and heard with | `OnDeviceCatalog.asrOptions`, `SpeechEngineChoice`, `SpeechOnDevice.use(lang, model)` |
 | Long reads, short lines | A transducer reads up to 20 s at once; a line over 8 s is split at its token times; a line starts at its first token | `VadTuning.forKind`, `SpeechCuts.split` |
 
 ### Voice & Audio, voices and Dubbing

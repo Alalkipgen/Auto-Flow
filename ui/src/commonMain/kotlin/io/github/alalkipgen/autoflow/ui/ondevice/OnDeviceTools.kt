@@ -139,8 +139,9 @@ open class OnDeviceModelSet(
 
 /**
  * Speech to text on the device: the language's speech model + Silero VAD ([OnDeviceCatalog.asrPairFor] — SenseVoice,
- * ≈ 230 MB, where no better model is listed), offered for the languages a gate lists ([OnDeviceOffer]). The card's
- * language ([use]) decides which pair the status and the download are about.
+ * ≈ 230 MB, where no better model is listed), offered for the languages a gate lists ([OnDeviceOffer]); up to three
+ * speech models per language ([options]: Light, Balanced, Best). The card's language and picked model ([use]) decide
+ * which pair the status and the download are about.
  */
 class SpeechOnDevice private constructor(
     private val store: OnDeviceModelStore?,
@@ -149,33 +150,42 @@ class SpeechOnDevice private constructor(
     scope: CoroutineScope,
     private val picked: Picked,
     device: DeviceReader?,
-) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPairFor(picked.lang) }, scope, device) {
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { catalog().asrPairFor(picked.lang, picked.model) }, scope, device) {
     constructor(store: OnDeviceModelStore?, catalog: () -> OnDeviceCatalog, engines: OnDeviceEngines?, scope: CoroutineScope,
         device: DeviceReader? = null) : this(store, catalog, engines, scope, Picked(), device)
 
-    private class Picked { var lang: String? = null }
+    private class Picked { var lang: String? = null; var model: String? = null }
 
-    /** The language the card is about now; the status is read again when it changes. */
-    fun use(lang: String?) {
-        if (picked.lang == lang) return
+    /** The language the card is about now and its picked speech model (null = the language's own); read again on a change. */
+    fun use(lang: String?, model: String? = null) {
+        if (picked.lang == lang && picked.model == model) return
         picked.lang = lang
+        picked.model = model
         refresh()
     }
 
-    /** [lang]'s verdict (a `transcribe.languages` code) in this build, or null where it is not offered. */
-    fun verdict(lang: String?): String? = if (offered) OnDeviceOffer.verdict(catalog().asrFor(lang), lang) else null
+    /** The speech models offered for [lang] in this build, smallest first (Light, Balanced, Best); empty where none is. */
+    fun options(lang: String?): List<OnDeviceModel> = if (offered) catalog().asrOptions(lang) else emptyList()
 
-    /** The bench score behind [lang]'s verdict, or null where none is pinned. */
-    fun score(lang: String?): io.github.alalkipgen.autoflow.core.ondevice.GateScore? = lang?.let { catalog().asrFor(it)?.bench?.get(it) }
+    /** The speech model [lang] is heard with: [model] where it is offered there, else the language's own; null = none here. */
+    fun model(lang: String?, model: String? = null): OnDeviceModel? = if (offered) catalog().asrFor(lang, model) else null
+
+    /** [lang]'s verdict with [model] (null = the language's own) in this build, or null where it is not offered. */
+    fun verdict(lang: String?, model: String? = null): String? = if (offered) OnDeviceOffer.verdict(catalog().asrFor(lang, model), lang) else null
+
+    /** The bench score behind [lang]'s verdict with [model], or null where none is pinned. */
+    fun score(lang: String?, model: String? = null): io.github.alalkipgen.autoflow.core.ondevice.GateScore? =
+        lang?.let { catalog().asrFor(it, model)?.bench?.get(it) }
 
     /** On-device is offered for [lang], as the default or as a choice. */
     fun offers(lang: String?): Boolean = verdict(lang) != null
 
-    /** The engine for [lang], null until its pair is ready. */
-    fun engine(lang: String? = picked.lang): OnDeviceSpeech? = store?.let { s -> engines?.speech(s, catalog(), lang) }
+    /** The engine for [lang] with [model], null until its pair is ready. */
+    fun engine(lang: String? = picked.lang, model: String? = picked.model.takeIf { lang == picked.lang }): OnDeviceSpeech? =
+        store?.let { s -> engines?.speech(s, catalog(), lang, model) }
 
-    /** [lang]'s pair is downloaded (nothing is loaded to answer). */
-    fun readyFor(lang: String?): Boolean = engines != null && store?.ready(catalog().asrPairFor(lang)) == true
+    /** [lang]'s pair with [model] is downloaded (nothing is loaded to answer). */
+    fun readyFor(lang: String?, model: String? = null): Boolean = engines != null && store?.ready(catalog().asrPairFor(lang, model)) == true
 }
 
 /**

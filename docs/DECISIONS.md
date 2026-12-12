@@ -397,7 +397,9 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Speech model per language.** A speech model's `kind` in `config/models.json` names its sherpa-onnx
   family (blank = SenseVoice, `nemo-transducer`, `nemo-ctc`, `omnilingual-ctc`). The transcriber for a
   language is the first speech model whose gate lists it, else the first speech model, so English can
-  use Parakeet and Burmese an omnilingual CTC model while the rest keep SenseVoice. (2026-12-11)
+  use Parakeet and Burmese an omnilingual CTC model while the rest keep SenseVoice. (2026-12-11) A language with
+  more than one offered speech model shows each as its own chip (see "Speech choices per language"); the one the
+  user picks is the one downloaded, judged and heard with. (2026-12-12)
 - **Lines start at the first token.** An on-device line starts no earlier than its first token's time; the padded
   VAD edge alone started lines up to a second early (SenseVoice timing went to 25 / 25 in en, zh, ja and ko).
   (2026-12-11)
@@ -429,3 +431,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   as the same); a take with a number goes to Gemini. On the Voice Bench takes it flagged 0 of 48 good takes against
   Gemini's 4 and every mismatched pair; the spelling compare flagged 16, so it is not used for what the device
   heard. (2026-12-11)
+- **Speech choices per language.** The speech models whose gate lists a language are offered for it smallest
+  download first, at most three, beside Gemini: "On this device · Light / Best" for two, "Light / Balanced / Best"
+  for three, each with its size, and "Less accurate" on a model below the bar. The default chip comes before
+  Gemini, the others after it (pass before below); the picked model is what the card downloads, judges for this
+  device and hears with, and a new language goes back to its own model. (2026-12-12)
+- **Chinese and Korean speech: Qwen3-ASR 0.6B as a choice.** Qwen3-ASR 0.6B (int8, 987 MB, peak 2.5 GB) read
+  Chinese at 7.2 % CER against Gemini's 7.9 % (bar 10.9 %, timing 25 / 25) and Korean at 5.9 % against the bar
+  5.8 % (Gemini 2.8 %), so it is the "Best" choice for Chinese and a "Less accurate" choice for Korean, both after
+  SenseVoice. English (5.1 % WER) and Japanese (12.7 %) are not offered: Parakeet (4.7 %, 661 MB) and SenseVoice
+  (8.8 %, 239 MB) are more accurate and smaller. No text on silence or music, 60 min without a crash
+  ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)). (2026-12-12)

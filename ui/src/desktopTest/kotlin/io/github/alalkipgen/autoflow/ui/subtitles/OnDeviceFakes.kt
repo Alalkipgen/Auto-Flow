@@ -23,8 +23,10 @@ import kotlinx.coroutines.CoroutineScope
  * ([heard]: each chunk's start) and an OCR engine that reads [truth] at each strip's time — the strip cutter writes
  * that time into the first 8 bytes of every strip ([read]: each strip read).
  */
-internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val truth: (Long) -> String = { "" }) {
+internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val truth: (Long) -> String = { "" }, qwen: Boolean = false) {
     val heard = mutableListOf<Long>()
+    /** The speech model each hearing used. */
+    val heardWith = mutableListOf<String>()
     val read = mutableListOf<Long>()
     private val sha = "f".repeat(64)
     val catalog = OnDeviceCatalog(models = listOf(
@@ -33,7 +35,11 @@ internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val tru
             bench = mapOf("ja" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("CER", 8.8, 6.2, 3.2))),
         OnDeviceModel("silero-vad", OnDeviceModel.VAD, "Silero VAD", license = "MIT", files = listOf(ModelFile("silero_vad.onnx", "https://x/vad", 2, sha))),
         OnDeviceModel("pp-ocr", OnDeviceModel.OCR, "PP-OCRv5 mobile", license = "Apache-2.0", files = listOf(ModelFile("det.onnx", "https://x/det", 3, sha)),
-            gate = mapOf("zh" to "default", "en" to "below"))))
+            gate = mapOf("zh" to "default", "en" to "below"))) +
+        // A larger Chinese speech model beside SenseVoice (`qwen = true`): a choice after Gemini.
+        listOfNotNull(OnDeviceModel("qwen3-asr", OnDeviceModel.ASR, "Qwen3-ASR 0.6B", license = "Apache-2.0", kind = OnDeviceModel.QWEN3_ASR,
+            files = listOf(ModelFile("qwen3-asr-encoder.onnx", "https://x/qwen", 9, sha)), gate = mapOf("zh" to "pass"),
+            bench = mapOf("zh" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("CER", 7.2, 39.1, 36.1))).takeIf { qwen }))
     val store = OnDeviceModelStore(fs, "/app/models", object : ModelFiles {
         override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch {
             fs.writeDurably(to, ByteArray(bytes.toInt())); progress(bytes); return ModelFetch.Done
@@ -41,9 +47,10 @@ internal class OnDeviceFakes(private val fs: InMemoryFileSystem, private val tru
         override fun deleteDir(dir: String) = true
     })
     val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? = if (!store.ready(catalog.asrPair)) null else object : OnDeviceSpeech {
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?, model: String?): OnDeviceSpeech? = if (!store.ready(catalog.asrPairFor(lang, model))) null else object : OnDeviceSpeech {
             override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> {
                 heard += samples.first().toLong() * 1_000
+                heardWith += catalog.asrFor(lang, model)?.id.orEmpty()
                 return listOf(HeardLine(500, 1_500, "第${heard.size}段", lang))
             }
             override fun close() {}

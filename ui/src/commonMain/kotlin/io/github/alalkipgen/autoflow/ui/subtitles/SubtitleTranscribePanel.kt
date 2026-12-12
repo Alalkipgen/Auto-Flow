@@ -114,10 +114,10 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
             }
         }
         // How — the device first (free), then Gemini; or Gemini first with the device as a labeled choice.
-        if (model.onDeviceOffers(c.lang)) EngineChoice(c.onDevice, model.aiAvailable, "subtitles-transcribe-engine",
-            choice = !model.onDeviceDefault(c.lang), score = model.speech?.score(c.lang)) { model.setEngine(it) }
+        if (model.onDeviceOffers(c.lang)) SpeechEngineChoice(c.onDevice, c.model, model.aiAvailable, "subtitles-transcribe-engine", c.lang,
+            model.onDeviceOptions(c.lang), model.speech) { e, m -> model.setEngine(e, m) }
         val speech = model.speech
-        androidx.compose.runtime.LaunchedEffect(speech, c.lang) { speech?.use(c.lang) }
+        androidx.compose.runtime.LaunchedEffect(speech, c.lang, c.model) { speech?.use(c.lang, c.model.ifEmpty { null }) }
         val status = speech?.status?.collectAsState()?.value
         if (c.onDevice && speech != null) io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(speech, tr(UiText.OD_SPEECH_TITLE),
             tag = "subtitles-transcribe-models")
@@ -173,6 +173,56 @@ private fun JobCard(model: SubtitleTranscribeModel, job: AiJob) {
             GlassButton(My.breakSyllables(tr(UiText.CANCEL_JOB)), { model.cancel(job) }, Modifier.testTag("subtitles-transcribe-cancel"),
                 kind = ButtonKind.Danger, icon = AfIcons.Regular.Close)
         }
+    }
+}
+
+/**
+ * How speech is heard for [lang]: with one on-device speech model, [EngineChoice]; with more ([options], smallest first —
+ * Light, Balanced, Best), one chip each with its size: the default (free first) before "AI (Gemini)", the choices after it
+ * (✅ before ⚠, tagged `[tag]-on-device-<id>`); the picked choice says what its bench measured. [model] = the picked
+ * model (empty = the language's own, [speech]'s pick).
+ */
+@Composable
+internal fun SpeechEngineChoice(onDevice: Boolean, model: String, aiAvailable: Boolean, tag: String, lang: String,
+    options: List<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel>, speech: io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice?,
+    choose: (engine: String, model: String) -> Unit) {
+    val offer = io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
+    if (options.size <= 1) {
+        EngineChoice(onDevice, aiAvailable, tag, choice = speech?.verdict(lang) != offer.DEFAULT, score = speech?.score(lang)) { choose(it, "") }
+        return
+    }
+    val device = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.ON_DEVICE
+    val gemini = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.GEMINI
+    val own = speech?.model(lang)?.id
+    val picked = if (!onDevice) null else options.firstOrNull { it.id == model } ?: options.firstOrNull { it.id == own }
+    val tiers = if (options.size == 2) listOf(UiText.OD_TIER_LIGHT, UiText.OD_TIER_BEST) else listOf(UiText.OD_TIER_LIGHT, UiText.OD_TIER_BALANCED, UiText.OD_TIER_BEST)
+    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AfText(My.breakSyllables(tr(UiText.OD_HOW)), muted = true, type = AfType.Caption)
+        WrapRow {
+            val chip = @Composable { i: Int, m: io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel ->
+                val below = offer.verdict(m, lang) == offer.BELOW
+                val label = tr(UiText.OD_ON_DEVICE_TIER, "tier" to tr(tiers[i.coerceAtMost(tiers.size - 1)]),
+                    "size" to io.github.alalkipgen.autoflow.ui.ondevice.sizeText(m.bytes)) + if (below) " · " + tr(UiText.OD_LESS_ACCURATE) else ""
+                GlassFilterChip(My.breakSyllables(label), picked?.id == m.id, { choose(device, m.id) }, Modifier.testTag("$tag-on-device-${m.id}"),
+                    leading = when {
+                        picked?.id == m.id -> ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) })
+                        below -> ({ _ -> AfIcon(AfIcons.Fill.Warn, tint = AutoFlowColors.Amber, size = 16.dp) })
+                        else -> null
+                    })
+            }
+            val ranked = options.withIndex().sortedBy { offer.VERDICTS.indexOf(offer.verdict(it.value, lang)) }
+            ranked.filter { offer.verdict(it.value, lang) == offer.DEFAULT }.forEach { chip(it.index, it.value) }
+            GlassFilterChip(My.breakSyllables(tr(UiText.OD_AI_GEMINI)), !onDevice, { choose(gemini, "") }, Modifier.testTag("$tag-gemini"),
+                enabled = aiAvailable, leading = if (!onDevice) ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) }) else null)
+            ranked.filter { offer.verdict(it.value, lang) != offer.DEFAULT }.forEach { chip(it.index, it.value) }
+        }
+        val verdict = picked?.let { offer.verdict(it, lang) }
+        if (verdict == offer.BELOW) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_BELOW)), Modifier.testTag("$tag-below"), muted = true, size = 12.sp)
+        // The bench behind a choice: this model's error against the allowed error, and Gemini's.
+        val score = picked?.bench?.get(lang)
+        if (verdict != null && verdict != offer.DEFAULT && score != null) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_SCORE, "metric" to score.metric,
+            "error" to score.error.toString(), "bar" to score.bar.toString()) + (score.gemini?.let { " " + tr(UiText.OD_CHOICE_GEMINI, "gemini" to it.toString()) } ?: "")),
+            Modifier.testTag("$tag-score"), muted = true, size = 12.sp)
     }
 }
 

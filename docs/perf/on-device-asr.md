@@ -146,3 +146,17 @@ was given the level-matched copy the VAD reads (dev: 60 % → 21.5 % CER) before
 sample clips read at 1.3 % CER: the gap is FLEURS's read news against the conversational speech it learnt from. The
 candidate is deleted; Korean stays on Gemini with SenseVoice as the below-the-bar choice, and English, Japanese and
 Korean wait for the larger choices (Qwen3-ASR).
+
+### Larger choices per language (Qwen3-ASR, same engine) — 2026-12-12
+
+Qwen3-ASR on sherpa-onnx 2.0.1 ([on-device-asr-qwen3.md](on-device-asr-qwen3.md)), choices after Gemini at any size,
+judged by this page's method with Gemini on the same clips in the same run.
+
+| Language | Model | Download | Error (number-free) | Gemini | Timing | Result |
+|---|---|---|---|---|---|---|
+| en | Qwen3-ASR 0.6B int8 | 988 MB | 5.1 % WER | 3.8 % | 20 / 25 | Not offered — Parakeet beats it on accuracy, size and speed |
+| zh | Qwen3-ASR 0.6B int8 | 988 MB | 7.2 % CER | 7.9 % | 25 / 25 | **✅ choice** beside SenseVoice (the default) |
+| ja | Qwen3-ASR 0.6B int8 | 988 MB | 12.7 % CER | 3.5 % | 23 / 25 | Not offered — SenseVoice beats it on accuracy, size and speed |
+| ko | Qwen3-ASR 0.6B int8 | 988 MB | 5.9 % CER | 2.8 % | 25 / 25 | **⚠ choice** (bar 5.8 %) beside SenseVoice |
+
+Peak RSS 2513 MB over 60 min (Android and Desktop); 10 min of sound in 52 s on the runner.

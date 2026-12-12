@@ -19,12 +19,13 @@ class JvmOnDeviceEngines : OnDeviceEngines {
     private var voice: Pair<String, NaraMiniVoice>? = null
 
     @Synchronized
-    override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? {
-        val pair = catalog.asrPairFor(lang).takeIf { store.ready(it) } ?: return null
+    override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?, model: String?): OnDeviceSpeech? {
+        val pair = catalog.asrPairFor(lang, model).takeIf { store.ready(it) } ?: return null
         val key = pair.joinToString("|") { m -> m.id + m.files.joinToString(",") { it.sha256 } }
         speech?.takeIf { it.first == key }?.let { return it.second }
         speech?.second?.close()
-        return SherpaSpeech.from(store, catalog, lang = lang)?.also { speech = key to it }
+        speech = null
+        return SherpaSpeech.from(store, catalog, lang = lang, model = model)?.also { speech = key to it }
     }
 
     @Synchronized

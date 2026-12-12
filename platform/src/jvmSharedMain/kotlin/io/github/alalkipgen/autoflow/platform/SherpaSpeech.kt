@@ -195,14 +195,18 @@ class SherpaSpeech(
         fun engineVersion(): String = VersionInfo.getVersion()
 
         /**
-         * Two cores left to the app, 2 … 4 threads (Final Plan G6): the phone stays usable and a desktop is not faster
+         * Two cores left to the app, 2 … 4 threads: the phone stays usable and a desktop is not faster
          * for more; a 2-core machine uses both.
          */
         fun defaultThreads(cores: Int = Runtime.getRuntime().availableProcessors()): Int = (cores - 2).coerceIn(2, 4)
 
-        /** The on-device pair of [catalog] for [lang] from [store], or null until both are downloaded and checked. */
-        fun from(store: OnDeviceModelStore, catalog: OnDeviceCatalog, tuning: VadTuning = VadTuning(), lang: String? = null): SherpaSpeech? {
-            val pair = catalog.asrPairFor(lang).takeIf { store.ready(it) } ?: return null
+        /**
+         * The on-device pair of [catalog] for [lang] ([model] = the speech model picked for it) from [store], or null until
+         * both are downloaded and checked.
+         */
+        fun from(store: OnDeviceModelStore, catalog: OnDeviceCatalog, tuning: VadTuning = VadTuning(), lang: String? = null,
+            model: String? = null): SherpaSpeech? {
+            val pair = catalog.asrPairFor(lang, model).takeIf { store.ready(it) } ?: return null
             val (asr, vad) = pair
             val vadFile = vad.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
             val files = modelFiles(asr.kind, asr.files.map { it.name }) ?: return null

@@ -41,4 +41,23 @@ after Gemini, never a default (each downloads more than 500 MB). Bars fixed befo
 
 ## Results
 
-Not run yet.
+### Qwen3-ASR 0.6B — gate run [48913255275](https://github.com/Alalkipgen/Auto-Flow/actions/runs/48913255275) (2026-12-12)
+
+The run before it (48910471649) heard the same numbers on the device, but the first Gemini key was at its usage
+limit, so it had no baseline; this run used the second key.
+
+| Language | Unit | Qwen3-ASR 0.6B (number-free) | Gemini (number-free) | Bar | Timing ±300 ms | Verdict | Offered |
+|---|---|---|---|---|---|---|---|
+| en | WER | 5.1 % | 3.8 % | 6.8 % | 20 / 25 (80 %) | ⚠ (timing under 90 %) | No — Parakeet (4.7 %, timing 24 / 25, 661 MB, faster) beats it on accuracy, size and speed |
+| zh | CER | 7.2 % | 7.9 % | 10.9 % | 25 / 25 | ✅ | **Yes**, a choice after Gemini beside SenseVoice (9.3 %, the default) |
+| ja | CER | 12.7 % | 3.5 % | 6.5 % | 23 / 25 | ⚠ (within the floor, 13.0 %) | No — SenseVoice (8.8 %, 240 MB, faster) beats it on accuracy, size and speed |
+| ko | CER | 5.9 % | 2.8 % | 5.8 % | 25 / 25 | ⚠ (0.1 point over the bar) | **Yes**, a labeled choice after Gemini beside SenseVoice (9.2 %, ⚠) |
+
+- Speed: 10 min of sound in 52 s on the runner (4 cores, 2 threads); phone ≤ 5 min: PHONE_PENDING, as for the other
+  speech models.
+- 60 min: 6 / 6 passes of 10 min with one engine, no crash, peak RSS **2513 MB** → Android and Desktop (≤ 3 GB).
+- 2 min of silence + 2 min of music: no text.
+- Film (information): 22 / 76 Tears of Steel cue starts with a line within ±300 ms.
+- In `config/models.json`: `gate` zh `pass`, ko `below`, with each score in `bench` and `peakRamMb` 2513. The
+  Transcribe and Quick cards show one chip per speech model where a language has more than one, smallest first
+  (Light, then Best; Balanced in between when there are three); SenseVoice stays the Chinese default.
