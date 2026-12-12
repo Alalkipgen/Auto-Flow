@@ -16,7 +16,8 @@
   merge <out> <stability.json>...                      the CPU builds' 10 minutes into nara-mini.json (and the takes
                                                        levelled, if an earlier run left them raw)
 
-CLONE_CONTEXT (the program's `-c`, 2048 by default) and CLONE_REF_SEC (`6-10`: each reference cut at its last pause
+CLONE_PROGRAM=qwen-tts runs qwentts.cpp's program with Howard's talker and codec in place of llama-tts with VoxCPM2's
+model and mmproj. CLONE_CONTEXT (llama-tts's `-c`, 2048 by default) and CLONE_REF_SEC (`6-10`: each reference cut at its last pause
 between 6 and 10 s; the whole reference by default) measure shorter settings; each take records the share of its
 time spent loading the model.
 
@@ -62,14 +63,34 @@ def threads():
 
 
 LOADS = []  # seconds each program run spent loading the model (llama.cpp's "load time"), for the load share
+# The program: llama.cpp's llama-tts (VoxCPM2: model + mmproj) or qwentts.cpp's qwen-tts (Howard: talker + codec, the
+# reference as 24 kHz mono, its x-vector only; Howard's own sampling settings).
+PROGRAM = os.environ.get("CLONE_PROGRAM") or "llama-tts"
+
+
+def ref24k(ref):
+    """[ref] as 24 kHz mono, beside the takes' temporary files (never in the references' folder, which is read again)."""
+    d = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "ref24k"); os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, os.path.basename(ref))
+    if not os.path.isfile(out):
+        ff("-i", ref, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out)
+    return out
+
+
+def command(tts, model, mmproj, ref, text, raw):
+    if PROGRAM == "qwen-tts":
+        return [tts, "--model", model, "--codec", mmproj, "--ref-wav", ref24k(ref), "--lang", "auto", "--seed", SEED,
+                "--temp", "0.65", "--top-p", "0.90", "--sub-temp", "0.15", "-o", raw], text
+    return [tts, "-m", model, "-mm", mmproj, "--tts-speaker-file", ref, "-p", text, "-o", raw,
+            "-c", CONTEXT, "-t", threads(), "--seed", SEED], None
 
 
 def speak(tts, model, mmproj, ref, text, out):
     """One program run, as the app runs it; the take as 24 kHz 16-bit mono. Returns (seconds taken, error)."""
     raw = out + ".raw.wav"
     t0 = time.time()
-    p = subprocess.run([tts, "-m", model, "-mm", mmproj, "--tts-speaker-file", ref, "-p", text, "-o", raw,
-                        "-c", CONTEXT, "-t", threads(), "--seed", SEED], capture_output=True, text=True)
+    cmd, stdin = command(tts, model, mmproj, ref, text, raw)
+    p = subprocess.run(cmd, input=stdin, capture_output=True, text=True)
     took = time.time() - t0
     load = re.search(r"load time\s*=\s*([0-9.]+) ms", p.stderr or "")
     if load: LOADS.append(float(load.group(1)) / 1000)

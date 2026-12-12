@@ -99,6 +99,24 @@ shorter context can cut long lines. Each take also records the share of its time
 If loading takes over 30 % of a take and the program can read several lines in one run, that switch is made in the
 same change.
 
+### Howard 0.6B on qwentts.cpp (fixed 2026-12-12, before the run)
+
+Howard 0.6B (Apache-2.0, a Burmese / English fine-tune of Qwen3-TTS 12 Hz 0.6B Base) with qwentts.cpp's `qwen-tts`
+(MIT, revision 2edb35f8 — the one Howard's GGUFs were made and checked with) is the only other engine allowed for
+cloning, and only as a replacement: never both engines. Files: the Q4_K_M talker (629 MB) and the Q8_0 codec
+(291 MB), checked against the model card's SHA-256. The program is built static per CPU build (`tools/qwen-tts-build.sh`)
+and run once per line like `llama-tts`, with the reference as 24 kHz mono and Howard's own sampling settings
+(temperature 0.65, top-p 0.90, sub-temperature 0.15, seed 42). The stock program clones from the reference's speaker
+embedding alone (no transcript); the transcript-conditioned mode needs a patch to the program and is tried only as
+the fix round if the voice match misses. Workflow `howard-clone.yml` (push a change to `.github/howard-clone-run.txt`)
+runs the same gate as above: the same two reference voices, 25 lines, read back, voice match, AudioCheck and 10
+minutes on x64 and both arm64 builds.
+
+| Result | Outcome |
+|---|---|
+| pass or floor **and** the arm64 peak ≤ 3 GB **and** within the speed guard | Howard replaces VoxCPM2 on both platforms; the llama.cpp program and VoxCPM2 are removed |
+| else | the short-settings result above decides |
+
 ## In the app
 
 - **Where:** Desktop only, as **My voice** after the other Burmese voices, marked ⚠ less clear. The choice asks the
