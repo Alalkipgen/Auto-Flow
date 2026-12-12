@@ -44,7 +44,10 @@ class OnDeviceCatalogLangTest {
         assertEquals(emptyList(), c.asrOptions("my"), "no gate lists it")
         assertEquals(emptyList(), c.asrOptions(null))
         val four = OnDeviceCatalog(models = c.models + sized("fourth", 3_000, mapOf("zh" to "below")))
-        assertEquals(OnDeviceCatalog.MAX_OPTIONS, four.asrOptions("zh").size, "at most three")
+        assertEquals(listOf("light", "balanced", "best"), four.asrOptions("zh").map { it.id }, "at most three: the below one goes")
+        assertEquals(4, four.offeredAsr("zh").size)
+        val tiny = OnDeviceCatalog(models = c.models + sized("tiny", 100, mapOf("zh" to "below")))
+        assertEquals(listOf("light", "balanced", "best"), tiny.asrOptions("zh").map { it.id }, "a smaller below model never pushes out the largest pass")
         assertEquals("light", c.asrFor("zh")?.id, "the default, as before")
         assertEquals("best", c.asrFor("zh", "best")?.id, "the picked one")
         assertEquals("light", c.asrFor("zh", "")?.id, "empty = the language's own")
@@ -53,6 +56,16 @@ class OnDeviceCatalogLangTest {
         assertEquals("best", c.asrFor("ko", "balanced")?.id, "balanced is not offered for ko")
         assertEquals(listOf("balanced", "vad"), c.asrPairFor("zh", "balanced").map { it.id })
         assertEquals(listOf("light", "vad"), c.asrPairFor("zh").map { it.id })
+    }
+
+    @Test
+    fun aFourthSpeechModelOfTheSameVerdictKeepsTheLowerErrors() {
+        fun scored(id: String, bytes: Long, error: Double) = OnDeviceModel(
+            id, OnDeviceModel.ASR, files = listOf(ModelFile("$id.onnx", "https://x/$id", bytes, sha)),
+            gate = mapOf("en" to "below"), bench = mapOf("en" to GateScore("WER", error, 5.3)),
+        )
+        val c = OnDeviceCatalog(models = listOf(scored("small", 300, 9.0), scored("mid", 700, 7.0), scored("large", 2_400, 3.2), scored("smallest", 200, 12.0)))
+        assertEquals(listOf("small", "mid", "large"), c.asrOptions("en").map { it.id }, "the highest error goes, Light → Best by size")
     }
 
     @Test

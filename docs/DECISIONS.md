@@ -452,6 +452,9 @@ A change to a decision is a new line here, in the same pull request as the code.
   for three, each with its size, and "Less accurate" on a model below the bar. The default chip comes before
   Gemini, the others after it (pass before below); the picked model is what the card downloads, judges for this
   device and hears with, and a new language goes back to its own model. (2026-12-12)
+  A gate offers at most three per language and platform, and a repo test holds the shipped list to that; should a
+  list ever offer more, the three kept are the best verdicts, then the lowest measured error — never simply the
+  smallest downloads, which would drop the most accurate model without a word. (2026-12-12)
 - **Chinese and Korean speech: Qwen3-ASR 0.6B as a choice.** Qwen3-ASR 0.6B (int8, 987 MB, peak 2.5 GB) read
   Chinese at 7.2 % CER against Gemini's 7.9 % (bar 10.9 %, timing 25 / 25) and Korean at 5.9 % against the bar
   5.8 % (Gemini 2.8 %), so it is the "Best" choice for Chinese and a "Less accurate" choice for Korean, both after
