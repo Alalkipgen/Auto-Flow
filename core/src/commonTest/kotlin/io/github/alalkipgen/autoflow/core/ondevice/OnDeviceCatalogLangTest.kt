@@ -2,6 +2,7 @@ package io.github.alalkipgen.autoflow.core.ondevice
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Each language hears with the best-rated speech model whose gate lists it, or the one picked among its options; any other
@@ -82,5 +83,23 @@ class OnDeviceCatalogLangTest {
         assertEquals("light", android.asrFor("ko")?.id)
         assertEquals("heavy", c.asrFor("ko")?.id)
         assertEquals(c, c.forPlatform(null), "Desktop gets every model")
+    }
+
+    @Test
+    fun theCloneComesWithThisSystemsProgramOrNotAtAll() {
+        fun program(os: String) = OnDeviceModel("llama-tts-$os", OnDeviceModel.PROGRAM, os = os,
+            files = listOf(ModelFile("llama-tts-$os.zip", "https://x/$os", 1, sha)))
+        val clone = OnDeviceModel("voxcpm2", OnDeviceModel.CLONE, kind = OnDeviceModel.VOXCPM2, gate = mapOf("my" to "below"), peakRamMb = 5139,
+            files = listOf(ModelFile("v.gguf", "https://x/v", 1, sha)))
+        val c = OnDeviceCatalog(models = listOf(sense, vad, clone, program(OnDeviceModel.OS_LINUX_X64), program(OnDeviceModel.OS_WINDOWS_X64)))
+        assertEquals(listOf("voxcpm2", "llama-tts-windows-x64"), c.forPlatform(null, OnDeviceModel.OS_WINDOWS_X64).clonePair.map { it.id })
+        assertEquals(listOf("voxcpm2", "llama-tts-linux-x64"), c.forPlatform(null, OnDeviceModel.OS_LINUX_X64).clonePair.map { it.id })
+        assertEquals(emptyList(), c.forPlatform(null, "mac-arm64").clonePair, "no program for this system")
+        assertEquals(emptyList(), c.forPlatform(OnDeviceModel.ANDROID_MAX_PEAK_MB, "android-arm64").clonePair, "over the memory split")
+        assertEquals(listOf("sense", "vad"), c.forPlatform(OnDeviceModel.ANDROID_MAX_PEAK_MB, "android-arm64").models.map { it.id })
+        assertEquals(emptyList(), OnDeviceCatalog(models = listOf(clone.copy(gate = emptyMap()), program("linux-x64"))).clonePair, "no verdict, not offered")
+        assertEquals(emptyList(), c.voices, "a clone is not one of the voices")
+        assertEquals(listOf("sense", "vad"), c.copy(models = c.models + clone.copy(id = OnDeviceModelStore.MY_VOICE)).safe().models.map { it.id }.take(2))
+        assertTrue(c.copy(models = listOf(clone.copy(id = OnDeviceModelStore.MY_VOICE))).safe().models.isEmpty(), "the voice's folder is never a model")
     }
 }

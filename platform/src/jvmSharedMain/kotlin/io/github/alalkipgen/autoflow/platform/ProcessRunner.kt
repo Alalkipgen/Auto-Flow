@@ -30,11 +30,21 @@ object ProcessRunner {
         timeoutMs: Long,
         keepOutput: Boolean = false,
         onLine: (String) -> Unit = {},
+    ): Exec = run(command, workDir, timeoutMs, emptyMap(), keepOutput, onLine)
+
+    /** [run] with [env] added to the process's environment. */
+    suspend fun run(
+        command: List<String>,
+        workDir: File,
+        timeoutMs: Long,
+        env: Map<String, String>,
+        keepOutput: Boolean = false,
+        onLine: (String) -> Unit = {},
     ): Exec = withContext(Dispatchers.IO) {
         val started = System.nanoTime()
         val process = try {
             ProcessBuilder(command).directory(workDir).redirectErrorStream(true)
-                .also { it.environment()["TMPDIR"] = workDir.path; it.environment()["HOME"] = workDir.path }
+                .also { it.environment()["TMPDIR"] = workDir.path; it.environment()["HOME"] = workDir.path; it.environment().putAll(env) }
                 .start()
         } catch (e: IOException) {
             return@withContext Exec.CannotStart("${e::class.simpleName}: ${e.message}")
