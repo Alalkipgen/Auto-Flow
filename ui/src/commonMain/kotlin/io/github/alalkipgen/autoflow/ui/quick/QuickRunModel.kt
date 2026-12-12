@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -44,8 +45,11 @@ data class QuickRunUi(val dir: String? = null, val running: Boolean = false, val
  * then the run ends and Export opens; Quick Dub = the Dub script's own Approve) → Quick Dub only: Speak
  * ([DubVoiceModel.startQuick]) → the dubbed video ([DubExportModel.start]). The stage is saved in
  * `project.subtitles.quick`, so a run stopped by a paused or failed job, or by closing the app, goes on with Continue; Step by
- * step ends the run and leaves the project as it is. With the app in the background ([presence], Android 12+ starts no
- * foreground work then) the run waits before its next step with a notification naming it; a step already running goes on.
+ * step ends the run and leaves the project as it is. While it goes by itself the run holds the app in the foreground
+ * ([QuickPresence.hold]: one foreground job showing the step it is on), so every step starts and goes on with the app in
+ * the background or the screen off; where it cannot hold it (Android 12+ refused, the app was already in the background)
+ * the run waits before its next step with a notification naming it; a step already running goes on. A run cut off mid-step
+ * (the app was killed) goes on from its saved step when its project opens again ([attach]).
  */
 class QuickRunModel(
     private val session: ProjectSession,
@@ -61,6 +65,8 @@ class QuickRunModel(
     private val _state = MutableStateFlow(QuickRunUi())
     val state: StateFlow<QuickRunUi> = _state.asStateFlow()
     private var driver: Job? = null
+    /** Projects whose run stopped here with a reason (Continue goes on): opening them again does not go on by itself. */
+    private val stopped = MutableStateFlow(emptySet<String>())
 
     fun runOf(open: OpenProject?): QuickRun? = open?.project?.subtitles?.quick
 
@@ -114,6 +120,7 @@ class QuickRunModel(
     fun stepByStep() {
         driver?.cancel()
         val dir = session.open?.dir
+        dir?.let { d -> stopped.update { it - d } }
         save(null)
         _state.value = QuickRunUi(dir)
     }
@@ -125,12 +132,13 @@ class QuickRunModel(
         if (blocker(open, run) != null) return null
         if (run.tool == QuickTool.DUB && open.project.dubbing?.lock == null) quickLock()?.let { voice?.setLock(it) }
         save(run.copy(stage = QuickStage.TRANSCRIBE, lang = language(run), engine = engine(run)))
+        stopped.update { it - open.dir }
         return drive()
     }
 
     /** Continue after a stop (a paused or failed job, the app closed, the app in the background): goes on from the saved stage. */
     fun proceed(): Job? {
-        session.open?.dir?.let { presence?.clearPaused(it) }
+        session.open?.dir?.let { d -> presence?.clearPaused(d); stopped.update { it - d } }
         return drive()
     }
 
@@ -146,10 +154,19 @@ class QuickRunModel(
         return true
     }
 
-    /** The screen opened: a Quick Dub waiting on the Dub script's Approve listens for it (this sends nothing). */
+    /**
+     * The screen opened: a Quick Dub waiting on the Dub script's Approve listens for it (this sends nothing); a run cut off
+     * in a step that goes by itself (the app was killed or closed mid-run, not stopped here with a reason) goes on from
+     * that step — its finished steps are not done again.
+     */
     fun attach(): Job? {
-        val run = runOf(session.open) ?: return null
-        return if (run.tool == QuickTool.DUB && run.stage == QuickStage.REVIEW) drive() else null
+        val open = session.open ?: return null
+        val run = runOf(open) ?: return null
+        return when {
+            run.tool == QuickTool.DUB && run.stage == QuickStage.REVIEW -> drive()
+            QuickRuns.automatic(run.stage) && open.dir !in stopped.value -> drive()
+            else -> null
+        }
     }
 
     private fun drive(): Job? {
@@ -158,9 +175,13 @@ class QuickRunModel(
         driver?.cancel()
         _state.value = QuickRunUi(dir, running = true)
         return scope.launch {
-            val stop = loop(dir)
-            val now = _state.value
-            if (now.dir == dir && now.running) _state.value = stop
+            try {
+                val stop = loop(dir)
+                val now = _state.value
+                if (now.dir == dir && now.running) _state.value = stop
+            } finally {
+                presence?.release(dir)
+            }
         }.also { driver = it }
     }
 
@@ -190,6 +211,7 @@ class QuickRunModel(
                 QuickStage.REVIEW -> {
                     if (run.tool == QuickTool.SUBTITLES) return QuickRunUi(dir) // waits on "Looks good — Export"
                     val s = script ?: return stopped(dir, UiNotice(UiText.QUICK_STOPPED))
+                    presence?.release(dir) // waits on the user: nothing to hold the app for
                     s.open()
                     // Waits (sending nothing) for the Dub script's Approve, another project, or the run ended / moved.
                     combine(session.state, s.state) { o, st -> o to st }.first { (o, st) ->
@@ -239,6 +261,7 @@ class QuickRunModel(
      */
     private fun waitInBackground(open: OpenProject, run: QuickRun, job: AiJob?): QuickRunUi? {
         val p = presence ?: return null
+        if (hold(p, open, run)) return null
         if (job != null && job.state in setOf(AiJobState.QUEUED, AiJobState.RUNNING, AiJobState.DONE)) return null
         if (!p.inBackground()) return null
         val lang = language()
@@ -246,6 +269,15 @@ class QuickRunModel(
         p.notifyPaused(open.dir, UiText.QUICK_PAUSED_TITLE.text(lang, "tool" to quickTitle(run.tool).text(lang), "project" to open.project.name),
             UiText.QUICK_PAUSED_NOTIFICATION.text(lang, "step" to step.text(lang)))
         return stopped(open.dir, UiNotice(UiText.QUICK_PAUSED_BACKGROUND, "step" to step))
+    }
+
+    /** Holds the app in the foreground for [run]'s step, its progress saying which step of how many; true = held. */
+    private fun hold(p: QuickPresence, open: OpenProject, run: QuickRun): Boolean {
+        val lang = language()
+        val (k, n) = QuickRuns.place(run.tool, run.stage)
+        val step = UiNotice(stepName(run.stage), "ai" to (translate?.service ?: io.github.alalkipgen.autoflow.ai.registry.Engine.GEMINI.label))
+        return p.hold(open.dir, UiText.QUICK_RUNNING_TITLE.text(lang, "tool" to quickTitle(run.tool).text(lang), "project" to open.project.name),
+            UiText.QUICK_RUNNING_NOTIFICATION.text(lang, "k" to k, "n" to n, "step" to step.text(lang)))
     }
 
     private fun approved(open: OpenProject, doc: SubtitleDoc?): Boolean = DubRules.isApproved(open.project.dubbing, doc)
@@ -258,7 +290,10 @@ class QuickRunModel(
         return st.doc?.takeIf { st.dir == dir && st.base == session.open?.project?.subtitles?.current }
     }
 
-    private fun stopped(dir: String, notice: UiNotice) = QuickRunUi(dir, notice = notice)
+    private fun stopped(dir: String, notice: UiNotice): QuickRunUi {
+        stopped.update { it + dir }
+        return QuickRunUi(dir, notice = notice)
+    }
 
     /** The step a background wait names (the confirm card's step names). */
     private fun stepName(stage: QuickStage): UiText = when (stage) {

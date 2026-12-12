@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -156,6 +157,8 @@ fun QuickRunBanner(model: QuickRunModel, open: OpenProject?, modifier: Modifier 
     val all by model.state.collectAsState()
     val s = all.takeIf { it.dir == open?.dir } ?: QuickRunUi()
     val run = model.runOf(open)
+    // A run cut off mid-step (the app was killed) goes on from that step as its project opens; see QuickRunModel.attach.
+    LaunchedEffect(open?.dir, run?.stage) { if (run != null) model.attach() }
     if (run == null || run.stage == QuickStage.CONFIRM) {
         if (s.finished == QuickTool.DUB) GlassCallout(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.QUICK_DONE_DUB)), AutoFlowColors.Green,
             modifier, textModifier = Modifier.testTag("quick-done"))

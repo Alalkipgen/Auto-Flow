@@ -67,11 +67,14 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
             throw e
         } catch (e: Exception) {
             // Android 12+ refuses a foreground start from the background (the chain's next job may start with the app
-            // closed): pause with the reason so Resume runs it, and let the chain go on.
+            // closed): pause with the reason so Resume runs it, and let the chain go on — unless a Quick run holds the app
+            // in the foreground (QuickRunService), when the job runs under that one.
             android.util.Log.w("AiWorker", "foreground refused: ${e::class.simpleName}: ${e.message}")
-            pauseRefused(store, jobId)
-            AiWorkerRegistry.onJobsChanged?.invoke()
-            return Result.success()
+            if (io.github.alalkipgen.autoflow.android.QuickRunService.held == null) {
+                pauseRefused(store, jobId)
+                AiWorkerRegistry.onJobsChanged?.invoke()
+                return Result.success()
+            }
         }
         // No processor (not registered in this process) → the executor FAILS the job with a reason; never DONE.
         try {

@@ -255,6 +255,52 @@ class QuickRunTest {
         f.runScope.cancel()
     }
 
+    /** Android's presence with the app in the background but the run's foreground job held (QuickRunService). */
+    private class HoldingPresence : QuickPresence {
+        val holds = java.util.Collections.synchronizedList(mutableListOf<Pair<String, String>>())
+        val released = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val notified = java.util.Collections.synchronizedList(mutableListOf<String>())
+        override fun inBackground() = true
+        override fun notifyPaused(dir: String, title: String, text: String) { notified += text }
+        override fun hold(dir: String, title: String, text: String): Boolean { holds += title to text; return true }
+        override fun release(dir: String) { released += dir }
+    }
+
+    @Test fun holdingTheAppInTheForegroundTheRunGoesOnInTheBackgroundShowsItsStepAndLetsGoAtTheApproval() {
+        val presence = HoldingPresence()
+        val f = SubsFixture(presence = presence)
+        f.quick.start()!!.let { runBlocking { it.join() } }
+        assertEquals(QuickStage.REVIEW, f.tool().quick?.stage, "both steps ran with the app in the background")
+        assertEquals(1, f.heard.size)
+        assertTrue(presence.notified.isEmpty(), "a held run never waits")
+        assertEquals(listOf("Quick Subtitles is running · Film", "Quick Subtitles is running · Film"), presence.holds.map { it.first })
+        assertEquals("Step 1 of 3: Speech → text", presence.holds[0].second)
+        assertTrue(presence.holds[1].second.startsWith("Step 2 of 3: Translate to Burmese"), presence.holds[1].second)
+        assertEquals(listOf(f.dir), presence.released, "waiting on the lines, the run lets the app go")
+        f.runScope.cancel()
+    }
+
+    @Test fun aRunCutOffMidStepGoesOnFromThatStepWhenItsProjectOpensAndOneStoppedHereWaitsForContinue() {
+        val f = SubsFixture(presence = FakePresence(background = true))
+        f.quick.start()!!.let { runBlocking { it.join() } }
+        assertEquals(UiText.QUICK_PAUSED_BACKGROUND, f.quick.state.value.notice?.key)
+        assertEquals(null, f.quick.attach(), "stopped here with a reason: opening the project again waits for Continue")
+
+        // The app is killed and opened again: a new model on the same project goes on from the saved step by itself.
+        val again = QuickRunModel(f.session, f.transcribe, f.translate, null, null, null, f.runScope, null)
+        again.attach()!!.let { runBlocking { it.join() } }
+        assertEquals(QuickStage.REVIEW, f.tool().quick?.stage)
+        assertEquals(1, f.heard.size)
+
+        // Killed while translating (Speech → text finished): only Translate runs again, Speech → text is not heard again.
+        val open = f.session.open!!
+        f.session.update(open.dir, open.project.id) { p -> p.copy(subtitles = p.subtitles?.copy(quick = p.subtitles?.quick?.copy(stage = QuickStage.TRANSLATE))) }
+        QuickRunModel(f.session, f.transcribe, f.translate, null, null, null, f.runScope, null).attach()!!.let { runBlocking { it.join() } }
+        assertEquals(QuickStage.REVIEW, f.tool().quick?.stage)
+        assertEquals(1, f.heard.size, "the finished step is not done again")
+        f.runScope.cancel()
+    }
+
     /** A Dubbing project whose Quick Dub waits on the Dub script's Approve; Gemini TTS (fake) and a render queue the test finishes. */
     private inner class DubFixture {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()

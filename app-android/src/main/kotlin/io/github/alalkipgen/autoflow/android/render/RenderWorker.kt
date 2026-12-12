@@ -49,8 +49,10 @@ class RenderWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 foreground = { job ->
                     title = job.title
                     val (note, ok) = startForeground(job.title)
-                    foreground = note
-                    ok
+                    // A Quick run's foreground job (QuickRunService) keeps the app in the foreground for its render too.
+                    val held = !ok && io.github.alalkipgen.autoflow.android.QuickRunService.held != null
+                    foreground = if (held) "$note; held by the Quick run" else note
+                    ok || held
                 },
                 onProgress = ::onProgress,
             )

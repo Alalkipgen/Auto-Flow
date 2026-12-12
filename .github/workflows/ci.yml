@@ -510,6 +510,34 @@ jobs:
           ./gradlew :app-android:lintDebug :app-android:assembleDebugAndroidTest --continue --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1600m -Pkotlin.compiler.execution.strategy=in-process
 
 
+  android-emulator:
+    # The Quick run's background gate on an Android 12 emulator (QuickRunGate, docs/TESTING.md): five steps, each job
+    # started after the last, with the app in the background and the screen off under the run's one foreground job.
+    needs: preflight
+    if: needs.preflight.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build the debug app (with x86_64 engine libraries and the gate's screen)
+        run: chmod +x gradlew && ./gradlew :app-android:assembleDebug -Pautoflow.emulatorAbi=x86_64 --max-workers=4
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Quick run gate on an Android 12 (API 31) emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash tools/android-quick-run-gate.sh
+
   desktop-playback:
     # Real libVLC only on this disposable runner. Native libraries are NOT copied into app/installer/APK.
     needs: preflight

@@ -316,6 +316,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   export. (2026-11-21)
 - **Reference renders.** Every end-to-end test ends with a render measured and judged by AudioCheck.
   (2026-12-03)
+- **Quick runs as one background job.** While a Quick Subtitles or Quick Dub run goes by itself, one
+  foreground job holds the app in the foreground on Android, so each step's AI job and render start with the
+  app in the background or the screen off; it ends when the run waits on the user, stops or ends. A run cut
+  off mid-step goes on from that step when its project is opened. Gate: an API 31 emulator with the screen
+  off finishes five steps in a row (`android-emulator`). (2026-12-11)
 
 ## On-device engines
 

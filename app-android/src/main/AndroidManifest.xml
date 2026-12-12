@@ -46,6 +46,11 @@
             android:name=".android.selftest.SelfTestService"
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
+        <!-- Quick runs: one foreground job for all the steps of a Quick Subtitles / Quick Dub run. -->
+        <service
+            android:name=".android.QuickRunService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- Render queue: the render worker's foreground service (WorkManager declares it without a type). -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

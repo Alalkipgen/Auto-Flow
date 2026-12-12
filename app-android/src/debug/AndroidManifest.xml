@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: the Quick run's emulator gate, started by tools/android-quick-run-gate.sh (am start). -->
+        <activity
+            android:name=".android.QuickRunGateActivity"
+            android:exported="true" />
+    </application>
+</manifest>
