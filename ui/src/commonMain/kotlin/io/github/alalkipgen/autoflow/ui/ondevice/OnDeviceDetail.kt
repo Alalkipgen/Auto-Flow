@@ -117,6 +117,9 @@ private fun AccuracyRow(lang: String, s: GateScore, verdict: String?, tag: Strin
         }
         if (below) AfText(My.breakSyllables(tr(UiText.OD_DETAIL_MAY_BE_WRONG)), Modifier.testTag("$tag-warn"), color = AutoFlowColors.Amber,
             type = AfType.Caption)
+        val why = whyBelow(s).map { tr(it) }
+        if (below && why.isNotEmpty()) AfText(My.breakSyllables(tr(UiText.OD_DETAIL_WHY, "reasons" to why.joinToString(" · "))),
+            Modifier.testTag("$tag-why"), muted = true, type = AfType.Caption)
     }
 }
 
@@ -139,6 +142,10 @@ private fun GateBar(s: GateScore, below: Boolean, modifier: Modifier = Modifier)
 }
 
 private const val MISSED_LINES = "missed lines"
+
+/** Why a ⚠ choice is below: more mistakes than the bar, line timing less exact, or both; none when neither shows in the score. */
+internal fun whyBelow(s: GateScore): List<UiText> = listOfNotNull(UiText.OD_DETAIL_WHY_WORDS.takeIf { s.overBar },
+    UiText.OD_DETAIL_WHY_TIMING.takeIf { s.timingLoose })
 
 private fun unit(metric: String): UiText = when (metric) {
     "WER" -> UiText.OD_UNIT_WORDS

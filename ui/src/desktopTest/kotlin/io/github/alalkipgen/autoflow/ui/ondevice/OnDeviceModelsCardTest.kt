@@ -22,9 +22,11 @@ import io.github.alalkipgen.autoflow.core.ondevice.PhoneFigures
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
+import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * The download card says how the models fit this device; not enough memory or space turns Download off. Its ⓘ opens each
@@ -76,14 +78,22 @@ class OnDeviceModelsCardTest {
         onNodeWithTag("$t-zh").assertTextEquals("ZH about 7 in 100 characters wrong (bar 10.9 · Gemini 7.9)")
         onNodeWithTag("$t-zh-timing").assertTextEquals("Timing: 25 / 25 lines start within 0.3 s. Gemini: 8 / 25.")
         onNodeWithTag("$t-zh-warn").assertDoesNotExist()
+        onNodeWithTag("$t-zh-why").assertDoesNotExist()
         onNodeWithTag("$t-ko").assertTextEquals("KO about 6 in 100 characters wrong (bar 5.8 · Gemini 2.8)")
         onNodeWithTag("$t-ko-warn").assertTextEquals("Results may be wrong — check before you use it.")
+        onNodeWithTag("$t-ko-why").assertTextEquals("Why ⚠: more mistakes than the bar allows.")
         onNodeWithTag("$t-test").assertTextEquals("FLEURS test, 25 clips, the same clips as Gemini")
         onNodeWithTag("$t-needs").assertTextEquals("download 987 MB · memory 2.5 GB · free storage 1.2 GB · 64-bit · works offline · free")
         onNodeWithTag("$t-device-slow").assertTextContains("4.3 GB RAM, 2 cores: may be slow", substring = true)
         onNodeWithTag("$t-speed").assertTextEquals("A 10-minute video takes under a minute on our test PC (a 4-core GitHub runner).")
         onNodeWithTag("$t-phone").assertTextEquals("Not tested on a phone yet.")
         onNodeWithTag("$t-report").assertTextEquals("How we measured: docs/perf/on-device-asr-qwen3.md")
+    }
+
+    @Test fun aWarningSaysWhetherTheWordsOrTheTimingAreBelow() {
+        assertEquals(listOf(UiText.OD_DETAIL_WHY_TIMING), whyBelow(GateScore("WER", 3.2, 3.8, 2.9, timed = 20, lines = 25)), "within the bar, timing 80 %")
+        assertEquals(listOf(UiText.OD_DETAIL_WHY_WORDS, UiText.OD_DETAIL_WHY_TIMING), whyBelow(GateScore("CER", 6.0, 5.8, timed = 20, lines = 25)))
+        assertEquals(emptyList(), whyBelow(GateScore("CER", 5.0, 5.8, timed = 23, lines = 25)), "no reason shows in the score")
     }
 
     @Test fun aPhoneFigureShowsOnTheDetailSheetOnceMeasured() = runDesktopComposeUiTest(width = 412, height = 1400) {
@@ -110,6 +120,7 @@ class OnDeviceModelsCardTest {
         onNodeWithTag("$t-my").assertTextEquals("MY about 6 in 100 syllables wrong (bar 4.6)")
         onNodeWithTag("$t-my-match").assertTextEquals("Sounds like the voice it was given: voice match 0.75 (bar 0.52).")
         onNodeWithTag("$t-my-warn").assertExists()
+        onNodeWithTag("$t-my-why").assertTextEquals("Why ⚠: more mistakes than the bar allows.")
         onNodeWithTag("$t-phone").assertTextEquals("Computers only: it needs more memory than phones are given (over 3 GB).")
         onNodeWithTag("$t-source").assertTextEquals("Powered by My voice (VoxCPM2): https://huggingface.co/openbmb/VoxCPM2 (Apache-2.0).")
     }

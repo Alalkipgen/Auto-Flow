@@ -463,7 +463,8 @@ A change to a decision is a new line here, in the same pull request as the code.
   ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)). (2026-12-12)
 - **Detail sheet.** The ⓘ of an on-device card opens each gated model's Detail sheet, plain words first: Accuracy
   (per language "about N in 100 words / characters / syllables wrong", the bar and Gemini, ✅ or ⚠ with "Results may
-  be wrong — check before you use it", a bar with the measured error, the bar's line and a Gemini dot, timing within
+  be wrong — check before you use it" and why — more mistakes than the bar allows, line timing less exact (under 9 in
+  10 lines start within 0.3 s), or both; no reason line when neither shows in the score — a bar with the measured error, the bar's line and a Gemini dot, timing within
   0.3 s next to Gemini's, the test set), Needs (download, peak memory, free storage = download + 20 %, 64-bit,
   offline, free), This device (the fit check), Speed (minutes for 10 minutes on a 4-core GitHub runner; then the phone line: the
   figures once measured, else "Not tested on a phone yet", or "Computers only" over 3 GB), How we measured (the
@@ -472,6 +473,10 @@ A change to a decision is a new line here, in the same pull request as the code.
   voice's `match` and `matchBar`; `minutesPer10Min`, `report`, `source`, `license`; `phone`: `device`,
   `minutesPer10Min`, `peakRamMb`); a missing figure hides its line. A choice that passed is labeled "Bigger / slower", one below the bar "Less
   accurate". (2026-12-12)
+- **Auto points to on-device speech.** On-device speech hears only a named language, so when the language is
+  "Find out" (Auto) and a named language has on-device speech, Transcribe and Quick runs say "Pick the video's
+  language to use on-device speech." under the language chips. Why: on Auto the free choice is hidden, and nothing
+  else says how to get it. (2026-12-12)
 - **Platform split by memory.** Android lists an on-device model only when the peak memory its gate measured
   (`peakRamMb`) is at most 3 GB (`OnDeviceModel.ANDROID_MAX_PEAK_MB`); Desktop lists every model. The split is made
   once, when the config loads, so a heavier model is never shown, downloaded or picked on Android; every device then
