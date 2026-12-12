@@ -30,16 +30,20 @@ class OnDeviceModelsSettingsCardTest {
     }
     private val store = OnDeviceModelStore(fs, "/models", files)
     private val sha = "c".repeat(64)
-    private val nara = OnDeviceModel("nara-sar", OnDeviceModel.ASR, "Nara SAR (int8)", files = listOf(ModelFile("n.onnx", "https://x/n", 3_000, sha)))
+    private val nara = OnDeviceModel("nara-sar", OnDeviceModel.ASR, "Nara SAR (int8)", files = listOf(ModelFile("n.onnx", "https://x/n", 3_000, sha)),
+        gate = mapOf("my" to "default"))
+    /** A speech model pinned only for its gate run (no verdict): listed only once it is on the disk. */
+    private val gateOnly = OnDeviceModel("qwen3-asr-1.7b", OnDeviceModel.ASR, "Qwen3-ASR 1.7B", files = listOf(ModelFile("q.onnx", "https://x/q", 5_000, sha)))
     private val vad = OnDeviceModel("silero-vad", OnDeviceModel.VAD, "Silero VAD", files = listOf(ModelFile("v.onnx", "https://x/v", 2_000, sha)))
 
     @Test fun removeAsksWithTheSizeThenFreesTheModel() = runDesktopComposeUiTest(width = 412, height = 700) {
         runBlocking { store.fetch(nara) }
-        val manager = OnDeviceModelsManager(store, { OnDeviceCatalog(models = listOf(nara, vad)) })
+        val manager = OnDeviceModelsManager(store, { OnDeviceCatalog(models = listOf(nara, vad, gateOnly)) })
         setContent { CompositionLocalProvider(LocalUiLanguage provides UiLanguage.ENGLISH) { OnDeviceModelsSettingsCard(manager) } }
         onNodeWithTag("on-device-state-nara-sar").assertTextContains("Downloaded · 3 KB")
         onNodeWithTag("on-device-state-silero-vad").assertTextContains("Not downloaded · 2 KB")
         onNodeWithTag("on-device-remove-silero-vad").assertDoesNotExist()
+        onNodeWithTag("on-device-row-qwen3-asr-1.7b").assertDoesNotExist()
         onNodeWithTag("on-device-used").assertTextContains("use 3 KB", substring = true)
 
         onNodeWithTag("on-device-remove-nara-sar").assertTextContains("Remove").performClick()
