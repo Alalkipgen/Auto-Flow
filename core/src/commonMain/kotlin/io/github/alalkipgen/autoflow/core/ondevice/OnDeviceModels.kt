@@ -33,7 +33,18 @@ data class GateScore(
     val geminiTimed: Int? = null,
     val match: Double? = null,
     val matchBar: Double? = null,
-)
+) {
+    /** More wrong than the bar allows: one reason for ⚠. */
+    val overBar: Boolean get() = error > bar
+
+    /** Fewer than [TIMING_BAR] of the lines start within 0.3 s: the other reason for ⚠. */
+    val timingLoose: Boolean get() = timed != null && lines != null && lines > 0 && timed.toDouble() / lines < TIMING_BAR
+
+    companion object {
+        /** The share of lines that must start within 0.3 s to pass. */
+        const val TIMING_BAR = 0.90
+    }
+}
 
 /** A model's speed and memory measured on a phone ([device]), shown on its Detail sheet; never a condition to offer it. */
 @Serializable

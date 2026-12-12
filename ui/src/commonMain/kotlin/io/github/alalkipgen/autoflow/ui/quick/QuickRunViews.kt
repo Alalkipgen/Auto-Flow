@@ -80,6 +80,8 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
             }
             val picked = model.model(run)
             androidx.compose.runtime.LaunchedEffect(t, lang, picked) { t.speech?.use(lang, picked.ifEmpty { null }) }
+            if (t.onDeviceIfNamed(lang)) AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AUTO_ON_DEVICE)), Modifier.testTag("quick-auto-hint"),
+                muted = true, type = AfType.Caption)
             if (t.onDeviceOffers(lang)) SpeechEngineChoice(onDevice, picked, t.aiAvailable, "quick-engine",
                 lang, t.onDeviceOptions(lang), t.speech) { e, m -> model.setEngine(e, m) }
             if (onDevice) {

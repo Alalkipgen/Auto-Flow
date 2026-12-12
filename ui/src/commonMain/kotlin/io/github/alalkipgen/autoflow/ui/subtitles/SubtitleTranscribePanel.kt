@@ -114,6 +114,8 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
             }
         }
         // How — the device first (free), then Gemini; or Gemini first with the device as a labeled choice.
+        if (model.onDeviceIfNamed(c.lang)) AfText(My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AUTO_ON_DEVICE)),
+            Modifier.testTag("subtitles-transcribe-auto-hint"), muted = true, type = AfType.Caption)
         if (model.onDeviceOffers(c.lang)) SpeechEngineChoice(c.onDevice, c.model, model.aiAvailable, "subtitles-transcribe-engine", c.lang,
             model.onDeviceOptions(c.lang), model.speech) { e, m -> model.setEngine(e, m) }
         val speech = model.speech

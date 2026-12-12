@@ -89,6 +89,10 @@ class SubtitleTranscribeModel(
     /** On-device speech is offered for [lang], as the default or as a choice. */
     fun onDeviceOffers(lang: String): Boolean = transcriber?.onDeviceOffers(lang) == true
 
+    /** [lang] is Auto, which on-device speech cannot hear, but a named language can: pick it to hear the video on the device. */
+    fun onDeviceIfNamed(lang: String): Boolean = lang == VideoTranscriber.AUTO && !onDeviceOffers(lang) &&
+        languages.any { it != VideoTranscriber.AUTO && onDeviceOffers(it) }
+
     /** On-device speech is the default for [lang]; elsewhere it is a labeled choice after Gemini. */
     fun onDeviceDefault(lang: String): Boolean = transcriber?.onDeviceDefault(lang) == true
 
