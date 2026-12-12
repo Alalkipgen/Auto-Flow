@@ -18,6 +18,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.PhoneFigures
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
@@ -83,5 +84,16 @@ class OnDeviceModelsCardTest {
         onNodeWithTag("$t-speed").assertTextEquals("A 10-minute video takes under a minute on our test PC (a 4-core GitHub runner).")
         onNodeWithTag("$t-phone").assertTextEquals("Not tested on a phone yet.")
         onNodeWithTag("$t-report").assertTextEquals("How we measured: docs/perf/on-device-asr-qwen3.md")
+    }
+
+    @Test fun aPhoneFigureShowsOnTheDetailSheetOnceMeasured() = runDesktopComposeUiTest(width = 412, height = 1400) {
+        val measured = model.copy(phone = PhoneFigures("Pixel 7", 3.4, 1650), report = "")
+        val set = OnDeviceModelSet(OnDeviceModelStore(InMemoryFileSystem(), "/models", files), { listOf(measured) },
+            CoroutineScope(Dispatchers.Unconfined), DeviceReader { DeviceInfo(8 * gb, 8, 50 * gb) })
+        setContent { CompositionLocalProvider(LocalUiLanguage provides UiLanguage.ENGLISH) { OnDeviceModelsCard(set, "Speech") } }
+        onNodeWithTag("on-device-models-models-info").performClick()
+        val t = "on-device-models-detail-${measured.id}"
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("$t-phone").assertTextEquals("On a phone (Pixel 7): 10 minutes ≈ 3 min · memory 1.6 GB.")
     }
 }

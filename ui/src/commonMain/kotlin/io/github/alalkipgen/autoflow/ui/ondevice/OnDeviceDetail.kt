@@ -71,8 +71,17 @@ internal fun ModelDetail(m: OnDeviceModel, check: DeviceCheck?, tag: String) {
             AfText(My.breakSyllables(text), Modifier.testTag("$t-speed"), type = AfType.Caption)
         }
         val desktopOnly = (m.peakRamMb ?: 0) > OnDeviceModel.ANDROID_MAX_PEAK_MB
-        AfText(My.breakSyllables(tr(if (desktopOnly) UiText.OD_DETAIL_DESKTOP_ONLY else UiText.OD_DETAIL_NO_PHONE)), Modifier.testTag("$t-phone"),
-            muted = true, type = AfType.Caption)
+        val phone = m.phone?.let { p ->
+            listOfNotNull(p.minutesPer10Min?.let { tr(UiText.OD_DETAIL_PHONE_SPEED, "min" to it.roundToLong().coerceAtLeast(1).toString()) },
+                p.peakRamMb?.let { tr(UiText.OD_DETAIL_MEMORY, "size" to sizeText(it * 1_000_000L)) })
+                .takeIf { it.isNotEmpty() }?.let { tr(UiText.OD_DETAIL_PHONE, "device" to p.device.ifBlank { "?" }, "figures" to it.joinToString(" · ")) }
+        }
+        val phoneLine = when {
+            desktopOnly -> tr(UiText.OD_DETAIL_DESKTOP_ONLY)
+            phone != null -> phone
+            else -> tr(UiText.OD_DETAIL_NO_PHONE)
+        }
+        AfText(My.breakSyllables(phoneLine), Modifier.testTag("$t-phone"), muted = true, type = AfType.Caption)
         if (m.report.isNotBlank()) AfText(My.breakSyllables(tr(UiText.OD_DETAIL_HOW, "report" to m.report)), Modifier.testTag("$t-report"),
             muted = true, type = AfType.Caption)
     }

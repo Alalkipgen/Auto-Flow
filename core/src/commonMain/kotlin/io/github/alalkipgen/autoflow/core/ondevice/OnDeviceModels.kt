@@ -31,6 +31,11 @@ data class GateScore(
     val geminiTimed: Int? = null,
 )
 
+/** A model's speed and memory measured on a phone ([device]), shown on its Detail sheet; never a condition to offer it. */
+@Serializable
+@SerialName("PhoneFigures")
+data class PhoneFigures(val device: String = "", val minutesPer10Min: Double? = null, val peakRamMb: Int? = null)
+
 /**
  * A model the on-device engine runs: downloaded on demand, never in the APK. [task] is
  * [OnDeviceModel.ASR], [OnDeviceModel.VAD], [OnDeviceModel.OCR] or [OnDeviceModel.SEPARATION]; [languages]
@@ -61,6 +66,8 @@ data class OnDeviceModel(
     val report: String = "",
     /** The system a [PROGRAM]'s files run on ([OS_LINUX_X64], [OS_WINDOWS_X64]); empty = every system. */
     val os: String = "",
+    /** Its figures on a phone once measured; null = not tested on a phone yet. */
+    val phone: PhoneFigures? = null,
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 

@@ -47,7 +47,7 @@ fun OnDeviceModelsCard(set: OnDeviceModelSet, title: String, modifier: Modifier 
         GlassCardHeader(My.breakSyllables(title), { SoftTile(AfIcons.Fill.Cpu, AutoFlowColors.Purple, size = 30.dp) },
             end = { GlassInfoButton(title, Modifier.testTag("$tag-models-info")) {
                 Models(set, tag)
-                set.models.filter { it.bench.isNotEmpty() || it.minutesPer10Min != null }.forEach { ModelDetail(it, check, tag) }
+                set.models.filter { it.bench.isNotEmpty() || it.minutesPer10Min != null || it.phone != null }.forEach { ModelDetail(it, check, tag) }
             } })
         when (val s = status) {
             ModelSetStatus.Ready -> GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_READY)), Modifier.testTag("$tag-ready"),

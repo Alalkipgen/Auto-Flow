@@ -17,12 +17,15 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **No automation of Google pages.** Videos are made by hand in Google Flow; the app prepares,
   tracks and takes the result back. No browser automation, cookie reuse or private endpoints. Why:
   account risk and breakage. (2026-11-10)
-- **Ship or delete.** A built feature ships in its step with no flag; one that fails its gate gets
+- **Ship, choice, or delete.** A built feature ships in its step with no flag; one that fails its gate gets
   one fix round, then its code is removed, and a partial pass ships only the part that passed.
   Settings keeps keys, defaults and storage only. Why: the owner cannot maintain the app often, so
-  v1.0.0 had to be complete and small. (2026-12-02)
-- **Free first.** Every source card lists the free ways first (the video's own subtitle tracks, an
-  `.srt`, on-device engines), then each AI way with its ≈ token range. (2026-12-02)
+  v1.0.0 had to be complete and small. (2026-12-02) Amended: after the fix round, an on-device model that meets
+  its floor is kept as a labeled choice, as it is, with no more work (On-device choices); below the floor its code
+  is removed. Every item ends shipped, a choice, or deleted. (2026-12-11)
+- **Free first among defaults.** Every source card lists the free ways first (the video's own subtitle tracks, an
+  `.srt`, on-device engines), then each AI way with its ≈ token range. (2026-12-02) Amended: on-device choices
+  come after Gemini and are never defaults; only an on-device default goes first. (2026-12-11)
 - **Never pay twice.** Results are kept by their inputs (text hash per block, take key per line,
   read-back and audio-check caches), and the same job is never queued twice. Paid again only when the
   user asks (Transcribe again, Watch again, Speak again). (2026-12-02)
@@ -332,8 +335,10 @@ A change to a decision is a new line here, in the same pull request as the code.
   upload. (2026-12-11)
 - **One ONNX Runtime.** Models run outside sherpa-onnx (PP-OCRv5, the Nara Mini voices) share one
   ONNX Runtime environment in the app (`SharedOrt`), loaded once. (2026-12-11)
-- **Offered only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
-  every language. (2026-12-03)
+- **Default only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
+  every language. (2026-12-03) Amended: a default also needs a download of at most 500 MB; a choice may be any
+  size, ✅ when it passed or ⚠ below the bar with its floor met, and the verdicts live in `config/models.json`
+  (On-device choices). (2026-12-11)
 - **Engines.** sherpa-onnx in the app for everything on the device, and exactly one other engine family: llama.cpp,
   run as its own program like ffmpeg (`llama-tts`, ggml-org's release build b13171, one zip per system on
   `models-1`), only for voice cloning. Why: VoxCPM2 runs nowhere else, and a separate process keeps its 4–5 GB away
@@ -451,9 +456,10 @@ A change to a decision is a new line here, in the same pull request as the code.
   (per language "about N in 100 words / characters / syllables wrong", the bar and Gemini, ✅ or ⚠ with "Results may
   be wrong — check before you use it", a bar with the measured error, the bar's line and a Gemini dot, timing within
   0.3 s next to Gemini's, the test set), Needs (download, peak memory, free storage = download + 20 %, offline,
-  free), This device (the fit check), Speed (minutes for 10 minutes on a 4-core GitHub runner; "Not tested on a
-  phone yet") and How we measured (the `docs/perf` page). Every figure comes from the model's entry in
-  `config/models.json` (`bench`: `test`, `clips`, `timed`, `lines`, `geminiTimed`; `minutesPer10Min`, `report`); a
+  free), This device (the fit check), Speed (minutes for 10 minutes on a 4-core GitHub runner; then the phone line: the
+  figures once measured, else "Not tested on a phone yet", or "Computers only" over 3 GB) and How we measured (the
+  `docs/perf` page). Every figure comes from the model's entry in `config/models.json` (`bench`: `test`, `clips`,
+  `timed`, `lines`, `geminiTimed`; `minutesPer10Min`, `report`; `phone`: `device`, `minutesPer10Min`, `peakRamMb`); a
   missing figure hides its line. A choice that passed is labeled "Bigger / slower", one below the bar "Less
   accurate". (2026-12-12)
 - **Platform split by memory.** Android lists an on-device model only when the peak memory its gate measured

@@ -16,7 +16,7 @@ feature gets its name here first.
 | Voice & Audio | Text → voice, Clean up sound, Video sound and Separate voices and music, each a task of one project | `VoiceTool`, `VoiceAudioModel` |
 | Dubbing | Replaces a video's speech with Burmese voices: Video, Dub script, Voice, Style, Export | `DubbingTool`, `DubRules` |
 | Quick Recap | Home wizard over Movie Recap's own data and rules: movie → length → style, stops at Story for approval | `QuickRecap` |
-| Quick Subtitles, Quick Dub | Quick Recap's pattern for Subtitles and Dubbing: one confirm card, one approval, then a draft export | `QuickRun` |
+| Quick Subtitles, Quick Dub | Quick Recap's pattern for Subtitles and Dubbing: one confirm card, one approval, then a draft export; on Android the run holds one foreground job so its steps go on in the background or with the screen off | `QuickRun`, `QuickRunService` |
 | Tool projects | Subtitles, Voice & Audio and Dubbing projects: their own mode, name and first step | `Mode`, `DashboardModel` |
 
 ### Movie Recap
@@ -105,11 +105,11 @@ feature gets its name here first.
 | Subtitle fit | Burned subtitles fit the frame: lines and line length from the frame by default | `BurnFitChips` |
 | Read burned-in subtitles | Reads subtitles drawn into the picture: stacked bottom strips, only where the subtitle changes | `GeminiOcrProvider`, `SheetOcr` |
 | On-device choices | A model's verdict per language from `config/models.json`: the default, or a choice after Gemini (labeled when below the bar, with its bench score) | `OnDeviceOffer`, `GateScore` |
-| On-device OCR | Reads burned-in subtitles on the device (PP-OCRv5 mobile), offered only where its gate passed | `OnDeviceOcr` |
+| On-device OCR | Reads burned-in subtitles on the device (PP-OCRv5 mobile): the Chinese default, a labeled choice for English (On-device choices) | `OnDeviceOcr` |
 | Speech model per language | The on-device transcriber picked per language: of the speech models whose gate lists it, the best verdict (SenseVoice, Parakeet, omnilingual CTC by `kind`); the Transcribe card's language picks which pair is downloaded | `OnDeviceCatalog.asrFor`, `SpeechOnDevice.use`, `SherpaSpeech` |
 | Speech choices | The speech models offered for one language, smallest first (at most three: Light, Balanced, Best), each a chip beside Gemini; the picked one is downloaded and heard with | `OnDeviceCatalog.asrOptions`, `SpeechEngineChoice`, `SpeechOnDevice.use(lang, model)` |
 | Platform split | Android lists an on-device model only when its gate's peak memory is at most 3 GB; Desktop lists every model, and of the programs only its own system's | `OnDeviceModel.ANDROID_MAX_PEAK_MB`, `OnDeviceCatalog.forPlatform`, `OnDeviceMaxPeakMb`, `OnDeviceOs` |
-| Detail sheet | Behind an on-device card's ⓘ: each gated model's accuracy per language (plain words, bar, Gemini, timing, test set), needs, fit on this device, speed and the page it was measured on, all from `config/models.json` | `ModelDetail`, `GateScore`, `OnDeviceModel.minutesPer10Min` |
+| Detail sheet | Behind an on-device card's ⓘ: each gated model's accuracy per language (plain words, bar, Gemini, timing, test set), needs, fit on this device, speed, the phone figures once measured and the page it was measured on, all from `config/models.json` | `ModelDetail`, `GateScore`, `OnDeviceModel.minutesPer10Min`, `PhoneFigures` |
 | Long reads, short lines | A transducer reads up to 20 s at once; a line over 8 s is split at its token times; a line starts at its first token | `VadTuning.forKind`, `SpeechCuts.split` |
 
 ### Voice & Audio, voices and Dubbing
@@ -128,6 +128,7 @@ feature gets its name here first.
 | Teleprompter | Recording with the current line big and the next one small | `RecapVoiceCard`, `VoiceRecorder` |
 | Gemini voices | Gemini TTS with its candidate models from `config/models.json` | `GeminiTtsProvider` |
 | Edge voices | Microsoft Edge's "Read aloud" voices (Thiha, Nilar) with no key, at their own pace | `EdgeTtsProvider`, `EdgeToken` |
+| On-device voices | The Nara Mini Burmese voices (Shoon the default once downloaded; Thazin, Ko Banyar, Htet Myat choices), free and offline, one ≈ 190 MB voice downloaded from the picker at a time | `OnDeviceVoices`, `NaraMiniVoice` |
 | My voice | A Burmese voice cloned on the device from the user's own 10–30 s clip (VoxCPM2 through the voice program): a ⚠ choice after the other on-device voices, Desktop only, after the consent line; the clip stays on the device and Remove deletes it | `MyVoice`, `MyVoiceCard`, `ClonedVoice`, `CloneLevel` |
 | Word timing | When each syllable of a take or a transcribed line is heard: Edge's word boundaries, else (a Burmese take) the tokens the on-device speech model hears in it, else the take's pauses matched to `။ ၊ ,`, else the on-device transcriber's tokens, else syllables spread by their shape; mapped back onto the written text; kept next to the take as `<take>.words.json` | `WordTiming`, `WordSpan`, `TakeWords`, `WavWords`, `SpokenMap` |
 | Word karaoke | A project switch (off by default): each syllable of a burned caption lights up when it is heard, in `\k` steps, never inside a syllable; Subtitles in the spoken language, Dubbing, Movie Recap and Music Video lyrics; the preview draws the same steps | `WordKaraoke`, `KaraokeStep`, `Overlay.karaoke`, `ProjectSettings.wordKaraoke` |
@@ -191,7 +192,7 @@ feature gets its name here first.
 | Voice program | llama.cpp's `llama-tts`, the one other engine: a program the app runs per take like ffmpeg, for My voice only; one zip per system (Linux, Windows on x64), unpacked once into its model folder | `ClonedVoice`, `OnDeviceModel.PROGRAM`, `tools/llama-tts-pack.py` |
 | On-device models | Pinned in `models.json`, mirrored on a release, downloaded on request, checked by SHA-256; Settings → Models lists each with its size and Remove | `core/ondevice/OnDeviceModels.kt`, `OnDeviceModelsManager` |
 | Device fit | Before an on-device download: RAM against the models' measured peak, cores and free space → fits, may be slow, or not enough memory or space (download off) | `DeviceFit` |
-| On-device transcription | SenseVoice + VAD on the device, offered per its gate verdicts (On-device choices) | `OnDeviceSpeech`, `OnDeviceVad` |
+| On-device transcription | Speech models + VAD on the device, offered per their gate verdicts (On-device choices): SenseVoice (Chinese), Nara SAR (Burmese), Parakeet (English), Qwen3-ASR 0.6B and 1.7B | `OnDeviceSpeech`, `OnDeviceVad` |
 | Shared ONNX runtime | On-device OCR and separation run on sherpa-onnx's own ONNX Runtime through its C API | `SharedOrt` |
 | Quality gates | Fixed pass / fail rules a feature must meet before it ships (transcription, OCR, separation, model, prompt, watch, cost) | `OcrGate`, `docs/perf/` |
 
@@ -654,6 +655,19 @@ since been merged into the docs listed in [README.md](../README.md) and under Ol
 | `U-7` | Home shows working tools only | Home |
 | `R-1`, `R-5` | Rules: ship or delete; gate first | Quality gates |
 | `R-7` | Rule: low maintenance, one code path per feature | Capability router |
+
+### v1.0.2 on-device plan (the "Final Plan": G1 … G8, G-CLONE)
+
+| Old label | What it was | Name now |
+|---|---|---|
+| `G1`, `G2` | Choice tiers, the Detail sheet and the four labeled choices | On-device choices, Detail sheet |
+| `G3` | Nara SAR, on-device Burmese speech | On-device transcription |
+| `G4a` | A default of 500 MB or less for speech in English, Japanese and Korean | On-device choices |
+| `G4b`, `G4c` | Qwen3-ASR 0.6B and 1.7B (Whisper Large-v3 its unused fallback) | On-device transcription |
+| `G5` | Nara Mini, on-device Burmese voices | On-device voices |
+| `G6` | Device fit and model management | Device fit, On-device models |
+| `G7` | Quick runs as one background job | Quick Subtitles, Quick Dub |
+| `G8`, `G-CLONE` | Voice clone with VoxCPM2 and its gate | My voice, Voice program |
 
 ### UI v3 feedback (old docs/specs/ui-v3-feedback-1.md: F1 … F7)
 

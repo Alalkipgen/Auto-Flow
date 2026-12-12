@@ -8,7 +8,7 @@ fun interface DeviceReader {
     fun read(dir: String): DeviceInfo
 }
 
-/** How a set of on-device models fits this device, before it is downloaded (Final Plan G6). */
+/** How a set of on-device models fits this device, before it is downloaded. */
 enum class Fit {
     /** RAM at least 1.5 × the models' peak, 4 cores or more, room for the files. */
     FITS,

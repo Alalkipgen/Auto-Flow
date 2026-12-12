@@ -237,7 +237,7 @@ internal fun availableMemory(context: Context): Long? = runCatching {
     ActivityManager.MemoryInfo().also(am::getMemoryInfo).availMem.takeIf { it > 0 }
 }.getOrNull()
 
-/** The device's total memory, for the on-device download cards (Final Plan G6). */
+/** The device's total memory, for the on-device download cards. */
 internal fun totalMemory(context: Context): Long? = runCatching {
     val am = context.getSystemService(ActivityManager::class.java) ?: return null
     ActivityManager.MemoryInfo().also(am::getMemoryInfo).totalMem.takeIf { it > 0 }
