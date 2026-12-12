@@ -69,7 +69,7 @@ clipping, loudness target, coverage) as the artifact `reference-renders-linux`; 
 | Job | What it proves |
 |---|---|
 | `labels` | no work labels in code comments or docs; every push |
-| `preflight` | whether the push changes more than docs (`tools/ci-docs-only.py`); docs only skips every job below |
+| `preflight` | whether the push changes more than docs (`tools/ci-docs-only.py`; on a branch, all it adds to main); docs only skips every job below |
 | `check` | `./gradlew check` on Linux with a real ffmpeg, Xvfb and a Myanmar system font (Android lint and unit tests: `android`); UI v3 contact sheets; reference renders; the slowest Gradle tasks |
 | `on-device` | speech, OCR, separation and voice removal with the real on-device models |
 | `desktop-smoke` | the packaged desktop app starts headless; the command-line render's exit codes; the Linux app download |
