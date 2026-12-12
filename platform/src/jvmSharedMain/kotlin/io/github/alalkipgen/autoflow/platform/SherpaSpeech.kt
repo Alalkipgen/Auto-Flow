@@ -70,6 +70,7 @@ class SherpaSpeech(
                 val sound = FloatArray(cut.readEnd - cut.readStart) { samples[cut.readStart + it] / 32768f }
                 val stream = rec.createStream()
                 try {
+                    if (kind == OnDeviceModel.QWEN3_ASR) qwen3Language(lang)?.let { stream.setOption("language", it) }
                     stream.acceptWaveform(sound, rate)
                     rec.decode(stream)
                     val r = rec.getResult(stream)
@@ -187,6 +188,17 @@ class SherpaSpeech(
         }
 
         fun senseVoiceLanguage(lang: String?): String = lang?.lowercase()?.takeIf { it in LANGUAGES } ?: "auto"
+
+        /**
+         * Qwen3-ASR's own names for the languages it is told (each stream's `language` option, so it writes that
+         * language instead of guessing); anything else (Burmese, `auto`, null) lets the model detect.
+         */
+        val QWEN3_LANGUAGES = mapOf(
+            "zh" to "Chinese", "yue" to "Cantonese", "en" to "English", "ja" to "Japanese", "ko" to "Korean",
+            "th" to "Thai", "hi" to "Hindi",
+        )
+
+        fun qwen3Language(lang: String?): String? = lang?.lowercase()?.let(QWEN3_LANGUAGES::get)
 
         /** `<|en|>` → `en`; empty or unknown → null. */
         fun heardLanguage(tag: String?): String? = tag?.trim()?.removePrefix("<|")?.removeSuffix("|>")?.lowercase()?.takeIf { it in LANGUAGES }
