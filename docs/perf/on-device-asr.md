@@ -201,3 +201,17 @@ the same clips in the same run.
 | my | Nara SAR int8 | 366 MB | 6.9 % | 14.6 % | 49 / 50 | **Default** (passed, ≤ 500 MB) |
 
 Peak RSS 1419 MB over 60 min (Android and Desktop); 10 min of sound in 14.1 s on the runner.
+
+### Thai, Hindi and Cantonese (Qwen3-ASR, same engine) — 2026-12-12
+
+Judged by this page's method ([on-device-asr-gaps.md](on-device-asr-gaps.md), with the runs, the language hint and the
+models that failed: omniASR for Thai and Hindi, SenseVoice for Cantonese, Nara SAR for English).
+
+| Language | Model | Download | Error (number-free) | Gemini | Timing | Result |
+|---|---|---|---|---|---|---|
+| yue | Qwen3-ASR 0.6B int8 | 988 MB | 14.0 % CER | 13.1 % | 50 / 50 | **✅ choice** (Android and Desktop) |
+| th | Qwen3-ASR 0.6B int8 (Thai hint) | 988 MB | 16.8 % CER | 7.2 % | 43 / 50 | **⚠ choice** (Android and Desktop) |
+| th | Qwen3-ASR 1.7B int8 (Thai hint) | 2.36 GB | 10.9 % CER | 7.2 % | 43 / 50 | **⚠ choice** (Desktop) |
+| hi | Qwen3-ASR 1.7B int8 (Hindi hint) | 2.36 GB | 15.2 % WER | 7.6 % | 45 / 50 | **⚠ choice** (Desktop) |
+
+Hindi on Qwen3-ASR 0.6B failed (25.4 % WER), so Android has no on-device model for Hindi yet.

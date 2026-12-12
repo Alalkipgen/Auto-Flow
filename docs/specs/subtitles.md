@@ -53,8 +53,10 @@ an unknown mode is kept as it is and shows "Needs a newer app".
   Chinese (SenseVoice) and Burmese (Nara SAR) run on the device (sherpa-onnx) by default. English
   (Parakeet) is a choice after Gemini; Japanese and Korean offer the device as a choice after Gemini,
   labeled less accurate with its measured error, the allowed error and Gemini's, never picked by
-  itself; other languages use Gemini. A language with more than one on-device speech model (Chinese
-  and Korean also offer Qwen3-ASR 0.6B) shows each as a chip, smallest first — "On this device ·
+  itself. Cantonese offers Qwen3-ASR 0.6B as a choice after Gemini, Thai offers it labeled less
+  accurate, and on Desktop Thai and Hindi also offer Qwen3-ASR 1.7B labeled less accurate (Thai and
+  Hindi are told their language before the model hears them); other languages use Gemini. A language
+  with more than one on-device speech model (Chinese and Korean also offer Qwen3-ASR 0.6B) shows each as a chip, smallest first — "On this device ·
   Light / Balanced / Best · size" — and the picked one is the one downloaded and heard with. A passed
   choice reads "Bigger / slower"; the on-device card's ⓘ opens each model's Detail sheet (accuracy per
   language against the bar and Gemini, needs, fit on this device, speed, how it was measured).

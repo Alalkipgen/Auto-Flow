@@ -44,8 +44,8 @@ fetched.
 |---|---|---|---|
 | SenseVoice Small (int8) | speech to text, zh / yue / en / ja / ko (default for Chinese; a labeled choice for ja / ko) | FunASR Model License 1.1 | https://github.com/FunAudioLLM/SenseVoice |
 | Parakeet TDT 0.6B v2 (int8, sherpa-onnx's export) | speech to text, English (a choice after Gemini) | CC-BY-4.0 (credit: NVIDIA) | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2 |
-| Qwen3-ASR 0.6B (int8, sherpa-onnx's release build of the Wasser1462/Qwen3-ASR-onnx export) | speech to text, zh / ko (a choice for Chinese; a labeled one for Korean) | Apache-2.0 | https://huggingface.co/Qwen/Qwen3-ASR-0.6B |
-| Qwen3-ASR 1.7B (int8, our export with the same scripts) | speech to text, zh / ja / ko / en (choices; labeled for English; Desktop only) | Apache-2.0 | https://huggingface.co/Qwen/Qwen3-ASR-1.7B |
+| Qwen3-ASR 0.6B (int8, sherpa-onnx's release build of the Wasser1462/Qwen3-ASR-onnx export) | speech to text, zh / yue / ko / th (a choice for Chinese and Cantonese; labeled for Korean and Thai) | Apache-2.0 | https://huggingface.co/Qwen/Qwen3-ASR-0.6B |
+| Qwen3-ASR 1.7B (int8, our export with the same scripts) | speech to text, zh / ja / ko / en / th / hi (choices; labeled for English, Thai and Hindi; Desktop only) | Apache-2.0 | https://huggingface.co/Qwen/Qwen3-ASR-1.7B |
 | Nara SAR (int8), a fine-tune of Meta's omniASR-CTC-300M | speech to text, Burmese (the Burmese default); also times Burmese takes and reads them back on the device | Apache-2.0 (NOTICE kept on the mirror) | https://huggingface.co/YeeNyunn/nara-sar |
 | Nara Mini v1 voices (Thazin, Shoon, Ko Banyar, Htet Myat; ONNX encoder + decoder each) | Burmese voice, text to speech (Shoon is the default free offline Burmese voice; the others are choices) | Apache-2.0 (NOTICE kept on the mirror) | https://huggingface.co/YeeNyunn/nara-mini-v1 |
 | misaki US English lexicon (`us_gold.json`) | English words in Burmese lines, for the Nara Mini voices | Apache-2.0 | https://github.com/hexgrad/misaki |
