@@ -69,6 +69,16 @@ class RepoModelConfigTest {
         assertEquals(listOf("sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v2"), config.onDevice.asrOptions("en").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17"), config.onDevice.asrOptions("ja").map { it.id })
         assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
+        // The Detail sheet's figures: every offered model names the page its gate is written on (it exists) and how
+        // long 10 minutes took on the runner; every score names its test set.
+        config.onDevice.models.filter { it.gate.isNotEmpty() }.forEach { m ->
+            assertTrue(m.report.startsWith("docs/perf/") && File("../${m.report}").isFile, "${m.id}: report '${m.report}'")
+            assertTrue((m.minutesPer10Min ?: 0.0) > 0, "${m.id}: not timed")
+            m.bench.forEach { (lang, s) -> assertTrue(s.test.isNotBlank(), "${m.id}: $lang names no test set") }
+        }
+        // At most three on-device choices per use and language besides the default.
+        config.onDevice.models.flatMap { m -> m.gate.filterValues { it != "default" }.keys.map { m.task to it } }.groupingBy { it }.eachCount()
+            .forEach { (use, n) -> assertTrue(n <= 3, "$use: $n on-device options") }
         // Burmese voices: all four Nara Mini voices passed their gate; Shoon is the default, the others choices, two
         // at the pace their fix round set; each comes with the misaki lexicon for English words.
         assertEquals(listOf("nara-mini-shoon", "nara-mini-thazin", "nara-mini-ko-banyar", "nara-mini-htet-myat"), config.onDevice.voices.map { it.id })

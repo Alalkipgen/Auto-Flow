@@ -13,11 +13,23 @@ data class ModelFile(val name: String, val url: String, val bytes: Long, val sha
 
 /**
  * One language's bench result behind a gate verdict: [error] (per cent, [metric] such as `WER`, `CER` or
- * `missed lines`) against the [bar] the gate allows, and Gemini's own error on the same set where measured.
+ * `missed lines`) against the [bar] the gate allows, and Gemini's own error on the same set where measured. [test]
+ * names the test set and [clips] its size (Gemini read the same clips); [timed] of [lines] started within 0.3 s of the
+ * reference, [geminiTimed] of Gemini's on the same lines. A missing figure is left out of the Detail sheet.
  */
 @Serializable
 @SerialName("GateScore")
-data class GateScore(val metric: String, val error: Double, val bar: Double, val gemini: Double? = null)
+data class GateScore(
+    val metric: String,
+    val error: Double,
+    val bar: Double,
+    val gemini: Double? = null,
+    val test: String = "",
+    val clips: Int? = null,
+    val timed: Int? = null,
+    val lines: Int? = null,
+    val geminiTimed: Int? = null,
+)
 
 /**
  * A model the on-device engine runs: downloaded on demand, never in the APK. [task] is
@@ -43,6 +55,10 @@ data class OnDeviceModel(
     val peakRamMb: Int? = null,
     /** A voice's own pace, as its gate measured it (the durations divided by it; 1.0 = the voice as trained). */
     val speed: Double = 1.0,
+    /** Minutes this model took for 10 minutes of sound (a voice: of speech) on the gate's runner; null = not timed. */
+    val minutesPer10Min: Double? = null,
+    /** The page of `docs/perf` its gate is written on ("How we measured"); empty = none. */
+    val report: String = "",
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 

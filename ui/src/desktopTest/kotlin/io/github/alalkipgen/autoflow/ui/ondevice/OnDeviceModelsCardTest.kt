@@ -5,11 +5,15 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.ondevice.DeviceInfo
 import io.github.alalkipgen.autoflow.core.ondevice.DeviceReader
+import io.github.alalkipgen.autoflow.core.ondevice.GateScore
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFile
 import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
@@ -21,7 +25,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 
-/** The download card says how the models fit this device; not enough memory or space turns Download off (Final Plan G6). */
+/**
+ * The download card says how the models fit this device; not enough memory or space turns Download off. Its ⓘ opens each
+ * gated model's Detail sheet with the figures from its gate.
+ */
 @OptIn(ExperimentalTestApi::class)
 class OnDeviceModelsCardTest {
     private val gb = 1024L * 1024 * 1024
@@ -51,5 +58,30 @@ class OnDeviceModelsCardTest {
         setContent { CompositionLocalProvider(LocalUiLanguage provides UiLanguage.ENGLISH) { OnDeviceModelsCard(set(DeviceInfo(8 * gb, 8, 500_000_000)), "Speech") } }
         onNodeWithTag("on-device-models-device-no_storage").assertTextContains("needs 793 MB, 500 MB free", substring = true)
         onNodeWithTag("on-device-models-download").assertIsNotEnabled()
+    }
+
+    @Test fun theInfoButtonOpensTheDetailSheetWithTheGateFigures() = runDesktopComposeUiTest(width = 412, height = 1400) {
+        val qwen = OnDeviceModel("qwen3-asr-0.6b", OnDeviceModel.ASR, "Qwen3-ASR 0.6B (int8)", languages = listOf("zh", "en", "ja", "ko"),
+            files = listOf(ModelFile("q.onnx", "https://x/q", 987_000_000, "d".repeat(64))), gate = mapOf("zh" to "pass", "ko" to "below"),
+            bench = mapOf("ko" to GateScore("CER", 5.9, 5.8, 2.8, "FLEURS test", 25, 25, 25),
+                "zh" to GateScore("CER", 7.2, 10.9, 7.9, "FLEURS test", 25, 25, 25, 8)),
+            peakRamMb = 2513, minutesPer10Min = 0.87, report = "docs/perf/on-device-asr-qwen3.md")
+        val set = OnDeviceModelSet(OnDeviceModelStore(InMemoryFileSystem(), "/models", files), { listOf(qwen) },
+            CoroutineScope(Dispatchers.Unconfined), DeviceReader { DeviceInfo(4 * gb, 2, 50 * gb) })
+        setContent { CompositionLocalProvider(LocalUiLanguage provides UiLanguage.ENGLISH) { OnDeviceModelsCard(set, "Speech") } }
+        onNodeWithTag("on-device-models-models-info").performClick()
+        val t = "on-device-models-detail-qwen3-asr-0.6b"
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("$t-zh").assertTextEquals("ZH about 7 in 100 characters wrong (bar 10.9 · Gemini 7.9)")
+        onNodeWithTag("$t-zh-timing").assertTextEquals("Timing: 25 / 25 lines start within 0.3 s. Gemini: 8 / 25.")
+        onNodeWithTag("$t-zh-warn").assertDoesNotExist()
+        onNodeWithTag("$t-ko").assertTextEquals("KO about 6 in 100 characters wrong (bar 5.8 · Gemini 2.8)")
+        onNodeWithTag("$t-ko-warn").assertTextEquals("Results may be wrong — check before you use it.")
+        onNodeWithTag("$t-test").assertTextEquals("FLEURS test, 25 clips, the same clips as Gemini")
+        onNodeWithTag("$t-needs").assertTextEquals("download 987 MB · memory 2.5 GB · free storage 1.2 GB · works offline · free")
+        onNodeWithTag("$t-device-slow").assertTextContains("4.3 GB RAM, 2 cores: may be slow", substring = true)
+        onNodeWithTag("$t-speed").assertTextEquals("A 10-minute video takes under a minute on our test PC (a 4-core GitHub runner).")
+        onNodeWithTag("$t-phone").assertTextEquals("Not tested on a phone yet.")
+        onNodeWithTag("$t-report").assertTextEquals("How we measured: docs/perf/on-device-asr-qwen3.md")
     }
 }

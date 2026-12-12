@@ -188,7 +188,8 @@ internal fun SpeechEngineChoice(onDevice: Boolean, model: String, aiAvailable: B
     choose: (engine: String, model: String) -> Unit) {
     val offer = io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
     if (options.size <= 1) {
-        EngineChoice(onDevice, aiAvailable, tag, choice = speech?.verdict(lang) != offer.DEFAULT, score = speech?.score(lang)) { choose(it, "") }
+        val verdict = speech?.verdict(lang)
+        EngineChoice(onDevice, aiAvailable, tag, choice = verdict != offer.DEFAULT, below = verdict == offer.BELOW, score = speech?.score(lang)) { choose(it, "") }
         return
     }
     val device = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.ON_DEVICE
@@ -228,10 +229,11 @@ internal fun SpeechEngineChoice(onDevice: Boolean, model: String, aiAvailable: B
 
 /**
  * Free first: "On this device · Free" then "AI (Gemini)" as glass filter chips, tagged `[tag]-on-device` /
- * `[tag]-gemini`; Gemini's chip is off when it is not set up. Shared by Transcribe and Read burned-in subtitles.
+ * `[tag]-gemini`; Gemini's chip is off when it is not set up. Shared by Transcribe and Read burned-in subtitles. A
+ * [choice] comes after Gemini: "Bigger / slower" when it passed its gate, "Less accurate" with a warning when [below].
  */
 @Composable
-internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, choice: Boolean = false,
+internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, choice: Boolean = false, below: Boolean = choice,
     score: io.github.alalkipgen.autoflow.core.ondevice.GateScore? = null, choose: (String) -> Unit) {
     Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AfText(My.breakSyllables(tr(UiText.OD_HOW)), muted = true, type = AfType.Caption)
@@ -239,10 +241,15 @@ internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, 
             val device = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.ON_DEVICE
             val gemini = io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest.GEMINI
             val deviceChip = @Composable {
-                GlassFilterChip(My.breakSyllables(tr(if (choice) UiText.OD_ON_DEVICE_CHOICE else UiText.OD_ON_DEVICE_FREE)), onDevice, { choose(device) },
+                val label = when {
+                    !choice -> UiText.OD_ON_DEVICE_FREE
+                    below -> UiText.OD_ON_DEVICE_CHOICE
+                    else -> UiText.OD_ON_DEVICE_BIGGER
+                }
+                GlassFilterChip(My.breakSyllables(tr(label)), onDevice, { choose(device) },
                     Modifier.testTag("$tag-on-device"), leading = when {
                         onDevice -> ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) })
-                        choice -> ({ _ -> AfIcon(AfIcons.Fill.Warn, tint = AutoFlowColors.Amber, size = 16.dp) })
+                        choice && below -> ({ _ -> AfIcon(AfIcons.Fill.Warn, tint = AutoFlowColors.Amber, size = 16.dp) })
                         else -> null
                     })
             }
@@ -251,7 +258,7 @@ internal fun EngineChoice(onDevice: Boolean, aiAvailable: Boolean, tag: String, 
                 enabled = aiAvailable, leading = if (!onDevice) ({ ink -> AfIcon(AfIcons.Regular.Check, tint = ink, size = 16.dp) }) else null)
             if (choice) deviceChip()
         }
-        if (choice && onDevice) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_BELOW)), Modifier.testTag("$tag-below"), muted = true, size = 12.sp)
+        if (choice && below && onDevice) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_BELOW)), Modifier.testTag("$tag-below"), muted = true, size = 12.sp)
         // The bench behind the label: this model's error against the allowed error, and Gemini's.
         if (choice && onDevice && score != null) AfText(My.breakSyllables(tr(UiText.OD_CHOICE_SCORE, "metric" to score.metric,
             "error" to score.error.toString(), "bar" to score.bar.toString()) + (score.gemini?.let { " " + tr(UiText.OD_CHOICE_GEMINI, "gemini" to it.toString()) } ?: "")),

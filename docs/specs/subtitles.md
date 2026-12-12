@@ -55,7 +55,9 @@ an unknown mode is kept as it is and shows "Needs a newer app".
   labeled less accurate with its measured error, the allowed error and Gemini's, never picked by
   itself; other languages use Gemini. A language with more than one on-device speech model (Chinese
   and Korean also offer Qwen3-ASR 0.6B) shows each as a chip, smallest first — "On this device ·
-  Light / Balanced / Best · size" — and the picked one is the one downloaded and heard with.
+  Light / Balanced / Best · size" — and the picked one is the one downloaded and heard with. A passed
+  choice reads "Bigger / slower"; the on-device card's ⓘ opens each model's Detail sheet (accuracy per
+  language against the bar and Gemini, needs, fit on this device, speed, how it was measured).
 - **Read burned-in subtitles:** one ffmpeg command samples the bottom 32 % of the frame at 2 fps,
   scaled to 768 px, ten strips to a sheet (5 s of video). A scan with no request keeps only the sheets
   where the text changes; Gemini reads each strip exactly as shown (never translated or corrected),

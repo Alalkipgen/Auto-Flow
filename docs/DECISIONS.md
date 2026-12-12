@@ -442,3 +442,12 @@ A change to a decision is a new line here, in the same pull request as the code.
   SenseVoice. English (5.1 % WER) and Japanese (12.7 %) are not offered: Parakeet (4.7 %, 661 MB) and SenseVoice
   (8.8 %, 239 MB) are more accurate and smaller. No text on silence or music, 60 min without a crash
   ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)). (2026-12-12)
+- **Detail sheet.** The ⓘ of an on-device card opens each gated model's Detail sheet, plain words first: Accuracy
+  (per language "about N in 100 words / characters / syllables wrong", the bar and Gemini, ✅ or ⚠ with "Results may
+  be wrong — check before you use it", a bar with the measured error, the bar's line and a Gemini dot, timing within
+  0.3 s next to Gemini's, the test set), Needs (download, peak memory, free storage = download + 20 %, offline,
+  free), This device (the fit check), Speed (minutes for 10 minutes on a 4-core GitHub runner; "Not tested on a
+  phone yet") and How we measured (the `docs/perf` page). Every figure comes from the model's entry in
+  `config/models.json` (`bench`: `test`, `clips`, `timed`, `lines`, `geminiTimed`; `minutesPer10Min`, `report`); a
+  missing figure hides its line. A choice that passed is labeled "Bigger / slower", one below the bar "Less
+  accurate". (2026-12-12)
