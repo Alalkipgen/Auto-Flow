@@ -408,6 +408,26 @@ jobs:
           cp -r build/ffmpeg-android/out/BUILDINFO.txt build/ffmpeg-android/out/licenses app-android/build/generated/bundled/ffmpeg/
           cat build/ffmpeg-android/out/BUILDINFO.txt
           echo "::notice title=Bundled ffmpeg::$(grep -E '^lib' build/ffmpeg-android/out/BUILDINFO.txt | tr '\n' ' ')"
+      - name: llama-tts for Android — restore the cached build
+        id: llama-tts-cache
+        uses: actions/cache/restore@v6
+        with: { path: build/llama-tts-android/out, key: "llama-tts-android-${{ hashFiles('tools/llama-tts-android.sh', 'tools/llama-tts-build.sh', 'tools/ffmpeg-android/versions.sh') }}" }
+      - name: llama-tts for Android — build the pinned commit (cache miss only, ~10 min)
+        if: steps.llama-tts-cache.outputs.cache-hit != 'true'
+        run: |
+          source tools/ffmpeg-android/versions.sh
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash tools/llama-tts-android.sh build/llama-tts-android/out
+      - name: llama-tts for Android — save the build
+        if: steps.llama-tts-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with: { path: build/llama-tts-android/out, key: "llama-tts-android-${{ hashFiles('tools/llama-tts-android.sh', 'tools/llama-tts-build.sh', 'tools/ffmpeg-android/versions.sh') }}" }
+      - name: Bundle llama-tts into the APK (My voice, on a phone that fits)
+        run: |
+          cp build/llama-tts-android/out/libllamatts.so app-android/src/main/jniLibs/arm64-v8a/
+          mkdir -p app-android/build/generated/bundled/llama-tts
+          cp -r build/llama-tts-android/out/BUILDINFO.txt build/llama-tts-android/out/licenses app-android/build/generated/bundled/llama-tts/
+          echo "::notice title=Bundled llama-tts::$(head -n 1 build/llama-tts-android/out/BUILDINFO.txt)"
       - name: "ffmpeg for Android has arnndn (a static check: the arm64 binary cannot run on this runner)"
         run: |
           grep -qa 'arnndn' build/ffmpeg-android/out/libffmpeg.so || { echo "::error title=Speech denoise::the Android ffmpeg build has no arnndn filter"; exit 1; }
@@ -481,6 +501,12 @@ jobs:
           unzip -p "$APK" lib/arm64-v8a/libsherpa-onnx-c-api.so > "$RUNNER_TEMP/libsherpa-onnx-c-api.so" || { echo "::error title=Voice removal::libsherpa-onnx-c-api.so is missing"; exit 1; }
           readelf -d "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -q 'NEEDED.*\[libonnxruntime\.so\]' || { echo "::error title=Voice removal::libsherpa-onnx-c-api.so does not link libonnxruntime.so"; exit 1; }
           readelf --dyn-syms -W "$RUNNER_TEMP/libsherpa-onnx-c-api.so" | grep -qE ' SherpaOnnxCreateOfflineSourceSeparation(@|$)' || { echo "::error title=Voice removal::no source separation in the C API"; exit 1; }
+      - name: "My voice's program in the APK (a static check)"
+        run: |
+          unzip -p "$APK" lib/arm64-v8a/libllamatts.so > "$RUNNER_TEMP/libllamatts.so" || { echo "::error title=My voice::libllamatts.so is not in the APK"; exit 1; }
+          readelf -h "$RUNNER_TEMP/libllamatts.so" | grep -q 'AArch64' || { echo "::error title=My voice::libllamatts.so is not an arm64 program"; exit 1; }
+          unzip -l "$APK" | grep -q 'assets/llama-tts/licenses/llama.cpp-LICENSE' || { echo "::error title=My voice::llama.cpp's licence is not in the APK"; exit 1; }
+          echo "::notice title=My voice::libllamatts.so ($(stat -c %s "$RUNNER_TEMP/libllamatts.so") bytes) and its licence are in the APK"
       - name: Show the build error as an annotation
         if: failure()
         run: |
