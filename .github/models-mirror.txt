@@ -44,3 +44,6 @@ nara-mini-shoon.sample.wav 404444 ed737bd7c10bd997f97dec295bf73895d3589b921a0798
 nara-mini-thazin.sample.wav 405644 18087e93741bf2afba9f5fd473e3cd8ef6d2e8f418bb3fdf28078b8fb4e28221 voice-sample:48881399514:thazin
 nara-mini-ko-banyar.sample.wav 379244 1dfb72a86d24e1e4e60403a450349de35b75331d4a4defbb7f2a22f59d4e65d5 voice-sample:48881399514:ko-banyar
 nara-mini-htet-myat.sample.wav 398444 d5a26d174ebbde75f3920c6c74de6476b649cf9a6120a19ec9185adcb3cdbda3 voice-sample:48881399514:htet-myat
+# The cloned voice's example (played on My voice before the download): Voice Bench lines 1 and 5 cloned from OpenSLR 80
+# speaker 5903 (CC BY-SA 4.0) in the clone gate's run 48894938400, the takes the shipped gate was scored on
+voxcpm2.sample.wav 364844 48990814c6f94861dcafc8616778d0d77fc94516fba63fb252c3a1ad23a242ba clone-sample:48894938400:clone-5903

@@ -206,6 +206,29 @@ class OnDeviceVoicesTest {
         onNodeWithTag("voice-device-models").assertDoesNotExist()
     }
 
+    @Test fun myVoiceOffersAnExampleLabeledAsAnotherSpeaker() = runDesktopComposeUiTest(width = 412, height = 1400) {
+        val sample = ModelFile("voxcpm2.sample.wav", "https://x/sample", 364_844, sha)
+        val linux = withClone.copy(models = withClone.models.map { if (it.id == "voxcpm2") it.copy(sample = sample) else it })
+            .forPlatform(null, OnDeviceModel.OS_LINUX_X64)
+        val voices = VoicesOnDevice(store, { linux }, engines, kotlinx.coroutines.MainScope())
+        val my = io.github.alalkipgen.autoflow.ui.ondevice.MyVoice(store, fs, io.github.alalkipgen.autoflow.ui.settings.FakePicker(), { null },
+            kotlinx.coroutines.MainScope())
+        var lock by mutableStateOf<VoiceLock?>(null)
+        setContent { OnDeviceVoiceChips(lock, true, "voice", voices, my) { lock = it } }
+        onNodeWithTag("voice-device-my-voice").performClick()
+        waitForIdle()
+        onNodeWithTag("voice-my-voice-example-text").assertTextEquals(
+            "Hear an example: a voice cloned from a short recording of another speaker (OpenSLR 80, CC BY-SA 4.0) — not your voice (365 KB).")
+        onNodeWithTag("voice-my-voice-example-play").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-my-voice-example-stop-unavailable").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(fs.exists(store.samplePath(sample)))
+        // The example stays once the model is here: the user still has to judge before giving a clip.
+        onNodeWithTag("voice-my-voice-models-download").performClick()
+        waitUntil(timeoutMillis = 5_000) { voices.status.value == ModelSetStatus.Ready }
+        waitForIdle()
+        onNodeWithTag("voice-my-voice-example").assertExists()
+    }
+
     @Test fun nothingWithoutOnDeviceVoices() = runDesktopComposeUiTest {
         setContent { OnDeviceVoiceChips(null, true, "voice", null, null) {} }
         onNodeWithTag("voice-info-device").assertDoesNotExist()

@@ -1822,6 +1822,8 @@ enum class UiText(val en: String, val my: String?) {
     OD_VOICE_LESS_CLEAR("less clear", "ပီသမှု နည်း"),
     OD_VOICE_SAMPLE("Hear {name} before you download: a short sample ({size}).", "မဒေါင်းခင် {name} ရဲ့ အသံကို နားထောင်ကြည့်ပါ: နမူနာ အတို ({size})။"),
     OD_VOICE_SAMPLE_PLAY("Play the sample", "နမူနာ ဖွင့်မယ်"),
+    MY_VOICE_EXAMPLE("Hear an example: a voice cloned from a short recording of another speaker (OpenSLR 80, CC BY-SA 4.0) — not your voice ({size}).",
+        "နမူနာ နားထောင်ကြည့်ပါ: တခြားလူတစ်ယောက်ရဲ့ အသံဖိုင်တိုကနေ အသံတုလုပ်ထားတာပါ (OpenSLR 80, CC BY-SA 4.0) — ကိုယ့်အသံ မဟုတ်ပါ ({size})။"),
     OD_VOICE_SAMPLE_FAILED("The sample could not be fetched — check the internet and try again.", "နမူနာကို မယူနိုင်ပါ — အင်တာနက် စစ်ပြီး ထပ်ကြိုးစားပါ။"),
     // My voice: a Burmese voice cloned from the user's own clip on this device (VoxCPM2), a ⚠ choice on computers only.
     OD_MY_VOICE("My voice", "ကိုယ့်အသံ"),
