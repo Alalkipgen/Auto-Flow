@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -103,7 +104,8 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
                             Modifier.testTag("settings-notice"), color = AutoFlowColors.Cyan)
                     }
                     when (page) {
-                        SettingsPage.MAIN -> MainPage(state, model, info, backup, onOpenLexicon, open = { pageName = it.name })
+                        SettingsPage.MAIN -> MainPage(state, model, info, backup, onOpenLexicon, open = { pageName = it.name },
+                            credits = remember(onDeviceModels) { onDeviceModels?.credits().orEmpty() })
                         SettingsPage.LANGUAGE -> LanguagePage(model)
                         SettingsPage.AI -> AiPage(state, model, scope)
                         SettingsPage.MODELS -> ModelsPage(state, model, scope, onDeviceModels)
@@ -119,10 +121,10 @@ private fun SettingsContent(model: SettingsModel, modifier: Modifier, info: AppI
     }
 }
 
-/** Settings main page: General · AI & keys · Export · Storage & checks, then the About footer. */
+/** Settings main page: General · AI & keys · Export · Storage & checks, then the About footer (with the on-device [credits]). */
 @Composable
 private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo?, backup: BackupModel?, onOpenLexicon: (() -> Unit)?,
-    open: (SettingsPage) -> Unit) {
+    open: (SettingsPage) -> Unit, credits: List<String> = emptyList()) {
     val language = LocalUiLanguage.current
     Group(tr(UiText.SETTINGS_GENERAL), listOf<@Composable () -> Unit> {
         GlassSettingsRow(tr(UiText.LANGUAGE), { open(SettingsPage.LANGUAGE) }, { GlassRowTile(AfIcons.Fill.Globe, AutoFlowColors.Info) },
@@ -191,7 +193,7 @@ private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo
                 Modifier.testTag("settings-row-diagnostics"), subtitle = "${tr(UiText.SELF_TEST)} · ${tr(UiText.LAST_RUN_TIMINGS)}")
         }
     })
-    info?.let { AboutFooter(it) }
+    info?.let { AboutFooter(it, credits) }
 }
 
 @Composable
@@ -235,10 +237,13 @@ internal fun todayCalls(state: SettingsUiState, retries: Boolean): String {
 
 internal fun String.fileName(): String = trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
 
-/** About footer: "Auto Flow <version>"; on Android a long press opens the Self-test. */
+/**
+ * About footer: "Auto Flow <version>"; on Android a long press opens the Self-test. Then the on-device models' credit
+ * ("powered by" their names, [credits]) when this build has them.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AboutFooter(info: AppInfo) {
+private fun AboutFooter(info: AppInfo, credits: List<String> = emptyList()) {
     val open = info.onVersionLongPress
     Column(Modifier.fillMaxWidth().testTag("settings-about").padding(top = 4.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -249,5 +254,7 @@ private fun AboutFooter(info: AppInfo) {
         )
         if (open != null) AfText(My.breakSyllables(tr(UiText.SELFTEST_OPEN_HINT)), color = AutoFlowColors.Faint, type = AfType.Caption,
             textAlign = TextAlign.Center)
+        if (credits.isNotEmpty()) AfText(My.breakSyllables(tr(UiText.ABOUT_POWERED_BY, "names" to credits.joinToString(", "))),
+            Modifier.testTag("about-credits"), color = AutoFlowColors.Faint, type = AfType.Caption, textAlign = TextAlign.Center)
     }
 }

@@ -37,6 +37,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.media.audio.PauseFinder
 import io.github.alalkipgen.autoflow.media.audio.SceneAudio
 import io.github.alalkipgen.autoflow.media.audio.SpanPcm
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceFailure
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
 import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
@@ -173,9 +174,12 @@ class VideoTranscriber(
         finish(dir, jobId, request)
     }
 
-    /** [chunk] heard on the device — its sound as 16 kHz PCM, the request's speech model + VAD, the lines in source time saved like Gemini's. */
+    /**
+     * [chunk] heard on the device — its sound as 16 kHz PCM, the request's speech model + VAD, the lines in source time
+     * saved like Gemini's. A model that cannot load or run stops the job with [OnDeviceFailure]'s text; nothing goes to Gemini.
+     */
     private suspend fun hear(dir: String, jobId: String, chunk: MediaChunk, request: MediaTranscribeRequest) {
-        val engine = speech?.engine(request.lang, request.model) ?: error(NO_ON_DEVICE)
+        val engine = OnDeviceFailure.guard { speech?.engine(request.lang, request.model) } ?: error(NO_ON_DEVICE)
         val video = video(dir, request)
         val folder = jobDir(dir, jobId)
         val movie = joinPath(dir, video.file)
@@ -191,7 +195,7 @@ class VideoTranscriber(
             is SpanPcm.Result.Failed -> error("Cannot read the sound: ${read.reason}")
         }
         val lang = request.lang.takeUnless { it == AUTO }
-        val heard = engine.transcribe(samples.samples, samples.rate, lang)
+        val heard = OnDeviceFailure.guard { engine.transcribe(samples.samples, samples.rate, lang) }
         timedAiStage(AiTimingStage.SAVE) {
             // Word timing (tokens): kept in the transcript, in movie time.
             val lines = heard.map { h ->

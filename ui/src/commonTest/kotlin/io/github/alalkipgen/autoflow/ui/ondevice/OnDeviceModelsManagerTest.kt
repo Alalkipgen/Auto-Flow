@@ -63,5 +63,21 @@ class OnDeviceModelsManagerTest {
     @Test fun aBuildWithoutModelsOffersNothing() {
         val manager = OnDeviceModelsManager(null, { catalog })
         assertFalse(manager.offered); assertTrue(manager.refresh().isEmpty())
+        assertTrue(manager.credits().isEmpty(), "nothing to credit")
+    }
+
+    /** About credits each offered model and each one it uses once, a voice by its family; a model with no verdict is not named. */
+    @Test fun aboutCreditsTheOfferedModelsByName() {
+        fun m(id: String, task: String, name: String, gate: Map<String, String> = emptyMap()) = OnDeviceModel(id, task, name, gate = gate)
+        val models = listOf(
+            m("sar", OnDeviceModel.ASR, "Nara SAR (int8)", mapOf("my" to "default")),
+            m("bench", OnDeviceModel.ASR, "Bench only (int8)"),
+            m("vad", OnDeviceModel.VAD, "Silero VAD"),
+            m("ocr", OnDeviceModel.OCR, "PP-OCRv5 mobile (RapidOCR ONNX)", mapOf("zh" to "default")),
+            m("shoon", OnDeviceModel.TTS, "Shoon (Nara Mini)", mapOf("my" to "default")),
+            m("thazin", OnDeviceModel.TTS, "Thazin (Nara Mini)", mapOf("my" to "pass")),
+            m("clone", OnDeviceModel.CLONE, "My voice (VoxCPM2)", mapOf("my" to "below")))
+        val manager = OnDeviceModelsManager(store, { OnDeviceCatalog(models = models) })
+        assertEquals(listOf("Nara SAR", "Silero VAD", "PP-OCRv5 mobile", "Nara Mini", "VoxCPM2"), manager.credits())
     }
 }

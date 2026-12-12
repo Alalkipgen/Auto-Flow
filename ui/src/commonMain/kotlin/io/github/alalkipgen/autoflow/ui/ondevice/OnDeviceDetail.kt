@@ -35,7 +35,7 @@ import kotlin.math.roundToLong
 /**
  * The Detail sheet of an on-device model (behind its card's ⓘ), plain words first and numbers second: Accuracy (per
  * language its gate measured: mistakes in 100, the bar and Gemini, ✅ / ⚠, the timing, a cloned voice's voice match
- * and the test set), Needs (download, memory, free storage, offline, free), This device ([check]) and Speed (the
+ * and the test set), Needs (download, memory, free storage, 64-bit, offline, free), This device ([check]) and Speed (the
  * runner's minutes for 10 minutes of sound, then the phone figures once measured — a model over Android's memory split
  * says it is for computers only), How we measured and the credit (Powered by its name, source and licence). Every figure
  * comes from `config/models.json`; a block with no figure is left out, except the phone line. Tagged `[tag]-detail-<id>`.
@@ -58,7 +58,7 @@ internal fun ModelDetail(m: OnDeviceModel, check: DeviceCheck?, tag: String) {
         val needs = listOfNotNull(tr(UiText.OD_DETAIL_DOWNLOAD, "size" to sizeText(m.bytes)),
             m.peakRamMb?.let { tr(UiText.OD_DETAIL_MEMORY, "size" to sizeText(it * 1_000_000L)) },
             tr(UiText.OD_DETAIL_STORAGE, "size" to sizeText((m.bytes * DeviceFit.SPARE_STORAGE).toLong())),
-            tr(UiText.OD_DETAIL_OFFLINE), tr(UiText.OD_DETAIL_FREE))
+            tr(UiText.OD_DETAIL_64BIT), tr(UiText.OD_DETAIL_OFFLINE), tr(UiText.OD_DETAIL_FREE))
         AfText(My.breakSyllables(needs.joinToString(" · ")), Modifier.testTag("$t-needs"), type = AfType.Caption)
         check?.takeIf { it.fit != io.github.alalkipgen.autoflow.core.ondevice.Fit.FITS || it.device.ramBytes != null || it.device.cores != null }?.let {
             Heading(tr(UiText.OD_DETAIL_DEVICE))

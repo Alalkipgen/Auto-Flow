@@ -43,7 +43,9 @@ class OnDeviceTtsProviderTest {
         val missing = OnDeviceTtsProvider({ null })
         assertEquals("voice_not_downloaded", assertIs<AiResult.Failed>(missing.speak("ပါ", VoiceRef("nara-mini-x"), "my")).code)
         val tts = OnDeviceTtsProvider({ Voice(FloatArray(0)) })
-        assertEquals("on_device_failed", assertIs<AiResult.Failed>(tts.speak("boom", VoiceRef("v"), "my")).code)
+        val failed = assertIs<AiResult.Failed>(tts.speak("boom", VoiceRef("v"), "my"))
+        assertEquals("on_device_failed", failed.code)
+        assertEquals(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceFailure.PREFIX + "graph failed", failed.msg, "said plainly by the app")
         assertEquals("empty_audio", assertIs<AiResult.Failed>(tts.speak("ပါ", VoiceRef("v"), "my")).code)
         assertEquals("empty_text", assertIs<AiResult.Failed>(tts.speak(" ", VoiceRef("v"), "my")).code)
     }

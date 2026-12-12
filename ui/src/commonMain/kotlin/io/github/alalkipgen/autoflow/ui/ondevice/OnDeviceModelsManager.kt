@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.ModelState
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,19 @@ class OnDeviceModelsManager(
             .also { _rows.value = it }
     }
 
+    /**
+     * The names the About footer credits ("powered by …"): each model of this platform's list that is offered (a gate
+     * verdict) or that one uses (VAD, voice removal, the lexicon, the voice program), once each — a voice by its family
+     * ("Shoon (Nara Mini)" → "Nara Mini", "My voice (VoxCPM2)" → "VoxCPM2"), any other without its build note
+     * ("Nara SAR (int8)" → "Nara SAR"). Empty when this build has no on-device models.
+     */
+    fun credits(): List<String> {
+        if (store == null) return emptyList()
+        val chosen = setOf(OnDeviceModel.ASR, OnDeviceModel.OCR, OnDeviceModel.TTS, OnDeviceModel.CLONE)
+        return catalog().models.filter { m -> m.task !in chosen || m.gate.keys.any { OnDeviceOffer.verdict(m, it) != null } }
+            .map { m -> creditName(m) }.filter { it.isNotBlank() }.distinct()
+    }
+
     /** Deletes [model]'s folder; false when something stayed (a file still in use, as Windows keeps it). */
     fun remove(model: OnDeviceModel): Boolean {
         val s = store ?: return false
@@ -45,4 +59,12 @@ class OnDeviceModelsManager(
         changed()
         return ok && s.state(model) == ModelState.MISSING
     }
+}
+
+/** [m]'s name as the About footer credits it ([OnDeviceModelsManager.credits]). */
+internal fun creditName(m: OnDeviceModel): String {
+    val name = m.name.ifBlank { m.id }.trim()
+    val note = Regex("""^(.*?)\s*\(([^()]*)\)$""").find(name) ?: return name
+    val (base, inside) = note.destructured
+    return if (m.task == OnDeviceModel.TTS || m.task == OnDeviceModel.CLONE) inside.trim() else base.trim()
 }

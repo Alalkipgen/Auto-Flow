@@ -8,6 +8,7 @@ import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.VoiceRef
 import io.github.alalkipgen.autoflow.ai.codec.Wav
 import io.github.alalkipgen.autoflow.core.audio.WavWords
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceFailure
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -18,7 +19,8 @@ import kotlinx.coroutines.withContext
 /**
  * The on-device voices (Nara Mini): nothing is sent, no key, no cost. The voice lock's model is the voice's id in the
  * model list; [voice] gives it loaded (null until its files are downloaded). The take is 16-bit PCM WAV at the voice's
- * rate with the voice's own word times inside (`WavWords`). [style] is not used: these voices have no style prompt.
+ * rate with the voice's own word times inside (`WavWords`). [style] is not used: these voices have no style prompt. A
+ * voice that cannot load or speak fails with [OnDeviceFailure]'s text; nothing switches to another voice by itself.
  */
 class OnDeviceTtsProvider(
     private val voice: (String) -> OnDeviceVoice?,
@@ -37,8 +39,8 @@ class OnDeviceTtsProvider(
             } ?: return AiResult.Failed("voice_not_downloaded", "The on-device voice \"$id\" is not downloaded")
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            return AiResult.Failed("on_device_failed", e.message ?: e::class.simpleName ?: "error")
+        } catch (e: Throwable) {
+            return AiResult.Failed("on_device_failed", OnDeviceFailure.text(e))
         }
         if (spoken.samples.isEmpty()) return AiResult.Failed("empty_audio", "The voice made no sound for this text")
         val pcm = ShortArray(spoken.samples.size) { (spoken.samples[it].coerceIn(-1f, 1f) * 32767f).roundToInt().toShort() }

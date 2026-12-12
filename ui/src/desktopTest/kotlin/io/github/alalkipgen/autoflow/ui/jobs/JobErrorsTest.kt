@@ -108,6 +108,15 @@ class JobErrorsTest {
         assertEquals(UiText.TTS_FAILED.text(l, "detail" to "API key not valid"), jobErrorText("Gemini TTS: API key not valid", l))
     }
 
+    /** A model on the device that cannot run is said plainly: a step's offers AI (Gemini) on its card, a voice's another voice. */
+    @Test fun anOnDeviceFailureIsSaidPlainlyWithAnOnlineEngineOffered() = UiLanguage.entries.forEach { l ->
+        val prefix = io.github.alalkipgen.autoflow.core.ondevice.OnDeviceFailure.PREFIX
+        assertEquals(UiText.OD_STEP_FAILED.text(l, "detail" to "not enough memory"), jobErrorText(prefix + "not enough memory", l))
+        val voice = jobErrorText("Nara Mini: ${prefix}graph failed", l, VoiceLock("on-device", "nara-mini", "nara-mini", "my"))
+        assertEquals(UiText.OD_VOICE_FAILED.text(l, "name" to "Nara Mini", "detail" to "graph failed"), voice)
+        assertFalse(prefix in voice!! || "{" in voice)
+    }
+
     @Test fun anyOtherErrorStaysAsTheDetail() {
         assertEquals("Edge: socket closed", jobErrorText("Edge: socket closed", UiLanguage.BURMESE, nilar))
         assertNull(jobErrorText(null, UiLanguage.BURMESE, kore))
