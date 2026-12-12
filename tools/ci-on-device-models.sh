@@ -41,6 +41,10 @@ for m in cfg["models"]:
     if m.get("task") == "asr" and sum(f["bytes"] for f in m["files"]) > 700_000_000 and m["id"] != bench:
         print("skip", m["id"], "(large, not the bench's model)")
         continue
+    # The clone model (2 GB) and its program run only on a user's Desktop; no CI test loads them.
+    if m.get("task") in ("clone", "program"):
+        print("skip", m["id"], "(voice cloning, Desktop only)")
+        continue
     for f in m["files"]:
         fetch(f["url"], os.path.join(out, f["name"]), f["bytes"], f["sha256"])
         print("ok", f["name"], f["bytes"])

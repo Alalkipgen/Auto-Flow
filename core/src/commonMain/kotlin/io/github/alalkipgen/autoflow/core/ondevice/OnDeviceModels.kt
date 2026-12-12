@@ -276,7 +276,7 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
      * The cloned voice's reference clip (16 kHz mono WAV, 10–30 s), in its own folder beside the models: removing the
      * model keeps it; [deleteMyVoice] (Remove on the voice's card) deletes it.
      */
-    fun myVoice(): String = joinPath(root, MY_VOICE, MY_VOICE_FILE)
+    fun myVoice(): String = joinPath(joinPath(root, MY_VOICE), MY_VOICE_FILE)
 
     /** The reference clip is here. */
     fun hasMyVoice(): Boolean = try { fs.exists(myVoice()) } catch (_: Exception) { false }

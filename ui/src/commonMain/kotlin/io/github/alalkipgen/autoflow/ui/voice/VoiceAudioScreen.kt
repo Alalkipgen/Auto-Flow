@@ -340,7 +340,7 @@ private fun VoicePicker(model: VoiceAudioModel, s: VoiceAudioUi, idle: Boolean, 
                 AfIcon(AfIcons.Fill.UserSound, tint = if (lock != null) Color.White else AutoFlowColors.Muted, size = 22.dp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AfText(My.breakSyllables(lock?.let { voiceLabel(it, edge) } ?: voiceTitle), size = 15.sp, bold = true)
+                AfText(My.breakSyllables(lock?.let { voiceLabel(it, edge, LocalUiLanguage.current) } ?: voiceTitle), size = 15.sp, bold = true)
                 when {
                     lock == null -> AfText(My.breakSyllables(tr(UiText.VA_NO_VOICE)), color = AutoFlowColors.Amber, size = 12.sp)
                     lock.provider == EdgeVoices.PROVIDER -> AfText(My.breakSyllables(tr(UiText.V3_EDGE_VOICES_SHORT)), muted = true, size = 12.sp)

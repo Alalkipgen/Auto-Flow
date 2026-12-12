@@ -209,7 +209,9 @@ class OcrOnDevice(
 
 /**
  * Burmese voices on the device (Nara Mini, ≈ 190 MB a voice): the voices a gate lists for Burmese ([choices], best
- * verdict first), one downloaded at a time — the picked one ([use]) with the English lexicon its Latin words use.
+ * verdict first), one downloaded at a time — the picked one ([use]) with the English lexicon its Latin words use. The
+ * cloned voice ([clone], "My voice") is apart from them: its model and this system's program, offered on Desktop only
+ * and never a voice the app picks by itself.
  */
 class VoicesOnDevice private constructor(
     private val store: OnDeviceModelStore?,
@@ -218,7 +220,7 @@ class VoicesOnDevice private constructor(
     scope: CoroutineScope,
     private val picked: Picked,
     device: DeviceReader?,
-) : OnDeviceModelSet(store?.takeIf { engines != null }, { picked.id?.let { catalog().voicePair(it) }.orEmpty() }, scope, device) {
+) : OnDeviceModelSet(store?.takeIf { engines != null }, { picked.id?.let { pairFor(catalog(), it) }.orEmpty() }, scope, device) {
     constructor(store: OnDeviceModelStore?, catalog: () -> OnDeviceCatalog, engines: OnDeviceEngines?, scope: CoroutineScope,
         device: DeviceReader? = null) : this(store, catalog, engines, scope, Picked(), device)
 
@@ -239,6 +241,28 @@ class VoicesOnDevice private constructor(
     /** Voice [id], loaded; null until its files are downloaded. */
     fun voice(id: String): io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice? = store?.let { s -> engines?.voice(s, catalog(), id) }
 
-    /** Voice [id] and its lexicon are downloaded (nothing is loaded to answer). */
-    fun readyFor(id: String): Boolean = engines != null && store?.ready(catalog().voicePair(id)) == true
+    /**
+     * The cloned voice offered for [lang] in this build: its model where the gate lists [lang] and this system has its
+     * program (Desktop, Linux or Windows on x64); null elsewhere. Never among [choices]: only the user picks it.
+     */
+    fun clone(lang: String = "my"): OnDeviceModel? =
+        if (store == null || engines == null) null
+        else catalog().clonePair.firstOrNull()?.takeIf { OnDeviceOffer.verdict(it, lang) != null }
+
+    /**
+     * Voice [id] and its lexicon are downloaded (nothing is loaded to answer); for the cloned voice, its model and
+     * program and the reference clip.
+     */
+    fun readyFor(id: String): Boolean {
+        val s = store ?: return false
+        if (engines == null) return false
+        val clone = catalog().clonePair
+        return if (clone.firstOrNull()?.id == id) s.ready(clone) && s.hasMyVoice() else s.ready(catalog().voicePair(id))
+    }
+
+    private companion object {
+        /** What voice [id] needs: the cloned voice's model and program, else the voice and its lexicon. */
+        fun pairFor(catalog: OnDeviceCatalog, id: String): List<OnDeviceModel> =
+            catalog.clonePair.takeIf { it.firstOrNull()?.id == id } ?: catalog.voicePair(id)
+    }
 }

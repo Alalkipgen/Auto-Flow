@@ -71,7 +71,7 @@ val uiModule = module {
             getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     }
     single { loadModelConfig(get(), get<SettingsStore>().state.value.modelsConfigPath, get<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>().lastGood(), get())
-        .forPlatform(io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceMaxPeakMb) }
+        .forPlatform(io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceMaxPeakMb, io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceOs) }
     single { get<LoadedModelConfig>().config }
     single<AiHost> {
         val edge = io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder(get(),
@@ -332,6 +332,11 @@ val uiModule = module {
         { get<io.github.alalkipgen.autoflow.ui.settings.LoadedModelConfig>().config.onDevice },
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines>(), get<UiScopes>().main(),
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.DeviceReader>()) }
+    // My voice: the cloned voice's reference clip, chosen after the consent line and kept on this device only.
+    single { io.github.alalkipgen.autoflow.ui.ondevice.MyVoice(
+        getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },
+        get(), getOrNull(), { getOrNull<MediaTools>() }, get<UiScopes>().main(),
+        uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
     // Settings → Models → On-device models: size and Remove per model; the cards that use one read their files again.
     single { io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsManager(
         getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore>() },

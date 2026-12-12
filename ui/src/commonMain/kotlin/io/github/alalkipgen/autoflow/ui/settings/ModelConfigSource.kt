@@ -32,7 +32,8 @@ data class LoadedModelConfig(val config: ModelConfig, val text: String, val sour
 }
 
 /** This config with only the on-device models this platform gets ([io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog.forPlatform]). */
-fun LoadedModelConfig.forPlatform(maxPeakMb: Int?): LoadedModelConfig = copy(config = config.copy(onDevice = config.onDevice.forPlatform(maxPeakMb)))
+fun LoadedModelConfig.forPlatform(maxPeakMb: Int?, os: String? = null): LoadedModelConfig =
+    copy(config = config.copy(onDevice = config.onDevice.forPlatform(maxPeakMb, os)))
 
 /** [loadModelConfig] without a GitHub copy. */
 fun loadModelConfig(fs: FileSystem, overridePath: String?, bundled: BundledConfig): LoadedModelConfig = loadModelConfig(fs, overridePath, null, bundled)

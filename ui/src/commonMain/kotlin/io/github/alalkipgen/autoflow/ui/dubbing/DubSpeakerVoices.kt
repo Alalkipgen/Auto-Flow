@@ -92,8 +92,8 @@ private fun SpeakerVoiceRow(model: DubSpeakersModel, s: DubSpeaker, project: Voi
     cards: List<io.github.alalkipgen.autoflow.core.library.SavedVoice>) {
     var expanded by remember(s.id) { mutableStateOf(false) }
     val tag = "dub-speaker-voice-${s.id}"
-    val voiceText = s.voice?.let { voiceLabel(it, edge) }
-        ?: project?.let { tr(UiText.SPEAKER_VOICE_PROJECT_IS, "voice" to voiceLabel(it, edge)) } ?: tr(UiText.SPEAKER_VOICE_PROJECT)
+    val voiceText = s.voice?.let { voiceLabel(it, edge, LocalUiLanguage.current) }
+        ?: project?.let { tr(UiText.SPEAKER_VOICE_PROJECT_IS, "voice" to voiceLabel(it, edge, LocalUiLanguage.current)) } ?: tr(UiText.SPEAKER_VOICE_PROJECT)
     val current = listOfNotNull(voiceText, io.github.alalkipgen.autoflow.ui.voice.toneLabel(s.tone),
         io.github.alalkipgen.autoflow.ui.voice.speedLabel(s.speed)).joinToString(" · ")
     val linked = s.card?.let { id -> cards.firstOrNull { it.id == id } }

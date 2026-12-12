@@ -9,13 +9,15 @@ import io.github.alalkipgen.autoflow.media.audio.PcmWav
 import java.io.File
 import java.util.UUID
 import java.util.zip.ZipFile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The cloned voice: VoxCPM2 run by llama.cpp's `llama-tts` as its own process, like ffmpeg, once per take, with the
  * reference clip (`--tts-speaker-file`) and the seed of its gate. The take is levelled by [CloneLevel] to the reference
  * clip's loudness; it has no word times (it is timed as a take without Edge's words is). The program runs in the
  * model's folder with relative paths and reads the text from a file, so a folder or a line with non-Latin letters
- * reaches it unchanged on Windows too. Desktop only: the model is over Android's memory split.
+ * reaches it unchanged on Windows too. One take runs at a time. Desktop only: the model is over Android's memory split.
  */
 class ClonedVoice internal constructor(
     private val program: File,
@@ -33,7 +35,9 @@ class ClonedVoice internal constructor(
     internal fun command(textFile: String, out: String): List<String> = listOf(program.path, "-m", model, "-mm", mmproj,
         "--tts-speaker-file", relative(reference), "-f", textFile, "-o", out, "-c", CONTEXT, "-t", "$threads", "--seed", SEED)
 
-    override suspend fun speak(text: String, speed: Double): SpokenAudio {
+    override suspend fun speak(text: String, speed: Double): SpokenAudio = ONE_AT_A_TIME.withLock { take(text) }
+
+    private suspend fun take(text: String): SpokenAudio {
         val id = UUID.randomUUID().toString()
         val textFile = File(reference.parentFile, "line-$id.txt")
         val out = File(reference.parentFile, "take-$id.wav")
@@ -70,6 +74,8 @@ class ClonedVoice internal constructor(
         /** One take never runs longer than this (a long line runs ≈ 15 × its length on 2 cores). */
         const val TIMEOUT_MS = 30L * 60 * 1000
         private const val UNPACKED = ".unpacked"
+        /** One take at a time in the whole app: each run of the program peaks at 4–5 GB. */
+        private val ONE_AT_A_TIME = Mutex()
 
         /**
          * The voice for [pair] (the clone model, then this system's program) and [store]'s reference clip, or null until
@@ -94,25 +100,26 @@ class ClonedVoice internal constructor(
         internal fun unpack(zip: File, into: File, sha256: String): File? {
             val mark = File(into, UNPACKED)
             if (mark.isFile && mark.readText() == sha256) return into
-            return try {
-                into.deleteRecursively()
+            into.deleteRecursively()
+            val ok = try {
                 into.mkdirs()
                 ZipFile(zip).use { z ->
-                    for (e in z.entries()) {
-                        if (e.isDirectory) continue
+                    z.entries().asSequence().filter { !it.isDirectory }.all { e ->
                         val name = e.name
-                        if (name.contains('/') || name.contains('\\') || name.startsWith(".") || name.contains("..")) return null
-                        val f = File(into, name)
-                        z.getInputStream(e).use { input -> f.outputStream().use { input.copyTo(it) } }
-                        f.setExecutable(true, true)
+                        val flat = !(name.contains('/') || name.contains('\\') || name.startsWith(".") || name.contains(".."))
+                        if (flat) {
+                            val f = File(into, name)
+                            z.getInputStream(e).use { input -> f.outputStream().use { input.copyTo(it) } }
+                            f.setExecutable(true, true)
+                        }
+                        flat
                     }
-                }
-                mark.writeText(sha256)
-                into
+                }.also { if (it) mark.writeText(sha256) }
             } catch (_: Exception) {
-                into.deleteRecursively()
-                null
+                false
             }
+            if (!ok) into.deleteRecursively()
+            return into.takeIf { ok }
         }
     }
 }
