@@ -516,6 +516,9 @@ A change to a decision is a new line here, in the same pull request as the code.
   Desktop only; the 0.6B (25.4 %) failed, so Android keeps Gemini for Hindi until a smaller model passes. omniASR CTC
   300M failed Thai and Hindi on accuracy and script, and Nara SAR is not offered for English (25.4 % WER, Parakeet
   4.7 %) ([perf/on-device-asr-gaps.md](perf/on-device-asr-gaps.md)). (2026-12-12)
+- **Whisper Small is not offered.** The one more model tried for Thai and Hindi (Hindi has no Android model) failed
+  both: 27.6 % CER on Thai (floor 21.8 %) and 91.9 % WER on Hindi (floor 24.2 %, loops on one word); Android keeps
+  Gemini for Hindi ([perf/on-device-asr-gaps.md](perf/on-device-asr-gaps.md)). (2026-12-13)
 - **Language hint for Thai and Hindi only.** Qwen3-ASR is told the language before it hears Thai or Hindi (fewer
   wrong characters and words on the same clips); Cantonese, Chinese, Japanese and Korean are heard without one, where
   the hint did not help. (2026-12-12)
