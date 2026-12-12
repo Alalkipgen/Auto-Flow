@@ -217,7 +217,7 @@ A change to a decision is a new line here, in the same pull request as the code.
   never picked by itself (Quick runs included). A choice needs error within twice the allowed error,
   timing at least 75 %, no crash, a clean licence and a bench run; its score (`bench` in
   `models.json`) is shown beside the label, and a test holds every pinned score to its verdict. At most three on-device options per
-  use and language. Why: the owner wants every useful model reachable without lowering the default.
+  use and language (My voice, a voice cloned from the user's clip, is a use of its own). Why: the owner wants every useful model reachable without lowering the default.
   (2026-12-11)
 - **Burned subtitles fit the frame.** One or two lines and short or long lines, by default from the
   frame. (2026-11-21)
@@ -425,7 +425,8 @@ A change to a decision is a new line here, in the same pull request as the code.
   for the files + 20 %. Not enough memory or space turns Download off; an unmeasured peak is not judged.
   Settings → Models → On-device models lists each model with its size and Remove (asked once more with the
   size); the card that uses a removed model offers its download again. The engines use two cores fewer than the
-  device has, 2 … 4 threads. (2026-12-11)
+  device has, 2 … 4 threads; every gate measured its model with that default, so the config holds no count per
+  model. (2026-12-11)
 - **Burmese speech gate clips.** FLEURS `my_mm` test (25) and OpenSLR 80 (25, crowd-sourced Burmese, CC BY-SA
   4.0) stand in for own clips; Burmese is scored by syllable after Read back's normaliser. Nara SAR is pinned with
   no verdict, so it is not offered until its gate passes. (2026-12-11)
