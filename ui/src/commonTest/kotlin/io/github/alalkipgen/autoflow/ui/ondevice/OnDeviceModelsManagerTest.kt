@@ -26,7 +26,7 @@ class OnDeviceModelsManagerTest {
         override fun deleteDir(dir: String): Boolean = if (keep) false else { fs.list(dir).forEach { fs.deleteFile("$dir/$it") }; true }
     }
     private val store = OnDeviceModelStore(fs, "/app/models", files)
-    private val asr = OnDeviceModel("asr", OnDeviceModel.ASR, "Speech", files = listOf(ModelFile("m.onnx", "https://x/m", 8, sha)))
+    private val asr = OnDeviceModel("asr", OnDeviceModel.ASR, "Speech", files = listOf(ModelFile("m.onnx", "https://x/m", 8, sha)), gate = mapOf("zh" to "default"))
     private val vad = OnDeviceModel("vad", OnDeviceModel.VAD, "VAD", files = listOf(ModelFile("v.onnx", "https://x/v", 2, sha)))
     private val catalog = OnDeviceCatalog(models = listOf(asr, vad))
 
@@ -50,6 +50,14 @@ class OnDeviceModelsManagerTest {
         keep = true
         assertFalse(manager.remove(vad))
         assertEquals(ModelState.READY, manager.rows.value.first { it.model.id == "vad" }.state)
+    }
+
+    @Test fun aSpeechModelWithNoVerdictIsListedOnlyOnTheDisk() = runTest {
+        val bench = OnDeviceModel("bench", OnDeviceModel.ASR, "Bench only", files = listOf(ModelFile("b.onnx", "https://x/b", 4, sha)))
+        val manager = OnDeviceModelsManager(store, { OnDeviceCatalog(models = listOf(asr, bench, vad)) })
+        assertEquals(listOf("asr", "vad"), manager.refresh().map { it.model.id })
+        store.fetch(bench) { _, _ -> }
+        assertEquals(listOf("asr", "bench", "vad"), manager.refresh().map { it.model.id }, "on the disk, so it can be removed")
     }
 
     @Test fun aBuildWithoutModelsOffersNothing() {

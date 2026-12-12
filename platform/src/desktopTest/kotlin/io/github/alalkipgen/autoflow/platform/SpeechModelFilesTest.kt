@@ -17,5 +17,9 @@ class SpeechModelFilesTest {
             "names are unique across models, so each carries the model's name")
         assertNull(SherpaSpeech.modelFiles(OnDeviceModel.NEMO_TRANSDUCER, listOf("encoder.int8.onnx", "tokens.txt")))
         assertNull(SherpaSpeech.modelFiles(OnDeviceModel.OMNILINGUAL_CTC, listOf("acoustic.onnx")), "no tokens")
+        val qwen = listOf("qwen3-asr-0.6b-conv-frontend.onnx", "qwen3-asr-0.6b-encoder.int8.onnx", "qwen3-asr-0.6b-decoder.int8.onnx") + SherpaSpeech.QWEN3_TOKENIZER
+        assertEquals(listOf("qwen3-asr-0.6b-encoder.int8.onnx", "vocab.json", "qwen3-asr-0.6b-decoder.int8.onnx", "qwen3-asr-0.6b-conv-frontend.onnx"),
+            SherpaSpeech.modelFiles(OnDeviceModel.QWEN3_ASR, qwen))
+        assertNull(SherpaSpeech.modelFiles(OnDeviceModel.QWEN3_ASR, qwen - "merges.txt"), "the tokenizer is incomplete")
     }
 }

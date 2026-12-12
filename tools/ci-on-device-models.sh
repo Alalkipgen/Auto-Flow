@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetch the on-device models pinned in config/models.json (from this repo's models-1 mirror; the
-# speech pair, the OCR model, the separation models) and the upstream SenseVoice test clips into $1, checking
+# speech pair, the OCR model, the separation models; a large speech model only for the bench that names it) and the upstream SenseVoice test clips into $1, checking
 # every file's size and SHA-256. Linux and Windows (Git Bash).
 set -euo pipefail
 dir="${1:?usage: ci-on-device-models.sh <dir>}"
@@ -35,7 +35,12 @@ def fetch(url, path, size, sha256):
 
 
 cfg = json.load(open("config/models.json", encoding="utf-8"))["onDevice"]
+bench = os.environ.get("AUTOFLOW_ASR_MODEL", "")
 for m in cfg["models"]:
+    # A speech model over 700 MB is fetched only for the bench that names it (AUTOFLOW_ASR_MODEL); no CI test loads it.
+    if m.get("task") == "asr" and sum(f["bytes"] for f in m["files"]) > 700_000_000 and m["id"] != bench:
+        print("skip", m["id"], "(large, not the bench's model)")
+        continue
     for f in m["files"]:
         fetch(f["url"], os.path.join(out, f["name"]), f["bytes"], f["sha256"])
         print("ok", f["name"], f["bytes"])

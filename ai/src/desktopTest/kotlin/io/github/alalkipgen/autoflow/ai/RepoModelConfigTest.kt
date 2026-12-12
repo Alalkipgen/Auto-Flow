@@ -35,8 +35,8 @@ class RepoModelConfigTest {
         assertTrue(config.onDevice.models.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
         // The OCR model too, the separation models (Spleeter, then UVR), the four Nara Mini voices and their English
         // lexicon; every file name is unique across models (the CI script fetches them into one folder).
-        assertEquals(listOf("asr", "asr", "asr", "vad", "ocr", "separation", "separation", "tts", "tts", "tts", "tts", "lexicon"), config.onDevice.models.map { it.task })
-        assertEquals(28, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
+        assertEquals(listOf("asr", "asr", "asr", "asr", "vad", "ocr", "separation", "separation", "tts", "tts", "tts", "tts", "lexicon"), config.onDevice.models.map { it.task })
+        assertEquals(34, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
         assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
         // Each gate verdict is a known one, for a language its model reads; Chinese speech and subtitles are the
         // default, English, Japanese and Korean speech and English subtitles are labeled choices.
@@ -59,6 +59,9 @@ class RepoModelConfigTest {
         // Burmese speech: Nara SAR passed its gate under 500 MB, so it is the default for Burmese only.
         assertEquals(mapOf("my" to "default"), config.onDevice.models.first { it.id == "nara-sar" }.gate)
         assertEquals("nara-sar", config.onDevice.asrFor("my")?.id)
+        // Qwen3-ASR 0.6B is pinned for its gate run with no verdict, so no language hears with it yet.
+        assertEquals(emptyMap(), config.onDevice.models.first { it.id == "qwen3-asr-0.6b" }.gate)
+        assertTrue(listOf("zh", "en", "ja", "ko", "my").none { config.onDevice.asrFor(it)?.id == "qwen3-asr-0.6b" })
         assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
         // Burmese voices: all four Nara Mini voices passed their gate; Shoon is the default, the others choices, two
         // at the pace their fix round set; each comes with the misaki lexicon for English words.

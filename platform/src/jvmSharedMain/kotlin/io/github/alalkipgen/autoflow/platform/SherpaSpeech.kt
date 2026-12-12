@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineOmnilingualAsrCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineQwen3AsrModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -40,10 +41,14 @@ class SherpaSpeech(
     private val vadModel: String,
     private val tuning: VadTuning = VadTuning(),
     private val threads: Int = defaultThreads(),
-    /** The model family ([OnDeviceModel.kind]); a transducer's [model] is its encoder, with [decoder] and [joiner]. */
+    /**
+     * The model family ([OnDeviceModel.kind]); a transducer's [model] is its encoder, with [decoder] and [joiner]. For
+     * Qwen3-ASR [model] is the encoder, with [decoder] and the conv [frontend], and [tokens] is the folder of its tokenizer.
+     */
     private val kind: String = OnDeviceModel.SENSE_VOICE,
     private val decoder: String = "",
     private val joiner: String = "",
+    private val frontend: String = "",
 ) : OnDeviceSpeech {
     private val gate = EngineGate("The on-device speech engine was closed") { release() }
     private var recognizer: OfflineRecognizer? = null
@@ -53,7 +58,8 @@ class SherpaSpeech(
     override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> = gate.run {
         require(rate == OnDeviceSpeech.RATE) { "On-device speech needs ${OnDeviceSpeech.RATE} Hz sound, not $rate" }
         withContext(Dispatchers.Default) {
-            check((listOf(model, tokens, vadModel) + listOf(decoder, joiner).filter { it.isNotEmpty() }).all { File(it).isFile }) {
+            val tokenFiles = if (kind == OnDeviceModel.QWEN3_ASR) QWEN3_TOKENIZER.map { File(tokens, it).path } else listOf(tokens)
+            check((listOf(model, vadModel) + tokenFiles + listOf(decoder, joiner, frontend).filter { it.isNotEmpty() }).all { File(it).isFile }) {
                 "The on-device model files are missing"
             }
             val rec = recognizer(senseVoiceLanguage(lang))
@@ -137,12 +143,15 @@ class SherpaSpeech(
     private fun recognizer(lang: String): OfflineRecognizer {
         recognizer?.takeIf { recognizerLang == lang }?.let { return it }
         closeRecognizer()
-        val family = OfflineModelConfig.builder().setTokens(tokens).setNumThreads(threads).setDebug(false)
+        val family = OfflineModelConfig.builder().setTokens(if (kind == OnDeviceModel.QWEN3_ASR) "" else tokens).setNumThreads(threads).setDebug(false)
         when (kind) {
             OnDeviceModel.NEMO_TRANSDUCER -> family.setModelType("nemo_transducer")
                 .setTransducer(OfflineTransducerModelConfig.builder().setEncoder(model).setDecoder(decoder).setJoiner(joiner).build())
             OnDeviceModel.NEMO_CTC -> family.setNemo(OfflineNemoEncDecCtcModelConfig.builder().setModel(model).build())
             OnDeviceModel.OMNILINGUAL_CTC -> family.setOmnilingual(OfflineOmnilingualAsrCtcModelConfig.builder().setModel(model).build())
+            OnDeviceModel.QWEN3_ASR -> family.setQwen3Asr(
+                OfflineQwen3AsrModelConfig.builder().setConvFrontend(frontend).setEncoder(model).setDecoder(decoder).setTokenizer(tokens).build(),
+            )
             else -> family.setSenseVoice(OfflineSenseVoiceModelConfig.builder().setModel(model).setLanguage(lang).setInverseTextNormalization(true).build())
         }
         val config = OfflineRecognizerConfig.builder()
@@ -164,6 +173,9 @@ class SherpaSpeech(
 
         /** Silero VAD reads 512 samples (32 ms at 16 kHz) at a time. */
         const val WINDOW = 512
+
+        /** The tokenizer files Qwen3-ASR reads from its folder. */
+        val QWEN3_TOKENIZER = listOf("vocab.json", "merges.txt", "tokenizer_config.json")
 
         /** SenseVoice's own language names; anything else (Burmese, `auto`, null) lets the model detect. */
         val LANGUAGES = setOf("zh", "en", "ja", "ko", "yue")
@@ -195,14 +207,31 @@ class SherpaSpeech(
             val vadFile = vad.files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
             val files = modelFiles(asr.kind, asr.files.map { it.name }) ?: return null
             val path = { name: String -> if (name.isEmpty()) "" else store.path(asr, asr.files.first { it.name == name }) }
-            return SherpaSpeech(path(files[0]), path(files[1]), store.path(vad, vadFile), tuning.forKind(asr.kind), kind = asr.kind, decoder = path(files[2]), joiner = path(files[3]))
+            return of(asr.kind, files.map(path), store.path(vad, vadFile), tuning.forKind(asr.kind))
         }
 
         /**
+         * The engine for [kind] from [modelFiles]'s list as paths; Qwen3-ASR's tokens path (its `vocab.json`) becomes its
+         * folder and the last path its conv frontend.
+         */
+        fun of(kind: String, paths: List<String>, vadModel: String, tuning: VadTuning): SherpaSpeech =
+            if (kind == OnDeviceModel.QWEN3_ASR) {
+                SherpaSpeech(paths[0], File(paths[1]).parent.orEmpty(), vadModel, tuning, kind = kind, decoder = paths[2], frontend = paths[3])
+            } else {
+                SherpaSpeech(paths[0], paths[1], vadModel, tuning, kind = kind, decoder = paths[2], joiner = paths[3])
+            }
+
+        /**
          * [kind]'s files among [names]: model (a transducer's encoder), tokens, decoder and joiner ("" where the family
-         * has none); null when one is missing.
+         * has none); null when one is missing. Qwen3-ASR: encoder, `vocab.json` (its tokenizer files sit beside it),
+         * decoder and the conv frontend.
          */
         fun modelFiles(kind: String, names: List<String>): List<String>? {
+            if (kind == OnDeviceModel.QWEN3_ASR) {
+                if (!names.containsAll(QWEN3_TOKENIZER)) return null
+                val part = { p: String -> names.firstOrNull { p in it && it.endsWith(".onnx") } }
+                return listOf(part("encoder") ?: return null, QWEN3_TOKENIZER[0], part("decoder") ?: return null, part("frontend") ?: return null)
+            }
             val tokens = names.firstOrNull { it.endsWith(".txt") } ?: return null
             if (kind == OnDeviceModel.NEMO_TRANSDUCER) {
                 val part = { p: String -> names.firstOrNull { p in it && it.endsWith(".onnx") } }

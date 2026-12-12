@@ -37,7 +37,7 @@ data class OnDeviceModel(
     val files: List<ModelFile> = emptyList(),
     val gate: Map<String, String> = emptyMap(),
     val bench: Map<String, GateScore> = emptyMap(),
-    /** The speech model family: [SENSE_VOICE] (also when empty), [NEMO_TRANSDUCER], [NEMO_CTC] or [OMNILINGUAL_CTC]. */
+    /** The speech model family: [SENSE_VOICE] (also when empty), [NEMO_TRANSDUCER], [NEMO_CTC], [OMNILINGUAL_CTC] or [QWEN3_ASR]. */
     val kind: String = "",
     /** Peak memory of the app while this model works, measured by its gate (the 60-minute run); null = not measured. */
     val peakRamMb: Int? = null,
@@ -60,6 +60,8 @@ data class OnDeviceModel(
         const val NEMO_TRANSDUCER = "nemo-transducer"
         const val NEMO_CTC = "nemo-ctc"
         const val OMNILINGUAL_CTC = "omnilingual-ctc"
+        /** Qwen3-ASR: a conv frontend, an encoder and a decoder, and its tokenizer (`vocab.json`, `merges.txt`) in the model's folder. */
+        const val QWEN3_ASR = "qwen3-asr"
     }
 }
 
