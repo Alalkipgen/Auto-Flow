@@ -31,6 +31,7 @@ class SelfTestService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private var runner: SelfTestRunner? = null
+    private var clone: CloneTenMinutes? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastNotify = 0L
 
@@ -39,15 +40,18 @@ class SelfTestService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CANCEL) {
             runner?.cancel()
+            clone?.cancel()
             if (job?.isActive != true) stopSelf()
             return START_NOT_STICKY
         }
         if (job?.isActive == true) return START_NOT_STICKY
         SelfTestState.begin()
         val foreground = startInForeground(notification(AndroidLanguage.text(UiText.NOTIFY_STARTING), null))
+        val cloneRun = intent?.getBooleanExtra(EXTRA_CLONE, false) == true
         wakeLock = getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoFlow:SelfTest")
-            ?.apply { acquire(WAKE_LOCK_MS) }
+            ?.apply { acquire(if (cloneRun) CLONE_WAKE_LOCK_MS else WAKE_LOCK_MS) }
+        if (cloneRun) return runClone()
         val mode = if (intent?.getBooleanExtra(EXTRA_MEDIA3_ONLY, false) == true) SelfTestRunner.Mode.MEDIA3_ONLY else SelfTestRunner.Mode.ALL
         val r = SelfTestRunner(this, startNotes = listOf(foreground)) { text, percent -> onProgress(text, percent) }
         runner = r
@@ -72,13 +76,38 @@ class SelfTestService : Service() {
         return START_NOT_STICKY
     }
 
+    /** "My voice: 10 minutes" ([CloneTenMinutes]): its own report, shown and saved like the others. */
+    private fun runClone(): Int {
+        val c = CloneTenMinutes(this) { text, percent -> onProgress(text, percent) }
+        clone = c
+        job = scope.launch {
+            var md: String? = null
+            try {
+                md = c.run()
+                SelfTestState.step("Report", Status.OK, md.lineSequence().first().substringAfter(": "))
+            } catch (e: Exception) {
+                md = "# Auto Flow self-test, My voice 10 minutes: CRASHED\n\n```\n${e.stackTraceToString().lines().take(40).joinToString("\n")}\n```\n"
+                SelfTestState.step("Report", Status.FAILED, "${e::class.simpleName}: ${e.message}")
+            } finally {
+                SelfTestState.finish(md)
+                wakeLock?.takeIf { it.isHeld }?.release()
+                ServiceCompat.stopForeground(this@SelfTestService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                notifyDone(md != null)
+                stopSelf()
+            }
+        }
+        return START_NOT_STICKY
+    }
+
     /** Android 15+ limits mediaProcessing / dataSync services (6 h); stop cleanly instead of being killed. */
     override fun onTimeout(startId: Int, fgsType: Int) {
         runner?.cancel()
+        clone?.cancel()
     }
 
     override fun onDestroy() {
         runner?.cancel()
+        clone?.cancel()
         scope.cancel()
         wakeLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
@@ -161,7 +190,10 @@ class SelfTestService : Service() {
         private const val ID_DONE = 7
         private const val ACTION_CANCEL = "io.github.alalkipgen.autoflow.selftest.CANCEL"
         private const val EXTRA_MEDIA3_ONLY = "media3Only"
+        private const val EXTRA_CLONE = "clone"
         private const val WAKE_LOCK_MS = 60 * 60_000L
+        /** The 10-minute clone run takes ≈ 1.5 h on a phone that fits (2.5 h with the download); the lock ends anyway. */
+        private const val CLONE_WAKE_LOCK_MS = 4 * 60 * 60_000L
         private const val NOTIFY_EVERY_MS = 1_000L
 
         /**
@@ -171,6 +203,11 @@ class SelfTestService : Service() {
          */
         fun start(context: Context, media3Only: Boolean) {
             context.startService(Intent(context, SelfTestService::class.java).putExtra(EXTRA_MEDIA3_ONLY, media3Only))
+        }
+
+        /** Starts "My voice: 10 minutes" ([CloneTenMinutes]) the same way. */
+        fun startClone(context: Context) {
+            context.startService(Intent(context, SelfTestService::class.java).putExtra(EXTRA_CLONE, true))
         }
 
         fun cancel(context: Context) {

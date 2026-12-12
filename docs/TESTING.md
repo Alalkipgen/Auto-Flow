@@ -133,6 +133,8 @@ Other measured reports: [read back](perf/read-back.md), [burned-in subtitle dedu
 [V1-QA.md](V1-QA.md) is the release checklist for the owner's phone and PC; it ships beside every
 package. Automation is not phone proof: Android process death, real notifications and the owner's
 device are checked by hand. `tools/selftest-fixtures.sh` makes the media for Settings → Self-test.
+Its **My voice: 10 minutes** button is the phone run behind the clone model's `phone` figures
+([voice-clone.md](perf/voice-clone.md), "In the app").
 
 ## Early spike results
 

@@ -108,6 +108,14 @@ every take is within 0.5 LU of its voice's median.
   the APK's `libllamatts.so` (`tools/llama-tts-android.sh`, run from the native library folder), with `-c 1024` and
   the clip cut to 6–10 s at its last pause (`myvoice-short.wav` beside it, deleted with it). The memory check on the
   card uses the phone's peak like any model.
+- **The phone run:** Self-test (Settings → About → long-press the version) → **My voice: 10 minutes**. On a phone
+  that fits, it downloads the clone model unless it is here, takes the model's own example (converted to 16 kHz
+  mono) as the reference clip and speaks the gate's lines (`sentences.my.txt` then `tts-lines.my.txt`, in turn) with
+  the APK's program and the short settings until 10 minutes of speech are made or three takes failed. Minutes per 10
+  minutes are counted as the gate counts them (every take's time over the speech made, × 10), and the peak is the
+  program's highest `VmHWM`, read every 0.25 s while it runs. Only a run with 10 minutes, no failed take and a peak
+  ends its report (`selftest-clone/clone-10min.md`, beside `first-take.wav`) with the `phone` line to copy into the
+  clone model's entry.
 - **Systems:** Linux needs `libgomp1` and OpenSSL 3. On Windows the program needs the Visual C++ runtime DLLs; the
   app's own Java runtime ships them in `runtime\bin`, and the installer check fails if one is missing. The Windows
   program was checked only by that installer check, not with a take.
