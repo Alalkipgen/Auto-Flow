@@ -68,7 +68,10 @@ class SherpaSpeech(
             val out = ArrayList<HeardLine>()
             for (cut in SpeechCuts.cuts(stretches, samples.size, rate, tuning)) {
                 ensureActive()
-                val sound = FloatArray(cut.readEnd - cut.readStart) { samples[cut.readStart + it] / 32768f }
+                val read = cut.readEnd - cut.readStart
+                val sound = FloatArray(read + if (kind == OnDeviceModel.WHISPER) maxOf(0, WHISPER_SAMPLES - read) else 0) {
+                    if (it < read) samples[cut.readStart + it] / 32768f else 0f
+                }
                 val stream = rec.createStream()
                 try {
                     stream.acceptWaveform(sound, rate)
@@ -194,6 +197,13 @@ class SherpaSpeech(
 
         /** Whisper is told the language it hears (it writes that language instead of guessing); `auto`, null or one it does not know → "" (it detects). */
         fun whisperLanguage(lang: String?): String = lang?.lowercase()?.takeIf { it in WHISPER_LANGUAGES } ?: ""
+
+        /**
+         * Whisper hears each cut followed by silence up to 29 s, as Whisper itself pads its 30 s window: the engine lets
+         * it write at most 6 tokens per second of the sound it is given, too few for Thai or Hindi, where one letter can
+         * take several tokens (an 8 s cut stopped after its first few words).
+         */
+        const val WHISPER_SAMPLES = 29 * OnDeviceSpeech.RATE
 
         /** The transcript languages Whisper knows (Burmese it reads poorly, so it detects there too). */
         val WHISPER_LANGUAGES = setOf("en", "zh", "yue", "ja", "ko", "th", "hi")

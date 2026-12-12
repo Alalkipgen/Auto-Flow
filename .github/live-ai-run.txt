@@ -2,3 +2,4 @@ suite = asr-bench
 part = th,hi
 model = whisper-small
 clips = 25
+note = each cut padded with silence to 29 s
