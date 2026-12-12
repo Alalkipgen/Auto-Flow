@@ -1,1 +1,2 @@
-run = 1
+run = 2
+mode = recording and words (icl), 24 kHz whole-line reference up to 11 s, context 2048

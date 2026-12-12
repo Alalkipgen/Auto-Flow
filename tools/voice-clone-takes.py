@@ -4,7 +4,9 @@
 
   refs <wav-dir> <line-index.tsv> <out> <speaker>...   reference voices from OpenSLR 80 (CC BY-SA 4.0): per speaker
                                                        <speaker>.wav (20-30 s of its first lines) and other single
-                                                       lines same-<speaker>-<k>.wav (the same speaker's real clips)
+                                                       lines same-<speaker>-<k>.wav (the same speaker's real clips);
+                                                       <speaker>.lines lists the reference's lines (seconds, transcript)
+                                                       and 24k/<speaker>.wav is the reference at 24 kHz (icl mode)
   takes <llama-tts> <model> <mmproj> <refs> <out>      the 25 gate lines in each reference voice: <out>/takes/clone-
                                                        <speaker>-<n>.wav and <out>/nara-mini.json (seconds of sound,
                                                        seconds taken, peak memory)
@@ -17,8 +19,9 @@
                                                        levelled, if an earlier run left them raw)
 
 CLONE_PROGRAM=qwen-tts runs qwentts.cpp's program with Howard's talker and codec in place of llama-tts with VoxCPM2's
-model and mmproj. CLONE_CONTEXT (llama-tts's `-c`, 2048 by default) and CLONE_REF_SEC (`6-10`: each reference cut at its last pause
-between 6 and 10 s; the whole reference by default) measure shorter settings; each take records the share of its
+model and mmproj; CLONE_MODE=icl gives it the reference's transcript too (Howard's own way to clone: a short recording and
+its exact words), else it clones from the reference's x-vector alone. CLONE_CONTEXT (llama-tts's `-c`, 2048 by default) and CLONE_REF_SEC (`6-10`: each reference cut at its last pause
+between 6 and 10 s, or in icl mode after its last whole line within 10 s; the whole reference by default) measure shorter settings; each take records the share of its
 time spent loading the model.
 
 Every take is levelled as the app levels a clone take: to its voice's median loudness (kept within LUFS_RANGE),
@@ -40,6 +43,9 @@ SEED = "42"
 # and `ref = 6-10` (seconds) measure the short settings that may fit a phone.
 CONTEXT = os.environ.get("CLONE_CONTEXT") or "2048"
 REF_SEC = tuple(float(x) for x in os.environ["CLONE_REF_SEC"].split("-")) if os.environ.get("CLONE_REF_SEC") else None
+ICL = os.environ.get("CLONE_MODE") == "icl"
+# qwen-tts's frame limit (12.5 a second): far above a gate line, and with the reference inside a 2048-position context.
+MAX_FRAMES = "1500"
 
 
 def lines(path):
@@ -79,8 +85,9 @@ def ref24k(ref):
 
 def command(tts, model, mmproj, ref, text, raw):
     if PROGRAM == "qwen-tts":
-        return [tts, "--model", model, "--codec", mmproj, "--ref-wav", ref24k(ref), "--lang", "auto", "--seed", SEED,
-                "--temp", "0.65", "--top-p", "0.90", "--sub-temp", "0.15", "-o", raw], text
+        icl = ["--ref-text", ref[:-4] + ".text"] if ICL else []
+        return [tts, "--model", model, "--codec", mmproj, "--ref-wav", ref24k(ref), *icl, "--lang", "auto", "--seed", SEED,
+                "--temp", "0.65", "--top-p", "0.90", "--sub-temp", "0.15", "--max-new", MAX_FRAMES, "-o", raw], text
     return [tts, "-m", model, "-mm", mmproj, "--tts-speaker-file", ref, "-p", text, "-o", raw,
             "-c", CONTEXT, "-t", threads(), "--seed", SEED], None
 
@@ -103,7 +110,10 @@ def speak(tts, model, mmproj, ref, text, out):
 
 def short_ref(ref, out_dir):
     """[ref] cut to REF_SEC (lo-hi seconds) at the last pause inside that span (ffmpeg silencedetect), else at hi;
-    [ref] itself when no REF_SEC is set."""
+    [ref] itself when no REF_SEC is set. In icl mode the cut falls after a whole line (the first line at least) and
+    <ref>.text beside it holds the kept lines' transcript."""
+    if ICL:
+        return icl_ref(ref, out_dir)
     if not REF_SEC:
         return ref
     lo, hi = REF_SEC
@@ -117,6 +127,29 @@ def short_ref(ref, out_dir):
     mids = [(a + b) / 2 for a, b in zip(starts, ends) if lo <= (a + b) / 2 <= hi]
     os.makedirs(out_dir, exist_ok=True)
     ff("-i", ref, "-t", f"{max(mids) if mids else hi:.2f}", "-c:a", "pcm_s16le", out)
+    return out
+
+
+def unspaced(text):
+    """Burmese words joined as Burmese is written (OpenSLR 80 spaces its words apart); spaces beside other scripts stay."""
+    return re.sub(r"(?<=[\u1000-\u109f]) (?=[\u1000-\u109f])", "", text)
+
+
+def icl_ref(ref, out_dir):
+    """[ref] with its transcript beside it (<name>.text), cut after its last whole line within REF_SEC's upper end; from
+    the 24 kHz copy when there is one (a 16 kHz reference's missing top end made Howard's takes run long or silent)."""
+    rows = [l.rstrip("\n").split("\t", 1) for l in open(ref[:-4] + ".lines", encoding="utf-8") if l.strip()]
+    keep, total = [], 0.0
+    for sec, text in rows:
+        if REF_SEC and keep and total + float(sec) > REF_SEC[1]:
+            break
+        keep.append(text); total += float(sec)
+    out = os.path.join(out_dir, ("short-" if len(keep) < len(rows) else "icl-") + os.path.basename(ref))
+    os.makedirs(out_dir, exist_ok=True)
+    if not os.path.isfile(out):
+        wide = os.path.join(os.path.dirname(ref), "24k", os.path.basename(ref))
+        ff("-i", wide if os.path.isfile(wide) else ref, "-t", f"{total:.3f}", "-c:a", "pcm_s16le", out)
+        open(out[:-4] + ".text", "w", encoding="utf-8").write(" ".join(unspaced(t) for t in keep) + "\n")
     return out
 
 
@@ -164,7 +197,8 @@ def peak_mb():
 
 def refs(wavs, index, out, speakers):
     os.makedirs(out, exist_ok=True)
-    ids = [l.split("\t")[0] for l in open(index, encoding="utf-8") if l.strip()]
+    said = dict(l.rstrip("\n").split("\t", 1) for l in open(index, encoding="utf-8") if l.strip())
+    ids = list(said)
     for spk in speakers:
         mine = [i for i in ids if i.split("_")[1] == spk]
         parts, total, k = [], 0.0, 0
@@ -181,7 +215,11 @@ def refs(wavs, index, out, speakers):
         with open(listing, "w") as w:
             w.writelines(f"file '{os.path.abspath(f)}'\n" for f in parts)
         ff("-f", "concat", "-safe", "0", "-i", listing, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", os.path.join(out, spk + ".wav"))
+        os.makedirs(os.path.join(out, "24k"), exist_ok=True)
+        ff("-f", "concat", "-safe", "0", "-i", listing, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", os.path.join(out, "24k", spk + ".wav"))
         os.remove(listing)
+        with open(os.path.join(out, spk + ".lines"), "w", encoding="utf-8") as w:
+            w.writelines(f"{seconds(f):.3f}\t{said[os.path.basename(f)[:-4]].strip()}\n" for f in parts)
         rest = [i for i in mine if os.path.join(wavs, i + ".wav") not in parts and os.path.isfile(os.path.join(wavs, i + ".wav"))]
         for i in rest[:5]:
             k += 1
