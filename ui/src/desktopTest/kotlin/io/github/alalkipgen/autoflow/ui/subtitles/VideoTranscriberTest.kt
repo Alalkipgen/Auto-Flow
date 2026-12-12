@@ -44,8 +44,10 @@ import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceSpeech
 import io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest
 import io.github.alalkipgen.autoflow.media.audio.SpanPcm
 import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
+import io.github.alalkipgen.autoflow.core.recap.TranscriptLine
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -240,6 +242,18 @@ class VideoTranscriberTest {
     private fun TestScope.onDevice(gemini: TranscribeProvider? = provider): Pair<VideoTranscriber, SpeechOnDevice> {
         val speech = SpeechOnDevice(modelStore, { catalog }, engines, this)
         return VideoTranscriber(session, fs, null, gemini, cutter = cutter, pauses = pauses, speech = speech, pcm = pcm) to speech
+    }
+
+    @Test fun aTrialHearsOnlyTheFirstTwoMinutesAndKeepsNothing() = runTest {
+        val (t, speech) = onDevice(gemini = null)
+        assertEquals(VideoTranscriber.NO_ON_DEVICE, assertFailsWith<IllegalStateException> { t.trial(dir, "zh", "") }.message)
+        speech.download()!!.join()
+        val lines = t.trial(dir, "zh", "")
+        assertEquals(listOf(TranscriptLine(500, 1_500, "第1段")), lines)
+        assertEquals(listOf(Triple<Long, Int, String?>(0L, 120, "zh")), heard, "0 – 2:00, one read")
+        assertEquals(1, pcmRead.size)
+        assertTrue(pcmRead.single().endsWith("|0-120000"), pcmRead.single())
+        assertTrue(sent.isEmpty(), "nothing sent")
     }
 
     @Test fun onDeviceHearsTheSameChunksSendsNothingAndMakesAnOnDeviceVersion() = runTest {

@@ -335,6 +335,30 @@ class SubtitleTranscribeTest {
         f.runScope.cancel()
     }
 
+    /** Once the models are here, the first 2 minutes can be heard on the device first: the lines shown, nothing saved or sent. */
+    @Test fun theFirstTwoMinutesCanBeTriedBeforeTheRun() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onDevice = true, withGemini = false)
+        show(f)
+        tap("subtitles-transcribe")
+        waitTag("subtitles-transcribe-confirm")
+        tap("subtitles-transcribe-lang-zh")
+        waitTag("subtitles-transcribe-models-download")
+        onNodeWithTag("subtitles-transcribe-try").assertDoesNotExist()
+        tap("subtitles-transcribe-models-download")
+        waitTag("subtitles-transcribe-try")
+        tap("subtitles-transcribe-try")
+        waitTag("subtitles-transcribe-try-heard")
+        onNodeWithTag("subtitles-transcribe-try-lead").assertTextEquals("What it heard in the first 2 minutes — nothing is saved:")
+        onNodeWithTag("subtitles-transcribe-try-line-0").assertTextEquals("0:00  第1段")
+        assertEquals(listOf(0L), f.od.heard, "the start of the video, once")
+        assertTrue(f.sent.isEmpty(), "nothing sent")
+        onNodeWithTag("subtitles-transcribe-start").assertIsEnabled()
+        tap("subtitles-transcribe-lang-ko")
+        tap("subtitles-transcribe-lang-zh")
+        onNodeWithTag("subtitles-transcribe-try-heard").assertDoesNotExist()
+        f.runScope.cancel()
+    }
+
     /** With Gemini set up and the models not here, Gemini is chosen; the device is offered first and can be picked. */
     @Test fun withGeminiTheDeviceIsOfferedFirstAndEitherCanBeChosen() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture(onDevice = true)
