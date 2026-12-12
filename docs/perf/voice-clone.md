@@ -64,3 +64,21 @@ loudness (kept within −20 … −14 LUFS), a limiter at −2.5 dBFS and 0.15 s
 (`tools/voice-clone-takes.py`, `level`). The takes themselves are the first run's (`reuse = 48894938400`): the model,
 the engine and the lines are unchanged. On the first run's takes the levelled peaks are −2.0 / −2.3 dBTP at most and
 every take is within 0.5 LU of its voice's median.
+
+### Fix round result (2026-12-12, run 48923638849): floor — a ⚠ choice, Desktop only
+
+| Voice | Voice Bench lines 1–5 (bar) | Numbers / Latin (information) | AudioCheck (bar) | Voice match (bar) | Peak | RTF | Verdict |
+|---|---|---|---|---|---|---|---|
+| clone-5903 | 5.7 % (4.6 %) | 12.9 % / 10.7 % | 0 (1) | 0.781 (0.490) | 4945 MB | 10.55 | **FLOOR** |
+| clone-7712 | 2.4 % (4.6 %) | 6.5 % / 0.0 % | 0 (1) | 0.752 (0.524) | 5139 MB | 10.19 | **PASS** |
+| Edge Thiha | 1.6 % | 16.9 % / 0.0 % | 1 | | | | |
+| Edge Nilar | 0.4 % | 16.7 % / 4.7 % | 0 | | | | |
+
+- **AudioCheck passes:** no warning on either voice's 25 levelled takes (Edge Thiha has one, line 21 LOUDER 3.8 LU).
+- **Says the words right:** the same takes, only levelled, were read back again: clone-7712 passes (2.4 %);
+  clone-5903 reads 5.7 % against a bar of 4.6 % (the better Edge read back this time, so the bar fell from 5.2 %) —
+  within 6 points, so the floor. Over five lines one misheard word moves the mean by several points, so the read
+  back's own spread is about as large as the miss.
+- **Sounds like the reference** and **stable**: unchanged from the first run (the same takes and 10 minutes).
+- Verdict: the worst of the two voices, **floor**. Voice cloning is offered as a ⚠ choice after the other voices,
+  never a default, and Desktop only (peak 4.3–5.2 GB on every build, above 3 GB).
