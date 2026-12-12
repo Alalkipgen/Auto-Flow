@@ -20,6 +20,7 @@ import io.github.alalkipgen.autoflow.ui.settings.ProviderStatusModel
 import io.github.alalkipgen.autoflow.ui.settings.SettingsModel
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import io.github.alalkipgen.autoflow.ui.settings.loadModelConfig
+import io.github.alalkipgen.autoflow.ui.settings.forPlatform
 import io.github.alalkipgen.autoflow.ui.export.ExportModel
 import io.github.alalkipgen.autoflow.ui.handoff.FlowHandoffModel
 import io.github.alalkipgen.autoflow.ui.inbox.InboxModel
@@ -69,7 +70,8 @@ val uiModule = module {
         io.github.alalkipgen.autoflow.ui.settings.UpdateCheck(get(), get<AppDirs>().root, get(), getOrNull<io.github.alalkipgen.autoflow.ai.config.WebGet>(),
             getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     }
-    single { loadModelConfig(get(), get<SettingsStore>().state.value.modelsConfigPath, get<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>().lastGood(), get()) }
+    single { loadModelConfig(get(), get<SettingsStore>().state.value.modelsConfigPath, get<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>().lastGood(), get())
+        .forPlatform(io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceMaxPeakMb) }
     single { get<LoadedModelConfig>().config }
     single<AiHost> {
         val edge = io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder(get(),

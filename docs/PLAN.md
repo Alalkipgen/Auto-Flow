@@ -132,7 +132,9 @@ Not planned for a release yet. Each would need its gate run again.
   crash): a choice after Gemini, not the default, as its download is 661 MB. A default of 500 MB or less found
   none: Japanese's candidate downloads 656 MB, and Korean's (Zipformer, 76 MB) read 12.4 % CER against the bar
   5.9 %. Qwen3-ASR 0.6B (987 MB) is a choice for Chinese (7.2 % CER, Gemini 7.9 %) and a "Less accurate" one for
-  Korean (5.9 % against 5.8 %); for English and Japanese a smaller model reads better
+  Korean (5.9 % against 5.8 %); for English and Japanese a smaller model reads better. Qwen3-ASR 1.7B (our int8
+  export, 2.35 GB) passed for Chinese, Japanese and Korean (6.9 / 5.8 / 5.1 % CER) and is a labeled choice for English
+  (3.2 % WER, timing 20 / 25); its 4.75 GB peak makes it Desktop only (Platform split by memory)
   ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)).
 - **On-device OCR for English.** Failed on recall (73 of 76 lines, 96.1 % against 97.0 %); offered as a
   labeled choice (On-device choices) until a model passes.

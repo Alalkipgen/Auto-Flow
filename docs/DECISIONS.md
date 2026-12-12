@@ -451,3 +451,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   `config/models.json` (`bench`: `test`, `clips`, `timed`, `lines`, `geminiTimed`; `minutesPer10Min`, `report`); a
   missing figure hides its line. A choice that passed is labeled "Bigger / slower", one below the bar "Less
   accurate". (2026-12-12)
+- **Platform split by memory.** Android lists an on-device model only when the peak memory its gate measured
+  (`peakRamMb`) is at most 3 GB (`OnDeviceModel.ANDROID_MAX_PEAK_MB`); Desktop lists every model. The split is made
+  once, when the config loads, so a heavier model is never shown, downloaded or picked on Android; every device then
+  gets the fit check. Why: a phone that has to swap a 4–5 GB model crashes or stalls, and the owner wants the big
+  models on the PC. (2026-12-12)
+- **Qwen3-ASR 1.7B as the Best choice, Desktop only.** Our int8 export of Qwen3-ASR 1.7B (2.35 GB) loads in
+  sherpa-onnx 2.0.1 and heard the 20 dev clips as the original model did (11.0 % against 11.1 %). Its gate: Chinese
+  6.9 % CER (Gemini 9.8 %), Japanese 5.8 % (bar 6.3 %, timing 23 / 25) and Korean 5.1 % (bar 5.7 %) passed; English
+  3.2 % WER is within the bar but 20 / 25 lines were timed within 0.3 s, so it is a labeled choice. No text on
+  silence or music, 60 min without a crash at a peak of 4.75 GB — Desktop only. Whisper Large-v3, its fallback, is
+  not needed ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)). (2026-12-12)
