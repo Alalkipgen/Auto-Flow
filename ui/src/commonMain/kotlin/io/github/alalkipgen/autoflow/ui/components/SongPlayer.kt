@@ -24,6 +24,13 @@ interface SongPlayer {
 @Composable
 expect fun rememberSongPlayer(path: String): SongPlayer?
 
+/**
+ * A player for a short WAV clip at [path] (a voice's sample), released with the composition: the song player where
+ * there is one, else the computer's own sound (Java Sound); null where nothing can play it (no sound device).
+ */
+@Composable
+expect fun rememberClipPlayer(path: String): SongPlayer?
+
 /** The values a [SongPlayer] passes on to its engine; null (keep the current one) when the value is not a number. */
 object SongPlayerLevels {
     /** 0–1, as [SongPlayer.setVolume] takes it. */

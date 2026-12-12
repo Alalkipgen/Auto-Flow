@@ -75,3 +75,10 @@ passes. Ko Banyar and Htet Myat pass after the fix round at 0.85× and 0.95×: t
 host settings (`config/models.json` `speed`; `NaraSynthesis`), not frontend rules — the plan allowed frontend rules
 only; the model and its phonemes are unchanged. Latin names were spoken through the model's eSpeak path here, for
 information; the app uses Pronunciation entries, then misaki's US lexicon, then spelling.
+
+## Samples in the picker (2026-12-12)
+
+Each voice's sample is Voice Bench lines 1 and 5 from the takes of the last gate run (48881399514: lead capped at 8
+frames, Ko Banyar 0.85×, Htet Myat 0.95× — the settings the app ships), 0.4 s apart, made by `tools/voice-sample.py`
+and mirrored by `tools/models-mirror.sh` (`voice-sample:<run>:<voice>`): Shoon 8.4 s, Thazin 8.5 s, Ko Banyar 7.9 s,
+Htet Myat 8.3 s, 24 kHz 16-bit mono, 379–406 KB. A new gate run that changes a voice makes a new sample.

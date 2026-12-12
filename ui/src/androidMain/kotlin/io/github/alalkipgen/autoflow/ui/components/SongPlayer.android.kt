@@ -30,6 +30,10 @@ actual fun rememberSongPlayer(path: String): SongPlayer? {
     return remember(player) { player?.let(::ExoSongPlayer) }
 }
 
+/** The song player: ExoPlayer plays a WAV clip too. */
+@Composable
+actual fun rememberClipPlayer(path: String): SongPlayer? = rememberSongPlayer(path)
+
 private class ExoSongPlayer(private val exo: ExoPlayer) : SongPlayer {
     override val positionMs: Long get() = exo.currentPosition
     override val durationMs: Long? get() = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 }

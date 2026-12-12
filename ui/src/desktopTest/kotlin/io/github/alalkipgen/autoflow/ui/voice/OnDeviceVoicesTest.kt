@@ -109,6 +109,30 @@ class OnDeviceVoicesTest {
         onNodeWithTag("voice-device-models-ready").assertIsDisplayed()
     }
 
+    @Test fun aPickedVoiceCanBeHeardBeforeItsDownload() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val sample = ModelFile("nara-mini-thazin.sample.wav", "https://x/sample", 404_444, sha)
+        val withSample = catalog.copy(models = catalog.models.map { if (it.id == "nara-mini-thazin") it.copy(sample = sample) else it })
+        val voices = VoicesOnDevice(store, { withSample }, engines, kotlinx.coroutines.MainScope())
+        var lock by mutableStateOf<VoiceLock?>(null)
+        setContent { OnDeviceVoiceChips(lock, true, "voice", voices, null) { lock = it } }
+        onNodeWithTag("voice-device-nara-mini-shoon").performClick()
+        waitForIdle()
+        onNodeWithTag("voice-sample").assertDoesNotExist()
+        onNodeWithTag("voice-device-nara-mini-thazin").performClick()
+        waitForIdle()
+        onNodeWithTag("voice-sample-text").assertTextEquals("Hear Thazin before you download: a short sample (404 KB).")
+        assertFalse(fs.exists(store.samplePath(sample)))
+        onNodeWithTag("voice-sample-play").performClick()
+        // The sample is fetched and kept; it is in memory, not on disk, so this computer says it cannot play it.
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-sample-stop-unavailable").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(fs.exists(store.samplePath(sample)))
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("voice-sample-play").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("voice-device-models-download").performClick()
+        waitUntil(timeoutMillis = 5_000) { voices.status.value == ModelSetStatus.Ready }
+        waitForIdle()
+        onNodeWithTag("voice-sample").assertDoesNotExist()
+    }
+
     // My voice: the clone model and this system's program, Burmese only, a ⚠ choice the user alone picks.
     private val clone = OnDeviceModel("voxcpm2", OnDeviceModel.CLONE, "My voice (VoxCPM2)", listOf("my"), "Apache-2.0", kind = OnDeviceModel.VOXCPM2,
         gate = mapOf("my" to "below"), peakRamMb = 5139, minutesPer10Min = 105.5,
