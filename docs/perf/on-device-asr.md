@@ -11,7 +11,8 @@ languages that pass.
 - **FLEURS** (google/fleurs, CC BY 4.0) — read Wikipedia sentences, many speakers and microphones. `en_us`,
   `cmn_hans_cn`, `ja_jp`, `ko_kr`; the **test** split, the first 25 distinct sentences of each (one recording per
   sentence) in the archive's order — 100 clips, ≈ 12 s each, fetched by `tools/asr-bench-clips.py` (the same order
-  every run, no picking). yue is not in the gate: no Cantonese reference was set, so yue stays on Gemini in v1.0.
+  every run, no picking). yue is not in the v1.0 gate (no Cantonese reference was set then); `th_th`, `hi_in` and
+  `yue_hant_hk` join the same way for the Thai, Hindi and Cantonese runs (no checked starts: the loudness onset).
 - **Tuning reads dev, not the gate clips.** One local run with F3b's settings on the test clips showed the lost first
   words (below); from then on every setting was chosen on the first 25 sentences of FLEURS **dev**
   (`asr-bench-clips.py <dir> 25 dev`) and frozen in `VadTuning` before the run.
@@ -19,7 +20,8 @@ languages that pass.
 ## Accuracy — CER / WER ≤ Gemini + 3 points, per language
 
 - **Scoring** (`AsrScore`, the same for both engines): lower-case, full-width ASCII made plain, every character that
-  is not a letter or digit becomes a space; zh / ja / ko by character with spaces dropped (CER), en by word (WER);
+  is not a letter, digit or combining mark (Thai and Devanagari vowel signs) becomes a space; zh / yue / ja / ko / th by
+  character with spaces dropped (CER), en / hi by word (WER), my by syllable;
   Levenshtein edits over the reference length, summed over a language's 25 clips (not averaged per clip).
 - **Number-free** is the gate's score: FLEURS spells numbers out ("twenty-five", "二十五") while both engines write
   digits, so digits, CJK numerals and English number words are left out on both sides. The raw score is reported too.
@@ -67,6 +69,22 @@ languages that pass.
 2. The numbers go in DECISIONS (D-207) with this page's report.
 3. Dubbing's 10 → 45 min source limit also needs G-COST (F6) — not decided here.
 4. A fail gets one fix round (R-1), judged on a new run of this page's method unchanged.
+
+## Floor, guards and the edge (fixed 2026-12-12, before the Thai / Hindi / Cantonese runs)
+
+- **Floor:** a language that misses the bar but whose number-free error is at most `max(2 × bar, 15 %)` (no upper
+  cap) with at least 75 % of its lines within ±300 ms is **⚠ below the bar**: a labeled choice after Gemini, never a
+  default, never used by itself (`AsrScore.floor`, `AsrBenchReport.TIMING_FLOOR`). Speech gets the 15 % minimum
+  because its errors are visible and the user fixes the draft; OCR and voices keep twice the bar.
+- **Script guard** (never relaxed): at least 95 % of the letters the model writes for a language are in that
+  language's own script(s) (`AsrScore.script`: th Thai; hi Devanagari; zh / yue Han; ja Han + kana; ko Hangul + Han;
+  en Latin; my Myanmar). A model that guessed the wrong language fails it whatever its error.
+- **Speed guard** (never relaxed): 10 min of sound in at most 10 min on the runner (`minutesPer10Min` ≤ 10).
+  Phone figures still never block.
+- **Edge rule:** 25 clips move 2–3 points between runs, so a number-free error within 1.5 points of its bar or its
+  floor is run again on 50 clips (`clips = 50` in `.github/live-ai-run.txt`) and judged on all 50.
+- The report's table adds the bar / floor, the script share and the verdict (**PASS**, ⚠ below the bar, FAIL), and
+  names the languages on the edge.
 
 ## Findings before the run (tuning on dev)
 

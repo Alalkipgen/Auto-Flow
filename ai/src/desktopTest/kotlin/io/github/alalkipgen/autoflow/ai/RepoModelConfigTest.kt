@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ai
 import io.github.alalkipgen.autoflow.ai.config.ImageMode
 import io.github.alalkipgen.autoflow.ai.config.ModelCapability
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
+import io.github.alalkipgen.autoflow.core.ondevice.AsrScore
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,13 +45,19 @@ class RepoModelConfigTest {
         config.onDevice.models.forEach { m -> m.gate.forEach { (lang, v) ->
             assertTrue(v in setOf("default", "pass", "below") && lang in m.languages, "${m.id}: $lang → $v")
         } }
-        // The floor: a verdict below the bar has a bench score within twice the allowed error; a passed one is
-        // within the bar; a score is only pinned for a language with a verdict.
+        // The floor: a verdict below the bar has a bench score within the floor — speech max(2 × bar, 15 %), a draft
+        // the user reads and fixes; anything else twice the allowed error — a passed one is within the bar; a score is
+        // only pinned for a language with a verdict.
         config.onDevice.models.forEach { m -> m.bench.forEach { (lang, s) ->
             val v = m.gate[lang]
             assertTrue(v != null && s.error >= 0 && s.bar > 0, "${m.id}: $lang has a score but no verdict")
-            assertTrue(if (v == "below") s.error <= 2 * s.bar else s.error <= s.bar, "${m.id}: $lang $v at ${s.error} % (bar ${s.bar} %)")
+            val floor = if (m.task == "asr") AsrScore.floor(s.bar) else 2 * s.bar
+            assertTrue(if (v == "below") s.error <= floor else s.error <= s.bar, "${m.id}: $lang $v at ${s.error} % (bar ${s.bar} %)")
         } }
+        // The speed guard: an offered speech model reads 10 min of sound in at most 10 min on the runner.
+        config.onDevice.models.filter { it.task == "asr" && it.gate.isNotEmpty() }.forEach { m ->
+            assertTrue(m.minutesPer10Min != null && m.minutesPer10Min!! <= 10.0, "${m.id}: ${m.minutesPer10Min} min per 10 min")
+        }
         config.onDevice.models.forEach { m -> m.gate.filterValues { it == "below" }.keys.forEach { assertTrue(it in m.bench, "${m.id}: $it below with no score") } }
         // Timing, where the score has it: a passed verdict has at least 90 % of the lines within 0.3 s, one below the
         // bar at least 75 % (the floor).

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Reference clips for the on-device transcription gate (docs/perf/on-device-asr.md): the first N distinct sentences of a FLEURS split
-(google/fleurs, CC BY 4.0) for en / zh / ja / ko / my, streamed from the Hugging Face tarballs (only the first members
+(google/fleurs, CC BY 4.0) for en / zh / ja / ko / my / th / hi / yue, streamed from the Hugging Face tarballs (only the first members
 are read) and written as 16-bit mono 16 kHz WAV under <dir>/<lang>/, with <dir>/refs.json:
 [{"lang", "id", "file", "text", "onsetMs"}] — text = FLEURS's raw transcription; onsetMs = where the speech starts:
 for `test` (the gate) the checked value from tools/asr-bench-onsets.json where there is one, else the loudness onset
@@ -9,7 +9,8 @@ another, read out of the remote zip by range requests and resampled by ffmpeg.
 Usage: asr-bench-clips.py <dir> [N=25] [split=test] [langs=en,zh,ja,ko] — the gate reads `test`; tuning reads `dev`."""
 import array, csv, io, json, math, os, subprocess, sys, tarfile, urllib.request, wave, zipfile
 
-LANGS = {"en": "en_us", "zh": "cmn_hans_cn", "ja": "ja_jp", "ko": "ko_kr", "my": "my_mm"}
+LANGS = {"en": "en_us", "zh": "cmn_hans_cn", "ja": "ja_jp", "ko": "ko_kr", "my": "my_mm", "th": "th_th", "hi": "hi_in",
+         "yue": "yue_hant_hk"}
 BASE = "https://huggingface.co/datasets/google/fleurs/resolve/main/data/"
 SLR80 = "https://openslr.elda.org/resources/80/my_mm_female.zip"
 out, n = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 25
