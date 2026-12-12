@@ -11,3 +11,4 @@ local.properties
 
 # CI builds the bundled ffmpeg from tools/ffmpeg-android/ and copies it here
 app-android/src/main/jniLibs/
+__pycache__/
