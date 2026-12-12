@@ -1502,7 +1502,7 @@ class RecapModel(
         _state.value = _state.value.copy(speakAllEta = null)
     }
 
-    /** Speaks [target] with Gemini TTS under [lock] and stores the take in [target]'s project. null = saved. */
+    /** Speaks [target] with [lock]'s voice (Gemini TTS with none) and stores the take in [target]'s project. null = saved. */
     private suspend fun speakInto(target: VoiceTarget, lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?, storyStyle: RecapStyle): String? {
         val provider = tts ?: return TTS_OFF
         val style = when (storyStyle) {
@@ -1534,9 +1534,10 @@ class RecapModel(
                 )
                 timedAiStage(AiTimingStage.SAVE) { saveTake(target, r.value, "wav", TakeSource.TTS, ms, made) }
             }
-            // The same words as the other TTS jobs, so the Jobs card and Speak one say them in the UI's language.
-            is AiResult.RateLimited -> r.pauseText(lockedModel ?: TTS_NAME)
-            is AiResult.Failed -> if (lastSpeakBusy) r.pauseText(lockedModel ?: TTS_NAME) else aiDetail(TTS_NAME, r.msg)
+            // The same words as the other TTS jobs, so the Jobs card and Speak one say them in the UI's language, named
+            // after the voice's own engine (Edge, Nara Mini, VoxCPM2 or Gemini).
+            is AiResult.RateLimited -> r.pauseText(lockedModel ?: ttsName(lock))
+            is AiResult.Failed -> if (lastSpeakBusy) r.pauseText(lockedModel ?: ttsName(lock)) else aiDetail(ttsName(lock), r.msg)
             is AiResult.Deferred -> r.instruction
         }
     }
@@ -2115,6 +2116,10 @@ class RecapModel(
         /** Speak without a text to speech provider (the Jobs card says it as [UiText.TTS_UNAVAILABLE]). */
         const val TTS_OFF = "Text to speech is not available here"
         private const val TTS_NAME = "Gemini TTS"
+
+        /** The engine a Speak error starts with: [lock]'s ([io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.ttsName]), Gemini TTS with none. */
+        private fun ttsName(lock: io.github.alalkipgen.autoflow.core.recap.VoiceLock?): String =
+            lock?.let(io.github.alalkipgen.autoflow.ui.voice.EdgeVoices::ttsName) ?: TTS_NAME
         /** The provider of every TTS take and voice lock this app makes (Gemini TTS). */
         const val TTS_PROVIDER = "gemini"
         const val BLOCK_GONE = "This scene was removed or replaced while its voice was made; the take was not saved"

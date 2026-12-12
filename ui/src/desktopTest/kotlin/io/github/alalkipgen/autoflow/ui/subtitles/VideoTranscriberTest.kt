@@ -215,9 +215,14 @@ class VideoTranscriberTest {
         }
         override fun deleteDir(dir: String) = true
     })
+    /** The model's own failure on load ([loadFails]) or while hearing ([hearFails]), like a broken file or too little memory. */
+    private var loadFails: String? = null
+    private var hearFails: String? = null
     private val engines = object : OnDeviceEngines {
         override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?, model: String?): OnDeviceSpeech? = if (!store.ready(catalog.asrPair)) null else object : OnDeviceSpeech {
+            init { loadFails?.let { throw IllegalStateException(it) } }
             override suspend fun transcribe(samples: ShortArray, rate: Int, lang: String?): List<HeardLine> {
+                hearFails?.let { throw RuntimeException(it) }
                 val at = samples.first().toLong() * 1_000
                 heard += Triple(at, samples.size, lang)
                 return listOf(HeardLine(500, 1_500, "第${heard.size}段", lang))
@@ -275,5 +280,24 @@ class VideoTranscriberTest {
         assertTrue(sent.isEmpty() && pcmRead.isEmpty(), "no fallback to Gemini by itself")
         assertEquals(old, tool().current)
         scope.cancel()
+    }
+
+    /** A downloaded model that cannot load or hear stops the job with the plain on-device failure; nothing goes to Gemini. */
+    @Test fun aModelThatCannotRunStopsTheJobAndSaysSoWithoutGemini() = runTest {
+        for ((load, hear) in listOf("not enough memory" to null, null to "onnx graph failed")) {
+            loadFails = load
+            hearFails = hear
+            val (t, speech) = onDevice()
+            speech.download()!!.join()
+            val (scope, runner) = runner(t)
+            val id = t.enqueue(runner, dir, VideoTranscriber.Plan(chunks.take(1)), "zh", MediaTranscribeRequest.ON_DEVICE)
+            advanceUntilIdle()
+            val job = jobs.load(id)!!
+            assertEquals(AiJobState.FAILED, job.state)
+            assertEquals(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceFailure.PREFIX + (load ?: hear), job.error)
+            assertTrue(sent.isEmpty(), "no fallback to Gemini by itself")
+            assertEquals(old, tool().current)
+            scope.cancel()
+        }
     }
 }

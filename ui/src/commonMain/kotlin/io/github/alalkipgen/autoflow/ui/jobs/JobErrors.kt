@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.registry.Engine
 import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
 import io.github.alalkipgen.autoflow.ai.retry.NetworkFailure
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceFailure
 import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
 import io.github.alalkipgen.autoflow.core.recap.AiJobState
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
@@ -61,6 +62,7 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     error == VoiceSpeakJob.NO_TTS -> UiText.V3_VA_NO_TTS.text(language)
     error == RecapModel.TTS_OFF -> UiText.TTS_UNAVAILABLE.text(language)
     error == SPEECH_UNREADABLE -> UiText.TTS_AUDIO_UNREADABLE.text(language)
+    OnDeviceFailure.PREFIX in error -> onDeviceFailureText(error, language)
     error.startsWith(TTS_FAILED) -> UiText.TTS_FAILED.text(language, "detail" to error.removePrefix(TTS_FAILED))
     error == VideoTranscriber.NO_ON_DEVICE || error == VideoOcr.NO_ON_DEVICE -> UiText.OD_MODELS_MISSING.text(language)
     error == VideoTranscriber.NO_SOUND -> UiText.MOVIE_NO_SOUND_TO_TRANSCRIBE.text(language)
@@ -91,6 +93,17 @@ internal fun aiDetail(service: String, msg: String): String = if (msg.startsWith
 /** [aiDetail] of a detail that does not say who answered: Chatbox AI's own texts start with its name, others are Gemini's. */
 internal fun aiDetail(msg: String): String =
     aiDetail(if (msg.startsWith(Engine.CHATBOX.label)) Engine.CHATBOX.label else Engine.GEMINI.label, msg)
+
+/**
+ * [OnDeviceFailure]'s text in the UI language: a step's model ("<prefix><detail>") offers AI (Gemini) on its card; a
+ * voice ("<voice name>: <prefix><detail>") offers an Edge or Gemini voice. Neither is switched to by itself.
+ */
+private fun onDeviceFailureText(error: String, language: UiLanguage): String {
+    val name = error.substringBefore(OnDeviceFailure.PREFIX).trim().removeSuffix(":").trim()
+    val detail = error.substringAfter(OnDeviceFailure.PREFIX)
+    return if (name.isEmpty()) UiText.OD_STEP_FAILED.text(language, "detail" to detail)
+    else UiText.OD_VOICE_FAILED.text(language, "name" to name, "detail" to detail)
+}
 
 /** A TTS answer whose audio is not a WAV it can read (Movie Recap, Dubbing and Text to voice say the same). */
 internal const val SPEECH_UNREADABLE = "The speech audio cannot be read"

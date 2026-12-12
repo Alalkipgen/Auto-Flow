@@ -181,6 +181,8 @@ enum class UiText(val en: String, val my: String?) {
     SHARE("Share…", "မျှဝေမယ်…"),
     RESTORE_BACKUP("Restore from backup…", "အရန်မှ ပြန်သွင်းမယ်…"),
     ABOUT("About", "အကြောင်း"),
+    // The About footer's credit: the on-device models this build offers, by name.
+    ABOUT_POWERED_BY("On-device models: powered by {names}.", "ဒီစက်သုံး model များ: {names} ကို အသုံးပြုထားပါတယ်။"),
     SELFTEST_OPEN_HINT("Long-press the version to open the Self-test.", "Self-test ဖွင့်ရန် version ကို ကြာကြာဖိပါ။"),
     AI_PROVIDERS("AI providers", "AI ဝန်ဆောင်မှုများ"),
     KEY_NOT_SAVED("Gemini API key: not saved", "Gemini API key: မသိမ်းရသေး"),
@@ -1783,6 +1785,7 @@ enum class UiText(val en: String, val my: String?) {
     OD_DETAIL_DOWNLOAD("download {size}", "ဒေါင်းလုဒ် {size}"),
     OD_DETAIL_MEMORY("memory {size}", "မမ်မိုရီ {size}"),
     OD_DETAIL_STORAGE("free storage {size}", "နေရာလွတ် {size}"),
+    OD_DETAIL_64BIT("64-bit", "64-bit"),
     OD_DETAIL_OFFLINE("works offline", "အင်တာနက် မလို"),
     OD_DETAIL_FREE("free", "အခမဲ့"),
     OD_DETAIL_DEVICE("This device", "ဒီစက်"),
@@ -1837,6 +1840,11 @@ enum class UiText(val en: String, val my: String?) {
     OD_SPEECH_FREE("{langs}: free on this device, nothing is sent", "{langs}: ဒီစက်မှာ အခမဲ့၊ ဘာမှ မပို့ပါ"),
     OD_OCR_FREE("Chinese subtitles: free on this device, nothing is sent", "တရုတ် စာတန်း: ဒီစက်မှာ အခမဲ့၊ ဘာမှ မပို့ပါ"),
     OD_MODELS_MISSING("The on-device models are not downloaded. Download them, then Resume.", "ဒီစက်သုံး model တွေ မဒေါင်းရသေးပါ။ ဒေါင်းပြီးမှ Resume လုပ်ပါ။"),
+    // An on-device model that could not load or run (`OnDeviceFailure`): said plainly, an online engine offered, never switched to by itself.
+    OD_STEP_FAILED("The model on this device could not run ({detail}). Nothing switches to a paid engine by itself: choose AI (Gemini) on the card to do it online, or Resume to try again.",
+        "ဒီစက်ထဲက model က အလုပ်မလုပ်နိုင်ပါ ({detail})။ ပိုက်ဆံပေးရတဲ့ engine ကို သူ့အလိုလို မပြောင်းပါ: အင်တာနက်ကနေ လုပ်ချင်ရင် card မှာ AI (Gemini) ကို ရွေးပါ၊ ဒါမှမဟုတ် ပြန်စမ်းဖို့ Resume လုပ်ပါ။"),
+    OD_VOICE_FAILED("{name} could not speak on this device ({detail}). Nothing switches to another voice by itself: pick an Edge or Gemini voice to go on, or Resume to try again.",
+        "{name} က ဒီစက်မှာ မပြောနိုင်ပါ ({detail})။ တခြား အသံကို သူ့အလိုလို မပြောင်းပါ: ဆက်လုပ်ချင်ရင် Edge ဒါမှမဟုတ် Gemini အသံကို ရွေးပါ၊ ဒါမှမဟုတ် ပြန်စမ်းဖို့ Resume လုပ်ပါ။"),
     SUB_TRANSCRIBE_ON_DEVICE("{minutes} min of sound · heard on this device · free, nothing is sent", "အသံ {minutes} မိနစ် · ဒီစက်မှာ နားထောင်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
     SUB_OCR_ON_DEVICE("{minutes} min of video · read on this device · free, nothing is sent", "ဗီဒီယို {minutes} မိနစ် · ဒီစက်မှာ ဖတ်မယ် · အခမဲ့၊ ဘာမှ မပို့ပါ"),
     SUB_OCR_BELOW("On this device reads Chinese subtitles; {langs} too, less accurate than AI (check the text after). For other languages choose AI.",

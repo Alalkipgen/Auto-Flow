@@ -79,7 +79,7 @@ class OnDeviceModelsCardTest {
         onNodeWithTag("$t-ko").assertTextEquals("KO about 6 in 100 characters wrong (bar 5.8 · Gemini 2.8)")
         onNodeWithTag("$t-ko-warn").assertTextEquals("Results may be wrong — check before you use it.")
         onNodeWithTag("$t-test").assertTextEquals("FLEURS test, 25 clips, the same clips as Gemini")
-        onNodeWithTag("$t-needs").assertTextEquals("download 987 MB · memory 2.5 GB · free storage 1.2 GB · works offline · free")
+        onNodeWithTag("$t-needs").assertTextEquals("download 987 MB · memory 2.5 GB · free storage 1.2 GB · 64-bit · works offline · free")
         onNodeWithTag("$t-device-slow").assertTextContains("4.3 GB RAM, 2 cores: may be slow", substring = true)
         onNodeWithTag("$t-speed").assertTextEquals("A 10-minute video takes under a minute on our test PC (a 4-core GitHub runner).")
         onNodeWithTag("$t-phone").assertTextEquals("Not tested on a phone yet.")

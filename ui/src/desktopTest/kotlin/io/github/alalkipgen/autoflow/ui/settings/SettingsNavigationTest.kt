@@ -9,6 +9,11 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.Usage
 import io.github.alalkipgen.autoflow.ai.usage.UsageCounter
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFetch
+import io.github.alalkipgen.autoflow.core.ondevice.ModelFiles
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.platform.SecretNames
 import io.github.alalkipgen.autoflow.platform.SecureStorage
@@ -74,6 +79,24 @@ class SettingsNavigationTest {
         onNodeWithTag("settings-row-labs").assertDoesNotExist() // Preview features deleted with the last flag
         onNodeWithTag("settings-row-backup").assertDoesNotExist()
         onNodeWithTag("subscreen-back").assertDoesNotExist()
+        onNodeWithTag("about-credits").assertDoesNotExist() // no on-device models in this build
+    }
+
+    /** About credits the on-device models this build offers, by name. */
+    @Test
+    fun aboutCreditsTheOnDeviceModels() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val catalog = OnDeviceCatalog(models = listOf(
+            OnDeviceModel("nara-sar", OnDeviceModel.ASR, "Nara SAR (int8)", gate = mapOf("my" to "default")),
+            OnDeviceModel("silero-vad", OnDeviceModel.VAD, "Silero VAD"),
+            OnDeviceModel("shoon", OnDeviceModel.TTS, "Shoon (Nara Mini)", gate = mapOf("my" to "default"))))
+        val store = OnDeviceModelStore(fs, "/models", object : ModelFiles {
+            override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit) = ModelFetch.Done
+            override fun deleteDir(dir: String) = true
+        })
+        val manager = io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsManager(store, { catalog })
+        setContent { SettingsScreen(model(), info = AppInfo("0.1.0"), onDeviceModels = manager) }
+        onNodeWithTag("about-credits").performScrollTo().assertIsDisplayed()
+            .assertTextContains("powered by Nara SAR, Silero VAD, Nara Mini.", substring = true)
     }
 
     /** Diagnostics → Check everything fills one report, each row with its status chip. */

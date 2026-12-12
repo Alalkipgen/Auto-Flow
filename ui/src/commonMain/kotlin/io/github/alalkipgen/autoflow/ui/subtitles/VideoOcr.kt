@@ -33,6 +33,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
 import io.github.alalkipgen.autoflow.media.ocr.OcrSheets
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
+import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceFailure
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceOffer
 import io.github.alalkipgen.autoflow.ui.ondevice.OcrOnDevice
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
@@ -190,7 +191,7 @@ class VideoOcr(
         if (!isItemDone(dir, jobId, item)) {
             if (jobId in pausing.value) throw AiItemPaused(PAUSED)
             val p = if (request.onDevice) null else provider ?: error(NO_GEMINI)
-            val engine = if (request.onDevice) onDevice?.engine() ?: error(NO_ON_DEVICE) else null
+            val engine = if (request.onDevice) OnDeviceFailure.guard { onDevice?.engine() } ?: error(NO_ON_DEVICE) else null
             val video = video(dir, request)
             val s = request.sheets()
             val movie = joinPath(dir, video.file)
@@ -257,7 +258,7 @@ class VideoOcr(
         // ffmpeg can stop a frame early at the end: a missing strip shows what the last one showed.
         val found = strips.mapIndexed { k, strip ->
             val at = minOf(k, got - 1) * frame
-            strip to engine.lines(RgbImage(w, h, raw.copyOfRange(at, at + frame)))
+            strip to OnDeviceFailure.guard { engine.lines(RgbImage(w, h, raw.copyOfRange(at, at + frame))) }
         }
         timedAiStage(AiTimingStage.SAVE) {
             val lines = deviceLines(folder)

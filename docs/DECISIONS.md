@@ -427,6 +427,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   size); the card that uses a removed model offers its download again. The engines use two cores fewer than the
   device has, 2 … 4 threads; every gate measured its model with that default, so the config holds no count per
   model. (2026-12-11)
+- **A model that cannot run.** A downloaded on-device model that fails to load or run (a broken file, too little
+  memory, an engine error) stops its step with "The on-device model could not run: …", said in plain words: a
+  transcription or subtitle read offers AI (Gemini) on its card, a voice offers an Edge or Gemini voice, and Resume
+  tries again. Nothing switches to a paid engine or another voice by itself. Settings → About names the on-device
+  models the build offers ("powered by …"), each once, a voice by its family. (2026-12-12)
 - **Burmese speech gate clips.** FLEURS `my_mm` test (25) and OpenSLR 80 (25, crowd-sourced Burmese, CC BY-SA
   4.0) stand in for own clips; Burmese is scored by syllable after Read back's normaliser. Nara SAR is pinned with
   no verdict, so it is not offered until its gate passes. (2026-12-11)
@@ -456,8 +461,8 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Detail sheet.** The ⓘ of an on-device card opens each gated model's Detail sheet, plain words first: Accuracy
   (per language "about N in 100 words / characters / syllables wrong", the bar and Gemini, ✅ or ⚠ with "Results may
   be wrong — check before you use it", a bar with the measured error, the bar's line and a Gemini dot, timing within
-  0.3 s next to Gemini's, the test set), Needs (download, peak memory, free storage = download + 20 %, offline,
-  free), This device (the fit check), Speed (minutes for 10 minutes on a 4-core GitHub runner; then the phone line: the
+  0.3 s next to Gemini's, the test set), Needs (download, peak memory, free storage = download + 20 %, 64-bit,
+  offline, free), This device (the fit check), Speed (minutes for 10 minutes on a 4-core GitHub runner; then the phone line: the
   figures once measured, else "Not tested on a phone yet", or "Computers only" over 3 GB), How we measured (the
   `docs/perf` page) and the credit ("Powered by" the model's name, source and licence). Every figure comes from the
   model's entry in `config/models.json` (`bench`: `test`, `clips`, `timed`, `lines`, `geminiTimed`, and a cloned
