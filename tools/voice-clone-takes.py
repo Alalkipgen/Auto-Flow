@@ -13,11 +13,19 @@
                                                        program run per line as in the app; crashes and peak memory
   match <out> <refs> <speaker-model.onnx> <edge-dir>   speaker-embedding cosines to each reference: its takes, the same
                                                        speaker's real clips, the Edge voices (<edge-dir>/<name>-<n>.mp3)
-  merge <out> <stability.json>...                      the CPU builds' 10 minutes into nara-mini.json
+  merge <out> <stability.json>...                      the CPU builds' 10 minutes into nara-mini.json (and the takes
+                                                       levelled, if an earlier run left them raw)
+
+Every take is levelled as the app levels a clone take: to its voice's median loudness (kept within LUFS_RANGE),
+limited to LIMIT_DB (sample peak) and ended with TAIL_SEC of silence; the model's own takes peak near 0 dBFS, vary by
+up to 4 LU and may stop on the last sample.
 """
 import glob, json, os, resource, subprocess, sys, time, wave
 
 STABILITY_SEC = 600
+LIMIT_DB = -2.5
+LUFS_RANGE = (-20.0, -14.0)
+TAIL_SEC = 0.15
 SEED = "42"
 CONTEXT = "2048"
 
@@ -54,6 +62,37 @@ def speak(tts, model, mmproj, ref, text, out):
     ff("-i", raw, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out)
     os.remove(raw)
     return took, None
+
+
+def loudness(path):
+    """Integrated loudness (LUFS) of a take, by ffmpeg's EBU R128 meter."""
+    p = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", path, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+    vals = [l.split("I:")[1].split("LUFS")[0] for l in p.stderr.splitlines() if l.strip().startswith("I:") and "LUFS" in l]
+    return float(vals[-1]) if vals else None
+
+
+def level(out):
+    """Levels every take in <out>/takes as the app levels a clone take (see the top); once (nara-mini.json says so)."""
+    path = os.path.join(out, "nara-mini.json")
+    report = json.load(open(path, encoding="utf-8"))
+    if report.get("levelled"):
+        return
+    for v in report["voices"]:
+        files = sorted(glob.glob(os.path.join(out, "takes", f"{v}-*.wav")))
+        lufs = {f: loudness(f) for f in files}
+        known = sorted(x for x in lufs.values() if x is not None and x > -70)
+        if not known:
+            continue
+        target = min(max(known[len(known) // 2], LUFS_RANGE[0]), LUFS_RANGE[1])
+        for f in files:
+            gain = target - lufs[f] if lufs[f] is not None and lufs[f] > -70 else 0.0
+            tmp = f + ".level.wav"
+            ff("-i", f, "-af", f"volume={gain:.2f}dB,alimiter=limit={10 ** (LIMIT_DB / 20):.4f}:level=0:attack=1:release=50,"
+               f"apad=pad_dur={TAIL_SEC}", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", tmp)
+            os.replace(tmp, f)
+        print(v, f"levelled {len(files)} takes to {target:.1f} LUFS", flush=True)
+    report["levelled"] = {"limitDb": LIMIT_DB, "tailSec": TAIL_SEC, "lufsRange": list(LUFS_RANGE)}
+    json.dump(report, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
 def peak_mb():
@@ -107,6 +146,7 @@ def takes(tts, model, mmproj, ref_dir, out):
         r["peakRssMb"] = peak_mb()
         report["voices"][v] = r
     json.dump(report, open(os.path.join(out, "nara-mini.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    level(out)
     print(json.dumps(report["voices"]), flush=True)
 
 
@@ -161,6 +201,7 @@ def match(out, ref_dir, model, edge_dir):
 
 
 def merge(out, files):
+    level(out)
     report = json.load(open(os.path.join(out, "nara-mini.json"), encoding="utf-8"))
     builds = [json.load(open(f)) for f in files]
     report["stability"] = {"ok": bool(builds) and all(b["ok"] for b in builds), "audioSec": min((b["audioSec"] for b in builds), default=0.0),
