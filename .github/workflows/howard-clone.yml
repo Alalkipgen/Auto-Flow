@@ -1,5 +1,5 @@
 # The voice clone gate on Howard 0.6B (Apache-2.0, a Burmese / English fine-tune of Qwen3-TTS 12 Hz 0.6B Base) run by
-# qwentts.cpp's qwen-tts (MIT), the possible replacement of VoxCPM2 on llama.cpp (docs/perf/voice-clone.md): the same
+# qwentts.cpp's qwen-tts (MIT), tried as the replacement of VoxCPM2 on llama.cpp and failed (docs/perf/voice-clone.md); the same
 # two OpenSLR 80 reference voices, 25 gate lines, voice match, 10 minutes on x64 and both arm64 builds, and the same
 # live scoring. Run by pushing a change to .github/howard-clone-run.txt or from the Actions tab.
 name: Howard clone gate

@@ -117,6 +117,69 @@ minutes on x64 and both arm64 builds.
 | pass or floor **and** the arm64 peak ≤ 3 GB **and** within the speed guard | Howard replaces VoxCPM2 on both platforms; the llama.cpp program and VoxCPM2 are removed |
 | else | the short-settings result above decides |
 
+### Short settings result (2026-12-12, run 48996601906): above 3 GB on every build
+
+| Voice | Voice match (bar) | Peak | RTF |
+|---|---|---|---|
+| clone-5903 (reference 10.0 s) | 0.766 (0.491) | 3766 MB | 8.44 |
+| clone-7712 (reference 9.5 s) | 0.740 (0.526) | 3766 MB | 7.96 |
+
+- **10 minutes, one program run per line:** no crash on any build — x64 601 s of sound at real-time factor 8.37
+  (84 min per 10 min), peak 3766 MB; arm64 with dot-product 601 s at 7.57 (76 min), peak 4018 MB; arm64 without
+  604 s at 13.45 (135 min), peak 3151 MB.
+- **Verdict:** above 3 GB on every build, so the first row is out. The read back was not scored (the live test's job
+  stopped on a Gradle download error) since no score could change that; the program prints no load time, so the
+  load share was not measured.
+
+### Howard results
+
+**First run (2026-12-12, run 48996949034): voice match fails.** The stock program clones from the reference's speaker
+embedding: voice match 0.207 / 0.317 against bars of 0.487 / 0.526 — the takes do not sound like the reference
+speakers. Peak 3275 MB; 10 minutes at real-time factor 2.37 on x64, 4.35 on arm64 with dot-product (peak 3329 MB) and
+5.15 without. Not read back.
+
+**The model card's way (2026-12-12, run 49004763929): runaway takes.** A short recording (whole lines up to 11 s, 24 kHz)
+and its words, through the patch Howard's card gives for qwentts.cpp: voice match 0.506 / 0.667 passes, but on lines
+with digits the talker ran on to the frame limit or fell silent, so AudioCheck gave 21 / 14 warnings; peak 3732 MB, x64
+10 minutes at 3.85 (peak 3708 MB). The read back did not finish (Gemini timed out); the arm64 runs were stopped.
+
+**Fix round (2026-12-12, run 49015636366): fail — read back, AudioCheck and speed.** The lines as the app speaks
+them (numbers as words, [voice-bench/clone-spoken.my.txt](voice-bench/clone-spoken.my.txt)), a frame cap per take
+(40 + 3 per letter, at 12.5 frames a second) with one more try at the next seed, the talker's context cut to 1024
+positions, and the mapped model files released once copied (`tools/qwen-tts-release-pages.patch`; on a local take
+peak 2.0 GB instead of 2.7 GB, the same sound, 2.5 % slower).
+
+| Voice | Voice Bench lines 1–5 (bar) | Numbers / Latin (information) | AudioCheck (bar) | Voice match (bar) | Peak | RTF | Verdict |
+|---|---|---|---|---|---|---|---|
+| clone-5903 (reference 10.8 s) | 20.4 % (7.8 %) | 17.8 % / 43.0 % | 14 (1) | 0.591 (0.485) | 2206 MB | 4.39 | FAIL |
+| clone-7712 (reference 10.0 s) | 0.4 % (7.8 %) | 6.7 % / 11.8 % | 5 (1) | 0.743 (0.522) | 2213 MB | 4.06 | FAIL |
+| Edge Thiha | 1.8 % | 18.6 % / 19.2 % | 1 | | | | |
+| Edge Nilar | 4.8 % | 17.3 % / 2.7 % | 0 | | | | |
+
+- **Says the words right:** clone-7712 passes (0.4 %); clone-5903 reads back at 20.4 %, past the floor (bar + 6
+  points). **AudioCheck fails** on both: most warnings are LEAD — a take starts with 0.6–5.2 s of silence — with one
+  QUIETER and one FAST. No take reached its frame cap, so none was made again. **Sounds like the reference** on both.
+
+- **10 minutes, one program run per line:** no crash on any build — x64 600 s of sound at real-time factor 7.35
+  (74 min per 10 min), peak 2161 MB; arm64 with dot-product 604 s at 13.08 (131 min), peak 2171 MB; arm64 without
+  605 s at 14.16 (142 min), peak 2168 MB.
+- **Why it is slow:** in a local profile of one take (one thread, 4.1 s of sound in 62.5 s) the codec decode takes
+  67 %: like the upstream pipeline it decodes the reference's codes (up to 144 frames) ahead of the new ones and
+  drops their sound. Loading is about 7 %, under the 30 % that would switch to several lines per run.
+- **Verdict:** fail — on the read back and AudioCheck, and no arm64 build is within the speed guard (≤ 120 min per
+  10 min), though it stays under 3 GB. The first row fails and Howard is not used; the fix round is spent, so there is
+  no further run. The short-settings result decides:
+  above 3 GB, so the Android clone is the owner's choice, made before the runs — VoxCPM2 as a guarded opt-in (below).
+
+### Android opt-in (the owner's choice, 2026-12-13)
+
+VoxCPM2 with the short settings (`-c 1024`, reference cut to 6–10 s at its last pause), only on a phone with at least
+8 GB of memory (twice the 4018 MB peak) and a CPU with dot-product instructions (the one arm64 build within the speed
+guard, 76 min per 10 min); every other phone does not see it. The program is the arm64 dot-product build, packed into
+the APK like ffmpeg. Before Android uses these settings their takes are read back and checked again (`reuse =
+48996601906`), and the choice ships in a release only after the 10-minute script completes on a real phone without
+being killed; until then only a debug build shows it.
+
 ## In the app
 
 - **Where:** Desktop only, as **My voice** after the other Burmese voices, marked ⚠ less clear. The choice asks the

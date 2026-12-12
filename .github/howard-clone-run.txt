@@ -1,2 +1,0 @@
-run = 3
-mode = recording and words (icl), 24 kHz whole-line reference up to 11 s; fix round: numbers as words, frame cap with one more try, context 1024, mapped files released
