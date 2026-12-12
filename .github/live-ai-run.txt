@@ -1,0 +1,3 @@
+suite = asr-bench
+part = th,hi
+model = omniasr-ctc-300m
