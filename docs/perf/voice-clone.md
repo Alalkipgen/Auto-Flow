@@ -83,6 +83,22 @@ every take is within 0.5 LU of its voice's median.
 - Verdict: the worst of the two voices, **floor**. Voice cloning is offered as a ⚠ choice after the other voices,
   never a default, and Desktop only (peak 4.3–5.2 GB on every build, above 3 GB).
 
+### Short settings for a phone (fixed 2026-12-12, before the run)
+
+The fix round peaked at 4.3–5.2 GB, so the clone is Desktop only. One run measures the two levers left (the Q8_0
+mmproj is already used): the program's context `-c 1024` instead of 2048, and each reference cut to 6–10 s at its
+last pause (`context = 1024`, `ref = 6-10` in the run file). The gate is the same in full — read back, voice match,
+AudioCheck and the 10 minutes on x64 and both arm64 builds — since a shorter reference can lower the voice match and a
+shorter context can cut long lines. Each take also records the share of its time spent loading the model.
+
+| Result | Outcome |
+|---|---|
+| pass or floor **and** the arm64 peak ≤ 3 GB | Android gets the clone with the short settings (Desktop moves to the same); the APK carries only the CPU builds within the speed guard (≤ 120 min per 10 min of speech) |
+| else | Desktop keeps VoxCPM2 as it is; the Android clone is the owner's choice of a guarded opt-in or none |
+
+If loading takes over 30 % of a take and the program can read several lines in one run, that switch is made in the
+same change.
+
 ## In the app
 
 - **Where:** Desktop only, as **My voice** after the other Burmese voices, marked ⚠ less clear. The choice asks the

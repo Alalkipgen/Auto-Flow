@@ -16,11 +16,15 @@
   merge <out> <stability.json>...                      the CPU builds' 10 minutes into nara-mini.json (and the takes
                                                        levelled, if an earlier run left them raw)
 
+CLONE_CONTEXT (the program's `-c`, 2048 by default) and CLONE_REF_SEC (`6-10`: each reference cut at its last pause
+between 6 and 10 s; the whole reference by default) measure shorter settings; each take records the share of its
+time spent loading the model.
+
 Every take is levelled as the app levels a clone take: to its voice's median loudness (kept within LUFS_RANGE),
 limited to LIMIT_DB (sample peak) and ended with TAIL_SEC of silence; the model's own takes peak near 0 dBFS, vary by
 up to 4 LU and may stop on the last sample.
 """
-import glob, json, os, resource, shutil, subprocess, sys, time, wave
+import glob, json, os, re, resource, shutil, subprocess, sys, time, wave
 
 # tools/ci-ffmpeg.sh adds its ffmpeg to PATH only for the steps after its own, so look there too.
 FFMPEG = shutil.which("ffmpeg") or next((p for p in [os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "ffmpeg-static", "ffmpeg")]
@@ -31,7 +35,10 @@ LIMIT_DB = -2.5
 LUFS_RANGE = (-20.0, -14.0)
 TAIL_SEC = 0.15
 SEED = "42"
-CONTEXT = "2048"
+# The program's context (`-c`) and the reference length: the app's settings by default; a run file's `context = 1024`
+# and `ref = 6-10` (seconds) measure the short settings that may fit a phone.
+CONTEXT = os.environ.get("CLONE_CONTEXT") or "2048"
+REF_SEC = tuple(float(x) for x in os.environ["CLONE_REF_SEC"].split("-")) if os.environ.get("CLONE_REF_SEC") else None
 
 
 def lines(path):
@@ -54,6 +61,9 @@ def threads():
     return str(os.cpu_count() or 2)
 
 
+LOADS = []  # seconds each program run spent loading the model (llama.cpp's "load time"), for the load share
+
+
 def speak(tts, model, mmproj, ref, text, out):
     """One program run, as the app runs it; the take as 24 kHz 16-bit mono. Returns (seconds taken, error)."""
     raw = out + ".raw.wav"
@@ -61,11 +71,39 @@ def speak(tts, model, mmproj, ref, text, out):
     p = subprocess.run([tts, "-m", model, "-mm", mmproj, "--tts-speaker-file", ref, "-p", text, "-o", raw,
                         "-c", CONTEXT, "-t", threads(), "--seed", SEED], capture_output=True, text=True)
     took = time.time() - t0
+    load = re.search(r"load time\s*=\s*([0-9.]+) ms", p.stderr or "")
+    if load: LOADS.append(float(load.group(1)) / 1000)
     if p.returncode != 0 or not os.path.isfile(raw):
         return took, f"exit {p.returncode}: {(p.stderr or '')[-300:]}"
     ff("-i", raw, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out)
     os.remove(raw)
     return took, None
+
+
+def short_ref(ref, out_dir):
+    """[ref] cut to REF_SEC (lo-hi seconds) at the last pause inside that span (ffmpeg silencedetect), else at hi;
+    [ref] itself when no REF_SEC is set."""
+    if not REF_SEC:
+        return ref
+    lo, hi = REF_SEC
+    out = os.path.join(out_dir, "short-" + os.path.basename(ref))
+    if os.path.isfile(out):
+        return out
+    p = subprocess.run([FFMPEG, "-nostdin", "-i", ref, "-af", "silencedetect=noise=-35dB:d=0.2", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    starts = [float(x) for x in re.findall(r"silence_start: ([0-9.]+)", p.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([0-9.]+)", p.stderr)]
+    mids = [(a + b) / 2 for a, b in zip(starts, ends) if lo <= (a + b) / 2 <= hi]
+    os.makedirs(out_dir, exist_ok=True)
+    ff("-i", ref, "-t", f"{max(mids) if mids else hi:.2f}", "-c:a", "pcm_s16le", out)
+    return out
+
+
+def load_share(took):
+    """The share of the programs' time spent loading, and the mean load in seconds (None when not printed)."""
+    if not LOADS or not took:
+        return None, None
+    return round(sum(LOADS) / took, 2), round(sum(LOADS) / len(LOADS), 1)
 
 
 def loudness(path):
@@ -133,9 +171,11 @@ def refs(wavs, index, out, speakers):
 def takes(tts, model, mmproj, ref_dir, out):
     os.makedirs(os.path.join(out, "takes"), exist_ok=True)
     report = {"gate": "clone", "engine": os.environ.get("CLONE_ENGINE", "llama.cpp"), "model": os.environ.get("CLONE_MODEL", os.path.basename(model)),
-              "threads": int(threads()), "cores": os.cpu_count(), "lines": len(TEXTS), "voices": {}}
-    for ref in sorted(glob.glob(os.path.join(ref_dir, "[0-9]*.wav"))):
-        v = "clone-" + os.path.basename(ref)[:-4]
+              "threads": int(threads()), "cores": os.cpu_count(), "lines": len(TEXTS), "context": int(CONTEXT), "voices": {}}
+    for full in sorted(glob.glob(os.path.join(ref_dir, "[0-9]*.wav"))):
+        v = "clone-" + os.path.basename(full)[:-4]
+        ref = short_ref(full, os.path.join(out, "refs"))
+        LOADS.clear()
         r = {"refSec": round(seconds(ref), 1), "audioSec": 0.0, "synthSec": 0.0, "failed": []}
         for n, text in enumerate(TEXTS, 1):
             f = os.path.join(out, "takes", f"{v}-{n}.wav")
@@ -148,6 +188,7 @@ def takes(tts, model, mmproj, ref_dir, out):
         r["audioSec"], r["synthSec"] = round(r["audioSec"], 1), round(r["synthSec"], 1)
         r["rtf"] = round(r["synthSec"] / r["audioSec"], 2) if r["audioSec"] else None
         r["peakRssMb"] = peak_mb()
+        r["loadShare"], r["loadSec"] = load_share(r["synthSec"])
         report["voices"][v] = r
     json.dump(report, open(os.path.join(out, "nara-mini.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     level(out)
@@ -157,6 +198,7 @@ def takes(tts, model, mmproj, ref_dir, out):
 def stability(tts, model, mmproj, ref, out_json, build):
     made, took, runs, failed, t0 = 0.0, 0.0, 0, [], time.time()
     tmp = out_json + ".take.wav"
+    ref = short_ref(ref, os.path.dirname(os.path.abspath(out_json)))
     while made < STABILITY_SEC and len(failed) < 3:
         for text in TEXTS:
             t, error = speak(tts, model, mmproj, ref, text, tmp)
@@ -168,7 +210,8 @@ def stability(tts, model, mmproj, ref, out_json, build):
             if made >= STABILITY_SEC or len(failed) >= 3:
                 break
     r = {"build": build, "ok": not failed, "audioSec": round(made, 1), "runs": runs, "wallSec": round(time.time() - t0, 1),
-         "rtf": round(took / made, 2) if made else None, "peakRssMb": peak_mb(), "failed": failed[:3]}
+         "rtf": round(took / made, 2) if made else None, "peakRssMb": peak_mb(), "failed": failed[:3],
+         "context": int(CONTEXT), "refSec": round(seconds(ref), 1), "loadShare": load_share(took)[0]}
     json.dump(r, open(out_json, "w"), indent=1)
     print(json.dumps(r), flush=True)
 
