@@ -190,13 +190,12 @@ class SherpaSpeech(
         fun senseVoiceLanguage(lang: String?): String = lang?.lowercase()?.takeIf { it in LANGUAGES } ?: "auto"
 
         /**
-         * Qwen3-ASR's own names for the languages it is told (each stream's `language` option, so it writes that
-         * language instead of guessing); anything else (Burmese, `auto`, null) lets the model detect.
+         * The languages Qwen3-ASR is told, by its own names (each stream's `language` option, so it writes that
+         * language instead of guessing): only where telling it read better on the same clips — Thai and Hindi. Told
+         * Cantonese, Japanese or Korean it read a little worse and told Chinese no better, so those and anything else
+         * (Burmese, `auto`, null) let the model detect (docs/perf/on-device-asr-qwen3.md).
          */
-        val QWEN3_LANGUAGES = mapOf(
-            "zh" to "Chinese", "yue" to "Cantonese", "en" to "English", "ja" to "Japanese", "ko" to "Korean",
-            "th" to "Thai", "hi" to "Hindi",
-        )
+        val QWEN3_LANGUAGES = mapOf("th" to "Thai", "hi" to "Hindi")
 
         fun qwen3Language(lang: String?): String? = lang?.lowercase()?.let(QWEN3_LANGUAGES::get)
 
