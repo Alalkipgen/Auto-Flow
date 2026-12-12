@@ -52,6 +52,10 @@ gets an issue and blocks the release until fixed or the owner accepts it in writ
 | 3.3 | Speed | Subtitles → Transcribe a 10-min Chinese video on the device | Time and peak memory noted (CI runner: 10 min of sound in 9.9 s, peak 700 MB) | | |
 | 3.4 | Speed | Remove voices on a 10-min video | Phone ≤ 10 min; time and memory noted; no crash on a 45-min video | | |
 | 3.5 | Speed | Read burned-in Chinese subtitles on a 10-min video | Time and memory noted (CI runner ≈ 48 s per 10 min, ≤ 518 MB) | | |
+| 3.6 | Speed | Subtitles → Transcribe a 10-min Burmese video on the device (Nara SAR) | Time and peak memory noted (CI runner: 10 min of sound in 14.1 s, peak 1.4 GB) | | |
+| 3.7 | Speed | Voice & Audio → speak 1 min of Burmese with Shoon (Nara Mini) | Time and peak memory noted (CI runner: real-time factor 0.1–0.3, peak 628 MB) | | |
+| 3.8 | Speed | Subtitles → Transcribe a 10-min Chinese video with Qwen3-ASR 0.6B | Time and peak memory noted (CI runner: 10 min in 52 s, peak 2.5 GB) | | |
+| 3.9 | My voice | On a PC: pick My voice, try Choose a clip with the switch off, then on with a 20 s clip; speak two lines; Remove | Choose a clip stays off until the switch is on; the clip is kept (its length shown); each take sounds like the clip and reads back; Remove deletes the clip. On Windows this is the first take with the packed program | — | |
 
 ## 4. Subtitles
 

@@ -152,8 +152,8 @@ Every on-device model below ran its gate; the verdicts are in `config/models.jso
   the reference voice and passes AudioCheck once levelled, but one reference voice read back at 5.7 % against the bar
   4.6 %. It is **My voice**, a ⚠ choice after the other Burmese voices, with the user's consent and their clip kept on
   the device; Desktop only (peak 4.3–5.2 GB).
-- **Left:** phone speed and memory of the on-device steps (QA rows 3.3–3.5; a Detail sheet shows a phone line once
-  measured, and it never blocks), and a Windows take with My voice's packed program.
+- **Left:** phone speed and memory of the on-device steps (QA rows 3.3–3.8; a Detail sheet shows a phone line once
+  measured, and it never blocks), and a Windows take with My voice's packed program (QA row 3.9).
 
 ## Closed
 
