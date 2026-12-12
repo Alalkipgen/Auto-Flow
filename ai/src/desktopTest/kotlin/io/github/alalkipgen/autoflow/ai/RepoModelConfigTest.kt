@@ -34,11 +34,13 @@ class RepoModelConfigTest {
         assertEquals(raw.onDevice, config.onDevice)
         assertEquals(listOf("asr", "vad"), config.onDevice.asrPair.map { it.task })
         assertTrue(config.onDevice.models.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
+        // Six speech models (omniASR-CTC-300M has no verdict yet: it is only fetched for its bench and never shown).
+        assertTrue(config.onDevice.models.first { it.id == "omniasr-ctc-300m" }.gate.isEmpty())
         // The OCR model too, the separation models (Spleeter, then UVR), the four Nara Mini voices and their English
         // lexicon, the clone model and its program for Linux and Windows; every file name is unique across models (the
         // CI script fetches them into one folder).
-        assertEquals(listOf("asr", "asr", "asr", "asr", "asr", "vad", "ocr", "separation", "separation", "tts", "tts", "tts", "tts", "lexicon", "clone", "program", "program"), config.onDevice.models.map { it.task })
-        assertEquals(41, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
+        assertEquals(listOf("asr", "asr", "asr", "asr", "asr", "asr", "vad", "ocr", "separation", "separation", "tts", "tts", "tts", "tts", "lexicon", "clone", "program", "program"), config.onDevice.models.map { it.task })
+        assertEquals(43, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
         assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
         // Each gate verdict is a known one, for a language its model reads; Chinese speech and subtitles are the
         // default, English, Japanese and Korean speech and English subtitles are labeled choices.
