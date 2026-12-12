@@ -72,6 +72,11 @@ data class OnDeviceModel(
     val os: String = "",
     /** Its figures on a phone once measured; null = not tested on a phone yet. */
     val phone: PhoneFigures? = null,
+    /**
+     * A voice's short sample (a WAV made from its gate's takes, on the mirror), played in the picker before the voice
+     * is downloaded; never one of [files], never in [bytes] or the model's state. Null = none.
+     */
+    val sample: ModelFile? = null,
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 
@@ -199,8 +204,8 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
      * half a model cannot run.
      */
     fun safe(): OnDeviceCatalog = copy(
-        models = models.filter { m -> SAFE_ID.matches(m.id) && m.id != OnDeviceModelStore.MY_VOICE && m.files.isNotEmpty() && m.files.all(::safeFile) && m.speed in 0.5..2.0 }
-            .distinctBy { it.id },
+        models = models.filter { m -> SAFE_ID.matches(m.id) && m.id !in OnDeviceModelStore.FOLDERS && m.files.isNotEmpty() && m.files.all(::safeFile) && m.speed in 0.5..2.0 }
+            .distinctBy { it.id }.map { m -> if (m.sample == null || safeSample(m.sample)) m else m.copy(sample = null) },
     )
 
     companion object {
@@ -216,6 +221,10 @@ private const val MAX_MODEL_FILE_BYTES = 4L * 1024 * 1024 * 1024
 
 private fun safeFile(f: ModelFile) = SAFE_NAME.matches(f.name) && f.name.length <= 128 && f.url.startsWith("https://") &&
     f.bytes in 1..MAX_MODEL_FILE_BYTES && SHA256.matches(f.sha256)
+
+/** A sample is a short WAV: a safe file of at most [MAX_SAMPLE_BYTES]; any other is dropped, its voice kept. */
+private fun safeSample(f: ModelFile) = safeFile(f) && f.name.endsWith(".wav") && f.bytes <= MAX_SAMPLE_BYTES
+private const val MAX_SAMPLE_BYTES = 2_000_000L
 
 /** Where a model stands on this device. */
 enum class ModelState { MISSING, PARTIAL, READY }
@@ -303,8 +312,33 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
     /** Deletes the reference clip's folder — the cloned voice is gone with it. */
     fun deleteMyVoice(): Boolean = files.deleteDir(joinPath(root, MY_VOICE))
 
-    private fun ready(model: OnDeviceModel, f: ModelFile): Boolean = try {
-        val p = path(model, f)
+    /** Where [model]'s sample is kept once fetched: `<models>/samples/`, apart from every model's folder. */
+    fun samplePath(sample: ModelFile): String = joinPath(joinPath(root, SAMPLES), sample.name)
+
+    /**
+     * [model]'s sample on this device, fetched first when it is not here (checked by size and SHA-256, as a model
+     * file); null when it has none or it could not be fetched. A model's Remove keeps it (a few hundred KB).
+     */
+    suspend fun sample(model: OnDeviceModel): String? {
+        val f = model.sample ?: return null
+        val p = samplePath(f)
+        return try {
+            if (!ready(p, f)) {
+                fs.createDirectories(joinPath(root, SAMPLES))
+                if (files.download(f.url, p, f.bytes, f.sha256) {} != ModelFetch.Done) return null
+                fs.writeDurably(p + MARK, f.sha256.lowercase().encodeToByteArray())
+            }
+            p
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun ready(model: OnDeviceModel, f: ModelFile): Boolean = ready(path(model, f), f)
+
+    private fun ready(p: String, f: ModelFile): Boolean = try {
         fs.exists(p) && fs.exists(p + MARK) && fs.size(p) == f.bytes && fs.read(p + MARK).decodeToString().trim() == f.sha256.lowercase()
     } catch (e: Exception) {
         false // unreadable: not ready
@@ -314,6 +348,10 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
         /** The cloned voice's folder (never a model id: [OnDeviceCatalog.safe] drops one). */
         const val MY_VOICE = "my-voice"
         const val MY_VOICE_FILE = "reference.wav"
+        /** The voice samples' folder (never a model id either). */
+        const val SAMPLES = "samples"
+        /** Folders beside the models that no model may take as its id. */
+        val FOLDERS = setOf(MY_VOICE, SAMPLES)
         const val PART = ".part"
         const val MARK = ".sha256"
     }

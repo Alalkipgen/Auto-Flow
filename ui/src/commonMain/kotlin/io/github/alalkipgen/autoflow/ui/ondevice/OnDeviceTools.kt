@@ -238,6 +238,9 @@ class VoicesOnDevice private constructor(
         if (store == null || engines == null) emptyList()
         else catalog().voices.filter { OnDeviceOffer.verdict(it, lang) != null }.sortedBy { OnDeviceOffer.VERDICTS.indexOf(it.gate[lang]) }
 
+    /** Voice [m]'s sample on this device, fetched first (a few hundred KB); null when it has none or it could not be fetched. */
+    suspend fun sample(m: OnDeviceModel): String? = store?.sample(m)
+
     /** Voice [id], loaded; null until its files are downloaded. */
     fun voice(id: String): io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice? = store?.let { s -> engines?.voice(s, catalog(), id) }
 

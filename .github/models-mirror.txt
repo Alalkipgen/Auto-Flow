@@ -38,3 +38,9 @@ qwen3-asr.tokenizer_config.json 12487 4942d005604266809309cabc9f4e9cb89ce855d59b
 # llama.cpp b13171 llama-tts (ggml-org, MIT) for the cloned voice, packed per system by tools/llama-tts-pack.py
 llama-tts-b13171-linux-x64.zip 38862404 884e61f6ea5e00ce6759073d31362f1d91a06abf5e4f420f03a125c317e3d7e0 llama-tts:linux-x64:https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz
 llama-tts-b13171-windows-x64.zip 39818083 dd399612d18d4e461824f276d17e1048c7a874fdec55a3918101882362247023 llama-tts:windows-x64:https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip
+# Voice samples for the voice picker (played before a voice's download): Voice Bench lines 1 and 5 from the takes of
+# the Nara Mini gate's last run (48881399514: lead capped at 8 frames, Ko Banyar 0.85×, Htet Myat 0.95×), as shipped
+nara-mini-shoon.sample.wav 404444 ed737bd7c10bd997f97dec295bf73895d3589b921a0798d5352dd1abd19b3cfd voice-sample:48881399514:shoon
+nara-mini-thazin.sample.wav 405644 18087e93741bf2afba9f5fd473e3cd8ef6d2e8f418bb3fdf28078b8fb4e28221 voice-sample:48881399514:thazin
+nara-mini-ko-banyar.sample.wav 379244 1dfb72a86d24e1e4e60403a450349de35b75331d4a4defbb7f2a22f59d4e65d5 voice-sample:48881399514:ko-banyar
+nara-mini-htet-myat.sample.wav 398444 d5a26d174ebbde75f3920c6c74de6476b649cf9a6120a19ec9185adcb3cdbda3 voice-sample:48881399514:htet-myat

@@ -6,6 +6,7 @@ import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -109,6 +110,13 @@ class RepoModelConfigTest {
         // at the pace their fix round set; each comes with the misaki lexicon for English words.
         assertEquals(listOf("nara-mini-shoon", "nara-mini-thazin", "nara-mini-ko-banyar", "nara-mini-htet-myat"), config.onDevice.voices.map { it.id })
         assertTrue(config.onDevice.voices.all { it.kind == "nara-mini" && it.languages == listOf("my") && it.files.size == 3 })
+        // Each voice has a short sample on the mirror, played before its download (made from its gate's takes).
+        config.onDevice.voices.forEach { v ->
+            val sample = assertNotNull(v.sample, "${v.id}: no sample")
+            assertEquals("${v.id}.sample.wav", sample.name)
+            assertTrue(sample.url == "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/${sample.name}" && sample.bytes < 1_000_000, v.id)
+            assertTrue(File("../.github/models-mirror.txt").readLines().any { it.startsWith("${sample.name} ${sample.bytes} ${sample.sha256} ") }, "${v.id}: sample not mirrored")
+        }
         assertEquals("nara-mini-shoon", config.onDevice.voiceFor("my")?.id)
         assertEquals(mapOf("nara-mini-shoon" to "default", "nara-mini-thazin" to "pass", "nara-mini-ko-banyar" to "pass", "nara-mini-htet-myat" to "pass"), config.onDevice.voices.associate { it.id to it.gate.getValue("my") })
         assertEquals(mapOf("nara-mini-shoon" to 1.0, "nara-mini-thazin" to 1.0, "nara-mini-ko-banyar" to 0.85, "nara-mini-htet-myat" to 0.95), config.onDevice.voices.associate { it.id to it.speed })

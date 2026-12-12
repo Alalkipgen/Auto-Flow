@@ -112,6 +112,30 @@ class OnDeviceModelStoreTest {
     }
 
     @Test
+    fun aVoiceSampleIsFetchedOnceApartFromTheModelAndAFailureIsNull() = runTest {
+        val voice = OnDeviceModel("voice-1", OnDeviceModel.TTS, files = listOf(ModelFile("v.onnx", "https://x/v1", 5, sha)),
+            sample = ModelFile("voice-1.sample.wav", "https://x/s", 7, sha))
+        files.next = ModelFetch.Failed("offline")
+        assertEquals(null, store.sample(voice), "not fetched: nothing to play")
+        assertEquals("/app/models/samples/voice-1.sample.wav", store.sample(voice))
+        assertEquals("/app/models/samples/voice-1.sample.wav", store.sample(voice))
+        assertEquals(listOf("https://x/s", "https://x/s"), files.asked, "a sample here is not fetched again")
+        assertEquals(ModelState.MISSING, store.state(voice), "the sample is not the voice")
+        assertEquals(5L, voice.bytes)
+        assertEquals(null, store.sample(vad), "no sample")
+    }
+
+    @Test
+    fun aBadSampleIsDroppedAndItsVoiceKept() {
+        val voice = OnDeviceModel("voice-1", OnDeviceModel.TTS, files = listOf(ModelFile("v.onnx", "https://x/v1", 5, sha)))
+        val samples = listOf(ModelFile("s.wav", "http://x/s", 7, sha), ModelFile("s.mp3", "https://x/s", 7, sha), ModelFile("s.wav", "https://x/s", 3_000_000, sha))
+        samples.forEach { bad -> assertEquals(listOf(voice), OnDeviceCatalog(models = listOf(voice.copy(sample = bad))).safe().models, bad.toString()) }
+        val good = voice.copy(sample = ModelFile("s.wav", "https://x/s", 7, sha))
+        assertEquals(listOf(good), OnDeviceCatalog(models = listOf(good)).safe().models)
+        assertEquals(emptyList(), OnDeviceCatalog(models = listOf(voice.copy(id = OnDeviceModelStore.SAMPLES))).safe().models, "the samples folder is no model")
+    }
+
+    @Test
     fun voiceRemovalNeedsSpleeterUvrAndTheVadInThatOrder() {
         val spleeter = OnDeviceModel("spleeter", OnDeviceModel.SEPARATION, files = listOf(ModelFile("vocals.int8.onnx", "https://x/a", 1, sha), ModelFile("accompaniment.int8.onnx", "https://x/b", 1, sha)))
         val uvr = OnDeviceModel("uvr", OnDeviceModel.SEPARATION, files = listOf(ModelFile("UVR_MDXNET_9482.onnx", "https://x/c", 1, sha)))
