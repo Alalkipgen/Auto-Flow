@@ -10,7 +10,7 @@ each file listed here. Versions are the pinned ones (`gradle/libs.versions.toml`
 | Package | Licence of the combined binary | Why |
 |---|---|---|
 | Windows EXE, Linux `.deb` | **GPL-3.0** | links VLCJ 4.8.3 (GPL-3.0); the matching application source and the pinned VLCJ / JNA sources come with every CI build (`desktop-corresponding-source`). Native VLC is not included. |
-| Android APK | MIT app + **GPL-2.0-or-later** ffmpeg run as a separate program | the bundled ffmpeg build (with libx264); its pinned sources and build script are `tools/ffmpeg-android/`, its licence texts and build info are inside the APK. |
+| Android APK | MIT app + **GPL-2.0-or-later** ffmpeg run as a separate program | the bundled ffmpeg build (with libx264); its pinned sources and build script are `tools/ffmpeg-android/`, its licence texts and build info are inside the APK. llama.cpp's `llama-tts` (MIT), the program behind My voice on a phone that fits, is a separate program too (`tools/llama-tts-android.sh`), its licence and build info inside the APK. |
 
 ## Libraries in the apps
 
@@ -26,6 +26,7 @@ each file listed here. Versions are the pinned ones (`gradle/libs.versions.toml`
 | AndroidX Media3 (Transformer, Effect, ExoPlayer, UI), WorkManager | 1.11.1 / 2.12.0 | Apache-2.0 | Android |
 | ffmpeg (Auto Flow's own build) | 9.0.2 | GPL-2.0-or-later (with libx264) | Android (separate program; `licenses/` from the build inside the APK) |
 | x264, FreeType, FriBidi, HarfBuzz, libass (inside that ffmpeg) | pinned in `tools/ffmpeg-android/versions.sh` (x264 `stable` b35605a, 2.15.0, 1.0.18, 15.1.0, 0.17.5) | GPL-2.0-or-later / FreeType License or GPL-2.0 / LGPL-2.1-or-later / MIT / ISC | Android |
+| llama.cpp `llama-tts` (Auto Flow's own build) | commit `e43fe3ba` (2026-12-11), arm64 with dot-product instructions | MIT | Android (separate program for My voice; `llama-tts/licenses/` and `llama-tts/BUILDINFO.txt` inside the APK) |
 | VLCJ, vlcj-natives | 4.8.3 | GPL-3.0 | Windows, Linux (`licenses/DESKTOP-PLAYBACK.txt`, `licenses/GPL-3.0.txt`) |
 | Phosphor Icons | 2.1 | MIT | all (`licenses/PHOSPHOR-ICONS.txt`) |
 | RNNoise model `rnnoise-std.rnnn` | original | BSD-3-Clause | all (`config/denoise/LICENSE-rnnoise.txt`) |
