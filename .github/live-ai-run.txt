@@ -1,0 +1,2 @@
+suite = asr-bench
+model = qwen3-asr-0.6b
