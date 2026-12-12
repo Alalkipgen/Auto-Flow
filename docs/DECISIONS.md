@@ -423,6 +423,10 @@ A change to a decision is a new line here, in the same pull request as the code.
   against the highest peak its models measured in their gate (`peakRamMb` in `config/models.json`) — fits at
   1.5 × or more, may be slow between 1 and 1.5 × or below 4 cores, not enough memory below 1 × — and free space
   for the files + 20 %. Not enough memory or space turns Download off; an unmeasured peak is not judged.
+  A phone keeps 1.5–2.5 GB of its RAM for the system, so on Android the bars move up: fits at 2 × the peak, may be
+  slow from 1.5 ×, not enough memory below 1.5 ×. Once the models are here, a phone whose memory free right now
+  (the system's available memory) is below the peak gets a note on the card to close other apps before a long run;
+  it never turns anything off, since that figure moves from second to second. (2026-12-12)
   Settings → Models → On-device models lists each model with its size and Remove (asked once more with the
   size); the card that uses a removed model offers its download again. The engines use two cores fewer than the
   device has, 2 … 4 threads; every gate measured its model with that default, so the config holds no count per

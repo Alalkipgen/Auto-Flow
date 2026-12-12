@@ -20,6 +20,25 @@ class DeviceFitTest {
         assertEquals(Fit.FITS, DeviceFit.of(DeviceInfo((1400 * mb * 1.5).toLong(), 4, null), need, 700 * mb))
     }
 
+    @Test fun aPhoneNeedsTwiceThePeakToFitAndOneAndAHalfToRun() {
+        val need = 2700 * mb
+        fun phone(ram: Long) = DeviceInfo(ram, 8, 50 * gb, phone = true)
+        assertEquals(Fit.FITS, DeviceFit.of(phone(6 * gb), need, 900 * mb)) // 2.28 ×
+        assertEquals(Fit.SLOW, DeviceFit.of(phone(5 * gb), need, 900 * mb)) // 1.9 ×
+        assertEquals(Fit.SLOW, DeviceFit.of(phone(4 * gb), need, 900 * mb)) // 1.52 ×
+        assertEquals(Fit.NO_MEMORY, DeviceFit.of(phone(3584 * mb), need, 900 * mb), "Android keeps too much of 3.5 GB for itself") // 1.33 ×
+        assertEquals(Fit.SLOW, DeviceFit.of(DeviceInfo(3584 * mb, 8, 50 * gb), need, 900 * mb), "the same RAM on a computer runs, slowly")
+        assertEquals(Fit.FITS, DeviceFit.of(DeviceInfo(5 * gb, 8, 50 * gb), need, 900 * mb), "a computer fits at 1.5 ×")
+    }
+
+    @Test fun lowMemoryNowOnlyWarnsWhenTheFreeMemoryIsKnown() {
+        val m = listOf(model(2700))
+        assertTrue(DeviceFit.lowNow(DeviceInfo(8 * gb, 8, 50 * gb, phone = true, availBytes = 2 * gb), m))
+        assertFalse(DeviceFit.lowNow(DeviceInfo(8 * gb, 8, 50 * gb, phone = true, availBytes = 3 * gb), m))
+        assertFalse(DeviceFit.lowNow(DeviceInfo(8 * gb, 8, 50 * gb), m), "a computer reports no free memory: no warning")
+        assertFalse(DeviceFit.lowNow(DeviceInfo(8 * gb, 8, 50 * gb, availBytes = 1 * gb), listOf(model(null))), "no measured peak: no warning")
+    }
+
     @Test fun fewerThanFourCoresIsSlowEvenWithRamToSpare() {
         assertEquals(Fit.SLOW, DeviceFit.of(DeviceInfo(4 * gb, 2, 50 * gb), 1400 * mb, 700 * mb))
         assertEquals(Fit.SLOW, DeviceFit.of(DeviceInfo(null, 3, null), null, 700 * mb))

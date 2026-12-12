@@ -95,6 +95,7 @@ class OnDeviceToolsTest {
         assertEquals(Fit.NO_MEMORY, off.fit); assertEquals(1400 * mb, off.needRamBytes); assertEquals(12, off.left)
         assertEquals(listOf("/app/models"), dirs, "free space is read where the models go")
         assertNull(speech.download(), "a device below the peak cannot start the download")
+        assertNull(speech.lowMemoryNow(), "nothing to warn about before the models are here")
         assertTrue(files.asked.isEmpty())
 
         device = DeviceInfo(ramBytes = 4096 * mb, cores = 2, freeBytes = 1_000 * mb)
@@ -106,6 +107,11 @@ class OnDeviceToolsTest {
         assertNotNull(speech.download()).join()
         assertEquals(ModelSetStatus.Ready, speech.status.value)
         assertNull(speech.deviceCheck(), "nothing to judge once the models are here")
+        assertNull(speech.lowMemoryNow(), "a computer reports no free memory")
+        device = DeviceInfo(ramBytes = 4096 * mb, cores = 8, freeBytes = 1_000 * mb, phone = true, availBytes = 1_000 * mb)
+        assertEquals(1_000 * mb to 1400 * mb, speech.lowMemoryNow(), "here, but a phone with less free now than the peak warns")
+        device = device.copy(availBytes = 2_000 * mb)
+        assertNull(speech.lowMemoryNow())
         assertNull(SpeechOnDevice(store, { heavy }, engines, this).deviceCheck(), "no reader, no judgement")
     }
 

@@ -41,6 +41,7 @@ fun OnDeviceModelsCard(set: OnDeviceModelSet, title: String, modifier: Modifier 
     val status by set.status.collectAsState()
     if (status == ModelSetStatus.Unavailable) return
     val check = remember(status) { set.deviceCheck() }
+    val low = remember(status) { set.lowMemoryNow() }
     val off = check?.fit?.downloadOff == true
     GlassCard(modifier.fillMaxWidth().testTag(tag), gap = 10.dp) {
         // What is downloaded (each model with its licence) sits behind the header's ⓘ, in every state; the card shows the state.
@@ -50,8 +51,14 @@ fun OnDeviceModelsCard(set: OnDeviceModelSet, title: String, modifier: Modifier 
                 set.models.filter { it.bench.isNotEmpty() || it.minutesPer10Min != null || it.phone != null }.forEach { ModelDetail(it, check, tag) }
             } })
         when (val s = status) {
-            ModelSetStatus.Ready -> GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_READY)), Modifier.testTag("$tag-ready"),
-                colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green)
+            ModelSetStatus.Ready -> {
+                GlassFact(AfIcons.Fill.CheckCircle, My.breakSyllables(tr(UiText.OD_READY)), Modifier.testTag("$tag-ready"),
+                    colour = AutoFlowColors.Green, iconColour = AutoFlowColors.Green)
+                low?.let { (free, need) ->
+                    GlassFact(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.OD_DEVICE_LOW_NOW, "free" to sizeText(free), "need" to sizeText(need))),
+                        iconColour = AutoFlowColors.Amber, caption = true, textModifier = Modifier.testTag("$tag-low-now"))
+                }
+            }
             is ModelSetStatus.NeedsDownload -> {
                 check?.let { DeviceLine(it, tag) }
                 GlassButton(My.breakSyllables(tr(if (s.bytes < s.total) UiText.OD_DOWNLOAD_REST else UiText.OD_DOWNLOAD, "size" to sizeText(s.bytes))),

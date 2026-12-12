@@ -100,6 +100,19 @@ open class OnDeviceModelSet(
         return DeviceFit.check(runCatching { d.read(s.root) }.getOrDefault(DeviceInfo()), set, left)
     }
 
+    /**
+     * The set is here but this device has less memory free right now than its measured peak (a phone with other apps
+     * open): the card asks to close other apps before a long run. The free memory and the need, or null.
+     */
+    fun lowMemoryNow(): Pair<Long, Long>? {
+        val s = store ?: return null
+        val d = device ?: return null
+        val set = models.takeIf { it.isNotEmpty() && _status.value == ModelSetStatus.Ready } ?: return null
+        val info = runCatching { d.read(s.root) }.getOrNull() ?: return null
+        if (!DeviceFit.lowNow(info, set)) return null
+        return (info.availBytes ?: return null) to (DeviceFit.needRamBytes(set) ?: return null)
+    }
+
     /** Fetches what is missing, one model after another; a second call while one runs does nothing. */
     fun download(): Job? {
         val s = store ?: return null

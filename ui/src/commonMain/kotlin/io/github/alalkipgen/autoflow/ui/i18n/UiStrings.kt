@@ -1748,6 +1748,8 @@ enum class UiText(val en: String, val my: String?) {
     OD_MANAGE_SURE("Remove {size}", "{size} ဖယ်မယ်"),
     OD_MANAGE_FAILED("{name} could not be removed: a file may still be in use. Close what uses it, then try again.",
         "{name} ကို ဖယ်လို့ မရဘူး: ဖိုင်တစ်ခုခု သုံးနေဆဲ ဖြစ်နိုင်တယ်။ သုံးနေတာကို ပိတ်ပြီး ပြန်စမ်းပါ။"),
+    OD_DEVICE_LOW_NOW("Close other apps before a long run: {free} of memory is free now, and this needs about {need}",
+        "အချိန်ကြာတဲ့ အလုပ်မစခင် တခြား app တွေကို ပိတ်ပါ: အခု memory {free} ပဲ လွတ်ပြီး ဒါက {need} လောက် လိုတယ်"),
     OD_DEVICE_NO_STORAGE("Not enough free space: needs {need}, {free} free, so the download is off",
         "နေရာလွတ် မလောက်ဘူး: {need} လိုပြီး {free} ပဲ လွတ်တယ်၊ ဒါကြောင့် ဒေါင်းလို့ မရဘူး"),
     // The Source card's on-device choices (Chinese speech; Chinese burned-in subtitles).
