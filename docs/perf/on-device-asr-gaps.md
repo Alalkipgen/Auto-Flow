@@ -14,9 +14,11 @@ first distinct sentences per language — the clips of the other speech gates ([
 | th | Qwen3-ASR 0.6B (Thai hint) | 988 MB | 16.8 % CER (50 clips) | 7.2 % | 10.2 / 20.4 % | 43 / 50 | 98 % | **⚠ choice** (Android and Desktop) |
 | th | Qwen3-ASR 1.7B (Thai hint) | 2.36 GB | 10.9 % CER (50 clips) | 7.2 % | 10.2 / 20.4 % | 43 / 50 | 100 % | **⚠ choice** (Desktop) |
 | th | omniASR CTC 300M | 365 MB | 28.3 % CER (25 clips) | 7.9 % | 10.9 / 21.8 % | 25 / 25 | 90 % | Fail (accuracy and script) |
+| th | Whisper Small (int8, Thai) | 375 MB | 27.6 % CER (25 clips) | 7.9 % | 10.9 / 21.8 % | 19 / 25 | 99 % | Fail (accuracy) |
 | hi | Qwen3-ASR 0.6B | 988 MB | 25.4 % WER (50 clips) | 7.6 % | 10.6 / 21.2 % | 45 / 50 | 96 % | Fail (accuracy) |
 | hi | Qwen3-ASR 1.7B (Hindi hint) | 2.36 GB | 15.2 % WER (50 clips) | 7.6 % | 10.6 / 21.2 % | 45 / 50 | 100 % | **⚠ choice** (Desktop) |
 | hi | omniASR CTC 300M | 365 MB | 54.8 % WER (25 clips) | 9.1 % | 12.1 / 24.2 % | 25 / 25 | 66 % | Fail (accuracy and script) |
+| hi | Whisper Small (int8, Hindi) | 375 MB | 91.9 % WER (25 clips) | 9.1 % | 12.1 / 24.2 % | 22 / 25 | 100 % | Fail (accuracy: loops) |
 | yue | Qwen3-ASR 0.6B | 988 MB | 14.0 % CER (50 clips) | 13.1 % | 16.1 / 32.2 % | 50 / 50 | 99 % | **✅ choice** (Android and Desktop; not a default, over 500 MB) |
 | yue | Qwen3-ASR 1.7B | 2.36 GB | 17.9 % CER (25 clips) | — | — | 25 / 25 | 99 % | Not offered — the 0.6B beats it on accuracy, size and speed |
 | yue | SenseVoice Small | 240 MB | 35.2 % CER (50 clips) | 13.1 % | 16.1 / 32.2 % | 48 / 50 | 99 % | Fail (accuracy) |
@@ -27,8 +29,8 @@ What the user gets:
 - **Cantonese** (`yue`) joins the transcript language list. Its model is Qwen3-ASR 0.6B, a ✅ choice the user downloads
   on the language's card; Gemini stays the default.
 - **Thai**: Qwen3-ASR 0.6B (⚠) on Android and Desktop, and Qwen3-ASR 1.7B (⚠, fewer wrong characters) on Desktop.
-- **Hindi**: Qwen3-ASR 1.7B (⚠) on Desktop only. Android has no on-device model for Hindi yet: Whisper Small is the
-  next model to try there.
+- **Hindi**: Qwen3-ASR 1.7B (⚠) on Desktop only. Android has no on-device model for Hindi: Whisper Small, the one
+  more model tried for it, failed too, so Gemini stays Hindi's only speech on Android.
 - Guards for every model above: 2 min of silence + 2 min of music gave no text; 6 / 6 passes of 10 min with one engine,
   no crash. Peak RSS: Qwen3-ASR 0.6B 2479–2559 MB (the gate keeps 2513 MB, its 60-min run), Qwen3-ASR 1.7B up to
   4847 MB (Desktop only), omniASR 1321 MB, SenseVoice 693 MB, Nara SAR 1378 MB. 10 min of sound on the runner: 0.6B
@@ -61,6 +63,8 @@ either. So the app hints **Thai and Hindi only**; every other language is heard 
 | 49005901192 | omniASR CTC 300M | th, hi (25 clips) | Closed: fails both |
 | 49008678958 | Qwen3-ASR 1.7B, Thai and Hindi hint | th, hi (50 clips) | Gemini did not answer; baselines from the runs above |
 | 49008682117 | Nara SAR | en (25 clips) | Gemini did not answer; the en baseline (3.8 %) is the Qwen3-ASR gate's |
+| 49012671734 | Whisper Small | th, hi (25 clips) | Not scored: each line was cut short (see below) |
+| 49015684117 | Whisper Small, each cut padded to 29 s | th, hi (25 clips) | Closed: fails both; Gemini over its quota, baselines from run 49005901192 |
 
 Gemini baselines. When Gemini did not answer in a run (HTTP 404 from the provider), the baseline is Gemini's answer on
 the same clips in another run of the same set. In run 49005129110 Gemini returned 4 empty answers among 50 Thai clips;
@@ -73,3 +77,12 @@ passed (14.0 % against 16.1 %). Korean on 50 clips read 8.7 % with no Gemini ans
 
 omniASR (Meta's omnilingual CTC 300M, sherpa-onnx int8): writes Thai and Hindi partly in other scripts (90 % and 66 %
 of characters in the language's script, under the guard) and misses most words; the branch is closed.
+
+Whisper Small (OpenAI, MIT; sherpa-onnx's int8 encoder and decoder, told the language) was the one more model the
+plan allowed for Thai and Hindi, since Hindi had no Android model. Its first run read only the start of most lines:
+the engine stops a Whisper answer at 6 tokens per second of sound, and Thai and Hindi need more tokens than that for a
+short cut, so the run was not scored. Padded with silence to 29 s per cut (the model's 30 s window), the second run
+reads Thai at 27.6 % CER (floor 21.8 %) and Hindi at 91.9 % WER (floor 24.2 %): on 7 of the 25 Hindi clips it loops
+on one word ("आप आप आप …") for most of its answer, and elsewhere misses many words. The guards held (no text from
+silence or music, 6 / 6 passes of 10 min, peak 1641 MB, 10 min of sound in 153–155 s), but both languages fail on
+accuracy, so Whisper Small is closed and not shipped.
