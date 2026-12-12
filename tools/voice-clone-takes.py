@@ -20,7 +20,11 @@ Every take is levelled as the app levels a clone take: to its voice's median lou
 limited to LIMIT_DB (sample peak) and ended with TAIL_SEC of silence; the model's own takes peak near 0 dBFS, vary by
 up to 4 LU and may stop on the last sample.
 """
-import glob, json, os, resource, subprocess, sys, time, wave
+import glob, json, os, resource, shutil, subprocess, sys, time, wave
+
+# tools/ci-ffmpeg.sh adds its ffmpeg to PATH only for the steps after its own, so look there too.
+FFMPEG = shutil.which("ffmpeg") or next((p for p in [os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "ffmpeg-static", "ffmpeg")]
+                                         if os.access(p, os.X_OK)), "ffmpeg")
 
 STABILITY_SEC = 600
 LIMIT_DB = -2.5
@@ -38,7 +42,7 @@ TEXTS = lines("docs/perf/voice-bench/sentences.my.txt") + lines("docs/perf/voice
 
 
 def ff(*args):
-    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *args], check=True)
+    subprocess.run([FFMPEG, "-nostdin", "-loglevel", "error", "-y", *args], check=True)
 
 
 def seconds(path):
@@ -66,7 +70,7 @@ def speak(tts, model, mmproj, ref, text, out):
 
 def loudness(path):
     """Integrated loudness (LUFS) of a take, by ffmpeg's EBU R128 meter."""
-    p = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", path, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+    p = subprocess.run([FFMPEG, "-nostdin", "-hide_banner", "-i", path, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
     vals = [l.split("I:")[1].split("LUFS")[0] for l in p.stderr.splitlines() if l.strip().startswith("I:") and "LUFS" in l]
     return float(vals[-1]) if vals else None
 
