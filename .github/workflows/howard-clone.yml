@@ -15,11 +15,17 @@ permissions: { contents: read, actions: read }
 
 env:
   MODELS: ${{ github.workspace }}/howard-models
-  MODELS_KEY: howard-9d968fe1-q4km-v1
+  MODELS_KEY: howard-9d968fe1-q4km-v2
   HOWARD: https://huggingface.co/aungzaythant/Howard-0.6B/resolve/9d968fe15f3f05a41ca7ad7ad0190b109eda2432/gguf
   SLR80: https://openslr.trmal.net/resources/80
   SPEAKERS: "7712 5903"
   CLONE_PROGRAM: qwen-tts
+  # Howard's way to clone: a short recording (whole lines, up to 11 s, 24 kHz) and its exact words, through the model
+  # card's patch to qwentts.cpp; the talker's context cut to 2048 positions (a gate line and the reference fit easily).
+  CLONE_MODE: icl
+  CLONE_REF_SEC: "4-11"
+  QWENTTS_ICL_NONSTREAMING: "1"
+  QWENTTS_CTX: "2048"
 
 jobs:
   models:
@@ -39,6 +45,8 @@ jobs:
           cd "$MODELS"
           printf '%s  %s\n' 4b5a1e6ecf107392e6bf66aceb608f181a588c5a7f6685b74557d85beeb94c01 Howard-0.6B-Q4_K_M.gguf \
             1883beeed99348fc35e23dd225e9082f93f6f8c109330a33d935baa8acdbfd94 Howard-12Hz-codec-Q8_0.gguf | sha256sum -c --quiet -
+          curl -sfL --retry 3 -o nonstreaming-icl.patch "$HOWARD/nonstreaming-icl.patch"
+          echo "ab206e3387c60e71d6eeb6214fea1dce15587b9109079dbb5b7f1c57db130269  nonstreaming-icl.patch" | sha256sum -c --quiet -
       - name: ffmpeg
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash tools/ci-ffmpeg.sh
@@ -63,10 +71,10 @@ jobs:
       - uses: actions/cache/restore@v6
         with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}", fail-on-cache-miss: true }
       - name: ffmpeg and qwentts.cpp (this runner's CPU)
-        run: bash tools/ci-ffmpeg.sh && bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp"
+        run: bash tools/ci-ffmpeg.sh && QWENTTS_PATCH="$MODELS/nonstreaming-icl.patch" bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp"
       - name: The 25 lines in each reference voice
         run: |
-          CLONE_ENGINE="qwentts.cpp 2edb35f8 (x64 native, x-vector)" CLONE_MODEL="Howard-0.6B-Q4_K_M + Howard-12Hz-codec-Q8_0" \
+          CLONE_ENGINE="qwentts.cpp 2edb35f8 (x64 native, recording and words)" CLONE_MODEL="Howard-0.6B-Q4_K_M + Howard-12Hz-codec-Q8_0" \
             python3 tools/voice-clone-takes.py takes "$RUNNER_TEMP/qwentts.cpp/build/bin/qwen-tts" "$MODELS/Howard-0.6B-Q4_K_M.gguf" \
             "$MODELS/Howard-12Hz-codec-Q8_0.gguf" "$MODELS/refs" "$RUNNER_TEMP/clone"
       - uses: actions/setup-python@v6
@@ -105,7 +113,7 @@ jobs:
       - name: ffmpeg and qwentts.cpp (${{ matrix.build }})
         run: |
           if [ "$(uname -m)" = x86_64 ]; then bash tools/ci-ffmpeg.sh; else sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null; fi
-          bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp" ${{ matrix.cmake }}
+          QWENTTS_PATCH="$MODELS/nonstreaming-icl.patch" bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp" ${{ matrix.cmake }}
       - name: 10 minutes of sound, one program run per line
         run: |
           ref=$(ls "$MODELS"/refs/[0-9]*.wav | head -1)
