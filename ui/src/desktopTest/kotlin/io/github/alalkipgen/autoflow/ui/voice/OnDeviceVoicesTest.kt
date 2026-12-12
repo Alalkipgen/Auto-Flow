@@ -144,6 +144,19 @@ class OnDeviceVoicesTest {
         assertEquals(OnDeviceVoices.CLONE_RPM, EdgeVoices.rpm(lock, 20), "one take a minute, not the Nara Mini pace")
     }
 
+    @Test fun aQuickRunStartsOnTheDefaultVoiceOnlyNeverOnAChoice() = runTest {
+        val linux = withClone.forPlatform(null, OnDeviceModel.OS_LINUX_X64)
+        val voices = VoicesOnDevice(store, { linux }, engines, this)
+        voices.use("nara-mini-thazin"); voices.download()?.join()
+        voices.use("voxcpm2"); voices.download()?.join()
+        fs.createDirectories("/app/models/my-voice")
+        fs.writeDurably(store.myVoice(), ByteArray(4))
+        assertTrue(voices.readyFor("nara-mini-thazin") && voices.readyFor("voxcpm2"))
+        assertNull(io.github.alalkipgen.autoflow.ui.quick.quickDeviceVoice(voices), "a downloaded choice is not picked by itself")
+        voices.use("nara-mini-shoon"); voices.download()?.join()
+        assertEquals("nara-mini-shoon", io.github.alalkipgen.autoflow.ui.quick.quickDeviceVoice(voices)?.id)
+    }
+
     @Test fun theMyVoiceChipComesLastAndAsksForConsentBeforeAClip() = runDesktopComposeUiTest(width = 412, height = 1400) {
         val linux = withClone.forPlatform(null, OnDeviceModel.OS_LINUX_X64)
         val voices = VoicesOnDevice(store, { linux }, engines, kotlinx.coroutines.MainScope())

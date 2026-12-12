@@ -334,6 +334,10 @@ A change to a decision is a new line here, in the same pull request as the code.
   ONNX Runtime environment in the app (`SharedOrt`), loaded once. (2026-12-11)
 - **Offered only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
   every language. (2026-12-03)
+- **Engines.** sherpa-onnx in the app for everything on the device, and exactly one other engine family: llama.cpp,
+  run as its own program like ffmpeg (`llama-tts`, ggml-org's release build b13171, one zip per system on
+  `models-1`), only for voice cloning. Why: VoxCPM2 runs nowhere else, and a separate process keeps its 4–5 GB away
+  from the app's memory and a crash out of the app. (2026-12-12)
 
 ## Captions
 
@@ -393,7 +397,8 @@ A change to a decision is a new line here, in the same pull request as the code.
   on Windows left no stack trace to read. (2026-12-04)
 - **v1.0.2 scope.** The fixes and the items under "Also in v1.0.2" in PLAN.md, released together
   as v1.0.2 when all are done. Voice cloning, on-device Burmese TTS and link import stay out.
-  (2026-12-05)
+  (2026-12-05) Amended: on-device Burmese TTS (Nara Mini) and voice cloning (My voice, an opt-in choice) are in;
+  link import stays out. (2026-12-12)
 - **Speech model per language.** A speech model's `kind` in `config/models.json` names its sherpa-onnx
   family (blank = SenseVoice, `nemo-transducer`, `nemo-ctc`, `omnilingual-ctc`). The transcriber for a
   language is the first speech model whose gate lists it, else the first speech model, so English can
@@ -462,3 +467,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   3.2 % WER is within the bar but 20 / 25 lines were timed within 0.3 s, so it is a labeled choice. No text on
   silence or music, 60 min without a crash at a peak of 4.75 GB — Desktop only. Whisper Large-v3, its fallback, is
   not needed ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)). (2026-12-12)
+- **Voice cloning is an opt-in choice.** My voice clones a Burmese voice from the user's own clip with VoxCPM2
+  (Q4_K_M + Q8_0 mmproj) on llama.cpp. Its gate ended at the floor after one fix round (5.7 % syllable error against
+  a bar of 4.6 % on one reference voice, the other 2.4 %; AudioCheck clean once levelled; voice match 0.78 / 0.75
+  against bars of 0.49 / 0.52), and it peaks at 4.3–5.2 GB, so it is a ⚠ choice after the other on-device voices,
+  Desktop only, never a default and never picked by itself. Nothing starts before the consent switch ("This is my
+  voice, or I have permission to use it."); the reference clip (10–30 s) and every take stay on the device, Remove
+  deletes them, and the card and its Detail sheet say the size, memory and speed
+  ([perf/voice-clone.md](perf/voice-clone.md)). (2026-12-12)
+- **Quick runs never auto-pick a choice.** A Quick run starts on a default only — the language's own speech model
+  and, for Quick Dub, the default voice once downloaded (else Edge, else Gemini); a choice (pass or below, My voice
+  included) is used only when the user picked it. (2026-12-12)
