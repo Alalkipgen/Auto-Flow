@@ -509,6 +509,16 @@ A change to a decision is a new line here, in the same pull request as the code.
   3.2 % WER is within the bar but 20 / 25 lines were timed within 0.3 s, so it is a labeled choice. No text on
   silence or music, 60 min without a crash at a peak of 4.75 GB — Desktop only. Whisper Large-v3, its fallback, is
   not needed ([perf/on-device-asr-qwen3.md](perf/on-device-asr-qwen3.md)). (2026-12-12)
+- **Thai, Hindi and Cantonese speech on the device.** Cantonese joins the transcript languages with Qwen3-ASR 0.6B
+  as a passed choice (14.0 % CER against Gemini's 13.1 %, bar 16.1 %, timing 50 / 50); SenseVoice (35.2 %) failed.
+  Thai gets Qwen3-ASR 0.6B (16.8 %) on Android and Desktop and the 1.7B (10.9 %) on Desktop, both "Less accurate"
+  (bar 10.2 %, Gemini 7.2 %; 43 / 50 lines timed within 0.3 s). Hindi gets the 1.7B (15.2 % WER, bar 10.6 %) on
+  Desktop only; the 0.6B (25.4 %) failed, so Android keeps Gemini for Hindi until a smaller model passes. omniASR CTC
+  300M failed Thai and Hindi on accuracy and script, and Nara SAR is not offered for English (25.4 % WER, Parakeet
+  4.7 %) ([perf/on-device-asr-gaps.md](perf/on-device-asr-gaps.md)). (2026-12-12)
+- **Language hint for Thai and Hindi only.** Qwen3-ASR is told the language before it hears Thai or Hindi (fewer
+  wrong characters and words on the same clips); Cantonese, Chinese, Japanese and Korean are heard without one, where
+  the hint did not help. (2026-12-12)
 - **Voice cloning is an opt-in choice.** My voice clones a Burmese voice from the user's own clip with VoxCPM2
   (Q4_K_M + Q8_0 mmproj) on llama.cpp. Its gate ended at the floor after one fix round (5.7 % syllable error against
   a bar of 4.6 % on one reference voice, the other 2.4 %; AudioCheck clean once levelled; voice match 0.78 / 0.75

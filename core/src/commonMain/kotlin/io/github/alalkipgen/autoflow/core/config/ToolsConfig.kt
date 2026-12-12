@@ -39,7 +39,7 @@ data class ToolsConfig(
         val chunkMaxMs: Long = 600_000,
         val silenceWindowMs: Long = 30_000,
         val overlapMs: Long = 2_000,
-        val languages: List<String> = listOf("auto", "en", "ko", "zh", "th", "ja", "hi", "my"),
+        val languages: List<String> = listOf("auto", "en", "ko", "zh", "yue", "th", "ja", "hi", "my"),
     )
 
     @Serializable

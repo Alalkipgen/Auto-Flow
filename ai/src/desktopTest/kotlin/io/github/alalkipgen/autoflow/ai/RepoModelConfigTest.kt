@@ -75,25 +75,34 @@ class RepoModelConfigTest {
         // Burmese speech: Nara SAR passed its gate under 500 MB, so it is the default for Burmese only.
         assertEquals(mapOf("my" to "default"), config.onDevice.models.first { it.id == "nara-sar" }.gate)
         assertEquals("nara-sar", config.onDevice.asrFor("my")?.id)
-        // Qwen3-ASR 0.6B: a choice beside SenseVoice for Chinese (passed) and Korean (below the bar); English and
-        // Japanese are not offered (Parakeet and SenseVoice beat it there on accuracy, size and speed). A choice is
-        // never the language's own model: the user picks it on the card.
-        assertEquals(mapOf("zh" to "pass", "ko" to "below"), config.onDevice.models.first { it.id == "qwen3-asr-0.6b" }.gate)
+        // Qwen3-ASR 0.6B: a choice beside SenseVoice for Chinese (passed) and Korean (below the bar), the only model
+        // for Cantonese (passed; over 500 MB, so not a default) and Thai (below the bar); English and Japanese are not
+        // offered (Parakeet and SenseVoice beat it there on accuracy, size and speed). A choice is never the language's
+        // own model: the user picks it on the card.
+        assertEquals(mapOf("zh" to "pass", "yue" to "pass", "ko" to "below", "th" to "below"), config.onDevice.models.first { it.id == "qwen3-asr-0.6b" }.gate)
         assertTrue(listOf("zh", "en", "ja", "ko", "my").none { config.onDevice.asrFor(it)?.id == "qwen3-asr-0.6b" })
+        assertEquals(listOf("qwen3-asr-0.6b"), config.onDevice.asrOptions("yue").map { it.id })
         // Qwen3-ASR 1.7B: passed for Chinese, Japanese and Korean; English is below the bar on timing (20 of 25 lines
         // within 0.3 s). Its peak memory is over 3 GB, so it is Desktop only: Android's list leaves it out.
         val best = config.onDevice.models.first { it.id == "qwen3-asr-1.7b" }
-        assertEquals(mapOf("zh" to "pass", "ja" to "pass", "ko" to "pass", "en" to "below"), best.gate)
+        // Thai and Hindi: below the bar (Thai on accuracy and timing, Hindi on accuracy).
+        assertEquals(mapOf("zh" to "pass", "ja" to "pass", "ko" to "pass", "en" to "below", "th" to "below", "hi" to "below"), best.gate)
         assertTrue((best.peakRamMb ?: 0) > io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB)
         assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b", "qwen3-asr-1.7b"), config.onDevice.asrOptions("zh").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b", "qwen3-asr-1.7b"), config.onDevice.asrOptions("ko").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v2", "qwen3-asr-1.7b"), config.onDevice.asrOptions("en").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-1.7b"), config.onDevice.asrOptions("ja").map { it.id })
+        assertEquals(listOf("qwen3-asr-0.6b", "qwen3-asr-1.7b"), config.onDevice.asrOptions("th").map { it.id })
+        assertEquals(listOf("qwen3-asr-1.7b"), config.onDevice.asrOptions("hi").map { it.id })
         val android = config.onDevice.forPlatform(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB, "android-arm64")
         assertEquals(listOf("qwen3-asr-1.7b", "voxcpm2", "llama-tts-linux-x64", "llama-tts-windows-x64"), config.onDevice.models.map { it.id } - android.models.map { it.id }.toSet())
         assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b"), android.asrOptions("ko").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17"), android.asrOptions("ja").map { it.id })
         assertEquals("sense-voice-small-2024-07-17", android.asrFor("ja")?.id)
+        // Android: Thai and Cantonese keep Qwen3-ASR 0.6B; Hindi has no on-device model there yet.
+        assertEquals(listOf("qwen3-asr-0.6b"), android.asrOptions("th").map { it.id })
+        assertEquals(listOf("qwen3-asr-0.6b"), android.asrOptions("yue").map { it.id })
+        assertEquals(emptyList(), android.asrOptions("hi").map { it.id })
         assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
         // At most three speech options per language on each platform: a fourth needs its gate to mark one "not offered"
         // (one that another option beats on accuracy, size and speed), so the list never trims a model without a word.
