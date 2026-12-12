@@ -182,18 +182,7 @@ class VideoTranscriber(
         val engine = OnDeviceFailure.guard { speech?.engine(request.lang, request.model) } ?: error(NO_ON_DEVICE)
         val video = video(dir, request)
         val folder = jobDir(dir, jobId)
-        val movie = joinPath(dir, video.file)
-        val read = timedAiStage(AiTimingStage.MEDIA_PREP) {
-            pcm?.invoke(movie, chunk.startMs, chunk.endMs, folder) ?: withContext(Dispatchers.Default) {
-                val runner = media?.runner ?: error(NO_FFMPEG)
-                val ffmpeg = media.ffmpeg() ?: error(NO_FFMPEG)
-                SpanPcm(runner, ffmpeg, fs).read(movie, chunk.startMs, chunk.endMs, folder, leadMs = video.audioLeadMs)
-            }
-        }
-        val samples = when (read) {
-            is SpanPcm.Result.Read -> read
-            is SpanPcm.Result.Failed -> error("Cannot read the sound: ${read.reason}")
-        }
+        val samples = timedAiStage(AiTimingStage.MEDIA_PREP) { readPcm(dir, video, chunk.startMs, chunk.endMs, folder) }
         val lang = request.lang.takeUnless { it == AUTO }
         val heard = OnDeviceFailure.guard { engine.transcribe(samples.samples, samples.rate, lang) }
         timedAiStage(AiTimingStage.SAVE) {
@@ -209,6 +198,35 @@ class VideoTranscriber(
             fs.writeDurably("$path.tmp", CoreJson.encodeToString(Transcript.serializer(), part).encodeToByteArray())
             fs.atomicMove("$path.tmp", path)
         }
+    }
+
+    /** [video]'s sound from [fromMs] to [toMs] as 16 kHz PCM ([SpanPcm]; [folder] for its work file). */
+    private suspend fun readPcm(dir: String, video: SourceVideo, fromMs: Long, toMs: Long, folder: String): SpanPcm.Result.Read {
+        val movie = joinPath(dir, video.file)
+        val read = pcm?.invoke(movie, fromMs, toMs, folder) ?: withContext(Dispatchers.Default) {
+            val runner = media?.runner ?: error(NO_FFMPEG)
+            val ffmpeg = media.ffmpeg() ?: error(NO_FFMPEG)
+            SpanPcm(runner, ffmpeg, fs).read(movie, fromMs, toMs, folder, leadMs = video.audioLeadMs)
+        }
+        return when (read) {
+            is SpanPcm.Result.Read -> read
+            is SpanPcm.Result.Failed -> error("Cannot read the sound: ${read.reason}")
+        }
+    }
+
+    /**
+     * "Try the first 2 minutes": the first [ms] of project [dir]'s video heard on the device for [lang] with [model]
+     * (empty = the language's own) — the lines in movie time, with no job, nothing saved and nothing sent. Throws with
+     * the reason ([NO_ON_DEVICE], [OnDeviceFailure]'s text, or the sound could not be read).
+     */
+    suspend fun trial(dir: String, lang: String, model: String, ms: Long = TRIAL_MS): List<TranscriptLine> = withContext(Dispatchers.Default) {
+        val engine = OnDeviceFailure.guard { speech?.engine(lang, model) } ?: error(NO_ON_DEVICE)
+        val video = session.projectAt(dir)?.subtitles?.video ?: error("The project in $dir has no video")
+        val folder = jobDir(dir, TRIAL)
+        fs.createDirectories(folder)
+        val samples = readPcm(dir, video, 0, minOf(ms, video.durationMs), folder)
+        OnDeviceFailure.guard { engine.transcribe(samples.samples, samples.rate, lang.takeUnless { it == AUTO }) }
+            .map { TranscriptLine(it.startMs, it.endMs, it.text) }
     }
 
     /** Once every chunk is saved (and not yet joined): `tx` + new `st` → `subtitles.current`; `result.json` marks it done. */
@@ -295,6 +313,10 @@ class VideoTranscriber(
         /** On-device chunks are not paced (no request): the runner only keeps them in order. */
         const val ON_DEVICE_RPM = 6_000
         const val NO_SOUND = "This video has no sound to transcribe."
+        /** How much of the video "Try the first 2 minutes" hears. */
+        const val TRIAL_MS = 120_000L
+        /** The trial's work folder among the jobs (never a job id: those start with `mt-`). */
+        private const val TRIAL = "trial"
         const val NO_FFMPEG = "ffmpeg is not available, so the video's sound cannot be cut."
         const val VIDEO_CHANGED = "The video changed since this transcription started. Transcribe again."
         private const val PAUSE_MS = 400L

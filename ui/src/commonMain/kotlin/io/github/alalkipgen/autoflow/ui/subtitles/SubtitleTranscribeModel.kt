@@ -35,6 +35,13 @@ data class SubtitleTranscribeConfirm(val audioMs: Long, val requests: Int, val u
     val onDevice: Boolean get() = engine == MediaTranscribeRequest.ON_DEVICE
 }
 
+/** "Try the first 2 minutes" on the confirm card: hearing, then the lines heard (in movie time) or why it could not. */
+sealed interface SpeechTrial {
+    data object Running : SpeechTrial
+    data class Heard(val lines: List<io.github.alalkipgen.autoflow.core.recap.TranscriptLine>) : SpeechTrial
+    data class Failed(val reason: String) : SpeechTrial
+}
+
 data class SubtitleTranscribeUi(val dir: String? = null, val planning: Boolean = false, val confirm: SubtitleTranscribeConfirm? = null,
     val notice: UiNotice? = null, val ok: Boolean = false)
 
@@ -61,6 +68,10 @@ class SubtitleTranscribeModel(
     val jobs: StateFlow<List<AiJob>> = runner?.jobs ?: MutableStateFlow(emptyList())
     val languages: List<String> get() = config.transcribe.languages.ifEmpty { listOf(VideoTranscriber.AUTO) }
     private var plan: VideoTranscriber.Plan? = null
+    private val _trial = MutableStateFlow<SpeechTrial?>(null)
+    /** The confirm card's "Try the first 2 minutes"; cleared when the language, the way or the model changes. */
+    val trial: StateFlow<SpeechTrial?> = _trial.asStateFlow()
+    private var trialJob: Job? = null
 
     /** The unfinished Transcribe job of project [dir] in [list] (running, paused or failed), if any. */
     fun jobOf(dir: String?, list: List<AiJob>): AiJob? =
@@ -132,7 +143,33 @@ class SubtitleTranscribeModel(
 
     fun setLanguage(lang: String) {
         _state.value.confirm?.let { _state.value = _state.value.copy(confirm = it.copy(lang = lang, engine = engineFor(lang), model = "")) }
+        clearTrial()
     }
+
+    /**
+     * "Try the first 2 minutes": the confirm card's on-device model, once downloaded, hears the start of this video —
+     * nothing saved, nothing sent; [trial] says what it heard. Null when the card is not on the device or its model is not here.
+     */
+    fun tryFirst(): Job? {
+        val c = _state.value.confirm?.takeIf { it.onDevice } ?: return null
+        val dir = _state.value.dir ?: return null
+        val t = transcriber ?: return null
+        if (speech?.ready != true || _trial.value == SpeechTrial.Running) return null
+        _trial.value = SpeechTrial.Running
+        return scope.launch {
+            val r = try {
+                SpeechTrial.Heard(t.trial(dir, c.lang, c.model))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SpeechTrial.Failed(e.message ?: e::class.simpleName.orEmpty())
+            }
+            val now = _state.value.confirm
+            if (now?.lang == c.lang && now.model == c.model && now.onDevice) _trial.value = r
+        }.also { trialJob = it }
+    }
+
+    private fun clearTrial() { trialJob?.cancel(); trialJob = null; _trial.value = null }
 
     /**
      * The device or Gemini, for a language the device can hear; Gemini only otherwise. [model]: the on-device speech
@@ -142,6 +179,7 @@ class SubtitleTranscribeModel(
         val c = _state.value.confirm ?: return
         if (engine == MediaTranscribeRequest.ON_DEVICE && !onDeviceOffers(c.lang)) return
         val m = if (engine == MediaTranscribeRequest.ON_DEVICE) offeredModel(c.lang, model) else ""
+        if (c.engine != engine || c.model != m) clearTrial()
         _state.value = _state.value.copy(confirm = c.copy(engine = engine, model = m))
     }
 
@@ -149,7 +187,7 @@ class SubtitleTranscribeModel(
     fun canStart(c: SubtitleTranscribeConfirm): Boolean = if (c.onDevice) speech?.ready == true else aiAvailable
 
     /** Back on the confirm card: nothing is sent. */
-    fun dismiss() { plan = null; _state.value = SubtitleTranscribeUi(_state.value.dir) }
+    fun dismiss() { plan = null; clearTrial(); _state.value = SubtitleTranscribeUi(_state.value.dir) }
 
     /** Start on the confirm card: the job of this project; the lines arrive as a new version when every chunk is in. */
     fun start(): Job? {
@@ -163,6 +201,7 @@ class SubtitleTranscribeModel(
         val b = budget()
         if (b.refuses(cost)) return say(dir, b.overNotice(cost!!))
         plan = null
+        clearTrial()
         _state.value = SubtitleTranscribeUi(dir)
         return scope.launch { follow(r, t, dir, t.enqueue(r, dir, p, c.lang, c.engine, b.limitTokens, cost?.highTokens ?: 0, c.model)) }
     }

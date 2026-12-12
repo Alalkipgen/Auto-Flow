@@ -121,6 +121,7 @@ private fun TranscribeDialog(model: SubtitleTranscribeModel, c: SubtitleTranscri
         val status = speech?.status?.collectAsState()?.value
         if (c.onDevice && speech != null) io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelsCard(speech, tr(UiText.OD_SPEECH_TITLE),
             tag = "subtitles-transcribe-models")
+        if (c.onDevice && status == io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus.Ready) SpeechTrialRow(model, "subtitles-transcribe-try")
         if (!c.onDevice && !model.aiAvailable) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.V3_SUB_NO_GEMINI)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-transcribe-no-gemini"))
         if (c.again) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.SUB_TRANSCRIBE_AGAIN)), AutoFlowColors.Amber,
@@ -182,6 +183,37 @@ private fun JobCard(model: SubtitleTranscribeModel, job: AiJob) {
  * (✅ before ⚠, tagged `[tag]-on-device-<id>`); the picked choice says what its bench measured. [model] = the picked
  * model (empty = the language's own, [speech]'s pick).
  */
+/**
+ * "Try the first 2 minutes" with the card's on-device model, once downloaded: the first [TRIAL_SHOWN] lines it heard
+ * with their times (nothing saved), "no speech heard", or why it could not run — then it can be tried again.
+ */
+@Composable
+private fun SpeechTrialRow(model: SubtitleTranscribeModel, tag: String) {
+    val trial by model.trial.collectAsState()
+    val language = LocalUiLanguage.current
+    when (val t = trial) {
+        SpeechTrial.Running -> AfText(My.breakSyllables(tr(UiText.SUB_TRY_RUNNING)), Modifier.testTag("$tag-running"), muted = true, type = AfType.Caption)
+        is SpeechTrial.Heard -> Column(Modifier.fillMaxWidth().testTag("$tag-heard"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AfText(My.breakSyllables(tr(if (t.lines.isEmpty()) UiText.SUB_TRY_NOTHING else UiText.SUB_TRY_HEARD)), Modifier.testTag("$tag-lead"),
+                muted = true, type = AfType.Caption)
+            t.lines.take(TRIAL_SHOWN).forEachIndexed { i, l ->
+                AfText(My.breakSyllables("${io.github.alalkipgen.autoflow.ui.recap.RecapModel.clock(l.startMs)}  ${l.text}"), Modifier.testTag("$tag-line-$i"),
+                    type = AfType.Caption)
+            }
+            if (t.lines.size > TRIAL_SHOWN) AfText(My.breakSyllables(tr(UiText.SUB_TRY_MORE, "n" to (t.lines.size - TRIAL_SHOWN).toString())),
+                Modifier.testTag("$tag-more"), muted = true, type = AfType.Caption)
+        }
+        else -> {
+            if (t is SpeechTrial.Failed) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(jobErrorText(t.reason, language) ?: t.reason), AutoFlowColors.Amber,
+                textModifier = Modifier.testTag("$tag-failed"))
+            GlassButton(My.breakSyllables(tr(UiText.SUB_TRY_FIRST)), { model.tryFirst() }, Modifier.testTag(tag))
+        }
+    }
+}
+
+/** Lines "Try the first 2 minutes" shows; the rest are counted. */
+private const val TRIAL_SHOWN = 8
+
 @Composable
 internal fun SpeechEngineChoice(onDevice: Boolean, model: String, aiAvailable: Boolean, tag: String, lang: String,
     options: List<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel>, speech: io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice?,

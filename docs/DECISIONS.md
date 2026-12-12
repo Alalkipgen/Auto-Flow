@@ -487,6 +487,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   once, when the config loads, so a heavier model is never shown, downloaded or picked on Android; every device then
   gets the fit check. Why: a phone that has to swap a 4–5 GB model crashes or stalls, and the owner wants the big
   models on the PC. (2026-12-12)
+- **Try the first 2 minutes.** With on-device speech picked on the Transcribe card and its model downloaded, "Try
+  the first 2 minutes" hears 0:00–2:00 of the video with that model: the first 8 lines with their times, then how
+  many more, or "No speech heard"; no job, nothing saved, nothing sent, and a change of language, way or model clears
+  it. Why: a gate score is an average over a test set; the user's own video says in seconds whether a choice suits it
+  before a long run. (2026-12-12)
 - **Qwen3-ASR 1.7B as the Best choice, Desktop only.** Our int8 export of Qwen3-ASR 1.7B (2.35 GB) loads in
   sherpa-onnx 2.0.1 and heard the 20 dev clips as the original model did (11.0 % against 11.1 %). Its gate: Chinese
   6.9 % CER (Gemini 9.8 %), Japanese 5.8 % (bar 6.3 %, timing 23 / 25) and Korean 5.1 % (bar 5.7 %) passed; English
