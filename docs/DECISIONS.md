@@ -457,10 +457,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   be wrong — check before you use it", a bar with the measured error, the bar's line and a Gemini dot, timing within
   0.3 s next to Gemini's, the test set), Needs (download, peak memory, free storage = download + 20 %, offline,
   free), This device (the fit check), Speed (minutes for 10 minutes on a 4-core GitHub runner; then the phone line: the
-  figures once measured, else "Not tested on a phone yet", or "Computers only" over 3 GB) and How we measured (the
-  `docs/perf` page). Every figure comes from the model's entry in `config/models.json` (`bench`: `test`, `clips`,
-  `timed`, `lines`, `geminiTimed`; `minutesPer10Min`, `report`; `phone`: `device`, `minutesPer10Min`, `peakRamMb`); a
-  missing figure hides its line. A choice that passed is labeled "Bigger / slower", one below the bar "Less
+  figures once measured, else "Not tested on a phone yet", or "Computers only" over 3 GB), How we measured (the
+  `docs/perf` page) and the credit ("Powered by" the model's name, source and licence). Every figure comes from the
+  model's entry in `config/models.json` (`bench`: `test`, `clips`, `timed`, `lines`, `geminiTimed`, and a cloned
+  voice's `match` and `matchBar`; `minutesPer10Min`, `report`, `source`, `license`; `phone`: `device`,
+  `minutesPer10Min`, `peakRamMb`); a missing figure hides its line. A choice that passed is labeled "Bigger / slower", one below the bar "Less
   accurate". (2026-12-12)
 - **Platform split by memory.** Android lists an on-device model only when the peak memory its gate measured
   (`peakRamMb`) is at most 3 GB (`OnDeviceModel.ANDROID_MAX_PEAK_MB`); Desktop lists every model. The split is made

@@ -34,9 +34,10 @@ import kotlin.math.roundToLong
 
 /**
  * The Detail sheet of an on-device model (behind its card's ⓘ), plain words first and numbers second: Accuracy (per
- * language its gate measured: mistakes in 100, the bar and Gemini, ✅ / ⚠, the timing and the test set), Needs
- * (download, memory, free storage, offline, free), This device ([check]) and Speed (the runner's minutes for 10 minutes
- * of sound; no phone figure yet — a model over Android's memory split says it is for computers only). Every figure
+ * language its gate measured: mistakes in 100, the bar and Gemini, ✅ / ⚠, the timing, a cloned voice's voice match
+ * and the test set), Needs (download, memory, free storage, offline, free), This device ([check]) and Speed (the
+ * runner's minutes for 10 minutes of sound, then the phone figures once measured — a model over Android's memory split
+ * says it is for computers only), How we measured and the credit (Powered by its name, source and licence). Every figure
  * comes from `config/models.json`; a block with no figure is left out, except the phone line. Tagged `[tag]-detail-<id>`.
  */
 @Composable
@@ -84,6 +85,8 @@ internal fun ModelDetail(m: OnDeviceModel, check: DeviceCheck?, tag: String) {
         AfText(My.breakSyllables(phoneLine), Modifier.testTag("$t-phone"), muted = true, type = AfType.Caption)
         if (m.report.isNotBlank()) AfText(My.breakSyllables(tr(UiText.OD_DETAIL_HOW, "report" to m.report)), Modifier.testTag("$t-report"),
             muted = true, type = AfType.Caption)
+        if (m.source.isNotBlank()) AfText(My.breakSyllables(tr(UiText.OD_DETAIL_SOURCE, "name" to m.name.ifBlank { m.id }, "source" to m.source,
+            "license" to m.license.ifBlank { "?" })), Modifier.testTag("$t-source"), muted = true, type = AfType.Caption)
     }
 }
 
@@ -107,6 +110,10 @@ private fun AccuracyRow(lang: String, s: GateScore, verdict: String?, tag: Strin
             val timing = tr(UiText.OD_DETAIL_TIMING, "timed" to s.timed.toString(), "lines" to s.lines.toString()) +
                 (s.geminiTimed?.let { " " + tr(UiText.OD_DETAIL_TIMING_GEMINI, "timed" to it.toString(), "lines" to s.lines.toString()) } ?: "")
             AfText(My.breakSyllables(timing), Modifier.testTag("$tag-timing"), muted = true, type = AfType.Caption)
+        }
+        if (s.match != null && s.matchBar != null) {
+            AfText(My.breakSyllables(tr(UiText.OD_DETAIL_MATCH, "match" to s.match.toString(), "bar" to s.matchBar.toString())), Modifier.testTag("$tag-match"),
+                muted = true, type = AfType.Caption)
         }
         if (below) AfText(My.breakSyllables(tr(UiText.OD_DETAIL_MAY_BE_WRONG)), Modifier.testTag("$tag-warn"), color = AutoFlowColors.Amber,
             type = AfType.Caption)

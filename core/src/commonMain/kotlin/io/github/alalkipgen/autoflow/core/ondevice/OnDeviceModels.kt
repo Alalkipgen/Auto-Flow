@@ -15,7 +15,9 @@ data class ModelFile(val name: String, val url: String, val bytes: Long, val sha
  * One language's bench result behind a gate verdict: [error] (per cent, [metric] such as `WER`, `CER` or
  * `missed lines`) against the [bar] the gate allows, and Gemini's own error on the same set where measured. [test]
  * names the test set and [clips] its size (Gemini read the same clips); [timed] of [lines] started within 0.3 s of the
- * reference, [geminiTimed] of Gemini's on the same lines. A missing figure is left out of the Detail sheet.
+ * reference, [geminiTimed] of Gemini's on the same lines. A cloned voice adds its voice [match] (the speaker-embedding
+ * cosine of its takes against the reference clip) and the [matchBar] its gate set. A missing figure is left out of the
+ * Detail sheet.
  */
 @Serializable
 @SerialName("GateScore")
@@ -29,6 +31,8 @@ data class GateScore(
     val timed: Int? = null,
     val lines: Int? = null,
     val geminiTimed: Int? = null,
+    val match: Double? = null,
+    val matchBar: Double? = null,
 )
 
 /** A model's speed and memory measured on a phone ([device]), shown on its Detail sheet; never a condition to offer it. */

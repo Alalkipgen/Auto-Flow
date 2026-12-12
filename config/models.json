@@ -141,7 +141,7 @@
                     "license": "Apache-2.0", "source": "https://huggingface.co/openbmb/VoxCPM2", "peakRamMb": 5139,
                     "minutesPer10Min": 105.5, "report": "docs/perf/voice-clone.md",
                     "gate": { "my": "below" },
-                    "bench": { "my": { "metric": "SER", "error": 5.7, "bar": 4.6, "test": "Voice Bench sentences", "clips": 5 } },
+                    "bench": { "my": { "metric": "SER", "error": 5.7, "bar": 4.6, "test": "Voice Bench sentences", "clips": 5, "match": 0.75, "matchBar": 0.52 } },
                     "files": [ { "name": "VoxCPM2-Q4_K_M.gguf", "url": "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/VoxCPM2-Q4_K_M.gguf", "bytes": 916039776, "sha256": "43e404de80e8040fedf7725e4eca7b9caebe0a8a7d3a339127250af1fb5cf234" },
                                { "name": "mmproj-VoxCPM2-Q8_0.gguf", "url": "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/mmproj-VoxCPM2-Q8_0.gguf", "bytes": 1242686784, "sha256": "34cdb06bc9596548291bfddd1712e39c59afc0438619454d652f9f0695b3a4e5" } ] },
                   { "id": "llama-tts-linux-x64", "task": "program", "os": "linux-x64", "name": "llama.cpp llama-tts (b13171)", "license": "MIT", "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b13171",

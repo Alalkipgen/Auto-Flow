@@ -111,6 +111,8 @@ class RepoModelConfigTest {
         // program of this system (Linux or Windows on x64), and nothing on Android or another system.
         val clone = config.onDevice.models.first { it.id == "voxcpm2" }
         assertEquals(mapOf("my" to "below"), clone.gate)
+        val match = clone.bench.getValue("my")
+        assertTrue(match.match != null && match.matchBar != null && match.match!! > match.matchBar!!, "the voice match is over its bar")
         assertTrue((clone.peakRamMb ?: 0) > io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB)
         assertTrue(config.onDevice.voices.none { it.id == "voxcpm2" })
         assertEquals(listOf("voxcpm2", "llama-tts-linux-x64"), config.onDevice.forPlatform(null, "linux-x64").clonePair.map { it.id })

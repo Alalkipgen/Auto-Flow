@@ -88,7 +88,8 @@ every take is within 0.5 LU of its voice's median.
 - **Where:** Desktop only, as **My voice** after the other Burmese voices, marked ⚠ less clear. The choice asks the
   user to confirm the voice is theirs or that they may use it, then takes up to 30 s of a sound or video file they
   pick (at least 10 s), turned into a 16 kHz mono reference clip that stays on the device; Remove on the same card
-  deletes it. The two model files (2.16 GB) and this system's program download from that card.
+  deletes it. The two model files (2.16 GB) and this system's program download from that card; its Detail sheet shows
+  the read back (5.7 %, bar 4.6 %) and the voice match of the closer call (0.75, bar 0.52).
 - **The program:** the release build of the same llama.cpp line, b13171, packed per system from the release archive
   with its LICENSE (`tools/llama-tts-pack.py`, mirrored to `models-1`), not the gate's own build. A check on the
   release: it runs the Q4_K_M backbone with the Q8_0 mmproj into 48 kHz WAV; three Voice Bench lines read back
