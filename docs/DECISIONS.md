@@ -517,6 +517,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   voice, or I have permission to use it."); the reference clip (10–30 s) and every take stay on the device, Remove
   deletes the clip (takes already made stay in their jobs), and the card and its Detail sheet say the size, memory and speed
   ([perf/voice-clone.md](perf/voice-clone.md)). (2026-12-12)
+- **My voice shows an example first.** Before the user gives a clip, the My voice card plays one take the clone gate
+  made from an OpenSLR 80 speaker (5903, Voice Bench lines 1 and 5, peak at −3 dBFS, 365 KB on `models-1`), labeled as a voice cloned from
+  another speaker and not the user's, with the corpus and its CC BY-SA 4.0 licence; it stays after the 2.2 GB download,
+  since the user still has to judge before giving a clip. A take of the user's own voice cannot exist before the clip.
+  (2026-12-13)
 - **Quick runs never auto-pick a choice.** A Quick run starts on a default only — the language's own speech model
   and, for Quick Dub, the default voice once downloaded (else Edge, else Gemini); a choice (pass or below, My voice
   included) is used only when the user picked it. (2026-12-12)

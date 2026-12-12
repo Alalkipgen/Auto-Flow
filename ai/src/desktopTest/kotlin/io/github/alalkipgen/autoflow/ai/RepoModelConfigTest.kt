@@ -117,8 +117,9 @@ class RepoModelConfigTest {
         // at the pace their fix round set; each comes with the misaki lexicon for English words.
         assertEquals(listOf("nara-mini-shoon", "nara-mini-thazin", "nara-mini-ko-banyar", "nara-mini-htet-myat"), config.onDevice.voices.map { it.id })
         assertTrue(config.onDevice.voices.all { it.kind == "nara-mini" && it.languages == listOf("my") && it.files.size == 3 })
-        // Each voice has a short sample on the mirror, played before its download (made from its gate's takes).
-        config.onDevice.voices.forEach { v ->
+        // Each voice has a short sample on the mirror, played before its download (made from its gate's takes); so has
+        // the cloned voice, as an example cloned from a bench speaker.
+        (config.onDevice.voices + config.onDevice.models.filter { it.task == "clone" }).forEach { v ->
             val sample = assertNotNull(v.sample, "${v.id}: no sample")
             assertEquals("${v.id}.sample.wav", sample.name)
             assertTrue(sample.url == "https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/${sample.name}" && sample.bytes < 1_000_000, v.id)

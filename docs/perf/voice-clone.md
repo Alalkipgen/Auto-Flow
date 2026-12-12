@@ -90,6 +90,9 @@ every take is within 0.5 LU of its voice's median.
   pick (at least 10 s), turned into a 16 kHz mono reference clip that stays on the device; Remove on the same card
   deletes it. The two model files (2.16 GB) and this system's program download from that card; its Detail sheet shows
   the read back (5.7 %, bar 4.6 %) and the voice match of the closer call (0.75, bar 0.52).
+- **An example first:** the card plays an example before the user's clip: clone-5903's Voice Bench lines 1 and 5
+  from the first run (48894938400), one gain putting the louder peak at −3 dBFS (`tools/voice-sample.py`), mirrored
+  as `voxcpm2.sample.wav` (365 KB) and labeled as cloned from another speaker (OpenSLR 80, CC BY-SA 4.0), not the user.
 - **The program:** the release build of the same llama.cpp line, b13171, packed per system from the release archive
   with its LICENSE (`tools/llama-tts-pack.py`, mirrored to `models-1`), not the gate's own build. A check on the
   release: it runs the Q4_K_M backbone with the Q8_0 mmproj into 48 kHz WAV; three Voice Bench lines read back

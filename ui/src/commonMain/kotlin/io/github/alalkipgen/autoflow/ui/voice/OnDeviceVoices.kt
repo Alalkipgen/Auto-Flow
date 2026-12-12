@@ -133,12 +133,13 @@ fun OnDeviceVoiceChips(lock: VoiceLock?, enabled: Boolean, tag: String, voices: 
 /**
  * "▶ Hear Shoon before you download: a short sample (404 KB)" while the picked voice is not here: the first tap fetches
  * the sample (checked like a model file, kept), then it plays; a failed fetch says so and the next tap tries again.
+ * [example] (the cloned voice's, labeled as an example) shows its own words and stays once the model is here.
  */
 @Composable
-internal fun VoiceSampleRow(set: VoicesOnDevice, m: OnDeviceModel, tag: String) {
+internal fun VoiceSampleRow(set: VoicesOnDevice, m: OnDeviceModel, tag: String, example: Boolean = false) {
     val sample = m.sample ?: return
     val status by set.status.collectAsState()
-    if (status == ModelSetStatus.Ready || status == ModelSetStatus.Unavailable) return
+    if (status == ModelSetStatus.Unavailable || (status == ModelSetStatus.Ready && !example)) return
     val scope = rememberCoroutineScope()
     var path by remember(m.id) { mutableStateOf<String?>(null) }
     var playing by remember(m.id) { mutableStateOf(false) }
@@ -157,7 +158,11 @@ internal fun VoiceSampleRow(set: VoicesOnDevice, m: OnDeviceModel, tag: String) 
                 if (got == null) failed = true else { path = got; playing = true }
             }
         }, Modifier.testTag("$tag-play"), enabled = !busy)
-        val text = if (failed) tr(UiText.OD_VOICE_SAMPLE_FAILED) else tr(UiText.OD_VOICE_SAMPLE, "name" to OnDeviceVoices.name(m), "size" to sizeText(sample.bytes))
+        val text = when {
+            failed -> tr(UiText.OD_VOICE_SAMPLE_FAILED)
+            example -> tr(UiText.MY_VOICE_EXAMPLE, "size" to sizeText(sample.bytes))
+            else -> tr(UiText.OD_VOICE_SAMPLE, "name" to OnDeviceVoices.name(m), "size" to sizeText(sample.bytes))
+        }
         AfText(My.breakSyllables(text), Modifier.weight(1f).testTag("$tag-text"), muted = !failed, color = if (failed) AutoFlowColors.Amber else null,
             type = AfType.Caption)
     }
@@ -177,7 +182,8 @@ private fun SamplePlaying(path: String, tag: String, done: () -> Unit) {
 }
 
 /**
- * My voice, picked: what it is and its cost in size, memory and speed; the consent switch ("This is my voice, or I have
+ * My voice, picked: what it is, an example of a cloned voice (until the user's own clip is ready), and its cost in size,
+ * memory and speed; the consent switch ("This is my voice, or I have
  * permission to use it."), which alone turns on Choose a clip; the clip kept (its length) with Remove, which deletes
  * the clip; then the model's download card ([OnDeviceModelsCard], with its Detail sheet
  * and this device's fit). The warning line stays in every state.
@@ -192,6 +198,7 @@ internal fun MyVoiceCard(set: VoicesOnDevice, clone: OnDeviceModel, voice: MyVoi
     GlassCard(Modifier.fillMaxWidth().testTag(tag), gap = 10.dp) {
         GlassCardHeader(My.breakSyllables(title), { SoftTile(AfIcons.Fill.UserSound, AutoFlowColors.Purple, size = 30.dp) })
         GlassFact(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.MY_VOICE_INFO)), Modifier.testTag("$tag-info"), caption = true)
+        if (state !is MyVoice.State.Ready) VoiceSampleRow(set, clone, "$tag-example", example = true)
         val heavy = tr(UiText.MY_VOICE_HEAVY, "size" to sizeText(set.models.sumOf { it.bytes }),
             "memory" to sizeText((clone.peakRamMb ?: 0) * 1_000_000L), "min" to (clone.minutesPer10Min ?: 0.0).roundToLong().toString())
         GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(heavy), AutoFlowColors.Amber, textModifier = Modifier.testTag("$tag-heavy"))
