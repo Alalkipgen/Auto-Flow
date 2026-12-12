@@ -13,3 +13,9 @@ internal expect val OnDeviceMaxPeakMb: Int?
  * is listed (Android, macOS, an arm64 Desktop).
  */
 internal expect val OnDeviceOs: String
+
+/**
+ * This device may list the clone with the APK's own program: a phone that
+ * [io.github.alalkipgen.autoflow.core.ondevice.PhoneClone.fits] (Android); false on Desktop, which downloads its program.
+ */
+internal expect val OnDevicePhoneClone: Boolean

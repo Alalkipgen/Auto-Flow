@@ -152,6 +152,9 @@ class RepoModelConfigTest {
         assertEquals(listOf("voxcpm2", "llama-tts-windows-x64"), config.onDevice.forPlatform(null, "windows-x64").clonePair.map { it.id })
         assertEquals(emptyList(), config.onDevice.forPlatform(null, "macos-arm64").clonePair)
         assertEquals(emptyList(), android.clonePair)
+        // A phone that fits lists it only once a phone run gave its figures (the owner's guarded opt-in).
+        val phone = config.onDevice.forPlatform(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB, "android", phoneClone = true)
+        assertEquals(if (clone.onPhone() == null) emptyList() else listOf("voxcpm2"), phone.clonePair.map { it.id })
         assertEquals("nara-mini-shoon", android.voiceFor("my")?.id)
     }
 }

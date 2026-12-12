@@ -223,8 +223,8 @@ class OcrOnDevice(
 /**
  * Burmese voices on the device (Nara Mini, ≈ 190 MB a voice): the voices a gate lists for Burmese ([choices], best
  * verdict first), one downloaded at a time — the picked one ([use]) with the English lexicon its Latin words use. The
- * cloned voice ([clone], "My voice") is apart from them: its model and this system's program, offered on Desktop only
- * and never a voice the app picks by itself.
+ * cloned voice ([clone], "My voice") is apart from them: its model and this system's program (on a phone that fits,
+ * after a phone run: the app's own) and never a voice the app picks by itself.
  */
 class VoicesOnDevice private constructor(
     private val store: OnDeviceModelStore?,
@@ -251,6 +251,9 @@ class VoicesOnDevice private constructor(
         if (store == null || engines == null) emptyList()
         else catalog().voices.filter { OnDeviceOffer.verdict(it, lang) != null }.sortedBy { OnDeviceOffer.VERDICTS.indexOf(it.gate[lang]) }
 
+    /** The cloned voice runs with the app's own program on a phone ([OnDeviceCatalog.bundledProgram]), its figures the phone run's. */
+    val onPhone: Boolean get() = catalog().bundledProgram
+
     /** Voice [m]'s sample on this device, fetched first (a few hundred KB); null when it has none or it could not be fetched. */
     suspend fun sample(m: OnDeviceModel): String? = store?.sample(m)
 
@@ -259,7 +262,8 @@ class VoicesOnDevice private constructor(
 
     /**
      * The cloned voice offered for [lang] in this build: its model where the gate lists [lang] and this system has its
-     * program (Desktop, Linux or Windows on x64); null elsewhere. Never among [choices]: only the user picks it.
+     * program (Desktop, Linux or Windows on x64; a phone that fits once tested on a phone); null elsewhere. Never among
+     * [choices]: only the user picks it.
      */
     fun clone(lang: String = "my"): OnDeviceModel? =
         if (store == null || engines == null) null

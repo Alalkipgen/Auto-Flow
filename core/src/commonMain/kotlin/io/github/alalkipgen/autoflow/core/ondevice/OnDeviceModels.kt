@@ -46,7 +46,10 @@ data class GateScore(
     }
 }
 
-/** A model's speed and memory measured on a phone ([device]), shown on its Detail sheet; never a condition to offer it. */
+/**
+ * A model's speed and memory measured on a phone ([device]), shown on its Detail sheet; never a condition to offer it,
+ * except for the clone on a phone ([PhoneClone]): it is listed there only once these are measured.
+ */
 @Serializable
 @SerialName("PhoneFigures")
 data class PhoneFigures(val device: String = "", val minutesPer10Min: Double? = null, val peakRamMb: Int? = null)
@@ -91,6 +94,14 @@ data class OnDeviceModel(
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 
+    /** This model with its [phone] figures as its own peak and speed; null until both are measured on a phone. */
+    fun onPhone(): OnDeviceModel? {
+        val p = phone ?: return null
+        val peak = p.peakRamMb ?: return null
+        val minutes = p.minutesPer10Min ?: return null
+        return copy(peakRamMb = peak, minutesPer10Min = minutes)
+    }
+
     companion object {
         const val ASR = "asr"
         const val VAD = "vad"
@@ -124,7 +135,12 @@ data class OnDeviceModel(
 /** `config/models.json` → `onDevice`: the pinned engine ([engine], for the report) and its models. */
 @Serializable
 @SerialName("OnDeviceCatalog")
-data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceModel> = emptyList()) {
+data class OnDeviceCatalog(
+    val engine: String = "",
+    val models: List<OnDeviceModel> = emptyList(),
+    /** The clone's program is in the app (Android's native library folder), not one of [models]; set by [forPlatform]. */
+    @kotlinx.serialization.Transient val bundledProgram: Boolean = false,
+) {
     fun forTask(task: String): OnDeviceModel? = models.firstOrNull { it.task == task && it.files.isNotEmpty() }
 
     /** On-device transcription needs both — the recognizer and the voice-activity model that cuts speech out — or neither (empty). */
@@ -194,17 +210,29 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
     /**
      * The models this platform gets: those whose measured peak memory is at most [maxPeakMb] (one not measured counts
      * as light; null = no limit, Desktop) and, of the programs, only those for [os] (this system; null = no filter).
+     * [phoneClone] (a phone that [PhoneClone.fits]) keeps the clone model whatever its peak once it has [PhoneFigures],
+     * with the phone's figures as its own and the APK's program ([bundledProgram]) instead of a downloaded one.
      */
-    fun forPlatform(maxPeakMb: Int?, os: String? = null): OnDeviceCatalog =
-        if (maxPeakMb == null && os == null) this
-        else copy(models = models.filter { m -> (maxPeakMb == null || (m.peakRamMb ?: 0) <= maxPeakMb) && (os == null || m.os.isEmpty() || m.os == os) })
+    fun forPlatform(maxPeakMb: Int?, os: String? = null, phoneClone: Boolean = false): OnDeviceCatalog {
+        if (maxPeakMb == null && os == null) return this
+        val kept = models.mapNotNull { m ->
+            when {
+                phoneClone && m.task == OnDeviceModel.CLONE -> m.onPhone()
+                (maxPeakMb == null || (m.peakRamMb ?: 0) <= maxPeakMb) && (os == null || m.os.isEmpty() || m.os == os) -> m
+                else -> null
+            }
+        }
+        return copy(models = kept, bundledProgram = phoneClone && kept.any { it.task == OnDeviceModel.CLONE })
+    }
 
     /**
      * Voice cloning: the clone model offered for Burmese and the program that runs it ([forPlatform] keeps only this
-     * system's), or nothing — on Android, where the model is over the memory split, and on a system with no program.
+     * system's), the model alone where the program is in the app ([bundledProgram], a phone), or nothing — on a phone
+     * that does not fit or before a phone run, and on a system with no program.
      */
     val clonePair: List<OnDeviceModel> get() {
         val clone = forTask(OnDeviceModel.CLONE)?.takeIf { OnDeviceOffer.verdict(it, "my") != null } ?: return emptyList()
+        if (bundledProgram) return listOf(clone)
         val program = forTask(OnDeviceModel.PROGRAM) ?: return emptyList()
         return listOf(clone, program)
     }

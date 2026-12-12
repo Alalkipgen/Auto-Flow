@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.ondevice.CloneLevel
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModelStore
 import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice
+import io.github.alalkipgen.autoflow.core.ondevice.PhoneClone
 import io.github.alalkipgen.autoflow.core.ondevice.SpokenAudio
 import io.github.alalkipgen.autoflow.media.audio.PcmWav
 import java.io.File
@@ -17,7 +18,8 @@ import kotlinx.coroutines.sync.withLock
  * reference clip (`--tts-speaker-file`) and the seed of its gate. The take is levelled by [CloneLevel] to the reference
  * clip's loudness; it has no word times (it is timed as a take without Edge's words is). The program runs in the
  * model's folder with relative paths and reads the text from a file, so a folder or a line with non-Latin letters
- * reaches it unchanged on Windows too. One take runs at a time. Desktop only: the model is over Android's memory split.
+ * reaches it unchanged on Windows too. One take runs at a time. On a phone ([PhoneClone]) the program is the APK's own,
+ * with the short settings: context 1024 and the clip cut to 6–10 s at its last pause.
  */
 class ClonedVoice internal constructor(
     private val program: File,
@@ -26,6 +28,7 @@ class ClonedVoice internal constructor(
     private val mmproj: String,
     private val reference: File,
     private val threads: Int = SherpaSpeech.defaultThreads(),
+    private val context: String = CONTEXT,
 ) : OnDeviceVoice {
     private val target: Double by lazy {
         PcmWav.parse(reference.readBytes())?.let { CloneLevel.target(it.samples, it.rate) } ?: ((CloneLevel.MIN_LUFS + CloneLevel.MAX_LUFS) / 2)
@@ -33,7 +36,7 @@ class ClonedVoice internal constructor(
 
     /** The program's arguments for one take: [text] read from [textFile], written to [out] (both relative to the model's folder). */
     internal fun command(textFile: String, out: String): List<String> = listOf(program.path, "-m", model, "-mm", mmproj,
-        "--tts-speaker-file", relative(reference), "-f", textFile, "-o", out, "-c", CONTEXT, "-t", "$threads", "--seed", SEED)
+        "--tts-speaker-file", relative(reference), "-f", textFile, "-o", out, "-c", context, "-t", "$threads", "--seed", SEED)
 
     override suspend fun speak(text: String, speed: Double): SpokenAudio = ONE_AT_A_TIME.withLock { take(text) }
 
@@ -74,6 +77,8 @@ class ClonedVoice internal constructor(
         /** One take never runs longer than this (a long line runs ≈ 15 × its length on 2 cores). */
         const val TIMEOUT_MS = 30L * 60 * 1000
         private const val UNPACKED = ".unpacked"
+        /** The phone's cut of the reference clip, beside it. */
+        const val SHORT_REFERENCE = "myvoice-short.wav"
         /** One take at a time in the whole app: each run of the program peaks at 4–5 GB. */
         private val ONE_AT_A_TIME = Mutex()
 
@@ -81,16 +86,40 @@ class ClonedVoice internal constructor(
          * The voice for [pair] (the clone model, then this system's program) and [store]'s reference clip, or null until
          * all are here. The program's zip is unpacked once into `bin/` of its folder (again when the zip changes).
          */
-        fun from(store: OnDeviceModelStore, pair: List<OnDeviceModel>): ClonedVoice? {
-            val (clone, program) = pair.takeIf { it.size == 2 } ?: return null
-            if (!store.ready(pair) || !store.hasMyVoice()) return null
+        fun from(store: OnDeviceModelStore, pair: List<OnDeviceModel>, bundled: File? = null): ClonedVoice? {
+            if (pair.isEmpty() || !store.ready(pair) || !store.hasMyVoice()) return null
+            val clone = pair[0]
             val gguf = clone.files.filter { it.name.endsWith(".gguf") }
             val mmproj = gguf.firstOrNull { it.name.startsWith("mmproj") } ?: return null
             val model = gguf.firstOrNull { it !== mmproj } ?: return null
+            if (pair.size == 1) {
+                val exe = bundled?.takeIf { it.isFile } ?: return null
+                val reference = shortReference(File(store.myVoice())) ?: return null
+                return ClonedVoice(exe, File(store.dir(clone)), model.name, mmproj.name, reference, context = PhoneClone.CONTEXT)
+            }
+            val program = pair.getOrNull(1)?.takeIf { pair.size == 2 } ?: return null
             val zip = program.files.firstOrNull { it.name.endsWith(".zip") } ?: return null
             val bin = unpack(File(store.path(program, zip)), File(store.dir(program), "bin"), zip.sha256) ?: return null
             val exe = File(bin, if (program.os == OnDeviceModel.OS_WINDOWS_X64) "llama-tts.exe" else "llama-tts").takeIf { it.isFile } ?: return null
             return ClonedVoice(exe, File(store.dir(clone)), model.name, mmproj.name, File(store.myVoice()))
+        }
+
+        /**
+         * The phone's reference: [clip] cut at [PhoneClone.cut] into `myvoice-short.wav` beside it, made again when the
+         * clip is newer; null when the clip cannot be read.
+         */
+        internal fun shortReference(clip: File): File? {
+            val short = File(clip.parentFile, SHORT_REFERENCE)
+            if (short.isFile && short.lastModified() >= clip.lastModified()) return short
+            val wav = runCatching { PcmWav.parse(clip.readBytes()) }.getOrNull() ?: return null
+            val n = PhoneClone.cut(wav.samples, wav.rate)
+            val tmp = File(clip.parentFile, "$SHORT_REFERENCE.part")
+            tmp.writeBytes(PcmWav.encode(wav.rate, wav.samples.copyOf(n)))
+            if (!tmp.renameTo(short)) {
+                short.delete()
+                if (!tmp.renameTo(short)) return null.also { tmp.delete() }
+            }
+            return short
         }
 
         /**

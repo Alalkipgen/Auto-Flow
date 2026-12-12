@@ -13,7 +13,10 @@ import io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice
  * [NaraMiniVoice] (and the [ClonedVoice]) once their models are ready, each kept (and its models loaded) for the next job while the files stay the
  * same; a new model list gives a new engine and frees the old one.
  */
-class JvmOnDeviceEngines : OnDeviceEngines {
+class JvmOnDeviceEngines(
+    /** The clone's program where the app carries it (a phone: `libllamatts.so` in the native library folder); null on Desktop. */
+    private val bundledClone: java.io.File? = null,
+) : OnDeviceEngines {
     private var speech: Pair<String, SherpaSpeech>? = null
     private var ocr: Pair<String, PaddleOcr>? = null
     private var voice: Pair<String, NaraMiniVoice>? = null
@@ -62,7 +65,7 @@ class JvmOnDeviceEngines : OnDeviceEngines {
             val key = clone.joinToString("|") { m -> m.id + m.files.joinToString(",") { it.sha256 } } + "|" + ref.lastModified() + ":" + ref.length()
             cloned?.takeIf { it.first == key }?.let { return it.second }
             cloned = null
-            return ClonedVoice.from(store, clone)?.also { cloned = key to it }
+            return ClonedVoice.from(store, clone, bundledClone)?.also { cloned = key to it }
         }
         val pair = catalog.voicePair(id).takeIf { store.ready(it) } ?: return null
         val key = pair.joinToString("|") { m -> m.id + m.files.joinToString(",") { it.sha256 } }

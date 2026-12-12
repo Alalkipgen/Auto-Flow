@@ -16,6 +16,7 @@
 - **Try the first 2 minutes**: with on-device speech picked and downloaded, the Transcribe card can hear the first 2 minutes of your video first and show what it heard — nothing is saved or sent.
 - **Movie Recap voice errors**: a Recap take made with an Edge or on-device voice that failed was reported as a Gemini TTS error; the error now names the voice's own engine.
 - **My voice (computers)**: on Windows and Linux PCs a Burmese voice can be cloned from a 10–30 s clip of your own voice (VoxCPM2, run by llama.cpp's program on the PC). It is a ⚠ choice after the other voices — less clear, a 2.2 GB download, about 5 GB of memory and slow — that starts only after you confirm the voice is yours or that you may use it; the clip stays on the PC and Remove deletes it.
+- **My voice on phones (prepared)**: the Android app now carries the voice-cloning program (about 4.5 MB more to download) so My voice can come to phones with 8 GB of memory and a recent CPU, with a 6–10 s cut of your clip; it stays hidden until it has run 10 minutes of speech on a real phone.
 - **Hear a cloned voice first**: the My voice card plays an example — a voice cloned from another speaker's short recording, labeled as not yours — before you give a clip or download the model.
 
 ## v1.0.2

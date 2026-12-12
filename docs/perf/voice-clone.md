@@ -85,7 +85,8 @@ every take is within 0.5 LU of its voice's median.
 
 ## In the app
 
-- **Where:** Desktop only, as **My voice** after the other Burmese voices, marked ⚠ less clear. The choice asks the
+- **Where:** Desktop, as **My voice** after the other Burmese voices, marked ⚠ less clear; on a phone only as the
+  guarded opt-in (below). The choice asks the
   user to confirm the voice is theirs or that they may use it, then takes up to 30 s of a sound or video file they
   pick (at least 10 s), turned into a 16 kHz mono reference clip that stays on the device; Remove on the same card
   deletes it. The two model files (2.16 GB) and this system's program download from that card; its Detail sheet shows
@@ -101,6 +102,12 @@ every take is within 0.5 LU of its voice's median.
 - **Each take:** one program run per line, one take at a time across the app, levelled as in the fix round: to the
   reference clip's loudness kept within −20 … −14 LUFS, a limiter at −2.5 dBFS and 0.15 s of silence at the end. The
   program gives no word times, so the takes are timed like any voice without them.
+- **On a phone:** listed only where `/proc/meminfo` reports at least 7 GB (an 8 GB phone) and every core in
+  `/proc/cpuinfo` has `asimddp`, and only once the clone model in `config/models.json` has `phone` figures from the
+  10-minute run on a real phone; the card then shows the phone's peak and minutes, naming that phone. The program is
+  the APK's `libllamatts.so` (`tools/llama-tts-android.sh`, run from the native library folder), with `-c 1024` and
+  the clip cut to 6–10 s at its last pause (`myvoice-short.wav` beside it, deleted with it). The memory check on the
+  card uses the phone's peak like any model.
 - **Systems:** Linux needs `libgomp1` and OpenSSL 3. On Windows the program needs the Visual C++ runtime DLLs; the
   app's own Java runtime ships them in `runtime\bin`, and the installer check fails if one is missing. The Windows
   program was checked only by that installer check, not with a take.

@@ -199,8 +199,10 @@ internal fun MyVoiceCard(set: VoicesOnDevice, clone: OnDeviceModel, voice: MyVoi
         GlassCardHeader(My.breakSyllables(title), { SoftTile(AfIcons.Fill.UserSound, AutoFlowColors.Purple, size = 30.dp) })
         GlassFact(AfIcons.Fill.Info, My.breakSyllables(tr(UiText.MY_VOICE_INFO)), Modifier.testTag("$tag-info"), caption = true)
         if (state !is MyVoice.State.Ready) VoiceSampleRow(set, clone, "$tag-example", example = true)
-        val heavy = tr(UiText.MY_VOICE_HEAVY, "size" to sizeText(set.models.sumOf { it.bytes }),
+        val cost = arrayOf("size" to sizeText(set.models.sumOf { it.bytes }),
             "memory" to sizeText((clone.peakRamMb ?: 0) * 1_000_000L), "min" to (clone.minutesPer10Min ?: 0.0).roundToLong().toString())
+        // On a phone the figures are the phone run's (the catalog's onPhone()), so the text names that phone.
+        val heavy = if (set.onPhone) tr(UiText.MY_VOICE_HEAVY_PHONE, *cost, "device" to clone.phone?.device.orEmpty()) else tr(UiText.MY_VOICE_HEAVY, *cost)
         GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(heavy), AutoFlowColors.Amber, textModifier = Modifier.testTag("$tag-heavy"))
         GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.MY_VOICE_WARNING)), AutoFlowColors.Amber, textModifier = Modifier.testTag("$tag-warning"))
         when (val s = state) {

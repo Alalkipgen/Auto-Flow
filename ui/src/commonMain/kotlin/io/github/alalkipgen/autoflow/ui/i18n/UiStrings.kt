@@ -1834,6 +1834,8 @@ enum class UiText(val en: String, val my: String?) {
     MY_VOICE_CONSENT("This is my voice, or I have permission to use it.", "ဒါ ကျွန်ုပ်ရဲ့ အသံပါ၊ ဒါမှမဟုတ် သုံးခွင့် ရထားပါတယ်။"),
     MY_VOICE_HEAVY("Big and slow: downloads {size}, needs about {memory} of memory while it speaks; 10 minutes of speech take about {min} min on our test PC with every core busy, so keep a laptop plugged in.",
         "ကြီးပြီး နှေးတယ်: {size} ဒေါင်းရမယ်၊ ပြောနေစဉ် memory {memory} ခန့် လိုတယ်; အသံ ၁၀ မိနစ်ကို ကျွန်ုပ်တို့ စမ်းသပ်စက်မှာ CPU အကုန်သုံးပြီး {min} မိနစ်ခန့် ကြာတယ်၊ ကွန်ပျူတာကို အားသွင်းကြိုး တပ်ထားပါ။"),
+    MY_VOICE_HEAVY_PHONE("Big and slow: downloads {size}, needs about {memory} of memory while it speaks; 10 minutes of speech took about {min} min on a test phone ({device}), so keep the phone charging and other apps closed.",
+        "ကြီးပြီး နှေးတယ်: {size} ဒေါင်းရမယ်၊ ပြောနေစဉ် memory {memory} ခန့် လိုတယ်; အသံ ၁၀ မိနစ်ကို စမ်းသပ်ဖုန်း ({device}) မှာ {min} မိနစ်ခန့် ကြာတယ်၊ ဖုန်းကို အားသွင်းထားပြီး တခြား app တွေ ပိတ်ထားပါ။"),
     MY_VOICE_PICK("Choose a clip of the voice (10–30 seconds of one person speaking)", "အသံ ကလစ် ရွေးပါ (လူတစ်ယောက်တည်း ပြောတဲ့ 10–30 စက္ကန့်)"),
     MY_VOICE_CHOOSE("Choose a clip (10–30 s)", "ကလစ် ရွေးမယ် (10–30 စက္ကန့်)"),
     MY_VOICE_CHOOSE_AGAIN("Choose another clip", "တခြား ကလစ် ရွေးမယ်"),
