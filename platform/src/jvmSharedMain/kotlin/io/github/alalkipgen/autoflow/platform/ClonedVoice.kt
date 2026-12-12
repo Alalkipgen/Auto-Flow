@@ -89,19 +89,33 @@ class ClonedVoice internal constructor(
         fun from(store: OnDeviceModelStore, pair: List<OnDeviceModel>, bundled: File? = null): ClonedVoice? {
             if (pair.isEmpty() || !store.ready(pair) || !store.hasMyVoice()) return null
             val clone = pair[0]
-            val gguf = clone.files.filter { it.name.endsWith(".gguf") }
-            val mmproj = gguf.firstOrNull { it.name.startsWith("mmproj") } ?: return null
-            val model = gguf.firstOrNull { it !== mmproj } ?: return null
-            if (pair.size == 1) {
-                val exe = bundled?.takeIf { it.isFile } ?: return null
-                val reference = shortReference(File(store.myVoice())) ?: return null
-                return ClonedVoice(exe, File(store.dir(clone)), model.name, mmproj.name, reference, context = PhoneClone.CONTEXT)
-            }
+            if (pair.size == 1) return forPhone(store, clone, bundled ?: return null, File(store.myVoice()))
+            val (model, mmproj) = gguf(clone) ?: return null
             val program = pair.getOrNull(1)?.takeIf { pair.size == 2 } ?: return null
             val zip = program.files.firstOrNull { it.name.endsWith(".zip") } ?: return null
             val bin = unpack(File(store.path(program, zip)), File(store.dir(program), "bin"), zip.sha256) ?: return null
             val exe = File(bin, if (program.os == OnDeviceModel.OS_WINDOWS_X64) "llama-tts.exe" else "llama-tts").takeIf { it.isFile } ?: return null
-            return ClonedVoice(exe, File(store.dir(clone)), model.name, mmproj.name, File(store.myVoice()))
+            return ClonedVoice(exe, File(store.dir(clone)), model, mmproj, File(store.myVoice()))
+        }
+
+        /**
+         * The phone's voice: [clone] from [store] run by [program] (the APK's own) with the short settings and [clip]
+         * cut by [shortReference]; null until the model is here, or when the program or the clip is missing. The
+         * Self-test's 10-minute run takes the model's own example as [clip].
+         */
+        fun forPhone(store: OnDeviceModelStore, clone: OnDeviceModel, program: File, clip: File): ClonedVoice? {
+            if (!store.ready(listOf(clone)) || !program.isFile || !clip.isFile) return null
+            val (model, mmproj) = gguf(clone) ?: return null
+            val reference = shortReference(clip) ?: return null
+            return ClonedVoice(program, File(store.dir(clone)), model, mmproj, reference, context = PhoneClone.CONTEXT)
+        }
+
+        /** The clone model's backbone and mmproj file names, or null when either is missing. */
+        private fun gguf(clone: OnDeviceModel): Pair<String, String>? {
+            val gguf = clone.files.filter { it.name.endsWith(".gguf") }
+            val mmproj = gguf.firstOrNull { it.name.startsWith("mmproj") } ?: return null
+            val model = gguf.firstOrNull { it !== mmproj } ?: return null
+            return model.name to mmproj.name
         }
 
         /**

@@ -154,6 +154,12 @@ class ClonedVoiceTest {
             assertEquals(listOf("-c", "1024"), args.drop(10).take(2))
             val short = assertNotNull(io.github.alalkipgen.autoflow.media.audio.PcmWav.parse(File(File(s.myVoice()).parentFile, ClonedVoice.SHORT_REFERENCE).readBytes()))
             assertEquals(124_000.0, short.samples.size.toDouble(), 3.0)
+            // The Self-test's 10-minute run: any clip, cut beside it.
+            val example = File(root, "selftest/example.wav").also { it.parentFile.mkdirs(); it.writeBytes(wav(clip, 16_000)) }
+            assertNull(ClonedVoice.forPhone(s, clone, bundled, File(example.parentFile, "none.wav")))
+            runBlocking { assertNotNull(ClonedVoice.forPhone(s, clone, bundled, example)).speak("မင်္ဂလာပါ") }
+            val cut = File(s.dir(clone)).toPath().relativize(File(example.parentFile, ClonedVoice.SHORT_REFERENCE).toPath()).toString()
+            assertEquals(cut, File(bundled.parentFile, "args.txt").readLines()[5])
             assertTrue(s.deleteMyVoice() && !File(File(s.myVoice()).parentFile, ClonedVoice.SHORT_REFERENCE).exists(), "Remove deletes the cut too")
         } finally {
             root.deleteRecursively()

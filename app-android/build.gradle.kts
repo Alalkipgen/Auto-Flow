@@ -39,6 +39,12 @@ val thirdPartyNotice = tasks.register<Copy>("thirdPartyNotice") {
     into(layout.buildDirectory.dir("generated/notices/licenses"))
 }
 
+// The voice gate's lines (docs/perf/voice-bench) as assets voice-bench/*.txt, for Self-test "My voice: 10 minutes".
+val voiceBenchLines = tasks.register<Copy>("voiceBenchLines") {
+    from(rootProject.layout.projectDirectory.dir("docs/perf/voice-bench")) { include("sentences.my.txt", "tts-lines.my.txt") }
+    into(layout.buildDirectory.dir("generated/voice-bench/voice-bench"))
+}
+
 // The on-device engine's arm64-v8a libraries (JNI + ONNX Runtime) from the sherpa-onnx AAR. Its Java classes
 // come once, from the JVM jar in :platform (the same API), so only the two .so files are taken; the C API and the other
 // ABIs stay out of the APK.
@@ -99,6 +105,8 @@ android {
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/fonts").get().asFile)
     // The third-party notice list (see thirdPartyNotice).
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/notices").get().asFile)
+    // The voice gate's lines (see voiceBenchLines).
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/voice-bench").get().asFile)
 
     // See sherpaJniLibs.
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/sherpa-jni").get().asFile)
@@ -161,4 +169,4 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-tasks.named("preBuild") { dependsOn(decodeBuiltInFonts, sherpaJniLibs, thirdPartyNotice) }
+tasks.named("preBuild") { dependsOn(decodeBuiltInFonts, sherpaJniLibs, thirdPartyNotice, voiceBenchLines) }

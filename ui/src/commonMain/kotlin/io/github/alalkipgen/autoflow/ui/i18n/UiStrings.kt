@@ -356,6 +356,11 @@ enum class UiText(val en: String, val my: String?) {
     SELFTEST_RUN_ALL("Run all", "အားလုံး စမ်းမယ်"),
     SELFTEST_RENDER_JOB("Render job (WorkManager)", "Render job စမ်းမယ် (WorkManager)"),
     SELFTEST_MEDIA3("Run Media3 path", "Media3 လမ်းကြောင်း စမ်းမယ်"),
+    SELFTEST_CLONE("My voice: 10 minutes", "My voice: ၁၀ မိနစ် စမ်းမယ်"),
+    SELFTEST_CLONE_CONFIRM(
+        "Times the cloned voice on this phone: downloads the clone model (2.2 GB) unless it is here, then speaks 10 minutes with the app's own program — about 1.5 hours or more. Keep the phone charging; the screen may be off. The report ends with the figures to send back.",
+        "ဤဖုန်းပေါ်တွင် cloned voice ကို အချိန်တိုင်းမည်- clone model (2.2 GB) မရှိသေးလျှင် download လုပ်ပြီး app ၏ ကိုယ်ပိုင် program ဖြင့် ၁၀ မိနစ်စာ ပြောစေမည် — ၁.၅ နာရီ သို့မဟုတ် ပိုကြာနိုင်သည်။ ဖုန်းကို charge ထိုးထားပါ (screen ပိတ်ထားနိုင်သည်)။ Report ၏ အဆုံးတွင် ပြန်ပို့ရမည့် ကိန်းဂဏန်းများ ပါမည်။",
+    ),
     STEPS("Steps", "အဆင့်များ"),
     SELFTEST_FRAMES("Frames (check the Burmese text and the placeholder card; tap to enlarge)", "Frame များ (မြန်မာစာနှင့် placeholder card စစ်ပါ၊ ချဲ့ရန် နှိပ်ပါ)"),
     COPY_REPORT("Copy report", "Report ကူးမယ်"),

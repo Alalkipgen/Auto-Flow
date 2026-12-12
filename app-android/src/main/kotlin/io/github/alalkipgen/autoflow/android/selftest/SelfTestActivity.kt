@@ -89,6 +89,20 @@ class SelfTestActivity : ComponentActivity() {
         } else startJob()
     }
 
+    /** "My voice: 10 minutes": long and a 2.2 GB download, so it asks first. */
+    private fun runClone() {
+        val lang = UiLanguage.fromCode(settings.value.uiLanguage)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(UiText.SELFTEST_CLONE.text(lang))
+            .setMessage(UiText.SELFTEST_CLONE_CONFIRM.text(lang))
+            .setNegativeButton(UiText.CANCEL.text(lang), null)
+            .setPositiveButton(UiText.START.text(lang)) { _, _ ->
+                askNotificationsOnce()
+                SelfTestService.startClone(this)
+            }
+            .show()
+    }
+
     private fun startJob() {
         askNotificationsOnce()
         SelfTestJob.start(this)
@@ -119,6 +133,7 @@ class SelfTestActivity : ComponentActivity() {
                 AfButton(tr(UiText.SELFTEST_RUN_ALL), { run(media3Only = false) }, kind = ButtonKind.Primary, enabled = idle)
                 AfButton(tr(UiText.SELFTEST_RENDER_JOB), { runJob() }, kind = ButtonKind.Primary, enabled = idle)
                 AfButton(tr(UiText.SELFTEST_MEDIA3), { run(media3Only = true) }, enabled = idle)
+                AfButton(tr(UiText.SELFTEST_CLONE), { runClone() }, enabled = idle && wired)
                 AfButton(
                     tr(UiText.CANCEL),
                     { if (ui.jobRunning) SelfTestJob.cancel() else SelfTestService.cancel(this@SelfTestActivity) },
