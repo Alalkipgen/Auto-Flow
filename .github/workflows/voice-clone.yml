@@ -1,0 +1,189 @@
+# The voice clone gate (docs/perf/voice-clone.md): VoxCPM2 on mainline llama.cpp, run by pushing a change to
+# .github/voice-clone-run.txt or from the Actions tab. The model files are made once (Q4_K_M backbone, Q8_0
+# mmproj), kept in the cache and copied onto the models-1 prerelease; two reference voices from OpenSLR 80 speak the
+# 25 gate lines; the 10-minute script runs on the Desktop build and both arm64 builds (the Android CPU builds' flags);
+# the live test reads the takes back with Gemini (needs the secret GEMINI_API_KEY) and gives the verdict. A line
+# `reuse = <run id>` in the run file scores that run's takes and 10 minutes again instead of making them.
+name: Voice clone gate
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/voice-clone-run.txt]
+
+concurrency: voice-clone
+
+permissions: { contents: read, actions: read }
+
+env:
+  MODELS: ${{ github.workspace }}/clone-models
+  MODELS_KEY: voxcpm2-e43fe3ba-q4km-mmproj-q8-v1
+  GGML_ORG: https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c
+  SLR80: https://openslr.trmal.net/resources/80
+  SPEAKERS: "7712 5903"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { reuse: "${{ steps.r.outputs.reuse }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - id: r
+        run: echo "reuse=$(sed -n 's/^reuse *= *//p' .github/voice-clone-run.txt 2>/dev/null | head -1 | tr -cd '0-9')" >> "$GITHUB_OUTPUT"
+
+  models:
+    needs: plan
+    if: needs.plan.outputs.reuse == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Work space on /mnt
+        run: sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w && mkdir -p "$MODELS"
+      - uses: actions/cache/restore@v6
+        id: cache
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}" }
+      - name: Build llama.cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash tools/llama-tts-build.sh /mnt/w/llama.cpp
+      - name: The backbone in Q4_K_M (from ggml-org's BF16)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sfL --retry 3 -o /mnt/w/VoxCPM2-BF16.gguf "$GGML_ORG/VoxCPM2-BF16.gguf"
+          echo "64443012f0818a4397af4834d0203414103f97b2f8d3508f34a77f750d796eb8  /mnt/w/VoxCPM2-BF16.gguf" | sha256sum -c --quiet -
+          /mnt/w/llama.cpp/build/bin/llama-quantize /mnt/w/VoxCPM2-BF16.gguf "$MODELS/VoxCPM2-Q4_K_M.gguf" Q4_K_M > /mnt/w/quantize.log
+          rm /mnt/w/VoxCPM2-BF16.gguf
+      - name: The mmproj in Q8_0 (from openbmb/VoxCPM2; the AudioVAE stays F32), else ggml-org's BF16
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv /mnt/w/venv && . /mnt/w/venv/bin/activate
+          pip install -q -r /mnt/w/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt huggingface_hub
+          if hf download openbmb/VoxCPM2 --revision 7936080b41163874f38610f46f438e2c0757f9fd --local-dir /mnt/w/VoxCPM2 \
+             && python /mnt/w/llama.cpp/convert_hf_to_gguf.py /mnt/w/VoxCPM2 --mmproj --outtype q8_0 --outfile "$MODELS/mmproj-VoxCPM2-Q8_0.gguf"; then
+            echo "::notice::mmproj converted to Q8_0"
+          else
+            echo "::warning::the Q8_0 mmproj could not be made; ggml-org's BF16 mmproj instead"
+            rm -f "$MODELS/mmproj-VoxCPM2-Q8_0.gguf"
+            curl -sfL --retry 3 -o "$MODELS/mmproj-VoxCPM2-BF16.gguf" "$GGML_ORG/mmproj-VoxCPM2-BF16.gguf"
+            echo "2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee  $MODELS/mmproj-VoxCPM2-BF16.gguf" | sha256sum -c --quiet -
+          fi
+      - name: ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash tools/ci-ffmpeg.sh
+      - name: Reference voices (OpenSLR 80, CC BY-SA 4.0)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sfL --retry 3 -o /mnt/w/index.tsv "$SLR80/line_index_female.tsv"
+          curl -sfL --retry 3 -o /mnt/w/slr80.zip "$SLR80/my_mm_female.zip"
+          pats=(); for s in $SPEAKERS; do pats+=("*bur_${s}_*.wav"); done
+          unzip -q -j /mnt/w/slr80.zip "${pats[@]}" -d /mnt/w/slr80
+          python3 tools/voice-clone-takes.py refs /mnt/w/slr80 /mnt/w/index.tsv "$MODELS/refs" $SPEAKERS
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}" }
+      - name: Sizes and SHA-256; copied onto models-1
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd "$MODELS"; ls -l *.gguf refs | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in *.gguf; do
+            echo "$f $(stat -c %s "$f") $(sha256sum "$f" | cut -d' ' -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
+            gh release view models-1 --json assets --jq '.assets[].name' | grep -qxF "$f" || gh release upload models-1 "$f"
+          done
+
+  takes:
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}", fail-on-cache-miss: true }
+      - name: ffmpeg and llama.cpp (this runner's CPU)
+        run: bash tools/ci-ffmpeg.sh && bash tools/llama-tts-build.sh "$RUNNER_TEMP/llama.cpp"
+      - name: The 25 lines in each reference voice
+        run: |
+          mm=$(ls "$MODELS"/mmproj-*.gguf | head -1)
+          CLONE_ENGINE="llama.cpp e43fe3ba (x64 native)" CLONE_MODEL="VoxCPM2-Q4_K_M + $(basename "$mm")" \
+            python3 tools/voice-clone-takes.py takes "$RUNNER_TEMP/llama.cpp/build/bin/llama-tts" "$MODELS/VoxCPM2-Q4_K_M.gguf" "$mm" "$MODELS/refs" "$RUNNER_TEMP/clone"
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Voice match (speaker embeddings, sherpa-onnx; the Edge voices for the different-speaker score)
+        run: |
+          python -m pip install -q "sherpa-onnx==2.0.4" "edge-tts==7.4.2" "numpy>=1.26,<3"
+          m="$RUNNER_TEMP/spk.onnx"
+          curl -sfL --retry 3 -o "$m" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
+          echo "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b  $m" | sha256sum -c --quiet -
+          mkdir -p "$RUNNER_TEMP/edge"; n=0
+          while IFS= read -r line; do
+            n=$((n + 1))
+            for v in Thiha Nilar; do edge-tts --voice "my-MM-${v}Neural" --text "$line" --write-media "$RUNNER_TEMP/edge/$v-$n.mp3" || true; done
+          done < <(cat docs/perf/voice-bench/sentences.my.txt docs/perf/voice-bench/tts-lines.my.txt | grep -v '^#' | sed '/^[[:space:]]*$/d' | head -5)
+          python tools/voice-clone-takes.py match "$RUNNER_TEMP/clone" "$MODELS/refs" "$m" "$RUNNER_TEMP/edge"
+          python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print('::notice title=Takes::' + json.dumps({k: {x: v[x] for x in ('rtf', 'audioSec', 'peakRssMb', 'failed', 'refSec')} for k, v in r['voices'].items()})); print('::notice title=Voice match::' + json.dumps(r['match']))" "$RUNNER_TEMP/clone/nara-mini.json"
+      - uses: actions/upload-artifact@v7
+        with: { name: clone-takes, path: "${{ runner.temp }}/clone", retention-days: 14 }
+
+  stability:
+    needs: models
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { build: x64, os: ubuntu-latest, cmake: "-DGGML_NATIVE=OFF" }
+          - { build: arm64-dotprod, os: ubuntu-24.04-arm, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod" }
+          - { build: arm64-plain, os: ubuntu-24.04-arm, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8-a" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}", fail-on-cache-miss: true }
+      - name: ffmpeg and llama.cpp (${{ matrix.build }})
+        run: |
+          if [ "$(uname -m)" = x86_64 ]; then bash tools/ci-ffmpeg.sh; else sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null; fi
+          bash tools/llama-tts-build.sh "$RUNNER_TEMP/llama.cpp" ${{ matrix.cmake }}
+      - name: 10 minutes of sound, one program run per line
+        run: |
+          mm=$(ls "$MODELS"/mmproj-*.gguf | head -1); ref=$(ls "$MODELS"/refs/[0-9]*.wav | head -1)
+          python3 tools/voice-clone-takes.py stability "$RUNNER_TEMP/llama.cpp/build/bin/llama-tts" "$MODELS/VoxCPM2-Q4_K_M.gguf" "$mm" "$ref" \
+            "$RUNNER_TEMP/stability-${{ matrix.build }}.json" "${{ matrix.build }} ($(nproc) cores)"
+          echo "::notice title=10 minutes (${{ matrix.build }})::$(tr -d '\n' < "$RUNNER_TEMP/stability-${{ matrix.build }}.json")"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "clone-stability-${{ matrix.build }}", path: "${{ runner.temp }}/stability-${{ matrix.build }}.json", retention-days: 14 }
+
+  score:
+    needs: [plan, takes, stability]
+    if: always() && (needs.plan.outputs.reuse != '' || needs.takes.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/download-artifact@v7
+        with: { path: "${{ runner.temp }}/a", run-id: "${{ needs.plan.outputs.reuse || github.run_id }}", github-token: "${{ github.token }}" }
+      - name: ffmpeg; the CPU builds' 10 minutes into the takes' JSON
+        run: |
+          bash tools/ci-ffmpeg.sh
+          python3 tools/voice-clone-takes.py merge "$RUNNER_TEMP/a/clone-takes" "$RUNNER_TEMP"/a/clone-stability-*/*.json
+          echo "AUTOFLOW_TTS_TAKES=$RUNNER_TEMP/a/clone-takes" >> "$GITHUB_ENV"
+      - name: Read back and the verdict (live test)
+        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: chmod +x gradlew && ./gradlew :ai:desktopTest -PliveAi=true --tests '*NaraMiniBenchLiveTest*'
+      - name: Fail if the live test was skipped
+        run: '! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/'
+      - name: The verdicts as notes on the run
+        if: always()
+        run: |
+          f=ai/build/tts-my/report.md; [ -f "$f" ] || exit 0
+          cat "$f" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^# |^- Clone ' "$f" | while IFS= read -r l; do echo "::notice::$l"; done
+          echo "::notice::$(grep -E '^- |^\| ' "$f" | grep -v '^- Clone ' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          cp "$AUTOFLOW_TTS_TAKES/nara-mini.json" ai/build/tts-my/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: voice-clone-gate, path: ai/build/tts-my, retention-days: 30 }

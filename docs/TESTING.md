@@ -118,6 +118,11 @@ its report as an artifact.
 | `asr-bench` | on-device speech to text against Gemini | [perf/on-device-asr.md](perf/on-device-asr.md) |
 | `ocr-bench`, `ocr-fix` | on-device subtitle reading | [perf/ocr-on-device.md](perf/ocr-on-device.md) |
 | `sep-bench` | on-device voice separation | [perf/separation.md](perf/separation.md) |
+| `tts-my` | on-device Burmese voices (Nara Mini) against Edge | [perf/nara-mini.md](perf/nara-mini.md) |
+
+The voice clone gate has its own workflow, `voice-clone.yml` (a change to `.github/voice-clone-run.txt`): the model
+files, takes in two reference voices, 10 minutes on each CPU build (x64, arm64 with and without dot-product), then the
+read back ([perf/voice-clone.md](perf/voice-clone.md)).
 
 Other measured reports: [read back](perf/read-back.md), [burned-in subtitle dedupe](perf/ocr-dedupe.md),
 [speech denoise](perf/denoise.md), [Shorts finder](perf/highlights.md), [Manual AI](perf/manual-ai.md),
