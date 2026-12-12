@@ -83,6 +83,108 @@ every take is within 0.5 LU of its voice's median.
 - Verdict: the worst of the two voices, **floor**. Voice cloning is offered as a ⚠ choice after the other voices,
   never a default, and Desktop only (peak 4.3–5.2 GB on every build, above 3 GB).
 
+### Short settings for a phone (fixed 2026-12-12, before the run)
+
+The fix round peaked at 4.3–5.2 GB, so the clone is Desktop only. One run measures the two levers left (the Q8_0
+mmproj is already used): the program's context `-c 1024` instead of 2048, and each reference cut to 6–10 s at its
+last pause (`context = 1024`, `ref = 6-10` in the run file). The gate is the same in full — read back, voice match,
+AudioCheck and the 10 minutes on x64 and both arm64 builds — since a shorter reference can lower the voice match and a
+shorter context can cut long lines. Each take also records the share of its time spent loading the model.
+
+| Result | Outcome |
+|---|---|
+| pass or floor **and** the arm64 peak ≤ 3 GB | Android gets the clone with the short settings (Desktop moves to the same); the APK carries only the CPU builds within the speed guard (≤ 120 min per 10 min of speech) |
+| else | Desktop keeps VoxCPM2 as it is; the Android clone is the owner's choice of a guarded opt-in or none |
+
+If loading takes over 30 % of a take and the program can read several lines in one run, that switch is made in the
+same change.
+
+### Howard 0.6B on qwentts.cpp (fixed 2026-12-12, before the run)
+
+Howard 0.6B (Apache-2.0, a Burmese / English fine-tune of Qwen3-TTS 12 Hz 0.6B Base) with qwentts.cpp's `qwen-tts`
+(MIT, revision 2edb35f8 — the one Howard's GGUFs were made and checked with) is the only other engine allowed for
+cloning, and only as a replacement: never both engines. Files: the Q4_K_M talker (629 MB) and the Q8_0 codec
+(291 MB), checked against the model card's SHA-256. The program is built static per CPU build (`tools/qwen-tts-build.sh`)
+and run once per line like `llama-tts`, with the reference as 24 kHz mono and Howard's own sampling settings
+(temperature 0.65, top-p 0.90, sub-temperature 0.15, seed 42). The stock program clones from the reference's speaker
+embedding alone (no transcript); the transcript-conditioned mode needs a patch to the program and is tried only as
+the fix round if the voice match misses. Workflow `howard-clone.yml` (push a change to `.github/howard-clone-run.txt`)
+runs the same gate as above: the same two reference voices, 25 lines, read back, voice match, AudioCheck and 10
+minutes on x64 and both arm64 builds.
+
+| Result | Outcome |
+|---|---|
+| pass or floor **and** the arm64 peak ≤ 3 GB **and** within the speed guard | Howard replaces VoxCPM2 on both platforms; the llama.cpp program and VoxCPM2 are removed |
+| else | the short-settings result above decides |
+
+### Short settings result (2026-12-12, run 48996601906): above 3 GB on every build
+
+| Voice | Voice match (bar) | Peak | RTF |
+|---|---|---|---|
+| clone-5903 (reference 10.0 s) | 0.766 (0.491) | 3766 MB | 8.44 |
+| clone-7712 (reference 9.5 s) | 0.740 (0.526) | 3766 MB | 7.96 |
+
+- **10 minutes, one program run per line:** no crash on any build — x64 601 s of sound at real-time factor 8.37
+  (84 min per 10 min), peak 3766 MB; arm64 with dot-product 601 s at 7.57 (76 min), peak 4018 MB; arm64 without
+  604 s at 13.45 (135 min), peak 3151 MB.
+- **Read back, scored later on the same takes (run 49035835400, `reuse = 48996601906`):** two scorings gave
+  clone-5903 0.4 % then 5.7 % and clone-7712 3.8 % then 1.8 % syllable error on the Voice Bench lines — Gemini's read
+  back moves by a few points between scorings of the same takes. The Edge bar was not computed: Edge Thiha's batch was
+  blocked as SAFETY in the first scoring and the daily quota ran out in the second (Edge Nilar read 3.4 % in the
+  first); the full settings' gate bar was 4.6 %. AudioCheck 0 / 1 against a bar of 1 (one lead silence of 0.6 s).
+- **Verdict:** above 3 GB on every build, so the first row is out. Quality stays at the full settings' level — voice
+  match and AudioCheck pass, the read back is around the full settings' 5.7 % against 4.6 % — so the Android opt-in
+  keeps the same ⚠ less clear label. The program prints no load time, so the load share was not measured.
+
+### Howard results
+
+**First run (2026-12-12, run 48996949034): voice match fails.** The stock program clones from the reference's speaker
+embedding: voice match 0.207 / 0.317 against bars of 0.487 / 0.526 — the takes do not sound like the reference
+speakers. Peak 3275 MB; 10 minutes at real-time factor 2.37 on x64, 4.35 on arm64 with dot-product (peak 3329 MB) and
+5.15 without. Not read back.
+
+**The model card's way (2026-12-12, run 49004763929): runaway takes.** A short recording (whole lines up to 11 s, 24 kHz)
+and its words, through the patch Howard's card gives for qwentts.cpp: voice match 0.506 / 0.667 passes, but on lines
+with digits the talker ran on to the frame limit or fell silent, so AudioCheck gave 21 / 14 warnings; peak 3732 MB, x64
+10 minutes at 3.85 (peak 3708 MB). The read back did not finish (Gemini timed out); the arm64 runs were stopped.
+
+**Fix round (2026-12-12, run 49015636366): fail — read back, AudioCheck and speed.** The lines as the app speaks
+them (numbers as words, [voice-bench/clone-spoken.my.txt](voice-bench/clone-spoken.my.txt)), a frame cap per take
+(40 + 3 per letter, at 12.5 frames a second) with one more try at the next seed, the talker's context cut to 1024
+positions, and the mapped model files released once copied (`tools/qwen-tts-release-pages.patch`; on a local take
+peak 2.0 GB instead of 2.7 GB, the same sound, 2.5 % slower).
+
+| Voice | Voice Bench lines 1–5 (bar) | Numbers / Latin (information) | AudioCheck (bar) | Voice match (bar) | Peak | RTF | Verdict |
+|---|---|---|---|---|---|---|---|
+| clone-5903 (reference 10.8 s) | 20.4 % (7.8 %) | 17.8 % / 43.0 % | 14 (1) | 0.591 (0.485) | 2206 MB | 4.39 | FAIL |
+| clone-7712 (reference 10.0 s) | 0.4 % (7.8 %) | 6.7 % / 11.8 % | 5 (1) | 0.743 (0.522) | 2213 MB | 4.06 | FAIL |
+| Edge Thiha | 1.8 % | 18.6 % / 19.2 % | 1 | | | | |
+| Edge Nilar | 4.8 % | 17.3 % / 2.7 % | 0 | | | | |
+
+- **Says the words right:** clone-7712 passes (0.4 %); clone-5903 reads back at 20.4 %, past the floor (bar + 6
+  points). **AudioCheck fails** on both: most warnings are LEAD — a take starts with 0.6–5.2 s of silence — with one
+  QUIETER and one FAST. No take reached its frame cap, so none was made again. **Sounds like the reference** on both.
+
+- **10 minutes, one program run per line:** no crash on any build — x64 600 s of sound at real-time factor 7.35
+  (74 min per 10 min), peak 2161 MB; arm64 with dot-product 604 s at 13.08 (131 min), peak 2171 MB; arm64 without
+  605 s at 14.16 (142 min), peak 2168 MB.
+- **Why it is slow:** in a local profile of one take (one thread, 4.1 s of sound in 62.5 s) the codec decode takes
+  67 %: like the upstream pipeline it decodes the reference's codes (up to 144 frames) ahead of the new ones and
+  drops their sound. Loading is about 7 %, under the 30 % that would switch to several lines per run.
+- **Verdict:** fail — on the read back and AudioCheck, and no arm64 build is within the speed guard (≤ 120 min per
+  10 min), though it stays under 3 GB. The first row fails and Howard is not used; the fix round is spent, so there is
+  no further run. The short-settings result decides:
+  above 3 GB, so the Android clone is the owner's choice, made before the runs — VoxCPM2 as a guarded opt-in (below).
+
+### Android opt-in (the owner's choice, 2026-12-13)
+
+VoxCPM2 with the short settings (`-c 1024`, reference cut to 6–10 s at its last pause), only on a phone with at least
+8 GB of memory (twice the 4018 MB peak) and a CPU with dot-product instructions (the one arm64 build within the speed
+guard, 76 min per 10 min); every other phone does not see it. The program is the arm64 dot-product build, packed into
+the APK like ffmpeg. The short settings' takes were read back and checked again (Short settings result above), and a
+phone lists the voice only after the 10-minute run completes on a real phone without being killed and its figures
+are in `config/models.json`.
+
 ## In the app
 
 - **Where:** Desktop, as **My voice** after the other Burmese voices, marked ⚠ less clear; on a phone only as the

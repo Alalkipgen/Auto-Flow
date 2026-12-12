@@ -1,0 +1,36 @@
+diff --git a/src/gguf-weights.h b/src/gguf-weights.h
+index 8f791c1..8052072 100644
+--- a/src/gguf-weights.h
++++ b/src/gguf-weights.h
+@@ -74,6 +74,19 @@ static void gf_close(GGUFModel * gf) {
+     *gf = {};
+ }
+ 
++// Drops the mapped file's pages from this process once its weights are copied into the backend: later reads (the
++// talker's embedding rows) fault single pages back in from the page cache. Without it the whole file stays resident
++// beside its copy for the life of the process.
++static void gf_release_pages(GGUFModel * gf) {
++#ifndef _WIN32
++    if (gf->mapping) {
++        madvise(gf->mapping, gf->file_size, MADV_DONTNEED);
++    }
++#else
++    (void) gf;
++#endif
++}
++
+ static bool gf_load(GGUFModel * gf, const char * path) {
+     *gf = {};
+ 
+diff --git a/src/pipeline-tts.cpp b/src/pipeline-tts.cpp
+--- a/src/pipeline-tts.cpp
++++ b/src/pipeline-tts.cpp
+@@ -345,6 +345,8 @@
+         return false;
+     }
+ 
++    gf_release_pages(&pt->gguf_talker);
++    gf_release_pages(&pt->codec.gguf);
+     qt_log(QT_LOG_INFO,
+            "[Pipeline] Loaded: arch=%s variant=%s tokenizer=%s codebooks=%d speaker_encoder=%s speakers=%zu fa=%s "
+            "clamp_fp16=%s max_batch=%d",

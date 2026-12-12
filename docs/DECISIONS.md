@@ -535,6 +535,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   another speaker and not the user's, with the corpus and its CC BY-SA 4.0 licence; it stays after the 2.2 GB download,
   since the user still has to judge before giving a clip. A take of the user's own voice cannot exist before the clip.
   (2026-12-13)
+- **Howard does not replace VoxCPM2; Android gets VoxCPM2 as a guarded opt-in.** Howard 0.6B on qwentts.cpp, the one
+  other clone engine allowed, failed after its fix round: it sounds like the reference (voice match 0.59 / 0.74, bars
+  0.49 / 0.52) and peaks at 2.2 GB, but one voice reads back at 20.4 % (bar 7.8 %), its takes start with up to 5 s of
+  silence (AudioCheck 14 and 5 against 1), and it takes 131 min per 10 min of speech on the faster arm64 build,
+  outside the speed guard of 120. VoxCPM2's short settings stay above 3 GB (4.0 GB on that build, 76 min), so the owner's choice applies:
+  VoxCPM2 with the short settings on phones with 8 GB of memory and dot-product instructions only, shown in a release
+  only after the 10-minute script completes on a real phone; Desktop keeps VoxCPM2 as it is
+  ([perf/voice-clone.md](perf/voice-clone.md)). (2026-12-13)
 - **Quick runs never auto-pick a choice.** A Quick run starts on a default only — the language's own speech model
   and, for Quick Dub, the default voice once downloaded (else Edge, else Gemini); a choice (pass or below, My voice
   included) is used only when the user picked it. (2026-12-12)

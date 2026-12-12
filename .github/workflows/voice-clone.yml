@@ -3,7 +3,8 @@
 # mmproj), kept in the cache and copied onto the models-1 prerelease; two reference voices from OpenSLR 80 speak the
 # 25 gate lines; the 10-minute script runs on the Desktop build and both arm64 builds (the Android CPU builds' flags);
 # the live test reads the takes back with Gemini (needs the secret GEMINI_API_KEY) and gives the verdict. A line
-# `reuse = <run id>` in the run file scores that run's takes and 10 minutes again instead of making them.
+# `reuse = <run id>` in the run file scores that run's takes and 10 minutes again instead of making them; `context = 1024`
+# and `ref = 6-10` (seconds of the reference, cut at a pause) measure the short settings that may fit a phone.
 name: Voice clone gate
 
 on:
@@ -26,11 +27,14 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs: { reuse: "${{ steps.r.outputs.reuse }}" }
+    outputs: { reuse: "${{ steps.r.outputs.reuse }}", context: "${{ steps.r.outputs.context }}", ref: "${{ steps.r.outputs.ref }}" }
     steps:
       - uses: actions/checkout@v7
       - id: r
-        run: echo "reuse=$(sed -n 's/^reuse *= *//p' .github/voice-clone-run.txt 2>/dev/null | head -1 | tr -cd '0-9')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "reuse=$(sed -n 's/^reuse *= *//p' .github/voice-clone-run.txt 2>/dev/null | head -1 | tr -cd '0-9')" >> "$GITHUB_OUTPUT"
+          echo "context=$(sed -n 's/^context *= *//p' .github/voice-clone-run.txt 2>/dev/null | head -1 | tr -cd '0-9')" >> "$GITHUB_OUTPUT"
+          echo "ref=$(sed -n 's/^ref *= *//p' .github/voice-clone-run.txt 2>/dev/null | head -1 | tr -cd '0-9.-')" >> "$GITHUB_OUTPUT"
 
   models:
     needs: plan
@@ -93,9 +97,10 @@ jobs:
           done
 
   takes:
-    needs: models
+    needs: [plan, models]
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    env: { CLONE_CONTEXT: "${{ needs.plan.outputs.context }}", CLONE_REF_SEC: "${{ needs.plan.outputs.ref }}" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6
@@ -105,7 +110,7 @@ jobs:
       - name: The 25 lines in each reference voice
         run: |
           mm=$(ls "$MODELS"/mmproj-*.gguf | head -1)
-          CLONE_ENGINE="llama.cpp e43fe3ba (x64 native)" CLONE_MODEL="VoxCPM2-Q4_K_M + $(basename "$mm")" \
+          CLONE_ENGINE="llama.cpp e43fe3ba (x64 native, -c ${CLONE_CONTEXT:-2048}, reference ${CLONE_REF_SEC:-20-30} s)" CLONE_MODEL="VoxCPM2-Q4_K_M + $(basename "$mm")" \
             python3 tools/voice-clone-takes.py takes "$RUNNER_TEMP/llama.cpp/build/bin/llama-tts" "$MODELS/VoxCPM2-Q4_K_M.gguf" "$mm" "$MODELS/refs" "$RUNNER_TEMP/clone"
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
@@ -126,7 +131,8 @@ jobs:
         with: { name: clone-takes, path: "${{ runner.temp }}/clone", retention-days: 14 }
 
   stability:
-    needs: models
+    needs: [plan, models]
+    env: { CLONE_CONTEXT: "${{ needs.plan.outputs.context }}", CLONE_REF_SEC: "${{ needs.plan.outputs.ref }}" }
     strategy:
       fail-fast: false
       matrix:
