@@ -359,7 +359,7 @@ private fun Settings(model: DubVoiceModel, open: OpenProject?, idle: Boolean) {
                 contentAlignment = Alignment.Center) { AfIcon(AfIcons.Fill.UserSound, tint = Color.White, size = 20.dp) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 WrapRow(spacing = 6.dp) {
-                    AfText(My.breakSyllables(lock?.let { voiceLabel(it, edge) } ?: tr(UiText.VA_NO_VOICE)), size = 15.sp, bold = true)
+                    AfText(My.breakSyllables(lock?.let { voiceLabel(it, edge, LocalUiLanguage.current) } ?: tr(UiText.VA_NO_VOICE)), size = 15.sp, bold = true)
                     if (lock != null) LockedPill()
                 }
                 if (lock != null) AfText(My.breakSyllables(if (tone != null) tr(UiText.V3_DUB_VOICE_SUMMARY, "tone" to tone, "original" to original)
@@ -485,7 +485,7 @@ private fun Speak(model: DubVoiceModel, s: DubVoiceUi, job: AiJob?) {
 @Composable
 private fun SpeakDialog(model: DubVoiceModel, c: DubSpeakRequest, open: OpenProject?) {
     val edge = model.edgeVoices()
-    val label = voiceLabel(c.lock, edge)
+    val label = voiceLabel(c.lock, edge, LocalUiLanguage.current)
     val minutes = model.minutes(c)
     // Edge says Edge (and free), an on-device voice says this device (and free); all name the voice as people say it.
     val facts = when (c.lock.provider) {

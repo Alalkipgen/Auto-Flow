@@ -59,6 +59,8 @@ data class OnDeviceModel(
     val minutesPer10Min: Double? = null,
     /** The page of `docs/perf` its gate is written on ("How we measured"); empty = none. */
     val report: String = "",
+    /** The system a [PROGRAM]'s files run on ([OS_LINUX_X64], [OS_WINDOWS_X64]); empty = every system. */
+    val os: String = "",
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 
@@ -78,6 +80,14 @@ data class OnDeviceModel(
         const val OMNILINGUAL_CTC = "omnilingual-ctc"
         /** Qwen3-ASR: a conv frontend, an encoder and a decoder, and its tokenizer (`vocab.json`, `merges.txt`) in the model's folder. */
         const val QWEN3_ASR = "qwen3-asr"
+
+        /** The voice-cloning model (VoxCPM2: a backbone and an mmproj file), run by this system's [PROGRAM]. */
+        const val CLONE = "clone"
+        /** A program the app runs as its own process, like ffmpeg — llama.cpp's `llama-tts` for [CLONE] — packed in one zip per [os]. */
+        const val PROGRAM = "program"
+        const val VOXCPM2 = "voxcpm2"
+        const val OS_LINUX_X64 = "linux-x64"
+        const val OS_WINDOWS_X64 = "windows-x64"
 
         /** Android gets a model whose measured peak memory ([peakRamMb]) is at most this (3 GB); a heavier one is Desktop only. */
         const val ANDROID_MAX_PEAK_MB = 3072
@@ -148,10 +158,21 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
 
     /**
      * The models this platform gets: those whose measured peak memory is at most [maxPeakMb] (one not measured counts
-     * as light); null = every model (Desktop).
+     * as light; null = no limit, Desktop) and, of the programs, only those for [os] (this system; null = no filter).
      */
-    fun forPlatform(maxPeakMb: Int?): OnDeviceCatalog =
-        if (maxPeakMb == null) this else copy(models = models.filter { (it.peakRamMb ?: 0) <= maxPeakMb })
+    fun forPlatform(maxPeakMb: Int?, os: String? = null): OnDeviceCatalog =
+        if (maxPeakMb == null && os == null) this
+        else copy(models = models.filter { m -> (maxPeakMb == null || (m.peakRamMb ?: 0) <= maxPeakMb) && (os == null || m.os.isEmpty() || m.os == os) })
+
+    /**
+     * Voice cloning: the clone model offered for Burmese and the program that runs it ([forPlatform] keeps only this
+     * system's), or nothing — on Android, where the model is over the memory split, and on a system with no program.
+     */
+    val clonePair: List<OnDeviceModel> get() {
+        val clone = forTask(OnDeviceModel.CLONE)?.takeIf { OnDeviceOffer.verdict(it, "my") != null } ?: return emptyList()
+        val program = forTask(OnDeviceModel.PROGRAM) ?: return emptyList()
+        return listOf(clone, program)
+    }
 
     /**
      * Only what can be fetched and stored safely: an https link, a size, a full SHA-256 and a plain file name (no folder,
@@ -159,7 +180,7 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
      * half a model cannot run.
      */
     fun safe(): OnDeviceCatalog = copy(
-        models = models.filter { m -> SAFE_ID.matches(m.id) && m.files.isNotEmpty() && m.files.all(::safeFile) && m.speed in 0.5..2.0 }
+        models = models.filter { m -> SAFE_ID.matches(m.id) && m.id != OnDeviceModelStore.MY_VOICE && m.files.isNotEmpty() && m.files.all(::safeFile) && m.speed in 0.5..2.0 }
             .distinctBy { it.id },
     )
 
@@ -251,6 +272,18 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
     /** Removes the model's folder (the user's Delete in Settings); never touches projects or artifacts. */
     fun delete(model: OnDeviceModel): Boolean = files.deleteDir(dir(model))
 
+    /**
+     * The cloned voice's reference clip (16 kHz mono WAV, 10–30 s), in its own folder beside the models: removing the
+     * model keeps it; [deleteMyVoice] (Remove on the voice's card) deletes it.
+     */
+    fun myVoice(): String = joinPath(joinPath(root, MY_VOICE), MY_VOICE_FILE)
+
+    /** The reference clip is here. */
+    fun hasMyVoice(): Boolean = try { fs.exists(myVoice()) } catch (_: Exception) { false }
+
+    /** Deletes the reference clip's folder — the cloned voice is gone with it. */
+    fun deleteMyVoice(): Boolean = files.deleteDir(joinPath(root, MY_VOICE))
+
     private fun ready(model: OnDeviceModel, f: ModelFile): Boolean = try {
         val p = path(model, f)
         fs.exists(p) && fs.exists(p + MARK) && fs.size(p) == f.bytes && fs.read(p + MARK).decodeToString().trim() == f.sha256.lowercase()
@@ -259,6 +292,9 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
     }
 
     companion object {
+        /** The cloned voice's folder (never a model id: [OnDeviceCatalog.safe] drops one). */
+        const val MY_VOICE = "my-voice"
+        const val MY_VOICE_FILE = "reference.wav"
         const val PART = ".part"
         const val MARK = ".sha256"
     }

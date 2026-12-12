@@ -94,7 +94,7 @@ fun QuickConfirmCard(model: QuickRunModel, open: OpenProject, run: QuickRun, vid
             val d = open.project.dubbing
             val lock = d?.lock ?: model.quickLock()
             val edge = EdgeVoices.offered(v.edgeVoices())
-            Step(n++, AfIcons.Regular.Dub, lock?.let { "${tr(UiText.QUICK_STEP_VOICE)}: ${voiceLabel(it, edge)}" } ?: tr(UiText.QUICK_STEP_VOICE),
+            Step(n++, AfIcons.Regular.Dub, lock?.let { "${tr(UiText.QUICK_STEP_VOICE)}: ${voiceLabel(it, edge, LocalUiLanguage.current)}" } ?: tr(UiText.QUICK_STEP_VOICE),
                 Modifier.testTag("quick-voice"))
             edge?.let { EdgeVoiceChips(it, lock, true, "quick", glass = true) { l -> v.setLock(l) } }
             io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoiceChips(lock, true, "quick") { l -> v.setLock(l) }

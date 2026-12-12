@@ -36,8 +36,8 @@ import kotlin.math.roundToLong
  * The Detail sheet of an on-device model (behind its card's ⓘ), plain words first and numbers second: Accuracy (per
  * language its gate measured: mistakes in 100, the bar and Gemini, ✅ / ⚠, the timing and the test set), Needs
  * (download, memory, free storage, offline, free), This device ([check]) and Speed (the runner's minutes for 10 minutes
- * of sound; no phone figure yet). Every figure comes from `config/models.json`; a block with no figure is left out,
- * except the phone line. Tagged `[tag]-detail-<id>`.
+ * of sound; no phone figure yet — a model over Android's memory split says it is for computers only). Every figure
+ * comes from `config/models.json`; a block with no figure is left out, except the phone line. Tagged `[tag]-detail-<id>`.
  */
 @Composable
 internal fun ModelDetail(m: OnDeviceModel, check: DeviceCheck?, tag: String) {
@@ -65,12 +65,14 @@ internal fun ModelDetail(m: OnDeviceModel, check: DeviceCheck?, tag: String) {
         }
         Heading(tr(UiText.OD_DETAIL_SPEED))
         m.minutesPer10Min?.let { min ->
-            val voice = m.task == OnDeviceModel.TTS
+            val voice = m.task == OnDeviceModel.TTS || m.task == OnDeviceModel.CLONE
             val text = if (min < 1) tr(if (voice) UiText.OD_DETAIL_SPEED_VOICE_FAST else UiText.OD_DETAIL_SPEED_FAST)
             else tr(if (voice) UiText.OD_DETAIL_SPEED_VOICE else UiText.OD_DETAIL_SPEED_VIDEO, "min" to min.roundToLong().toString())
             AfText(My.breakSyllables(text), Modifier.testTag("$t-speed"), type = AfType.Caption)
         }
-        AfText(My.breakSyllables(tr(UiText.OD_DETAIL_NO_PHONE)), Modifier.testTag("$t-phone"), muted = true, type = AfType.Caption)
+        val desktopOnly = (m.peakRamMb ?: 0) > OnDeviceModel.ANDROID_MAX_PEAK_MB
+        AfText(My.breakSyllables(tr(if (desktopOnly) UiText.OD_DETAIL_DESKTOP_ONLY else UiText.OD_DETAIL_NO_PHONE)), Modifier.testTag("$t-phone"),
+            muted = true, type = AfType.Caption)
         if (m.report.isNotBlank()) AfText(My.breakSyllables(tr(UiText.OD_DETAIL_HOW, "report" to m.report)), Modifier.testTag("$t-report"),
             muted = true, type = AfType.Caption)
     }

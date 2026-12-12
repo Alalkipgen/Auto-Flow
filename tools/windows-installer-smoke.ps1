@@ -215,6 +215,9 @@ try {
     $releaseFile = Join-Path $installDir 'runtime\release'
     if (-not (Test-Path $releaseFile) -or -not (Test-Path (Join-Path $installDir 'runtime\lib\modules'))) { throw 'the bundled Java runtime is missing' }
     $javaVersion = (Select-String -Path $releaseFile -Pattern '^JAVA_VERSION=' | Select-Object -First 1).Line
+    # My voice's program (llama.cpp's llama-tts) loads the Visual C++ runtime from the app's Java runtime folder.
+    $vcMissing = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') | Where-Object { -not (Test-Path (Join-Path $installDir "runtime\bin\$_")) }
+    if ($vcMissing) { throw "the bundled Java runtime lacks $($vcMissing -join ', '), which the voice program needs" }
     $jars = @(Get-ChildItem (Join-Path $installDir 'app') -Filter *.jar)
     $swingJar = $jars | Where-Object { $_.Name -like 'kotlinx-coroutines-swing*' } | Select-Object -First 1
     if (-not $swingJar) { throw 'kotlinx-coroutines-swing (Dispatchers.Main) is not installed' }

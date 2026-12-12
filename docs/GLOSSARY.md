@@ -108,7 +108,7 @@ feature gets its name here first.
 | On-device OCR | Reads burned-in subtitles on the device (PP-OCRv5 mobile), offered only where its gate passed | `OnDeviceOcr` |
 | Speech model per language | The on-device transcriber picked per language: of the speech models whose gate lists it, the best verdict (SenseVoice, Parakeet, omnilingual CTC by `kind`); the Transcribe card's language picks which pair is downloaded | `OnDeviceCatalog.asrFor`, `SpeechOnDevice.use`, `SherpaSpeech` |
 | Speech choices | The speech models offered for one language, smallest first (at most three: Light, Balanced, Best), each a chip beside Gemini; the picked one is downloaded and heard with | `OnDeviceCatalog.asrOptions`, `SpeechEngineChoice`, `SpeechOnDevice.use(lang, model)` |
-| Platform split | Android lists an on-device model only when its gate's peak memory is at most 3 GB; Desktop lists every model | `OnDeviceModel.ANDROID_MAX_PEAK_MB`, `OnDeviceCatalog.forPlatform`, `OnDeviceMaxPeakMb` |
+| Platform split | Android lists an on-device model only when its gate's peak memory is at most 3 GB; Desktop lists every model, and of the programs only its own system's | `OnDeviceModel.ANDROID_MAX_PEAK_MB`, `OnDeviceCatalog.forPlatform`, `OnDeviceMaxPeakMb`, `OnDeviceOs` |
 | Detail sheet | Behind an on-device card's ⓘ: each gated model's accuracy per language (plain words, bar, Gemini, timing, test set), needs, fit on this device, speed and the page it was measured on, all from `config/models.json` | `ModelDetail`, `GateScore`, `OnDeviceModel.minutesPer10Min` |
 | Long reads, short lines | A transducer reads up to 20 s at once; a line over 8 s is split at its token times; a line starts at its first token | `VadTuning.forKind`, `SpeechCuts.split` |
 
@@ -128,6 +128,7 @@ feature gets its name here first.
 | Teleprompter | Recording with the current line big and the next one small | `RecapVoiceCard`, `VoiceRecorder` |
 | Gemini voices | Gemini TTS with its candidate models from `config/models.json` | `GeminiTtsProvider` |
 | Edge voices | Microsoft Edge's "Read aloud" voices (Thiha, Nilar) with no key, at their own pace | `EdgeTtsProvider`, `EdgeToken` |
+| My voice | A Burmese voice cloned on the device from the user's own 10–30 s clip (VoxCPM2 through the voice program): a ⚠ choice after the other on-device voices, Desktop only, after the consent line; the clip stays on the device and Remove deletes it | `MyVoice`, `MyVoiceCard`, `ClonedVoice`, `CloneLevel` |
 | Word timing | When each syllable of a take or a transcribed line is heard: Edge's word boundaries, else (a Burmese take) the tokens the on-device speech model hears in it, else the take's pauses matched to `။ ၊ ,`, else the on-device transcriber's tokens, else syllables spread by their shape; mapped back onto the written text; kept next to the take as `<take>.words.json` | `WordTiming`, `WordSpan`, `TakeWords`, `WavWords`, `SpokenMap` |
 | Word karaoke | A project switch (off by default): each syllable of a burned caption lights up when it is heard, in `\k` steps, never inside a syllable; Subtitles in the spoken language, Dubbing, Movie Recap and Music Video lyrics; the preview draws the same steps | `WordKaraoke`, `KaraokeStep`, `Overlay.karaoke`, `ProjectSettings.wordKaraoke` |
 | Voice cards | A Library card per character: voice, style, speed; reused across projects and speakers | `SavedVoice` |
@@ -187,6 +188,7 @@ feature gets its name here first.
 | Cost estimate | What a run will cost, shown on its confirm card and under each source option | `CostEstimate`, `SourceCost`, `RunCost` |
 | Model prices | Published paid-tier US dollars per 1 M tokens of each model, in and out, for the dollar hints | `ModelPrices`, `PriceRate` |
 | On-device engine | sherpa-onnx with one Java API on Android, Windows and Linux | `OnDeviceEngines` |
+| Voice program | llama.cpp's `llama-tts`, the one other engine: a program the app runs per take like ffmpeg, for My voice only; one zip per system (Linux, Windows on x64), unpacked once into its model folder | `ClonedVoice`, `OnDeviceModel.PROGRAM`, `tools/llama-tts-pack.py` |
 | On-device models | Pinned in `models.json`, mirrored on a release, downloaded on request, checked by SHA-256; Settings → Models lists each with its size and Remove | `core/ondevice/OnDeviceModels.kt`, `OnDeviceModelsManager` |
 | Device fit | Before an on-device download: RAM against the models' measured peak, cores and free space → fits, may be slow, or not enough memory or space (download off) | `DeviceFit` |
 | On-device transcription | SenseVoice + VAD on the device, offered per its gate verdicts (On-device choices) | `OnDeviceSpeech`, `OnDeviceVad` |

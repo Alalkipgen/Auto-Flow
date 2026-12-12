@@ -25,12 +25,13 @@ class SourceSoundScanTest {
     )
 
     /**
-     * Files that decode sound but never a source video's: voice takes, songs and the files made from them, and the
-     * phone's self-test of its own generated clips.
+     * Files that decode sound but never a source video's: voice takes, songs and the files made from them, the
+     * phone's self-test of its own generated clips, and the clip My voice copies (a voice sample, never on a video's
+     * timeline).
      */
     private val notSourceVideo = setOf(
         "AudioFilters.kt", "AudioMeasure.kt", "SongAudio.kt", "VoiceJoin.kt", "VoiceSpeed.kt", "VoiceStyle.kt", "RecapTakeWaveforms.kt",
-        "SelfTestRunner.kt",
+        "SelfTestRunner.kt", "MyVoice.kt",
     )
 
     @Test

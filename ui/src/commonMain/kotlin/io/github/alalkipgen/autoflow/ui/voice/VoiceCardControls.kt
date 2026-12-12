@@ -35,7 +35,7 @@ internal fun speedLabel(speed: Double?): String? = VoiceTakes.speedOrNull(speed)
 /** A voice card as people say it: "Nilar · Edge · Calm · Slower" (the style and speed only when set). */
 @Composable
 internal fun cardSummary(card: SavedVoice, edge: EdgeTtsConfig?): String {
-    val voice = if (freeVoice(card.lock) || card.lock.provider == "gemini") voiceLabel(card.lock, edge)
+    val voice = if (freeVoice(card.lock) || card.lock.provider == "gemini") voiceLabel(card.lock, edge, LocalUiLanguage.current)
         else "${card.lock.voice} · ${card.lock.provider}"
     return listOfNotNull(voice, toneLabel(card.tone), speedLabel(card.speed)).joinToString(" · ")
 }

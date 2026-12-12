@@ -89,7 +89,7 @@ private fun IconLine(icon: ImageVector, text: String, colour: Color) {
 @Composable
 private fun SpeakDialog(model: VoiceSpeakModel, c: VoiceSpeakRequest, s: VoiceAudioUi?, edge: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig?) {
     val n = c.parts.size
-    val label = voiceLabel(c.lock, edge)
+    val label = voiceLabel(c.lock, edge, LocalUiLanguage.current)
     val minutes = model.minutes(n, c.lock)
     val facts = when (c.lock.provider) {
         EdgeVoices.PROVIDER -> tr(UiText.V3_DUB_EDGE_CONFIRM, "n" to n, "voice" to label, "minutes" to minutes)

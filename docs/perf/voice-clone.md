@@ -82,3 +82,21 @@ every take is within 0.5 LU of its voice's median.
 - **Sounds like the reference** and **stable**: unchanged from the first run (the same takes and 10 minutes).
 - Verdict: the worst of the two voices, **floor**. Voice cloning is offered as a ⚠ choice after the other voices,
   never a default, and Desktop only (peak 4.3–5.2 GB on every build, above 3 GB).
+
+## In the app
+
+- **Where:** Desktop only, as **My voice** after the other Burmese voices, marked ⚠ less clear. The choice asks the
+  user to confirm the voice is theirs or that they may use it, then takes up to 30 s of a sound or video file they
+  pick (at least 10 s), turned into a 16 kHz mono reference clip that stays on the device; Remove on the same card
+  deletes it. The two model files (2.16 GB) and this system's program download from that card.
+- **The program:** the release build of the same llama.cpp line, b13171, packed per system from the release archive
+  with its LICENSE (`tools/llama-tts-pack.py`, mirrored to `models-1`), not the gate's own build. A check on the
+  release: it runs the Q4_K_M backbone with the Q8_0 mmproj into 48 kHz WAV; three Voice Bench lines read back
+  through Nara SAR at 1.8 / 3.8 / 2.8 % syllable error; started from the model folder with relative paths and the
+  line in a file (`-f`), its takes match the line given on the command line (`-p`) byte for byte; peak 4.08 GB.
+- **Each take:** one program run per line, one take at a time across the app, levelled as in the fix round: to the
+  reference clip's loudness kept within −20 … −14 LUFS, a limiter at −2.5 dBFS and 0.15 s of silence at the end. The
+  program gives no word times, so the takes are timed like any voice without them.
+- **Systems:** Linux needs `libgomp1` and OpenSSL 3. On Windows the program needs the Visual C++ runtime DLLs; the
+  app's own Java runtime ships them in `runtime\bin`, and the installer check fails if one is missing. The Windows
+  program was checked only by that installer check, not with a take.

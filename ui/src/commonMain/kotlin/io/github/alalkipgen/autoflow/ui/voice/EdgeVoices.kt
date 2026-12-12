@@ -15,6 +15,7 @@ import io.github.alalkipgen.autoflow.ui.components.GlassFilterChip
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.WrapRow
 import io.github.alalkipgen.autoflow.ui.i18n.My
+import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.media.MediaTools
@@ -30,17 +31,17 @@ object EdgeVoices {
     /** A voice job's pace: Edge's own `tts.edge.rpm` for an Edge lock, [OnDeviceVoices.RPM] on the device, else Gemini's [VoiceSpeakJob.RPM]. */
     fun rpm(lock: VoiceLock?, edgeRpm: Int): Int = when (lock?.provider) {
         PROVIDER -> edgeRpm.coerceAtLeast(1)
-        OnDeviceVoices.PROVIDER -> OnDeviceVoices.RPM
+        OnDeviceVoices.PROVIDER -> if (OnDeviceVoices.isClone(lock)) OnDeviceVoices.CLONE_RPM else OnDeviceVoices.RPM
         else -> VoiceSpeakJob.RPM
     }
 
     /** Whole minutes [n] requests take at [rpm] (at least 1). */
     fun minutes(n: Int, rpm: Int): Int = maxOf(1, (n + rpm - 1) / rpm.coerceAtLeast(1))
 
-    /** "Edge TTS" for an Edge lock, "Nara Mini" on the device, else "Gemini TTS" — the name a Speak error starts with. */
+    /** "Edge TTS" for an Edge lock, "Nara Mini" (or "VoxCPM2", My voice) on the device, else "Gemini TTS" — the name a Speak error starts with. */
     fun ttsName(lock: VoiceLock): String = when (lock.provider) {
         PROVIDER -> "Edge TTS"
-        OnDeviceVoices.PROVIDER -> "Nara Mini"
+        OnDeviceVoices.PROVIDER -> if (OnDeviceVoices.isClone(lock)) "VoxCPM2" else "Nara Mini"
         else -> "Gemini TTS"
     }
 
@@ -75,10 +76,13 @@ fun EdgeVoiceChips(edge: EdgeTtsConfig, lock: VoiceLock?, enabled: Boolean, tag:
     }
 }
 
-/** "Nilar · Edge" / "Shoon · Nara Mini" / "Charon · Gemini": a voice lock as people say it (not the raw id and model). */
-fun voiceLabel(lock: VoiceLock, edge: EdgeTtsConfig?): String = when (lock.provider) {
+/**
+ * "Nilar · Edge" / "Shoon · Nara Mini" / "My voice · VoxCPM2" / "Charon · Gemini": a voice lock as people say it (not
+ * the raw id and model), in [language] where a word is the app's own.
+ */
+fun voiceLabel(lock: VoiceLock, edge: EdgeTtsConfig?, language: UiLanguage = UiLanguage.ENGLISH): String = when (lock.provider) {
     EdgeVoices.PROVIDER -> "${edge?.voicesFor(lock.lang.ifBlank { "my" })?.firstOrNull { it.id == lock.voice }?.name ?: lock.voice} · Edge"
-    OnDeviceVoices.PROVIDER -> "${lock.voice} · Nara Mini"
+    OnDeviceVoices.PROVIDER -> OnDeviceVoices.label(lock, language)
     else -> "${lock.voice} · Gemini"
 }
 

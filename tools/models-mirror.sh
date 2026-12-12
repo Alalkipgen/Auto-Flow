@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Copy on-device model files onto this repo's models-1 prerelease, unchanged and checked by size and SHA-256
 # (.github/workflows/models-mirror.yml). Each line of $1: <asset name> <bytes> <sha256> <source>, where source is an
-# https link, or `spm-tokens:<link>` for a sherpa-onnx tokens.txt ("<piece> <id>" per line) made from that
-# SentencePiece model. A file already on the release at its size is skipped; `#` starts a comment line.
+# https link, `spm-tokens:<link>` for a sherpa-onnx tokens.txt ("<piece> <id>" per line) made from that
+# SentencePiece model, or `llama-tts:<system>:<link>` for the cloned voice's program packed from that llama.cpp release
+# archive with the tag's LICENSE (tools/llama-tts-pack.py). A file already on the release at its size is skipped; `#`
+# starts a comment line.
 set -euo pipefail
 list="${1:?usage: models-mirror.sh <list>}"
 tag=models-1
@@ -22,6 +24,15 @@ sp = spm.SentencePieceProcessor(model_file=sys.argv[1])
 with open(sys.argv[2], "w", encoding="utf-8", newline="\n") as w:
     for i in range(sp.get_piece_size()): w.write(f"{sp.id_to_piece(i)} {i}\n")
 PY
+      ;;
+    llama-tts:*:https://*)
+      rest="${src#llama-tts:}"; system="${rest%%:*}"; link="${rest#*:}"
+      tag_of=$(sed -n 's#.*/releases/download/\([^/]*\)/.*#\1#p' <<<"$link")
+      archive="$work/${link##*/}"
+      curl -sfL --retry 3 --connect-timeout 20 -o "$archive" "$link"
+      curl -sfL --retry 3 --connect-timeout 20 -o "$work/LICENSE" "https://raw.githubusercontent.com/ggml-org/llama.cpp/$tag_of/LICENSE"
+      python3 tools/llama-tts-pack.py "$archive" "$system" "$f" "LICENSE=$work/LICENSE"
+      rm -f "$archive"
       ;;
     https://*) curl -sfL --retry 3 --connect-timeout 20 -o "$f" "$src" ;;
     *) echo "::error::$name: unknown source $src"; exit 1 ;;

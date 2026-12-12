@@ -34,9 +34,10 @@ class RepoModelConfigTest {
         assertEquals(listOf("asr", "vad"), config.onDevice.asrPair.map { it.task })
         assertTrue(config.onDevice.models.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
         // The OCR model too, the separation models (Spleeter, then UVR), the four Nara Mini voices and their English
-        // lexicon; every file name is unique across models (the CI script fetches them into one folder).
-        assertEquals(listOf("asr", "asr", "asr", "asr", "asr", "vad", "ocr", "separation", "separation", "tts", "tts", "tts", "tts", "lexicon"), config.onDevice.models.map { it.task })
-        assertEquals(37, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
+        // lexicon, the clone model and its program for Linux and Windows; every file name is unique across models (the
+        // CI script fetches them into one folder).
+        assertEquals(listOf("asr", "asr", "asr", "asr", "asr", "vad", "ocr", "separation", "separation", "tts", "tts", "tts", "tts", "lexicon", "clone", "program", "program"), config.onDevice.models.map { it.task })
+        assertEquals(41, config.onDevice.models.flatMap { it.files }.map { it.name }.toSet().size)
         assertTrue(config.onDevice.engine.startsWith("sherpa-onnx "))
         // Each gate verdict is a known one, for a language its model reads; Chinese speech and subtitles are the
         // default, English, Japanese and Korean speech and English subtitles are labeled choices.
@@ -80,8 +81,8 @@ class RepoModelConfigTest {
         assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b", "qwen3-asr-1.7b"), config.onDevice.asrOptions("ko").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v2", "qwen3-asr-1.7b"), config.onDevice.asrOptions("en").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-1.7b"), config.onDevice.asrOptions("ja").map { it.id })
-        val android = config.onDevice.forPlatform(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB)
-        assertEquals(listOf("qwen3-asr-1.7b"), config.onDevice.models.map { it.id } - android.models.map { it.id }.toSet())
+        val android = config.onDevice.forPlatform(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB, "android-arm64")
+        assertEquals(listOf("qwen3-asr-1.7b", "voxcpm2", "llama-tts-linux-x64", "llama-tts-windows-x64"), config.onDevice.models.map { it.id } - android.models.map { it.id }.toSet())
         assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b"), android.asrOptions("ko").map { it.id })
         assertEquals(listOf("sense-voice-small-2024-07-17"), android.asrOptions("ja").map { it.id })
         assertEquals("sense-voice-small-2024-07-17", android.asrFor("ja")?.id)
@@ -105,5 +106,17 @@ class RepoModelConfigTest {
         assertEquals(mapOf("nara-mini-shoon" to 1.0, "nara-mini-thazin" to 1.0, "nara-mini-ko-banyar" to 0.85, "nara-mini-htet-myat" to 0.95), config.onDevice.voices.associate { it.id to it.speed })
         assertEquals(listOf("nara-mini-shoon", "misaki-us-gold"), config.onDevice.voicePair("nara-mini-shoon").map { it.id })
         assertEquals(null, config.onDevice.voiceFor("en"))
+        // Voice cloning: VoxCPM2 is below the bar for Burmese (5.7 % against 4.6 %, within the floor), so a ⚠ choice and
+        // never a voice of its own — the voices above stay as they are. It peaks over 3 GB: Desktop only, with the
+        // program of this system (Linux or Windows on x64), and nothing on Android or another system.
+        val clone = config.onDevice.models.first { it.id == "voxcpm2" }
+        assertEquals(mapOf("my" to "below"), clone.gate)
+        assertTrue((clone.peakRamMb ?: 0) > io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB)
+        assertTrue(config.onDevice.voices.none { it.id == "voxcpm2" })
+        assertEquals(listOf("voxcpm2", "llama-tts-linux-x64"), config.onDevice.forPlatform(null, "linux-x64").clonePair.map { it.id })
+        assertEquals(listOf("voxcpm2", "llama-tts-windows-x64"), config.onDevice.forPlatform(null, "windows-x64").clonePair.map { it.id })
+        assertEquals(emptyList(), config.onDevice.forPlatform(null, "macos-arm64").clonePair)
+        assertEquals(emptyList(), android.clonePair)
+        assertEquals("nara-mini-shoon", android.voiceFor("my")?.id)
     }
 }
