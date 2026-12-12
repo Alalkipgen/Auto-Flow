@@ -87,7 +87,7 @@ class OnDeviceModelsCardTest {
     }
 
     @Test fun aPhoneFigureShowsOnTheDetailSheetOnceMeasured() = runDesktopComposeUiTest(width = 412, height = 1400) {
-        val measured = model.copy(phone = PhoneFigures("Pixel 7", 3.4, 1650), report = "")
+        val measured = model.copy(phone = PhoneFigures("Pixel 7", 3.4, 1600), report = "")
         val set = OnDeviceModelSet(OnDeviceModelStore(InMemoryFileSystem(), "/models", files), { listOf(measured) },
             CoroutineScope(Dispatchers.Unconfined), DeviceReader { DeviceInfo(8 * gb, 8, 50 * gb) })
         setContent { CompositionLocalProvider(LocalUiLanguage provides UiLanguage.ENGLISH) { OnDeviceModelsCard(set, "Speech") } }
