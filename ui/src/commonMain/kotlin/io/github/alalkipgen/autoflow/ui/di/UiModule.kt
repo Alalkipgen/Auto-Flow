@@ -71,7 +71,8 @@ val uiModule = module {
             getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(), { kotlin.time.Clock.System.now().toEpochMilliseconds() })
     }
     single { loadModelConfig(get(), get<SettingsStore>().state.value.modelsConfigPath, get<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>().lastGood(), get())
-        .forPlatform(io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceMaxPeakMb, io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceOs) }
+        .forPlatform(io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceMaxPeakMb, io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceOs,
+            io.github.alalkipgen.autoflow.ui.ondevice.OnDevicePhoneClone) }
     single { get<LoadedModelConfig>().config }
     single<AiHost> {
         val edge = io.github.alalkipgen.autoflow.ui.voice.EdgeMp3Decoder(get(),

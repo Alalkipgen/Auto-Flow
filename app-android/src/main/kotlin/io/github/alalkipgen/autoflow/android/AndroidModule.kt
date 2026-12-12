@@ -50,7 +50,9 @@ fun androidModule(app: Application) = module {
     single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
     single<io.github.alalkipgen.autoflow.core.ondevice.DeviceReader> { io.github.alalkipgen.autoflow.platform.JvmDeviceReader(phone = true, availBytes = { io.github.alalkipgen.autoflow.android.render.availableMemory(app) }) { io.github.alalkipgen.autoflow.android.render.totalMemory(app) } }
     // On-device speech (Chinese) and burned-in subtitles (Chinese) on sherpa-onnx's runtime.
-    single<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines> { io.github.alalkipgen.autoflow.platform.JvmOnDeviceEngines() }
+    single<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceEngines> {
+        io.github.alalkipgen.autoflow.platform.JvmOnDeviceEngines(java.io.File(app.applicationInfo.nativeLibraryDir, io.github.alalkipgen.autoflow.core.ondevice.PhoneClone.PROGRAM))
+    }
     // Secrets.bin sealed with an AES-256-GCM key in the Android Keystore.
     single<SecureStorage> { androidSecureStorage(get(), get()) }
     single<Clipboard> { AndroidClipboard(app) }

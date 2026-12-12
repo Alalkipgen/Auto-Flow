@@ -124,6 +124,43 @@ class ClonedVoiceTest {
     }
 
     @Test
+    fun onAPhoneTheAppsOwnProgramRunsWithTheShortSettings() {
+        if (windows) return
+        val root = Files.createTempDirectory("clone-phone").toFile()
+        try {
+            val take = wav(sine(0.5, 1.0, 48_000), 48_000)
+            val bundled = File(root, "lib/libllamatts.so").also { f ->
+                f.parentFile.mkdirs()
+                File(f.parentFile, "take.wav").writeBytes(take)
+                f.writeText("#!/bin/sh\nhere=${'$'}(dirname \"${'$'}0\")\nprintf '%s\\n' \"${'$'}@\" > \"${'$'}here/args.txt\"\n" +
+                    "while [ ${'$'}# -gt 0 ]; do case \"${'$'}1\" in -o) out=\"${'$'}2\";; esac; shift; done\ncp \"${'$'}here/take.wav\" \"${'$'}out\"\n")
+                f.setExecutable(true, true)
+            }
+            val files = mapOf("VoxCPM2-Q4_K_M.gguf" to ByteArray(4), "mmproj-VoxCPM2-Q8_0.gguf" to ByteArray(5))
+            val clone = OnDeviceModel("voxcpm2", OnDeviceModel.CLONE, gate = mapOf("my" to "below"), peakRamMb = 5139,
+                phone = io.github.alalkipgen.autoflow.core.ondevice.PhoneFigures("test phone", 80.0, 4100), files = listOf(
+                    ModelFile("VoxCPM2-Q4_K_M.gguf", "https://x/a", 4, sha), ModelFile("mmproj-VoxCPM2-Q8_0.gguf", "https://x/b", 5, sha)))
+            val catalog = OnDeviceCatalog(models = listOf(clone)).forPlatform(OnDeviceModel.ANDROID_MAX_PEAK_MB, "android", phoneClone = true)
+            val s = store(root, files)
+            runBlocking { s.fetch(clone) }
+            // 14 s of a voice with a pause at 7.5–8.0 s: the phone's reference ends in its middle.
+            val clip = FloatArray(14 * 16_000) { i -> if (i in 120_000 until 128_000) 0f else (0.3 * sin(2 * PI * 220 * i / 16_000)).toFloat() }
+            File(s.myVoice()).also { it.parentFile.mkdirs() }.writeBytes(wav(clip, 16_000))
+            assertNull(JvmOnDeviceEngines().voice(s, catalog, "voxcpm2"), "no program in the app")
+            val voice = assertNotNull(JvmOnDeviceEngines(bundled).voice(s, catalog, "voxcpm2"))
+            runBlocking { voice.speak("မင်္ဂလာပါ") }
+            val args = File(bundled.parentFile, "args.txt").readLines()
+            assertEquals(listOf("--tts-speaker-file", "../my-voice/${ClonedVoice.SHORT_REFERENCE}"), args.drop(4).take(2))
+            assertEquals(listOf("-c", "1024"), args.drop(10).take(2))
+            val short = assertNotNull(io.github.alalkipgen.autoflow.media.audio.PcmWav.parse(File(File(s.myVoice()).parentFile, ClonedVoice.SHORT_REFERENCE).readBytes()))
+            assertEquals(124_000.0, short.samples.size.toDouble(), 3.0)
+            assertTrue(s.deleteMyVoice() && !File(File(s.myVoice()).parentFile, ClonedVoice.SHORT_REFERENCE).exists(), "Remove deletes the cut too")
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun aZipWithAFolderInANameIsNotUnpacked() {
         val dir = Files.createTempDirectory("unpack").toFile()
         try {

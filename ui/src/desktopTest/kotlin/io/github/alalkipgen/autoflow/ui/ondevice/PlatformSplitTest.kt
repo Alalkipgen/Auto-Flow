@@ -9,6 +9,7 @@ import kotlin.test.assertNull
 class PlatformSplitTest {
     @Test fun desktopNamesItsSystemForThePrograms() {
         assertNull(OnDeviceMaxPeakMb)
+        assertEquals(false, OnDevicePhoneClone, "Desktop downloads its program")
         assertEquals(OnDeviceModel.OS_WINDOWS_X64, desktopOs("Windows 11", "amd64"))
         assertEquals(OnDeviceModel.OS_LINUX_X64, desktopOs("Linux", "amd64"))
         assertEquals(OnDeviceModel.OS_LINUX_X64, desktopOs("Linux", "x86_64"))
