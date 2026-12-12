@@ -1,4 +1,4 @@
 suite = asr-bench
-part = th
-model = qwen3-asr-0.6b
+part = th,hi
+model = qwen3-asr-1.7b
 clips = 50
