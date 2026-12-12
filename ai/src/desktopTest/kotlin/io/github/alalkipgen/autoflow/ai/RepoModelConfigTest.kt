@@ -87,6 +87,14 @@ class RepoModelConfigTest {
         assertEquals(listOf("sense-voice-small-2024-07-17"), android.asrOptions("ja").map { it.id })
         assertEquals("sense-voice-small-2024-07-17", android.asrFor("ja")?.id)
         assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
+        // At most three speech options per language on each platform: a fourth needs its gate to mark one "not offered"
+        // (one that another option beats on accuracy, size and speed), so the list never trims a model without a word.
+        for (platform in listOf(config.onDevice, android)) {
+            platform.models.flatMap { it.gate.keys }.toSet().forEach { lang ->
+                val offered = platform.offeredAsr(lang).map { it.id }
+                assertTrue(offered.size <= io.github.alalkipgen.autoflow.core.ondevice.OnDeviceCatalog.MAX_OPTIONS, "$lang offers ${offered.size} speech models: $offered")
+            }
+        }
         // The Detail sheet's figures: every offered model names the page its gate is written on (it exists) and how
         // long 10 minutes took on the runner; every score names its test set.
         config.onDevice.models.filter { it.gate.isNotEmpty() }.forEach { m ->

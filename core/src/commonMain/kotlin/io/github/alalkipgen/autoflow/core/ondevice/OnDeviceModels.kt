@@ -123,12 +123,20 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
             .minByOrNull { OnDeviceOffer.VERDICTS.indexOf(it.gate[lang]).let { i -> if (i < 0) Int.MAX_VALUE else i } } ?: forTask(OnDeviceModel.ASR)
 
     /**
-     * The speech models offered for [lang] (their gate lists it), smallest download first — Light, Balanced, Best; at
-     * most three (a gate records a model that another option beats on accuracy, size and speed as not offered).
+     * The speech models offered for [lang] (their gate lists it), smallest download first — Light, Balanced, Best. A gate
+     * offers at most three per language and platform (it records a model that another option beats on accuracy, size
+     * and speed as not offered, and a repo test holds the shipped list to three). Should a list still offer more, the
+     * three kept are the best verdicts, then the lowest measured error — never simply the smallest downloads, which
+     * would drop the most accurate model without a word.
      */
     fun asrOptions(lang: String?): List<OnDeviceModel> =
+        offeredAsr(lang)
+            .sortedWith(compareBy<OnDeviceModel>({ OnDeviceOffer.VERDICTS.indexOf(OnDeviceOffer.verdict(it, lang)) }, { m -> lang?.let { m.bench[it]?.error } ?: Double.MAX_VALUE }, { it.bytes }))
+            .take(MAX_OPTIONS).sortedBy { it.bytes }
+
+    /** Every speech model whose gate offers it for [lang], untrimmed (the repo test checks there are at most [MAX_OPTIONS]). */
+    fun offeredAsr(lang: String?): List<OnDeviceModel> =
         models.filter { it.task == OnDeviceModel.ASR && it.files.isNotEmpty() && OnDeviceOffer.verdict(it, lang) != null }
-            .sortedBy { it.bytes }.take(MAX_OPTIONS)
 
     /** Speech model [id] where it is offered for [lang]; [asrFor]'s model when [id] is empty or not offered there. */
     fun asrFor(lang: String?, id: String?): OnDeviceModel? =
