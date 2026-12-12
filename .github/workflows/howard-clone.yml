@@ -1,0 +1,150 @@
+# The voice clone gate on Howard 0.6B (Apache-2.0, a Burmese / English fine-tune of Qwen3-TTS 12 Hz 0.6B Base) run by
+# qwentts.cpp's qwen-tts (MIT), the possible replacement of VoxCPM2 on llama.cpp (docs/perf/voice-clone.md): the same
+# two OpenSLR 80 reference voices, 25 gate lines, voice match, 10 minutes on x64 and both arm64 builds, and the same
+# live scoring. Run by pushing a change to .github/howard-clone-run.txt or from the Actions tab.
+name: Howard clone gate
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/howard-clone-run.txt]
+
+concurrency: howard-clone
+
+permissions: { contents: read, actions: read }
+
+env:
+  MODELS: ${{ github.workspace }}/howard-models
+  MODELS_KEY: howard-9d968fe1-q4km-v1
+  HOWARD: https://huggingface.co/aungzaythant/Howard-0.6B/resolve/9d968fe15f3f05a41ca7ad7ad0190b109eda2432/gguf
+  SLR80: https://openslr.trmal.net/resources/80
+  SPEAKERS: "7712 5903"
+  CLONE_PROGRAM: qwen-tts
+
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir -p "$MODELS" /tmp/w
+      - uses: actions/cache/restore@v6
+        id: cache
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}" }
+      - name: Howard's Q4_K_M talker and Q8_0 codec (checked against the model card's SHA-256)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sfL --retry 3 -o "$MODELS/Howard-0.6B-Q4_K_M.gguf" "$HOWARD/Howard-0.6B-Q4_K_M.gguf"
+          curl -sfL --retry 3 -o "$MODELS/Howard-12Hz-codec-Q8_0.gguf" "$HOWARD/Howard-12Hz-codec-Q8_0.gguf"
+          cd "$MODELS"
+          printf '%s  %s\n' 4b5a1e6ecf107392e6bf66aceb608f181a588c5a7f6685b74557d85beeb94c01 Howard-0.6B-Q4_K_M.gguf \
+            1883beeed99348fc35e23dd225e9082f93f6f8c109330a33d935baa8acdbfd94 Howard-12Hz-codec-Q8_0.gguf | sha256sum -c --quiet -
+      - name: ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash tools/ci-ffmpeg.sh
+      - name: Reference voices (OpenSLR 80, CC BY-SA 4.0)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sfL --retry 3 -o /tmp/w/index.tsv "$SLR80/line_index_female.tsv"
+          curl -sfL --retry 3 -o /tmp/w/slr80.zip "$SLR80/my_mm_female.zip"
+          pats=(); for s in $SPEAKERS; do pats+=("*bur_${s}_*.wav"); done
+          unzip -q -j /tmp/w/slr80.zip "${pats[@]}" -d /tmp/w/slr80
+          python3 tools/voice-clone-takes.py refs /tmp/w/slr80 /tmp/w/index.tsv "$MODELS/refs" $SPEAKERS
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}" }
+
+  takes:
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}", fail-on-cache-miss: true }
+      - name: ffmpeg and qwentts.cpp (this runner's CPU)
+        run: bash tools/ci-ffmpeg.sh && bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp"
+      - name: The 25 lines in each reference voice
+        run: |
+          CLONE_ENGINE="qwentts.cpp 2edb35f8 (x64 native, x-vector)" CLONE_MODEL="Howard-0.6B-Q4_K_M + Howard-12Hz-codec-Q8_0" \
+            python3 tools/voice-clone-takes.py takes "$RUNNER_TEMP/qwentts.cpp/build/bin/qwen-tts" "$MODELS/Howard-0.6B-Q4_K_M.gguf" \
+            "$MODELS/Howard-12Hz-codec-Q8_0.gguf" "$MODELS/refs" "$RUNNER_TEMP/clone"
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Voice match (speaker embeddings, sherpa-onnx; the Edge voices for the different-speaker score)
+        run: |
+          python -m pip install -q "sherpa-onnx==2.0.4" "edge-tts==7.4.2" "numpy>=1.26,<3"
+          m="$RUNNER_TEMP/spk.onnx"
+          curl -sfL --retry 3 -o "$m" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
+          echo "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b  $m" | sha256sum -c --quiet -
+          mkdir -p "$RUNNER_TEMP/edge"; n=0
+          while IFS= read -r line; do
+            n=$((n + 1))
+            for v in Thiha Nilar; do edge-tts --voice "my-MM-${v}Neural" --text "$line" --write-media "$RUNNER_TEMP/edge/$v-$n.mp3" || true; done
+          done < <(cat docs/perf/voice-bench/sentences.my.txt docs/perf/voice-bench/tts-lines.my.txt | grep -v '^#' | sed '/^[[:space:]]*$/d' | head -5)
+          python tools/voice-clone-takes.py match "$RUNNER_TEMP/clone" "$MODELS/refs" "$m" "$RUNNER_TEMP/edge"
+          python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print('::notice title=Takes::' + json.dumps({k: {x: v[x] for x in ('rtf', 'audioSec', 'peakRssMb', 'failed', 'refSec')} for k, v in r['voices'].items()})); print('::notice title=Voice match::' + json.dumps(r['match']))" "$RUNNER_TEMP/clone/nara-mini.json"
+      - uses: actions/upload-artifact@v7
+        with: { name: clone-takes, path: "${{ runner.temp }}/clone", retention-days: 14 }
+
+  stability:
+    needs: models
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { build: x64, os: ubuntu-latest, cmake: "-DGGML_NATIVE=OFF" }
+          - { build: arm64-dotprod, os: ubuntu-24.04-arm, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod" }
+          - { build: arm64-plain, os: ubuntu-24.04-arm, cmake: "-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8-a" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with: { path: "${{ env.MODELS }}", key: "${{ env.MODELS_KEY }}", fail-on-cache-miss: true }
+      - name: ffmpeg and qwentts.cpp (${{ matrix.build }})
+        run: |
+          if [ "$(uname -m)" = x86_64 ]; then bash tools/ci-ffmpeg.sh; else sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null; fi
+          bash tools/qwen-tts-build.sh "$RUNNER_TEMP/qwentts.cpp" ${{ matrix.cmake }}
+      - name: 10 minutes of sound, one program run per line
+        run: |
+          ref=$(ls "$MODELS"/refs/[0-9]*.wav | head -1)
+          python3 tools/voice-clone-takes.py stability "$RUNNER_TEMP/qwentts.cpp/build/bin/qwen-tts" "$MODELS/Howard-0.6B-Q4_K_M.gguf" \
+            "$MODELS/Howard-12Hz-codec-Q8_0.gguf" "$ref" "$RUNNER_TEMP/stability-${{ matrix.build }}.json" "${{ matrix.build }} ($(nproc) cores)"
+          echo "::notice title=10 minutes (${{ matrix.build }})::$(tr -d '\n' < "$RUNNER_TEMP/stability-${{ matrix.build }}.json")"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "clone-stability-${{ matrix.build }}", path: "${{ runner.temp }}/stability-${{ matrix.build }}.json", retention-days: 14 }
+
+  score:
+    needs: [takes, stability]
+    if: always() && needs.takes.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/download-artifact@v7
+        with: { path: "${{ runner.temp }}/a" }
+      - name: ffmpeg; the CPU builds' 10 minutes into the takes' JSON
+        run: |
+          bash tools/ci-ffmpeg.sh
+          python3 tools/voice-clone-takes.py merge "$RUNNER_TEMP/a/clone-takes" "$RUNNER_TEMP"/a/clone-stability-*/*.json
+          echo "AUTOFLOW_TTS_TAKES=$RUNNER_TEMP/a/clone-takes" >> "$GITHUB_ENV"
+      - name: Read back and the verdict (live test)
+        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: chmod +x gradlew && ./gradlew :ai:desktopTest -PliveAi=true --tests '*NaraMiniBenchLiveTest*'
+      - name: Fail if the live test was skipped
+        run: '! grep -rq "LiveTest skipped" ai/build/test-results/desktopTest/'
+      - name: The verdicts as notes on the run
+        if: always()
+        run: |
+          f=ai/build/tts-my/report.md; [ -f "$f" ] || exit 0
+          cat "$f" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^# |^- Clone ' "$f" | while IFS= read -r l; do echo "::notice::$l"; done
+          cp "$AUTOFLOW_TTS_TAKES/nara-mini.json" ai/build/tts-my/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: howard-clone-gate, path: ai/build/tts-my, retention-days: 30 }
