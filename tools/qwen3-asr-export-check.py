@@ -43,9 +43,19 @@ def peak_mb():
 
 
 def ref(checkpoint, d, out):
-    import torch
+    import numpy, torch
     from qwen_asr import Qwen3ASRModel
-    model = Qwen3ASRModel.from_pretrained(checkpoint, dtype=torch.float32, device_map="cpu", max_inference_batch_size=1, max_new_tokens=256)
+    # Loaded in the checkpoint's own bf16, then each weight is written once as float32 and read back memory-mapped: the
+    # float32 model (8 GB of weights) runs on a machine with less memory, the same numbers as a float32 load.
+    model = Qwen3ASRModel.from_pretrained(checkpoint, dtype=torch.bfloat16, device_map="cpu", max_inference_batch_size=1, max_new_tokens=256)
+    weights = out + ".weights"
+    os.makedirs(weights, exist_ok=True)
+    for name, p in model.model.named_parameters():
+        f = os.path.join(weights, name + ".npy")
+        if not os.path.exists(f):
+            numpy.save(f, p.detach().float().numpy())
+        p.data = torch.from_numpy(numpy.load(f, mmap_mode="c"))
+    model.model.float()
     texts = {}
     for c in clips(d):
         r = model.transcribe(audio=os.path.join(d, c["file"]), language=None)  # the engine has no language setting either
