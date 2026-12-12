@@ -51,6 +51,13 @@ class RepoModelConfigTest {
             assertTrue(if (v == "below") s.error <= 2 * s.bar else s.error <= s.bar, "${m.id}: $lang $v at ${s.error} % (bar ${s.bar} %)")
         } }
         config.onDevice.models.forEach { m -> m.gate.filterValues { it == "below" }.keys.forEach { assertTrue(it in m.bench, "${m.id}: $it below with no score") } }
+        // Timing, where the score has it: a passed verdict has at least 90 % of the lines within 0.3 s, one below the
+        // bar at least 75 % (the floor).
+        config.onDevice.models.forEach { m -> m.bench.forEach { (lang, s) ->
+            val timed = s.timed ?: return@forEach
+            val lines = s.lines ?: return@forEach
+            assertTrue(timed * 100 >= lines * (if (m.gate[lang] == "below") 75 else 90), "${m.id}: $lang timing $timed / $lines")
+        } }
         assertEquals(mapOf("zh" to "default", "en" to "below", "ja" to "below", "ko" to "below"), config.onDevice.forTask("asr")?.gate)
         assertEquals(mapOf("zh" to "default", "en" to "below"), config.onDevice.forTask("ocr")?.gate)
         // English speech: Parakeet passed its gate (a choice: its download is over 500 MB), so it hears English.
@@ -64,10 +71,20 @@ class RepoModelConfigTest {
         // never the language's own model: the user picks it on the card.
         assertEquals(mapOf("zh" to "pass", "ko" to "below"), config.onDevice.models.first { it.id == "qwen3-asr-0.6b" }.gate)
         assertTrue(listOf("zh", "en", "ja", "ko", "my").none { config.onDevice.asrFor(it)?.id == "qwen3-asr-0.6b" })
-        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b"), config.onDevice.asrOptions("zh").map { it.id })
-        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b"), config.onDevice.asrOptions("ko").map { it.id })
-        assertEquals(listOf("sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v2"), config.onDevice.asrOptions("en").map { it.id })
-        assertEquals(listOf("sense-voice-small-2024-07-17"), config.onDevice.asrOptions("ja").map { it.id })
+        // Qwen3-ASR 1.7B: passed for Chinese, Japanese and Korean; English is below the bar on timing (20 of 25 lines
+        // within 0.3 s). Its peak memory is over 3 GB, so it is Desktop only: Android's list leaves it out.
+        val best = config.onDevice.models.first { it.id == "qwen3-asr-1.7b" }
+        assertEquals(mapOf("zh" to "pass", "ja" to "pass", "ko" to "pass", "en" to "below"), best.gate)
+        assertTrue((best.peakRamMb ?: 0) > io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB)
+        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b", "qwen3-asr-1.7b"), config.onDevice.asrOptions("zh").map { it.id })
+        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b", "qwen3-asr-1.7b"), config.onDevice.asrOptions("ko").map { it.id })
+        assertEquals(listOf("sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v2", "qwen3-asr-1.7b"), config.onDevice.asrOptions("en").map { it.id })
+        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-1.7b"), config.onDevice.asrOptions("ja").map { it.id })
+        val android = config.onDevice.forPlatform(io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel.ANDROID_MAX_PEAK_MB)
+        assertEquals(listOf("qwen3-asr-1.7b"), config.onDevice.models.map { it.id } - android.models.map { it.id }.toSet())
+        assertEquals(listOf("sense-voice-small-2024-07-17", "qwen3-asr-0.6b"), android.asrOptions("ko").map { it.id })
+        assertEquals(listOf("sense-voice-small-2024-07-17"), android.asrOptions("ja").map { it.id })
+        assertEquals("sense-voice-small-2024-07-17", android.asrFor("ja")?.id)
         assertTrue(config.onDevice.models.filter { m -> "default" in m.gate.values }.all { it.bytes <= 500_000_000 }, "a default downloads at most 500 MB")
         // The Detail sheet's figures: every offered model names the page its gate is written on (it exists) and how
         // long 10 minutes took on the runner; every score names its test set.

@@ -79,4 +79,26 @@ limit, so it had no baseline; this run used the second key.
   memory, not the model's; the gate run measures it.
 - Files on `models-1`: `qwen3-asr-1.7b.conv-frontend.onnx` (48 MB), `qwen3-asr-1.7b.encoder.int8.onnx` (314 MB),
   `qwen3-asr-1.7b.decoder.int8.onnx` (1.99 GB); the tokenizer files are the 0.6B build's (same hashes). In
-  `config/models.json` as `qwen3-asr-1.7b` with no verdict until the gate runs.
+  `config/models.json` as `qwen3-asr-1.7b`.
+
+### Qwen3-ASR 1.7B — gate run [48923507378](https://github.com/Alalkipgen/Auto-Flow/actions/runs/48923507378) (2026-12-12)
+
+| Language | Unit | Qwen3-ASR 1.7B (number-free) | Gemini (number-free) | Bar | Timing ±300 ms | Verdict | Offered |
+|---|---|---|---|---|---|---|---|
+| en | WER | 3.2 % | 3.8 % | 6.8 % | 20 / 25 (80 %) | ⚠ (timing under 90 %, within the floor) | **Yes**, a labeled choice — the fewest wrong words of the three, so Parakeet (4.7 %, 24 / 25) does not beat it on accuracy |
+| zh | CER | 6.9 % | 9.8 % | 12.8 % | 25 / 25 | ✅ | **Yes**, a choice after Gemini |
+| ja | CER | 5.8 % | 3.3 % | 6.3 % | 23 / 25 (92 %) | ✅ | **Yes**, a choice after Gemini beside SenseVoice (8.8 %, ⚠) |
+| ko | CER | 5.1 % | 2.7 % | 5.7 % | 25 / 25 | ✅ | **Yes**, a choice after Gemini |
+
+- Raw error (with numbers): en 5.0 %, zh 9.7 %, ja 6.1 %, ko 5.0 % (Gemini 4.4 %, 9.4 %, 3.3 %, 2.7 %).
+- Speed: 10 min of sound in 177 s on the runner (4 cores, 2 threads) — about 3 min per 10 min; phone: PHONE_PENDING.
+- 60 min: 6 / 6 passes of 10 min with one engine, no crash, peak RSS **4750 MB** → above 3 GB, so **Desktop only**:
+  the Android app does not list it (`OnDeviceModel.ANDROID_MAX_PEAK_MB`).
+- 2 min of silence + 2 min of music: no text.
+- Film (information): 21 / 76 Tears of Steel cue starts with a line within ±300 ms.
+- The job's red mark came from the Gemini thinking A/B check in the same suite (`AsrBenchLiveTest.thinkingAb`, an
+  information table), not from this gate.
+- In `config/models.json`: `gate` zh, ja and ko `pass`, en `below`, each score in `bench`, `peakRamMb` 4750 and
+  `minutesPer10Min` 2.96. On Desktop each of the four languages now has three on-device options at most: Chinese
+  and Korean SenseVoice, Qwen3-ASR 0.6B and 1.7B; English SenseVoice, Parakeet and 1.7B; Japanese SenseVoice and 1.7B.
+  Whisper Large-v3 (the fallback) is not needed.

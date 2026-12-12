@@ -78,6 +78,9 @@ data class OnDeviceModel(
         const val OMNILINGUAL_CTC = "omnilingual-ctc"
         /** Qwen3-ASR: a conv frontend, an encoder and a decoder, and its tokenizer (`vocab.json`, `merges.txt`) in the model's folder. */
         const val QWEN3_ASR = "qwen3-asr"
+
+        /** Android gets a model whose measured peak memory ([peakRamMb]) is at most this (3 GB); a heavier one is Desktop only. */
+        const val ANDROID_MAX_PEAK_MB = 3072
     }
 }
 
@@ -142,6 +145,13 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
         val vad = forTask(OnDeviceModel.VAD) ?: return emptyList()
         return listOf(spleeter, uvr, vad)
     }
+
+    /**
+     * The models this platform gets: those whose measured peak memory is at most [maxPeakMb] (one not measured counts
+     * as light); null = every model (Desktop).
+     */
+    fun forPlatform(maxPeakMb: Int?): OnDeviceCatalog =
+        if (maxPeakMb == null) this else copy(models = models.filter { (it.peakRamMb ?: 0) <= maxPeakMb })
 
     /**
      * Only what can be fetched and stored safely: an https link, a size, a full SHA-256 and a plain file name (no folder,

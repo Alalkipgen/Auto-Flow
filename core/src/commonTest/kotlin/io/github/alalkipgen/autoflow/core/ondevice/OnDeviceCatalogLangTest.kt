@@ -69,4 +69,18 @@ class OnDeviceCatalogLangTest {
         val paced = OnDeviceCatalog(models = listOf(voice("slow", "pass").copy(speed = 0.85), voice("odd", "pass").copy(speed = 0.1))).safe()
         assertEquals(listOf("slow"), paced.voices.map { it.id }, "a speed outside 0.5 … 2.0 drops the voice")
     }
+
+    @Test
+    fun androidLeavesOutTheModelsHeavierThanThreeGbAtTheirPeak() {
+        val light = asr("light", mapOf("ko" to "below")).copy(peakRamMb = 700)
+        val edge = asr("edge", mapOf("ko" to "below")).copy(peakRamMb = OnDeviceModel.ANDROID_MAX_PEAK_MB)
+        val heavy = asr("heavy", mapOf("ko" to "pass")).copy(peakRamMb = 4750)
+        val c = OnDeviceCatalog(models = listOf(light, edge, heavy, vad))
+        val android = c.forPlatform(OnDeviceModel.ANDROID_MAX_PEAK_MB)
+        assertEquals(listOf("light", "edge", "vad"), android.models.map { it.id }, "a model not measured (the VAD) counts as light")
+        assertEquals(listOf("light", "edge"), android.asrOptions("ko").map { it.id })
+        assertEquals("light", android.asrFor("ko")?.id)
+        assertEquals("heavy", c.asrFor("ko")?.id)
+        assertEquals(c, c.forPlatform(null), "Desktop gets every model")
+    }
 }
