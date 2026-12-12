@@ -2,7 +2,8 @@
 # (GitHub → Settings → Secrets and variables → Actions). Start it from the Actions tab ("Run workflow", pick a suite),
 # or by pushing a change to .github/live-ai-run.txt with a line `suite = voice-bench` (no line → gemini); for the
 # Voice Bench also `part = all | voices | numbers` and `numbers_voice = <voice>` (the numbers-as-words gate); for asr-bench
-# `part = my` (the languages, comma-separated) and `model = <id>` (the speech model in config/models.json); asr-uses (the
+# `part = my` (the languages, comma-separated), `model = <id>` (the speech model in config/models.json) and `clips = 50`
+# (the clips per language; 25 by default, 50 for a verdict on the edge); asr-uses (the
 # uses after the Burmese speech gate: offline Read back, word timing) takes `model = <id>` too. `key = second`
 # uses the optional secret GEMINI_API_KEY_2 instead (a second free key has its own daily limits).
 # Normal CI (ci.yml) stays on fake providers only. Each bench run stays under 300 000 Gemini tokens.
@@ -60,6 +61,8 @@ jobs:
             k=$(sed -n 's/^key *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
             m=$(sed -n 's/^model *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
             if [ -n "$m" ]; then echo "AUTOFLOW_ASR_MODEL=$m" >> "$GITHUB_ENV"; fi
+            c=$(sed -n 's/^clips *= *//p' .github/live-ai-run.txt | head -1 | tr -d '[:space:]')
+            if [ -n "$c" ]; then echo "AUTOFLOW_ASR_N=$c" >> "$GITHUB_ENV"; fi
           fi
           s="${s:-gemini}"
           # Require the secret (otherwise the test would skip and look green).
@@ -115,7 +118,8 @@ jobs:
           bash tools/ci-on-device-models.sh "$RUNNER_TEMP/odm"
           # `part = my` (or `en,my`): those languages only; `model = <id>`: that speech model from config/models.json.
           langs=en,zh,ja,ko; [ "$AUTOFLOW_BENCH_PART" = all ] || langs="$AUTOFLOW_BENCH_PART"
-          python3 tools/asr-bench-clips.py "$RUNNER_TEMP/asr-clips" 25 test "$langs"
+          # `clips = 50`: a verdict within 1.5 points of its bar or floor is made on 50 clips (the edge rule).
+          python3 tools/asr-bench-clips.py "$RUNNER_TEMP/asr-clips" "${AUTOFLOW_ASR_N:-25}" test "$langs"
           m="$RUNNER_TEMP/music.mp3"
           curl -sfL --retry 3 -o "$m" "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Elevator.mp3" && echo "AUTOFLOW_ASR_MUSIC=$m" >> "$GITHUB_ENV" || echo "::warning::no music for the silence + music check"
           echo "AUTOFLOW_ASR_LANGS=$langs" >> "$GITHUB_ENV"

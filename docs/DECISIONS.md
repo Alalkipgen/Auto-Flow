@@ -218,7 +218,13 @@ A change to a decision is a new line here, in the same pull request as the code.
   timing at least 75 %, no crash, a clean licence and a bench run; its score (`bench` in
   `models.json`) is shown beside the label, and a test holds every pinned score to its verdict. At most three on-device options per
   use and language (My voice, a voice cloned from the user's clip, is a use of its own). Why: the owner wants every useful model reachable without lowering the default.
-  (2026-12-11)
+  (2026-12-11) Amended (owner, 2026-12-12): the floor depends on the use. Speech to subtitles, a draft the user
+  reads and fixes, may be a choice up to `max(2 × bar, 15 %)` with no upper cap; OCR (a missed line is invisible)
+  and voices keep twice the bar; anything used by itself (defaults, Quick runs, word timing, offline Read back)
+  needs the bar. Two guards are never relaxed: at least 95 % of a speech model's letters in the language's own
+  script, and 10 min of sound in at most 10 min on the runner. An error within 1.5 points of its bar or floor is
+  judged on 50 clips, not 25. Why: a cap or a flat 15 % would be stricter than today's floor on the hardest
+  languages (Burmese: 2 × bar = 35.2 %); the guards stop garbage, not a cap. No current verdict changes.
 - **Burned subtitles fit the frame.** One or two lines and short or long lines, by default from the
   frame. (2026-11-21)
 - **Export.** Burmese text by default, Original offered. A Zawgyi `.srt` is detected and warned about,

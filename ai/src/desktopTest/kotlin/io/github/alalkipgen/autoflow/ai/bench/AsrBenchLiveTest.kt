@@ -98,7 +98,8 @@ class AsrBenchLiveTest {
             val gmHits = timed.count { c -> AsrScore.cueHits(listOf(c.long("onsetMs")), heardStarts[c.str("file")].orEmpty(), 300) == 1 }
             AsrRow(lang, group.size, sum(od, false), sum(od, true), sum(gm, false), sum(gm, true), model, baseline = model.startsWith("gemini") && "lite" !in model,
                 timing = odLang.long("timingHits").toInt() to odLang.long("timingClips").toInt(),
-                geminiTiming = (gmHits to timed.size).takeIf { group.any { it.str("file") in heardStarts } })
+                geminiTiming = (gmHits to timed.size).takeIf { group.any { it.str("file") in heardStarts } },
+                script = AsrScore.script(group.joinToString(" ") { od(it) }, lang))
         }
         val film = onDevice["film"]?.jsonObject
         val stability = onDevice["stability"]?.jsonObject

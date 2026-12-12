@@ -2,14 +2,15 @@ package io.github.alalkipgen.autoflow.core.ondevice
 
 /**
  * On-device speech gate scoring (`docs/perf/on-device-asr.md`): the same rules for the on-device engine and for Gemini.
- * Text is lower-cased, full-width ASCII made plain, and everything that is not a letter or digit becomes a space.
- * zh / yue / ja / ko are scored by character with spaces dropped (CER); other languages by word (WER). With
+ * Text is lower-cased, full-width ASCII made plain, and everything that is not a letter, digit or combining mark (Thai
+ * and Devanagari vowel signs) becomes a space. zh / yue / ja / ko / th are scored by character with spaces dropped
+ * (CER); other languages (en, hi) by word (WER). With
  * [numberFree] the numbers are left out on both sides — FLEURS spells them, both engines write digits. Burmese is
  * scored by syllable after Read back's normaliser ([ReadBackCompare]): numbers are read as words on both sides, so
  * its number-free count is the same.
  */
 object AsrScore {
-    val CHARACTER_LANGS = setOf("zh", "yue", "ja", "ko")
+    val CHARACTER_LANGS = setOf("zh", "yue", "ja", "ko", "th")
     val SYLLABLE_LANGS = setOf("my")
     private val readBack by lazy { io.github.alalkipgen.autoflow.core.quality.ReadBackCompare() }
 
@@ -28,9 +29,12 @@ object AsrScore {
     fun normalize(text: String): String = buildString {
         for (c0 in text) {
             val c = if (c0 in '\uFF01'..'\uFF5E') (c0 - 0xFEE0) else c0
-            append(if (c.isLetterOrDigit()) c.lowercaseChar() else ' ')
+            append(if (c.isLetterOrDigit() || c.isMark()) c.lowercaseChar() else ' ')
         }
     }
+
+    private fun Char.isMark() = category == CharCategory.NON_SPACING_MARK || category == CharCategory.COMBINING_SPACING_MARK ||
+        category == CharCategory.ENCLOSING_MARK
 
     /** What is counted: Burmese syllables for [SYLLABLE_LANGS], characters (no spaces) for [CHARACTER_LANGS], else words. */
     fun units(text: String, lang: String, numberFree: Boolean = false): List<String> {
@@ -77,4 +81,57 @@ object AsrScore {
      * number-free over the same clips.
      */
     fun passes(onDevice: Count, gemini: Count, marginPoints: Double = 3.0): Boolean = onDevice.rate * 100 <= gemini.rate * 100 + marginPoints
+
+    /** The lowest floor a speech choice gets, in percent: a draft the user reads and fixes. */
+    const val FLOOR_MIN = 15.0
+
+    /** Within this many points of the bar or the floor, 25 more clips are run and the verdict is made on all 50. */
+    const val EDGE_POINTS = 1.5
+
+    /** At least this share of the letters a model writes must be in the language's own script(s). */
+    const val SCRIPT_BAR = 0.95
+
+    /** The speech floor for a [bar] in percent: max(2 × bar, [FLOOR_MIN]), no upper cap. Under it, a labeled choice. */
+    fun floor(bar: Double): Double = maxOf(2 * bar, FLOOR_MIN)
+
+    /** Under the bar but within the floor ([floor] of Gemini's error + [marginPoints]): a labeled choice. */
+    fun withinFloor(onDevice: Count, gemini: Count, marginPoints: Double = 3.0): Boolean =
+        onDevice.rate * 100 <= floor(gemini.rate * 100 + marginPoints)
+
+    /** [errorPct] is within [EDGE_POINTS] of [barPct] or of its floor: 25 clips are not enough to judge it. */
+    fun onEdge(errorPct: Double, barPct: Double): Boolean =
+        kotlin.math.abs(errorPct - barPct) <= EDGE_POINTS || kotlin.math.abs(errorPct - floor(barPct)) <= EDGE_POINTS
+
+    /** Each language's script as code-point ranges; a language not listed has no script check. */
+    private val SCRIPTS: Map<String, List<CharRange>> = run {
+        val latin = listOf('a'..'z', 'A'..'Z', '\u00C0'..'\u024F', '\u1E00'..'\u1EFF')
+        val han = listOf('\u4E00'..'\u9FFF', '\u3400'..'\u4DBF', '\uF900'..'\uFAFF', '\u3005'..'\u3007')
+        val kana = listOf('\u3040'..'\u30FF', '\u31F0'..'\u31FF', '\uFF66'..'\uFF9F')
+        val hangul = listOf('\uAC00'..'\uD7AF', '\u1100'..'\u11FF', '\u3130'..'\u318F')
+        mapOf(
+            "en" to latin, "zh" to han, "yue" to han, "ja" to han + kana, "ko" to hangul + han,
+            "th" to listOf('\u0E00'..'\u0E7F'), "hi" to listOf('\u0900'..'\u097F', '\uA8E0'..'\uA8FF'),
+            "my" to listOf('\u1000'..'\u109F', '\uAA60'..'\uAA7F', '\uA9E0'..'\uA9FF'),
+        )
+    }
+
+    /**
+     * The script guard's count for [text] in [lang]: (letters and marks in the language's own script(s), all letters
+     * and marks), or null for a language with no script listed. Latin letters in a non-Latin language count against
+     * it: a model that guessed the wrong language writes the wrong script.
+     */
+    fun script(text: String, lang: String): Pair<Int, Int>? {
+        val ranges = SCRIPTS[lang] ?: return null
+        var own = 0
+        var all = 0
+        for (c in text) {
+            if (!c.isLetter() && !c.isMark()) continue
+            all++
+            if (ranges.any { c in it }) own++
+        }
+        return own to all
+    }
+
+    /** At least [SCRIPT_BAR] of the letters are in the language's script (nothing written passes). */
+    fun scriptPasses(count: Pair<Int, Int>?): Boolean = count == null || count.second == 0 || count.first >= count.second * SCRIPT_BAR
 }
