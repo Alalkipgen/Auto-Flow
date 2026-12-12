@@ -473,7 +473,7 @@ A change to a decision is a new line here, in the same pull request as the code.
   against bars of 0.49 / 0.52), and it peaks at 4.3–5.2 GB, so it is a ⚠ choice after the other on-device voices,
   Desktop only, never a default and never picked by itself. Nothing starts before the consent switch ("This is my
   voice, or I have permission to use it."); the reference clip (10–30 s) and every take stay on the device, Remove
-  deletes them, and the card and its Detail sheet say the size, memory and speed
+  deletes the clip (takes already made stay in their jobs), and the card and its Detail sheet say the size, memory and speed
   ([perf/voice-clone.md](perf/voice-clone.md)). (2026-12-12)
 - **Quick runs never auto-pick a choice.** A Quick run starts on a default only — the language's own speech model
   and, for Quick Dub, the default voice once downloaded (else Edge, else Gemini); a choice (pass or below, My voice

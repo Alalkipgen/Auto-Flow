@@ -26,8 +26,8 @@ import kotlinx.coroutines.withContext
 /**
  * The cloned voice's reference clip ("My voice"): one audio or video file the user chooses after the consent line,
  * cut by ffmpeg to its first [MAX_SECONDS] s as 16 kHz mono WAV (as the gate's reference voices) and kept only on this
- * device ([OnDeviceModelStore.myVoice]); under [MIN_SECONDS] s or silent, it is not kept. [remove] deletes the clip
- * and every take made from it. Nothing is sent anywhere. Null [store] = this build has no on-device voices.
+ * device ([OnDeviceModelStore.myVoice]); under [MIN_SECONDS] s or silent, it is not kept. [remove] deletes the clip;
+ * takes already made stay in their jobs. Nothing is sent anywhere. Null [store] = this build has no on-device voices.
  */
 class MyVoice(
     private val store: OnDeviceModelStore?,
@@ -115,7 +115,7 @@ class MyVoice(
         }
     }
 
-    /** Remove: the clip and every take made from it; true when nothing is left. */
+    /** Remove: deletes the clip (not the takes already in jobs); true when no clip is left. */
     fun remove(): Boolean {
         val s = store ?: return false
         if (job?.isActive == true) return false

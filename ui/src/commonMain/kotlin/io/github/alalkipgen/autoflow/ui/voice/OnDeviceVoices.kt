@@ -119,7 +119,7 @@ fun OnDeviceVoiceChips(lock: VoiceLock?, enabled: Boolean, tag: String, voices: 
 /**
  * My voice, picked: what it is and its cost in size, memory and speed; the consent switch ("This is my voice, or I have
  * permission to use it."), which alone turns on Choose a clip; the clip kept (its length) with Remove, which deletes
- * the clip and every take made from it; then the model's download card ([OnDeviceModelsCard], with its Detail sheet
+ * the clip; then the model's download card ([OnDeviceModelsCard], with its Detail sheet
  * and this device's fit). The warning line stays in every state.
  */
 @Composable

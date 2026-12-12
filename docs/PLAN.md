@@ -153,9 +153,10 @@ Not planned for a release yet. Each would need its gate run again.
   0.95× after one fix round). The Kotlin frontend matches the Python reference on every parity line and the Kotlin
   synthesis matches its sound (same length, r ≈ 0.999); one voice (190 MB) is downloaded at a time from the voice
   picker and removed in Settings. Left: phone speed and memory (runner: real-time factor 0.1–0.3, peak 628 MB).
-- **Voice clone (VoxCPM2).** Mainline llama.cpp builds and clones a Burmese voice that reads back as the same
-  words; Q4 peaks at 3.85 GB and runs at ≈ 15× real time on 2 vCPU, so Desktop only for now
-  ([perf/voice-clone-load-check.md](perf/voice-clone-load-check.md)).
+- **Voice clone (VoxCPM2).** Its gate reached the floor ([perf/voice-clone.md](perf/voice-clone.md)): it sounds like
+  the reference voice and passes AudioCheck once levelled, but one reference voice read back at 5.7 % against the bar
+  4.6 %. It is **My voice**, a ⚠ choice after the other Burmese voices, with the user's consent and their clip kept on
+  the device; Desktop only (peak 4.3–5.2 GB). Left: a Windows take with the packed program.
 - **Phone figures.** Speed and memory of the on-device steps on a phone (QA rows 3.3–3.5).
 
 ## Risks
