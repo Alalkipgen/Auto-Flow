@@ -151,7 +151,7 @@ class OnDeviceAsrBenchTest {
             val names = pinned?.let { m -> (m.getValue("files") as kotlinx.serialization.json.JsonArray).map { it.jsonObject.str("name") } }
                 ?: if (kind.isEmpty()) listOf("model.int8.onnx", "tokens.txt") else models.list().orEmpty().filter { it != "silero_vad.onnx" }.sorted()
             val f = SherpaSpeech.modelFiles(kind, names)!!.map { if (it.isEmpty()) "" else File(models, it).path }
-            val speech = SherpaSpeech(f[0], f[1], File(models, "silero_vad.onnx").path, VadTuning().forKind(kind), kind = kind, decoder = f[2], joiner = f[3])
+            val speech = SherpaSpeech.of(kind, f, File(models, "silero_vad.onnx").path, VadTuning().forKind(kind))
             return BenchSpeech(speech, kind, pinned?.str("id") ?: kind.ifEmpty { "sense-voice" })
         }
         fun pct(c: AsrScore.Count) = "%.1f %%".format(c.rate * 100)

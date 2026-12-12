@@ -67,7 +67,7 @@ class OnDeviceToolsTest {
         override fun close() {}
     }
     private val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?) = speechEngine.takeIf { store.ready(catalog.asrPair) }
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?, model: String?) = speechEngine.takeIf { store.ready(catalog.asrPair) }
         override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog) = ocrEngine.takeIf { store.ready(listOfNotNull(catalog.forTask(OnDeviceModel.OCR))) }
     }
 
@@ -177,5 +177,25 @@ class OnDeviceToolsTest {
         assertEquals(ModelSetStatus.NeedsDownload(32, 32, started = false), speech.status.value)
         speech.use("zh")
         assertEquals(listOf("sense-voice", "silero-vad"), speech.models.map { it.id })
+    }
+
+    @Test
+    fun aPickedSpeechModelIsWhatTheCardDownloadsAndJudges() = runTest {
+        val qwen = OnDeviceModel("qwen", OnDeviceModel.ASR, files = listOf(ModelFile("qwen-encoder.onnx", "https://x/q", 90, sha)),
+            gate = mapOf("zh" to "pass"), bench = mapOf("zh" to io.github.alalkipgen.autoflow.core.ondevice.GateScore("CER", 7.2, 39.1, 36.1)),
+            kind = OnDeviceModel.QWEN3_ASR)
+        val two = OnDeviceCatalog(models = listOf(qwen, asr, vad))
+        val speech = SpeechOnDevice(store, { two }, engines, this)
+        assertEquals(listOf("sense-voice", "qwen"), speech.options("zh").map { it.id }, "smallest first")
+        assertEquals(listOf("sense-voice"), speech.options("en").map { it.id })
+        assertEquals("sense-voice", speech.model("zh")?.id, "the default stays the language's own")
+        assertEquals(OnDeviceOffer.PASS, speech.verdict("zh", "qwen"))
+        assertEquals(7.2, speech.score("zh", "qwen")?.error)
+        speech.use("zh", "qwen")
+        assertEquals(listOf("qwen", "silero-vad"), speech.models.map { it.id })
+        assertEquals(ModelSetStatus.NeedsDownload(92, 92, started = false), speech.status.value)
+        speech.use("en", "qwen")
+        assertEquals(listOf("sense-voice", "silero-vad"), speech.models.map { it.id }, "not offered for en: the language's own")
+        assertEquals(emptyList(), SpeechOnDevice(store, { two }, null, this).options("zh"), "no engine, nothing offered")
     }
 }

@@ -85,8 +85,12 @@ class QuickRunModel(
     fun engine(run: QuickRun): String = run.engine?.takeIf { it != MediaTranscribeRequest.ON_DEVICE || transcribe?.onDeviceOffers(language(run)) == true }
         ?: transcribe?.defaultEngine(language(run)) ?: MediaTranscribeRequest.GEMINI
 
-    fun setLanguage(lang: String) = edit { it.copy(lang = lang, engine = null) }
-    fun setEngine(engine: String) = edit { it.copy(engine = engine) }
+    /** The on-device speech model picked on [run]'s card where it is still offered (empty = the language's own). */
+    fun model(run: QuickRun): String =
+        if (engine(run) != MediaTranscribeRequest.ON_DEVICE) "" else transcribe?.offeredModel(language(run), run.model).orEmpty()
+
+    fun setLanguage(lang: String) = edit { it.copy(lang = lang, engine = null, model = null) }
+    fun setEngine(engine: String, model: String = "") = edit { it.copy(engine = engine, model = model.ifEmpty { null }) }
 
     /**
      * The voice Quick Dub starts on when the project has none: the best Burmese voice on this device once it is downloaded
@@ -195,7 +199,7 @@ class QuickRunModel(
                 QuickStage.TRANSCRIBE -> {
                     val t = transcribe ?: return stopped(dir, UiNotice(UiText.TRANSCRIPTION_UNAVAILABLE))
                     waitInBackground(open, run, t.jobOf(dir, t.jobs.value))?.let { return it }
-                    val ok = step(t.jobOf(dir, t.jobs.value), t.jobs, { t.resume(it) }, { t.startQuick(run.lang, run.engine) }) {
+                    val ok = step(t.jobOf(dir, t.jobs.value), t.jobs, { t.resume(it) }, { t.startQuick(run.lang, run.engine, model(run)) }) {
                         t.state.value.let { it.dir == dir && it.ok }
                     }
                     if (ok) null else t.state.value.takeIf { it.dir == dir }?.notice ?: UiNotice(UiText.QUICK_STOPPED)

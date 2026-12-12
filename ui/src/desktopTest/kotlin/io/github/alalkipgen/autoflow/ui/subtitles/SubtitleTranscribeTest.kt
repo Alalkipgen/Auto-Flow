@@ -74,7 +74,7 @@ class SubtitleTranscribeTest {
     private val scopes = TestScopes()
     @AfterTest fun resetDispatcher() { scopes.close(); Dispatchers.resetMain() }
 
-    private inner class Fixture(hasAudio: Boolean = true, withDoc: Boolean = false, onDevice: Boolean = false, withGemini: Boolean = true,
+    private inner class Fixture(hasAudio: Boolean = true, withDoc: Boolean = false, onDevice: Boolean = false, withGemini: Boolean = true, qwen: Boolean = false,
         val budget: io.github.alalkipgen.autoflow.core.recap.RunBudget = io.github.alalkipgen.autoflow.core.recap.RunBudget()) {
         val fs = InMemoryFileSystem(); val store = ProjectStore(fs); val current = CurrentProject()
         val index = ProjectIndex(fs, "/app/projects.json")
@@ -105,7 +105,7 @@ class SubtitleTranscribeTest {
             current.set(OpenProject(dir, (store.save(dir, project) as CoreResult.Ok).value))
         }
         val runScope = scopes.jobs()
-        val od = OnDeviceFakes(fs)
+        val od = OnDeviceFakes(fs, qwen = qwen)
         val speech = if (onDevice) od.speech(scopes.main()) else null
         val transcriber = VideoTranscriber(session, fs, null, gemini.takeIf { withGemini }, cutter = cutter, pauses = { _, _ -> listOf(MediaChunks.Pause(590_000, 591_000)) },
             speech = speech, pcm = od.pcm)
@@ -380,6 +380,41 @@ class SubtitleTranscribeTest {
         tap("subtitles-transcribe-engine-on-device")
         waitTag("subtitles-transcribe-engine-below")
         onNodeWithTag("subtitles-transcribe-engine-score").assertTextEquals("Measured CER: 8.8 % on this device, 6.2 % allowed. Gemini: 3.2 %.")
+        f.runScope.cancel()
+    }
+
+    /**
+     * Two speech models for Chinese: one chip each with its size — the default before Gemini, the larger choice after it;
+     * the picked choice is what the card downloads and what the job hears with.
+     */
+    @Test fun twoSpeechModelsForALanguageAreTwoChipsAndThePickedOneHears() = runDesktopComposeUiTest(width = 412, height = 900) {
+        val f = Fixture(onDevice = true, qwen = true)
+        show(f)
+        tap("subtitles-transcribe")
+        waitTag("subtitles-transcribe-confirm")
+        tap("subtitles-transcribe-lang-zh")
+        waitTag("subtitles-transcribe-engine")
+        onNodeWithTag("subtitles-transcribe-engine-gemini").assert(selected)
+        onNodeWithTag("subtitles-transcribe-engine-on-device").assertDoesNotExist()
+        onNodeWithTag("subtitles-transcribe-engine-on-device-sense-voice").assertTextEquals("On this device · Light · 0 KB")
+        onNodeWithTag("subtitles-transcribe-engine-on-device-qwen3-asr").assertTextEquals("On this device · Best · 0 KB")
+        val left = { tag: String -> onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot }
+        val (light, gemini, best) = listOf("sense-voice", "gemini", "qwen3-asr").map { left("subtitles-transcribe-engine" + if (it == "gemini") "-gemini" else "-on-device-$it") }
+        assertTrue(light.left < gemini.left || light.top < gemini.top, "the default first")
+        assertTrue(gemini.left < best.left || gemini.top < best.top, "the choice after Gemini")
+        tap("subtitles-transcribe-engine-on-device-qwen3-asr")
+        waitTag("subtitles-transcribe-models")
+        onNodeWithTag("subtitles-transcribe-engine-on-device-qwen3-asr").assert(selected)
+        onNodeWithTag("subtitles-transcribe-engine-score").assertTextEquals("Measured CER: 7.2 % on this device, 39.1 % allowed. Gemini: 36.1 %.")
+        onNodeWithTag("subtitles-transcribe-engine-below").assertDoesNotExist()
+        tap("subtitles-transcribe-models-download")
+        waitTag("subtitles-transcribe-models-ready")
+        assertTrue(f.od.store.ready(f.od.catalog.asrPairFor("zh", "qwen3-asr")))
+        assertFalse(f.od.store.ready(f.od.catalog.asrPairFor("zh")), "SenseVoice is not fetched for a run that does not use it")
+        tap("subtitles-transcribe-start")
+        waitTag("subtitles-doc-facts")
+        assertTrue(f.sent.isEmpty(), "nothing sent")
+        assertEquals(listOf("qwen3-asr", "qwen3-asr", "qwen3-asr"), f.od.heardWith)
         f.runScope.cancel()
     }
 }

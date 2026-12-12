@@ -50,7 +50,7 @@ class OnDeviceVoicesTest {
     })
     private val loaded = mutableListOf<String>()
     private val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? = null
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?, model: String?): OnDeviceSpeech? = null
         override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr? = null
         override fun voice(store: OnDeviceModelStore, catalog: OnDeviceCatalog, id: String): OnDeviceVoice? =
             if (!store.ready(catalog.voicePair(id))) null else object : OnDeviceVoice {

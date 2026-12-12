@@ -37,7 +37,7 @@ data class OnDeviceModel(
     val files: List<ModelFile> = emptyList(),
     val gate: Map<String, String> = emptyMap(),
     val bench: Map<String, GateScore> = emptyMap(),
-    /** The speech model family: [SENSE_VOICE] (also when empty), [NEMO_TRANSDUCER], [NEMO_CTC] or [OMNILINGUAL_CTC]. */
+    /** The speech model family: [SENSE_VOICE] (also when empty), [NEMO_TRANSDUCER], [NEMO_CTC], [OMNILINGUAL_CTC] or [QWEN3_ASR]. */
     val kind: String = "",
     /** Peak memory of the app while this model works, measured by its gate (the 60-minute run); null = not measured. */
     val peakRamMb: Int? = null,
@@ -60,6 +60,8 @@ data class OnDeviceModel(
         const val NEMO_TRANSDUCER = "nemo-transducer"
         const val NEMO_CTC = "nemo-ctc"
         const val OMNILINGUAL_CTC = "omnilingual-ctc"
+        /** Qwen3-ASR: a conv frontend, an encoder and a decoder, and its tokenizer (`vocab.json`, `merges.txt`) in the model's folder. */
+        const val QWEN3_ASR = "qwen3-asr"
     }
 }
 
@@ -80,9 +82,21 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
         models.filter { it.task == OnDeviceModel.ASR && it.files.isNotEmpty() && lang != null && lang in it.gate }
             .minByOrNull { OnDeviceOffer.VERDICTS.indexOf(it.gate[lang]).let { i -> if (i < 0) Int.MAX_VALUE else i } } ?: forTask(OnDeviceModel.ASR)
 
-    /** [asrPair] with [asrFor]'s model. */
-    fun asrPairFor(lang: String?): List<OnDeviceModel> {
-        val asr = asrFor(lang) ?: return emptyList()
+    /**
+     * The speech models offered for [lang] (their gate lists it), smallest download first — Light, Balanced, Best; at
+     * most three (a gate records a model that another option beats on accuracy, size and speed as not offered).
+     */
+    fun asrOptions(lang: String?): List<OnDeviceModel> =
+        models.filter { it.task == OnDeviceModel.ASR && it.files.isNotEmpty() && OnDeviceOffer.verdict(it, lang) != null }
+            .sortedBy { it.bytes }.take(MAX_OPTIONS)
+
+    /** Speech model [id] where it is offered for [lang]; [asrFor]'s model when [id] is empty or not offered there. */
+    fun asrFor(lang: String?, id: String?): OnDeviceModel? =
+        id?.takeIf { it.isNotEmpty() }?.let { i -> asrOptions(lang).firstOrNull { it.id == i } } ?: asrFor(lang)
+
+    /** [asrPair] with [asrFor]'s model ([id] = the speech model the user picked for [lang]; empty = the language's own). */
+    fun asrPairFor(lang: String?, id: String? = null): List<OnDeviceModel> {
+        val asr = asrFor(lang, id) ?: return emptyList()
         val vad = forTask(OnDeviceModel.VAD) ?: return emptyList()
         return listOf(asr, vad)
     }
@@ -122,6 +136,11 @@ data class OnDeviceCatalog(val engine: String = "", val models: List<OnDeviceMod
         models = models.filter { m -> SAFE_ID.matches(m.id) && m.files.isNotEmpty() && m.files.all(::safeFile) && m.speed in 0.5..2.0 }
             .distinctBy { it.id },
     )
+
+    companion object {
+        /** On-device options per use and language besides Gemini: Light, Balanced, Best. */
+        const val MAX_OPTIONS = 3
+    }
 }
 
 private val SAFE_ID = Regex("[a-z0-9][a-z0-9_-]{0,63}(\\.[a-z0-9_-]+)*")

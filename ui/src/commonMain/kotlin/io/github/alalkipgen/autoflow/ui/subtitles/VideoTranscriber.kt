@@ -57,9 +57,9 @@ import kotlin.time.Clock
  * sent again (Resume sends only the rest). When the last chunk is saved, all are joined ([MediaChunks.merge]) into a
  * `tx` (`gemini-media`) and a new `st` (`tx:<id>`, after the current version) that becomes `subtitles.current`.
  *
- * A job asked [MediaTranscribeRequest.ON_DEVICE] hears each chunk on the device instead ([SpeechOnDevice]:
- * SenseVoice + Silero VAD, Chinese only) — the chunk's sound read as 16 kHz PCM ([SpanPcm]), nothing sent, the
- * same chunks, files and Resume; its `tx` is `on-device`.
+ * A job asked [MediaTranscribeRequest.ON_DEVICE] hears each chunk on the device instead ([SpeechOnDevice]: the
+ * speech model picked on the card, else the language's own, + Silero VAD) — the chunk's sound read as 16 kHz PCM
+ * ([SpanPcm]), nothing sent, the same chunks, files and Resume; its `tx` is `on-device`.
  */
 class VideoTranscriber(
     private val session: ProjectSession,
@@ -88,6 +88,9 @@ class VideoTranscriber(
     /** On-device speech passed its gate for [lang] and is free first (not only a choice after Gemini). */
     fun onDeviceDefault(lang: String): Boolean = speech?.verdict(lang) == OnDeviceOffer.DEFAULT
 
+    /** The on-device speech models offered for [lang], smallest first (Light, Balanced, Best). */
+    fun onDeviceOptions(lang: String): List<io.github.alalkipgen.autoflow.core.ondevice.OnDeviceModel> = speech?.options(lang).orEmpty()
+
     /** Something can transcribe here: Gemini, or on-device for one of [languages]. */
     fun canTranscribe(languages: List<String>): Boolean = available || languages.any(::onDeviceOffers)
 
@@ -109,19 +112,22 @@ class VideoTranscriber(
 
     /**
      * Queues the job of [plan] for project [dir] ([lang] = a `transcribe.languages` entry, `auto` = not given; [engine]
-     * = [MediaTranscribeRequest.GEMINI] or [MediaTranscribeRequest.ON_DEVICE]).
+     * = [MediaTranscribeRequest.GEMINI] or [MediaTranscribeRequest.ON_DEVICE]; [model] = the on-device speech model
+     * picked, empty = the language's own).
      */
     suspend fun enqueue(runner: AiJobRunner, dir: String, plan: Plan, lang: String, engine: String = MediaTranscribeRequest.GEMINI,
-        limitTokens: Long? = null, highTokens: Long = 0): String {
+        limitTokens: Long? = null, highTokens: Long = 0, model: String = ""): String {
         val project = session.projectAt(dir) ?: error("The project in $dir cannot be read")
         val video = project.subtitles?.video ?: error("${project.name} has no video")
         val id = "mt-${project.id}-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt(0x1000000).toString(16)}"
-        val request = MediaTranscribeRequest(videoKey(video), lang, plan.chunks.map { TranscriptRange(it.startMs, it.endMs) }, engine)
+        val onDevice = engine == MediaTranscribeRequest.ON_DEVICE
+        val request = MediaTranscribeRequest(videoKey(video), lang, plan.chunks.map { TranscriptRange(it.startMs, it.endMs) }, engine,
+            model.takeIf { onDevice }.orEmpty())
         fs.createDirectories(jobDir(dir, id))
         fs.writeDurably(joinPath(jobDir(dir, id), REQUEST), CoreJson.encodeToString(MediaTranscribeRequest.serializer(), request).encodeToByteArray())
         val items = plan.chunks.map { it.item }
-        val onDevice = engine == MediaTranscribeRequest.ON_DEVICE
-        val key = Sha256.hex((listOf(project.id, videoKey(video), lang) + (if (onDevice) listOf(engine) else emptyList()) + items)
+        val how = if (!onDevice) emptyList() else listOf(engine) + listOfNotNull(request.model.takeIf { it.isNotEmpty() })
+        val key = Sha256.hex((listOf(project.id, videoKey(video), lang) + how + items)
             .joinToString("|").encodeToByteArray())
         return runner.enqueue(AiJob(id, AiJobKind.MEDIA_TRANSCRIBE, dir, items, rpm = if (onDevice) ON_DEVICE_RPM else RecapModel.TRANSCRIBE_RPM, inputKey = key)
             .withBudget(limitTokens.takeIf { !onDevice }, highTokens))
@@ -167,9 +173,9 @@ class VideoTranscriber(
         finish(dir, jobId, request)
     }
 
-    /** [chunk] heard on the device — its sound as 16 kHz PCM, SenseVoice + VAD, the lines in source time saved like Gemini's. */
+    /** [chunk] heard on the device — its sound as 16 kHz PCM, the request's speech model + VAD, the lines in source time saved like Gemini's. */
     private suspend fun hear(dir: String, jobId: String, chunk: MediaChunk, request: MediaTranscribeRequest) {
-        val engine = speech?.engine(request.lang) ?: error(NO_ON_DEVICE)
+        val engine = speech?.engine(request.lang, request.model) ?: error(NO_ON_DEVICE)
         val video = video(dir, request)
         val folder = jobDir(dir, jobId)
         val movie = joinPath(dir, video.file)

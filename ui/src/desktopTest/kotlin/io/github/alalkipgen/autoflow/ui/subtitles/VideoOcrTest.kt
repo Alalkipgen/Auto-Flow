@@ -226,7 +226,7 @@ class VideoOcrTest {
     })
     /** The subtitle centred at the bottom; with "Hello there." also a sign at the left (the film's own text, dropped by SubtitleLines). */
     private val engines = object : OnDeviceEngines {
-        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?): OnDeviceSpeech? = null
+        override fun speech(store: OnDeviceModelStore, catalog: OnDeviceCatalog, lang: String?, model: String?): OnDeviceSpeech? = null
         override fun ocr(store: OnDeviceModelStore, catalog: OnDeviceCatalog): OnDeviceOcr? = if (!store.ready(catalog.models)) null else object : OnDeviceOcr {
             override suspend fun lines(image: RgbImage): List<OcrLine> {
                 var at = 0L

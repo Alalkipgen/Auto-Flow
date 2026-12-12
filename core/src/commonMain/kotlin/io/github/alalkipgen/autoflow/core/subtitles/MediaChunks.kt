@@ -30,11 +30,13 @@ data class MediaChunk(val startMs: Long, val endMs: Long) {
  * What a MEDIA_TRANSCRIBE job was asked (written once at enqueue, `.cache/jobs/<job>/request.json`): the source video
  * it was planned for ([videoKey] = size-length, a new source fails the job), the spoken language hint and every chunk,
  * so the last saved chunk can join them all. [engine]: [GEMINI] sends each chunk's sound; [ON_DEVICE] hears it on
- * the device (no request) — a job written before on-device speech has none and is Gemini's.
+ * the device (no request) — a job written before on-device speech has none and is Gemini's. [model]: the on-device
+ * speech model the user picked (Light, Balanced or Best); empty = the language's own (`OnDeviceCatalog.asrFor`).
  */
 @Serializable
 @SerialName("MediaTranscribeRequest")
-data class MediaTranscribeRequest(val videoKey: String, val lang: String, val chunks: List<TranscriptRange>, val engine: String = GEMINI) {
+data class MediaTranscribeRequest(val videoKey: String, val lang: String, val chunks: List<TranscriptRange>, val engine: String = GEMINI,
+    val model: String = "") {
     val parts: List<MediaChunk> get() = chunks.map { MediaChunk(it.inMs, it.outMs) }
 
     companion object {

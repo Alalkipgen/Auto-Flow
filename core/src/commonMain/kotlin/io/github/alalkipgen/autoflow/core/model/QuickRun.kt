@@ -32,6 +32,7 @@ enum class QuickStage {
  * one confirm card ([QuickStage.CONFIRM]: how the speech is heard, and for Dub the voice), one approval
  * ([QuickStage.REVIEW]), everything else by itself up to the export draft. [lang] / [engine] are the confirm card's
  * spoken language and how it is heard (`MediaTranscribeRequest.ON_DEVICE` / `GEMINI`); null = the Transcribe defaults.
+ * [model] is the on-device speech model picked on the card (null = the language's own) — a Quick run never picks a choice by itself.
  * The run never sends anything before Start on its card, and every step stays the same project's normal step.
  */
 @Serializable
@@ -41,6 +42,7 @@ data class QuickRun(
     val stage: QuickStage = QuickStage.CONFIRM,
     val lang: String? = null,
     val engine: String? = null,
+    val model: String? = null,
 )
 
 /** The order of a Quick run; pure. */
