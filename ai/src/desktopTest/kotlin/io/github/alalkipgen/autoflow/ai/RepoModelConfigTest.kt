@@ -35,6 +35,12 @@ class RepoModelConfigTest {
         assertEquals(raw.onDevice, config.onDevice)
         assertEquals(listOf("asr", "vad"), config.onDevice.asrPair.map { it.task })
         assertTrue(config.onDevice.models.flatMap { it.files }.all { it.url.startsWith("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-") })
+        // Model mirror: every file and sample is also on Alalkipgen/autoflow-models, same release and name.
+        val mirrored = config.onDevice.models.flatMap { it.files + listOfNotNull(it.sample) }
+        assertTrue(mirrored.size > 40)
+        mirrored.forEach { f ->
+            assertEquals(f.url.replace(io.github.alalkipgen.autoflow.ai.config.RemoteModelConfig.RELEASES, io.github.alalkipgen.autoflow.ai.config.RemoteModelConfig.MIRROR), f.mirror, f.name)
+        }
         // The OCR model too, the separation models (Spleeter, then UVR), the four Nara Mini voices and their English
         // lexicon, the clone model and its program for Linux and Windows; every file name is unique across models (the
         // CI script fetches them into one folder).
