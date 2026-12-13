@@ -21,8 +21,11 @@ data class LintLine(
     val gender: CastGender = CastGender.UNKNOWN,
 )
 
-/** Project choices lint needs: L7 runs only while numbers-as-words is on, L9 only for reported-speech narration. */
-data class LintOptions(val numbersAsWords: Boolean = false, val reportedSpeech: Boolean = false)
+/**
+ * Project choices lint needs: L7 runs only while numbers-as-words is on, L9 only for reported-speech narration.
+ * [maxSyllablesPerSecond] = L6's rate for these lines (a Recap story's Voice pace); null = `config/lint.json`'s.
+ */
+data class LintOptions(val numbersAsWords: Boolean = false, val reportedSpeech: Boolean = false, val maxSyllablesPerSecond: Double? = null)
 
 /** L1's word: Latin letters with ' ’. - inside (Coca-Cola, don't); ✨ Suggest pronunciations looks for the same words. */
 val LATIN_WORD = Regex("[A-Za-z]+(?:['’.-][A-Za-z]+)*")
@@ -93,7 +96,7 @@ class BurmeseLint(
                     add(finding(line, LintRule.SAME_ENDING, LintField.DISPLAY, at, at + e.length, "lint_ending", LintSeverity.INFO, LintFix.AI, params = mapOf("n" to "$n")))
                 }
                 addAll(metaTalk(line))
-                tooLong(line)?.let { add(it) }
+                tooLong(line, options.maxSyllablesPerSecond ?: config.maxSyllablesPerSecond)?.let { add(it) }
                 if (options.numbersAsWords) addAll(ambiguousNumbers(line))
                 repeat(line, lines.getOrNull(i - 1))?.let { add(it) }
                 if (options.reportedSpeech) quote(line)?.let { add(it) }
@@ -184,11 +187,11 @@ class BurmeseLint(
             .toList()
     }.sortedBy { it.start }
 
-    // L6: more syllables than the slot can hold at `maxSyllablesPerSecond` → the existing Shorten flow.
-    private fun tooLong(line: LintLine): LintFinding? {
+    // L6: more syllables than the slot can hold at [max] (`maxSyllablesPerSecond`, or the story's Voice pace) → Shorten.
+    private fun tooLong(line: LintLine, max: Double): LintFinding? {
         val slot = line.slotSec?.takeIf { it > 0 } ?: return null
         val rate = AudioCheck.syllables(line.speech) / slot
-        return if (rate > config.maxSyllablesPerSecond) finding(line, LintRule.TOO_LONG, LintField.SPEECH, 0, line.speech.length, "lint_long", LintSeverity.WARN, LintFix.AI,
+        return if (rate > max) finding(line, LintRule.TOO_LONG, LintField.SPEECH, 0, line.speech.length, "lint_long", LintSeverity.WARN, LintFix.AI,
             params = mapOf("r" to ((rate * 10).toInt() / 10.0).toString())) else null
     }
 

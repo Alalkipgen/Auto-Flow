@@ -29,6 +29,9 @@ class AppDirs(root: String, projectsHome: String? = null) {
     /** Saved Gemini marks: the day's limits and refused keys by a print of each key, never the key. */
     val geminiMarks: String get() = joinPath(root, "gemini-marks.json")
 
+    /** Voice pace: each voice's measured syllables per second. */
+    val voicePace: String get() = joinPath(root, "voice-pace.json")
+
     /** ✨ Write script speed per model, used to size long-recap parts. */
     val scriptPace: String get() = joinPath(root, "script-pace.json")
 

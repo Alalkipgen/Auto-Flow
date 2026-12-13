@@ -46,13 +46,15 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
     )
     // Lint on each block's text and its speech (after the Lexicon), with its scene's budget as the time it has.
     val lintChecks = io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks.current
-    val lint = remember(rows, state.lexicon, lintChecks, state.story?.prompts) {
+    val lint = remember(rows, state.lexicon, lintChecks, state.story?.prompts, state.story?.rate) {
         lintChecks?.check(rows.map { r -> io.github.alalkipgen.autoflow.core.text.LintLine(r.block.id, r.block.textMy,
             io.github.alalkipgen.autoflow.core.recap.SpokenText.of(r.block, state.lexicon),
             io.github.alalkipgen.autoflow.core.recap.RecapFit.budgetMs(r.fit.sceneMs, r.fit.leadMs) / 1000.0) },
             // A story written with the v2 rules is reported speech, so L9 checks its quote marks.
             io.github.alalkipgen.autoflow.core.text.LintOptions(numbersAsWords = state.lexicon.numbers != null,
-                reportedSpeech = state.story?.prompts == io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION)).orEmpty()
+                reportedSpeech = state.story?.prompts == io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION,
+                // Too long at the Voice pace the story was written for, the same rate ✨ Write script asked.
+                maxSyllablesPerSecond = state.story?.rate)).orEmpty()
     }
     var onlyLint by remember(state.projectDir) { mutableStateOf(false) }
     val blocks: @Composable () -> Unit = {

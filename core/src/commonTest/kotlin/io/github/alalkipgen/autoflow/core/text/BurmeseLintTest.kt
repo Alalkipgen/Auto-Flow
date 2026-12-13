@@ -76,6 +76,10 @@ class BurmeseLintTest {
         assertEquals(emptyList(), only(LintRule.TOO_LONG, line(text)), "no slot, no check")
         assertEquals(emptyList(), only(LintRule.TOO_LONG, line(text, slot = 0.0)))
         assertEquals(1, BurmeseLint(LintConfig(maxSyllablesPerSecond = 3.0)).check(listOf(line(text, slot = n / 3.5))).count { it.rule == LintRule.TOO_LONG })
+        // A Recap story's Voice pace replaces the config's rate for its lines, either way.
+        assertEquals(1, only(LintRule.TOO_LONG, line(text, slot = n / 3.5), options = LintOptions(maxSyllablesPerSecond = 3.2)).size)
+        assertEquals(0, BurmeseLint(LintConfig(maxSyllablesPerSecond = 3.0)).check(listOf(line(text, slot = n / 3.5)),
+            LintOptions(maxSyllablesPerSecond = 4.0)).count { it.rule == LintRule.TOO_LONG })
     }
 
     @Test fun l7AmbiguousNumbersOnlyWhileNumbersAsWordsIsOn() {

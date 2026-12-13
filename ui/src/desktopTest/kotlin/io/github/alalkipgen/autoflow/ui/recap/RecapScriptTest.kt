@@ -208,5 +208,27 @@ class RecapScriptTest {
         assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7)), parts.asked.drop(2))
         assertEquals(PromptsV2.RECAP_SYSTEM, parts.systems.last())
         assertEquals(PromptsV2.VERSION, assertNotNull(m.state.value.story).prompts, "L9 checks the story")
+        assertNull(assertNotNull(m.state.value.story).rate, "no Voice pace: lint keeps its own rate")
+    }
+
+    @Test
+    fun theLockedVoicesVoicePaceSizesTheScriptAndIsSavedWithTheStory() = runTest {
+        openLong()
+        val open = assertNotNull(current.state.value)
+        val lock = io.github.alalkipgen.autoflow.core.recap.VoiceLock("gemini", "tts-model", "Kore", "my")
+        current.set(open.copy(project = open.project.copy(recap = open.project.recap?.copy(voiceLock = lock))))
+        val pace = io.github.alalkipgen.autoflow.core.recap.VoicePaceStore()
+        pace.record(listOf(io.github.alalkipgen.autoflow.core.recap.VoicePace.Measured("gemini/tts-model/Kore",
+            io.github.alalkipgen.autoflow.core.recap.VoicePace.Sample(3.24, 120_000, 400), "takes")))
+        val parts = Parts { null }
+        val m = RecapModel(session, fs, null, picker, this, RecapScriptGenerator(parts), voicePace = pace)
+        assertEquals(3.2, m.voicePace()?.rate)
+        assertEquals("Voice pace: Kore 3.2 syllables/s (measured)", voicePaceLine(assertNotNull(m.voicePace())))
+        m.setSummary("A long day.")
+        m.writeScript()!!.join()
+        // 3.24 → 3.2 syllables/s for the whole run: 99.6 s × 3.2 = 318 (at 4.0: 398); the system prompt is the same.
+        assertTrue(parts.prompts.all { "(100 s, at most 318 syllables)" in it }, parts.prompts.first())
+        assertEquals(PromptsV2.RECAP_SYSTEM, parts.systems.first())
+        assertEquals(3.2, assertNotNull(m.state.value.story).rate, "lint checks the story at the rate it was written for")
     }
 }

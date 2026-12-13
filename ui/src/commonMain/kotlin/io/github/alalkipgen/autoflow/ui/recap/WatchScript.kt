@@ -106,13 +106,14 @@ internal object WatchScript {
 
     /**
      * The measured pace: syllables ÷ voice length over the current take of each of [story]'s blocks (chosen, else newest,
-     * and never stale: older and unchosen takes and takes of another text are left out), the take's lead cut; the
-     * default without any.
+     * and never stale: older and unchosen takes and takes of another text are left out), the take's lead cut; without
+     * any, [measured] (the locked voice's Voice pace), else the default.
      */
-    fun pace(recap: RecapV2?, story: io.github.alalkipgen.autoflow.core.recap.RecapStory?, lexicon: Lexicon = Lexicon.EMPTY): Double =
+    fun pace(recap: RecapV2?, story: io.github.alalkipgen.autoflow.core.recap.RecapStory?, lexicon: Lexicon = Lexicon.EMPTY,
+             measured: Double? = null): Double =
         io.github.alalkipgen.autoflow.core.watch.ClipMatcher.pace(if (recap == null) emptyList() else story?.blocks.orEmpty().mapNotNull { b ->
             RecapRulesV2.currentTake(recap, b, lexicon)?.let { t -> AudioCheck.syllables(SpokenText.of(b, lexicon)) to t.spokenMs }
-        })
+        }, measured ?: io.github.alalkipgen.autoflow.core.watch.ClipMatcher.DEFAULT_PACE)
 
     /** One block per unit: the beats' ranges as clips (the matcher, then picks one range) and the beats it tells. */
     fun blocks(units: List<StoryUnit>, texts: List<String>): List<RecapBlock> = units.zip(texts).mapIndexed { i, (u, text) ->
