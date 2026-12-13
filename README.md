@@ -5,7 +5,7 @@
 <h1 align="center">Auto Flow</h1>
 
 <p align="center">
-  A personal Burmese video studio for Android, Windows and Linux.<br>
+  A free Burmese video studio for Android, Windows and Linux.<br>
   Android၊ Windows နဲ့ Linux အတွက် ကိုယ်ပိုင် မြန်မာ ဗီဒီယို စတူဒီယို
 </p>
 

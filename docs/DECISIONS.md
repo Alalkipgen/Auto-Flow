@@ -6,23 +6,39 @@ A change to a decision is a new line here, in the same pull request as the code.
 
 ## Product rules
 
-- **Personal app, no backend.** One user, the owner. No backend, accounts, billing, cloud render or
-  custom sync; a project is a folder and Syncthing or a folder copy is the sync. Why: nothing to run
-  or pay for. (2026-11-10)
+- **Free public app, no backend.** Anyone may download, use, change and share it: the source is MIT
+  (`LICENSE`), the desktop packages GPL-3.0 because of VLCJ, with their source on every release. Still no
+  backend, accounts, billing, telemetry, cloud render or custom sync; a project is a folder and Syncthing or a
+  folder copy is the sync. Why: the owner shares it publicly and still runs nothing. (2026-11-10, public
+  2026-12-13)
 - **Burmese for people, English for models.** Human-facing text lives in `…My` fields, in the
   language the user works in; text for image and video models lives in `…En` fields, always English.
   The app never translates between them silently. (2026-11-10, Music Video lyrics 2026-11-30)
 - **Own or licensed footage.** Movie Recap and Dubbing are for videos the user owns or may use: a
-  rights tick on a new Recap and the notice repeated on export. (2026-11-12)
-- **No automation of Google pages.** Videos are made by hand in Google Flow; the app prepares,
-  tracks and takes the result back. No browser automation, cookie reuse or private endpoints. Why:
-  account risk and breakage. (2026-11-10)
+  rights tick on a new Recap and the notice repeated on export. (2026-11-12) The rights tick is also asked on
+  every link import. (2026-12-13)
+- **No automation of Google Flow or signed-in pages.** Videos are made by hand in Google Flow; the app
+  prepares, tracks and takes the result back. No browser automation, cookie reuse or private endpoints for
+  Flow or any signed-in account. Why: account risk and breakage. (2026-11-10) Link import reads public video
+  pages signed out (Link import rules) and never signs in. (2026-12-13)
+- **Link import rules.** A pasted or shared link to a public YouTube, Facebook or TikTok video, or to a
+  video file, is looked up signed out and downloaded into the project like a picked file. Never: sign-in,
+  the user's cookies or browser, download services of others, private, paid, age-checked or DRM videos,
+  playlists or channels. Cookies a site sets during one lookup stay in memory, go back only to that site's
+  hosts and end with the lookup. The extractors come from YFT. Why: users bring their videos from where they
+  keep them, and YFT is the owner's maintained code. (2026-12-13)
 - **Ship, choice, or delete.** A built feature ships in its step with no flag; one that fails its gate gets
   one fix round, then its code is removed, and a partial pass ships only the part that passed.
   Settings keeps keys, defaults and storage only. Why: the owner cannot maintain the app often, so
   v1.0.0 had to be complete and small. (2026-12-02) Amended: after the fix round, an on-device model that meets
   its floor is kept as a labeled choice, as it is, with no more work (On-device choices); below the floor its code
-  is removed. Every item ends shipped, a choice, or deleted. (2026-12-11)
+  is removed. Every item ends shipped, a choice, or deleted. (2026-12-11) `linkSites` in `config/models.json` is
+  a remote stop for a broken site, not a feature flag: a stopped site says so and offers file import.
+  (2026-12-13)
+- **Updates.** The app reads the Download Page's `latest.json` at most once a day; a newer version shows on
+  Home. Android downloads it, checks its SHA-256 and the stable signing certificate and hands the APK to the
+  system installer; a computer opens the Download Page. No setting; nothing is sent but the request.
+  (2026-12-13)
 - **Free first among defaults.** Every source card lists the free ways first (the video's own subtitle tracks, an
   `.srt`, on-device engines), then each AI way with its ≈ token range. (2026-12-02) Amended: on-device choices
   come after Gemini and are never defaults; only an on-device default goes first. (2026-12-11)
@@ -47,6 +63,17 @@ A change to a decision is a new line here, in the same pull request as the code.
   and Koin are pinned as one set in `gradle/libs.versions.toml`. Koin for DI (no Hilt), test-only
   `kotlinx-coroutines-test` and `ktor-client-mock`, `kotlinx-coroutines-swing` on desktop for the
   Main dispatcher. A new dependency needs a line here first. (2026-11-10, 2026-11-15)
+- **YFT libraries.** `core-model`, `extractor-api`, `extractor-sites` and `youtube-solver` come as jars
+  from YFT's `lib-N` releases through an exclusive Ivy repository, pinned by SHA-256 in
+  `gradle/verification-metadata.xml` like sherpa-onnx; their sources go into the desktop source bundle.
+  Why: link import uses the owner's maintained extractors, not copied code, JitPack or a submodule.
+  (2026-12-13)
+- **quickjs-ng `qjs` for YouTube's player script.** quickjs-ng 0.18.0 (MIT) runs the yt-dlp ejs solver
+  scripts on every platform: static builds for Windows x64, Linux x64, and Android arm64 and x86_64 as
+  `libqjs.so`, mirrored on `models-1` and pinned by SHA-256. No WebView engine and no PoToken. Why: one engine
+  that the same offline vectors test everywhere, about 2 MB per package. (2026-12-13)
+- **Link import placement.** Link rules and states in `:core`; extractors, HTTP, downloads and the solver
+  in `:platform`; the merge in `:media`. No new module. (2026-12-13)
 - **Android ffmpeg render.** Android runs a bundled GPL ffmpeg 9.0.2 (arm64, libx264, libass) built
   from pinned sources in `tools/ffmpeg-android/`, driven by the same render compiler as desktop.
   Media3 Transformer only when that ffmpeg cannot run. Why: the Self-test passed all renders on the
@@ -412,10 +439,22 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Crash log.** On Windows and Linux an error nothing caught is written to
   `~/.autoflow/logs/crash-<time>.txt` (the newest 10 kept) before Compose's error box. Why: a crash
   on Windows left no stack trace to read. (2026-12-04)
+- **Download Page.** GitHub Pages of this repository (`https://alalkipgen.github.io/Auto-Flow/`), built
+  from the release's own packages by the `pages` job right after `release`, with `latest.json` for the
+  app. `release` writes the repository and `pages` writes only Pages; no other job writes. (2026-12-13)
+- **Desktop source on the release.** `AutoFlow-<version>-desktop-source.zip` and its `.sha256` are release
+  assets beside the packages. (2026-12-13)
+- **Live checks never block.** Site lookups and today's YouTube player are checked weekly and by hand in
+  `link-live.yml`; merges depend only on saved site answers and offline solver vectors. (2026-12-13)
+- **Model mirror.** Every `models-1` file is also on the `models-1` release of
+  `Alalkipgen/autoflow-models`, a separate repository; a model file's `mirror` there is tried when its `url`
+  fails, with the same SHA-256. Why: a takedown of this repository must not stop on-device features.
+  (2026-12-13)
 - **v1.0.2 scope.** The fixes and the items under "Also in v1.0.2" in PLAN.md, released together
   as v1.0.2 when all are done. Voice cloning, on-device Burmese TTS and link import stay out.
   (2026-12-05) Amended: on-device Burmese TTS (Nara Mini) and voice cloning (My voice, an opt-in choice) are in;
-  link import stays out. (2026-12-12)
+  link import stays out. (2026-12-12) Link import, the Download Page and updates come in v1.1.0 (PLAN.md).
+  (2026-12-13)
 - **Speech model per language.** A speech model's `kind` in `config/models.json` names its sherpa-onnx
   family (blank = SenseVoice, `nemo-transducer`, `nemo-ctc`, `omnilingual-ctc`). The transcriber for a
   language is the first speech model whose gate lists it, else the first speech model, so English can

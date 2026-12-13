@@ -212,7 +212,11 @@ feature gets its name here first.
 | Check everything | One button that checks every saved key, the Gemini voice, Chatbox AI Transcribe with sound (when picked, also when it is the text model), Edge token, models, model files and storage | `CheckEverything` |
 | Diagnostic report | A report without keys, to find a problem quickly | `DiagnosticReport` |
 | Crash log | On the computer, an error nothing caught is saved to `logs/crash-<time>.txt` in the app folder (newest 10 kept) | `CrashLog` |
-| Update notice | Checks the latest GitHub release and shows a notice; never installs | `UpdateCheck` |
+| Update notice | Reads the Download Page's `latest.json` once a day and shows a newer version on Home | `UpdateCheck` |
+| One-tap update | Android downloads the new APK, checks its SHA-256 and signer and hands it to the system installer | `ApkUpdater` |
+| Download Page | The public page with the packages, checksums, install steps and `latest.json`, built by the `pages` job | `site/`, `tools/site-build.py` |
+| Link import | A pasted or shared link to a public YouTube, Facebook or TikTok video or a video file, downloaded into the project | `LinkImport`, `docs/specs/link-import.md` |
+| Site status | `linkSites` in `config/models.json`: a remote stop with a message for a broken link site | `LinkSites` |
 | App language | English and Burmese strings for every screen | `UiStrings`, `My` |
 | Glass UI | The one design system on Android, Windows and Linux: theme tokens, glass cards, bars | `GlassControls`, `AutoFlowTheme` |
 | App icons | Phosphor icons copied into the repository as Compose vectors | `AfIcons`, `tools/icons/` |
@@ -248,6 +252,8 @@ feature gets its name here first.
 | Linux package | The `.deb` package, built and installed like the EXE | `tools/linux-deb.sh` |
 | Release APK | The released APK is the release build, signed with the stable key | `.github/workflows/ci.yml` |
 | Third-party list | One list of third-party software inside both apps and the release | `docs/THIRD-PARTY.md` |
+| Model mirror | A second copy of every `models-1` file in `Alalkipgen/autoflow-models`, tried with the same SHA-256 | `RemoteModelConfig`, `tools/models-mirror.sh` |
+| Desktop source zip | The GPL source of the desktop packages, attached to every release | `tools/desktop-source-bundle.sh` |
 | Toolchain | Kotlin, Compose, AGP and Gradle versions pinned as one set in `gradle/libs.versions.toml` | `gradle/libs.versions.toml` |
 
 ### Tests and benches
@@ -269,6 +275,9 @@ feature gets its name here first.
 | Reference renders | One render per flow with its AudioCheck report in CI | `.github/workflows/ci.yml` |
 | Test fakes | Offline answers for every AI service, used only by tests; the app has no offline mode | `ai/fake/`, `fakeAiModule`, `FakesStayInTestsTest` |
 | Android end-to-end runs | Each flow on Android with fakes for the AI and a real ffmpeg | `*AndroidGraphTest` |
+| Link gate | A fixed list of links per site, looked up and downloaded from a home connection; 9 of 10 pass | `tools/link-gate/links.txt`, `--link-gate` |
+| Live link checks | Weekly lookups of 2 links per site and today's YouTube player; never block a merge | `link-live.yml` |
+| Solver vectors | YouTube player answers checked offline through `qjs` on every platform | `youtube-solver-vectors.json` |
 
 ## Old labels
 
