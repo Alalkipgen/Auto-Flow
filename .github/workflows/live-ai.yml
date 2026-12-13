@@ -218,7 +218,7 @@ jobs:
           grep -E '^- Gate' "$f" | while IFS= read -r l; do echo "::notice::$l"; done
           echo "::notice::$(grep -E '^\| ' "$f" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           grep -E '^- [A-Z][a-z]+: [0-9]' "$f" | while IFS= read -r l; do echo "::notice::$l"; done
-          echo "::notice::$(grep -E '^- [A-Z][a-z]+ line|^- [A-Z][a-z]+: stopped' "$f" | head -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          echo "::notice::$(grep -E '^- [A-Z][a-z]+ line|^- [A-Z][a-z]+: (stopped|not asked)' "$f" | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
       - name: The voice gate's verdicts as notes on the run
         if: always() && steps.suite.outputs.suite == 'tts-my'
         run: |

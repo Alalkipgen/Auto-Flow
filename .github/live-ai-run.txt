@@ -1,1 +1,2 @@
 suite = voice-pace
+key = second
