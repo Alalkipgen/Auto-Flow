@@ -1,7 +1,8 @@
 # AGENTS.md — rules for anyone changing Auto Flow
 
-Auto Flow is a personal-use app for Android, Windows and Linux; the only user is the repository
-owner. Optimise for correctness, small diffs, tests without API keys, and never losing user data.
+Auto Flow is a free, open-source app for Android, Windows and Linux, maintained by the repository
+owner and shared publicly from its Download Page. Optimise for correctness, small diffs, tests without
+API keys, and never losing user data.
 
 ## Read first
 

@@ -37,6 +37,22 @@ placed as one block inside the frame, and drawn the same in the preview and the 
 A movie or video is copied into a project only when the disk there holds it and 0.5 GB more, and a copy
 that stops part-way leaves nothing behind (CHANGELOG, Disk check before a movie copy).
 
+## v1.1.0: Download Page, updates and link import
+
+Owner decision (2026-12-13): v1.1.0 carries all of this, released once on the owner's go by
+`.github/release-tag.txt`. Every item ends shipped, a choice or deleted (DECISIONS › Ship, choice, or delete).
+
+- **Download Page** (GLOSSARY): GitHub Pages of this repository, built by the `pages` job after `release`,
+  with `latest.json`, checksums, install steps and the desktop source zip on the release.
+- **Update notice and One-tap update**: the notice reads `latest.json`; Android downloads, checks and hands
+  the APK to the system installer; a computer opens the Download Page.
+- **Model mirror**: every `models-1` file also in `Alalkipgen/autoflow-models`, tried with the same SHA-256.
+- **Link import** ([specs/link-import.md](specs/link-import.md)): direct video file links, then Facebook,
+  TikTok and YouTube through YFT's extractors, and Android's share sheet for links. Each site ships where it
+  passes the Link gate.
+- **Link gate**: `tools/link-gate/links.txt` (NASA public domain and Creative Commons links), fixed before
+  the first run; 9 of 10 per site, 5 of 5 direct.
+
 ## Timing work
 
 Owner decisions (2026-12-10), all taken as recommended. Timeline zero is the source's first video frame,
