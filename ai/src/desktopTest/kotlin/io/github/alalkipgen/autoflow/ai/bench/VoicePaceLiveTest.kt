@@ -74,7 +74,8 @@ class VoicePaceLiveTest {
                         geminiSpent = true
                         break
                     }
-                    if (geminiSpent) { notes += "$name: stopped, every key refused."; break }
+                    // Edge voices never stop for Gemini's keys (the second run lost Thiha and Nilar to that).
+                    if (edgeId == null && geminiSpent) { notes += "$name: stopped, every key refused."; break }
                     if (r !is AiResult.Ok) {
                         notes += "$name line ${i + 1}: no take (${r::class.simpleName})."
                         continue
