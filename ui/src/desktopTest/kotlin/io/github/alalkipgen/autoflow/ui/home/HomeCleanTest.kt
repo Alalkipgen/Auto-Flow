@@ -44,15 +44,20 @@ class HomeCleanTest {
     @Test fun aNewerReleaseOpensItsPageOrWaits() = runDesktopComposeUiTest(width = 360, height = 760) {
         var update by mutableStateOf<io.github.alalkipgen.autoflow.ui.settings.UpdateNotice?>(null)
         var opened = 0
+        var line by mutableStateOf<String?>(null)
         setContent {
             CompositionLocalProvider(LocalCompact provides true, LocalDensity provides Density(1f, 1f)) {
-                HomeScreen(jobs = emptyList(), update = update, onOpenUpdate = { opened++ }, onDismissUpdate = { update = null })
+                HomeScreen(jobs = emptyList(), update = update, updateLine = line, onOpenUpdate = { opened++ }, onDismissUpdate = { update = null })
             }
         }
         onNodeWithTag("home-update").assertDoesNotExist()
         update = io.github.alalkipgen.autoflow.ui.settings.UpdateNotice("1.0.0", "https://alalkipgen.github.io/Auto-Flow/")
+        onNodeWithTag("home-update-line").assertDoesNotExist()
         onNodeWithTag("home-update").assertIsDisplayed().assert(hasText("1.0.0", substring = true)).performMouseInput { click() }
         assertEquals(1, opened)
+        // One-tap update's progress shows under the notice.
+        line = "Downloading the update… 40%"
+        onNodeWithTag("home-update-line").assertIsDisplayed().assertTextContains("40%", substring = true)
         onNodeWithTag("home-update-later").assertIsDisplayed().performMouseInput { click() }
         onNodeWithTag("home-update").assertDoesNotExist()
     }
