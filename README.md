@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Alalkipgen/Auto-Flow/releases/latest"><img src="https://img.shields.io/badge/Download-latest_release-7c3aed?style=for-the-badge" alt="Download the latest release"></a><br>
+  <a href="https://alalkipgen.github.io/Auto-Flow/"><img src="https://img.shields.io/badge/Download-Auto_Flow-7c3aed?style=for-the-badge" alt="Download Auto Flow"></a><br>
   <sub>Windows: not code-signed (SmartScreen → More info → Run anyway). A computer also needs VLC and ffmpeg — see <a href="#install">Install</a>.</sub>
 </p>
 
@@ -32,7 +32,7 @@ Auto Flow က Movie Recap၊ စာတန်းထိုး၊ အသံ အစ�
 
 **စတင်သုံးရန် ၃ ဆင့်**
 
-1. [Releases](https://github.com/Alalkipgen/Auto-Flow/releases/latest) ကနေ ဖုန်းဆိုရင် `.apk`၊ Windows ဆိုရင်
+1. [Download Page](https://alalkipgen.github.io/Auto-Flow/) ကနေ ဖုန်းဆိုရင် `.apk`၊ Windows ဆိုရင်
    `-setup.exe`၊ Debian / Ubuntu ဆိုရင် `.deb` ဖိုင်ကို ဒေါင်းပါ။
 2. Install လုပ်ပါ။ Android က အခြားနေရာက app ထည့်ခွင့် (Install unknown apps) တောင်းရင် ခွင့်ပြုပါ။ Windows မှာ
    SmartScreen ပေါ်လာရင် **More info → Run anyway** ကို နှိပ်ပါ။ ကွန်ပျူတာမှာ VLC နဲ့ ffmpeg ကို သီးသန့် ထည့်ထားရပါမယ်။
@@ -59,6 +59,9 @@ cloned from your own clip (My voice). Each model's card shows its accuracy again
 </p>
 
 ## Install
+
+Download from the [Download Page](https://alalkipgen.github.io/Auto-Flow/) (sizes, SHA-256 and install
+steps) or from [GitHub Releases](https://github.com/Alalkipgen/Auto-Flow/releases/latest).
 
 | Platform | File | Needs |
 |---|---|---|
@@ -109,7 +112,7 @@ See [TESTING.md](docs/TESTING.md) for the full CI command and live AI runs.
 
 ## Licence
 
-MIT.
+MIT ([LICENSE](LICENSE)).
 
 The Auto Flow logo (`docs/brand/` and the app icons made from it) is not under the MIT licence: it is
 the owner's, and other projects may not use it without permission.

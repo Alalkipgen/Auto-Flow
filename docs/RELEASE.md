@@ -37,9 +37,20 @@ on the owner's go:
 - a pushed `v1.*` tag, or
 - a commit on `main` that changes `.github/release-tag.txt` to `v1.*`.
 
-It creates (or updates) one GitHub Release "Auto Flow <tag>" with the APK, EXE, `.deb` and their
-`.sha256` files and the notes from `.github/release-notes.md`. Nothing is published by any other path:
-every other job's token can only read.
+It creates (or updates) one GitHub Release "Auto Flow <tag>" with the APK, EXE, `.deb`, the desktop
+source zip `AutoFlow-<version>-desktop-source.zip` and their `.sha256` files and the notes from
+`.github/release-notes.md`. Nothing is published by any other path: every other job's token can only read,
+except `pages`, which writes only GitHub Pages.
+
+## Download Page
+
+Right after `release`, the `pages` job downloads the files the release just published, builds the
+Download Page with `tools/site-build.py` (from `site/` and the release notes) and deploys it to
+<https://alalkipgen.github.io/Auto-Flow/>, with `latest.json` for the app's Update notice: version,
+date, the notes' first paragraph, and each package's name, link, bytes and SHA-256. Every push builds
+the page from fake packages in `labels` (`--self-test`), so a broken builder fails before a release.
+Pages' source in the repository settings is **GitHub Actions**; the default `github-pages`
+environment allows `main`, where releases come from.
 
 The job refuses to publish when:
 
@@ -60,7 +71,8 @@ fails without the `ANDROID_KEYSTORE_*` secrets and checks the stable certificate
    ([TESTING.md](TESTING.md#live-ai-runs)).
 4. The owner runs [V1-QA.md](V1-QA.md) on the artifacts and says go.
 5. Change `.github/release-tag.txt` on `main` (or push the tag); the `release` job publishes.
-6. Check the Release: three packages, three `.sha256` files, the notes.
+6. Check the Release: three packages, the source zip, four `.sha256` files, the notes; and the
+   Download Page and its `latest.json` show the new version.
 
 Updates install over the previous version: Android with the same key (no data lost), PC over the old
 app. Projects, the Library and settings stay in `~/.autoflow` (Windows `%USERPROFILE%\.autoflow`).
