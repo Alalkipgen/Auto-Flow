@@ -85,7 +85,7 @@ The movie itself is never uploaded unless the user turns on Watch the video.
   `--wiki-gate` ([perf](../perf/wiki-gate-linux-2026-12-13.md)).
 - **✨ Write script** sends the summary and, per picked scene, its time, length and subtitle lines
   (≤ 600 characters), and asks for Burmese narration that takes about the scene's length to read (≈ 4
-  syllables a second). Styles Plain and Commentary; optional script presets (content, tone, hook)
+  syllables a second, or the locked voice's **Voice pace** once it is measured). Styles Plain and Commentary; optional script presets (content, tone, hook)
   saved per recap. The answer must name every requested scene once (any order), no unknown or blank
   ones; otherwise it is asked again once with the problem, then fails.
 - **Long recaps** go in parts, each told the story so far (the last two texts, names and the
@@ -159,8 +159,21 @@ A block's **budget** is the voice its scene holds: `RecapFit.budgetMs(scene, lea
 (`TAIL_MS` − `LEAD_MS`), with the default 200 ms lead scene − 0.4 s. The **block lead** is where the block's
 voice starts in its clip, 0–1000 ms per block in ± 50 ms steps on the Fit card (200 ms by default, with Reset;
 `recap.blockLeads`, `RecapV2.blockLead`); the budget, the fit, the render's voice cue and its captions and the
-preview all follow it. The script prompt's syllables (budget s ×
-`lint.maxSyllablesPerSecond`), lint's Too long and the Voice fit chip all count against it. When the take is
+preview all follow it. The script prompt's syllables (budget s × the rate), lint's Too long and the Voice fit
+chip all count against it.
+
+**Voice pace** is the rate: each voice's measured syllables per second, kept per voice
+(`provider/model/voice`) in `voice-pace.json` in the app files (`VoicePace`, `VoicePaceStore`). After Speak all
+finishes and after a recap render, the project's current takes (chosen, else newest, never stale; takes of at
+least 3 syllables and 1 s) give one sample per voice: the median of syllables ÷ speech without the lead. A sample
+with under 30 s of speech, under 60 syllables or a median outside 2–8 syllables a second is skipped, and the same
+takes never count twice. The first sample is the pace; each later one moves it by w = speech ÷ 10 min, held to
+0.2–0.5. ✨ Write script (Classic and Watch narration parts) asks at the locked voice's pace rounded to 0.1 and
+held to 3–5, fixed for the whole run (the system prompt is the same), and saves it as the story's `rate`;
+Story's and the pre-flight's Too long check that story at its `rate` (older stories and unmeasured voices keep
+`lint.maxSyllablesPerSecond`, 4). The clip matcher estimates blocks at the same rate before the project has
+takes. The Fit check shows "Voice pace: Nilar 3.7 syllables/s (measured)" once the locked voice has a sample.
+There is no setting; without a sample 4 stays. The cost estimate, the Watch outline and Dubbing do not use it. When the take is
 longer than its budget, the block offers in order: **Trim silences** (pauses over 350 ms cut to 200 ms),
 **Speed the voice** (up to its voice speed limit), **Slow the picture** (down to 0.8×), **Extend** (the movie
 runs on), **Freeze frame** and **✨ Shorten** (an AI rewrite shown old next to new, applied only on approval).

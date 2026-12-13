@@ -71,7 +71,9 @@ each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released 
   and approval; the Dub shorten prompt is versioned word for word beside it. Gate passed 9/10, Written register
   kept 3/3 ([perf/recap-shorten.md](perf/recap-shorten.md)).
 - **Voice pace**: each voice's measured syllables per second sets the script's syllable budgets, the fit
-  chip and lint's Too long for Recap.
+  chip and lint's Too long for Recap. Gate: run 1 failed on Kore (2 lines); the fix round passed 2/2 measured voices
+  (Thiha 1113 → 271 ms, Nilar 518 → 223 ms) with the Gemini voices not measured, Gemini's daily TTS limit
+  ([perf/voice-pace.md](perf/voice-pace.md)). Waiting for the owner's merge or delete.
 - **Plot from Wikipedia**: done. Find plot under the Story summary takes a film's plot from English Wikipedia,
   searched and picked by the owner, with the source line. Gate passed on its first run: 20/20 right article in
   the top 5, 20/20 plots of 500 characters or more, on Linux ([perf/wiki-gate-linux-2026-12-13.md](perf/wiki-gate-linux-2026-12-13.md)).

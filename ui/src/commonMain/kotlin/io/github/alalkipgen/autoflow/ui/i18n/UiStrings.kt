@@ -606,6 +606,7 @@ enum class UiText(val en: String, val my: String?) {
     WIKI_NO_PLOT("{title} has no plot section. Pick another article or write the summary yourself.",
         "{title} မှာ ဇာတ်လမ်းအကျဉ်း အပိုင်း မရှိပါ။ တခြားတစ်ခု ရွေးပါ၊ ဒါမှမဟုတ် အကျဉ်းကို ကိုယ်တိုင် ရေးပါ။"),
     WIKI_FAILED("Wikipedia did not answer. Check the connection and try again.", "Wikipedia က မဖြေပါ။ အင်တာနက်ကို စစ်ပြီး ပြန်ကြိုးစားပါ။"),
+    FIT_VOICE_PACE("Voice pace: {voice} {rate} syllables/s (measured)", "အသံအမြန်: {voice} တစ်စက္ကန့် {rate} လုံး (တိုင်းထားတာ)"),
     RECAP_FIT_CARD("5 · Fit check", "5 · ကိုက်ညီမှု စစ်ဆေး"),
     FIT_SCENE_LENGTH("Scene {sceneMs}", "ပြကွက် {sceneMs}"),
     FIT_VOICE_LENGTH(" · voice {secondsit}", " · အသံ {secondsit}"),
