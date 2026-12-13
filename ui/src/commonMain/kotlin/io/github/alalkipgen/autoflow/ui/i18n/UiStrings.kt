@@ -280,7 +280,7 @@ enum class UiText(val en: String, val my: String?) {
     MODELS_OVERRIDE("Override models.json (applies after restart)", "models.json အစားထိုးသုံးမယ် (restart လုပ်ပြီးမှ သက်ရောက်မည်)"),
     BUNDLED_CONFIG("Bundled config", "ပါရှိပြီး ဆက်တင်"),
     REMOTE_CONFIG("Latest from GitHub", "GitHub မှ နောက်ဆုံး"),
-    UPDATE_AVAILABLE("Auto Flow {version} is out — open the release page", "Auto Flow {version} ထွက်ပြီ — release စာမျက်နှာ ဖွင့်ရန်"),
+    UPDATE_AVAILABLE("Auto Flow {version} is ready — Update", "Auto Flow {version} ရပါပြီ — အပ်ဒိတ် လုပ်ရန်"),
     CHECK_EVERYTHING("Check everything", "အားလုံး စစ်မယ်"),
     CHECK_EVERYTHING_HINT("AI mode, keys, voices, Transcribe, model config, storage and ffmpeg in one report. Each saved key costs one tiny AI request, the Gemini voice one short line, and Chatbox AI Transcribe (when picked, with its own model) one second of silence; Edge is free.", "AI mode၊ key၊ အသံ၊ စာသားပြောင်း၊ model ဆက်တင်၊ သိုလှောင်မှုနှင့် ffmpeg ကို report တစ်ခုတည်းဖြင့် ပြမည်။ သိမ်းထားသော key တစ်ခုလျှင် AI request အသေးလေး တစ်ကြိမ်၊ Gemini အသံက စာကြောင်းတို တစ်ကြောင်း၊ Chatbox AI စာသားပြောင်း (ရွေးထားပြီး model သီးသန့်ဖြစ်လျှင်) က တိတ်ဆိတ်သံ တစ်စက္ကန့် သုံးမည်။ Edge က အခမဲ့။"),
     CHECKING_EVERYTHING("Checking…", "စစ်နေသည်…"),

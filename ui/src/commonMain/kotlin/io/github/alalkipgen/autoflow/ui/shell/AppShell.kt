@@ -128,7 +128,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val project by koinInject<CurrentProject>().state.collectAsState()
     val koin = getKoin()
     // The repo's models.json, at most once a day; a good copy is used from the next start.
-    // The latest GitHub release, at most once a day; Home shows a newer one.
+    // The Download Page's latest.json, at most once a day; Home shows a newer version.
     LaunchedEffect(koin) {
         withContext(Dispatchers.Default) {
             koin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.RemoteModels>()?.checkIfDue()

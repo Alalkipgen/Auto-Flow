@@ -9,11 +9,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** A newer GitHub release shows on Home — once a day, Later per version, never without network. */
+/** A newer version in the Download Page's latest.json shows on Home — once a day, Later per version, never without network. */
 class UpdateCheckTest {
     private val fs = InMemoryFileSystem()
     private val settings = SettingsStore(fs, "/a/settings.json")
-    private var answer: String? = release("v1.0.0")
+    private var answer: String? = latest("1.0.0")
     private var calls = 0
     private val web = WebGet { url, _ ->
         calls++
@@ -36,13 +36,25 @@ class UpdateCheckTest {
     }
 
     @Test
-    fun onlyAPublishedReleaseOfThisRepoCounts() {
-        assertEquals("v1.0.0" to PAGE + "v1.0.0", UpdateCheck.parse(release("v1.0.0")))
-        assertNull(UpdateCheck.parse(release("v1.0.0", draft = true)))
-        assertNull(UpdateCheck.parse(release("v1.0.0", prerelease = true)))
-        assertNull(UpdateCheck.parse(release("v1.0.0", url = "https://evil.example/Auto-Flow/releases/tag/v1.0.0")))
+    fun onlyAFileThatPassesItsChecksCounts() {
+        val ok = UpdateCheck.parse(latest("1.0.0"))
+        assertEquals("v1.0.0", ok?.tag)
+        assertEquals(UpdateCheck.PAGE, ok?.page)
+        assertEquals("Short notes.", ok?.notes)
+        assertEquals(UpdateAsset("autoflow-1.0.0-abc1234.apk", DL + "v1.0.0/autoflow-1.0.0-abc1234.apk", 123, SHA), ok?.android)
+        assertNull(UpdateCheck.parse(latest("1.0.0", schema = 2)), "an unknown schema")
+        assertNull(UpdateCheck.parse(latest("1.0", tag = "v1.0")), "not X.Y.Z")
+        assertNull(UpdateCheck.parse(latest("1.0.0", tag = "v1.0.1")), "the tag must be the version's")
+        assertNull(UpdateCheck.parse(latest("1.0.0", page = "https://evil.example/")), "another page")
+        assertNull(UpdateCheck.parse(latest("1.0.0", apkUrl = "https://evil.example/a.apk")), "a package off this repository")
+        assertNull(UpdateCheck.parse(latest("1.0.0", apkUrl = DL + "v1.0.0/../x.apk")), "no ..")
+        assertNull(UpdateCheck.parse(latest("1.0.0", apkUrl = DL + "v0.9.0/autoflow.apk")), "a package of another version")
+        assertNull(UpdateCheck.parse(latest("1.0.0", sha = "abc")), "a SHA-256 is 64 hex")
+        assertNull(UpdateCheck.parse(latest("1.0.0", bytes = 0)), "a package has a size")
+        assertNull(UpdateCheck.parse(latest("1.0.0") + " ".repeat(UpdateCheck.MAX_BYTES)), "at most 64 KB")
         assertNull(UpdateCheck.parse("""{"message":"Not Found"}"""))
         assertNull(UpdateCheck.parse("not json"))
+        assertNull(UpdateCheck.parse(latest("1.0.0", android = false))?.android, "a release without an APK still shows the notice")
     }
 
     @Test
@@ -56,7 +68,7 @@ class UpdateCheckTest {
     fun aNewerReleaseShowsAndIsAskedOnceADay() = runTest {
         val c = check()
         c.checkIfDue()
-        assertEquals(UpdateNotice("1.0.0", PAGE + "v1.0.0"), c.notice.value)
+        assertEquals(UpdateNotice("1.0.0", UpdateCheck.PAGE, "Short notes.", UpdateCheck.parse(latest("1.0.0"))?.android), c.notice.value)
         now += UpdateCheck.EVERY_MS - 1
         c.checkIfDue()
         assertEquals(1, calls)
@@ -79,15 +91,23 @@ class UpdateCheckTest {
         assertNull(check().notice.value, "Later is kept across starts")
 
         now += UpdateCheck.EVERY_MS
-        answer = release("v1.0.1")
+        answer = latest("1.0.1")
         c.checkIfDue()
         assertEquals("1.0.1", c.notice.value?.version)
     }
 
     private companion object {
-        const val PAGE = "https://github.com/Alalkipgen/Auto-Flow/releases/tag/"
+        const val DL = "https://github.com/Alalkipgen/Auto-Flow/releases/download/"
+        const val SHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-        fun release(tag: String, draft: Boolean = false, prerelease: Boolean = false, url: String = PAGE + tag) =
-            """{"tag_name":"$tag","html_url":"$url","draft":$draft,"prerelease":$prerelease,"assets":[]}"""
+        fun latest(
+            version: String, schema: Int = 1, tag: String = "v$version", page: String = UpdateCheck.PAGE,
+            apkUrl: String = DL + "v$version/autoflow-$version-abc1234.apk", sha: String = SHA, bytes: Long = 123, android: Boolean = true,
+        ): String {
+            val apk = """"android":{"name":"autoflow-$version-abc1234.apk","url":"$apkUrl","bytes":$bytes,"sha256":"$sha"},"""
+            return """{"schema":$schema,"version":"$version","tag":"$tag","date":"2026-12-20","page":"$page","notes":"Short notes.",""" +
+                (if (android) apk else "") +
+                """"linux":{"name":"autoflow_${version}_amd64.deb","url":"${DL}v$version/autoflow_${version}_amd64.deb","bytes":9,"sha256":"$SHA"}}"""
+        }
     }
 }

@@ -57,7 +57,7 @@ fun HomeScreen(
     /** The AI warning (no key, [providerWarning]); null = AI is ready and Home shows no AI line. */
     aiWarning: String? = null,
     notice: String? = null,
-    /** A newer release on GitHub; [onOpenUpdate] opens its page, [onDismissUpdate] = Later for that version. */
+    /** A newer version; [onOpenUpdate] updates (Android) or opens the Download Page, [onDismissUpdate] = Later for that version. */
     update: io.github.alalkipgen.autoflow.ui.settings.UpdateNotice? = null,
     onOpenUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
