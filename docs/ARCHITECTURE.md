@@ -118,8 +118,12 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   too); a request refused before it was sent (no connection) is not counted.
 - **Gemini keys.** Up to five keys (`gemini.apiKey`, `gemini.apiKey.2` … `.5` in secure storage), read in one go
   (`SecureStorage.getAll`) once per request, not once per key and attempt.
-  `GeminiKeys` keeps, in memory for the session, which key is at its daily limit, refused (a failed
-  authentication, until that key is saved again) or without free quota for a model. `ModelChain`
+  `GeminiKeys` keeps which key is at its daily limit, refused (a failed authentication, until that key
+  is saved again) or without free quota for a model (until midnight Pacific), saved in `gemini-marks.json`
+  (`GeminiMarksStore`: each slot with the first 16 hex characters of its key's SHA-256, never the key;
+  atomic writes, a corrupt or unknown file starts clean), and, for the session only, which model is
+  cooling on which key after a per-minute 429: the next call asks another key first and waits for the
+  first one free only when all are cooling. `ModelChain`
   tries every key on the first model before the next model: a 429 whose `QuotaFailure` names a
   PerDay quota, or one that is still there after a minute's wait in all, moves to the next key; a
   per-minute 429 that asks for more than 10 s (`RetryPolicy.moveOnAfterMs`) moves at once when a

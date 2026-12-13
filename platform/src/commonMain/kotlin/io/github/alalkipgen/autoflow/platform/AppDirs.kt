@@ -26,6 +26,9 @@ class AppDirs(root: String, projectsHome: String? = null) {
     /** Daily request counter. */
     val usage: String get() = joinPath(root, "usage.json")
 
+    /** Saved Gemini marks: the day's limits and refused keys by a print of each key, never the key. */
+    val geminiMarks: String get() = joinPath(root, "gemini-marks.json")
+
     /** ✨ Write script speed per model, used to size long-recap parts. */
     val scriptPace: String get() = joinPath(root, "script-pace.json")
 

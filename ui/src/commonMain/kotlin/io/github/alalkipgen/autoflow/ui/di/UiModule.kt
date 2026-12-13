@@ -59,6 +59,7 @@ val uiModule = module {
     single { SettingsStore(get(), get<AppDirs>().settings) }
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
     single { UsageCounter(get(), get<AppDirs>().usage) }
+    single { io.github.alalkipgen.autoflow.ai.retry.GeminiMarksStore(get(), get<AppDirs>().geminiMarks) }
     single { io.github.alalkipgen.autoflow.ai.recap.ScriptPace(get(), get<AppDirs>().scriptPace) }
     // The repo's models.json, checked at most once a day by App; fetched only where the app module binds WebGet.
     single {
