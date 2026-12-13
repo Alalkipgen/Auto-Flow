@@ -125,7 +125,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   request may already be billed, so no other model is paid to do the same work; only a request that
   never left the device is asked again by itself. Write script asks a part that timed out again only
   when the user goes on, in halves. Text keeps 180 s because a Write script part may take 150 s.
-  (2026-11-10, 2026-12-02, 2026-12-07, 2026-12-10)
+  With Gemini keys, a per-minute 429 leaves that model cooling on that key for its retry delay, this
+  session only: the next call asks another key first, and waits for the first key free (within the
+  minute) only when every key that may ask the model is cooling. The day's daily limit, no free quota
+  and spent marks and refused keys are saved (Saved Gemini marks, `gemini-marks.json` in the app files)
+  by the first 16 hex characters of each key's SHA-256, never the key; daily and no free quota end at
+  midnight Pacific, a new key in a slot starts clean, and saving or testing a key forgets its slot.
+  Why: a restart or the next call should not pay a request to learn again what Gemini already said.
+  (2026-11-10, 2026-12-02, 2026-12-07, 2026-12-10, 2026-12-13)
 - **Capability router.** One place picks who answers each kind of AI work (Gemini, Chatbox AI, Edge,
   Manual), read from Settings on every call. (2026-12-02, 2026-12-04)
 - **No offline AI mode.** The Fake AI switch is gone: the app always uses the real services, and a

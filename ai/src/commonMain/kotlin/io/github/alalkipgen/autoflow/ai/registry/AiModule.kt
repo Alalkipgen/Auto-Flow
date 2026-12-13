@@ -13,11 +13,12 @@ import org.koin.dsl.module
 
 /**
  * Koin bindings for :ai. The host modules must provide [AiHost] and the parsed
- * [io.github.alalkipgen.autoflow.ai.config.ModelConfig]; a [UsageCounter] is optional.
+ * [io.github.alalkipgen.autoflow.ai.config.ModelConfig]; a [UsageCounter] and a Gemini marks store are optional.
  */
 val aiModule = module {
     single {
-        ProviderRegistry(host = get(), config = get(), usage = getOrNull<UsageCounter>()).also { r ->
+        ProviderRegistry(host = get(), config = get(), usage = getOrNull<UsageCounter>(),
+            marks = getOrNull<io.github.alalkipgen.autoflow.ai.retry.GeminiMarksStore>()).also { r ->
             // Gemini keys: each key has its own request pacer.
             RpmPacers.keySlot = { r.geminiKeys.current() }
         }

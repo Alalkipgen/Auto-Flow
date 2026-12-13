@@ -101,8 +101,10 @@ class ModelChain(
      * key — at once when the wait would be longer than [RetryPolicy.moveOnAfterMs] and a later key is still free for the
      * model (not with a [PinnedKey]); a daily one, `limit: 0`, a refused key or a 403 (the key may not do this work: skipped for the rest of the
      * call, the next calls start on the next key; a [PinnedKey] stops) goes to the next key at once; a missing model (404)
-     * or a server error that stays goes to the next model; a timeout or a lost connection ends the call. Every key at its
-     * daily limit: [AiResult.RateLimited] until
+     * or a server error that stays goes to the next model; a timeout or a lost connection ends the call. A key still
+     * cooling after a per-minute 429 ([GeminiKeys.busyMs]) is not asked while another key may ask the model; when every
+     * key that may ask it is cooling, the call waits for the first one free (within [RetryPolicy.maxRetryAfterMs], else
+     * the next model). Every key at its daily limit: [AiResult.RateLimited] until
      * midnight Pacific ([GeminiKeys.ALL_AT_LIMIT]). [key] is used when no key is saved in the list (tests, a key set
      * another way).
      */
@@ -120,12 +122,23 @@ class ModelChain(
         /** Keys that answered 403 to this call: the key is valid but may not do this work, so the next key asks. */
         val denied = mutableSetOf<Int>()
         models@ for (model in retired?.order(candidates) ?: candidates) {
+            // Every key that may ask the model is cooling after a per-minute 429: wait for the first one free, as the
+            // 429 itself would have made the call wait, without asking again first.
+            val cooling = slots.filter { it.slot !in denied && !ring.skips(it, model) }.minOfOrNull { ring.busyMs(it, model) } ?: 0L
+            if (cooling in 1..policy.maxRetryAfterMs) {
+                timedAiStage(AiTimingStage.RETRY_WAIT, status = 429, retryDelayMs = cooling) { delay(cooling) }
+            }
             keys@ for (k in slots) {
                 when {
                     k.slot in denied -> continue@keys
                     ring.refused(k) -> { if (last == null) last = Attempt.Fatal(INVALID_KEY, "Gemini did not accept key ${k.slot}. Check it in Settings."); continue@keys }
                     ring.noFreeQuota(k, model) -> continue@keys
                     ring.atDailyLimit(k, model) -> { daily = true; continue@keys }
+                    ring.busyMs(k, model) > 0 -> {
+                        val busy = Attempt.Limited(ring.busyMs(k, model), "$model asked key ${k.slot} to wait before the next request")
+                        limited = listOfNotNull(limited, busy).minBy { it.retryAfterMs ?: Long.MAX_VALUE }
+                        continue@keys
+                    }
                 }
                 var tries = 0
                 var waited = 0L
@@ -180,10 +193,11 @@ class ModelChain(
                             }
                             if (policy.limitEndsCall) return AiResult.RateLimited(outcome.retryAfterMs, outcome.msg)
                             val wait = (outcome.retryAfterMs ?: policy.backoffMs(tries)).coerceAtLeast(0)
+                            ring.busy(k, model, wait)
                             // The minute is the whole wait on one key (a 59 s delay after a 59 s wait moves on); a long
                             // wait goes to a later key that is still free for this model first, so no key idles meanwhile.
                             val later = pinned == null && wait > policy.moveOnAfterMs &&
-                                slots.drop(slots.indexOf(k) + 1).any { it.slot !in denied && !ring.skips(it, model) }
+                                slots.drop(slots.indexOf(k) + 1).any { it.slot !in denied && !ring.skips(it, model) && ring.busyMs(it, model) == 0L }
                             if (waited + wait > policy.maxRetryAfterMs || tries >= MINUTE_TRIES || later) {
                                 limited = listOfNotNull(limited, outcome).minBy { it.retryAfterMs ?: Long.MAX_VALUE }
                                 if (pinned == null) ring.moveOn(k, saved)

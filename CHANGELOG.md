@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Saved Gemini marks**: what Gemini said about your keys today — a key at its daily limit, a model with no free quota, a refused key — is kept when the app closes, so the next run does not spend requests finding out again; daily limits and no free quota end at midnight Pacific. The file holds only a short fingerprint of each key, never the key, and saving or testing a key starts it clean. A key that just said "wait a minute" is passed over by the next call while another key is free, and when every key is waiting the call waits for the first one free instead of asking again.
 - **Clips from the block's own take (Watch Mode)**: matching clips to the narration gives a block that already has its take the film that take needs (its lead, its voice and the pause after it, never shorter), so fewer blocks need Freeze, Speed or Slow. Blocks without a take are estimated from the pace of the current takes only: older, unchosen and stale takes no longer count, nor the silence before the voice.
 
 ## v1.1.0

@@ -64,8 +64,9 @@ each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released 
 
 - **Clip matcher from the block's own take**: done. A block with a current take gets the clip that take
   needs; the pace counts current takes only, without their lead.
-- **Saved Gemini marks**: daily limit, no free quota, refused key and spent marks kept across restarts
-  (by a fingerprint of the key, never the key); per-minute busy marks remembered for the session.
+- **Saved Gemini marks**: done. Daily limit, no free quota, refused key and spent marks are kept across
+  restarts by a print of the key, never the key; a key cooling after a per-minute 429 is passed over
+  for the session.
 - **✨ Shorten for Recap**: Smart Fit's last step, sized from the measured take, with its own prompt and
   approval.
 - **Voice pace**: each voice's measured syllables per second sets the script's syllable budgets, the fit

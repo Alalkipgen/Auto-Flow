@@ -37,6 +37,7 @@ import io.github.alalkipgen.autoflow.ai.manual.ManualImageProvider
 import io.github.alalkipgen.autoflow.ai.manual.ManualRun
 import io.github.alalkipgen.autoflow.ai.manual.ManualTextProvider
 import io.github.alalkipgen.autoflow.ai.retry.GeminiKeys
+import io.github.alalkipgen.autoflow.ai.retry.GeminiMarksStore
 import io.github.alalkipgen.autoflow.ai.retry.ModelChain
 import io.github.alalkipgen.autoflow.ai.retry.PinnedKey
 import io.github.alalkipgen.autoflow.ai.retry.RetryPolicy
@@ -113,6 +114,8 @@ class ProviderRegistry(
     usage: UsageCounter? = null,
     private val http: Lazy<HttpClient> = lazy { defaultAiHttpClient() },
     private val edgeSocket: Lazy<EdgeSocket> = lazy { KtorEdgeSocket() },
+    /** Where the Gemini keys' marks are kept between runs (Saved Gemini marks); null = this session only. */
+    marks: GeminiMarksStore? = null,
 ) {
     /** Who answers each task. */
     val router = CapabilityRouter(host, config.tts.edge.model) { id -> config.onDevice.voices.any { it.id == id } }
@@ -133,7 +136,7 @@ class ProviderRegistry(
     val chatboxTranscribeRetired = RetiredModels()
 
     /** The Gemini keys every Gemini chain and the File API use, each inside its own limits (never Chatbox AI). */
-    val geminiKeys = GeminiKeys({ host.apiKeys() })
+    val geminiKeys = GeminiKeys({ host.apiKeys() }, store = marks)
 
     /** The key a Gemini call goes with: the pinned one (Watch's upload), else the one the work is on now. */
     private suspend fun geminiKey(): String? {
