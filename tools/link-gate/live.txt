@@ -1,0 +1,9 @@
+# Live link checks (.github/workflows/link-live.yml): 2 links per site from links.txt, run weekly from a runner.
+https://youtu.be/PVGeM40dABA
+https://www.youtube.com/watch?v=SkVqJ1SGeL0
+https://www.tiktok.com/@nasa/video/7667244788046892319
+https://www.tiktok.com/@nasa/video/7665725247332601118
+https://www.facebook.com/reel/1056346190744779/
+https://www.facebook.com/NASA/videos/439461080913195/
+https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+https://images-assets.nasa.gov/video/NHQ_2019_0719_We%20Go%20as%20the%20Artemis%20Generation/NHQ_2019_0719_We%20Go%20as%20the%20Artemis%20Generation~medium.mp4
