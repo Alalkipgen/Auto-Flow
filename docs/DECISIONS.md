@@ -194,6 +194,10 @@ A change to a decision is a new line here, in the same pull request as the code.
   slow the picture, shorten the text (✨ Shorten, with approval). Limits from the Voice Bench: no voice
   speed-up, picture down to 0.8×. ✨ Shorten aims below the longest take a fit can still hold, from the
   measured take, and changes nothing until the owner applies a block. (2026-11-13, 2026-11-30, 2026-12-13)
+- **Plot from Wikipedia.** The Story summary can take a film's plot from English Wikipedia, searched and picked
+  by the owner (never automatic), as editable text with "Source: Wikipedia (CC BY-SA 4.0)" and the link; two
+  signed-out API GETs with the app's User-Agent, no other site. The gate passed 20/20 and 20/20 on its first run
+  ([perf/wiki-gate-linux-2026-12-13.md](perf/wiki-gate-linux-2026-12-13.md)). (2026-12-13)
 - **Quick Recap.** A Home wizard over the same data and rules — movie → length → style — that stops at
   Story for approval. (2026-11-13)
 - **Watch the video.** Opt-in, off by default, with its cost card first. A small proxy (≤ 360p, mono)

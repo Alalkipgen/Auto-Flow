@@ -252,6 +252,8 @@ class RecapModel(
     speech: io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice? = null,
     /** ✨ Shorten for blocks no fit can hold; null = not offered here. */
     shortener: io.github.alalkipgen.autoflow.ai.recap.RecapShortener? = null,
+    /** Find plot (English Wikipedia) under the summary; null = not offered. */
+    wiki: io.github.alalkipgen.autoflow.ai.meta.WikiPlot? = null,
 ) {
     /** Remove the movie's voices: offered where this build lists the voice-removal models. */
     val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
@@ -286,6 +288,8 @@ class RecapModel(
     private val costRates = modelConfig?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()
     /** ✨ Shorten's run and suggestions ([shortenBlocks], [applyShortened]). */
     val shorten = RecapShortenModel(shortener, scope, costRates)
+    /** Plot from Wikipedia: Find plot in the Story summary. */
+    val wikiPlot = WikiPlotModel(wiki, scope)
     /** Edge's own pace (`tts.edge.rpm`): Speak All and the voice card's time with an Edge lock ([io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm]). */
     val edgeRpm: Int = modelConfig?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm
     val voiceSettings = RecapVoiceSettings(session, modelConfig, jobs, ::refresh)

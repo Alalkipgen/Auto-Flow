@@ -75,6 +75,7 @@ fetched.
 | Google Gemini API | transcribe, translate, scripts, read back, OCR, Watch (the user's key) | Google's Gemini API terms |
 | Chatbox AI | text and transcribe through the user's Chatbox licence key | Chatbox AI's terms |
 | Microsoft Edge read-aloud voices (Thiha, Nilar) | free Burmese voices, no key — unofficial | Microsoft's service; it may refuse at any time, then the job fails visibly |
+| English Wikipedia (Wikimedia Foundation) API | Find plot: a film's plot text for the Recap summary, only when the owner searches and picks an article; signed out, the app's User-Agent | Wikimedia's API terms; the text is CC BY-SA 4.0, kept with "Source: Wikipedia (CC BY-SA 4.0)" and the article's link |
 
 ## Media used only by tests and benches (not in any package)
 
