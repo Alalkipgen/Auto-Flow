@@ -5,8 +5,19 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToLong
 
-/** One script block for the matcher: the beats it names, its speech in syllables, and whether it may show used film again. */
-data class MatchInput(val blockId: String, val beatIds: List<String>, val syllables: Int, val repeat: Boolean = false)
+/**
+ * One script block for the matcher: the beats it names, its speech in syllables, and whether it may show used film again.
+ * [takeMs] = the voice of the block's own current take, measured from its onset (null: estimated from the syllables);
+ * [padMs] = the clip around the voice, the block's lead and the pause after it (`RecapFit.needMs` without the voice).
+ */
+data class MatchInput(
+    val blockId: String,
+    val beatIds: List<String>,
+    val syllables: Int,
+    val repeat: Boolean = false,
+    val takeMs: Long? = null,
+    val padMs: Long = 0,
+)
 
 enum class MatchNote {
     /** An edge lies on a shot cut. */
@@ -21,15 +32,28 @@ enum class MatchNote {
     NO_BEATS,
 }
 
-/** The matcher's answer for one block: [inMs]…[outMs] (null with NO_ROOM / NO_BEATS) for a speech of [speechMs]. */
-data class ClipMatch(val blockId: String, val inMs: Long?, val outMs: Long?, val speechMs: Long, val notes: Set<MatchNote>) {
+/**
+ * The matcher's answer for one block: [inMs]…[outMs] (null with NO_ROOM / NO_BEATS) for a voice of [speechMs] (measured
+ * from the block's take when [measured]) in a clip of about [needMs] (the voice and its pad).
+ */
+data class ClipMatch(
+    val blockId: String,
+    val inMs: Long?,
+    val outMs: Long?,
+    val speechMs: Long,
+    val notes: Set<MatchNote>,
+    val needMs: Long = speechMs,
+    val measured: Boolean = false,
+) {
     val matched: Boolean get() = inMs != null && outMs != null
 }
 
 /**
- * The clip matcher, pure and enforced by code: each block names its beats; its film
- * range is one stretch whose length lies within ±[TOLERANCE] of the block's estimated speech (syllables ÷ measured pace),
- * starts as near as it can to its first beat inside the beats' span (past it only when the beats are shorter than the
+ * The clip matcher, pure and enforced by code: each block names its beats; its film range is one stretch of the clip
+ * the block needs — its voice and the pad around it ([MatchInput.padMs]) — where the voice is the block's own current
+ * take when it has one ([MatchInput.takeMs]) and otherwise syllables ÷ measured pace. The length lies within
+ * ±[TOLERANCE] of an estimated clip, and from the exact length up to +[TOLERANCE] of a measured one (never shorter than
+ * its take needs). The range starts as near as it can to its first beat inside the beats' span (past it only when the beats are shorter than the
  * speech), has its edges moved to the nearest shot cut within ±[SNAP_MS] when the length still holds, and never overlaps
  * film an earlier block already uses — unless the block is marked `repeat`; otherwise the nearest free range of the
  * right length near the same beats is taken. Smart Fit then fits each voice take to its clip as for any block.
@@ -57,8 +81,9 @@ object ClipMatcher {
         return median.coerceIn(MIN_PACE, MAX_PACE)
     }
 
-    /** The lengths a clip for [speechMs] may have. */
-    fun allowed(speechMs: Long): LongRange = ceil(speechMs * (1 - TOLERANCE)).toLong()..floor(speechMs * (1 + TOLERANCE)).toLong()
+    /** The lengths a clip of about [needMs] may have: ±[TOLERANCE]; when [measured] (from a take), never shorter. */
+    fun allowed(needMs: Long, measured: Boolean = false): LongRange =
+        (if (measured) needMs else ceil(needMs * (1 - TOLERANCE)).toLong())..floor(needMs * (1 + TOLERANCE)).toLong()
 
     /** [inputs] in story order → one answer each, in the same order. [cuts] = shot cuts (ms) from scene detection. */
     fun match(inputs: List<MatchInput>, beats: List<Beat>, cuts: List<Long>, durationMs: Long, pace: Double): List<ClipMatch> {
@@ -66,28 +91,32 @@ object ClipMatcher {
         val sortedCuts = cuts.filter { it in 0..durationMs }.distinct().sorted()
         val used = mutableListOf<LongRange>()
         return inputs.map { input ->
-            val speech = speechMs(input.syllables, pace)
+            val take = input.takeMs?.takeIf { it > 0 }
+            val measured = take != null
+            val speech = take ?: speechMs(input.syllables, pace)
+            val need = speech + input.padMs.coerceAtLeast(0)
+            val ok = allowed(need, measured)
+            fun answer(inMs: Long?, outMs: Long?, notes: Set<MatchNote>) = ClipMatch(input.blockId, inMs, outMs, speech, notes, need, measured)
             val own = input.beatIds.mapNotNull { byId[it] }
-            if (own.isEmpty()) return@map ClipMatch(input.blockId, null, null, speech, setOf(MatchNote.NO_BEATS))
+            if (own.isEmpty()) return@map answer(null, null, setOf(MatchNote.NO_BEATS))
             val start = own.minOf { it.startMs }.coerceIn(0, durationMs)
             val end = own.maxOf { it.endMs }.coerceIn(0, durationMs)
             val blocked = if (input.repeat) emptyList() else used
-            val inside = place(start, end, start, speech, blocked, sortedCuts)
-            val found = inside ?: place((start - speech).coerceAtLeast(0), (end + speech).coerceAtMost(durationMs), start, speech, blocked, sortedCuts)
+            val inside = place(start, end, start, need, ok, blocked, sortedCuts)
+            val found = inside ?: place((start - need).coerceAtLeast(0), (end + need).coerceAtMost(durationMs), start, need, ok, blocked, sortedCuts)
                 ?.let { it.copy(notes = it.notes + MatchNote.WIDENED) }
-            if (found == null) return@map ClipMatch(input.blockId, null, null, speech, setOf(MatchNote.NO_ROOM))
+            if (found == null) return@map answer(null, null, setOf(MatchNote.NO_ROOM))
             used += found.inMs until found.outMs
-            ClipMatch(input.blockId, found.inMs, found.outMs, speech, found.notes)
+            answer(found.inMs, found.outMs, found.notes)
         }
     }
 
     private data class Placed(val inMs: Long, val outMs: Long, val notes: Set<MatchNote>)
 
-    /** The best range for [speech] in [from]…[to] outside [used], starting as near [prefer] as it can. */
-    private fun place(from: Long, to: Long, prefer: Long, speech: Long, used: List<LongRange>, cuts: List<Long>): Placed? {
-        val ok = allowed(speech)
+    /** The best range of about [need] (a length in [ok]) in [from]…[to] outside [used], starting as near [prefer] as it can. */
+    private fun place(from: Long, to: Long, prefer: Long, need: Long, ok: LongRange, used: List<LongRange>, cuts: List<Long>): Placed? {
         return free(from, to, used).filter { (a, b) -> b - a >= ok.first }.mapNotNull { (a, b) ->
-            val len = minOf(speech, b - a)
+            val len = minOf(need, b - a)
             val s = prefer.coerceIn(a, b - len)
             snap(s, s + len, a, b, ok, cuts).let { p -> if (s != prefer) p.copy(notes = p.notes + MatchNote.MOVED) else p }
         }.minWithOrNull(compareBy<Placed>({ abs(it.inMs - prefer) }, { it.inMs }))

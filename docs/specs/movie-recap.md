@@ -109,9 +109,12 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
   artifact behind an approval gate; every edit makes a new one that needs approval again.
 - **Outline and script:** one outline request over the approved beats, then Write script's parts;
   sentences carry their beat ids.
-- **Clip matcher** (code, not the model): each sentence gets one film range inside its beats, within
-  ±15 % of its speech length, snapped to the nearest cut within ±0.5 s, never reusing film unless it
-  is marked a repeat.
+- **Clip matcher** (code, not the model): each sentence gets one film range inside its beats for the
+  clip it needs: its lead, its speech and the pause after it. The speech is measured when the block
+  has a current take (the take's voice after its lead); otherwise it is estimated from its syllables
+  at the pace of the project's current takes (4 per second without any). An estimated clip is within
+  ±15 %; a measured one is never shorter than its take needs and at most 15 % longer. Edges snap to
+  the nearest cut within ±0.5 s, and film is never reused unless the block is marked a repeat.
 - **Shorts ideas and Save clip:** ideas come from beat times and importance with no request; Save
   clip copies the stretch as it is.
 

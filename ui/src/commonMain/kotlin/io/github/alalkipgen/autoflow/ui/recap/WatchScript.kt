@@ -5,8 +5,14 @@ import io.github.alalkipgen.autoflow.ai.recap.SceneBrief
 import io.github.alalkipgen.autoflow.core.hash.Sha256
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
+import io.github.alalkipgen.autoflow.core.audio.AudioCheck
+import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.RecapBlock
 import io.github.alalkipgen.autoflow.core.recap.RecapClip
+import io.github.alalkipgen.autoflow.core.recap.RecapFit
+import io.github.alalkipgen.autoflow.core.recap.RecapRulesV2
+import io.github.alalkipgen.autoflow.core.recap.RecapV2
+import io.github.alalkipgen.autoflow.core.recap.SpokenText
 import io.github.alalkipgen.autoflow.core.recap.migratedBlockId
 import io.github.alalkipgen.autoflow.core.watch.StoryOutline
 import io.github.alalkipgen.autoflow.core.watch.StoryUnit
@@ -69,13 +75,16 @@ internal object WatchScript {
     }
 
     /**
-     * Every block that names beats gets the one film range [ClipMatcher] chose for its speech; a block the
-     * matcher finds no room for (or without beats) keeps its clips. [cuts] = the scene detection's cuts.
+     * Every block that names beats gets the one film range [ClipMatcher] chose for the clip it needs (its lead, its voice
+     * and the pause after it): the voice of its own current take in [recap] when it has one, else its syllables at [pace].
+     * A block the matcher finds no room for (or without beats) keeps its clips. [cuts] = the scene detection's cuts.
      */
     fun match(blocks: List<RecapBlock>, beats: List<io.github.alalkipgen.autoflow.core.watch.Beat>, cuts: List<Long>, durationMs: Long,
-        pace: Double): Matched {
+        pace: Double, recap: RecapV2? = null, lexicon: Lexicon = Lexicon.EMPTY): Matched {
         val inputs = blocks.filter { it.beatIds.isNotEmpty() }.map {
-            io.github.alalkipgen.autoflow.core.watch.MatchInput(it.id, it.beatIds, io.github.alalkipgen.autoflow.core.audio.AudioCheck.syllables(it.speakMy ?: it.textMy), it.repeat)
+            io.github.alalkipgen.autoflow.core.watch.MatchInput(it.id, it.beatIds, AudioCheck.syllables(SpokenText.of(it, lexicon)), it.repeat,
+                takeMs = recap?.let { r -> RecapRulesV2.currentTake(r, it, lexicon) }?.spokenMs,
+                padMs = RecapFit.needMs(0, recap?.blockLead(it.id) ?: RecapFit.LEAD_MS))
         }
         val matches = io.github.alalkipgen.autoflow.core.watch.ClipMatcher.match(inputs, beats, cuts, durationMs, pace).associateBy { it.blockId }
         val out = blocks.map { b ->
@@ -95,13 +104,15 @@ internal object WatchScript {
     fun cuts(scenes: List<io.github.alalkipgen.autoflow.core.recap.RecapScene>): List<Long> =
         scenes.flatMap { listOf(it.startMs, it.endMs) }.distinct().sorted()
 
-    /** The measured pace: syllables ÷ take length over the takes of [story]'s blocks; the default without any. */
-    fun pace(story: io.github.alalkipgen.autoflow.core.recap.RecapStory?, takes: List<io.github.alalkipgen.autoflow.core.recap.BlockTake>): Double {
-        val byId = story?.blocks.orEmpty().associateBy { it.id }
-        return io.github.alalkipgen.autoflow.core.watch.ClipMatcher.pace(takes.mapNotNull { t ->
-            byId[t.block]?.let { b -> io.github.alalkipgen.autoflow.core.audio.AudioCheck.syllables(b.speakMy ?: b.textMy) to t.durationMs }
+    /**
+     * The measured pace: syllables ÷ voice length over the current take of each of [story]'s blocks (chosen, else newest,
+     * and never stale: older and unchosen takes and takes of another text are left out), the take's lead cut; the
+     * default without any.
+     */
+    fun pace(recap: RecapV2?, story: io.github.alalkipgen.autoflow.core.recap.RecapStory?, lexicon: Lexicon = Lexicon.EMPTY): Double =
+        io.github.alalkipgen.autoflow.core.watch.ClipMatcher.pace(if (recap == null) emptyList() else story?.blocks.orEmpty().mapNotNull { b ->
+            RecapRulesV2.currentTake(recap, b, lexicon)?.let { t -> AudioCheck.syllables(SpokenText.of(b, lexicon)) to t.spokenMs }
         })
-    }
 
     /** One block per unit: the beats' ranges as clips (the matcher, then picks one range) and the beats it tells. */
     fun blocks(units: List<StoryUnit>, texts: List<String>): List<RecapBlock> = units.zip(texts).mapIndexed { i, (u, text) ->
