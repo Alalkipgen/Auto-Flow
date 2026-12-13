@@ -68,7 +68,8 @@ each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released 
   restarts by a print of the key, never the key; a key cooling after a per-minute 429 is passed over
   for the session.
 - **✨ Shorten for Recap**: done. Smart Fit's last step, sized from the measured take, with its own prompt
-  and approval; the Dub shorten prompt is versioned word for word beside it.
+  and approval; the Dub shorten prompt is versioned word for word beside it. Gate passed 9/10, Written register
+  kept 3/3 ([perf/recap-shorten.md](perf/recap-shorten.md)).
 - **Voice pace**: each voice's measured syllables per second sets the script's syllable budgets, the fit
   chip and lint's Too long for Recap.
 - **Plot from Wikipedia**: the Story summary can take a film's plot from English Wikipedia, picked by the
