@@ -73,12 +73,15 @@ object ClipMatcher {
      * The measured pace: the median syllables per second over [samples] (syllables, take length in ms) of at least 1 s
      * and 3 syllables, kept within 2–8; [fallback] without any.
      */
-    fun pace(samples: List<Pair<Int, Long>>, fallback: Double = DEFAULT_PACE): Double {
+    fun pace(samples: List<Pair<Int, Long>>, fallback: Double = DEFAULT_PACE): Double =
+        medianPace(samples)?.coerceIn(MIN_PACE, MAX_PACE) ?: fallback
+
+    /** The median syllables per second over [samples] of at least 1 s and 3 syllables, unbounded; null without any. */
+    fun medianPace(samples: List<Pair<Int, Long>>): Double? {
         val rates = samples.filter { (syl, ms) -> syl >= 3 && ms >= 1_000 }.map { (syl, ms) -> syl * 1000.0 / ms }.sorted()
-        if (rates.isEmpty()) return fallback
+        if (rates.isEmpty()) return null
         val mid = rates.size / 2
-        val median = if (rates.size % 2 == 1) rates[mid] else (rates[mid - 1] + rates[mid]) / 2
-        return median.coerceIn(MIN_PACE, MAX_PACE)
+        return if (rates.size % 2 == 1) rates[mid] else (rates[mid - 1] + rates[mid]) / 2
     }
 
     /** The lengths a clip of about [needMs] may have: ±[TOLERANCE]; when [measured] (from a take), never shorter. */

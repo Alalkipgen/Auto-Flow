@@ -23,5 +23,10 @@ class PromptsV2FileTest {
             listOf(io.github.alalkipgen.autoflow.ai.recap.SceneBrief(0, 5_000)))
         val n = PromptsV2().syllables(io.github.alalkipgen.autoflow.core.recap.RecapFit.budgetMs(5_000))
         assertTrue("(5 s, at most $n syllables)" in io.github.alalkipgen.autoflow.ai.recap.RecapPrompts.prompt(brief, PromptsV2()))
+        // Voice pace: the rate line names where a measured rate comes from; the scene lines follow it.
+        assertTrue("Voice pace" in doc && "`lint.maxSyllablesPerSecond`" in doc, "the rate line records both rates")
+        val paced = PromptsV2(3.2)
+        val m = paced.syllables(io.github.alalkipgen.autoflow.core.recap.RecapFit.budgetMs(5_000))
+        assertTrue("(5 s, at most $m syllables)" in io.github.alalkipgen.autoflow.ai.recap.RecapPrompts.prompt(brief, paced))
     }
 }

@@ -216,7 +216,7 @@ class RecapFrames(
     private fun isAndroid(): Boolean = runCatching { fs.exists("/system/fonts") && !fs.exists("/etc/fonts") }.getOrDefault(false)
 
     /** The story of [open] — read from [open]'s own folder, not whichever project is open by the time this runs. */
-    private fun story(open: OpenProject): RecapStory? {
+    internal fun story(open: OpenProject): RecapStory? {
         val id = open.project.recap?.story ?: return null
         val bytes = (ArtifactStore(fs, open.dir).readBytes(id) as? CoreResult.Ok)?.value ?: return null
         return runCatching { io.github.alalkipgen.autoflow.core.model.CoreJson.decodeFromString(RecapStory.serializer(), bytes.decodeToString()) }.getOrNull()
