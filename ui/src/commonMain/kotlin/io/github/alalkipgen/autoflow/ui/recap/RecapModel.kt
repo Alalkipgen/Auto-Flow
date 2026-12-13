@@ -1039,8 +1039,9 @@ class RecapModel(
                 when (r) {
                     is AiResult.Ok -> {
                         // One film range per block for its speech, from its beats, never film used twice.
+                        val lexicon = pronunciation
                         val m = WatchScript.match(WatchScript.blocks(units, r.value), ledger.beats, WatchScript.cuts(recap.scenes),
-                            recap.movie?.durationMs ?: 0L, WatchScript.pace(currentStory(), recap.takes))
+                            recap.movie?.durationMs ?: 0L, WatchScript.pace(recap, currentStory(), lexicon), recap, lexicon)
                         val blocks = m.blocks
                         val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
                             saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
@@ -1072,8 +1073,9 @@ class RecapModel(
     }
 
     /**
-     * Matches every block that names beats to the film again — after its text changed, or with the pace
-     * measured from the takes — through [io.github.alalkipgen.autoflow.core.watch.ClipMatcher]. A new story, not approved.
+     * Matches every block that names beats to the film again — after its text changed, or with its own take's length
+     * (else the pace measured from the takes) — through [io.github.alalkipgen.autoflow.core.watch.ClipMatcher]. A new
+     * story, not approved.
      */
     fun matchClips(): Boolean {
         if (_state.value.busy) return false
@@ -1082,7 +1084,9 @@ class RecapModel(
         if (story.blocks.none { it.beatIds.isNotEmpty() }) return false
         val ledger = recap.watch?.ledger?.let { (session.readJson(it, io.github.alalkipgen.autoflow.core.watch.BeatLedger.serializer()) as? CoreResult.Ok)?.value }
             ?: run { sayNotice(io.github.alalkipgen.autoflow.core.workflow.Blocker.NO_LEDGER.notice()); return false }
-        val m = WatchScript.match(story.blocks, ledger.beats, WatchScript.cuts(recap.scenes), recap.movie?.durationMs ?: 0L, WatchScript.pace(story, recap.takes))
+        val lexicon = pronunciation
+        val m = WatchScript.match(story.blocks, ledger.beats, WatchScript.cuts(recap.scenes), recap.movie?.durationMs ?: 0L,
+            WatchScript.pace(recap, story, lexicon), recap, lexicon)
         if (m.blocks == story.blocks) { sayNotice(UiNotice(UiText.WATCH_CLIPS_MATCHED, "matched" to m.matched, "snapped" to m.snapped)); return true }
         val saved = saveStory(story.copy(blocks = m.blocks))
         if (saved) sayNotice(UiNotice(UiText.WATCH_CLIPS_MATCHED, "matched" to m.matched, "snapped" to m.snapped))

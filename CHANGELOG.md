@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Clips from the block's own take (Watch Mode)**: matching clips to the narration gives a block that already has its take the film that take needs (its lead, its voice and the pause after it, never shorter), so fewer blocks need Freeze, Speed or Slow. Blocks without a take are estimated from the pace of the current takes only: older, unchosen and stale takes no longer count, nor the silence before the voice.
+
 ## v1.1.0
 
 - **Link import**: **Pick a video** now opens a small dialog: paste a link to a public YouTube, Facebook or TikTok video or a direct video file link, tick that it is a video you own or may use, and the app looks it up signed out, shows its title, quality and size, checks the disk, downloads it in ranges of at most 10 MiB (going on after a break), joins picture and sound without re-encoding, checks the result and imports it like a picked file; **Pick a file** opens the usual picker. On Android, sharing a link to Auto Flow downloads it the same way and puts it in the Inbox. YouTube's player script runs in quickjs-ng `qjs` (inside the APK; fetched once on a computer), no cookie of yours is ever sent, and a site that breaks can be stopped from `models.json` with a message. All 31 links of the Link gate passed on Linux.

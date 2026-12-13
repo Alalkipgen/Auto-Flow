@@ -110,8 +110,8 @@ class WatchScriptTest {
         assertTrue("scene 2: 0:01:40-0:01:50 (10 s, at most 38 syllables) — seen: မြင်ကွင်း 4 — must tell: အဆုံး\n" in prompt)
 
         val story = assertNotNull(m.state.value.story)
-        // One range per block for its 6 s of speech, from its first beat.
-        assertEquals(listOf(listOf(RecapClip(0, 6_000)), listOf(RecapClip(100_000, 106_000))), story.blocks.map { it.clips })
+        // One range per block for its 6 s of speech and its lead and pause (0.4 s), from its first beat.
+        assertEquals(listOf(listOf(RecapClip(0, 6_400)), listOf(RecapClip(100_000, 106_400))), story.blocks.map { it.clips })
         assertEquals(listOf(listOf("B001", "B002"), listOf("B004")), story.blocks.map { it.beatIds })
         assertEquals(listOf("t1", "t2"), story.blocks.map { it.textMy.take(2) })
         assertEquals("✨ Script written from the beats: 2 segments; 2 clips matched to the narration (0 on a shot cut). Read and fix them, then ✓ Approve.",
@@ -182,25 +182,78 @@ class WatchScriptTest {
         val m = model(gemini, this)
         m.writeScript()!!.join()
         fun clips() = m.state.value.story!!.blocks.map { it.clips.single().let { c -> c.inMs to c.outMs } }
-        // Block 1: 0–12 s from the cut at 0 (the cut at 12.3 s lies past its beats); block 2 would start at 10 s, inside
-        // block 1: the next free film, moved onto the cut at 12.3 s.
-        assertEquals(listOf(0L to 12_000L, 12_300L to 24_300L), clips())
+        // Block 1: 0–12 s from the cut at 0 (its beats are shorter than 12.4 s, still within 15 %); block 2 would start at
+        // 10 s, inside block 1: the next free film, moved onto the cut at 12.3 s.
+        assertEquals(listOf(0L to 12_000L, 12_300L to 24_700L), clips())
         assertTrue("(2 on a shot cut)" in m.state.value.message!!)
 
         // An explicit repeat may show block 1's film again.
         assertTrue(m.setBlockRepeat(1, true))
-        assertEquals(listOf(0L to 12_000L, 10_000L to 22_000L), clips())
+        assertEquals(listOf(0L to 12_000L, 10_000L to 22_400L), clips())
         assertTrue(m.state.value.story!!.blocks[1].repeat)
         assertFalse(recap.storyApproved)
 
-        // Takes measure the pace: 48 syllables in 8 s = 6 per second, so 8 s of film each.
-        val ids = m.state.value.story!!.blocks.map { it.id }
-        session.open!!.let { o -> current.set(o.copy(project = o.project.copy(recap = o.project.recap!!.copy(takes = ids.map { id ->
-            io.github.alalkipgen.autoflow.core.recap.BlockTake(id, io.github.alalkipgen.autoflow.core.model.ArtifactId("au_aaaaaaaaaaaa"),
-                io.github.alalkipgen.autoflow.core.recap.TakeSource.TTS, durationMs = 8_000, spokenHash = "x")
-        })))) }
+        fun takes(fresh: Boolean) = session.open!!.let { o ->
+            val blocks = m.state.value.story!!.blocks
+            current.set(o.copy(project = o.project.copy(recap = o.project.recap!!.copy(takes = blocks.map { b ->
+                io.github.alalkipgen.autoflow.core.recap.BlockTake(b.id, io.github.alalkipgen.autoflow.core.model.ArtifactId("au_aaaaaaaaaaaa"),
+                    io.github.alalkipgen.autoflow.core.recap.TakeSource.TTS, durationMs = 8_000,
+                    spokenHash = if (fresh) io.github.alalkipgen.autoflow.core.recap.SpokenText.hash(b) else "x")
+            }))))
+        }
+        // Takes of another text (stale) say nothing about these blocks: the clips stay.
+        takes(fresh = false)
         assertTrue(m.matchClips())
-        assertEquals(listOf(0L to 8_000L, 10_000L to 18_000L), clips())
+        assertEquals(listOf(0L to 12_000L, 10_000L to 22_400L), clips())
+        // Each block's own take speaks 8 s: 8.4 s of film each, the length the take needs.
+        takes(fresh = true)
+        assertTrue(m.matchClips())
+        assertEquals(listOf(0L to 8_400L, 10_000L to 18_400L), clips())
         assertEquals("Clips matched to the narration again: 2 (1 on a shot cut).", m.state.value.message)
+    }
+
+    @Test fun ownTakesLeaveFewerBlocksNeedingAFitThanTheEstimate() {
+        // 12 blocks of 40 syllables, one 20 s beat each, 30 s apart; their voices speak them in 7–13 s, as real takes vary.
+        val beats = List(12) { i -> beat(i + 1, i * 30_000L, i * 30_000L + 20_000) }
+        val blocks = beats.mapIndexed { i, b -> RecapBlock("b$i", listOf(RecapClip(b.startMs, b.endMs)), textMy = "ကာ".repeat(40), beatIds = listOf(b.id)) }
+        val story = io.github.alalkipgen.autoflow.core.recap.RecapStory(source = io.github.alalkipgen.autoflow.core.recap.RecapStory.SOURCE_GEMINI, blocks = blocks)
+        val recap = RecapV2(movie = movie, takes = blocks.mapIndexed { i, b ->
+            val voice = 7_000L + i * 545
+            io.github.alalkipgen.autoflow.core.recap.BlockTake(b.id, io.github.alalkipgen.autoflow.core.model.ArtifactId("au_%012x".format(i + 1)),
+                io.github.alalkipgen.autoflow.core.recap.TakeSource.TTS, durationMs = voice + 300,
+                spokenHash = io.github.alalkipgen.autoflow.core.recap.SpokenText.hash(b), leadMs = 150, speechMs = voice)
+        })
+        fun needFit(matched: List<RecapBlock>) =
+            io.github.alalkipgen.autoflow.core.recap.RecapFit.rows(recap, story.copy(blocks = matched)).count { it.recommended != null }
+        // As before: every block sized from its syllables at the median pace of whole take files, with no lead or pause.
+        val oldPace = io.github.alalkipgen.autoflow.core.watch.ClipMatcher.pace(recap.takes.map { 40 to it.durationMs })
+        val before = io.github.alalkipgen.autoflow.core.watch.ClipMatcher.match(
+            blocks.map { io.github.alalkipgen.autoflow.core.watch.MatchInput(it.id, it.beatIds, 40) }, beats, emptyList(), movie.durationMs, oldPace)
+        val estimated = blocks.zip(before) { b, m -> b.copy(clips = listOf(RecapClip(m.inMs!!, m.outMs!!))) }
+        val own = WatchScript.match(blocks, beats, emptyList(), movie.durationMs, WatchScript.pace(recap, story), recap).blocks
+        assertEquals(6, needFit(estimated), "the six takes longer than the estimated clip")
+        assertEquals(0, needFit(own), "each clip holds its own take")
+    }
+
+    @Test fun thePaceCountsEachBlocksCurrentTakeWithoutItsLead() {
+        val text = "ကာ".repeat(24)
+        val blocks = listOf("a", "b").map { RecapBlock(it, listOf(RecapClip(0, 10_000)), textMy = text) }
+        val story = io.github.alalkipgen.autoflow.core.recap.RecapStory(source = io.github.alalkipgen.autoflow.core.recap.RecapStory.SOURCE_GEMINI, blocks = blocks)
+        fun take(block: String, audio: String, ms: Long, current: Boolean = true, speechMs: Long? = null) =
+            io.github.alalkipgen.autoflow.core.recap.BlockTake(block, io.github.alalkipgen.autoflow.core.model.ArtifactId("au_$audio"),
+                io.github.alalkipgen.autoflow.core.recap.TakeSource.TTS, durationMs = ms,
+                spokenHash = if (current) io.github.alalkipgen.autoflow.core.recap.SpokenText.hash(blocks.first { it.id == block }) else "x",
+                speechMs = speechMs)
+        // a: a take of an older text (2 s), then the current one: 8 s with 4.8 s of voice after its lead.
+        // b: the chosen take (4.8 s) and a newer one not chosen (3 s). 24 syllables in 4.8 s each = 5 per second;
+        // counting every take, whole files, gave 24 / 2, 8, 4.8, 3 → 6.5.
+        val recap = RecapV2(
+            takes = listOf(take("a", "aaaaaaaaaaa1", 2_000, current = false), take("a", "aaaaaaaaaaa2", 8_000, speechMs = 4_800),
+                take("b", "bbbbbbbbbbb1", 4_800), take("b", "bbbbbbbbbbb2", 3_000)),
+            chosenTakes = mapOf("b" to io.github.alalkipgen.autoflow.core.model.ArtifactId("au_bbbbbbbbbbb1")),
+        )
+        assertEquals(5.0, WatchScript.pace(recap, story))
+        assertEquals(io.github.alalkipgen.autoflow.core.watch.ClipMatcher.DEFAULT_PACE,
+            WatchScript.pace(RecapV2(takes = listOf(take("a", "aaaaaaaaaaa1", 2_000, current = false))), story), "only stale takes: the default")
     }
 }

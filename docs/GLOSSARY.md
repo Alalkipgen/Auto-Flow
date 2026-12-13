@@ -35,7 +35,7 @@ feature gets its name here first.
 | Beat ledger | The film's beats, window by window, behind an approval gate; one resumable job per film | `BeatLedgerPass`, `BeatRules` |
 | Beats card | Shows and edits the beat ledger; every edit is a new ledger that needs approval again | `BeatEdits`, `BeatLedger` |
 | Watch script | One outline request over the approved beats, then Write script's parts; blocks keep their beats | `StoryOutlinePass` |
-| Clip matcher | Code, not the model, picks one film range per block for its speech, snapped to cuts | `ClipMatcher` |
+| Clip matcher | Code, not the model, picks one film range per block for its speech (its own take's length when it has one), snapped to cuts | `ClipMatcher` |
 | Run budget | Settings → AI's token cap a run (off by default): every paid confirm card refuses a run past it, and a job pauses before the item that would pass it (Resume goes on) | `RunBudget`, `BudgetCheck` |
 | Smart Fit | When a take is longer than its block: cut pauses, speed the voice, slow the picture, or shorten | `RecapFit`, `RecapFitCard` |
 | Cut long pauses | Shortens long silences in a new take once, before Smart Fit | `SilenceTrim` |

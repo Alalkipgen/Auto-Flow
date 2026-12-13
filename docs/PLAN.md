@@ -57,6 +57,24 @@ found signed out), and Windows and Android gate runs are still owed.
 - **Link gate**: `tools/link-gate/links.txt` (NASA public domain and Creative Commons links), fixed before
   the first run; 9 of 10 per site, 5 of 5 direct.
 
+## v1.2.0: learned from a reference recap app
+
+Owner decision (2026-12-13): six items from checking a reference recap app against Auto Flow, one PR
+each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released once on the owner's go.
+
+- **Clip matcher from the block's own take**: done. A block with a current take gets the clip that take
+  needs; the pace counts current takes only, without their lead.
+- **Saved Gemini marks**: daily limit, no free quota, refused key and spent marks kept across restarts
+  (by a fingerprint of the key, never the key); per-minute busy marks remembered for the session.
+- **✨ Shorten for Recap**: Smart Fit's last step, sized from the measured take, with its own prompt and
+  approval.
+- **Voice pace**: each voice's measured syllables per second sets the script's syllable budgets, the fit
+  chip and lint's Too long for Recap.
+- **Plot from Wikipedia**: the Story summary can take a film's plot from English Wikipedia, picked by the
+  owner, with attribution.
+- **Film moments**: a block the owner marks plays the film's own sound with no narration in the render;
+  the live preview marks it.
+
 ## Timing work
 
 Owner decisions (2026-12-10), all taken as recommended. Timeline zero is the source's first video frame,

@@ -196,7 +196,9 @@ A change to a decision is a new line here, in the same pull request as the code.
   needs approval again. The script is one outline request over the approved beats, then Write
   script's parts. (2026-12-01)
 - **Clip matcher.** Code, not the model, picks one film range per block for its speech, snapped to
-  cuts, never using film twice unless it is a repeat. (2026-12-01)
+  cuts, never using film twice unless it is a repeat. (2026-12-01) A block with a current take gets
+  the clip that take needs (lead, voice, pause), never shorter; the others are estimated from the pace
+  of the current takes only. (2026-12-13)
 - **Shorts ideas and Save clip.** Shorts ideas come from beat times and importance with no request;
   Save clip copies the stretch as it is on the media task queue. (2026-12-01)
 - **Remove the movie's voices.** Off by default; on, the sound under the narration keeps only the

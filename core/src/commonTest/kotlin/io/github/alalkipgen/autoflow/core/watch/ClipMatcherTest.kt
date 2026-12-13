@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The clip matcher — examples and property tests (no overlaps, ±15 %, cut snapping). */
+/** The clip matcher — examples and property tests (no overlaps, ±15 % or never shorter than a take, cut snapping). */
 class ClipMatcherTest {
     private fun beat(n: Int, start: Long, end: Long) = Beat(BeatRules.id(n), start, end, BeatType.VISUAL, "မြင်ကွင်း $n")
     private fun input(id: String, vararg beats: Int, syllables: Int, repeat: Boolean = false) =
@@ -60,6 +60,28 @@ class ClipMatcherTest {
         assertFalse(none.matched)
     }
 
+    @Test fun aBlockWithItsOwnTakeGetsTheClipTheTakeNeeds() {
+        val beats = listOf(beat(1, 10_000, 30_000))
+        // 32 syllables would be 8 s at 4 / s; the block's own take speaks 6.5 s, and its lead and pause add 0.4 s.
+        val m = ClipMatcher.match(listOf(MatchInput("a", listOf("B001"), 32, takeMs = 6_500, padMs = 400)), beats, emptyList(), 60_000, 4.0).single()
+        assertEquals(10_000L to 16_900L, m.inMs to m.outMs)
+        assertEquals(6_500, m.speechMs)
+        assertEquals(6_900, m.needMs)
+        assertTrue(m.measured)
+        // Without a take: the estimate and the same pad.
+        val estimated = ClipMatcher.match(listOf(MatchInput("a", listOf("B001"), 32, padMs = 400)), beats, emptyList(), 60_000, 4.0).single()
+        assertEquals(10_000L to 18_400L, estimated.inMs to estimated.outMs)
+        assertFalse(estimated.measured)
+        // A cut 0.3 s before the measured end is not used: the clip would be shorter than the take needs.
+        val early = ClipMatcher.match(listOf(MatchInput("a", listOf("B001"), 32, takeMs = 6_500, padMs = 400)), beats, listOf(16_600), 60_000, 4.0).single()
+        assertEquals(10_000L to 16_900L, early.inMs to early.outMs)
+        // One 0.3 s after it is: the clip may be longer than the take needs.
+        val late = ClipMatcher.match(listOf(MatchInput("a", listOf("B001"), 32, takeMs = 6_500, padMs = 400)), beats, listOf(17_200), 60_000, 4.0).single()
+        assertEquals(10_000L to 17_200L, late.inMs to late.outMs)
+        assertEquals(setOf(MatchNote.SNAPPED), late.notes)
+        assertEquals(6_900L..7_934L, ClipMatcher.allowed(6_900, measured = true))
+    }
+
     @Test fun propertyNoOverlapsLengthWithinFifteenPercentInsideTheFilm() {
         val random = Random(1301)
         repeat(400) { round ->
@@ -70,7 +92,8 @@ class ClipMatcherTest {
             }
             val cuts = List(random.nextInt(0, 80)) { random.nextLong(0, duration) }
             val inputs = List(random.nextInt(1, 25)) { i ->
-                MatchInput("b$i", List(random.nextInt(1, 4)) { beats.random(random).id }, random.nextInt(1, 120), repeat = random.nextInt(10) == 0)
+                MatchInput("b$i", List(random.nextInt(1, 4)) { beats.random(random).id }, random.nextInt(1, 120), repeat = random.nextInt(10) == 0,
+                    takeMs = if (random.nextBoolean()) random.nextLong(500, 25_000) else null, padMs = random.nextLong(0, 1_200))
             }
             val pace = random.nextDouble(2.5, 6.0)
             val matches = ClipMatcher.match(inputs, beats, cuts, duration, pace)
@@ -78,7 +101,8 @@ class ClipMatcherTest {
             matches.forEachIndexed { i, m ->
                 if (!m.matched) return@forEachIndexed
                 val len = m.outMs!! - m.inMs!!
-                assertTrue(len in ClipMatcher.allowed(m.speechMs), "round $round block $i: $len for ${m.speechMs}")
+                assertTrue(len in ClipMatcher.allowed(m.needMs, m.measured), "round $round block $i: $len for ${m.needMs}")
+                assertEquals(inputs[i].takeMs != null, m.measured, "round $round block $i: measured only from a take")
                 assertTrue(m.inMs >= 0 && m.outMs <= duration, "round $round block $i inside the film")
                 if (!inputs[i].repeat) matches.take(i).filter { it.matched }.forEach { e ->
                     assertTrue(m.outMs <= e.inMs!! || m.inMs >= e.outMs!!, "round $round: block $i overlaps an earlier block")
