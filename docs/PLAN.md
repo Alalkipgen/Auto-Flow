@@ -41,6 +41,10 @@ that stops part-way leaves nothing behind (CHANGELOG, Disk check before a movie 
 
 Owner decision (2026-12-13): v1.1.0 carries all of this, released once on the owner's go by
 `.github/release-tag.txt`. Every item ends shipped, a choice or deleted (DECISIONS › Ship, choice, or delete).
+**v1.1.0 is released** (2026-12-13) by `.github/release-tag.txt` → `v1.1.0` ([RELEASE.md](RELEASE.md)), with
+every item below shipped. The Link gate passed 31 of 31 on Linux after one fix round
+([perf/link-gate-linux-2026-12-13.md](perf/link-gate-linux-2026-12-13.md)); Facebook has 6 links (the public ones
+found signed out), and Windows and Android gate runs are still owed.
 
 - **Download Page** (GLOSSARY): GitHub Pages of this repository, built by the `pages` job after `release`,
   with `latest.json`, checksums, install steps and the desktop source zip on the release.

@@ -1,0 +1,33 @@
+name: Live link checks
+# Weekly: the desktop app's real link import (LinkGate) on 2 links per site, tools/link-gate/live.txt, from a
+# GitHub runner. It never blocks a merge. A failed site is a hint: run the Link gate from a home connection, then fix
+# it or stop it in config/models.json's linkSites (docs/specs/link-import.md).
+on:
+  schedule: [{ cron: "17 5 * * 1" }]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: link-live, cancel-in-progress: true }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: ffmpeg on PATH (merge and probe)
+        run: bash tools/ci-ffmpeg.sh
+      - name: Link import on 2 links per site
+        run: >-
+          ./gradlew --no-daemon :app-desktop:run
+          --args="--link-gate $GITHUB_WORKSPACE/tools/link-gate/live.txt $RUNNER_TEMP/link-live-report.md"
+      - name: Report
+        if: always()
+        run: |
+          test -f "$RUNNER_TEMP/link-live-report.md" || { echo "::error::no report"; exit 1; }
+          cat "$RUNNER_TEMP/link-live-report.md" >> "$GITHUB_STEP_SUMMARY"
+          if grep -q '❌' "$RUNNER_TEMP/link-live-report.md"; then echo "::error::a link failed; see the summary"; exit 1; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: link-live-report, path: "${{ runner.temp }}/link-live-report.md", if-no-files-found: warn, retention-days: 30 }
