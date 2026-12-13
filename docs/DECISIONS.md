@@ -194,6 +194,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   slow the picture, shorten the text (✨ Shorten, with approval). Limits from the Voice Bench: no voice
   speed-up, picture down to 0.8×. ✨ Shorten aims below the longest take a fit can still hold, from the
   measured take, and changes nothing until the owner applies a block. (2026-11-13, 2026-11-30, 2026-12-13)
+- **Voice pace.** Recap's syllable budgets use each voice's measured syllables per second, learned after
+  Speak all and after a render from the project's current takes, instead of a fixed 4. A sample needs 30 s
+  of speech and 60 syllables at 2–8 a second; the first is kept, later ones move the pace by speech ÷ 10 min
+  (0.2–0.5). Budgets round it to 0.1 within 3–5 and keep it for the whole run, so the system prompt and a
+  run's shared prefix never change (*Cache order*); the story keeps the rate it was written at, so lint
+  checks old stories as before. No setting; the cost estimate, the Watch outline and Dubbing keep their
+  rates. Why: Thiha speaks about 5.5 syllables a second and Nilar 4.5, so a fixed 4 left their recaps
+  short of the film. (2026-12-13)
 - **Quick Recap.** A Home wizard over the same data and rules — movie → length → style — that stops at
   Story for approval. (2026-11-13)
 - **Watch the video.** Opt-in, off by default, with its cost card first. A small proxy (≤ 360p, mono)

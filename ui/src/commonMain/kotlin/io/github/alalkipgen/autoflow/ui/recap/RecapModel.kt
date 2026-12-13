@@ -252,9 +252,26 @@ class RecapModel(
     speech: io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice? = null,
     /** ✨ Shorten for blocks no fit can hold; null = not offered here. */
     shortener: io.github.alalkipgen.autoflow.ai.recap.RecapShortener? = null,
+    /** Voice pace: each voice's measured syllables per second; null = the fixed rate everywhere. */
+    private val voicePace: io.github.alalkipgen.autoflow.core.recap.VoicePaceStore? = null,
 ) {
     /** Remove the movie's voices: offered where this build lists the voice-removal models. */
     val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
+
+    /** The open recap's locked voice's Voice pace, null before that voice has a sample. */
+    fun voicePace(): io.github.alalkipgen.autoflow.core.recap.VoicePaceStore.Pace? = voicePace?.paceFor(recap()?.voiceLock)
+
+    /** [promptsV2] at [pace]'s rate when the voice is measured: fixed for the whole run (*Cache order*). */
+    private fun promptsAt(pace: io.github.alalkipgen.autoflow.core.recap.VoicePaceStore.Pace?): io.github.alalkipgen.autoflow.ai.prompts.PromptsV2 =
+        promptsV2().let { v2 -> pace?.let { v2.copy(maxSyllablesPerSecond = it.rate) } ?: v2 }
+
+    /** Voice pace: the open project's current takes teach their voices' pace (the same takes count once). */
+    private fun learnPace() {
+        val store = voicePace ?: return
+        val recap = recap() ?: return
+        val story = currentStory() ?: return
+        runCatching { store.record(io.github.alalkipgen.autoflow.core.recap.VoicePace.samples(recap, story, pronunciation)) }
+    }
 
     private val pronunciation: Lexicon get() = lexicons?.value ?: lexicon
     private val scenesTx = SceneTranscriber(session, fs, media, transcriber, sceneAudio, clock)
@@ -835,7 +852,8 @@ class RecapModel(
         val trace = AiRunTiming(id = run.id)
         var terminal = AiJobState.CANCELLED
         // Finished parts of an earlier run of exactly this request continue; any change starts over.
-        val v2 = promptsV2()
+        val pace = voicePace?.paceFor(recap.voiceLock)
+        val v2 = promptsAt(pace)
         val draftKey = RecapScriptDrafts.key(brief, v2)
         val draft = RecapScriptDrafts.draft(fs, origin.dir, draftKey)
         val resume = draft.texts
@@ -868,7 +886,7 @@ class RecapModel(
                         }
                         val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
                             saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
-                                prompts = io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION))
+                                prompts = io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION, rate = pace?.rate))
                         } }
                         terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)
@@ -983,7 +1001,8 @@ class RecapModel(
         val title = project()?.name.orEmpty()
         val style = _style
         val register = _register
-        val v2 = promptsV2()
+        val pace = voicePace?.paceFor(recap.voiceLock)
+        val v2 = promptsAt(pace)
         val run = AiJob("script-${clock.now().toEpochMilliseconds()}-${kotlin.random.Random.nextInt().toUInt()}", AiJobKind.SCRIPT, origin.dir)
         val trace = AiRunTiming(id = run.id)
         var terminal = AiJobState.CANCELLED
@@ -1045,11 +1064,11 @@ class RecapModel(
                         // One film range per block for its speech, from its beats, never film used twice.
                         val lexicon = pronunciation
                         val m = WatchScript.match(WatchScript.blocks(units, r.value), ledger.beats, WatchScript.cuts(recap.scenes),
-                            recap.movie?.durationMs ?: 0L, WatchScript.pace(recap, currentStory(), lexicon), recap, lexicon)
+                            recap.movie?.durationMs ?: 0L, WatchScript.pace(recap, currentStory(), lexicon, pace?.rate), recap, lexicon)
                         val blocks = m.blocks
                         val saved = withContext(trace) { timedAiStage(AiTimingStage.SAVE) {
                             saveStory(RecapStory(source = RecapStory.SOURCE_GEMINI, style = brief.style, register = brief.register, blocks = blocks,
-                                prompts = io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION))
+                                prompts = io.github.alalkipgen.autoflow.ai.prompts.PromptsV2.VERSION, rate = pace?.rate))
                         } }
                         terminal = if (saved) AiJobState.DONE else AiJobState.FAILED
                         if (saved) RecapScriptDrafts.clear(fs, origin.dir)
@@ -1090,7 +1109,7 @@ class RecapModel(
             ?: run { sayNotice(io.github.alalkipgen.autoflow.core.workflow.Blocker.NO_LEDGER.notice()); return false }
         val lexicon = pronunciation
         val m = WatchScript.match(story.blocks, ledger.beats, WatchScript.cuts(recap.scenes), recap.movie?.durationMs ?: 0L,
-            WatchScript.pace(recap, story, lexicon), recap, lexicon)
+            WatchScript.pace(recap, story, lexicon, voicePace?.paceFor(recap.voiceLock)?.rate), recap, lexicon)
         if (m.blocks == story.blocks) { sayNotice(UiNotice(UiText.WATCH_CLIPS_MATCHED, "matched" to m.matched, "snapped" to m.snapped)); return true }
         val saved = saveStory(story.copy(blocks = m.blocks))
         if (saved) sayNotice(UiNotice(UiText.WATCH_CLIPS_MATCHED, "matched" to m.matched, "snapped" to m.snapped))
@@ -1465,6 +1484,7 @@ class RecapModel(
                         return@launch done(e.message)
                     }
                 }
+                learnPace()
                 doneNotice(UiNotice(UiText.VOICE_SPOKEN_COUNT, "n" to blocks.size), ok = true)
             } finally {
                 if (_state.value.projectDir == open.dir && _state.value.job != null) done(null)
@@ -1500,7 +1520,7 @@ class RecapModel(
         when {
             left -> if (!_state.value.busy) sayNotice(UiNotice(UiText.VOICE_BACKGROUND, "name" to project.name))
             end == null -> doneNotice(UiNotice(UiText.VOICE_CANCELLED))
-            end.state == AiJobState.DONE -> doneNotice(UiNotice(UiText.VOICE_SPOKEN_COUNT, "n" to blocks.size), ok = true)
+            end.state == AiJobState.DONE -> { learnPace(); doneNotice(UiNotice(UiText.VOICE_SPOKEN_COUNT, "n" to blocks.size), ok = true) }
             else -> doneNotice(end.error?.let(::diagnostic) ?: UiNotice(UiText.VOICE_STOPPED, "state" to end.state))
         }
     }

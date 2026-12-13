@@ -59,6 +59,8 @@ val uiModule = module {
     single { SettingsStore(get(), get<AppDirs>().settings) }
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
     single { UsageCounter(get(), get<AppDirs>().usage) }
+    // Voice pace: each voice's measured syllables per second (Recap scripts, lint and clip matching).
+    single { io.github.alalkipgen.autoflow.core.recap.VoicePaceStore(get(), get<AppDirs>().voicePace) }
     single { io.github.alalkipgen.autoflow.ai.retry.GeminiMarksStore(get(), get<AppDirs>().geminiMarks) }
     single { io.github.alalkipgen.autoflow.ai.recap.ScriptPace(get(), get<AppDirs>().scriptPace) }
     // The repo's models.json, checked at most once a day by App; fetched only where the app module binds WebGet.
@@ -297,7 +299,7 @@ val uiModule = module {
     // Movie Recap: a single, so copying / finding scenes keeps going off-screen.
     // Exact frames: one recap job + still renderer shared by the Recap Style preview and Export.
     single { io.github.alalkipgen.autoflow.ui.export.RecapFrames(get(), get(), get(), media = getOrNull(), builtInFonts = getOrNull(), lexicon = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, previewCacheDir = joinPath(get<AppDirs>().root, "cache/export-preview"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, subtitles = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().subtitles) }
-    single { io.github.alalkipgen.autoflow.ui.recap.RecapModel(get(), get(), get(), picker = getOrNull(), scope = get<UiScopes>().main(), generator = getOrNull(), tts = getOrNull(), recorder = getOrNull(), library = getOrNull(), frames = getOrNull(), jobs = getOrNull(), lexicons = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, modelConfig = get(), transcriber = getOrNull(), usage = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, thumbnailCacheDir = joinPath(get<AppDirs>().root, "cache/scene-thumbnails-v1"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, subtitles = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().subtitles, promptsV2 = { promptsV2() }, outliner = getOrNull(), removals = getOrNull(), budget = { runBudget() }, speech = getOrNull(), shortener = getOrNull()) }
+    single { io.github.alalkipgen.autoflow.ui.recap.RecapModel(get(), get(), get(), picker = getOrNull(), scope = get<UiScopes>().main(), generator = getOrNull(), tts = getOrNull(), recorder = getOrNull(), library = getOrNull(), frames = getOrNull(), jobs = getOrNull(), lexicons = get<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>().lexicon, modelConfig = get(), transcriber = getOrNull(), usage = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, thumbnailCacheDir = joinPath(get<AppDirs>().root, "cache/scene-thumbnails-v1"), smartFit = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().smartFit, subtitles = get<io.github.alalkipgen.autoflow.core.config.ToolsConfig>().subtitles, promptsV2 = { promptsV2() }, outliner = getOrNull(), removals = getOrNull(), budget = { runBudget() }, speech = getOrNull(), shortener = getOrNull(), voicePace = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.memory.StoryMemoryModel(get()) }
     // Render packages; the app modules bind RenderPackages (JvmRenderPackages on desktop and Android).
     single { io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel(get(), get(), getOrNull(), getOrNull(),
@@ -313,7 +315,7 @@ val uiModule = module {
             audio = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.AudioChecks>() },
             readBack = { getOrNull<io.github.alalkipgen.autoflow.ui.quality.ReadBacks>() }),
         // Recap → Remove the movie's voices.
-        removals = getOrNull()) }
+        removals = getOrNull(), voicePace = getOrNull()) }
     single { io.github.alalkipgen.autoflow.ui.jobs.RenderHistory(get(), get<AppDirs>().root) }
     // DESIGN.md: row thumbnails, app cache only; they wait while an export runs.
     single { io.github.alalkipgen.autoflow.ui.media.MediaThumbnails(get(), get(), joinPath(get<AppDirs>().root, "cache/media-thumbnails-v1"),

@@ -593,6 +593,7 @@ enum class UiText(val en: String, val my: String?) {
     FIT_RUNS_ON("+{secondsoverMs}: scene runs on", "+{secondsoverMs}: ပြကွက်က ပိုရှည်နေတယ်"),
     FIT_STALE("{textlanguage}: record or speak again", "{textlanguage}: ပြန်သွင်း ဒါမှမဟုတ် ပြန်ပြောပါ"),
     FIT_FOOTER("Recap {totalMsrows} (target {targetMs}) · {takeMsnull} of {size} voiced", "Recap {totalMsrows} (ပစ်မှတ် {targetMs}) · {size} ခုအနက် {takeMsnull} ခု အသံပါ"),
+    FIT_VOICE_PACE("Voice pace: {voice} {rate} syllables/s (measured)", "အသံအမြန်: {voice} တစ်စက္ကန့် {rate} လုံး (တိုင်းထားတာ)"),
     RECAP_FIT_CARD("5 · Fit check", "5 · ကိုက်ညီမှု စစ်ဆေး"),
     FIT_SCENE_LENGTH("Scene {sceneMs}", "ပြကွက် {sceneMs}"),
     FIT_VOICE_LENGTH(" · voice {secondsit}", " · အသံ {secondsit}"),
