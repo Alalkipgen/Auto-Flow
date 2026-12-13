@@ -73,6 +73,15 @@ The movie itself is never uploaded unless the user turns on Watch the video.
 
 ## Story
 
+- **Find plot** (Plot from Wikipedia) under the summary: the owner searches English Wikipedia by the film's
+  title and year (the project's name to start) and picks one of up to five articles (disambiguation pages left
+  out); its Plot, Plot summary, Synopsis, Premise or Storyline section, as plain text cut at a sentence near
+  3 000 characters, goes into the summary after what is already there, with the line "Source: Wikipedia
+  (CC BY-SA 4.0)" and the article's link, and stays editable. Two signed-out GETs to `en.wikipedia.org/w/api.php`
+  named by the app's User-Agent, nothing else sent; never automatic, and nothing found, no plot section or no
+  connection is a plain notice that blocks nothing. Gate: `tools/wiki-gate/titles.txt`, 20 films, at least 18
+  with the right article in the top 5 and 16 with a plot of 500 characters or more, run on Linux with
+  `--wiki-gate` ([perf](../perf/wiki-gate-linux-2026-12-13.md)).
 - **✨ Write script** sends the summary and, per picked scene, its time, length and subtitle lines
   (≤ 600 characters), and asks for Burmese narration that takes about the scene's length to read (≈ 4
   syllables a second). Styles Plain and Commentary; optional script presets (content, tone, hook)

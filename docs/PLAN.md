@@ -72,8 +72,9 @@ each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released 
   kept 3/3 ([perf/recap-shorten.md](perf/recap-shorten.md)).
 - **Voice pace**: each voice's measured syllables per second sets the script's syllable budgets, the fit
   chip and lint's Too long for Recap.
-- **Plot from Wikipedia**: the Story summary can take a film's plot from English Wikipedia, picked by the
-  owner, with attribution.
+- **Plot from Wikipedia**: done. Find plot under the Story summary takes a film's plot from English Wikipedia,
+  searched and picked by the owner, with the source line. Gate passed on its first run: 20/20 right article in
+  the top 5, 20/20 plots of 500 characters or more, on Linux ([perf/wiki-gate-linux-2026-12-13.md](perf/wiki-gate-linux-2026-12-13.md)).
 - **Film moments**: a block the owner marks plays the film's own sound with no narration in the render;
   the live preview marks it.
 

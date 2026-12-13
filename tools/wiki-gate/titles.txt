@@ -1,0 +1,23 @@
+# Plot from Wikipedia gate (docs/specs/movie-recap.md, Plot from Wikipedia): 20 films, fixed before the first run.
+# One film per line: title | year | the English Wikipedia article that is right | where it is from.
+# Pass: at least 18 have the right article in the top 5, at least 16 a plot of 500 characters or more.
+Inception | 2010 | Inception | United States
+The Dark Knight | 2008 | The Dark Knight | United States
+Titanic | 1997 | Titanic (1997 film) | United States
+Avatar | 2009 | Avatar (2009 film) | United States
+Interstellar | 2014 | Interstellar (film) | United States
+The Shawshank Redemption | 1994 | The Shawshank Redemption | United States
+Joker | 2019 | Joker (2019 film) | United States
+Gravity | 2013 | Gravity (2013 film) | United States
+Oppenheimer | 2023 | Oppenheimer (film) | United States
+The Martian | 2015 | The Martian (film) | United States
+Get Out | 2017 | Get Out | United States
+Mad Max: Fury Road | 2015 | Mad Max: Fury Road | Australia
+Parasite | 2019 | Parasite (2019 film) | South Korea
+Train to Busan | 2016 | Train to Busan | South Korea
+Oldboy | 2003 | Oldboy (2003 film) | South Korea
+Crouching Tiger, Hidden Dragon | 2000 | Crouching Tiger, Hidden Dragon | China
+The Wandering Earth | 2019 | The Wandering Earth | China
+Spirited Away | 2001 | Spirited Away | Japan
+Shutter | 2004 | Shutter (2004 film) | Thailand
+3 Idiots | 2009 | 3 Idiots | India

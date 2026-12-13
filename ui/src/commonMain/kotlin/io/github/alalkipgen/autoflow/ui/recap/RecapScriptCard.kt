@@ -216,6 +216,8 @@ internal fun ScriptCard(model: RecapModel, state: RecapUiState, recap: RecapV2, 
 internal fun SourceSummary(model: RecapModel, state: RecapUiState) {
     AfText(tr(UiText.STORY_SUMMARY_HINT), muted = true)
     AfTextField(state.summary, { model.setSummary(it) }, tr(UiText.SUMMARY), Modifier.fillMaxWidth().testTag("source-summary"), lines = 5, mono = false, enabled = !state.busy)
+    // Plot from Wikipedia: searched and picked by the owner, never by itself.
+    WikiPlotPanel(model, state)
 }
 
 /**

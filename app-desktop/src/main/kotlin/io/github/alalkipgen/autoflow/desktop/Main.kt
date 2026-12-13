@@ -36,6 +36,11 @@ fun main(args: Array<String>) {
         System.setProperty("java.awt.headless", "true")
         exitProcess(LinkGate.run(args.drop(1)))
     }
+    // `--wiki-gate <titles> <report>`: the Plot from Wikipedia gate (tools/wiki-gate), on the command line.
+    if (args.firstOrNull() == WikiGate.FLAG) {
+        System.setProperty("java.awt.headless", "true")
+        exitProcess(WikiGate.run(args.drop(1)))
+    }
     // `--render` / `--help` run on the command line, without the window.
     if (HeadlessRender.wanted(args)) {
         System.setProperty("java.awt.headless", "true")
