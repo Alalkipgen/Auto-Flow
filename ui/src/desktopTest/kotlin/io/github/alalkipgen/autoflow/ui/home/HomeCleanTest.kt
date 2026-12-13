@@ -50,7 +50,7 @@ class HomeCleanTest {
             }
         }
         onNodeWithTag("home-update").assertDoesNotExist()
-        update = io.github.alalkipgen.autoflow.ui.settings.UpdateNotice("1.0.0", "https://github.com/Alalkipgen/Auto-Flow/releases/tag/v1.0.0")
+        update = io.github.alalkipgen.autoflow.ui.settings.UpdateNotice("1.0.0", "https://alalkipgen.github.io/Auto-Flow/")
         onNodeWithTag("home-update").assertIsDisplayed().assert(hasText("1.0.0", substring = true)).performMouseInput { click() }
         assertEquals(1, opened)
         onNodeWithTag("home-update-later").assertIsDisplayed().performMouseInput { click() }
