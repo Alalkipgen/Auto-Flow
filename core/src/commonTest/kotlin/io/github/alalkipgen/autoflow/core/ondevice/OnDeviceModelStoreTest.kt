@@ -59,6 +59,20 @@ class OnDeviceModelStoreTest {
     }
 
     @Test
+    fun aFailedFileIsTriedFromItsMirrorWithTheSameChecks() = runTest {
+        val mirrored = OnDeviceModel("vad-2", OnDeviceModel.VAD, files = listOf(ModelFile("vad.onnx", "https://x/v", 3, sha, mirror = "https://y/v")))
+        files.next = ModelFetch.Failed("HTTP 404")
+        assertEquals(ModelFetch.Done, store.fetch(mirrored))
+        assertEquals(listOf("https://x/v", "https://y/v"), files.asked, "the mirror only after the main copy failed")
+        assertEquals(ModelState.READY, store.state(mirrored))
+
+        files.asked.clear()
+        files.next = ModelFetch.Failed("HTTP 503")
+        assertEquals(ModelFetch.Failed("HTTP 503"), store.fetch(vad), "no mirror, no second try")
+        assertEquals(listOf("https://x/v"), files.asked)
+    }
+
+    @Test
     fun storageTroubleIsAFailedFetchAndAnUnreadableFolderIsNotReady() = runTest {
         var broken = true
         val flaky = object : FileSystem by fs {

@@ -6,10 +6,13 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** One file of an [OnDeviceModel]: where it is mirrored, its size and its SHA-256 (pinned). */
+/**
+ * One file of an [OnDeviceModel]: where it is mirrored, its size and its SHA-256 (pinned). [mirror] is the same file in
+ * the Model mirror, tried when [url] fails, with the same size and SHA-256.
+ */
 @Serializable
 @SerialName("ModelFile")
-data class ModelFile(val name: String, val url: String, val bytes: Long, val sha256: String)
+data class ModelFile(val name: String, val url: String, val bytes: Long, val sha256: String, val mirror: String? = null)
 
 /**
  * One language's bench result behind a gate verdict: [error] (per cent, [metric] such as `WER`, `CER` or
@@ -259,7 +262,7 @@ private val SHA256 = Regex("[0-9a-fA-F]{64}")
 private const val MAX_MODEL_FILE_BYTES = 4L * 1024 * 1024 * 1024
 
 private fun safeFile(f: ModelFile) = SAFE_NAME.matches(f.name) && f.name.length <= 128 && f.url.startsWith("https://") &&
-    f.bytes in 1..MAX_MODEL_FILE_BYTES && SHA256.matches(f.sha256)
+    f.bytes in 1..MAX_MODEL_FILE_BYTES && SHA256.matches(f.sha256) && (f.mirror == null || f.mirror.startsWith("https://"))
 
 /** A sample is a short WAV: a safe file of at most [MAX_SAMPLE_BYTES]; any other is dropped, its voice kept. */
 private fun safeSample(f: ModelFile) = safeFile(f) && f.name.endsWith(".wav") && f.bytes <= MAX_SAMPLE_BYTES
@@ -322,7 +325,7 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
         var result: ModelFetch = ModelFetch.Done
         for (f in model.files) {
             if (!ready(model, f)) {
-                val r = files.download(f.url, path(model, f), f.bytes, f.sha256) { progress(done + it, model.bytes) }
+                val r = download(f, path(model, f)) { progress(done + it, model.bytes) }
                 if (r != ModelFetch.Done) { result = r; break }
                 fs.writeDurably(path(model, f) + MARK, f.sha256.lowercase().encodeToByteArray())
             }
@@ -364,7 +367,7 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
         return try {
             if (!ready(p, f)) {
                 fs.createDirectories(joinPath(root, SAMPLES))
-                if (files.download(f.url, p, f.bytes, f.sha256) {} != ModelFetch.Done) return null
+                if (download(f, p) {} != ModelFetch.Done) return null
                 fs.writeDurably(p + MARK, f.sha256.lowercase().encodeToByteArray())
             }
             p
@@ -373,6 +376,16 @@ class OnDeviceModelStore(private val fs: FileSystem, val root: String, private v
         } catch (e: Exception) {
             null
         }
+    }
+
+    /**
+     * [f] from its [ModelFile.url], then from its [ModelFile.mirror] when that fails (Model mirror); both are checked
+     * against the same size and SHA-256, and a part fetched from one goes on from the other, as the bytes are the same.
+     */
+    private suspend fun download(f: ModelFile, to: String, progress: (Long) -> Unit): ModelFetch {
+        val first = files.download(f.url, to, f.bytes, f.sha256, progress)
+        val mirror = f.mirror ?: return first
+        return if (first == ModelFetch.Done) first else files.download(mirror, to, f.bytes, f.sha256, progress)
     }
 
     private fun ready(model: OnDeviceModel, f: ModelFile): Boolean = ready(path(model, f), f)

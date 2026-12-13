@@ -43,6 +43,9 @@ object RemoteModelConfig {
     /** Where every on-device model file must come from (each one pinned by size and SHA-256 as well). */
     const val RELEASES = "https://github.com/Alalkipgen/Auto-Flow/releases/download/"
 
+    /** Where every on-device model file's `mirror` must be: the Model mirror's own release, a separate repository. */
+    const val MIRROR = "https://github.com/Alalkipgen/autoflow-models/releases/download/"
+
     private val json = Json { isLenient = true }
     private val keyNames = listOf("apikey", "secret", "password", "licensekey", "authorization")
     private val geminiKey = Regex("AIza[0-9A-Za-z_\\-]{30,}")
@@ -60,6 +63,8 @@ object RemoteModelConfig {
         if (config.tts.candidates.isEmpty()) return "no voice models"
         config.onDevice.models.flatMap { it.files }.firstOrNull { !it.url.startsWith(RELEASES) || ".." in it.url }
             ?.let { return "on-device model file outside this repository's releases (${it.url})" }
+        config.onDevice.models.flatMap { it.files }.mapNotNull { it.mirror }.firstOrNull { !it.startsWith(MIRROR) || ".." in it }
+            ?.let { return "on-device model mirror outside the Model mirror's releases ($it)" }
         walk(root)?.let { return it }
         return pinned("chatbox.baseUrl", config.chatbox.baseUrl, CHATBOX_HOST) ?: pinned("tts.edge.endpoint", config.tts.edge.endpoint, EDGE_HOST)
     }

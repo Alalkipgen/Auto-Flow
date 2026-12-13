@@ -344,7 +344,9 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Models on demand.** On-device models are pinned in `config/models.json`, mirrored on the
   `models-1` prerelease and checked by SHA-256; nothing is bundled. (2026-12-02) New files reach the mirror through
   `.github/models-mirror.txt` and the Models mirror workflow, which checks each file's size and SHA-256 before the
-  upload. (2026-12-11)
+  upload. (2026-12-11) The Model mirror's Sync workflow (`Alalkipgen/autoflow-models`) then copies every `models-1`
+  file there with the same SHA-256, each Monday or by hand after a change; every file in `config/models.json` names its
+  copy there as `mirror`, tried when the main link fails. (2026-12-13)
 - **One ONNX Runtime.** Models run outside sherpa-onnx (PP-OCRv5, the Nara Mini voices) share one
   ONNX Runtime environment in the app (`SharedOrt`), loaded once. (2026-12-11)
 - **Default only where the gate passed.** On-device speech and OCR for Chinese, voice removal for
