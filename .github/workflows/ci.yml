@@ -7,7 +7,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
-# Every job reads only; `release` alone may write (it publishes the GitHub Release).
+# Every job reads only; `release` alone may write the repository (it publishes the GitHub Release) and `pages` writes
+# only GitHub Pages (the Download Page).
 permissions: { contents: read }
 
 jobs:
@@ -19,6 +20,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: No work labels in code comments or docs (docs/GLOSSARY.md has the feature names)
         run: python3 tools/check-labels.py
+      - name: Download Page builds from fake packages (tools/site-build.py)
+        run: python3 tools/site-build.py --self-test
 
   preflight:
     # Whether the push changes more than docs (tools/ci-docs-only.py): on main the push itself, on a branch all it
@@ -608,6 +611,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v0.') || startsWith(github.ref, 'refs/tags/v1.') || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 2 }
@@ -628,24 +633,33 @@ jobs:
       - uses: actions/download-artifact@v7
         if: steps.tag.outputs.tag != ''
         with: { pattern: "autoflow-*", path: dist, merge-multiple: true }
-      - name: GitHub Release (APK + EXE + .deb)
+      - name: GitHub Release (APK + EXE + .deb + desktop source)
         if: steps.tag.outputs.tag != ''
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.tag.outputs.tag }}" }
         run: |
           shopt -s nullglob
+          v="${TAG#v}"
           if [[ "$TAG" == v0.* ]]; then kinds=(apk); else kinds=(apk exe deb); fi
           files=()
           for k in "${kinds[@]}"; do
             compgen -G "dist/*.$k" > /dev/null || { echo "::error title=Release::no .$k among the artifacts"; exit 1; }
             files+=(dist/*."$k" dist/*."$k".sha256)
           done
+          # The desktop packages are GPL-3.0: their source zip (the same commit) goes on the release under the version's name.
+          if [[ "$TAG" == v1.* ]]; then
+            src=(dist/AutoFlow-*-desktop-source.zip)
+            [ "${#src[@]}" -ge 1 ] || { echo "::error title=Release::no desktop source zip among the artifacts"; exit 1; }
+            mv "${src[0]}" "dist/AutoFlow-$v-desktop-source.zip"
+            (cd dist && sha256sum "AutoFlow-$v-desktop-source.zip" > "AutoFlow-$v-desktop-source.zip.sha256")
+            files+=("dist/AutoFlow-$v-desktop-source.zip" "dist/AutoFlow-$v-desktop-source.zip.sha256")
+          fi
           # Every package carries the tag's version (versionName / desktopVersion), so a tag cannot publish another build.
-          v="${TAG#v}"
           for f in "${files[@]}"; do
             n="$(basename "$f")"
             case "$n" in
               *.sha256) ;;
               "autoflow-$v-"*.apk | "AutoFlow-$v-"*-unsigned-setup.exe | "autoflow_${v}_amd64.deb") ;;
+              "AutoFlow-$v-desktop-source.zip") ;;
               *) echo "::error title=Release::$n is not version $v"; exit 1 ;;
             esac
           done
@@ -655,3 +669,24 @@ jobs:
           else
             gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "Auto Flow $TAG" --notes-file .github/release-notes.md
           fi
+
+  pages:
+    # The Download Page (site/, tools/site-build.py): built from the files the release just published and deployed
+    # to GitHub Pages with latest.json for the app's Update notice. It writes only Pages, never the repository.
+    needs: release
+    if: needs.release.outputs.tag != '' && startsWith(needs.release.outputs.tag, 'v1.')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - name: The release's own files
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ needs.release.outputs.tag }}" }
+        run: gh release download "$TAG" -D dist -p '*.apk' -p '*-setup.exe' -p '*.deb' -p '*-desktop-source.zip'
+      - name: Build the page
+        run: python3 tools/site-build.py --tag "${{ needs.release.outputs.tag }}" --dist dist --notes .github/release-notes.md --out site-out
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: site-out }
+      - id: deploy
+        uses: actions/deploy-pages@v4

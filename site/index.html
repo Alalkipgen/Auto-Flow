@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto Flow {{VERSION}} — Download</title>
+<meta name="description" content="Auto Flow: a free Burmese video studio for Android, Windows and Linux.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="logo.svg" width="72" height="72" alt="Auto Flow logo">
+  <h1>Auto Flow {{VERSION}}</h1>
+  <p class="tag">Android၊ Windows နဲ့ Linux အတွက် အခမဲ့ မြန်မာ ဗီဒီယို စတူဒီယို<br>
+  <span lang="en">A free Burmese video studio for Android, Windows and Linux</span></p>
+  <p class="meta">{{DATE}} · <a href="{{RELEASE_URL}}">Release notes</a></p>
+</header>
+
+<main>
+<section class="downloads" aria-label="Downloads">
+  <a class="btn" href="{{ANDROID_URL}}"><strong>Android</strong><span>APK · {{ANDROID_SIZE}}</span></a>
+  <a class="btn" href="{{WINDOWS_URL}}"><strong>Windows</strong><span>EXE · {{WINDOWS_SIZE}}</span></a>
+  <a class="btn" href="{{LINUX_URL}}"><strong>Linux</strong><span>.deb · {{LINUX_SIZE}}</span></a>
+</section>
+
+<section>
+  <h2>အသစ် <span lang="en">What's new</span></h2>
+  <p>{{SUMMARY}}</p>
+  <details><summary>Release notes</summary><div class="notes" lang="en">{{NOTES_HTML}}</div></details>
+</section>
+
+<section>
+  <h2>လိုအပ်ချက် <span lang="en">Requirements</span></h2>
+  <ul>
+    <li><b>Android</b> 8.0 နှင့်အထက်၊ arm64 · <span lang="en">Android 8.0+ on arm64</span></li>
+    <li><b>Windows</b> 10 / 11 x64၊ VLC 3.0.x (64-bit) နဲ့ ffmpeg ထည့်ထားရပါမယ် · <span lang="en">with VLC 3.0.x (64-bit) and ffmpeg</span></li>
+    <li><b>Linux</b> Debian / Ubuntu x64၊ VLC နဲ့ ffmpeg · <span lang="en">with VLC and ffmpeg. Linux cannot save a Gemini key.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>ထည့်သွင်းနည်း <span lang="en">Install</span></h2>
+  <ul>
+    <li><b>Android:</b> APK ကို ဖွင့်ပြီး "Install unknown apps" ကို ခွင့်ပြုပါ။ ဗားရှင်းအဟောင်းပေါ်ကို တိုက်ရိုက် တင်လို့ရပါတယ်။
+      <span lang="en">Open the APK and allow "Install unknown apps". It installs over an older version.</span></li>
+    <li><b>Windows:</b> SmartScreen ပေါ်လာရင် More info → Run anyway ကို နှိပ်ပါ။
+      <span lang="en">SmartScreen: More info → Run anyway (the EXE is not code-signed).</span></li>
+    <li><b>Linux:</b> <code>sudo apt install ./{{LINUX_NAME}}</code></li>
+  </ul>
+  <p>အကောင့် မလိုပါ။ Key တွေက ကိုယ့်စက်ထဲမှာပဲ ရှိပါတယ်။ · <span lang="en">No account. Your keys stay on your device.</span></p>
+</section>
+
+<section>
+  <h2>SHA-256</h2>
+  <table>
+    <tr><th>File</th><th>Bytes</th><th>SHA-256</th></tr>
+    <tr><td><a href="{{ANDROID_URL}}">{{ANDROID_NAME}}</a></td><td>{{ANDROID_BYTES}}</td><td><code>{{ANDROID_SHA}}</code></td></tr>
+    <tr><td><a href="{{WINDOWS_URL}}">{{WINDOWS_NAME}}</a></td><td>{{WINDOWS_BYTES}}</td><td><code>{{WINDOWS_SHA}}</code></td></tr>
+    <tr><td><a href="{{LINUX_URL}}">{{LINUX_NAME}}</a></td><td>{{LINUX_BYTES}}</td><td><code>{{LINUX_SHA}}</code></td></tr>
+    <tr><td><a href="{{SOURCE_URL}}">{{SOURCE_NAME}}</a></td><td>{{SOURCE_BYTES}}</td><td><code>{{SOURCE_SHA}}</code></td></tr>
+  </table>
+  <p lang="en">Check a file: <code>sha256sum FILE</code> (Linux) or <code>Get-FileHash FILE</code> (Windows PowerShell).</p>
+</section>
+
+<section>
+  <h2>လိုင်စင် <span lang="en">Licences</span></h2>
+  <ul lang="en">
+    <li>The source is MIT (<a href="https://github.com/Alalkipgen/Auto-Flow">GitHub</a>).</li>
+    <li>The Windows and Linux packages are GPL-3.0 because of VLCJ; their source: <a href="{{SOURCE_URL}}">{{SOURCE_NAME}}</a>.</li>
+    <li>The APK's built-in ffmpeg is GPL. The Auto Flow logo is not MIT.</li>
+    <li><a href="https://github.com/Alalkipgen/Auto-Flow/blob/{{TAG}}/docs/THIRD-PARTY.md">Third-party software</a></li>
+  </ul>
+  <p class="rights">ကိုယ်ပိုင် ဒါမှမဟုတ် သုံးခွင့်ရှိတဲ့ ဗီဒီယိုတွေကိုပဲ သုံးပါ။ · <span lang="en">Use videos you own or may use.</span></p>
+</section>
+</main>
+<footer><a href="latest.json">latest.json</a> · <a href="https://github.com/Alalkipgen/Auto-Flow/releases">All releases</a></footer>
+</body>
+</html>
