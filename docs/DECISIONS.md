@@ -191,8 +191,9 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Live preview.** The steps play the picture with layers, captions, voice and music before any
   render, placed by the export's own functions within ±2 %. (2026-11-13, 2026-11-21)
 - **Smart Fit.** A take longer than its block offers, in order: cut long pauses, speed the voice,
-  slow the picture, shorten the text. Limits from the Voice Bench: no voice speed-up, picture down to
-  0.8×. (2026-11-13, 2026-11-30)
+  slow the picture, shorten the text (✨ Shorten, with approval). Limits from the Voice Bench: no voice
+  speed-up, picture down to 0.8×. ✨ Shorten aims below the longest take a fit can still hold, from the
+  measured take, and changes nothing until the owner applies a block. (2026-11-13, 2026-11-30, 2026-12-13)
 - **Quick Recap.** A Home wizard over the same data and rules — movie → length → style — that stops at
   Story for approval. (2026-11-13)
 - **Watch the video.** Opt-in, off by default, with its cost card first. A small proxy (≤ 360p, mono)

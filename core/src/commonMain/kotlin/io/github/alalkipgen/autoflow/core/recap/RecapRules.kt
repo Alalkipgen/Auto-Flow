@@ -123,6 +123,25 @@ object RecapFit {
         }
     }
 
+    /**
+     * The longest take Smart Fit can still hold in a scene of [sceneMs] (same inputs as [recommend]): the budget, the
+     * budget sped up to [voiceLimit], the take whose clip the picture slows to fill (down to `recommend.minVideoSlow`)
+     * and the budget plus `recommend.maxFreezeMs`, whichever is longest. A longer take is exactly one [recommend] calls
+     * EXTEND; ✨ Shorten aims below it.
+     */
+    fun roomMs(sceneMs: Long, voiceLimit: Float, fit: SmartFitConfig = SmartFitConfig(), leadMs: Long = LEAD_MS): Long {
+        val budget = budgetMs(sceneMs, leadMs)
+        val slow = hundredths(fit.recommend.minVideoSlow)
+        val limit = hundredths(voiceLimit)
+        val speed = if (budget > 0 && limit > 100) budget * limit / 100 else budget
+        val slowed = when {
+            sceneMs <= 0 -> budget
+            slow <= 0 -> return Long.MAX_VALUE
+            else -> sceneMs * 100 / slow - leadMs - (TAIL_MS - LEAD_MS)
+        }
+        return maxOf(budget, speed, slowed, budget + fit.recommend.maxFreezeMs)
+    }
+
     /** A speed or slow-down in whole hundredths, so 1.05× is 1.05 and not 1.0499999 from a float. */
     private fun hundredths(x: Float): Long = kotlin.math.round(x * 100.0).toLong()
 

@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gemini = one request · voice-bench = Voice bench · lyric-timing = Lyric timing · prompt-eval = Model per task · speaker-bench = Speaker bench · watch-bench = Watch bench · elder-voice = Elder voice bench · ocr-subtitles = Burned-in subtitle OCR bench · cost-bench = Cost bench · asr-bench = On-device transcription gate · asr-uses = Uses after the Burmese speech gate · tts-my = On-device Burmese voice gate (Nara Mini) · ocr-bench = On-device OCR gate · ocr-fix = the OCR gate's fix round (on-device only) · sep-bench = Voice removal gate (on-device only)"
+        description: "gemini = one request · voice-bench = Voice bench · lyric-timing = Lyric timing · prompt-eval = Model per task · speaker-bench = Speaker bench · watch-bench = Watch bench · elder-voice = Elder voice bench · ocr-subtitles = Burned-in subtitle OCR bench · cost-bench = Cost bench · asr-bench = On-device transcription gate · asr-uses = Uses after the Burmese speech gate · tts-my = On-device Burmese voice gate (Nara Mini) · ocr-bench = On-device OCR gate · ocr-fix = the OCR gate's fix round (on-device only) · sep-bench = Voice removal gate (on-device only) · recap-shorten = ✨ Shorten for Recap gate"
         type: choice
-        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, asr-uses, tts-my, ocr-bench, ocr-fix, sep-bench]
+        options: [gemini, voice-bench, lyric-timing, prompt-eval, speaker-bench, watch-bench, elder-voice, ocr-subtitles, cost-bench, asr-bench, asr-uses, tts-my, ocr-bench, ocr-fix, sep-bench, recap-shorten]
         default: gemini
       part:
         description: "voice-bench only: all · voices (the voice bench) · numbers (the numbers gate)"
@@ -86,6 +86,7 @@ jobs:
             ocr-bench) t='*OcrSubtitlesLiveTest*' ;;
             ocr-fix) t='*OcrGateLiveTest*' ;; # no request: Gemini zh's recall from run 47072783133 is reused
             sep-bench) t='' ;; # no request: :platform SeparationBenchTest only
+            recap-shorten) t='*RecapShortenLiveTest*' ;;
             *) echo "::error::suite '$s' is not built yet (it comes with a later card)"; exit 1 ;;
           esac
           echo "suite=$s" >> "$GITHUB_OUTPUT"; echo "tests=$t" >> "$GITHUB_OUTPUT"
@@ -201,6 +202,14 @@ jobs:
         run: |
           f=ai/build/asr-bench/report.md; [ -f "$f" ] || exit 0
           grep -E '^\| [a-z]{2,3} \||^- ' "$f" | head -10 | while IFS= read -r l; do echo "::notice::$l"; done
+      - name: The shorten gate's table as notes on the run
+        if: always() && steps.suite.outputs.suite == 'recap-shorten'
+        run: |
+          f=ai/build/recap-shorten/report.md; [ -f "$f" ] || exit 0
+          grep -E '^- Gate' "$f" | while IFS= read -r l; do echo "::notice::$l"; done
+          echo "::notice::$(grep -E '^\| ' "$f" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          echo "::notice::$(grep -E '^- [sw][0-9]' "$f" | head -10 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          echo "::notice::$(grep -E '^- [sw][0-9]' "$f" | tail -n +11 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
       - name: The voice gate's verdicts as notes on the run
         if: always() && steps.suite.outputs.suite == 'tts-my'
         run: |

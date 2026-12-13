@@ -250,6 +250,8 @@ class RecapModel(
     private val budget: () -> io.github.alalkipgen.autoflow.core.recap.RunBudget = { io.github.alalkipgen.autoflow.core.recap.RunBudget() },
     /** On-device speech: Word karaoke times Burmese takes without Edge's words by what it hears ([TakeHearing]). */
     speech: io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice? = null,
+    /** ✨ Shorten for blocks no fit can hold; null = not offered here. */
+    shortener: io.github.alalkipgen.autoflow.ai.recap.RecapShortener? = null,
 ) {
     /** Remove the movie's voices: offered where this build lists the voice-removal models. */
     val removeOffered: Boolean get() = removals?.models?.isNotEmpty() == true
@@ -282,6 +284,8 @@ class RecapModel(
         if (job != null && job.items.isNotEmpty() && job.state in setOf(AiJobState.PAUSED, AiJobState.FAILED)) jobs?.enqueue(job)
     }
     private val costRates = modelConfig?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates()
+    /** ✨ Shorten's run and suggestions ([shortenBlocks], [applyShortened]). */
+    val shorten = RecapShortenModel(shortener, scope, costRates)
     /** Edge's own pace (`tts.edge.rpm`): Speak All and the voice card's time with an Edge lock ([io.github.alalkipgen.autoflow.ui.voice.EdgeVoices.rpm]). */
     val edgeRpm: Int = modelConfig?.tts?.edge?.rpm ?: io.github.alalkipgen.autoflow.ai.config.EdgeTtsConfig().rpm
     val voiceSettings = RecapVoiceSettings(session, modelConfig, jobs, ::refresh)
@@ -2067,6 +2071,23 @@ class RecapModel(
     }
 
     internal fun project(): Project? = session.open?.project
+
+    /** ✨ Shorten [asks] in the story's register, with the project's confirmed names; [manual] = Manual AI for this run. */
+    fun shortenBlocks(key: String, asks: List<RecapShortenAsk>, manual: Boolean = false): Job? {
+        val story = _state.value.story ?: return null
+        return shorten.start(key, asks, story.register, RecapShortenModel.names(project()?.characters.orEmpty()), manual)
+    }
+
+    /**
+     * ✨ Shorten's [row] applied: while the block still says what was sent, its text becomes the shorter one and its Speak
+     * as is cleared (a new story version; the approval is cleared and the take goes stale). False = it changed since.
+     */
+    fun applyShortened(row: RecapShortenRow): Boolean {
+        val b = _state.value.story?.blocks?.firstOrNull { it.id == row.id } ?: return false
+        if ((b.speakMy?.trim()?.takeIf { it.isNotEmpty() } ?: b.textMy.trim()) != row.old) return false
+        blockEditor.edit(b.id)
+        return blockEditor.save(row.new, "")
+    }
 
     /** Word karaoke on or off (the project's switch, shared with the other tools). */
     internal fun setWordKaraoke(on: Boolean) {

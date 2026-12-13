@@ -32,6 +32,7 @@ import io.github.alalkipgen.autoflow.ui.recap.RecapModel.Companion.clock
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel.Companion.seconds
 import io.github.alalkipgen.autoflow.ui.storyboard.text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -108,6 +109,10 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
         }
         if (rows.any { it.differsFromRecommended }) AfButton(tr(UiText.FIT_APPLY_RECOMMENDED), { model.applyRecommendedFit() },
             Modifier.testTag("fit-apply-recommended"), enabled = !state.busy)
+        // Two or more blocks no fit can hold: one ✨ Shorten run for all of them (one block: its own button above).
+        val shortenAll = remember(story, rows) { RecapShortenModel.asks(story, rows, model.smartFit).takeIf { it.size >= 2 }.orEmpty() }
+        RecapShortenButton(model, "shorten:${state.projectDir}", shortenAll, tr(UiText.RECAP_SHORTEN_ALL, "n" to shortenAll.size),
+            !state.busy && state.recording == null, "fit-shorten-all")
         AfText(fitFooter(recap, rows, LocalUiLanguage.current), bold = true)
         val idle = !state.busy && state.recording == null
         AfText(tr(UiText.MOVIE_SOUND_UNDER_VOICE), muted = true, size = 12.sp)
@@ -170,10 +175,15 @@ internal fun SmartFitChoices(model: RecapModel, recap: RecapV2, block: String, r
             else AfChip(label, false, { model.setFitChoice(block, recommended) }, Modifier.testTag("fit-recommended"), enabled = enabled)
         }
     }
-    // Nothing fits but running on: the text wants shortening.
+    // Nothing fits but running on: the text wants shortening, which ✨ Shorten offers (with approval).
     if (row.recommended == FitChoice.EXTEND) {
         if (glass) AfText(tr(UiText.FIT_SHORTEN_HINT), Modifier.testTag("fit-shorten-hint"), muted = true, type = AfType.Caption)
         else AfText(tr(UiText.FIT_SHORTEN_HINT), Modifier.testTag("fit-shorten-hint"), muted = true, size = 11.sp)
+        val state by model.state.collectAsState()
+        val asks = remember(state.story, row, block) {
+            state.story?.let { RecapShortenModel.asks(it, listOf(row.copy(block = block)), model.smartFit) }.orEmpty()
+        }
+        RecapShortenButton(model, "shorten:${state.projectDir}:$block", asks, tr(UiText.RECAP_SHORTEN), enabled, "fit-shorten-$block", glass)
     }
     // Slow video at its limit: how far it slowed and what still runs on.
     if (current == FitChoice.SLOW_VIDEO && row.slowRunsOnMs > 50) {
