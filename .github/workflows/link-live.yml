@@ -20,14 +20,18 @@ jobs:
         run: bash tools/ci-ffmpeg.sh
       - name: Link import on 2 links per site
         run: >-
-          ./gradlew --no-daemon :app-desktop:run
+          bash ./gradlew --no-daemon :app-desktop:run
           --args="--link-gate $GITHUB_WORKSPACE/tools/link-gate/live.txt $RUNNER_TEMP/link-live-report.md"
       - name: Report
         if: always()
         run: |
           test -f "$RUNNER_TEMP/link-live-report.md" || { echo "::error::no report"; exit 1; }
           cat "$RUNNER_TEMP/link-live-report.md" >> "$GITHUB_STEP_SUMMARY"
-          if grep -q '❌' "$RUNNER_TEMP/link-live-report.md"; then echo "::error::a link failed; see the summary"; exit 1; fi
+          # YouTube asks data-centre addresses (GitHub's runners too) for a bot check: a hint, not a failure.
+          if grep '❌' "$RUNNER_TEMP/link-live-report.md" | grep -q 'bot_check'; then
+            echo "::warning::a site asked this runner for a bot check; run the Link gate from a home connection"
+          fi
+          if grep '❌' "$RUNNER_TEMP/link-live-report.md" | grep -vq 'bot_check'; then echo "::error::a link failed; see the summary"; exit 1; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: link-live-report, path: "${{ runner.temp }}/link-live-report.md", if-no-files-found: warn, retention-days: 30 }
