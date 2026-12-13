@@ -161,6 +161,7 @@ line's start − `minGapMs` (100 ms) and never cuts words; unchanged lines are n
   tone; Resume skips current takes. Shorten asks for `{id, spokenMy}` within
   `floor(chars × slotMs / takeMs × 0.95)` characters, 30 lines a request, shown as a diff as each
   request is answered, approved per line once the last is in; a failed request keeps the lines before it.
+  Its system text is versioned in [prompts/dub-shorten.md](../prompts/dub-shorten.md).
 - **DubMixer** places each take at its line start (`adelay`) at its fit speed and mixes with the
   original at its level; stems of 50 cues (`dubbing.stemGroup`) keep the command under Windows'
   length limit.
