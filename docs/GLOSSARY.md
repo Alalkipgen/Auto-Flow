@@ -217,6 +217,10 @@ feature gets its name here first.
 | Download Page | The public page with the packages, checksums, install steps and `latest.json`, built by the `pages` job | `site/`, `tools/site-build.py` |
 | Link import | A pasted or shared link to a public YouTube, Facebook or TikTok video or a video file, downloaded into the project | `LinkImport`, `docs/specs/link-import.md` |
 | Site status | `linkSites` in `config/models.json`: a remote stop with a message for a broken link site | `LinkSites` |
+| Link dialog | The dialog behind **Pick a video** and Android's shared links: paste a link, look it up, download, or pick a file | `LinkDialogHost`, `LinkPicker`, `LinkDialog` |
+| Site reader | Looks a link up through YFT's site extractors, signed out | `SiteLinkLookup`, `UrlExtractorHttp` |
+| Ranged download | A link's file fetched in ranges of at most 10 MiB into a `.part` file that a later try goes on from | `RangedDownloader` |
+| qjs program | quickjs-ng `qjs` 0.18.0 for YouTube's player script: `libqjs.so` in the APK, fetched on the computer | `QjsProgram` |
 | App language | English and Burmese strings for every screen | `UiStrings`, `My` |
 | Glass UI | The one design system on Android, Windows and Linux: theme tokens, glass cards, bars | `GlassControls`, `AutoFlowTheme` |
 | App icons | Phosphor icons copied into the repository as Compose vectors | `AfIcons`, `tools/icons/` |
@@ -275,7 +279,7 @@ feature gets its name here first.
 | Reference renders | One render per flow with its AudioCheck report in CI | `.github/workflows/ci.yml` |
 | Test fakes | Offline answers for every AI service, used only by tests; the app has no offline mode | `ai/fake/`, `fakeAiModule`, `FakesStayInTestsTest` |
 | Android end-to-end runs | Each flow on Android with fakes for the AI and a real ffmpeg | `*AndroidGraphTest` |
-| Link gate | A fixed list of links per site, looked up and downloaded from a home connection; 9 of 10 pass | `tools/link-gate/links.txt`, `--link-gate` |
+| Link gate | A fixed list of links per site, looked up and downloaded by the desktop app's real import; 9 of 10 pass | `LinkGate`, `tools/link-gate/links.txt`, `--link-gate` |
 | Live link checks | Weekly lookups of 2 links per site and today's YouTube player; never block a merge | `link-live.yml` |
 | Solver vectors | YouTube player answers checked offline through `qjs` on every platform | `youtube-solver-vectors.json` |
 

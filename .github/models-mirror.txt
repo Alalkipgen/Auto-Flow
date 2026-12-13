@@ -47,3 +47,8 @@ nara-mini-htet-myat.sample.wav 398444 d5a26d174ebbde75f3920c6c74de6476b649cf9a61
 # The cloned voice's example (played on My voice before the download): Voice Bench lines 1 and 5 cloned from OpenSLR 80
 # speaker 5903 (CC BY-SA 4.0) in the clone gate's run 48894938400, the takes the shipped gate was scored on
 voxcpm2.sample.wav 364844 48990814c6f94861dcafc8616778d0d77fc94516fba63fb252c3a1ad23a242ba clone-sample:48894938400:clone-5903
+# quickjs-ng qjs v0.18.0 (MIT) for link import: YouTube's player script on the desktop (fetched on first need) and in CI
+# for the APK's libqjs.so
+qjs-v0.18.0-windows-x86_64.exe 1873152 ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7 https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-windows-x86_64.exe
+qjs-v0.18.0-linux-x86_64 2534024 85ded23b9fabe8c1644fc40a8d2bbdd71157affcbd807359c618cc717ee24d7d https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-linux-x86_64
+qjs-v0.18.0-linux-aarch64 2546640 2c005c7171424a598d31c53c8dc4a0ae2e4958eb6fbb37908c885a307c78187c https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-linux-aarch64

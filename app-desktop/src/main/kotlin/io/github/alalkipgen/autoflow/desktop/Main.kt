@@ -28,6 +28,14 @@ import kotlin.system.exitProcess
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    // Link import sends a site's own Origin header, which the JDK's HttpURLConnection drops unless this is set before
+    // its first use.
+    System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
+    // `--link-gate <links> <report>`: the link import gate (tools/link-gate), on the command line.
+    if (args.firstOrNull() == LinkGate.FLAG) {
+        System.setProperty("java.awt.headless", "true")
+        exitProcess(LinkGate.run(args.drop(1)))
+    }
     // `--render` / `--help` run on the command line, without the window.
     if (HeadlessRender.wanted(args)) {
         System.setProperty("java.awt.headless", "true")

@@ -1,4 +1,6 @@
 import java.io.File
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Base64
 plugins {
     alias(libs.plugins.android.application)
@@ -72,6 +74,32 @@ val sherpaJniLibs = tasks.register<Sync>("sherpaJniLibs") {
     into(layout.buildDirectory.dir("generated/sherpa-jni"))
 }
 
+// quickjs-ng's qjs v0.18.0 (MIT) as jniLibs <abi>/libqjs.so: link import runs YouTube's player script in it. The pinned
+// files come from the models-1 release (else its mirror), checked by SHA-256; the APK extracts them to nativeLibraryDir,
+// the only place Android 10+ lets an app run a program. The emulator ABI gets its own copy.
+val qjsJniLibs = tasks.register("qjsJniLibs") {
+    // abi → (asset, SHA-256); a plain LinkedHashMap of Pairs keeps the configuration cache happy.
+    val pins = LinkedHashMap<String, Pair<String, String>>()
+    pins["arm64-v8a"] = "qjs-v0.18.0-linux-aarch64" to "2c005c7171424a598d31c53c8dc4a0ae2e4958eb6fbb37908c885a307c78187c"
+    if (emulatorAbi == "x86_64") pins["x86_64"] = "qjs-v0.18.0-linux-x86_64" to "85ded23b9fabe8c1644fc40a8d2bbdd71157affcbd807359c618cc717ee24d7d"
+    val out = layout.buildDirectory.dir("generated/qjs-jni")
+    inputs.property("pins", pins.toString())
+    outputs.dir(out)
+    doLast {
+        fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        pins.forEach { (abi, pin) ->
+            val f = File(out.get().asFile, "$abi/libqjs.so")
+            if (f.isFile && sha(f.readBytes()) == pin.second) return@forEach
+            val bytes = listOf("https://github.com/Alalkipgen/Auto-Flow/releases/download/models-1/",
+                "https://github.com/Alalkipgen/autoflow-models/releases/download/models-1/").firstNotNullOfOrNull { base ->
+                runCatching { URI(base + pin.first).toURL().readBytes() }.getOrNull()?.takeIf { sha(it) == pin.second }
+            } ?: throw GradleException("${pin.first}: not downloaded, or not the pinned file")
+            f.parentFile.mkdirs()
+            f.writeBytes(bytes)
+        }
+    }
+}
+
 android {
     namespace = "io.github.alalkipgen.autoflow"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -110,6 +138,8 @@ android {
 
     // See sherpaJniLibs.
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/sherpa-jni").get().asFile)
+    // See qjsJniLibs.
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/qjs-jni").get().asFile)
 
     sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/restore-regression").get().asFile)
 
@@ -169,4 +199,4 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-tasks.named("preBuild") { dependsOn(decodeBuiltInFonts, sherpaJniLibs, thirdPartyNotice, voiceBenchLines) }
+tasks.named("preBuild") { dependsOn(decodeBuiltInFonts, sherpaJniLibs, qjsJniLibs, thirdPartyNotice, voiceBenchLines) }

@@ -5,7 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import io.github.alalkipgen.autoflow.core.link.LinkUrls
 import io.github.alalkipgen.autoflow.ui.inbox.SharedInbox
+import io.github.alalkipgen.autoflow.ui.link.LinkDialogHost
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,33 @@ object SharedReceiver {
             inbox.received(failed)
         }
         return true
+    }
+
+    /**
+     * A shared link (text/plain with a link this app takes, link import): the link dialog opens with it, and the
+     * downloaded video joins [SharedInbox.holdDir] like a shared file. True when [intent] was such a share.
+     */
+    fun handleLink(intent: Intent?, inbox: SharedInbox, host: LinkDialogHost?): Boolean {
+        if (host == null || intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return false
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return false
+        if (LinkUrls.classify(text) == null) return false
+        scope.launch {
+            val done = host.askShared(text) as? LinkDialogHost.Answer.Downloaded ?: return@launch
+            val ok = withContext(Dispatchers.IO) { take(File(done.path), inbox.holdDir) }
+            inbox.received(if (ok) 0 else 1)
+        }
+        return true
+    }
+
+    /** Moves a downloaded video into [holdDir] under its own name (a copy when the rename cannot). */
+    private fun take(file: File, holdDir: String): Boolean = try {
+        val dir = File(holdDir).apply { mkdirs() }
+        val name = SharedInbox.safeName(file.name)
+        val part = File(dir, ".$name.${System.nanoTime()}.part")
+        if (!file.renameTo(part)) { file.copyTo(part, overwrite = true); file.delete() }
+        claim(part, dir, name)
+    } catch (e: Exception) {
+        false
     }
 
     @Suppress("DEPRECATION") // getParcelableExtra(String, Class) is API 33+

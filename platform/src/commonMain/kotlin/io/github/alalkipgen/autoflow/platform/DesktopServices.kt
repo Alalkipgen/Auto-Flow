@@ -1,5 +1,7 @@
 package io.github.alalkipgen.autoflow.platform
 
+import io.github.alalkipgen.autoflow.core.io.MediaTypes
+
 /** Plain-text clipboard. Used for "Copy prompt" / "Copy image prompt". */
 fun interface Clipboard {
     fun copyText(text: String): PlatformResult<Unit>
@@ -25,6 +27,13 @@ interface FilePicker {
         multiple: Boolean = false,
         startDir: String? = null,
     ): PlatformResult<List<String>>
+
+    /**
+     * One video for a project (Subtitles, Dub, Recap, Voice & Audio). A plain picker picks a file of
+     * [MediaTypes.VIDEO_EXTENSIONS]; the link picker first offers a link instead (docs/specs/link-import.md).
+     */
+    suspend fun pickVideo(title: String, startDir: String? = null): PlatformResult<List<String>> =
+        pickFiles(title, MediaTypes.VIDEO_EXTENSIONS, multiple = false, startDir = startDir)
 }
 
 /** True for absolute `http`/`https` URLs with a host; the only kind [UrlOpener] opens. */

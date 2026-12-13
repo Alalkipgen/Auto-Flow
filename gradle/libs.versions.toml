@@ -4,6 +4,7 @@ kotlin = "2.4.21"
 compose-multiplatform = "1.12.2"
 agp = "9.3.3"
 kotlinx-coroutines = "1.11.0"
+yft-libs = "1"
 kotlinx-serialization = "1.12.0"
 ktor = "3.6.1"
 koin = "4.2.2"
@@ -25,6 +26,10 @@ kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+yft-core-model = { module = "io.github.alalkipgen.yft:core-model", version.ref = "yft-libs" }
+yft-extractor-api = { module = "io.github.alalkipgen.yft:extractor-api", version.ref = "yft-libs" }
+yft-extractor-sites = { module = "io.github.alalkipgen.yft:extractor-sites", version.ref = "yft-libs" }
+yft-youtube-solver = { module = "io.github.alalkipgen.yft:youtube-solver", version.ref = "yft-libs" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }

@@ -1,0 +1,42 @@
+# Link gate: public links for the link import gate (docs/specs/link-import.md).
+# NASA posts are public domain; Blender Studio films are CC BY.
+# One link per line; lines starting with # are skipped.
+
+# YouTube (Blender Studio)
+https://www.youtube.com/watch?v=YE7VzlLtp-4
+https://youtu.be/eRsGyueVLvQ
+https://www.youtube.com/watch?v=R6MlUcmOul8
+https://youtu.be/WhWc3b3KhnY
+https://www.youtube.com/watch?v=Y-rmzh0PI3c
+https://m.youtube.com/watch?v=mN0zPOpADL4
+https://www.youtube.com/watch?v=SkVqJ1SGeL0
+https://youtu.be/PVGeM40dABA
+https://www.youtube.com/watch?v=_cMxraX_5RE
+https://www.youtube.com/watch?v=UXqq0ZvbOnk
+
+# TikTok (@nasa)
+https://www.tiktok.com/@nasa/video/7702504724049743117
+https://www.tiktok.com/@nasa/video/7667244788046892319
+https://www.tiktok.com/@nasa/video/7665075736742530317
+https://www.tiktok.com/@nasa/video/7697300954667994381
+https://www.tiktok.com/@nasa/video/7665725247332601118
+https://www.tiktok.com/@nasa/video/7676868860749827342
+https://www.tiktok.com/@nasa/video/7665358680627399966
+https://www.tiktok.com/@nasa/video/7679196253401386254
+https://www.tiktok.com/@nasa/video/7683502372135505165
+https://www.tiktok.com/@nasa/video/7685144199716408589
+
+# Facebook (NASA)
+https://www.facebook.com/NASA/videos/1545698173928341/
+https://www.facebook.com/reel/1716778699486588/
+https://www.facebook.com/NASA/videos/439461080913195/
+https://www.facebook.com/NASA/videos/1380134307388381/
+https://www.facebook.com/NASA/videos/1376651124309650/
+https://www.facebook.com/reel/1056346190744779/
+
+# Direct video files (NASA image library, Blender)
+https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+https://images-assets.nasa.gov/video/Artemis%20Origins/Artemis%20Origins~medium.mp4
+https://images-assets.nasa.gov/video/KSC-01172026-Artemis%20II_Rollout_Timelapse/KSC-01172026-Artemis%20II_Rollout_Timelapse~medium.mp4
+https://images-assets.nasa.gov/video/NHQ_2019_0719_We%20Go%20as%20the%20Artemis%20Generation/NHQ_2019_0719_We%20Go%20as%20the%20Artemis%20Generation~medium.mp4
+https://images-assets.nasa.gov/video/Artemis%20II%20Science%20-%20AVATAR%20Vertical%20Video/Artemis%20II%20Science%20-%20AVATAR%20Vertical%20Video~medium.mp4

@@ -57,9 +57,16 @@ fun androidModule(app: Application) = module {
     single<SecureStorage> { androidSecureStorage(get(), get()) }
     single<Clipboard> { AndroidClipboard(app) }
     single<UrlOpener> { AndroidUrlOpener(app) }
-    // SAF file picker; MainActivity registers the launcher and calls onResult().
-    single<FilePicker> { AndroidFilePicker(app) }
-    single { get<FilePicker>() as AndroidFilePicker }
+    // SAF file picker; MainActivity registers the launcher and calls onResult(). A project's video pick offers a link
+    // first (link import); the YouTube player script runs in the APK's libqjs.so.
+    single { AndroidFilePicker(app) }
+    single<FilePicker> { io.github.alalkipgen.autoflow.ui.link.LinkPicker(get<AndroidFilePicker>(), get()) }
+    single<io.github.alalkipgen.autoflow.core.link.LinkFiles> { io.github.alalkipgen.autoflow.platform.link.RangedDownloader() }
+    single<io.github.alalkipgen.autoflow.core.link.LinkLookup> {
+        io.github.alalkipgen.autoflow.platform.link.SiteLinkLookup(
+            qjs = { io.github.alalkipgen.autoflow.platform.link.QjsProgram.phone(app.applicationInfo.nativeLibraryDir) },
+            workDir = File(app.cacheDir, "qjs"))
+    }
     single { io.github.alalkipgen.autoflow.platform.AndroidVoiceRecorder(app) }
     single<io.github.alalkipgen.autoflow.platform.VoiceRecorder> { get<io.github.alalkipgen.autoflow.platform.AndroidVoiceRecorder>() }
     single<ToolLocator> { AndroidToolLocator(app.applicationInfo.nativeLibraryDir) }

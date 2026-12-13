@@ -510,6 +510,11 @@ jobs:
           readelf -h "$RUNNER_TEMP/libllamatts.so" | grep -q 'AArch64' || { echo "::error title=My voice::libllamatts.so is not an arm64 program"; exit 1; }
           unzip -l "$APK" | grep -q 'assets/llama-tts/licenses/llama.cpp-LICENSE' || { echo "::error title=My voice::llama.cpp's licence is not in the APK"; exit 1; }
           echo "::notice title=My voice::libllamatts.so ($(stat -c %s "$RUNNER_TEMP/libllamatts.so") bytes) and its licence are in the APK"
+      - name: "Link import's qjs in the APK (a static check: the pinned file)"
+        run: |
+          unzip -p "$APK" lib/arm64-v8a/libqjs.so > "$RUNNER_TEMP/libqjs.so" || { echo "::error title=Link import::libqjs.so is not in the APK"; exit 1; }
+          echo "2c005c7171424a598d31c53c8dc4a0ae2e4958eb6fbb37908c885a307c78187c  $RUNNER_TEMP/libqjs.so" | sha256sum -c --quiet - || { echo "::error title=Link import::libqjs.so is not the pinned qjs v0.18.0"; exit 1; }
+          echo "::notice title=Link import::libqjs.so (qjs v0.18.0, $(stat -c %s "$RUNNER_TEMP/libqjs.so") bytes) is in the APK"
       - name: Show the build error as an annotation
         if: failure()
         run: |

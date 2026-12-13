@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The on-device engine is downloaded from a GitHub release, not a Maven repository, so its files are
      pinned here by SHA-256 (checked by hand against the v2.0.1 release). Every other group stays as before (trusted:
-     Maven Central and Google, with their own checks). A new sherpa-onnx version needs its six hashes here. -->
+     Maven Central and Google, with their own checks). A new sherpa-onnx version needs its six hashes here.
+     YFT's libraries come from YFT's lib-N release the same way (checked against its SHA256SUMS); a new lib-N needs
+     its eight hashes here. -->
 <verification-metadata xmlns="https://schema.gradle.org/dependency-verification"
                        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                        xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
@@ -9,7 +11,7 @@
       <verify-metadata>false</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
-         <trust group="^(?!com[.]k2fsa[.]sherpa[.]onnx$).*$" regex="true"/>
+         <trust group="^(?!com[.]k2fsa[.]sherpa[.]onnx$|io[.]github[.]alalkipgen[.]yft$).*$" regex="true"/>
       </trusted-artifacts>
    </configuration>
    <components>
@@ -37,6 +39,38 @@
          </artifact>
          <artifact name="sherpa-onnx-2.0.1-win-x64-shared-MT-Release-lib.tar.bz2">
             <sha256 value="afa4de3ca4ab0afd53bb4aab40d28ee15608364b549ffc0fe0caf6489bfc39a5" origin="GitHub release k2-fsa/sherpa-onnx v2.0.1"/>
+         </artifact>
+      </component>
+      <component group="io.github.alalkipgen.yft" name="core-model" version="1">
+         <artifact name="core-model-1.jar">
+            <sha256 value="ea0d4ba76af7bf08ed5d9f473b76903e1f4d3508e2786bf14626d4651224be56" origin="GitHub release Alalkipgen/YFT lib-1"/>
+         </artifact>
+         <artifact name="core-model-1-sources.jar">
+            <sha256 value="fd827fe8b4e9bb2bd472414a4fe7cc6df90d441fc680f90b52c03b1ec9050b99" origin="GitHub release Alalkipgen/YFT lib-1"/>
+         </artifact>
+      </component>
+      <component group="io.github.alalkipgen.yft" name="extractor-api" version="1">
+         <artifact name="extractor-api-1.jar">
+            <sha256 value="976dccdcbfc05a6cf7d65165b93fc5fd038321fed12319076008125eb729b858" origin="GitHub release Alalkipgen/YFT lib-1"/>
+         </artifact>
+         <artifact name="extractor-api-1-sources.jar">
+            <sha256 value="ab41c2250e7be8cc326cff0ef54624f2ef6f9d2ab2c5e3789c8ec3d4c765fe4b" origin="GitHub release Alalkipgen/YFT lib-1"/>
+         </artifact>
+      </component>
+      <component group="io.github.alalkipgen.yft" name="extractor-sites" version="1">
+         <artifact name="extractor-sites-1.jar">
+            <sha256 value="8a59d011f9f679b90c030d1c8fac0efcfaf0237a24e88e1fa06066997e322621" origin="GitHub release Alalkipgen/YFT lib-1"/>
+         </artifact>
+         <artifact name="extractor-sites-1-sources.jar">
+            <sha256 value="2dec4b5c9f8f4922dcecc61a31e94fc5e9b783244728594381dbeee25cc233fa" origin="GitHub release Alalkipgen/YFT lib-1"/>
+         </artifact>
+      </component>
+      <component group="io.github.alalkipgen.yft" name="youtube-solver" version="1">
+         <artifact name="youtube-solver-1.jar">
+            <sha256 value="245b76d8618acc92af32f695f17748df6ad133dbacbd2b3b1c34d9bf977de871" origin="GitHub release Alalkipgen/YFT lib-1"/>
+         </artifact>
+         <artifact name="youtube-solver-1-sources.jar">
+            <sha256 value="211b2fbe35213f1b43ebc4002770363d2dafb26f373e824d97b25963e4dacf6e" origin="GitHub release Alalkipgen/YFT lib-1"/>
          </artifact>
       </component>
    </components>
