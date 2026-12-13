@@ -75,9 +75,11 @@ val LocalLintChecks = staticCompositionLocalOf<LintChecks?> { null }
 /**
  * A line's lint pill (`⚠ n`, a 48 dp target) and its glass dialog: one fact per finding; a fix this line can take
  * ([fix] gives the whole new text, null = none here) shows Preview fix → the text before and after → Apply ([apply]).
+ * [note]: where this screen fixes a finding elsewhere (Recap's Too long → ✨ Shorten), shown under it.
  */
 @Composable
-internal fun LintPill(findings: List<LintFinding>?, tag: String, fix: (LintFinding) -> String? = { null }, apply: (LintFinding, String) -> Unit = { _, _ -> }) {
+internal fun LintPill(findings: List<LintFinding>?, tag: String, fix: (LintFinding) -> String? = { null }, note: (LintFinding) -> UiText? = { null },
+    apply: (LintFinding, String) -> Unit = { _, _ -> }) {
     if (findings.isNullOrEmpty()) return
     val language = LocalUiLanguage.current
     var open by remember(tag) { mutableStateOf(false) }
@@ -98,6 +100,7 @@ internal fun LintPill(findings: List<LintFinding>?, tag: String, fix: (LintFindi
         findings.forEachIndexed { i, f ->
             GlassFact(if (f.severity == LintSeverity.WARN) AfIcons.Fill.Warn else AfIcons.Fill.Info, My.breakSyllables(LintChecks.text(f, language)),
                 iconColour = if (f.severity == LintSeverity.WARN) AutoFlowColors.Amber else AutoFlowColors.Muted, textModifier = Modifier.testTag("$tag-$i"))
+            note(f)?.let { GlassFact(AfIcons.Regular.Info, My.breakSyllables(tr(it)), caption = true, colour = AutoFlowColors.Muted, textModifier = Modifier.testTag("$tag-$i-note")) }
             val fixed = if (f.fix == LintFix.DETERMINISTIC) fix(f) else null
             if (fixed != null) {
                 if (preview != f) GlassButton(My.breakSyllables(tr(UiText.FIX_PREVIEW)), { preview = f }, Modifier.testTag("$tag-$i-preview"), small = true)

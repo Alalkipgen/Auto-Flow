@@ -141,7 +141,7 @@ preview all follow it. The script prompt's syllables (budget s ×
 `lint.maxSyllablesPerSecond`), lint's Too long and the Voice fit chip all count against it. When the take is
 longer than its budget, the block offers in order: **Trim silences** (pauses over 350 ms cut to 200 ms),
 **Speed the voice** (up to its voice speed limit), **Slow the picture** (down to 0.8×), **Extend** (the movie
-runs on), **Freeze frame** and **Shorten text** (a Gemini rewrite shown as a diff, applied only on approval).
+runs on), **Freeze frame** and **✨ Shorten** (an AI rewrite shown old next to new, applied only on approval).
 Limits live in `config/tools.json` `smartFit`.
 
 - **Voice speed limits** (`voiceSpeedLimits`, from the Voice Bench): Kore, Puck and Thiha 1.05×, Nilar
@@ -154,6 +154,19 @@ Limits live in `config/tools.json` `smartFit`.
   shorten the text". A new project uses it for every block without a saved choice (`recap.fitDefaults =
   RECOMMENDED`). An older project never changes by itself: each block shows a **Recommended: …** chip that saves
   that choice, and **Apply recommended** saves the recommendation of every block.
+- **✨ Shorten** (`docs/prompts/recap-shorten-v1.md`): a block whose current take is too long for every fit
+  (Recommended fit is Extend) shows **✨ Shorten** under the hint; with two or more such blocks, the Fit check
+  offers **✨ Shorten all that do not fit (n)**. It asks first (blocks, token range, run budget, Manual AI), then
+  sends what each block's voice says (its Speak as, else its text) with at most
+  ⌊S × room ÷ take × 0.95⌋ syllables: S = its syllables, take = the current take's spoken length and room =
+  `RecapFit.roomMs`, the longest take a fit can still hold there (the budget, sped up to the voice's limit, the
+  picture slowed to 0.8×, or the budget plus 1.5 s of freeze) — the ratio rule Dubbing's Shorten uses in
+  characters (`ShortenTarget`). The story's register and its confirmed names go with it. An answer over its limit,
+  with Latin letters, quote marks, another script or the other register's endings is asked again once with the
+  reason, then reported "not shortened". Old and new are shown side by side with their syllables; **Apply** saves
+  the new text as the block's text and clears its Speak as (the dialog says so), which clears the story's approval
+  and leaves the block's take stale — speaking it again is the owner's choice. Lint's Too long on Story says where
+  ✨ Shorten is.
 
 - **Freeze frame** holds the last frame: the block's last clip plays its own range (`Clip.sourceDurationMs`;
   the render reads only that much, `tpad` clones the last frame to the clip's frame count), the movie's sound

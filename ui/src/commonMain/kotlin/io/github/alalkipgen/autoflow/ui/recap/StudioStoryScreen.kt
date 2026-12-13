@@ -95,11 +95,11 @@ internal fun StudioStoryScreen(model: RecapModel, windowWidthDp: Float, navigati
                     else if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.DISPLAY) f.apply(b.textMy)
                     else io.github.alalkipgen.autoflow.ui.quality.lintFixIn(b.speakMy?.takeIf { it.isNotBlank() } ?: b.textMy,
                         io.github.alalkipgen.autoflow.core.recap.SpokenText.of(b, state.lexicon), f)
-                }) { f, text ->
+                }, apply = { f, text ->
                     model.blockEditor.edit(b.id)
                     if (f.field == io.github.alalkipgen.autoflow.core.text.LintField.DISPLAY) model.blockEditor.save(text, b.speakMy.orEmpty())
                     else model.blockEditor.save(b.textMy, text)
-                }
+                }, note = { f -> UiText.RECAP_SHORTEN_LINT.takeIf { f.rule == io.github.alalkipgen.autoflow.core.text.LintRule.TOO_LONG && model.shorten.available } })
             }
         } }
     }

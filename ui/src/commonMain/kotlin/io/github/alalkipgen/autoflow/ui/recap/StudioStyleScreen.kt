@@ -153,8 +153,14 @@ private fun StyleTimingControls(model: RecapModel, state: RecapUiState, recap: R
                     SmartFitChoices(model, recap, row.block ?: story.blocks[row.segment].id, row, idle, glass = true)
                 }
         }
-        if (rows.any { it.differsFromRecommended }) WrapRow {
-            GlassButton(tr(UiText.FIT_APPLY_RECOMMENDED), { if (idle) model.applyRecommendedFit() }, Modifier.testTag("fit-apply-recommended"), small = true)
+        // Two or more blocks no fit can hold: one ✨ Shorten run for all of them (one block: its own button above).
+        val shortenAll = remember(story, rows) { RecapShortenModel.asks(story, rows, model.smartFit).takeIf { it.size >= 2 }.orEmpty() }
+        val shortenRun by model.shorten.run.collectAsState()
+        val shortenKey = "shorten:${state.projectDir}"
+        if (rows.any { it.differsFromRecommended } || shortenAll.isNotEmpty() || shortenRun?.key == shortenKey) WrapRow {
+            if (rows.any { it.differsFromRecommended })
+                GlassButton(tr(UiText.FIT_APPLY_RECOMMENDED), { if (idle) model.applyRecommendedFit() }, Modifier.testTag("fit-apply-recommended"), small = true)
+            RecapShortenButton(model, shortenKey, shortenAll, tr(UiText.RECAP_SHORTEN_ALL, "n" to shortenAll.size), idle, "fit-shorten-all", glass = true)
         } }
     }
 }

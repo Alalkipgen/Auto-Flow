@@ -234,7 +234,7 @@ object DubRules {
     fun toSpeak(tool: DubbingTool?, doc: SubtitleDoc, lexicon: Lexicon): List<String> =
         doc.cues.filter { currentTake(tool, it, lexicon) == null && sayText(it, lexicon).isNotEmpty() }.map { it.id }
 
-    /** Shorten's limit for a line: floor(chars × slotMs / takeMs × 0.95), at least 1; no take → [chars]. */
+    /** Shorten's limit for a line: floor(chars × slotMs / takeMs × 0.95), at least 1; no take → [chars] ([ShortenTarget]). */
     fun maxChars(chars: Int, slotMs: Long, takeMs: Long): Int =
-        if (takeMs <= 0) chars else (chars.toLong() * slotMs.coerceAtLeast(0) * 95 / (takeMs * 100)).toInt().coerceAtLeast(1)
+        io.github.alalkipgen.autoflow.core.text.ShortenTarget.max(chars, slotMs, takeMs)
 }
