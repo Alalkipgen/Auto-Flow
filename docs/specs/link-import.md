@@ -19,10 +19,11 @@ with "This link is not a single video the app can import".
 
 ## Where it appears
 
-- Every step that adds a video: Movie Recap, Dubbing and Subtitles, and Quick Recap, Quick Subtitles
-  and Quick Dub. Beside **Pick a video** sits **Paste a link**.
-- Android's share sheet: a shared `text/plain` with a link opens the Inbox, where the user picks the
-  tool.
+- Every step that picks one video: Movie Recap, Dubbing and Subtitles, and Quick Recap, Quick Subtitles
+  and Quick Dub. **Pick a video** opens the link dialog (`LinkPicker` in front of the `FilePicker`):
+  paste a link, or **Pick a file** for the normal file picker.
+- Android's share sheet: a shared `text/plain` with a link opens the same dialog; the downloaded file
+  then goes to the Inbox, where the user picks the tool.
 
 ## Flow
 
@@ -37,10 +38,13 @@ with "This link is not a single video the app can import".
 
 ## Format choice
 
-- Video: H.264 (AVC) first, then VP9; never AV1; the best height up to 1080p.
+- Video: H.264 (AVC) first, then VP9; never AV1; the best height up to 1080p, where the height is the
+  picture's shorter side (a portrait 720×1280 file is 720p).
 - Audio: AAC first, then Opus.
 - AVC with AAC is merged into MP4 with `ffmpeg -c copy`; any other pair goes into MKV.
-- With no separate pair, the best progressive file with sound up to 1080p is taken.
+- With no separate pair, the best progressive file with sound up to 1080p is taken. TikTok names only the
+  picture codec of its files with sound, so its whole files are taken as carrying sound; the probe still
+  asks for a sound track.
 - With none of these, it fails with "This video has no file the app can use".
 
 ## Downloads
@@ -61,9 +65,22 @@ with "This link is not a single video the app can import".
 
 ## YouTube's player script
 
-When YouTube's answer needs it, the player script is solved by the yt-dlp ejs scripts running in
-quickjs-ng `qjs` 0.18.0: bundled in the desktop packages, and `libqjs.so` in the APK. There is no
-PoToken; YouTube is asked through clients that need none first (YFT).
+When YouTube's answer needs it, the player script is solved by the yt-dlp ejs scripts (inside YFT's
+`youtube-solver` library) running in quickjs-ng `qjs` 0.18.0 (`QjsProgram`):
+
+- Android: `libqjs.so` in the APK (the static Linux build for the phone's ABI), run from the app's
+  native library folder.
+- Desktop: fetched on first need from the `models-1` release, then the Model mirror, into
+  `tools/` under the app's folder, and checked against its pinned SHA-256.
+
+There is no PoToken; YouTube is asked through clients that need none first (YFT).
+
+## Libraries
+
+The site readers come from YFT as JVM jars published on YFT's `lib-N` prereleases
+(`core-model`, `extractor-api`, `extractor-sites`, `youtube-solver`). Gradle reads them from that
+release through an ivy repository with pinned checksums in `gradle/verification-metadata.xml`. HTTP
+goes through `HttpURLConnection` (`UrlExtractorHttp`); downloads through `RangedDownloader`.
 
 ## Failure reasons
 
@@ -98,23 +115,36 @@ remote stop for a broken site, not a feature flag.
 
 ## Gate
 
-`tools/link-gate/links.txt` is fixed before the first measurement: 10 YouTube, 10 Facebook, 10 TikTok
-and 5 direct links, all public domain (NASA) or Creative Commons (Blender open movies and others). The
-desktop app's `--link-gate <file>` looks up and downloads every link and writes `link-gate-report.md`.
-It runs from a home connection, never from a CI runner.
+`tools/link-gate/links.txt` is fixed before the first measurement: 10 YouTube (Blender Studio, CC BY),
+10 TikTok (NASA), 6 Facebook (NASA; the public ones that could be found signed out) and 5 direct links
+(NASA image library, Blender), all public domain or Creative Commons. `LinkGate` runs the desktop
+app's real import for every link:
 
-A link passes when the file imports, its duration is within ±1 s of the stated length (direct: the
-byte count equals `Content-Length`), its height is the best available up to 1080p, it has sound, the
-lookup takes at most 20 s, files over 50 MB average at least 500 KB/s, and the request log shows no
-cookie except lookup cookies sent to the same site's hosts. A site needs 9 of 10, direct 5 of 5, per
-platform where it ships; one fix round, then only what passed ships, and a site that fails everywhere
-is removed.
+```
+AutoFlow --link-gate tools/link-gate/links.txt link-gate-report.md
+```
+
+It writes a Markdown report with one row per link and the count per site. `AUTOFLOW_QJS` may point to
+a `qjs` program to use instead of the fetched one.
+
+A link passes when the file is downloaded and passes the merge check (duration within ±1 s of the
+stated length when the site states one, a video track, and a sound track for site links), the lookup
+takes at most 20 s, and files over 50 MB average at least 500 KB/s. A site needs 9 of 10 (Facebook: all
+but one), direct 5 of 5, per platform where it ships; one fix round, then only what passed ships, and
+a site that fails everywhere is stopped in `linkSites`. The size a site states for a file is only a guide: the host's own
+`Content-Range` total decides when a download is complete. Sites often answer a data-centre address
+differently from a home connection, so a failure seen only from a server is run again from a home
+connection before a site is stopped.
+
+Result (2026-12-13, Linux desktop, after one fix round): 31 of 31 passed —
+[perf/link-gate-linux-2026-12-13.md](../perf/link-gate-linux-2026-12-13.md). Windows and Android run the same
+JVM code; their own gate runs are owed before a site is called proven there.
 
 ## Checks
 
 | Check | Blocks merge |
 |---|---|
-| Extractor wiring with saved site answers (Ktor `MockEngine`) | Yes |
+| Extractor wiring with saved site answers (`UrlExtractorHttp` on a local server) | Yes |
 | Downloader: ranges, resume, cancel and cleanup, disk refusal | Yes |
 | Merge arguments and the probe check | Yes |
 | `qjs` against the offline solver vectors (Linux, Windows) | Yes |

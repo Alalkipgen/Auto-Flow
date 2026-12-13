@@ -104,8 +104,10 @@ class MainActivity : ComponentActivity() {
     private fun takeIntent(intent: Intent?) {
         // Both are read: one intent can carry shared files and a project to open.
         val shared = SharedReceiver.handle(this, intent, sharedInbox)
+        // A shared link opens the link dialog (link import).
+        val linked = SharedReceiver.handleLink(intent, sharedInbox, getKoin().getOrNull<io.github.alalkipgen.autoflow.ui.link.LinkDialogHost>())
         val opened = AndroidQuickPresence.takeOpen(intent, openRequests)
-        if (shared || opened) setIntent(Intent(this, MainActivity::class.java))
+        if (shared || linked || opened) setIntent(Intent(this, MainActivity::class.java))
     }
 
     /**

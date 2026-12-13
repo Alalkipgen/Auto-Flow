@@ -152,6 +152,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val lexiconSuggestions = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions>() }
     val manualDesk = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.manual.ManualDesk>() }
     val clipboard = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.platform.Clipboard>() }
+    val linkHost = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.link.LinkDialogHost>() }
     val costRates = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates() }
     val backup = koinInject<BackupModel>().takeIf { it.available }
     val settingsStore = koinInject<SettingsStore>()
@@ -198,6 +199,8 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             manualDesk?.let { desk ->
                 io.github.alalkipgen.autoflow.ui.manual.ManualAiDialog(desk) { clipboard?.copyText(it) is io.github.alalkipgen.autoflow.platform.PlatformResult.Ok }
             }
+            // Link import: a project's video pick opens the link dialog first, on every screen.
+            linkHost?.let { io.github.alalkipgen.autoflow.ui.link.LinkDialog(it) }
         }
     }
 }

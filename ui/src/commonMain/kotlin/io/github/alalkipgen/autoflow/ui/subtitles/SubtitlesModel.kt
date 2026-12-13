@@ -110,7 +110,7 @@ class SubtitlesModel(
             var dir: String? = null
             fun fail(notice: UiNotice?) { _state.value = SubtitlesUiState(dir, notice = notice) }
             val title = if (dubbing) UiText.DUB_PICK_VIDEO else UiText.SUBTITLES_PICK_VIDEO
-            val from = when (val r = p.pickFiles(title.text(uiLanguage()), ProjectSession.MOVIE_EXTENSIONS)) {
+            val from = when (val r = p.pickVideo(title.text(uiLanguage()))) {
                 is PlatformResult.Ok -> r.value.firstOrNull() ?: return@launch // Cancel: nothing is created
                 is PlatformResult.Failed -> return@launch fail(UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason))
                 is PlatformResult.Unsupported -> return@launch fail(UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason))

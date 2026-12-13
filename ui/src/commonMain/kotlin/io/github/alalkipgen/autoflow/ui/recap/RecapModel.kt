@@ -388,7 +388,7 @@ class RecapModel(
         val p = picker ?: run { sayNotice(UiNotice(UiText.CHOOSE_FILES_UNAVAILABLE)); return null }
         if (_state.value.busy) return null
         return scope.launch {
-            val from = when (val r = p.pickFiles(UiText.PICK_RECAP_MOVIE.text(uiLanguage()), ProjectSession.MOVIE_EXTENSIONS)) {
+            val from = when (val r = p.pickVideo(UiText.PICK_RECAP_MOVIE.text(uiLanguage()))) {
                 is PlatformResult.Ok -> r.value.firstOrNull() ?: return@launch
                 is PlatformResult.Failed -> return@launch say(r.reason)
                 is PlatformResult.Unsupported -> return@launch say(r.reason)

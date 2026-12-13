@@ -32,12 +32,24 @@ data class ModelConfig(
     val onDevice: OnDeviceCatalog = OnDeviceCatalog(),
     /** Published paid-tier rates per model, for the US dollar hints. */
     val prices: ModelPrices = ModelPrices(),
+    /**
+     * Site status for Link import: `youtube`, `facebook`, `tiktok` → on, with a message when off. A missing section or
+     * site is on; only known sites are kept and each message is cut to [LINK_MESSAGE_CHARS].
+     */
+    val linkSites: Map<String, io.github.alalkipgen.autoflow.core.link.LinkSiteStatus> = emptyMap(),
 ) {
+    /** [site]'s status; on when `linkSites` does not name it (a direct file link is always on). */
+    fun linkSite(site: io.github.alalkipgen.autoflow.core.link.LinkSite): io.github.alalkipgen.autoflow.core.link.LinkSiteStatus =
+        site.key?.let { linkSites[it] } ?: io.github.alalkipgen.autoflow.core.link.LinkSiteStatus()
+
     /** The rate a dub with Gemini voices is priced at: the first `tts.candidates` model with one (the default voice); null = none. */
     val voiceRate: PriceRate? get() = tts.candidates.firstNotNullOfOrNull { prices.rate(it.id) }
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        /** The longest `linkSites` message kept, per language. */
+        const val LINK_MESSAGE_CHARS = 300
 
         /** Parses the file text. Unknown ratios and placeholder ids such as `"..."` are dropped, not fatal. */
         fun parse(text: String): AiResult<ModelConfig> = try {
@@ -51,6 +63,8 @@ data class ModelConfig(
                     cost = config.cost.safe(),
                     watch = config.watch.safe(),
                     onDevice = config.onDevice.safe(),
+                    linkSites = config.linkSites.filterKeys { k -> io.github.alalkipgen.autoflow.core.link.LinkSite.entries.any { it.key == k } }
+                        .mapValues { (_, v) -> v.copy(messageMy = v.messageMy.trim().take(LINK_MESSAGE_CHARS), messageEn = v.messageEn.trim().take(LINK_MESSAGE_CHARS)) },
                 ),
             )
         } catch (e: IllegalArgumentException) { // includes SerializationException

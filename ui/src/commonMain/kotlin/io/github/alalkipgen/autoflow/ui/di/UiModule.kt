@@ -109,6 +109,18 @@ val uiModule = module {
     single { StoryboardService(get(), get()) }
     single { StoryboardJobs(get(), get<UiScopes>().main()) }
     single { MediaTools(get(), get(), getOrNull()) }
+    // Link import: on where the platform binds a link lookup and a downloader; the dialog answers video picks.
+    single {
+        val config = get<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()
+        val import = getOrNull<io.github.alalkipgen.autoflow.core.link.LinkLookup>()?.let { lookup ->
+            getOrNull<io.github.alalkipgen.autoflow.core.link.LinkFiles>()?.let { files ->
+                io.github.alalkipgen.autoflow.ui.link.LinkImport(lookup, files, get(), getOrNull(),
+                    joinPath(get<AppDirs>().root, io.github.alalkipgen.autoflow.ui.link.LinkImport.DIR), config::linkSite)
+            }
+        }
+        io.github.alalkipgen.autoflow.ui.link.LinkDialogHost(import, get<UiScopes>().main(),
+            language = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(getOrNull<SettingsStore>()?.state?.value?.uiLanguage) })
+    }
     // The Lexicon speech uses — the library's entries + numbers as words while the open project has it on.
     single { io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon(get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon, get(),
         io.github.alalkipgen.autoflow.core.text.NumberSpeech(io.github.alalkipgen.autoflow.core.config.SpeechConfig.parse(getOrNull<BundledConfig>()?.configJson("speech.json")).numbers)) }

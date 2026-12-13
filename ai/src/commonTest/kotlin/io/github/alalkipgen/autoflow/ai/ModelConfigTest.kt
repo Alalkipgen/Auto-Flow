@@ -110,4 +110,22 @@ class ModelConfigTest {
             assertFalse(missing.available, missing.toString())
         }
     }
+
+    /** `linkSites`: a missing site is on, an unknown one is dropped, a message is cut to its limit. */
+    @Test
+    fun linkSitesStopASiteWithItsMessage() {
+        val none = parse("{}")
+        io.github.alalkipgen.autoflow.core.link.LinkSite.entries.forEach { assertTrue(none.linkSite(it).on, it.name) }
+        val c = parse(
+            """{ "linkSites": { "youtube": { "on": false, "messageMy": " ပိတ်ထားတယ် ", "messageEn": "${"x".repeat(400)}" },
+                                "vimeo": { "on": false } } }""",
+        )
+        val yt = c.linkSite(io.github.alalkipgen.autoflow.core.link.LinkSite.YOUTUBE)
+        assertFalse(yt.on)
+        assertEquals("ပိတ်ထားတယ်", yt.messageMy)
+        assertEquals(ModelConfig.LINK_MESSAGE_CHARS, yt.messageEn.length)
+        assertTrue(c.linkSite(io.github.alalkipgen.autoflow.core.link.LinkSite.TIKTOK).on)
+        assertTrue(c.linkSite(io.github.alalkipgen.autoflow.core.link.LinkSite.DIRECT).on)
+        assertEquals(setOf("youtube"), c.linkSites.keys)
+    }
 }

@@ -43,7 +43,16 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
     single<SecureStorage> { desktopSecureStorage(get(), get()) }
     single<Clipboard> { AwtClipboard() }
     single<UrlOpener> { DesktopUrlOpener() }
-    single<FilePicker> { SwingFilePicker(owner = window) }
+    // A project's video pick offers a link first (link import); qjs is fetched the first time YouTube needs it.
+    single<FilePicker> { io.github.alalkipgen.autoflow.ui.link.LinkPicker(SwingFilePicker(owner = window), get()) }
+    single<io.github.alalkipgen.autoflow.core.link.LinkFiles> { io.github.alalkipgen.autoflow.platform.link.RangedDownloader() }
+    single<io.github.alalkipgen.autoflow.core.link.LinkLookup> {
+        val root = get<AppDirs>().root
+        val files = get<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()
+        io.github.alalkipgen.autoflow.platform.link.SiteLinkLookup(
+            qjs = { io.github.alalkipgen.autoflow.platform.link.QjsProgram.desktop(root, files) },
+            workDir = java.io.File(root, "cache/qjs"))
+    }
     single<io.github.alalkipgen.autoflow.platform.VoiceRecorder> { io.github.alalkipgen.autoflow.platform.DesktopVoiceRecorder() }
     single<ToolLocator> { DesktopToolLocator(get()) }
     single<ToolRunner> { DesktopToolRunner() }

@@ -47,6 +47,12 @@ kotlin {
             implementation(libs.jna)
             // Voice removal is a render-queue task (`:media` InProcessTask, ffmpeg in and out).
             implementation(project(":media"))
+            // Link import: YFT's YouTube / Facebook / TikTok readers and the YouTube player-script runner (qjs).
+            implementation(libs.yft.core.model)
+            implementation(libs.yft.extractor.api)
+            implementation(libs.yft.extractor.sites)
+            implementation(libs.yft.youtube.solver)
+            implementation(libs.kotlinx.coroutines.core)
         }
         named("desktopMain").dependencies {
             runtimeOnly(if (System.getProperty("os.name").startsWith("Windows")) libs.sherpa.onnx.native.win.x64 else libs.sherpa.onnx.native.linux.x64)

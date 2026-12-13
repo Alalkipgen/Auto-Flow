@@ -42,6 +42,19 @@ dependencyResolutionManagement {
             }
             filter { includeGroup("com.k2fsa.sherpa.onnx") }
         }
+        // YFT's site readers (link import): plain jars on YFT's `lib-N` prereleases, this group only, each file pinned
+        // by SHA-256 in gradle/verification-metadata.xml.
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    name = "yftLibs"
+                    url = uri("https://github.com/Alalkipgen/YFT/releases/download")
+                    patternLayout { artifact("lib-[revision]/yft-[artifact]-[revision](-[classifier]).[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("io.github.alalkipgen.yft") }
+        }
     }
 }
 

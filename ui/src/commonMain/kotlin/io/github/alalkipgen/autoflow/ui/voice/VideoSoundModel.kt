@@ -70,7 +70,7 @@ class VideoSoundModel(
         return scope.launch {
             var dir: String? = null
             fun fail(notice: UiNotice) { _state.value = VideoSoundUi(dir, notice = notice) }
-            val from = pick(p, UiText.VA_PICK_VIDEO, ProjectSession.MOVIE_EXTENSIONS) { fail(it) } ?: return@launch
+            val from = pick(p, UiText.VA_PICK_VIDEO, null) { fail(it) } ?: return@launch
             val first = probe(from)
             if (first != null && !first.hasVideo) return@launch fail(UiNotice(UiText.VA_NOT_VIDEO))
             val parent = dashboard.lastParent ?: dashboard.pickParent() ?: return@launch
@@ -155,8 +155,9 @@ class VideoSoundModel(
         }.also { job = it }
     }
 
-    private suspend fun pick(p: FilePicker, title: UiText, ext: Set<String>, fail: (UiNotice) -> Unit): String? =
-        when (val r = p.pickFiles(title.text(uiLanguage()), ext)) {
+    /** [ext] null = the project's video ([FilePicker.pickVideo], which may offer a link). */
+    private suspend fun pick(p: FilePicker, title: UiText, ext: Set<String>?, fail: (UiNotice) -> Unit): String? =
+        when (val r = if (ext == null) p.pickVideo(title.text(uiLanguage())) else p.pickFiles(title.text(uiLanguage()), ext)) {
             is PlatformResult.Ok -> r.value.firstOrNull()
             is PlatformResult.Failed -> null.also { fail(UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }
             is PlatformResult.Unsupported -> null.also { fail(UiNotice(UiText.RESULT_DETAIL, "detail" to r.reason)) }
